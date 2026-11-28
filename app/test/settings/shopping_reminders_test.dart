@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPicker;
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/notices.dart';
@@ -10,6 +11,7 @@ import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/settings/shopping_reminders.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -423,6 +425,31 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    /// Types [hour] and [minute] into the readout's dialog: on Android
+    /// the dial first, switched to the keyboard; on iOS the keyboard.
+    Future<void> setTime(WidgetTester tester, int hour, int minute) async {
+      await tap(tester, 'reminder-time-button');
+      expect(find.byType(TimePickerDialog), findsOneWidget);
+      final toggle = find.descendant(
+        of: find.byType(TimePickerDialog),
+        matching: find.byIcon(Icons.keyboard_outlined),
+      );
+      if (toggle.evaluate().isNotEmpty) {
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+      }
+      final fields = find.descendant(
+        of: find.byType(TimePickerDialog),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(fields.at(0), '$hour');
+      await tester.enterText(fields.at(1), '$minute'.padLeft(2, '0'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TimePickerDialog), findsNothing);
+    }
+
     /// Opens the add sheet and picks [s]; Save is the caller's.
     Future<void> compose(WidgetTester tester, ReminderSlot s) async {
       await tap(tester, 'reminder-add');
@@ -431,8 +458,7 @@ void main() {
         tester,
         s.offset == before ? 'reminder-day-before' : 'reminder-on-the-day',
       );
-      await tap(tester, 'reminder-hour-${s.minute ~/ 60}');
-      await tap(tester, 'reminder-minute-${s.minute % 60}');
+      await setTime(tester, s.minute ~/ 60, s.minute % 60);
     }
 
     List<String> rowsShown(WidgetTester tester) => [
@@ -480,15 +506,8 @@ void main() {
       final (server, push) = await pump(tester);
       await tap(tester, 'reminder-add');
       expect(find.text('Neue Erinnerung'), findsOneWidget);
-      expect(find.text('19:00'), findsOneWidget);
-      expect(
-        tester.widget<ChoiceChip>(key('reminder-hour-19')).selected,
-        isTrue,
-      );
-      expect(
-        tester.widget<ChoiceChip>(key('reminder-minute-0')).selected,
-        isTrue,
-      );
+      expect(tester.widget<Text>(key('reminder-time')).data, '19:00');
+      expect(key('reminder-wheel'), findsNothing, reason: 'iOS only');
       for (var day = 1; day <= 7; day++) {
         expect(
           tester.widget<ChoiceChip>(key('reminder-day-$day')).selected,
@@ -607,7 +626,7 @@ void main() {
       expect(find.text('Diese Erinnerung hast du schon.'), findsOneWidget);
       expect(push.calls, isNot(contains('optIn')));
       expect(server.calls.where((c) => c.startsWith('add')), isEmpty);
-      await tap(tester, 'reminder-hour-20');
+      await setTime(tester, 20, 0);
       expect(find.text('Diese Erinnerung hast du schon.'), findsNothing);
       await tap(tester, 'reminder-save');
       expect(server.rows, hasLength(2), reason: 'same day, another time');
@@ -674,8 +693,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Erinnerung bearbeiten'), findsOneWidget);
       expect(tester.widget<ChoiceChip>(key('reminder-day-6')).selected, isTrue);
-      await tap(tester, 'reminder-hour-18');
-      await tap(tester, 'reminder-minute-30');
+      await setTime(tester, 18, 30);
       await tap(tester, 'reminder-save');
       expect(server.calls.last, 'update r0 6 dayBefore 1110 Europe/Berlin de');
       expect(find.text('Am Tag davor, 18:30'), findsOneWidget);
@@ -753,7 +771,7 @@ void main() {
       expect(find.text('Nächste: Do., 3. Dez., 08:00'), findsOneWidget);
       await tester.tap(row(slot(4, onDay, 8)));
       await tester.pumpAndSettle();
-      await tap(tester, 'reminder-hour-18');
+      await setTime(tester, 18, 0);
       expect(
         find.text('Nächste: Do., 3. Dez., 18:00'),
         findsOneWidget,
@@ -823,6 +841,227 @@ void main() {
       expect(server.calls, ['read']);
     });
 
+    /// The row a wheel column has in its band: the one drawn nearest its
+    /// middle (the wheel draws rows above and below smaller).
+    RenderParagraph picked(WidgetTester tester, String column) {
+      final middle = tester.getCenter(key(column)).dy;
+      final rows = tester
+          .renderObjectList<RenderParagraph>(
+            find.descendant(of: key(column), matching: find.byType(RichText)),
+          )
+          .toList();
+      double off(RenderParagraph row) =>
+          (row.localToGlobal(row.size.center(Offset.zero)).dy - middle).abs();
+      rows.sort((a, b) => off(a).compareTo(off(b)));
+      return rows.first;
+    }
+
+    String pickedText(WidgetTester tester, String column) =>
+        picked(tester, column).text.toPlainText();
+
+    String readout(WidgetTester tester) =>
+        tester.widget<Text>(key('reminder-time')).data!;
+
+    Future<void> openOnSaturday(WidgetTester tester) async {
+      await tap(tester, 'reminder-add');
+      await tap(tester, 'reminder-day-6');
+    }
+
+    final iOS = TargetPlatformVariant.only(TargetPlatform.iOS);
+
+    testWidgets(
+      'iOS: dragging the wheel sets the time and Next; the sheet '
+      'stays put',
+      variant: iOS,
+      (tester) async {
+        await pump(tester);
+        await openOnSaturday(tester);
+        expect(readout(tester), '19:00');
+        expect(pickedText(tester, 'reminder-wheel-hour'), '19');
+        expect(pickedText(tester, 'reminder-wheel-minute'), '00');
+        final list = find
+            .descendant(
+              of: key('reminder-sheet'),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        final scrolled = tester.state<ScrollableState>(list).position.pixels;
+        await tester.drag(key('reminder-wheel-hour'), const Offset(0, -40));
+        await tester.pumpAndSettle();
+        expect(readout(tester), '20:00');
+        expect(find.text('Nächste: Fr., 27. Nov., 20:00'), findsOneWidget);
+        await tester.drag(key('reminder-wheel-minute'), const Offset(0, -80));
+        await tester.pumpAndSettle();
+        expect(readout(tester), '20:10');
+        expect(find.text('Nächste: Fr., 27. Nov., 20:10'), findsOneWidget);
+        expect(
+          tester.state<ScrollableState>(list).position.pixels,
+          scrolled,
+          reason: 'the wheel took the drag, not the sheet',
+        );
+      },
+    );
+
+    testWidgets(
+      'iOS: each column is one adjustable node, named; increase '
+      'and decrease set the time',
+      variant: iOS,
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        await pump(tester);
+        await openOnSaturday(tester);
+        final hour = find.semantics.byLabel(RegExp(r'^Stunde$'));
+        final minute = find.semantics.byLabel(RegExp(r'^Minute$'));
+        expect(
+          hour,
+          isSemantics(
+            label: 'Stunde',
+            value: '19',
+            increasedValue: '20',
+            decreasedValue: '18',
+            hasIncreaseAction: true,
+            hasDecreaseAction: true,
+          ),
+        );
+        expect(
+          minute,
+          isSemantics(
+            label: 'Minute',
+            value: '00',
+            increasedValue: '05',
+            decreasedValue: '55',
+            hasIncreaseAction: true,
+            hasDecreaseAction: true,
+          ),
+        );
+        tester.semantics.performAction(hour, SemanticsAction.increase);
+        await tester.pumpAndSettle();
+        expect(readout(tester), '20:00');
+        expect(pickedText(tester, 'reminder-wheel-hour'), '20');
+        expect(find.text('Nächste: Fr., 27. Nov., 20:00'), findsOneWidget);
+        tester.semantics.performAction(minute, SemanticsAction.decrease);
+        await tester.pumpAndSettle();
+        expect(readout(tester), '20:55', reason: 'round, within the hour');
+        expect(pickedText(tester, 'reminder-wheel-minute'), '55');
+        expect(
+          tester.getSemantics(key('reminder-time-button')),
+          isSemantics(
+            label: 'Uhrzeit',
+            value: '20:55',
+            isButton: true,
+            hasTapAction: true,
+          ),
+        );
+        semantics.dispose();
+      },
+    );
+
+    testWidgets(
+      'iOS: the readout opens typed entry, keyboard only; the '
+      'time snaps to five minutes and the wheel follows',
+      variant: iOS,
+      (tester) async {
+        await pump(tester);
+        await openOnSaturday(tester);
+        await tap(tester, 'reminder-time-button');
+        final dialog = find.byType(TimePickerDialog);
+        expect(dialog, findsOneWidget);
+        expect(
+          find.descendant(of: dialog, matching: find.byType(TextField)),
+          findsNWidgets(2),
+        );
+        for (final toggle in [Icons.access_time, Icons.keyboard_outlined]) {
+          expect(
+            find.descendant(of: dialog, matching: find.byIcon(toggle)),
+            findsNothing,
+            reason: 'no dial to switch to',
+          );
+        }
+        await tester.tap(
+          find.descendant(of: dialog, matching: find.text('Abbrechen')),
+        );
+        await tester.pumpAndSettle();
+        await setTime(tester, 7, 42);
+        expect(readout(tester), '07:40');
+        expect(pickedText(tester, 'reminder-wheel-hour'), '07');
+        expect(pickedText(tester, 'reminder-wheel-minute'), '40');
+        expect(find.text('Nächste: Fr., 27. Nov., 07:40'), findsOneWidget);
+      },
+    );
+
+    testWidgets('Android: the readout opens the dial with its keyboard '
+        'toggle; typed minutes snap to five', (tester) async {
+      await pump(tester);
+      await openOnSaturday(tester);
+      expect(key('reminder-wheel'), findsNothing);
+      await tap(tester, 'reminder-time-button');
+      final dialog = find.byType(TimePickerDialog);
+      expect(
+        find.descendant(
+          of: dialog,
+          matching: find.byIcon(Icons.keyboard_outlined),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: dialog, matching: find.byType(TextField)),
+        findsNothing,
+        reason: 'the dial first',
+      );
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.text('Abbrechen')),
+      );
+      await tester.pumpAndSettle();
+      await setTime(tester, 18, 32);
+      expect(readout(tester), '18:30');
+      expect(find.text('Nächste: Fr., 27. Nov., 18:30'), findsOneWidget);
+      await setTime(tester, 18, 58);
+      expect(readout(tester), '18:55', reason: 'never the next hour');
+    });
+
+    test('typed minutes snap to the nearest five within the hour', () {
+      for (final (minute, snapped) in [
+        (0, 0),
+        (2, 0),
+        (3, 5),
+        (7, 5),
+        (8, 10),
+        (32, 30),
+        (33, 35),
+        (55, 55),
+        (57, 55),
+        (59, 55),
+      ]) {
+        expect(
+          snapToFive(TimeOfDay(hour: 18, minute: minute)),
+          18 * 60 + snapped,
+          reason: '18:$minute',
+        );
+      }
+      expect(snapToFive(const TimeOfDay(hour: 23, minute: 59)), 23 * 60 + 55);
+    });
+
+    testWidgets('iOS: five-minute steps only, German 24 hours', variant: iOS, (
+      tester,
+    ) async {
+      await pump(tester);
+      await openOnSaturday(tester);
+      final minutes =
+          tester
+                  .widget<CupertinoPicker>(key('reminder-wheel-minute'))
+                  .childDelegate
+              as ListWheelChildLoopingListDelegate;
+      expect(
+        [
+          for (final row in minutes.children)
+            ((row as Center).child! as Text).data,
+        ],
+        [for (var m = 0; m < 60; m += 5) m.toString().padLeft(2, '0')],
+      );
+      expect(pickedText(tester, 'reminder-wheel-hour'), '19');
+      expect(key('reminder-wheel-period'), findsNothing);
+    });
+
     testWidgets('English: the device clock decides 12 or 24 hours (SR-Q10)', (
       tester,
     ) async {
@@ -834,11 +1073,48 @@ void main() {
       expect(find.text('The day before, 7:00 PM'), findsOneWidget);
       expect(find.text('Next: Fri, Nov 27, 7:00 PM'), findsOneWidget);
       await tap(tester, 'reminder-add');
-      expect(find.text('7 PM'), findsOneWidget);
-      expect(find.text('12 AM'), findsOneWidget);
+      expect(readout(tester), '7:00 PM');
     });
 
-    testWidgets('English on a 24-hour device; German always 24 hours', (
+    testWidgets(
+      'iOS, English on a 12-hour device: 7 and PM; AM moves the '
+      'time 12 hours back',
+      variant: iOS,
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        await pump(tester, locale: const Locale('en'));
+        await openOnSaturday(tester);
+        expect(readout(tester), '7:00 PM');
+        expect(pickedText(tester, 'reminder-wheel-hour'), '7');
+        expect(pickedText(tester, 'reminder-wheel-period'), 'PM');
+        expect(
+          find.semantics.byLabel(RegExp(r'^Hour$')),
+          isSemantics(value: '7 PM', increasedValue: '8 PM'),
+        );
+        await tester.drag(key('reminder-wheel-period'), const Offset(0, 40));
+        await tester.pumpAndSettle();
+        expect(readout(tester), '7:00 AM');
+        expect(pickedText(tester, 'reminder-wheel-hour'), '7');
+        expect(find.text('Next: Fri, Nov 27, 7:00 AM'), findsOneWidget);
+        for (var i = 0; i < 5; i++) {
+          tester.semantics.performAction(
+            find.semantics.byLabel(RegExp(r'^Hour$')),
+            SemanticsAction.increase,
+          );
+          await tester.pumpAndSettle();
+        }
+        expect(readout(tester), '12:00 PM');
+        expect(pickedText(tester, 'reminder-wheel-hour'), '12');
+        expect(
+          pickedText(tester, 'reminder-wheel-period'),
+          'PM',
+          reason: 'past noon, the period follows',
+        );
+        semantics.dispose();
+      },
+    );
+
+    testWidgets('iOS, English on a 24-hour device; German always 24 hours', (
       tester,
     ) async {
       await pump(
@@ -848,9 +1124,49 @@ void main() {
         initial: [slot(6, onDay, 9, 5)],
       );
       expect(find.text('On the day, 09:05'), findsOneWidget);
-      await tap(tester, 'reminder-add');
-      expect(find.text('19'), findsOneWidget);
-    });
+      await openOnSaturday(tester);
+      expect(readout(tester), '19:00');
+      expect(pickedText(tester, 'reminder-wheel-hour'), '19');
+      expect(key('reminder-wheel-period'), findsNothing);
+    }, variant: iOS);
+
+    testWidgets(
+      'iOS at 200 %: rows twice as tall, the time at full size, '
+      'Save on screen',
+      variant: iOS,
+      (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        tester.view.physicalSize = const Size(390, 844);
+        await pump(tester);
+        tester.view.physicalSize = const Size(390, 844);
+        await tester.pumpAndSettle();
+        await openOnSaturday(tester);
+        expect(
+          tester.widget<CupertinoPicker>(key('reminder-wheel-hour')).itemExtent,
+          80,
+        );
+        final hour = picked(tester, 'reminder-wheel-hour');
+        expect(hour.text.toPlainText(), '19');
+        expect(hour.textScaler.scale(10), 20);
+        final drawn = MatrixUtils.transformRect(
+          hour.getTransformTo(null),
+          Offset.zero & hour.size,
+        );
+        expect(drawn.height / hour.size.height, closeTo(1, 0.01));
+        expect(drawn.height, lessThanOrEqualTo(80));
+        final save = tester.getRect(key('reminder-save'));
+        expect(save.bottom, lessThanOrEqualTo(844));
+        expect(save.top, greaterThanOrEqualTo(0));
+        await tester.tap(key('reminder-save'));
+        await tester.pumpAndSettle();
+        expect(
+          key('reminder-sheet'),
+          findsNothing,
+          reason: 'Save took the tap',
+        );
+      },
+    );
   });
 
   group('copy (Legal M1, M4)', () {

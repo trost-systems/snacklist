@@ -62,11 +62,23 @@ void expectWordBreaks(WidgetTester tester, Finder finder) {
 
 /// Every text in [finder] but icons renders at [scale], the text scale
 /// asked for: neither its text scaler nor a transform above it shrinks it.
-void expectFullScale(WidgetTester tester, Finder finder, double scale) {
-  final icons = find
-      .descendant(of: find.byType(Icon), matching: find.byType(RichText))
-      .evaluate()
-      .toSet();
+/// [except] is a part the caller checks itself (a wheel draws its rows
+/// away from the middle smaller on purpose).
+void expectFullScale(
+  WidgetTester tester,
+  Finder finder,
+  double scale, {
+  Finder? except,
+}) {
+  final icons = {
+    ...find
+        .descendant(of: find.byType(Icon), matching: find.byType(RichText))
+        .evaluate(),
+    if (except != null)
+      ...find
+          .descendant(of: except, matching: find.byType(RichText))
+          .evaluate(),
+  };
   for (final element
       in find
           .descendant(of: finder, matching: find.byType(RichText))
@@ -176,6 +188,7 @@ void main() {
     for (final scale in [1.0, 1.4, 2.0])
       for (final language in ['de', 'en']) (scale, language, 'light'),
     (1.0, 'de', 'dark'),
+    (1.0, 'en', 'dark'),
   ]) {
     final name = '$language-${(scale * 100).round()}-$mode';
     testWidgets('SR1, $name', (tester) async {
@@ -257,6 +270,126 @@ void main() {
       expectWordBreaks(tester, find.byKey(const ValueKey('reminder-sheet')));
     });
   }
+
+  Future<void> openSheet(
+    WidgetTester tester, {
+    double scale = 1,
+    String language = 'de',
+    String mode = 'light',
+  }) async {
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final alert = HouseholdAddAlert(null, FakePrefs());
+    addTearDown(alert.close);
+    await pumpMore(
+      tester,
+      location: notificationsPath,
+      theme: ThemeMode.values.byName(mode),
+      device: [Locale(language)],
+      flags: const {pushHouseholdAddFlag, shoppingRemindersFlag},
+      householdAdd: alert,
+      shoppingReminders: FakeReminderPush().service(
+        FakeRemindersServer(initial: [slot(2, before, 18)]),
+      ),
+    );
+    final add = find.byKey(const ValueKey('reminder-add'));
+    await tester.scrollUntilVisible(add, 200);
+    await tester.pumpAndSettle();
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('reminder-day-6')));
+    await tester.pumpAndSettle();
+  }
+
+  // The iOS sheet: the readout opens typed entry, the wheel below it.
+  for (final (scale, language, mode) in [
+    for (final scale in [1.0, 1.4, 2.0])
+      for (final language in ['de', 'en']) (scale, language, 'light'),
+    (1.0, 'de', 'dark'),
+    (1.0, 'en', 'dark'),
+  ]) {
+    final name = '$language-${(scale * 100).round()}-$mode';
+    testWidgets(
+      'SR1 iOS sheet, $name',
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      (tester) async {
+        await openSheet(tester, scale: scale, language: language, mode: mode);
+        final sheet = find.byKey(const ValueKey('reminder-sheet'));
+        final wheel = find.byKey(const ValueKey('reminder-wheel'));
+        expect(wheel, findsOneWidget);
+        expectWordBreaks(tester, sheet);
+        expectFullScale(tester, sheet, scale, except: wheel);
+        final columns = [
+          'reminder-wheel-hour',
+          'reminder-wheel-minute',
+          if (language == 'en') 'reminder-wheel-period',
+        ];
+        expect(
+          find.byKey(const ValueKey('reminder-wheel-period')),
+          language == 'en' ? findsOneWidget : findsNothing,
+        );
+        for (final column in columns) {
+          final middle = tester.getCenter(find.byKey(ValueKey(column))).dy;
+          final band = tester
+              .renderObjectList<RenderParagraph>(
+                find.descendant(
+                  of: find.byKey(ValueKey(column)),
+                  matching: find.byType(RichText),
+                ),
+              )
+              .where((row) {
+                final at = row.localToGlobal(row.size.center(Offset.zero)).dy;
+                return (at - middle).abs() < 1;
+              })
+              .toList();
+          expect(band, hasLength(1), reason: '$column: one row in the band');
+          final row = band.single;
+          expect(row.textScaler.scale(10) / 10, closeTo(scale, 0.001));
+          final drawn = MatrixUtils.transformRect(
+            row.getTransformTo(null),
+            Offset.zero & row.size,
+          );
+          expect(
+            drawn.height / row.size.height,
+            closeTo(1, 0.01),
+            reason: '$column: the picked row is not shrunk',
+          );
+        }
+        await tester.ensureVisible(wheel);
+        await tester.pumpAndSettle();
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/sr1-sheet-ios-$name.png'),
+        );
+      },
+    );
+  }
+
+  testWidgets('SR1 Android time dialog, de-100-light', (tester) async {
+    await openSheet(tester);
+    await tester.tap(find.byKey(const ValueKey('reminder-time-button')));
+    await tester.pumpAndSettle();
+    expect(find.byType(TimePickerDialog), findsOneWidget);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/sr1-time-dial-de-100-light.png'),
+    );
+  });
+
+  testWidgets(
+    'SR1 iOS time dialog, de-100-light',
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    (tester) async {
+      await openSheet(tester);
+      await tester.tap(find.byKey(const ValueKey('reminder-time-button')));
+      await tester.pumpAndSettle();
+      expect(find.byType(TimePickerDialog), findsOneWidget);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/sr1-time-input-ios-de-100-light.png'),
+      );
+    },
+  );
 
   testWidgets('SR1 empty, de-light', (tester) async {
     final alert = HouseholdAddAlert(null, FakePrefs());

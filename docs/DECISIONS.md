@@ -19177,3 +19177,31 @@ Peter (28 Nov 2026, 20:15): a simpler version of job 490's AE-Q2. Under the same
 - **Changelog.** Job 490's held item described merging with Enter; `releases/changelog/rewords.json`
   rewords it (still held by its flag). This PR's own section is `none`, since a second held item would
   describe the same feature twice once it goes public.
+
+## Job 499: a time wheel on the shopping-reminder sheet (2026-11-28)
+
+- **Own `CupertinoPicker` columns, not `CupertinoDatePicker`.** The date picker wraps itself in
+  `MediaQuery.withNoTextScaling`, so its digits stay small at 200 %. Hour, five-minute and (on a 12-hour
+  clock) AM/PM columns built from `CupertinoPicker` take the reader's text size, with a row extent of
+  `textScaler.scale(40)` and the wheel 3 to 5 rows tall.
+- **Each column is one adjustable node we name and value.** `Semantics(container: true, label:
+  reminderHour/reminderMinute, value, increasedValue, decreasedValue, onIncrease, onDecrease)` over an
+  `ExcludeSemantics` picker. The picker's own adjustable node is keyed to item indices, which looping
+  columns do not keep, and it has no label. Ours wraps (23 → 00, 00 → 55 within the hour).
+- **12-hour hour column has 24 rows (12, 1 … 11 twice).** The hour index stays 0..23 on either clock, and
+  turning past 11 flips AM/PM, as the native iOS wheel does.
+- **Typed entry is Flutter's own time input dialog.** Tapping the time (named „Uhrzeit“ / "Time", value the
+  time, a button) opens `showTimePicker` in `inputOnly` on iOS and macOS: the WCAG 2.5.7 single-pointer and
+  keyboard alternative to dragging. Its texts are the framework's localizations, so no ARB string is new.
+- **Android uses the Material dial, no wheel.** The same readout opens `showTimePicker` in `dial` mode, whose
+  keyboard toggle is the typed entry. Material has no minute interval: a picked minute snaps to the nearest
+  five within the hour (`snapToFive`; 18:32 → 18:30, 18:58 → 18:55), so the hour never changes underneath
+  the person.
+- **12/24 hours unchanged.** Both dialogs read `MediaQuery.alwaysUse24HourFormat` and the locale's
+  `timeOfDayFormat`, which is `_Formats`' rule: German always 24 hours, English the device's setting.
+- **The chip grids are gone, not kept behind a flag.** The brief asked for today's chips with the flag off,
+  but the sheet only exists with `push-shopping-reminders` on (the SR1 section returns nothing without it),
+  and the brief forbids a new flag. With the flag off the page shows the M4 weekday chips, unchanged.
+- **Changelog `none`.** Nobody sees the sheet (the flag is off for everyone), and #745's flagged item
+  („… zu deiner Uhrzeit“ / "at the time you choose") already describes picking the time when it goes live.
+  A second item would announce one feature twice.

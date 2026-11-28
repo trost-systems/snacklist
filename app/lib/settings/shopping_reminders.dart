@@ -1,5 +1,8 @@
 import 'dart:async';
+import 'dart:math';
 
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoPicker, CupertinoPickerDefaultSelectionOverlay;
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/design/focus_ring.dart';
@@ -763,8 +766,9 @@ final class const _Save(final ReminderSlot slot) extends _SheetChoice;
 final class const _Delete() extends _SheetChoice;
 
 /// The add and edit sheet: one shopping day (picked by the person; a new
-/// reminder has none), the day before or on the day, and the time as an
-/// hour and a five-minute chip. A new one starts at the day before, 19:00,
+/// reminder has none), the day before or on the day, and the time in
+/// five-minute steps: a wheel on iOS, and the readout opens typed entry
+/// (on Android the Material dial). A new one starts at the day before, 19:00,
 /// and nothing is stored until Save. A slot the person has already is
 /// refused here, before it reaches the server.
 class const _ReminderSheet({
@@ -799,6 +803,21 @@ class _ReminderSheetState() extends State<_ReminderSheet> {
     _refused = false;
   });
 
+  /// Typed entry (WCAG 2.5.7): the keyboard at once beside the wheel, the
+  /// dial with its keyboard toggle where there is no wheel.
+  Future<void> _type({required bool wheel}) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: _minute ~/ 60, minute: _minute % 60),
+      initialEntryMode: wheel
+          ? TimePickerEntryMode.inputOnly
+          : TimePickerEntryMode.dial,
+    );
+    if (picked != null && mounted) {
+      _set(() => _minute = snapToFive(picked));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -806,8 +825,11 @@ class _ReminderSheetState() extends State<_ReminderSheet> {
     final t = SnacklistColors.of(theme.brightness);
     final format = _Formats.of(context);
     final slot = _slot;
-    final hour = _minute ~/ 60;
-    final minute = _minute % 60;
+    final time = format.time(_minute);
+    final wheel = switch (theme.platform) {
+      TargetPlatform.iOS || TargetPlatform.macOS => true,
+      _ => false,
+    };
     Widget label(String text) => Padding(
       padding: const EdgeInsets.only(top: HlSpace.s4, bottom: HlSpace.s2),
       child: HlWordWrapText(text, style: theme.textTheme.titleSmall),
@@ -890,41 +912,47 @@ class _ReminderSheetState() extends State<_ReminderSheet> {
                 ],
               ),
               label(l10n.reminderTime),
-              Text(
-                format.time(_minute),
-                key: const ValueKey('reminder-time'),
-                style: theme.textTheme.headlineSmall,
-              ),
-              const SizedBox(height: HlSpace.s2),
-              Wrap(
-                spacing: HlSpace.s2,
-                runSpacing: HlSpace.s2,
-                children: [
-                  for (var h = 0; h < 24; h++)
-                    chip(
-                      key: ValueKey('reminder-hour-$h'),
-                      text: format.hour(h),
-                      semantics: '${l10n.reminderHour} ${format.hour(h)}',
-                      selected: hour == h,
-                      onSelected: () => _set(() => _minute = h * 60 + minute),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  key: const ValueKey('reminder-time-button'),
+                  onPressed: () => unawaited(_type(wheel: wheel)),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: HlSpace.s2),
+                  ),
+                  child: Semantics(
+                    label: l10n.reminderTime,
+                    value: time,
+                    excludeSemantics: true,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: HlSpace.s2,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            time,
+                            key: const ValueKey('reminder-time'),
+                            style: theme.textTheme.headlineSmall,
+                          ),
+                        ),
+                        Icon(
+                          wheel ? Icons.keyboard_outlined : Icons.schedule,
+                          // Beside the time at the reader's text size.
+                          size: MediaQuery.textScalerOf(context).scale(24),
+                        ),
+                      ],
                     ),
-                ],
+                  ),
+                ),
               ),
-              const SizedBox(height: HlSpace.s3),
-              Wrap(
-                spacing: HlSpace.s2,
-                runSpacing: HlSpace.s2,
-                children: [
-                  for (var m = 0; m < 60; m += 5)
-                    chip(
-                      key: ValueKey('reminder-minute-$m'),
-                      text: ':${_two(m)}',
-                      semantics: '${l10n.reminderMinute} ${_two(m)}',
-                      selected: minute == m,
-                      onSelected: () => _set(() => _minute = hour * 60 + m),
-                    ),
-                ],
-              ),
+              if (wheel)
+                _TimeWheel(
+                  key: const ValueKey('reminder-wheel'),
+                  minute: _minute,
+                  format: format,
+                  onChanged: (minute) => _set(() => _minute = minute),
+                ),
               if (slot != null) ...[
                 const SizedBox(height: HlSpace.s4),
                 Text(
@@ -1038,6 +1066,203 @@ class const _ActionPair({
           : Column(spacing: HlSpace.s2, children: children);
     },
   );
+}
+
+/// [time] at the nearest five minutes within its hour, in minutes after
+/// midnight: typed entry and the dial take any minute.
+@visibleForTesting
+int snapToFive(TimeOfDay time) =>
+    time.hour * 60 + min((time.minute + 2) ~/ 5 * 5, 55);
+
+/// The iOS time wheel: hour, five-minute and, on a 12-hour clock, AM/PM
+/// columns. Not `CupertinoDatePicker`, which turns the reader's text size
+/// off; these rows grow with it. Each column is one adjustable node for
+/// the screen reader, named and valued by us, so increase and decrease
+/// work on the looping columns too.
+class const _TimeWheel({
+  super.key,
+  required final int minute,
+  required final _Formats format,
+  required final ValueChanged<int> onChanged,
+}) extends StatefulWidget {
+  @override
+  State<_TimeWheel> createState() => _TimeWheelState();
+}
+
+class _TimeWheelState() extends State<_TimeWheel> {
+  late final _hours = FixedExtentScrollController(
+    initialItem: widget.minute ~/ 60,
+  );
+  late final _minutes = FixedExtentScrollController(
+    initialItem: widget.minute % 60 ~/ 5,
+  );
+  late final _periods = FixedExtentScrollController(
+    initialItem: widget.minute ~/ 720,
+  );
+
+  @override
+  void didUpdateWidget(_TimeWheel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.minute != oldWidget.minute) {
+      // A typed time, or the hour passing noon: the other columns follow
+      // after this frame, as a scroll may not start inside a build.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) {
+          return;
+        }
+        _follow(_hours, widget.minute ~/ 60, 24);
+        _follow(_minutes, widget.minute % 60 ~/ 5, 12);
+        _follow(_periods, widget.minute ~/ 720, 2);
+      });
+    }
+  }
+
+  /// Turns a looping [column] the short way round to [index].
+  void _follow(FixedExtentScrollController column, int index, int count) {
+    if (!column.hasClients) {
+      return;
+    }
+    final at = column.selectedItem;
+    final delta = (index - at) % count;
+    if (delta != 0) {
+      column.jumpToItem(at + (delta > count ~/ 2 ? delta - count : delta));
+    }
+  }
+
+  @override
+  void dispose() {
+    _hours.dispose();
+    _minutes.dispose();
+    _periods.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final material = MaterialLocalizations.of(context);
+    final format = widget.format;
+    final twelve = format._twelveHours;
+    final extent = MediaQuery.textScalerOf(context).scale(40);
+    final style = theme.textTheme.titleLarge?.copyWith(
+      color: theme.colorScheme.onSurface,
+    );
+    final hour = widget.minute ~/ 60;
+    final minute = widget.minute % 60;
+    String shownHour(int h) =>
+        twelve ? '${h % 12 == 0 ? 12 : h % 12}' : _two(h);
+    Widget column({
+      required Key key,
+      required String? label,
+      required FixedExtentScrollController controller,
+      required List<String> shown,
+      required String Function(int index) spoken,
+      required int index,
+      required int Function(int index) toMinute,
+      required bool looping,
+      required bool first,
+      required bool last,
+    }) {
+      final count = shown.length;
+      final next = looping || index + 1 < count ? (index + 1) % count : null;
+      final previous = looping || index > 0 ? (index - 1) % count : null;
+      return Expanded(
+        child: Semantics(
+          container: true,
+          label: label,
+          value: spoken(index),
+          increasedValue: next == null ? null : spoken(next),
+          decreasedValue: previous == null ? null : spoken(previous),
+          onIncrease: next == null
+              ? null
+              : () => widget.onChanged(toMinute(next)),
+          onDecrease: previous == null
+              ? null
+              : () => widget.onChanged(toMinute(previous)),
+          child: ExcludeSemantics(
+            child: CupertinoPicker(
+              key: key,
+              scrollController: controller,
+              itemExtent: extent,
+              looping: looping,
+              selectionOverlay: CupertinoPickerDefaultSelectionOverlay(
+                capStartEdge: first,
+                capEndEdge: last,
+              ),
+              onSelectedItemChanged: (index) =>
+                  widget.onChanged(toMinute(index)),
+              children: [
+                for (final text in shown)
+                  Center(child: Text(text, style: style)),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: HlSpace.s2),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.textScalerOf(context)
+                .scale(twelve ? 240 : 180),
+          ),
+          child: SizedBox(
+            height: min(5 * extent, max(3 * extent, 216)),
+            child: Row(
+              children: [
+                column(
+                  key: const ValueKey('reminder-wheel-hour'),
+                  label: l10n.reminderHour,
+                  controller: _hours,
+                  shown: [for (var h = 0; h < 24; h++) shownHour(h)],
+                  spoken: format.hour,
+                  index: hour,
+                  toMinute: (h) => h * 60 + minute,
+                  looping: true,
+                  first: true,
+                  last: false,
+                ),
+                column(
+                  key: const ValueKey('reminder-wheel-minute'),
+                  label: l10n.reminderMinute,
+                  controller: _minutes,
+                  shown: [for (var m = 0; m < 60; m += 5) _two(m)],
+                  spoken: (i) => _two(i * 5),
+                  index: minute ~/ 5,
+                  toMinute: (i) => hour * 60 + i * 5,
+                  looping: true,
+                  first: false,
+                  last: !twelve,
+                ),
+                if (twelve)
+                  column(
+                    key: const ValueKey('reminder-wheel-period'),
+                    label: null,
+                    controller: _periods,
+                    shown: [
+                      material.anteMeridiemAbbreviation,
+                      material.postMeridiemAbbreviation,
+                    ],
+                    spoken: (i) => i == 0
+                        ? material.anteMeridiemAbbreviation
+                        : material.postMeridiemAbbreviation,
+                    index: hour ~/ 12,
+                    toMinute: (i) => (hour % 12 + i * 12) * 60 + minute,
+                    looping: false,
+                    first: false,
+                    last: true,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 String _two(int n) => n.toString().padLeft(2, '0');
