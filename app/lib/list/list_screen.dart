@@ -642,6 +642,8 @@ class _ShoppingListState() extends State<_ShoppingList> {
                                           marks: marks,
                                           sheetExtent: _sheetExtent,
                                           onTap: _close,
+                                          onTickMatch: (item) =>
+                                              _takeMatch(TickRow(item)),
                                         ),
                                   behindSheet: session != null && open && !peeks
                                       ? BehindSheet(

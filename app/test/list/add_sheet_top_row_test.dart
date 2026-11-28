@@ -23,8 +23,7 @@ import 'memory_cache.dart';
 /// Job 497: the compact add sheet's first row sits just under the sheet's
 /// rounded top. Its top corners take the sheet's radius, so its face, the
 /// Enter outline and the focus ring follow the sheet's curve and the sheet
-/// cuts none of them; AE2's split row (flag `add-ae2-list-peeks`) rounds
-/// the merge part's top-left and the tick key's top-right.
+/// cuts none of them, with the flag `add-ae2-list-peeks` too.
 void main() {
   setUpAll(loadAppFonts);
   tearDown(() => appLook = Look.hex);
@@ -116,43 +115,13 @@ void main() {
         })
       >[
         (
-          name: 'AE2 merge and tick off',
-          peeks: true,
-          text: 'Bananen',
-          parts: [
-            (
-              part: find.byKey(const ValueKey('match-split-merge')),
-              left: true,
-              right: false,
-            ),
-          ],
-          face: (s) => s.primaryContainer,
-          edge: (s) => s.primary,
-          golden: 'ae2',
-        ),
-        (
-          name: 'AE2 tick key',
-          peeks: true,
-          text: 'Bananen',
-          parts: [
-            (
-              part: find.byKey(const ValueKey('match-split-tick')),
-              left: false,
-              right: true,
-            ),
-          ],
-          face: (s) => s.tertiaryContainer,
-          edge: null,
-          golden: null,
-        ),
-        (
           name: 'AE2 suggestion',
           peeks: true,
           text: 'Milch',
           parts: [(part: keyStarting('suggestion-'), left: true, right: true)],
           face: (s) => s.secondaryContainer,
           edge: null,
-          golden: null,
+          golden: 'ae2',
         ),
         (
           name: 'match row',

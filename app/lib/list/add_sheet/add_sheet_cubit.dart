@@ -9,8 +9,6 @@ import 'package:family_groceries/list/catalog/suggest_entries.dart';
 import 'package:family_groceries/list/category_guess.dart';
 import 'package:family_groceries/list/entry.dart';
 import 'package:family_groceries/list/list_cubit.dart';
-import 'package:family_groceries/list/list_view/item_row.dart'
-    show quantityLabel;
 import 'package:family_groceries/list/list_view/sheet_peek.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:flutter/foundation.dart';
@@ -45,10 +43,6 @@ class const AddSheetState({
   /// `add-feedback-list`): the list behind the sheet shows them last.
   final List<String> session = const [],
 
-  /// The open items merged into since the sheet opened, in order (flag
-  /// `add-ae2-list-peeks`): the list behind the sheet marks them.
-  final List<String> raised = const [],
-
   /// The rows answer an earlier text and wait for those of [text]: they
   /// may still change (shown dimmed with the flag `add-feedback-list`).
   final bool carried = false,
@@ -72,32 +66,27 @@ class const AddSheetState({
   /// Whether [suggestions] answer what is typed now.
   bool get fresh => answered.isNotEmpty && answered == text.trim();
 
+  /// The open item on the list that is the same thing as what is typed
+  /// (job 498): the sheet says so, the list behind it marks it.
+  Item? get onList =>
+      matches.where((row) => row is! ReaddRow).firstOrNull?.item;
+
   /// The list's marks behind the open sheet (AE2, job 490): this opening's
-  /// adds and merges, and the open item that is the same thing as what is
-  /// typed, which overrides them and is the row kept in view; else the
-  /// last add or merge, until the next letter.
+  /// adds, and [onList], which overrides them and is the row kept in view;
+  /// else the last add, until the next letter.
   PeekMarks get peekMarks {
-    final match = matches.where((row) => row is! ReaddRow).firstOrNull?.item;
-    final merged = [
-      for (final row in matches)
-        if (row case MergeRow(:final item, :final quantity)
-            when item.id == match?.id)
-          quantity,
-    ].firstOrNull;
+    final match = onList;
     return PeekMarks(
       marks: {
-        for (final id in raised) id: PeekMark.raised,
         for (final id in session) id: PeekMark.added,
         if (match != null) match.id: PeekMark.match,
       },
       target:
           match?.id ??
-          switch ((taken, added)) {
-            (MergeRow(:final item), _) => item.id,
-            (_, Added(:final item)) => item.id,
+          switch (added) {
+            Added(:final item) => item.id,
             _ => null,
           },
-      matchQuantity: merged == null ? null : quantityLabel(merged) ?? merged,
     );
   }
 
@@ -227,11 +216,10 @@ class AddSheetCubit(
   }
 
   /// What Enter takes instead of the first row: the first ticked match
-  /// when there is no open one; with [listPeeks] (AE-Q2) the first open
-  /// one's merge, so Enter raises its Menge instead of adding a second row.
+  /// when there is no open one. Never a merge: next to an open one Enter
+  /// adds a second row, with [listPeeks] too (job 498).
   MatchRow? get enterMatch => switch (state.matches.firstOrNull) {
     final ReaddRow row => row,
-    final MergeRow row when listPeeks => row,
     _ => null,
   };
 
@@ -274,17 +262,7 @@ class AddSheetCubit(
     }
     _list.matchTaken(outcome);
     _forget();
-    emit(
-      AddSheetState(
-        open: state.open,
-        session: state.session,
-        raised: [
-          ...state.raised,
-          if (listPeeks && done is MergeRow) done.item.id,
-        ],
-        taken: done,
-      ),
-    );
+    emit(AddSheetState(open: state.open, session: state.session, taken: done));
     return true;
   }
 
@@ -555,7 +533,6 @@ class AddSheetCubit(
             ...state.session,
             if (result case Added(:final item)) item.id,
           ],
-          raised: state.raised,
         ),
       );
     }
@@ -953,7 +930,6 @@ class AddSheetCubit(
     hint: hint == null ? (added == null ? state.hint : null) : hint(),
     merge: merge == null ? (added == null ? state.merge : null) : merge(),
     session: state.session,
-    raised: state.raised,
     carried: carried ?? (suggestions == null && state.carried),
     unsaved: unsaved ?? state.unsaved,
     // A new text waits for its own request.

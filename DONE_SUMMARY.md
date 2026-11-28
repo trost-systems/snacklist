@@ -3522,3 +3522,27 @@ radius at 0.5x or 1.6x), 16 goldens, `add_match_rows_test.dart` updated (first r
 square). Not driven: web build, iOS, Android (paint-only change, rendered in Flutter's test renderer).
 Ships with the next green main build after the merge; no flag targeting needed (with AE2 on, Peter's
 internal installs see the split row fixed). Not merged by this job: the lead merges.
+
+## Job 498: AE2's duplicate match without merge or tick row (flag add-ae2-list-peeks, Peter only)
+
+Peter's simpler version of job 490's duplicate row (t1423u, 28 Nov 2026 20:15). With the flag on, typing
+an item already on the list scrolls the list to it and outlines it, and the top of the add sheet says
+„Bananen ist schon auf der Liste. Lange drücken zum Bearbeiten, tippen zum Abhaken.“ / "Bananen is already
+on the list. Long-press to edit, tap to tick off." A tap on the outlined item ticks it off (the sheet stays
+open, the field clears); a hold closes the sheet and edits it. The rows work as usual: the top one, and
+Enter, add a second, separate item. Nothing merges any more; job 490's split merge/tick row is gone. Flag
+off: unchanged. Details, tests, screenshots and COPY-CHANGES: [docs/done/498.md](docs/done/498.md).
+
+- Strings (`addMatchOnListHint`, the app's two locales): de `{name} ist schon auf der Liste. Lange drücken
+  zum Bearbeiten, tippen zum Abhaken.`, en `{name} is already on the list. Long-press to edit, tap to tick
+  off.`
+- Flag: `add-ae2-list-peeks`, no new flag, rollout stays `partial`. Narrowed to Peter through the existing
+  tester groups: `releases/flags.json` `tester_group: add-ae2-list-peeks`, and the flag sync now narrows a
+  flag still on its internal default to its tester group. The lead adds Peter's account to the group
+  (docs/ANALYTICS.md SQL) before merging. No identifiers in the repo.
+- Held changelog item of #789 reworded in `releases/changelog/rewords.json` (still held); this PR's
+  changelog is `none`.
+- Tests: `add_ae2_list_peeks_test.dart` 21 pass (2 mutations caught), `add_sheet_top_row_test.dart`
+  (8 AE2 goldens re-rendered), `plan_test.ts` 32 pass; web journey `add-ae2.mjs` DE, EN, EN dark 7/7 each.
+- Not merged by this job: FL4 Legal ask for the new note and the reworded item first, then the lead merges
+  and closes draft PR #792 unmerged. TestFlight: the next green main build after the merge.

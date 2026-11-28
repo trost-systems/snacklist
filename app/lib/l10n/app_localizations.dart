@@ -6248,6 +6248,12 @@ abstract class AppLocalizations {
   /// **'Wieder auf der Liste: {item}'**
   String addMatchReadded(String item);
 
+  /// Job 498 (flag add-ae2-list-peeks): the note at the top of the add sheet while what is typed is an item already open on the list; the list behind the sheet marks that item, where a hold edits it and a tap ticks it off. name is the item's name on the list
+  ///
+  /// In de, this message translates to:
+  /// **'{name} ist schon auf der Liste. Lange drücken zum Bearbeiten, tippen zum Abhaken.'**
+  String addMatchOnListHint(String name);
+
   /// Job 352 (IO4, flag learned-order): the edit sheet's place chip and option label; name is the item the item stands after in its store's order
   ///
   /// In de, this message translates to:

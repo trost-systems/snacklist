@@ -3971,6 +3971,11 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String addMatchOnListHint(String name) {
+    return '$name ist schon auf der Liste. Lange drücken zum Bearbeiten, tippen zum Abhaken.';
+  }
+
+  @override
   String placeNextTo(String name) {
     return 'Neben $name';
   }

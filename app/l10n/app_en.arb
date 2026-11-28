@@ -1335,6 +1335,8 @@
   "addMatchTickOff": "Tick off",
   "addMatchReadded": "Back on the list: {item}",
   "@addMatchReadded": {"placeholders": {"item": {"type": "String"}}},
+  "addMatchOnListHint": "{name} is already on the list. Long-press to edit, tap to tick off.",
+  "@addMatchOnListHint": {"placeholders": {"name": {"type": "String"}}},
   "placeNextTo": "Next to {name}",
   "@placeNextTo": {"placeholders": {"name": {"type": "String"}}},
   "placeFirst": "At the start",

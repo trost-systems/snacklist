@@ -30,8 +30,10 @@ final _screenshots = Platform.environment['SCREENSHOT_DIR'];
 /// Job 490, AE2, flag `add-ae2-list-peeks` on top of `add-sheet-compact`
 /// and `add-match-rows`: the real list stays above the open add sheet with
 /// its top bar, adds marked „Neu“ in their places and kept in view, a tap on
-/// the list closes the sheet, the sheet shows two rows, and an item already
-/// on the list is one row that merges (Enter's) or ticks it off.
+/// the list closes the sheet, the sheet shows two rows. Job 498: an item
+/// already on the list is said on top of the sheet and outlined on the
+/// list, where a tap ticks it off and a hold edits it; the rows add a
+/// second one as usual, Enter too, and nothing merges.
 void main() {
   late FakeRepository repo;
 
@@ -153,10 +155,6 @@ void main() {
             .first,
       )
       .position;
-  Finder split() => find.byWidgetPredicate((w) {
-    final k = w.key;
-    return k is ValueKey<String> && k.value.startsWith('match-split-remote');
-  });
 
   Future<void> shoot(String name) async {
     if (_screenshots case final dir?) {
@@ -373,183 +371,194 @@ void main() {
     });
   });
 
-  group('an item already on the list (AE-Q2)', () {
+  group('an item already on the list (job 498)', () {
     void bananen(FakeRepository repo) =>
         repo.remoteAdd('Bananen', quantity: '6', storeId: 'lidl');
 
-    testWidgets('one row: merge and tick off; the + row second; the list '
-        'row outlined with its Menge to be', (tester) async {
-      await pumpList(tester, seed: bananen);
-      await open(tester);
-      await type(tester, 'Bananen');
-      expect(split(), findsOneWidget);
-      expect(
-        find.descendant(of: split(), matching: find.text('7× Bananen')),
-        findsOneWidget,
-      );
-      expect(
-        find.byWidgetPredicate((w) {
-          final k = w.key;
-          return k is ValueKey<String> && k.value.startsWith('match-TickRow');
-        }),
-        findsNothing,
-        reason: 'the tick off is part of the one row',
-      );
-      final plus = tester.getRect(
-        find.byWidgetPredicate((w) {
-          final k = w.key;
-          return k is ValueKey<String> && k.value.startsWith('suggestion-');
-        }).first,
-      );
-      expect(plus.top, closeTo(tester.getRect(split()).bottom, 0.5));
-      final id = active(tester, 'Bananen').single.id;
-      expect(key('peek-match-$id'), findsOneWidget);
-      expect(tagOf('Bananen', '→ 7×'), findsOneWidget);
-      expectInBand(tester, 'Bananen');
-      await shoot('duplicate-typing');
-    });
+    const hints = {
+      'de':
+          'Bananen ist schon auf der Liste. Lange drücken zum Bearbeiten, '
+          'tippen zum Abhaken.',
+      'en':
+          'Bananen is already on the list. Long-press to edit, tap to tick '
+          'off.',
+    };
 
-    testWidgets('a tap on the merge part raises the Menge, no second row, '
-        'and the list row shows the merge', (tester) async {
-      await pumpList(tester, seed: bananen);
-      await open(tester);
-      await type(tester, 'Bananen');
-      await tester.tap(key('match-split-merge'));
-      await tester.pumpAndSettle();
-      expect(active(tester, 'Bananen').single.quantity, '7');
-      await shoot('duplicate-merged');
-      expect(
-        find.descendant(
-          of: rowOf('Bananen'),
-          matching: find.byIcon(Icons.call_merge),
-        ),
-        findsOneWidget,
-      );
-      expect(sheetCubit(tester).state.open, isTrue);
+    Finder matchTiles() => find.byWidgetPredicate((w) {
+      final k = w.key;
+      return k is ValueKey<String> && k.value.startsWith('match-');
     });
-
-    testWidgets('a tap on the tick button ticks it off', (tester) async {
-      await pumpList(tester, seed: bananen);
-      await open(tester);
-      await type(tester, 'Bananen');
-      await tester.tap(key('match-split-tick'));
-      await tester.pumpAndSettle();
-      expect(active(tester, 'Bananen'), isEmpty);
+    Finder onListNote() => find.byWidgetPredicate((w) {
+      final k = w.key;
+      return k is ValueKey<String> && k.value.startsWith('on-list-note-');
     });
+    Finder rowSemantics(String id) => find.byWidgetPredicate(
+      (w) => w is Semantics && w.properties.identifier == itemSemanticsId(id),
+    );
 
-    testWidgets('Enter merges: one row, 7×', (tester) async {
-      await pumpList(tester, seed: bananen);
-      await open(tester);
-      await type(tester, 'Bananen');
-      final merge = tester.widget<Container>(
-        find
-            .descendant(
-              of: key('match-split-merge'),
-              matching: find.byType(Container),
-            )
-            .first,
-      );
-      expect(merge.foregroundDecoration, isNotNull, reason: "Enter's outline");
-      await enter(tester);
-      expect(active(tester, 'Bananen').single.quantity, '7');
-      expect(repo.rows.values.where((i) => i.name == 'Bananen'), hasLength(1));
-    });
-
-    testWidgets('a Menge too long to merge: the tick row alone, Enter adds', (
-      tester,
-    ) async {
-      await pumpList(
-        tester,
-        seed: (repo) => repo.remoteAdd(
-          'Bananen',
-          quantity: '1 Packung + 2 Tüten + 3 Beutel + 4 Dosen',
-          storeId: 'lidl',
-        ),
-      );
-      await open(tester);
-      await type(tester, '5 Bananen');
-      expect(split(), findsNothing);
-      expect(
-        find.byWidgetPredicate((w) {
-          final k = w.key;
-          return k is ValueKey<String> && k.value.startsWith('match-TickRow');
-        }),
-        findsOneWidget,
-      );
-      await enter(tester);
-      expect(active(tester, 'Bananen'), hasLength(2));
-    });
-
-    for (final (locale, merge, tick) in [
-      (const Locale('de'), 'Zusammenführen, 7× Bananen', 'Abhaken, Bananen'),
-      (const Locale('en'), 'Merge, 7× Bananen', 'Tick off, Bananen'),
-    ]) {
-      testWidgets('two buttons for a screen reader '
+    for (final locale in const [Locale('de'), Locale('en')]) {
+      testWidgets('typed: the sheet says so on top, the list row is outlined '
+          'and in view, no merge or tick row '
           '(${locale.languageCode})', (tester) async {
         final semantics = tester.ensureSemantics();
-        await pumpList(tester, locale: locale, seed: bananen);
+        await pumpList(
+          tester,
+          locale: locale,
+          seed: (repo) {
+            long(repo);
+            bananen(repo);
+          },
+        );
         await open(tester);
         await type(tester, 'Bananen');
+        final hint = hints[locale.languageCode]!;
+        expect(find.text(hint), findsOneWidget);
+        final note = tester.getRect(onListNote());
         expect(
-          tester.getSemantics(key('match-split-merge')),
-          matchesSemantics(
-            label: '$merge, Lidl',
-            isButton: true,
-            hasTapAction: true,
-          ),
+          note.top,
+          closeTo(tester.getRect(key('add-sheet-surface')).top + 12, 0.5),
+          reason: 'on top of the sheet, under its handle',
         );
         expect(
-          tester.getSemantics(key('match-split-tick')),
-          matchesSemantics(label: tick, isButton: true, hasTapAction: true),
+          tester.getSemantics(find.text(hint)),
+          matchesSemantics(label: hint, isLiveRegion: true),
         );
+        expect(matchTiles(), findsNothing);
+        expect(find.text('7× Bananen'), findsNothing, reason: 'no merge');
+        final id = active(tester, 'Bananen').single.id;
+        expect(key('peek-match-$id'), findsOneWidget);
+        expect(tagOf('Bananen', '→ 7×'), findsNothing);
+        expectInBand(tester, 'Bananen');
+        final plus = tester.getRect(suggestionFor('Bananen'));
+        expect(plus.top, closeTo(note.bottom, 0.5), reason: 'first, as usual');
+        expect(
+          plus.bottom,
+          lessThanOrEqualTo(tester.getRect(key('add-suggestions')).bottom),
+          reason: 'whole beside the note',
+        );
+        await shoot('duplicate-hint-${locale.languageCode}');
         semantics.dispose();
       });
     }
 
-    testWidgets('Tab from the field reaches the merge and the tick button', (
+    testWidgets('the note goes when the text no longer matches, and with '
+        'the sheet', (tester) async {
+      await pumpList(tester, seed: bananen);
+      await open(tester);
+      await type(tester, 'Bananen');
+      expect(onListNote(), findsOneWidget);
+      await type(tester, 'Bananenbrot');
+      expect(onListNote(), findsNothing);
+      final id = active(tester, 'Bananen').single.id;
+      expect(key('peek-match-$id'), findsNothing);
+      await type(tester, 'Bananen');
+      expect(onListNote(), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(sheetCubit(tester).state.open, isFalse);
+      expect(onListNote(), findsNothing);
+      expect(key('peek-match-$id'), findsNothing);
+    });
+
+    testWidgets('a tap on the outlined row ticks it off, the sheet stays '
+        'and the field clears', (tester) async {
+      await pumpList(tester, seed: bananen);
+      await open(tester);
+      await type(tester, 'Bananen');
+      await tester.tap(rowOf('Bananen'));
+      await tester.pumpAndSettle();
+      expect(active(tester, 'Bananen'), isEmpty);
+      expect(sheetCubit(tester).state.open, isTrue);
+      expect(tester.widget<TextField>(field()).controller!.text, isEmpty);
+      expect(find.text('Bananen abgehakt'), findsOneWidget);
+      expect(onListNote(), findsNothing);
+    });
+
+    testWidgets('a hold on the outlined row closes the sheet and edits it', (
       tester,
     ) async {
       await pumpList(tester, seed: bananen);
       await open(tester);
       await type(tester, 'Bananen');
-      final reached = <String>{};
-      for (var i = 0; i < 12; i++) {
-        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-        await tester.pumpAndSettle();
-        final focused = FocusManager.instance.primaryFocus?.context;
-        for (final part in ['match-split-merge', 'match-split-tick']) {
-          if (focused != null &&
-              find
-                  .ancestor(
-                    of: find.byElementPredicate((e) => e == focused),
-                    matching: key(part),
-                  )
-                  .evaluate()
-                  .isNotEmpty) {
-            reached.add(part);
-          }
-        }
-      }
-      expect(reached, {'match-split-merge', 'match-split-tick'});
+      await tester.longPress(rowOf('Bananen'));
+      await tester.pumpAndSettle();
+      expect(sheetCubit(tester).state.open, isFalse);
+      expect(key('edit-sheet'), findsOneWidget);
+      expect(active(tester, 'Bananen').single.quantity, '6');
     });
 
-    testWidgets('200 % text with the keyboard: no overflow, both buttons '
-        'whole and tappable', (tester) async {
+    testWidgets("only the outlined row takes a screen reader's tap", (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpList(tester, seed: bananen);
+      await open(tester);
+      await type(tester, 'Bananen');
+      bool taps(String name) => tester
+          .getSemantics(rowSemantics(active(tester, name).single.id))
+          .getSemanticsData()
+          .hasAction(SemanticsAction.tap);
+      expect(taps('Bananen'), isTrue);
+      expect(taps('Joghurt'), isFalse);
+      semantics.dispose();
+    });
+
+    testWidgets('the top suggestion adds a second Bananen beside it', (
+      tester,
+    ) async {
+      await pumpList(tester, seed: bananen);
+      await open(tester);
+      await type(tester, 'Bananen');
+      await tester.tap(suggestionFor('Bananen'));
+      await tester.pumpAndSettle();
+      expect(
+        active(tester, 'Bananen').map((i) => i.quantity),
+        unorderedEquals(['6', null]),
+      );
+      expect(rowOf('Bananen'), findsNWidgets(2));
+    });
+
+    for (final typed in ['Bananen', '5 Bananen']) {
+      testWidgets('Enter on „$typed“ adds a second row and merges nothing', (
+        tester,
+      ) async {
+        await pumpList(tester, seed: bananen);
+        await open(tester);
+        await type(tester, typed);
+        expect(sheetCubit(tester).enterMatch, isNull);
+        await enter(tester);
+        final quantities = active(tester, 'Bananen').map((i) => i.quantity);
+        expect(quantities, hasLength(2));
+        expect(quantities, contains('6'), reason: 'the open one unchanged');
+        expect(
+          repo.rows.values.where((i) => i.name == 'Bananen'),
+          hasLength(2),
+        );
+      });
+    }
+
+    testWidgets('200 % text with the keyboard: the note wraps whole, said '
+        'in full', (tester) async {
+      final semantics = tester.ensureSemantics();
       await pumpList(tester, seed: bananen, textScale: 2, keyboard: 336);
       await open(tester);
       await type(tester, 'Bananen');
       expect(tester.takeException(), isNull);
-      await shoot('duplicate-200');
-      final screen = Offset.zero & phone;
-      for (final part in ['match-split-merge', 'match-split-tick']) {
-        final rect = tester.getRect(key(part));
-        expect(screen.intersect(rect), rect, reason: part);
-        expect(rect.height, greaterThanOrEqualTo(48), reason: part);
-        expect(rect.width, greaterThanOrEqualTo(48), reason: part);
-      }
-      await tester.tap(key('match-split-tick'));
-      await tester.pumpAndSettle();
-      expect(active(tester, 'Bananen'), isEmpty);
+      await shoot('duplicate-hint-200');
+      final hint = find.text(hints['de']!);
+      final rect = tester.getRect(hint);
+      expect(
+        tester.getRect(key('add-suggestions')).intersect(rect),
+        rect,
+        reason: 'whole in view',
+      );
+      expectInBand(tester, 'Bananen');
+      expect(rect.height, greaterThan(3 * 16 * 2), reason: 'wrapped');
+      expect(
+        tester.getSemantics(hint),
+        matchesSemantics(label: hints['de'], isLiveRegion: true),
+      );
+      semantics.dispose();
     });
   });
 
@@ -592,7 +601,12 @@ void main() {
       expect(key('add-sheet-scrim'), findsOneWidget);
       expect(rowOf('Äpfel'), findsNothing);
       await type(tester, 'Bananen');
-      expect(split(), findsNothing);
+      expect(
+        key('match-MergeRow-${active(tester, 'Bananen').single.id}'),
+        findsOneWidget,
+      );
+      expect(find.text('7× Bananen'), findsOneWidget);
+      expect(find.textContaining('schon auf der Liste'), findsNothing);
       await enter(tester);
       expect(active(tester, 'Bananen'), hasLength(2));
       expect(rowOf('Äpfel'), findsNothing);

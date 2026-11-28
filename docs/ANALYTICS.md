@@ -546,7 +546,12 @@ Runtime toggles are PostHog feature flags, read in one place: `Analytics.flags.i
 The workflow `posthog-flag-sync.yml` runs `scripts/posthog/sync-flags.ts` every 15 minutes and
 after every push to main that changes `app/lib/analytics/flags.dart`, `releases/flags.json` or
 `scripts/posthog/`. It only creates flags and adds conditions. It never deletes a flag, never switches one off and
-never changes a rollout.
+never changes a rollout. One exception narrows (job 498): a flag that gets a `"tester_group"` in
+`releases/flags.json` while it is still on the internal default it was created with (one condition,
+`is_internal = true` alone, 100 %) is switched to that tester group instead (`tester_groups`
+matches `(^|,)<group>(,|$)`). A flag whose conditions a human changed is left alone; narrow it in
+PostHog by hand. Put the testers in the group (SQL under "Tester groups") before the change
+reaches main, or they lose the flag until they are.
 
 **A new flag.** Add a constant to `app/lib/analytics/flags.dart`, with a `///` comment that says
 what the flag shows:

@@ -46,6 +46,11 @@ const _firstOpenRows = 3;
 /// the list above the sheet keeps its room.
 const _peekRows = 2;
 
+/// Job 498: the rows' room grows by half a row with the note that what is
+/// typed is on the list, which fits beside the first row at text scale 1;
+/// at a larger one the rows scroll under it.
+const _onListRoom = 0.5;
+
 /// A suggestion row's height (its minimum; a larger text scale grows it).
 const _rowHeight = 60.0;
 
@@ -591,6 +596,12 @@ class _ContentState() extends State<_Content> {
       ),
     ];
     final compact = cubit.compact;
+    // Job 498 (flag `add-ae2-list-peeks`): an open item that is the same
+    // thing as what is typed is said over the rows and marked on the list
+    // behind; the sheet offers no merge or tick of it, only the rows as
+    // usual.
+    final onList = cubit.listPeeks ? sheet.onList : null;
+    final matchTiles = onList != null ? const <MatchRow>[] : sheet.matches;
     final notes = <Widget>[
       if (sheet.taken case final taken?) _MatchNote(taken),
       // Compact: an add shows in the list behind the sheet and is undone
@@ -636,7 +647,7 @@ class _ContentState() extends State<_Content> {
     final plusRow = compact && sheet.matches.isNotEmpty;
     // Job 497: the compact sheet's first row sits right under its rounded
     // top, unless a note does.
-    final topRow = compact && notes.isEmpty;
+    final topRow = compact && notes.isEmpty && onList == null;
     final suggestions = <Widget>[
       for (final (i, row) in rows.indexed)
         _row(
@@ -662,7 +673,7 @@ class _ContentState() extends State<_Content> {
               : null,
           onTake: onTake,
           compact: compact,
-          top: topRow && sheet.matches.isEmpty && i == 0,
+          top: topRow && matchTiles.isEmpty && i == 0,
         ),
       if (rows.isEmpty && sheet.added == null && !plusRow)
         Padding(
@@ -694,16 +705,6 @@ class _ContentState() extends State<_Content> {
     final firstOpen = sheet.text.trim().isEmpty;
     final scaler = MediaQuery.textScalerOf(context);
     final Widget body;
-    // AE-Q2 (flag `add-ae2-list-peeks`): the first open match's merge and
-    // tick off as one row.
-    final split = cubit.listPeeks
-        ? switch (sheet.matches) {
-            [final MergeRow merge, final TickRow tick, ...]
-                when tick.item.id == merge.item.id =>
-              (merge, tick),
-            _ => null,
-          }
-        : null;
     if (compact) {
       body = _CompactBody(
         onClose: onClose,
@@ -733,7 +734,9 @@ class _ContentState() extends State<_Content> {
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   maxHeight:
-                      (cubit.listPeeks ? _peekRows : _firstOpenRows) *
+                      (cubit.listPeeks
+                          ? _peekRows + (onList == null ? 0 : _onListRoom)
+                          : _firstOpenRows) *
                       _rowExtent(scaler),
                 ),
                 child: ListView(
@@ -741,25 +744,16 @@ class _ContentState() extends State<_Content> {
                   shrinkWrap: true,
                   padding: EdgeInsets.zero,
                   children: [
-                    if (split case (final merge, final tick))
-                      _SplitMatchTile(
-                        key: ValueKey('match-split-${merge.item.id}'),
-                        merge: merge,
-                        tick: tick,
-                        catalog: catalog,
-                        enter: cubit.enterMatch == merge,
-                        top: topRow,
-                        onMerge: () => onMatch(merge),
-                        onTick: () => onMatch(tick),
-                      ),
-                    for (final (i, match)
-                        in sheet.matches.skip(split == null ? 0 : 2).indexed)
+                    // In the rows' room, so at a large text scale it takes
+                    // no more of the list above, where the item shows.
+                    if (onList != null) _OnListNote(onList),
+                    for (final (i, match) in matchTiles.indexed)
                       _MatchTile(
                         key: ValueKey(
                           'match-${match.runtimeType}-${match.item.id}',
                         ),
                         row: match,
-                        top: topRow && split == null && i == 0,
+                        top: topRow && i == 0,
                         catalog: catalog,
                         onTap: () => onMatch(match),
                       ),
@@ -1017,7 +1011,7 @@ class const _SuggestionRow({
     final parts = [?entry.brand, ...splitProperties(entry.properties)];
     final store = entry.storeId == null ? null : catalog.store(entry.storeId!);
     final quantity = entry.quantity;
-    final corners = _rowCorners(context, top: top);
+    final corners = _rowCorners(top: top);
     final label = [
       [?quantityLabel(quantity), entry.name].join(' '),
       source,
@@ -1231,7 +1225,7 @@ class const _MatchTile({
       ),
     };
     final details = _matchDetails(item, catalog);
-    final corners = _rowCorners(context, top: top);
+    final corners = _rowCorners(top: top);
     return Semantics(
       container: true,
       button: true,
@@ -1294,136 +1288,29 @@ class const _MatchTile({
   }
 }
 
-/// AE-Q2 (flag `add-ae2-list-peeks`, job 490): an open item's [merge] and
-/// [tick] off as one row with two buttons. The main part merges, in accent
-/// blue with the Menge it would have, outlined when Enter takes it; the
-/// mint key at its end ticks the item off.
-class const _SplitMatchTile({
-  required final MergeRow merge,
-  required final TickRow tick,
-  required final Catalog catalog,
-  required final bool enter,
-  required final VoidCallback onMerge,
-  required final VoidCallback onTick,
-
-  /// Right under the compact sheet's rounded top (job 497): the merge part
-  /// takes its top-start corner, the tick key its top-end.
-  final bool top = false,
-  super.key,
-}) extends StatelessWidget {
+/// Job 498 (flag `add-ae2-list-peeks`): [item] is open on the list
+/// already, marked there, and what a tap or a hold on it does. Said by
+/// screen readers as it appears; the rows below add as usual.
+class const _OnListNote(final Item item) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final t = SnacklistColors.of(Theme.of(context).brightness);
-    final item = merge.item;
-    final text = _withQuantity(merge.quantity, item.name);
-    final details = _matchDetails(item, catalog);
-    final border = Border(bottom: BorderSide(color: scheme.outlineVariant));
-    final mergeCorners = _rowCorners(context, top: top, end: false);
-    final tickCorners = _rowCorners(context, top: top, start: false);
-    return IntrinsicHeight(
+    return Padding(
+      key: ValueKey('on-list-note-${item.id}'),
+      padding: const EdgeInsets.fromLTRB(20, 8, 12, 8),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
         children: [
+          ExcludeSemantics(
+            child: Icon(Icons.north, size: 20, color: scheme.primary),
+          ),
           Expanded(
             child: Semantics(
-              key: const ValueKey('match-split-merge'),
               container: true,
-              button: true,
-              label: [
-                l10n.dedupeMerge,
-                text,
-                if (details.isNotEmpty) details,
-              ].join(', '),
-              excludeSemantics: true,
-              onTap: onMerge,
-              child: Material(
-                color: scheme.primaryContainer,
-                borderRadius: mergeCorners,
-                clipBehavior: mergeCorners == null ? Clip.none : Clip.antiAlias,
-                child: FocusRingInkWell(
-                  outline: _rowOutline(mergeCorners),
-                  onTap: onMerge,
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: _rowHeight),
-                    padding: const EdgeInsets.fromLTRB(16, 6, 12, 5),
-                    foregroundDecoration: enter
-                        ? BoxDecoration(
-                            border: Border.all(color: scheme.primary, width: 2),
-                            borderRadius: mergeCorners,
-                          )
-                        : null,
-                    decoration: BoxDecoration(border: border),
-                    child: Row(
-                      spacing: 12,
-                      children: [
-                        Icon(
-                          Icons.call_merge,
-                          size: 20,
-                          color: scheme.onPrimaryContainer,
-                        ),
-                        Expanded(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                text,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  height: _nameLeading,
-                                  fontWeight: FontWeight.w700,
-                                  color: scheme.onPrimaryContainer,
-                                ),
-                              ),
-                              if (details.isNotEmpty)
-                                Text(
-                                  details,
-                                  style: TextStyle(
-                                    fontSize: _detailSize,
-                                    height: _detailLeading,
-                                    fontWeight: FontWeight.w500,
-                                    color: t.textMuted,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Semantics(
-            key: const ValueKey('match-split-tick'),
-            container: true,
-            button: true,
-            label: [l10n.addMatchTickOff, item.name].join(', '),
-            excludeSemantics: true,
-            onTap: onTick,
-            child: Material(
-              color: scheme.tertiaryContainer,
-              borderRadius: tickCorners,
-              clipBehavior: tickCorners == null ? Clip.none : Clip.antiAlias,
-              child: FocusRingInkWell(
-                outline: _rowOutline(tickCorners),
-                onTap: onTick,
-                child: Container(
-                  constraints: const BoxConstraints(
-                    minWidth: _rowHeight,
-                    minHeight: HlSize.target,
-                  ),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(border: border),
-                  child: Icon(
-                    Icons.check_circle_outline,
-                    size: 24,
-                    color: scheme.onTertiaryContainer,
-                  ),
-                ),
+              liveRegion: true,
+              child: Text(
+                AppLocalizations.of(context).addMatchOnListHint(item.name),
+                style: TextStyle(fontSize: 15, color: scheme.onSurface),
               ),
             ),
           ),
@@ -1852,24 +1739,10 @@ class _AddedDetailsState() extends State<_AddedDetails> {
 
 /// The top corners of the row right under the compact sheet's rounded [top]
 /// (job 497): the sheet's own radius, so the row's face, Enter outline and
-/// focus ring follow the sheet's curve and its clip cuts none of them. A
-/// part of a split row takes only its [start] or [end] corner. Null, square,
-/// for every other row.
-BorderRadius? _rowCorners(
-  BuildContext context, {
-  required bool top,
-  bool start = true,
-  bool end = true,
-}) {
-  if (!top) {
-    return null;
-  }
-  final round = Radius.circular(sheetRadius);
-  return BorderRadiusDirectional.only(
-    topStart: start ? round : Radius.zero,
-    topEnd: end ? round : Radius.zero,
-  ).resolve(Directionality.of(context));
-}
+/// focus ring follow the sheet's curve and its clip cuts none of them.
+/// Null, square, for every other row.
+BorderRadius? _rowCorners({required bool top}) =>
+    top ? BorderRadius.vertical(top: Radius.circular(sheetRadius)) : null;
 
 /// A row's outline with its [corners]: its box, which the focus ring runs
 /// inside.

@@ -352,6 +352,17 @@ export const isInternalGroup = (group: Group): boolean =>
     isTrue(p.value)
   );
 
+/**
+ * Whether [groups] are still what the sync creates for internal installs: one group, `is_internal`
+ * alone, at 100 %, no variant. Anything a human changed there is not.
+ */
+const isInternalDefault = (groups: readonly Group[]): boolean => {
+  const [group] = groups;
+  return groups.length === 1 && group !== undefined && isInternalGroup(group) &&
+    group.properties?.length === 1 && group['rollout_percentage'] === 100 &&
+    (group.variant === undefined || group.variant === null);
+};
+
 const isSyncVersion = (p: PropertyFilter | undefined): boolean =>
   p?.key === 'app_version' && p.operator === 'semver_gte';
 const isSyncBuild = (p: PropertyFilter | undefined): boolean =>
@@ -458,8 +469,10 @@ export function versionedGroups(
 }
 
 /**
- * What makes PostHog match the repo. Only adds: a missing flag for internal installs, and the
- * version conditions of a flag with a minimum version. Never anything else.
+ * What makes PostHog match the repo. A missing flag for internal installs (or its tester group),
+ * the version conditions of a flag with a minimum version, and a flag that got a tester group
+ * while still on the internal default it was created with narrowed to that group (job 498).
+ * Never anything else.
  */
 export function plan(
   desired: readonly DesiredFlag[],
@@ -485,6 +498,20 @@ export function plan(
               'rollout_percentage': 100,
             }],
           },
+        },
+      });
+      continue;
+    }
+    if (flag.testerGroup !== undefined && isInternalDefault(existing.filters.groups ?? [])) {
+      const [group] = existing.filters.groups ?? [];
+      actions.push({
+        kind: 'update-flag-filters',
+        id: existing.id,
+        key: flag.key,
+        before: existing.filters,
+        after: {
+          ...existing.filters,
+          groups: [{ ...group, properties: [testerGroupFilter(flag.testerGroup)] }],
         },
       });
       continue;
