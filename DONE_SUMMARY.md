@@ -3546,3 +3546,34 @@ off: unchanged. Details, tests, screenshots and COPY-CHANGES: [docs/done/498.md]
   (8 AE2 goldens re-rendered), `plan_test.ts` 32 pass; web journey `add-ae2.mjs` DE, EN, EN dark 7/7 each.
 - Not merged by this job: FL4 Legal ask for the new note and the reworded item first, then the lead merges
   and closes draft PR #792 unmerged. TestFlight: the next green main build after the merge.
+
+## Job 499: a time wheel on the shopping-reminder sheet
+
+Peter (28 Nov 2026, 20:32 Europe/Berlin, t1424u) asked for a time selector instead of the shopping-reminder
+sheet's 24 hour chips and 12 minute chips, the iOS wheel if it is accessible. The research verdict was
+OK_WITH_MITIGATIONS, and this job implements the mitigations. PR: https://github.com/trost-systems/snacklist/pull/795.
+
+- **iPhone and macOS.** A wheel built from `CupertinoPicker` columns: hour, five-minute, and AM/PM on an
+  English 12-hour device. Its rows and digits grow with the text size (80 px at 200 %). Each column is an
+  adjustable screen-reader node labelled „Stunde“ / „Minute“.
+- **Typed entry (WCAG 2.5.7).** The large time is a button („Uhrzeit, 19:00, Taste“). On iPhone it opens
+  Flutter's keyboard-only time dialog.
+- **Android.** The Material clock dial with its keyboard toggle. There is no wheel there.
+- **Rules kept.** Five-minute steps are kept, and a dialled or typed minute snaps to the nearest five within
+  the hour. German is always 24 hours, and English follows the device.
+- **„Nächste: …“** updates live.
+
+Flag `push-shopping-reminders`, rollout unchanged (off for everyone). The sheet only exists with the flag
+on, so the chip grids were removed rather than kept. With the flag off the page shows the M4 weekday chips
+as before.
+
+Tests: `flutter test test/settings test/more test/design` gave 969 passed and 14 skipped. `verify.sh`
+lint and flutter gates passed. New goldens cover iOS and Android at 100/140/200 %, DE and EN, light and
+dark, plus both dialogs (`docs/screenshots/499/`). This was not tried on a phone or with
+VoiceOver/TalkBack on a device. Details: [docs/done/499.md](docs/done/499.md).
+
+TestFlight: the next green main build after the merge carries it. Peter sees it only with the PostHog flag
+`push-shopping-reminders` on for his account, which waits for Legal (hold `shopping-reminders`).
+
+COPY-CHANGES: none. Changelog `none`, because #745's flagged item already covers choosing the time. No
+#745 legal files were touched. Not merged by this job: the lead merges.

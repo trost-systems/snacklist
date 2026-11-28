@@ -5,7 +5,7 @@ Under Mehr → „Benachrichtigungen & Erinnerungen“ / "Notifications & Remind
 ## Sub-features
 
 - `sr-empty` with none: the hint „Lege Erinnerungen für deine Einkaufstage an. …“ (Legal M4), „Noch keine Erinnerung.“ and „Erinnerung hinzufügen“. Opening the page asks nothing and saves nothing.
-- `sr-sheet` „Erinnerung hinzufügen“ opens „Neue Erinnerung“: weekday chips (one day, none picked), „Wann“ with „Am Tag davor“ (picked) / „Am Einkaufstag“, „Uhrzeit“ 19:00 with hour chips and five-minute chips (24 hours in German, the phone's setting in English). Save is off until a day is picked; „Abbrechen“ stores nothing.
+- `sr-sheet` „Erinnerung hinzufügen“ opens „Neue Erinnerung“: weekday chips (one day, none picked), „Wann“ with „Am Tag davor“ (picked) / „Am Einkaufstag“, „Uhrzeit“ 19:00 in five-minute steps (24 hours in German, the phone's setting in English). On iPhone a wheel (hour, minute, and AM/PM on a 12-hour clock) sits below the time; tapping the time opens the keyboard entry („Uhrzeit eingeben“, Flutter's own dialog). On Android tapping the time opens the Material clock dial with its keyboard toggle. A typed or dialled minute snaps to the nearest five within the hour (18:32 → 18:30, 18:58 → 18:55). „Nächste: …“ follows every change. Save is off until a day is picked; „Abbrechen“ stores nothing.
 - `sr-save` Save shows the row at once (shopping day, „Am Tag davor, 19:00“, „Nächste: Fr., 27. Nov., 19:00“); the first Save asks for notification permission, a refusal takes the row back with „Mitteilungen sind für Snacklist ausgeschaltet. …“ and saves nothing.
 - `sr-passed` saved at or after today's time: today is skipped and the snackbar says „Gespeichert. Heute ist 19:00 schon vorbei, die erste Erinnerung kommt am …“.
 - `sr-duplicate` the same day, offset and time again: „Diese Erinnerung hast du schon.“ in the sheet; two different times on one shopping day are fine and both fire.
@@ -28,4 +28,5 @@ Under Mehr → „Benachrichtigungen & Erinnerungen“ / "Notifications & Remind
 
 - Saving the old weekday chips (flag off, or an old build) replaces every reminder of the person with day-before 19:00 ones.
 - The cron runs every 10 minutes: a reminder at 19:05 arrives with the 19:10 run.
+- The wheel and the dial are widget-tested only (goldens `sr1-sheet-ios-*`, `sr1-time-dial-*`, `sr1-time-input-ios-*`): the web build never shows the section, and VoiceOver and TalkBack were not tried on a device.
 - The push itself is unverified on a device (needs Firebase in the build, docs/PUSH.md).
