@@ -540,3 +540,55 @@ Deno.test('a tester_group for a flag flags.dart lacks is an input error', () => 
     InputError,
   );
 });
+
+const testerOnly = (key: string): readonly DesiredFlag[] =>
+  desiredFlags(
+    `const aFlag = '${key}';`,
+    JSON.stringify({ flags: { [key]: { rollout: 'partial', note: '', tester_group: key } } }),
+  );
+const testerGroupOf = (group: string): PropertyFilter => ({
+  key: 'tester_groups',
+  type: 'person',
+  operator: 'regex',
+  value: `(^|,)${group}(,|$)`,
+});
+
+Deno.test('a tester_group on a flag still on its internal default narrows it to that group (job 498)', () => {
+  const existing = [
+    flag('peeks', {
+      groups: [{ properties: [internal], 'rollout_percentage': 100, variant: null }],
+      'payloads': {},
+    }),
+  ];
+  const result = plan(testerOnly('peeks'), existing);
+  assertEquals(result.errors, []);
+  assertEquals(result.actions.map((a) => a.kind), ['update-flag-filters']);
+  assertEquals(groupsAfter(result.actions), [
+    { properties: [testerGroupOf('peeks')], 'rollout_percentage': 100, variant: null },
+  ]);
+  const [update] = result.actions;
+  assertEquals(update?.kind === 'update-flag-filters' && update.after['payloads'], {});
+  assertEquals(plan(testerOnly('peeks'), applied(existing, result.actions)).actions, []);
+});
+
+Deno.test('a tester_group never rewrites a flag a human changed from the internal default', () => {
+  for (
+    const groups of [
+      [{ properties: [internal], 'rollout_percentage': 50 }],
+      [{ properties: [internal, platform('ios')], 'rollout_percentage': 100 }],
+      [internalGroup, everyone],
+      [everyone],
+      [{ properties: [internal], 'rollout_percentage': 100, variant: 'b' }],
+    ]
+  ) {
+    assertEquals(
+      plan(testerOnly('peeks'), [flag('peeks', { groups })]).actions,
+      [],
+      String(groups),
+    );
+  }
+});
+
+Deno.test('without a tester_group a flag on the internal default stays internal', () => {
+  assertEquals(plan(desired('peeks'), [flag('peeks', { groups: [internalGroup] })]).actions, []);
+});

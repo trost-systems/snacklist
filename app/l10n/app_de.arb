@@ -1815,6 +1815,8 @@
   "@addMatchTickOff": {"description": "Job 324 (AM2, flag add-match-rows): the action a screen reader names on the add sheet's match row that ticks the open item off, before the item"},
   "addMatchReadded": "Wieder auf der Liste: {item}",
   "@addMatchReadded": {"description": "Job 324 (AM2): the add sheet's note after a ticked item was put back from its match row or with Enter; item is its Menge and name (10× Eier)", "placeholders": {"item": {"type": "String"}}},
+  "addMatchOnListHint": "{name} ist schon auf der Liste. Lange drücken zum Bearbeiten, tippen zum Abhaken.",
+  "@addMatchOnListHint": {"description": "Job 498 (flag add-ae2-list-peeks): the note at the top of the add sheet while what is typed is an item already open on the list; the list behind the sheet marks that item, where a hold edits it and a tap ticks it off. name is the item's name on the list", "placeholders": {"name": {"type": "String"}}},
   "placeNextTo": "Neben {name}",
   "@placeNextTo": {"description": "Job 352 (IO4, flag learned-order): the edit sheet's place chip and option label; name is the item the item stands after in its store's order", "placeholders": {"name": {"type": "String"}}},
   "placeFirst": "Ganz vorne",

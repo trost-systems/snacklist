@@ -89,7 +89,8 @@ class const ShoppingListView({
   /// Set instead of [behindSheet] while the add sheet is open with the flag
   /// `add-ae2-list-peeks` (job 490): the list stays as it is, its rows
   /// marked, its target row kept between the top bar and the sheet; a tap
-  /// on it closes the sheet, a drag scrolls it.
+  /// on it closes the sheet, a drag scrolls it. The match of what is typed
+  /// alone takes its own taps and holds (job 498).
   final SheetPeek? peek,
   super.key,
 }) extends StatefulWidget {
@@ -867,6 +868,19 @@ class _ShoppingListViewState()
             pricedOnly: pricedOnly,
           )
         : null;
+    final peek = widget.peek;
+    // AE2 (job 490): behind the open sheet the rows and the bar take no
+    // taps, nor their screen readers' actions; a tap closes the sheet, a
+    // drag still scrolls (the scrollable's own detector wins it). The match
+    // of what is typed takes its own (job 498).
+    Widget still(Widget sliver) =>
+        SliverIgnorePointer(ignoring: peek != null, sliver: sliver);
+    final match = peek?.marks.marks.entries
+        .where((e) => e.value == PeekMark.match)
+        .firstOrNull
+        ?.key;
+    bool stillRow(Widget entry) =>
+        peek != null && (match == null || entry.key != ValueKey(match));
     SliverList column(List<StoreSection> run) {
       final entries = behind != null
           ? _flatEntries(
@@ -892,11 +906,20 @@ class _ShoppingListViewState()
               storeApps: storeApps,
               tipUnder: tipUnder,
             );
-      final index = {for (final (i, e) in entries.indexed) e.key: i};
+      // Each entry in a wrapper, keyed by the entry's key under its own, so a
+      // finder by the entry's key still finds one widget.
+      final index = {
+        for (final (i, e) in entries.indexed) ValueKey<Key?>(e.key): i,
+      };
+      // Always there, so a row keeps its state when the sheet opens.
       return SliverList.builder(
         itemCount: entries.length,
         findChildIndexCallback: (key) => index[key],
-        itemBuilder: (context, i) => entries[i],
+        itemBuilder: (context, i) => IgnorePointer(
+          key: ValueKey<Key?>(entries[i].key),
+          ignoring: stillRow(entries[i]),
+          child: entries[i],
+        ),
       );
     }
 
@@ -995,12 +1018,6 @@ class _ShoppingListViewState()
             ],
           );
     _closeOrphanedPrice();
-    final peek = widget.peek;
-    // AE2 (job 490): behind the open sheet the rows and the bar take no
-    // taps, nor their screen readers' actions; a tap closes the sheet, a
-    // drag still scrolls (the scrollable's own detector wins it).
-    Widget still(Widget sliver) =>
-        SliverIgnorePointer(ignoring: peek != null, sliver: sliver);
     final scrollView = CustomScrollView(
       key: _viewport,
       controller: _scroll,
@@ -1021,12 +1038,12 @@ class _ShoppingListViewState()
               ),
             ),
           ),
-        still(
-          SliverPadding(
-            padding: EdgeInsets.symmetric(horizontal: side),
-            sliver: SliverMainAxisGroup(
-              slivers: [
-                if (!(behind?.lastTwo ?? false)) ...[
+        SliverPadding(
+          padding: EdgeInsets.symmetric(horizontal: side),
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              if (!(behind?.lastTwo ?? false))
+                for (final card in [
                   const SliverToBoxAdapter(child: OpenAppSlot()),
                   const SliverToBoxAdapter(child: StoreDoneCard()),
                   const SliverToBoxAdapter(child: ListHints()),
@@ -1034,11 +1051,15 @@ class _ShoppingListViewState()
                   SliverToBoxAdapter(child: listParts(context).tripEnded()),
                   SliverToBoxAdapter(child: listParts(context).detectedTrip()),
                   const SliverToBoxAdapter(child: SizedBox(height: 4)),
-                ],
-                body,
-                // Without the flag the screen shows the total in a bar at the
-                // bottom and each store's at its section's end.
-                if (behind == null && summary != null && summary.shown)
+                ])
+                  still(card),
+              // The rows say for themselves (column); an empty list's
+              // words and buttons are still.
+              if (shown.isEmpty) still(body) else body,
+              // Without the flag the screen shows the total in a bar at the
+              // bottom and each store's at its section's end.
+              if (behind == null && summary != null && summary.shown)
+                still(
                   SliverToBoxAdapter(
                     child: SummaryBlock(
                       summary: summary,
@@ -1046,7 +1067,9 @@ class _ShoppingListViewState()
                       onJump: _jump,
                     ),
                   ),
-                if (behind == null && used.isNotEmpty)
+                ),
+              if (behind == null && used.isNotEmpty)
+                still(
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.only(top: 20),
@@ -1080,8 +1103,8 @@ class _ShoppingListViewState()
                       ),
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
         // The add field floats over the list's bottom edge (job 135) and
@@ -1328,6 +1351,10 @@ class _ShoppingListViewState()
           );
         }
         for (final (j, item) in block.items.indexed) {
+          final mark = widget.peek?.marks.marks[item.id];
+          // Job 498: the match behind the open sheet ticks through it, so
+          // the typed text goes with the tick; a hold closes it to edit.
+          final matched = mark == PeekMark.match ? widget.peek : null;
           entries.add(
             glided(
               ValueKey(item.id),
@@ -1336,15 +1363,19 @@ class _ShoppingListViewState()
                 category: category,
                 leaving: _leaving,
                 fresh: fresh.contains(item.id),
-                mark: widget.peek?.marks.marks[item.id],
-                matchQuantity: widget.peek?.marks.matchQuantity,
+                mark: mark,
                 claims: claimsOf(item),
                 last: j == block.items.length - 1,
                 onVisible: (visible) =>
                     _freshVisible(item.id, visible: visible),
                 onTickStart: (item) => cubit.willTick(item.id),
-                onTick: (item) => _tick(cubit, item),
-                onEdit: (item) => unawaited(_edit(item)),
+                onTick: (item) => matched != null
+                    ? matched.onTickMatch(item)
+                    : _tick(cubit, item),
+                onEdit: (item) {
+                  matched?.onTap();
+                  unawaited(_edit(item));
+                },
                 onDelete: _delete,
                 priceChip: prices
                     ? PriceChip(

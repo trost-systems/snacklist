@@ -66,7 +66,8 @@
     },
     "add-ae2-list-peeks": {
       "rollout": "partial",
-      "note": "AE2, the list in view while adding, on top of add-sheet-compact and add-match-rows (no scrim and no swap for the last two adds: the real list stays above the add sheet, adds marked New in their place and scrolled into view, a tap on the list closes the sheet, two suggestion rows, an item already on the list is one row that merges on Enter or ticks it off with its own button) shows only while the PostHog flag add-ae2-list-peeks is on (job 490); internal installs only (Peter and the internal testers, via the flag sync's is_internal condition)"
+      "tester_group": "add-ae2-list-peeks",
+      "note": "AE2, the list in view while adding, on top of add-sheet-compact and add-match-rows (no scrim and no swap for the last two adds: the real list stays above the add sheet, adds marked New in their place and scrolled into view, a tap on the list closes the sheet, two suggestion rows); an item already on the list (job 498, Peter's simpler version of job 490's merge and tick row): the list scrolls to it and outlines it, the sheet says on top that it is already on the list (long-press to edit, tap to tick off), a tap on it ticks it off and a long-press edits it, the rows add as usual and the top one, Enter too, adds a second, separate item; nothing merges; shows only while the PostHog flag add-ae2-list-peeks is on (job 490); Peter-only since job 498: the flag targets the tester group add-ae2-list-peeks (person property tester_groups), no longer is_internal; the flag sync narrows the internal default it was created with to that group"
     },
     "display-name": {
       "rollout": "full",

@@ -1,12 +1,13 @@
 // Feature quick-add, sub-feature qa-ae2-peeks (flag add-ae2-list-peeks, job 490, AE2): the list
 // stays in view above the open add sheet. Proves, at 390x844: the rows and the top bar show above
 // the sheet with no scrim; adds are marked „Neu“ in their place until the sheet closes; a seeded
-// open item typed again is one row with the merge part and its own tick button, then the + row;
-// Enter raises its Menge (one active row in the database), the tick button ticks it off; a tap on
-// the list closes the sheet without ticking the row, a wheel scrolls the list with the sheet open;
-// an add sorted below the sheet is scrolled between the top bar and the sheet; at 200 % text both
-// actions of the split row stay on screen. Resets its items first and last, so it reruns on the
-// same seed.
+// open item typed again (job 498): the sheet says on top that it is on the list, offers no merge
+// or tick, the + row first; the list row sits between the bar and the sheet; Enter adds a second,
+// separate row (the first keeps its Menge); a tap on the outlined row ticks it off with the sheet
+// open, a hold closes the sheet and opens its edit sheet; a tap on any other row closes the sheet
+// without ticking it, a wheel scrolls the list with the sheet open; an add sorted below the sheet
+// is scrolled between the top bar and the sheet; at 200 % text the note and the outlined row both
+// show. Resets its items first and last, so it reruns on the same seed.
 //
 //   node journeys/add-ae2.mjs <evidence dir> [--lang de|en] [--dark]
 // on demo-familie (de) or demo-family-en (en), launched with VH_DEFINES="FLAGS_ON=add-ae2-list-peeks".
@@ -96,8 +97,19 @@ const closeSheet = async () => {
   await page.waitForTimeout(400);
 };
 const sheetButtons = async () => (await addSheet(page, L).getByRole('button').all());
-const mergeButton = () => addSheet(page, L).getByRole('button', { name: new RegExp(`^${L('dedupeMerge')}, `) });
-const tickButton = (name) => addSheet(page, L).getByRole('button', { name: `${L('addMatchTickOff')}, ${name}`, exact: true });
+// A live region's text is also in the engine's announcement node: the sheet's copy only.
+const onListNote = (name) => addSheet(page, L).getByText(L('addMatchOnListHint', { name }), { exact: true });
+const matchButtons = async () =>
+  (await Promise.all((await sheetButtons()).map(nameOf)))
+    .filter((n) => n.startsWith(`${L('dedupeMerge')}, `) || n.startsWith(`${L('addMatchTickOff')}, `));
+const activeDups = async () => ((await rows(words.dup)).data ?? []).filter((r) => r.status === 'active');
+const hold = async (locator) => {
+  const b = await settle(locator);
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(900);
+  await page.mouse.up();
+};
 
 let failed = null;
 const results = [];
@@ -158,52 +170,69 @@ try {
   if (stillMarked.length) throw new Error(`rows still marked after close: ${stillMarked.join(', ')}`);
   pass(2, `"${first}" placed at ${at + 1}/${order1.length} and marked, both marked after "${second}", none after close`);
 
-  // 3. A seeded open item typed again: the split row, then the + row; Enter merges.
+  // 3. A seeded open item typed again: the note on top, no merge or tick row, the + row first; Enter adds.
   await openSheet();
   await typeInto(addField(page, L), words.dup);
-  await mergeButton().first().waitFor({ timeout: 10_000 });
+  await onListNote(words.dup).waitFor({ timeout: 10_000 });
   await page.waitForTimeout(300);
-  const names = [];
-  for (const b of await sheetButtons()) names.push(await nameOf(b));
-  const offered = names.filter((n) => n !== L('close'));
-  const mergeBox = await box(mergeButton().first());
-  const tickBox = await box(tickButton(words.dup));
-  log(`typed "${words.dup}": sheet buttons ${JSON.stringify(offered)}; merge ${fmt(mergeBox)} x ${mergeBox.x}..${mergeBox.x + mergeBox.width}, tick ${fmt(tickBox)} x ${tickBox.x}..${tickBox.x + tickBox.width}`);
+  const offered = (await Promise.all((await sheetButtons()).map(nameOf))).filter((n) => n !== L('close'));
+  const noteBox = await box(onListNote(words.dup));
   const dupRow = itemRow(page, words.dup).first();
   const dupBox = await settle(dupRow);
-  log(`list row "${await nameOf(dupRow)}" ${fmt(dupBox)} (sheet top ${(await sheetTop()).toFixed(1)}, bar ${(await barBottom()).toFixed(1)})`);
-  await capture(page, dir, '06-duplicate-split-row');
-  if (!offered[0]?.startsWith(`${L('dedupeMerge')}, `)) throw new Error(`first sheet button is "${offered[0]}", not the merge`);
-  if (offered[1] !== `${L('addMatchTickOff')}, ${words.dup}`) throw new Error(`second sheet button is "${offered[1]}", not the tick`);
-  if (!offered[2]?.includes(words.dup)) throw new Error(`third sheet button is "${offered[2]}", not the + row`);
-  if (Math.abs(mergeBox.y - tickBox.y) > 1 || tickBox.x < mergeBox.x + mergeBox.width - 1) throw new Error('merge and tick are not one row');
-  if (tickBox.width < 48 || tickBox.height < 48) throw new Error(`tick button is ${tickBox.width}x${tickBox.height}`);
+  const top3 = await sheetTop();
+  const bar3 = await barBottom();
+  log(`typed "${words.dup}": note ${fmt(noteBox)} "${L('addMatchOnListHint', { name: words.dup })}"; sheet buttons ${JSON.stringify(offered)}`);
+  log(`list row "${await nameOf(dupRow)}" ${fmt(dupBox)} (bar ${bar3.toFixed(1)}, sheet top ${top3.toFixed(1)})`);
+  await capture(page, dir, '06-duplicate-note');
+  if ((await matchButtons()).length) throw new Error(`merge or tick rows offered: ${JSON.stringify(await matchButtons())}`);
+  if (!offered[0]?.includes(words.dup)) throw new Error(`first sheet button is "${offered[0]}", not the + row`);
+  if (!(noteBox.y >= top3 - 0.5 && noteBox.y < top3 + 40)) throw new Error(`the note is not on top of the sheet: ${fmt(noteBox)}, sheet ${top3}`);
+  if (!(dupBox.y >= bar3 - 0.5 && dupBox.y + dupBox.height <= top3 + 0.5)) throw new Error(`${words.dup} is not between the bar and the sheet`);
   await addField(page, L).press('Enter');
-  const merged = await until('one active row with a raised Menge', async () => {
-    const { data } = await rows(words.dup);
-    const active = (data ?? []).filter((r) => r.status === 'active');
-    return active.length === 1 && active[0].quantity !== words.dupQty ? data : null;
+  const two = await until('a second active row', async () => {
+    const active = await activeDups();
+    return active.length === 2 ? active : null;
   });
   await page.waitForTimeout(500);
-  log(`database after Enter: ${JSON.stringify(merged)}; list rows named ${words.dup}: ${await itemRow(page, words.dup).count()}`);
-  await capture(page, dir, '07-merged');
-  if (merged.length !== 1) throw new Error(`expected one ${words.dup} row, found ${merged.length}`);
-  pass(3, `buttons ${JSON.stringify(offered.slice(0, 3))}; Enter: ${JSON.stringify(merged)}`);
+  log(`database after Enter: ${JSON.stringify(two)}; list rows named ${words.dup}: ${await itemRow(page, words.dup).count()}`);
+  await capture(page, dir, '07-enter-added-second');
+  if (!two.some((r) => r.quantity === words.dupQty)) throw new Error(`the open ${words.dup} lost its Menge: ${JSON.stringify(two)}`);
+  pass(3, `note shown, buttons ${JSON.stringify(offered.slice(0, 2))}, no merge or tick; Enter: ${JSON.stringify(two)}`);
 
-  // 4. The tick button ticks it off.
+  // 4. A tap on the outlined row ticks it off; a hold on the next one closes the sheet and edits it.
   await typeInto(addField(page, L), words.dup);
-  await tickButton(words.dup).waitFor({ timeout: 10_000 });
-  await tickButton(words.dup).click();
-  const ticked = await until('status bought', async () => {
+  await onListNote(words.dup).waitFor({ timeout: 10_000 });
+  const seeded = two.find((r) => r.quantity === words.dupQty);
+  const outlined = page.getByRole('checkbox', { name: new RegExp(`^${words.dup}\\s+${words.dupQty}(\\s|$)`) }).first();
+  await settle(outlined);
+  await outlined.click();
+  const ticked = await until('the seeded row bought', async () => {
     const { data } = await rows(words.dup);
-    return data?.length === 1 && data[0].status === 'bought' ? data : null;
+    return data?.find((r) => r.id === seeded.id)?.status === 'bought' ? data : null;
   });
-  log(`database after the tick button: ${JSON.stringify(ticked)}`);
-  await capture(page, dir, '08-ticked');
-  pass(4, `tick button: ${JSON.stringify(ticked)}`);
+  await page.waitForTimeout(600);
+  const open4 = await addSheet(page, L).count();
+  const text4 = await addField(page, L).inputValue();
+  log(`database after the tap: ${JSON.stringify(ticked)}; sheet open: ${open4 > 0}; field "${text4}"`);
+  await capture(page, dir, '08-tapped-ticked');
+  if (!open4) throw new Error('the tap on the outlined row closed the sheet');
+  if (text4) throw new Error(`the field kept "${text4}" after the tick`);
+  await typeInto(addField(page, L), words.dup);
+  await onListNote(words.dup).waitFor({ timeout: 10_000 });
+  const other = itemRow(page, words.dup).first();
+  const held = await nameOf(other);
+  await hold(other);
+  const edit = page.getByRole('group', { name: L('editSheet'), exact: true });
+  await edit.waitFor({ timeout: 10_000 });
+  await addSheet(page, L).waitFor({ state: 'detached', timeout: 10_000 });
+  log(`hold on "${held}": add sheet closed, edit sheet open (its name field shows in 09-hold-edit.png)`);
+  await capture(page, dir, '09-hold-edit');
+  await page.keyboard.press('Escape');
+  await edit.waitFor({ state: 'detached', timeout: 10_000 });
+  pass(4, `tap ticked the seeded row (${JSON.stringify(ticked)}), sheet stayed, field cleared; hold opened the edit sheet`);
 
   // 5. A tap on the list closes the sheet and ticks nothing; a wheel scrolls it, the sheet stays.
-  if (await addField(page, L).inputValue()) await addField(page, L).fill('');
+  await openSheet();
   const tapRow = itemRow(page, words.tap).first();
   const tapAt = await settle(tapRow);
   const top5 = await sheetTop();
@@ -214,7 +243,7 @@ try {
   const { data: tapData } = await rows(words.tap);
   const checked = await tapRow.getAttribute('aria-checked');
   log(`tapped "${words.tap}" at ${fmt(tapAt)}: sheet closed; row aria-checked=${checked}; database ${JSON.stringify(tapData)}`);
-  await capture(page, dir, '09-tap-closed');
+  await capture(page, dir, '10-tap-closed');
   if (tapData?.[0]?.status !== 'active' || checked === 'true') throw new Error(`the tap ticked ${words.tap}`);
   await openSheet();
   const probe = itemRow(page, words.tap).first();
@@ -226,7 +255,7 @@ try {
   const yAfter = (await settle(probe)).y;
   const sheetAfter = await box(addSheet(page, L));
   log(`wheel 200 over the list: "${words.tap}" y ${yBefore.toFixed(1)} -> ${yAfter.toFixed(1)}; sheet ${fmt(sheetBefore)} -> ${fmt(sheetAfter)}`);
-  await capture(page, dir, '10-wheel-scrolled');
+  await capture(page, dir, '11-wheel-scrolled');
   if (!(yAfter < yBefore - 20)) throw new Error('the wheel did not scroll the list');
   if (Math.abs(sheetAfter.y - sheetBefore.y) > 1) throw new Error('the sheet moved or closed on the wheel');
   pass(5, `tap closed the sheet, ${words.tap} still active; wheel moved the list ${(yBefore - yAfter).toFixed(1)} px, sheet stayed`);
@@ -250,28 +279,28 @@ try {
   const order6 = await listNames();
   const anchorAfter = (await anchor.count()) ? (await box(anchor))?.y : null;
   log(`added ${words.low}: row ${fmt(lowBox)} at ${order6.findIndex((n) => n.startsWith(`${words.low} `)) + 1} of ${order6.length}; top bar bottom ${bar6.toFixed(1)}, sheet top ${top6.toFixed(1)}; first row y ${anchorBefore.toFixed(1)} -> ${anchorAfter?.toFixed(1) ?? 'off screen'}`);
-  await capture(page, dir, '11-low-add-in-view');
+  await capture(page, dir, '12-low-add-in-view');
   if (!(lowBox.y >= bar6 - 0.5 && lowBox.y + lowBox.height <= top6 + 0.5)) throw new Error(`${words.low} at ${fmt(lowBox)} is not between ${bar6} and ${top6}`);
   if (anchorAfter !== null && anchorAfter !== undefined && Math.abs(anchorAfter - anchorBefore) < 1) log('note: the list did not scroll for this add');
   pass(6, `${words.low} ${fmt(lowBox)} between bar ${bar6.toFixed(1)} and sheet ${top6.toFixed(1)}`);
 
-  // 7. 200 % text with a duplicate typed.
+  // 7. 200 % text with a duplicate typed: the note whole on screen, the outlined row above the sheet.
   await closeSheet();
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
   await page.waitForTimeout(1000);
   await openSheet();
   await typeInto(addField(page, L), words.big);
-  await mergeButton().first().waitFor({ timeout: 10_000 });
+  await onListNote(words.big).waitFor({ timeout: 10_000 });
   await page.waitForTimeout(800);
-  const m7 = await box(mergeButton().first());
-  const t7 = await box(tickButton(words.big));
+  const n7 = await box(onListNote(words.big));
+  const r7 = await settle(itemRow(page, words.big).first());
+  const top7 = await sheetTop();
   const vp = page.viewportSize();
-  log(`200 %: merge "${await nameOf(mergeButton().first())}" ${fmt(m7)} x ${m7.x}..${m7.x + m7.width}; tick ${fmt(t7)} x ${t7.x}..${t7.x + t7.width} (${t7.width}x${t7.height})`);
-  await capture(page, dir, '12-large-text-duplicate');
-  for (const [what, b] of [['merge', m7], ['tick', t7]]) {
-    if (b.x < 0 || b.y < 0 || b.x + b.width > vp.width + 0.5 || b.y + b.height > vp.height) throw new Error(`${what} is off screen at 200 %`);
-  }
-  pass(7, `merge ${fmt(m7)} and tick ${fmt(t7)} (${t7.width.toFixed(0)}x${t7.height.toFixed(0)}) on screen at 200 %`);
+  log(`200 %: note ${fmt(n7)} x ${n7.x}..${n7.x + n7.width}; row "${words.big}" ${fmt(r7)}; sheet top ${top7.toFixed(1)}`);
+  await capture(page, dir, '13-large-text-duplicate');
+  if (n7.x < 0 || n7.y < 0 || n7.x + n7.width > vp.width + 0.5 || n7.y + n7.height > vp.height) throw new Error('the note is off screen at 200 %');
+  if (!(r7.y + r7.height <= top7 + 0.5)) throw new Error(`${words.big} is under the sheet at 200 %`);
+  pass(7, `note ${fmt(n7)} on screen, ${words.big} ${fmt(r7)} above the sheet at 200 %`);
   if (errors.length) throw new Error(`page errors: ${errors.join('; ')}`);
 } catch (error) {
   failed = error;

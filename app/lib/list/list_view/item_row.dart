@@ -59,11 +59,9 @@ class const ItemRow({
   /// The open price editor under the row, outside its tap and semantics.
   final Widget? pricePanel,
 
-  /// Its mark behind the open AE2 sheet (job 490): added and raised rows
-  /// take the fresh tint and a tag („Neu“, a merge icon), the match an
-  /// outline and its Menge after a merge ([matchQuantity], „→ 7×“).
+  /// Its mark behind the open AE2 sheet (job 490): an added row takes the
+  /// fresh tint and the tag „Neu“, the match an outline (job 498).
   final PeekMark? mark,
-  final String? matchQuantity,
   super.key,
 }) extends StatefulWidget {
   @override
@@ -281,8 +279,7 @@ class const _Tile({
     final hl = SnacklistColors.of(theme.brightness);
     final drawn = _draw.transform(t);
     // Yellow means new, mint means done, like the homepage hero (Peter).
-    final base =
-        row.fresh || row.mark == PeekMark.added || row.mark == PeekMark.raised
+    final base = row.fresh || row.mark == PeekMark.added
         ? hl.honeySoft
         : scheme.surface;
     // A ticked name turns muted as its line draws, like the site's done row.
@@ -404,15 +401,8 @@ class const _Tile({
                         ),
                       ),
                     ),
-                    // A match without a merge has only its outline.
-                    if (row.mark case final mark?
-                        when mark != PeekMark.match ||
-                            row.matchQuantity != null)
-                      _PeekTag(
-                        key: ValueKey('peek-tag-${item.id}'),
-                        mark: mark,
-                        matchQuantity: row.matchQuantity,
-                      ),
+                    if (row.mark == PeekMark.added)
+                      _NewTag(key: ValueKey('peek-tag-${item.id}')),
                     // Holds the chip's width, not its height; the chip
                     // itself sits over the row's full height below, a
                     // bigger target.
@@ -470,48 +460,31 @@ class const _Tile({
   }
 }
 
-/// The tag at the end of a row marked behind the AE2 sheet: „Neu“ on honey
-/// for an add, a merge icon for a merge, „→ 7×“ for the match; its words
-/// are in the row's label already, or are none.
-class const _PeekTag({
-  required final PeekMark mark,
-  required final String? matchQuantity,
-  super.key,
-}) extends StatelessWidget {
+/// „Neu“ on honey at the end of a row added behind the AE2 sheet; the word
+/// is in the row's label already.
+class const _NewTag({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hl = SnacklistColors.of(Theme.of(context).brightness);
-    final (face, ink) = mark == PeekMark.added
-        ? (hl.honey, hl.onHoney)
-        : (hl.accentSoft, hl.onAccentSoft);
-    final style = TextStyle(
-      fontSize: 12,
-      height: 1.3,
-      fontWeight: FontWeight.w700,
-      color: ink,
-    );
     return Padding(
       padding: const EdgeInsets.only(top: 2),
       child: ExcludeSemantics(
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: face,
+            color: hl.honey,
             borderRadius: BorderRadius.circular(HlSoft.sm),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            child: switch (mark) {
-              PeekMark.added => Text(
-                AppLocalizations.of(context).newItem,
-                style: style,
+            child: Text(
+              AppLocalizations.of(context).newItem,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.3,
+                fontWeight: FontWeight.w700,
+                color: hl.onHoney,
               ),
-              PeekMark.raised => Icon(
-                Icons.call_merge,
-                size: MediaQuery.textScalerOf(context).scale(14),
-                color: ink,
-              ),
-              PeekMark.match => Text('→ ${matchQuantity ?? ''}', style: style),
-            },
+            ),
           ),
         ),
       ),

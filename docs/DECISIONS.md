@@ -19133,3 +19133,47 @@ CP4, ML1, Addendum 2 (26 Nov 2026); details in `docs/done/470-english-catalog.md
 - **Scrolled rows stay square.** When the sheet's two or three visible rows are scrolled, a later row
   passes under the rounded top and is clipped like any scrolled content. The fix is for the row that rests
   there; rounding whichever row is scrolled to the top would make a row change shape while it moves.
+
+## Job 498: AE2's duplicate match without merge or tick row (2026-11-28)
+
+Peter (28 Nov 2026, 20:15): a simpler version of job 490's AE-Q2. Under the same flag
+`add-ae2-list-peeks`, no new flag.
+
+- **The sheet offers no merge and no tick.** With an open item matching what is typed, the sheet shows
+  a note on top („Bananen ist schon auf der Liste. Lange drücken zum Bearbeiten, tippen zum Abhaken.“)
+  and then its rows as usual: the + row first („Bananen, Wie getippt“), which adds a second, separate
+  item. Job 490's split row (`_SplitMatchTile`), its merge mark on the list („→ 7×“, the merge icon,
+  `PeekMark.raised`, `AddSheetState.raised`) are gone, since no one could reach them any more.
+- **Enter adds a second item.** `AddSheetCubit.enterMatch` is a ticked match only, as before job 490.
+  Peter's words name the top row's tap; the brief asked to pick a default for Enter, and Enter has always
+  taken the first row. Merging on Enter would be the one merge path left. Pinned for „Bananen“ and
+  „5 Bananen“ in `add_ae2_list_peeks_test.dart`.
+- **The list row takes its own gestures.** Behind the AE2 sheet every row and card stays still
+  (`IgnorePointer` per list entry, `SliverIgnorePointer` for the bar, cards and the empty list), except
+  the outlined match. Its tap ticks it through the sheet (`TickRow`, as the old tick key did): the field
+  clears, the note says „Bananen abgehakt“, the sheet stays open. Ticked through the list's own path
+  instead, „Bananen“ would stay typed and Enter would put it right back. A hold closes the sheet, then
+  opens the edit sheet, so two sheets never fight over the keyboard. A screen reader gets the match row's
+  tap; the other rows stay blocked. The list stays out of the Tab order while the sheet is open (job
+  490): a keyboard user closes the sheet with Escape to reach the row.
+- **The note sits in the rows' room.** Above the rows, at 200 % text with the keyboard up it pushed the
+  sheet so high that the outlined row had no room above it. Inside the capped rows list, which grows by
+  half a row while the note shows (`_onListRoom`), the sheet keeps its height and the row stays between
+  the bar and the sheet; at 200 % the + row scrolls under the note. The note is a live region with the
+  same words as its screen-reader label; its arrow is decoration.
+- **Job 32b's dedupe note stays.** Its „Zusammenführen“ comes only after an add that was not separate,
+  and an add next to an open match is always separate (`take`), so it never shows in this case.
+- **Flag off is production.** The brief's "flag off keeps the split row and Enter merges" can't hold
+  with one flag and no new one: the split row only ever existed with the flag on. Flag off stays the
+  sheet every user has (scrim, last two adds, separate merge and tick rows, Enter adds a second row),
+  pinned by the test "flag off, as before".
+- **Peter only, through the existing tester groups.** The flag now targets the tester group
+  `add-ae2-list-peeks` (`releases/flags.json` `tester_group`), like `learned-order` and `redesign-rd1`.
+  The flag sync only created flags, so it would never have changed this existing one. It now also
+  narrows a flag that gets a `tester_group` while still on the internal default it was created with (one
+  `is_internal = true` condition at 100 %, no variant) to that group; any other conditions are a
+  human's and stay (`plan_test.ts`). No identifier in the repo: the lead adds Peter to the group with the
+  SQL in docs/ANALYTICS.md before the merge (NEEDS_LEAD). Rollout stays `partial`.
+- **Changelog.** Job 490's held item described merging with Enter; `releases/changelog/rewords.json`
+  rewords it (still held by its flag). This PR's own section is `none`, since a second held item would
+  describe the same feature twice once it goes public.
