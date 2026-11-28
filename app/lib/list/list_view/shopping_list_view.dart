@@ -227,6 +227,16 @@ class _ShoppingListViewState()
     if (peek != null && peek.marks.target != peekBefore?.marks.target) {
       _keepInView();
     }
+    // Job 501: said once as a match appears, not again with each letter
+    // that keeps it; its row says it for as long.
+    final match = peek?.marks.match;
+    if (match != null && match != peekBefore?.marks.match) {
+      if (_cubit.state.items[match] case final item?) {
+        ScreenReader.of(context).announce(
+          AppLocalizations.of(context).addMatchOnListReaderHint(item.name),
+        );
+      }
+    }
     if ((before == null) != (behind == null)) {
       _glides.snapshot();
       if (MediaQuery.disableAnimationsOf(context)) {
@@ -310,11 +320,16 @@ class _ShoppingListViewState()
       };
       final bandBottom =
           viewport.size.height - _sheetRoom(peek.sheetExtent.value);
-      final by = top < bandTop
+      final match = id == peek.marks.match;
+      final by = bottom - top > bandBottom - bandTop
+          // A row taller than the room keeps its top in view; the match
+          // its bottom, the hint under its name, which names it too (job
+          // 501).
+          ? (match ? bottom - bandBottom : top - bandTop)
+          : top < bandTop
           ? top - bandTop
           : bottom > bandBottom
-          // A row taller than the room keeps its top in view.
-          ? math.min(bottom - bandBottom, top - bandTop)
+          ? bottom - bandBottom
           : 0.0;
       final position = _scroll.position;
       final to = (position.pixels + by).clamp(
@@ -875,10 +890,7 @@ class _ShoppingListViewState()
     // of what is typed takes its own (job 498).
     Widget still(Widget sliver) =>
         SliverIgnorePointer(ignoring: peek != null, sliver: sliver);
-    final match = peek?.marks.marks.entries
-        .where((e) => e.value == PeekMark.match)
-        .firstOrNull
-        ?.key;
+    final match = peek?.marks.match;
     bool stillRow(Widget entry) =>
         peek != null && (match == null || entry.key != ValueKey(match));
     SliverList column(List<StoreSection> run) {

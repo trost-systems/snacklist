@@ -1,13 +1,15 @@
 // Feature quick-add, sub-feature qa-ae2-peeks (flag add-ae2-list-peeks, job 490, AE2): the list
 // stays in view above the open add sheet. Proves, at 390x844: the rows and the top bar show above
 // the sheet with no scrim; adds are marked „Neu“ in their place until the sheet closes; a seeded
-// open item typed again (job 498): the sheet says on top that it is on the list, offers no merge
-// or tick, the + row first; the list row sits between the bar and the sheet; Enter adds a second,
+// open item typed again (job 498): the outlined list row says that it is on the list (job 501),
+// the sheet does not; the sheet offers no merge or tick, the + row first, right under its top; the
+// list row with its hint sits between the bar and the sheet; Enter adds a second,
 // separate row (the first keeps its Menge); a tap on the outlined row ticks it off with the sheet
 // open, a hold closes the sheet and opens its edit sheet; a tap on any other row closes the sheet
 // without ticking it, a wheel scrolls the list with the sheet open; an add sorted below the sheet
-// is scrolled between the top bar and the sheet; at 200 % text the note and the outlined row both
-// show. Resets its items first and last, so it reruns on the same seed.
+// is scrolled between the top bar and the sheet; at 200 % text, at 390x844 and at 375x667, the
+// outlined row with its hint is above the sheet and the + row whole in it; at 375x667 a long name's
+// row ends above the sheet. Resets its items first and last, so it reruns on the same seed.
 //
 //   node journeys/add-ae2.mjs <evidence dir> [--lang de|en] [--dark]
 // on demo-familie (de) or demo-family-en (en), launched with VH_DEFINES="FLAGS_ON=add-ae2-list-peeks".
@@ -23,8 +25,8 @@ for (const flag of ['add-ae2-list-peeks', 'add-match-rows', 'add-sheet-compact']
   if (!flagOn(flag)) throw new Error(`the build has ${flag} off: launch with VH_DEFINES="FLAGS_ON=add-ae2-list-peeks" and export it here too`);
 }
 const words = lang === 'de'
-  ? { household: 'Familie Brandt', added: ['Kefir', 'Ingwer'], low: 'Shampoo', dup: 'Bananen', dupQty: '6', big: 'Vollmilch', tap: 'Butter' }
-  : { household: 'Brandt family', added: ['Kefir', 'Ginger'], low: 'Shampoo', dup: 'Bananas', dupQty: '6', big: 'Milk', tap: 'Butter' };
+  ? { household: 'Familie Brandt', added: ['Kefir', 'Ingwer'], low: 'Shampoo', dup: 'Bananen', dupQty: '6', big: 'Vollmilch', tap: 'Butter', long: 'Griechischer Joghurt' }
+  : { household: 'Brandt family', added: ['Kefir', 'Ginger'], low: 'Shampoo', dup: 'Bananas', dupQty: '6', big: 'Milk', tap: 'Butter', long: 'Greek full-fat yoghurt' };
 
 const log = logger(dir);
 const inst = instance();
@@ -32,7 +34,7 @@ const user = member(inst);
 const api = await apiAs(inst, user);
 const rows = (name) => api.from('items').select('id, name, quantity, status').eq('household_id', user.householdId).eq('name', name);
 async function reset() {
-  const ours = [...words.added, words.low];
+  const ours = [...words.added, words.low, words.long];
   const { error: del } = await api.from('items').delete().eq('household_id', user.householdId).in('name', ours);
   if (del) throw del;
   const { data: dups } = await rows(words.dup);
@@ -97,8 +99,15 @@ const closeSheet = async () => {
   await page.waitForTimeout(400);
 };
 const sheetButtons = async () => (await addSheet(page, L).getByRole('button').all());
-// A live region's text is also in the engine's announcement node: the sheet's copy only.
-const onListNote = (name) => addSheet(page, L).getByText(L('addMatchOnListHint', { name }), { exact: true });
+// The sheet's first row button, after its close handle.
+const firstSheetRow = async () => {
+  for (const b of await sheetButtons()) if ((await nameOf(b)) !== L('close')) return b;
+  throw new Error('no row in the sheet');
+};
+// Job 501: the outlined row's name ends with the screen readers' hint, not the touch one; no hint
+// on the sheet.
+const hintedRow = (name) => page.getByRole('checkbox', { name: L('addMatchOnListReaderHint', { name }) });
+const sheetHint = (name) => addSheet(page, L).getByText(L('addMatchOnListHint', { name }));
 const matchButtons = async () =>
   (await Promise.all((await sheetButtons()).map(nameOf)))
     .filter((n) => n.startsWith(`${L('dedupeMerge')}, `) || n.startsWith(`${L('addMatchTickOff')}, `));
@@ -170,24 +179,26 @@ try {
   if (stillMarked.length) throw new Error(`rows still marked after close: ${stillMarked.join(', ')}`);
   pass(2, `"${first}" placed at ${at + 1}/${order1.length} and marked, both marked after "${second}", none after close`);
 
-  // 3. A seeded open item typed again: the note on top, no merge or tick row, the + row first; Enter adds.
+  // 3. A seeded open item typed again: the hint on its row, not on the sheet, no merge or tick row,
+  // the + row first under the sheet's top; Enter adds.
   await openSheet();
   await typeInto(addField(page, L), words.dup);
-  await onListNote(words.dup).waitFor({ timeout: 10_000 });
+  await hintedRow(words.dup).waitFor({ timeout: 10_000 });
   await page.waitForTimeout(300);
   const offered = (await Promise.all((await sheetButtons()).map(nameOf))).filter((n) => n !== L('close'));
-  const noteBox = await box(onListNote(words.dup));
-  const dupRow = itemRow(page, words.dup).first();
+  const dupRow = hintedRow(words.dup);
   const dupBox = await settle(dupRow);
   const top3 = await sheetTop();
   const bar3 = await barBottom();
-  log(`typed "${words.dup}": note ${fmt(noteBox)} "${L('addMatchOnListHint', { name: words.dup })}"; sheet buttons ${JSON.stringify(offered)}`);
+  const plus3 = await box(await firstSheetRow());
+  log(`typed "${words.dup}": sheet buttons ${JSON.stringify(offered)}, first ${fmt(plus3)}; hint on the sheet: ${await sheetHint(words.dup).count()}`);
   log(`list row "${await nameOf(dupRow)}" ${fmt(dupBox)} (bar ${bar3.toFixed(1)}, sheet top ${top3.toFixed(1)})`);
-  await capture(page, dir, '06-duplicate-note');
+  await capture(page, dir, '06-duplicate-hint-on-row');
+  if (await sheetHint(words.dup).count()) throw new Error('the hint is on the sheet');
   if ((await matchButtons()).length) throw new Error(`merge or tick rows offered: ${JSON.stringify(await matchButtons())}`);
   if (!offered[0]?.includes(words.dup)) throw new Error(`first sheet button is "${offered[0]}", not the + row`);
-  if (!(noteBox.y >= top3 - 0.5 && noteBox.y < top3 + 40)) throw new Error(`the note is not on top of the sheet: ${fmt(noteBox)}, sheet ${top3}`);
-  if (!(dupBox.y >= bar3 - 0.5 && dupBox.y + dupBox.height <= top3 + 0.5)) throw new Error(`${words.dup} is not between the bar and the sheet`);
+  if (!(plus3.y >= top3 - 0.5 && plus3.y < top3 + 24)) throw new Error(`the + row is not right under the sheet's top: ${fmt(plus3)}, sheet ${top3}`);
+  if (!(dupBox.y >= bar3 - 0.5 && dupBox.y + dupBox.height <= top3 + 0.5)) throw new Error(`${words.dup} with its hint is not between the bar and the sheet`);
   await addField(page, L).press('Enter');
   const two = await until('a second active row', async () => {
     const active = await activeDups();
@@ -197,11 +208,11 @@ try {
   log(`database after Enter: ${JSON.stringify(two)}; list rows named ${words.dup}: ${await itemRow(page, words.dup).count()}`);
   await capture(page, dir, '07-enter-added-second');
   if (!two.some((r) => r.quantity === words.dupQty)) throw new Error(`the open ${words.dup} lost its Menge: ${JSON.stringify(two)}`);
-  pass(3, `note shown, buttons ${JSON.stringify(offered.slice(0, 2))}, no merge or tick; Enter: ${JSON.stringify(two)}`);
+  pass(3, `hint on the row, buttons ${JSON.stringify(offered.slice(0, 2))}, no merge or tick; Enter: ${JSON.stringify(two)}`);
 
   // 4. A tap on the outlined row ticks it off; a hold on the next one closes the sheet and edits it.
   await typeInto(addField(page, L), words.dup);
-  await onListNote(words.dup).waitFor({ timeout: 10_000 });
+  await hintedRow(words.dup).waitFor({ timeout: 10_000 });
   const seeded = two.find((r) => r.quantity === words.dupQty);
   const outlined = page.getByRole('checkbox', { name: new RegExp(`^${words.dup}\\s+${words.dupQty}(\\s|$)`) }).first();
   await settle(outlined);
@@ -218,7 +229,7 @@ try {
   if (!open4) throw new Error('the tap on the outlined row closed the sheet');
   if (text4) throw new Error(`the field kept "${text4}" after the tick`);
   await typeInto(addField(page, L), words.dup);
-  await onListNote(words.dup).waitFor({ timeout: 10_000 });
+  await hintedRow(words.dup).waitFor({ timeout: 10_000 });
   const other = itemRow(page, words.dup).first();
   const held = await nameOf(other);
   await hold(other);
@@ -284,23 +295,54 @@ try {
   if (anchorAfter !== null && anchorAfter !== undefined && Math.abs(anchorAfter - anchorBefore) < 1) log('note: the list did not scroll for this add');
   pass(6, `${words.low} ${fmt(lowBox)} between bar ${bar6.toFixed(1)} and sheet ${top6.toFixed(1)}`);
 
-  // 7. 200 % text with a duplicate typed: the note whole on screen, the outlined row above the sheet.
+  // 7. 200 % text with a duplicate typed, on this phone and on a 375x667 one: the outlined row with
+  // its hint above the sheet, the + row whole in the sheet.
   await closeSheet();
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
   await page.waitForTimeout(1000);
+  for (const [label, size] of [['', null], ['-se', { width: 375, height: 667 }]]) {
+    if (size) {
+      await closeSheet();
+      await page.setViewportSize(size);
+      await page.waitForTimeout(1000);
+    }
+    await openSheet();
+    await typeInto(addField(page, L), words.big);
+    await hintedRow(words.big).waitFor({ timeout: 10_000 });
+    await page.waitForTimeout(800);
+    const r7 = await settle(hintedRow(words.big));
+    const top7 = await sheetTop();
+    const bar7 = await barBottom();
+    const plus7 = await box(await firstSheetRow());
+    const vp = page.viewportSize();
+    log(`200 %${label} ${vp.width}x${vp.height}: row "${words.big}" ${fmt(r7)} (bar ${bar7.toFixed(1)}, sheet top ${top7.toFixed(1)}); + row ${fmt(plus7)}; hint on the sheet: ${await sheetHint(words.big).count()}`);
+    await capture(page, dir, `13-large-text-duplicate${label}`);
+    if (await sheetHint(words.big).count()) throw new Error('the hint is on the sheet at 200 %');
+    if (!(r7.y >= bar7 - 0.5 && r7.y + r7.height <= top7 + 0.5)) throw new Error(`${words.big} with its hint is not between the bar and the sheet at 200 %${label}`);
+    if (!(plus7.y >= top7 - 0.5 && plus7.y + plus7.height <= vp.height + 0.5)) throw new Error(`the + row is not whole in the sheet at 200 %${label}`);
+    pass(7, `${vp.width}x${vp.height}: ${words.big} ${fmt(r7)} with its hint above the sheet, + row ${fmt(plus7)}`);
+  }
+  // 8. Still 375x667 at 200 %: a long name wraps, so the outlined row is taller than the room; its
+  // bottom, the hint, stays above the sheet (job 501).
+  await closeSheet();
   await openSheet();
-  await typeInto(addField(page, L), words.big);
-  await onListNote(words.big).waitFor({ timeout: 10_000 });
+  await typeInto(addField(page, L), words.long);
+  await addField(page, L).press('Enter');
+  await until(`${words.long} added`, async () => ((await rows(words.long)).data ?? []).length === 1);
+  await closeSheet();
+  await openSheet();
+  await typeInto(addField(page, L), words.long);
+  await hintedRow(words.long).waitFor({ timeout: 10_000 });
   await page.waitForTimeout(800);
-  const n7 = await box(onListNote(words.big));
-  const r7 = await settle(itemRow(page, words.big).first());
-  const top7 = await sheetTop();
-  const vp = page.viewportSize();
-  log(`200 %: note ${fmt(n7)} x ${n7.x}..${n7.x + n7.width}; row "${words.big}" ${fmt(r7)}; sheet top ${top7.toFixed(1)}`);
-  await capture(page, dir, '13-large-text-duplicate');
-  if (n7.x < 0 || n7.y < 0 || n7.x + n7.width > vp.width + 0.5 || n7.y + n7.height > vp.height) throw new Error('the note is off screen at 200 %');
-  if (!(r7.y + r7.height <= top7 + 0.5)) throw new Error(`${words.big} is under the sheet at 200 %`);
-  pass(7, `note ${fmt(n7)} on screen, ${words.big} ${fmt(r7)} above the sheet at 200 %`);
+  const r8 = await settle(hintedRow(words.long));
+  const top8 = await sheetTop();
+  const bar8 = await barBottom();
+  const plus8 = await box(await firstSheetRow());
+  log(`200 % 375x667, "${words.long}": row ${fmt(r8)} (bar ${bar8.toFixed(1)}, sheet top ${top8.toFixed(1)}); + row ${fmt(plus8)}`);
+  await capture(page, dir, '14-large-text-long-name-se');
+  if (!(r8.y + r8.height <= top8 + 0.5)) throw new Error(`${words.long}'s hint is under the sheet at 200 %`);
+  if (!(plus8.y >= top8 - 0.5 && plus8.y + plus8.height <= page.viewportSize().height + 0.5)) throw new Error('the + row is not whole in the sheet');
+  pass(8, `${words.long} ${fmt(r8)} ends above the sheet (${top8.toFixed(1)}), + row ${fmt(plus8)}`);
   if (errors.length) throw new Error(`page errors: ${errors.join('; ')}`);
 } catch (error) {
   failed = error;

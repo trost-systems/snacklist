@@ -19205,3 +19205,55 @@ Peter (28 Nov 2026, 20:15): a simpler version of job 490's AE-Q2. Under the same
 - **Changelog `none`.** Nobody sees the sheet (the flag is off for everyone), and #745's flagged item
   („… zu deiner Uhrzeit“ / "at the time you choose") already describes picking the time when it goes live.
   A second item would announce one feature twice.
+
+## Job 501: the already-on-the-list hint on the outlined row (2026-11-28)
+
+- **The hint is part of the outlined row, inside its outline.** It sits under the name in the name's
+  column, so the row's measured height includes it and `_keepInView` scrolls the row and its hint
+  between the top bar and the sheet with no new code. A separate callout widget below the row would need
+  its own measuring and its own place in the sliver list.
+- **The seen hint stays `addMatchOnListHint`, unchanged.** Under „6× Bananen“ it repeats the name,
+  which reads a little doubled, but Peter's addendum keeps it for sighted users.
+- **Screen readers get their own sentence, `addMatchOnListReaderHint` (Peter's addendum t1429u, review
+  0).** DE „{name} ist schon auf der Liste. Aktivieren zum Abhaken, Aktionen zum Bearbeiten.“, EN
+  "{name} is already on the list. Activate to tick off, use actions to edit." It is the row's label and
+  the announcement. It does not depend on `MediaQuery.accessibleNavigation`, which web never sets: only
+  screen readers read a label or an announcement. It is a copy change, so FL4 comes before the merge.
+  - **Generic wording, no named gesture.** Apple's "Use VoiceOver gestures on iPhone"
+    (support.apple.com/guide/iphone/use-voiceover-gestures-iph3e2e2281/ios) lists double tap to
+    "Activate the selected item". It picks actions with the rotor (two-finger rotate, then swipe up or
+    down), and gestures can be customised. Google's "Use TalkBack gestures"
+    (support.google.com/accessibility/android/answer/6151827) also lists double-tap to activate. Its
+    actions menu differs by device and version: a three-finger tap where multi-finger gestures exist,
+    swipe down then right on one-finger devices, and separate tables for TalkBack 9.1+ and 8.2 and lower.
+    Web users may run NVDA, JAWS or VoiceOver for macOS. One sentence for every platform can name no
+    gesture, so it says „Aktivieren“ / "Activate" and „Aktionen“ / "actions", the screen readers' own
+    words.
+  - **The actions behind it are the row's, unchanged.** The default activate is `onTap` (tick off).
+    The custom action „Bearbeiten“ / "Edit" (`l10n.editSheet`) and long-press open the edit sheet
+    and close the add sheet. VoiceOver lists custom actions in the Actions rotor and TalkBack in its
+    actions menu. Flutter web has no custom semantics actions, which is app-wide and not new: there
+    edit stays a long-press or right click.
+  - **One key, with the name.** The announcement is heard without the row, so it has to name the item.
+    A second, name-less key only for the label would mean one more FL4 string to save one repeat.
+- **The hint's text scale stops at 1.3×. This is a WCAG 1.4.4 trade-off for the lead and Peter.** Measured on a 375×667 phone with a 260 pt keyboard at 200 %:
+  the band between the top bar (88) and the sheet (232) is 144 pt, and the row with the hint at full
+  scale is 238 pt (DE), 166 pt (EN). At 1.3× it is 130 pt (DE), 106 pt (EN) and fits. The name keeps
+  the full scale, and the whole sentence is in the row's screen-reader label. The app clamps secondary
+  text the same way elsewhere (`history_screen.dart` 1.3 and 1.4, `shell.dart` and `name_dialog.dart` 1.5).
+  A large-text user sees the hint at 130 %, not 200 %. A screen reader gets all of it.
+- **A match taller than the room keeps its bottom on the sheet (review 0).** With a long name the name
+  wraps at 200 %, so the row and its hint outgrow the band. `_keepInView` now aligns the match's bottom
+  with the sheet's top. Other rows (the latest add) still keep their top in view. The hint ends the row
+  and names the item, so it is the part to keep. Measured on a 375×667 phone with its keyboard at 200 %:
+  the hint shows whole for names up to about 21 letters in DE („Griechischer Joghurt X“) and about 27 in
+  EN. Past that, the + row in the sheet wraps too (the band shrinks to 101 pt). The hint is then taller
+  than the band, so its first line goes under the top bar while the rest stays in view. Shrinking it
+  further would cut its text below 1.0×, so this is the stated limit.
+- **One announcement per match, from the list view.** `ShoppingListView.didUpdateWidget` announces
+  `addMatchOnListReaderHint` through `ScreenReader` when `PeekMarks.match` turns to a new id: a new match, or a
+  match after a gap. A keystroke that keeps the same item leaves the marks equal. The row is not a live
+  region, because a lazily built row can be rebuilt by scrolling and would speak again.
+- **The sheet's first suggestion takes its rounded top again.** With the note gone, `topRow` no longer
+  checks for a match, and the rows' room is back to `_peekRows` (`_onListRoom` removed). New
+  `top-row-ae2-on-list-*` goldens pin the corners.

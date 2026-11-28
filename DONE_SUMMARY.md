@@ -3577,3 +3577,40 @@ TestFlight: the next green main build after the merge carries it. Peter sees it 
 
 COPY-CHANGES: none. Changelog `none`, because #745's flagged item already covers choosing the time. No
 #745 legal files were touched. Not merged by this job: the lead merges.
+
+## Job 501: AE2, the already-on-the-list hint on the outlined row (2026-11-28)
+
+Peter (t1428u, 21:56 Europe/Berlin) asked for the hint on the highlighted list item instead of on top of
+the add sheet. His addendum (t1429u, 22:01) asked for screen-reader wording. Both are behind the existing flag
+`add-ae2-list-peeks`. Rollout (`partial`), `tester_group` and targeting are unchanged (Peter only).
+
+- **Sheet.** It shows no hint. The suggestions keep their two-row room, and the `+` row („Bananen, Wie
+  getippt“) comes first, right under the sheet's top. It is whole in view at 200 % on a 375×667 phone
+  with the keyboard.
+- **Outlined row.** The hint `addMatchOnListHint` (unchanged) sits under the item's name, inside the
+  outline. The list keeps the row and hint between the top bar and the sheet. A row taller than that
+  room (a long name at 200 %) keeps its bottom, the hint, on the sheet. The hint's text stops at 1.3×,
+  a WCAG 1.4.4 trade-off the lead and Peter may want to weigh. The name keeps the full scale. At
+  375×667 with the keyboard at 200 %, the hint shows whole for names up to about 21 letters (DE) or
+  27 (EN). Past that, its first line goes under the top bar.
+- **Screen readers** get their own sentence, a new key `addMatchOnListReaderHint`. It is the row's
+  label and is announced once per match. Activate ticks the item off, and the custom action
+  „Bearbeiten“ / "Edit" edits it. The wording is generic because the actions gesture differs by
+  platform, device and version (Apple and Google sources in DECISIONS).
+- **Unchanged.** Tap ticks the item off, hold edits it, and the `+` row and Enter add a second item.
+  Nothing merges. With the flag off, nothing changed.
+
+Tests: the AE2 test file has 40 tests, including SE size at 100/140/200 % in DE/EN and light/dark (12
+goldens), long names at 200 %, and the screen-reader label, activate and edit action. The top-row test has
+a new on-list case with 8 goldens. `flutter test test/list`: 1613 passed. The web journey `add-ae2.mjs`
+passed 9 of 9 checks in DE, EN and EN dark, including a long name at 375×667. iOS, Android, VoiceOver
+and TalkBack were not driven. Details: [docs/done/501.md](docs/done/501.md), `docs/screenshots/501/`.
+
+COPY-CHANGES (LEGAL_COPY in the PR): new key `addMatchOnListReaderHint`.
+- de: `{name} ist schon auf der Liste. Aktivieren zum Abhaken, Aktionen zum Bearbeiten.`
+- en: `{name} is already on the list. Activate to tick off, use actions to edit.`
+
+`addMatchOnListHint` is unchanged. **FL4 is required before merge.** Changelog `none`, and #794's held
+item still covers it. TestFlight: the next green main build after the merge, and Peter sees it with
+`add-ae2-list-peeks` on for his tester group. PR: https://github.com/trost-systems/snacklist/pull/797.
+Not merged by this job: the lead merges after FL4 GO.

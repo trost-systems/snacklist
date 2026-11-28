@@ -1337,6 +1337,8 @@
   "@addMatchReadded": {"placeholders": {"item": {"type": "String"}}},
   "addMatchOnListHint": "{name} is already on the list. Long-press to edit, tap to tick off.",
   "@addMatchOnListHint": {"placeholders": {"name": {"type": "String"}}},
+  "addMatchOnListReaderHint": "{name} is already on the list. Activate to tick off, use actions to edit.",
+  "@addMatchOnListReaderHint": {"placeholders": {"name": {"type": "String"}}},
   "placeNextTo": "Next to {name}",
   "@placeNextTo": {"placeholders": {"name": {"type": "String"}}},
   "placeFirst": "At the start",
