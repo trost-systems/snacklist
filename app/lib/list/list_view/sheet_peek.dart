@@ -20,6 +20,10 @@ final class const PeekMarks({
   /// The row kept in view: the match while typing, else the latest add.
   final String? target,
 }) {
+  /// The id of the match of what is typed; null for none.
+  String? get match =>
+      marks.entries.where((e) => e.value == PeekMark.match).firstOrNull?.key;
+
   @override
   bool operator ==(Object other) =>
       other is PeekMarks &&

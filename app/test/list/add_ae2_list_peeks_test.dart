@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/theme.dart';
+import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/add_sheet/add_sheet_cubit.dart';
 import 'package:family_groceries/list/add_sheet/suggestion.dart';
@@ -18,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/screen_reader_harness.dart';
 import '../design/fonts.dart';
 import 'fake_repository.dart';
 import 'memory_cache.dart';
@@ -31,9 +33,10 @@ final _screenshots = Platform.environment['SCREENSHOT_DIR'];
 /// and `add-match-rows`: the real list stays above the open add sheet with
 /// its top bar, adds marked „Neu“ in their places and kept in view, a tap on
 /// the list closes the sheet, the sheet shows two rows. Job 498: an item
-/// already on the list is said on top of the sheet and outlined on the
-/// list, where a tap ticks it off and a hold edits it; the rows add a
-/// second one as usual, Enter too, and nothing merges.
+/// already on the list is outlined on the list, where a tap ticks it off
+/// and a hold edits it; the rows add a second one as usual, Enter too, and
+/// nothing merges. Job 501: the outlined row itself says so, and a screen
+/// reader hears it once per match.
 void main() {
   late FakeRepository repo;
 
@@ -47,14 +50,16 @@ void main() {
     Size size = phone,
     double textScale = 1,
     double keyboard = 0,
+    double statusBar = 47,
     Locale locale = const Locale('de'),
+    Brightness brightness = Brightness.light,
     void Function(FakeRepository repo)? seed,
   }) async {
     tester.view
       ..devicePixelRatio = 3
       ..physicalSize = size * 3
       ..padding = FakeViewPadding(
-        top: 47.0 * 3,
+        top: statusBar * 3,
         bottom: keyboard > 0 ? 0 : 34.0 * 3,
       )
       ..viewInsets = FakeViewPadding(bottom: keyboard * 3);
@@ -90,7 +95,8 @@ void main() {
           BlocProvider.value(value: list),
         ],
         child: MaterialApp.router(
-          theme: appTheme(Brightness.light),
+          debugShowCheckedModeBanner: false,
+          theme: appTheme(brightness),
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: locale,
@@ -371,7 +377,7 @@ void main() {
     });
   });
 
-  group('an item already on the list (job 498)', () {
+  group('an item already on the list (job 498, its hint on the row: 501)', () {
     void bananen(FakeRepository repo) =>
         repo.remoteAdd('Bananen', quantity: '6', storeId: 'lidl');
 
@@ -384,21 +390,70 @@ void main() {
           'off.',
     };
 
+    /// What screen readers get instead (job 501, addendum): their own
+    /// gestures, not a touch hold and tap.
+    const readerHints = {
+      'de':
+          'Bananen ist schon auf der Liste. Aktivieren zum Abhaken, Aktionen '
+          'zum Bearbeiten.',
+      'en':
+          'Bananen is already on the list. Activate to tick off, use actions '
+          'to edit.',
+    };
+    const edit = CustomSemanticsAction(label: 'Bearbeiten');
+
+    /// An iPhone SE, the shortest phone, and its keyboard with the
+    /// suggestion bar.
+    const se = Size(375, 667);
+    const seKeyboard = 260.0;
+
     Finder matchTiles() => find.byWidgetPredicate((w) {
       final k = w.key;
       return k is ValueKey<String> && k.value.startsWith('match-');
     });
-    Finder onListNote() => find.byWidgetPredicate((w) {
-      final k = w.key;
-      return k is ValueKey<String> && k.value.startsWith('on-list-note-');
-    });
+    Finder hintOf(String locale) => find.text(hints[locale]!);
     Finder rowSemantics(String id) => find.byWidgetPredicate(
       (w) => w is Semantics && w.properties.identifier == itemSemanticsId(id),
     );
+    Finder sheet() => key('add-sheet-surface');
+
+    /// The outlined row, its hint inside, whole between the top bar and the
+    /// sheet.
+    void expectHintOnRow(WidgetTester tester, String locale) {
+      final id = active(tester, 'Bananen').single.id;
+      expect(key('peek-match-$id'), findsOneWidget);
+      expect(
+        find.descendant(of: rowOf('Bananen'), matching: hintOf(locale)),
+        findsOneWidget,
+        reason: 'on the row',
+      );
+      expect(
+        find.descendant(of: sheet(), matching: hintOf(locale)),
+        findsNothing,
+        reason: 'not on the sheet',
+      );
+      final row = tester.getRect(rowOf('Bananen'));
+      expect(
+        row.intersect(tester.getRect(hintOf(locale))),
+        tester.getRect(hintOf(locale)),
+        reason: 'inside the outlined row',
+      );
+      expectInBand(tester, 'Bananen');
+    }
+
+    /// The sheet's first row is the suggestion that adds a second one,
+    /// right under its top and whole in view.
+    void expectTopSuggestion(WidgetTester tester, [String name = 'Bananen']) {
+      final rows = tester.getRect(key('add-suggestions'));
+      final plus = tester.getRect(suggestionFor(name));
+      expect(plus.top, closeTo(rows.top, 0.5), reason: 'first');
+      expect(plus.bottom, lessThanOrEqualTo(rows.bottom + 0.5));
+      expect(rows.top - tester.getRect(sheet()).top, lessThan(sheetRadius));
+    }
 
     for (final locale in const [Locale('de'), Locale('en')]) {
-      testWidgets('typed: the sheet says so on top, the list row is outlined '
-          'and in view, no merge or tick row '
+      testWidgets('typed: the outlined row says so and is in view; the sheet '
+          'leads with the top suggestion, no merge or tick row '
           '(${locale.languageCode})', (tester) async {
         final semantics = tester.ensureSemantics();
         await pumpList(
@@ -407,57 +462,100 @@ void main() {
           seed: (repo) {
             long(repo);
             bananen(repo);
+            repo.suggestions['Bananen'] = [
+              for (final name in ['Bananen', 'Bananenchips', 'Bananenbrot'])
+                Suggestion(
+                  name == 'Bananen'
+                      ? SuggestionSource.typed
+                      : SuggestionSource.catalog,
+                  ParsedEntry(name: name),
+                ),
+            ];
           },
         );
         await open(tester);
         await type(tester, 'Bananen');
-        final hint = hints[locale.languageCode]!;
-        expect(find.text(hint), findsOneWidget);
-        final note = tester.getRect(onListNote());
+        expectHintOnRow(tester, locale.languageCode);
+        expectTopSuggestion(tester);
         expect(
-          note.top,
-          closeTo(tester.getRect(key('add-sheet-surface')).top + 12, 0.5),
-          reason: 'on top of the sheet, under its handle',
-        );
-        expect(
-          tester.getSemantics(find.text(hint)),
-          matchesSemantics(label: hint, isLiveRegion: true),
+          tester.getRect(key('add-suggestions')).height,
+          closeTo(2 * 60, 1),
+          reason: 'the rows keep their room',
         );
         expect(matchTiles(), findsNothing);
         expect(find.text('7× Bananen'), findsNothing, reason: 'no merge');
-        final id = active(tester, 'Bananen').single.id;
-        expect(key('peek-match-$id'), findsOneWidget);
         expect(tagOf('Bananen', '→ 7×'), findsNothing);
-        expectInBand(tester, 'Bananen');
-        final plus = tester.getRect(suggestionFor('Bananen'));
-        expect(plus.top, closeTo(note.bottom, 0.5), reason: 'first, as usual');
+        final label = tester
+            .getSemantics(rowSemantics(active(tester, 'Bananen').single.id))
+            .label;
+        expect(label, 'Bananen\n6\n${readerHints[locale.languageCode]}');
         expect(
-          plus.bottom,
-          lessThanOrEqualTo(tester.getRect(key('add-suggestions')).bottom),
-          reason: 'whole beside the note',
+          label,
+          isNot(anyOf(contains('Lange drücken'), contains('Long-press'))),
+          reason: 'no touch gestures for a screen reader',
         );
         await shoot('duplicate-hint-${locale.languageCode}');
         semantics.dispose();
       });
     }
 
-    testWidgets('the note goes when the text no longer matches, and with '
+    testWidgets('the hint goes when the text no longer matches, and with '
         'the sheet', (tester) async {
+      final semantics = tester.ensureSemantics();
       await pumpList(tester, seed: bananen);
       await open(tester);
       await type(tester, 'Bananen');
-      expect(onListNote(), findsOneWidget);
-      await type(tester, 'Bananenbrot');
-      expect(onListNote(), findsNothing);
       final id = active(tester, 'Bananen').single.id;
+      expect(hintOf('de'), findsOneWidget);
+      await type(tester, 'Bananenbrot');
+      expect(hintOf('de'), findsNothing);
       expect(key('peek-match-$id'), findsNothing);
+      expect(
+        tester.getSemantics(rowSemantics(id)).label,
+        isNot(contains('schon auf der Liste')),
+      );
       await type(tester, 'Bananen');
-      expect(onListNote(), findsOneWidget);
+      expect(hintOf('de'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(sheetCubit(tester).state.open, isFalse);
-      expect(onListNote(), findsNothing);
+      expect(hintOf('de'), findsNothing);
       expect(key('peek-match-$id'), findsNothing);
+      expect(
+        tester.getSemantics(rowSemantics(id)).label,
+        isNot(contains('schon auf der Liste')),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('said once per match: not again for a letter that keeps it, '
+        'again after a gap or for another item', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpList(
+        tester,
+        seed: (repo) {
+          bananen(repo);
+          repo.remoteAdd('Joghurtdrink', storeId: 'lidl');
+        },
+      );
+      final log = screenReaderLog(tester);
+      await open(tester);
+      final said = readerHints['de']!;
+      await type(tester, 'Banane');
+      expect(hintOf('de'), findsOneWidget, reason: 'a match already');
+      await type(tester, 'Bananen');
+      await type(tester, 'bananen');
+      expect(log.where((l) => l == 'say: $said'), hasLength(1));
+      await type(tester, 'Bananenb');
+      await type(tester, 'Bananen');
+      expect(log.where((l) => l == 'say: $said'), hasLength(2));
+      await type(tester, 'Joghurtdrink');
+      expect(
+        log.last,
+        'say: Joghurtdrink ist schon auf der Liste. Aktivieren zum Abhaken, '
+        'Aktionen zum Bearbeiten.',
+      );
+      semantics.dispose();
     });
 
     testWidgets('a tap on the outlined row ticks it off, the sheet stays '
@@ -471,7 +569,17 @@ void main() {
       expect(sheetCubit(tester).state.open, isTrue);
       expect(tester.widget<TextField>(field()).controller!.text, isEmpty);
       expect(find.text('Bananen abgehakt'), findsOneWidget);
-      expect(onListNote(), findsNothing);
+      expect(hintOf('de'), findsNothing);
+    });
+
+    testWidgets('a tap on its hint ticks it off too', (tester) async {
+      await pumpList(tester, seed: bananen);
+      await open(tester);
+      await type(tester, 'Bananen');
+      await tester.tap(hintOf('de'));
+      await tester.pumpAndSettle();
+      expect(active(tester, 'Bananen'), isEmpty);
+      expect(sheetCubit(tester).state.open, isTrue);
     });
 
     testWidgets('a hold on the outlined row closes the sheet and edits it', (
@@ -487,19 +595,59 @@ void main() {
       expect(active(tester, 'Bananen').single.quantity, '6');
     });
 
-    testWidgets("only the outlined row takes a screen reader's tap", (
-      tester,
-    ) async {
+    testWidgets("only the outlined row takes a screen reader's tap and "
+        'hold', (tester) async {
       final semantics = tester.ensureSemantics();
       await pumpList(tester, seed: bananen);
       await open(tester);
       await type(tester, 'Bananen');
-      bool taps(String name) => tester
+      SemanticsData data(String name) => tester
           .getSemantics(rowSemantics(active(tester, name).single.id))
-          .getSemanticsData()
-          .hasAction(SemanticsAction.tap);
-      expect(taps('Bananen'), isTrue);
-      expect(taps('Joghurt'), isFalse);
+          .getSemanticsData();
+      expect(data('Bananen').hasAction(SemanticsAction.tap), isTrue);
+      expect(data('Bananen').hasAction(SemanticsAction.longPress), isTrue);
+      expect(
+        tester.getSemantics(rowSemantics(active(tester, 'Bananen').single.id)),
+        isSemantics(
+          hasTapAction: true,
+          hasLongPressAction: true,
+          customActions: [
+            edit,
+            const CustomSemanticsAction(label: 'Löschen'),
+          ],
+        ),
+        reason: 'activate ticks, the action „Bearbeiten“ edits',
+      );
+      expect(data('Joghurt').hasAction(SemanticsAction.tap), isFalse);
+      semantics.dispose();
+    });
+
+    testWidgets("a screen reader's activate ticks the outlined row off, the "
+        'sheet stays', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpList(tester, seed: bananen);
+      await open(tester);
+      await type(tester, 'Bananen');
+      final id = active(tester, 'Bananen').single.id;
+      tester.semantics.tap(bySemanticsId(itemSemanticsId(id)));
+      await tester.pumpAndSettle();
+      expect(active(tester, 'Bananen'), isEmpty);
+      expect(sheetCubit(tester).state.open, isTrue);
+      semantics.dispose();
+    });
+
+    testWidgets("a screen reader's action „Bearbeiten“ on the outlined row "
+        'closes the sheet and edits it', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpList(tester, seed: bananen);
+      await open(tester);
+      await type(tester, 'Bananen');
+      final id = active(tester, 'Bananen').single.id;
+      tester.semantics.customAction(bySemanticsId(itemSemanticsId(id)), edit);
+      await tester.pumpAndSettle();
+      expect(sheetCubit(tester).state.open, isFalse);
+      expect(key('edit-sheet'), findsOneWidget);
+      expect(active(tester, 'Bananen').single.quantity, '6');
       semantics.dispose();
     });
 
@@ -537,29 +685,106 @@ void main() {
       });
     }
 
-    testWidgets('200 % text with the keyboard: the note wraps whole, said '
-        'in full', (tester) async {
-      final semantics = tester.ensureSemantics();
-      await pumpList(tester, seed: bananen, textScale: 2, keyboard: 336);
-      await open(tester);
-      await type(tester, 'Bananen');
-      expect(tester.takeException(), isNull);
-      await shoot('duplicate-hint-200');
-      final hint = find.text(hints['de']!);
-      final rect = tester.getRect(hint);
-      expect(
-        tester.getRect(key('add-suggestions')).intersect(rect),
-        rect,
-        reason: 'whole in view',
-      );
-      expectInBand(tester, 'Bananen');
-      expect(rect.height, greaterThan(3 * 16 * 2), reason: 'wrapped');
-      expect(
-        tester.getSemantics(hint),
-        matchesSemantics(label: hints['de'], isLiveRegion: true),
-      );
-      semantics.dispose();
-    });
+    // Job 501: a name that wraps at 200 % makes the row with its hint
+    // taller than the room above the sheet. Its bottom stays on the sheet,
+    // so the hint, which names the item too, shows whole up to about 21
+    // letters (DE) or 27 (EN); longer, its first line goes under the top
+    // bar and the rest stays in view.
+    for (final (locale, name, whole) in const [
+      (Locale('de'), 'Griechischer Joghurt', true),
+      (Locale('en'), 'Greek full-fat yoghurt', true),
+      (Locale('de'), 'Griechischer Joghurt mit Honig', false),
+      (Locale('en'), 'Greek full-fat yoghurt with honey', false),
+    ]) {
+      testWidgets('iPhone SE, 200 % text, keyboard, „$name“: the hint '
+          '${whole ? 'whole' : 'ending'} above the sheet', (tester) async {
+        await pumpList(
+          tester,
+          size: se,
+          textScale: 2,
+          keyboard: seKeyboard,
+          statusBar: 20,
+          locale: locale,
+          seed: (repo) {
+            long(repo);
+            repo.remoteAdd(name, quantity: '2', storeId: 'lidl');
+          },
+        );
+        await open(tester);
+        await type(tester, name);
+        expect(tester.takeException(), isNull);
+        final hint = find.descendant(
+          of: rowOf(name),
+          matching: find.textContaining(
+            locale.languageCode == 'de'
+                ? 'ist schon auf der Liste'
+                : 'is already on the list',
+          ),
+        );
+        expect(hint, findsOneWidget);
+        final room = band(tester);
+        final text = tester.getRect(hint);
+        if (whole) {
+          expect(text.top, greaterThanOrEqualTo(room.top - 0.5));
+        } else {
+          expect(
+            text.bottom - room.top,
+            greaterThan(2 * 1.3 * 14 * 1.3),
+            reason: 'two lines and more in view',
+          );
+        }
+        expect(text.bottom, lessThanOrEqualTo(room.bottom + 0.5));
+        final row = tester.getRect(rowOf(name));
+        expect(
+          row.bottom,
+          lessThanOrEqualTo(room.bottom + 0.5),
+          reason: 'taller than the room: its bottom above the sheet',
+        );
+        expect(row.height, greaterThan(room.height), reason: 'the case');
+        expectTopSuggestion(tester, name);
+      });
+    }
+
+    // A short phone with its keyboard, at each text scale: the row and its
+    // hint above the sheet, the top suggestion whole in the sheet.
+    for (final brightness in Brightness.values) {
+      for (final textScale in const [1.0, 1.4, 2.0]) {
+        for (final locale in const [Locale('de'), Locale('en')]) {
+          final percent = (textScale * 100).round();
+          testWidgets('iPhone SE, $percent % text, keyboard: the row with '
+              'its hint above the sheet, the top suggestion whole '
+              '(${brightness.name}, ${locale.languageCode})', (tester) async {
+            await pumpList(
+              tester,
+              size: se,
+              textScale: textScale,
+              keyboard: seKeyboard,
+              statusBar: 20,
+              locale: locale,
+              brightness: brightness,
+              seed: (repo) {
+                long(repo);
+                bananen(repo);
+              },
+            );
+            await open(tester);
+            await type(tester, 'Bananen');
+            expect(tester.takeException(), isNull);
+            expectHintOnRow(tester, locale.languageCode);
+            expectTopSuggestion(tester);
+            final plus = tester.getSize(suggestionFor('Bananen'));
+            expect(plus.height, greaterThanOrEqualTo(48), reason: 'a target');
+            await expectLater(
+              find.byType(MaterialApp),
+              matchesGoldenFile(
+                'goldens/ae2-on-list-se-${brightness.name}-$percent-'
+                '${locale.languageCode}.png',
+              ),
+            );
+          });
+        }
+      }
+    }
   });
 
   testWidgets('two suggestion rows, typed or not, before the list scrolls', (

@@ -60,7 +60,8 @@ class const ItemRow({
   final Widget? pricePanel,
 
   /// Its mark behind the open AE2 sheet (job 490): an added row takes the
-  /// fresh tint and the tag „Neu“, the match an outline (job 498).
+  /// fresh tint and the tag „Neu“, the match an outline (job 498) and,
+  /// inside it, what a tap and a hold on it do (job 501).
   final PeekMark? mark,
   super.key,
 }) extends StatefulWidget {
@@ -191,6 +192,10 @@ class _ItemRowState()
       ?item.quantity,
       ?widget.claims,
       if (widget.fresh || widget.mark == PeekMark.added) l10n.newItem,
+      // Job 501 (addendum): the seen hint names touch gestures; a screen
+      // reader's are its own.
+      if (widget.mark == PeekMark.match)
+        l10n.addMatchOnListReaderHint(item.name),
     ].join('\n');
     // With a price chip the row keeps its child nodes, so the chip stays
     // a button of its own; the tile leaves its text and ink out.
@@ -239,6 +244,10 @@ const _iconColumn = 28.0;
 const _iconGap = 10.0;
 const _detailSize = 13.0;
 const _rowPadding = 6.0;
+
+/// The largest text scale of the hint on a match behind the AE2 sheet
+/// (job 501).
+const _hintMaxScale = 1.3;
 
 /// A row has no contour: its focus ring runs along its own edges.
 Path _rowOutline(Rect rect, double outset) =>
@@ -394,6 +403,32 @@ class const _Tile({
                                     scheme.primary,
                                     hl.textMuted,
                                     drawn,
+                                  ),
+                                ),
+                              ),
+                            // Job 501: on the row it is about, not over
+                            // the sheet's rows; in the row's label already.
+                            if (row.mark == PeekMark.match)
+                              ExcludeSemantics(
+                                child: Padding(
+                                  key: ValueKey('on-list-hint-${item.id}'),
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    AppLocalizations.of(context)
+                                        .addMatchOnListHint(item.name),
+                                    // With the row's name at 200 % it still
+                                    // fits above the sheet and the keyboard
+                                    // of a 667 pt phone; the row's label
+                                    // says it in full to screen readers.
+                                    textScaler: scaler.clamp(
+                                      maxScaleFactor: _hintMaxScale,
+                                    ),
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      height: 1.3,
+                                      fontWeight: FontWeight.w600,
+                                      color: scheme.primary,
+                                    ),
                                   ),
                                 ),
                               ),

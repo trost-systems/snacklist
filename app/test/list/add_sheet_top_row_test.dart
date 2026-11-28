@@ -123,6 +123,17 @@ void main() {
           edge: null,
           golden: 'ae2',
         ),
+        // Job 501: what is typed is on the list, which says so on its
+        // row; the sheet's first row is still the first suggestion.
+        (
+          name: 'AE2 on list',
+          peeks: true,
+          text: 'Bananen',
+          parts: [(part: keyStarting('suggestion-'), left: true, right: true)],
+          face: (s) => s.secondaryContainer,
+          edge: null,
+          golden: 'ae2-on-list',
+        ),
         (
           name: 'match row',
           peeks: false,

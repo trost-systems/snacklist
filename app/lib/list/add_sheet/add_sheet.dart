@@ -46,11 +46,6 @@ const _firstOpenRows = 3;
 /// the list above the sheet keeps its room.
 const _peekRows = 2;
 
-/// Job 498: the rows' room grows by half a row with the note that what is
-/// typed is on the list, which fits beside the first row at text scale 1;
-/// at a larger one the rows scroll under it.
-const _onListRoom = 0.5;
-
 /// A suggestion row's height (its minimum; a larger text scale grows it).
 const _rowHeight = 60.0;
 
@@ -597,11 +592,12 @@ class _ContentState() extends State<_Content> {
     ];
     final compact = cubit.compact;
     // Job 498 (flag `add-ae2-list-peeks`): an open item that is the same
-    // thing as what is typed is said over the rows and marked on the list
-    // behind; the sheet offers no merge or tick of it, only the rows as
-    // usual.
-    final onList = cubit.listPeeks ? sheet.onList : null;
-    final matchTiles = onList != null ? const <MatchRow>[] : sheet.matches;
+    // thing as what is typed is marked on the list behind, which says so
+    // on its row (job 501); the sheet offers no merge or tick of it, only
+    // the rows as usual.
+    final matchTiles = cubit.listPeeks && sheet.onList != null
+        ? const <MatchRow>[]
+        : sheet.matches;
     final notes = <Widget>[
       if (sheet.taken case final taken?) _MatchNote(taken),
       // Compact: an add shows in the list behind the sheet and is undone
@@ -647,7 +643,7 @@ class _ContentState() extends State<_Content> {
     final plusRow = compact && sheet.matches.isNotEmpty;
     // Job 497: the compact sheet's first row sits right under its rounded
     // top, unless a note does.
-    final topRow = compact && notes.isEmpty && onList == null;
+    final topRow = compact && notes.isEmpty;
     final suggestions = <Widget>[
       for (final (i, row) in rows.indexed)
         _row(
@@ -734,9 +730,7 @@ class _ContentState() extends State<_Content> {
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   maxHeight:
-                      (cubit.listPeeks
-                          ? _peekRows + (onList == null ? 0 : _onListRoom)
-                          : _firstOpenRows) *
+                      (cubit.listPeeks ? _peekRows : _firstOpenRows) *
                       _rowExtent(scaler),
                 ),
                 child: ListView(
@@ -744,9 +738,6 @@ class _ContentState() extends State<_Content> {
                   shrinkWrap: true,
                   padding: EdgeInsets.zero,
                   children: [
-                    // In the rows' room, so at a large text scale it takes
-                    // no more of the list above, where the item shows.
-                    if (onList != null) _OnListNote(onList),
                     for (final (i, match) in matchTiles.indexed)
                       _MatchTile(
                         key: ValueKey(
@@ -1283,38 +1274,6 @@ class const _MatchTile({
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Job 498 (flag `add-ae2-list-peeks`): [item] is open on the list
-/// already, marked there, and what a tap or a hold on it does. Said by
-/// screen readers as it appears; the rows below add as usual.
-class const _OnListNote(final Item item) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      key: ValueKey('on-list-note-${item.id}'),
-      padding: const EdgeInsets.fromLTRB(20, 8, 12, 8),
-      child: Row(
-        spacing: 12,
-        children: [
-          ExcludeSemantics(
-            child: Icon(Icons.north, size: 20, color: scheme.primary),
-          ),
-          Expanded(
-            child: Semantics(
-              container: true,
-              liveRegion: true,
-              child: Text(
-                AppLocalizations.of(context).addMatchOnListHint(item.name),
-                style: TextStyle(fontSize: 15, color: scheme.onSurface),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

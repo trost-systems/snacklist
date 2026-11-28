@@ -3976,6 +3976,11 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String addMatchOnListReaderHint(String name) {
+    return '$name ist schon auf der Liste. Aktivieren zum Abhaken, Aktionen zum Bearbeiten.';
+  }
+
+  @override
   String placeNextTo(String name) {
     return 'Neben $name';
   }
