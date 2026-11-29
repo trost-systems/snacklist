@@ -135,8 +135,8 @@ test('locked household: MCP refuses in context and adds nothing, Siri and Alexa 
   expect(await openNames(peterEmail), 'the Siri and Alexa adds went through').toEqual(['Brot', 'Eier']);
 
   // Both members see it in the integration settings; the web sells nothing.
-  await openMore(peter, 'Zugänge');
-  await openMore(lea, 'Zugänge');
+  await openMore(peter, 'Integrationen & Zugänge');
+  await openMore(lea, 'Integrationen & Zugänge');
   await expect(card(peter)).toBeVisible();
   await expect(card(lea)).toBeVisible();
   await expect(peter.getByRole('group', { name: /Snacklist Premium kaufst du in der iPhone- oder Android-App\./ }))
@@ -219,7 +219,7 @@ test("a tester's own grant works with the lock on, a household grant alone does 
   expect((await toolText(beta, 'list_items')).isError).toBe(false);
   await beta.close();
   await tess.goto('/');
-  await openMore(tess, 'Zugänge');
+  await openMore(tess, 'Integrationen & Zugänge');
   await expect(tile(tess, 'Kurzbefehl')).toBeVisible();
   await expect(card(tess)).toHaveCount(0);
   await expect(paused(tess)).toHaveCount(0);

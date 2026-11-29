@@ -921,7 +921,7 @@ export async function wheelTo(page: Page, target: Locator): Promise<void> {
   throw new Error(`could not scroll ${target} into view`);
 }
 
-/** Opens an entry of the More tab by its title ("Leute einladen", "Zugänge", "Abmelden" …). */
+/** Opens an entry of the More tab by its title ("Leute einladen", "Integrationen & Zugänge", "Abmelden" …). */
 export async function openMore(page: Page, entry: string): Promise<void> {
   await openTab(page, 'Mehr');
   // The tab comes back to the page it was left on; a second tap goes to its first page, More's list.

@@ -2,13 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPicker;
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/design/focus_ring.dart';
+import 'package:family_groceries/design/group_card.dart';
+import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/settings/shopping_reminders.dart';
 import 'package:flutter/rendering.dart';
@@ -476,18 +477,22 @@ void main() {
         (element.widget.key! as ValueKey<String>).value,
     ];
 
-    testWidgets('empty: the Legal hint, a short line and the add button; '
-        'opening asks nothing and writes nothing (C2)', (tester) async {
+    testWidgets('empty: the title inside the card, a short line and the add '
+        'button; opening asks nothing and writes nothing (C2)', (tester) async {
       final (server, push) = await pump(tester);
-      expect(find.text('EINKAUFSERINNERUNGEN'), findsOneWidget);
       expect(
-        find.text(
-          'Lege Erinnerungen für deine Einkaufstage an. Zur gewählten Uhrzeit '
-          'in der Zeitzone deines Geräts schickt Snacklist dir einen Hinweis '
-          'aufs Handy, mit der Zahl der offenen Einträge, nie mit '
-          'Artikelnamen.',
+        find.descendant(
+          of: find.byType(HlGroup),
+          matching: find.text('Einkaufserinnerungen'),
         ),
         findsOneWidget,
+        reason: 'job 500: the title sits in the card, no label above it',
+      );
+      expect(find.byType(HlSectionLabel), findsNothing);
+      expect(
+        find.textContaining('Lege Erinnerungen für deine Einkaufstage an'),
+        findsNothing,
+        reason: 'job 500: no description',
       );
       expect(find.text('Noch keine Erinnerung.'), findsOneWidget);
       expect(find.text('Erinnerung hinzufügen'), findsOneWidget);
@@ -1169,23 +1174,10 @@ void main() {
     );
   });
 
-  group('copy (Legal M1, M4)', () {
+  group('copy (Legal M1)', () {
     Map<String, Object?> arb(String language) =>
         jsonDecode(File('l10n/app_$language.arb').readAsStringSync())
             as Map<String, Object?>;
-
-    test('the SR1 hint is the hashed wording', () {
-      String hash(Object? text) =>
-          sha256.convert(utf8.encode(text! as String)).toString();
-      expect(
-        hash(arb('de')['remindersHint']),
-        'ada69d1cc1deab772eec0915cd75047b1fea3d759e640987608c152151934dbd',
-      );
-      expect(
-        hash(arb('en')['remindersHint']),
-        'a1f9ddf84fc4f3f6b2e2ef2f8ef74a19ea0fd9fcbc51b71d1d3a243ccf5c1783',
-      );
-    });
 
     test('no SR1 string says Vorabend or evening before', () {
       for (final language in ['de', 'en']) {

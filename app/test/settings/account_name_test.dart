@@ -109,6 +109,20 @@ void main() {
     expect(savable(tester), isFalse);
   });
 
+  testWidgets('job 500: the sheet says who sees the name, in one sentence', (
+    tester,
+  ) async {
+    await pump(tester);
+    await open(tester);
+    expect(
+      find.text(
+        'Everyone in your household and the people you invite sees this name',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('first name'), findsNothing);
+  });
+
   testWidgets('Save stays off for empty, blank and unchanged; an 81st '
       'character is refused', (tester) async {
     await pump(tester);

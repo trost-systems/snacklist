@@ -149,7 +149,11 @@ void main() {
     final more = await pumpMore(tester);
     await tapKey(tester, 'more-access');
     expect(path(more), '/more/access');
-    expect(find.text('Zugänge'), findsOneWidget, reason: 'the page title');
+    expect(
+      find.text('Integrationen & Zugänge'),
+      findsOneWidget,
+      reason: 'the page title',
+    );
     expect(find.text('MCP-SERVER'), findsOneWidget);
     expect(find.text('VERBUNDENE APPS'), findsOneWidget);
     expect(key('account-delete'), findsNothing, reason: 'Konto is apart');
@@ -187,11 +191,21 @@ void main() {
   });
 
   for (final (link, shown, title, absent) in const [
-    ('/more/access', '/more/access', 'Zugänge', 'account-delete'),
+    (
+      '/more/access',
+      '/more/access',
+      'Integrationen & Zugänge',
+      'account-delete',
+    ),
     ('/more/account', '/more/account', 'Konto', 'access-screen'),
-    ('/settings', '/more/access', 'Zugänge', 'account-delete'),
+    ('/settings', '/more/access', 'Integrationen & Zugänge', 'account-delete'),
     ('/settings?section=account', '/more/account', 'Konto', 'access-screen'),
-    ('/settings?section=other', '/more/access', 'Zugänge', 'account-delete'),
+    (
+      '/settings?section=other',
+      '/more/access',
+      'Integrationen & Zugänge',
+      'account-delete',
+    ),
   ]) {
     testWidgets('the link $link opens $shown; back goes to More', (
       tester,
@@ -507,7 +521,7 @@ void main() {
       await pumpMore(tester, size: const Size(1024, 768));
       expect(key('more-screen'), findsOneWidget);
       expect(find.text('MCP-SERVER'), findsOneWidget);
-      expect(find.text('Zugänge'), findsWidgets);
+      expect(find.text('Integrationen & Zugänge'), findsWidgets);
       final list = tester.getRect(key('more-screen'));
       final page = tester.getRect(find.text('MCP-SERVER'));
       expect(page.left, greaterThan(list.right), reason: 'two panes');

@@ -3614,3 +3614,33 @@ COPY-CHANGES (LEGAL_COPY in the PR): new key `addMatchOnListReaderHint`.
 item still covers it. TestFlight: the next green main build after the merge, and Peter sees it with
 `add-ae2-list-peeks` on for his tester group. PR: https://github.com/trost-systems/snacklist/pull/797.
 Not merged by this job: the lead merges after FL4 GO.
+
+## Job 500: less helper text on Notifications, Konto and Integrationen & Zugänge
+
+Peter's TX1 (28 Nov 2026), part A, PR #796 (not merged by this job: FL4 Legal GO first, then the lead
+merges and releases the hold `text-reduction-tx1`).
+
+- **Notifications.** The add alert's hint is only „Zum Beispiel „Lea hat Milch hinzugefügt““ / "For example
+  “Lea added Milk”". The name switch stays (Addendum 1), with no icon and no description. The shopping
+  reminders title sits inside the card, and `remindersHint` is gone.
+- **Konto.** The export row and the name sentences are shorter (Peter's wording).
+- **Integrationen & Zugänge** (renamed from Zugänge / Access). MCP-Server and API are separate sections.
+  Each has its own keys and create button and a bold „Schlüssel für „<Haushalt>““ line, also with one
+  household. The one-list hint is gone. The web Premium note and the iPhone Siri card are kept.
+- No new flag. `name_hidden` is still stored and honoured server-side. Push texts are unchanged.
+- `flutter test`: 5293 passed. Analyze and lint are clean. The goldens are new and updated at
+  100/140/200 %. The web build was driven (`docs/screenshots/500/`). Details are in
+  [docs/done/500.md](docs/done/500.md), and the LEGAL_COPY table is in the PR body.
+- Review 0 fixes: the `unified-keys` journey now reveals the API create button and passes in German and
+  English. The household icon scales with the text. This PR lands before #798, because both touch the ARB
+  files and the `hint_cards` goldens.
+
+## Job 500 fix round 2: MCP key scope choice, deletion pages name older versions
+
+These are Legal's follow-ups on #796.
+- **S1.** The MCP-Server button now asks read only (default) or read and write. A read-only key is an API key
+  with `{read}`, which MCP enforces; it is listed under API. A read-and-write key is an MCP token.
+  There is no server change. The listing gap is in NEEDS_LEAD "Job 500 fix2 S1".
+- **S2.** Legal's redlines are on both account-deletion pages.
+- `flutter test` gave 5298 passed. The web journey PASSES in German and English.
+  Details are in [docs/done/500.md](docs/done/500.md).

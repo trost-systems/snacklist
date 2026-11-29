@@ -19257,3 +19257,64 @@ Peter (28 Nov 2026, 20:15): a simpler version of job 490's AE-Q2. Under the same
 - **The sheet's first suggestion takes its rounded top again.** With the note gone, `topRow` no longer
   checks for a match, and the rows' room is back to `_peekRows` (`_onListRoom` removed). New
   `top-row-ae2-on-list-*` goldens pin the corners.
+
+## Job 500: less helper text on Notifications, Konto and Integrationen & Zugänge (2026-11-28)
+
+- **Addendum 1 wins over the brief's removal.** The name switch („Meinen Namen in Mitteilungen
+  weglassen“) stays on the page with the add alert and the reminders (Legal SR1 M2, the policy's Art. 21
+  pointer stays valid). It loses its icon and its description: the title says what it does. Storage, RPC
+  and the push function are untouched.
+- **No leading icon on either switch row.** Peter asked for the add alert's; the name row lost its icon
+  too, per the addendum ("like the other rows"). `isThreeLine` went with the long hints: the one-line
+  example and the bare title do not need three lines.
+- **The reminders title is the card's first row, titleMedium, start-aligned, a header for screen
+  readers.** titleSmall read weaker than the reminder rows' own titles. At 200 % German the title
+  breaks as „Einkaufserinnerun-gen“, a syllable break with a hyphen, which the page's wrap rule allows.
+- **Punctuation as Peter wrote it.** `yourNameEditBody` and `accountExportBody` end without a full stop
+  in English (Peter's words, verbatim); German matches English, so the brief's German full stop on
+  `yourNameEditBody` was dropped. `yourNameBody` keeps a full stop because a second sentence follows.
+- **One Access layout, whatever the flag.** The production path (unified-keys flag and server switch
+  on) and the old two-section path are now the same page: MCP server with the `pat` tokens and
+  „Zugriffsschlüssel erstellen“, API with the `api` keys and „API-Schlüssel erstellen“. A key shows up
+  once, under its kind. `unified` only picks the error texts (the shared cap of 20, the access-key
+  session line), so the spinner that waited for the server switch is gone: no layout depends on it.
+  The one-list texts (`accessKeys`, `createAccessKey`, the access-key dialogs and revoke texts,
+  `noAccessKeys`) and the two-section hints (`accessTokensHint*`, `accessKeysHousehold*`,
+  `mcpServerBody`, `apiBody`) went with it, as did `apiPremium`: production never showed it under
+  unified keys, and the Premium card at the top already says it.
+- **The MCP section makes `pat` keys.** `create_personal_access_token` still works with the switch on
+  (same cap of 20, `{read,write}`), so no server change. A read-only key for an assistant is now only an
+  API key; a key made in the one list before (kind `api`) is listed under API and still works on MCP.
+  The UI no longer says so (Peter: "just do not say so").
+- **The household line shows always,** with one household too: „Schlüssel für „Brandt““ / "Keys for
+  “Brandt”", bold (titleSmall) with a house icon, at the top of both sections.
+- **Menu rename only in the app.** `accessTitle` and `checklistAssistantBody` say „Integrationen &
+  Zugänge“ / "Integrations & Access". The site guides, the legal pages, the MCP tool error and the Siri
+  voice answers still say „Zugänge“: they reach users of today's store build, which keeps the old
+  name until the update. NEEDS_LEAD "Job 500" lists them for after the release. `hintAssistantAction`
+  („Zugänge verwalten“ / "Manage access") stays: it is a verb, not the menu name.
+- **No new flag, changelog held.** The changes reach everyone with the next store build; the changelog
+  item waits for Legal under hold `text-reduction-tx1`.
+
+## Job 500 fix round 2: a scope choice on the MCP-Server button, older names on the deletion pages (2026-11-29)
+
+- **What the server does (read from the migrations, not guessed).** `create_personal_access_token` writes
+  every `pat` row with `{read,write}`, and `authenticate_key` (20261122230000_unified_keys.sql), which MCP
+  calls through `resolveAccessToken`, returns `{read,write}` for any `pat` whatever its row says. The API's
+  `api_begin` (20261123100000) does the same. An `api` key keeps its own scopes, and `authenticate_key` takes
+  it on MCP while `app_switches.unified_keys` is on (production since 2026-11-23). MCP's `toolScopes` then
+  refuses a write tool with `insufficient_scope`.
+- **So the button picks the kind by the scope, with no server change.** With the shared keys on, the MCP-Server
+  button opens the API section's dialog (`_ApiKeyDialog(mcp: true)`, titled „Zugriffsschlüssel erstellen“,
+  „Nur lesen“ preselected). „Lesen und schreiben“ makes a `pat` (as before). „Nur lesen“ makes an `api` key with
+  `{read}` through `create_api_token`, which MCP holds to read only. The web build proved it in German and
+  English (`journeys/unified-keys.mjs`).
+- **With the shared keys off, no choice.** There an `api` key does not work on MCP at all, so the button asks
+  only the name and makes a read-and-write `pat`, as old builds do.
+- **The gap.** A read-only key made under „MCP-Server“ is listed under „API“, where every read-only key is,
+  because the list goes by kind and nothing else tells the two apart. Listing it under MCP-Server needs a
+  server change: scopes on `pat` rows honoured by `authenticate_key` and `api_begin`, a scopes argument on
+  `create_personal_access_token`, or an origin column. NEEDS_LEAD "Job 500 fix2 S1" has the options. No new
+  string: the dialog reuses `createToken`, `tokenNameHint`, `apiScopeRead(Write)` and their bodies.
+- **Deletion pages: Legal's redlines verbatim.** Both steps on `konto-loeschen.html` and `delete-account.html`
+  add the older app versions' names in parentheses. The rest of each sentence is unchanged.

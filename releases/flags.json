@@ -124,6 +124,11 @@
     }
   },
   "holds": {
+    "text-reduction-tx1": {
+      "released": false,
+      "note": "job 500 (Peter TX1, 2026-11-28): shorter texts on Benachrichtigungen & Erinnerungen, Konto and the Zugänge page, renamed Integrationen & Zugänge; the PR merges only after Legal's FL4 GO, then the lead releases this hold so the item reaches the next changelog",
+      "match": []
+    },
     "alexa-certification": {
       "released": true,
       "note": "the Alexa skill passed Amazon certification and has been live worldwide since 2026-11-16. A recertification of the development stage (pinned eu-central-1 endpoint, AUTO_PUBLISHING) was submitted 2026-11-25 12:55 CET",

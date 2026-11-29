@@ -8,7 +8,6 @@ import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/group_card.dart';
 import 'package:family_groceries/design/hex_segmented.dart';
-import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -602,16 +601,21 @@ class _ShoppingRemindersSettingsState()
       key: const ValueKey('shopping-reminders'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        HlSectionLabel(
-          l10n.remindersTitle,
-          padding: const EdgeInsets.fromLTRB(20, HlSpace.s5, 20, 0),
-        ),
         HlGroup(
-          top: HlSpace.s2,
           children: [
-            Padding(
-              padding: const EdgeInsets.all(HlSpace.s3),
-              child: HlWordWrapText(l10n.remindersHint),
+            Semantics(
+              header: true,
+              child: Padding(
+                key: const ValueKey('reminders-title'),
+                padding: const EdgeInsets.all(HlSpace.s3),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: HlWordWrapText(
+                    l10n.remindersTitle,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+              ),
             ),
             if (rows.isEmpty)
               Padding(

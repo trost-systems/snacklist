@@ -126,7 +126,6 @@ class _HouseholdAddSettingsState() extends State<HouseholdAddSettings> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final t = SnacklistColors.of(Theme.of(context).brightness);
     final flag = context.select<Flags?, bool>(
       (flags) => flags?.isOn(pushHouseholdAddFlag) ?? false,
     );
@@ -183,22 +182,14 @@ class _HouseholdAddSettingsState() extends State<HouseholdAddSettings> {
         if (flag && alert.canNotify)
           HexSwitchTile(
             key: const ValueKey('settings-push-household-add'),
-            leading: HlRowHex(Icons.notifications_none, face: t.surfaceSunken),
             title: HlWordWrapText(l10n.pushHouseholdAdd),
             subtitle: HlWordWrapText(l10n.pushHouseholdAddHint),
-            isThreeLine: true,
             value: _on ?? choice.on,
             onChanged: (value) => _setOn(alert, on: value),
           ),
         HexSwitchTile(
           key: const ValueKey('settings-push-name-hidden'),
-          leading: HlRowHex(
-            Icons.visibility_off_outlined,
-            face: t.surfaceSunken,
-          ),
           title: HlWordWrapText(l10n.pushNameHidden),
-          subtitle: HlWordWrapText(l10n.pushNameHiddenHint),
-          isThreeLine: true,
           value: _nameHidden ?? choice.nameHidden,
           onChanged: (value) => _setNameHidden(alert, hidden: value),
         ),

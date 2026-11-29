@@ -2648,3 +2648,47 @@ Follows "Job 438" above. Bug 1 (`geometry!` in `_updateSemanticsNodeGeometry`) i
 ## NEEDS_LEAD Job 480: Play listing preflight by 30 November 2026
 
 Owner: Lead. Deadline: 30 Nov 2026, again on 1 Dec before the upload. Run `gh workflow run play-listing.yml -f mode=preflight -f published_version_code=1541` from `main`. It reads production's releases from Play's releases endpoint and opens no edit, so it is no listing edit under Peter's K1. It must log `Production releases: APPROVED_NOT_PUBLISHED 1541` and `Held-release path: the listing may join the held release only from 2026-12-01T00:00:00+01:00 (Peter K1)`, and it must pass. If it fails, the 1 Dec upload would fail as well, and with it the sale's precondition (PAYWALL_RELEASE.md 5.4). Fix the cause before launch day: a missing permission for `play-release@family-groceries-ci`, or 1541 in another state. Job 480 ran it once after its merge; the result is in `docs/done/480.md`.
+
+## NEEDS_LEAD Job 500: FL4 Legal ask, then the old menu name outside the app
+
+1. **FL4 before merge.** The PR's `LEGAL_COPY` section is the before/after table of every changed or
+   removed string (DE and EN), generated from the ARB diff. Send it to Legal on the exact head, merge only
+   after the GO, then set the hold `text-reduction-tx1` to `released: true` in `releases/flags.json`.
+   Legal should hear: `remindersHint` is removed (manifest IDs `sr1-de-remindersHint`,
+   `sr1-en-remindersHint` in `745-rebase.tsv` and `472-shopping-reminders-sr1.tsv`; the "number of open
+   items, never item names" fact stays only in the privacy policy); `settingsPush` is unchanged; the name
+   switch stays on the same page (Addendum 1), so SR1 M2 and the Art. 21 pointer still hold, only its
+   description `pushNameHiddenHint` is removed; push behaviour is unchanged; `yourNameBody` and
+   `yourNameEditBody` now say invitees see the name (Peter's sentence), where they said "first name".
+   Before they join, the invite page still shows only the first name (`split_part` in
+   `20261114112215_invite_preview_without_kind.sql`); after joining they are household members and see
+   the whole name. Legal may want "first name" back, or accept the shorter sentence as Peter wrote it.
+   The account deletion pages `app/web/konto-loeschen.html` and `delete-account.html` (Legal #713)
+   now name „Integrationen & Zugänge“ and its sections „MCP-Server“, „API“ and „Siri“: they deploy with
+   the web app, so they change with the label.
+   Land this PR before part B (#798): both change the ARB files, the generated l10n and the
+   `hint_cards` goldens, so #798 is rebased after this one lands and its FL4 names the new head. Also for
+   Legal: "sees" in Peter's English name sentence ("see" would be grammatical), and `apiPremium`'s removal
+   goes beyond Peter's list (production never showed it).
+2. **The old name „Zugänge“ / "Access" outside the app**, to change once a store build with
+   „Integrationen & Zugänge“ is live (a `::: since <version>` block on the site): the guides
+   (`site/content/guides/de/claude.md`, `siri-kurzbefehl.md`, `alexa.md`, `en/claude.md`), the Bring
+   comparison, `site/content/llms.md`, the legal pages (`privacy.md`, `datenschutz.md`, `support.md`:
+   Legal's), the MCP tool error in `supabase/functions/mcp/tools.ts` ("More › Access") and the Siri
+   answers in `supabase/functions/voice/copy.ts` („Mehr, Zugänge“). The guides also name the one-list
+   button „Schlüssel erstellen“ / "Create key", which is now „Zugriffsschlüssel erstellen“ (MCP) and
+   „API-Schlüssel erstellen“ (API).
+
+## NEEDS_LEAD Job 500 fix2 S1: a read-only key made under „MCP-Server“ is listed under „API“
+
+The MCP-Server button now offers „Nur lesen“ / „Lesen und schreiben“ (Legal S1). The server makes every `pat`
+read-and-write (`create_personal_access_token`; `authenticate_key` and `api_begin` return `{read,write}` for
+`pat`), so the enforced read-only MCP key is an `api` key with `{read}`. MCP takes it while `unified_keys` is
+on and refuses its writes with `insufficient_scope`. The list sorts by kind, so it appears under „API“.
+
+Options, if it should be listed under „MCP-Server“ instead (each is a server change, so none is in this PR):
+1. A migration: `create_personal_access_token(p_name, p_household, p_scopes default '{read,write}')` as a new
+   overload, plus `authenticate_key` and `api_begin` returning the row's scopes for `pat`. Old builds keep
+   calling the two-argument function, and existing `pat` rows were backfilled to `{read,write}` (job 397).
+2. A column marking where a key was made, which the list reads.
+3. Accept it: every read-only key is listed under „API“, and both sections' keys work for assistants.

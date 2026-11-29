@@ -64,9 +64,9 @@ test('More opens every entry; Nutzungsdaten is a page; the legal rows sit on Mor
   await openMore(page);
 
   // Job 29d: Zugänge and Konto are two pages, each with its own route.
-  await page.getByRole('button', { name: /^Zugänge/ }).click();
+  await page.getByRole('button', { name: /^Integrationen & Zugänge/ }).click();
   await expect(page).toHaveURL(/\/more\/access$/);
-  await expect(page.getByRole('heading', { name: 'Zugänge' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Integrationen & Zugänge' })).toBeVisible();
   await expect(page.getByText('MCP-Server', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Konto löschen', exact: true }), 'Konto is its own page').toHaveCount(0);
   await screenshot(page, 'more-04-access');
@@ -315,7 +315,7 @@ test.describe('with an English browser', () => {
     await page.getByRole('tab', { name: 'More' }).click();
     await expect(page.getByRole('heading', { name: 'More' })).toBeVisible();
     await expectNoGerman(page, 'More', german);
-    await page.getByRole('button', { name: /^Access/ }).click();
+    await page.getByRole('button', { name: /^Integrations & Access/ }).click();
     await expect(page.getByText('MCP server', { exact: true })).toBeVisible();
     await expectNoGerman(page, 'access', german);
     await page.getByRole('button', { name: 'Back' }).click();
@@ -379,8 +379,8 @@ test('wide screens: a rail, a sheet as wide as the list column, More in two pane
   // Job 85: the legal rows stay in the left pane, the Impressum one tap away.
   await wheelTo(page, page.getByRole('button', { name: 'Impressum', exact: true }));
   await expect(page.getByRole('button', { name: 'Impressum', exact: true })).toBeInViewport();
-  await wheelTo(page, page.getByRole('button', { name: /^Zugänge/ }));
-  await page.getByRole('button', { name: /^Zugänge/ }).click();
+  await wheelTo(page, page.getByRole('button', { name: /^Integrationen & Zugänge/ }));
+  await page.getByRole('button', { name: /^Integrationen & Zugänge/ }).click();
   await expect(page).toHaveURL(/\/more\/access$/);
   await expect(page.getByText('MCP-Server', { exact: true })).toBeVisible();
 
