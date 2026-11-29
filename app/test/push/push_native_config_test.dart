@@ -49,6 +49,20 @@ void main() {
     );
   });
 
+  test('Android mints no FCM token before the notifications yes', () {
+    final manifest = File('android/app/src/main/AndroidManifest.xml')
+        .readAsStringSync();
+    expect(
+      manifest,
+      contains(
+        RegExp(
+          r'android:name="firebase_messaging_auto_init_enabled"\s+'
+          'android:value="false"',
+        ),
+      ),
+    );
+  });
+
   test('release builds pass the Firebase defines through', () {
     final fastfile = File('fastlane/Fastfile').readAsStringSync();
     final workflow = File('../.github/workflows/release.yml')
