@@ -262,7 +262,11 @@ try {
     for (const item of ['Haferflocken', 'Quark', 'Kürbis']) check((await tile(item).count()) === 0, `the filtered journal leaves the ${item} trip out`);
     await shot('04-day-filter');
     await button(L('historyDayClear')).click();
-    await until(async () => (await tile('Quark').count()) === 1, 'all trips after clearing the day');
+    await until(async () => (await tile('Haferflocken').count()) === 1, 'all trips after clearing the day');
+    // Quark is the last of five trips a week back: the journal builds it only once scrolled near.
+    await reveal(page, tile('Quark'));
+    check((await tile('Quark').count()) === 1, 'the cleared journal lists the Quark trip again');
+    await page.mouse.wheel(0, -5000);
     log('cleared: every trip again');
 
     // gl-view-toggle, gl-store-timeline
