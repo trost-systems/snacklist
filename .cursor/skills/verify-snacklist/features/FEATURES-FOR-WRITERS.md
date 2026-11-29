@@ -21,6 +21,7 @@ The app is called Snacklist. It used to be called Hummlist. The app, its Siri ph
 
 - That Snacklist Premium can be bought, or any price, plan, trial or discount. Yearly and Lifetime are not on sale until the 1 December 2026 publish. AI assistants and the API already need the account's own Snacklist Premium (since 24 November 2026); testers keep their access. Siri and Alexa stay free. „Verlauf“ (EN "History") and the planned-and-added comparison after a shopping trip are switched off for everyone, so never name either as a Premium benefit or as something to unlock.
 - That Siri or Alexa need Premium. They stay free. AI assistants and the API already need the account's own Snacklist Premium in production (since 24 November 2026); testers keep their access. Never write that Siri or Alexa need Premium.
+- That Snacklist is „kostenlos“ (EN "free") without saying that Premium is optional. The site's comparison with Bring says „Kostenlos nutzbar, ohne Werbung. Premium ist optional.“
 - Siri without setup ("just say Hey Siri", no Shortcut) as available. It is built, but its announcement waits for Snacklist PM. Today Siri works through a Shortcut the user sets up once, in German.
 - That the Alexa skill needs Premium or an invitation. It passed Amazon certification and has been live in the Alexa Skill Store worldwide since 2026-11-16, in German and English.
 - Store logos or chain colours, official store layouts, prices, offers or opening hours. Store names are plain names; walking orders are researched defaults.
