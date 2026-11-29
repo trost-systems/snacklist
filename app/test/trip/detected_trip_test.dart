@@ -381,8 +381,9 @@ void main() {
       final server = await pump(tester, on: true);
       expect(find.text('Einkäufe aus meinen Häkchen erkennen'), findsOneWidget);
       expect(
-        find.text('Nutzt nur, wann du abhakst. Kein Standort.'),
-        findsOneWidget,
+        find.textContaining('Kein Standort'),
+        findsNothing,
+        reason: 'job 500: no what-we-do-not-use line',
       );
       final handle = tester.ensureSemantics();
       expect(

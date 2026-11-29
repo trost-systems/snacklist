@@ -777,7 +777,7 @@ void main() {
       expect(
         find.text(
           'Den alten Kurzbefehl brauchst du nicht mehr. '
-          'Seinen Zugriffsschlüssel „Mein Kurzbefehl“ kannst du unten löschen.',
+          'Seinen Zugriffsschlüssel „Mein Kurzbefehl“ kannst du löschen.',
         ),
         findsOneWidget,
       );

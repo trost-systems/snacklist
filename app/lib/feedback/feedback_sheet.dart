@@ -171,11 +171,6 @@ class _FeedbackFormState() extends State<FeedbackForm> {
     final media = MediaQuery.of(context);
     final keyboard = media.viewInsets.bottom;
     final state = context.watch<FeedbackCubit>().state;
-    // "No list items" holds unless a screenshot goes along: it can show
-    // them. A screen name shows none.
-    final attached = state.screenshot != null && state.sendScreenshot
-        ? l10n.feedbackAttachedBasics
-        : l10n.feedbackAttached;
     final fb2 = context.select<Flags?, bool>(
       (flags) => flags?.isOn(feedbackFb2Flag) ?? false,
     );
@@ -335,7 +330,8 @@ class _FeedbackFormState() extends State<FeedbackForm> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
                 child: Text(
-                  '${l10n.feedbackAttachedTitle} $attached',
+                  '${l10n.feedbackAttachedTitle} '
+                  '${l10n.feedbackAttachedBasics}',
                   key: const ValueKey('feedback-attached'),
                   style: TextStyle(
                     fontSize: 13,

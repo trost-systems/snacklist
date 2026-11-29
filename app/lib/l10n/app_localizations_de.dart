@@ -155,11 +155,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get dictationNoOfflineSpeech =>
-      'Diktieren geht nur offline, damit deine Stimme auf dem Gerät bleibt. Dafür fehlt hier die deutsche Offline-Spracherkennung. Lade sie in den Systemeinstellungen herunter oder tippe den Eintrag ein.';
+      'Diktieren braucht die deutsche Offline-Spracherkennung. Lade sie in den Systemeinstellungen herunter oder tippe den Eintrag ein.';
 
   @override
   String get dictationOfflineSpeechDownloading =>
-      'Diktieren geht nur offline, damit deine Stimme auf dem Gerät bleibt. Snacklist hat Android gebeten, die deutsche Offline-Spracherkennung herunterzuladen. Versuch es noch einmal, sobald sie installiert ist, oder tippe den Eintrag ein.';
+      'Snacklist hat Android gebeten, die deutsche Offline-Spracherkennung herunterzuladen. Versuch es noch einmal, sobald sie installiert ist, oder tippe den Eintrag ein.';
 
   @override
   String get dictationNothingHeard => 'Ich habe nichts gehört.';
@@ -580,7 +580,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String siriOldShortcutHint(String name) {
-    return 'Den alten Kurzbefehl brauchst du nicht mehr. Seinen Zugriffsschlüssel „$name“ kannst du unten löschen.';
+    return 'Den alten Kurzbefehl brauchst du nicht mehr. Seinen Zugriffsschlüssel „$name“ kannst du löschen.';
   }
 
   @override
@@ -718,8 +718,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get collapseSection => 'Zuklappen';
 
   @override
-  String get listHint =>
-      'Tippen hakt ab · Halten bearbeitet. Vertippt? Unten unter „Zuletzt verwendet“ zurückholen.';
+  String get listHint => 'Tippen hakt ab · Halten bearbeitet';
 
   @override
   String get reorderNeedsConnection =>
@@ -1017,8 +1016,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Läden lassen sich nur mit Verbindung anlegen, umbenennen oder löschen.';
 
   @override
-  String get storesEmpty =>
-      'Noch keine Läden. Leg einen an, dann sortiert die Liste deine Artikel nach seinem Laufweg.';
+  String get storesEmpty => 'Noch keine Läden.';
 
   @override
   String storeDeleteBody(int count) {
@@ -1221,10 +1219,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get feedbackContact => 'Snacklist Support darf mich dazu kontaktieren';
-
-  @override
-  String get feedbackAttached =>
-      'App-Version, Gerät und Sprache. Keine Listeneinträge.';
 
   @override
   String get feedbackAttachedTitle => 'Wird mitgeschickt:';
@@ -4027,9 +4021,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get detectTrips => 'Einkäufe aus meinen Häkchen erkennen';
-
-  @override
-  String get detectTripsHint => 'Nutzt nur, wann du abhakst. Kein Standort.';
 
   @override
   String get accessKeysMcpBody => 'Für KI-Assistenten';

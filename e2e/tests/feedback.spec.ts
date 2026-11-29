@@ -69,7 +69,7 @@ test('a note from More after the list: one row, no screen, the context, no list 
   await addItem(page, 'Geheimzutat Kardamom');
 
   await openFeedback(page, 'Feedback senden', 'Mehr', 'job21-more-entry-de');
-  await expect(page.getByText('App-Version, Gerät und Sprache. Keine Listeneinträge.', { exact: false }))
+  await expect(page.getByText('App-Version, Gerät und Sprache.', { exact: false }))
     .toBeVisible();
   await expect(sendButton(page)).toBeDisabled();
   await screenshot(page, 'job21-form-empty-de');
@@ -293,7 +293,7 @@ test.describe('in English', () => {
       await expect(page.getByRole('checkbox', { name: text, exact: true })).toBeVisible();
     }
     await expect(page.getByRole('checkbox', { name: 'Snacklist Support may contact me about this' })).toBeVisible();
-    await expect(page.getByText('App version, device and language. No list items.', { exact: false }))
+    await expect(page.getByText('App version, device and language.', { exact: false }))
       .toBeVisible();
     await typeInto(messageField(page, 'Your message'), 'The list jumps when I tick an item.');
     await screenshot(page, 'job21-form-filled-en');

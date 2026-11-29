@@ -32,7 +32,10 @@ void main() {
       await tapKey(tester, 'shake-without');
       expect(key('feedback-sheet'), findsOneWidget);
       expect(find.text('Bildschirmname'), findsOneWidget);
-      expect(find.textContaining('Keine Listeneinträge.'), findsOneWidget);
+      expect(
+        find.textContaining('App-Version, Gerät und Sprache.'),
+        findsOneWidget,
+      );
       expect(find.text('stores'), findsOneWidget);
       expect(key('feedback-send-screenshot'), findsNothing);
       await tester.enterText(key('feedback-message'), 'Lidl hakt');
@@ -70,9 +73,9 @@ void main() {
       semantics.dispose();
       expect(find.text('Bildschirmfoto'), findsOneWidget);
       expect(
-        find.textContaining('Keine Listeneinträge.'),
-        findsNothing,
-        reason: 'the screenshot can show list items',
+        find.textContaining('App-Version, Gerät und Sprache.'),
+        findsOneWidget,
+        reason: 'job 500: one line with or without a screenshot',
       );
       expect(
         find.textContaining(
@@ -104,7 +107,7 @@ void main() {
       await tester.pumpAndSettle();
       await tapKey(tester, 'feedback-send-screenshot');
       expect(
-        find.textContaining('Keine Listeneinträge.'),
+        find.textContaining('App-Version, Gerät und Sprache.'),
         findsOneWidget,
         reason: 'switched off, the screenshot stays home',
       );
@@ -386,9 +389,7 @@ void main() {
       expect(more.capture.beforeMore, isNull);
       expect(key('feedback-add-screenshot'), findsNothing);
       expect(
-        find.textContaining(
-          'App-Version, Gerät und Sprache. Keine Listeneinträge.',
-        ),
+        find.textContaining('App-Version, Gerät und Sprache.'),
         findsOneWidget,
       );
       expect(find.textContaining('Bildschirm'), findsNothing);
@@ -422,7 +423,6 @@ void main() {
       final l10n = lookupAppLocalizations(locale);
       for (final text in [
         l10n.feedbackContact,
-        l10n.feedbackAttached,
         l10n.feedbackAttachedBasics,
         l10n.feedbackScreenName,
         l10n.feedbackScreenshot,
