@@ -31,23 +31,27 @@ Connect and the Play Console after Legal's check.
   live yet, so AI assistants stay generic („KI-Assistenten, die MCP unterstützen“ / "AI assistants that support MCP"), and Siri only
   through a Shortcut set up once. No widget, Apple Watch, Google Assistant, push, recipes or price tracking, no retailer or
   competitor names, no "hexagon".
-- Alexa (Legal N-366, 22 Nov 2026; the skill is live in de-DE and five English locales since 16 Nov):
-  - Replaced by BN-1 (2026-11-27) for the name: only „Snacklist-Skill für Amazon Alexa“ / "Snacklist skill for Amazon Alexa". The
-    N-366 form „der Snacklist-Skill für Alexa“ / "the Snacklist skill for Alexa" in today's descriptions is in
-    `scripts/store-brands.baseline.json` until a Legal copy job changes it. Say what the skill lets the user
-    do („Mit dem Snacklist-Skill für Alexa fügst du …“), never "Alexa does …".
+- Alexa (Legal N-366, 22 Nov 2026; published in the Alexa console in de-DE and five English locales since 16 Nov, but `BRAND_LIVE.md` still marks Alexa Live=no, never verified):
+  - The committed long descriptions no longer name Alexa: the skill bullets are dropped, the Premium line no longer names Alexa or
+    Siri, Play has no trademark notice and the App Store keeps only the Siri notice. Alexa comes back only once BRAND_LIVE.md
+    marks it Live=yes (Ops proof, Engineering Lead confirm, Legal's hash-bound brand check).
+  - Then, and only in BN-1's name: „Snacklist-Skill für Amazon Alexa“ / "Snacklist skill for Amazon Alexa", plus the trademark
+    notice below. (The N-366 form „der Snacklist-Skill für Alexa“ / "the Snacklist skill for Alexa" is gone from the copy.) Say what
+    the skill lets the user do („Mit dem Snacklist-Skill für Amazon Alexa fügst du …“), never "Alexa does …".
   - An example sentence starts with "Alexa," (never "Hey Alexa") and must work exactly as written in the certified skill
-    (`docs/ALEXA.md`, `alexa/skill-package/interactionModels/custom/`). The descriptions carry none today.
+    (`docs/ALEXA.md`, `alexa/skill-package/interactionModels/custom/`). The descriptions carry none, and no Alexa line, today.
   - "Alexa" stays out of the name, subtitle, Play short description and keywords (Apple 2.3.7); the long descriptions may name it.
-  - A description naming Alexa ends with the trademark notice. App Store: „Siri ist eine Marke von Apple Inc. Amazon, Alexa und alle
+  - A description naming Alexa ends with the trademark notice (none does today; the App Store's last line is „Siri ist eine Marke von
+    Apple Inc.“ / "Siri is a trademark of Apple Inc." only). Once Alexa returns, the App Store line is: „Siri ist eine Marke von Apple Inc. Amazon, Alexa und alle
     zugehörigen Marken sind Marken von Amazon.com, Inc. oder seinen verbundenen Unternehmen.“ / "Siri is a trademark of Apple Inc. Amazon,
     Alexa, and all related marks are trademarks of Amazon.com, Inc. or its affiliates." Play: only the Amazon sentence.
   - Text only: no Alexa logo, no "Just Ask Alexa" badge, no Echo image in any screenshot, feature graphic or preview. Store videos show no
     Alexa until Amazon's review of them; at most a still of Snacklist's own "Amazon Alexa" connection screen.
   - The skill pages (support pages and the site) come from `ALEXA_SKILL_URLS` in `site/config/stores.mjs`, not the listing.
 - Alexa is free in the launch build: the newest `public.integration_gate` never locks `'siri'` or `'alexa'`
-  (`supabase/migrations/20261115100000_key_checks_without_waiting.sql:196`), and the alexa function never asks for Premium. Hence
-  „Siri, Alexa und die Liste selbst brauchen kein Premium.“ (Play: „Alexa und die Liste selbst …“).
+  (`supabase/migrations/20261115100000_key_checks_without_waiting.sql:196`), and the alexa function never asks for Premium. The Premium
+  paragraph says only „Die Liste selbst braucht kein Premium.“ / "The list itself does not need Premium." (BN-1 point 6: no Siri or
+  Alexa line shares a sentence with the Premium line).
 - Premium, see the next section.
 
 ## Brand rule BN-1
@@ -115,18 +119,18 @@ end of the KI-ASSISTENTEN / AI ASSISTANTS paragraph. The bullets are the Premium
 | `de-DE/subtitle.txt` | chars | 25 | 30 |
 | `de-DE/keywords.txt` | chars | 83 | 100 |
 | `de-DE/promotional_text.txt` | chars | 118 | 170 |
-| `de-DE/description.txt` | chars | 2729 | 4000 |
+| `de-DE/description.txt` | chars | 2468 | 4000 |
 | `android/de-DE/title.txt` | chars | 24 | 30 |
 | `android/de-DE/short_description.txt` | chars | 67 | 80 |
-| `android/de-DE/full_description.txt` | chars | 2366 | 4000 |
+| `android/de-DE/full_description.txt` | chars | 2110 | 4000 |
 | `en-US/name.txt` | chars | 24 | 30 |
 | `en-US/subtitle.txt` | chars | 22 | 30 |
 | `en-US/keywords.txt` | chars | 83 | 100 |
 | `en-US/promotional_text.txt` | chars | 130 | 170 |
-| `en-US/description.txt` | chars | 2534 | 4000 |
+| `en-US/description.txt` | chars | 2312 | 4000 |
 | `android/en-US/title.txt` | chars | 24 | 30 |
 | `android/en-US/short_description.txt` | chars | 64 | 80 |
-| `android/en-US/full_description.txt` | chars | 2237 | 4000 |
+| `android/en-US/full_description.txt` | chars | 2020 | 4000 |
 | `iap/de-DE/yearly.txt` | name | 26 | 30 |
 | `iap/de-DE/yearly.txt` | description | 39 | 45 |
 | `iap/de-DE/lifetime.txt` | name | 26 | 30 |
@@ -170,8 +174,8 @@ Reason: `docs/PURCHASES.md` "Per-user Premium" (job 185) has the buyer hold Prem
 5. Subscription disclosure block. The auto-renewal paragraph is the app's `premiumYearlyTerms` text, adapted per store (Apple account or
    Google account, the store's subscription settings). It is marked pending in the ARB; Legal approves it. The App Store needs a working privacy
    policy link and a terms link. Per Legal L24-6 (option A) the en-US and de-DE App Store descriptions carry these two lines
-   (verbatim, U+2019 in "Apple’s"), directly under the privacy policy line (URL unchanged) and directly before the Siri/Alexa trademark
-   notice of item 6, which stays the last line (Legal, 24 Nov 2026; N-366). `app/fastlane/metadata/{en-US,de-DE}/description.txt` carry them:
+   (verbatim, U+2019 in "Apple’s"), directly under the privacy policy line (URL unchanged) and directly before the Siri trademark
+   notice of item 6, which stays the last line (Legal, 24 Nov 2026; N-366; today the Siri sentence only, Play has no trademark notice). `app/fastlane/metadata/{en-US,de-DE}/description.txt` carry them:
    en-US: `Terms of Use: https://snacklist.app/en/terms` and
    `Apple’s Licensed Application End User License Agreement: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/`.
    de-DE: `Nutzungsbedingungen: https://snacklist.app/nutzungsbedingungen` and
@@ -179,8 +183,8 @@ Reason: `docs/PURCHASES.md` "Per-user Premium" (job 185) has the buyer hold Prem
    The custom EULA field in App Store Connect stays empty (our terms are not pasted into it). The privacy policy goes in the App
    Privacy URL field. Google Play takes the privacy policy in the Play Console field; the
    link in the text is a convenience. The English page paths are from `site/content/legal`; confirm they are live on release.
-6. Trademarks. Settled by Legal N-366 (22 Nov 2026): the notice wording, the skill's name and the Alexa bullet as above; Legal re-checks
-   the hashes before upload.
+6. Trademarks. Settled by Legal N-366 (22 Nov 2026): the notice wording, the skill's name and the Alexa bullet as above, all parked until
+   Alexa is Live=yes; Legal re-checks the hashes before upload.
 7. Siri line. "Siri: mit einem Kurzbefehl, den du einmal einrichtest (Anleitung auf snacklist.app, bisher auf Deutsch)" matches the
    Shortcut's state (German only, no setup-free Siri). Remove it if Legal wants Siri off the App Store text; the Play text has none.
 8. Voice claim. "Die Spracherkennung läuft auf dem Gerät" follows FEATURES-FOR-WRITERS "Dictation", which was read from code, not run on a
