@@ -19318,3 +19318,22 @@ Peter (28 Nov 2026, 20:15): a simpler version of job 490's AE-Q2. Under the same
   string: the dialog reuses `createToken`, `tokenNameHint`, `apiScopeRead(Write)` and their bodies.
 - **Deletion pages: Legal's redlines verbatim.** Both steps on `konto-loeschen.html` and `delete-account.html`
   add the older app versions' names in parentheses. The rest of each sentence is unchanged.
+
+## Job 500 part B: the whole-app text pass (2026-11-28)
+
+- **Only lines a user does not need to use the screen, in screens users see.** Cut: the privacy clause
+  in both offline-dictation errors („damit deine Stimme auf dem Gerät bleibt“), „Keine Listeneinträge.“
+  after what feedback sends (one line now, with or without a screenshot), „Nutzt nur, wann du abhakst.
+  Kein Standort.“ under the trip-detection switch, the recovery tip in the list's gesture line (a tick
+  shows „Rückgängig“ since #765), the benefit sentence of the empty stores screen, and „unten“ in the old
+  Shortcut hint (the key is above the Siri section since the one list, and stays there).
+- **Left alone, flagged for Legal and Peter in the PR:** the screenshot note in feedback (it tells the user
+  to cover what we should not see: an instruction as much as a disclaimer), the onboarding purpose line
+  („Danach richten sich Name, Einladung und deine ersten Tipps.“), the invite page's N-112 hint, the
+  chain card (N-293), the removal notice, purchase and subscription terms, deletion and leave warnings,
+  analytics and OAuth consent, the DSA report texts. Texts behind flags that are off (trip mode, history,
+  shopping-day chips, categories) wait for their own launch.
+- **No string reworded for style.** Every change removes a clause and keeps the rest of the wording,
+  except the missing-recognition error, whose first two sentences merge into „Diktieren braucht die
+  deutsche Offline-Spracherkennung.“ / "Dictation needs English offline speech recognition." once the
+  "only offline, so your voice stays" clause is gone.

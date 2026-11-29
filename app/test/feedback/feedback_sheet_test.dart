@@ -66,9 +66,7 @@ void main() {
       expect(find.text(text), findsOneWidget, reason: text);
     }
     expect(
-      find.textContaining(
-        'App-Version, Gerät und Sprache. Keine Listeneinträge.',
-      ),
+      find.textContaining('App-Version, Gerät und Sprache.'),
       findsOneWidget,
     );
     expect(find.textContaining('Bildschirm'), findsNothing);
@@ -100,7 +98,7 @@ void main() {
       expect(find.text(text), findsWidgets, reason: text);
     }
     expect(
-      find.textContaining('App version, device and language. No list items.'),
+      find.textContaining('App version, device and language.'),
       findsOneWidget,
     );
     expect(find.textContaining('screen'), findsNothing);
@@ -159,7 +157,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('App version, device and language. No list items.'),
+      find.textContaining('App version, device and language.'),
       findsOneWidget,
       reason: 'a screen name shows no list item',
     );

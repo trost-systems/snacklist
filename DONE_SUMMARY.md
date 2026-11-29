@@ -3644,3 +3644,13 @@ These are Legal's follow-ups on #796.
 - **S2.** Legal's redlines are on both account-deletion pages.
 - `flutter test` gave 5298 passed. The web journey PASSES in German and English.
   Details are in [docs/done/500.md](docs/done/500.md).
+
+## Job 500 part B: the whole-app text pass
+
+The second PR of Peter's TX1. It only deletes clauses: the privacy clause in the offline-dictation
+errors, „Keine Listeneinträge.“ in feedback, the "no location" line under trip detection (flag off),
+the recovery tip in the list's gesture line, the empty-stores benefit sentence, and the misleading
+„unten“ in the old Shortcut hint. Legal-pinned, consent, purchase and deletion texts are untouched and
+listed. `flutter test` passed (5271). It needs FL4 before merge and lands after #796: both touch the ARB files and the `hint_cards` goldens, so #798
+is rebased onto main (a new head) once #796 is in, and FL4 names that head. Details are in
+[docs/done/500b.md](docs/done/500b.md).

@@ -278,8 +278,6 @@ class _DetectTripsSettingsState() extends State<DetectTripsSettings> {
               key: const ValueKey('settings-detect-trips'),
               leading: HlRowHex(Icons.route_outlined, face: t.surfaceSunken),
               title: Text(l10n.detectTrips),
-              subtitle: Text(l10n.detectTripsHint),
-              isThreeLine: true,
               value: on,
               onChanged: (on) => unawaited(_set(detection, on: on)),
             ),
