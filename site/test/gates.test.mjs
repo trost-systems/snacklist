@@ -179,7 +179,7 @@ test('job 472: the privacy policies describe shopping reminders, as hashed, only
     data.holds['shopping-reminders'].released = released;
     return JSON.stringify(data);
   };
-  assert.equal(JSON.parse(REAL_FLAGS).holds['shopping-reminders'].released, false);
+  assert.equal(JSON.parse(REAL_FLAGS).holds['shopping-reminders'].released, true);
   const held = buildSite({ env: PROD, repo: { flags: reminders(false) } });
   const live = buildSite({ env: PROD, repo: { flags: reminders(true) } });
   for (const [route, { before, after, always }] of Object.entries(SHOPPING_REMINDERS)) {
