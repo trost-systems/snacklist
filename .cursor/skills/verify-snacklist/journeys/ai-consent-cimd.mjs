@@ -2,7 +2,7 @@
 // signs in with a Client ID Metadata Document URL as client_id. The local mcp function's front
 // fetches Claude's real document over the internet, maps it to a Supabase client, and Supabase
 // sends the browser to the app's consent page, which must name the document's client. Erlauben
-// leads to the document's redirect URI (stubbed) with a code; Zugänge then lists the app.
+// leads to the document's redirect URI (stubbed) with a code; Integrationen & Zugänge then lists the app.
 // --seed-document skips the fetch: it registers the client from the repo's copy of Claude's
 // document (mcp/testdata/cimd-claude.json) as the front would, for a box whose DNS answers
 // claude.ai with a non-public address, which the front refuses („… is not a public host“).
@@ -123,7 +123,7 @@ try {
   await page.getByRole('button', { name: new RegExp(`^${L('accessTitle')}`) }).first().click();
   const row = page.getByRole('button', { name: new RegExp(`^Claude\\s.*${L('connectedOn', { date: '' }).trim()}`) });
   await row.waitFor({ timeout: 15_000 });
-  log(`Zugänge row: „${await row.getAttribute('aria-label') ?? await row.textContent()}“`);
+  log(`${L('accessTitle')} row: „${await row.getAttribute('aria-label') ?? await row.textContent()}“`);
   await page.mouse.wheel(0, 600);
   await capture(page, dir, '02-access-claude-connected');
   if (errors.length) throw new Error(`page errors: ${errors.join('; ')}`);

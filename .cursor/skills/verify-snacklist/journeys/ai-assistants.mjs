@@ -1,10 +1,10 @@
 // Feature ai-assistants, sub-features ai-apps and ai-app-details (job 80), entry point Mehr →
-// Zugänge. Gives the member a connected app the way an approval leaves it (a client registered over
+// Integrationen & Zugänge. Gives the member a connected app the way an approval leaves it (a client registered over
 // DCR, the grant, a session and the consent page's device label, written as postgres since a real approval
 // needs an MCP client: e2e/tests/mcp.spec.ts drives that), then proves the row names the device
-// and the last activity, the keys' hint (the one list of „Zugriffsschlüssel“ users have with
-// unified-keys and its server switch on; else the token hint, pointing at the API section when
-// public-api is on), and the details sheet in plain words. With the server switch integration_lock on
+// and the last activity, the MCP section's top (since job 500, with the switch unified_keys on or
+// off: „MCP-Server“, „Schlüssel für „<household>““, the URL with „Für KI-Assistenten“), and the
+// details sheet in plain words. With the server switch integration_lock on
 // (production since 2026-11-24, so a plain launch) and no Premium of the member's own, the card „Teil
 // von Snacklist Premium“ and the row's „Pausiert: braucht Snacklist Premium“; with it off, neither.
 //
@@ -13,7 +13,7 @@ import process from 'node:process';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { apiAs, capture, flagOn, instance, logger, member, openApp, openTab, repo, reveal, signIn } from '../helpers/lib.mjs';
+import { apiAs, capture, instance, logger, member, openApp, openTab, repo, reveal, signIn } from '../helpers/lib.mjs';
 
 const [dir, ...rest] = process.argv.slice(2);
 const lang = rest.includes('--lang') ? rest[rest.indexOf('--lang') + 1] : 'de';
@@ -53,14 +53,12 @@ try {
   await signIn(page, L, user);
   await openTab(page, L, 'tabMore');
   await page.getByRole('button', { name: new RegExp(`^${L('accessTitle')}`) }).first().click();
-  // The screen shows a spinner until the switch's answer arrives (#720), so wait for the hint
-  // the switch picks, and make sure the other one is gone.
-  const unified = flagOn('unified-keys') && (await api.rpc('unified_keys')).data === true;
-  const hint = unified ? 'accessKeysUnifiedHint' : flagOn('public-api') ? 'accessTokensHintWithApi' : 'accessTokensHint';
-  await page.getByText(L(hint)).waitFor({ timeout: 15_000 });
-  const other = unified ? (flagOn('public-api') ? 'accessTokensHintWithApi' : 'accessTokensHint') : 'accessKeysUnifiedHint';
-  if ((await page.getByText(L(other)).count()) > 0) throw new Error(`„${L(other)}“ still shows next to „${L(hint)}“`);
-  log(`token hint shown (${hint}): „${L(hint)}“`);
+  const household = sql(`select name from public.households where id = '${user.householdId}'`).trim();
+  const line = L('accessHousehold', { household });
+  await page.getByText(line, { exact: true }).first().waitFor({ timeout: 15_000 });
+  await page.getByText(L('mcpServer'), { exact: true }).first().waitFor();
+  await page.getByLabel(new RegExp(L('accessKeysMcpBody'))).or(page.getByText(L('accessKeysMcpBody'))).first().waitFor();
+  log(`MCP section: „${L('mcpServer')}“, „${line}“, the URL with „${L('accessKeysMcpBody')}“`);
   const row = page.getByRole('button', { name: /^Claude Chrome · macOS · / });
   await row.waitFor({ timeout: 15_000 });
   log(`row: „${await row.getAttribute('aria-label') ?? await row.textContent()}“`);

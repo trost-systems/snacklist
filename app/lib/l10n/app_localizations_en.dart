@@ -483,17 +483,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get consentBackToList => 'Back to the list';
 
   @override
-  String get accessTitle => 'Access';
+  String get accessTitle => 'Integrations & Access';
 
   @override
   String get mcpServer => 'MCP server';
-
-  @override
-  String get mcpServerBody =>
-      'For Claude, ChatGPT and other AI assistants. Connect by signing in (OAuth) or with an access key.';
-
-  @override
-  String get accessTokens => 'Access keys';
 
   @override
   String get noTokens => 'No active access key.';
@@ -741,8 +734,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountExport => 'Export my data';
 
   @override
-  String get accountExportBody =>
-      'Everything stored about you, as a JSON file.';
+  String get accountExportBody => 'Everything stored about you';
 
   @override
   String get accountDelete => 'Delete account';
@@ -2084,10 +2076,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get apiHeader => 'API';
 
   @override
-  String get apiBody =>
-      'For your own scripts and automations: read and change your list over HTTP with an API key.';
-
-  @override
   String get apiDocs => 'API documentation';
 
   @override
@@ -2134,28 +2122,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get apiDisabled => 'The API isn\'t available yet.';
-
-  @override
-  String get apiPremium =>
-      'The Snacklist API is part of Snacklist Premium. Your keys stay and work again as soon as you have Premium.';
-
-  @override
-  String get accessTokensHint =>
-      'Use an access key to build your own automations that manage your list, like a script or an assistant on the MCP server.';
-
-  @override
-  String get accessTokensHintWithApi =>
-      'Use an access key to build your own automations on the MCP server that manage your list. For programs without MCP, use the API below.';
-
-  @override
-  String accessKeysHousehold(String household) {
-    return 'A new access key works in “$household”, the household open now.';
-  }
-
-  @override
-  String accessKeysHouseholdWithApi(String household) {
-    return 'New access keys and API keys work in “$household”, the household open now.';
-  }
 
   @override
   String lastActiveOn(DateTime date) {
@@ -2790,7 +2756,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get checklistAssistantBody =>
-      'Under More → Access. It can add things to your list.';
+      'Under More → Integrations & Access. It can add things to your list.';
 
   @override
   String get checklistOpen => 'Open';
@@ -3537,7 +3503,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get yourNameBody =>
-      'Everyone in your household sees this name. The people you invite see your first name. You can change it later.';
+      'Everyone in your household and the people you invite sees this name. You can change it later.';
 
   @override
   String get yourNameLabel => 'Your name';
@@ -3566,7 +3532,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get yourNameEditBody =>
-      'Everyone in your household sees this name. People you invite see your first name.';
+      'Everyone in your household and the people you invite sees this name';
 
   @override
   String get yourNameSaved => 'Name saved';
@@ -4044,48 +4010,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get detectTripsHint => 'Uses only when you tick. No location.';
 
   @override
-  String get accessKeys => 'Access keys';
+  String get accessKeysMcpBody => 'For AI assistants';
 
   @override
-  String get accessKeysUnifiedHint =>
-      'An access key connects AI assistants on the MCP server and your own scripts on the API to your list. One key works for both and can read only, or read and write.';
+  String get accessKeysApiBody => 'For your own scripts and automations';
 
   @override
-  String accessKeysUnifiedHousehold(String household) {
-    return 'New keys work in “$household”, the household open now.';
+  String accessHousehold(String household) {
+    return 'Keys for “$household”';
   }
-
-  @override
-  String get accessKeysMcpBody =>
-      'For AI assistants: connect by signing in (OAuth) or with an access key.';
-
-  @override
-  String get accessKeysApiBody =>
-      'For your own scripts and automations: read and, if you allow it, change your list over HTTP with an access key.';
-
-  @override
-  String get noAccessKeys => 'No active access key.';
-
-  @override
-  String get createAccessKey => 'Create key';
-
-  @override
-  String get accessKeyNameHint =>
-      'e.g. AI assistant, Shortcuts or Home Assistant';
-
-  @override
-  String get accessKeyCreated => 'Access key created';
-
-  @override
-  String get accessKeyShownOnce =>
-      'Copy the key now. It won\'t be shown again.';
-
-  @override
-  String get revokeAccessKeyTitle => 'Revoke access key?';
-
-  @override
-  String get revokeAccessKeyBody =>
-      'Assistants and scripts using it lose access right away.';
 
   @override
   String get tooManyAccessKeys =>
@@ -4110,8 +4043,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pushHouseholdAdd => 'When someone adds something';
 
   @override
-  String get pushHouseholdAddHint =>
-      'A notification with the name and the item, e.g. “Lea added milk”. For items from a pharmacy or drugstore, no item name, e.g. “Lea added something to the list”. Several in a short time come as one.';
+  String get pushHouseholdAddHint => 'For example “Lea added Milk”';
 
   @override
   String get pushBlocked =>
@@ -4119,10 +4051,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pushNameHidden => 'Leave my name out of notifications';
-
-  @override
-  String get pushNameHiddenHint =>
-      'Others then see “Someone added milk”, even if you have not turned notifications on yourself.';
 
   @override
   String get shoppingDayTitle => 'Shopping-day reminder';
@@ -4149,10 +4077,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remindersTitle => 'Shopping reminders';
-
-  @override
-  String get remindersHint =>
-      'Add reminders for your shopping days. At the time you choose, in your device\'s time zone, Snacklist sends a reminder to your phone with the number of open items, never item names.';
 
   @override
   String get remindersEmpty => 'No reminders yet.';

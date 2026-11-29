@@ -15,7 +15,7 @@ Under Mehr → Einstellungen the user picks how the app looks: like the device, 
 ## How to get to it (user POV)
 
 - „Mehr“ / "More" → „Einstellungen“ / "Settings" → section „Darstellung“ / "Appearance" with one segmented control of three rounded segments: „System“ / "System", „Hell“ / "Light", „Dunkel“ / "Dark". One tap selects; a honey rounded marker marks the pick (hexagons on a `VH_FLAGS_OFF=redesign-rd1` build).
-- Deep link `/more/settings`. (The old `/settings` link goes to Zugänge, `/more/access`, or with `?section=account` to Konto, `/more/account`; never here.)
+- Deep link `/more/settings`. (The old `/settings` link goes to Integrationen & Zugänge, `/more/access`, or with `?section=account` to Konto, `/more/account`; never here.)
 
 ## Driving it with Playwright
 

@@ -527,6 +527,39 @@ void main() {
     );
   });
 
+  testWidgets('job 500: both rows without a leading icon; the alert says one '
+      'example, the name switch only its title', (tester) async {
+    await pump(tester, flags: const {pushHouseholdAddFlag}, deviceOn: true);
+    await tester.pumpAndSettle();
+    for (final row in [tile, nameTile]) {
+      expect(
+        tester
+            .widget<ListTile>(
+              find.descendant(of: row, matching: find.byType(ListTile)),
+            )
+            .leading,
+        isNull,
+      );
+    }
+    expect(
+      find
+          .descendant(of: tile, matching: find.byType(Text))
+          .evaluate()
+          .map((e) => (e.widget as Text).data),
+      [
+        'Wenn jemand etwas hinzufügt',
+        'Zum Beispiel „Lea hat Milch hinzugefügt“',
+      ],
+    );
+    expect(
+      find
+          .descendant(of: nameTile, matching: find.byType(Text))
+          .evaluate()
+          .map((e) => (e.widget as Text).data),
+      ['Meinen Namen in Mitteilungen weglassen'],
+    );
+  });
+
   testWidgets('flag on: an off switch with the example text; a tap asks the '
       'OS and turns it on', (tester) async {
     await pump(tester, flags: const {pushHouseholdAddFlag});

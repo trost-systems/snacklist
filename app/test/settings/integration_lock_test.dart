@@ -134,7 +134,7 @@ void main() {
     expect(more.purchases.premium.calls, containsAll(['lock', 'offer']));
   });
 
-  testWidgets('locked: API keys stay listed as paused, with the hint', (
+  testWidgets('locked: API keys stay listed as paused, the card explains it', (
     tester,
   ) async {
     serverTokens.add({
@@ -147,13 +147,11 @@ void main() {
       'last_used_at': null,
     });
     await access(tester);
-    expect(key('api-premium'), findsOneWidget);
+    expect(key('integration-premium'), findsOneWidget);
     expect(
-      find.text(
-        'Die Snacklist-API gehört zu Snacklist Premium. Deine Schlüssel '
-        'bleiben und funktionieren wieder, sobald du Premium hast.',
-      ),
-      findsOneWidget,
+      find.textContaining('Die Snacklist-API gehört zu Snacklist Premium.'),
+      findsNothing,
+      reason: 'job 500: no second hint in the API section',
     );
     expect(key('api-key-tile'), findsOneWidget);
     expect(key('access-paused'), findsNWidgets(2));

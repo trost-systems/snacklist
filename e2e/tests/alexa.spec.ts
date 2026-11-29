@@ -132,7 +132,7 @@ test('Alexa: link with a confidential client, then adds land live for another me
   // AC8: Peter disconnects Alexa in Zugänge: the next request is treated as unlinked.
   const peterId = await userId(peterEmail);
   expect(await alexaRows(peterId)).toEqual({ links: 1, counters: 1 });
-  await openMore(peter, 'Zugänge');
+  await openMore(peter, 'Integrationen & Zugänge');
   await expect(peter.getByText('Amazon Alexa').first()).toBeVisible();
   await screenshot(peter, 'alexa-03-zugaenge-alexa');
   await peter.getByRole('button', { name: 'Amazon Alexa trennen' }).click();
@@ -213,7 +213,7 @@ test('Alexa: two households stay apart, a household switch moves the adds, disab
   expect((await openNames(ninaEmail)).map(([n]) => n)).toEqual(['Milch', 'Eier', 'Brot']);
   // N-24: the link, the counter and the grant go too: Zugänge no longer lists Amazon Alexa.
   expect(await alexaRows(await userId(maxEmail))).toEqual({ links: 0, counters: 0 });
-  await openMore(max, 'Zugänge');
+  await openMore(max, 'Integrationen & Zugänge');
   await expect(max.getByText('Noch keine App verbunden.')).toBeVisible();
   await screenshot(max, 'alexa-05-zugaenge-after-skill-disabled');
 });

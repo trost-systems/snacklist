@@ -354,6 +354,11 @@ void main() {
 
   testWidgets('exporting saves the JSON under a dated name', (tester) async {
     await pump(tester, settings());
+    expect(
+      find.text('Alles, was über dich gespeichert ist'),
+      findsOneWidget,
+      reason: 'job 500: no file format in the row',
+    );
     await tapKey(tester, 'account-export');
     expect(account.exportCalls, 1);
     expect(saved, hasLength(1));

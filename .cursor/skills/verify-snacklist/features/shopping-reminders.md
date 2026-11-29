@@ -1,10 +1,10 @@
 # Shopping reminders SR1 (flag `push-shopping-reminders`, off; job 472)
 
-Under Mehr → „Benachrichtigungen & Erinnerungen“ / "Notifications & Reminders", in iPhone and Android builds with push, the section „Einkaufserinnerungen“ / "Shopping reminders" lists the person's reminders. Each is a shopping day, „Am Tag davor“ / "The day before" or „Am Einkaufstag“ / "On the day", and a time; at that local time the push „Morgen ist Einkaufstag“ / "Shopping day tomorrow" (the day before) or „Heute ist Einkaufstag“ / "Shopping day today" (on the day) comes with the count of open items. Reminders are per person; other household members never see them. No reminder means off, everyone's start. Today nobody sees it: the flag is off for everyone, its privacy text waits behind the hold `shopping-reminders`, and sending needs the server switch `push_shopping_day` (off). With the flag on it replaces the [weekday chips](./shopping-day-reminder.md).
+Under Mehr → „Benachrichtigungen & Erinnerungen“ / "Notifications & Reminders", in iPhone and Android builds with push, a card lists the person's reminders; its first row is the title „Einkaufserinnerungen“ / "Shopping reminders" (a heading for screen readers, key `reminders-title`; inside the card since job 500, a section label above it before). Each is a shopping day, „Am Tag davor“ / "The day before" or „Am Einkaufstag“ / "On the day", and a time; at that local time the push „Morgen ist Einkaufstag“ / "Shopping day tomorrow" (the day before) or „Heute ist Einkaufstag“ / "Shopping day today" (on the day) comes with the count of open items. Reminders are per person; other household members never see them. No reminder means off, everyone's start. Today nobody sees it: the flag is off for everyone, its privacy text waits behind the hold `shopping-reminders`, and sending needs the server switch `push_shopping_day` (off). With the flag on it replaces the [weekday chips](./shopping-day-reminder.md).
 
 ## Sub-features
 
-- `sr-empty` with none: the hint „Lege Erinnerungen für deine Einkaufstage an. …“ (Legal M4), „Noch keine Erinnerung.“ and „Erinnerung hinzufügen“. Opening the page asks nothing and saves nothing.
+- `sr-empty` with none: the card's title, „Noch keine Erinnerung.“ and „Erinnerung hinzufügen“. No hint since job 500 (the Legal M4 text „Lege Erinnerungen für deine Einkaufstage an. …“ is gone from the app). Opening the page asks nothing and saves nothing.
 - `sr-sheet` „Erinnerung hinzufügen“ opens „Neue Erinnerung“: weekday chips (one day, none picked), „Wann“ with „Am Tag davor“ (picked) / „Am Einkaufstag“, „Uhrzeit“ 19:00 in five-minute steps (24 hours in German, the phone's setting in English). On iPhone a wheel (hour, minute, and AM/PM on a 12-hour clock) sits below the time; tapping the time opens the keyboard entry („Uhrzeit eingeben“, Flutter's own dialog). On Android tapping the time opens the Material clock dial with its keyboard toggle. A typed or dialled minute snaps to the nearest five within the hour (18:32 → 18:30, 18:58 → 18:55). „Nächste: …“ follows every change. Save is off until a day is picked; „Abbrechen“ stores nothing.
 - `sr-save` Save shows the row at once (shopping day, „Am Tag davor, 19:00“, „Nächste: Fr., 27. Nov., 19:00“); the first Save asks for notification permission, a refusal takes the row back with „Mitteilungen sind für Snacklist ausgeschaltet. …“ and saves nothing.
 - `sr-passed` saved at or after today's time: today is skipped and the snackbar says „Gespeichert. Heute ist 19:00 schon vorbei, die erste Erinnerung kommt am …“.
@@ -16,7 +16,7 @@ Under Mehr → „Benachrichtigungen & Erinnerungen“ / "Notifications & Remind
 
 ## How to get to it (user POV)
 
-- Mehr → „Benachrichtigungen & Erinnerungen“ (`/more/notifications`, below Einstellungen) → „Einkaufserinnerungen“, below the household-add switches and the name switch. Phone apps only, only with the flag on.
+- Mehr → „Benachrichtigungen & Erinnerungen“ (`/more/notifications`, below Einstellungen) → the card „Einkaufserinnerungen“, below the household-add switches and the name switch. Phone apps only, only with the flag on.
 
 ## Driving it
 

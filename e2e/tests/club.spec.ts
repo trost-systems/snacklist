@@ -80,7 +80,7 @@ async function serverUser(tag: string, household = 'Verein Grün', kind: string 
 }
 
 async function createTokenInSettings(page: Page, name: string): Promise<string> {
-  await openMore(page, 'Zugänge');
+  await openMore(page, 'Integrationen & Zugänge');
   await page.getByRole('button', { name: 'Zugriffsschlüssel erstellen' }).click();
   await typeInto(page.getByRole('textbox', { name: 'Name' }), name);
   await page.getByRole('button', { name: 'Erstellen' }).click();

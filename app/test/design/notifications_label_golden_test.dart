@@ -167,6 +167,68 @@ void main() {
     }
   }
 
+  // Job 500: „Integrationen & Zugänge“ / "Integrations & Access", the longer
+  // name of the Zugänge row, wraps the same way. Its page builds its
+  // repository from the global client.
+  group('access', () {
+    setUpAll(fakeSupabase);
+    for (final scale in [1.0, 1.4, 2.0]) {
+      for (final language in ['de', 'en']) {
+        for (final mode in ['light', 'dark']) {
+          final name = '$language-${(scale * 100).round()}-$mode';
+          testWidgets('the access row and its page title, $name', (
+            tester,
+          ) async {
+            tester.platformDispatcher.textScaleFactorTestValue = scale;
+            addTearDown(
+              tester.platformDispatcher.clearTextScaleFactorTestValue,
+            );
+            await pumpMore(
+              tester,
+              theme: ThemeMode.values.byName(mode),
+              device: [Locale(language)],
+            );
+            final row = find.byKey(const ValueKey('more-access'));
+            await tester.scrollUntilVisible(row, 200);
+            await tester.pumpAndSettle();
+            expect(
+              find.descendant(
+                of: row,
+                matching: find.text(
+                  language == 'de'
+                      ? 'Integrationen & Zugänge'
+                      : 'Integrations & Access',
+                ),
+              ),
+              findsOneWidget,
+            );
+            expectWordBreaks(tester, row);
+            expectFullScale(tester, row, scale);
+            await expectLater(
+              find.byType(MaterialApp),
+              matchesGoldenFile('goldens/access-label-row-$name.png'),
+            );
+            await tester.tap(row);
+            await tester.pumpAndSettle();
+            expectWordBreaks(tester, find.byType(AppBar));
+            final title = tester.getRect(
+              find
+                  .descendant(
+                    of: find.byType(AppBar),
+                    matching: find.byType(RichText),
+                  )
+                  .last,
+            );
+            final bar = tester.getRect(find.byType(AppBar));
+            expect(bar.contains(title.topLeft), isTrue);
+            expect(title.bottom, lessThanOrEqualTo(bar.bottom));
+            expect(title.right, lessThanOrEqualTo(bar.right));
+          });
+        }
+      }
+    }
+  });
+
   for (final language in ['de', 'en']) {
     testWidgets('Einstellungen at 200 %, $language', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 2;

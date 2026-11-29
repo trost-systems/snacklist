@@ -845,7 +845,7 @@ abstract class AppLocalizations {
   /// No description provided for @accessTitle.
   ///
   /// In de, this message translates to:
-  /// **'Zugänge'**
+  /// **'Integrationen & Zugänge'**
   String get accessTitle;
 
   /// No description provided for @mcpServer.
@@ -853,18 +853,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'MCP-Server'**
   String get mcpServer;
-
-  /// No description provided for @mcpServerBody.
-  ///
-  /// In de, this message translates to:
-  /// **'Für Claude, ChatGPT und andere KI-Assistenten. Verbinde per Anmeldung (OAuth) oder mit einem Zugriffsschlüssel.'**
-  String get mcpServerBody;
-
-  /// No description provided for @accessTokens.
-  ///
-  /// In de, this message translates to:
-  /// **'Zugriffsschlüssel'**
-  String get accessTokens;
 
   /// No description provided for @noTokens.
   ///
@@ -1235,7 +1223,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountExportBody.
   ///
   /// In de, this message translates to:
-  /// **'Alles, was über dich gespeichert ist, als JSON-Datei.'**
+  /// **'Alles, was über dich gespeichert ist'**
   String get accountExportBody;
 
   /// No description provided for @accountDelete.
@@ -3416,12 +3404,6 @@ abstract class AppLocalizations {
   /// **'API'**
   String get apiHeader;
 
-  /// Zugänge, API section (shown while the public-api flag is on): below the API's base URL
-  ///
-  /// In de, this message translates to:
-  /// **'Für eigene Skripte und Automationen: Lies und ändere eure Liste über HTTP, mit einem API-Schlüssel.'**
-  String get apiBody;
-
   /// Zugänge, API section: link to docs/API.md on GitHub
   ///
   /// In de, this message translates to:
@@ -3511,36 +3493,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Die API ist noch nicht freigeschaltet.'**
   String get apiDisabled;
-
-  /// PLACEHOLDER (job 73): Snacklist Launch writes the final copy. Zugänge, API section, locked user (job 50; job 328 review 0: per user, another member's Premium does not unlock you): the keys stay, unused for now; new ones can still be made
-  ///
-  /// In de, this message translates to:
-  /// **'Die Snacklist-API gehört zu Snacklist Premium. Deine Schlüssel bleiben und funktionieren wieder, sobald du Premium hast.'**
-  String get apiPremium;
-
-  /// Zugänge, under the access token heading while the public API is hidden (job 80)
-  ///
-  /// In de, this message translates to:
-  /// **'Mit einem Zugriffsschlüssel baust du eigene Automationen, die eure Liste pflegen, etwa ein Skript oder einen Assistenten am MCP-Server.'**
-  String get accessTokensHint;
-
-  /// Zugänge, under the access token heading while the public-api flag is on (job 80)
-  ///
-  /// In de, this message translates to:
-  /// **'Mit einem Zugriffsschlüssel baust du eigene Automationen am MCP-Server, die eure Liste pflegen. Für Programme ohne MCP gibt es unten die API.'**
-  String get accessTokensHintWithApi;
-
-  /// Job 169b: Zugänge, under the token hint when the user is in several households: the household a new token acts in
-  ///
-  /// In de, this message translates to:
-  /// **'Ein neuer Zugriffsschlüssel gilt für „{household}“, den Haushalt, der gerade offen ist.'**
-  String accessKeysHousehold(String household);
-
-  /// Job 169b: as accessKeysHousehold while the public-api flag is on
-  ///
-  /// In de, this message translates to:
-  /// **'Neue Zugriffsschlüssel und API-Schlüssel gelten für „{household}“, den Haushalt, der gerade offen ist.'**
-  String accessKeysHouseholdWithApi(String household);
 
   /// Zugänge, connected app row and details: the newest token refresh of the app (job 80)
   ///
@@ -4493,7 +4445,7 @@ abstract class AppLocalizations {
   /// Checklist item KI-Assistenten verbinden: the line under it
   ///
   /// In de, this message translates to:
-  /// **'Mehr → Zugänge. Er setzt Dinge auf eure Liste.'**
+  /// **'Mehr → Integrationen & Zugänge. Er setzt Dinge auf eure Liste.'**
   String get checklistAssistantBody;
 
   /// Checklist item KI-Assistenten verbinden: button that opens More → Zugänge
@@ -5609,7 +5561,7 @@ abstract class AppLocalizations {
   /// Job 297: the name step's text under its heading
   ///
   /// In de, this message translates to:
-  /// **'Alle in deinem Haushalt sehen diesen Namen. Wen du einlädst, sieht deinen Vornamen. Du kannst ihn später ändern.'**
+  /// **'Alle in deinem Haushalt und die Menschen, die du einlädst, sehen diesen Namen. Du kannst ihn später ändern.'**
   String get yourNameBody;
 
   /// Job 297: the name field's label, the name step's title bar, Konto's row and the edit sheet's title
@@ -5663,7 +5615,7 @@ abstract class AppLocalizations {
   /// Job 297: the text of the sheet that changes the name
   ///
   /// In de, this message translates to:
-  /// **'Alle in deinem Haushalt sehen diesen Namen. Wen du einlädst, sieht deinen Vornamen.'**
+  /// **'Alle in deinem Haushalt und die Menschen, die du einlädst, sehen diesen Namen'**
   String get yourNameEditBody;
 
   /// Job 297: the notice after the sheet saved the name
@@ -6398,77 +6350,23 @@ abstract class AppLocalizations {
   /// **'Nutzt nur, wann du abhakst. Kein Standort.'**
   String get detectTripsHint;
 
-  /// Job 397: Zugänge, header of the one section of access keys (MCP and API) while the unified-keys flag and server switch are on
-  ///
-  /// In de, this message translates to:
-  /// **'Zugriffsschlüssel'**
-  String get accessKeys;
-
-  /// Job 397: Zugänge, under the accessKeys header: what an access key is for
-  ///
-  /// In de, this message translates to:
-  /// **'Ein Zugriffsschlüssel verbindet KI-Assistenten über den MCP-Server und eigene Skripte über die API mit eurer Liste. Ein Schlüssel gilt für beides und darf nur lesen oder lesen und schreiben.'**
-  String get accessKeysUnifiedHint;
-
-  /// Job 397: as accessKeysHousehold in the access keys section
-  ///
-  /// In de, this message translates to:
-  /// **'Neue Schlüssel gelten für „{household}“, den Haushalt, der gerade offen ist.'**
-  String accessKeysUnifiedHousehold(String household);
-
   /// Job 397: access keys section, under the MCP server URL
   ///
   /// In de, this message translates to:
-  /// **'Für KI-Assistenten: Verbinde per Anmeldung (OAuth) oder mit einem Zugriffsschlüssel.'**
+  /// **'Für KI-Assistenten'**
   String get accessKeysMcpBody;
 
   /// Job 397: access keys section, under the API URL (public-api flag on)
   ///
   /// In de, this message translates to:
-  /// **'Für eigene Skripte und Automationen: Lies und, wenn du es erlaubst, ändere eure Liste über HTTP, mit einem Zugriffsschlüssel.'**
+  /// **'Für eigene Skripte und Automationen'**
   String get accessKeysApiBody;
 
-  /// Job 397: access keys section, empty list
+  /// Job 500: Integrationen & Zugänge, at the top of the MCP and the API section: the household the keys listed there belong to, the one open now
   ///
   /// In de, this message translates to:
-  /// **'Kein aktiver Zugriffsschlüssel.'**
-  String get noAccessKeys;
-
-  /// Job 397: access keys section, button and dialog title for a new access key
-  ///
-  /// In de, this message translates to:
-  /// **'Schlüssel erstellen'**
-  String get createAccessKey;
-
-  /// Job 397: new access key dialog, hint in the name field
-  ///
-  /// In de, this message translates to:
-  /// **'z. B. KI-Assistent, Kurzbefehle oder Home Assistant'**
-  String get accessKeyNameHint;
-
-  /// Job 397: dialog title after a new access key was made
-  ///
-  /// In de, this message translates to:
-  /// **'Zugriffsschlüssel erstellt'**
-  String get accessKeyCreated;
-
-  /// Job 397: new access key dialog: the secret is shown only now
-  ///
-  /// In de, this message translates to:
-  /// **'Kopiere den Schlüssel jetzt. Er wird nicht noch einmal angezeigt.'**
-  String get accessKeyShownOnce;
-
-  /// Job 397: confirm dialog title before revoking an access key
-  ///
-  /// In de, this message translates to:
-  /// **'Zugriffsschlüssel widerrufen?'**
-  String get revokeAccessKeyTitle;
-
-  /// Job 397: confirm dialog body before revoking an access key
-  ///
-  /// In de, this message translates to:
-  /// **'Assistenten und Skripte, die ihn benutzen, verlieren sofort den Zugriff.'**
-  String get revokeAccessKeyBody;
+  /// **'Schlüssel für „{household}“'**
+  String accessHousehold(String household);
 
   /// Job 397: snack bar, the member already has 20 active access keys (MCP and API together)
   ///
@@ -6509,7 +6407,7 @@ abstract class AppLocalizations {
   /// Job 377: under the pushHouseholdAdd switch; the example names a member and an item, as the push does
   ///
   /// In de, this message translates to:
-  /// **'Mitteilung mit Name und Eintrag, z. B. „Lea hat Milch hinzugefügt“. Bei Artikeln aus der Apotheke oder Drogerie ohne Artikelnamen, etwa „Lea hat etwas zur Liste hinzugefügt“. Mehrere kurz nacheinander kommen zusammen.'**
+  /// **'Zum Beispiel „Lea hat Milch hinzugefügt“'**
   String get pushHouseholdAddHint;
 
   /// Job 377: snackbar when the switch is turned on but the OS refuses notifications
@@ -6523,12 +6421,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Meinen Namen in Mitteilungen weglassen'**
   String get pushNameHidden;
-
-  /// Job 377: under the pushNameHidden switch
-  ///
-  /// In de, this message translates to:
-  /// **'Andere sehen dann „Jemand hat Milch hinzugefügt“, auch wenn du selbst keine Mitteilungen eingeschaltet hast.'**
-  String get pushNameHiddenHint;
 
   /// Job 378: Mitteilungen page (job 463), section label over the weekday chips of the shopping-day reminder
   ///
@@ -6572,17 +6464,11 @@ abstract class AppLocalizations {
   /// **'Alle Anleitungen'**
   String get guidesAll;
 
-  /// Job 472 (flag push-shopping-reminders): section label of SR1 on More › Benachrichtigungen & Erinnerungen
+  /// Job 472 (flag push-shopping-reminders): SR1 title on More › Benachrichtigungen & Erinnerungen, inside the card since job 500
   ///
   /// In de, this message translates to:
   /// **'Einkaufserinnerungen'**
   String get remindersTitle;
-
-  /// Job 472: SR1 hint, Legal M4 wording (sha256 ada69d1c…4dbd); never edit without a new Legal hash check
-  ///
-  /// In de, this message translates to:
-  /// **'Lege Erinnerungen für deine Einkaufstage an. Zur gewählten Uhrzeit in der Zeitzone deines Geräts schickt Snacklist dir einen Hinweis aufs Handy, mit der Zahl der offenen Einträge, nie mit Artikelnamen.'**
-  String get remindersHint;
 
   /// Job 472: SR1 empty state, above the add button
   ///

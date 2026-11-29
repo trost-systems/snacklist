@@ -125,7 +125,7 @@ async function tour(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await openTab(page, 'Mehr');
   await expect(page).toHaveURL(/\/more$/);
 
-  await page.getByRole('button', { name: /^Zugänge/ }).click();
+  await page.getByRole('button', { name: /^Integrationen & Zugänge/ }).click();
   await expect(page.getByText('MCP-Server', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Kopieren' }).first().click();
   // The snackbar's text, not the screen-reader announcement of it.

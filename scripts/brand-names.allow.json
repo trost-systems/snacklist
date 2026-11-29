@@ -43,16 +43,6 @@
     },
     {
       "file": "app/l10n/app_de.arb",
-      "key": "mcpServerBody",
-      "reason": "Functional help text Legal allowed."
-    },
-    {
-      "file": "app/l10n/app_en.arb",
-      "key": "mcpServerBody",
-      "reason": "Functional help text Legal allowed."
-    },
-    {
-      "file": "app/l10n/app_de.arb",
       "key": "tokenNameHint",
       "reason": "Functional help text Legal allowed."
     },

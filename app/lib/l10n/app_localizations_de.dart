@@ -484,17 +484,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get consentBackToList => 'Zurück zur Liste';
 
   @override
-  String get accessTitle => 'Zugänge';
+  String get accessTitle => 'Integrationen & Zugänge';
 
   @override
   String get mcpServer => 'MCP-Server';
-
-  @override
-  String get mcpServerBody =>
-      'Für Claude, ChatGPT und andere KI-Assistenten. Verbinde per Anmeldung (OAuth) oder mit einem Zugriffsschlüssel.';
-
-  @override
-  String get accessTokens => 'Zugriffsschlüssel';
 
   @override
   String get noTokens => 'Kein aktiver Zugriffsschlüssel.';
@@ -747,8 +740,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get accountExport => 'Meine Daten exportieren';
 
   @override
-  String get accountExportBody =>
-      'Alles, was über dich gespeichert ist, als JSON-Datei.';
+  String get accountExportBody => 'Alles, was über dich gespeichert ist';
 
   @override
   String get accountDelete => 'Konto löschen';
@@ -2100,10 +2092,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get apiHeader => 'API';
 
   @override
-  String get apiBody =>
-      'Für eigene Skripte und Automationen: Lies und ändere eure Liste über HTTP, mit einem API-Schlüssel.';
-
-  @override
   String get apiDocs => 'API-Dokumentation';
 
   @override
@@ -2153,28 +2141,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get apiDisabled => 'Die API ist noch nicht freigeschaltet.';
-
-  @override
-  String get apiPremium =>
-      'Die Snacklist-API gehört zu Snacklist Premium. Deine Schlüssel bleiben und funktionieren wieder, sobald du Premium hast.';
-
-  @override
-  String get accessTokensHint =>
-      'Mit einem Zugriffsschlüssel baust du eigene Automationen, die eure Liste pflegen, etwa ein Skript oder einen Assistenten am MCP-Server.';
-
-  @override
-  String get accessTokensHintWithApi =>
-      'Mit einem Zugriffsschlüssel baust du eigene Automationen am MCP-Server, die eure Liste pflegen. Für Programme ohne MCP gibt es unten die API.';
-
-  @override
-  String accessKeysHousehold(String household) {
-    return 'Ein neuer Zugriffsschlüssel gilt für „$household“, den Haushalt, der gerade offen ist.';
-  }
-
-  @override
-  String accessKeysHouseholdWithApi(String household) {
-    return 'Neue Zugriffsschlüssel und API-Schlüssel gelten für „$household“, den Haushalt, der gerade offen ist.';
-  }
 
   @override
   String lastActiveOn(DateTime date) {
@@ -2814,7 +2780,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get checklistAssistantBody =>
-      'Mehr → Zugänge. Er setzt Dinge auf eure Liste.';
+      'Mehr → Integrationen & Zugänge. Er setzt Dinge auf eure Liste.';
 
   @override
   String get checklistOpen => 'Öffnen';
@@ -3558,7 +3524,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get yourNameBody =>
-      'Alle in deinem Haushalt sehen diesen Namen. Wen du einlädst, sieht deinen Vornamen. Du kannst ihn später ändern.';
+      'Alle in deinem Haushalt und die Menschen, die du einlädst, sehen diesen Namen. Du kannst ihn später ändern.';
 
   @override
   String get yourNameLabel => 'Dein Name';
@@ -3587,7 +3553,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get yourNameEditBody =>
-      'Alle in deinem Haushalt sehen diesen Namen. Wen du einlädst, sieht deinen Vornamen.';
+      'Alle in deinem Haushalt und die Menschen, die du einlädst, sehen diesen Namen';
 
   @override
   String get yourNameSaved => 'Name gespeichert';
@@ -4066,48 +4032,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get detectTripsHint => 'Nutzt nur, wann du abhakst. Kein Standort.';
 
   @override
-  String get accessKeys => 'Zugriffsschlüssel';
+  String get accessKeysMcpBody => 'Für KI-Assistenten';
 
   @override
-  String get accessKeysUnifiedHint =>
-      'Ein Zugriffsschlüssel verbindet KI-Assistenten über den MCP-Server und eigene Skripte über die API mit eurer Liste. Ein Schlüssel gilt für beides und darf nur lesen oder lesen und schreiben.';
+  String get accessKeysApiBody => 'Für eigene Skripte und Automationen';
 
   @override
-  String accessKeysUnifiedHousehold(String household) {
-    return 'Neue Schlüssel gelten für „$household“, den Haushalt, der gerade offen ist.';
+  String accessHousehold(String household) {
+    return 'Schlüssel für „$household“';
   }
-
-  @override
-  String get accessKeysMcpBody =>
-      'Für KI-Assistenten: Verbinde per Anmeldung (OAuth) oder mit einem Zugriffsschlüssel.';
-
-  @override
-  String get accessKeysApiBody =>
-      'Für eigene Skripte und Automationen: Lies und, wenn du es erlaubst, ändere eure Liste über HTTP, mit einem Zugriffsschlüssel.';
-
-  @override
-  String get noAccessKeys => 'Kein aktiver Zugriffsschlüssel.';
-
-  @override
-  String get createAccessKey => 'Schlüssel erstellen';
-
-  @override
-  String get accessKeyNameHint =>
-      'z. B. KI-Assistent, Kurzbefehle oder Home Assistant';
-
-  @override
-  String get accessKeyCreated => 'Zugriffsschlüssel erstellt';
-
-  @override
-  String get accessKeyShownOnce =>
-      'Kopiere den Schlüssel jetzt. Er wird nicht noch einmal angezeigt.';
-
-  @override
-  String get revokeAccessKeyTitle => 'Zugriffsschlüssel widerrufen?';
-
-  @override
-  String get revokeAccessKeyBody =>
-      'Assistenten und Skripte, die ihn benutzen, verlieren sofort den Zugriff.';
 
   @override
   String get tooManyAccessKeys =>
@@ -4132,8 +4065,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get pushHouseholdAdd => 'Wenn jemand etwas hinzufügt';
 
   @override
-  String get pushHouseholdAddHint =>
-      'Mitteilung mit Name und Eintrag, z. B. „Lea hat Milch hinzugefügt“. Bei Artikeln aus der Apotheke oder Drogerie ohne Artikelnamen, etwa „Lea hat etwas zur Liste hinzugefügt“. Mehrere kurz nacheinander kommen zusammen.';
+  String get pushHouseholdAddHint => 'Zum Beispiel „Lea hat Milch hinzugefügt“';
 
   @override
   String get pushBlocked =>
@@ -4141,10 +4073,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get pushNameHidden => 'Meinen Namen in Mitteilungen weglassen';
-
-  @override
-  String get pushNameHiddenHint =>
-      'Andere sehen dann „Jemand hat Milch hinzugefügt“, auch wenn du selbst keine Mitteilungen eingeschaltet hast.';
 
   @override
   String get shoppingDayTitle => 'Einkaufstag-Erinnerung';
@@ -4173,10 +4101,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get remindersTitle => 'Einkaufserinnerungen';
-
-  @override
-  String get remindersHint =>
-      'Lege Erinnerungen für deine Einkaufstage an. Zur gewählten Uhrzeit in der Zeitzone deines Geräts schickt Snacklist dir einen Hinweis aufs Handy, mit der Zahl der offenen Einträge, nie mit Artikelnamen.';
 
   @override
   String get remindersEmpty => 'Noch keine Erinnerung.';
