@@ -6,7 +6,7 @@
 // keyed on the device, which reads homographs as the server does since #748 (before it, Schäufele
 // offered „Zusammenführen, 2× Schaufel“), and the word is not added; with both off (VH_FLAGS_OFF=add-sheet-compact,add-match-rows), the note
 // after Enter. With add-ae2-list-peeks (one tester) nothing merges: the hint is the outlined list row
-// whose name ends in „… ist schon auf der Liste …“ (quick-add qa-ae2-peeks).
+// whose name ends in the app's addMatchOnListReaderHint, „… ist schon auf der Liste …“ (quick-add qa-ae2-peeks).
 //
 //   node journeys/classifier-homographs-dup-hint.mjs <evidence dir>
 import process from 'node:process';
@@ -56,7 +56,8 @@ async function typedHint(word) {
   await addSheet(page, L).getByRole('button', { name: new RegExp(`^${word}(,|$)`) }).first().waitFor({ timeout: 10_000 });
   await page.waitForTimeout(1_000);
   if (flagOn('add-ae2-list-peeks')) {
-    const outlined = page.getByRole('checkbox', { name: /ist schon auf der Liste/ });
+    const hint = L('addMatchOnListReaderHint', { name: '' }).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const outlined = page.getByRole('checkbox', { name: new RegExp(hint) });
     const name = (await outlined.count()) ? (await outlined.first().getAttribute('aria-label')) ?? (await outlined.first().textContent()) : null;
     return name?.trim() ?? null;
   }
