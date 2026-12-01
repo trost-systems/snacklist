@@ -1,5 +1,7 @@
 # Siri: „Hey Siri, Einkaufsliste“
 
+> Natürliche Sätze („Add milk to Snacklist“): Recherche und Empfehlung in [`docs/voice/SIRI_NATURAL_PHRASES.md`](voice/SIRI_NATURAL_PHRASES.md) (Job 502).
+
 > **Seit Job 51 gibt es natives Siri ohne Einrichtung** (iOS 17 und neuer,
 > Englisch und Deutsch): „Füge etwas zu Snacklist hinzu“. Wie das gebaut
 > ist, steht unten unter [Natives Siri](#natives-siri-job-51). Der
