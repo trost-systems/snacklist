@@ -8,32 +8,69 @@ settle. No iPhone reaches the runner, so nothing here was heard on a device.
 
 ## Recommendation
 
-1. **Keep App Shortcuts as the main path and add a SiriKit Intents extension as the fallback.** App
+1. Keep App Shortcuts as the main path. Every natural phrase in en and de is already in the catalog (list in Details, point 3), so the failure is routing, not wording.
+2. Free text ("milk") cannot sit in a phrase: "Add milk to Snacklist" works only for suggested items. Other items must reach SiriKit Lists (`INAddTasksIntent`).
+3. The SiriKit fallback may never be reached (hypothesis): no Intents extension, `INIntentsSupported` only in the app plist, `UIApplicationSupportsMultipleScenes` is false.
+4. Job 503, in this order: set multiple scenes on, run the app smoke and the device checklist; only if steps 4 and 9 still fail, add the Intents extension with a shared Keychain.
+5. The Turn On card cannot be avoided; `SiriTipView` and `ShortcutsLink` make it one guided tap. No assistant schema now. Limits: section 9. Device checklist (en and de): section 10.
+
+### Details
+
+1. **Keep App Shortcuts as the main path; the SiriKit Intents extension is the fallback, built only if point 2's cheap test fails.** App
    Shortcuts (`AddItemsIntent`, `ReadListIntent`, `OpenListIntent`) already carry every natural
    phrase below. Free text such as "milk" cannot sit in an App Shortcut phrase, so "Add milk to
    Snacklist" works only for items the app suggested (`ItemSuggestion`); any other item must reach
    the SiriKit Lists intents (`INAddTasksIntent`, `INSearchForNotebookItemsIntent`).
-2. **Our SiriKit side may never be reached (inference, not proven).** Apple's dispatch page also describes in-app handling without an extension, so none of these is a documented requirement. Three facts from Apple's docs and our code:
-   `INIntentsSupported` is documented for an Intents extension's Info.plist, ours sits only in the
-   app's; `application(_:handlerFor:)` is invoked "only in apps that support multiple scenes", and
-   our Info.plist says `UIApplicationSupportsMultipleScenes` = false; `INAlternativeAppNames` is
-   recognised only for apps with an Intents extension. Siri's "hasn't added support for that" is
-   what an unrouted request looks like (HYPOTHESIS, section 5). Job 503: add a `SnacklistIntents`
-   Intents extension (Siri Intents) with the two handlers, `INIntentsSupported` in the extension's
-   plist, the credential in a shared Keychain access group, and the alternative app names in the
-   app plist. Test `UIApplicationSupportsMultipleScenes` = true on its own first, it is the cheaper
-   change.
-3. **Phrases (en)**, one set per intent, all with `\(.applicationName)`: add "Add to Snacklist",
-   "Add something to my Snacklist", "Add milk to Snacklist" / "Add milk to my Snacklist" / "Put milk
-   on Snacklist" (the item phrases); read "What's on my Snacklist", "What's on Snacklist", "Read my
-   Snacklist"; open "Show my Snacklist", "Open my Snacklist". Those exist today (table in
-   section 8); the work is making them reach the app, not new wording. Keep the negative phrases.
+2. **Order of work for job 503 (cheap test first).** The SiriKit fallback may never be reached
+   (inference, not proven: Apple's dispatch page also describes in-app handling without an
+   extension). Facts: `INIntentsSupported` is documented for an Intents extension's Info.plist,
+   ours sits only in the app's; `application(_:handlerFor:)` is invoked "only in apps that support
+   multiple scenes" and our Info.plist has `UIApplicationSupportsMultipleScenes` = false;
+   `INAlternativeAppNames` is recognised only for apps with an Intents extension. Siri's "hasn't
+   added support for that" is what an unrouted request looks like (HYPOTHESIS, section 5).
+   - **First action:** set `UIApplicationSupportsMultipleScenes` = true, ship, run the checklist.
+     Flipping it in a Flutter app's scene manifest can change Flutter's scene and lifecycle
+     handling (INFERRED, not tested here): run the app smoke first (launch, deep link, widget tap).
+   - **Only if steps 4 and 9 still fail:** add a `SnacklistIntents` Intents extension (Siri
+     Intents) with the two handlers, `INIntentsSupported` in the extension's plist, the credential
+     in a shared Keychain access group, and keep `INAlternativeAppNames` in the app plist.
+   - **APIs by part:** App Shortcuts (`AppShortcutsProvider`, `AppEntity` + `EntityStringQuery`,
+     `updateAppShortcutParameters()`) for the phrases; `INAddTasksIntent` and
+     `INSearchForNotebookItemsIntent` handlers (SiriKit) for items Siri never learned;
+     `INPreferences.requestSiriAuthorization` for the SiriKit permission; `SiriTipView` and
+     `ShortcutsLink` for the first run. No assistant schema, no donations.
+   - If checklist step 8 fails (Reminders takes "Setz Milch auf meine Snacklist"), drop that
+     German phrase (job 92's rule).
+3. **Phrases**, one set per intent, all with `\(.applicationName)`, in the catalog today
+   (`AppShortcuts.xcstrings`, "Snacklist" stands for the app name). The work is making them reach
+   the app, not new wording. Keep the negative phrases.
+   - **Add, no item (en):** Add to Snacklist · Add to my Snacklist · Add something to Snacklist ·
+     Add something to my Snacklist · Snacklist add · Snacklist add something · Put something on
+     Snacklist · Put something on my Snacklist · Shop with Snacklist.
+   - **Add, no item (de):** Füge etwas zu Snacklist hinzu · Füge etwas zur Snacklist hinzu · Füge
+     etwas zu meiner Snacklist hinzu · Etwas auf Snacklist setzen · Etwas auf die Snacklist setzen
+     · Etwas zur Snacklist hinzufügen · Snacklist, füge etwas hinzu · Snacklist, setz etwas drauf ·
+     Setz etwas auf die Snacklist · Setz etwas auf meine Snacklist · Schreib etwas auf die
+     Snacklist · Mit Snacklist einkaufen.
+   - **Add item (en):** Add milk to Snacklist · Add milk to my Snacklist · Put milk on Snacklist ·
+     Put milk on my Snacklist · Snacklist add milk.
+   - **Add item (de):** Füge Milch zu Snacklist hinzu · Füge Milch zur Snacklist hinzu · Füge Milch
+     zu meiner Snacklist hinzu · Setz Milch auf die Snacklist · Setz Milch auf meine Snacklist ·
+     Snacklist, füge Milch hinzu.
+   - **Read (en):** What's on my Snacklist · What's on Snacklist · What's on the Snacklist · Read
+     my Snacklist · Read Snacklist · Snacklist what's on the list.
+   - **Read (de):** Was steht auf meiner Snacklist · Was steht auf Snacklist · Was steht auf der
+     Snacklist · Lies meine Snacklist vor · Lies die Snacklist vor · Snacklist, was steht drauf ·
+     Snacklist, was brauchen wir.
+   - **Open (en):** Show my Snacklist · Show Snacklist · Show me my Snacklist · Open my Snacklist.
+   - **Open (de):** Zeig meine Snacklist · Zeig mir meine Snacklist · Zeig die Snacklist · Öffne
+     meine Snacklist · Snacklist anzeigen.
 4. **The "Turn On" card cannot be removed.** It is the system's first-run opt-in for App Shortcuts
    and no API turns it on. Minimise it: show `SiriTipView` (iOS) for the add intent on the list
    screen and in onboarding, so the first Siri use is a guided one; `ShortcutsLink` opens the
    Shortcuts page. Ask Siri authorization (done) so the SiriKit side is allowed.
-5. **Limits** are in section 9 and the **device checklist** (English and German, for Peter on
-   TestFlight) in section 10. Step 1 of it retests the natural phrases after tapping Turn On: the
+5. **Limits (section 9, in short):** App Shortcuts iOS 17+, 10 shortcuts and 1,000 phrases per locale, item phrases only for suggested items, one unavoidable Turn On confirmation, SiriKit Lists is legacy and absent from Siri AI, German schema support unverified. Full table in section 9. The **device checklist** (English and German, for Peter on
+   TestFlight) is section 10. Step 1 of it retests the natural phrases after tapping Turn On: the
    report of 1 Dec does not say whether they were retried after it.
 
 ## 1. App Shortcut phrase rules
@@ -81,8 +118,9 @@ Shortcut to capture the arbitrary spoken string during invocation"
   "Add oat milk to Snacklist" (not suggested) reaches it (checklist 4).
 - **String parameter with a follow-up.** Siri cannot fill it from the first sentence. The working
   pattern is a phrase without parameter ("Add to Snacklist") and Siri then asks for the value
-  (`requestValue` on the parameter, which `AddItemsIntent` already does; the exact prompt API name
-  was not re-read on an Apple page this session, our code compiles with it). Cost: a second turn.
+  (`AddItemsIntent` calls `$text.requestValue(dialog)`; Apple's `@Parameter(requestValueDialog:)`
+  attribute, which sets the default question, was not read on any Apple page here: UNVERIFIED, we
+  do not use it and ask in code). Cost: a second turn.
   This is the "Snacklist add" then "milk" flow that works for Peter.
 
 ## 3. Donations
@@ -216,10 +254,10 @@ Phrases in `AppShortcuts.xcstrings` today (`app/ios/Runner/AppShortcuts.xcstring
 
 | Intent | English | German |
 | --- | --- | --- |
-| Add, no item | Add to Snacklist · Add to my Snacklist · Add something to (my) Snacklist · Snacklist add · Put something on (my) Snacklist | Füge etwas zu (meiner) Snacklist hinzu · Etwas auf (die) Snacklist setzen · ... |
-| Add, item | Add milk to Snacklist · to my Snacklist · Put milk on (my) Snacklist · Snacklist add milk | Füge Milch zu (meiner) Snacklist hinzu · Setz Milch auf (meine) Snacklist · Snacklist, füge ... |
-| Read | What's on my Snacklist · What's on (the) Snacklist · Read (my) Snacklist · Snacklist what's on the list | Was steht auf (meiner) Snacklist · Lies meine Snacklist vor · Snacklist, was steht drauf |
-| Open | Show (me) my Snacklist · Show Snacklist · Open my Snacklist | Zeig (mir) meine Snacklist · Öffne meine Snacklist · Snacklist anzeigen |
+| Add, no item | 9 phrases, Details point 3 | 12 phrases, Details point 3 |
+| Add, item | 5 phrases, Details point 3 | 6 phrases, Details point 3 |
+| Read | 6 phrases, Details point 3 | 7 phrases, Details point 3 |
+| Open | 4 phrases, Details point 3 | 5 phrases, Details point 3 |
 
 (The catalog is the source of truth; "Snacklist" stands for `${applicationName}`.) The English
 phrases Peter says fail are all in it, so what fails is routing or opt-in state, not wording.
@@ -232,7 +270,7 @@ matching; this research did not read Apple's pages on them (UNVERIFIED, job 503 
 | Topic | Limit |
 | --- | --- |
 | iOS | App Shortcuts need iOS 16+, our target is 17; SiriKit Lists works on 17 and 18 and 26 as legacy, not with Siri AI |
-| Languages | en and de catalogs ship; German schema support UNVERIFIED (rows below restate sections 1 to 6 for their sources) |
+| Languages | en and de catalogs ship; German schema support UNVERIFIED |
 | Item phrases | Only suggested items (we send up to 50); other items need the follow-up question or SiriKit |
 | Shortcuts | At most 10 per app (we use 3), 1,000 phrases per locale |
 | First run | One system "Turn On" confirmation; no API to skip it |
@@ -242,9 +280,10 @@ matching; this research did not read Apple's pages on them (UNVERIFIED, job 503 
 
 ## 10. Device-test checklist (Peter, TestFlight)
 
-Note iOS version, Siri language and whether Siri AI is on at the top of the result. Install the
+For every step write down the iOS version, Siri language and whether the Siri AI switch is on (iOS 27 changes phrase behaviour, forum 847230). Install the
 newest build, open Snacklist, sign in, open the list once.
 
+0. Settings > Siri > Apps (or App Access on iOS 27): is Snacklist listed at all? Absence supports the no-extension hypothesis; note it.
 1. Siri language English. Settings > Siri > Apps > Snacklist: all switches on. Say "Hey Siri,
    what's on my Snacklist". If the Turn On card shows, tap it, then repeat: expect the items read
    out.
