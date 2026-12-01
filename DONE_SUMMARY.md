@@ -3666,3 +3666,13 @@ Research doc: [docs/voice/SIRI_NATURAL_PHRASES.md](docs/voice/SIRI_NATURAL_PHRAS
 Times (Europe/Berlin, 1 Dec 2026): build 21:45 to 22:00 (first draft pushed 21:55); builder's own claim check 21:58 to 22:00 (not the required review); CI on the exact head about 22:00 to 22:03; merged 22:04 as #812. Review 0 (FIX, 4 must-fix) came after the merge; follow-up PR with the fixes: see below. The required review PASS on the new head is still open.
 Review 0 fixes: Recommendation now has the full German and English phrase lists, the cheap-test-first order (multiple scenes, then extension), APIs per part and a limits summary; `requestValueDialog` covered as UNVERIFIED; checklist step 0 and Siri AI note.
 Review 1 fixes (FIX, 3 must-fix): the Recommendation opens with a 5-line summary and keeps the rest under Details; point 1 is conditional on the cheap multiple-scenes test; the garbled checklist sentence is fixed; Flutter scene-manifest warning, phrase counts per intent and a tidier Languages row added. Not merged: review PASS on the new head first.
+
+## Job 504: hold flip native-siri, Siri live in BRAND_LIVE.md
+
+PR #813 releases `native-siri` and marks Siri Live `yes` in `docs/store/BRAND_LIVE.md`, verified
+2026-12-01. The row is scoped to the shortcut phrases Peter tested on build 1625. `store-brands.ts` lets
+native Siri's row pass without a URL. The PR is labelled `do-not-merge` and `needs-legal-hash` and is not merged. The PR body
+lists every public Siri phrase sentence verbatim, and its "Needs lead decision" section names what is
+false. The guides' draft notes to PM would go public. The guide tables and #747's changelog item promise
+"Add milk to Snacklist" and „Füge Zahnpasta zu Snacklist hinzu“, which work only from 1.0.1. Details and
+per-file hashes: `docs/done/504.md`.
