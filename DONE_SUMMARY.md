@@ -3654,3 +3654,14 @@ the recovery tip in the list's gesture line, the empty-stores benefit sentence, 
 listed. `flutter test` passed (5271). It needs FL4 before merge and lands after #796: both touch the ARB files and the `hint_cards` goldens, so #798
 is rebased onto main (a new head) once #796 is in, and FL4 names that head. Details are in
 [docs/done/500b.md](docs/done/500b.md).
+
+## Job 502: Siri natural phrases research
+
+Research doc: [docs/voice/SIRI_NATURAL_PHRASES.md](docs/voice/SIRI_NATURAL_PHRASES.md), details in [docs/done/502.md](docs/done/502.md). No app code changed.
+1. Keep App Shortcuts as the main path; every natural phrase in en and de is already in the catalog, so the failure is routing, not wording.
+2. Free text ("milk") cannot sit in a phrase; unsuggested items must reach SiriKit Lists (`INAddTasksIntent`).
+3. Our SiriKit side is likely unreached: no Intents extension, `INIntentsSupported` only in the app plist, single-scene plist, alternative app names need an extension (hypothesis, device test decides). Job 503: add an Intents extension with shared Keychain, try multiple scenes first.
+4. The Turn On card cannot be avoided; `SiriTipView` and `ShortcutsLink` make it one guided tap. No schema adoption now (Siri AI preview, German unverified).
+5. Device checklist (12 steps, EN and DE) is in section 10 of the doc.
+Times (Europe/Berlin): build started 21:45, first draft pushed 21:55. Review, CI and merge times are added below.
+Review: independent claim check 21:58 to 22:00, FAIL on one wrong word ("deprecated") and overclaims, all fixed in the next push, then accepted. CI and merge: PR #812, merge time in the BOARD line.
