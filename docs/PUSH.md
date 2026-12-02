@@ -385,7 +385,11 @@ policy text of the hold `shopping-reminders` live. Nothing under
   "Capabilities"; "Ops setup" below). The Home Screen widget gets no
   push.
 - Android: `android.permission.POST_NOTIFICATIONS` (Android 13 and later
-  ask at opt-in).
+  ask at opt-in). The manifest sets
+  `firebase_messaging_auto_init_enabled` to false, so Android mints no
+  FCM token before the opt-in. `FirebasePush.token()` turns auto-init on
+  after consent (`setAutoInitEnabled(true)`). `setAutoInitEnabled`
+  persists and overrides the manifest default.
 - `app/test/push/push_native_config_test.dart` pins both, the background
   mode, the release lane's IPA check, and the six defines in the Fastfile
   and `release.yml`.
