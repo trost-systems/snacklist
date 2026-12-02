@@ -691,11 +691,22 @@ deny_dialog() {
   return 1
 }
 
+# Back from the list the notification opened; when that leaves the app, start it again.
 sign_out() {
   adb_s shell input keyevent KEYCODE_BACK >/dev/null || true
   sleep 1
-  tap_exact 'Mehr' || true
+  if ! tap_exact 'Mehr'; then
+    launch_app
+    sleep 3
+    tap_exact 'Mehr' || true
+  fi
   tap_exact 'Abmelden'
+}
+
+# A sign-out lands on the start screen (router: justSignedOut), whose button is
+# „Ich habe schon ein Konto“; the sign-in page says Anmelden.
+wait_signed_out() {
+  wait_ui 'Ich habe schon ein Konto' 30 || wait_ui 'Anmelden' 5
 }
 
 # One full opt-in pass. tag is api34 or api30; expect_class is 13+ or 12-.
@@ -809,7 +820,7 @@ run_device() {
     push_android_note "FAIL $tag sign out"
     return 1
   }
-  wait_ui 'Anmelden' 30 || {
+  wait_signed_out || {
     push_android_note "FAIL $tag still signed in"
     return 1
   }
