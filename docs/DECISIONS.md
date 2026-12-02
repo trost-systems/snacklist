@@ -19364,3 +19364,45 @@ Legal, GDPR Art. 5(1)(c) and (e): a Firebase installation id must not outlive th
 - **An older build** reads an unknown `push.device` name as off. `installationLeft`
   is new; a downgrade stops retrying that delete and does not crash. `optedIn` and
   `tokenLeft` are the same strings as before.
+
+## Job 503: natural Siri phrases on iPhone (2026-12-01)
+
+- **Multiple scenes first, then a SiriKit Lists extension.** Apple documents that iOS calls
+  `application(_:handlerFor:)` "only in apps that support multiple scenes"; the app said no, so the
+  SiriKit Lists handlers never ran. Job 502 (#812, #814) orders the flag first. The extension
+  ships in the same change: the phrases have to work, and `INAlternativeAppNames` applies only
+  once an Intents extension is in the app. The app still hands out the same two handlers. The
+  extension reads the Siri credential from the shared keychain group `group.com.snacklist.app`;
+  the app's own access group stays first, so the existing keychain (including the Supabase
+  session) stays readable. A new App ID and a renewed match profile are required before the next
+  release (`docs/RELEASE.md`, Capabilities), or the release preflight fails. Simulator CI signs
+  automatically, so the PR can land before that portal step; do not cut a store build until it is
+  done. The first push set the scenes flag
+  only for iPhone (`UIApplicationSceneManifest~iphone`); CI's iPhone simulator still reported
+  `supportsMultipleScenes` false, so the plain key says true for every device. An iPad could then
+  open a second window, which this Flutter app cannot host: `AppWindows` gives any window after
+  the first a scene without Flutter that closes itself, after handing that scene's URL contexts
+  and user activities to the Flutter scene. A notification on that scene is a tap: it goes to
+  `UNUserNotificationCenter`'s delegate, which firebase_messaging sets and which calls the same
+  Dart handler as a normal tap. The app delegate also adopts that protocol, through
+  `FlutterAppLifeCycleProvider`, but a normal tap is not delivered there. Flutter 3.50 still delivers cold-start
+  links with the flag on (its scene delegate registers the root view controller's engine at
+  connect).
+- **A static grocery list for one-sentence adds.** App Shortcut phrases take no free text. The
+  household's item suggestions (job 92) cover only names already on its list, in its language, so
+  "Add milk to Snacklist" failed for an English speaker with „Milch“ on the list. `GroceryItem`
+  (AppEnum, 78 items, en and de names) is trained at build time and works from the first launch.
+  The list is capped by Apple's 1,000 expanded phrases per language; `scripts/siri-phrases.ts`
+  counts them.
+- **Siri's language for the grocery's name.** The enum carries no spoken text, so the intent
+  picks the name from `INPreferences.siriLanguageCode()`. The app's own language would add „Milch“
+  for an English Siri on a German iPhone.
+- **The Turn On card stays; the Zugänge card guides the tap.** No API grants that consent.
+  `SiriTipView` for the add shortcut and a Shortcuts link sit in one platform view on the Zugänge
+  Siri card (iPhone only). They open Shortcuts; they do not skip the card, and they add no new
+  in-app sentence. No tip on the list or in onboarding: the native-siri hold is unchanged, and
+  the list shows no Siri tip until Siri without the Shortcut is announced.
+- **No Siri AI tool intents.** `@AppIntent(.tool)` is a developer preview that TestFlight and App
+  Store builds cannot use, and adding one turns the App Shortcuts off for Siri.
+- **Version stays 1.0.0.** `docs/RELEASE.md` takes the version from `app/pubspec.yaml` and asks
+  for no bump for TestFlight builds from main.

@@ -402,6 +402,7 @@ class const _SiriCard({required final List<AccessToken> shortcutTokens})
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(l10n.siriSayHint),
+            const _SiriTip(),
             for (final token in shortcutTokens)
               Padding(
                 key: const ValueKey('siri-legacy-hint'),
@@ -422,6 +423,23 @@ class const _SiriCard({required final List<AccessToken> shortcutTokens})
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Apple's tip for the add shortcut: one tap opens Shortcuts.
+/// Off iOS it takes no space. The view type matches `SiriTipChannel.viewType`.
+class const _SiriTip() extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) {
+      return const SizedBox.shrink();
+    }
+    return const SizedBox(
+      key: ValueKey('siri-tip'),
+      height: 180,
+      width: double.infinity,
+      child: UiKitView(viewType: siriTipViewType),
     );
   }
 }

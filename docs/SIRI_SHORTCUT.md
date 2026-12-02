@@ -411,6 +411,20 @@ carry the same `extract.actionsdata` (7,400 bytes, the three App Shortcuts), com
 `Metadata.appintents/root.ssu.yaml`, the training source the ios gate greps; release builds leave
 it out. The provider is in the Runner target (`scripts/siri-target.py`).
 
+### Natural phrases (job 503)
+
+"Add milk to Snacklist" and „Füge Milch zu Snacklist hinzu“ in one sentence, and the SiriKit
+Lists fallback on iPhone: `docs/voice/SIRI_NATURAL_PHRASES_FIX.md` (what was built, the limits),
+job 502's research `docs/voice/SIRI_NATURAL_PHRASES.md`. In short: `GroceryItem` (an AppEnum of
+common groceries, `Runner/AppIntents/GroceryItem.swift`) gives the add shortcut a phrase Xcode
+trains at build time, and `UIApplicationSupportsMultipleScenes` is on, without which iOS never
+calls `application(_:handlerFor:)`; `AppWindows` (`SceneDelegate.swift`) keeps the app to one
+Flutter window. UIKit ignores a `UIApplicationSceneManifest~iphone` key (CI's simulator, job 503).
+The `SnacklistIntents` extension handles the same two SiriKit Lists intents when iOS routes them
+there, and reads the Siri credential from the shared keychain group `group.com.snacklist.app`
+(the app's own keychain group stays first). Alternative app names in `Info.plist` apply because
+that extension exists. Mehr → Integrationen & Zugänge shows `SiriTipView` for the add shortcut.
+
 ### Gerätetest (job 97)
 
 Before the `native-siri` hold ends, on an iPhone with iOS 17 or newer and the first build that

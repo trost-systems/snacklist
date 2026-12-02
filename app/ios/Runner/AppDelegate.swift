@@ -21,16 +21,29 @@ import UIKit
     ) { _ in
       SiriAuthorization.askIfUndetermined()
     }
+    // Copies a Siri credential stored before the shared keychain group existed, so the
+    // SnacklistIntents extension can read it the next time Siri asks (job 503).
+    _ = SiriCredentialStore.live().load()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
   /// SiriKit's Lists domain in-app (SiriKitLists.swift): what no App Shortcut phrase matches.
+  /// "The system only invokes this method in apps that support multiple scenes" (Apple), hence
+  /// `UIApplicationSupportsMultipleScenes` in Info.plist (job 503) and `AppWindows`.
   override func application(_ application: UIApplication, handlerFor intent: INIntent) -> Any? {
     switch intent {
     case is INAddTasksIntent: return AddTasksHandler(client: .live(caller: "Lists.add"))
     case is INSearchForNotebookItemsIntent: return SearchTasksHandler(client: .live(caller: "Lists.read"))
     default: return nil
     }
+  }
+
+  override func application(
+    _ application: UIApplication, configurationForConnecting session: UISceneSession,
+    options: UIScene.ConnectionOptions
+  ) -> UISceneConfiguration {
+    let flutterShown = application.connectedScenes.contains { $0.session.configuration.name == AppWindows.flutter }
+    return AppWindows.configuration(role: session.role, flutterShown: flutterShown) ?? session.configuration
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
@@ -43,6 +56,9 @@ import UIKit
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "StorePrices") {
       StorePrices.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SiriTip") {
+      registrar.register(SiriTipFactory(), withId: SiriTipChannel.viewType)
     }
   }
 }

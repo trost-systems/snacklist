@@ -8,7 +8,8 @@ enum VoiceLanguage: String, CaseIterable {
 
   /// The iOS 26 SDK can't tell an intent Siri's language, but Siri transcribes in it: dictated
   /// text that is clearly English or German decides. Otherwise (no text, one word, a name) the
-  /// app's localization iOS picked for this process does.
+  /// process localization does. The SnacklistIntents extension ships en and de so that fallback
+  /// is German on a German iPhone; a read with no text uses `siri(_:)` instead, Siri's setting.
   static func of(
     _ dictated: String?, localizations: [String] = Bundle.main.preferredLocalizations
   ) -> VoiceLanguage {
@@ -23,6 +24,15 @@ enum VoiceLanguage: String, CaseIterable {
       }
     }
     return localizations.first?.lowercased().hasPrefix("de") == true ? .de : .en
+  }
+
+  /// Siri's language setting (`INPreferences.siriLanguageCode()`, "de-DE"), for a value Siri
+  /// matched from a list instead of transcribing; without one, as `of(nil)`.
+  static func siri(
+    _ code: String?, localizations: [String] = Bundle.main.preferredLocalizations
+  ) -> VoiceLanguage {
+    guard let code = code?.lowercased(), !code.isEmpty else { return of(nil, localizations: localizations) }
+    return code.hasPrefix("de") ? .de : .en
   }
 }
 
@@ -76,7 +86,7 @@ struct VoiceClient {
   static func live(caller: String) -> VoiceClient {
     VoiceClient(
       session: URLSession(configuration: configuration()),
-      credential: { SiriCredentialStore().load() },
+      credential: { SiriCredentialStore.live().load() },
       caller: caller)
   }
 

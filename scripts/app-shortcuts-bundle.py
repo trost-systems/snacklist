@@ -3,9 +3,11 @@
 
 Metadata.appintents/extract.actionsdata must list the App Shortcuts of SnacklistShortcuts
 (AddItemsIntent, ReadListIntent, OpenListIntent) with phrase templates that each name the app,
-the negative phrases, and the item entity; the phrases and negative phrases must be localized for
-de and en, each language with the phrase model Xcode trained; Siri says "Snacklist", and no German
-alternative name ends in "Liste".
+the negative phrases, and the item entity, AddItemsIntent with a grocery phrase; the phrases and
+negative phrases must be localized for de and en, each language with the phrase model Xcode trained
+and a name for every GroceryItem title (Runner/AppIntents/GroceryItem.swift) in Localizable.strings;
+Siri says "Snacklist", and no German alternative name ends in "Liste". The app runs with scenes,
+without which iOS never asks AppDelegate for the SiriKit Lists handlers (job 503).
 
 Usage: scripts/app-shortcuts-bundle.py [Runner.app | Snacklist.ipa]
 """
@@ -21,6 +23,14 @@ SHORTCUTS = {"AddItemsIntent", "ReadListIntent", "OpenListIntent"}
 ENTITY = "ItemSuggestion"
 LANGUAGES = ("de", "en")
 APP_NAME = "${applicationName}"
+GROCERY = "${grocery}"
+GROCERY_SOURCE = Path(__file__).resolve().parent.parent / "app/ios/Runner/AppIntents/GroceryItem.swift"
+
+
+def grocery_titles(source: Path = GROCERY_SOURCE) -> list[str]:
+    """GroceryItem's caseDisplayRepresentations titles, the keys its names have in Localizable."""
+    block = re.search(r"caseDisplayRepresentations[^=]*= \[(.*?)\]", source.read_text(), re.S)
+    return re.findall(r'\.\w+: "([^"\\]+)"', block.group(1)) if block else []
 
 
 def check(app: Path) -> tuple[list[str], list[str]]:
@@ -42,6 +52,9 @@ def check(app: Path) -> tuple[list[str], list[str]]:
             found.append(f"{actions}: {name} has no phrases")
         found += [f'{actions}: {name} phrase "{t}" does not name the app' for t in templates if APP_NAME not in t]
         keys += templates
+    add = [t.get("key", "") for t in shortcuts.get("AddItemsIntent", {}).get("phraseTemplates", [])]
+    if "AddItemsIntent" in shortcuts and not any(GROCERY in t for t in add):
+        found.append(f"{actions}: AddItemsIntent has no {GROCERY} phrase")
     for name in sorted(SHORTCUTS - data.get("actions", {}).keys()):
         found.append(f"{actions}: no action {name}")
     if ENTITY not in data.get("entities", {}):
@@ -51,7 +64,9 @@ def check(app: Path) -> tuple[list[str], list[str]]:
         found.append(f"{actions}: no negative phrases")
     found += localized(app, keys, negatives)
     found += trained(app)
+    found += groceries(app)
     found += spoken_names(app)
+    found += scenes(app)
     return found, sorted(shortcuts)
 
 
@@ -65,6 +80,32 @@ def trained(app: Path) -> list[str]:
         if not model.is_file() or model.stat().st_size == 0:
             found.append(f"{model} is missing or empty: Siri has no {lang} phrase model")
     return found
+
+
+def groceries(app: Path) -> list[str]:
+    """Each language's compiled Localizable.strings names every grocery: the German name is what
+    Siri matches in German and what the intent adds."""
+    titles = grocery_titles()
+    if not titles:
+        return [f"{GROCERY_SOURCE}: no caseDisplayRepresentations titles"]
+    found = []
+    for lang in LANGUAGES:
+        path = app / f"{lang}.lproj/Localizable.strings"
+        table = strings(path) if path.is_file() else {}
+        found += [f'{lang}.lproj Localizable: no name for the grocery "{t}"' for t in titles if not table.get(t, "").strip()]
+    return found
+
+
+def scenes(app: Path) -> list[str]:
+    """iOS calls application(_:handlerFor:) only in an app that supports multiple scenes; UIKit
+    reads only the plain manifest key, not a ~iphone one (job 503)."""
+    info_path = app / "Info.plist"
+    if not info_path.is_file():
+        return []
+    info = plistlib.loads(info_path.read_bytes())
+    if info.get("UIApplicationSceneManifest", {}).get("UIApplicationSupportsMultipleScenes") is not True:
+        return ["Info.plist: UIApplicationSceneManifest does not support multiple scenes; Siri never reaches the Lists handlers"]
+    return []
 
 
 def spoken_names(app: Path) -> list[str]:

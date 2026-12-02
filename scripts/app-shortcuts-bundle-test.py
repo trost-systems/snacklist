@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """scripts/app-shortcuts-bundle.py on fixture apps: it passes a complete one and fails each gap."""
+import importlib.util
 import json
 import plistlib
 import subprocess
@@ -10,10 +11,16 @@ import zipfile
 from pathlib import Path
 
 CHECK = Path(__file__).with_name("app-shortcuts-bundle.py")
+_spec = importlib.util.spec_from_file_location("app_shortcuts_bundle", CHECK)
+assert _spec and _spec.loader
+bundle = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(bundle)
+GROCERIES = bundle.grocery_titles()
 NEGATIVE = "Add something to my shopping list"
 NAMES = {"de": ["Snack List", "Snäcklist", "Snecklist"], "en": ["Snack List", "Snack-list", "Snack Lists"]}
 TEMPLATES = {
-    "AddItemsIntent": ["Add to ${applicationName}", "Add ${item} to ${applicationName}"],
+    "AddItemsIntent": [
+        "Add to ${applicationName}", "Add ${item} to ${applicationName}", "Add ${grocery} to ${applicationName}"],
     "ReadListIntent": ["What's on my ${applicationName}"],
     "OpenListIntent": ["Show my ${applicationName}"],
 }
@@ -42,6 +49,7 @@ class AppShortcutsBundle(unittest.TestCase):
         self.write_info()
         for lang in ("de", "en"):
             self.write_model(lang, b"model")
+            self.write_localizable(lang, {t: f"{lang} {t}" for t in GROCERIES})
 
     @staticmethod
     def complete(lang: str) -> dict:
@@ -49,11 +57,15 @@ class AppShortcutsBundle(unittest.TestCase):
         table[NEGATIVE] = NEGATIVE if lang == "en" else f"{lang}: shopping list"
         return table
 
-    def write_info(self, spoken="Snacklist", names=NAMES) -> None:
+    def write_info(self, spoken="Snacklist", names=NAMES, scenes=True) -> None:
         variables = [f"SNACKLIST_NAME_{i}" for i in (1, 2, 3)]
         with (self.app / "Info.plist").open("wb") as f:
             plistlib.dump(
-                {"CFBundleSpokenName": spoken, "INAlternativeAppNames": [{"INAlternativeAppName": v} for v in variables]},
+                {
+                    "CFBundleSpokenName": spoken,
+                    "INAlternativeAppNames": [{"INAlternativeAppName": v} for v in variables],
+                    "UIApplicationSceneManifest": {"UIApplicationSupportsMultipleScenes": scenes},
+                },
                 f, fmt=plistlib.FMT_BINARY)
         for lang in ("Base", "de", "en"):
             path = self.app / f"{lang}.lproj/InfoPlist.strings"
@@ -66,6 +78,12 @@ class AppShortcutsBundle(unittest.TestCase):
         path = self.app / f"{lang}.lproj/nlu.appintents/nlu.lzfse"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
+
+    def write_localizable(self, lang: str, table: dict) -> None:
+        path = self.app / f"{lang}.lproj/Localizable.strings"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("wb") as f:
+            plistlib.dump(table, f, fmt=plistlib.FMT_BINARY)
 
     def write_actions(self, data: dict) -> None:
         path = self.app / "Metadata.appintents/extract.actionsdata"
@@ -167,6 +185,22 @@ class AppShortcutsBundle(unittest.TestCase):
         self.write_model("de", b"model")
         self.write_model("en", b"")
         self.assertFails("Siri has no en phrase model")
+
+    def test_the_source_has_groceries(self):
+        self.assertIn("Milk", GROCERIES)
+
+    def test_no_grocery_phrase_fails(self):
+        add = [k for k in TEMPLATES["AddItemsIntent"] if "${grocery}" not in k]
+        self.write_actions(actionsdata({**TEMPLATES, "AddItemsIntent": add}))
+        self.assertFails("AddItemsIntent has no ${grocery} phrase")
+
+    def test_a_grocery_without_a_german_name_fails(self):
+        self.write_localizable("de", {t: f"de {t}" for t in GROCERIES if t != "Milk"})
+        self.assertFails('de.lproj Localizable: no name for the grocery "Milk"')
+
+    def test_a_single_scene_app_fails(self):
+        self.write_info(scenes=False)
+        self.assertFails("UIApplicationSceneManifest does not support multiple scenes")
 
     def test_a_template_without_german_phrases_fails(self):
         self.write_phrases("de", {"#!SET#!_Add to ${applicationName}[0]": "Füge etwas zu ${applicationName} hinzu"})

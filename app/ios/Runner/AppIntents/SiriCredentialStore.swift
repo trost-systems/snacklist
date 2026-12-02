@@ -33,6 +33,93 @@ struct SiriCredential: Codable, Equatable {
   }
 }
 
+/// The keychain group the app and the SnacklistIntents extension both list
+/// (`$(AppIdentifierPrefix)group.com.snacklist.app`). The app's own access group stays first in
+/// Runner.entitlements, so items that name no group (the session, a credential from before this
+/// group) keep the access group they had.
+enum SiriKeychain {
+  static let sharedSuffix = "group.com.snacklist.app"
+
+  /// A 10-character Apple team id, the prefix iOS writes on an access group. Empty when the
+  /// simulator signed with no team (`com.snacklist.app` rather than `TEAMID.com.snacklist.app`).
+  static func prefix(of accessGroup: String) -> String {
+    guard let dot = accessGroup.firstIndex(of: ".") else { return "" }
+    let head = String(accessGroup[..<dot])
+    let team = head.utf8.count == 10 && head.utf8.allSatisfy { byte in
+      (byte >= 48 && byte <= 57) || (byte >= 65 && byte <= 90) || (byte >= 97 && byte <= 122)
+    }
+    return team ? head + "." : ""
+  }
+
+  static func sharedGroupName(defaultAccessGroup: String) -> String {
+    prefix(of: defaultAccessGroup) + sharedSuffix
+  }
+
+  private enum Cache { case pending, group(String) }
+  private static var cache = Cache.pending
+
+  /// The shared group when this process's entitlements allow it, else nil (the credential stays
+  /// in the default group, which the app can still read). A failure is not cached: the next call
+  /// tries again.
+  static func resolvedSharedGroup() -> String? {
+    if case .group(let group) = cache { return group }
+    guard let group = discover() else { return nil }
+    cache = .group(group)
+    return group
+  }
+
+  private static func discover() -> String? {
+    guard let current = defaultAccessGroup() else { return nil }
+    let group = sharedGroupName(defaultAccessGroup: current)
+    return canUse(group) ? group : nil
+  }
+
+  private static func defaultAccessGroup() -> String? {
+    let service = "com.snacklist.app.siri.group-probe"
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: service,
+      kSecAttrAccount as String: service,
+      kSecReturnAttributes as String: true,
+      kSecMatchLimit as String: kSecMatchLimitOne,
+    ]
+    var result: CFTypeRef?
+    var status = SecItemCopyMatching(query as CFDictionary, &result)
+    if status == errSecItemNotFound {
+      var add = query
+      add.removeValue(forKey: kSecReturnAttributes as String)
+      add.removeValue(forKey: kSecMatchLimit as String)
+      add[kSecValueData as String] = Data([0])
+      add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+      status = SecItemAdd(add as CFDictionary, nil)
+      guard status == errSecSuccess else { return nil }
+      status = SecItemCopyMatching(query as CFDictionary, &result)
+    }
+    guard status == errSecSuccess, let attrs = result as? [String: Any] else { return nil }
+    var del = query
+    del.removeValue(forKey: kSecReturnAttributes as String)
+    del.removeValue(forKey: kSecMatchLimit as String)
+    SecItemDelete(del as CFDictionary)
+    return attrs[kSecAttrAccessGroup as String] as? String
+  }
+
+  private static func canUse(_ group: String) -> Bool {
+    let service = "com.snacklist.app.siri.group-probe.shared"
+    var query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: service,
+      kSecAttrAccount as String: service,
+      kSecAttrAccessGroup as String: group,
+    ]
+    SecItemDelete(query as CFDictionary)
+    query[kSecValueData as String] = Data([0])
+    query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+    let status = SecItemAdd(query as CFDictionary, nil)
+    if status == errSecSuccess { SecItemDelete(query as CFDictionary) }
+    return status == errSecSuccess
+  }
+}
+
 struct SiriCredentialStore {
   struct Failure: Error, Equatable {
     let status: OSStatus
@@ -40,27 +127,66 @@ struct SiriCredentialStore {
 
   var service = "com.snacklist.app.siri"
   var account = "credential"
+  /// The app and the extension: also write the shared group the other process reads.
+  var shared = false
+  /// Tests pass a group directly. Ignored when `shared` is set.
+  var accessGroup: String? = nil
 
-  private var query: [String: Any] {
-    [
+  /// What the app and the extension use. The token never goes back to Dart.
+  static func live() -> SiriCredentialStore {
+    SiriCredentialStore(shared: true)
+  }
+
+  private func group() -> String? {
+    shared ? SiriKeychain.resolvedSharedGroup() : accessGroup
+  }
+
+  private func query(group: String?) -> [String: Any] {
+    var query: [String: Any] = [
       kSecClass as String: kSecClassGenericPassword,
       kSecAttrService as String: service,
       kSecAttrAccount as String: account,
     ]
+    if let group { query[kSecAttrAccessGroup as String] = group }
+    return query
   }
 
   func save(_ credential: SiriCredential) throws {
     let data = try JSONEncoder().encode(credential)
-    SecItemDelete(query as CFDictionary)
-    var item = query
+    // The shared group first. The extension reads that copy, and a kill between the two
+    // writes must not leave it holding the token just replaced. The default group is what a
+    // build from before the shared group still reads, and what the attribute test looks up
+    // without an access group.
+    if let group = group() { try write(data, group: group) }
+    try write(data, group: nil)
+  }
+
+  func load() -> SiriCredential? {
+    if let group = group(), let shared = read(group: group) { return shared }
+    guard let legacy = read(group: nil) else { return nil }
+    if let group = group(), let data = try? JSONEncoder().encode(legacy) {
+      try? write(data, group: group)
+    }
+    return legacy
+  }
+
+  func clear() {
+    if let group = group() { SecItemDelete(query(group: group) as CFDictionary) }
+    SecItemDelete(query(group: nil) as CFDictionary)
+  }
+
+  private func write(_ data: Data, group: String?) throws {
+    let base = query(group: group)
+    SecItemDelete(base as CFDictionary)
+    var item = base
     item[kSecValueData as String] = data
     item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
     let status = SecItemAdd(item as CFDictionary, nil)
     guard status == errSecSuccess else { throw Failure(status: status) }
   }
 
-  func load() -> SiriCredential? {
-    var lookup = query
+  private func read(group: String?) -> SiriCredential? {
+    var lookup = query(group: group)
     lookup[kSecReturnData as String] = true
     lookup[kSecMatchLimit as String] = kSecMatchLimitOne
     var found: CFTypeRef?
@@ -68,10 +194,6 @@ struct SiriCredentialStore {
       let data = found as? Data
     else { return nil }
     return try? JSONDecoder().decode(SiriCredential.self, from: data)
-  }
-
-  func clear() {
-    SecItemDelete(query as CFDictionary)
   }
 }
 

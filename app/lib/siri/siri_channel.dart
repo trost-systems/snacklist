@@ -72,6 +72,9 @@ const maxSiriSynonyms = 2;
 /// How many items Siri keeps for its parameter phrase.
 const maxSiriSuggestions = 50;
 
+/// The iOS platform view for SiriTipView and ShortcutsLink (`SiriTip.swift`).
+const siriTipViewType = 'snacklist/siri-tip';
+
 /// The channel on iOS, null on the web, Android and Linux.
 SiriChannel? siriChannelFor({
   required bool web,

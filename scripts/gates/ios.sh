@@ -14,16 +14,53 @@ cd "$REPO_ROOT/app"
 source "$REPO_ROOT/scripts/ios/build-for-testing.sh"
 log "phase checks"
 app="$derived/Build/Products/Debug-iphonesimulator/Runner.app"
-# The Home Screen widget ships inside the app (docs/HOME_WIDGETS.md, scripts/ios/home-widget-target.rb).
-[[ -f $app/PlugIns/HomeWidget.appex/HomeWidget ]] ||
-  { echo "ios: Runner.app does not embed PlugIns/HomeWidget.appex" >&2; exit 1; }
-# App Store Connect rejects an extension whose version differs from the app's.
-for key in CFBundleShortVersionString CFBundleVersion; do
-  app_value="$(/usr/libexec/PlistBuddy -c "Print :$key" "$app/Info.plist")"
-  widget_value="$(/usr/libexec/PlistBuddy -c "Print :$key" "$app/PlugIns/HomeWidget.appex/Info.plist")"
-  [[ $app_value == "$widget_value" ]] ||
-    { echo "ios: HomeWidget.appex $key is '$widget_value', the app's '$app_value'" >&2; exit 1; }
+# The Home Screen widget and the SiriKit Lists extension ship inside the app
+# (docs/HOME_WIDGETS.md, docs/voice/SIRI_NATURAL_PHRASES_FIX.md).
+for appex in HomeWidget SnacklistIntents; do
+  [[ -f $app/PlugIns/$appex.appex/$appex ]] ||
+    { echo "ios: Runner.app does not embed PlugIns/$appex.appex" >&2; exit 1; }
+  # App Store Connect rejects an extension whose version differs from the app's.
+  for key in CFBundleShortVersionString CFBundleVersion; do
+    app_value="$(/usr/libexec/PlistBuddy -c "Print :$key" "$app/Info.plist")"
+    ext_value="$(/usr/libexec/PlistBuddy -c "Print :$key" "$app/PlugIns/$appex.appex/Info.plist")"
+    [[ $app_value == "$ext_value" ]] ||
+      { echo "ios: $appex.appex $key is '$ext_value', the app's '$app_value'" >&2; exit 1; }
+  done
 done
+# The extension is what makes INAlternativeAppNames live, and it reads the shared keychain group.
+# Xcode 27 signs the simulator ad-hoc. `codesign -d` does not round-trip the keychain or app-group
+# strings, and that codesign rewrites the .xcent it was given so a later grep misses them too.
+# The Simulated xcent is the plist ProcessProductPackaging wrote (AppIdentifierPrefix expanded)
+# and the one the link embeds; codesign does not rewrite it.
+signed_entitlements() {
+  local bundle="$1" needle="$2"
+  local base name dir dump xml candidate
+  base="$(basename "$bundle")"
+  name="${base%%.*}"
+  dir="$derived/Build/Intermediates.noindex/Runner.build/Debug-iphonesimulator/${name}.build"
+  dump="$(mktemp)"
+  xml="$(mktemp)"
+  if codesign -d --entitlements "$dump" "$bundle" >/dev/null 2>&1 && grep -a -q -- "$needle" "$dump"; then
+    rm -f "$dump" "$xml"
+    return 0
+  fi
+  for candidate in "$dir/${base}-Simulated.xcent" "$dir/${base}.xcent" "$dir/${base}.xcent.der"; do
+    [[ -f $candidate ]] || continue
+    if grep -a -q -- "$needle" "$candidate"; then
+      rm -f "$dump" "$xml"
+      return 0
+    fi
+    if plutil -convert xml1 -o "$xml" "$candidate" 2>/dev/null && grep -a -q -- "$needle" "$xml"; then
+      rm -f "$dump" "$xml"
+      return 0
+    fi
+  done
+  echo "ios: $bundle entitlements lack $needle" >&2
+  rm -f "$dump" "$xml"
+  exit 1
+}
+signed_entitlements "$app" "group.com.snacklist.app"
+signed_entitlements "$app/PlugIns/SnacklistIntents.appex" "keychain-access-groups"
 # Siri matches the App Shortcut phrases with the training Xcode writes into Metadata.appintents:
 # German knows the app name the way German Siri may write it, but never as "… Liste", Reminders'
 # grammar (job 97), and no language may train an unresolved InfoPlist.strings variable as the
