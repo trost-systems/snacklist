@@ -7,7 +7,8 @@
 // - secret-needs-environment: a job that reads a secret declares `environment:`. A workflow file on
 //   any pushed branch can read a repository-level secret; an environment can be limited to main,
 //   and its secrets go only to its jobs. `release` is the store release's environment, `ops` the
-//   one of the scheduled production jobs (backup, RevenueCat deletion, price drift); any other
+//   one of the scheduled production jobs (backup, RevenueCat deletion, price drift), `push-e2e`
+//   the Android push evidence run's (a short-lived synthetic test token, deleted after); any other
 //   name fails, since GitHub would create that environment empty on the first run.
 // - no-cache-in-trusted-job: a job that reads a secret, is in an environment or holds a write
 //   permission restores no Actions cache. Any run on main can write an entry, which such a job
@@ -62,7 +63,7 @@ const EXPRESSION = /\$\{\{((?:'[^']*'|[^'])*?)\}\}/gs;
 const SECRET = /(?<![\w.'])secrets\b(?:\.(\w+)|\[\s*'(\w+)'\s*\])?/gi;
 const ALL = '*';
 /** The environments set up in the repository's settings; GitHub compares their names without case. */
-const ENVIRONMENTS = ['release', 'ops'];
+const ENVIRONMENTS = ['release', 'ops', 'push-e2e'];
 /** Actions that restore an Actions cache as they come: the input and the value that turn it off,
  * null when nothing does. */
 const CACHES_BY_DEFAULT: Record<string, readonly [input: string, off: boolean] | null> = {
