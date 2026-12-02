@@ -570,7 +570,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get siriOtherIphone => 'Siri (other iPhone)';
 
   @override
-  String get siriSayHint => 'For example, say “Hey Siri, add to Snacklist”.';
+  String get siriSayHint => 'For example, say “Hey Siri, Snacklist add”.';
 
   @override
   String get siriShowPhrases => 'Show Siri phrases';
@@ -2672,7 +2672,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hintSiriBody =>
-      'Say “Hey Siri, add to Snacklist” when your hands are full.';
+      'Say “Hey Siri, Snacklist add” when your hands are full.';
 
   @override
   String get hintWidgetTitle => 'Your list on the home screen';

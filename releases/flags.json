@@ -144,7 +144,7 @@
     },
     "native-siri": {
       "released": true,
-      "note": "native Siri (no Shortcut setup): shortcut phrases verified by Peter on 1625 on 2026-12-01 21:45 Europe/Berlin; natural phrases come in 1.0.1"
+      "note": "native Siri (no Shortcut of your own): shortcut phrases verified by Peter on 1625 on 2026-12-01 21:45 Europe/Berlin; the first use needs one tap on Turn On; natural phrases come in 1.0.1"
     },
     "new-design": {
       "released": true,

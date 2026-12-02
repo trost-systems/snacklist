@@ -3671,8 +3671,7 @@ Review 1 fixes (FIX, 3 must-fix): the Recommendation opens with a 5-line summary
 
 PR #813 releases `native-siri` and marks Siri Live `yes` in `docs/store/BRAND_LIVE.md`, verified
 2026-12-01. The row is scoped to the shortcut phrases Peter tested on build 1625. `store-brands.ts` lets
-native Siri's row pass without a URL. The PR is labelled `do-not-merge` and `needs-legal-hash` and is not merged. The PR body
-lists every public Siri phrase sentence verbatim, and its "Needs lead decision" section names what is
-false. The guides' draft notes to PM would go public. The guide tables and #747's changelog item promise
-"Add milk to Snacklist" and „Füge Zahnpasta zu Snacklist hinzu“, which work only from 1.0.1. Details and
-per-file hashes: `docs/done/504.md`.
+native Siri's row pass without a URL. The PR is labelled `do-not-merge` and `needs-legal-hash` and is not merged. The guides, the support answers, the changelog wording and the iPhone hint name only the shortcut
+phrases that work ("Snacklist add", "Snacklist what's on the list", "Open my Snacklist", and the German
+lines in the app's phrase table). The draft notes are gone. The first use needs one tap on Turn On.
+Phrases that name the item are left for a later update. Details: `docs/done/504.md`.

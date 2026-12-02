@@ -84,7 +84,7 @@ Yes, with a Shortcut you set up once yourself in the Shortcuts app. Right now th
 :::
 
 ::: once native-siri
-Yes. On iPhone with iOS 17 or later you can do it directly with the Snacklist app, with no shortcut of your own, as soon as you're signed in and in a household: say for example "Add to Snacklist", or ask Siri to read out your list. It works in English and German. Apple turns your speech into text; we only receive the text, not a recording. Section 7 of the [privacy policy](/en/privacy) has the details. You can still use the older way with your own shortcut, but you no longer need it.
+Yes. On iPhone with iOS 17 or later you can do it directly with the Snacklist app, with no shortcut of your own, as soon as you're signed in and in a household. The first time, iOS shows "Turn on Snacklist shortcuts with Siri?". Tap Turn On. Say for example "Snacklist add", or "Snacklist what's on the list" to hear your list. It works in English and German. Apple turns your speech into text; we only receive the text, not a recording. Section 7 of the [privacy policy](/en/privacy) has the details. You can still use the older way with your own shortcut, but you no longer need it.
 :::
 
 ### Can I add items with Alexa?

@@ -989,7 +989,7 @@ abstract class AppLocalizations {
   /// Zugänge, Siri card on this iPhone (job 80): one example sentence, no hint that Siri ever needed setting up
   ///
   /// In de, this message translates to:
-  /// **'Sag zum Beispiel: „Hey Siri, etwas auf Snacklist setzen“.'**
+  /// **'Sag zum Beispiel: „Hey Siri, Snacklist, füge etwas hinzu“.'**
   String get siriSayHint;
 
   /// No description provided for @siriShowPhrases.
@@ -4322,10 +4322,10 @@ abstract class AppLocalizations {
   /// **'Mit Siri hinzufügen'**
   String get hintSiriTitle;
 
-  /// Hint siri: a native Siri App Shortcut phrase (app/ios/Runner/AppShortcuts.xcstrings, Add to Snacklist)
+  /// Hint siri: a native Siri App Shortcut phrase (app/ios/Runner/AppShortcuts.xcstrings, Snacklist add)
   ///
   /// In de, this message translates to:
-  /// **'Sag „Hey Siri, füge etwas zu Snacklist hinzu“, wenn die Hände voll sind.'**
+  /// **'Sag „Hey Siri, Snacklist, füge etwas hinzu“, wenn die Hände voll sind.'**
   String get hintSiriBody;
 
   /// Hint home-widget (job 168b, iPhone and Android): title

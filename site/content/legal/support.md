@@ -84,7 +84,7 @@ Ja, über einen Kurzbefehl, den du einmal selbst in der Kurzbefehle-App anlegst.
 :::
 
 ::: once native-siri
-Ja. Auf dem iPhone geht das ab iOS 17 direkt mit der Snacklist-App, ohne eigenen Kurzbefehl, sobald du angemeldet bist und zu einem Haushalt gehörst: Sag zum Beispiel „Füge etwas zu Snacklist hinzu“, oder lass dir deine Liste vorlesen. Das klappt auf Deutsch und Englisch. Apple wandelt deine Sprache in Text um; wir bekommen nur den Text, keine Aufnahme. Mehr dazu steht in der [Datenschutzerklärung, Abschnitt 7](/datenschutz). Den älteren Weg über einen eigenen Kurzbefehl kannst du weiter nutzen, du brauchst ihn aber nicht mehr.
+Ja. Auf dem iPhone geht das ab iOS 17 direkt mit der Snacklist-App, ohne eigenen Kurzbefehl, sobald du angemeldet bist und zu einem Haushalt gehörst. Beim ersten Mal zeigt iOS „Snacklist-Kurzbefehle mit Siri aktivieren?“. Tippe auf Aktivieren. Sag zum Beispiel „Snacklist, füge etwas hinzu“, oder lass dir die Liste mit „Snacklist, was steht drauf“ vorlesen. Das klappt auf Deutsch und Englisch. Apple wandelt deine Sprache in Text um; wir bekommen nur den Text, keine Aufnahme. Mehr dazu steht in der [Datenschutzerklärung, Abschnitt 7](/datenschutz). Den älteren Weg über einen eigenen Kurzbefehl kannst du weiter nutzen, du brauchst ihn aber nicht mehr.
 :::
 
 ### Kann ich Sachen per Alexa auf die Liste setzen?
