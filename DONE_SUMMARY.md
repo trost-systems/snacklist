@@ -3675,3 +3675,68 @@ native Siri's row pass without a URL. The PR is labelled `do-not-merge` and `nee
 phrases that work ("Snacklist add", "Snacklist what's on the list", "Open my Snacklist", and the German
 lines in the app's phrase table). The draft notes are gone. The first use needs one tap on Turn On.
 Phrases that name the item are left for a later update. Details: `docs/done/504.md`.
+
+## Job 503: natural Siri phrases on iPhone
+
+PR [#815](https://github.com/trost-systems/snacklist/pull/815). Details: [docs/done/503.md](docs/done/503.md),
+limits: [docs/voice/SIRI_NATURAL_PHRASES_FIX.md](docs/voice/SIRI_NATURAL_PHRASES_FIX.md).
+
+- **Built.** "Add milk to Snacklist" / „Füge Milch zu Snacklist hinzu“ work in one sentence for 78 common
+  groceries (an AppEnum Xcode trains at build time), whatever the household bought before. Other items in the
+  same sentence go through SiriKit Lists, which iOS now hands the app: it calls
+  `application(_:handlerFor:)` only in apps that support multiple scenes, and the app said it did not.
+  The app still shows one window (a second iPad window closes at once). Zugänge shows the new example
+  sentences.
+- **Against job 502's research (#812, #814):** multiple scenes first, then the `SnacklistIntents` extension
+  (the phrases have to work, and alternative app names apply only with an extension). Added what 502 does not
+  propose: the `GroceryItem` list. The Zugänge card shows `SiriTipView` and a Shortcuts link; the Turn On card
+  is still iOS's and no API skips it. No tip on the list. CI caught that UIKit ignores a
+  `UIApplicationSceneManifest~iphone` key, so multiple scenes are on for every device and a second iPad window
+  closes at once. The extension's App Store profile is a portal step before the next release
+  (`docs/RELEASE.md`, Capabilities).
+- **Tests:** `scripts/siri-phrases.ts`, `scripts/app-shortcuts-bundle.py` (+ test), RunnerTests
+  `GroceryItemTests` and the grocery phrase test, `access_screen_test.dart`; `scripts/lint.sh` passes.
+- **Version:** left at 1.0.0. `docs/RELEASE.md` takes the version from `app/pubspec.yaml` and asks for no
+  bump for TestFlight builds from main. If App Store Connect has closed the 1.0.0 train, the next upload fails
+  and the version needs a bump in a separate PR.
+- **Not changed:** the native-siri hold, the server, the changelog (none).
+- **Times (Europe/Berlin, 1 Dec 2026):** build 21:54–22:15.
+
+## Peter's TestFlight checklist (job 503)
+
+Use the first TestFlight build that contains PR #815. This is section 10 of
+`docs/voice/SIRI_NATURAL_PHRASES.md`, plus one scene smoke at the end. Note the iOS version, the Siri
+language and whether the new Siri (Apple Intelligence) is on. Install the newest build, open Snacklist,
+sign in, and open the list once.
+
+0. Settings › Siri › Apps (App Access on iOS 27): is Snacklist listed?
+1. English. All Snacklist Siri switches on. "Hey Siri, what's on my Snacklist". If Siri shows the Turn On
+   card, tap it, then say it again: Siri reads the open items. Also: Mehr → Integrationen & Zugänge, one
+   tap on the Siri tip (it opens Shortcuts / Turn On).
+2. "Add to Snacklist", then "milk". Pass: "Added milk to Snacklist."
+3. "Add milk to Snacklist" with milk already in the household's history (suggested). Pass: one sentence,
+   no question.
+4. "Add oat milk to Snacklist" (never added before). Pass: oat milk is on the list. "hasn't added support"
+   means SiriKit still did not reach Snacklist.
+5. "Add milk to my Snacklist" and "Put milk on Snacklist".
+6. "Show my Snacklist". Pass: the app opens on the list.
+7. "Add milk to my shopping list". Pass: it does **not** reach Snacklist (Reminders).
+8. Deutsch: „Füge Milch zu Snacklist hinzu“, „Füge Milch zu meiner Snacklist hinzu“, „Setz Milch auf meine
+   Snacklist“, „Was steht auf meiner Snacklist?“, „Zeig meine Snacklist“, „Füge etwas zu Snacklist hinzu“
+   then „Hafermilch“. If Reminders takes „Setz Milch auf meine Snacklist“, drop that phrase (job 92). Do
+   not add more German phrases that put the name last without a device result.
+9. „Füge Zahnpasta zu Snacklist hinzu“ (never suggested). Pass: Zahnpasta is on the list.
+10. Phone locked, repeat steps 2 and 8.
+11. Delete the app and reinstall. Say step 1 first: Turn On once. Note whether the first phrase still runs.
+12. For every step: pass or fail, the exact sentence Siri said, and whether the server saw the request
+    (`scripts/voice/tail.sh --since 30m`; no line means the request never reached Snacklist).
+
+**Scene smoke (the multiple-scenes change).** Force-quit Snacklist, then open a Snacklist link from Notes or
+Messages. Pass: the app opens on that screen. Tap the Home Screen widget. Pass: the app opens on the list.
+With Snacklist already open, do the same (a link, a widget tap, or a notification): the extra window
+closes and the open window takes it.
+On an iPad, if you have one: New Window for Snacklist closes again at once, and the first window keeps
+working.
+
+The three phrases already verified on build 1625 must still work: "Snacklist what's on the list",
+"Snacklist add" then the item, and "Open my Snacklist".

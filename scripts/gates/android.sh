@@ -5,7 +5,13 @@ set -euo pipefail
 source "$(dirname "$0")/../lib.sh"
 require_ci_flutter
 cd "$REPO_ROOT/app"
-flutter build apk --debug
+# Maven Central sometimes fails the first metadata fetch; Gradle then disables the
+# repo for that daemon ("Could not resolve com.posthog:posthog-android"). A second
+# build, after the daemon is stopped, asks again.
+if ! flutter build apk --debug; then
+  (cd android && ./gradlew --stop) || true
+  flutter build apk --debug
+fi
 # The Flutter build writes the Gradle wrapper (not committed).
 results=build/app/test-results/testDebugUnitTest
 rm -rf "$results"

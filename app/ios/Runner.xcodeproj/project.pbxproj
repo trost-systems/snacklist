@@ -20,6 +20,7 @@
 		51A1E0082EF0000000000000 /* SnacklistIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A1E0072EF0000000000000 /* SnacklistIntents.swift */; };
 		51A1E00A2EF0000000000000 /* SiriBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A1E0092EF0000000000000 /* SiriBridge.swift */; };
 		92A1E0022EF0000000000000 /* SiriKitLists.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92A1E0012EF0000000000000 /* SiriKitLists.swift */; };
+		503A1E022EF0000000000000 /* GroceryItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 503A1E012EF0000000000000 /* GroceryItem.swift */; };
 		51A1E00C2EF0000000000000 /* AppShortcuts.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 51A1E00B2EF0000000000000 /* AppShortcuts.xcstrings */; };
 		71A1E00C2EF0000000000000 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 71A1E00B2EF0000000000000 /* InfoPlist.strings */; };
 		81A1E00C2EF0000000000000 /* AppIntentVocabulary.plist in Resources */ = {isa = PBXBuildFile; fileRef = 81A1E00B2EF0000000000000 /* AppIntentVocabulary.plist */; };
@@ -38,6 +39,15 @@
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		F34C890782858EEE49574DF6 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9F6E69CD8ABA8994BB29C514 /* SwiftUI.framework */; };
 		F65D341907D821E7804212D3 /* ListSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0BEF0CEEA25437E671CDFCB /* ListSnapshot.swift */; };
+		503B000C2EF000000000000C /* IntentHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 503B000B2EF000000000000B /* IntentHandler.swift */; };
+		503B00122EF0000000000012 /* VoiceClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A1E0012EF0000000000000 /* VoiceClient.swift */; };
+		503B00132EF0000000000013 /* SiriCredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A1E0032EF0000000000000 /* SiriCredentialStore.swift */; };
+		503B00142EF0000000000014 /* SiriKitLists.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92A1E0012EF0000000000000 /* SiriKitLists.swift */; };
+		503B000F2EF000000000000F /* SnacklistIntents.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 503B00022EF0000000000002 /* SnacklistIntents.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		503B00162EF0000000000016 /* Intents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 503B00152EF0000000000015 /* Intents.framework */; };
+		503B00182EF0000000000018 /* NaturalLanguage.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 503B00172EF0000000000017 /* NaturalLanguage.framework */; };
+		503B001A2EF000000000001A /* SiriTip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 503B00192EF0000000000019 /* SiriTip.swift */; };
+		503B001B2EF000000000001B /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 503B001C2EF000000000001C /* Localizable.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -54,6 +64,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 56CD06DF5598174C04778EEE;
 			remoteInfo = HomeWidget;
+		};
+		503B00112EF0000000000011 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 503B00012EF0000000000001;
+			remoteInfo = SnacklistIntents;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -75,6 +92,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				60B4AE0D8A338EBCFA425B26 /* HomeWidget.appex in Embed Foundation Extensions */,
+				503B000F2EF000000000000F /* SnacklistIntents.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -97,6 +115,7 @@
 		51A1E0072EF0000000000000 /* SnacklistIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnacklistIntents.swift; sourceTree = "<group>"; };
 		51A1E0092EF0000000000000 /* SiriBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiriBridge.swift; sourceTree = "<group>"; };
 		92A1E0012EF0000000000000 /* SiriKitLists.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiriKitLists.swift; sourceTree = "<group>"; };
+		503A1E012EF0000000000000 /* GroceryItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroceryItem.swift; sourceTree = "<group>"; };
 		51A1E00B2EF0000000000000 /* AppShortcuts.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = AppShortcuts.xcstrings; sourceTree = "<group>"; };
 		51A1E00D2EF0000000000000 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		51A1E00F2EF0000000000000 /* SiriTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiriTests.swift; sourceTree = "<group>"; };
@@ -123,6 +142,15 @@
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		9F6E69CD8ABA8994BB29C514 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		AB6FAC910042F3257617F13D /* HomeWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HomeWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		503B00022EF0000000000002 /* SnacklistIntents.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SnacklistIntents.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		503B000B2EF000000000000B /* IntentHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntentHandler.swift; sourceTree = "<group>"; };
+		503B000D2EF000000000000D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		503B000E2EF000000000000E /* SnacklistIntents.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SnacklistIntents.entitlements; sourceTree = "<group>"; };
+		503B00152EF0000000000015 /* Intents.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Intents.framework; path = System/Library/Frameworks/Intents.framework; sourceTree = SDKROOT; };
+		503B00172EF0000000000017 /* NaturalLanguage.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = NaturalLanguage.framework; path = System/Library/Frameworks/NaturalLanguage.framework; sourceTree = SDKROOT; };
+		503B00192EF0000000000019 /* SiriTip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiriTip.swift; sourceTree = "<group>"; };
+		503B001D2EF000000000001D /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		503B001E2EF000000000001E /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/Localizable.strings; sourceTree = "<group>"; };
 		DA2E25C33577B1674BAFEB1F /* HomeWidgetBundle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeWidgetBundle.swift; sourceTree = "<group>"; };
 		F0BEF0CEEA25437E671CDFCB /* ListSnapshot.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ListSnapshot.swift; sourceTree = "<group>"; };
 		F910BEC84D4D5510E9ABFEC9 /* SnacklistColors.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SnacklistColors.swift; sourceTree = "<group>"; };
@@ -146,6 +174,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		503B00082EF0000000000008 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				503B00162EF0000000000016 /* Intents.framework in Frameworks */,
+				503B00182EF0000000000018 /* NaturalLanguage.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -166,6 +203,18 @@
 			path = HomeWidget;
 			sourceTree = "<group>";
 		};
+		503B000A2EF000000000000A /* SnacklistIntents */ = {
+			isa = PBXGroup;
+			children = (
+				503B000B2EF000000000000B /* IntentHandler.swift */,
+				503B000E2EF000000000000E /* SnacklistIntents.entitlements */,
+				503B000D2EF000000000000D /* Info.plist */,
+				503B001C2EF000000000001C /* Localizable.strings */,
+			);
+			name = SnacklistIntents;
+			path = SnacklistIntents;
+			sourceTree = "<group>";
+		};
 		331C8082294A63A400263BE5 /* RunnerTests */ = {
 			isa = PBXGroup;
 			children = (
@@ -184,6 +233,7 @@
 				51A1E0072EF0000000000000 /* SnacklistIntents.swift */,
 				51A1E0092EF0000000000000 /* SiriBridge.swift */,
 				92A1E0012EF0000000000000 /* SiriKitLists.swift */,
+				503A1E012EF0000000000000 /* GroceryItem.swift */,
 			);
 			path = AppIntents;
 			sourceTree = "<group>";
@@ -193,6 +243,8 @@
 			children = (
 				05066F96E0634BD6F0152FEA /* WidgetKit.framework */,
 				9F6E69CD8ABA8994BB29C514 /* SwiftUI.framework */,
+				503B00152EF0000000000015 /* Intents.framework */,
+				503B00172EF0000000000017 /* NaturalLanguage.framework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -217,6 +269,7 @@
 				97C146EF1CF9000F007C117D /* Products */,
 				331C8082294A63A400263BE5 /* RunnerTests */,
 				0B02F2BF2597E2F41108E276 /* HomeWidget */,
+				503B000A2EF000000000000A /* SnacklistIntents */,
 				51E8E4A7DF00EB82C35E9646 /* Frameworks */,
 			);
 			sourceTree = "<group>";
@@ -227,6 +280,7 @@
 				97C146EE1CF9000F007C117D /* Runner.app */,
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
 				AB6FAC910042F3257617F13D /* HomeWidget.appex */,
+				503B00022EF0000000000002 /* SnacklistIntents.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -242,6 +296,7 @@
 				1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */,
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
+				503B00192EF0000000000019 /* SiriTip.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				51A1E0112EF0000000000000 /* AppIntents */,
 				51A1E00B2EF0000000000000 /* AppShortcuts.xcstrings */,
@@ -272,6 +327,23 @@
 			productName = RunnerTests;
 			productReference = 331C8081294A63A400263BE5 /* RunnerTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		503B00012EF0000000000001 /* SnacklistIntents */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 503B00032EF0000000000003 /* Build configuration list for PBXNativeTarget "SnacklistIntents" */;
+			buildPhases = (
+				503B00072EF0000000000007 /* Sources */,
+				503B00082EF0000000000008 /* Frameworks */,
+				503B00092EF0000000000009 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SnacklistIntents;
+			productName = SnacklistIntents;
+			productReference = 503B00022EF0000000000002 /* SnacklistIntents.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 		56CD06DF5598174C04778EEE /* HomeWidget */ = {
 			isa = PBXNativeTarget;
@@ -306,6 +378,7 @@
 			);
 			dependencies = (
 				1C8D183F3FF2AA3DBFD9A431 /* PBXTargetDependency */,
+				503B00102EF0000000000010 /* PBXTargetDependency */,
 			);
 			name = Runner;
 			packageProductDependencies = (
@@ -355,6 +428,7 @@
 				97C146ED1CF9000F007C117D /* Runner */,
 				331C8080294A63A400263BE5 /* RunnerTests */,
 				56CD06DF5598174C04778EEE /* HomeWidget */,
+				503B00012EF0000000000001 /* SnacklistIntents */,
 			);
 		};
 /* End PBXProject section */
@@ -388,6 +462,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				2595C942F484DF14A65AC851 /* Localizable.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		503B00092EF0000000000009 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				503B001B2EF000000000001B /* Localizable.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -442,6 +524,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
+				503B001A2EF000000000001A /* SiriTip.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 				51A1E0022EF0000000000000 /* VoiceClient.swift in Sources */,
@@ -450,6 +533,7 @@
 				51A1E0082EF0000000000000 /* SnacklistIntents.swift in Sources */,
 				51A1E00A2EF0000000000000 /* SiriBridge.swift in Sources */,
 				92A1E0022EF0000000000000 /* SiriKitLists.swift in Sources */,
+				503A1E022EF0000000000000 /* GroceryItem.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -466,6 +550,17 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		503B00072EF0000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				503B000C2EF000000000000C /* IntentHandler.swift in Sources */,
+				503B00122EF0000000000012 /* VoiceClient.swift in Sources */,
+				503B00132EF0000000000013 /* SiriCredentialStore.swift in Sources */,
+				503B00142EF0000000000014 /* SiriKitLists.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -475,6 +570,12 @@
 			target = 56CD06DF5598174C04778EEE /* HomeWidget */;
 			targetProxy = C91E7E260DB1B892B580CE99 /* PBXContainerItemProxy */;
 		};
+		503B00102EF0000000000010 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = SnacklistIntents;
+			target = 503B00012EF0000000000001 /* SnacklistIntents */;
+			targetProxy = 503B00112EF0000000000011 /* PBXContainerItemProxy */;
+		};
 		331C8086294A63A400263BE5 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 97C146ED1CF9000F007C117D /* Runner */;
@@ -483,6 +584,15 @@
 /* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
+		503B001C2EF000000000001C /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				503B001D2EF000000000001D /* en */,
+				503B001E2EF000000000001E /* de */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
 		81A1E00B2EF0000000000000 /* AppIntentVocabulary.plist */ = {
 			isa = PBXVariantGroup;
 			children = (
@@ -875,6 +985,84 @@
 			};
 			name = Profile;
 		};
+
+		503B00042EF0000000000004 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9740EEB21CF90195004384FC /* Debug.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = SnacklistIntents/SnacklistIntents.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				INFOPLIST_FILE = SnacklistIntents/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.snacklist.app.SnacklistIntents;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		503B00052EF0000000000005 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = SnacklistIntents/SnacklistIntents.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				INFOPLIST_FILE = SnacklistIntents/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.snacklist.app.SnacklistIntents;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		503B00062EF0000000000006 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = SnacklistIntents/SnacklistIntents.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				INFOPLIST_FILE = SnacklistIntents/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.snacklist.app.SnacklistIntents;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Profile;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -914,6 +1102,16 @@
 				B25A2CF97D0FE650F3CAB209 /* Debug */,
 				757DD48033852FC40D261115 /* Release */,
 				DD28A755E1404C0A0A4634C2 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		503B00032EF0000000000003 /* Build configuration list for PBXNativeTarget "SnacklistIntents" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				503B00042EF0000000000004 /* Debug */,
+				503B00052EF0000000000005 /* Release */,
+				503B00062EF0000000000006 /* Profile */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

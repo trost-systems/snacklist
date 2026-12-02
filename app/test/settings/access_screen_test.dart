@@ -701,6 +701,7 @@ void main() {
       expect(find.text('Kein aktiver Zugriffsschlüssel.'), findsOneWidget);
       expect(find.byKey(const ValueKey('siri-card')), findsOneWidget);
       expect(find.byKey(const ValueKey('siri-legacy-hint')), findsNothing);
+      expect(find.byKey(const ValueKey('siri-tip')), findsNothing);
 
       await tapText(tester, 'Siri-Sätze anzeigen');
       expect(find.text('„Snacklist, füge etwas hinzu“'), findsOneWidget);

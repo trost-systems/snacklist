@@ -10,7 +10,7 @@ final class SiriBridge: NSObject, FlutterPlugin {
     registrar.addMethodCallDelegate(SiriBridge(), channel: channel)
   }
 
-  private let credentials = SiriCredentialStore()
+  private let credentials = SiriCredentialStore.live()
   private let suggestions = ItemSuggestionStore()
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
