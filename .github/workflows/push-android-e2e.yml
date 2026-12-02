@@ -109,8 +109,11 @@ jobs:
               adb -s emulator-5554 shell am start -n com.snacklist.app/.MainActivity >/dev/null
               sleep 15
               adb -s emulator-5554 exec-out screencap -p >"$OUT/screens/dry-run-api$api.png"
+              # Flutter builds its semantics tree after the first dump asks for it.
+              adb -s emulator-5554 exec-out uiautomator dump /dev/tty >/dev/null || true
+              sleep 5
               adb -s emulator-5554 exec-out uiautomator dump /dev/tty \
-                | grep -o 'text="[^"]*"' | sort -u | head -n 40 | tee -a "$OUT/setup.txt"
+                | grep -o -E '(text|content-desc)="[^"]*"' | sort -u | head -n 60 | tee -a "$OUT/setup.txt"
               adb -s emulator-5554 uninstall com.snacklist.app >/dev/null || true
             fi
             adb -s emulator-5554 emu kill || true

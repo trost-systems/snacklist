@@ -279,6 +279,9 @@ for node in root.iter("node"):
         html.unescape(node.attrib.get("content-desc", "")),
         node.attrib.get("resource-id", ""),
     ]
+    # Flutter merges a tab's or button's semantics into one content-desc, label first
+    # ("Mehr\nTab 5 von 5"); its first line counts as the label.
+    values += [value.split("\n", 1)[0] for value in values]
     if label not in values:
         continue
     bounds = node.attrib.get("bounds", "")

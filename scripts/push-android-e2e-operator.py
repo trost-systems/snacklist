@@ -89,7 +89,9 @@ class Operator:
             return False
         found = []
         for node in root.iter("node"):
-            if label not in (node.attrib.get("text", ""), node.attrib.get("content-desc", "")):
+            values = [node.attrib.get("text", ""), node.attrib.get("content-desc", "")]
+            values += [value.split("\n", 1)[0] for value in values]
+            if label not in values:
                 continue
             nums = [int(n) for n in re.findall(r"\d+", node.attrib.get("bounds", ""))]
             if len(nums) == 4:
@@ -159,9 +161,9 @@ class Operator:
             elif "May Snacklist collect usage data?" in xml:
                 self.note("analytics consent asked; answering Don't allow")
                 self.tap(xml, "Don't allow")
-            elif 'text="Jetzt nicht"' in xml:
+            elif '"Jetzt nicht' in xml:
                 self.tap(xml, "Jetzt nicht")
-            elif 'text="Not now"' in xml:
+            elif '"Not now' in xml:
                 self.tap(xml, "Not now")
             elif re.search(r'(text|content-desc)="Mehr', xml):
                 return True

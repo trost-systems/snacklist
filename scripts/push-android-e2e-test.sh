@@ -139,13 +139,18 @@ ui='<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
   <node text="Speichern" content-desc="" bounds="[10,10][30,30]" />
   <node text="Was brauchst du?" content-desc="" bounds="[0,100][20,120]" />
   <node resource-id="com.android.permissioncontroller:id/permission_allow_button" bounds="[40,40][60,60]" />
+  <node text="" content-desc="Abmelden&#10;Schaltfläche" bounds="[0,200][20,220]" />
 </hierarchy>'
 expect "20 30" "$(push_android_bounds_center "$ui" "Mehr")"
 expect "20 20" "$(push_android_bounds_center "$ui" "Speichern" last)"
 expect "5 5" "$(push_android_bounds_center "$ui" "Speichern" first)"
 expect "10 110" "$(push_android_bounds_center "$ui" "Was brauchst du?")"
 expect "50 50" "$(push_android_bounds_center "$ui" "com.android.permissioncontroller:id/permission_allow_button")"
-if push_android_bounds_center "$ui" "Abmelden"; then
+expect "10 210" "$(push_android_bounds_center "$ui" "Abmelden")"
+if push_android_bounds_center "$ui" "Schaltfläche"; then
+  fail "a later line of a merged label should not match"
+fi
+if push_android_bounds_center "$ui" "Einstellungen"; then
   fail "missing label should fail"
 fi
 
