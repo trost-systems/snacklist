@@ -29,8 +29,8 @@ test('each index lists only its own locale with title and description', () => {
   assert.match(en[0].text, /Connect Snacklist to Claude/);
   assert.match(en[2].text, /Snacklist with Alexa: set up the skill/);
   assert.match(en[1].text, /Snacklist on your Home Screen: the widget/);
-  assert.match(en[3].text, /Snacklist with Siri \(German only for now\)/);
-  assert.match(en[3].text, /works in German only for now/);
+  assert.match(en[3].text, /Snacklist with Siri/);
+  assert.match(en[3].text, /English and German/);
 });
 
 test('an unlisted guide builds at its route but is not on the index, the sitemap or llms.txt (job 415)', () => {
@@ -81,9 +81,9 @@ test('two files with the same route fail', () => {
   assert.throws(() => buildSite({ files: { 'legal/clash.md': clash } }), /route \/de\/anleitungen\/siri-kurzbefehl/);
 });
 
-test('the EN stub says German only and links to the German guide', () => {
+test('the EN guide says Siri works in English and German and links to the German guide', () => {
   const doc = buildSite().page('/en/guides/siri-shortcut');
-  assert.match(doc.querySelector('main').text, /only works in German/);
+  assert.match(doc.querySelector('main').text, /Siri works with Snacklist in English and German/);
   assert.ok(hrefs(doc, 'main a').includes('/de/anleitungen/siri-kurzbefehl'));
 });
 

@@ -573,7 +573,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get siriSayHint =>
-      'Sag zum Beispiel: „Hey Siri, etwas auf Snacklist setzen“.';
+      'Sag zum Beispiel: „Hey Siri, Snacklist, füge etwas hinzu“.';
 
   @override
   String get siriShowPhrases => 'Siri-Sätze anzeigen';
@@ -2696,7 +2696,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get hintSiriBody =>
-      'Sag „Hey Siri, füge etwas zu Snacklist hinzu“, wenn die Hände voll sind.';
+      'Sag „Hey Siri, Snacklist, füge etwas hinzu“, wenn die Hände voll sind.';
 
   @override
   String get hintWidgetTitle => 'Liste auf dem Home-Bildschirm';

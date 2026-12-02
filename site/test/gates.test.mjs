@@ -20,13 +20,15 @@ const NATIVE_SIRI_WORDING = [
   'Siri kennt Snacklist',
   'brauchst du keinen Kurzbefehl mehr',
   'Siri-Sätze anzeigen',
-  'Füge etwas zu Snacklist hinzu',
-  'Etwas auf Snacklist setzen',
+  'Snacklist, füge etwas hinzu',
+  'Öffne meine Snacklist',
+  'Möchtest du „Snacklist“ mit Siri benutzen',
   'with no shortcut of your own',
   'Siri knows Snacklist',
   "you don't need a Shortcut",
   'Show Siri phrases',
-  'Add to Snacklist',
+  'whether you want to use Snacklist with Siri',
+  'Open my Snacklist',
 ];
 
 // Everything a person or an agent can read: pages, Markdown twins, llms*.txt, sitemap, JSON-LD.

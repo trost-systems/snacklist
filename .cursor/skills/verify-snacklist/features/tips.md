@@ -25,7 +25,7 @@ The List tab has one slot at the top of the list (job 168b, H2 trigger hints; be
   | `add-store` | „Noch ein Laden?“ | 3 active days, no store | a store in the household | under „Anpassen“ | all |
   | `dictation` | „Sag einfach, was fehlt“ | 10 typed adds | an add by dictation | card | iOS, Android |
   | `ai-assistant` | „Noch besser mit KI & Automationen“ + „Zugänge verwalten“ (the button keeps the page's old name) | a club, or 7 active days on the web or a computer | an AI app, MCP token or API key | card | all |
-  | `siri` | „Mit Siri hinzufügen“ | 3 active days | (not visible to the app) | card | none today: iOS only once the `native-siri` hold is released (a build define the store builds leave off) |
+  | `siri` | „Mit Siri hinzufügen“: „Sag „Hey Siri, Snacklist, füge etwas hinzu“, wenn die Hände voll sind.“ (EN "Say “Hey Siri, Snacklist add” when your hands are full.") | 3 active days | (not visible to the app) | card | iOS once `native-siri` is released (the store build sets `NATIVE_SIRI_LIVE`) |
   | `home-widget` | „Liste auf dem Home-Bildschirm“ | 5 active days | a widget placed (asked once per start) | card | iOS, Android |
   | `own-household` | „Deine eigene Liste“ + „Haushalt erstellen“ | the user joined someone's household, 3 active days | owning a household | card | all, once a second household can be made (job 169b) |
   | `second-household` | „Noch eine Liste?“ + „Haushalt erstellen“ | 14 active days | (not visible yet) | card | all, once a second household can be made (job 169b) |

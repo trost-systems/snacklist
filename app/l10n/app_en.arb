@@ -423,7 +423,7 @@
   "siriHeader": "Siri",
   "siriThisIphone": "Siri (this iPhone)",
   "siriOtherIphone": "Siri (other iPhone)",
-  "siriSayHint": "For example, say “Hey Siri, add to Snacklist”.",
+  "siriSayHint": "For example, say “Hey Siri, Snacklist add”.",
   "siriShowPhrases": "Show Siri phrases",
   "siriOldShortcutHint": "You no longer need the old shortcut. You can delete its access key “{name}”.",
   "@siriOldShortcutHint": {
@@ -2055,7 +2055,7 @@
   "hintAssistantBody": "Let your AI assistant manage your list, or use the API to build automations.",
   "hintAssistantAction": "Manage access",
   "hintSiriTitle": "Add with Siri",
-  "hintSiriBody": "Say “Hey Siri, add to Snacklist” when your hands are full.",
+  "hintSiriBody": "Say “Hey Siri, Snacklist add” when your hands are full.",
   "hintWidgetTitle": "Your list on the home screen",
   "hintWidgetBody": "Add the Snacklist widget by pressing and holding your phone's home screen.",
   "hintOwnHouseholdTitle": "A list of your own",

@@ -461,7 +461,7 @@
   "siriHeader": "Siri",
   "siriThisIphone": "Siri (dieses iPhone)",
   "siriOtherIphone": "Siri (anderes iPhone)",
-  "siriSayHint": "Sag zum Beispiel: „Hey Siri, etwas auf Snacklist setzen“.",
+  "siriSayHint": "Sag zum Beispiel: „Hey Siri, Snacklist, füge etwas hinzu“.",
   "@siriSayHint": {
     "description": "Zugänge, Siri card on this iPhone (job 80): one example sentence, no hint that Siri ever needed setting up"
   },
@@ -2934,9 +2934,9 @@
   "@hintSiriTitle": {
     "description": "Hint siri (job 168b, iPhone): title"
   },
-  "hintSiriBody": "Sag „Hey Siri, füge etwas zu Snacklist hinzu“, wenn die Hände voll sind.",
+  "hintSiriBody": "Sag „Hey Siri, Snacklist, füge etwas hinzu“, wenn die Hände voll sind.",
   "@hintSiriBody": {
-    "description": "Hint siri: a native Siri App Shortcut phrase (app/ios/Runner/AppShortcuts.xcstrings, Add to Snacklist)"
+    "description": "Hint siri: a native Siri App Shortcut phrase (app/ios/Runner/AppShortcuts.xcstrings, Snacklist add)"
   },
   "hintWidgetTitle": "Liste auf dem Home-Bildschirm",
   "@hintWidgetTitle": {

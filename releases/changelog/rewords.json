@@ -25,6 +25,20 @@
       "why": "job 498 (Peter's simpler version): nothing merges any more, Enter adds a second item; an item already on the list is shown on the list, where a tap ticks it off and a long-press edits it",
       "de": "Beim Hinzufügen bleibt deine Liste sichtbar, neue Artikel erscheinen an ihrem Platz mit „Neu“, und tippst du einen Artikel, der schon auf der Liste steht, zeigt dir die Liste ihn: Tippen hakt ihn ab, langes Drücken bearbeitet ihn.",
       "en": "While you add, your list stays in view, new items show up in their place marked “New”, and when you type an item that is already on the list, the list shows it to you: tap to tick it off, long-press to edit it."
+    },
+    {
+      "sha": "09d45fbcb8b1c16f171b7c4fe45326f08820bd3d",
+      "item": 1,
+      "why": "Add milk to Snacklist and What's on my Snacklist? do not work yet (Peter, build 1625). The phrases that work are Snacklist add, Snacklist what's on the list and Open my Snacklist.",
+      "de": "Snacklist fragt jetzt gleich beim Öffnen, ob es Siri nutzen darf, damit „Snacklist, füge etwas hinzu“, „Snacklist, was steht drauf“ und „Öffne meine Snacklist“ funktionieren.",
+      "en": "Snacklist now asks for Siri access as soon as the app opens, so \"Snacklist add\", \"Snacklist what's on the list\" and \"Open my Snacklist\" work."
+    },
+    {
+      "sha": "6cbef21aabbbe0f4fe2b9538cfbd407ef1c6ce65",
+      "item": 1,
+      "why": "The item still used the old app name and Show my <old name>. The phrase that works is Open my Snacklist (Öffne meine Snacklist). Item phrases are not live yet.",
+      "de": "Siri versteht auf dem iPhone „Snacklist, füge etwas hinzu“, „Snacklist, was steht drauf“ und „Öffne meine Snacklist“, auf Deutsch und Englisch.",
+      "en": "On iPhone, Siri understands \"Snacklist add\", \"Snacklist what's on the list\" and \"Open my Snacklist\", in German and English."
     }
   ]
 }
