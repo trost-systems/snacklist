@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/push/push_plugin.dart';
+import 'package:firebase_app_installations/firebase_app_installations.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -46,15 +47,18 @@ PushPlugin? pushPluginFor({
 
 /// The one file that touches Firebase. It is initialized on first use, so a
 /// user who never opts in never starts it (PushRegistration asks only then).
+/// A refused prompt deletes the installation that initialization created
+/// (docs/PUSH.md).
 class FirebasePush(
   @override final PushPlatform platform,
   final FirebaseOptions _options,
 ) implements PushPlugin {
   Future<FirebaseMessaging>? _started;
 
-  /// The last [deleteToken], which may still run after its caller's timeout
-  /// gave up on it (iOS waits for APNs first). [token] waits for it, so a
-  /// late delete cannot take the token registered after it.
+  /// The last [deleteToken] or [deleteInstallation], which may still run
+  /// after its caller's timeout gave up on it (iOS waits for APNs first; a
+  /// delete needs the network). [token] waits for it, so a late delete
+  /// cannot take the token or the installation registered after it.
   Future<void>? _deleting;
 
   Future<FirebaseMessaging> get _messaging => _started ??= _start();
@@ -84,8 +88,19 @@ class FirebasePush(
       _of(await (await _messaging).getNotificationSettings());
 
   @override
-  Future<PushPermission> requestPermission() async =>
-      _of(await (await _messaging).requestPermission());
+  Future<PushPermission> requestPermission() async {
+    // The messaging plugin needs the app, so this runs before the prompt.
+    // A no must not leave the installation that initialization created.
+    final permission = _of(await (await _messaging).requestPermission());
+    if (permission != PushPermission.granted) {
+      try {
+        await deleteInstallation().timeout(const Duration(seconds: 3));
+      } on Object {
+        throw const PushInstallationLeft();
+      }
+    }
+    return permission;
+  }
 
   /// Turns auto-init on ([deleteToken] switched it off; on, a refreshed
   /// token arrives itself). On iOS it then waits for the APNs token:
@@ -121,13 +136,12 @@ class FirebasePush(
       );
 
   @override
-  Future<void> deleteToken() {
-    final deleting = _delete();
-    _deleting = deleting.then((_) {}, onError: (Object _) {});
-    return deleting;
-  }
+  Future<void> deleteToken() => _chain(_deleteToken);
 
-  Future<void> _delete() async {
+  Future<void> _deleteToken(Future<void>? previous) async {
+    if (previous != null) {
+      await previous;
+    }
     final messaging = await _messaging;
     if (platform == PushPlatform.ios) {
       // After a restart with auto-init off (a sign-out that could not
@@ -138,6 +152,30 @@ class FirebasePush(
     await messaging.setAutoInitEnabled(false);
     // ignore: deprecated_member_use -- see [token].
     await messaging.deleteToken();
+  }
+
+  /// Runs [work] after any delete already in flight, and remembers this one
+  /// so [token] waits for it too. The in-flight delete is captured before
+  /// this one replaces it, so the two do not wait on each other.
+  Future<void> _chain(Future<void> Function(Future<void>? previous) work) {
+    final previous = _deleting;
+    final deleting = work(previous);
+    _deleting = deleting.then((_) {}, onError: (Object _) {});
+    return deleting;
+  }
+
+  @override
+  Future<void> deleteInstallation() => _chain(_deleteInstallation);
+
+  /// Deletes the installation. Does not call `getId`, which would create a
+  /// new one. `FirebaseInstallations.instance.delete` needs the network and
+  /// leaves the installation untouched when it fails.
+  Future<void> _deleteInstallation(Future<void>? previous) async {
+    if (previous != null) {
+      await previous;
+    }
+    await _messaging;
+    await FirebaseInstallations.instance.delete();
   }
 
   @override

@@ -134,7 +134,8 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
 
   /// What this device keeps about push (job 376): a [PushDevice] name,
   /// absent for [PushDevice.off]. Not under [forget]'s prefixes: a token
-  /// left after a sign-out must outlive it until it is deleted.
+  /// or installation left after a sign-out must outlive it until deleted.
+  /// An unknown name reads as [PushDevice.off] (an older build).
   static const _pushKey = 'push.device';
 
   /// A household-add off the server has not taken yet, `user id TAB language`
