@@ -27,7 +27,7 @@ const NATIVE_SIRI_WORDING = [
   'Siri knows Snacklist',
   "you don't need a Shortcut",
   'Show Siri phrases',
-  'Turn on Snacklist shortcuts with Siri',
+  'whether you want to use Snacklist with Siri',
   'Open my Snacklist',
 ];
 

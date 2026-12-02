@@ -13,7 +13,7 @@ Siri works with Snacklist in English and German. You can add items with a Shortc
 
 ## Siri without a Shortcut {#without-setup since=1.0.0 once=native-siri}
 
-With the current app you don't need a Shortcut. Once you're signed in to Snacklist and belong to a household, Siri knows Snacklist, in English and in German. The first time, iOS shows "Turn on Snacklist shortcuts with Siri?". Tap **Turn On**.
+With the current app you don't need a Shortcut. Once you're signed in to Snacklist and belong to a household, Siri knows Snacklist, in English and in German. The first time, iOS asks whether you want to use Snacklist with Siri. Tap Allow.
 
 > **You:** Hey Siri, Snacklist add.
 > **Siri:** What should I add?

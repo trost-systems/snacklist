@@ -15,7 +15,7 @@ ON THE GO
 
 WITH YOUR VOICE
 • Dictation in the iPhone and Android apps: "milk, two bananas and bread" becomes three items. Speech recognition runs on the device, your voice is not sent to a server.
-• Siri: through a Shortcut you set up once (guide on snacklist.app, English and German)
+• Siri: through a Shortcut you set up once (guide on snacklist.app, German only for now)
 
 AI ASSISTANTS
 AI assistants that support MCP can read your list, add items and tick them off. You connect them in the app under "More" → "Access" and can end access at any time.
