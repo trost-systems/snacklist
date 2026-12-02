@@ -5,6 +5,11 @@ name: Android push debug APK
 
 on:
   workflow_dispatch:
+    inputs:
+      flags_on:
+        description: 'FLAGS_ON define (comma-separated flag keys); empty for none'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -43,11 +48,15 @@ jobs:
           FIREBASE_IOS_API_KEY: ${{ vars.FIREBASE_IOS_API_KEY }}
           FIREBASE_ANDROID_APP_ID: ${{ vars.FIREBASE_ANDROID_APP_ID }}
           FIREBASE_ANDROID_API_KEY: ${{ vars.FIREBASE_ANDROID_API_KEY }}
+          # Forces UI flags in a build without a PostHog key (Environment.flagsOn);
+          # the push e2e run needs push-household-add for the switch it taps.
+          FLAGS_ON: ${{ inputs.flags_on }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import json
           import os
+          import re
           import sys
 
           names = [
@@ -66,6 +75,13 @@ jobs:
               defines = json.load(handle)
           for name in names:
               defines[name] = os.environ[name]
+          flags_on = os.environ.get("FLAGS_ON", "")
+          if flags_on:
+              if not re.fullmatch(r"[a-z0-9-]+(,[a-z0-9-]+)*", flags_on):
+                  print("FLAGS_ON must be comma-separated flag keys", file=sys.stderr)
+                  sys.exit(1)
+              defines["FLAGS_ON"] = flags_on
+              print("FLAGS_ON=" + flags_on)
           out = os.environ["RUNNER_TEMP"] + "/push-defines.json"
           with open(out, "w", encoding="utf-8") as handle:
               json.dump(defines, handle)
