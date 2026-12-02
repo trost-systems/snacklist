@@ -155,7 +155,15 @@ if push_android_bounds_center "$ui" "Einstellungen"; then
 fi
 
 install_args=$(push_android_install_args /tmp/app-debug.apk)
-expect $'-r\n--\n/tmp/app-debug.apk' "$install_args"
+expect $'-r\n/tmp/app-debug.apk' "$install_args"
+if grep -qx -- '--' <<<"$install_args"; then
+  fail "install args must not carry --"
+fi
+push_android_package_installed 'package:/data/app/~~x==/com.snacklist.app-y==/base.apk' ||
+  fail "pm path with a package line should count as installed"
+if push_android_package_installed ''; then
+  fail "empty pm path should not count as installed"
+fi
 if grep -qx -- '-g' <<<"$install_args"; then
   fail "install must not grant permissions"
 fi
