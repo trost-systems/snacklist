@@ -15,6 +15,9 @@ import 'package:flutter_test/flutter_test.dart';
 class FakeApple() {
   var autoInit = false;
   var pollsUntilApns = 2;
+
+  /// 1 authorized, 0 denied (firebase_messaging's authorizationStatus).
+  var authorizationStatus = 1;
   String? apnsToken;
   final calls = <String>[];
 
@@ -33,8 +36,48 @@ class FakeApple() {
         return {'token': 'fcm'};
       case 'Messaging#deleteToken':
         return null;
+      case 'Messaging#requestPermission':
+        return {'authorizationStatus': authorizationStatus};
     }
     return null;
+  }
+}
+
+/// firebase_app_installations 0.5.2 talks to the host over pigeon. A delete
+/// that fails leaves the installation in place; getId is what would create
+/// a new one, and the app must not call it.
+class FakeInstallations() {
+  var present = false;
+  var offline = false;
+  final calls = <String>[];
+
+  static const _delete =
+      'dev.flutter.pigeon.firebase_app_installations_platform_interface'
+      '.FirebaseAppInstallationsHostApi.delete';
+  static const _getId =
+      'dev.flutter.pigeon.firebase_app_installations_platform_interface'
+      '.FirebaseAppInstallationsHostApi.getId';
+  static const _codec = StandardMessageCodec();
+
+  void install() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      ..setMockMessageHandler(_delete, (message) async {
+        calls.add('delete');
+        if (offline) {
+          return _codec.encodeMessage(<Object?>[
+            'unavailable',
+            'offline',
+            null,
+          ]);
+        }
+        present = false;
+        return _codec.encodeMessage(<Object?>[]);
+      })
+      ..setMockMessageHandler(_getId, (message) async {
+        calls.add('getId');
+        present = true;
+        return _codec.encodeMessage(<Object?>['fid']);
+      });
   }
 }
 
@@ -44,10 +87,12 @@ void main() {
   // The plugin's Dart side checks for the APNs token on Apple platforms only.
   final ios = TargetPlatformVariant.only(TargetPlatform.iOS);
   late FakeApple apple;
+  late FakeInstallations installations;
   late FirebasePush push;
 
   setUp(() {
     apple = FakeApple();
+    installations = FakeInstallations()..install();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel('plugins.flutter.io/firebase_messaging'),
@@ -109,4 +154,75 @@ void main() {
     );
     expect(apple.autoInit, isTrue, reason: 'refreshed tokens still arrive');
   }, variant: ios);
+
+  test('constructing it does not touch messaging or installations', () {
+    expect(apple.calls, isEmpty);
+    expect(installations.calls, isEmpty);
+  });
+
+  test('deleteInstallation deletes the installation and does not read a '
+      'new id', () async {
+    installations.present = true;
+
+    await push.deleteInstallation();
+
+    expect(installations.calls, ['delete']);
+    expect(installations.present, isFalse);
+  });
+
+  test('an installation delete that fails leaves it in place', () async {
+    installations
+      ..present = true
+      ..offline = true;
+
+    await expectLater(push.deleteInstallation(), throwsA(isA<Exception>()));
+
+    expect(installations.calls, ['delete']);
+    expect(installations.present, isTrue);
+  });
+
+  testWidgets('a refused prompt deletes the installation', (tester) async {
+    apple.authorizationStatus = 0;
+    installations.present = true;
+
+    expect(await push.requestPermission(), PushPermission.denied);
+
+    expect(installations.calls, ['delete']);
+    expect(installations.present, isFalse);
+    expect(
+      apple.calls,
+      contains('Messaging#requestPermission'),
+      reason: 'Firebase was initialized and the prompt was shown',
+    );
+  }, variant: ios);
+
+  testWidgets('a granted prompt does not delete the installation', (
+    tester,
+  ) async {
+    installations.present = true;
+
+    expect(await push.requestPermission(), PushPermission.granted);
+
+    expect(installations.calls, isEmpty);
+    expect(installations.present, isTrue);
+  }, variant: ios);
+
+  testWidgets(
+    'a refused prompt whose installation delete fails is left to retry',
+    (tester) async {
+      apple.authorizationStatus = 0;
+      installations
+        ..present = true
+        ..offline = true;
+
+      await expectLater(
+        push.requestPermission(),
+        throwsA(isA<PushInstallationLeft>()),
+      );
+
+      expect(installations.calls, ['delete']);
+      expect(installations.present, isTrue);
+    },
+    variant: ios,
+  );
 }

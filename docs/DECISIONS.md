@@ -19337,3 +19337,30 @@ Peter (28 Nov 2026, 20:15): a simpler version of job 490's AE-Q2. Under the same
   except the missing-recognition error, whose first two sentences merge into „Diktieren braucht die
   deutsche Offline-Spracherkennung.“ / "Dictation needs English offline speech recognition." once the
   "only offline, so your voice stays" clause is gone.
+
+## Push: delete the Firebase installation with the token (2026-12-02)
+
+Legal, GDPR Art. 5(1)(c) and (e): a Firebase installation id must not outlive the push opt-in.
+
+- **The FlutterFire plugin fits.** `firebase_app_installations` 0.5.2 is the BoM that
+  ships with `firebase_core` 5.2.0 and `firebase_messaging` 17.1.0.
+  `FirebaseInstallations.instance.delete()` removes the installation on Android and
+  iOS. It needs the network; a failure leaves the installation untouched (the iOS
+  SDK's contract). The app never calls `getId()`, which would create a new id.
+- **After the token, not before.** `forget()` still unregisters and deletes the FCM
+  token first. Only a confirmed token delete is followed by the installation delete,
+  so a retry cannot skip the token. A token delete that does not succeed stays
+  `PushDevice.tokenLeft`. A token delete that succeeded, with an installation delete
+  that did not, stays `PushDevice.installationLeft`. Both are retried at the next
+  start, sign-in, sign-out or opt-in. Each delete is capped at 3 s, so a sign-out
+  waits at most 2 s (unregister) plus 3 s plus 3 s. A delete that outlasts its
+  timeout still finishes, and `token()` waits for it, the same guard as job 468.
+- **A refused prompt deletes, rather than delaying `initializeApp`.** The OS prompt
+  is `FirebaseMessaging.requestPermission`, and that instance needs `Firebase.app()`,
+  so initialization still runs before the answer. A second permission channel would
+  duplicate the iOS authorization options and the Android 13 prompt. An answer other
+  than granted deletes the installation; a failed delete is `installationLeft`. A
+  person who never opts in still never starts Firebase.
+- **An older build** reads an unknown `push.device` name as off. `installationLeft`
+  is new; a downgrade stops retrying that delete and does not crash. `optedIn` and
+  `tokenLeft` are the same strings as before.

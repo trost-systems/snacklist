@@ -25,6 +25,12 @@ abstract interface class PushPlugin() {
   Future<PushPermission> permission();
 
   /// Shows the OS prompt where it still can, and answers the permission.
+  ///
+  /// Firebase is initialized before the prompt (the messaging plugin needs
+  /// the app). An answer other than [PushPermission.granted] deletes the
+  /// installation that initialization created, within 3 s. If that delete
+  /// does not succeed, this throws [PushInstallationLeft] and the
+  /// installation is still there.
   Future<PushPermission> requestPermission();
 
   /// This device's token, created if there is none; null if the platform
@@ -38,9 +44,19 @@ abstract interface class PushPlugin() {
   /// more to this device.
   Future<void> deleteToken();
 
+  /// Deletes the Firebase installation on this device. It needs the
+  /// network; a failure leaves the installation as it was. Does not read
+  /// or create an installation id.
+  Future<void> deleteInstallation();
+
   /// The `data` of the notification whose tap started the app, if any.
   Future<Map<String, Object?>?> initialMessage();
 
   /// The `data` of each notification whose tap brought the app back.
   Stream<Map<String, Object?>> get openedMessages;
 }
+
+/// The OS prompt was not granted, and the Firebase installation that the
+/// prompt's initialization created could not be deleted. PushRegistration
+/// remembers it and retries (docs/PUSH.md).
+final class const PushInstallationLeft() implements Exception;
