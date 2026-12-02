@@ -22,7 +22,7 @@ const NATIVE_SIRI_WORDING = [
   'Siri-Sätze anzeigen',
   'Snacklist, füge etwas hinzu',
   'Öffne meine Snacklist',
-  'Snacklist-Kurzbefehle mit Siri aktivieren',
+  'Möchtest du „Snacklist“ mit Siri benutzen',
   'with no shortcut of your own',
   'Siri knows Snacklist',
   "you don't need a Shortcut",

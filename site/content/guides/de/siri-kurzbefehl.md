@@ -20,7 +20,7 @@ Siri schickt deinen Satz an Snacklist. Snacklist teilt ihn in einzelne Einträge
 
 ## Ohne Kurzbefehl: Siri kennt Snacklist {#ohne-einrichtung since=1.0.0 once=native-siri}
 
-Mit der aktuellen App brauchst du keinen Kurzbefehl mehr. Sobald du in Snacklist angemeldet bist und zu einem Haushalt gehörst, versteht Siri Snacklist, auf Deutsch und auf Englisch. Beim ersten Mal zeigt iOS „Snacklist-Kurzbefehle mit Siri aktivieren?“. Tippe auf **Aktivieren**.
+Mit der aktuellen App brauchst du keinen Kurzbefehl mehr. Sobald du in Snacklist angemeldet bist und zu einem Haushalt gehörst, versteht Siri Snacklist, auf Deutsch und auf Englisch. Beim ersten Mal fragt iOS „Möchtest du „Snacklist“ mit Siri benutzen?“. Tippe auf **Erlauben**.
 
 > **Du:** Hey Siri, Snacklist, füge etwas hinzu.
 > **Siri:** Was soll auf die Liste?

@@ -1,19 +1,15 @@
 ---
-title: "Snacklist with Siri (German only for now)"
-description: "The Snacklist Siri Shortcut works in German only for now. Here's what that means and where to find the German setup guide."
+title: "Snacklist with Siri"
+description: "Siri works with Snacklist in English and German. The Shortcut setup guide is in German."
 slug: siri-shortcut
 locale: en
 translation_key: siri-shortcut
 updated: 2026-12-02
 ---
 
-# Snacklist with Siri (German only for now)
+# Snacklist with Siri
 
-You can add items to Snacklist with Siri using a Shortcut you set up yourself in the Shortcuts app. Right now this only works in German: the setup guide is in German, and Snacklist can only split spoken German sentences into separate items.
-
-If you're comfortable with German, you can follow the German guide: [Snacklist per Siri: Kurzbefehl einrichten](/de/anleitungen/siri-kurzbefehl)
-
-We'll update this page if that changes.
+Siri works with Snacklist in English and German. You can add items with a Shortcut you set up yourself in the Shortcuts app. The setup guide is in German: [Snacklist per Siri: Kurzbefehl einrichten](/de/anleitungen/siri-kurzbefehl)
 
 ## Siri without a Shortcut {#without-setup since=1.0.0 once=native-siri}
 

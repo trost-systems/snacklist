@@ -11,7 +11,7 @@
       "file": "app/fastlane/metadata/en-US/description.txt",
       "brand": "Siri",
       "rule": "form",
-      "message": "names Siri only as „per Siri-Kurzbefehl“ or „mit Siri“ / \"with a Siri Shortcut\" or \"with Siri\" (BN-1 point 4): • Siri: through a Shortcut you set up once (guide on snacklist.app, German only for now)",
+      "message": "names Siri only as „per Siri-Kurzbefehl“ or „mit Siri“ / \"with a Siri Shortcut\" or \"with Siri\" (BN-1 point 4): • Siri: through a Shortcut you set up once (guide on snacklist.app, English and German)",
       "reason": "listing copy approved before BN-1 uses the N-366 / Kurzbefehl wording; a Legal copy job moves it to BN-1 point 4"
     }
   ]
