@@ -298,8 +298,14 @@ PY
 }
 
 # install -r, never -g: a granted permission would hide the first prompt.
+# No `--`: adb hands it on to pm, which then fails with "Can't open file: -S".
 push_android_install_args() {
-  printf '%s\n' -r -- "$1"
+  printf '%s\n' -r "$1"
+}
+
+# 0 when `pm path` names an installed APK of the package.
+push_android_package_installed() {
+  grep -q '^package:' <<<"$1"
 }
 
 # --- evidence --------------------------------------------------------------
@@ -720,7 +726,11 @@ run_device() {
     return 1
   fi
   adb_s shell pm clear "$PKG" >/dev/null 2>&1 || true
-  install_apk
+  install_apk || true
+  if ! push_android_package_installed "$(adb_s shell pm path "$PKG" | tr -d '\r')"; then
+    push_android_note "FAIL $tag app not installed"
+    return 1
+  fi
   launch_app
   sleep 5
   state=$(push_android_permission_state "$(package_dump)")
@@ -861,7 +871,12 @@ run_refuse() {
     return 1
   fi
   adb_s shell pm clear "$PKG" >/dev/null 2>&1 || true
-  install_apk
+  install_apk || true
+  if ! push_android_package_installed "$(adb_s shell pm path "$PKG" | tr -d '\r')"; then
+    push_android_note "FAIL refuse app not installed"
+    EV_B="app not installed"
+    return 1
+  fi
   launch_app
   sleep 5
   wait_keyword signed-in-refuse || return 1
