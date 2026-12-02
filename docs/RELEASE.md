@@ -626,11 +626,17 @@ to 1010 so that the next run (3) builds 1013, above both. The plan job fails
 a run whose number is not above TestFlight's highest; Play rejects a version
 code it already has, and the offset is the fix for both.
 
-The version name comes from `version` in `app/pubspec.yaml` (`1.0.0+1`; the
-`+1` is ignored because the lanes pass `--build-number`). To bump it, change
-`version` in a PR, for example to `0.2.0+1`. The next run uploads 0.2.0 with
-the next build number. TestFlight groups builds by version; Play shows the
-version name. A version bump never resets the build number.
+The version name comes from the one `version` line in `app/pubspec.yaml`
+(`MAJOR.MINOR.PATCH+BUILD`). The lanes pass `--build-number`, so the
+`+BUILD` is ignored and a bump leaves it as it is. Change that line alone,
+for example from `1.0.0+1` to `1.0.1+1`. The Widgetbook lock repeats the
+version on its path dependency; the flutter gate copies this line into that
+field for the lock check and restores the file, so a bump does not edit the
+lock. The next run uploads the new name
+with the next build number. TestFlight groups builds by version; Play shows
+the version name. A version bump never resets the build number. iOS takes
+the name as `FLUTTER_BUILD_NAME` (`CFBundleShortVersionString`, and the
+widget's `MARKETING_VERSION`); Android takes it as `flutter.versionName`.
 
 ## Android signing
 
