@@ -27,7 +27,7 @@ Preconditions:
 
 ## Gotchas
 
-- Unverified on devices until Peter's test (docs/NEEDS_PETER.md, job 63). Describe the widget as coming, never as released.
+- Android, verified on 2026-12-03 on a Pixel 8a (Android 14) and a Pixel 6a (Android 12L) in Firebase Test Lab, code version 7ac1c604, with a synthetic account without Premium: the widget (2x2) can be added, shows the open count, follows an add and a tick in the app (8 → 9 → 8), and a tap opens the app. Test Lab matrices 5508546808914360582 (Pixel 8a) and 5979382979540906984 (Pixel 6a), project family-groceries-ci. Not covered: the 4-column size, the Add button, airplane mode, signing out, English, dark mode, iPhone (docs/NEEDS_PETER.md, job 63). The widget stays held; describe it as coming, never as released.
 - The widget follows the phone's light or dark mode, not the app's theme setting.
 - The widget shows the household the app shows and only the list shown last (its tab, or the switcher's pick with `list-declutter` on), not the default household and not every list.
 - The app writes the widget's copy (the count and the first six open items with quantity and store) on the phone whether or not a widget is placed; the privacy policy says so since the 2026-11-14 text.

@@ -858,9 +858,9 @@ The household picks its currency under „Währung“ (EN "Currency"): euro by d
 - That it works on the web, Apple Watch, the Lock Screen or StandBy.
 - That it needs Premium (it does not).
 
-**Unverified.** Everything on a real device: the look in light and dark, both sizes, the taps.
+**Unverified.** On Android, the 4-column size with its store names and Add button, the look in light and dark mode, English, airplane mode, signing out, and the Add button's tap. iPhone (Peter's own test is not recorded in this file). Other Android phones than the two below.
 
-**Last verified.** 23 November 2026, code version d023441d, in the app's automatic tests (22 passed). 19 November 2026, code version af0287cf, checked in the code and its automatic tests (the widget only exists on iPhone and Android).
+**Last verified.** 3 December 2026, code version 7ac1c604 (the widget code is the same as in 1.0.1), on two real Android phones in Firebase Test Lab (a Pixel 8a with Android 14 and a Pixel 6a with Android 12L, German), signed in with a synthetic test account that has no Premium: the widget can be added from the app (the launcher's "add widget" question), shows the number of open items (8 „offen“, the same as the server), goes to 9 after adding an item in the app and back to 8 after ticking it there, and a tap on the widget opens Snacklist. Ticking in the widget was not tried (it does not exist). Test Lab: [Pixel 8a](https://console.firebase.google.com/project/family-groceries-ci/testlab/histories/bh.986a21ba6a6fd20e/matrices/5508546808914360582), [Pixel 6a](https://console.firebase.google.com/project/family-groceries-ci/testlab/histories/bh.986a21ba6a6fd20e/matrices/5979382979540906984). Video, screenshots and logcat: `/workspace/snacklist/evidence/widget-android-2026-12-03/` on the box. Earlier: 23 November 2026, code version d023441d, in the app's automatic tests (22 passed). 19 November 2026, code version af0287cf, checked in the code and its automatic tests (the widget only exists on iPhone and Android).
 
 ## Alexa skill
 
