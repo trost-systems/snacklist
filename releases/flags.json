@@ -109,16 +109,16 @@
       "note": "Zugänge shows and copies https://api.snacklist.app/v1, the Vercel proxy (mcp-proxy/), instead of the supabase.co function URL while the PostHog flag api-snacklist-app is on (job 398); full since 2026-11-25 after the U1 verify passed (Peter AP-A): DNS/TLS live, the privacy notice names api.snacklist.app, and a synthetic account without Premium got 402 premium_required on the host (and on the function URL). The API is a Premium surface"
     },
     "push-household-add": {
-      "rollout": "off",
-      "note": "the Mitteilungen switch under Einstellungen (a push when another household member adds an item, \"Lea hat Milch hinzugefügt\"; off for each person until they switch it on) shows only while the PostHog flag push-household-add is on (job 377); also needs the server switch push_household_add (docs/PUSH.md, \"Household add\"); off for everyone, testers included, until Legal's hash GO"
+      "rollout": "full",
+      "note": "the Mitteilungen switch under Benachrichtigungen & Erinnerungen (a push when another household member adds an item, \"Lea hat Milch hinzugefügt\"; off for each person until they switch it on) shows only while the PostHog flag push-household-add is on (job 377); also needs the server switch push_household_add (docs/PUSH.md, \"Household add\"); full since 2026-11-29 (Peter E4-A), going straight to 100% (Legal C3 / MUST 6); sending stays off until Legal's enable GO and Ops turns the server switch on"
     },
     "push-shopping-day": {
-      "rollout": "off",
-      "note": "the shopping-day reminder (Einstellungen > Einkaufstag-Erinnerung: weekdays, a push at 19:00 local the evening before; job 378, P2) shows only while the PostHog flag push-shopping-day is on, and the server sends only after the switch push_shopping_day is on (docs/PUSH.md); waits for Legal's GO on the new strings and privacy text and Ops' Firebase project, off for everyone including testers"
+      "rollout": "full",
+      "note": "the shopping-day reminder (Einstellungen > Einkaufstag-Erinnerung: weekdays, a push at 19:00 local the evening before; job 378, P2) shows only while the PostHog flag push-shopping-day is on, and the server sends only after the switch push_shopping_day is on (docs/PUSH.md); full since 2026-11-29 (Peter E4-A); the shopping-reminders flag, when on, replaces this flag's weekday chips; sending stays off until Legal's enable GO, the shopping-reminders hold is live, and Ops turns the server switch on"
     },
     "push-shopping-reminders": {
-      "rollout": "off",
-      "note": "shopping reminders (SR1, job 472): on More's Benachrichtigungen & Erinnerungen page a list of reminders, each a shopping day, the day before or on the day, and a time, with an add sheet, instead of push-shopping-day's weekday chips; shows only while the PostHog flag push-shopping-reminders is on, and the server still sends only after the switch push_shopping_day is on (docs/PUSH.md). Stays off for everyone, testers included, until Legal has seen the hold shopping-reminders' policy text live and together with or after the P2 enable GO"
+      "rollout": "full",
+      "note": "shopping reminders (SR1, job 472): on More's Benachrichtigungen & Erinnerungen page a list of reminders, each a shopping day, the day before or on the day, and a time, with an add sheet, instead of push-shopping-day's weekday chips; shows only while the PostHog flag push-shopping-reminders is on, and the server still sends only after the switch push_shopping_day is on (docs/PUSH.md). full since 2026-11-29 (Peter E4-A); merge only after Legal has seen the hold shopping-reminders' policy text live and given the enable GO; this PR does not release that hold or turn server switches on"
     }
   },
   "holds": {
