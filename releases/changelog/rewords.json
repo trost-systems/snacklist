@@ -39,6 +39,13 @@
       "why": "The item still used the old app name and Show my <old name>. The phrase that works is Open my Snacklist (Öffne meine Snacklist). Item phrases are not live yet.",
       "de": "Siri versteht auf dem iPhone „Snacklist, füge etwas hinzu“, „Snacklist, was steht drauf“ und „Öffne meine Snacklist“, auf Deutsch und Englisch.",
       "en": "On iPhone, Siri understands \"Snacklist add\", \"Snacklist what's on the list\" and \"Open my Snacklist\", in German and English."
+    },
+    {
+      "sha": "88e948948bbad46e8bad4f80ab3f4f6a85f5ee3f",
+      "item": 1,
+      "why": "home-widgets hold release (2026-12-03): the item named the old app name and promised the Add tap, which no device test covered. Only the tested claims stay: the open count on iPhone and Android and a tap that opens the app",
+      "de": "Das Snacklist-Widget zeigt dir auf dem Home-Bildschirm von iPhone und Android, wie viel auf deiner Liste noch offen ist, und ein Tipp öffnet Snacklist.",
+      "en": "The Snacklist widget shows how many items are still open on your list right on your iPhone or Android Home Screen, and a tap opens Snacklist."
     }
   ]
 }

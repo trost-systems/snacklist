@@ -15,7 +15,7 @@ The iOS and Android apps put the list last shown in the app (its household and l
 ## How to get to it (user POV)
 
 - iPhone: hold the Home Screen, Bearbeiten → Widget hinzufügen → Snacklist, small or medium. Android: hold the Home Screen → Widgets → Snacklist, drag it out; four columns wide shows the medium layout.
-- Guide (draft until the `home-widgets` hold ends): `/de/anleitungen/widget`, `/en/guides/widget`.
+- Guide (public since the `home-widgets` hold ended, 2026-12-03): `/de/anleitungen/widget`, `/en/guides/widget`.
 
 ## Driving it with fg
 

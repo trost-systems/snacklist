@@ -14,7 +14,7 @@ On iPhone and Android, Snacklist has a Home Screen widget: how many items are op
 
 - iPhone: hold an empty spot on the Home Screen → „Bearbeiten“ → „Widget hinzufügen“ → Snacklist → small or medium → „Widget hinzufügen“.
 - Android: hold an empty spot → „Widgets“ → Snacklist → drag it to the Home Screen; make it four columns wide for the medium layout.
-- Guides (drafts until the hold ends): „Snacklist auf dem Home-Bildschirm: das Widget“ (`/de/anleitungen/widget`), "Snacklist on your Home Screen: the widget" (`/en/guides/widget`).
+- Guides (public since the `home-widgets` hold ended, 2026-12-03): „Snacklist auf dem Home-Bildschirm: das Widget“ (`/de/anleitungen/widget`), "Snacklist on your Home Screen: the widget" (`/en/guides/widget`).
 
 ## Driving it with Playwright
 
