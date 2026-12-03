@@ -40,8 +40,39 @@ insert into public.items (household_id, name, status) select id, 'Butter', 'boug
 insert into public.push_tokens (user_id, token, platform) values (:anna, 'test-token-shopping-day-a', 'ios');
 
 -- Off by default, per person ------------------------------------------------------------------
+-- Compute dynamic dates: future Wednesday in winter (Berlin UTC+1, NY UTC-5) and summer (Berlin UTC+2).
+-- Winter: December, January, February only (months 3 and 11 overlap DST transitions).
+create temp table winter_wed as
+  select d::date as wed, (d + interval '1 day')::date as thu, (d - interval '1 day')::date as tue,
+         (d - interval '3 days')::date as sun, (d + interval '2 days')::date as fri
+  from generate_series(now()::date + 1, now()::date + interval '400 days', interval '1 day') d
+  where extract(isodow from d) = 3
+    and extract(month from d) in (12, 1, 2)
+  limit 1;
+create temp table summer_wed as
+  select d::date as wed
+  from generate_series(now()::date + 1, now()::date + interval '400 days', interval '1 day') d
+  where extract(isodow from d) = 3
+    and extract(month from d) between 6 and 8
+  limit 1;
+-- Clock changes: next spring forward (last Sunday in March) and fall back (last Sunday in October).
+create temp table spring_forward as
+  select d::date as day
+  from generate_series(now()::date, now()::date + interval '400 days', interval '1 day') d
+  where extract(isodow from d) = 7 and extract(month from d) = 3
+    and extract(day from d) >= 25
+    and d::date > now()::date
+  order by d limit 1;
+create temp table fall_back as
+  select d::date as day
+  from generate_series(now()::date, now()::date + interval '400 days', interval '1 day') d
+  where extract(isodow from d) = 7 and extract(month from d) = 10
+    and extract(day from d) >= 25
+    and d::date > now()::date
+  order by d limit 1;
+
 select is((select count(*)::int from public.shopping_day_reminders where user_id in (:anna, :bruno, :carla)), 0, 'no reminder row exists until someone opts in');
-select is(pg_temp.due('2026-12-02 18:00:00+00'), '', 'nobody is due');
+select is(pg_temp.due((wed || ' 18:00:00+00')::timestamptz), '', 'nobody is due') from winter_wed;
 select pg_temp.login(:anna);
 select lives_ok($$ select public.set_shopping_day_reminder(array[4, 4, 1], 'Europe/Berlin', 'de') $$, 'Anna picks Monday and Thursday');
 select is((select weekdays from public.shopping_day_reminders), array[1, 4]::smallint[], 'sorted, each once');
@@ -64,30 +95,29 @@ select pg_temp.as_postgres();
 select throws_ok($$ select public.set_shopping_day_reminder(array[1], 'Europe/Berlin', 'de') $$, '28000', 'not_authenticated', 'signed out is refused');
 
 -- Weekday and 19:00 local, Europe/Berlin ------------------------------------------------------
--- 2026-12-02 is a Wednesday, so Thursday's reminder; Berlin is UTC+1 in winter.
 select pg_temp.as_postgres();
 -- The save ran at the real now(), and an evening already past then counts as sent; the dates below
 -- include one before today, so start from nothing sent.
 update public.shopping_reminders set last_sent_on = null where user_id = :anna;
-select is(pg_temp.due('2026-12-02 18:00:00+00'), '00000000-0000-4000-8000-000000378a01', '19:00 local the evening before Thursday is due');
-select is(pg_temp.due('2026-12-02 17:59:59+00'), '', 'not a second before 19:00 local');
-select is(pg_temp.due('2026-12-02 18:29:59+00'), '00000000-0000-4000-8000-000000378a01', 'still due until 19:29:59, so a late run sends');
-select is(pg_temp.due('2026-12-02 18:30:00+00'), '', 'not from 19:30');
-select is(pg_temp.due('2026-12-01 18:00:00+00'), '', 'the evening before Wednesday is no shopping evening');
-select is(pg_temp.due('2026-11-29 18:00:00+00'), '00000000-0000-4000-8000-000000378a01', 'Sunday evening is due for Monday');
-select is(pg_temp.due('2026-12-03 18:00:00+00'), '', 'the evening before Friday is not');
--- 2027-06-02 is a Wednesday; Berlin is UTC+2.
-select is(pg_temp.due('2027-06-02 17:00:00+00'), '00000000-0000-4000-8000-000000378a01', 'summer: 19:00 local is 17:00 UTC');
-select is(pg_temp.due('2027-06-02 18:00:00+00'), '', 'summer: 18:00 UTC is 20:00 local, past the window');
--- Clock changes: Sunday 2027-03-28 (spring forward) before Monday; Sunday 2026-10-25 (fall back).
-select is(pg_temp.due('2027-03-28 17:00:00+00'), '00000000-0000-4000-8000-000000378a01', 'on the day clocks go forward, 19:00 is 17:00 UTC');
-select is(pg_temp.due('2027-03-28 18:00:00+00'), '', 'and 18:00 UTC is 20:00 that evening');
-select is(pg_temp.due('2026-10-25 18:00:00+00'), '00000000-0000-4000-8000-000000378a01', 'on the day clocks go back, 19:00 is 18:00 UTC');
-select is(pg_temp.due('2026-10-25 17:00:00+00'), '', 'and 17:00 UTC is 18:00 that evening');
+select is(pg_temp.due((wed || ' 18:00:00+00')::timestamptz), '00000000-0000-4000-8000-000000378a01', '19:00 local the evening before Thursday is due') from winter_wed;
+select is(pg_temp.due((wed || ' 17:59:59+00')::timestamptz), '', 'not a second before 19:00 local') from winter_wed;
+select is(pg_temp.due((wed || ' 18:29:59+00')::timestamptz), '00000000-0000-4000-8000-000000378a01', 'still due until 19:29:59, so a late run sends') from winter_wed;
+select is(pg_temp.due((wed || ' 18:30:00+00')::timestamptz), '', 'not from 19:30') from winter_wed;
+select is(pg_temp.due((tue || ' 18:00:00+00')::timestamptz), '', 'the evening before Wednesday is no shopping evening') from winter_wed;
+select is(pg_temp.due((sun || ' 18:00:00+00')::timestamptz), '00000000-0000-4000-8000-000000378a01', 'Sunday evening is due for Monday') from winter_wed;
+select is(pg_temp.due((thu || ' 18:00:00+00')::timestamptz), '', 'the evening before Friday is not') from winter_wed;
+-- Summer: Berlin is UTC+2.
+select is(pg_temp.due((wed || ' 17:00:00+00')::timestamptz), '00000000-0000-4000-8000-000000378a01', 'summer: 19:00 local is 17:00 UTC') from summer_wed;
+select is(pg_temp.due((wed || ' 18:00:00+00')::timestamptz), '', 'summer: 18:00 UTC is 20:00 local, past the window') from summer_wed;
+-- Clock changes: spring forward (Sunday before Monday); fall back (Sunday before Monday).
+select is(pg_temp.due((day || ' 17:00:00+00')::timestamptz), '00000000-0000-4000-8000-000000378a01', 'on the day clocks go forward, 19:00 is 17:00 UTC') from spring_forward;
+select is(pg_temp.due((day || ' 18:00:00+00')::timestamptz), '', 'and 18:00 UTC is 20:00 that evening') from spring_forward;
+select is(pg_temp.due((day || ' 18:00:00+00')::timestamptz), '00000000-0000-4000-8000-000000378a01', 'on the day clocks go back, 19:00 is 18:00 UTC') from fall_back;
+select is(pg_temp.due((day || ' 17:00:00+00')::timestamptz), '', 'and 17:00 UTC is 18:00 that evening') from fall_back;
 
 -- Not due without a device, a household or a list --------------------------------------------
 delete from public.push_tokens;
-select is(pg_temp.due('2026-12-02 18:00:00+00'), '', 'no device, no reminder');
+select is(pg_temp.due((wed || ' 18:00:00+00')::timestamptz), '', 'no device, no reminder') from winter_wed;
 insert into public.push_tokens (user_id, token, platform) values (:anna, 'test-token-shopping-day-a', 'ios');
 
 -- Opening Einstellungen refreshes zone and language without cancelling an evening's reminder.
@@ -97,7 +127,7 @@ select is((select time_zone || '/' || locale || '/' || weekdays::text from publi
 select public.refresh_shopping_day_reminder('Europe/Berlin', 'de');
 select throws_ok($$ select public.refresh_shopping_day_reminder('Mars/Olympus', 'de') $$, '22023', 'invalid_time_zone', 'a refresh takes IANA zones only');
 select pg_temp.as_postgres();
-select is(pg_temp.due('2026-12-02 18:00:00+00'), '00000000-0000-4000-8000-000000378a01', 'a refresh at 19:00 local leaves the reminder due');
+select is(pg_temp.due((wed || ' 18:00:00+00')::timestamptz), '00000000-0000-4000-8000-000000378a01', 'a refresh at 19:00 local leaves the reminder due') from winter_wed;
 select pg_temp.as_postgres();
 
 -- No household: not due either (a person without one has no list to open).
@@ -105,7 +135,7 @@ select pg_temp.login(:bruno);
 select public.set_shopping_day_reminder(array[4], 'Europe/Berlin', 'de');
 select pg_temp.as_postgres();
 insert into public.push_tokens (user_id, token, platform) values (:bruno, 'test-token-shopping-day-b', 'ios');
-select is(pg_temp.due('2026-12-02 18:00:00+00'), '00000000-0000-4000-8000-000000378a01', 'Bruno has devices but no household: not due');
+select is(pg_temp.due((wed || ' 18:00:00+00')::timestamptz), '00000000-0000-4000-8000-000000378a01', 'Bruno has devices but no household: not due') from winter_wed;
 delete from public.shopping_reminders where user_id = :bruno;
 
 -- Saving late counts as sent: a zone where it is 19:00 or later now, one where it is earlier. The
@@ -135,25 +165,25 @@ select is((select last_sent_on from public.shopping_day_reminders where user_id 
 select pg_temp.as_postgres();
 delete from public.shopping_reminders where user_id = :bruno;
 
--- Another zone: 19:00 in New York (UTC-5 in December) is 00:00 UTC the next day -------------
+-- Another zone: 19:00 in New York (UTC-5 in winter) is 00:00 UTC the next day -------------
 select pg_temp.login(:carla);
 select public.set_shopping_day_reminder(array[4], 'America/New_York', 'en');
 create temp table carla_h as select id from public.create_household(gen_random_uuid(), 'Home');
 select pg_temp.as_postgres();
 insert into public.push_tokens (user_id, token, platform) values (:carla, 'test-token-shopping-day-c', 'android');
-select is(pg_temp.due('2026-12-03 00:00:00+00'), '00000000-0000-4000-8000-000000378c01', 'New York: Wednesday 19:00 local is Thursday 00:00 UTC');
-select is(pg_temp.due('2026-12-02 18:00:00+00'), '00000000-0000-4000-8000-000000378a01', 'and Berlin at its own 19:00 does not pull New York along');
+select is(pg_temp.due((thu || ' 00:00:00+00')::timestamptz), '00000000-0000-4000-8000-000000378c01', 'New York: Wednesday 19:00 local is Thursday 00:00 UTC') from winter_wed;
+select is(pg_temp.due((wed || ' 18:00:00+00')::timestamptz), '00000000-0000-4000-8000-000000378a01', 'and Berlin at its own 19:00 does not pull New York along') from winter_wed;
 
 -- Sending ---------------------------------------------------------------------------------------
 select pg_temp.as_postgres();
-select is(public.shopping_day_run('https://push.example.test/functions/v1/push', '2026-12-02 18:00:00+00'), 0, 'the switch is off: nothing sent');
+select is(public.shopping_day_run('https://push.example.test/functions/v1/push', (wed || ' 18:00:00+00')::timestamptz), 0, 'the switch is off: nothing sent') from winter_wed;
 select throws_ok($$ select public.shopping_day_set(true, 'http://evil.example/push') $$, '22023', null, 'the switch needs an https URL');
 select throws_ok($$ select public.shopping_day_set(true, 'https://push.example.test/functions/v1/push') $$, '22023', null, 'and the vault secret');
 select vault.create_secret('test-secret-378', 'push_send_secret');
 select is(public.shopping_day_set(true, 'https://push.example.test/functions/v1/push'), 'on', 'on');
 select is((select schedule from cron.job where jobname = 'shopping-day-reminder'), '*/10 * * * *', 'every ten minutes');
 delete from net.http_request_queue;
-select is(public.shopping_day_run('https://push.example.test/functions/v1/push', '2026-12-02 18:00:00+00'), 1, 'Anna is sent her reminder');
+select is(public.shopping_day_run('https://push.example.test/functions/v1/push', (wed || ' 18:00:00+00')::timestamptz), 1, 'Anna is sent her reminder') from winter_wed;
 select is((select convert_from(body, 'utf8')::jsonb #>> '{recipients,0,body}' from net.http_request_queue),
   '2 Artikel stehen auf der Liste. Schau kurz rein.', 'in German, with the open items counted (bought ones not)');
 select is((select convert_from(body, 'utf8')::jsonb ->> 'household_id' from net.http_request_queue), (select id::text from home),
@@ -161,8 +191,8 @@ select is((select convert_from(body, 'utf8')::jsonb ->> 'household_id' from net.
 select is((select convert_from(body, 'utf8')::jsonb ->> 'list_id' from net.http_request_queue), (select public.first_list(id)::text from home),
   'and its list');
 select is((select headers ->> 'x-push-secret' from net.http_request_queue), 'test-secret-378', 'with the vault secret');
-select is(public.shopping_day_run('https://push.example.test/functions/v1/push', '2026-12-02 18:10:00+00'), 0, 'a second run the same evening sends nothing');
-select is((select last_sent_on from public.shopping_day_reminders where user_id = :anna), date '2026-12-02', 'the local date is remembered');
+select is(public.shopping_day_run('https://push.example.test/functions/v1/push', (wed || ' 18:10:00+00')::timestamptz), 0, 'a second run the same evening sends nothing') from winter_wed;
+select is((select last_sent_on from public.shopping_day_reminders where user_id = :anna), wed, 'the local date is remembered') from winter_wed;
 select is(public.shopping_day_text('en', 0, -1)::text, '{"body": "Have a quick look at the list.", "title": "Shopping day tomorrow"}', 'English without a count');
 select is(public.shopping_day_text('de', 1, -1) ->> 'body', '1 Artikel steht auf der Liste. Schau kurz rein.', 'one item in German');
 select is(public.shopping_day_set(false), 'off', 'off');
