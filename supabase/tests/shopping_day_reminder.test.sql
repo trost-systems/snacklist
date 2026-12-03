@@ -41,21 +41,19 @@ insert into public.push_tokens (user_id, token, platform) values (:anna, 'test-t
 
 -- Off by default, per person ------------------------------------------------------------------
 -- Compute dynamic dates: future Wednesday in winter (Berlin UTC+1, NY UTC-5) and summer (Berlin UTC+2).
--- Winter: November through March; summer: June through August for unambiguous DST.
+-- Winter: December, January, February only (months 3 and 11 overlap DST transitions).
 create temp table winter_wed as
   select d::date as wed, (d + interval '1 day')::date as thu, (d - interval '1 day')::date as tue,
          (d - interval '3 days')::date as sun, (d + interval '2 days')::date as fri
-  from generate_series(now()::date, now()::date + interval '400 days', interval '1 day') d
+  from generate_series(now()::date + 1, now()::date + interval '400 days', interval '1 day') d
   where extract(isodow from d) = 3
-    and extract(month from d) in (1, 2, 3, 11, 12)
-    and (d::timestamptz at time zone 'Europe/Berlin')::date = d::date  -- same local date
+    and extract(month from d) in (12, 1, 2)
   limit 1;
 create temp table summer_wed as
   select d::date as wed
-  from generate_series(now()::date, now()::date + interval '400 days', interval '1 day') d
+  from generate_series(now()::date + 1, now()::date + interval '400 days', interval '1 day') d
   where extract(isodow from d) = 3
     and extract(month from d) between 6 and 8
-    and (d::timestamptz at time zone 'Europe/Berlin')::date = d::date
   limit 1;
 -- Clock changes: next spring forward (last Sunday in March) and fall back (last Sunday in October).
 create temp table spring_forward as
