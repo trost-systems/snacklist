@@ -9,7 +9,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// docs/PUSH.md, "The app": the prompt comes only from an opt-in, the
-/// token follows the session, and a sign-out leaves the device without push.
+/// token follows the session, and a sign-out leaves the device without push
+/// and without a Firebase installation.
 void main() {
   const home = Household(id: '00000000-0000-4000-8000-000000000001', name: 'A');
   const peter = InHousehold('00000000-0000-4000-8000-000000000011', home, [
@@ -77,6 +78,44 @@ void main() {
     expect(push.state, isA<PushBlocked>());
   });
 
+  test('a refused prompt leaves no Firebase installation', () async {
+    plugin.answer = PushPermission.denied;
+    push.follow(session);
+    session.emit(peter);
+    await pumpEventQueue();
+
+    expect(await push.optIn(), isFalse);
+
+    expect(plugin.installation, isFalse);
+    expect(plugin.ops, ['deleteInstallation']);
+    expect(plugin.deleted, 0, reason: 'a no never registered a token');
+    expect(store.device, PushDevice.off);
+  });
+
+  test('a refused prompt offline keeps the installation delete for the '
+      'next start', () async {
+    plugin
+      ..answer = PushPermission.denied
+      ..installationOffline = true;
+    push.follow(session);
+    session.emit(peter);
+    await pumpEventQueue();
+
+    expect(await push.optIn(), isFalse);
+
+    expect(plugin.installation, isTrue);
+    expect(store.device, PushDevice.installationLeft);
+    expect(push.state, isA<PushBlocked>());
+    expect(server.calls, isEmpty);
+
+    plugin.installationOffline = false;
+    await push.resume();
+
+    expect(plugin.installation, isFalse);
+    expect(store.device, PushDevice.off);
+    expect(plugin.prompts, 1, reason: 'the retry does not prompt again');
+  });
+
   test('opted in, the next start registers again without a prompt', () async {
     store.device = PushDevice.optedIn;
     plugin.permissionNow = PushPermission.granted;
@@ -138,6 +177,8 @@ void main() {
       ]);
       expect(server.signedInAtUnregister, isTrue);
       expect(plugin.deleted, 1);
+      expect(plugin.ops, ['deleteToken', 'deleteInstallation']);
+      expect(plugin.installation, isFalse);
       expect(store.device, PushDevice.off);
       expect(push.state, isA<PushOff>());
 
@@ -230,6 +271,67 @@ void main() {
     expect(plugin.deleted, 1);
     expect(store.device, PushDevice.optedIn);
     expect(server.calls.last, 'register test-token-b ios');
+  });
+
+  test('a sign-out deletes the installation only after the token, and an '
+      'offline installation delete is retried at the next start', () async {
+    final first = push.follow(session);
+    session.emit(peter);
+    await pumpEventQueue();
+    await push.optIn();
+    plugin.installationOffline = true;
+
+    await push.forget();
+    session.emit(const SignedOut());
+    await pumpEventQueue();
+
+    expect(plugin.ops, ['deleteToken']);
+    expect(plugin.deleted, 1);
+    expect(plugin.installation, isTrue);
+    expect(store.device, PushDevice.installationLeft);
+    expect(push.state, isA<PushOff>());
+
+    await first.cancel();
+    await push.close();
+    plugin.installationOffline = false;
+    push = PushRegistration(plugin, store, server)..follow(session);
+    await pumpEventQueue();
+
+    expect(plugin.ops, ['deleteToken', 'deleteInstallation']);
+    expect(plugin.installation, isFalse);
+    expect(store.device, PushDevice.off);
+    expect(server.calls, [
+      'register test-token-a ios',
+      'unregister test-token-a',
+    ]);
+  });
+
+  test('an installation delete that never answers holds the sign-out up '
+      '3 s more and is remembered', () {
+    fakeAsync((async) {
+      final plugin = FakePushPlugin();
+      final store = MemoryPushStore();
+      final session = Sessions();
+      final push = PushRegistration(plugin, store, FakePushTokens(session))
+        ..follow(session);
+      session.emit(peter);
+      async.flushMicrotasks();
+      unawaited(push.optIn());
+      async.flushMicrotasks();
+      expect(store.device, PushDevice.optedIn);
+      plugin.hangInstallation = true;
+
+      var done = false;
+      unawaited(push.forget().then((_) => done = true));
+      async.elapse(const Duration(seconds: 2));
+      expect(done, isFalse);
+      async.elapse(const Duration(seconds: 2));
+
+      expect(done, isTrue);
+      expect(plugin.deleted, 1);
+      expect(plugin.installation, isTrue);
+      expect(store.device, PushDevice.installationLeft);
+    });
   });
 
   test('a delete that never answers holds the sign-out up 3 s at most', () {
@@ -381,8 +483,21 @@ class FakePushPlugin() implements PushPlugin {
   /// The messaging service out of reach: a delete fails.
   var offline = false;
 
+  /// The token delete succeeded and the installation delete did not.
+  var installationOffline = false;
+
   /// A delete that never answers.
   var hang = false;
+
+  /// An installation delete that never answers.
+  var hangInstallation = false;
+
+  /// Whether this process still has a Firebase installation. The prompt
+  /// initializes Firebase before the person answers, which creates one.
+  var installation = false;
+
+  /// Successful deletes, in order.
+  final ops = <String>[];
   String? _token = 'test-token-a';
   Map<String, Object?>? launch;
 
@@ -416,7 +531,16 @@ class FakePushPlugin() implements PushPlugin {
   Future<PushPermission> requestPermission() async {
     touched = true;
     prompts++;
-    return permissionNow = answer;
+    installation = true;
+    permissionNow = answer;
+    if (permissionNow != PushPermission.granted) {
+      try {
+        await deleteInstallation().timeout(const Duration(seconds: 3));
+      } on Object {
+        throw const PushInstallationLeft();
+      }
+    }
+    return permissionNow;
   }
 
   @override
@@ -442,6 +566,20 @@ class FakePushPlugin() implements PushPlugin {
     }
     deleted++;
     _token = null;
+    ops.add('deleteToken');
+  }
+
+  @override
+  Future<void> deleteInstallation() async {
+    touched = true;
+    if (hangInstallation) {
+      await Completer<void>().future;
+    }
+    if (offline || installationOffline) {
+      throw Exception('offline');
+    }
+    installation = false;
+    ops.add('deleteInstallation');
   }
 
   @override

@@ -35,33 +35,69 @@ if [[ -z $(storekit_runtime) ]]; then
 fi
 source "$REPO_ROOT/scripts/ios/build-for-testing.sh"
 
+# xcodebuild -downloadPlatform has exited 0 without a runtime simctl will list (run
+# 46868237323: the build finished, the download process was already gone, and iOS 26.2 was
+# still missing). A second download, in the foreground, is the same retry the first
+# attempt already allows itself, and the log is what the next failure needs.
+storekit_download_once() {
+  xcodebuild -downloadPlatform iOS -buildVersion "$storekit_ios" >"$storekit_download" 2>&1 || {
+    tail -c 2000 "$storekit_download" >&2
+    echo "ios-storekit: downloading the iOS $storekit_ios simulator runtime failed" >&2
+    return 1
+  }
+}
 if [[ -n ${storekit_download_pid:-} ]]; then
   log "phase storekit_download"
-  wait "$storekit_download_pid" || { tail -c 2000 "$storekit_download" >&2; echo "ios-storekit: downloading the iOS $storekit_ios simulator runtime failed" >&2; exit 1; }
+  wait "$storekit_download_pid" || storekit_download_once
 fi
 log "phase storekit_boot iOS $storekit_ios"
 read -r runtime devicetype <<<"$(storekit_runtime)"
-[[ -n ${runtime:-} ]] || { echo "ios-storekit: the runner image has no iOS $storekit_ios simulator runtime for the StoreKit tests; run scripts/ios-storekit-probe.sh on it to find a runtime whose storekitd takes Snacklist.storekit and set storekit_ios (DECISIONS 127)" >&2; exit 1; }
-storekit_udid="$(xcrun simctl create "Snacklist StoreKit" "$devicetype" "$runtime")"
+if [[ -z ${runtime:-} ]]; then
+  echo "ios-storekit: iOS $storekit_ios is not listed after the download; the log and another try follow" >&2
+  tail -c 2000 "$storekit_download" >&2 || true
+  storekit_download_once
+  read -r runtime devicetype <<<"$(storekit_runtime)"
+fi
+[[ -n ${runtime:-} ]] || { echo "ios-storekit: the runner image has no iOS $storekit_ios simulator runtime for the StoreKit tests; run scripts/ios-storekit-probe.sh on it to find a runtime whose storekitd takes Snacklist.storekit and set storekit_ios (DECISIONS 127)" >&2; xcrun simctl list runtimes >&2 || true; exit 1; }
 # Created and booted after the build: booting while it builds made the build 3 to 7 min slower on
 # 3-core runners (job 118).
-xcrun simctl boot "$storekit_udid"
-xcrun simctl bootstatus "$storekit_udid" -b
+storekit_create() {
+  storekit_udid="$(xcrun simctl create "Snacklist StoreKit" "$devicetype" "$runtime")"
+  xcrun simctl boot "$storekit_udid"
+  xcrun simctl bootstatus "$storekit_udid" -b || true
+}
+storekit_create
 
 log "phase storekit_tests"
 storekit_result=/tmp/snacklist-storekit-tests.xcresult
 storekit_log=/tmp/snacklist-storekit-tests.log
-rm -rf "$storekit_result"
 # Minutes after this first boot of the runtime, an xcodebuild started on the loaded runner can see
 # no simulator at all, while simctl lists this one. The default search gave up after about a
 # minute ("Unable to find a device", 6 of 40 runs); xcodebuild picks the simulator up once its
-# list fills, so it searches for 5 min (DECISIONS 164).
+# list fills, so it searches for 5 min (DECISIONS 164). Xcode 27 also exits at once with
+# "Unable to find a destination" when that simulator has shut down and its runtime is null
+# (run 46883316577, arch unknown). A new simulator is the same boot the gate already does.
 storekit_search=300
-xcodebuild test-without-building -workspace ios/Runner.xcworkspace -scheme Runner \
-  -destination "id=$storekit_udid,arch=arm64" -destination-timeout "$storekit_search" -derivedDataPath "$derived" \
-  -only-testing:RunnerTests/LifetimeStoreKitTests -parallel-testing-enabled NO -test-timeouts-enabled YES \
-  -resultBundlePath "$storekit_result" 2>&1 | tee "$storekit_log" || status=$?
-if grep -q "Unable to find a device matching the provided destination specifier" "$storekit_log"; then
+storekit_run_tests() {
+  rm -rf "$storekit_result"
+  status=0
+  xcodebuild test-without-building -workspace ios/Runner.xcworkspace -scheme Runner \
+    -destination "id=$storekit_udid,arch=arm64" -destination-timeout "$storekit_search" -derivedDataPath "$derived" \
+    -only-testing:RunnerTests/LifetimeStoreKitTests -parallel-testing-enabled NO -test-timeouts-enabled YES \
+    -resultBundlePath "$storekit_result" 2>&1 | tee "$storekit_log" || status=$?
+}
+storekit_destination_missed() {
+  grep -q -e "Unable to find a device matching the provided destination specifier" \
+    -e "Unable to find a destination matching the provided destination specifier" "$storekit_log"
+}
+storekit_run_tests
+if storekit_destination_missed; then
+  echo "ios-storekit: xcodebuild did not see iOS $storekit_ios simulator $storekit_udid; creating another" >&2
+  xcrun simctl delete "$storekit_udid" || true
+  storekit_create
+  storekit_run_tests
+fi
+if storekit_destination_missed; then
   echo "ios-storekit: xcodebuild listed no iOS $storekit_ios simulator $storekit_udid within ${storekit_search} s; no StoreKit test ran (DECISIONS 164)" >&2
   exit 1
 fi

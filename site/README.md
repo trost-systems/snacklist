@@ -167,7 +167,7 @@ Today's answer, shown until the hold is released.
 The answer for after the release.
 :::
 
-## Ohne Einrichtung {#ohne-einrichtung once=native-siri}
+## Ohne Kurzbefehl: Siri kennt Snacklist {#ohne-einrichtung once=native-siri}
 ~~~
 
 Works in guides and legal pages, also next to `since=` on a heading (then both must allow it).

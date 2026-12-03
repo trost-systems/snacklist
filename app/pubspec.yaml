@@ -1,7 +1,7 @@
 name: family_groceries
 description: "Gemeinsame Einkaufsliste"
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.1+1
 
 environment:
   sdk: ^3.13.0
@@ -13,6 +13,9 @@ dependencies:
   cupertino_ui: ^1.1.7
   device_info_plus: ^13.3.0
   feedback: 3.2.0
+  # BoM 5.2.0 with firebase_core 5.2.0 (docs/PUSH.md). Deletes the
+  # installation id when push is forgotten or the prompt is refused.
+  firebase_app_installations: 0.5.2
   firebase_core: ^5.2.0
   firebase_messaging: ^17.1.0
   flutter:

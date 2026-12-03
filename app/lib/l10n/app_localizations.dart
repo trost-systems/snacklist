@@ -275,13 +275,13 @@ abstract class AppLocalizations {
   /// The device can't recognize speech offline in the app's language. Dictation listens in the app's language, so each translation names its own language (job 256).
   ///
   /// In de, this message translates to:
-  /// **'Diktieren geht nur offline, damit deine Stimme auf dem Gerät bleibt. Dafür fehlt hier die deutsche Offline-Spracherkennung. Lade sie in den Systemeinstellungen herunter oder tippe den Eintrag ein.'**
+  /// **'Diktieren braucht die deutsche Offline-Spracherkennung. Lade sie in den Systemeinstellungen herunter oder tippe den Eintrag ein.'**
   String get dictationNoOfflineSpeech;
 
   /// Android lacks offline speech recognition in the app's language and was asked to download it (or is downloading it). Dictation listens in the app's language, so each translation names its own language (job 256).
   ///
   /// In de, this message translates to:
-  /// **'Diktieren geht nur offline, damit deine Stimme auf dem Gerät bleibt. Snacklist hat Android gebeten, die deutsche Offline-Spracherkennung herunterzuladen. Versuch es noch einmal, sobald sie installiert ist, oder tippe den Eintrag ein.'**
+  /// **'Snacklist hat Android gebeten, die deutsche Offline-Spracherkennung herunterzuladen. Versuch es noch einmal, sobald sie installiert ist, oder tippe den Eintrag ein.'**
   String get dictationOfflineSpeechDownloading;
 
   /// No description provided for @dictationNothingHeard.
@@ -989,7 +989,7 @@ abstract class AppLocalizations {
   /// Zugänge, Siri card on this iPhone (job 80): one example sentence, no hint that Siri ever needed setting up
   ///
   /// In de, this message translates to:
-  /// **'Sag zum Beispiel: „Hey Siri, etwas auf Snacklist setzen“.'**
+  /// **'Sag zum Beispiel: „Hey Siri, Snacklist, füge etwas hinzu“.'**
   String get siriSayHint;
 
   /// No description provided for @siriShowPhrases.
@@ -1001,7 +1001,7 @@ abstract class AppLocalizations {
   /// No description provided for @siriOldShortcutHint.
   ///
   /// In de, this message translates to:
-  /// **'Den alten Kurzbefehl brauchst du nicht mehr. Seinen Zugriffsschlüssel „{name}“ kannst du unten löschen.'**
+  /// **'Den alten Kurzbefehl brauchst du nicht mehr. Seinen Zugriffsschlüssel „{name}“ kannst du löschen.'**
   String siriOldShortcutHint(String name);
 
   /// No description provided for @siriPhrasesTitle.
@@ -1187,7 +1187,7 @@ abstract class AppLocalizations {
   /// No description provided for @listHint.
   ///
   /// In de, this message translates to:
-  /// **'Tippen hakt ab · Halten bearbeitet. Vertippt? Unten unter „Zuletzt verwendet“ zurückholen.'**
+  /// **'Tippen hakt ab · Halten bearbeitet'**
   String get listHint;
 
   /// No description provided for @reorderNeedsConnection.
@@ -1637,7 +1637,7 @@ abstract class AppLocalizations {
   /// stores screen of a household without stores
   ///
   /// In de, this message translates to:
-  /// **'Noch keine Läden. Leg einen an, dann sortiert die Liste deine Artikel nach seinem Laufweg.'**
+  /// **'Noch keine Läden.'**
   String get storesEmpty;
 
   /// delete confirmation: how many open items lose their store
@@ -1999,12 +1999,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Snacklist Support darf mich dazu kontaktieren'**
   String get feedbackContact;
-
-  /// Feedback form: what is sent along with the note
-  ///
-  /// In de, this message translates to:
-  /// **'App-Version, Gerät und Sprache. Keine Listeneinträge.'**
-  String get feedbackAttached;
 
   /// Feedback form: before the attached line
   ///
@@ -4328,10 +4322,10 @@ abstract class AppLocalizations {
   /// **'Mit Siri hinzufügen'**
   String get hintSiriTitle;
 
-  /// Hint siri: a native Siri App Shortcut phrase (app/ios/Runner/AppShortcuts.xcstrings, Add to Snacklist)
+  /// Hint siri: a native Siri App Shortcut phrase (app/ios/Runner/AppShortcuts.xcstrings, Snacklist add)
   ///
   /// In de, this message translates to:
-  /// **'Sag „Hey Siri, füge etwas zu Snacklist hinzu“, wenn die Hände voll sind.'**
+  /// **'Sag „Hey Siri, Snacklist, füge etwas hinzu“, wenn die Hände voll sind.'**
   String get hintSiriBody;
 
   /// Hint home-widget (job 168b, iPhone and Android): title
@@ -6343,12 +6337,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Einkäufe aus meinen Häkchen erkennen'**
   String get detectTrips;
-
-  /// Job 352: under the detectTrips switch
-  ///
-  /// In de, this message translates to:
-  /// **'Nutzt nur, wann du abhakst. Kein Standort.'**
-  String get detectTripsHint;
 
   /// Job 397: access keys section, under the MCP server URL
   ///

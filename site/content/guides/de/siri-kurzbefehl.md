@@ -4,7 +4,7 @@ description: "Mit einem Kurzbefehl setzt du per Siri Sachen auf deine Snacklist:
 slug: siri-kurzbefehl
 locale: de
 translation_key: siri-shortcut
-updated: 2026-10-30
+updated: 2026-12-02
 ---
 
 # Snacklist per Siri: Kurzbefehl einrichten
@@ -18,13 +18,11 @@ Mit einem Kurzbefehl setzt du Sachen per Siri auf deine Snacklist, ohne die App 
 
 Siri schickt deinen Satz an Snacklist. Snacklist teilt ihn in einzelne Einträge auf, setzt jeden an die passende Stelle der Liste, und die Einträge erscheinen sofort auf allen Geräten in eurem Haushalt. Das Aufteilen funktioniert bisher nur auf Deutsch.
 
-## Ohne Einrichtung: Siri kennt Snacklist {#ohne-einrichtung since=1.0.0 once=native-siri}
+## Ohne Kurzbefehl: Siri kennt Snacklist {#ohne-einrichtung since=1.0.0 once=native-siri}
 
-> Entwurf für Snacklist PM: Text und Sätze bitte vor dem Start prüfen.
+Mit der aktuellen App brauchst du keinen Kurzbefehl mehr. Sobald du in Snacklist angemeldet bist und zu einem Haushalt gehörst, versteht Siri Snacklist, auf Deutsch und auf Englisch. Beim ersten Mal fragt iOS „Möchtest du „Snacklist“ mit Siri benutzen?“. Tippe auf **Erlauben**.
 
-Mit der aktuellen App brauchst du keinen Kurzbefehl mehr. Sobald du in Snacklist angemeldet bist und zu einem Haushalt gehörst, versteht Siri Snacklist von selbst, auf Deutsch und auf Englisch. Du musst nichts einrichten und keinen Token kopieren.
-
-> **Du:** Hey Siri, etwas auf Snacklist setzen.
+> **Du:** Hey Siri, Snacklist, füge etwas hinzu.
 > **Siri:** Was soll auf die Liste?
 > **Du:** Milch, Eier und Brot.
 > **Siri:** Hinzugefügt: Milch, Eier, Brot.
@@ -33,16 +31,15 @@ Diese Sätze versteht Siri:
 
 | Du sagst | Was passiert |
 | --- | --- |
-| Etwas auf Snacklist setzen | Siri fragt, was auf die Liste soll. |
 | Snacklist, füge etwas hinzu | Siri fragt, was auf die Liste soll. |
-| Füge Zahnpasta zu Snacklist hinzu | Zahnpasta kommt direkt auf die Liste. |
-| Snacklist, was steht drauf? | Siri liest die ersten zehn offenen Einträge vor. |
+| Snacklist, was steht drauf | Siri liest die ersten zehn offenen Einträge vor. |
+| Öffne meine Snacklist | Snacklist öffnet sich. |
 
 Sag „Snacklist“ ruhig deutlich als „Snack-List“. Sätze mit „Einkaufsliste“ nimmt Siri für die Erinnerungen-App.
 
 Siri sagt erst „Hinzugefügt“, wenn Snacklist die Einträge gespeichert hat. Ohne Internet oder bei einem Fehler sagt Siri, dass nichts hinzugefügt wurde. Dann versuch es einfach noch einmal.
 
-Alle Sätze siehst du auch in der App unter **Mehr** → **Zugänge** → **Siri-Sätze anzeigen**. Dort steht auch „Siri (dieses iPhone)“: Das ist die Anmeldung, mit der Siri für dich spricht. Wenn du dich in Snacklist abmeldest, endet sie.
+Diese Sätze siehst du auch in der App unter **Mehr** → **Zugänge** → **Siri-Sätze anzeigen**. Dort steht auch „Siri (dieses iPhone)“: Das ist die Anmeldung, mit der Siri für dich spricht. Wenn du dich in Snacklist abmeldest, endet sie.
 
 Hast du dir früher den Kurzbefehl unten eingerichtet? Der funktioniert weiter. Du kannst ihn aber löschen und den alten Token widerrufen ([Siri wieder abschalten](#siri-wieder-abschalten)).
 

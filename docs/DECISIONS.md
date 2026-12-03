@@ -19318,3 +19318,91 @@ Peter (28 Nov 2026, 20:15): a simpler version of job 490's AE-Q2. Under the same
   string: the dialog reuses `createToken`, `tokenNameHint`, `apiScopeRead(Write)` and their bodies.
 - **Deletion pages: Legal's redlines verbatim.** Both steps on `konto-loeschen.html` and `delete-account.html`
   add the older app versions' names in parentheses. The rest of each sentence is unchanged.
+
+## Job 500 part B: the whole-app text pass (2026-11-28)
+
+- **Only lines a user does not need to use the screen, in screens users see.** Cut: the privacy clause
+  in both offline-dictation errors („damit deine Stimme auf dem Gerät bleibt“), „Keine Listeneinträge.“
+  after what feedback sends (one line now, with or without a screenshot), „Nutzt nur, wann du abhakst.
+  Kein Standort.“ under the trip-detection switch, the recovery tip in the list's gesture line (a tick
+  shows „Rückgängig“ since #765), the benefit sentence of the empty stores screen, and „unten“ in the old
+  Shortcut hint (the key is above the Siri section since the one list, and stays there).
+- **Left alone, flagged for Legal and Peter in the PR:** the screenshot note in feedback (it tells the user
+  to cover what we should not see: an instruction as much as a disclaimer), the onboarding purpose line
+  („Danach richten sich Name, Einladung und deine ersten Tipps.“), the invite page's N-112 hint, the
+  chain card (N-293), the removal notice, purchase and subscription terms, deletion and leave warnings,
+  analytics and OAuth consent, the DSA report texts. Texts behind flags that are off (trip mode, history,
+  shopping-day chips, categories) wait for their own launch.
+- **No string reworded for style.** Every change removes a clause and keeps the rest of the wording,
+  except the missing-recognition error, whose first two sentences merge into „Diktieren braucht die
+  deutsche Offline-Spracherkennung.“ / "Dictation needs English offline speech recognition." once the
+  "only offline, so your voice stays" clause is gone.
+
+## Push: delete the Firebase installation with the token (2026-12-02)
+
+Legal, GDPR Art. 5(1)(c) and (e): a Firebase installation id must not outlive the push opt-in.
+
+- **The FlutterFire plugin fits.** `firebase_app_installations` 0.5.2 is the BoM that
+  ships with `firebase_core` 5.2.0 and `firebase_messaging` 17.1.0.
+  `FirebaseInstallations.instance.delete()` removes the installation on Android and
+  iOS. It needs the network; a failure leaves the installation untouched (the iOS
+  SDK's contract). The app never calls `getId()`, which would create a new id.
+- **After the token, not before.** `forget()` still unregisters and deletes the FCM
+  token first. Only a confirmed token delete is followed by the installation delete,
+  so a retry cannot skip the token. A token delete that does not succeed stays
+  `PushDevice.tokenLeft`. A token delete that succeeded, with an installation delete
+  that did not, stays `PushDevice.installationLeft`. Both are retried at the next
+  start, sign-in, sign-out or opt-in. Each delete is capped at 3 s, so a sign-out
+  waits at most 2 s (unregister) plus 3 s plus 3 s. A delete that outlasts its
+  timeout still finishes, and `token()` waits for it, the same guard as job 468.
+- **A refused prompt deletes, rather than delaying `initializeApp`.** The OS prompt
+  is `FirebaseMessaging.requestPermission`, and that instance needs `Firebase.app()`,
+  so initialization still runs before the answer. A second permission channel would
+  duplicate the iOS authorization options and the Android 13 prompt. An answer other
+  than granted deletes the installation; a failed delete is `installationLeft`. A
+  person who never opts in still never starts Firebase.
+- **An older build** reads an unknown `push.device` name as off. `installationLeft`
+  is new; a downgrade stops retrying that delete and does not crash. `optedIn` and
+  `tokenLeft` are the same strings as before.
+
+## Job 503: natural Siri phrases on iPhone (2026-12-01)
+
+- **Multiple scenes first, then a SiriKit Lists extension.** Apple documents that iOS calls
+  `application(_:handlerFor:)` "only in apps that support multiple scenes"; the app said no, so the
+  SiriKit Lists handlers never ran. Job 502 (#812, #814) orders the flag first. The extension
+  ships in the same change: the phrases have to work, and `INAlternativeAppNames` applies only
+  once an Intents extension is in the app. The app still hands out the same two handlers. The
+  extension reads the Siri credential from the shared keychain group `group.com.snacklist.app`;
+  the app's own access group stays first, so the existing keychain (including the Supabase
+  session) stays readable. A new App ID and a renewed match profile are required before the next
+  release (`docs/RELEASE.md`, Capabilities), or the release preflight fails. Simulator CI signs
+  automatically, so the PR can land before that portal step; do not cut a store build until it is
+  done. The first push set the scenes flag
+  only for iPhone (`UIApplicationSceneManifest~iphone`); CI's iPhone simulator still reported
+  `supportsMultipleScenes` false, so the plain key says true for every device. An iPad could then
+  open a second window, which this Flutter app cannot host: `AppWindows` gives any window after
+  the first a scene without Flutter that closes itself, after handing that scene's URL contexts
+  and user activities to the Flutter scene. A notification on that scene is a tap: it goes to
+  `UNUserNotificationCenter`'s delegate, which firebase_messaging sets and which calls the same
+  Dart handler as a normal tap. The app delegate also adopts that protocol, through
+  `FlutterAppLifeCycleProvider`, but a normal tap is not delivered there. Flutter 3.50 still delivers cold-start
+  links with the flag on (its scene delegate registers the root view controller's engine at
+  connect).
+- **A static grocery list for one-sentence adds.** App Shortcut phrases take no free text. The
+  household's item suggestions (job 92) cover only names already on its list, in its language, so
+  "Add milk to Snacklist" failed for an English speaker with „Milch“ on the list. `GroceryItem`
+  (AppEnum, 78 items, en and de names) is trained at build time and works from the first launch.
+  The list is capped by Apple's 1,000 expanded phrases per language; `scripts/siri-phrases.ts`
+  counts them.
+- **Siri's language for the grocery's name.** The enum carries no spoken text, so the intent
+  picks the name from `INPreferences.siriLanguageCode()`. The app's own language would add „Milch“
+  for an English Siri on a German iPhone.
+- **The Turn On card stays; the Zugänge card guides the tap.** No API grants that consent.
+  `SiriTipView` for the add shortcut and a Shortcuts link sit in one platform view on the Zugänge
+  Siri card (iPhone only). They open Shortcuts; they do not skip the card, and they add no new
+  in-app sentence. No tip on the list or in onboarding: the native-siri hold is unchanged, and
+  the list shows no Siri tip until Siri without the Shortcut is announced.
+- **No Siri AI tool intents.** `@AppIntent(.tool)` is a developer preview that TestFlight and App
+  Store builds cannot use, and adding one turns the App Shortcuts off for Siri.
+- **Version stays 1.0.0.** `docs/RELEASE.md` takes the version from `app/pubspec.yaml` and asks
+  for no bump for TestFlight builds from main.

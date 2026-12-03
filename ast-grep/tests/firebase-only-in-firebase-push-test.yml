@@ -20,5 +20,7 @@ invalid:
   - |
     import 'package:firebase_messaging_platform_interface/firebase_messaging_platform_interface.dart';
   - |
+    import 'package:firebase_app_installations/firebase_app_installations.dart';
+  - |
     import 'package:family_groceries/push/none.dart'
         if (dart.library.io) 'package:firebase_messaging/firebase_messaging.dart';

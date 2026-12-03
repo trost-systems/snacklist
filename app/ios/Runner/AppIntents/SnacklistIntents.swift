@@ -1,5 +1,6 @@
 import AppIntents
 import Foundation
+import Intents
 import UIKit
 
 /// Adds what the user says to the household's list through `voice`: the list `list` names, else
@@ -18,6 +19,9 @@ struct AddItemsIntent: AppIntent {
   @Parameter(title: "Item")
   var item: ItemSuggestion?
 
+  @Parameter(title: "Grocery")
+  var grocery: GroceryItem?
+
   /// The list to add to, by name ("Geburtstag"), matched on the server like Alexa's (job 207):
   /// without it, the user's default list, or a list the dictated text names ("Luftballons zur
   /// Geburtstag Liste"). An unknown name adds to the default list and the answer says so.
@@ -25,7 +29,8 @@ struct AddItemsIntent: AppIntent {
   var list: String?
 
   func perform() async throws -> some IntentResult & ProvidesDialog {
-    let client = VoiceClient.live(caller: item == nil ? "AddItems" : "AddItems.item")
+    let client = VoiceClient.live(
+      caller: item != nil ? "AddItems.item" : grocery != nil ? "AddItems.grocery" : "AddItems")
     VoiceClient.log.notice("\(client.caller, privacy: .public): invoked, text \(text == nil ? "none" : "given", privacy: .public)")
     guard client.credential() != nil else {
       let lang = VoiceLanguage.of(text)
@@ -36,6 +41,9 @@ struct AddItemsIntent: AppIntent {
     if let item {
       spoken = item.id
       lang = VoiceLanguage.of(nil)
+    } else if let grocery {
+      lang = VoiceLanguage.siri(INPreferences.siriLanguageCode())
+      spoken = grocery.name(in: lang)
     } else {
       var dictated = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
       if dictated.isEmpty {
@@ -148,10 +156,11 @@ extension ItemSuggestion {
 /// many ways as it needs. Each one names the app and has at most one parameter (an entity);
 /// RunnerTests and scripts/siri-phrases.ts check the catalog against this file.
 ///
-/// The phrase without an item comes first: Siri then asks for the items, which works for any
-/// item, while an `item` phrase matches only the names the app suggested. German phrases name the
-/// app first or as the object ("Snacklist, füge etwas hinzu"), never "Einkaufsliste" or a bare
-/// "auf meine Snacklist": those are Reminders' grammar, and Reminders wins (job 92).
+/// The phrase without a parameter comes first: Siri then asks for the items, which works for any
+/// item, while an `item` phrase matches only the names the app suggested and a `grocery` phrase
+/// only GroceryItem's. German phrases name the app first or as the object ("Snacklist, füge etwas
+/// hinzu"), never "Einkaufsliste" or a bare "auf meine Snacklist": those are Reminders' grammar,
+/// and Reminders wins (job 92).
 struct SnacklistShortcuts: AppShortcutsProvider {
   static var appShortcuts: [AppShortcut] {
     AppShortcut(
@@ -159,6 +168,7 @@ struct SnacklistShortcuts: AppShortcutsProvider {
       phrases: [
         "Add to \(.applicationName)",
         "Add \(\.$item) to \(.applicationName)",
+        "Add \(\.$grocery) to \(.applicationName)",
       ],
       shortTitle: "Add to Snacklist",
       systemImageName: "cart.badge.plus")

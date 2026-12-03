@@ -3644,3 +3644,99 @@ These are Legal's follow-ups on #796.
 - **S2.** Legal's redlines are on both account-deletion pages.
 - `flutter test` gave 5298 passed. The web journey PASSES in German and English.
   Details are in [docs/done/500.md](docs/done/500.md).
+
+## Job 500 part B: the whole-app text pass
+
+The second PR of Peter's TX1. It only deletes clauses: the privacy clause in the offline-dictation
+errors, „Keine Listeneinträge.“ in feedback, the "no location" line under trip detection (flag off),
+the recovery tip in the list's gesture line, the empty-stores benefit sentence, and the misleading
+„unten“ in the old Shortcut hint. Legal-pinned, consent, purchase and deletion texts are untouched and
+listed. `flutter test` passed (5271). It needs FL4 before merge and lands after #796: both touch the ARB files and the `hint_cards` goldens, so #798
+is rebased onto main (a new head) once #796 is in, and FL4 names that head. Details are in
+[docs/done/500b.md](docs/done/500b.md).
+
+## Job 502: Siri natural phrases research
+
+Research doc: [docs/voice/SIRI_NATURAL_PHRASES.md](docs/voice/SIRI_NATURAL_PHRASES.md), details in [docs/done/502.md](docs/done/502.md). No app code changed.
+1. Keep App Shortcuts as the main path; every natural phrase in en and de is already in the catalog, so the failure is routing, not wording.
+2. Free text ("milk") cannot sit in a phrase; unsuggested items must reach SiriKit Lists (`INAddTasksIntent`).
+3. Our SiriKit side is likely unreached: no Intents extension, `INIntentsSupported` only in the app plist, single-scene plist, alternative app names need an extension (hypothesis, device test decides). Job 503: add an Intents extension with shared Keychain, try multiple scenes first.
+4. The Turn On card cannot be avoided; `SiriTipView` and `ShortcutsLink` make it one guided tap. No schema adoption now (Siri AI preview, German unverified).
+5. Device checklist (12 steps, EN and DE) is in section 10 of the doc.
+Times (Europe/Berlin, 1 Dec 2026): build 21:45 to 22:00 (first draft pushed 21:55); builder's own claim check 21:58 to 22:00 (not the required review); CI on the exact head about 22:00 to 22:03; merged 22:04 as #812. Review 0 (FIX, 4 must-fix) came after the merge; follow-up PR with the fixes: see below. The required review PASS on the new head is still open.
+Review 0 fixes: Recommendation now has the full German and English phrase lists, the cheap-test-first order (multiple scenes, then extension), APIs per part and a limits summary; `requestValueDialog` covered as UNVERIFIED; checklist step 0 and Siri AI note.
+Review 1 fixes (FIX, 3 must-fix): the Recommendation opens with a 5-line summary and keeps the rest under Details; point 1 is conditional on the cheap multiple-scenes test; the garbled checklist sentence is fixed; Flutter scene-manifest warning, phrase counts per intent and a tidier Languages row added. Not merged: review PASS on the new head first.
+
+## Job 504: hold flip native-siri, Siri live in BRAND_LIVE.md
+
+PR #813 releases `native-siri` and marks Siri Live `yes` in `docs/store/BRAND_LIVE.md`, verified
+2026-12-01. The row is scoped to the shortcut phrases Peter tested on build 1625. `store-brands.ts` lets
+native Siri's row pass without a URL. The PR is labelled `do-not-merge` and `needs-legal-hash` and is not merged. The guides, the support answers, the changelog wording and the iPhone hint name only the shortcut
+phrases that work ("Snacklist add", "Snacklist what's on the list", "Open my Snacklist", and the German
+lines in the app's phrase table). The draft notes are gone. The first use needs one tap on Turn On.
+Phrases that name the item are left for a later update. Details: `docs/done/504.md`.
+
+## Job 503: natural Siri phrases on iPhone
+
+PR [#815](https://github.com/trost-systems/snacklist/pull/815). Details: [docs/done/503.md](docs/done/503.md),
+limits: [docs/voice/SIRI_NATURAL_PHRASES_FIX.md](docs/voice/SIRI_NATURAL_PHRASES_FIX.md).
+
+- **Built.** "Add milk to Snacklist" / „Füge Milch zu Snacklist hinzu“ work in one sentence for 78 common
+  groceries (an AppEnum Xcode trains at build time), whatever the household bought before. Other items in the
+  same sentence go through SiriKit Lists, which iOS now hands the app: it calls
+  `application(_:handlerFor:)` only in apps that support multiple scenes, and the app said it did not.
+  The app still shows one window (a second iPad window closes at once). Zugänge shows the new example
+  sentences.
+- **Against job 502's research (#812, #814):** multiple scenes first, then the `SnacklistIntents` extension
+  (the phrases have to work, and alternative app names apply only with an extension). Added what 502 does not
+  propose: the `GroceryItem` list. The Zugänge card shows `SiriTipView` and a Shortcuts link; the Turn On card
+  is still iOS's and no API skips it. No tip on the list. CI caught that UIKit ignores a
+  `UIApplicationSceneManifest~iphone` key, so multiple scenes are on for every device and a second iPad window
+  closes at once. The extension's App Store profile is a portal step before the next release
+  (`docs/RELEASE.md`, Capabilities).
+- **Tests:** `scripts/siri-phrases.ts`, `scripts/app-shortcuts-bundle.py` (+ test), RunnerTests
+  `GroceryItemTests` and the grocery phrase test, `access_screen_test.dart`; `scripts/lint.sh` passes.
+- **Version:** left at 1.0.0. `docs/RELEASE.md` takes the version from `app/pubspec.yaml` and asks for no
+  bump for TestFlight builds from main. If App Store Connect has closed the 1.0.0 train, the next upload fails
+  and the version needs a bump in a separate PR.
+- **Not changed:** the native-siri hold, the server, the changelog (none).
+- **Times (Europe/Berlin, 1 Dec 2026):** build 21:54–22:15.
+
+## Peter's TestFlight checklist (job 503)
+
+Use the first TestFlight build that contains PR #815. This is section 10 of
+`docs/voice/SIRI_NATURAL_PHRASES.md`, plus one scene smoke at the end. Note the iOS version, the Siri
+language and whether the new Siri (Apple Intelligence) is on. Install the newest build, open Snacklist,
+sign in, and open the list once.
+
+0. Settings › Siri › Apps (App Access on iOS 27): is Snacklist listed?
+1. English. All Snacklist Siri switches on. "Hey Siri, what's on my Snacklist". If Siri shows the Turn On
+   card, tap it, then say it again: Siri reads the open items. Also: Mehr → Integrationen & Zugänge, one
+   tap on the Siri tip (it opens Shortcuts / Turn On).
+2. "Add to Snacklist", then "milk". Pass: "Added milk to Snacklist."
+3. "Add milk to Snacklist" with milk already in the household's history (suggested). Pass: one sentence,
+   no question.
+4. "Add oat milk to Snacklist" (never added before). Pass: oat milk is on the list. "hasn't added support"
+   means SiriKit still did not reach Snacklist.
+5. "Add milk to my Snacklist" and "Put milk on Snacklist".
+6. "Show my Snacklist". Pass: the app opens on the list.
+7. "Add milk to my shopping list". Pass: it does **not** reach Snacklist (Reminders).
+8. Deutsch: „Füge Milch zu Snacklist hinzu“, „Füge Milch zu meiner Snacklist hinzu“, „Setz Milch auf meine
+   Snacklist“, „Was steht auf meiner Snacklist?“, „Zeig meine Snacklist“, „Füge etwas zu Snacklist hinzu“
+   then „Hafermilch“. If Reminders takes „Setz Milch auf meine Snacklist“, drop that phrase (job 92). Do
+   not add more German phrases that put the name last without a device result.
+9. „Füge Zahnpasta zu Snacklist hinzu“ (never suggested). Pass: Zahnpasta is on the list.
+10. Phone locked, repeat steps 2 and 8.
+11. Delete the app and reinstall. Say step 1 first: Turn On once. Note whether the first phrase still runs.
+12. For every step: pass or fail, the exact sentence Siri said, and whether the server saw the request
+    (`scripts/voice/tail.sh --since 30m`; no line means the request never reached Snacklist).
+
+**Scene smoke (the multiple-scenes change).** Force-quit Snacklist, then open a Snacklist link from Notes or
+Messages. Pass: the app opens on that screen. Tap the Home Screen widget. Pass: the app opens on the list.
+With Snacklist already open, do the same (a link, a widget tap, or a notification): the extra window
+closes and the open window takes it.
+On an iPad, if you have one: New Window for Snacklist closes again at once, and the first window keeps
+working.
+
+The three phrases already verified on build 1625 must still work: "Snacklist what's on the list",
+"Snacklist add" then the item, and "Open my Snacklist".

@@ -155,11 +155,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dictationNoOfflineSpeech =>
-      'Dictation only works offline, so your voice stays on the device. This device is missing English offline speech recognition. Download it in the system settings or type the item instead.';
+      'Dictation needs English offline speech recognition. Download it in the system settings or type the item instead.';
 
   @override
   String get dictationOfflineSpeechDownloading =>
-      'Dictation only works offline, so your voice stays on the device. Snacklist asked Android to download English offline speech recognition. Try again once it\'s installed, or type the item instead.';
+      'Snacklist asked Android to download English offline speech recognition. Try again once it\'s installed, or type the item instead.';
 
   @override
   String get dictationNothingHeard => 'I didn\'t hear anything.';
@@ -570,14 +570,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get siriOtherIphone => 'Siri (other iPhone)';
 
   @override
-  String get siriSayHint => 'For example, say “Hey Siri, add to Snacklist”.';
+  String get siriSayHint => 'For example, say “Hey Siri, Snacklist add”.';
 
   @override
   String get siriShowPhrases => 'Show Siri phrases';
 
   @override
   String siriOldShortcutHint(String name) {
-    return 'You no longer need the old shortcut. You can delete its access key “$name” below.';
+    return 'You no longer need the old shortcut. You can delete its access key “$name”.';
   }
 
   @override
@@ -713,8 +713,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collapseSection => 'Collapse';
 
   @override
-  String get listHint =>
-      'Tap to tick off · Hold to edit. Tapped by mistake? Get it back under “Recently used” below.';
+  String get listHint => 'Tap to tick off · Hold to edit';
 
   @override
   String get reorderNeedsConnection => 'Reordering needs a connection.';
@@ -1008,8 +1007,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Adding, renaming or deleting stores needs a connection.';
 
   @override
-  String get storesEmpty =>
-      'No stores yet. Add one and the list sorts your items in the order you walk through it.';
+  String get storesEmpty => 'No stores yet.';
 
   @override
   String storeDeleteBody(int count) {
@@ -1212,10 +1210,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get feedbackContact => 'Snacklist Support may contact me about this';
-
-  @override
-  String get feedbackAttached =>
-      'App version, device and language. No list items.';
 
   @override
   String get feedbackAttachedTitle => 'Included:';
@@ -2678,7 +2672,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hintSiriBody =>
-      'Say “Hey Siri, add to Snacklist” when your hands are full.';
+      'Say “Hey Siri, Snacklist add” when your hands are full.';
 
   @override
   String get hintWidgetTitle => 'Your list on the home screen';
@@ -4005,9 +3999,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get detectTrips => 'Detect trips from my ticks';
-
-  @override
-  String get detectTripsHint => 'Uses only when you tick. No location.';
 
   @override
   String get accessKeysMcpBody => 'For AI assistants';

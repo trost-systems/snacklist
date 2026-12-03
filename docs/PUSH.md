@@ -149,29 +149,51 @@ secrets: they are client config that ships in the app):
 `.github/workflows/release.yml` hands the iOS pair and the shared two to
 `fastlane ios beta`, the Android pair and the shared two to `fastlane
 android build`, and the Fastfile's `PUSH_DEFINES` passes each one that is
-set. Only `firebase_push.dart` imports Firebase (lint rule
-`firebase-only-in-firebase-push`).
+set. Only `firebase_push.dart` imports Firebase (`firebase_core`,
+`firebase_messaging`, `firebase_app_installations` 0.5.2, the same BoM;
+lint rule `firebase-only-in-firebase-push`).
 
 - **Opt-in.** The OS permission prompt appears only from
   `PushRegistration.optIn()`, which a settings toggle calls (P1 and P2 add
   theirs; the foundation has no caller yet, so no build asks). Never on
-  first launch. A yes registers the token and remembers
-  the opt-in on the device.
+  first launch. Firebase stays uninitialized until this call, or until a
+  remembered opt-in resumes, so a person who never opts in never starts
+  it. The prompt initializes Firebase before the person answers, because
+  the messaging plugin needs the app. A yes registers the token and
+  remembers the opt-in on the device. A no deletes the Firebase
+  installation that initialization created, so a refusal leaves no
+  installation id. That delete needs the network and is capped at 3 s;
+  if it does not succeed, the device remembers
+  `PushDevice.installationLeft` and retries it the same way as a token
+  left behind. The app does not call `getId()`, which would create a new
+  installation id.
 - **Start and sign-in.** With the opt-in remembered and permission still
   granted, the app registers the current token again (no prompt), and
   again on every token refresh.
 - **Sign-out.** A user-initiated sign-out runs `PushRegistration.forget()`
   before the session ends: the app unregisters the token (2 s at most),
-  deletes it at FCM (3 s at most) and forgets the opt-in, so the next
-  account on the device starts without push. A remote sign-out or an OS
+  deletes it at FCM (3 s at most), deletes the Firebase installation
+  (3 s at most, only after the token delete has succeeded) and forgets
+  the opt-in, so the next account on the device starts without push and
+  without an installation id. The same `forget()` runs when the last
+  reminder is removed or the person opts out. A remote sign-out or an OS
   revocation cannot use that in-session path; the next start, sign-in or
-  opt-in retries any leftover FCM delete (`PushDevice.tokenLeft`). Account
-  deletion removes the rows on the server (cascade) and the app forgets
-  the same way. A delete FCM does not confirm (the phone is offline) is
-  remembered on the device (`PushDevice.tokenLeft`) and tried again at
-  the next start, sign-in, sign-out or opt-in, before anything else.
-  Once FCM has deleted the token, the next send to it answers
-  `UNREGISTERED` and the function deletes the old account's row.
+  opt-in retries any leftover FCM delete (`PushDevice.tokenLeft`) and,
+  once that delete has succeeded, any leftover installation delete
+  (`PushDevice.installationLeft`). Account deletion removes the rows on
+  the server (cascade) and the app forgets the same way. A delete FCM
+  does not confirm (the phone is offline) is remembered on the device
+  (`PushDevice.tokenLeft`) and tried again at the next start, sign-in,
+  sign-out or opt-in, before anything else. The installation delete is
+  the same kind of retry: `FirebaseInstallations.delete` needs the
+  network and, if it fails, leaves the installation as it was
+  (`PushDevice.installationLeft`) until one of those chances. An older
+  build reads an unknown `push.device` name as off, so a downgrade stops
+  retrying an installation delete and does not crash; `optedIn` and
+  `tokenLeft` are unchanged. Once FCM has deleted the token, the next
+  send to it answers `UNREGISTERED` and the function deletes the old
+  account's row. The installation id is not a registration token and is
+  not stored on the server.
 - **Tap.** A tap on a notification, from a cold start or from the
   background, opens the named list (`app/lib/shell/push_taps.dart`): the
   app switches to the household if it is another of the user's, then
@@ -385,7 +407,11 @@ policy text of the hold `shopping-reminders` live. Nothing under
   "Capabilities"; "Ops setup" below). The Home Screen widget gets no
   push.
 - Android: `android.permission.POST_NOTIFICATIONS` (Android 13 and later
-  ask at opt-in).
+  ask at opt-in). The manifest sets
+  `firebase_messaging_auto_init_enabled` to false, so Android mints no
+  FCM token before the opt-in. `FirebasePush.token()` turns auto-init on
+  after consent (`setAutoInitEnabled(true)`). `setAutoInitEnabled`
+  persists and overrides the manifest default.
 - `app/test/push/push_native_config_test.dart` pins both, the background
   mode, the release lane's IPA check, and the six defines in the Fastfile
   and `release.yml`.

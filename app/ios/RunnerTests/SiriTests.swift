@@ -1,5 +1,7 @@
 import Intents
+import ObjectiveC
 import UIKit
+import UserNotifications
 import XCTest
 
 @testable import Runner
@@ -473,6 +475,18 @@ final class SiriStoreTests: XCTestCase {
     store.clear()
   }
 
+  func testTheSharedGroupKeepsATeamPrefix() {
+    XCTAssertEqual(SiriKeychain.prefix(of: "VCZSHMZY25.com.snacklist.app"), "VCZSHMZY25.")
+    XCTAssertEqual(
+      SiriKeychain.sharedGroupName(defaultAccessGroup: "VCZSHMZY25.com.snacklist.app"),
+      "VCZSHMZY25.group.com.snacklist.app")
+    XCTAssertEqual(SiriKeychain.prefix(of: "com.snacklist.app"), "")
+    XCTAssertEqual(
+      SiriKeychain.sharedGroupName(defaultAccessGroup: "com.snacklist.app"),
+      "group.com.snacklist.app")
+    XCTAssertEqual(SiriKeychain.prefix(of: "group.com.snacklist.app"), "")
+  }
+
   func testTheKeychainRoundTrip() throws {
     XCTAssertNil(store.load())
     let first = SiriCredential(
@@ -624,7 +638,7 @@ final class AppShortcutPhraseTests: XCTestCase {
     return literal.matches(in: source, range: range).map {
       String(source[Range($0.range(at: 1), in: source)!])
         .replacingOccurrences(of: #"\(.applicationName)"#, with: "${applicationName}")
-        .replacingOccurrences(of: #"\(\.$item)"#, with: "${item}")
+        .replacingOccurrences(of: #"\\\(\\\.\$(\w+)\)"#, with: "\\${$1}", options: .regularExpression)
     }
   }
 
@@ -744,16 +758,31 @@ final class AppShortcutPhraseTests: XCTestCase {
     }
   }
 
-  /// Siri asks for the items after a phrase without one, which works for any item; an item phrase
-  /// matches only the names the app suggested.
-  func testAddPhrasesWithoutAnItemComeFirst() throws {
+  /// Siri asks for the items after a phrase without a parameter, which works for any item; an
+  /// item or grocery phrase matches only the names the app suggested or GroceryItem's.
+  func testAddPhrasesWithoutAParameterComeFirst() throws {
     let source = try intentsSource()
     let start = try XCTUnwrap(source.range(of: "intent: AddItemsIntent()"))
     let end = try XCTUnwrap(source.range(of: "shortTitle:", range: start.upperBound..<source.endIndex))
     let add = try phrases(in: String(source[start.upperBound..<end.lowerBound]))
-    let withItem = add.map { $0.contains("${item}") }
-    XCTAssertEqual(withItem.first, false)
-    XCTAssertEqual(withItem, withItem.sorted { !$0 && $1 }, "\(add)")
+    let withParameter = add.map { placeholders($0).contains { $0 != "${applicationName}" } }
+    XCTAssertEqual(withParameter.first, false)
+    XCTAssertEqual(withParameter, withParameter.sorted { !$0 && $1 }, "\(add)")
+    XCTAssertTrue(add.contains("Add ${item} to ${applicationName}"), "\(add)")
+    XCTAssertTrue(add.contains("Add ${grocery} to ${applicationName}"), "\(add)")
+  }
+
+  /// "Add milk to Snacklist" in one sentence, in both languages (job 503).
+  func testTheGroceryPhraseSaysTheGroceryInBothLanguages() throws {
+    let key = "Add ${grocery} to ${applicationName}"
+    XCTAssertTrue(try codePhrases().contains(key))
+    XCTAssertTrue(try catalog("en")[key]?.contains("Add ${grocery} to ${applicationName}") == true)
+    XCTAssertTrue(try catalog("de")[key]?.contains("Füge ${grocery} zu ${applicationName} hinzu") == true)
+    for lang in ["en", "de"] {
+      for value in try catalog(lang)[key] ?? [] {
+        XCTAssertEqual(placeholders(value), ["${applicationName}", "${grocery}"], "\(lang): \(value)")
+      }
+    }
   }
 
   func testEveryAlternativeNameHasAPronunciationHint() throws {
@@ -791,6 +820,201 @@ final class AppShortcutPhraseTests: XCTestCase {
         main.path(forResource: "Localizable", ofType: "strings", inDirectory: nil, forLocalization: lang),
         "\(lang) Localizable; bundle has \(lprojs)")
     }
+  }
+}
+
+/// The groceries Siri knows without the household's list (job 503): what goes to `voice` is the
+/// name in the language Siri listened in.
+final class GroceryItemTests: XCTestCase {
+  func testAGroceryIsNamedInTheLanguageSiriListenedIn() {
+    XCTAssertEqual(GroceryItem.milk.name(in: .en), "Milk")
+    XCTAssertEqual(GroceryItem.milk.name(in: .de), "Milch")
+    XCTAssertEqual(GroceryItem.apples.name(in: .de), "Äpfel")
+    XCTAssertEqual(GroceryItem.toiletPaper.name(in: .en), "Toilet paper")
+  }
+
+  func testEveryGroceryHasItsOwnNameInBothLanguages() {
+    for lang in VoiceLanguage.allCases {
+      let names = GroceryItem.allCases.map { $0.name(in: lang) }
+      for (grocery, name) in zip(GroceryItem.allCases, names) {
+        XCTAssertFalse(name.trimmingCharacters(in: .whitespaces).isEmpty, "\(lang) \(grocery)")
+      }
+      XCTAssertEqual(Set(names).count, names.count, "\(lang): \(names)")
+    }
+    let same = GroceryItem.allCases.filter { $0.name(in: .de) == $0.name(in: .en) }
+    XCTAssertLessThanOrEqual(same.count, 8, "untranslated: \(same)")
+  }
+
+  func testSiriSettingPicksTheLanguage() {
+    XCTAssertEqual(VoiceLanguage.siri("de-DE", localizations: ["en"]), .de)
+    XCTAssertEqual(VoiceLanguage.siri("de-AT", localizations: ["en"]), .de)
+    XCTAssertEqual(VoiceLanguage.siri("en-US", localizations: ["de"]), .en)
+    XCTAssertEqual(VoiceLanguage.siri("fr-FR", localizations: ["de"]), .en)
+    XCTAssertEqual(VoiceLanguage.siri(nil, localizations: ["de"]), .de)
+    XCTAssertEqual(VoiceLanguage.siri("", localizations: ["en"]), .en)
+  }
+
+  /// iOS asks AppDelegate for the SiriKit Lists handlers only in an app that supports multiple
+  /// scenes; the app still shows one window, Flutter's. `supportsMultipleScenes` stays false on
+  /// iPhone (the device has one window); the plist key is what SiriKit reads.
+  @MainActor
+  func testTheAppSupportsScenesAndStillShowsFlutter() throws {
+    let manifest = try XCTUnwrap(
+      Bundle.main.infoDictionary?["UIApplicationSceneManifest"] as? [String: Any])
+    XCTAssertEqual(manifest["UIApplicationSupportsMultipleScenes"] as? Bool, true)
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    XCTAssertEqual(scenes.map { $0.session.configuration.name }, [AppWindows.flutter])
+    let delegate = try XCTUnwrap(scenes.first?.delegate as? UIWindowSceneDelegate)
+    let root = try XCTUnwrap(delegate.window??.rootViewController)
+    XCTAssertTrue(root.isKind(of: try XCTUnwrap(NSClassFromString("FlutterViewController"))))
+  }
+
+  @MainActor
+  func testTheSiriTipIsTheAddShortcut() {
+    XCTAssertEqual(SiriTipChannel.viewType, "snacklist/siri-tip")
+    let tip = SiriTipPlatformView(frame: CGRect(x: 0, y: 0, width: 320, height: 180))
+    XCTAssertEqual(tip.view().frame.size, CGSize(width: 320, height: 180))
+  }
+
+  func testTheIntentsExtensionDeclaresTheListsIntents() throws {
+    let appex = try XCTUnwrap(
+      Bundle.main.builtInPlugInsURL?.appendingPathComponent("SnacklistIntents.appex"))
+    XCTAssertTrue(FileManager.default.fileExists(atPath: appex.appendingPathComponent("SnacklistIntents").path))
+    let info = try XCTUnwrap(
+      NSDictionary(contentsOf: appex.appendingPathComponent("Info.plist")) as? [String: Any])
+    let ext = try XCTUnwrap(info["NSExtension"] as? [String: Any])
+    XCTAssertEqual(ext["NSExtensionPointIdentifier"] as? String, "com.apple.intents-service")
+    let principal = try XCTUnwrap(ext["NSExtensionPrincipalClass"] as? String)
+    XCTAssertTrue(principal.hasSuffix(".IntentHandler"), principal)
+    let attrs = try XCTUnwrap(ext["NSExtensionAttributes"] as? [String: Any])
+    let intents = try XCTUnwrap(attrs["IntentsSupported"] as? [String])
+    XCTAssertEqual(Set(intents), ["INAddTasksIntent", "INSearchForNotebookItemsIntent"])
+    let locked = attrs["IntentsRestrictedWhileLocked"] as? [String]
+    XCTAssertEqual(locked ?? [], [])
+    let bundle = Bundle(url: appex)
+    XCTAssertTrue(bundle?.localizations.contains("en") == true, "appex localizations \(bundle?.localizations ?? [])")
+    XCTAssertTrue(bundle?.localizations.contains("de") == true, "appex localizations \(bundle?.localizations ?? [])")
+  }
+
+  func testOnlyTheFirstWindowGetsFlutter() {
+    XCTAssertNil(AppWindows.configuration(role: .windowApplication, flutterShown: false))
+    let extra = AppWindows.configuration(role: .windowApplication, flutterShown: true)
+    XCTAssertTrue(extra?.delegateClass == ExtraWindowSceneDelegate.self)
+    XCTAssertEqual(extra?.name, "snacklist-extra")
+    XCTAssertNil(AppWindows.configuration(role: .windowExternalDisplayNonInteractive, flutterShown: true))
+  }
+
+  /// A second scene (iPad New Window, a link, a widget tap, a notification) closes, but only
+  /// after its URLs and user activities are handed to the Flutter scene.
+  func testASecondSceneDeliversItsPayloadBeforeItCloses() {
+    var order: [String] = []
+    let link = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
+    link.webpageURL = URL(string: "https://app.snacklist.app/join/abc")
+    let auth = NSUserActivity(activityType: "com.snacklist.app.auth")
+    AppWindows.connectExtra(
+      urlCount: 2,
+      activities: [link, auth],
+      notification: nil,
+      openURLs: { order.append("urls") },
+      continueActivity: { order.append($0.activityType) },
+      destroy: { order.append("destroy") }
+    )
+    XCTAssertEqual(order.first, "urls")
+    XCTAssertEqual(order.last, "destroy")
+    XCTAssertTrue(order.contains(NSUserActivityTypeBrowsingWeb))
+    XCTAssertTrue(order.contains("com.snacklist.app.auth"))
+  }
+
+  func testAnEmptySecondSceneOnlyCloses() {
+    var order: [String] = []
+    AppWindows.connectExtra(
+      urlCount: 0,
+      activities: [],
+      notification: nil,
+      openURLs: { order.append("urls") },
+      continueActivity: { _ in order.append("activity") },
+      destroy: { order.append("destroy") }
+    )
+    XCTAssertEqual(order, ["destroy"])
+  }
+
+  /// firebase_messaging sets `UNUserNotificationCenter.current().delegate`. A tap that arrives
+  /// only as a second scene's `notificationResponse` has to reach that delegate, which is what
+  /// a normal tap calls. The fake records that response and that center. The app has no
+  /// local-notification plugin.
+  @MainActor
+  func testASecondSceneNotificationReachesTheCenterDelegate() throws {
+    let response = try XCTUnwrap(NotificationResponses.make(), "could not build a notification response")
+    let fake = FakeNotificationCenterDelegate()
+    let center = UNUserNotificationCenter.current()
+    let previous = center.delegate
+    center.delegate = fake
+    defer { center.delegate = previous }
+    var order: [String] = []
+    fake.onReceive = { order.append("notification") }
+    AppWindows.connectExtra(
+      urlCount: 0,
+      activities: [],
+      notification: response,
+      openURLs: {},
+      continueActivity: { _ in },
+      destroy: { order.append("destroy") },
+      center: center
+    )
+    XCTAssertEqual(order, ["notification", "destroy"])
+    XCTAssertTrue(fake.received)
+    XCTAssertTrue(fake.completed)
+    XCTAssertTrue(fake.response === response)
+    XCTAssertTrue(fake.center === center)
+  }
+}
+
+/// Stands in for firebase_messaging, which is the notification center's delegate.
+private final class FakeNotificationCenterDelegate: NSObject, UNUserNotificationCenterDelegate {
+  var received = false
+  var completed = false
+  var response: UNNotificationResponse?
+  var center: UNUserNotificationCenter?
+  var onReceive: () -> Void = {}
+
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    received = true
+    self.response = response
+    self.center = center
+    onReceive()
+    completionHandler()
+    completed = true
+  }
+}
+
+/// `UNNotificationResponse` has no public initializer. The same private constructors the
+/// system frameworks use have been stable since iOS 10.
+private enum NotificationResponses {
+  static func make() -> UNNotificationResponse? {
+    let content = UNMutableNotificationContent()
+    content.title = "Snacklist"
+    let request = UNNotificationRequest(identifier: "snacklist-scene", content: content, trigger: nil)
+    let notificationSelector = NSSelectorFromString("notificationWithRequest:date:")
+    let responseSelector = NSSelectorFromString("responseWithNotification:actionIdentifier:")
+    guard let makeNotification = class_getClassMethod(UNNotification.self, notificationSelector),
+      let makeResponse = class_getClassMethod(UNNotificationResponse.self, responseSelector)
+    else { return nil }
+    typealias MakeNotification = @convention(c) (AnyClass, Selector, UNNotificationRequest, NSDate) ->
+      Unmanaged<UNNotification>?
+    typealias MakeResponse = @convention(c) (AnyClass, Selector, UNNotification, NSString) ->
+      Unmanaged<UNNotificationResponse>?
+    guard let notification = unsafeBitCast(method_getImplementation(makeNotification), to: MakeNotification.self)(
+      UNNotification.self, notificationSelector, request, Date() as NSDate
+    )?.takeUnretainedValue()
+    else { return nil }
+    return unsafeBitCast(method_getImplementation(makeResponse), to: MakeResponse.self)(
+      UNNotificationResponse.self, responseSelector, notification,
+      UNNotificationDefaultActionIdentifier as NSString
+    )?.takeUnretainedValue()
   }
 }
 

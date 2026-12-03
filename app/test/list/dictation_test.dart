@@ -406,7 +406,7 @@ void main() {
       const Locale('de'),
       'Diktieren',
       'Ich höre zu …',
-      'Dafür fehlt hier die deutsche Offline-Spracherkennung.',
+      'Diktieren braucht die deutsche Offline-Spracherkennung.',
       'Snacklist hat Android gebeten, die deutsche Offline-Spracherkennung '
           'herunterzuladen.',
     ),
@@ -414,7 +414,7 @@ void main() {
       const Locale('en'),
       'Dictate',
       'Listening…',
-      'This device is missing English offline speech recognition.',
+      'Dictation needs English offline speech recognition.',
       'Snacklist asked Android to download English offline speech '
           'recognition.',
     ),

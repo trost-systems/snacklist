@@ -23,16 +23,22 @@ final class const PushOn() extends PushState;
 
 /// What this device keeps about push between starts.
 enum PushDevice() {
-  /// No opt-in here, and no token left to delete.
+  /// No opt-in here, and nothing left to delete.
   off,
 
   /// The user opted in on this device.
   optedIn,
 
   /// A sign-out could not delete the token at the messaging service
-  /// (offline): the next start, sign-in, sign-out or opt-in deletes it
-  /// first, so the account that left gets nothing more on this device.
+  /// (offline). The next start, sign-in, sign-out or opt-in deletes it
+  /// first, then the Firebase installation, so the account that left gets
+  /// nothing more on this device.
   tokenLeft,
+
+  /// The token is already gone, or the prompt was refused before a token
+  /// existed, but the Firebase installation could not be deleted (offline).
+  /// Retried at the same chances as [tokenLeft].
+  installationLeft,
 }
 
 /// The [PushDevice] of this device.
@@ -130,11 +136,17 @@ class PushRegistration(
 
   /// Asks the OS for permission (the only place that prompts) and, given,
   /// registers this device and remembers the opt-in. True when push is on.
+  /// A refusal deletes the installation the prompt initialized; a delete
+  /// that does not succeed is remembered ([PushInstallationLeft]).
   Future<bool> optIn() => _run(() async {
-    await _deleteLeftToken();
+    await _deleteLeft();
     final PushPermission permission;
     try {
       permission = await _plugin.requestPermission();
+    } on PushInstallationLeft {
+      await _store.savePushDevice(PushDevice.installationLeft);
+      emit(const PushBlocked());
+      return false;
     } on Object {
       return false;
     }
@@ -152,7 +164,7 @@ class PushRegistration(
   /// With the opt-in remembered and notifications still allowed, registers
   /// the current token again; never prompts.
   Future<void> resume() => _run(() async {
-    await _deleteLeftToken();
+    await _deleteLeft();
     if (await _store.pushDevice() != PushDevice.optedIn) {
       emit(const PushOff());
       return;
@@ -172,11 +184,12 @@ class PushRegistration(
 
   /// Before a sign-out, while the session still exists: unregisters this
   /// device (briefly; offline the send drops the deleted token later),
-  /// deletes the token and forgets the opt-in. Offline, the token is
-  /// deleted at the next chance ([PushDevice.tokenLeft]).
+  /// deletes the token, deletes the Firebase installation and forgets the
+  /// opt-in. Offline, whichever delete did not succeed is remembered
+  /// ([PushDevice.tokenLeft], then [PushDevice.installationLeft]).
   Future<void> forget() => _run(() async {
     if (await _store.pushDevice() != PushDevice.optedIn) {
-      await _deleteLeftToken();
+      await _deleteLeft();
       return;
     }
     try {
@@ -191,25 +204,45 @@ class PushRegistration(
     await _dropHere();
   });
 
-  /// Deletes the token and forgets the opt-in on this device only; a
-  /// token that could not be deleted is remembered for the next chance.
+  /// Deletes the token and the installation, and forgets the opt-in on this
+  /// device only. A delete that could not be confirmed is remembered for
+  /// the next chance.
   Future<void> _dropHere() async {
     if (await _store.pushDevice() == PushDevice.optedIn) {
       await _store.savePushDevice(PushDevice.tokenLeft);
     }
-    await _deleteLeftToken();
+    await _deleteLeft();
     emit(const PushOff());
   }
 
-  /// Deletes a token a sign-out left behind. FCM needs the network for it;
-  /// until it answers, the token stays [PushDevice.tokenLeft].
-  Future<void> _deleteLeftToken() async {
-    if (await _store.pushDevice() != PushDevice.tokenLeft) {
-      return;
+  /// Deletes a token or installation a sign-out or a refused prompt left
+  /// behind. Each delete needs the network; until it answers, the device
+  /// stays [PushDevice.tokenLeft] or [PushDevice.installationLeft]. The
+  /// installation is deleted only after the token delete has succeeded, so
+  /// a retry cannot skip the token.
+  Future<void> _deleteLeft() async {
+    switch (await _store.pushDevice()) {
+      case PushDevice.tokenLeft:
+        try {
+          await _plugin.deleteToken().timeout(const Duration(seconds: 3));
+        } on Object {
+          return;
+        }
+        await _deleteInstallation();
+      case PushDevice.installationLeft:
+        await _deleteInstallation();
+      case PushDevice.off || PushDevice.optedIn:
+        break;
     }
+  }
+
+  /// 3 s at most, the same budget as the token delete. A failure keeps
+  /// [PushDevice.installationLeft]; a success clears it.
+  Future<void> _deleteInstallation() async {
     try {
-      await _plugin.deleteToken().timeout(const Duration(seconds: 3));
+      await _plugin.deleteInstallation().timeout(const Duration(seconds: 3));
     } on Object {
+      await _store.savePushDevice(PushDevice.installationLeft);
       return;
     }
     await _store.savePushDevice(PushDevice.off);

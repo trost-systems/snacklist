@@ -326,8 +326,14 @@ hotfix.
 Since job 63 the iOS app embeds a second bundle, the Home Screen widget
 extension `com.snacklist.app.HomeWidget` (Xcode target `HomeWidget`,
 [HOME_WIDGETS.md](HOME_WIDGETS.md)). It is signed with its own App Store
-profile; `Matchfile` and `WIDGET_ID` in the `Fastfile` name it. The app and
-the extension share the App Group `group.com.snacklist.app`. The extension
+profile; `Matchfile` and `WIDGET_ID` in the `Fastfile` name it. The SiriKit
+Lists extension is `com.snacklist.app.SnacklistIntents` (Xcode target
+`SnacklistIntents`, `INTENTS_ID`). It needs its own App ID, with Siri and
+Keychain Sharing (`group.com.snacklist.app`). It does not read the App Group
+container, so it has no App Group entitlement. Keychain Sharing on
+`com.snacklist.app` stays (the app's access group stays `com.snacklist.app`,
+then the shared group). Register those before the next release: until the
+profiles exist, `ios preflight` fails and names the missing one. The extension
 takes the app's version and build number (`FLUTTER_BUILD_NAME`,
 `FLUTTER_BUILD_NUMBER`), as App Store Connect requires.
 
@@ -500,9 +506,9 @@ Run lanes from `app/` with `bundle exec fastlane <platform> <lane>`.
 | --- | --- |
 | `ios certificates` | Creates or renews the distribution certificate and profiles in the match repo. Run by the manual Certificates workflow only; the team keeps its three distribution certificates, so don't run it. |
 | `ios preflight` | Fails if either App Store profile (the app's, the widget's) is not `ACTIVE`, naming the ones that are not; writes TestFlight's highest build number and whether any build is installable to `TESTFLIGHT_JSON`. The plan job runs it. |
-| `ios beta` | Installs the certificate and both profiles from match (read-only), signs `Runner` and `HomeWidget` manually, each with its own profile, runs `flutter build ipa`. `RELEASE_UPLOAD=true` uploads to TestFlight (internal only, one retry), otherwise `altool --validate-app` validates the IPA. |
+| `ios beta` | Installs the certificate and the profiles from match (read-only), signs `Runner`, `HomeWidget` and `SnacklistIntents` manually, each with its own profile, runs `flutter build ipa`. `RELEASE_UPLOAD=true` uploads to TestFlight (internal only, one retry), otherwise `altool --validate-app` validates the IPA. |
 | `ios wait_processing` | Sets What to Test (de-DE and en-US) as soon as the build shows up (a refusal only warns), then polls until it is `VALID` (at most `WAIT_MINUTES`, 45). Fails on `INVALID`, `FAILED`, an expired build or two API errors in a row. |
-| `ios renew_profile` | Regenerates both App Store profiles (every identifier in the `Matchfile`) with the existing certificate `GN85KDC962` and pushes them to the match repo ([Capabilities](#capabilities)). |
+| `ios renew_profile` | Regenerates the App Store profiles (every identifier in the `Matchfile`, the app, the widget and the SiriKit extension) with the existing certificate `GN85KDC962` and pushes them to the match repo ([Capabilities](#capabilities)). |
 | `android build` | `flutter build appbundle`, signed with `android/key.properties`. |
 | `android play_access` | Gets a Google token for the service account (fails if that does not work), then tries to open a Play edit; writes `ok` or Play's refusal to `PLAY_ACCESS_FILE`. |
 | `android internal` | Uploads the AAB to the `internal` track with `PLAY_RELEASE_STATUS`, or validates it only (`RELEASE_UPLOAD` not `true`). Uploads no listing, changelog or images. The listing goes up with `android listing`. |
@@ -626,11 +632,17 @@ to 1010 so that the next run (3) builds 1013, above both. The plan job fails
 a run whose number is not above TestFlight's highest; Play rejects a version
 code it already has, and the offset is the fix for both.
 
-The version name comes from `version` in `app/pubspec.yaml` (`1.0.0+1`; the
-`+1` is ignored because the lanes pass `--build-number`). To bump it, change
-`version` in a PR, for example to `0.2.0+1`. The next run uploads 0.2.0 with
-the next build number. TestFlight groups builds by version; Play shows the
-version name. A version bump never resets the build number.
+The version name comes from the one `version` line in `app/pubspec.yaml`
+(`MAJOR.MINOR.PATCH+BUILD`). The lanes pass `--build-number`, so the
+`+BUILD` is ignored and a bump leaves it as it is. Change that line alone,
+for example from `1.0.0+1` to `1.0.1+1`. The Widgetbook lock repeats the
+version on its path dependency; the flutter gate copies this line into that
+field for the lock check and restores the file, so a bump does not edit the
+lock. The next run uploads the new name
+with the next build number. TestFlight groups builds by version; Play shows
+the version name. A version bump never resets the build number. iOS takes
+the name as `FLUTTER_BUILD_NAME` (`CFBundleShortVersionString`, and the
+widget's `MARKETING_VERSION`); Android takes it as `flutter.versionName`.
 
 ## Android signing
 
@@ -719,6 +731,14 @@ does not exist yet fails the same way ("is missing"). The sequence:
    register the App ID `com.snacklist.app.HomeWidget`; enable App Groups on
    both `com.snacklist.app` and `com.snacklist.app.HomeWidget` and assign the
    group to each.
+   For the SiriKit Lists extension (job 503) that is a new App ID
+   `com.snacklist.app.SnacklistIntents` with Siri and Keychain Sharing
+   (`group.com.snacklist.app`), not App Groups (nothing in the extension reads
+   the container), and Keychain Sharing on `com.snacklist.app` with both
+   `com.snacklist.app` and `group.com.snacklist.app` (the app's own group stays
+   first, so the existing keychain stays readable). Do this, then `renew_profile`, before the next
+   release: the `Matchfile` already lists the new identifier, so `ios
+   preflight` fails until its profile exists.
 2. From CI: Actions, Certificates, Run workflow on `main` with lane
    `renew_profile` and confirm `renew` (`gh workflow run certificates.yml
    -f lane=renew_profile -f confirm=renew`). The log lists every profile of

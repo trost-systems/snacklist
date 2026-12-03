@@ -73,8 +73,8 @@
       "note": "the name step after sign-in (Wie sollen wir dich nennen?, prefilled from Google or Apple, required before a household is created or joined, once with Jetzt nicht for members whose name is still their e-mail prefix) and Konto > Dein Name show only while the PostHog flag display-name is on (job 297)"
     },
     "report-content-entry": {
-      "rollout": "off",
-      "note": "reporting content in the app (More's feedback row says Also: report content; Feedback & ideas, or without FB4 the feedback form opened from More, has Report content, which opens the report form with Legal's B.4 texts, its picker of the household's items, lists and name or somewhere else, an optional covered screenshot with feedback-fb2, and the confirmation with the report's number) shows only while the PostHog flag report-content-entry is on (job 281); off until Legal's hash-bound GO on the B.3 to B.8 texts (N-226)"
+      "rollout": "full",
+      "note": "reporting content in the app (More's feedback row says Also: report content; Feedback & ideas, or without FB4 the feedback form opened from More, has Report content, which opens the report form with Legal's B.4 texts, its picker of the household's items, lists and name or somewhere else, an optional covered screenshot with feedback-fb2, and the confirmation with the report's number) shows only while the PostHog flag report-content-entry is on (job 281); full since 2026-11-29 (Peter E4-A), with the Impressum's in-app path and privacy section 10 on app reports (job 333, N-281, N-283, N-284)"
     },
     "rating-triggers-v2": {
       "rollout": "full",
@@ -85,9 +85,8 @@
       "note": "categories leave what users see only while the PostHog flag hide-categories is on (job 350): no category headings in the list (also trip mode, Zuletzt verwendet and the add sheet's list), no category chip or picker in the add sheet and the edit sheet, no category order on the store screens and no hint about it; the order stays (categories sort underneath); on for internal installs (Peter and the internal tester group) only; full since 2026-11-22 for beta and launch (N-355)"
     },
     "learned-order": {
-      "rollout": "off",
-      "tester_group": "learned-order",
-      "note": "learned order (job 352, IO4) shows only while the PostHog flag learned-order is on: the app switches its household to order_mode learned (set_order_mode), the list runs each store as one walk order without category headings, the edit sheet's Neben/Ganz vorne chip places an item, the trip question says that after Nein (or a dismissal) it stays away for an hour, per person and device (job 357's snooze), and that this shop is not detected (decline_shop: that tick run makes no trip and teaches no order), Verlauf shows detected trips with Kein Einkauf, the list's first-detected-trip card and the Einstellungen switch Einkäufe aus meinen Häkchen erkennen; Peter-only: the flag targets the tester group learned-order (person property tester_groups), never is_internal, until the trip-detection privacy notice is live (Legal N-322); the flag sync creates it that way"
+      "rollout": "full",
+      "note": "learned order (job 352, IO4) shows only while the PostHog flag learned-order is on: the app switches its household to order_mode learned (set_order_mode), the list runs each store as one walk order without category headings, the edit sheet's Neben/Ganz vorne chip places an item, the trip question says that after Nein (or a dismissal) it stays away for an hour, per person and device (job 357's snooze), and that this shop is not detected (decline_shop: that tick run makes no trip and teaches no order), Verlauf shows detected trips with Kein Einkauf, the list's first-detected-trip card and the Einstellungen switch Einkäufe aus meinen Häkchen erkennen; full since 2026-11-29 (Peter E4-A); the trip-detection privacy notice has been live on snacklist.app since 22 November 2026 (#622, Legal N-322 lifted); previously the tester group learned-order (Peter and three testers)"
     },
     "recently-used-open": {
       "rollout": "full",
@@ -102,8 +101,8 @@
       "note": "TE1 for the list's summary block (on top of list-declutter and prices-and-trip-total): no block while no item has a price, a line only for a store with a price, one „N ohne Preis“ under Gesamt instead of one per store and no „mit Preis“ count, an amount too wide beside its name under it, only while the PostHog flag total-priced-only is on (job 348); off for everyone, Peter's accounts and internal installs included, since 2026-11-22 (Peter HP2, job 401); no tester group"
     },
     "joiner-direct-list": {
-      "rollout": "partial",
-      "note": "joining straight to the shared list (an invite link joins after the sign-in and the name step without asking again, also with join-household-jh2 off, and so does a code typed in the guided start (JH2); the sign-in for an invite says in one line why an account is needed) shows only while the PostHog flag joiner-direct-list is on (job 356); internal installs only (Peter and the internal testers) until Legal approves the sign-in line"
+      "rollout": "full",
+      "note": "joining straight to the shared list (an invite link joins after the sign-in and the name step without asking again, also with join-household-jh2 off, and so does a code typed in the guided start (JH2); the sign-in for an invite says in one line why an account is needed) shows only while the PostHog flag joiner-direct-list is on (job 356); full since 2026-11-29 (Peter E4-A); the sign-in line joinerAccountWhy was approved as written for testers (#612, Legal 22 Nov); previously internal installs only (Peter and the internal testers)"
     },
     "api-snacklist-app": {
       "rollout": "full",
@@ -144,8 +143,8 @@
       ]
     },
     "native-siri": {
-      "released": false,
-      "note": "native Siri (no Shortcut setup) waits for Snacklist PM and Peter's device test"
+      "released": true,
+      "note": "native Siri (no Shortcut of your own): shortcut phrases verified by Peter on 1625 on 2026-12-01 21:45 Europe/Berlin; the first use needs one tap on Turn On; natural phrases come in 1.0.1"
     },
     "new-design": {
       "released": true,
@@ -171,7 +170,7 @@
       "note": "the privacy policy's push sections go live with this hold (26 November 2026, Europe/Berlin); sending stays off until Legal's hash-bound enable GO: the server switches push_household_add and push_shopping_day stay off, and the PostHog flags push-household-add and push-shopping-day stay is_internal-only (push-household-add then goes straight to full, the Art. 21 name switch is gated on it)"
     },
     "shopping-reminders": {
-      "released": false,
+      "released": true,
       "note": "the privacy policy's shopping-reminder paragraphs (several reminders per person, a time, the day before or on the day; job 472, Legal review 2026-11-26 M1-M3) replace the 19:00 weekday text once released; release it in its own small PR after Legal's hash-bound GO and bump updated/Stand/Last updated to the Europe/Berlin publish day there; the PostHog flag push-shopping-reminders stays off until Legal has seen this text live"
     },
     "unified-keys": {

@@ -21,6 +21,8 @@ interface BrandRule {
    */
   names: RegExp;
   notice: Record<Locale, string>;
+  /** The integration has a page of its own (skill, directory listing) for BRAND_LIVE.md's URL; native Siri is a feature of the app. */
+  url: boolean;
 }
 
 export const BRANDS: Record<Brand, BrandRule> = {
@@ -30,6 +32,7 @@ export const BRANDS: Record<Brand, BrandRule> = {
       'de-DE': 'Siri ist eine Marke von Apple Inc.',
       'en-US': 'Siri is a trademark of Apple Inc.',
     },
+    url: false,
   },
   Alexa: {
     names: /\bAlexa/gi,
@@ -38,6 +41,7 @@ export const BRANDS: Record<Brand, BrandRule> = {
         'Amazon, Alexa und alle zugehörigen Marken sind Marken von Amazon.com, Inc. oder seinen verbundenen Unternehmen.',
       'en-US': 'Amazon, Alexa, and all related marks are trademarks of Amazon.com, Inc. or its affiliates.',
     },
+    url: true,
   },
   Claude: {
     names: /\b(?:Claude|Anthropic)/gi,
@@ -45,6 +49,7 @@ export const BRANDS: Record<Brand, BrandRule> = {
       'de-DE': 'Claude ist eine Marke von Anthropic.',
       'en-US': 'Claude is a trademark of Anthropic.',
     },
+    url: true,
   },
   ChatGPT: {
     names: /\b(?:Chat[\s-]?GPT|Open[\s-]?AI)/gi,
@@ -52,6 +57,7 @@ export const BRANDS: Record<Brand, BrandRule> = {
       'de-DE': 'ChatGPT ist eine Marke von OpenAI.',
       'en-US': 'ChatGPT is a trademark of OpenAI.',
     },
+    url: true,
   },
 };
 const BRAND_ORDER: Brand[] = ['Siri', 'Alexa', 'Claude', 'ChatGPT'];
@@ -331,11 +337,13 @@ export function parseBrandLive(
     const date = /^\d{4}-\d{2}-\d{2}$/.test(verified) ? verified : null;
     if (
       live === 'yes' &&
-      (date === null || url === '' || url === '-' || proof === '' ||
-        proof === '-')
+      (date === null || (BRANDS[brand].url && (url === '' || url === '-')) ||
+        proof === '' || proof === '-')
     ) {
       problems.push(
-        `BRAND_LIVE.md: ${brand}: Live yes needs the URL, a YYYY-MM-DD verification date and the proof path (BN-1 point 2)`,
+        `BRAND_LIVE.md: ${brand}: Live yes needs ${
+          BRANDS[brand].url ? 'the URL, ' : ''
+        }a YYYY-MM-DD verification date and the proof (BN-1 point 2)`,
       );
     }
     rows.set(brand, {

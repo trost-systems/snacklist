@@ -1,0 +1,193 @@
+# Android push evidence run (Legal MUST 5): scripts/push-android-e2e.sh on two Play-image AVDs
+# (API 34 and API 32) on a KVM runner, with scripts/push-android-e2e-operator.py answering its
+# keywords. By hand only: workflow_dispatch, never a pull request and never a gate.
+# The APK comes from a push-android-apk.yml run (flags_on: push-household-add). The secret
+# PUSH_E2E_TOKEN lives in the environment push-e2e only for one run: a JSON object with "token"
+# (the synthetic Push-Test account's access token for the row counts) and "sessions" (access-token
+# only sessions of that account, at most one hour old, no refresh token). It is written to 600
+# files, masked, and never printed. The send window (the server switch push_household_add) and
+# the adds by the synthetic Push-Adder are run by hand from the operator's box, not here.
+# Only scrubbed lines, the evidence table and screenshots are uploaded.
+name: Android push e2e
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_run_id:
+        description: 'push-android-apk.yml run id whose app-debug.apk to test'
+        type: string
+        required: true
+      dry_run:
+        description: 'Only set up the AVDs and start the APK once (no secret, no keywords)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    environment:
+      name: push-e2e
+      deployment: false
+    env:
+      OUT: ${{ github.workspace }}/push-e2e-out
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Download the APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_RUN_ID: ${{ inputs.apk_run_id }}
+        run: |
+          set -euo pipefail
+          [[ $APK_RUN_ID =~ ^[0-9]+$ ]] || { echo "apk_run_id must be a number" >&2; exit 1; }
+          mkdir -p "$OUT" "$RUNNER_TEMP/apk"
+          gh run download "$APK_RUN_ID" -R "$GITHUB_REPOSITORY" -n app-debug.apk -D "$RUNNER_TEMP/apk"
+          sha=$(gh run view "$APK_RUN_ID" -R "$GITHUB_REPOSITORY" --json headSha,workflowName,conclusion \
+            --jq '"\(.workflowName) \(.conclusion) \(.headSha)"')
+          {
+            echo "apk run: $APK_RUN_ID ($sha)"
+            echo "apk sha256: $(sha256sum "$RUNNER_TEMP/apk/app-debug.apk" | cut -d' ' -f1)"
+          } | tee "$OUT/apk.txt"
+      # The runner's /dev/kvm is root-only; the emulator needs it (as add-sheet-timing.yml).
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: SDK and AVDs
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          # avdmanager and the emulator must agree on where the AVDs live.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >>"$GITHUB_ENV"
+          yes | "$sdk/sdkmanager" --licenses >/dev/null || true
+          "$sdk/sdkmanager" emulator platform-tools \
+            'system-images;android-34;google_apis_playstore;x86_64' \
+            'system-images;android-32;google_apis_playstore;x86_64' | grep -v '^\[' | tail -n 3
+          for api in 34 32; do
+            echo no | "$sdk/avdmanager" create avd -n "push$api" \
+              -k "system-images;android-$api;google_apis_playstore;x86_64" -d pixel_6 --force
+            printf 'hw.ramSize=4096\nhw.cpu.ncore=2\n' >>"$ANDROID_AVD_HOME/push$api.avd/config.ini"
+          done
+          echo "$ANDROID_HOME/emulator" >>"$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >>"$GITHUB_PATH"
+      # One cold boot per AVD sets the system language to German (the script taps German
+      # labels) and finishes first boot; the script's own boots keep the userdata.
+      - name: German locale
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          for api in 34 32; do
+            emulator -avd "push$api" -port 5554 -no-window -no-audio -no-boot-anim \
+              -no-snapshot-save -gpu swiftshader_indirect -change-locale de-DE \
+              >"$OUT/locale-$api.emulator.log" 2>&1 &
+            adb -s emulator-5554 wait-for-device
+            for _ in $(seq 1 120); do
+              [[ $(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r') == 1 ]] && break
+              sleep 2
+            done
+            sleep 10
+            echo "api$api sdk=$(adb -s emulator-5554 shell getprop ro.build.version.sdk | tr -d '\r') locale=$(adb -s emulator-5554 shell getprop persist.sys.locale | tr -d '\r')" \
+              | tee -a "$OUT/setup.txt"
+            if [[ $DRY_RUN == true ]]; then
+              mkdir -p "$OUT/screens"
+              adb -s emulator-5554 install -r "$RUNNER_TEMP/apk/app-debug.apk" >/dev/null
+              adb -s emulator-5554 shell am start -n com.snacklist.app/.MainActivity >/dev/null
+              sleep 15
+              adb -s emulator-5554 exec-out screencap -p >"$OUT/screens/dry-run-api$api.png"
+              # Flutter builds its semantics tree after the first dump asks for it.
+              adb -s emulator-5554 exec-out uiautomator dump /dev/tty >/dev/null || true
+              sleep 5
+              adb -s emulator-5554 exec-out uiautomator dump /dev/tty \
+                | grep -o -E '(text|content-desc)="[^"]*"' | sort -u | head -n 60 | tee -a "$OUT/setup.txt"
+              adb -s emulator-5554 uninstall com.snacklist.app >/dev/null || true
+            fi
+            adb -s emulator-5554 emu kill || true
+            wait || true
+            sleep 3
+          done
+      - name: Run the evidence script
+        if: ${{ !inputs.dry_run }}
+        env:
+          PUSH_E2E_TOKEN: ${{ secrets.PUSH_E2E_TOKEN }}
+          SUPABASE_URL: https://jdwqrallbpdbshrdhenk.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_YMFUFoZ-smly3zDIYTIFRw_vRt6UBk5
+          SUPABASE_PROJECT_REF: jdwqrallbpdbshrdhenk
+          PUSH_WAIT_SECONDS: '720'
+          PUSH_SENT_TIMEOUT: '660'
+        run: |
+          set -euo pipefail
+          umask 077
+          secrets_dir="$RUNNER_TEMP/push-secrets"
+          mkdir -p "$secrets_dir"
+          trap 'rm -rf "$secrets_dir"' EXIT
+          [[ -n ${PUSH_E2E_TOKEN:-} ]] || { echo "PUSH_E2E_TOKEN is not set" >&2; exit 1; }
+          python3 - "$secrets_dir" <<'PY'
+          import json
+          import os
+          import sys
+
+          out = sys.argv[1]
+          bundle = json.loads(os.environ["PUSH_E2E_TOKEN"])
+          values = [bundle["token"]] + [s["access_token"] for s in bundle["sessions"]]
+          for value in values:
+              print(f"::add-mask::{value}")
+          with open(os.path.join(out, "token"), "w", encoding="utf-8") as handle:
+              handle.write(bundle["token"])
+          with open(os.path.join(out, "sessions.json"), "w", encoding="utf-8") as handle:
+              json.dump({"sessions": bundle["sessions"]}, handle)
+          print(f"sessions: {len(bundle['sessions'])}", file=sys.stderr)
+          PY
+          unset PUSH_E2E_TOKEN
+          chmod 600 "$secrets_dir"/*
+          export PUSH_APK="$RUNNER_TEMP/apk/app-debug.apk"
+          export PUSH_AVD_API34=push34
+          # The script's variable is named for API 30; any 12-or-lower AVD fits (sdk class 12-).
+          export PUSH_AVD_API30=push32
+          export PUSH_TOKEN_FILE="$secrets_dir/token"
+          export PUSH_KEYWORD_FILE="$OUT/keywords.txt"
+          export PUSH_EVIDENCE_OUT="$OUT/push-android-evidence.md"
+          : >"$PUSH_KEYWORD_FILE"
+          : >"$OUT/script.log"
+          python3 scripts/push-android-e2e-operator.py "$OUT/script.log" "$PUSH_KEYWORD_FILE" \
+            "$secrets_dir/sessions.json" "$OUT" &
+          operator=$!
+          status=0
+          bash scripts/push-android-e2e.sh 2>&1 | tee -a "$OUT/script.log" || status=$?
+          sleep 3
+          kill "$operator" 2>/dev/null || true
+          exit "$status"
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo '## Android push e2e'
+            cat "$OUT/apk.txt" 2>/dev/null || true
+            echo
+            sed -n '1,15p' "$OUT/push-android-evidence.md" 2>/dev/null || echo 'No evidence table.'
+          } >>"$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: push-android-e2e
+          path: |
+            push-e2e-out/*.md
+            push-e2e-out/*.txt
+            push-e2e-out/*.log
+            push-e2e-out/screens/*.png
+          retention-days: 14
+          if-no-files-found: warn

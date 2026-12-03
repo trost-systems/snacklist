@@ -1,0 +1,101 @@
+# Debug APK for the Android push evidence run (scripts/push-android-e2e.sh).
+# By hand only: workflow_dispatch, never a pull request and never a gate.
+# The release environment supplies variables, not secrets. The job deploys nothing.
+name: Android push debug APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      flags_on:
+        description: 'FLAGS_ON define (comma-separated flag keys); empty for none'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: 3.50.0
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment:
+      name: release
+      deployment: false
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      # No Actions cache in a job that names an environment (job 220).
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: false
+      - name: Build the debug APK
+        env:
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          FIREBASE_MESSAGING_SENDER_ID: ${{ vars.FIREBASE_MESSAGING_SENDER_ID }}
+          FIREBASE_IOS_APP_ID: ${{ vars.FIREBASE_IOS_APP_ID }}
+          FIREBASE_IOS_API_KEY: ${{ vars.FIREBASE_IOS_API_KEY }}
+          FIREBASE_ANDROID_APP_ID: ${{ vars.FIREBASE_ANDROID_APP_ID }}
+          FIREBASE_ANDROID_API_KEY: ${{ vars.FIREBASE_ANDROID_API_KEY }}
+          # Forces UI flags in a build without a PostHog key (Environment.flagsOn);
+          # the push e2e run needs push-household-add for the switch it taps.
+          FLAGS_ON: ${{ inputs.flags_on }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import sys
+
+          names = [
+              "FIREBASE_PROJECT_ID",
+              "FIREBASE_MESSAGING_SENDER_ID",
+              "FIREBASE_IOS_APP_ID",
+              "FIREBASE_IOS_API_KEY",
+              "FIREBASE_ANDROID_APP_ID",
+              "FIREBASE_ANDROID_API_KEY",
+          ]
+          missing = [name for name in names if not os.environ.get(name)]
+          if missing:
+              print("missing release variables: " + ", ".join(missing), file=sys.stderr)
+              sys.exit(1)
+          with open("config/auth.json", encoding="utf-8") as handle:
+              defines = json.load(handle)
+          for name in names:
+              defines[name] = os.environ[name]
+          flags_on = os.environ.get("FLAGS_ON", "")
+          if flags_on:
+              if not re.fullmatch(r"[a-z0-9-]+(,[a-z0-9-]+)*", flags_on):
+                  print("FLAGS_ON must be comma-separated flag keys", file=sys.stderr)
+                  sys.exit(1)
+              defines["FLAGS_ON"] = flags_on
+              print("FLAGS_ON=" + flags_on)
+          out = os.environ["RUNNER_TEMP"] + "/push-defines.json"
+          with open(out, "w", encoding="utf-8") as handle:
+              json.dump(defines, handle)
+          print("push defines written")
+          PY
+          defines="${RUNNER_TEMP}/push-defines.json"
+          status=0
+          flutter build apk --debug --target-platform android-x64 \
+            --dart-define-from-file="$defines" || status=$?
+          rm -f "$defines"
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-debug.apk
+          path: app/build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 3
+          if-no-files-found: error

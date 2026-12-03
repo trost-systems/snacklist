@@ -32,11 +32,9 @@ const germanLiterals = {
   ('lib/list/new_stores_picker.dart', "'Aldi Süd'"): 'a store name',
   ('lib/settings/delete_account_dialog.dart', "'löschen'"):
       'accepted confirmation word, matched against input',
-  ('lib/siri/siri_phrases.dart', "'Etwas auf Snacklist setzen'"):
-      "Siri's German phrase, shown when Siri listens in German",
   ('lib/siri/siri_phrases.dart', "'Snacklist, füge etwas hinzu'"):
       "Siri's German phrase, shown when Siri listens in German",
-  ('lib/siri/siri_phrases.dart', "'Füge <Eintrag> zu Snacklist hinzu'"):
+  ('lib/siri/siri_phrases.dart', "'Öffne meine Snacklist'"):
       "Siri's German phrase, shown when Siri listens in German",
 };
 

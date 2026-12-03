@@ -2692,3 +2692,19 @@ Options, if it should be listed under „MCP-Server“ instead (each is a server
    calling the two-argument function, and existing `pat` rows were backfilled to `{read,write}` (job 397).
 2. A column marking where a key was made, which the list reads.
 3. Accept it: every read-only key is listed under „API“, and both sections' keys work for assistants.
+
+## Enable checklist: hold shopping-reminders
+
+- [2026-11-29 10:05 CET] Enable checklist for hold shopping-reminders: owner Snacklist Engineering Lead; flip PR on this branch (rebases #779 onto current main); open items: Legal GO, Peter E4-A yes (2026-11-29 09:57 CET) for enabling the feature, live check after deploy, remaining ENABLE GO items in docs/PUSH.md (push-capable store build, real-device evidence). Flags and server switches stay off until Legal's enable GO.
+
+## NEEDS_LEAD Job 500 part B: FL4 for the whole-app pass
+
+The part B PR has its own `LEGAL_COPY` table (seven strings shortened, two removed). It is NOT
+independent of part A (#796): both change `app/l10n/app_{de,en}.arb`, the generated `app_localizations*`
+and the binary goldens `hint_cards_{dark,light}.png`, so the second to land needs a hand-resolved rebase,
+regenerated l10n and goldens, and gets a new head. Order: FL4 and land #796 first; then rebase #798 with
+`scripts/push-pr.sh` (keep both sides' ARB lines, `flutter gen-l10n`, `flutter test --update-goldens
+test/design/hint_card_golden_test.dart`), and ask for FL4 on #798's new head. Legal can read #798's
+table now (its keys do not overlap #796's), but the GO must name the rebased head. Changelog: none (copy
+only). Legal may want to keep „damit deine Stimme auf dem Gerät bleibt“ (dictation) or „Keine
+Listeneinträge.“ (feedback) as transparency lines; Peter's rule puts them in the privacy policy.

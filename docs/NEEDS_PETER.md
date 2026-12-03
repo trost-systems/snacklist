@@ -2193,3 +2193,21 @@ TestFlight build (and Play internal for TalkBack), with VoiceOver on:
 
 If an announcement is cut off or missing, the one knob is `announceSettle` (300 ms) in
 `app/lib/core/screen_reader.dart`: tell the lead which step and whether it was cut or never heard.
+
+## Job 503: Siri natural phrases on TestFlight
+
+Before the next store build (not before merging PR #815): register the App ID
+`com.snacklist.app.SnacklistIntents` with Siri and Keychain Sharing
+(`group.com.snacklist.app`). The extension does not read the App Group container, so it does not
+need App Groups. Enable Keychain Sharing on `com.snacklist.app` with both
+`com.snacklist.app` and `group.com.snacklist.app` (the app's own group stays first). Then, on main,
+`gh workflow run certificates.yml -f lane=renew_profile -f confirm=renew`. Until that profile exists,
+`ios preflight` fails. Simulator CI does not need it. After installing the update, open Snacklist
+once while signed in: that copies the existing Siri credential into the shared keychain. Until that
+launch, the extension cannot read it.
+
+On the first TestFlight build that contains PR #815, run "Peter's TestFlight checklist (job 503)" in
+`DONE_SUMMARY.md` (the steps in `docs/voice/SIRI_NATURAL_PHRASES.md` section 10, English then German,
+plus the link and widget smoke). Report per step the phrase and what Siri said, with the build number,
+the iOS version, the Siri language and whether the new Siri is on. The one tap is Siri's own "Turn On"
+card; Mehr → Integrationen & Zugänge also shows Apple's tip for the add phrase.

@@ -693,7 +693,7 @@ void main() {
       await pumpAccess(tester, siri: thisIphone('here-id'), seed: twoIphones);
 
       expect(
-        find.text('Sag zum Beispiel: „Hey Siri, etwas auf Snacklist setzen“.'),
+        find.text('Sag zum Beispiel: „Hey Siri, Snacklist, füge etwas hinzu“.'),
         findsOneWidget,
       );
       expect(find.text('Siri (dieses iPhone)'), findsOneWidget);
@@ -701,11 +701,13 @@ void main() {
       expect(find.text('Kein aktiver Zugriffsschlüssel.'), findsOneWidget);
       expect(find.byKey(const ValueKey('siri-card')), findsOneWidget);
       expect(find.byKey(const ValueKey('siri-legacy-hint')), findsNothing);
+      expect(find.byKey(const ValueKey('siri-tip')), findsNothing);
 
       await tapText(tester, 'Siri-Sätze anzeigen');
-      expect(find.text('„Etwas auf Snacklist setzen“'), findsOneWidget);
-      expect(find.text('„Snacklist, was steht drauf?“'), findsOneWidget);
-      expect(find.text('„Add to Snacklist“'), findsOneWidget);
+      expect(find.text('„Snacklist, füge etwas hinzu“'), findsOneWidget);
+      expect(find.text('„Snacklist, was steht drauf“'), findsOneWidget);
+      expect(find.text('„Öffne meine Snacklist“'), findsOneWidget);
+      expect(find.text('„Snacklist add“'), findsOneWidget);
       expect(find.text('Auf Englisch'), findsOneWidget);
       await tapText(tester, 'Schließen');
       expect(find.text('Siri-Sätze'), findsNothing);
@@ -720,17 +722,17 @@ void main() {
       );
 
       expect(
-        find.text('For example, say “Hey Siri, add to Snacklist”.'),
+        find.text('For example, say “Hey Siri, Snacklist add”.'),
         findsOneWidget,
       );
       expect(find.text('Siri (this iPhone)'), findsOneWidget);
       expect(find.text('Siri (other iPhone)'), findsOneWidget);
 
       await tapText(tester, 'Show Siri phrases');
-      expect(find.text('“Add something to my Snacklist”'), findsOneWidget);
-      expect(find.text('“Add <item> to Snacklist”'), findsOneWidget);
-      expect(find.text("“What's on my Snacklist?”"), findsOneWidget);
-      expect(find.text('“Füge <Eintrag> zu Snacklist hinzu”'), findsOneWidget);
+      expect(find.text('“Snacklist add”'), findsOneWidget);
+      expect(find.text("“Snacklist what's on the list”"), findsOneWidget);
+      expect(find.text('“Open my Snacklist”'), findsOneWidget);
+      expect(find.text('“Snacklist, füge etwas hinzu”'), findsOneWidget);
     });
 
     testWidgets('a Siri credential is revoked like a token', (tester) async {
@@ -777,7 +779,7 @@ void main() {
       expect(
         find.text(
           'Den alten Kurzbefehl brauchst du nicht mehr. '
-          'Seinen Zugriffsschlüssel „Mein Kurzbefehl“ kannst du unten löschen.',
+          'Seinen Zugriffsschlüssel „Mein Kurzbefehl“ kannst du löschen.',
         ),
         findsOneWidget,
       );

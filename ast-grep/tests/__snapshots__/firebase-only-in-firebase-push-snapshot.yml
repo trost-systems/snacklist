@@ -32,6 +32,16 @@ snapshots:
       style: secondary
       start: 74
       end: 126
+  "import 'package:firebase_app_installations/firebase_app_installations.dart';\n":
+    labels:
+    - source: import 'package:firebase_app_installations/firebase_app_installations.dart';
+      style: primary
+      start: 0
+      end: 76
+    - source: "'package:firebase_app_installations/firebase_app_installations.dart'"
+      style: secondary
+      start: 7
+      end: 75
   "import 'package:firebase_core/firebase_core.dart' show Firebase;\n":
     labels:
     - source: import 'package:firebase_core/firebase_core.dart' show Firebase;

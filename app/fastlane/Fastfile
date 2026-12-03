@@ -37,10 +37,12 @@ require "shellwords"
 require_relative "play_listing"
 
 APP_ID = "com.snacklist.app"
-# The Home Screen widget extension (docs/HOME_WIDGETS.md); the Matchfile lists both.
+# The Home Screen widget extension (docs/HOME_WIDGETS.md) and the SiriKit Lists extension
+# (docs/voice/SIRI_NATURAL_PHRASES_FIX.md). The Matchfile lists each.
 WIDGET_ID = "#{APP_ID}.HomeWidget"
+INTENTS_ID = "#{APP_ID}.SnacklistIntents"
 # Each signed bundle ID and its Xcode target.
-SIGNED_TARGETS = { APP_ID => "Runner", WIDGET_ID => "HomeWidget" }.freeze
+SIGNED_TARGETS = { APP_ID => "Runner", WIDGET_ID => "HomeWidget", INTENTS_ID => "SnacklistIntents" }.freeze
 # fastlane runs lane code inside fastlane/ and actions in app/, so paths are
 # absolute.
 APP_DIR = File.expand_path("..", __dir__)

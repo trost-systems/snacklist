@@ -189,6 +189,23 @@ Deno.test('BRAND_LIVE.md: rows parse, a live row needs URL, date and proof, a mi
   assert(problems[1]?.includes('no row for ChatGPT'));
 });
 
+Deno.test('BRAND_LIVE.md: native Siri is live without a URL, still with date and proof; Alexa needs its URL', () => {
+  const md = (siri: string, alexa: string) =>
+    [
+      `| Siri | ${siri} | \`${DE}\` | - |`,
+      `| Alexa | ${alexa} | - | - |`,
+      '| Claude | no | - | never | - | - | - |',
+      '| ChatGPT | no | - | never | - | - | - |',
+    ].join('\n');
+  assertEquals(parseBrandLive(md(`yes | - | ${TODAY} | device test`, 'no | - | never | -')).problems, []);
+  assertEquals(parseBrandLive(md(`yes | - | ${TODAY} | device test`, 'no | - | never | -')).rows.get('Siri')?.live, true);
+  const { problems } = parseBrandLive(md('yes | - | never | -', `yes | - | ${TODAY} | proof.png`));
+  assertEquals(problems, [
+    'BRAND_LIVE.md: Siri: Live yes needs a YYYY-MM-DD verification date and the proof (BN-1 point 2)',
+    'BRAND_LIVE.md: Alexa: Live yes needs the URL, a YYYY-MM-DD verification date and the proof (BN-1 point 2)',
+  ]);
+});
+
 function repo(files: Record<string, string>): string {
   const dir = Deno.makeTempDirSync();
   for (const [path, text] of Object.entries(files)) {
