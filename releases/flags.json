@@ -154,8 +154,8 @@
       ]
     },
     "home-widgets": {
-      "released": false,
-      "note": "waits for Peter's device test on iPhone and Android"
+      "released": true,
+      "note": "the Home Screen widget is announced for what was tested: iPhone, Peter's check on TestFlight 1541 on 2026-11-26 (it works); Android, Firebase Test Lab on a Pixel 8a (Android 14) and a Pixel 6a (Android 12L) on 2026-12-03: add, open count, update after an add or tick in the app, no Premium needed, a tap opens the app (evidence: Engineering Lead's box). Not tested and not claimed: sizes, the Add button, offline, other household members' changes, sign-out, English, dark mode"
     },
     "auth-mail-look": {
       "released": false,

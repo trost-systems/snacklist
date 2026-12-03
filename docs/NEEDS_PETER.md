@@ -1167,8 +1167,15 @@ Then the device test, on an iPhone (TestFlight build) and an Android phone:
   else opens the list (also from the More tab, and with the app closed).
 - [ ] Sign out: the widget asks to sign in; a tap opens sign-in.
 - [ ] German and English phone language; light and dark mode.
-- [ ] If all is well, set `home-widgets` to `"released": true` in
+- [x] If all is well, set `home-widgets` to `"released": true` in
   `releases/flags.json` and remove `draft: true` from both widget guides.
+  Done 2026-12-03 (hold-flip PR, waits for Legal's GO), for the checks that were run, not the whole list above:
+  - iPhone: Peter, 2026-11-26, TestFlight 1541: the widget works (`verified-by-peter.md`). No step-by-step result.
+  - Android: Firebase Test Lab, 2026-12-03, Pixel 8a (Android 14) and Pixel 6a (Android 12L), synthetic account without Premium:
+    the widget can be added and shows the open count, the count follows an add and a tick in the app, a tap opens the app.
+  - Not tested, so the guides and the changelog item do not claim them: the 4-column size and the Add button, the medium
+    iPhone widget and its store pills, airplane mode, sign-out, English, dark mode, what other household members add.
+    Test them before the text promises any of it.
 
 ## Job 66: deep links (app.snacklist.app opens the app)
 

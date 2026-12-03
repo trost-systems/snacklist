@@ -122,7 +122,7 @@ test('hreflang: a target in another language, and a target that does not link ba
 
 test('sitemap: a missing and an extra URL', () => {
   assertCatches('sitemap', { 'sitemap.xml': (t) => t.replace(/<url><loc>https:\/\/snacklist\.app\/en\/imprint<\/loc>.*\n/, '') }, /missing public page https:\/\/snacklist\.app\/en\/imprint$/);
-  assertCatches('sitemap', { 'sitemap.xml': (t) => t.replace('</urlset>', '<url><loc>https://snacklist.app/en/guides/widget</loc></url>\n</urlset>') }, /lists https:\/\/snacklist\.app\/en\/guides\/widget, which is no public page/);
+  assertCatches('sitemap', { 'sitemap.xml': (t) => t.replace('</urlset>', '<url><loc>https://snacklist.app/en/guides/no-such-guide</loc></url>\n</urlset>') }, /lists https:\/\/snacklist\.app\/en\/guides\/no-such-guide, which is no public page/);
 });
 
 test('jsonld: support pages carry their FAQ, guides a TechArticle, landing pages a WebSite', () => {
