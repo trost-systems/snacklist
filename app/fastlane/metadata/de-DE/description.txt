@@ -15,7 +15,7 @@ UNTERWEGS
 
 MIT DER STIMME
 • Diktieren in der iPhone- und Android-App: „Milch, zwei Gurken und Klopapier“ wird zu drei Einträgen. Die Spracherkennung läuft auf dem Gerät, deine Stimme wird nicht an einen Server geschickt.
-• Siri: mit einem Kurzbefehl, den du einmal einrichtest (Anleitung auf snacklist.app, bisher auf Deutsch)
+• Auf dem iPhone (ab iOS 17) kannst du mit Siri Einträge hinzufügen und dir deine Liste vorlesen lassen: sag „Füge Milch zu Snacklist hinzu“ oder „Was steht auf meiner Snacklist?“, auch auf Englisch. Beim ersten Mal tippst du auf Erlauben. iOS fragt manchmal, ob du Snacklist oder Notizen meinst.
 
 KI-ASSISTENTEN
 KI-Assistenten, die MCP unterstützen, können deine Liste lesen, Einträge hinzufügen und abhaken. Du verbindest sie in der App unter „Mehr“ → „Zugänge“ und kannst den Zugang jederzeit beenden.
