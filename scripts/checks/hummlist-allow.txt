@@ -148,6 +148,9 @@ supabase/functions/alexa/index.ts  # 8: also serves the Hummlist skill until S5
 supabase/functions/alexa/handler.ts  # 8: also serves the Hummlist skill until S5
 supabase/functions/alexa/store_integration_test.ts  # 8: consent under Hummlist's text version
 
+releases/releases.json  # 7: the public changelog quotes the PR notes, which still name Hummlist and app.hummlist.com
+releases/changelog/pending.json  # 7: held changelog notes from before the rename; not on the public page
+
 # 10: external names that keep the old name
 .cursor/skills/snacklist-howto-clips/SKILL.md  # 10: box path /workspace/hummlist
 .cursor/skills/snacklist-howto-clips/clip.mjs  # 10: box path /workspace/hummlist

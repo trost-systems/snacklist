@@ -5,7 +5,7 @@ that says what the public has, so the site and a later history page read it inst
 stores or git (Vercel clones shallow). The format is checked by `parseRecord` in
 `site/releases.mjs`; the site tests and `scripts/release/record.mjs` both use it.
 
-Today the list is empty: TestFlight internal and Play internal are not public releases
+A row is a release the public already has on at least one store. TestFlight internal and Play internal are not public releases
 (`docs/RELEASE.md`, "Public releases").
 
 ## Who writes it

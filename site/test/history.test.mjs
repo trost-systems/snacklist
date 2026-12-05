@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildSite, alternates, htmlRoutes, meta, record, serve, SITE_DIR } from './helpers.mjs';
+import { buildSite, alternates, htmlRoutes, meta, record, serve, SITE_DIR, REAL_RECORD } from './helpers.mjs';
 import { HISTORY_COPY, people, personLabel, t } from '../history.mjs';
 import { RecordError, parseRecord } from '../releases.mjs';
 
@@ -26,7 +26,9 @@ const entries = (doc) =>
   }));
 
 test('with no public release both pages show the empty state, served like every page', async () => {
-  const { outDir, page } = buildSite({ env: PROD });
+  const data = JSON.parse(REAL_RECORD);
+  data.releases = [];
+  const { outDir, page } = buildSite({ env: PROD, repo: { record: `${JSON.stringify(data, null, 2)}\n` } });
   const de = page(DE);
   const en = page(EN);
   assert.equal(de.querySelector('h1').text, 'Chronik');

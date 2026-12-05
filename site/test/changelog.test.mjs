@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildSite, alternates, hrefs, htmlRoutes, meta, record, serve } from './helpers.mjs';
+import { buildSite, alternates, hrefs, htmlRoutes, meta, record, serve, REAL_RECORD } from './helpers.mjs';
 import { platformLine } from '../build.mjs';
 import { RecordError } from '../releases.mjs';
 
@@ -10,8 +10,8 @@ const PROD = { VERCEL_ENV: 'production' };
 const DE = '/de/changelog';
 const EN = '/en/changelog';
 const SITE = 'https://snacklist.app';
-const EMPTY_DE = 'Die erste Version von Snacklist ist bald in den Stores. Hier steht dann, was jede neue Version bringt.';
-const EMPTY_EN = "Snacklist's first version is coming to the stores soon. This page will then list what each new version brings.";
+const EMPTY_DE = 'Hier steht, was jede neue Version bringt.';
+const EMPTY_EN = 'This page lists what each new version brings.';
 const SHA = (c) => c.repeat(40);
 
 const item = (de, en, pr, sha) => ({ de, en, pr, sha });
@@ -92,7 +92,9 @@ const RELEASED_EN = [
 ];
 
 test('production with no public release shows the empty state in both languages', async () => {
-  const { outDir, page } = buildSite({ env: PROD });
+  const data = JSON.parse(REAL_RECORD);
+  data.releases = [];
+  const { outDir, page } = buildSite({ env: PROD, repo: { record: `${JSON.stringify(data, null, 2)}\n` } });
   const de = page(DE);
   const en = page(EN);
   assert.equal(de.querySelector('h1').text, 'Neuigkeiten');
@@ -207,7 +209,7 @@ test('held items, pending.json and an override are never rendered, preview inclu
 test('a draft without items shows the neutral sentence; drafts sort by version', () => {
   const drafts = { '1.10.0.json': draft('1.10.0'), '1.9.0.json': draft('1.9.0') };
   const de = sections(buildSite({ repo: { drafts } }).page(DE));
-  assert.deepEqual(de.map((s) => s.heading), ['Version 1.10.0', 'Version 1.9.0']);
+  assert.deepEqual(de.map((s) => s.heading), ['Version 1.10.0', 'Version 1.9.0', 'Version 1.0.2']);
   assert.deepEqual(de[0].text, ['Fehlerbehebungen und Verbesserungen.']);
 });
 
