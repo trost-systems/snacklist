@@ -314,6 +314,11 @@ launch.lead:
   en: "For Android and in your browser, no ads."
   status: draft
   source: "Legal final copy, 5 Dec 2026."
+launch.ios-soon:
+  de: "iPhone: demnächst."
+  en: "iPhone: coming soon."
+  status: draft
+  source: "Legal, 5 Dec 2026: plain text by the store badges while the App Store listing is unpublished. No link, badge, QR, logo or date. Hidden once appStorePublished is true."
 launch.qr-play:
   de: "Mit dem Android-Handy scannen"
   en: "Scan with your Android phone"

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildSite, alternates, hrefs, htmlRoutes, meta, record, serve } from './helpers.mjs';
+import { platformLine } from '../build.mjs';
 import { RecordError } from '../releases.mjs';
 
 const PROD = { VERCEL_ENV: 'production' };
@@ -14,9 +15,10 @@ const EMPTY_EN = "Snacklist's first version is coming to the stores soon. This p
 const SHA = (c) => c.repeat(40);
 
 const item = (de, en, pr, sha) => ({ de, en, pr, sha });
-const changelog = ({ title = { de: '', en: '' }, items = {} } = {}) => ({
+const changelog = ({ title = { de: '', en: '' }, items = {}, platforms } = {}) => ({
   title,
   items: { new: [], improved: [], fixed: [], ...items },
+  ...(platforms ? { platforms } : {}),
   store: { app_store: { de: 'Neu: Listen teilen.', en: 'New: share lists.' }, play: { de: 'Neu: Listen teilen.', en: 'New: share lists.' } },
 });
 const draft = (version, body = changelog()) =>
@@ -53,6 +55,9 @@ const sections = (doc) =>
   }));
 const raw = (outDir, route) => readFileSync(join(outDir, `${route.slice(1)}.html`), 'utf8');
 
+// The fixture ships on every store, and config.appStorePublished is false, so iPhone is not live yet.
+const SOON_DE = 'Android und im Browser. iPhone: demnächst.';
+const SOON_EN = 'Android and in the browser. iPhone: coming soon.';
 const RELEASED_DE = [
   {
     id: 'v1-1-0',
@@ -65,9 +70,9 @@ const RELEASED_DE = [
       ['Verbessert', ['Schnellere Suche']],
       ['Behoben', ['Umlaute in Siri']],
     ],
-    text: [],
+    text: [SOON_DE],
   },
-  { id: 'v1-0-0', heading: 'Version 1.0.0', banner: null, date: '1. November 2026', title: null, categories: [], text: ['Fehlerbehebungen und Verbesserungen.'] },
+  { id: 'v1-0-0', heading: 'Version 1.0.0', banner: null, date: '1. November 2026', title: null, categories: [], text: [SOON_DE, 'Fehlerbehebungen und Verbesserungen.'] },
 ];
 const RELEASED_EN = [
   {
@@ -81,9 +86,9 @@ const RELEASED_EN = [
       ['Improved', ['Faster search']],
       ['Fixed', ['Umlauts in Siri']],
     ],
-    text: [],
+    text: [SOON_EN],
   },
-  { id: 'v1-0-0', heading: 'Version 1.0.0', banner: null, date: 'November 1, 2026', title: null, categories: [], text: ['Bug fixes and improvements.'] },
+  { id: 'v1-0-0', heading: 'Version 1.0.0', banner: null, date: 'November 1, 2026', title: null, categories: [], text: [SOON_EN, 'Bug fixes and improvements.'] },
 ];
 
 test('production with no public release shows the empty state in both languages', async () => {
@@ -113,6 +118,50 @@ test('production lists the public releases newest first, localized, without draf
     assert.match(html, /<li>Listen &lt;teilen&gt;<\/li>|<li>Share &lt;lists&gt;<\/li>/, `${route}: text is escaped`);
     assert.equal(meta(page(route), 'robots'), undefined, `${route}: indexable`);
   }
+});
+
+test('a release is listed once one store has it, and names the stores that do not yet', () => {
+  const texts = (stores, extra = {}, config = {}) => {
+    const repo = { record: record(['1.4.0'], (data) => { Object.assign(data.releases[0], { stores, ...extra }); return data; }) };
+    return sections(buildSite({ env: PROD, repo, config }).page(EN)).map((s) => s.text);
+  };
+  const line = (stores, extra, config) => texts(stores, extra, config).map((t) => t[0]);
+  assert.deepEqual(line({ app_store: false, play: true, web: false }), ['Android. In the browser: coming soon. iPhone: coming soon.']);
+  assert.deepEqual(line({ app_store: true, play: false, web: false }), ['Android: coming soon. In the browser: coming soon. iPhone: coming soon.']);
+  const all = ['app_store', 'play', 'web'];
+  const stores = { app_store: true, play: true, web: true };
+  assert.equal(platformLine('en', stores, all, true), 'Android, in the browser and iPhone.');
+  assert.equal(platformLine('de', stores, all, true), 'Android, im Browser und iPhone.');
+  assert.equal(platformLine('en', { app_store: true, play: false, web: false }, all, true), 'iPhone. Android: coming soon. In the browser: coming soon.');
+  assert.deepEqual(
+    line({ app_store: false, play: true, web: true }, { changelog: changelog({ platforms: ['play', 'web'], items: { new: [item('x', 'y', 1, SHA('b'))] } }) }),
+    ['Android and in the browser.'],
+  );
+});
+
+test('an item that will not reach a store is not marked coming soon there', () => {
+  const repo = {
+    record: record(['1.4.0'], (data) => {
+      data.releases[0].stores = { app_store: false, play: true, web: true };
+      data.releases[0].changelog = changelog({
+        items: {
+          new: [item('Überall', 'Everywhere', 1, SHA('b')), { ...item('Nur Web', 'Web only', 2, SHA('c')), platforms: ['web'] }],
+        },
+      });
+      return data;
+    }),
+  };
+  const section = sections(buildSite({ env: PROD, repo }).page(EN))[0];
+  assert.equal(section.text.length, 0, 'items disagree, so the line sits on each item');
+  assert.deepEqual(section.categories, [['New', ['Everywhere Android and in the browser. iPhone: coming soon.', 'Web only In the browser.']]]);
+  const bad = (platforms, pattern) =>
+    assert.throws(
+      () => buildSite({ env: PROD, repo: { record: record(['1.4.0'], (data) => { data.releases[0].changelog = changelog(platforms); return data; }) } }),
+      pattern,
+    );
+  bad({ platforms: ['steam'] }, /changelog\.platforms\[0\]: must be one of app_store, play, web/);
+  bad({ platforms: [] }, /changelog\.platforms: must name at least one platform/);
+  bad({ platforms: ['web'], items: { new: [{ ...item('x', 'y', 1, SHA('b')), platforms: ['play'] }] } }, /items\.new\[0\]\.platforms\[0\]: must be one of web/);
 });
 
 test('preview and local builds put a draft for an unrecorded version on top with the banner', () => {
