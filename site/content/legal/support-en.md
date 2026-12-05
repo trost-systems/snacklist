@@ -10,7 +10,7 @@ draft: false
 
 # Help and contact
 
-Snacklist is a shared shopping list for one household. Whatever one person adds, everyone else in the household sees right away. Snacklist groups your items by store, in the order you walk through it. It runs on iPhone and Android.
+Snacklist is a shared shopping list for one household. Whatever one person adds, everyone else in the household sees right away. Snacklist groups your items by store, in the order you walk through it. It runs on Android and in the browser.
 
 ## How to get help
 
