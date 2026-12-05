@@ -13,6 +13,13 @@ import { NoteError, checkGates, gateOf, parseNote, parseOverride, sanitize, stor
 const cli = fileURLToPath(new URL('changelog.mjs', import.meta.url));
 const recordCli = fileURLToPath(new URL('record.mjs', import.meta.url));
 const realRecord = readFileSync(fileURLToPath(new URL('../../releases/releases.json', import.meta.url)), 'utf8');
+// Scratch repos have their own history, so they start from an empty release list. The real record's
+// sha would not be an ancestor of those commits.
+const blankRecord = (() => {
+  const data = JSON.parse(realRecord);
+  data.releases = [];
+  return `${JSON.stringify(data, null, 2)}\n`;
+})();
 const realFlags = readFileSync(fileURLToPath(new URL('../../releases/flags.json', import.meta.url)), 'utf8');
 
 const note = (...paragraphs) => `## What\n\nSomething.\n\n## Changelog\n${paragraphs.join('\n\n')}\n`;
@@ -173,7 +180,7 @@ describe('draft and store commands', () => {
     repo = mkdtempSync(join(tmpdir(), 'changelog-test-'));
     git('init', '-q', '-b', 'main');
     mkdirSync(join(repo, 'releases'));
-    writeFileSync(join(repo, 'releases/releases.json'), realRecord);
+    writeFileSync(join(repo, 'releases/releases.json'), blankRecord);
     writeFileSync(join(repo, 'releases/flags.json'), realFlags);
     commit('Job 1: foundation (#1)', 'Before job 39, no section.\n\nCo-authored-by: Peter Trost <peter@petertrost.com>');
     commit('Add voice (#2)', `${note(item('new', 'Per Sprache fügst du Artikel hinzu.', 'Add items by voice.'), item('fixed', 'Die Liste springt nicht mehr.', 'The list no longer jumps.'))}\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-authored-by: Peter Trost <peter@petertrost.com>`);
@@ -246,7 +253,7 @@ describe('draft and store commands', () => {
       assert.equal(p.code, 0, p.stderr);
       assert.match(p.stdout, /"previous_sha": "[0-9a-f]{40}"/);
     } finally {
-      writeFileSync(join(repo, 'releases/releases.json'), realRecord);
+      writeFileSync(join(repo, 'releases/releases.json'), blankRecord);
     }
   });
 
@@ -341,7 +348,7 @@ describe('gated items, pending.json and the override', () => {
     repo = mkdtempSync(join(tmpdir(), 'changelog-gates-'));
     git('init', '-q', '-b', 'main');
     mkdirSync(join(repo, 'releases/changelog'), { recursive: true });
-    writeFileSync(join(repo, 'releases/releases.json'), realRecord);
+    writeFileSync(join(repo, 'releases/releases.json'), blankRecord);
     writeFileSync(path('pending.json'), '{\n  "items": []\n}\n');
     flags();
     commit('Base (#1)', note('none'));
@@ -705,7 +712,7 @@ describe('internal commits stay out of the notes and the draft', () => {
     repo = mkdtempSync(join(tmpdir(), 'changelog-internal-'));
     git('init', '-q', '-b', 'main');
     mkdirSync(join(repo, 'releases'));
-    writeFileSync(join(repo, 'releases/releases.json'), realRecord);
+    writeFileSync(join(repo, 'releases/releases.json'), blankRecord);
     writeFileSync(join(repo, 'releases/flags.json'), realFlags);
     commit('Job 20: rename the app to Snacklist (com.snacklist.app) (#46)', '', 'app/lib/main.dart');
     commit('Job 21: feedback button on the list (#60)', '', 'app/lib/feedback.dart');
@@ -779,7 +786,7 @@ describe('rewords.json', () => {
     git('init', '-q', '-b', 'main');
     mkdirSync(join(repo, 'releases/changelog'), { recursive: true });
     mkdirSync(join(repo, 'app/lib'), { recursive: true });
-    writeFileSync(join(repo, 'releases/releases.json'), realRecord);
+    writeFileSync(join(repo, 'releases/releases.json'), blankRecord);
     writeFileSync(join(repo, 'releases/flags.json'), `${JSON.stringify({ flags: {}, holds: { 'integration-lock': { released: false, note: 'off' } } }, null, 2)}\n`);
     writeFileSync(join(repo, 'app/lib/f.dart'), 'x');
     git('add', '-A');
