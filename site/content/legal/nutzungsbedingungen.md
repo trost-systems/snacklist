@@ -140,7 +140,7 @@ Wir haften unbegrenzt bei Vorsatz und grober Fahrlässigkeit, bei Verletzung von
 
 Bei leichter Fahrlässigkeit haften wir nur, wenn wir eine wesentliche Vertragspflicht verletzen. Wesentlich sind Pflichten, auf die du dich beim Vertrag verlassen darfst. Dann ersetzen wir nur den typischen, vorhersehbaren Schaden.
 
-Weitere gesetzliche Rechte bleiben unberührt.
+Weitere gesetzliche Rechte bleiben unberührt. Wenn du Snacklist außerhalb Deutschlands nutzt, bleiben auch die Verbraucherrechte erhalten, die dir das Recht deines Landes gibt und die nicht ausgeschlossen werden können, zum Beispiel nach dem Australian Consumer Law, dem britischen Consumer Rights Act 2015 oder dem Verbraucherschutzgesetz von Québec. Die Abschnitte 14 und 15 schränken sie nicht ein.
 
 ## 16. Konto beenden
 

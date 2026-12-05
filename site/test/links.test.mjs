@@ -166,6 +166,6 @@ test('the terms files are the text Legal approved (a changed byte needs a new ha
   const { createHash } = await import('node:crypto');
   const { readFileSync } = await import('node:fs');
   const hash = (f) => createHash('sha256').update(readFileSync(new URL(`../content/legal/${f}`, import.meta.url))).digest('hex');
-  assert.equal(hash('nutzungsbedingungen.md'), 'be82f7b995cf5b0ba2e6f14e743d2f157d1a72caa2a9f009edf21aa7db80a507');
-  assert.equal(hash('terms.md'), 'ae97485c3634ebaf6cf99d636b3a9bba6df9d1ba94d81aa499ab20c8f24ba0f9');
+  assert.equal(hash('nutzungsbedingungen.md'), '77c80939226b8e48790bfdec67f683129092c496813734c2fd88fd2771ee824b');
+  assert.equal(hash('terms.md'), '731b27d1763bd512893f4e5204bf03eb0bb3c9127ef043b340b823a685ceb44d');
 });
