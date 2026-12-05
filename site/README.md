@@ -223,7 +223,7 @@ The build reads two sources from outside `site/` (`../releases/README.md` explai
 Every build checks every draft, production included: an invalid draft, or a file whose name isn't
 its `version` plus `.json`, fails the build and names the file. `pending.json` and other files in that folder are
 ignored, and the folder may be missing. Each release has the anchor `#v1-4-0` for version 1.4.0.
-With nothing to show, the page says the first version is coming soon. Every page's footer links
+With nothing to show, the page says "Hier steht, was jede neue Version bringt." / "This page lists what each new version brings." Every page's footer links
 the changelog of its language.
 
 ## History

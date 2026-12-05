@@ -31,5 +31,1561 @@
       ]
     }
   ],
-  "releases": []
+  "releases": [
+    {
+      "version": "1.0.2",
+      "channel": "public",
+      "date": "2026-12-03",
+      "day": 42,
+      "build": 1658,
+      "sha": "6b28b90c4daa3761b1a654949853054ff7ca650c",
+      "previous_sha": null,
+      "stores": {
+        "app_store": false,
+        "play": false,
+        "web": true
+      },
+      "stats": {
+        "commits": 665,
+        "additions": 611122,
+        "deletions": 0,
+        "files_changed": 6454,
+        "contributors": [
+          {
+            "name": "petertrost-bot",
+            "github": "petertrost-bot",
+            "commits": 664,
+            "additions": 689217,
+            "deletions": 79289,
+            "bot": true
+          },
+          {
+            "name": "Peter Trost",
+            "github": "peter-trost",
+            "commits": 650,
+            "additions": 688605,
+            "deletions": 79210,
+            "bot": false
+          },
+          {
+            "name": "Claude",
+            "github": null,
+            "commits": 423,
+            "additions": 428296,
+            "deletions": 48210,
+            "bot": true
+          },
+          {
+            "name": "Peter Trost",
+            "github": null,
+            "commits": 12,
+            "additions": 5503,
+            "deletions": 323,
+            "bot": false
+          },
+          {
+            "name": "Cursor Agent",
+            "github": null,
+            "commits": 4,
+            "additions": 1463,
+            "deletions": 141,
+            "bot": false
+          }
+        ],
+        "automated_commits": 664,
+        "loc": {
+          "total": 347567,
+          "languages": [
+            {
+              "language": "Dart",
+              "files": 625,
+              "lines": 166232
+            },
+            {
+              "language": "TypeScript",
+              "files": 401,
+              "lines": 80346
+            },
+            {
+              "language": "SQL",
+              "files": 234,
+              "lines": 48731
+            },
+            {
+              "language": "JavaScript",
+              "files": 184,
+              "lines": 26395
+            },
+            {
+              "language": "Shell",
+              "files": 144,
+              "lines": 12473
+            },
+            {
+              "language": "CSS",
+              "files": 9,
+              "lines": 4636
+            },
+            {
+              "language": "Python",
+              "files": 28,
+              "lines": 3460
+            },
+            {
+              "language": "Swift",
+              "files": 18,
+              "lines": 2771
+            },
+            {
+              "language": "HTML",
+              "files": 18,
+              "lines": 887
+            },
+            {
+              "language": "Kotlin",
+              "files": 8,
+              "lines": 816
+            },
+            {
+              "language": "Ruby",
+              "files": 3,
+              "lines": 677
+            },
+            {
+              "language": "C/C++",
+              "files": 4,
+              "lines": 143
+            }
+          ]
+        }
+      },
+      "notes": {
+        "de": "",
+        "en": ""
+      },
+      "changelog": {
+        "title": {
+          "de": "",
+          "en": ""
+        },
+        "items": {
+          "new": [
+            {
+              "de": "Du kannst jetzt mit Siri Einträge hinzufügen, ohne einen Kurzbefehl einzurichten, auf Deutsch und Englisch.",
+              "en": "You can now add items with Siri without setting up a shortcut, in English and German.",
+              "pr": 154,
+              "sha": "8e72815f9380761f34527209e0960bd24479daf6",
+              "hold": "native-siri"
+            },
+            {
+              "de": "Du kannst eigene Läden anlegen, direkt beim Hinzufügen eines Artikels oder unter Mehr → Läden, jeder mit eigener Reihenfolge.",
+              "en": "You can add your own stores, right while adding an item or under More → Stores, each with its own aisle order.",
+              "pr": 176,
+              "sha": "09788646836deb90964667e548df70f35685a832"
+            },
+            {
+              "de": "Das Snacklist-Widget zeigt dir auf dem Home-Bildschirm von iPhone und Android, wie viel auf deiner Liste noch offen ist, und ein Tipp öffnet Snacklist.",
+              "en": "The Snacklist widget shows how many items are still open on your list right on your iPhone or Android Home Screen, and a tap opens Snacklist.",
+              "pr": 185,
+              "sha": "88e948948bbad46e8bad4f80ab3f4f6a85f5ee3f",
+              "hold": "home-widgets"
+            },
+            {
+              "de": "Links zu app.hummlist.com, etwa aus E-Mails, öffnen jetzt direkt die passende Seite in der Hummlist-App, auch wenn du dich erst anmelden musst.",
+              "en": "Links to app.hummlist.com, for example in emails, now open the right screen in the Hummlist app, even if you need to sign in first.",
+              "pr": 188,
+              "sha": "ba8dfc7fa0ea79a41d1b883c52476a4c255c77ee"
+            },
+            {
+              "de": "Der Alexa-Skill versteht jetzt auch Englisch, wenn dein Alexa-Gerät auf Englisch eingestellt ist.",
+              "en": "The Alexa skill now also works in English when your Alexa device is set to English.",
+              "pr": 193,
+              "sha": "ca943677b06f372f6d35a7b5c845fbf4308623f3",
+              "hold": "alexa-certification"
+            },
+            {
+              "de": "Unter Mehr › Zugänge kannst du API-Schlüssel erstellen und deine Einkaufsliste mit eigenen Automationen lesen und ändern, zum Beispiel mit Kurzbefehlen, n8n oder Home Assistant.",
+              "en": "Under More › Access you can create API keys and read and change your shopping list from your own automations, for example with Shortcuts, n8n or Home Assistant.",
+              "pr": 197,
+              "sha": "c3dd3b9c30349006e44ed904712e80889841d9f8",
+              "flag": "public-api"
+            },
+            {
+              "de": "Oben auf der Liste zeigt Hummlist ab und zu einen kurzen Tipp, den du mit dem X ausblendest.",
+              "en": "Hummlist now shows a short tip at the top of your list now and then, which you can hide with the X.",
+              "pr": 209,
+              "sha": "19d8b39d2d9f0a282a3f021ca7aee524230bd549"
+            },
+            {
+              "de": "Siri ohne Kurzbefehl fragt in diesem Fall, ob noch eine Butter dazukommen soll.",
+              "en": "Siri without a shortcut asks in this case whether to add another butter.",
+              "pr": 248,
+              "sha": "72334ea94801af52af2d15e61e20a0edf998daba",
+              "hold": "native-siri"
+            },
+            {
+              "de": "Leg einen Laden „Baumarkt“ an, und Hummlist sortiert Schrauben, Farbe, Glühbirnen oder Blumenerde in passende Baumarkt-Kategorien und in diesen Laden.",
+              "en": "Add a store called \"Hardware store\" (or \"Baumarkt\") and Hummlist sorts screws, paint, light bulbs or potting soil into matching hardware categories and into that store.",
+              "pr": 295,
+              "sha": "c2ce938f2b76438f023cf3aac4fb5c2766a669a8"
+            },
+            {
+              "de": "Ohne Verbindung oder wenn der Abgleich hakt, sagt dir eine Karte oben in der Liste Bescheid und wird nach ein paar Sekunden zu einer kleinen Pille; bei „Sync gestört“ versucht ein Tippen es erneut.",
+              "en": "When you're offline or syncing has trouble, a card at the top of the list tells you and shrinks into a small pill after a few seconds; for \"Sync failing\", a tap tries again.",
+              "pr": 311,
+              "sha": "41424fe755c59a0c0f3b4ba86c76e97b4d301af1"
+            },
+            {
+              "de": "Unter „Mehr“ kannst du Hummlist jetzt im App Store oder bei Google Play bewerten.",
+              "en": "You can now rate Hummlist in the App Store or on Google Play from More.",
+              "pr": 298,
+              "sha": "8f1e110d72b0d7f06ceceedc6dc83d3a314c6356"
+            },
+            {
+              "de": "Du kannst jetzt in mehreren Haushalten sein, etwa mit Partner, Familie und Verein, und oben in der Liste zwischen ihnen wechseln.",
+              "en": "You can now be in several households, say with your partner, your family and your club, and switch between them at the top of the list.",
+              "pr": 327,
+              "sha": "6d2a193e3918a6edf1578e436234f97cf6060a59"
+            },
+            {
+              "de": "Wähle, in welchem Haushalt Siri und KI-Assistenten deine Einkäufe eintragen.",
+              "en": "Choose which household Siri and AI assistants add your shopping to.",
+              "pr": 327,
+              "sha": "6d2a193e3918a6edf1578e436234f97cf6060a59"
+            },
+            {
+              "de": "Ein Einladungslink zeigt jetzt sofort, wer dich in welchen Haushalt einlädt, und du kannst direkt im Browser beitreten.",
+              "en": "An invite link now shows right away who invites you to which household, and you can join straight from the browser.",
+              "pr": 332,
+              "sha": "d2e5f67511890eef4098fc364d102a6b44e137fc"
+            },
+            {
+              "de": "Mit einem Gruppenlink und QR-Code lädst du bis zu 50 Leute auf einmal ein und siehst, wer beigetreten ist.",
+              "en": "Invite up to 50 people at once with a group link and QR code, and see who has joined.",
+              "pr": 332,
+              "sha": "d2e5f67511890eef4098fc364d102a6b44e137fc"
+            },
+            {
+              "de": "Wer einen Haushalt angelegt hat, kann Admins ernennen, und Admins können Mitglieder aus dem Haushalt entfernen.",
+              "en": "Whoever created a household can name admins, and admins can remove members from the household.",
+              "pr": 332,
+              "sha": "d2e5f67511890eef4098fc364d102a6b44e137fc"
+            },
+            {
+              "de": "Ein Haushalt kann jetzt mehrere Listen haben, etwa eine fürs Sommerfest und eine fürs Vereinsheim.",
+              "en": "A household can now have several lists, say one for the summer party and one for the clubhouse.",
+              "pr": 333,
+              "sha": "ea85756dbbe83b892a5f0a9005b7d07b0f48a756"
+            },
+            {
+              "de": "Mit „Ich bringe das\" sagst du, was du mitbringst, und alle sehen es in der Liste.",
+              "en": "With \"I'll bring it\" you say what you bring, and everyone sees it on the list.",
+              "pr": 333,
+              "sha": "ea85756dbbe83b892a5f0a9005b7d07b0f48a756"
+            },
+            {
+              "de": "Admins können festlegen, dass neue Mitglieder erst nach ihrer Bestätigung beitreten.",
+              "en": "Admins can require new members to be approved before they join.",
+              "pr": 333,
+              "sha": "ea85756dbbe83b892a5f0a9005b7d07b0f48a756"
+            },
+            {
+              "de": "Ein geführter Start: Hummlist fragt, mit wem du einkaufst, wie euer Haushalt heißt, wo ihr einkauft und was gerade fehlt, und erst danach nach einem Konto.",
+              "en": "A guided start: Hummlist asks who you shop with, what your household is called, where you shop and what you need right now, and only then for an account.",
+              "pr": 331,
+              "sha": "63042f8b48840e7151d535c9cbf2a69a2f2e9c5f"
+            },
+            {
+              "de": "Du kannst mehrere Einladungen auf einmal verschicken und siehst sofort, wer beigetreten ist.",
+              "en": "You can send several invites at once and see right away who joined.",
+              "pr": 331,
+              "sha": "63042f8b48840e7151d535c9cbf2a69a2f2e9c5f"
+            },
+            {
+              "de": "Tipps erscheinen erst, wenn sie dir helfen, und alle Tipps findest du unter Mehr → Tipps.",
+              "en": "Tips show up only when they help, and you find all of them under More → Tips.",
+              "pr": 331,
+              "sha": "63042f8b48840e7151d535c9cbf2a69a2f2e9c5f"
+            },
+            {
+              "de": "Oben in der Liste wechselst du Haushalt und Liste mit einem Knopf; Listen und Haushalte sortierst du durch Gedrückthalten und Ziehen, und die Mitglieder eines Haushalts verwaltest du direkt dort.",
+              "en": "One button at the top of the list switches household and list; press and hold to reorder lists and households, and manage a household's members right there.",
+              "pr": 448,
+              "sha": "cdf9bb54494ff8020995db47677ea92c84f3b120",
+              "flag": "list-declutter"
+            },
+            {
+              "de": "Unter der Liste stehen die Summen je Laden und die Gesamtsumme; ein Tipp auf einen Laden springt zu ihm, und „mind.“ oder „≈“ zeigen, wenn Preise fehlen oder nach Gewicht geschätzt sind.",
+              "en": "Below the list you see a total per store and the overall total; tap a store to jump to it, and \"at least\" or \"≈\" shows when prices are missing or estimated by weight.",
+              "pr": 457,
+              "sha": "3344381d13d2204b2c134612613346c990222642",
+              "flag": "list-declutter"
+            },
+            {
+              "de": "Du kannst jetzt auch auf Englisch diktieren: Ist die App auf Englisch gestellt, hört das Mikrofon Englisch und macht aus einem Satz mehrere Einträge.",
+              "en": "You can now dictate in English too: with the app set to English, the microphone listens in English and turns one sentence into several items.",
+              "pr": 487,
+              "sha": "33b959e47cace7fed9a14923874d422517465738"
+            },
+            {
+              "de": "Schüttle dein Handy, um ein Problem zu melden, und markiere es vor dem Senden direkt auf einem Bildschirmfoto.",
+              "en": "Shake your phone to report a problem and mark it right on a screenshot before you send it.",
+              "pr": 499,
+              "sha": "b5dfba006dcda6ca05954e0d0c63ec27cff445d3",
+              "flag": "feedback-fb2"
+            },
+            {
+              "de": "Mit einer Einladung trittst du direkt im Browser bei, und mit einem Einladungscode kannst du beim Einrichten einem bestehenden Haushalt beitreten.",
+              "en": "With an invite you can join right in the browser, and with an invite code you can join an existing household while setting up.",
+              "pr": 504,
+              "sha": "a411158dc627a1cbf45023cf9d88dd9d706bc3f8",
+              "flag": "join-household-jh2"
+            },
+            {
+              "de": "Unter Mehr › Feedback & Ideen siehst du, was aus deinen Rückmeldungen wurde, liest Antworten und gibst Ideen ein +1.",
+              "en": "Under More › Feedback & ideas you can see what became of your feedback, read replies and give ideas a +1.",
+              "pr": 507,
+              "sha": "c2183ca63d5272428f752ef593f9a93330f4c219",
+              "flag": "feedback-fb4"
+            },
+            {
+              "de": "Was du hinzufügst, erscheint sofort in der Liste hinter dem Blatt, und gleich danach kannst du Menge, Marke und Eigenschaften festlegen.",
+              "en": "What you add shows up right away in the list behind the sheet, and right after adding you can set its amount, brand and details.",
+              "pr": 512,
+              "sha": "2272e7b681110975e7bbd29224d6dfd569821068",
+              "flag": "add-feedback-list"
+            },
+            {
+              "de": "Auf einem Bildschirmfoto fürs Feedback kannst du mit „Verdecken“ Stellen vollständig abdecken, bevor es gesendet wird.",
+              "en": "On a feedback screenshot you can black out parts with \"Cover\" before it is sent.",
+              "pr": 530,
+              "sha": "1578f76ca8c3e3cbb11bd380e6b8011e8aba8af8",
+              "flag": "feedback-fb2"
+            },
+            {
+              "de": "Nach der Anmeldung fragt Snacklist, wie dich dein Haushalt nennen soll, und unter Konto kannst du deinen Namen jederzeit ändern.",
+              "en": "After you sign in, Snacklist asks what your household should call you, and you can change your name any time under Account.",
+              "pr": 535,
+              "sha": "4f4c30325623739ba4065c067a55553ab9ec7f66",
+              "flag": "display-name"
+            },
+            {
+              "de": "Du kannst Inhalte, die du für rechtswidrig hältst, jetzt direkt in der App melden, unter Mehr bei Feedback.",
+              "en": "You can now report content you believe is illegal right in the app, from More under feedback.",
+              "pr": 524,
+              "sha": "af0287cfc7a77f64012c37fc8d0fb3b67f3ac2f7",
+              "flag": "report-content-entry"
+            },
+            {
+              "de": "Ordne einen Laden seiner Kette zu, dann öffnest du die App der Kette mit einem Tipp aus der Liste.",
+              "en": "Match a store to its chain and open the chain's app with one tap from the list.",
+              "pr": 569,
+              "sha": "b7c87c7d62ce5188f36f11b510036f1ace6ac099",
+              "flag": "open-store-app"
+            },
+            {
+              "de": "Tippst du etwas, das schon auf der Liste steht, zeigt die Eingabe es dir vorher an: mit einem Tipp zusammenführen, abhaken oder wieder auf die Liste holen, oder mit Enter ein zweites hinzufügen.",
+              "en": "When you type something that is already on the list, the add sheet shows it first: merge, tick off or put it back with one tap, or press Enter to add a second one.",
+              "pr": 575,
+              "sha": "e1e0abbb5b400492362267b58c9247988255167d",
+              "flag": "add-match-rows"
+            },
+            {
+              "de": "Beim Hinzufügen stehen Treffer, die schon auf der Liste sind, und weitere Vorschläge jetzt in einer einzigen Liste, und die Mengenwahl im Bearbeiten-Fenster sieht aus wie beim Hinzufügen.",
+              "en": "When adding, items already on the list and other suggestions now appear in one list, and the quantity control in the edit sheet looks like the one when adding.",
+              "pr": 600,
+              "sha": "5cbf7103d75abcd3665cff7afc19e9e6ae8db063",
+              "flag": "add-sheet-compact"
+            },
+            {
+              "de": "Dein KI-Assistent kann Einträge jetzt auch ändern, löschen, wieder auf die Liste setzen und ähnliche Einträge zusammenführen.",
+              "en": "Your AI assistant can now also change, delete and put back entries, and merge similar ones.",
+              "pr": 605,
+              "sha": "649493e78b795075d11779ebdd4aa12c4c295b19"
+            },
+            {
+              "de": "Über die Snacklist-API kannst du Einträge jetzt auch ändern und löschen und den Namen und die Währung deines Haushalts abfragen.",
+              "en": "With the Snacklist API you can now also change and delete entries and read your household's name and currency.",
+              "pr": 605,
+              "sha": "649493e78b795075d11779ebdd4aa12c4c295b19",
+              "flag": "public-api"
+            },
+            {
+              "de": "Dein KI-Assistent kann dir jetzt sagen, was ihr oft kauft und was zuletzt abgehakt wurde.",
+              "en": "Your AI assistant can now tell you what you often buy and what was ticked off last.",
+              "pr": 615,
+              "sha": "960aad0bf1c36baa425bb34e2175a27bb35510f7"
+            },
+            {
+              "de": "Über die Snacklist-API kannst du jetzt Listen und Läden anlegen und umbenennen, die Reihenfolge der Kategorien in einem Laden festlegen und abfragen, was ihr oft kauft und was zuletzt abgehakt wurde.",
+              "en": "With the Snacklist API you can now create and rename lists and stores, set the order of categories in a store, and see what you often buy and what was ticked off last.",
+              "pr": 615,
+              "sha": "960aad0bf1c36baa425bb34e2175a27bb35510f7",
+              "flag": "public-api"
+            },
+            {
+              "de": "Nach einem „Nein“ auf „Kaufst du gerade ein?“ fragt Snacklist eine Stunde lang nicht noch einmal.",
+              "en": "After you answer „No“ to \"Are you shopping right now?\", Snacklist doesn't ask again for an hour.",
+              "pr": 618,
+              "sha": "746d8d0969fd72a986caf1a4cbc164eb946a76bb"
+            },
+            {
+              "de": "Die Liste lernt bei deinen Einkäufen, in welcher Reihenfolge du einen Laden abläufst, und sortiert sich danach; mit „Neben …“ setzt du einen Artikel sofort an seinen Platz.",
+              "en": "The list learns from your shopping trips the order in which you walk a store and sorts itself that way; with \"Next to …\" you put an item right where it belongs.",
+              "pr": 616,
+              "sha": "2e219c6ec42c9726d5077e111f5e864d24a31bce",
+              "flag": "learned-order"
+            },
+            {
+              "de": "„Zuletzt verwendet“ ist auf der Liste gleich aufgeklappt, und ein Zuklappen merkt sich die App.",
+              "en": "„Recently used“ is open on the list from the start, and the app remembers if you fold it.",
+              "pr": 626,
+              "sha": "ba043ec3a46c1e961fbb901445df392f1e7d3b95",
+              "flag": "recently-used-open"
+            },
+            {
+              "de": "Ein Zugriffsschlüssel gilt jetzt für KI-Assistenten, die API und deinen Kurzbefehl, und du legst fest, ob er nur lesen oder auch ändern darf.",
+              "en": "One access key now works for AI assistants, the API and your shortcut, and you choose whether it may only read or also change your list.",
+              "pr": 647,
+              "sha": "97a9d91bbd1cd1ba3c0a1b385cec7d5d20cdded8",
+              "flag": "unified-keys"
+            },
+            {
+              "de": "Hast du in einem Laden alles abgehakt, öffnet eine Karte oben in der Liste die App des Ladens.",
+              "en": "When you tick off everything at a store, a card at the top of the list opens the store's app.",
+              "pr": 649,
+              "sha": "6473f49df5148e3bf750d60197fa7e00a0edacbe",
+              "flag": "open-store-app"
+            },
+            {
+              "de": "Du kannst dir eine Mitteilung schicken lassen, wenn jemand aus deinem Haushalt etwas zur Liste hinzufügt.",
+              "en": "You can get a notification when someone in your household adds something to the list.",
+              "pr": 650,
+              "sha": "8a0d2ae769f736ad8e8c351143aee3fa35dc2159",
+              "flag": "push-household-add"
+            },
+            {
+              "de": "Du kannst dich am Abend vor deinem Einkaufstag um 19 Uhr aufs Handy erinnern lassen.",
+              "en": "You can get a reminder on your phone at 7 pm the evening before your shopping day.",
+              "pr": 653,
+              "sha": "d023441d1de1cbad1a99b28fd8d1b7b6ecbb0b6b",
+              "flag": "push-shopping-day"
+            },
+            {
+              "de": "Links zu Einladungen, zur Liste und zu den Anleitungen öffnen direkt die Snacklist-App, wenn sie installiert ist, und Anleitungen liest du jetzt in der App.",
+              "en": "Links to invites, your list and the guides open the Snacklist app directly when it is installed, and you can now read the guides in the app.",
+              "pr": 731,
+              "sha": "d744104e82f7f746a36e4af275e3bfcf4b60e66a"
+            },
+            {
+              "de": "Lege mehrere Einkaufserinnerungen an, jede für einen Einkaufstag, am Tag davor oder am Einkaufstag selbst, zu deiner Uhrzeit.",
+              "en": "Add several shopping reminders, each for a shopping day, the day before or on the day itself, at the time you choose.",
+              "pr": 745,
+              "sha": "d16236ee1a637fe2a649cbe00e379b610988107a",
+              "flag": "push-shopping-reminders"
+            },
+            {
+              "de": "Unter Mehr › Mitteilungen kannst du jetzt einstellen, dass dein Name in Mitteilungen an andere Haushaltsmitglieder weggelassen wird.",
+              "en": "Under More › Notifications you can now choose to leave your name out of notifications sent to other household members.",
+              "pr": 759,
+              "sha": "eb423fb31308f679367a734503a5e1f870e16e8c",
+              "flag": "push-household-add"
+            },
+            {
+              "de": "Beim Hinzufügen bleibt deine Liste sichtbar, neue Artikel erscheinen an ihrem Platz mit „Neu“, und tippst du einen Artikel, der schon auf der Liste steht, zeigt dir die Liste ihn: Tippen hakt ihn ab, langes Drücken bearbeitet ihn.",
+              "en": "While you add, your list stays in view, new items show up in their place marked “New”, and when you type an item that is already on the list, the list shows it to you: tap to tick it off, long-press to edit it.",
+              "pr": 789,
+              "sha": "b41a60e1501ad1022b4862e3dfcea9364e9bf729",
+              "flag": "add-ae2-list-peeks"
+            }
+          ],
+          "improved": [
+            {
+              "de": "Neues Design: Hummlist hat neue Farben, Schriften und ein neues App-Symbol.",
+              "en": "New design: Hummlist has new colours, fonts and a new app icon.",
+              "pr": 156,
+              "sha": "c4d4090d3a3c7193962163c854cfb624430c8d7a",
+              "hold": "new-design"
+            },
+            {
+              "de": "Hummlist fragt neu, ob Nutzungsdaten gesendet werden dürfen, mit einem kürzeren, klareren Hinweis; bis zu deiner Antwort wird nichts gesendet.",
+              "en": "Hummlist asks again whether it may send usage data, with a shorter, clearer notice; nothing is sent until you answer.",
+              "pr": 169,
+              "sha": "197aea437dff065084b05ae953d44715cf233faf"
+            },
+            {
+              "de": "Artikelnamen haben mehr Platz, und beim Abhaken wird der Name sichtbar durchgestrichen, bevor die Zeile verschwindet.",
+              "en": "Item names get more room, and ticking an item off now visibly strikes its name through before the row goes.",
+              "pr": 175,
+              "sha": "c8dfb2c490362e94117044d16f2642fb16cc78d8"
+            },
+            {
+              "de": "Hell oder dunkel wählst du in den Einstellungen jetzt mit einem Schalter: System, Hell oder Dunkel.",
+              "en": "In Settings you now pick light or dark with one control: System, Light or Dark.",
+              "pr": 175,
+              "sha": "c8dfb2c490362e94117044d16f2642fb16cc78d8"
+            },
+            {
+              "de": "Die App sieht jetzt aus wie auf hummlist.com, mit Waben-Knöpfen, Feldern und Karten.",
+              "en": "The app now looks like hummlist.com, with hexagon buttons, fields and cards.",
+              "pr": 175,
+              "sha": "c8dfb2c490362e94117044d16f2642fb16cc78d8"
+            },
+            {
+              "de": "Eine leere Liste zeigt jetzt eine gelbe Wabe mit Einkaufswagen, Läden stehen mit ihrem Namen in einer Wabe, und neue Artikel deines Partners leuchten gelb.",
+              "en": "An empty list now shows a yellow hexagon with a cart, stores show their name in a hexagon, and your partner's new items light up yellow.",
+              "pr": 175,
+              "sha": "c8dfb2c490362e94117044d16f2642fb16cc78d8"
+            },
+            {
+              "de": "Vorschläge beim Tippen finden Artikel jetzt auch mit Tippfehler oder einem Teil des Worts, und bei leerem Feld siehst du, was du zuletzt verwendet hast.",
+              "en": "Suggestions now find items despite a typo or from part of a word, and with the field empty you see what you used recently.",
+              "pr": 179,
+              "sha": "3d66ceef81f471ae1cbeabdb95120bfa44c96c9c"
+            },
+            {
+              "de": "Beim Einrichten wählst du die Läden, in denen ihr einkauft, aus zehn bekannten aus oder legst eigene an, statt fest dm, Lidl und Edeka zu bekommen.",
+              "en": "When you set up Hummlist you pick the stores you shop at from ten common ones or add your own, instead of always getting dm, Lidl and Edeka.",
+              "pr": 176,
+              "sha": "09788646836deb90964667e548df70f35685a832"
+            },
+            {
+              "de": "Wenn du Claude mit Hummlist verbindest, zeigt die Seite nach „Erlauben“ jetzt, dass du fertig bist und zu Claude zurückkehren kannst.",
+              "en": "When you connect Claude to Hummlist, the page now tells you you're done after \"Allow\" and can return to Claude.",
+              "pr": 184,
+              "sha": "aa339ccbf09f46280fa83ff62b7be8415d8a6be3"
+            },
+            {
+              "de": "Läden und Kategorien verwaltest du jetzt über „Anpassen“ oben in der Liste, mit einer eigenen Seite pro Laden zum Umbenennen und Sortieren.",
+              "en": "Manage stores and categories with \"Edit\" at the top of the list, with one page per store to rename it and sort its categories.",
+              "pr": 207,
+              "sha": "72dfed55a0f771fa5f4a000419d489d5515ef324"
+            },
+            {
+              "de": "Die Liste lässt sich nicht mehr versehentlich verschieben: Halten öffnet sofort die Bearbeitung, die Reihenfolge stellst du unter „Anpassen“ ein.",
+              "en": "The list no longer moves by accident: holding an item opens it for editing right away, and the order is set under \"Edit\".",
+              "pr": 207,
+              "sha": "72dfed55a0f771fa5f4a000419d489d5515ef324"
+            },
+            {
+              "de": "Das Hinzufügen-Fenster ist kompakter: Laden und Kategorie stehen nebeneinander, und ein kleines „A“ zeigt, was Hummlist automatisch gewählt hat.",
+              "en": "The add sheet is more compact: store and category sit side by side, and a small \"A\" shows what Hummlist picked automatically.",
+              "pr": 207,
+              "sha": "72dfed55a0f771fa5f4a000419d489d5515ef324"
+            },
+            {
+              "de": "Einträge bearbeitest du jetzt durch Halten; versehentliches Wischen öffnet nichts mehr.",
+              "en": "Hold an item to edit it; an accidental swipe no longer opens anything.",
+              "pr": 207,
+              "sha": "72dfed55a0f771fa5f4a000419d489d5515ef324"
+            },
+            {
+              "de": "Unter Zugänge siehst du bei jeder verbundenen App, auf welchem Gerät du sie freigegeben hast und wann sie zuletzt aktiv war. Tippst du sie an, siehst du, was sie darf.",
+              "en": "Under Access, each connected app shows the device you approved it on and when it was last active; tap it to see what it may do.",
+              "pr": 209,
+              "sha": "19d8b39d2d9f0a282a3f021ca7aee524230bd549"
+            },
+            {
+              "de": "Deine E-Mail-Adresse kopierst du unter Konto jetzt mit einem Tipp auf das Kopieren-Symbol.",
+              "en": "On the Account page, a copy button next to your email address copies it.",
+              "pr": 209,
+              "sha": "19d8b39d2d9f0a282a3f021ca7aee524230bd549"
+            },
+            {
+              "de": "Das Menü „Mehr“ ist übersichtlicher: klare Gruppen, Impressum und Datenschutzerklärung direkt darin, und die Nutzungsdaten haben einen eigenen Eintrag.",
+              "en": "The More menu is easier to scan: clear groups, the imprint and privacy policy right in it, and usage data in an entry of its own.",
+              "pr": 211,
+              "sha": "11d7af4513a72b8593b90c3f8f6a733eb0720f96"
+            },
+            {
+              "de": "Die Integrationsliste nennt KI-Assistenten ohne Markennamen.",
+              "en": "The integrations list describes AI assistants without brand names.",
+              "pr": 228,
+              "sha": "88a443a8bf67703f49427806ebb7b7f5ee543668"
+            },
+            {
+              "de": "Siri versteht auf dem iPhone „Snacklist, füge etwas hinzu“, „Snacklist, was steht drauf“ und „Öffne meine Snacklist“, auf Deutsch und Englisch.",
+              "en": "On iPhone, Siri understands \"Snacklist add\", \"Snacklist what's on the list\" and \"Open my Snacklist\", in German and English.",
+              "pr": 232,
+              "sha": "6cbef21aabbbe0f4fe2b9538cfbd407ef1c6ce65",
+              "hold": "native-siri"
+            },
+            {
+              "de": "Hummlist meldet nicht mehr eigens, was du ohnehin siehst, etwa wenn du einen Artikel wieder auf die Liste holst oder eine Einladung widerrufst.",
+              "en": "Hummlist no longer pops up a message for what you can already see, such as putting an item back on the list or revoking an invite.",
+              "pr": 257,
+              "sha": "694046e09575c3517ab63be05924403ab21b0aa1"
+            },
+            {
+              "de": "Auf der Seite eines Ladens steht sein Name jetzt sauber mittig im Feld oben; zum Umbenennen tippst du es oder den Stift an.",
+              "en": "On a store's page, its name now sits centered in the field at the top; tap it or the pencil to rename the store.",
+              "pr": 275,
+              "sha": "ba82a7f99453e1a398bd67c97b0f9770d06127b9"
+            },
+            {
+              "de": "Das Eingabefeld schwebt jetzt über der Liste, und die Liste läuft darunter weiter.",
+              "en": "The add field now floats over the list, and the list scrolls on underneath it.",
+              "pr": 278,
+              "sha": "6038426d05d9e8d82d12506ddae7cb8b43670cbb"
+            },
+            {
+              "de": "„Abmelden“ unter „Mehr“ sieht jetzt aus wie jeder andere Eintrag und nicht mehr wie eine Warnung.",
+              "en": "\"Sign out\" under More now looks like any other entry instead of a warning.",
+              "pr": 279,
+              "sha": "ec0a49e79166a04809169e5febcff8bec5a9ee27"
+            },
+            {
+              "de": "Die Tabs „Liste“ und „Mehr“ schweben jetzt als kleine Leiste über dem unteren Rand, und die Liste läuft dahinter weiter.",
+              "en": "The List and More tabs now float in a small pill above the bottom edge, and the list scrolls on behind it.",
+              "pr": 288,
+              "sha": "1a2287781359f72cd88b7f6bb4189f157cf19aea"
+            },
+            {
+              "de": "Viel mehr Artikel zeigen jetzt ein passendes Bild, von Bananen über Schrauben bis zum Gutschein; was die App nicht kennt, bekommt ein schlichtes Sechseck statt eines falschen Bildes.",
+              "en": "Many more items now show a matching picture, from bananas to screws to gift cards; anything the app doesn't know gets a plain hexagon instead of a wrong picture.",
+              "pr": 291,
+              "sha": "5b2e671bf75cb3392278b2402d47965197574a21"
+            },
+            {
+              "de": "Das Bearbeiten-Fenster ist aufgeräumt: unten steht jetzt Abbrechen statt Löschen; einen Artikel entfernst du, indem du ihn abhakst.",
+              "en": "The edit sheet is tidier: Cancel now sits at the bottom instead of Delete; to remove an item, tick it off.",
+              "pr": 293,
+              "sha": "fc8791ccc49dedfe939e8f263dd17737c01bea05"
+            },
+            {
+              "de": "Die Leiste oben schwebt jetzt wie die Leiste unten über der Liste, „Anpassen“ ist ein richtiger Knopf, und alle Knöpfe haben denselben plastischen Look.",
+              "en": "The bar at the top now floats over the list like the one at the bottom, \"Edit\" is a proper button, and all buttons share the same raised look.",
+              "pr": 294,
+              "sha": "02cc9da8e57ef7badcfcc48b04a929d637d217ff"
+            },
+            {
+              "de": "Kategorien und Läden unter „Anpassen“ sind aufgeräumter: keine Nummern mehr vor den Kategorien und kein doppelter Rahmen um die Ladennamen.",
+              "en": "Categories and stores under \"Edit\" look tidier: no more numbers in front of categories and no double frame around store names.",
+              "pr": 294,
+              "sha": "02cc9da8e57ef7badcfcc48b04a929d637d217ff"
+            },
+            {
+              "de": "Beim Diktieren zeigt das Eingabefeld immer die zuletzt gesagten Wörter, auch bei langen Sätzen.",
+              "en": "While you dictate, the input field always shows your latest words, even in long sentences.",
+              "pr": 301,
+              "sha": "10853dcc604e8cdb57b255123a3aff60af74227d"
+            },
+            {
+              "de": "„Anpassen“ oben rechts steht jetzt allein ohne Rahmen; neue Artikel und der Sync-Status erscheinen daneben.",
+              "en": "\"Edit\" at the top right now stands on its own without a frame; new items and the sync status show next to it.",
+              "pr": 296,
+              "sha": "364f0a6a18b3133298ca9c14076a3150b19462be"
+            },
+            {
+              "de": "Ein kurzer Aussetzer des Servers zeigt keine Warnung mehr, „Sync gestört“ erscheint erst, wenn auch der automatische neue Versuch scheitert.",
+              "en": "A brief server hiccup no longer shows a warning; \"Sync failing\" appears only when the automatic retry fails too.",
+              "pr": 315,
+              "sha": "5c7953645653975668d2e5c12faa62cc07ffb153"
+            },
+            {
+              "de": "Die Karte für Offline und „Sync gestört“ schrumpft jetzt in einer fließenden Bewegung zur kleinen Pille und wächst beim Tippen wieder zur Karte.",
+              "en": "The card for offline and \"Sync failing\" now shrinks into the small pill in one smooth motion and grows back into the card when you tap it.",
+              "pr": 315,
+              "sha": "5c7953645653975668d2e5c12faa62cc07ffb153"
+            },
+            {
+              "de": "Die Offline-Anzeige erscheint sofort, wenn dein Gerät die Verbindung verliert (etwa im Flugmodus), und verschwindet von selbst, sobald es wieder online ist.",
+              "en": "The offline notice now appears as soon as your device loses its connection (for example in flight mode) and goes away on its own once it is back online.",
+              "pr": 317,
+              "sha": "f2afee4e907e1c5d3893ae70449fce898c4ce968"
+            },
+            {
+              "de": "Der Hinweis beim Hinzufügen ist bei großer Schrift ganz lesbar, Tabs und Links unter der Anmeldung sind leichter zu treffen, und kleine Beschriftungen sind größer.",
+              "en": "The add hint is fully readable with large text, the tabs and the links under sign-in are easier to tap, and small labels are larger.",
+              "pr": 320,
+              "sha": "cebf97b093b9093915dd1fdc3c266df3acfaba43"
+            },
+            {
+              "de": "Die Liste blendet beim Scrollen unter der Statusleiste, der oberen Leiste und dem Eingabefeld sauber aus.",
+              "en": "The list fades out cleanly under the status bar, the top bar and the add field as you scroll.",
+              "pr": 320,
+              "sha": "cebf97b093b9093915dd1fdc3c266df3acfaba43"
+            },
+            {
+              "de": "Im dunklen Modus haben Karten und Knöpfe dieselbe Tiefe wie im hellen, und die Einstellungen sind wie „Mehr“ gruppiert.",
+              "en": "In dark mode, cards and buttons have the same depth as in light mode, and Settings is grouped like More.",
+              "pr": 320,
+              "sha": "cebf97b093b9093915dd1fdc3c266df3acfaba43"
+            },
+            {
+              "de": "Einem Haushalt beizutreten verlässt deinen bisherigen nicht mehr, und unter Mehr kannst du einen Haushalt umbenennen, seine Mitglieder sehen und ihn verlassen.",
+              "en": "Joining a household no longer leaves your current one, and under More you can rename a household, see its members and leave it.",
+              "pr": 327,
+              "sha": "6d2a193e3918a6edf1578e436234f97cf6060a59"
+            },
+            {
+              "de": "Hummlist heißt jetzt Snacklist.",
+              "en": "Hummlist is now called Snacklist.",
+              "pr": 346,
+              "sha": "c6caac3e0129ef20189d1148ef1ad37bd8c8c0fd"
+            },
+            {
+              "de": "Bestätigungs-, Anmelde- und Passwort-E-Mails kommen jetzt in der Sprache deiner App.",
+              "en": "Confirmation, sign-in and password emails now arrive in your app's language.",
+              "pr": 359,
+              "sha": "0873093ef41b8e81b859685228d63854fa33eb12"
+            },
+            {
+              "de": "Du kannst jetzt in bis zu 20 Haushalten sein.",
+              "en": "You can now be in up to 20 households.",
+              "pr": 375,
+              "sha": "add1fb19f605180c44ce5ed805818d55dbc20c5b"
+            },
+            {
+              "de": "Beim Einladen siehst du, was die Beitrittsseite über dich und deinen Haushalt zeigt.",
+              "en": "When you invite someone, you see what the join page shows about you and your household.",
+              "pr": 363,
+              "sha": "b90a090fe43c9546f8694859ddadc05664e42e8c"
+            },
+            {
+              "de": "Wirst du aus einem Haushalt entfernt, sagt dir die App, wie du wieder beitreten kannst.",
+              "en": "If you're removed from a household, the app tells you how you can rejoin.",
+              "pr": 363,
+              "sha": "b90a090fe43c9546f8694859ddadc05664e42e8c"
+            },
+            {
+              "de": "Die Web-App läuft jetzt auch in Safari, auf dem iPhone und in Firefox mit WebAssembly und zeigt die Liste dort schneller an.",
+              "en": "The web app now runs on WebAssembly in Safari, on iPhone and in Firefox too, and shows your list sooner there.",
+              "pr": 381,
+              "sha": "3d41f964f6a9f39e9329573e3bf156fb84e8227c"
+            },
+            {
+              "de": "Im Menü „Mehr“ stehen Impressum, Datenschutz, Nutzungsbedingungen und Lizenzen jetzt ohne eigene Überschrift, wie alle anderen Gruppen.",
+              "en": "In the More menu, imprint, privacy policy, terms and licenses now sit in a group without a heading, like every other group.",
+              "pr": 399,
+              "sha": "ad48bf9fb072614f6bf1a99d5492427b5261efca"
+            },
+            {
+              "de": "Einem weiteren Haushalt trittst du jetzt über den Haushaltsnamen oben in der Liste bei, mit „Mit Code beitreten“; unter „Mehr“ gibt es diesen Eintrag nicht mehr.",
+              "en": "You now join another household from the household name at the top of the list, with \"Join with a code\"; the entry under \"More\" is gone.",
+              "pr": 402,
+              "sha": "364ad5df53b2549b042914ea2a52adb008ea313b"
+            },
+            {
+              "de": "Unter Eingabefeldern haben Hinweise, Fehlermeldungen und der Zeichenzähler jetzt mehr Abstand zum Feld.",
+              "en": "Hints, error messages and the character counter under text fields now have more room below the field.",
+              "pr": 403,
+              "sha": "fe620c9471270bae904ffda62553ead2ebef7f21"
+            },
+            {
+              "de": "Du kannst festlegen, auf welche Liste Siri, Alexa und KI-Assistenten etwas setzen, wenn du keine Liste nennst, und mit „füge Luftballons zur Geburtstag Liste hinzu“ eine Liste direkt ansagen.",
+              "en": "You can choose which list Siri, Alexa and AI assistants add to when you don't name one, and name a list right in the sentence, like \"add balloons to the Birthday list\".",
+              "pr": 405,
+              "sha": "95316b50be51e50c9a61e0366256de7c407f14ca",
+              "flag": "default-list-voice-target",
+              "hold": "alexa-certification"
+            },
+            {
+              "de": "Beim Einladen steht jetzt genau, was die Beitrittsseite zeigt, auch die Zahl der offenen Einträge.",
+              "en": "When you invite someone, the app now says exactly what the join page shows, including the number of open items.",
+              "pr": 429,
+              "sha": "7d93b1423ef27356925f5fc7359a604ed901706f"
+            },
+            {
+              "de": "Die Frage nach Nutzungsdaten nennt jetzt auch Siri, deshalb fragt Snacklist einmal neu.",
+              "en": "The usage-data question now also mentions Siri, so Snacklist asks it once more.",
+              "pr": 429,
+              "sha": "7d93b1423ef27356925f5fc7359a604ed901706f"
+            },
+            {
+              "de": "Die Liste bleibt beim Scrollen hinter der oberen Leiste, dem Eingabefeld und der Tab-Leiste sichtbar.",
+              "en": "The list stays visible behind the top bar, the input and the tab bar while you scroll.",
+              "pr": 474,
+              "sha": "bf3499945cdc84963016b82099ebcc3759a280d0",
+              "flag": "list-declutter"
+            },
+            {
+              "de": "Unter „Gesamt“ steht wie bei den Läden, wie viele Artikel noch keinen Preis haben, statt „offen“.",
+              "en": "Under Total the list now says how many items have no price yet, as the store lines do, instead of \"open\".",
+              "pr": 474,
+              "sha": "bf3499945cdc84963016b82099ebcc3759a280d0",
+              "flag": "list-declutter"
+            },
+            {
+              "de": "Auf Geräten, die weder Deutsch noch Englisch eingestellt haben, zeigt die App jetzt Englisch, und die englischen Texte lesen sich natürlicher.",
+              "en": "On devices set to neither German nor English the app now shows English, and the English texts read more naturally.",
+              "pr": 467,
+              "sha": "7e3c81b2d234c0dd3c52585b2f15e764f2ccb902"
+            },
+            {
+              "de": "Unter „Deine Haushalte“ zeigt eine Zeile, in welchem Haushalt und auf welcher Liste Siri, Alexa und KI-Assistenten eintragen, und du wählst beides dort Schritt für Schritt.",
+              "en": "Under \"Your households\" one row shows which household and list Siri, Alexa and AI assistants add to, and you pick both right there, step by step.",
+              "pr": 475,
+              "sha": "c3ea4261dd86b3868b35d84ec79ef33e9fb14a7f",
+              "flag": "list-declutter",
+              "hold": "alexa-certification"
+            },
+            {
+              "de": "Wenn ein Haushalt schon 50 Listen hat, sagt dir die App jetzt klar, dass es nicht mehr werden können.",
+              "en": "When a household already has 50 lists, the app now tells you clearly that no more fit.",
+              "pr": 483,
+              "sha": "c9c4ed2ccb54d8809ca4fd886d6a8da25d7e6329"
+            },
+            {
+              "de": "Haushalt umbenennen, Währung, Beitritte bestätigen und Haushalt verlassen findest du jetzt im Haushaltsmenü oben links in der Liste.",
+              "en": "Rename the household, set its currency, confirm new members and leave the household from the household menu at the top left of the list.",
+              "pr": 489,
+              "sha": "bb3100bb97f6e491539580057bc6a9ff7ccae329",
+              "flag": "list-declutter"
+            },
+            {
+              "de": "Beim Feedback senden aus dem Menü wird kein Bildschirm mehr mitgeschickt.",
+              "en": "Feedback sent from the menu no longer includes the current screen.",
+              "pr": 493,
+              "sha": "7ae0a02fcfccbed0d86b14c2b2c9cda15fba0019"
+            },
+            {
+              "de": "Texte in Chips, Tabs und Buttons haben etwas mehr Luft zu den schrägen Seiten.",
+              "en": "Text in chips, tabs and buttons has a little more room from the slanted sides.",
+              "pr": 503,
+              "sha": "a0c48ba40affce0df2afeb99715fdaf157ef6466"
+            },
+            {
+              "de": "Vorschläge springen beim Tippen nicht mehr und fügen nie einen älteren Text hinzu, und ein neuer Artikel landet gleich in seiner Kategorie und im Laden, in dem ihr solche Artikel meist kauft.",
+              "en": "Suggestions no longer jump or add an older text while you type, and a new item lands right in its category and in the store where you usually buy such items.",
+              "pr": 506,
+              "sha": "7e9314f0726df8a6aa342aeda644b589e762dad5",
+              "flag": "input-stable-rows"
+            },
+            {
+              "de": "Beim Tippen im Hinzufügen-Feld erscheinen die Vorschläge sofort und vollständig, auch offline, und sie verschieben sich nicht mehr, wenn die Antwort des Servers kommt.",
+              "en": "While you type in the add sheet, the full suggestions show at once, even offline, and they no longer shift when the server answers.",
+              "pr": 516,
+              "sha": "50735827b47eadebe404c93011454e33927ecb84",
+              "flag": "on-device-catalog"
+            },
+            {
+              "de": "Vorschläge zeigen beim Tippen gleich den Laden, in dem ihr den Artikel zuletzt gekauft habt, auch ohne Verbindung.",
+              "en": "Suggestions show the store you last bought an item at right as you type, even without a connection.",
+              "pr": 519,
+              "sha": "1164cd09cd3802c70f470baec96e62d617f58341",
+              "flag": "on-device-catalog"
+            },
+            {
+              "de": "Laden und Kategorie wählst du jetzt direkt nach dem Hinzufügen in den Angaben zum Artikel, und solange das Hinzufügen offen ist, macht die Leiste oben Platz für mehr von deiner Liste.",
+              "en": "You now pick the store and category right after adding, in the item's details, and while adding is open the bar at the top makes room for more of your list.",
+              "pr": 533,
+              "sha": "0ca5dcc9d7444f13287ed121b511d3376444e119",
+              "flag": "add-feedback-list"
+            },
+            {
+              "de": "Einladen geht jetzt für alle, mit denen du einkaufst, nicht nur für Partner.",
+              "en": "Inviting now works for everyone you shop with, not only a partner.",
+              "pr": 528,
+              "sha": "132d89412dae6c4ee4ee53dd661a1fd3b5405158"
+            },
+            {
+              "de": "Die Frage nach Nutzungsdaten nennt jetzt auch verbundene Apps und KI-Assistenten, deshalb fragt Snacklist einmal neu.",
+              "en": "The usage-data question now also mentions connected apps and AI assistants, so Snacklist asks it once more.",
+              "pr": 522,
+              "sha": "3e37cdb8cf3f84d7a432244bedfe39d21a1e5106"
+            },
+            {
+              "de": "Wenn du Nutzungsdaten unter Mehr einschaltest, fragt Snacklist erst nach deiner Zustimmung und erklärt, was gesendet wird.",
+              "en": "Turning on usage data under More now asks for your consent first and explains what is sent.",
+              "pr": 566,
+              "sha": "f9a73c1c79986b08a7e10491de1af0ca3c40a491"
+            },
+            {
+              "de": "Die Kopfzeile jedes Ladens auf der Liste ist schlanker: der Name als schlichter Text und ein kleiner Pfeil zum Auf- und Zuklappen.",
+              "en": "Each store's heading on the list is slimmer: the name as plain text and a small arrow to fold and unfold it.",
+              "pr": 569,
+              "sha": "b7c87c7d62ce5188f36f11b510036f1ace6ac099"
+            },
+            {
+              "de": "Beim Einrichten zeigt Snacklist die Läden aus deinem Land, und ein angetippter Laden ist gleich seiner Kette zugeordnet.",
+              "en": "During setup, Snacklist shows the stores of your country, and a store you tap is matched to its chain right away.",
+              "pr": 570,
+              "sha": "8c201ff37141f1fa21fdb2f8391e83c9eda6e721",
+              "flag": "open-store-app"
+            },
+            {
+              "de": "Nach dem Hinzufügen ist das Fenster viel kleiner: Menge, Laden, Kategorie und Eigenschaften stehen direkt über dem Eingabefeld, und dahinter siehst du nur deine letzten zwei Artikel.",
+              "en": "After adding an item the sheet is much smaller: amount, store, category and details sit right above the field, and behind it you see only your last two items.",
+              "pr": 573,
+              "sha": "3cc64d09b8dadfa4e03f7fb30c59ef39bf60ff3f",
+              "flag": "add-sheet-compact"
+            },
+            {
+              "de": "Snacklist bittet um eine Bewertung im Store erst, wenn ein Einkauf wirklich abgeschlossen ist, und nie, während du noch einkaufst.",
+              "en": "Snacklist asks for a store rating only once a shopping trip is really done, never while you're still shopping.",
+              "pr": 578,
+              "sha": "40f39984aae39d40be765b2145b1089404ade2fc",
+              "flag": "rating-triggers-v2"
+            },
+            {
+              "de": "Auf dem iPhone öffnet die App-Taste eines Ladens jetzt bei den meisten Ketten direkt deren App, wenn sie installiert ist, statt nur die Seite im App Store.",
+              "en": "On iPhone, a store's app button now opens most chains' apps directly when they are installed, instead of only their App Store page.",
+              "pr": 592,
+              "sha": "81b6c74e0813c3486c0bfd2e650138a4441c7eae",
+              "flag": "open-store-app"
+            },
+            {
+              "de": "Die Liste zeigt deine Artikel ohne Kategorie-Überschriften in derselben Reihenfolge, und beim Hinzufügen und Bearbeiten wählst du nur noch den Laden.",
+              "en": "The list shows your items in the same order without category headings, and adding or editing an item only asks for the store.",
+              "pr": 608,
+              "sha": "3c461c2a3bea6ca752d4815b4863bcba18adbca4",
+              "flag": "hide-categories"
+            },
+            {
+              "de": "Die App kommt ohne Sechsecke aus: Knöpfe, Felder, Karten und Fenster haben weiche, runde Ecken, und nur Knöpfe werfen noch einen Schatten.",
+              "en": "The app drops its hexagons: buttons, fields, cards and sheets get soft rounded corners, and only buttons still cast a shadow.",
+              "pr": 629,
+              "sha": "2e47cf6b49cabb2b51079a39e4cb5d27ebfa3bb0",
+              "flag": "redesign-rd1"
+            },
+            {
+              "de": "Snacklist hat ein neues App-Icon: ein gelber Rahmen mit runden Ecken und ein Häkchen, ohne Sechsecke.",
+              "en": "Snacklist has a new app icon: a yellow frame with rounded corners and a tick, without hexagons.",
+              "pr": 634,
+              "sha": "1d63c54431e2c62c154377b3c163a2aa86416ac1"
+            },
+            {
+              "de": "Wer eingeladen wird, landet nach der Anmeldung und dem Namen direkt auf der gemeinsamen Liste, ohne Haushalt einzurichten.",
+              "en": "When you're invited, you land on the shared list right after signing up and entering your name, without setting up a household.",
+              "pr": 612,
+              "sha": "70fb429857bbb35c4ef994867a229a9f0fa01d51",
+              "flag": "joiner-direct-list"
+            },
+            {
+              "de": "Der Link zu den Nutzungsbedingungen unter „Mehr“ öffnet jetzt die Snacklist-Bedingungen; auf dem iPhone steht daneben der Lizenzvertrag von Apple.",
+              "en": "The Terms of Use link in More now opens the Snacklist terms; on iPhone, Apple’s license agreement is linked next to it.",
+              "pr": 695,
+              "sha": "2105cca771c4b7068fdf299233c7a824a8ddad9e"
+            },
+            {
+              "de": "Bei der Wahl von Haushalt und Liste für Siri, Alexa und KI siehst du deine Auswahl sofort; klappt das Speichern nicht, sagt die App es dir.",
+              "en": "When you pick the household and list for Siri, Alexa and AI, your choice shows right away; if saving fails, the app tells you.",
+              "pr": 724,
+              "sha": "f3c88b84856df671f0081cb93aa64a88aebefa25"
+            },
+            {
+              "de": "Beim Einrichten bleiben Titelleiste, Fortschrittsbalken und Knöpfe von Frage zu Frage stehen, nur die Frage gleitet herein, mit reduzierten Bewegungen wird sie eingeblendet.",
+              "en": "During setup the title bar, progress bar and buttons stay in place from one question to the next while only the question slides in, or fades in with reduced motion.",
+              "pr": 723,
+              "sha": "0579afbbdb87eff1f69cecc3c3501a615f00a91e"
+            },
+            {
+              "de": "Mitteilungen haben jetzt einen eigenen Eintrag unter Mehr, und ihre Schalter reagieren sofort auf deinen Tipp.",
+              "en": "Notifications now have their own item under More, and their switches respond the moment you tap them.",
+              "pr": 726,
+              "sha": "5fa1db3d5aeb41a4ba91ca6a67b89748f2984a46",
+              "flag": "push-household-add",
+              "hold": "push-notifications"
+            },
+            {
+              "de": "Die „Erste Schritte“-Karte zeigt jetzt, wo ein versehentlich abgehakter Artikel landet: unten unter „Zuletzt verwendet“, wo ein Tippen ihn zurückholt.",
+              "en": "The “First steps” card now says where an item ticked by mistake goes: under “Recently used” at the bottom, where a tap brings it back.",
+              "pr": 753,
+              "sha": "e75f45772b08287b1b2498f9ac4dbccb1e57c9ec"
+            },
+            {
+              "de": "Nach dem Abhaken zeigt die Liste kurz „Abgehakt: …“ mit „Rückgängig“, damit du ein versehentlich abgehaktes Teil sofort zurückholen kannst.",
+              "en": "After you tick an item off, the list briefly shows \"Ticked: …\" with \"Undo\", so you can bring back an item you ticked by mistake right away.",
+              "pr": 765,
+              "sha": "72516831ab0df97fa078ac6f3e8aa424221ac98a"
+            },
+            {
+              "de": "Steht die App auf Englisch, kommen die Vorschläge beim Hinzufügen auf Englisch („Milk“, „Peanut butter“), und über tausend englische Einkaufswörter landen an der richtigen Stelle der Liste.",
+              "en": "With the app in English, suggestions while adding come in English (\"Milk\", \"Peanut butter\"), and over a thousand English grocery words find their right place on the list.",
+              "pr": 761,
+              "sha": "e564f49a2587b08e7f1c5f8107aed2189cbd62a3"
+            },
+            {
+              "de": "Mit VoiceOver und TalkBack hörst du jetzt, was beim Hinzufügen, Abhaken, Zurücklegen und Bearbeiten passiert ist, und der Fokus bleibt dort, wo du warst.",
+              "en": "With VoiceOver and TalkBack you now hear what happened when you add, tick off, put back or edit an item, and the focus stays where you were.",
+              "pr": 758,
+              "sha": "6fb941fa4d0f36f5abadfed4c20424f0c4bddba9"
+            },
+            {
+              "de": "Mit einem Screenreader ist die Menge ein Regler, den du mit Wischen nach oben oder unten änderst.",
+              "en": "With a screen reader, the quantity is one control you change by swiping up or down.",
+              "pr": 758,
+              "sha": "6fb941fa4d0f36f5abadfed4c20424f0c4bddba9"
+            },
+            {
+              "de": "Die Haushaltsauswahl zeigt die offenen Einträge nur noch je Liste, und „Mehr“ kommt ohne Überschrift aus.",
+              "en": "The household switcher shows open items per list only, and More no longer has a title.",
+              "pr": 758,
+              "sha": "6fb941fa4d0f36f5abadfed4c20424f0c4bddba9"
+            },
+            {
+              "de": "Nach dem Abmelden öffnet sich der Startbildschirm, von dem aus du dich wieder anmelden oder neu starten kannst.",
+              "en": "Signing out now opens the start screen, where you can sign in again or start fresh.",
+              "pr": 780,
+              "sha": "b12a435adfd362733e142b509e1ce6b51e7fa9ce"
+            },
+            {
+              "de": "Die App zeigt jetzt Version 1.0.1.",
+              "en": "The app now shows version 1.0.1.",
+              "pr": 824,
+              "sha": "ce90313c9b5d50c3f917a259ea51b893d329ea10"
+            },
+            {
+              "de": "Die App zeigt jetzt Version 1.0.2.",
+              "en": "The app now shows version 1.0.2.",
+              "pr": 828,
+              "sha": "6b28b90c4daa3761b1a654949853054ff7ca650c"
+            }
+          ],
+          "fixed": [
+            {
+              "de": "Unter „Zuletzt verwendet“ steht jeder Artikel nur noch einmal.",
+              "en": "\"Recently used\" now lists each item only once.",
+              "pr": 175,
+              "sha": "c8dfb2c490362e94117044d16f2642fb16cc78d8"
+            },
+            {
+              "de": "Eine Menge hinter dem Namen wie „Karotten 2“ bleibt jetzt erhalten, auch wenn du einen Vorschlag antippst.",
+              "en": "A quantity typed after the name, like \"Karotten 2\", is now kept, also when you tap a suggestion.",
+              "pr": 183,
+              "sha": "38cee9f95150148fd4a30368f9e9b646381d7c55"
+            },
+            {
+              "de": "Beim Öffnen der Eingabe sind die vorgeschlagenen Artikel wieder ganz zu sehen statt halb hinter dem Eingabefeld, und wenn zwei gleichzeitig dasselbe hinzufügen, steht es nur einmal auf der Liste.",
+              "en": "When you open the input, suggested items are fully visible again instead of half hidden behind the field, and when two people add the same item at once it appears on the list only once.",
+              "pr": 186,
+              "sha": "d6cdc83d224011d6f981f7468782ee8aa3a5b78c"
+            },
+            {
+              "de": "Alexa sagt nach dem Hinzufügen klar, was neu auf der Liste ist und was schon draufstand.",
+              "en": "After adding, Alexa now says clearly what is new on the list and what was already on it.",
+              "pr": 191,
+              "sha": "5946a6654b2b95f92306d228b3cea2a2e2a80fc4",
+              "hold": "alexa-certification"
+            },
+            {
+              "de": "Der Alexa-Skill zeigt jetzt das neue Hummlist-Symbol.",
+              "en": "The Alexa skill shows the new Hummlist icon.",
+              "pr": 193,
+              "sha": "ca943677b06f372f6d35a7b5c845fbf4308623f3",
+              "hold": "alexa-certification"
+            },
+            {
+              "de": "Beim Anmelden öffnet sich die Tastatur erst, wenn du in ein Feld tippst, und Google und Apple stehen gleichwertig neben E-Mail.",
+              "en": "Signing in no longer opens the keyboard until you tap a field, and Google and Apple sit alongside email as equal choices.",
+              "pr": 196,
+              "sha": "acb5dfb0035a8d6b6e1392e483348fdf3533bfe8"
+            },
+            {
+              "de": "Wenn du den Hummlist-Skill in der Alexa-App deaktivierst, verschwindet Amazon Alexa jetzt auch unter Mehr › Zugänge.",
+              "en": "When you disable the Hummlist skill in the Alexa app, Amazon Alexa now also disappears from More › Access.",
+              "pr": 195,
+              "sha": "53d107d519bc72d596e760de1727e302b93cae38",
+              "hold": "alexa-certification"
+            },
+            {
+              "de": "Ein Artikel verschwindet nicht mehr, wenn du ein Löschen rückgängig machst oder offline etwas hinzufügst und jemand anderes ihn inzwischen auf die Liste gesetzt hat.",
+              "en": "An item no longer disappears when you undo a delete or add it offline while someone else has put it on the list in the meantime.",
+              "pr": 198,
+              "sha": "b00d869863d8862d9bd29a75ca901368509beaea"
+            },
+            {
+              "de": "Mit sehr großer Schrift passt die Liste wieder auf den Bildschirm, und alle Vorschläge unter „Wieder fällig“ lassen sich erreichen.",
+              "en": "With very large text the list fits the screen again, and every suggestion under \"Due again\" can be reached.",
+              "pr": 198,
+              "sha": "b00d869863d8862d9bd29a75ca901368509beaea"
+            },
+            {
+              "de": "Wenn du das Hinzufügen-Fenster direkt nach dem Hinzufügen mit Escape schließt, bleibt es jetzt zu.",
+              "en": "Closing the add sheet with Escape right after adding an item now keeps it closed.",
+              "pr": 205,
+              "sha": "f4d6a0a84e9450d6e40e5eac7846d2807329a070"
+            },
+            {
+              "de": "„Zurück“ nach „Anderem Haushalt beitreten“ führt wieder zu „Mehr“.",
+              "en": "Going back from \"Join another household\" returns to \"More\" again.",
+              "pr": 207,
+              "sha": "72dfed55a0f771fa5f4a000419d489d5515ef324"
+            },
+            {
+              "de": "Eine Menge, die du nach dem Artikel sagst, wie „Gurken zwei“, wird beim Diktieren und mit Siri wieder als Menge übernommen.",
+              "en": "A quantity you say after the item, like \"cucumbers two\", is kept as the quantity again when dictating and with Siri.",
+              "pr": 215,
+              "sha": "a25cdf6cb97c65ee21e256140a28133cb5e0fb07"
+            },
+            {
+              "de": "Wenn du beim Einrichten einen eigenen Laden wie „edeka“ eintippst, den Hummlist schon anbietet, wird jetzt der angebotene Laden markiert statt doppelt angelegt.",
+              "en": "Typing an own store that Hummlist already offers, such as \"edeka\", while setting up a household now ticks the offered store instead of adding it twice.",
+              "pr": 214,
+              "sha": "6b294833d3fd5caf6e203c435ce575652f9273ff"
+            },
+            {
+              "de": "Wenn bei Siri etwas schiefgeht, antwortet Siri jetzt, statt nur die App zu öffnen.",
+              "en": "When something goes wrong with Siri, Siri now answers instead of just opening the app.",
+              "pr": 232,
+              "sha": "6cbef21aabbbe0f4fe2b9538cfbd407ef1c6ce65",
+              "hold": "native-siri"
+            },
+            {
+              "de": "Benennst du einen Eintrag genau so um wie einen, der schon auf der Liste steht, werden beide zusammengeführt, statt doppelt aufzutauchen.",
+              "en": "Renaming an item to exactly the name of one already on the list now merges the two instead of listing it twice.",
+              "pr": 236,
+              "sha": "0bf5d45b8134b8793d043f9f618e1bf7e1edc4e4"
+            },
+            {
+              "de": "Mengen als Wort wie „zwei Gurken“, „Gurken zwei“ oder „two apples“ werden auch ohne Verbindung erkannt.",
+              "en": "Amounts written as words, like \"two apples\" or \"zwei Gurken\", are now recognized when you're offline too.",
+              "pr": 236,
+              "sha": "0bf5d45b8134b8793d043f9f618e1bf7e1edc4e4"
+            },
+            {
+              "de": "Kategorien gibt es pro Haushalt nur noch einmal, egal ob groß oder klein geschrieben: „baby“ und „Baby“ werden zusammengeführt, und doppelte Namen lassen sich nicht mehr anlegen.",
+              "en": "Each category name now exists only once per household, whatever the capitalization: \"baby\" and \"Baby\" are merged, and duplicates can no longer be created.",
+              "pr": 220,
+              "sha": "29d505fb8ce0de0a71db418341bddd14f1581141"
+            },
+            {
+              "de": "Meldungen wie „Die Änderung konnte nicht gespeichert werden.“ erscheinen jetzt über einem offenen Dialog oder Bearbeiten-Fenster, statt verdeckt dahinter.",
+              "en": "Messages such as \"The change could not be saved.\" now show above an open dialog or edit sheet instead of hidden behind it.",
+              "pr": 256,
+              "sha": "c4aecf482d3d65b5b4b580ba379b1064fbe689f7"
+            },
+            {
+              "de": "Beim Diktieren werden Marke und Details erkannt: „Windeln Pampers Größe 3“ landet als Windeln mit Marke Pampers und Größe 3 auf der Liste.",
+              "en": "Dictation now picks out brand and details: \"Windeln Pampers Größe 3\" goes on the list as Windeln, brand Pampers, size 3.",
+              "pr": 247,
+              "sha": "884b3c8de1af9467b8b19531f7d5d5ab5bc98088"
+            },
+            {
+              "de": "Diktierst du mehr als 30 Artikel auf einmal, fügt Hummlist die ersten 30 hinzu und bittet dich, den Rest noch einmal zu sagen.",
+              "en": "If you dictate more than 30 items at once, Hummlist adds the first 30 and asks you to say the rest again.",
+              "pr": 247,
+              "sha": "884b3c8de1af9467b8b19531f7d5d5ab5bc98088"
+            },
+            {
+              "de": "Was du offline eintippst, bekommt nach dem Synchronisieren Marke und Details wie online.",
+              "en": "Items you type while offline get their brand and details once they sync, just like online.",
+              "pr": 247,
+              "sha": "884b3c8de1af9467b8b19531f7d5d5ab5bc98088"
+            },
+            {
+              "de": "Sagst du Siri nur „Butter“, während Butter einer bestimmten Marke schon auf der Liste steht, trägt Siri keine zweite Butter mehr ein und sagt, welche Butter schon draufsteht.",
+              "en": "If you tell Siri just \"butter\" while butter of a certain brand is already on the list, Siri no longer adds a second butter and tells you which butter is already there.",
+              "pr": 248,
+              "sha": "72334ea94801af52af2d15e61e20a0edf998daba"
+            },
+            {
+              "de": "Sagst du Alexa nur „Butter“, während Butter einer bestimmten Marke schon auf der Liste steht, fragt Alexa, ob noch eine dazukommen soll.",
+              "en": "If you tell Alexa just \"butter\" while butter of a certain brand is already on the list, Alexa now asks whether to add another one.",
+              "pr": 248,
+              "sha": "72334ea94801af52af2d15e61e20a0edf998daba",
+              "hold": "alexa-certification"
+            },
+            {
+              "de": "Liest Alexa elf Sachen vor, nennt sie auch die elfte, statt „und eine weitere“ zu sagen.",
+              "en": "When Alexa reads eleven items, it now names the eleventh instead of saying \"and 1 more\".",
+              "pr": 248,
+              "sha": "72334ea94801af52af2d15e61e20a0edf998daba",
+              "hold": "alexa-certification"
+            },
+            {
+              "de": "Wer einen Artikel offline oder gleichzeitig mit jemand anderem in einen Namen umbenennt, der schon auf der Liste steht, hat danach nur noch einen Eintrag mit zusammengezählter Menge.",
+              "en": "Renaming an item offline, or at the same time as someone else, to a name already on the list now leaves one entry with the amounts added up.",
+              "pr": 253,
+              "sha": "694114ee38639e55a9eae043a100bdb3b689f74d"
+            },
+            {
+              "de": "Im Browser bleibt ein Klick in „Menge“ direkt nach „Eins mehr“ oder „Eins weniger“ im Feld, statt ins Leere zu gehen.",
+              "en": "In the browser, a click into the quantity field right after the plus or minus button now puts the cursor there.",
+              "pr": 263,
+              "sha": "67847babfc994be5e55f36492eaeaadf9f6a38e2"
+            },
+            {
+              "de": "Wenn du einen Artikel in eine andere Kategorie verschiebst und ihn gleich wieder hinzufügst, landet er auch bei langsamer Verbindung in der neuen Kategorie.",
+              "en": "When you move an item to another category and add it again right away, it now lands in the new category even on a slow connection.",
+              "pr": 267,
+              "sha": "504a4c93aaffb0fb29970e60ed9c21cc0858bb2a"
+            },
+            {
+              "de": "Text in den Eingabefeldern, etwa beim Bearbeiten eines Artikels, steht jetzt mittig im Feld.",
+              "en": "Text in input fields, such as when editing an item, now sits in the middle of the field.",
+              "pr": 294,
+              "sha": "02cc9da8e57ef7badcfcc48b04a929d637d217ff"
+            },
+            {
+              "de": "Diktierte Einträge erscheinen sofort in ihrer Kategorie, die Liste springt nicht mehr.",
+              "en": "Dictated items now appear in their category right away, without the list jumping.",
+              "pr": 301,
+              "sha": "10853dcc604e8cdb57b255123a3aff60af74227d"
+            },
+            {
+              "de": "Fenster zum Benennen, etwa beim Umbenennen eines Ladens, haben keinen leeren Platz mehr über den Knöpfen und passen mit Tastatur auch auf kleine Handys.",
+              "en": "Naming windows, such as renaming a store, no longer have empty space above their buttons and fit small phones with the keyboard open.",
+              "pr": 296,
+              "sha": "364f0a6a18b3133298ca9c14076a3150b19462be"
+            },
+            {
+              "de": "Gibst du beim Anlegen eines Ladens einen Namen ein, den es schon gibt, bleibt das Fenster offen und sagt dir, dass es den Laden schon gibt.",
+              "en": "Adding a store with a name you already have now keeps the window open and tells you the store already exists.",
+              "pr": 308,
+              "sha": "9a492dfe4f2752f6feaacb80d06a6ecd690de246"
+            },
+            {
+              "de": "Gesprochene Produktnamen, die mit einer Zahl beginnen, wie „Drei Glocken Nudeln“, landen jetzt als ein Artikel auf der Liste statt als dreimal „Glocken Nudeln“.",
+              "en": "Spoken product names that start with a number, such as \"Drei Glocken Nudeln\", now land on the list as one item instead of three of \"Glocken Nudeln\".",
+              "pr": 308,
+              "sha": "9a492dfe4f2752f6feaacb80d06a6ecd690de246"
+            },
+            {
+              "de": "Im Browser scrollt das Mausrad die Liste jetzt auch, wenn der Zeiger über dem Eingabefeld oder der Tab-Leiste steht.",
+              "en": "In the browser, the mouse wheel now scrolls the list even with the pointer over the input field or the tab bar.",
+              "pr": 308,
+              "sha": "9a492dfe4f2752f6feaacb80d06a6ecd690de246"
+            },
+            {
+              "de": "Wenn der Server kurz Probleme hat, gehen Änderungen nicht mehr als „abgelehnt“ verloren, sondern werden später gesendet.",
+              "en": "When the server has a brief problem, changes are no longer lost as \"refused\"; they are sent later.",
+              "pr": 311,
+              "sha": "41424fe755c59a0c0f3b4ba86c76e97b4d301af1"
+            },
+            {
+              "de": "Ein Link zu einem Laden öffnet die Liste jetzt auch dann bei diesem Laden, wenn seine Artikel dazukamen, während die App zu war.",
+              "en": "A link to a store now opens the list at that store even when its items were added while the app was closed.",
+              "pr": 314,
+              "sha": "b2168223daf9231c3abb4cab9205420897705d49"
+            },
+            {
+              "de": "Nach einem Funkloch oder dem Flugmodus kommen Änderungen der anderen im Haushalt sofort wieder an, nicht erst nach einer halben Minute.",
+              "en": "After a dead spot or flight mode, changes from others in your household show up again right away instead of after half a minute.",
+              "pr": 318,
+              "sha": "1874c18edacf24828abc1a085d6b75092eb11baa"
+            },
+            {
+              "de": "Ein Tippen auf einen Laden in der Liste klappt ihn nur noch auf oder zu, und langes Drücken öffnet nicht mehr versehentlich seine Einstellungen.",
+              "en": "Tapping a store on the list now only expands or collapses it, and a long press no longer opens its settings by accident.",
+              "pr": 329,
+              "sha": "3db1935f96ed3dd6408937a772a477604a297d2f"
+            },
+            {
+              "de": "In Haushalten, deren Gründer sie früher verlassen hat, gibt es wieder jemanden, der Admins ernennen, Gruppenlinks erstellen und Mitglieder entfernen kann.",
+              "en": "Households whose creator left them earlier have someone again who can name admins, create group links and remove members.",
+              "pr": 335,
+              "sha": "c36365416d37c1aec39b49189f68f26ab0807833"
+            },
+            {
+              "de": "Ein Verein, den du beim Start anlegst, lässt neue Mitglieder erst herein, wenn du oder ein Admin sie bestätigt.",
+              "en": "A club you set up at the start now lets new members in only after you or an admin confirm them.",
+              "pr": 336,
+              "sha": "ce12b71f8596c9a0c57001b7b0a51c54e0be6235"
+            },
+            {
+              "de": "Auf dem Handy steht wieder, was dein Partner neu auf die Liste gesetzt hat, zum Beispiel „1 neu von Lea“, jetzt direkt unter dem Namen des Haushalts.",
+              "en": "On phones you see again what your partner just added, for example \"1 new from Lea\", now right below the household's name.",
+              "pr": 338,
+              "sha": "1c8e8134b56183ac61fb9f0a202910b36b76e74e"
+            },
+            {
+              "de": "Wer schon in 10 Haushalten ist, kann keinem weiteren beitreten, und die App sagt das, wie beim Anlegen eines neuen.",
+              "en": "Someone already in 10 households can't join another one, and the app says so, as it does when creating one.",
+              "pr": 338,
+              "sha": "1c8e8134b56183ac61fb9f0a202910b36b76e74e"
+            },
+            {
+              "de": "Links zur Snacklist-App öffnen die aus Google Play installierte Android-App.",
+              "en": "Links to the Snacklist app open the Android app installed from Google Play.",
+              "pr": 350,
+              "sha": "3198e9c60095c7a3db580dc4a499e0f20092b40d"
+            },
+            {
+              "de": "Auf Android führt die Zurück-Taste beim Beitreten und beim Anlegen eines weiteren Haushalts zurück, statt die App zu schließen, und in den ersten Schritten einen Schritt zurück statt zum Anfang.",
+              "en": "On Android, the back button now goes back when you join or create another household instead of closing the app, and during setup it goes back one step instead of to the start.",
+              "pr": 402,
+              "sha": "364ad5df53b2549b042914ea2a52adb008ea313b"
+            },
+            {
+              "de": "In Firefox bleibt der Cursor nach dem Hinzufügen mit Enter im Feld, sodass du gleich den nächsten Artikel tippen kannst.",
+              "en": "In Firefox the cursor now stays in the field after adding with Enter, so you can type the next item right away.",
+              "pr": 409,
+              "sha": "ab93915a4396118a6a3367f3fa8f04dce857728d"
+            },
+            {
+              "de": "Beim Öffnen der App über eine langsame Verbindung erscheint „Offline“ nicht mehr sofort: Die App wartet bis zu 10 Sekunden auf den Server, im Flugmodus zeigt sie es weiterhin gleich.",
+              "en": "Opening the app on a slow connection no longer shows \"Offline\" right away: the app waits up to 10 seconds for the server, and still shows it at once in flight mode.",
+              "pr": 408,
+              "sha": "3a02f4be05c6ef118c37a0ca5079be4bec3138b1"
+            },
+            {
+              "de": "„Einmal einkaufen“ in „Erste Schritte“ ist jetzt erledigt, sobald du einen Artikel abhakst oder bearbeitest, auch wenn noch andere auf der Liste stehen.",
+              "en": "\"Do one shop\" in \"First steps\" now completes as soon as you tick off or edit an item, even with others still on the list.",
+              "pr": 400,
+              "sha": "97b2907ebc758354c9392f2659647dacb08ea298"
+            },
+            {
+              "de": "Nach der Anmeldung mit E-Mail und Passwort finden Screenreader deine E-Mail-Adresse nicht mehr auf den folgenden Seiten.",
+              "en": "After you sign in with email and password, screen readers no longer find your email address on the following screens.",
+              "pr": 427,
+              "sha": "88e28fd06319d6addef4edfc1883a140fee482a6"
+            },
+            {
+              "de": "Ein neuer Haushalt ohne Namen zeigt den Hinweis nur noch einmal, direkt unter dem Namensfeld.",
+              "en": "Creating a household without a name now shows the hint only once, right below the name field.",
+              "pr": 447,
+              "sha": "4d4d49deb8f5f7b1bde17fddcdc2e4a67e3372e5"
+            },
+            {
+              "de": "Auf Android führt die Zurück-Taste beim Konto-Schritt der Einrichtung jetzt einen Schritt zurück, statt zum Startbildschirm.",
+              "en": "On Android, the back button on the setup's account step now goes back one step instead of to the start screen.",
+              "pr": 453,
+              "sha": "2b8133f722667ba54146ff9a44f7d0d4b5dacdf3"
+            },
+            {
+              "de": "Eine andere Liste nach oben zu schieben wechselt nicht mehr die angezeigte Liste.",
+              "en": "Moving another list to the top no longer changes the list you're looking at.",
+              "pr": 448,
+              "sha": "cdf9bb54494ff8020995db47677ea92c84f3b120"
+            },
+            {
+              "de": "Mit reduzierter Bewegung springt „Neuer Haushalt“ ohne Namen zurück zum Namensfeld, und du kannst gleich tippen.",
+              "en": "With reduced motion, a new household without a name jumps back to the name field, ready for typing.",
+              "pr": 455,
+              "sha": "5196b252b5150d06518678cfb7cf89a79224e6c1"
+            },
+            {
+              "de": "Das Fenster „Leute einladen“ wächst nicht mehr unter die Statusleiste und lässt sich immer schließen.",
+              "en": "The Invite people sheet no longer grows under the status bar and can always be closed.",
+              "pr": 474,
+              "sha": "bf3499945cdc84963016b82099ebcc3759a280d0"
+            },
+            {
+              "de": "Einladen im Listen-Umschalter öffnet sich als Seite im selben Fenster, mit Zurück zu den Mitgliedern und einem Schließen-Knopf.",
+              "en": "Inviting from the list switcher opens as a page in the same sheet, with back to the members and a close button.",
+              "pr": 474,
+              "sha": "bf3499945cdc84963016b82099ebcc3759a280d0",
+              "flag": "list-declutter"
+            },
+            {
+              "de": "Auf einem englischen iPhone fragt die App jetzt auf Englisch nach Mikrofon und Spracherkennung.",
+              "en": "On an iPhone set to English, the app now asks for microphone and speech recognition access in English.",
+              "pr": 467,
+              "sha": "7e3c81b2d234c0dd3c52585b2f15e764f2ccb902"
+            },
+            {
+              "de": "Ein abgehakter Artikel bleibt abgehakt, auch wenn du die App direkt danach schließt oder verlässt.",
+              "en": "A ticked item stays ticked even if you close or leave the app right after.",
+              "pr": 469,
+              "sha": "861e79fa4888146f51d8f63baa92174f4930e79c"
+            },
+            {
+              "de": "Beim Verlassen der Einrichtung verwirft „Fortschritt verwerfen“ jetzt sofort, ohne zweite Rückfrage.",
+              "en": "In setup, \"Discard progress\" now discards right away, without a second confirmation.",
+              "pr": 496,
+              "sha": "ecb5e4ad8b0f92265baca9d69fe95eccdf019e37"
+            },
+            {
+              "de": "Auf Startseite und Anmeldung hat „Einladung einfügen“ jetzt Abstand zur Zeile darüber.",
+              "en": "\"Paste invite\" now has proper spacing from the row above it on the start and sign-in screens.",
+              "pr": 496,
+              "sha": "ecb5e4ad8b0f92265baca9d69fe95eccdf019e37"
+            },
+            {
+              "de": "Ein abgehakter Artikel bleibt abgehakt, auch wenn du den Browser-Tab direkt nach dem Tippen schließt.",
+              "en": "A ticked item stays ticked even if you close the browser tab right after the tap.",
+              "pr": 500,
+              "sha": "eda3595fc235763f0034ba833ae588eea5081250"
+            },
+            {
+              "de": "Beim Markieren eines Bildschirmfotos kannst du jetzt auch im Browser Text auf das Bild schreiben.",
+              "en": "When you mark up a screenshot, you can now type text onto it in the browser too.",
+              "pr": 502,
+              "sha": "b433c2b6006ee986ee7669a909e93fe05e7f5bb9",
+              "flag": "feedback-fb2"
+            },
+            {
+              "de": "„beer“, „rolls“, „sage“ und „Schäufele“ landen jetzt bei Getränken, Backwaren, Kräutern und Fleisch statt bei Beeren, Küchenrollen, Sägen und Schaufeln, und Rohrnudeln stehen bei den Backwaren.",
+              "en": "\"beer\", \"rolls\", \"sage\" and \"Schäufele\" now land in drinks, bakery, herbs and meat instead of with berries, paper rolls, saws and shovels, and Rohrnudeln are filed under bakery.",
+              "pr": 523,
+              "sha": "fee19fdb8a692500b365c313228193a5abedb1ab"
+            },
+            {
+              "de": "Die kleinen Symbole in der Zeile für Sprachassistenten sitzen jetzt mittig neben ihrem Text.",
+              "en": "The small icons in the voice assistant row now sit centred next to their text.",
+              "pr": 526,
+              "sha": "02e1cec2843e10e2f222d166049d5b410c90e61f"
+            },
+            {
+              "de": "Beim Öffnen der App erscheint „Offline“ nicht mehr, obwohl die Verbindung steht.",
+              "en": "Opening the app no longer shows \"Offline\" when the connection is fine.",
+              "pr": 576,
+              "sha": "c8e082413c8b2066711ad894b89dee97c1aa1f3c"
+            },
+            {
+              "de": "Auch mit mobilen Daten blitzt beim Öffnen der App kein „Offline“ mehr auf.",
+              "en": "Opening the app on mobile data no longer flashes \"Offline\".",
+              "pr": 581,
+              "sha": "bde737bd0445d84731666713609e2886246889c2"
+            },
+            {
+              "de": "Beim Öffnen der App mit mobilen Daten blitzt kein „Offline“ mehr auf, während sich die Verbindung aufbaut.",
+              "en": "Opening the app on mobile data no longer flashes \"Offline\" while the connection comes up.",
+              "pr": 585,
+              "sha": "1b0a278ea4c24eee585ff82246179e6cbd43cfb0"
+            },
+            {
+              "de": "Beim Öffnen der App erscheint „Offline“ nicht mehr, wenn das Handy kurz kein Netz meldet und danach schweigt, obwohl die Verbindung funktioniert.",
+              "en": "Opening the app no longer shows \"Offline\" when the phone briefly reports no network and then stays silent while the connection works.",
+              "pr": 586,
+              "sha": "011197699c9513caddb2cbeb6dbcc91b0dc1687b"
+            },
+            {
+              "de": "Spiegel, Kleiderbügel, Bratpfannen, Töpfe, Kühlpacks und „tea lights“ landen jetzt bei den Haushaltswaren, Medikamente und Zeckenzangen bei der Drogerie.",
+              "en": "Mirrors, clothes hangers, frying pans, pots, cool packs and \"tea lights\" now go to household, and medicines and tick tweezers to drugstore.",
+              "pr": 606,
+              "sha": "a1edd96649e2fe84c02b58b7a96ed9ab19d0c5dd"
+            },
+            {
+              "de": "Wörter, die nur so enden wie ein Lebensmittel oder Gel (Element, Instrument, Vogel, Kegel), landen nicht mehr bei Fleisch oder Drogerie.",
+              "en": "Words that merely end like a food or a gel (Element, Instrument, Vogel, Kegel) no longer land under meat or drugstore.",
+              "pr": 609,
+              "sha": "c85ab2a279ca7327f1848217890ba265016eb1ce"
+            },
+            {
+              "de": "Der Tipp zum Diktieren steht jetzt oben in der Liste und verdeckt nicht mehr das Eingabefeld.",
+              "en": "The dictation tip now sits at the top of the list and no longer covers the add field.",
+              "pr": 636,
+              "sha": "ed9667ac4ef2929822fd522c5dcf87bd276c75bf"
+            },
+            {
+              "de": "Die Freigabe-Seite für verbundene KI-Assistenten nennt nur noch, was sie gerade wirklich darf.",
+              "en": "The approval page for connected AI assistants now lists only what they can actually do right now.",
+              "pr": 684,
+              "sha": "d9be321f209fa8d06f8e713fffd951159970fef1"
+            },
+            {
+              "de": "Die Karte „… ist erledigt“ verschwindet, sobald du Snacklist verlässt, zum Beispiel um die App des Ladens zu öffnen.",
+              "en": "The \"… is done\" card now goes away when you leave Snacklist, for example to open the store's app.",
+              "pr": 707,
+              "sha": "005c37152ead90a6adb7969327cd519aebf3f3c5",
+              "flag": "open-store-app"
+            },
+            {
+              "de": "Der Fortschrittsbalken in der Einrichtung bleibt auf jedem Schritt an derselben Stelle oben.",
+              "en": "The progress bar in setup now stays in the same spot at the top on every step.",
+              "pr": 708,
+              "sha": "7a3a2e175087ef545d4a8743e1a59dbef493c885"
+            },
+            {
+              "de": "Pflege-, Energie- und Aloe-Gel landen wieder bei der Drogerie.",
+              "en": "Care, energy and aloe gels land under drugstore again.",
+              "pr": 613,
+              "sha": "8b44a2b8d060e97c076e0fb2db8e96511e666864"
+            },
+            {
+              "de": "Wer „Schäufele“ hinzufügt, während eine Schaufel auf der Liste steht, oder „Beeren“ neben „beer“, bekommt nicht mehr angeboten, beides zusammenzuführen; „spring rolls“ landen im Tiefkühl.",
+              "en": "Adding \"Schäufele\" while a Schaufel is on the list, or \"Beeren\" next to \"beer\", no longer offers to merge the two, and \"spring rolls\" land in frozen.",
+              "pr": 536,
+              "sha": "aa6398fda9c52b8e4450dc4f507b3eac52832bfb"
+            },
+            {
+              "de": "Wer ein Fenster während des Speicherns schließt, sieht danach keine leere App mehr.",
+              "en": "Closing a sheet or dialog while it was saving no longer leaves the app blank.",
+              "pr": 711,
+              "sha": "630e77a7ade8a868288c90d5a89656b4d63d6768"
+            },
+            {
+              "de": "Unter Zugänge blitzen beim Öffnen nicht mehr kurz die alten Abschnitte auf, bevor die Liste der Zugriffsschlüssel erscheint.",
+              "en": "Opening Access no longer briefly shows the old sections before the list of access keys appears.",
+              "pr": 720,
+              "sha": "df62ed36e6ddec1f0cf2ad19d8bdaec31cd9cd7b"
+            },
+            {
+              "de": "Ein Artikel, den du in einen anderen Laden verschiebst, steht sofort an seinem Platz und springt nicht mehr einen Moment später um.",
+              "en": "An item you move to another store now goes straight to its place instead of jumping a moment later.",
+              "pr": 739,
+              "sha": "4a3ceecbabb0a496e1ef96647286d079c0cca0e5"
+            },
+            {
+              "de": "Beim Hinzufügen wird ein Artikel, der nur ähnlich geschrieben ist (etwa Schäufele neben einer Schaufel), nicht mehr zum Zusammenführen angeboten.",
+              "en": "When you add an item, a different item that is only spelled alike (such as Schäufele next to a Schaufel) is no longer offered for merging.",
+              "pr": 748,
+              "sha": "ad1b218b841ed6bf7322e10657a7f594803c84d3"
+            },
+            {
+              "de": "Ein zweiter Tipp aufs Mikrofon, während das Diktat startet, startet kein zweites Diktat mehr, und wer gleich den nächsten Satz diktiert, sieht seine Worte nicht mehr aus dem Feld verschwinden.",
+              "en": "A second tap on the microphone while dictation starts no longer starts a second dictation, and when you dictate the next sentence right away, your words no longer vanish from the field.",
+              "pr": 737,
+              "sha": "fde6993b8761cd289e39087fc7feb10f00977fc0"
+            },
+            {
+              "de": "Nach einer Abmeldung ohne Netz bekommt das iPhone keine Mitteilungen des alten Kontos mehr, sobald es wieder online ist.",
+              "en": "After signing out while offline, an iPhone no longer gets the old account's notifications once it is back online.",
+              "pr": 750,
+              "sha": "17419cc6f1fb624494badab6496c7b3c92089ee1",
+              "flag": "push-household-add"
+            },
+            {
+              "de": "Snacklist fragt jetzt gleich beim Öffnen, ob es Siri nutzen darf, damit „Snacklist, füge etwas hinzu“, „Snacklist, was steht drauf“ und „Öffne meine Snacklist“ funktionieren.",
+              "en": "Snacklist now asks for Siri access as soon as the app opens, so \"Snacklist add\", \"Snacklist what's on the list\" and \"Open my Snacklist\" work.",
+              "pr": 747,
+              "sha": "09d45fbcb8b1c16f171b7c4fe45326f08820bd3d",
+              "hold": "native-siri"
+            },
+            {
+              "de": "Beim Einrichten geht nichts mehr verloren, was du in ein Feld getippt, aber noch nicht hinzugefügt hast: „Weiter“ übernimmt den Artikel oder Laden.",
+              "en": "When setting up, nothing you typed into a field but didn't add yet gets lost: \"Continue\" adds the item or store.",
+              "pr": 742,
+              "sha": "5c9bd0d3809462cc8d327e8dca72843fa91436bf"
+            },
+            {
+              "de": "Wählst du beim Einrichten nach „Zurück“ eine andere Antwort bei „Mit wem kaufst du ein?“, passt sich der vorgeschlagene Haushaltsname an.",
+              "en": "If you go back during setup and change who you shop with, the suggested household name changes with it.",
+              "pr": 742,
+              "sha": "5c9bd0d3809462cc8d327e8dca72843fa91436bf"
+            },
+            {
+              "de": "Diktierst du ohne Verbindung, bleibt der Satz im Feld, und „Senden“ auf der Tastatur setzt ihn auf die Liste.",
+              "en": "When you dictate without a connection, the sentence stays in the field and Send on the keyboard puts it on the list.",
+              "pr": 766,
+              "sha": "1220a2675ec1196079fb1096246b198088feec92"
+            },
+            {
+              "de": "Ein Einladungslink, der nicht klappt (schon 20 Haushalte oder eine abgelehnte Anfrage), öffnet sich beim nächsten Start nicht mehr von selbst.",
+              "en": "An invite link that can't be used (already 20 households, or a declined request) no longer opens again by itself at the next start.",
+              "pr": 736,
+              "sha": "a9139993e029d4b6149863daaeeddd7fb4fa38a6"
+            },
+            {
+              "de": "Bei großer Schrift bleiben die Einträge unter Mehr und in den Einstellungen in voller Größe und lange Wörter werden mit Bindestrich getrennt statt irgendwo im Wort.",
+              "en": "With large text, the items under More and in Settings stay at full size, and long words break with a hyphen instead of anywhere in the word.",
+              "pr": 745,
+              "sha": "d16236ee1a637fe2a649cbe00e379b610988107a"
+            },
+            {
+              "de": "Der Fokusrahmen (etwa bei Bedienung mit der Tastatur) liegt jetzt innerhalb von Knöpfen, Feldern, Chips und Listenzeilen, ist dort gut sichtbar und ragt nicht mehr in die Abstände.",
+              "en": "The focus outline (for example when using a keyboard) now sits inside buttons, fields, chips and list rows, is clearly visible there and no longer spills into the gaps.",
+              "pr": 784,
+              "sha": "2656a748387087f430a502d7a2cbbdd33ed8180b"
+            },
+            {
+              "de": "Wer mit der Tastatur bedient, sieht jetzt auch in „Mehr“, in den Einstellungen und auf den Haushaltsseiten einen deutlichen blauen Rahmen um die gewählte Zeile, und Tab springt beim Hinzufügen nicht mehr auf unsichtbare Stellen.",
+              "en": "Keyboard users now see a clear blue outline on the selected row in More, Settings and the household pages, and Tab no longer jumps to hidden spots while adding items.",
+              "pr": 785,
+              "sha": "1514584222e64d37bdf30c4298f8456fe08beba8"
+            },
+            {
+              "de": "Beim Hinzufügen ist die oberste Zeile der Vorschläge an den runden Ecken nicht mehr abgeschnitten.",
+              "en": "While adding, the top suggestion row is no longer cut off at the rounded corners.",
+              "pr": 793,
+              "sha": "24bb23ab846ead3f7af379888e463ba165cf371b"
+            }
+          ]
+        },
+        "store": {
+          "app_store": {
+            "de": "Neu:\n• Du kannst jetzt mit Siri Einträge hinzufügen, ohne einen Kurzbefehl einzurichten, auf Deutsch und Englisch.\n• Du kannst eigene Läden anlegen, direkt beim Hinzufügen eines Artikels oder unter Mehr → Läden, jeder mit eigener Reihenfolge.\n• Das Snacklist-Widget zeigt dir auf dem Home-Bildschirm von iPhone und Android, wie viel auf deiner Liste noch offen ist, und ein Tipp öffnet Snacklist.\n• Links zu app.hummlist.com, etwa aus E-Mails, öffnen jetzt direkt die passende Seite in der Hummlist-App, auch wenn du dich erst anmelden musst.\n• Der Alexa-Skill versteht jetzt auch Englisch, wenn dein Alexa-Gerät auf Englisch eingestellt ist.\n• Unter Mehr › Zugänge kannst du API-Schlüssel erstellen und deine Einkaufsliste mit eigenen Automationen lesen und ändern, zum Beispiel mit Kurzbefehlen, n8n oder Home Assistant.\n• Oben auf der Liste zeigt Hummlist ab und zu einen kurzen Tipp, den du mit dem X ausblendest.\n• Siri ohne Kurzbefehl fragt in diesem Fall, ob noch eine Butter dazukommen soll.\n• Leg einen Laden „Baumarkt“ an, und Hummlist sortiert Schrauben, Farbe, Glühbirnen oder Blumenerde in passende Baumarkt-Kategorien und in diesen Laden.\n• Ohne Verbindung oder wenn der Abgleich hakt, sagt dir eine Karte oben in der Liste Bescheid und wird nach ein paar Sekunden zu einer kleinen Pille; bei „Sync gestört“ versucht ein Tippen es erneut.\n• Unter „Mehr“ kannst du Hummlist jetzt im App Store oder bei Google Play bewerten.\n• Du kannst jetzt in mehreren Haushalten sein, etwa mit Partner, Familie und Verein, und oben in der Liste zwischen ihnen wechseln.\n• Wähle, in welchem Haushalt Siri und KI-Assistenten deine Einkäufe eintragen.\n• Ein Einladungslink zeigt jetzt sofort, wer dich in welchen Haushalt einlädt, und du kannst direkt im Browser beitreten.\n• Mit einem Gruppenlink und QR-Code lädst du bis zu 50 Leute auf einmal ein und siehst, wer beigetreten ist.\n• Wer einen Haushalt angelegt hat, kann Admins ernennen, und Admins können Mitglieder aus dem Haushalt entfernen.\n• Ein Haushalt kann jetzt mehrere Listen haben, etwa eine fürs Sommerfest und eine fürs Vereinsheim.\n• Mit „Ich bringe das\" sagst du, was du mitbringst, und alle sehen es in der Liste.\n• Admins können festlegen, dass neue Mitglieder erst nach ihrer Bestätigung beitreten.\n• Ein geführter Start: Hummlist fragt, mit wem du einkaufst, wie euer Haushalt heißt, wo ihr einkauft und was gerade fehlt, und erst danach nach einem Konto.\n• Du kannst mehrere Einladungen auf einmal verschicken und siehst sofort, wer beigetreten ist.\n• Tipps erscheinen erst, wenn sie dir helfen, und alle Tipps findest du unter Mehr → Tipps.\n• Oben in der Liste wechselst du Haushalt und Liste mit einem Knopf; Listen und Haushalte sortierst du durch Gedrückthalten und Ziehen, und die Mitglieder eines Haushalts verwaltest du direkt dort.\n• Unter der Liste stehen die Summen je Laden und die Gesamtsumme; ein Tipp auf einen Laden springt zu ihm, und „mind.“ oder „≈“ zeigen, wenn Preise fehlen oder nach Gewicht geschätzt sind.\n• Du kannst jetzt auch auf Englisch diktieren: Ist die App auf Englisch gestellt, hört das Mikrofon Englisch und macht aus einem Satz mehrere Einträge.\n• Schüttle dein Handy, um ein Problem zu melden, und markiere es vor dem Senden direkt auf einem Bildschirmfoto.\n• Mit einer Einladung trittst du direkt im Browser bei, und mit einem Einladungscode kannst du beim Einrichten einem bestehenden Haushalt beitreten.\n• Unter Mehr › Feedback & Ideen siehst du, was aus deinen Rückmeldungen wurde, liest Antworten und gibst Ideen ein +1.\n• Was du hinzufügst, erscheint sofort in der Liste hinter dem Blatt, und gleich danach kannst du Menge, Marke und Eigenschaften festlegen.\n• Auf einem Bildschirmfoto fürs Feedback kannst du mit „Verdecken“ Stellen vollständig abdecken, bevor es gesendet wird.\n\nAlle Änderungen: snacklist.app/de/changelog#v1-0-2",
+            "en": "New:\n• You can now add items with Siri without setting up a shortcut, in English and German.\n• You can add your own stores, right while adding an item or under More → Stores, each with its own aisle order.\n• The Snacklist widget shows how many items are still open on your list right on your iPhone or Android Home Screen, and a tap opens Snacklist.\n• Links to app.hummlist.com, for example in emails, now open the right screen in the Hummlist app, even if you need to sign in first.\n• The Alexa skill now also works in English when your Alexa device is set to English.\n• Under More › Access you can create API keys and read and change your shopping list from your own automations, for example with Shortcuts, n8n or Home Assistant.\n• Hummlist now shows a short tip at the top of your list now and then, which you can hide with the X.\n• Siri without a shortcut asks in this case whether to add another butter.\n• Add a store called \"Hardware store\" (or \"Baumarkt\") and Hummlist sorts screws, paint, light bulbs or potting soil into matching hardware categories and into that store.\n• When you're offline or syncing has trouble, a card at the top of the list tells you and shrinks into a small pill after a few seconds; for \"Sync failing\", a tap tries again.\n• You can now rate Hummlist in the App Store or on Google Play from More.\n• You can now be in several households, say with your partner, your family and your club, and switch between them at the top of the list.\n• Choose which household Siri and AI assistants add your shopping to.\n• An invite link now shows right away who invites you to which household, and you can join straight from the browser.\n• Invite up to 50 people at once with a group link and QR code, and see who has joined.\n• Whoever created a household can name admins, and admins can remove members from the household.\n• A household can now have several lists, say one for the summer party and one for the clubhouse.\n• With \"I'll bring it\" you say what you bring, and everyone sees it on the list.\n• Admins can require new members to be approved before they join.\n• A guided start: Hummlist asks who you shop with, what your household is called, where you shop and what you need right now, and only then for an account.\n• You can send several invites at once and see right away who joined.\n• Tips show up only when they help, and you find all of them under More → Tips.\n• One button at the top of the list switches household and list; press and hold to reorder lists and households, and manage a household's members right there.\n• Below the list you see a total per store and the overall total; tap a store to jump to it, and \"at least\" or \"≈\" shows when prices are missing or estimated by weight.\n• You can now dictate in English too: with the app set to English, the microphone listens in English and turns one sentence into several items.\n• Shake your phone to report a problem and mark it right on a screenshot before you send it.\n• With an invite you can join right in the browser, and with an invite code you can join an existing household while setting up.\n• Under More › Feedback & ideas you can see what became of your feedback, read replies and give ideas a +1.\n• What you add shows up right away in the list behind the sheet, and right after adding you can set its amount, brand and details.\n• On a feedback screenshot you can black out parts with \"Cover\" before it is sent.\n• After you sign in, Snacklist asks what your household should call you, and you can change your name any time under Account.\n• You can now report content you believe is illegal right in the app, from More under feedback.\n• Match a store to its chain and open the chain's app with one tap from the list.\n\nAll changes: snacklist.app/en/changelog#v1-0-2"
+          },
+          "play": {
+            "de": "Neu:\n• Du kannst jetzt mit Siri Einträge hinzufügen, ohne einen Kurzbefehl einzurichten, auf Deutsch und Englisch.\n• Du kannst eigene Läden anlegen, direkt beim Hinzufügen eines Artikels oder unter Mehr → Läden, jeder mit eigener Reihenfolge.\n• Das Snacklist-Widget zeigt dir auf dem Home-Bildschirm von iPhone und Android, wie viel auf deiner Liste noch offen ist, und ein Tipp öffnet Snacklist.\n\nAlle Änderungen: snacklist.app/de/changelog#v1-0-2",
+            "en": "New:\n• You can now add items with Siri without setting up a shortcut, in English and German.\n• You can add your own stores, right while adding an item or under More → Stores, each with its own aisle order.\n• The Snacklist widget shows how many items are still open on your list right on your iPhone or Android Home Screen, and a tap opens Snacklist.\n\nAll changes: snacklist.app/en/changelog#v1-0-2"
+          }
+        }
+      }
+    }
+  ]
 }
