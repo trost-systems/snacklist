@@ -310,10 +310,10 @@ launch.title:
   status: draft
   source: "Job 82 Addendum 8: heading of the launch stage's download block."
 launch.lead:
-  de: "Für iPhone und Android, ohne Werbung."
-  en: "For iPhone and Android, no ads."
+  de: "Für Android und im Browser, ohne Werbung."
+  en: "For Android and in your browser, no ads."
   status: draft
-  source: "Job 82 Addendum 8: line under the download block's heading."
+  source: "Legal final copy, 5 Dec 2026."
 launch.qr-play:
   de: "Mit dem Android-Handy scannen"
   en: "Scan with your Android phone"
@@ -334,6 +334,11 @@ launch.web-app:
   en: "Open Snacklist in your browser"
   status: draft
   source: "Job 402: the launch stage's second way in, to the web app at app.snacklist.app (WEB_APP_URL)."
+launch.age-notice:
+  de: "Snacklist ist ab 16 Jahren."
+  en: "Snacklist is for people aged 16 and over."
+  status: draft
+  source: "Legal final copy, 5 Dec 2026: 16+ age notice next to web app link."
 waitlist.form.title:
   de: "Sei bei der Beta dabei"
   en: "Be part of the beta"
