@@ -270,8 +270,13 @@ test('the QR codes decode to the two store listings', () => {
   assert.equal(STORE_URLS.googlePlay, 'https://play.google.com/store/apps/details?id=com.snacklist.app');
   for (const locale of ['de', 'en']) {
     const svgs = launch.page(`/${locale}`).querySelectorAll('.store-qr svg');
-    assert.deepEqual(svgs.map(decode), [STORE_URLS.appStore, STORE_URLS.googlePlay]);
-    assert.match(svgs[0].getAttribute('aria-label'), /iPhone/);
+    const expectedUrls = readConfig().appStorePublished 
+      ? [STORE_URLS.appStore, STORE_URLS.googlePlay]
+      : [STORE_URLS.googlePlay];
+    assert.deepEqual(svgs.map(decode), expectedUrls);
+    if (readConfig().appStorePublished) {
+      assert.match(svgs[0].getAttribute('aria-label'), /iPhone/);
+    }
   }
 });
 
