@@ -129,7 +129,7 @@ test('a release is listed once one store has it, and names the stores that do no
   assert.deepEqual(line({ app_store: false, play: true, web: false }), ['Android. In the browser: coming soon. iPhone: coming soon.']);
   assert.deepEqual(line({ app_store: true, play: false, web: false }), ['Android: coming soon. In the browser: coming soon. iPhone: coming soon.']);
   const all = ['app_store', 'play', 'web'];
-  const stores = { app_store: true, play: true, web: true };
+  const stores = { 'app_store': true, play: true, web: true };
   assert.equal(platformLine('en', stores, all, true), 'Android, in the browser and iPhone.');
   assert.equal(platformLine('de', stores, all, true), 'Android, im Browser und iPhone.');
   assert.equal(platformLine('en', { app_store: true, play: false, web: false }, all, true), 'iPhone. Android: coming soon. In the browser: coming soon.');
