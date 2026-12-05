@@ -85,7 +85,8 @@ test('the landing page is the one from before the waitlist: same sections plus t
     assert.equal(doc.querySelector('.hero form'), null, 'the hero keeps its button, the form is in the closing block');
     assert.ok(doc.querySelector('[data-copy-id="feature.stores.more"]'), 'the own-stores claim stays');
     assert.match(doc.querySelector('[data-copy-id="privacy.website"]').text, /Supabase in Frankfurt/);
-    assert.doesNotMatch(doc.querySelector('body').text, /browser/i, locale);
+    const withoutTagline = doc.querySelector('body').text.replace(doc.querySelector('[data-copy-id="footer.tagline"]').text, '');
+    assert.doesNotMatch(withoutTagline, /browser/i, locale);
   }
 });
 

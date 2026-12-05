@@ -4,7 +4,7 @@ description: "Privacy policy of Snacklist: which data the app and the website pr
 locale: en
 path: /en/privacy
 translation_key: privacy
-updated: 2026-11-29
+updated: 2026-12-05
 ---
 
 # Privacy policy
@@ -20,7 +20,7 @@ Peter Trost, Yalovastr. 5, 72108 Rottenburg am Neckar, Germany. E-mail: [support
 
 ## 2. Website snacklist.app
 
-The website sets no cookies, loads nothing from other servers and uses no analytics. The pages are served as static files. Only the waitlist form (section 2a) and the [Report content](/en/report) form (section 10, "Reports of illegal content") send your details to our server, each a function at Vercel (/api/waitlist and /api/report). The connection is received by the Vercel location nearest to you. Vercel is a US company; access from the USA is possible, and the transfer relies on the EU-US Data Privacy Framework and Standard Contractual Clauses (section 13). When you visit it, our host Vercel Inc. (440 N Barranca Ave #4133, Covina, CA 91723, USA) processes technically necessary data: IP address, time, page requested and browser identifier. This is needed to deliver the site and protect it from attacks (Art. 6(1)(f) GDPR; our legitimate interest is secure operation). Server logs are kept for at most 30 days.
+The website sets no cookies, loads nothing from other servers and uses no analytics. The pages are served as static files. Only the pages for confirming or deleting a waitlist entry (section 2a) and the [Report content](/en/report) form (section 10, "Reports of illegal content") send your details to our server, each a function at Vercel (/api/waitlist and /api/report). The connection is received by the Vercel location nearest to you. Vercel is a US company; access from the USA is possible, and the transfer relies on the EU-US Data Privacy Framework and Standard Contractual Clauses (section 13). When you visit it, our host Vercel Inc. (440 N Barranca Ave #4133, Covina, CA 91723, USA) processes technically necessary data: IP address, time, page requested and browser identifier. This is needed to deliver the site and protect it from attacks (Art. 6(1)(f) GDPR; our legitimate interest is secure operation). Server logs are kept for at most 30 days.
 
 ## 2a. Beta waitlist (closed since 5 December 2026)
 

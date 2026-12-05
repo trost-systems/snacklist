@@ -101,7 +101,7 @@ describe('waitlist form check on fixtures', () => {
 // The real build follows site/config/stage.ts. Launch has no sign-up form, so the form check is
 // not applied to it. A waitlist-stage build of the same content keeps the check.
 const consent = readConsent(join(SITE, 'content'));
-describe('waitlist form on the built site', { skip: consent ? false : 'waits for job 82: no Legal consent text in site/content/legal/consent/ yet, so no waitlist form' }, () => {
+describe('waitlist form on the built site', { concurrency: false, skip: consent ? false : 'waits for job 82: no Legal consent text in site/content/legal/consent/ yet, so no waitlist form' }, () => {
   let browser;
   let upstream;
   let launchSite;
@@ -139,8 +139,17 @@ describe('waitlist form on the built site', { skip: consent ? false : 'waits for
       }
     });
     test(`waitlist fixture /${locale} passes the form check`, async () => {
-      const problems = await checkSignupForm(browser, { origin: waitlistSite.origin, path: `/${locale}`, locale, consent });
-      assert.deepEqual(problems, [], `/${locale}`);
+      // The page is a waitlist-stage build. The API follows that same preview override, so the
+      // form still posts; production ignores SITE_STAGE and the launch stage answers 410.
+      const previous = process.env.SITE_STAGE;
+      process.env.SITE_STAGE = 'waitlist';
+      try {
+        const problems = await checkSignupForm(browser, { origin: waitlistSite.origin, path: `/${locale}`, locale, consent });
+        assert.deepEqual(problems, [], `/${locale}`);
+      } finally {
+        if (previous === undefined) delete process.env.SITE_STAGE;
+        else process.env.SITE_STAGE = previous;
+      }
     });
   }
 });

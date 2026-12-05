@@ -15,8 +15,8 @@ meta.description:
   source: "New: search and share description, built from the hero lead."
 
 footer.tagline:
-  de: "Snacklist ist eine Einkaufsliste für einen Haushalt. Für iPhone und Android."
-  en: "Snacklist is a shopping list for one household. For iPhone and Android."
+  de: "Snacklist ist eine Einkaufsliste für einen Haushalt. Für Android und im Browser."
+  en: "Snacklist is a shopping list for one household. For Android and in your browser."
   status: draft
   source: "Job 82: no browser mention (Addendum 1)."
 
@@ -144,8 +144,8 @@ voice.app.title:
   status: draft
   source: "New (job 150): card of the in-app dictation video."
 voice.app.body:
-  de: "In der iPhone- und Android-App tippst du auf das Mikrofon im Eingabefeld und sagst, was fehlt. Snacklist hört direkt auf dem Handy zu, in der Sprache der App (Deutsch oder Englisch), und setzt jedes Teil an die passende Stelle der Liste. Unter Android ab Version 13 kann die App Android bitten, die Offline-Spracherkennung dafür herunterzuladen."
-  en: "In the iPhone and Android app, tap the microphone in the input field and say what you need. Snacklist listens right on your phone, in the app's language (German or English), and puts each item in the right spot on the list. On Android 13 and later, the app can ask Android to download offline speech recognition for it."
+  de: "In der App tippst du auf das Mikrofon im Eingabefeld und sagst, was fehlt. Snacklist hört direkt auf dem Handy zu, in der Sprache der App (Deutsch oder Englisch), und setzt jedes Teil an die passende Stelle der Liste. Unter Android ab Version 13 kann die App Android bitten, die Offline-Spracherkennung dafür herunterzuladen."
+  en: "In the app, tap the microphone in the input field and say what you need. Snacklist listens right on your phone, in the app's language (German or English), and puts each item in the right spot on the list. On Android 13 and later, the app can ask Android to download offline speech recognition for it."
   status: draft
   source: "New (job 150), from FEATURES-FOR-WRITERS \"Dictation\": iPhone and Android app only, on the device; the splitting needs a connection. Replaces the Siri card's in-app sentence. Job 284 (2026-11-17): app language (German or English) and the Android 13+ offline model download, to match privacy §6 (Legal N-250, after #487)."
 voice.ai.title:

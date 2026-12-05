@@ -4,7 +4,7 @@ description: "Datenschutzerklärung von Snacklist: welche Daten die App und die 
 locale: de
 path: /datenschutz
 translation_key: privacy
-updated: 2026-11-29
+updated: 2026-12-05
 ---
 
 # Datenschutzerklärung
@@ -25,7 +25,7 @@ Ein Datenschutzbeauftragter ist nicht benannt.
 
 ## 2. Website snacklist.app
 
-Die Website setzt keine Cookies, lädt keine Inhalte von anderen Servern und nutzt keine Analyse-Werkzeuge. Die Seiten werden als statische Dateien ausgeliefert. Nur das Formular der Warteliste (Abschnitt 2a) und das Formular [Inhalte melden](/inhalte-melden) (Abschnitt 10, „Meldungen rechtswidriger Inhalte“) schicken deine Angaben an unseren Server, je eine Funktion bei Vercel (/api/waitlist und /api/report). Die Verbindung nimmt der Vercel-Standort an, der dir am nächsten liegt. Vercel ist ein US-Unternehmen; ein Zugriff aus den USA ist möglich, die Übermittlung stützt sich auf das EU-US Data Privacy Framework und Standardvertragsklauseln (Abschnitt 13). Beim Aufruf verarbeitet unser Hosting-Anbieter Vercel Inc. (440 N Barranca Ave #4133, Covina, CA 91723, USA) technisch notwendige Daten: IP-Adresse, Zeitpunkt, aufgerufene Seite, Browser-Kennung. Das ist nötig, um die Seite auszuliefern und vor Angriffen zu schützen (Art. 6 Abs. 1 lit. f DSGVO; unser berechtigtes Interesse ist ein sicherer Betrieb). Speicherdauer der Server-Protokolle: höchstens 30 Tage.
+Die Website setzt keine Cookies, lädt keine Inhalte von anderen Servern und nutzt keine Analyse-Werkzeuge. Die Seiten werden als statische Dateien ausgeliefert. Nur die Seiten zum Bestätigen und Löschen eines Wartelisten-Eintrags (Abschnitt 2a) und das Formular [Inhalte melden](/inhalte-melden) (Abschnitt 10, „Meldungen rechtswidriger Inhalte“) schicken deine Angaben an unseren Server, je eine Funktion bei Vercel (/api/waitlist und /api/report). Die Verbindung nimmt der Vercel-Standort an, der dir am nächsten liegt. Vercel ist ein US-Unternehmen; ein Zugriff aus den USA ist möglich, die Übermittlung stützt sich auf das EU-US Data Privacy Framework und Standardvertragsklauseln (Abschnitt 13). Beim Aufruf verarbeitet unser Hosting-Anbieter Vercel Inc. (440 N Barranca Ave #4133, Covina, CA 91723, USA) technisch notwendige Daten: IP-Adresse, Zeitpunkt, aufgerufene Seite, Browser-Kennung. Das ist nötig, um die Seite auszuliefern und vor Angriffen zu schützen (Art. 6 Abs. 1 lit. f DSGVO; unser berechtigtes Interesse ist ein sicherer Betrieb). Speicherdauer der Server-Protokolle: höchstens 30 Tage.
 
 ## 2a. Warteliste für die Beta (geschlossen seit 5. Dezember 2026)
 
