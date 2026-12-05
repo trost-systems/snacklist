@@ -314,26 +314,11 @@ launch.lead:
   en: "For iPhone and Android, no ads."
   status: draft
   source: "Job 82 Addendum 8: line under the download block's heading."
-launch.qr-app-store:
-  de: "Mit der iPhone-Kamera scannen"
-  en: "Scan with your iPhone camera"
-  status: draft
-  source: "Job 370: caption and label of the App Store QR code (its listing URL); replaces launch.qr."
 launch.qr-play:
   de: "Mit dem Android-Handy scannen"
   en: "Scan with your Android phone"
   status: draft
   source: "Job 370: caption and label of the Google Play QR code (its listing URL); replaces launch.qr."
-launch.app-store:
-  de: "Laden im App Store"
-  en: "Download on the App Store"
-  status: draft
-  source: "Alt text = the words on Apple's badge (App Store Marketing Guidelines); job 370 adds the German badge, so each language has its own."
-launch.app-store-disclaimer:
-  de: "Im App Store der EU (auch in Deutschland und Österreich) ist Snacklist noch in der Händlerprüfung bei Apple. Bis dahin: Google Play oder die Web-App."
-  en: "In the EU App Store (including Germany and Austria), Snacklist is still in Apple's trader review. Until then, use Google Play or the web app."
-  status: draft
-  source: "TODO(copy-from-PM): 5 Dec 2026 draft, pending Peter's OK and Legal SHA-bound GO."
 launch.google-play:
   de: "Jetzt bei Google Play"
   en: "Get it on Google Play"

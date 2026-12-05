@@ -45,7 +45,7 @@ test('the real build has no problems and says why the openapi check is skipped',
 });
 
 test('the stage is read from config/stage.ts and must be one of the three', () => {
-  assert.equal(readStage(), 'waitlist');
+  assert.equal(readStage(), 'launch');
   const at = (line) => {
     const siteDir = tempDir();
     cpSync(join(SITE_DIR, 'config'), join(siteDir, 'config'), { recursive: true });
