@@ -36,15 +36,15 @@ nav.web-app:
   status: draft
   source: "Job 370 (Peter 2026-11-22): the launch stage's top nav link to the browser app at app.snacklist.app."
 hero.title:
-  de: "Gemeinsam einkaufen, ohne Werbung"
-  en: "Shop together, no ads"
+  de: "Dein Assistent plant. Snacklist kauft ein."
+  en: "Your assistant plans. Snacklist shops."
   status: draft
-  source: "Peter 2026-11-01 (FG2, via Snacklist Launch); English approved too."
+  source: "TODO(copy-from-PM): 5 Dec 2026 draft, pending Peter's OK and Legal SHA-bound GO."
 hero.lead:
-  de: "Einer tippt „Milch“, alle sehen es sofort. Sortiert nach Laden und nach dem Weg durch die Regale."
-  en: "One of you types “milk”, everyone sees it right away. Sorted by store and by your way through the aisles."
+  de: "Sprich mit deinem KI-Assistenten über ein Rezept oder den Wochenplan, und er setzt die Zutaten auf eure gemeinsame Liste. Die Liste geht auch ohne Assistenten: Sie bleibt für alle live, ist nach euren Läden und der Laufreihenfolge jedes Ladens sortiert und zeigt keine Werbung."
+  en: "Talk to your AI assistant about a recipe or a week of dinners, and it puts the ingredients on your shared list. The list works just as well without an assistant: it stays live for everyone, is sorted by your stores and each store's walking order, and has no ads."
   status: draft
-  source: "6b prototype hero; English new."
+  source: "TODO(copy-from-PM): 5 Dec 2026 draft, pending Peter's OK and Legal SHA-bound GO."
 hero.image:
   de: "Die Snacklist-App mit der Einkaufsliste von „Unser Haushalt“: oben Äpfel, Tomaten und die neue Hafermilch mit dem Hinweis „1 neu von Anna“, darunter Bäckerei und Supermarkt. Darüber das Etikett „Anna hat ‚Hafermilch‘ hinzugefügt“."
   en: "The Snacklist app with the shopping list of “Our Home”: at the top apples, tomatoes and the new oat milk with “1 new from Anna”, below them bakery and supermarket. Above it the label “Anna added ‘Oat milk’”."
