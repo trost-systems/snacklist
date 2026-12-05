@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
+import { readStage } from '../agent.mjs';
 import { checkSignupForm, readConsent } from './agent-forms.mjs';
 import { serve } from './lib.mjs';
 
@@ -96,7 +97,7 @@ describe('waitlist form check on fixtures', () => {
   test('a thank-you without the confirmation step fails', () => failsWith('done', { done: 'Danke, du bist dabei!' }, 'pending'));
 });
 
-// On until the waitlist (job 82) is on main: the form and Legal's consent texts come with it.
+// The real build follows site/config/stage.ts. Waitlist and beta keep the form; launch has none.
 const consent = readConsent(join(SITE, 'content'));
 describe('waitlist form on the built site', { skip: consent ? false : 'waits for job 82: no Legal consent text in site/content/legal/consent/ yet, so no waitlist form' }, () => {
   let browser;
@@ -117,8 +118,13 @@ describe('waitlist form on the built site', { skip: consent ? false : 'waits for
   });
   for (const locale of ['de', 'en']) {
     test(`/${locale}`, async () => {
-      const problems = await checkSignupForm(browser, { origin: site.origin, path: `/${locale}`, locale, consent });
-      assert.deepEqual(problems, []);
+      const path = `/${locale}`;
+      const problems = await checkSignupForm(browser, { origin: site.origin, path, locale, consent });
+      if (readStage() === 'launch') {
+        assert.deepEqual(problems, [{ check: 'form', page: path, message: 'want one form with an email field, found 0' }]);
+      } else {
+        assert.deepEqual(problems, []);
+      }
     });
   }
 });
