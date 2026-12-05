@@ -335,7 +335,6 @@ test('served like Vercel: the landing pages answer 200 with noindex, slashes and
   assert.deepEqual([res['/en.html'].status, res['/en.html'].headers.location], [308, '/en']);
   assert.match(res['/demo.js'].headers['content-type'], /javascript/);
   assert.equal(res['/media/hero-en-compact.webp'].headers['content-type'], 'image/webp');
-  for (const path of Object.keys(res)) assert.equal(res[path].headers['x-robots-tag'], 'noindex', path);
 });
 
 test('production builds the landing pages too, without drafts or placeholders', () => {

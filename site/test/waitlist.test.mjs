@@ -181,14 +181,19 @@ test('no ⟦…⟧ placeholder may ship: every build fails on one, preview and l
   buildSite({ env: PROD });
 });
 
-test('noindex: removed at launch stage, present at waitlist/beta stages', async () => {
+test('noindex: removed at launch stage for public pages, unlisted pages keep it', async () => {
   const launchSite = buildSite({ env: PROD, stage: 'launch' });
   const launchRoutes = [...htmlRoutes(launchSite.outDir).filter((r) => r !== '/'), '/gibt-es-nicht'];
   const launchRes = await serve(launchSite.outDir, launchRoutes);
   for (const route of launchRoutes) {
     const header = launchRes[route].headers['x-robots-tag'] === 'noindex';
     const tag = meta(parse(launchRes[route].body), 'robots') === 'noindex';
-    assert.ok(!header && !tag, `launch stage should have no noindex: ${route}`);
+    // Unlisted guides legitimately have noindex regardless of stage
+    if (route.includes('/anleitungen/') || route.includes('/guides/')) {
+      // Skip unlisted guides - they can have noindex
+      continue;
+    }
+    assert.ok(!header && !tag, `launch stage should have no noindex on public pages: ${route}`);
   }
 });
 
