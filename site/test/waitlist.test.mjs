@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { parse } from 'node-html-parser';
 import jsQR from 'jsqr';
 import { buildSite, htmlRoutes, legal, meta, serve, stageBuild, CONTENT_DIR, REPO_DIR, SITE_DIR } from './helpers.mjs';
+import { readConfig } from '../build.mjs';
 import { STORE_URLS, WEB_APP_URL } from '../config/stores.mjs';
 
 const PROD = { VERCEL_ENV: 'production' };
@@ -46,14 +47,21 @@ test('every call to action follows the stage: waitlist and beta lead to the form
       if (stage === 'launch') {
         assert.equal(doc.querySelectorAll('form').length, 0, 'no form at launch');
         for (const block of [doc.querySelector('.hero-actions'), target]) {
-          assert.deepEqual(block.querySelectorAll('.store-badge img').map((img) => img.getAttribute('src')), [`/media/badges/app-store-${locale}.svg`, `/media/badges/google-play-${locale}.png`]);
-          assert.deepEqual(block.querySelectorAll('.store-badge').map((a) => a.getAttribute('href')), [STORE_URLS.appStore, STORE_URLS.googlePlay], 'the badges go straight to the listings');
+          const expectedBadges = readConfig().appStorePublished 
+            ? [`/media/badges/app-store-${locale}.svg`, `/media/badges/google-play-${locale}.png`]
+            : [`/media/badges/google-play-${locale}.png`];
+          const expectedUrls = readConfig().appStorePublished
+            ? [STORE_URLS.appStore, STORE_URLS.googlePlay]
+            : [STORE_URLS.googlePlay];
+          assert.deepEqual(block.querySelectorAll('.store-badge img').map((img) => img.getAttribute('src')), expectedBadges);
+          assert.deepEqual(block.querySelectorAll('.store-badge').map((a) => a.getAttribute('href')), expectedUrls, 'the badges go straight to the listings');
         }
         for (const block of [doc.querySelector('.hero-actions'), target]) {
           const web = block.querySelector('.web-app a');
           assert.deepEqual([web.text, web.getAttribute('href')], [locale === 'de' ? 'Snacklist im Browser öffnen' : 'Open Snacklist in your browser', WEB_APP_URL], 'the web app under the badges');
         }
-        assert.equal(target.querySelectorAll('.store-qr svg').length, 2, 'both QR codes sit in the closing block');
+        const expectedQrCount = readConfig().appStorePublished ? 2 : 1;
+        assert.equal(target.querySelectorAll('.store-qr svg').length, expectedQrCount, 'QR codes sit in the closing block');
         assert.equal(doc.querySelector('.hero-actions .store-qr'), null, 'not in the hero');
         assert.match(doc.querySelector('.hero .chip').text, locale === 'de' ? /Jetzt verfügbar/ : /Available now/);
         assert.ok(doc.querySelector('script[src="/get-app.js"]'));
