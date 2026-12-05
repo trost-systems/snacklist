@@ -265,6 +265,18 @@ const stats = (...args) => {
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 };
 
+test('record keeps a draft platforms list on the changelog', () => {
+  const draft = { ...draftOf('1.3.0', shas.c6, shas.c6), platforms: ['play', 'web'] };
+  draft.items.new[0] = { ...draft.items.new[0], platforms: ['web'] };
+  writeDraft(draft);
+  const out = run('--version', '1.3.0', '--sha', shas.c6, '--build', '13', '--date', '2026-11-01', '--dry-run');
+  assert.equal(out.code, 0, out.stderr);
+  const entry = JSON.parse(out.stdout.slice(0, out.stdout.lastIndexOf('}') + 1));
+  assert.deepEqual(entry.changelog.platforms, ['play', 'web']);
+  assert.deepEqual(entry.changelog.items.new[0].platforms, ['web']);
+  rmSync(draftPath('1.3.0'));
+});
+
 test('a release counts the lines of code of its commit', () => {
   mkdirSync(join(repo, 'lib'), { recursive: true });
   mkdirSync(join(repo, 'sql'), { recursive: true });

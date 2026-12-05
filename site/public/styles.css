@@ -577,7 +577,8 @@ a {
 .updated,
 .since-note,
 .open-in-app,
-.release-date {
+.release-date,
+.release-platforms {
   color: var(--hl-color-text-muted);
   font-size: var(--hl-type-label-size);
 }
@@ -586,7 +587,8 @@ a {
   margin-top: var(--hl-space-6);
 }
 
-.release-date {
+.release-date,
+.release-platforms {
   margin-top: 0;
 }
 

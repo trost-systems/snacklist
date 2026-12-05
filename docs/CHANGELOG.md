@@ -370,7 +370,10 @@ The order of steps is in [`RELEASE.md`](RELEASE.md), "Public releases":
 2. Peter reviews it and approves the release.
 3. After the stores accept the build, the Public release record workflow moves
    the draft into `releases/releases.json` and deletes the draft file.
-4. That push redeploys snacklist.app, which shows the version from then on.
+4. That push redeploys snacklist.app. The changelog shows the version then, names the stores
+   that already have it, and marks a store it is built for but that does not have it yet as
+   still on the way (`releases/README.md`, `platforms`). It does not wait until every store
+   has the build.
 
 Preview builds of the site also show drafts whose version is not in the
 record yet, with a banner. Production shows only recorded releases ([`site/README.md`](../site/README.md),

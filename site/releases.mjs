@@ -3,7 +3,7 @@
 import { Buffer } from 'node:buffer';
 
 export const CHANNELS = ['public'];
-const STORES = ['app_store', 'play', 'web'];
+export const STORES = ['app_store', 'play', 'web'];
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const SHA = /^[0-9a-f]{40}$/;
@@ -81,6 +81,27 @@ const itemFields = (c, item, at) => {
 };
 const gateKey = (c, value, path) => c.matches(typeof value === 'string' && GATE_KEY.test(value), value, path, 'a key ([a-z0-9][a-z0-9._-]*)');
 
+// Stores a change is built for (releases/README.md, "platforms"). Omitted means every store.
+function checkPlatforms(c, value, path, allowed) {
+  const seen = new Set();
+  c.array(value, path).forEach((store, i) => {
+    c.matches(allowed.includes(store), store, `${path}[${i}]`, `one of ${allowed.join(', ')}`);
+    if (seen.has(store)) c.fail(`${path}[${i}]`, `${store} is listed twice`);
+    seen.add(store);
+  });
+  if (value.length === 0) c.fail(path, 'must name at least one platform');
+  return value;
+}
+
+// The stores one changelog, or one of its items, is built for. An item's list wins; otherwise the
+// changelog's; otherwise every store. The site marks a listed store that is not live yet as coming
+// soon, and says nothing about a store that is not listed.
+export function platformsOf(changelog, item) {
+  if (item?.platforms) return item.platforms;
+  if (changelog?.platforms) return changelog.platforms;
+  return STORES;
+}
+
 // An item held back by its flag or hold: in a draft's `held` and in pending.json.
 function checkHeld(c, items, path) {
   c.array(items, path).forEach((item, i) => {
@@ -97,16 +118,21 @@ function checkHeld(c, items, path) {
 // The user-facing changelog of one release (releases/README.md, "changelog"): in a release of the
 // record, and in a draft file releases/changelog/<version>.json before the release.
 function checkChangelog(c, changelog, path, keys = ['title', 'items', 'store']) {
-  c.object(changelog, path, keys);
+  const hasPlatforms = typeof changelog === 'object' && changelog !== null && 'platforms' in changelog;
+  c.object(changelog, path, hasPlatforms ? [...keys, 'platforms'] : keys);
+  // Optional: the stores this release's changes are built for. Absent means every store.
+  const releasePlatforms = hasPlatforms ? checkPlatforms(c, changelog.platforms, `${path}.platforms`, STORES) : STORES;
   texts(c, changelog.title, `${path}.title`, { nonEmpty: false });
   c.object(changelog.items, `${path}.items`, CATEGORIES);
   for (const category of CATEGORIES) {
     c.array(changelog.items[category], `${path}.items.${category}`).forEach((item, i) => {
       const at = `${path}.items.${category}[${i}]`;
       // Job 40: an item that waited for a flag or hold keeps it, for tracing; the site never shows it.
-      c.object(item, at, ['de', 'en', 'pr', 'sha', ...['flag', 'hold'].filter((k) => k in item)]);
+      // `platforms`: this item is not built for every store of the changelog (releases/README.md).
+      c.object(item, at, ['de', 'en', 'pr', 'sha', ...['flag', 'hold', 'platforms'].filter((k) => k in item)]);
       itemFields(c, item, at);
       for (const k of ['flag', 'hold']) if (k in item) gateKey(c, item[k], `${at}.${k}`);
+      if ('platforms' in item) checkPlatforms(c, item.platforms, `${at}.platforms`, releasePlatforms);
     });
   }
   c.object(changelog.store, `${path}.store`, Object.keys(STORE_LIMITS));
