@@ -154,10 +154,10 @@ voice.ai.title:
   status: draft
   source: "New: replaces the prototype's one-line MCP mention."
 voice.ai.body:
-  de: "Verbinde einen KI-Assistenten, der MCP unterstützt, über den MCP-Server von Snacklist mit eurer Liste. Dann schreibst oder sagst du ihm, was fehlt, und er setzt es auf die Liste."
-  en: "Connect an AI assistant that supports MCP to your list through the Snacklist MCP server. Then write or tell it what's missing, and it puts it on the list."
+  de: "Optional. Erzähl deinem KI-Assistenten von einem Rezept oder einem Wochenplan. Ein Assistent, der MCP unterstützt, kann die Zutaten auf eure gemeinsame Liste setzen. Die Liste selbst braucht keinen Assistenten. Das Verbinden eines Assistenten gehört zu Snacklist Premium."
+  en: "Optional. Tell your AI assistant about a recipe or a weekly plan. An assistant that supports MCP can put the ingredients on your shared list. The list itself works without an assistant. Connecting an assistant is part of Snacklist Premium."
   status: draft
-  source: "New, from the help page's MCP answer (MCP server under More › Connections)."
+  source: "TODO(copy-from-PM): 5 Dec 2026 draft, pending Peter's OK and Legal SHA-bound GO."
 voice.siri.title:
   de: "Mit Siri"
   en: "With Siri"
@@ -241,10 +241,10 @@ founder.title:
   status: draft
   source: "Peter 2026-11-05 (job 139): founder note between the privacy block and the sign-up form."
 founder.body:
-  de: "Ich wollte eine App, die ich mit meiner Frau teilen und KI für mich verwalten kann. Darum baue ich Snacklist: Wir schreiben beide auf dieselbe Liste, und über MCP können KI-Assistenten Sachen hinzufügen, abhaken und die Liste lesen. In der Beta testest du Snacklist mit uns und sagst uns, was dir noch fehlt. — Peter"
-  en: "I wanted an app I can share with my wife and that AI can manage. So I'm building Snacklist: we both use the same list, and via MCP, AI assistants can add items, check them off and read the list. In the beta you test Snacklist with us and tell us what's still missing. — Peter"
+  de: "Ich wollte eine App, die ich mit meiner Frau teilen kann und die ein KI-Assistent für uns mitbenutzt. Darum gibt es Snacklist: Wir schreiben beide auf dieselbe Liste, und ein KI-Assistent, der MCP unterstützt, kann Zutaten hinzufügen, abhaken und die Liste lesen. — Peter"
+  en: "I wanted an app I can share with my wife and that an AI assistant can use with us. So there is Snacklist: we both use the same list, and an AI assistant that supports MCP can add items, tick them off and read the list. — Peter"
   status: draft
-  source: "Peter 2026-11-05 (job 139), word for word; brand-free AI line (Legal L-1). Waitlist and beta stages only."
+  source: "TODO(copy-from-PM): 5 Dec 2026 draft, pending Peter's OK and Legal SHA-bound GO. Optional for launch stage."
 
 test.help:
   de: "Fragen?"
@@ -329,6 +329,11 @@ launch.app-store:
   en: "Download on the App Store"
   status: draft
   source: "Alt text = the words on Apple's badge (App Store Marketing Guidelines); job 370 adds the German badge, so each language has its own."
+launch.app-store-disclaimer:
+  de: "Im App Store der EU (auch in Deutschland und Österreich) ist Snacklist noch in der Händlerprüfung bei Apple. Bis dahin: Google Play oder die Web-App."
+  en: "In the EU App Store (including Germany and Austria), Snacklist is still in Apple's trader review. Until then, use Google Play or the web app."
+  status: draft
+  source: "TODO(copy-from-PM): 5 Dec 2026 draft, pending Peter's OK and Legal SHA-bound GO."
 launch.google-play:
   de: "Jetzt bei Google Play"
   en: "Get it on Google Play"
