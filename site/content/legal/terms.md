@@ -140,7 +140,7 @@ We are liable without limit for intent and gross negligence, for injury to life,
 
 For slight negligence we are liable only if we breach an essential contractual duty. Essential duties are duties you can rely on when you enter the contract. In that case we pay only for the typical, foreseeable damage.
 
-Any further statutory rights are not affected.
+Any further statutory rights are not affected. If you use Snacklist outside Germany, the consumer rights that the law of your country gives you and that cannot be excluded stay in place, for example under the Australian Consumer Law, the UK Consumer Rights Act 2015 or the Québec Consumer Protection Act. Nothing in sections 14 and 15 limits them.
 
 ## 16. Ending your account
 
