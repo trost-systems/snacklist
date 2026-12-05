@@ -22,9 +22,9 @@ Peter Trost, Yalovastr. 5, 72108 Rottenburg am Neckar, Germany. E-mail: [support
 
 The website sets no cookies, loads nothing from other servers and uses no analytics. The pages are served as static files. Only the waitlist form (section 2a) and the [Report content](/en/report) form (section 10, "Reports of illegal content") send your details to our server, each a function at Vercel (/api/waitlist and /api/report). The connection is received by the Vercel location nearest to you. Vercel is a US company; access from the USA is possible, and the transfer relies on the EU-US Data Privacy Framework and Standard Contractual Clauses (section 13). When you visit it, our host Vercel Inc. (440 N Barranca Ave #4133, Covina, CA 91723, USA) processes technically necessary data: IP address, time, page requested and browser identifier. This is needed to deliver the site and protect it from attacks (Art. 6(1)(f) GDPR; our legitimate interest is secure operation). Server logs are kept for at most 30 days.
 
-## 2a. Beta waitlist (closed since [WAITLIST_CLOSED_DATE])
+## 2a. Beta waitlist (closed since 5 December 2026)
 
-If you joined the waitlist on snacklist.app until [WAITLIST_CLOSED_DATE], we store your email address, whether you have an iPhone or an Android phone, the language of the page (German or English), whether you also want an email when the app launches, the times you signed up and confirmed, and the version of the consent text.
+If you joined the waitlist on snacklist.app until 5 December 2026, we store your email address, whether you have an iPhone or an Android phone, the language of the page (German or English), whether you also want an email when the app launches, the times you signed up and confirmed, and the version of the consent text.
 
 Why: we send you an email to confirm your address, then a welcome email and the invite to the Snacklist beta. Only if you ticked the box do we also email you once when the app officially launches. We need your phone platform to invite you the right way, and the language to write to you in German or English. For the invite we pass your email address to Apple (TestFlight) or Google (Google Play); Apple or Google then sends you the invite (section 12).
 Legal basis: your consent (Art. 6(1)(a) GDPR).
