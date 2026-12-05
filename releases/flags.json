@@ -123,7 +123,7 @@
   },
   "holds": {
     "text-reduction-tx1": {
-      "released": false,
+      "released": true,
       "note": "job 500 (Peter TX1, 2026-11-28): shorter texts on Benachrichtigungen & Erinnerungen, Konto and the Zugänge page, renamed Integrationen & Zugänge; the PR merges only after Legal's FL4 GO, then the lead releases this hold so the item reaches the next changelog",
       "match": []
     },
