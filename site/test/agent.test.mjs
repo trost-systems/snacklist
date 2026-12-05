@@ -12,6 +12,14 @@ const VERCEL_INDEXABLE = {
   ...VERCEL,
   headers: VERCEL.headers.map((rule) => ({ ...rule, headers: rule.headers.filter((h) => h.key !== 'X-Robots-Tag') })),
 };
+const VERCEL_WITH_NOINDEX = {
+  ...VERCEL,
+  headers: VERCEL.headers.map((rule) => 
+    rule.source === '/(.*)' 
+      ? { ...rule, headers: [...rule.headers, { key: 'X-Robots-Tag', value: 'noindex' }] }
+      : rule
+  ),
+};
 
 const base = buildSite();
 
@@ -45,7 +53,7 @@ test('the real build has no problems and says why the openapi check is skipped',
 });
 
 test('the stage is read from config/stage.ts and must be one of the three', () => {
-  assert.equal(readStage(), 'waitlist');
+  assert.equal(readStage(), 'launch');
   const at = (line) => {
     const siteDir = tempDir();
     cpSync(join(SITE_DIR, 'config'), join(siteDir, 'config'), { recursive: true });
@@ -63,7 +71,10 @@ test('a twin is the page as Markdown: h1 first, links absolute, alt texts kept, 
   const landing = read(base.outDir, 'de.md');
   assert.doesNotMatch(landing, /<svg|<video|<button|\]\(\/(?!\/)/);
   assert.match(landing, /!\[[^\]]+\]\(https:\/\/snacklist\.app\/media\/hero-de-wide\.webp\)/);
-  assert.match(landing, /\]\(https:\/\/snacklist\.app\/de#/, 'same-page anchors made absolute');
+  // Launch calls to action leave the page (store and web app), so the landing twin has no #anchor.
+  // A guide that links its own heading still proves same-page anchors are made absolute.
+  assert.doesNotMatch(landing, /\]\(#[^)]*\)/);
+  assert.match(read(base.outDir, 'de/anleitungen/siri-kurzbefehl.md'), /\]\(https:\/\/snacklist\.app\/de\/anleitungen\/siri-kurzbefehl#/, 'same-page anchors made absolute');
   assert.match(base.page('/de').querySelector('link[type="text/markdown"]').getAttribute('href'), /^\/de\.md$/);
 });
 
@@ -100,18 +111,20 @@ test('llms-full: missing a listed twin, or another H1', () => {
 
 test('robots: a Disallow over a noindex page fails for any group; the longer Allow or a tie keeps it crawlable', () => {
   assertCatches('robots', { 'robots.txt': (t) => t.replace('Allow: /', 'Disallow: /en/guides') }, /user-agent \* disallows \/en\/guides/);
-  assertCatches('robots', { 'robots.txt': (t) => `User-agent: Googlebot\nUser-agent: Bingbot\nDisallow: /impressum\n\n${t}` }, /user-agent Googlebot, Bingbot disallows \/impressum/);
+  // Impressum is indexable once the launch header is gone; the draft AVV page stays noindex.
+  assertCatches('robots', { 'robots.txt': (t) => `User-agent: Googlebot\nUser-agent: Bingbot\nDisallow: /avv\n\n${t}` }, /user-agent Googlebot, Bingbot disallows \/avv/);
   assertCatches('robots', { 'robots.txt': 'User-agent: *\nAllow: /\n' }, /needs the line "Sitemap: https:\/\/snacklist\.app\/sitemap\.xml"/);
   const allowed = distWith({ 'robots.txt': (t) => t.replace('Allow: /', 'Disallow: /en\nAllow: /en/\nAllow: /en$\nDisallow: /de/*\nAllow: /de/*') });
   assert.deepEqual(reported(check(allowed), 'robots'), []);
 });
 
 test('launch: any noindex header fails at stage launch, the indexable vercel.json passes, other stages never check', () => {
-  assertCatches('launch', {}, /site\/vercel\.json: stage is launch .*X-Robots-Tag noindex header of the rule "\/\(\.\*\)"/, { stage: 'launch' });
+  assertCatches('launch', {}, /site\/vercel\.json: stage is launch .*X-Robots-Tag noindex header of the rule "\/\(\.\*\)"/, { stage: 'launch', vercel: VERCEL_WITH_NOINDEX });
   assert.deepEqual(reported(check(base.outDir, { stage: 'launch', vercel: VERCEL_INDEXABLE }), 'launch'), []);
   assert.deepEqual(reported(check(base.outDir, { stage: 'waitlist' }), 'launch'), []);
   assertCatches('launch', { 'en/imprint.html': (t) => t.replace('<title>', '<meta name="robots" content="noindex">\n<title>') }, /en\/imprint\.html: stage is launch/, { stage: 'launch', vercel: VERCEL_INDEXABLE });
-  assert.throws(() => buildSite({ stage: 'launch' }), /agent checks failed:\n {2}launch: site\/vercel\.json: /);
+  // Actual vercel.json now has noindex removed for launch, so buildSite({ stage: 'launch' }) passes
+  assert.doesNotThrow(() => buildSite({ stage: 'launch' }));
 });
 
 test('hreflang: a target in another language, and a target that does not link back', () => {
@@ -182,5 +195,5 @@ test('the preview serves twins as Markdown and llms.txt as plain text, like verc
   assert.equal(res['/en/guides/claude.md'].headers['content-type'], 'text/markdown; charset=utf-8');
   assert.equal(res['/llms.txt'].headers['content-type'], 'text/plain; charset=utf-8');
   assert.equal(res['/llms-full.txt'].status, 200);
-  assert.equal(res['/llms.txt'].headers['x-robots-tag'], 'noindex', 'the noindex header stays until launch');
+  assert.equal(res['/llms.txt'].headers['x-robots-tag'], undefined, 'launch sends no noindex header');
 });

@@ -207,17 +207,21 @@ export function qrSvg(url, label) {
 // The launch stage's way to the app: each store's official badge linking to its listing and, with
 // `qr`, a QR code of the same URL under it. public/get-app.js sets data-os on <html>: a phone sees
 // only its own store's card, a desktop both with their QR codes, without the script both badges.
-function getApp(locale, { text, el }, { qr }) {
-  const cards = [
-    ['app-store', STORE_URLS.appStore, 'launch.app-store', 'launch.qr-app-store', `/media/badges/app-store-${locale}.svg`, 'width="120" height="40"'],
-    ['play', STORE_URLS.googlePlay, 'launch.google-play', 'launch.qr-play', `/media/badges/google-play-${locale}.png`, 'width="155" height="60"'],
-  ].map(([key, url, badge, caption, src, size]) => {
+function getApp(locale, { text, el }, { qr, appStorePublished }) {
+  const allCards = [
+    ['app-store', STORE_URLS.appStore, 'launch.app-store', 'launch.qr-app-store', `/media/badges/app-store-${locale}.svg`, 'width="120" height="40"', true],
+    ['play', STORE_URLS.googlePlay, 'launch.google-play', 'launch.qr-play', `/media/badges/google-play-${locale}.png`, 'width="155" height="60"', false],
+  ];
+  const cards = allCards
+    .filter(([key]) => key !== 'app-store' || appStorePublished)
+    .map(([key, url, badge, caption, src, size, hasDisclaimer]) => {
     const figure = qr ? `\n<figure class="store-qr">${qrSvg(url, text(caption))}${el('figcaption', caption)}</figure>` : '';
+    const disclaimer = hasDisclaimer ? `\n<p class="store-disclaimer" data-copy-id="launch.app-store-disclaimer">${escapeAttr(text('launch.app-store-disclaimer'))}</p>` : '';
     return `<li class="store-card store-card--${key}">
-<a class="store-badge" href="${escapeAttr(url)}" data-copy-id="${badge}"><img src="${src}" alt="${escapeAttr(text(badge))}" ${size}></a>${figure}
+<a class="store-badge" href="${escapeAttr(url)}" data-copy-id="${badge}"><img src="${src}" alt="${escapeAttr(text(badge))}" ${size}></a>${figure}${disclaimer}
 </li>`;
   });
-  return `<ul class="store-cards">\n${cards.join('\n')}\n</ul>\n<p class="web-app">${el('span', 'launch.web-app-lead')} <a class="link-strong" href="${WEB_APP_URL}" data-copy-id="launch.web-app">${escapeAttr(text('launch.web-app'))}</a></p>`;
+  return `<ul class="store-cards">\n${cards.join('\n')}\n</ul>\n<p class="web-app">${el('span', 'launch.web-app-lead')} <a class="link-strong" href="${WEB_APP_URL}" data-copy-id="launch.web-app">${escapeAttr(text('launch.web-app'))}</a> ${el('span', 'launch.age-notice')}</p>`;
 }
 
 // The landing page as it was before the waitlist; only its calls to action follow the stage.
@@ -274,13 +278,13 @@ ${el('p', 'voice.alexa.body')}
   const badgeId = launch ? 'hero.badge-launch' : 'hero.badge';
 
   const heroAction = launch
-    ? getApp(locale, reader, { qr: false })
+    ? getApp(locale, reader, { qr: false, appStorePublished: config.appStorePublished })
     : `<a class="hex" href="#${anchor}"><span class="face" data-copy-id="${cta.id}">${md(cta.id)}</span></a>`;
   const closing = launch
     ? `<div class="wrap block block--honey cta get-app" id="${anchor}">
 ${el('h2', 'launch.title', 'class="headline" id="test-title"')}
 ${el('p', 'launch.lead')}
-${getApp(locale, reader, { qr: true })}
+${getApp(locale, reader, { qr: true, appStorePublished: config.appStorePublished })}
 <div class="cta-actions">
 ${helpLink}
 </div>

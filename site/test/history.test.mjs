@@ -41,9 +41,9 @@ test('with no public release both pages show the empty state, served like every 
   const res = await serve(outDir, [DE, EN, '/de/changelog']);
   for (const route of [DE, EN]) {
     assert.equal(res[route].status, 200, route);
-    // noindex exactly like the rest of the site: the header, no page-level meta.
+    // The launch header is gone for the history pages and for every other page; no page-level meta.
     assert.equal(res[route].headers['x-robots-tag'], res['/de/changelog'].headers['x-robots-tag'], route);
-    assert.equal(res[route].headers['x-robots-tag'], 'noindex', route);
+    assert.equal(res[route].headers['x-robots-tag'], undefined, route);
     assert.equal(meta(page(route), 'robots'), undefined, route);
   }
 });

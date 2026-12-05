@@ -10,7 +10,7 @@ draft: false
 
 # Hilfe und Kontakt
 
-Snacklist ist eine gemeinsame Einkaufsliste für einen Haushalt. Was einer einträgt, sehen alle anderen im Haushalt sofort. Snacklist ordnet die Einträge nach deinen Läden, in der Reihenfolge deines Wegs durch den Laden. Es gibt Snacklist für iPhone und Android.
+Snacklist ist eine gemeinsame Einkaufsliste für einen Haushalt. Was einer einträgt, sehen alle anderen im Haushalt sofort. Snacklist ordnet die Einträge nach deinen Läden, in der Reihenfolge deines Wegs durch den Laden. Es gibt Snacklist für Android und im Browser.
 
 ## So bekommst du Hilfe
 

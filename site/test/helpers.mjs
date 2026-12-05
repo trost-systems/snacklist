@@ -156,8 +156,17 @@ export async function serve(outDir, paths) {
 
 // The site in one of the CTA stages (site/config/stage.ts, job 82). The launch stage needs the
 // noindex header gone (job 93's launch guard), so it builds against vercel.json without it.
+// Waitlist and beta stages need noindex added if not present (for launch PR where vercel.json has noindex removed).
 export function stageBuild(stage, options = {}) {
   const vercel = readVercel();
   const indexable = { ...vercel, headers: vercel.headers.map((rule) => ({ ...rule, headers: rule.headers.filter((h) => h.key !== 'X-Robots-Tag') })) };
-  return buildSite({ stage, ...(stage === 'launch' ? { vercel: indexable } : {}), ...options });
+  const withNoindex = {
+    ...vercel,
+    headers: vercel.headers.map((rule) =>
+      rule.source === '/(.*)'
+        ? { ...rule, headers: [...rule.headers.filter((h) => h.key !== 'X-Robots-Tag'), { key: 'X-Robots-Tag', value: 'noindex' }] }
+        : rule
+    ),
+  };
+  return buildSite({ stage, ...(stage === 'launch' ? { vercel: indexable } : { vercel: withNoindex }), ...options });
 }
