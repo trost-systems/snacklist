@@ -91,18 +91,24 @@ test('clean URLs, trailing slashes and 404', async () => {
   assert.equal((await get('/styles.css')).status, 200);
 });
 
-test('every page and file carries the privacy headers, noindex included, and no cookie', async () => {
+test('every page and file carries the privacy headers and no cookie, launch stage has no noindex', async () => {
   const files = readdirSync(site.outDir, { recursive: true, withFileTypes: true })
     .filter((f) => f.isFile() && !f.name.endsWith('.html'))
     .map((f) => `/${join(f.parentPath, f.name).slice(site.outDir.length + 1)}`);
   for (const file of ['/landing.css', '/demo.js', '/tokens.css', '/favicon.svg', '/fonts/inter-latin-wght-normal.woff2', '/media/hero-de-wide.webp']) {
     assert.ok(files.includes(file), file);
   }
+  const { stage } = await import('../config/stage.ts');
   const paths = [...htmlRoutes(site.outDir).filter((r) => r !== '/'), '/', '/de', '/en', ...files, '/nope'];
   for (const path of paths) {
     const res = await get(path);
     assert.equal(res.headers.get('set-cookie'), null, path);
-    assert.equal(res.headers.get('x-robots-tag'), 'noindex', path);
+    // Launch stage has no noindex header (removed from vercel.json)
+    if (stage === 'launch') {
+      assert.equal(res.headers.get('x-robots-tag'), null, path);
+    } else {
+      assert.equal(res.headers.get('x-robots-tag'), 'noindex', path);
+    }
     assert.match(res.headers.get('content-security-policy'), /^default-src 'self'/, path);
     assert.equal(res.headers.get('x-frame-options'), 'DENY', path);
     assert.equal(res.headers.get('referrer-policy'), 'no-referrer', path);
