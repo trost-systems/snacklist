@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildSite, publicWith, alternates, meta, serve, stageBuild, SITE_DIR, CONTENT_DIR } from './helpers.mjs';
 import { parseCopy } from '../landing.mjs';
-import { checkHtml, readConfig } from '../build.mjs';
+import { checkHtml } from '../build.mjs';
 import { copyNeeded, readVideoCopy } from '../scripts/copy-needed.mjs';
 
 const SITE = 'https://snacklist.app';
@@ -55,15 +55,12 @@ test('/de and /en are the landing pages, paired with each other', () => {
 test('every copy id is on a landing page of some stage or a mail-link page with its text, and every string on them has an id', () => {
   const builds = ['waitlist', 'beta', 'launch'].map((stage) => stageBuild(stage).page);
   const routes = { de: ['/de/warteliste/bestaetigen', '/de/warteliste/abmelden'], en: ['/en/waitlist/confirm', '/en/waitlist/unsubscribe'] };
-  const config = readConfig();
   for (const locale of ['de', 'en']) {
     const docs = [...builds.map((page) => page(`/${locale}`)), ...routes[locale].map(builds[0])];
     const seen = new Set(docs.flatMap((doc) => doc.querySelectorAll('[data-copy-id]').map((el) => el.getAttribute('data-copy-id'))));
     // The play and pause labels sit on the button of a slot with a video (tested below); the
     // email placeholder is an attribute; titles and descriptions are in the head.
     const elsewhere = ['meta.title', 'meta.description', 'demo.play', 'demo.pause', 'waitlist.form.email-placeholder', /\.(meta-title|description)$/];
-    if (!config.alexaPublished) elsewhere.push(/^voice\.alexa\./);
-    if (!config.appStorePublished) elsewhere.push(/^launch\.app-store/, /^launch\.qr-app-store/);
     const unseen = [...COPY.keys()].filter((id) => !seen.has(id) && !elsewhere.some((e) => (typeof e === 'string' ? e === id : e.test(id))));
     assert.deepEqual(unseen, [], locale);
     for (const doc of docs) {
@@ -103,9 +100,7 @@ test('the landing pages promise nothing that is not there: no prices, no Watch, 
   for (const locale of ['de', 'en']) {
     const body = page(`/${locale}`).querySelector('body');
     const text = body.text;
-    // Allow "Snacklist Premium" but no standalone prices, lifetime, subscription, or "free"
-    const textWithoutPremiumMention = text.replace(/Snacklist Premium/gi, '');
-    assert.doesNotMatch(textWithoutPremiumMention, /€|\$|\bpreis|\bprice|premium|lifetime|abo\b|subscription|kostenlos|\bfree\b/i, locale);
+    assert.doesNotMatch(text, /€|\$|\bpreis|\bprice|premium|lifetime|abo\b|subscription|kostenlos|\bfree\b/i, locale);
     assert.doesNotMatch(text, /apple watch|chatgpt|openai|gemini/i, locale);
     for (const el of body.querySelectorAll('.assistant--alexa, footer .marks')) el.remove();
     assert.doesNotMatch(body.text, /alexa/i, locale);
@@ -155,22 +150,19 @@ test('the founder note sits between the privacy block and the sign-up form, bran
       }
       assert.deepEqual(sections.slice(-3), ['section privacy-section', 'section founder-section', 'section test-section'], `${stage} ${locale}`);
       assert.equal(note.querySelector('h2').text, { de: 'Von Peter', en: 'From Peter' }[locale]);
-      assert.match(note.querySelector('p').text, /MCP/);
+      assert.match(note.querySelector('p').text, /MCP.*Beta|MCP.*beta/s);
       assert.match(note.querySelector('p').text, /— Peter$/);
       assert.doesNotMatch(note.text, /Claude|Anthropic|ChatGPT|OpenAI/);
     }
   }
 });
 
-test('no call to action links the web app in waitlist/beta, launch links it, and the privacy and help links follow their flags', () => {
-  const waitlist = stageBuild('waitlist').page('/de');
-  assert.deepEqual(waitlist.querySelectorAll('a').filter((a) => /app\.snacklist\.app/.test(a.getAttribute('href'))).length, 0);
-  assert.ok(waitlist.querySelector('.hero-actions a[href="#warteliste"]') && waitlist.querySelector('#test #warteliste form'));
-  const launch = stageBuild('launch').page('/de');
-  assert.ok(launch.querySelectorAll('a').filter((a) => /app\.snacklist\.app/.test(a.getAttribute('href'))).length > 0, 'launch stage links web app');
+test('no call to action links the web app, the hero leads to the form, and the privacy and help links follow their flags', () => {
   const on = buildSite().page('/de');
+  assert.deepEqual(on.querySelectorAll('a').filter((a) => /app\.snacklist\.app/.test(a.getAttribute('href'))).length, 0);
   assert.ok(on.querySelector('main a[href="/datenschutz"]'));
   assert.ok(on.querySelector('main a[href="/support"]'));
+  assert.ok(on.querySelector('.hero-actions a[href="#warteliste"]') && on.querySelector('#test #warteliste form'));
   const off = buildSite({ config: { privacyPublished: false, supportPublished: false } }).page('/de');
   // The consent text under the button always links the policy; the privacy block follows the flag.
   assert.equal(off.querySelector('.privacy a[href="/datenschutz"]'), null);
@@ -323,7 +315,7 @@ test('the HTML check allows only script files of this site and resources that ex
   assert.throws(() => check('<a href="#nowhere">x</a>'), /link #nowhere has no target on the page/);
 });
 
-test('served like Vercel: the landing pages answer 200, slashes and .html redirect', async () => {
+test('served like Vercel: the landing pages answer 200 with noindex, slashes and .html redirect', async () => {
   const { outDir } = buildSite();
   const res = await serve(outDir, ['/de', '/en', '/de/', '/en.html', '/demo.js', '/landing.css', '/media/hero-en-compact.webp', '/media/README.md']);
   for (const path of ['/de', '/en']) {
@@ -335,6 +327,7 @@ test('served like Vercel: the landing pages answer 200, slashes and .html redire
   assert.deepEqual([res['/en.html'].status, res['/en.html'].headers.location], [308, '/en']);
   assert.match(res['/demo.js'].headers['content-type'], /javascript/);
   assert.equal(res['/media/hero-en-compact.webp'].headers['content-type'], 'image/webp');
+  for (const path of Object.keys(res)) assert.equal(res[path].headers['x-robots-tag'], 'noindex', path);
 });
 
 test('production builds the landing pages too, without drafts or placeholders', () => {

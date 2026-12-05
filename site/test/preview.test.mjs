@@ -91,44 +91,33 @@ test('clean URLs, trailing slashes and 404', async () => {
   assert.equal((await get('/styles.css')).status, 200);
 });
 
-test('every page and file carries the privacy headers and no cookie, launch stage has no noindex', async () => {
+test('every page and file carries the privacy headers, noindex included, and no cookie', async () => {
   const files = readdirSync(site.outDir, { recursive: true, withFileTypes: true })
     .filter((f) => f.isFile() && !f.name.endsWith('.html'))
     .map((f) => `/${join(f.parentPath, f.name).slice(site.outDir.length + 1)}`);
   for (const file of ['/landing.css', '/demo.js', '/tokens.css', '/favicon.svg', '/fonts/inter-latin-wght-normal.woff2', '/media/hero-de-wide.webp']) {
     assert.ok(files.includes(file), file);
   }
-  const { stage } = await import('../config/stage.ts');
   const paths = [...htmlRoutes(site.outDir).filter((r) => r !== '/'), '/', '/de', '/en', ...files, '/nope'];
   for (const path of paths) {
     const res = await get(path);
     assert.equal(res.headers.get('set-cookie'), null, path);
-    // Launch stage has no noindex header (removed from vercel.json)
-    if (stage === 'launch') {
-      assert.equal(res.headers.get('x-robots-tag'), null, path);
-    } else {
-      assert.equal(res.headers.get('x-robots-tag'), 'noindex', path);
-    }
+    assert.equal(res.headers.get('x-robots-tag'), 'noindex', path);
     assert.match(res.headers.get('content-security-policy'), /^default-src 'self'/, path);
     assert.equal(res.headers.get('x-frame-options'), 'DENY', path);
     assert.equal(res.headers.get('referrer-policy'), 'no-referrer', path);
   }
 });
 
-test('the landing pages load /demo.js, /stores.js and stage-specific scripts, the mail-link pages /waitlist.js, the report pages /report.js (the guides wait for the launch to load /open-in-app.js, app-links.test.mjs); no file in the build has an inline script but JSON-LD, or an external resource', async () => {
+test('the landing pages load /demo.js, /stores.js and /waitlist.js, the mail-link pages /waitlist.js, the report pages /report.js (the guides wait for the launch to load /open-in-app.js, app-links.test.mjs); no file in the build has an inline script but JSON-LD, or an external resource', () => {
   const files = readdirSync(site.outDir, { recursive: true }).filter((f) => /\.(html|css)$/.test(f));
   assert.ok(files.length >= 9);
-  const { stage } = await import('../config/stage.ts');
   for (const file of files) {
     const text = readFileSync(join(site.outDir, file), 'utf8').replace(/<script type="application\/ld\+json">[^<]*<\/script>/g, '');
     const scripts = [...text.matchAll(/<script[^>]*>/gi)].map((m) => m[0]);
     const waitlist = '<script src="/waitlist.js" defer>';
-    const getApp = '<script src="/get-app.js" defer>';
-    const landingScripts = stage === 'launch'
-      ? ['<script src="/demo.js" defer>', '<script type="module" src="/stores.js">', getApp]
-      : ['<script src="/demo.js" defer>', '<script type="module" src="/stores.js">', waitlist];
     const want = ['de.html', 'en.html'].includes(file)
-      ? landingScripts
+      ? ['<script src="/demo.js" defer>', '<script type="module" src="/stores.js">', waitlist]
       : /^(de\/warteliste|en\/waitlist)\//.test(file)
         ? [waitlist]
         : ['inhalte-melden.html', 'en/report.html'].includes(file)
