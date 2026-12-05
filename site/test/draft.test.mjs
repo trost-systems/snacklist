@@ -57,7 +57,7 @@ test('a preview build has the draft pages with banner, comment and noindex', asy
     const res = await serve(outDir, SUPPORT);
     for (const route of SUPPORT) {
       assert.equal(res[route].status, 200, route);
-      assert.equal(res[route].headers['x-robots-tag'], 'noindex', route);
+      assert.equal(res[route].headers['x-robots-tag'], undefined, `${route}: launch sends no noindex header; the page meta still says noindex`);
     }
   }
 });

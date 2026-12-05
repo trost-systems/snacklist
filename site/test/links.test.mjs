@@ -62,9 +62,9 @@ test('every page links the guides, the changelog and the stage\'s call to action
     const doc = page(route);
     const de = doc.querySelector('html').getAttribute('lang') === 'de';
     const nav = doc.querySelectorAll('header nav.nav a').map((a) => [a.text, a.getAttribute('href')]);
-    assert.deepEqual(nav, de ? [['Anleitungen', '/de/anleitungen'], ['Neuigkeiten', '/de/changelog']] : [['Guides', '/en/guides'], ["What's new", '/en/changelog']], route);
-    const form = de ? 'warteliste' : 'waitlist';
-    assert.equal(doc.querySelector('header a.header-cta').getAttribute('href'), ['/de', '/en'].includes(route) ? `#${form}` : `/${de ? 'de' : 'en'}#${form}`, route);
+    const web = de ? ['Web-App', 'https://app.snacklist.app'] : ['Web app', 'https://app.snacklist.app'];
+    assert.deepEqual(nav, de ? [['Anleitungen', '/de/anleitungen'], ['Neuigkeiten', '/de/changelog'], web] : [['Guides', '/en/guides'], ["What's new", '/en/changelog'], web], route);
+    assert.equal(doc.querySelector('header a.header-cta').getAttribute('href'), ['/de', '/en'].includes(route) ? '#app' : `/${de ? 'de' : 'en'}#app`, route);
     assert.equal(doc.querySelector('a.skip').getAttribute('href'), '#inhalt', route);
     assert.ok(doc.querySelector('main#inhalt'), route);
   }

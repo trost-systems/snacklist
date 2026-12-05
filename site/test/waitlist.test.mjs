@@ -16,14 +16,15 @@ const versionsOf = (name) => {
   return { de: found[1], en: found[2] };
 };
 const legalText = (version) => readFileSync(join(CONTENT_DIR, `legal/consent/${version}.md`), 'utf8').trim().replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
-const waitlist = buildSite();
+const current = buildSite();
+const waitlist = stageBuild('waitlist');
 const beta = stageBuild('beta');
 const launch = stageBuild('launch');
 const STAGES = { waitlist, beta, launch };
 
-test('the stage comes from site/config/stage.ts, which says waitlist; an unknown stage fails', () => {
-  assert.match(readFileSync(join(SITE_DIR, 'config/stage.ts'), 'utf8'), /^export const stage: Stage = 'waitlist';$/m);
-  assert.equal(waitlist.page('/de').querySelector('header a.header-cta').text, 'Auf die Warteliste');
+test('the stage comes from site/config/stage.ts, which says launch; an unknown stage fails', () => {
+  assert.match(readFileSync(join(SITE_DIR, 'config/stage.ts'), 'utf8'), /^export const stage: Stage = 'launch';$/m);
+  assert.equal(current.page('/de').querySelector('header a.header-cta').text, 'App laden');
   assert.throws(() => buildSite({ stage: 'open' }), /unknown stage "open"; site\/config\/stage\.ts allows waitlist, beta, launch/);
 });
 
@@ -46,14 +47,15 @@ test('every call to action follows the stage: waitlist and beta lead to the form
       if (stage === 'launch') {
         assert.equal(doc.querySelectorAll('form').length, 0, 'no form at launch');
         for (const block of [doc.querySelector('.hero-actions'), target]) {
-          assert.deepEqual(block.querySelectorAll('.store-badge img').map((img) => img.getAttribute('src')), [`/media/badges/app-store-${locale}.svg`, `/media/badges/google-play-${locale}.png`]);
-          assert.deepEqual(block.querySelectorAll('.store-badge').map((a) => a.getAttribute('href')), [STORE_URLS.appStore, STORE_URLS.googlePlay], 'the badges go straight to the listings');
+          // Only Google Play badge shown (appStorePublished=false per Legal requirement)
+          assert.deepEqual(block.querySelectorAll('.store-badge img').map((img) => img.getAttribute('src')), [`/media/badges/google-play-${locale}.png`]);
+          assert.deepEqual(block.querySelectorAll('.store-badge').map((a) => a.getAttribute('href')), [STORE_URLS.googlePlay], 'the badges go straight to the listings');
         }
         for (const block of [doc.querySelector('.hero-actions'), target]) {
           const web = block.querySelector('.web-app a');
           assert.deepEqual([web.text, web.getAttribute('href')], [locale === 'de' ? 'Snacklist im Browser öffnen' : 'Open Snacklist in your browser', WEB_APP_URL], 'the web app under the badges');
         }
-        assert.equal(target.querySelectorAll('.store-qr svg').length, 2, 'both QR codes sit in the closing block');
+        assert.equal(target.querySelectorAll('.store-qr svg').length, 1, 'only Google Play QR code (appStorePublished=false)');
         assert.equal(doc.querySelector('.hero-actions .store-qr'), null, 'not in the hero');
         assert.match(doc.querySelector('.hero .chip').text, locale === 'de' ? /Jetzt verfügbar/ : /Available now/);
         assert.ok(doc.querySelector('script[src="/get-app.js"]'));
@@ -164,7 +166,7 @@ test('no ⟦…⟧ placeholder may ship: every build fails on one, preview and l
   for (const env of [{}, { VERCEL_ENV: 'preview' }, PROD]) {
     assert.throws(() => buildSite({ files: { 'legal/test.md': marked }, env }), /placeholder markers left; replace them with the approved text:\n {2}legal\/test\.md: ⟦LEGAL W2⟧/, JSON.stringify(env));
   }
-  const copy = readFileSync(join(CONTENT_DIR, 'landing/copy.yml'), 'utf8').replace('"Auf die Warteliste"', '"⟦LAUNCH COPY⟧ Auf die Warteliste"');
+  const copy = readFileSync(join(CONTENT_DIR, 'landing/copy.yml'), 'utf8').replace('"App laden"', '"⟦LAUNCH COPY⟧ App laden"');
   assert.throws(() => buildSite({ files: { 'landing/copy.yml': copy } }), /⟦LAUNCH COPY⟧/);
   for (const file of readdirSync(CONTENT_DIR, { recursive: true }).filter((f) => /\.(md|yml)$/.test(f))) {
     assert.doesNotMatch(readFileSync(join(CONTENT_DIR, file), 'utf8'), /⟦/, file);
@@ -174,13 +176,18 @@ test('no ⟦…⟧ placeholder may ship: every build fails on one, preview and l
 });
 
 test('noindex: every page says it by header or in the page until the launch PR lifts the header', async () => {
-  const site = buildSite({ env: PROD });
+  const site = current;
   const routes = [...htmlRoutes(site.outDir).filter((r) => r !== '/'), '/gibt-es-nicht'];
   const res = await serve(site.outDir, routes);
   for (const route of routes) {
-    const header = res[route].headers['x-robots-tag'] === 'noindex';
-    const tag = meta(parse(res[route].body), 'robots') === 'noindex';
-    assert.ok(header || tag, route);
+    const raw = res[route].body;
+    const head = raw.split('</head>')[0] ?? '';
+    const tag = head.includes('<meta name="robots" content="noindex">');
+    // The header is lifted. A page stays noindex only in its own markup: a head notice (draft or
+    // unreleased), an unlisted guide, or a waitlist mail page. An in-page hold banner does not.
+    const stays = head.includes('<!--') || head.includes('name="snacklist-unlisted"') || raw.includes('class="wl-page"');
+    assert.equal(res[route].headers['x-robots-tag'], undefined, `${route}: launch lifts the noindex header`);
+    assert.equal(tag, stays, route);
   }
 });
 
@@ -262,8 +269,8 @@ test('the QR codes decode to the two store listings', () => {
   assert.equal(STORE_URLS.googlePlay, 'https://play.google.com/store/apps/details?id=com.snacklist.app');
   for (const locale of ['de', 'en']) {
     const svgs = launch.page(`/${locale}`).querySelectorAll('.store-qr svg');
-    assert.deepEqual(svgs.map(decode), [STORE_URLS.appStore, STORE_URLS.googlePlay]);
-    assert.match(svgs[0].getAttribute('aria-label'), /iPhone/);
+    // Only Google Play QR shown (appStorePublished=false per Legal requirement)
+    assert.deepEqual(svgs.map(decode), [STORE_URLS.googlePlay]);
   }
 });
 

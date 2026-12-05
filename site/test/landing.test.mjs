@@ -159,12 +159,17 @@ test('the founder note sits between the privacy block and the sign-up form, bran
 
 test('no call to action links the web app, the hero leads to the form, and the privacy and help links follow their flags', () => {
   const on = buildSite().page('/de');
-  assert.deepEqual(on.querySelectorAll('a').filter((a) => /app\.snacklist\.app/.test(a.getAttribute('href'))).length, 0);
+  // Launch links the web app from the header, the hero and the closing block, and has no sign-up form.
+  assert.equal(on.querySelector('header nav.nav a[href="https://app.snacklist.app"]').text, 'Web-App');
+  assert.equal(on.querySelector('.hero-actions .web-app a').getAttribute('href'), 'https://app.snacklist.app');
+  assert.equal(on.querySelector('#app .web-app a').getAttribute('href'), 'https://app.snacklist.app');
+  assert.equal(on.querySelectorAll('form').length, 0);
+  assert.equal(on.querySelector('a[href="#warteliste"]'), null);
   assert.ok(on.querySelector('main a[href="/datenschutz"]'));
   assert.ok(on.querySelector('main a[href="/support"]'));
-  assert.ok(on.querySelector('.hero-actions a[href="#warteliste"]') && on.querySelector('#test #warteliste form'));
+  assert.ok(on.querySelector('.hero-actions a.store-badge'));
   const off = buildSite({ config: { privacyPublished: false, supportPublished: false } }).page('/de');
-  // The consent text under the button always links the policy; the privacy block follows the flag.
+  // The privacy block and the help link follow their flags.
   assert.equal(off.querySelector('.privacy a[href="/datenschutz"]'), null);
   assert.equal(off.querySelector('main a[href="/support"]'), null);
 });
@@ -316,18 +321,19 @@ test('the HTML check allows only script files of this site and resources that ex
 });
 
 test('served like Vercel: the landing pages answer 200 with noindex, slashes and .html redirect', async () => {
+  // Launch stage: check that noindex is removed (served responses should have no x-robots-tag header)
   const { outDir } = buildSite();
   const res = await serve(outDir, ['/de', '/en', '/de/', '/en.html', '/demo.js', '/landing.css', '/media/hero-en-compact.webp', '/media/README.md']);
   for (const path of ['/de', '/en']) {
     assert.equal(res[path].status, 200, path);
-    assert.equal(res[path].headers['x-robots-tag'], 'noindex', path);
+    assert.equal(res[path].headers['x-robots-tag'], undefined, `${path}: launch stage has noindex removed`);
     assert.match(res[path].body, /<h1 /, path);
   }
   assert.deepEqual([res['/de/'].status, res['/de/'].headers.location], [308, '/de']);
   assert.deepEqual([res['/en.html'].status, res['/en.html'].headers.location], [308, '/en']);
   assert.match(res['/demo.js'].headers['content-type'], /javascript/);
   assert.equal(res['/media/hero-en-compact.webp'].headers['content-type'], 'image/webp');
-  for (const path of Object.keys(res)) assert.equal(res[path].headers['x-robots-tag'], 'noindex', path);
+  for (const path of Object.keys(res)) assert.equal(res[path].headers['x-robots-tag'], undefined, `${path}: launch stage has noindex removed`);
 });
 
 test('production builds the landing pages too, without drafts or placeholders', () => {
