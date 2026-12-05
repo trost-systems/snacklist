@@ -323,7 +323,7 @@ test('the HTML check allows only script files of this site and resources that ex
   assert.throws(() => check('<a href="#nowhere">x</a>'), /link #nowhere has no target on the page/);
 });
 
-test('served like Vercel: the landing pages answer 200 with noindex, slashes and .html redirect', async () => {
+test('served like Vercel: the landing pages answer 200, slashes and .html redirect', async () => {
   const { outDir } = buildSite();
   const res = await serve(outDir, ['/de', '/en', '/de/', '/en.html', '/demo.js', '/landing.css', '/media/hero-en-compact.webp', '/media/README.md']);
   for (const path of ['/de', '/en']) {

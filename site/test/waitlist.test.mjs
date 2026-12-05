@@ -24,7 +24,7 @@ const STAGES = { waitlist, beta, launch };
 
 test('the stage comes from site/config/stage.ts, which says launch; an unknown stage fails', () => {
   assert.match(readFileSync(join(SITE_DIR, 'config/stage.ts'), 'utf8'), /^export const stage: Stage = 'launch';$/m);
-  assert.equal(launch.page('/de').querySelector('header a.header-cta').text, 'Web-App');
+  assert.equal(launch.page('/de').querySelector('header a.header-cta').text, 'App laden');
   assert.throws(() => buildSite({ stage: 'open' }), /unknown stage "open"; site\/config\/stage\.ts allows waitlist, beta, launch/);
 });
 
