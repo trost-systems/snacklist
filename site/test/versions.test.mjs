@@ -5,7 +5,7 @@ import { cpSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'nod
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { buildSite, guide, legal, alternates, hrefs, htmlRoutes, meta, record, serve, tempDir, flagsWithPublicApi, REAL_PUBSPEC, REAL_RECORD, SITE_DIR } from './helpers.mjs';
-import { RecordError, parseRecord } from '../releases.mjs';
+import { RecordError, parseRecord, publicReleases } from '../releases.mjs';
 
 const PROD = { VERCEL_ENV: 'production' };
 const NEU = '/de/anleitungen/neu';
@@ -24,9 +24,16 @@ const pair = (since = '1.4.0', extra = {}) => ({
 
 test('the live version is the newest public release, else app/pubspec.yaml', () => {
   const pubspecVersion = /^version:\s*(\d+\.\d+\.\d+)\+/m.exec(REAL_PUBSPEC)[1];
-  assert.deepEqual(buildSite().live, { live: pubspecVersion, firstPublic: null, source: 'app/pubspec.yaml, no public release yet' });
+  const empty = JSON.parse(REAL_RECORD);
+  empty.releases = [];
+  assert.deepEqual(buildSite({ repo: { record: `${JSON.stringify(empty)}\n` } }).live, { live: pubspecVersion, firstPublic: null, source: 'app/pubspec.yaml, no public release yet' });
+  const recorded = publicReleases(parseRecord(REAL_RECORD));
+  const expected = recorded.length === 0
+    ? { live: pubspecVersion, firstPublic: null, source: 'app/pubspec.yaml, no public release yet' }
+    : { live: recorded.at(-1).version, firstPublic: recorded[0].version, source: 'public release record' };
+  assert.deepEqual(buildSite().live, expected);
   assert.match(pubspecVersion, /^\d+\.\d+\.\d+$/, 'the marketing version is that pubspec line; a bump edits only the line');
-  assert.deepEqual(buildSite({ repo: { pubspec: 'name: x\nversion: 2.3.4+17\n' } }).live.live, '2.3.4');
+  assert.deepEqual(buildSite({ repo: { pubspec: 'name: x\nversion: 2.3.4+17\n', record: `${JSON.stringify(empty)}\n` } }).live.live, '2.3.4');
   assert.deepEqual(buildSite({ repo: { record: record(['1.0.0', '1.2.0', '1.10.0']), pubspec: 'version: 9.9.9+1\n' } }).live, {
     live: '1.10.0',
     firstPublic: '1.0.0',
@@ -49,8 +56,12 @@ test('the CLI logs the live version and reports a bad record as a build failure'
   writeFileSync(join(root, 'releases/releases.json'), REAL_RECORD);
   let out = run();
   assert.equal(out.status, 0, out.stderr);
-  const pubspecVersion = /^version:\s*(\d+\.\d+\.\d+)\+/m.exec(REAL_PUBSPEC)[1].replaceAll('.', '\\.');
-  assert.match(out.stdout, new RegExp(`^live version: ${pubspecVersion} \\(from app/pubspec\\.yaml, no public release yet\\)\\nbuilt \\d+ pages into dist/\\n$`));
+  const pubspecVersion = /^version:\s*(\d+\.\d+\.\d+)\+/m.exec(REAL_PUBSPEC)[1];
+  const recorded = publicReleases(parseRecord(REAL_RECORD));
+  const liveLine = recorded.length === 0
+    ? `live version: ${pubspecVersion} (from app/pubspec.yaml, no public release yet)`
+    : `live version: ${recorded.at(-1).version} (from public release record)`;
+  assert.match(out.stdout, new RegExp(`^${liveLine.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\nbuilt \\d+ pages into dist/\\n$`));
 
   writeFileSync(join(root, 'releases/releases.json'), record(['1.0.0', '1.4.0']));
   assert.match(run().stdout, /^live version: 1\.4\.0 \(from public release record\)\n/);
@@ -84,7 +95,10 @@ test('preview shows a guide the stores do not have yet with banner, comment and 
     assert.equal(meta(doc, 'robots'), 'noindex');
     assert.ok(hrefs(page('/de/anleitungen')).includes(NEU), 'on the index');
     assert.equal(page(NEW).querySelector('header nav.lang a').getAttribute('href'), NEU);
-    assert.equal(doc.querySelector('.since-note'), null, 'no note before any public release');
+    const empty = JSON.parse(REAL_RECORD);
+    empty.releases = [];
+    const before = buildSite({ files: pair(), env, repo: { record: `${JSON.stringify(empty)}\n` } }).page(NEU);
+    assert.equal(before.querySelector('.since-note'), null, 'no note before any public release');
     assert.equal(meta(page(NEW), 'robots'), undefined, 'the released translation is indexable');
     assert.equal((await serve(outDir, [NEU]))[NEU].status, 200);
   }
@@ -268,11 +282,15 @@ test('a ":::" line in a fence inside a block fails instead of ending the block; 
 
 test('the build needs the record and, before a public release, app/pubspec.yaml', () => {
   const outside = /: the site build needs releases\/releases\.json and app\/pubspec\.yaml from outside site\/ \(on Vercel the project setting "Include files outside the root directory in the Build Step" must stay on\)/;
+  const empty = JSON.parse(REAL_RECORD);
+  empty.releases = [];
+  const emptyRecord = `${JSON.stringify(empty)}\n`;
   assert.throws(() => buildSite({ repo: { record: null } }), (e) => /cannot read \S+\/releases\/releases\.json \(ENOENT\)/.test(e.message) && outside.test(e.message));
-  assert.throws(() => buildSite({ repo: { pubspec: null } }), (e) => /cannot read \S+\/app\/pubspec\.yaml \(ENOENT\)/.test(e.message) && outside.test(e.message));
-  assert.throws(() => buildSite({ repo: { pubspec: 'name: x\n' } }), /app\/pubspec\.yaml: needs a line "version: MAJOR\.MINOR\.PATCH\+BUILD", got null/);
+  assert.throws(() => buildSite({ repo: { record: emptyRecord, pubspec: null } }), (e) => /cannot read \S+\/app\/pubspec\.yaml \(ENOENT\)/.test(e.message) && outside.test(e.message));
+  assert.throws(() => buildSite({ repo: { record: emptyRecord, pubspec: 'name: x\n' } }), /app\/pubspec\.yaml: needs a line "version: MAJOR\.MINOR\.PATCH\+BUILD", got null/);
   assert.equal(buildSite({ repo: { record: record(['1.0.0']), pubspec: null } }).live.live, '1.0.0', 'no pubspec needed after a public release');
-  assert.throws(() => buildSite({ repo: { record: REAL_RECORD.replace('"releases": []', '"releases": {}') } }), (e) => e instanceof RecordError && e.message === 'releases/releases.json: releases: must be an array');
+  empty.releases = {};
+  assert.throws(() => buildSite({ repo: { record: `${JSON.stringify(empty)}\n` } }), (e) => e instanceof RecordError && e.message === 'releases/releases.json: releases: must be an array');
 });
 
 test('a visible page linking to a guide production leaves out fails production, not preview', () => {
@@ -286,7 +304,10 @@ test('a visible page linking to a guide production leaves out fails production, 
 });
 
 test('the real release record is valid and the validator rejects bad ones', () => {
-  assert.deepEqual(parseRecord(REAL_RECORD).releases, []);
+  const recorded = parseRecord(REAL_RECORD).releases;
+  assert.equal(recorded.length, 1);
+  assert.equal(recorded[0].version, '1.0.2');
+  assert.deepEqual(recorded[0].stores, { app_store: false, play: false, web: true });
   assert.equal(parseRecord(record(['1.0.0', '1.4.0'])).releases.length, 2, 'the fixture records are valid');
   const rejects = (patch, message) => assert.throws(() => parseRecord(record(['1.0.0', '1.4.0'], patch)), (e) => e instanceof RecordError && message.test(e.message));
   rejects((d) => ({ ...d, extra: 1 }), /\$\.extra: unknown field/);

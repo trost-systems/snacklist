@@ -235,7 +235,8 @@ function add(argv) {
     if (draft.generated_from.sha !== sha) {
       console.warn(`warning: ${draftLabel} was collected up to ${draft.generated_from.sha.slice(0, 7)}, the release is ${sha.slice(0, 7)}; commits in between are not in its changelog (their gated items go to ${PENDING_FILE})`);
     }
-    changelog = { title: draft.title, items: draft.items, store: draft.store };
+    // `platforms` (optional) says which stores the changes are built for; a redraft does not keep it.
+    changelog = { title: draft.title, items: draft.items, store: draft.store, ...('platforms' in draft ? { platforms: draft.platforms } : {}) };
   } else if (opts.changelog) {
     refuse(`--changelog ${opts.changelog} does not exist`);
   } else if (override) {

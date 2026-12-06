@@ -5,7 +5,7 @@ that says what the public has, so the site and a later history page read it inst
 stores or git (Vercel clones shallow). The format is checked by `parseRecord` in
 `site/releases.mjs`; the site tests and `scripts/release/record.mjs` both use it.
 
-Today the list is empty: TestFlight internal and Play internal are not public releases
+A row is a release the public already has on at least one store. TestFlight internal and Play internal are not public releases
 (`docs/RELEASE.md`, "Public releases").
 
 ## Who writes it
@@ -40,7 +40,7 @@ Each release:
 | `stores` | Which stores got it: `app_store`, `play`, `web` (app.snacklist.app). |
 | `stats` | From git at record time, over `previous_sha..sha` (the first release counts from the root commit). `commits`; `additions`, `deletions`, `files_changed` of the net diff; `contributors`; optional (job 105, missing in releases recorded before it): `automated_commits`, the commits with a bot as author or co-author, and `loc`, the lines of code at `sha` (below). |
 | `notes` | Short release notes, `de` and `en` (may be empty), from the workflow's inputs. The changelog is `changelog`. |
-| `changelog` | Optional (job 39). The reviewed changelog: `title` (`de`, `en`, may be empty), `items` (`new`, `improved`, `fixed`, each a list of `{de, en, pr, sha}`, plus `flag` or `hold` for an item that waited for one, job 40), `store` (`app_store` and `play`, each `{de, en}`, the "What's new" texts within the stores' limits). A release without it shows "Fehlerbehebungen und Verbesserungen." on snacklist.app. |
+| `changelog` | Optional (job 39). The reviewed changelog: `title` (`de`, `en`, may be empty), `items` (`new`, `improved`, `fixed`, each a list of `{de, en, pr, sha}`, plus `flag` or `hold` for an item that waited for one, job 40), `store` (`app_store` and `play`, each `{de, en}`, the "What's new" texts within the stores' limits). Optional `platforms` (`app_store`, `play`, `web`): the stores these changes are built for. Omitted, they come to every store. An item may set its own `platforms`, a subset of the changelog's list. A release without a changelog comes to every store and shows "Fehlerbehebungen und Verbesserungen." on snacklist.app. |
 
 A contributor is every commit author and every `Co-authored-by:` trailer, merged by identity, so a
 commit by the bot with Peter as co-author counts once for each of them. Each contributor has
@@ -79,6 +79,16 @@ recomputes `stats` of a recorded release from its `previous_sha` and `sha` with 
 
 `pr` and `sha` on an item trace it to the PR and the commit on `main` it came from (`pr` is
 `null` for a commit without ` (#n)`). The site never renders them.
+
+`stores` says which stores already have the build. snacklist.app lists every recorded release.
+Under the date it names the stores that have it and marks one the changes are built for but that
+does not have it yet as „demnächst“ / "coming soon". A release already on one store does not
+wait for the others. A store left out of `platforms` is not mentioned. The App
+Store counts as live only while the site's `config.json` has `appStorePublished: true`; until
+then iPhone reads „iPhone: demnächst.“ / "iPhone: coming soon." even when `stores.app_store` is
+true. `record.mjs` copies `platforms` from the draft onto the changelog. `draft` rebuilds the
+file from the PR notes and drops a hand-added `platforms`, so set it again on the draft before
+recording.
 
 ## Changelog drafts
 

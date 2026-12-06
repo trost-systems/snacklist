@@ -103,7 +103,7 @@ Each public release has a user-facing changelog, collected from the
    draft into the new entry as `changelog` and deletes the draft file (and
    the override) in the same commit. In that commit it also writes the
    still-held items to `releases/changelog/pending.json`. That push to `main` redeploys snacklist.app, so the changelog
-   page shows the version only once it is live in the stores.
+   page shows the version and names the stores that do not have it yet. It does not wait until every store has the build.
 
 Without a draft, the release is recorded without a changelog: the workflow
 warns, and the page shows "Fehlerbehebungen und Verbesserungen.". TestFlight's

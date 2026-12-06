@@ -57,6 +57,14 @@ test('every call to action follows the stage: waitlist and beta lead to the form
         }
         assert.equal(target.querySelectorAll('.store-qr svg').length, 1, 'only Google Play QR code (appStorePublished=false)');
         assert.equal(doc.querySelector('.hero-actions .store-qr'), null, 'not in the hero');
+        assert.equal(doc.querySelector('[data-copy-id="launch.lead"]').text, locale === 'de' ? 'Für Android und im Browser, ohne Werbung.' : 'For Android and in your browser, no ads.');
+        for (const block of [doc.querySelector('.hero-actions'), target]) {
+          const note = block.querySelector('[data-copy-id="launch.ios-soon"]');
+          assert.equal(note.tagName, 'P');
+          assert.equal(note.querySelectorAll('*').length, 0, 'plain text: no link, badge or logo');
+          assert.equal(note.text, locale === 'de' ? 'iPhone: demnächst.' : 'iPhone: coming soon.');
+        }
+        assert.equal(doc.querySelectorAll('a[href*="apps.apple.com"]').length, 0, 'no App Store link');
         assert.match(doc.querySelector('.hero .chip').text, locale === 'de' ? /Jetzt verfügbar/ : /Available now/);
         assert.ok(doc.querySelector('script[src="/get-app.js"]'));
       } else {
@@ -64,6 +72,7 @@ test('every call to action follows the stage: waitlist and beta lead to the form
         assert.deepEqual([hero.text, hero.getAttribute('href')], [label, `#${anchor}`], `${stage} ${locale} hero`);
         assert.equal(target.querySelector('button[type="submit"] [data-when="idle"]').text, label, `${stage} ${locale} button`);
         assert.equal(doc.querySelectorAll('.store-badge').length, 0);
+        assert.equal(doc.querySelector('[data-copy-id="launch.ios-soon"]'), null, `${stage} keeps its own copy`);
       }
       const webApp = doc.querySelectorAll('header a').filter((a) => (a.getAttribute('href') ?? '').startsWith('https://app.snacklist.app'));
       if (stage === 'launch') {
@@ -220,6 +229,8 @@ test('only the launch stage links app.snacklist.app, in the header nav and under
         }
       }
       let body = doc.querySelector('body').text;
+      // The changelog quotes the recorded release notes, including the old web host.
+      if (file === 'de/changelog.html' || file === 'en/changelog.html') continue;
       for (const mention of LEGAL_MENTIONS[`/${file.replace(/\.html$/, '')}`] ?? []) {
         assert.ok(body.includes(mention), `${file} still says ${mention}`);
         body = body.replaceAll(mention, '');
