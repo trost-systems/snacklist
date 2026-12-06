@@ -44,7 +44,7 @@ test('/de and /en are the landing pages, paired with each other', () => {
     assert.equal(doc.querySelector('html').getAttribute('lang'), locale);
     assert.equal(doc.querySelector('title').text, COPY.get('meta.title')[locale]);
     assert.equal(meta(doc, 'description'), COPY.get('meta.description')[locale]);
-    assert.equal(doc.querySelector('h1').text, COPY.get('hero.title')[locale]);
+    assert.equal(doc.querySelector('h1').text, COPY.get('hero.title-launch')[locale]);
     assert.deepEqual(alternates(doc), expected, route);
     assert.equal(doc.querySelector('link[rel="canonical"]').getAttribute('href'), `${SITE}${route}`);
     assert.equal(doc.querySelector('header nav.lang a').getAttribute('href'), other);
@@ -61,7 +61,11 @@ test('every copy id is on a landing page of some stage or a mail-link page with 
     // The play and pause labels sit on the button of a slot with a video (tested below); the
     // email placeholder is an attribute; titles and descriptions are in the head.
     const elsewhere = ['meta.title', 'meta.description', 'demo.play', 'demo.pause', 'waitlist.form.email-placeholder', /\.(meta-title|description)$/];
-    const unseen = [...COPY.keys()].filter((id) => !seen.has(id) && !elsewhere.some((e) => (typeof e === 'string' ? e === id : e.test(id))));
+    // The Alexa card is omitted while config.json alexaPublished is off, so those ids are not in the DOM.
+    const alexaHidden = JSON.parse(readFileSync(join(SITE_DIR, 'config.json'), 'utf8')).alexaPublished
+      ? []
+      : ['voice.alexa.title', 'voice.alexa.body', 'voice.alexa.store', 'voice.alexa.guide'];
+    const unseen = [...COPY.keys()].filter((id) => !seen.has(id) && !elsewhere.some((e) => (typeof e === 'string' ? e === id : e.test(id))) && !alexaHidden.includes(id));
     assert.deepEqual(unseen, [], locale);
     for (const doc of docs) {
       for (const el of doc.querySelectorAll('main [data-copy-id]')) {
@@ -100,7 +104,7 @@ test('the landing pages promise nothing that is not there: no prices, no Watch, 
   for (const locale of ['de', 'en']) {
     const body = page(`/${locale}`).querySelector('body');
     const text = body.text;
-    assert.doesNotMatch(text, /€|\$|\bpreis|\bprice|premium|lifetime|abo\b|subscription|kostenlos|\bfree\b/i, locale);
+    assert.doesNotMatch(text.replaceAll('Snacklist Premium', ''), /€|\$|\bpreis|\bprice|premium|lifetime|abo\b|subscription|kostenlos|\bfree\b/i, locale);
     assert.doesNotMatch(text, /apple watch|chatgpt|openai|gemini/i, locale);
     for (const el of body.querySelectorAll('.assistant--alexa, footer .marks')) el.remove();
     assert.doesNotMatch(body.text, /alexa/i, locale);

@@ -100,16 +100,17 @@ test('no page says "Hey Alexa", and every "Alexa, …" works as written in the c
 
 test('the skill URLs come from config/stores.mjs: the landing card and the help pages link them', () => {
   assert.deepEqual(ALEXA_SKILL_URLS, { de: 'https://www.amazon.de/dp/B0HRTTRGZ2', en: 'https://www.amazon.com/dp/B0HRTTRGZ2' });
-  assert.equal(JSON.parse(readFileSync(join(SITE_DIR, 'config.json'), 'utf8')).alexaPublished, true, 'the skill is live: the Alexa wording is on');
+  assert.equal(JSON.parse(readFileSync(join(SITE_DIR, 'config.json'), 'utf8')).alexaPublished, false, 'the launch landing hides the Alexa wording');
+  const on = buildSite({ config: { alexaPublished: true } });
   for (const [locale, support] of [['de', '/support'], ['en', '/en/support']]) {
-    const card = sites.waitlist.page(`/${locale}`).querySelector('.assistant--alexa');
+    const card = on.page(`/${locale}`).querySelector('.assistant--alexa');
     assert.ok(card, `${locale}: the Alexa card`);
     assert.equal(card.querySelector('[data-copy-id="voice.alexa.store"]').getAttribute('href'), ALEXA_SKILL_URLS[locale]);
     assert.equal(card.querySelectorAll('img, svg, picture, video').length, 0, 'text only: no logo, badge or device');
     assert.match(card.text, locale === 'de' ? /Mit dem Snacklist-Skill für Alexa kannst du/ : /With the Snacklist skill for Alexa you can/);
-    const links = sites.waitlist.page(support).querySelectorAll('main a').filter((a) => a.text === 'Alexa Skill Store');
+    const links = on.page(support).querySelectorAll('main a').filter((a) => a.text === 'Alexa Skill Store');
     assert.deepEqual(links.map((a) => a.getAttribute('href')), [ALEXA_SKILL_URLS[locale]], `${support}`);
-    assert.match(sites.waitlist.page(support).querySelector('main').text, locale === 'de' ? /mit dem Snacklist-Skill für Alexa\./ : /with the Snacklist skill for Alexa\./);
+    assert.match(on.page(support).querySelector('main').text, locale === 'de' ? /mit dem Snacklist-Skill für Alexa\./ : /with the Snacklist skill for Alexa\./);
   }
   assert.throws(() => buildSite({ files: { 'guides/de/alexa.md': readFileSync(join(SITE_DIR, 'content/guides/de/alexa.md'), 'utf8').replace('alexa-skill:de', 'alexa-skill:fr') } }), /link alexa-skill:fr: config\/stores\.mjs has skill URLs for de, en/);
 });

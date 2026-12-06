@@ -63,7 +63,7 @@ test('the real guides use every block type, with ids, and links the app can open
   }
   const hrefs = all.flatMap((g) => spansOf(g.blocks)).map((s) => s.href);
   assert.ok(hrefs.includes(`${siteUrl}/datenschutz`), 'a site-relative link is made absolute');
-  assert.ok(hrefs.includes(ALEXA_SKILL_URLS.de) && hrefs.includes(ALEXA_SKILL_URLS.en), 'alexa-skill links go to the skill pages');
+  assert.ok(!hrefs.some((h) => h === ALEXA_SKILL_URLS.de || h === ALEXA_SKILL_URLS.en), 'alexaPublished is off: skill links stay plain text');
   assert.ok(!hrefs.some((h) => h?.startsWith('alexa-skill:')));
 });
 
