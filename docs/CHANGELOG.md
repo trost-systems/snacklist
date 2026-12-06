@@ -244,8 +244,11 @@ from then on. An override without its draft can't be recorded: run `draft`
 first.
 
 The 1.0.0 launch text is
-[`releases/changelog/1.0.0.override.md`](../releases/changelog/1.0.0.override.md),
-waiting for Peter's review.
+[`releases/changelog/1.0.0.override.md`](../releases/changelog/1.0.0.override.md).
+It has no `status: draft` line. The public record lists it under 1.0.2, the
+version the web app serves: the title and the App Store sentences are the
+page's items, and both store texts stay in the record. The beta notes are
+not on the page.
 
 ## Rewording an item on main (job 213)
 
