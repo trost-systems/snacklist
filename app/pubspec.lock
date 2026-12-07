@@ -857,10 +857,10 @@ packages:
     dependency: "direct main"
     description:
       name: posthog_flutter
-      sha256: e4f2f4f8fabb98c1c3c93a975bb8636531a42031f7eb09f47a69f2a73b153acf
+      sha256: "800b1b757363f49e1e422d0f7fcdc1f6740e14d96730f62da8274ffd38c736b7"
       url: "https://pub.dev"
     source: hosted
-    version: "5.58.3"
+    version: "6.3.0"
   provider:
     dependency: transitive
     description:
@@ -881,10 +881,10 @@ packages:
     dependency: "direct main"
     description:
       name: purchases_flutter
-      sha256: dd94bbf6890b87afd6571366531f4b92199f38c40c66818653bb3cee3e5f0891
+      sha256: "2f07558d725c0c6f84a00b8e60803bf9fb9d91eef7c163b6bb577a3249245ca0"
       url: "https://pub.dev"
     source: hosted
-    version: "11.0.0"
+    version: "12.1.0"
   qr:
     dependency: "direct main"
     description:
