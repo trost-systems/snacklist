@@ -28,6 +28,11 @@ class const DictationButton({
 class _DictationButtonState() extends State<DictationButton> {
   var _listening = false;
 
+  /// Between a tap and listening: the recognizer asks for the microphone
+  /// or checks its offline model, and a second tap would start a second
+  /// session.
+  var _preparing = false;
+
   void _setListening(bool listening) {
     setState(() => _listening = listening);
     widget.onListening(listening);
@@ -39,12 +44,26 @@ class _DictationButtonState() extends State<DictationButton> {
       await dictation.stop();
       return;
     }
+    if (_preparing) {
+      return;
+    }
     final l10n = AppLocalizations.of(context);
     final cubit = context.read<ListCubit>();
-    if (await dictation.prepare() case final problem?) {
+    final language = SpokenLanguage.of(Localizations.localeOf(context));
+    _preparing = true;
+    final DictationProblem? problem;
+    try {
+      problem = await dictation.prepare(language);
+    } finally {
+      _preparing = false;
+    }
+    if (problem != null) {
       if (mounted) {
         widget.onMessage(_problem(l10n, problem));
       }
+      return;
+    }
+    if (!mounted) {
       return;
     }
     _setListening(true);
@@ -67,14 +86,16 @@ class _DictationButtonState() extends State<DictationButton> {
         return;
     }
     try {
-      final (:results, :truncated) = await cubit.addSpoken(text);
+      final (:results, :truncated) = await cubit.addSpoken(text, language);
       if (!mounted) {
         return;
       }
       if (results.isEmpty) {
         widget.onMessage(l10n.dictationNothingUnderstood);
       } else {
-        widget.input.clear();
+        if (widget.input.text == text) {
+          widget.input.clear();
+        }
         widget.onMessage(
           [
             _summary(l10n, results),
@@ -87,13 +108,19 @@ class _DictationButtonState() extends State<DictationButton> {
         widget.onMessage(l10n.dictationSplitFailed);
       }
     }
-    widget.onDone();
+    // A tap while the server split this sentence may have started the
+    // next one: the keyboard must not come up while it listens.
+    if (!_listening && !_preparing) {
+      widget.onDone();
+    }
   }
 
   static String _problem(AppLocalizations l10n, DictationProblem problem) =>
       switch (problem) {
         DictationProblem.unavailable => l10n.dictationUnavailable,
-        DictationProblem.noOfflineGerman => l10n.dictationNoOfflineGerman,
+        DictationProblem.noOfflineSpeech => l10n.dictationNoOfflineSpeech,
+        DictationProblem.offlineSpeechDownloading =>
+          l10n.dictationOfflineSpeechDownloading,
       };
 
   static String _summary(AppLocalizations l10n, List<AddResult> results) {
@@ -121,6 +148,8 @@ class _DictationButtonState() extends State<DictationButton> {
       tooltip: _listening ? l10n.dictationStop : l10n.dictationStart,
       icon: Icon(_listening ? Icons.stop_circle : Icons.mic),
       color: _listening ? Theme.of(context).colorScheme.error : null,
+      // A colour brings its own focus fill; the theme's ring shows focus.
+      focusColor: Colors.transparent,
       onPressed: () => unawaited(_dictate()),
     );
   }

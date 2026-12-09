@@ -95,12 +95,15 @@ test('COPY_NEEDED.md is generated from copy.yml and lists every draft', () => {
   assert.equal(COPY.get('voice.siri.now').status, 'draft');
 });
 
-test('the landing pages promise nothing that is not there: no prices, no Alexa, no Watch, no ChatGPT', () => {
+test('the landing pages promise nothing that is not there: no prices, no Watch, no ChatGPT, Alexa only in its card and trademark line', () => {
   const { page } = buildSite({ env: PROD });
   for (const locale of ['de', 'en']) {
-    const text = page(`/${locale}`).querySelector('body').text;
+    const body = page(`/${locale}`).querySelector('body');
+    const text = body.text;
     assert.doesNotMatch(text, /€|\$|\bpreis|\bprice|premium|lifetime|abo\b|subscription|kostenlos|\bfree\b/i, locale);
-    assert.doesNotMatch(text, /alexa|apple watch|chatgpt|openai|gemini/i, locale);
+    assert.doesNotMatch(text, /apple watch|chatgpt|openai|gemini/i, locale);
+    for (const el of body.querySelectorAll('.assistant--alexa, footer .marks')) el.remove();
+    assert.doesNotMatch(body.text, /alexa/i, locale);
     assert.doesNotMatch(text, /\bhumm\b(?!list)|biene|\bbee\b/i, locale);
     assert.doesNotMatch(text, /\[PETER/, locale);
   }
@@ -122,7 +125,7 @@ test('the landing pages hold no date but the badge\'s beta month, no app instruc
       const doc = page(`/${locale}`);
       const badge = doc.querySelector('[data-copy-id="hero.badge"]');
       if (stage === 'launch') assert.equal(badge, null);
-      else assert.equal(badge.text, { de: 'Beta im November', en: 'Beta in November' }[locale]);
+      else assert.equal(badge.text, { de: 'Jetzt in der Beta', en: 'Now in beta' }[locale]);
       const text = `${doc.querySelector('head').toString()} ${doc.querySelector('body').text.replace(badge?.text ?? '', '')}`;
       assert.doesNotMatch(text, /januar|februar|märz|april|\bmai\b|juni|juli|august|september|oktober|november|dezember|january|february|march|\bmay\b|june|july|october|december/i, `${stage} ${locale}: a month`);
       // "as soon as you are back online" describes the offline sync, it promises nothing.
@@ -156,12 +159,17 @@ test('the founder note sits between the privacy block and the sign-up form, bran
 
 test('no call to action links the web app, the hero leads to the form, and the privacy and help links follow their flags', () => {
   const on = buildSite().page('/de');
-  assert.deepEqual(on.querySelectorAll('a').filter((a) => /app\.snacklist\.app/.test(a.getAttribute('href'))).length, 0);
+  // Launch links the web app from the header, the hero and the closing block, and has no sign-up form.
+  assert.equal(on.querySelector('header nav.nav a[href="https://app.snacklist.app"]').text, 'Web-App');
+  assert.equal(on.querySelector('.hero-actions .web-app a').getAttribute('href'), 'https://app.snacklist.app');
+  assert.equal(on.querySelector('#app .web-app a').getAttribute('href'), 'https://app.snacklist.app');
+  assert.equal(on.querySelectorAll('form').length, 0);
+  assert.equal(on.querySelector('a[href="#warteliste"]'), null);
   assert.ok(on.querySelector('main a[href="/datenschutz"]'));
   assert.ok(on.querySelector('main a[href="/support"]'));
-  assert.ok(on.querySelector('.hero-actions a[href="#warteliste"]') && on.querySelector('#test #warteliste form'));
+  assert.ok(on.querySelector('.hero-actions a.store-badge'));
   const off = buildSite({ config: { privacyPublished: false, supportPublished: false } }).page('/de');
-  // The consent text under the button always links the policy; the privacy block follows the flag.
+  // The privacy block and the help link follow their flags.
   assert.equal(off.querySelector('.privacy a[href="/datenschutz"]'), null);
   assert.equal(off.querySelector('main a[href="/support"]'), null);
 });
@@ -271,20 +279,17 @@ test('a poster without a dark variant shows the light one in dark mode', () => {
   assert.ok(sources.includes('/media/hero-de-compact-dark.webp'));
 });
 
-test('the stores card renders the supermarket route with a pressed button, ready for stores.js', () => {
+test('the stores card renders the stores with the supermarket first and a pressed button, ready for stores.js', () => {
   const { page } = buildSite();
-  const routes = {
-    drugstore: ['drugstore', 'pantry', 'sweets', 'household', 'drinks'],
-    'drinks-market': ['drinks', 'sweets', 'chilled', 'frozen', 'household'],
-    supermarket: ['produce', 'bakery', 'chilled', 'meat', 'pantry'],
-  };
+  const home = ['market', 'bakery', 'supermarket', 'drugstore'];
+  const routes = Object.fromEntries(home.map((store) => [store, [store, ...home.filter((s) => s !== store)]]));
   for (const locale of ['de', 'en']) {
     const doc = page(`/${locale}`);
     const card = doc.querySelector('.feature [data-stores]');
     assert.equal(card.querySelector('[role="group"]').getAttribute('aria-labelledby'), 'store-pick');
     const buttons = card.querySelectorAll('button');
-    assert.deepEqual(buttons.map((b) => b.querySelector('[data-copy-id]').getAttribute('data-copy-id').split('.').at(-1)), Object.keys(routes), locale);
-    assert.deepEqual(buttons.map((b) => [b.getAttribute('type'), b.getAttribute('aria-pressed')]), [['button', 'false'], ['button', 'false'], ['button', 'true']], locale);
+    assert.deepEqual(buttons.map((b) => b.querySelector('[data-copy-id]').getAttribute('data-copy-id').split('.').at(-1)), home, locale);
+    assert.deepEqual(buttons.map((b) => [b.getAttribute('type'), b.getAttribute('aria-pressed')]), [['button', 'false'], ['button', 'false'], ['button', 'true'], ['button', 'false']], locale);
     for (const b of buttons) {
       const store = b.querySelector('[data-copy-id]').getAttribute('data-copy-id').split('.').at(-1);
       assert.equal(b.getAttribute('data-route'), routes[store].join(' '), store);
@@ -292,30 +297,16 @@ test('the stores card renders the supermarket route with a pressed button, ready
     const list = card.querySelector('ol.store-route');
     assert.equal(list.getAttribute('aria-labelledby'), 'store-supermarket');
     assert.equal(card.querySelector('#store-supermarket').text, COPY.get('feature.stores.store.supermarket')[locale]);
-    const shown = list.querySelectorAll('li').filter((li) => !li.hasAttribute('hidden'));
-    assert.deepEqual(shown.map((li) => li.getAttribute('data-category')), routes.supermarket, 'without JS the supermarket route shows, in order');
-    const every = new Set(Object.values(routes).flat());
-    assert.deepEqual(new Set(list.querySelectorAll('li').map((li) => li.getAttribute('data-category'))), every, 'every row a store needs is in the page');
+    assert.deepEqual(list.querySelectorAll('li').map((li) => li.getAttribute('data-store')), routes.supermarket, 'without JS the supermarket comes first, the others in their order');
     for (const li of list.querySelectorAll('li')) {
-      assert.equal(li.querySelector('[data-copy-id]').getAttribute('data-copy-id'), `feature.stores.category.${li.getAttribute('data-category')}`);
-      assert.equal(li.querySelector('.emo').getAttribute('aria-hidden'), 'true');
+      assert.equal(li.querySelector('[data-copy-id]').getAttribute('data-copy-id'), `feature.stores.store.${li.getAttribute('data-store')}`);
     }
     assert.ok(doc.querySelector('script[type="module"][src="/stores.js"]'), 'stores.js ships with the landing page');
   }
 });
 
-test('the stores card names the app\'s own categories', () => {
-  const arb = (locale) => JSON.parse(readFileSync(join(SITE_DIR, `../app/l10n/app_${locale}.arb`), 'utf8'));
-  for (const locale of ['de', 'en']) {
-    const strings = arb(locale);
-    for (const [id, entry] of COPY) {
-      const key = id.match(/^feature\.stores\.category\.(.+)$/)?.[1];
-      if (!key) continue;
-      const app = strings[`category${key[0].toUpperCase()}${key.slice(1)}`];
-      // The drugstore's seeded name starts with its emoji (👶), which the card shows as the icon.
-      assert.equal(entry[locale], app.replace(/^\p{Extended_Pictographic}\s*/u, ''), `${id} ${locale}`);
-    }
-  }
+test('the stores card shows no category: the app hides categories', () => {
+  assert.deepEqual([...COPY.keys()].filter((id) => id.startsWith('feature.stores.category.')), []);
 });
 
 test('the HTML check allows only script files of this site and resources that exist', () => {
@@ -330,18 +321,19 @@ test('the HTML check allows only script files of this site and resources that ex
 });
 
 test('served like Vercel: the landing pages answer 200 with noindex, slashes and .html redirect', async () => {
+  // Launch stage: check that noindex is removed (served responses should have no x-robots-tag header)
   const { outDir } = buildSite();
   const res = await serve(outDir, ['/de', '/en', '/de/', '/en.html', '/demo.js', '/landing.css', '/media/hero-en-compact.webp', '/media/README.md']);
   for (const path of ['/de', '/en']) {
     assert.equal(res[path].status, 200, path);
-    assert.equal(res[path].headers['x-robots-tag'], 'noindex', path);
+    assert.equal(res[path].headers['x-robots-tag'], undefined, `${path}: launch stage has noindex removed`);
     assert.match(res[path].body, /<h1 /, path);
   }
   assert.deepEqual([res['/de/'].status, res['/de/'].headers.location], [308, '/de']);
   assert.deepEqual([res['/en.html'].status, res['/en.html'].headers.location], [308, '/en']);
   assert.match(res['/demo.js'].headers['content-type'], /javascript/);
   assert.equal(res['/media/hero-en-compact.webp'].headers['content-type'], 'image/webp');
-  for (const path of Object.keys(res)) assert.equal(res[path].headers['x-robots-tag'], 'noindex', path);
+  for (const path of Object.keys(res)) assert.equal(res[path].headers['x-robots-tag'], undefined, `${path}: launch stage has noindex removed`);
 });
 
 test('production builds the landing pages too, without drafts or placeholders', () => {

@@ -16,6 +16,7 @@ flock /tmp/fg-e2e.lock node lighthouse.mjs ../dist   # Lighthouse scores, JSON a
 flock /tmp/fg-e2e.lock node selftest.mjs ../dist     # proves crawl.mjs reports each breakage
 flock /tmp/fg-e2e.lock node waitlist.mjs ../dist     # the waitlist form and mail-link pages (waitlist build)
 flock /tmp/fg-e2e.lock node stores.mjs ../dist       # the landing page's stores card
+flock /tmp/fg-e2e.lock node get-app.mjs ../dist      # store badges and QR codes per device (SITE_STAGE=launch build)
 ```
 
 Every script takes `--port` (127.0.0.1 only) and `--pages /de,/en` to narrow it. On a shared host
@@ -38,7 +39,7 @@ allowed:
   view;
 - a hex button's face sinks by its edge (`--hl-depth-edge`) on press.
 
-`contrast.mjs` covers the landing pages, a guide, the changelog, the privacy policy and, in a waitlist build, the confirm page: text through
+`contrast.mjs` covers the landing pages, a guide, the changelog, the privacy policy, the report form and, in a waitlist build, the confirm page: text through
 axe's color-contrast rule with the blocks' background images removed, and the pixels for nodes axe
 cannot decide (at least 4.5:1, large text 3:1). Non-text: each hex control's contour against its
 block and each focus ring against its surroundings (at least 3:1).

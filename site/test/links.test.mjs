@@ -62,9 +62,9 @@ test('every page links the guides, the changelog and the stage\'s call to action
     const doc = page(route);
     const de = doc.querySelector('html').getAttribute('lang') === 'de';
     const nav = doc.querySelectorAll('header nav.nav a').map((a) => [a.text, a.getAttribute('href')]);
-    assert.deepEqual(nav, de ? [['Anleitungen', '/de/anleitungen'], ['Neuigkeiten', '/de/changelog']] : [['Guides', '/en/guides'], ["What's new", '/en/changelog']], route);
-    const form = de ? 'warteliste' : 'waitlist';
-    assert.equal(doc.querySelector('header a.header-cta').getAttribute('href'), ['/de', '/en'].includes(route) ? `#${form}` : `/${de ? 'de' : 'en'}#${form}`, route);
+    const web = de ? ['Web-App', 'https://app.snacklist.app'] : ['Web app', 'https://app.snacklist.app'];
+    assert.deepEqual(nav, de ? [['Anleitungen', '/de/anleitungen'], ['Neuigkeiten', '/de/changelog'], web] : [['Guides', '/en/guides'], ["What's new", '/en/changelog'], web], route);
+    assert.equal(doc.querySelector('header a.header-cta').getAttribute('href'), ['/de', '/en'].includes(route) ? '#app' : `/${de ? 'de' : 'en'}#app`, route);
     assert.equal(doc.querySelector('a.skip').getAttribute('href'), '#inhalt', route);
     assert.ok(doc.querySelector('main#inhalt'), route);
   }
@@ -80,13 +80,16 @@ const SITE_LINKS = {
 };
 const footer = (doc) => doc.querySelectorAll('footer nav a').map((a) => [a.text, a.getAttribute('href')]);
 
-const LEGAL_PATHS = ['/datenschutz', '/en/privacy', '/privacy', '/support', '/en/support'];
+const LEGAL_PATHS = ['/datenschutz', '/en/privacy', '/nutzungsbedingungen', '/en/terms', '/privacy', '/support', '/en/support'];
 
-test('with nothing published the footer links only the imprint', () => {
-  const { outDir, page } = buildSite({ config: { privacyPublished: false, supportPublished: false } });
-  assert.deepEqual(footer(page('/de/anleitungen/siri-kurzbefehl')), [...SITE_LINKS.de, ['Impressum', '/impressum']]);
-  assert.deepEqual(footer(page('/en/guides')), [...SITE_LINKS.en, ['Imprint', '/en/imprint']]);
-  assert.deepEqual(footer(page('/de')), [...SITE_LINKS.de, ['Impressum', '/impressum']]);
+// The DSA notice route is linked from every page, whatever else is published (job 275).
+const REPORT = { de: ['Inhalte melden', '/inhalte-melden'], en: ['Report content', '/en/report'] };
+
+test('with nothing published the footer links only the imprint and the report page', () => {
+  const { outDir, page } = buildSite({ config: { privacyPublished: false, termsPublished: false, supportPublished: false } });
+  assert.deepEqual(footer(page('/de/anleitungen/siri-kurzbefehl')), [...SITE_LINKS.de, ['Impressum', '/impressum'], REPORT.de]);
+  assert.deepEqual(footer(page('/en/guides')), [...SITE_LINKS.en, ['Imprint', '/en/imprint'], REPORT.en]);
+  assert.deepEqual(footer(page('/de')), [...SITE_LINKS.de, ['Impressum', '/impressum'], REPORT.de]);
   for (const route of htmlRoutes(outDir)) {
     const links = page(route).querySelectorAll('footer a').map((a) => a.getAttribute('href'));
     for (const path of LEGAL_PATHS) assert.ok(!links.includes(path), `${route} links ${path} in the footer`);
@@ -95,12 +98,12 @@ test('with nothing published the footer links only the imprint', () => {
 });
 
 test('the published privacy policy is in the footer of every page, support is not', () => {
-  const { outDir, page } = buildSite({ config: { privacyPublished: true, supportPublished: false } });
+  const { outDir, page } = buildSite({ config: { privacyPublished: true, termsPublished: true, supportPublished: false } });
   for (const route of htmlRoutes(outDir).filter((r) => r !== '/' && r !== '/404')) {
     const locale = page(route).querySelector('html').getAttribute('lang');
     const expected = locale === 'de'
-      ? [...SITE_LINKS.de, ['Impressum', '/impressum'], ['Datenschutz', '/datenschutz']]
-      : [...SITE_LINKS.en, ['Imprint', '/en/imprint'], ['Privacy', '/en/privacy']];
+      ? [...SITE_LINKS.de, ['Impressum', '/impressum'], ['Datenschutz', '/datenschutz'], ['Nutzungsbedingungen', '/nutzungsbedingungen'], REPORT.de]
+      : [...SITE_LINKS.en, ['Imprint', '/en/imprint'], ['Privacy', '/en/privacy'], ['Terms', '/en/terms'], REPORT.en];
     assert.deepEqual(footer(page(route)), expected, route);
   }
 });
@@ -116,11 +119,11 @@ test('the privacy policy pair switches language and has the rights anchor', () =
 
 test('with support published and its page present the footer links it too', () => {
   const { page } = buildSite({
-    config: { privacyPublished: true, supportPublished: true },
+    config: { privacyPublished: true, termsPublished: true, supportPublished: true },
     files: { 'legal/support.md': legal({ locale: 'de', path: '/support', key: 'support' }) },
   });
-  assert.deepEqual(footer(page('/de/anleitungen')), [...SITE_LINKS.de, ['Impressum', '/impressum'], ['Datenschutz', '/datenschutz'], ['Hilfe', '/support']]);
-  assert.deepEqual(footer(page('/en/guides')), [...SITE_LINKS.en, ['Imprint', '/en/imprint'], ['Privacy', '/en/privacy'], ['Support', '/en/support']]);
+  assert.deepEqual(footer(page('/de/anleitungen')), [...SITE_LINKS.de, ['Impressum', '/impressum'], ['Datenschutz', '/datenschutz'], ['Nutzungsbedingungen', '/nutzungsbedingungen'], REPORT.de, ['Hilfe', '/support']]);
+  assert.deepEqual(footer(page('/en/guides')), [...SITE_LINKS.en, ['Imprint', '/en/imprint'], ['Privacy', '/en/privacy'], ['Terms', '/en/terms'], REPORT.en, ['Support', '/en/support']]);
 });
 
 test('a published flag without its page fails the build on the broken link', () => {
@@ -138,4 +141,31 @@ test('a broken internal link in content fails the build', () => {
     () => buildSite({ files: { 'guides/de/kaputt.md': guide({ locale: 'de', slug: 'kaputt', body }) } }),
     /de\/anleitungen\/kaputt\.html: broken internal link \/de\/anleitungen\/gibt-es-nicht#teil/,
   );
+});
+
+test('the terms pair switches language and shows 18 sections', () => {
+  const { page } = buildSite({ config: { termsPublished: true } });
+  assert.equal(switchLink(page('/nutzungsbedingungen')).href, '/en/terms');
+  assert.equal(switchLink(page('/en/terms')).href, '/nutzungsbedingungen');
+  assert.equal(page('/nutzungsbedingungen').querySelectorAll('main h2').length, 18);
+  assert.equal(page('/en/terms').querySelectorAll('main h2').length, 18);
+});
+
+test('the terms pages end with the consumer arbitration paragraph and redirect from their other paths', async () => {
+  const { page } = buildSite({ config: { termsPublished: true } });
+  const last = (route) => page(route).querySelectorAll('main p').at(-1).text;
+  assert.match(last('/nutzungsbedingungen'), /^Wir sind nicht bereit und nicht verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen\./);
+  assert.match(last('/en/terms'), /^We are neither willing nor obliged to take part in dispute resolution proceedings before a consumer arbitration board\./);
+  const { redirects } = JSON.parse((await import('node:fs')).readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  for (const [source, destination] of [['/terms', '/en/terms'], ['/de/nutzungsbedingungen', '/nutzungsbedingungen']]) {
+    assert.deepEqual(redirects.find((r) => r.source === source), { source, destination, permanent: true });
+  }
+});
+
+test('the terms files are the text Legal approved (a changed byte needs a new hash-bound GO)', async () => {
+  const { createHash } = await import('node:crypto');
+  const { readFileSync } = await import('node:fs');
+  const hash = (f) => createHash('sha256').update(readFileSync(new URL(`../content/legal/${f}`, import.meta.url))).digest('hex');
+  assert.equal(hash('nutzungsbedingungen.md'), '77c80939226b8e48790bfdec67f683129092c496813734c2fd88fd2771ee824b');
+  assert.equal(hash('terms.md'), '731b27d1763bd512893f4e5204bf03eb0bb3c9127ef043b340b823a685ceb44d');
 });

@@ -1,11 +1,11 @@
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/flags.dart';
-import 'package:family_groceries/app/localizations.dart';
-import 'package:family_groceries/app/notices.dart';
-import 'package:family_groceries/app/router.dart';
-import 'package:family_groceries/app/theme.dart';
+import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/core/notices.dart';
+import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/list_cubit.dart';
+import 'package:family_groceries/list/list_parts.dart';
 import 'package:family_groceries/list/list_screen.dart';
 import 'package:family_groceries/list/list_view/item_row.dart';
 import 'package:family_groceries/list/model.dart';
@@ -14,7 +14,16 @@ import 'package:family_groceries/log/model.dart' hide TripSource;
 import 'package:family_groceries/log/trip_repository.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/purchases/premium_server.dart';
+import 'package:family_groceries/review/review_counters.dart';
+import 'package:family_groceries/review/review_gates.dart';
+import 'package:family_groceries/review/review_prompt.dart';
+import 'package:family_groceries/review/review_prompt_trigger.dart';
+import 'package:family_groceries/review/trip_signals.dart';
 import 'package:family_groceries/session/session_cubit.dart';
+import 'package:family_groceries/shell/list_parts.dart';
+import 'package:family_groceries/shell/list_scope.dart' show TripCubitSignals;
+import 'package:family_groceries/shell/router.dart';
+import 'package:family_groceries/trip/detection.dart';
 import 'package:family_groceries/trip/model.dart';
 import 'package:family_groceries/trip/summary_page.dart';
 import 'package:family_groceries/trip/trip_cubit.dart';
@@ -31,6 +40,7 @@ import '../list/fake_repository.dart';
 import '../list/memory_cache.dart';
 import '../log/fakes.dart' show FakeTrips;
 import '../purchases/fakes.dart' show FakeEntitlementsSource, FakePremiumServer;
+import '../review/fakes.dart';
 import 'trip_cubit_test.dart' show FakeSessions, Tracked, emptyCache;
 
 /// The server's trip sessions, also answering `trip_session` for
@@ -80,6 +90,12 @@ Future<Shop> pumpList(
   Locale locale = const Locale('de'),
   double textScale = 1,
   Size size = const Size(390, 844),
+
+  /// The rating prompt the list's trigger feeds, with this cubit's trips.
+  ReviewPrompt? reviewPrompt,
+
+  /// The person's trip detection (job 352).
+  TripDetectionCubit? detection,
 }) async {
   tester.view
     ..devicePixelRatio = 3
@@ -111,6 +127,7 @@ Future<Shop> pumpList(
     householdId: 'home',
     enabled: () => shownFlags.isOn(tripModeFlag),
     logs: () => shownFlags.isOn(groceryLogFlag),
+    quiet: () => shownFlags.isOn(learnedOrderFlag),
     clock: clock,
   );
   addTearDown(trips.close);
@@ -155,11 +172,17 @@ Future<Shop> pumpList(
   await tester.pumpWidget(
     MultiRepositoryProvider(
       providers: [
+        // The shell's parts, as ListScope provides them.
+        RepositoryProvider<ListParts>.value(value: const ShellListParts()),
         RepositoryProvider<TripRepository>.value(value: logTrips),
         RepositoryProvider<TripSessionRepository>.value(value: sessions),
         RepositoryProvider<Analytics>.value(value: Tracked()),
         RepositoryProvider<PremiumServer>.value(value: FakePremiumServer()),
         RepositoryProvider.value(value: cache),
+        if (reviewPrompt != null) ...[
+          RepositoryProvider.value(value: reviewPrompt),
+          RepositoryProvider<TripSignals>.value(value: TripCubitSignals(trips)),
+        ],
       ],
       child: MultiBlocProvider(
         providers: [
@@ -168,6 +191,7 @@ Future<Shop> pumpList(
           BlocProvider.value(value: trips),
           BlocProvider.value(value: entitlements),
           BlocProvider<SessionCubit>.value(value: testSession),
+          if (detection != null) BlocProvider.value(value: detection),
         ],
         child: MaterialApp.router(
           routerConfig: router,
@@ -237,7 +261,32 @@ void main() {
     expect(shop.sessions.saved, isEmpty);
   });
 
-  testWidgets('every tick asks, also right after Nein', (tester) async {
+  testWidgets(
+    'grocery-log and trip-mode on: ticking the last dm item shows only the '
+    'ask sheet, no inline log card',
+    (tester) async {
+      await pumpList(tester, flags: const {tripModeFlag, groceryLogFlag});
+      await tick(tester, 'Seife');
+      expect(asked, findsOneWidget);
+      expect(find.textContaining('eintragen'), findsNothing);
+      expect(key('trip-prompt-dm'), findsNothing);
+      await answer(tester, 'trip-ask-no');
+      expect(asked, findsNothing);
+      expect(find.textContaining('eintragen'), findsNothing);
+    },
+  );
+
+  testWidgets('grocery-log on, trip-mode off: a tick shows no trip prompt', (
+    tester,
+  ) async {
+    await pumpList(tester, flags: const {groceryLogFlag});
+    await tick(tester, 'Seife');
+    expect(asked, findsNothing);
+    expect(find.textContaining('eintragen'), findsNothing);
+    expect(key('trip-prompt-dm'), findsNothing);
+  });
+
+  testWidgets('Nein snoozes the question for 60 minutes', (tester) async {
     final shop = await pumpList(tester);
     await tick(tester, 'Milch');
     expect(asked, findsOneWidget);
@@ -249,8 +298,11 @@ void main() {
       isA<Item>().having((i) => i.status, 'status', ItemStatus.bought),
     ]);
     await tick(tester, 'Brot');
-    expect(asked, findsOneWidget, reason: 'Nein is not remembered');
-    expect(find.text('Brot abgehakt'), findsOneWidget);
+    expect(asked, findsNothing, reason: 'Nein holds for an hour');
+    shop.wait(const Duration(minutes: 60));
+    await tick(tester, 'Seife');
+    expect(asked, findsOneWidget);
+    expect(find.text('Seife abgehakt'), findsOneWidget);
     await answer(tester, 'trip-ask-no');
     expect(shop.trips.state, isA<NoTrip>());
   });
@@ -276,9 +328,69 @@ void main() {
     await tick(tester, 'Seife');
     expect(asked, findsOneWidget, reason: 'a drugstore is no pharmacy');
     await answer(tester, 'trip-ask-no');
+    shop.wait(const Duration(minutes: 60));
     await tick(tester, 'Zahnpasta');
     expect(asked, findsOneWidget);
     await answer(tester, 'trip-ask-no');
+  });
+
+  testWidgets('TD-Q4: ticking a walk through the store with learned-order '
+      'shows no live "looks like you are at Lidl" hint, only the trip '
+      'question (job 352)', (tester) async {
+    final shop = await pumpList(
+      tester,
+      flags: const {tripModeFlag, learnedOrderFlag, groceryLogFlag},
+      seed: (repo) {
+        for (final name in ['Milch', 'Brot', 'Butter', 'Käse', 'Eier']) {
+          repo.remoteAdd(name, storeId: 'lidl');
+        }
+      },
+    );
+    Set<String> texts() => {
+      for (final t in tester.widgetList<Text>(find.byType(Text)))
+        ?t.data ?? t.textSpan?.toPlainText(),
+    };
+    final before = texts();
+    void nothingLive(String after) {
+      // Only the tick's own undo snackbar (job 471).
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is Text &&
+                !(w.data ?? '').startsWith('Abgehakt: ') &&
+                w.data != 'Rückgängig',
+          ),
+        ),
+        findsNothing,
+        reason: after,
+      );
+      expect(find.byType(MaterialBanner), findsNothing, reason: after);
+      expect(find.byType(BottomSheet), findsNothing, reason: after);
+      expect(
+        texts().difference(before).where((t) => t.contains('Lidl')),
+        isEmpty,
+        reason: after,
+      );
+      expect(find.textContaining('erkannt'), findsNothing, reason: after);
+    }
+
+    await tick(tester, 'Milch');
+    expect(asked, findsOneWidget);
+    await answer(tester, 'trip-ask-no');
+    nothingLive('Milch');
+    for (final name in ['Brot', 'Butter', 'Käse', 'Eier']) {
+      shop.wait(const Duration(minutes: 2));
+      await tick(tester, name);
+      nothingLive(name);
+    }
+    expect(
+      shop.list.state.allItems.values.where(
+        (i) => i.status == ItemStatus.bought,
+      ),
+      hasLength(5),
+    );
   });
 
   testWidgets('a dismissed sheet is Nein', (tester) async {
@@ -290,13 +402,77 @@ void main() {
     expect(shop.trips.state, isA<NoTrip>());
   });
 
+  group('TD-Q5: with learned-order a „Nein“ keeps the shop from being '
+      'detected (job 352)', () {
+    const flags = {tripModeFlag, learnedOrderFlag};
+    List<DeclineShop> declines(Shop shop) =>
+        shop.repo.sent.whereType<DeclineShop>().toList();
+    String idOf(Shop shop, String name) =>
+        shop.list.state.allItems.values.firstWhere((i) => i.name == name).id;
+
+    testWidgets('Nein sends decline_shop for the asked item, after its tick', (
+      tester,
+    ) async {
+      final shop = await pumpList(tester, flags: flags);
+      await tick(tester, 'Milch');
+      await answer(tester, 'trip-ask-no');
+      final milk = idOf(shop, 'Milch');
+      expect(declines(shop), [
+        isA<DeclineShop>().having((d) => d.itemId, 'item', milk),
+      ]);
+      final sent = shop.repo.sent;
+      expect(
+        sent.indexWhere((op) => op is SetStatus && op.itemId == milk),
+        lessThan(sent.indexWhere((op) => op is DeclineShop)),
+      );
+    });
+
+    testWidgets('a dismissed sheet sends it too', (tester) async {
+      final shop = await pumpList(tester, flags: flags);
+      await tick(tester, 'Milch');
+      await tester.tapAt(const Offset(20, 40));
+      await tester.pumpAndSettle();
+      expect(asked, findsNothing);
+      expect(declines(shop).map((d) => d.itemId), [idOf(shop, 'Milch')]);
+    });
+
+    testWidgets('Ja and Zurücknehmen send none', (tester) async {
+      final shop = await pumpList(tester, flags: flags);
+      await tick(tester, 'Milch');
+      await answer(tester, 'trip-ask-take-back');
+      await tester.pumpAndSettle();
+      await tick(tester, 'Brot');
+      await answer(tester, 'trip-ask-yes');
+      expect(declines(shop), isEmpty);
+    });
+
+    testWidgets('without the flag a Nein sends none', (tester) async {
+      final shop = await pumpList(tester);
+      await tick(tester, 'Milch');
+      await answer(tester, 'trip-ask-no');
+      await tick(tester, 'Seife');
+      expect(asked, findsNothing);
+      expect(shop.repo.sent.whereType<SetStatus>(), hasLength(2));
+      expect(declines(shop), isEmpty);
+    });
+  });
+
   testWidgets('Zurücknehmen puts the item back and starts nothing', (
     tester,
   ) async {
     final shop = await pumpList(tester);
     await tick(tester, 'Milch');
+    tester.takeAnnouncements();
     await answer(tester, 'trip-ask-take-back');
     await tester.pumpAndSettle();
+    expect(
+      find.text('Abgehakt: Milch'),
+      findsNothing,
+      reason: 'no undo left for an item that is back',
+    );
+    expect(tester.takeAnnouncements(), [
+      isAccessibilityAnnouncement('Milch wieder auf der Liste'),
+    ], reason: 'job 474: the reverse of the tick is said');
     expect(strip, findsNothing);
     expect(shop.trips.state, isA<NoTrip>());
     expect(
@@ -372,6 +548,86 @@ void main() {
     expect(shop.router.state.uri.path, listPath);
     expect(strip, findsNothing);
     expect(shop.trips.state, isA<NoTrip>());
+  });
+
+  group('the rating prompt with rating-triggers-v2 (job 326)', () {
+    late FakeStoreReview review;
+
+    /// A due store-build install with the flag on.
+    ReviewPrompt due() {
+      review = FakeStoreReview();
+      final now = DateTime.now();
+      return ReviewPrompt(
+        MemoryReviewStore()
+          ..json = ReviewCounters(
+            firstLaunch: now.subtract(const Duration(days: 30)),
+            activeDays: 5,
+            completedTrips: 4,
+            itemsAdded: 60,
+          ).toJson(),
+        review,
+        channel: BuildChannel.store,
+        version: Future.value('1.4.0'),
+        v2: () => true,
+      );
+    }
+
+    Future<void> idle(WidgetTester tester, Duration d) async {
+      await tester.pump(d);
+      await tester.pump();
+    }
+
+    testWidgets('the question after the emptying tick keeps the moment; Nein '
+        'asks 3 s later (ST2)', (tester) async {
+      final shop = await pumpList(tester, reviewPrompt: due());
+      for (final name in ['Milch', 'Brot']) {
+        await tick(tester, name);
+        await answer(tester, 'trip-ask-no');
+        shop.wait(const Duration(minutes: 60));
+      }
+      await tick(tester, 'Seife');
+      expect(asked, findsOneWidget);
+      await idle(tester, const Duration(seconds: 5));
+      expect(review.requests, 0, reason: 'never over the question');
+      await answer(tester, 'trip-ask-no');
+      await idle(tester, ReviewPromptTrigger.idle);
+      expect(review.requests, 1);
+    });
+
+    testWidgets('a trip asks nothing at the emptying, but once its summary '
+        'is left (SA1, ST1)', (tester) async {
+      final shop = await pumpList(tester, reviewPrompt: due());
+      await startByTick(tester, 'Milch');
+      await tick(tester, 'Brot');
+      await tick(tester, 'Seife');
+      await idle(tester, const Duration(seconds: 5));
+      expect(review.requests, 0, reason: 'the trip still runs');
+      await tester.tap(key('trip-strip-end'));
+      await tester.pumpAndSettle();
+      await idle(tester, const Duration(seconds: 5));
+      expect(review.requests, 0, reason: 'not on the summary');
+      await tester.scrollUntilVisible(key('trip-summary-done'), 200);
+      await tester.tap(key('trip-summary-done'));
+      await tester.pumpAndSettle();
+      expect(shop.router.state.uri.path, listPath);
+      await idle(tester, ReviewPromptTrigger.idle);
+      expect(review.requests, 1);
+    });
+
+    testWidgets('a summary with a planned item left asks nothing', (
+      tester,
+    ) async {
+      await pumpList(tester, reviewPrompt: due());
+      await startByTick(tester, 'Milch');
+      await tick(tester, 'Brot');
+      await tester.tap(key('trip-strip-end'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(key('trip-summary-done'), 200);
+      await tester.tap(key('trip-summary-done'));
+      await tester.pumpAndSettle();
+      await idle(tester, const Duration(seconds: 10));
+      expect(review.requests, 0);
+    });
   });
 
   testWidgets('Weiter einkaufen runs the same trip again', (tester) async {
@@ -462,8 +718,9 @@ void main() {
     expect(strip, findsOneWidget);
   });
 
-  testWidgets("a running trip holds job 199's cards back, its end clears "
-      'them', (tester) async {
+  testWidgets('a running trip shows the strip and no prompt on later ticks', (
+    tester,
+  ) async {
     await pumpList(
       tester,
       flags: const {tripModeFlag, groceryLogFlag},
@@ -472,42 +729,10 @@ void main() {
         ..remoteAdd('Seife', storeId: 'dm'),
     );
     await startByTick(tester, 'Milch');
-    expect(key('trip-prompt-lidl'), findsNothing);
-    await tester.tap(key('trip-strip-end'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(key('trip-summary-done'), 200);
-    await tester.tap(key('trip-summary-done'));
-    await tester.pumpAndSettle();
-    expect(key('trip-prompt-lidl'), findsNothing);
-  });
-
-  testWidgets("a trip's ticks are not offered again by job 199's card, also "
-      'at a store that still had open items', (tester) async {
-    await pumpList(
-      tester,
-      flags: const {tripModeFlag, groceryLogFlag},
-      seed: (repo) => repo
-        ..remoteAdd('Reis', storeId: 'lidl')
-        ..remoteAdd('Butter', storeId: 'lidl')
-        ..remoteAdd('Nudeln', storeId: 'lidl')
-        ..remoteAdd('Seife', storeId: 'dm'),
-    );
-    await tick(tester, 'Reis');
-    await answer(tester, 'trip-ask-no');
-    await startByTick(tester, 'Seife');
-    await tick(tester, 'Butter');
-    await tester.tap(key('trip-strip-end'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(key('trip-summary-done'), 200);
-    await tester.tap(key('trip-summary-done'));
-    await tester.pumpAndSettle();
-    expect(key('trip-prompt-dm'), findsNothing, reason: 'the trip logged it');
-    await tick(tester, 'Nudeln');
-    await answer(tester, 'trip-ask-no');
-    expect(key('trip-prompt-lidl'), findsOneWidget);
-    expect(find.textContaining('Butter'), findsNothing, reason: 'logged');
-    expect(find.textContaining('Reis'), findsOneWidget);
-    expect(find.textContaining('Nudeln'), findsOneWidget);
+    await tick(tester, 'Seife');
+    expect(strip, findsOneWidget);
+    expect(asked, findsNothing);
+    expect(find.textContaining('eintragen'), findsNothing);
   });
 
   testWidgets('a Verlauf entry of a trip opens the same summary', (

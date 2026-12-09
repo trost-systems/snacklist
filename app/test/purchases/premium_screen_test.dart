@@ -1,10 +1,10 @@
-import 'package:family_groceries/app/language.dart';
-import 'package:family_groceries/app/legal_links.dart';
-import 'package:family_groceries/app/router.dart';
+import 'package:family_groceries/core/language.dart';
+import 'package:family_groceries/core/legal_links.dart';
 import 'package:family_groceries/purchases/premium_server.dart';
 import 'package:family_groceries/purchases/purchase_cubit.dart';
 import 'package:family_groceries/purchases/purchase_repository.dart';
 import 'package:family_groceries/purchases/store_prices.dart';
+import 'package:family_groceries/shell/router.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -81,17 +81,18 @@ void main() {
       'nothing (H-67)', (tester) async {
     final more = await openLifetime(tester);
     expect(key('lifetime-screen'), findsOneWidget);
-    expect(find.text('Einer kauft. Alle haben es.'), findsOneWidget);
+    expect(find.text('Snacklist Premium für dich'), findsOneWidget);
     expect(
       find.text(
-        'Snacklist Premium gilt für euren ganzen Haushalt, auch für alle, die '
-        'später dazukommen.',
+        'Snacklist Premium gilt für dich, in jedem Haushalt, in dem du '
+        'Mitglied bist.',
       ),
       findsOneWidget,
     );
     expect(
       find.text(
-        'KI-Assistenten, die MCP unterstützen, mit eurer Liste verbinden',
+        'KI-Assistenten, die MCP unterstützen, mit eurer Liste verbinden '
+        '(bis zu 1.000 Anfragen pro Konto und Tag, 60 pro Minute)',
       ),
       findsOneWidget,
     );
@@ -141,8 +142,8 @@ void main() {
     expect(key('premium-terms-lifetime'), findsNothing);
     expect(
       find.text(
-        'Premium gehört dann zum Haushalt „Zuhause“ und bleibt dort, auch '
-        'wenn du den Haushalt später verlässt.',
+        'Premium gilt dann für dein Konto, in jedem Haushalt, in dem du '
+        'Mitglied bist.',
       ),
       findsOneWidget,
     );
@@ -152,7 +153,7 @@ void main() {
     expect(key('premium-buy-yearly'), findsNothing);
     expect(enabled(tester, 'premium-buy-lifetime'), isTrue);
     expect(find.text('Lifetime kaufen'), findsOneWidget);
-    expect(find.text('Einmal zahlen, für immer.'), findsOneWidget);
+    expect(find.text('Einmal zahlen, kein Abo.'), findsOneWidget);
     expect(key('premium-terms-yearly'), findsNothing);
     expect(
       tester.getSemantics(key('premium-card-lifetime')),
@@ -174,7 +175,10 @@ void main() {
         '(${on ? 'on' : 'off'})', (tester) async {
       await openLifetime(tester, flags: {if (on) 'public-api'});
       expect(
-        find.text('Eigene Automationen mit der Snacklist API'),
+        find.text(
+          'Eigene Automationen mit der Snacklist API '
+          '(bis zu 1.000 Anfragen pro Konto und Tag, 60 pro Minute)',
+        ),
         on ? findsOneWidget : findsNothing,
       );
     });
@@ -182,26 +186,32 @@ void main() {
 
   testWidgets('the hero in English', (tester) async {
     await openLifetime(tester, language: AppLanguage.en, flags: {'public-api'});
-    expect(find.text('One buys. Everyone has it.'), findsOneWidget);
+    expect(find.text('Snacklist Premium for you'), findsOneWidget);
     expect(
       find.text(
-        'Snacklist Premium covers your whole household, including everyone '
-        'who joins later.',
+        'Snacklist Premium applies to you, in every household you are a '
+        'member of.',
       ),
       findsOneWidget,
     );
     expect(
-      find.text('Connect AI assistants that support MCP to your list'),
-      findsOneWidget,
-    );
-    expect(
-      find.text('Your own automations with the Snacklist API'),
+      find.text(
+        'Connect AI assistants that support MCP to your list '
+        '(up to 1,000 requests per account a day, 60 a minute)',
+      ),
       findsOneWidget,
     );
     expect(
       find.text(
-        'Premium then belongs to the household “Zuhause” and stays there, '
-        'even if you leave it later.',
+        'Your own automations with the Snacklist API '
+        '(up to 1,000 requests per account a day, 60 a minute)',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Premium then applies to your account, in every household you are '
+        'a member of.',
       ),
       findsOneWidget,
     );
@@ -339,7 +349,7 @@ void main() {
   void expectBetaHero() {
     expect(key('premium-hero-body'), findsOneWidget);
     expect(key('premium-hero-title'), findsNothing);
-    expect(find.text('Einer kauft. Alle haben es.'), findsNothing);
+    expect(find.text('Snacklist Premium für dich'), findsNothing);
   }
 
   void expectNothingForSale() {
@@ -414,14 +424,35 @@ void main() {
       shows({'lifetime-used-elsewhere'});
       expect(
         find.text(
-          'Dieser Kauf gehört zu einem anderen, früheren Haushalt und bleibt '
-          'dort. Hier schaltet er nichts frei.',
+          'Dieser Kauf gehört zu einem anderen Konto oder zu einem früheren '
+          'Haushalt und bleibt dort. Hier schaltet er nichts frei.',
         ),
         findsOneWidget,
+      );
+      expect(
+        find.textContaining('Jahresabo über ein anderes Konto'),
+        findsNothing,
+        reason: 'the yearly-plan subtitle is for a yearly Buy only',
       );
       expect(key('lifetime-refund-help'), findsOneWidget);
     });
   }
+
+  testWidgets('a yearly Buy used elsewhere keeps the yearly-plan subtitle', (
+    tester,
+  ) async {
+    await openLifetime(
+      tester,
+      store: FakePurchaseRepository(bought: const BelongsElsewhere()),
+    );
+    await tester.tap(key('premium-buy-yearly'));
+    await tester.pumpAndSettle();
+    shows({'lifetime-used-elsewhere'});
+    expect(
+      find.textContaining('Jahresabo über ein anderes Konto'),
+      findsOneWidget,
+    );
+  });
 
   testWidgets("the store says the purchase is elsewhere's", (tester) async {
     await openLifetime(
@@ -481,7 +512,7 @@ void main() {
     await openLifetime(
       tester,
       entitlements: FakeEntitlementsSource()
-        ..rowsNow = [
+        ..userRows['peter'] = [
           {'kind': 'lifetime', 'source': 'purchase'},
           {'kind': 'lifetime', 'source': 'purchase'},
         ],
@@ -489,8 +520,8 @@ void main() {
     shows({'lifetime-unlocked', 'lifetime-bought-twice'});
     expect(
       find.text(
-        'Euer Haushalt hat Snacklist Lifetime mehr als einmal gekauft. Einen '
-        'der Käufe kannst du dir erstatten lassen.',
+        'Snacklist Lifetime wurde mehr als einmal gekauft. Einen der Käufe '
+        'kannst du dir erstatten lassen.',
       ),
       findsOneWidget,
     );
@@ -500,8 +531,8 @@ void main() {
     expect(find.text('Kauf zurückfordern'), findsOneWidget);
     expect(
       find.text(
-        'Snacklist Lifetime gehört immer zu dem Haushalt, in dem es gekauft '
-        'wurde. Käufe im App Store erstattet nur Apple. Bei Google Play '
+        'Snacklist Lifetime gehört zu deinem Konto. Käufe im App Store '
+        'erstattet nur Apple. Bei Google Play '
         'beantragst du die Erstattung in den ersten 48 Stunden bei Google; '
         'danach schreib uns an support@snacklist.app, wir prüfen jede Anfrage '
         'einzeln. Deine gesetzlichen Rechte bleiben unberührt.',
@@ -521,7 +552,9 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.textContaining('Mein Haushalt war schon freigeschaltet'),
+      find.textContaining(
+        'Ich habe Snacklist Lifetime mehr als einmal gekauft',
+      ),
       findsOneWidget,
     );
     expect(key('refund-apple'), findsOneWidget);
@@ -552,28 +585,32 @@ void main() {
       tester,
       language: AppLanguage.en,
       entitlements: FakeEntitlementsSource()
-        ..rowsNow = [
+        ..userRows['peter'] = [
           {'kind': 'lifetime', 'source': 'purchase'},
           {'kind': 'lifetime', 'source': 'purchase'},
         ],
     );
     expect(
       find.text(
-        'Your household bought Snacklist Lifetime more than once. One of the '
-        'purchases can be refunded.',
+        'Snacklist Lifetime was bought more than once. One of the purchases '
+        'can be refunded.',
       ),
       findsOneWidget,
     );
   });
 
   testWidgets('the refund help in English', (tester) async {
-    await openLifetime(tester, language: AppLanguage.en);
+    await openLifetime(
+      tester,
+      language: AppLanguage.en,
+      entitlements: FakeEntitlementsSource(unlockedNow: true),
+    );
     await tester.tap(key('lifetime-refund-help'));
     await tester.pumpAndSettle();
     expect(find.text('Request a refund'), findsOneWidget);
     expect(
       find.text(
-        'Snacklist Lifetime always belongs to the household it was bought in. '
+        'Snacklist Lifetime belongs to your account. '
         'Only Apple refunds App Store purchases. For Google Play, ask Google '
         'within 48 hours of buying; after that, email us at '
         "support@snacklist.app and we'll look at your request. Your statutory "
@@ -632,7 +669,7 @@ void main() {
     expect(
       find.text(
         'Snacklist Premium kaufst du in der iPhone- oder Android-App. Danach '
-        'ist es auch hier für deinen ganzen Haushalt freigeschaltet.',
+        'ist es auch hier für dein Konto freigeschaltet.',
       ),
       findsOneWidget,
     );
@@ -650,7 +687,7 @@ void main() {
     expect(
       find.text(
         'You can buy Snacklist Premium in the iPhone or Android app. It is '
-        'then unlocked here too, for your whole household.',
+        'then unlocked here too, for your account.',
       ),
       findsOneWidget,
     );
@@ -862,12 +899,12 @@ void main() {
       );
       expect(find.textContaining('kann abweichen'), findsNothing);
       await pickLifetime(tester);
-      expect(find.text('Einmal zahlen, für immer.'), findsOneWidget);
+      expect(find.text('Einmal zahlen, kein Abo.'), findsOneWidget);
       expect(
         tester.widget<LegalLink>(key('premium-privacy')).url,
         Uri.parse('https://snacklist.app/datenschutz'),
       );
-      expect(find.text('Nutzungsbedingungen (EULA)'), findsOneWidget);
+      expect(find.text('Nutzungsbedingungen'), findsOneWidget);
     });
 
     for (final (currency, yearly, lifetime) in [
@@ -962,7 +999,7 @@ void main() {
       await openLifetime(
         tester,
         entitlements: FakeEntitlementsSource()
-          ..rowsNow = [yearlyRow(from: DateTime.now())],
+          ..userRows['peter'] = [yearlyRow(from: DateTime.now())],
         prices: FakeStorePrices(
           const PricesRead({PremiumPlan.yearly: StorePrice(r'$9.99', 'USD')}),
         ),
@@ -1021,7 +1058,7 @@ void main() {
       final more = await openLifetime(
         tester,
         entitlements: FakeEntitlementsSource()
-          ..rowsNow = [yearlyRow(from: now)],
+          ..userRows['peter'] = [yearlyRow(from: now)],
         prices: FakeStorePrices(fakeStorePrices, manages: true),
       );
       expect(key('premium-card-yearly'), findsNothing);
@@ -1044,7 +1081,7 @@ void main() {
       final more = await openLifetime(
         tester,
         entitlements: FakeEntitlementsSource()
-          ..rowsNow = [yearlyRow(from: DateTime.now())],
+          ..userRows['peter'] = [yearlyRow(from: DateTime.now())],
         store: FakePurchaseRepository(bought: const Canceled()),
       );
       await tester.tap(key('premium-buy-lifetime'));
@@ -1052,7 +1089,7 @@ void main() {
       expect(key('premium-lifetime-warning'), findsOneWidget);
       expect(
         find.text(
-          'Euer Haushalt hat schon ein Jahresabo. Es läuft nach dem '
+          'Es läuft schon ein Jahresabo. Es läuft nach dem '
           'Einmalkauf weiter und wird weiter abgerechnet, bis es gekündigt '
           'wird; das restliche Abojahr wird nicht automatisch erstattet. '
           'Kündigen kann nur, wer das Abo abgeschlossen hat, unter Abos '
@@ -1082,7 +1119,7 @@ void main() {
         tester,
         language: AppLanguage.en,
         entitlements: FakeEntitlementsSource()
-          ..rowsNow = [yearlyRow(from: DateTime.now())],
+          ..userRows['peter'] = [yearlyRow(from: DateTime.now())],
         premium: FakePremiumServer(
           mine: const MyYearlyPlan(subscriber: true, renewing: true),
         ),
@@ -1105,7 +1142,9 @@ void main() {
       final more = await openLifetime(
         tester,
         entitlements: FakeEntitlementsSource()
-          ..rowsNow = [yearlyRow(from: DateTime.now(), renews: false)],
+          ..userRows['peter'] = [
+            yearlyRow(from: DateTime.now(), renews: false),
+          ],
         store: FakePurchaseRepository(bought: const Canceled()),
       );
       expect(
@@ -1124,7 +1163,7 @@ void main() {
         tester,
         prices: FakeStorePrices(fakeStorePrices, manages: true),
         entitlements: FakeEntitlementsSource()
-          ..rowsNow = [
+          ..userRows['peter'] = [
             yearlyRow(from: DateTime.now()),
             {
               'kind': 'premium',
@@ -1146,6 +1185,38 @@ void main() {
       expect(key('premium-manage'), findsOneWidget);
       expect(key('premium-card-lifetime'), findsNothing);
       expect(key('premium-card-yearly'), findsNothing);
+    });
+
+    testWidgets('no Premium: no manage row', (tester) async {
+      await openLifetime(tester);
+      expect(key('premium-card-yearly'), findsOneWidget);
+      expect(key('premium-manage'), findsNothing);
+    });
+
+    testWidgets('own Lifetime only: no manage row', (tester) async {
+      await openLifetime(
+        tester,
+        entitlements: FakeEntitlementsSource()
+          ..userRows['peter'] = [
+            {
+              'kind': 'premium',
+              'source': 'purchase',
+              'premium_source': 'lifetime',
+            },
+          ],
+      );
+      shows({'lifetime-unlocked'});
+      expect(key('premium-manage'), findsNothing);
+    });
+
+    testWidgets('own yearly plan: the manage row', (tester) async {
+      await openLifetime(
+        tester,
+        entitlements: FakeEntitlementsSource()
+          ..userRows['peter'] = [yearlyRow(from: DateTime.now())],
+      );
+      expect(key('premium-manage'), findsOneWidget);
+      expect(find.text('Abo verwalten oder kündigen'), findsOneWidget);
     });
 
     testWidgets('a lapsed yearly plan: both plans again', (tester) async {
@@ -1181,6 +1252,90 @@ void main() {
       expect(key('premium-manage'), findsNothing);
     });
 
+    testWidgets('an account-Lifetime holder in a household with a leftover '
+        'unlock reads no household Lifetime wording', (tester) async {
+      await openLifetime(
+        tester,
+        entitlements: FakeEntitlementsSource()
+          ..rowsNow = [promotionalRow(from: DateTime.now(), days: 60)]
+          ..userRows['peter'] = [lifetimeGrantRow],
+      );
+      shows({'lifetime-unlocked'});
+      expect(key('premium-household-only'), findsNothing);
+      for (final old in [
+        'Haushalt hat Snacklist Lifetime',
+        'Du musst nichts kaufen',
+        'euer Haushalt',
+        'Euer Haushalt',
+        'für euren ganzen Haushalt',
+      ]) {
+        expect(find.textContaining(old), findsNothing, reason: old);
+      }
+    });
+
+    testWidgets("a beta account's own grant for good: Lifetime as thanks for "
+        'the beta, no end, nothing to buy (job 371)', (tester) async {
+      await openLifetime(
+        tester,
+        entitlements: FakeEntitlementsSource()
+          ..rowsNow = [promotionalRow(from: DateTime.now(), days: 60)]
+          ..userRows['peter'] = [lifetimeGrantRow],
+      );
+      shows({'lifetime-unlocked'});
+      expect(
+        find.text(
+          'Snacklist Premium Lifetime, kostenlos als Dank für die Beta',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Du zahlst nichts, und nichts verlängert sich automatisch. Es ist '
+          'kein Kauf. Die Freischaltung gilt für dein Konto, solange es '
+          'besteht und wir Snacklist betreiben. Löschst du das Konto, endet '
+          'sie. Es gibt nichts zu erstatten, weil du nichts gezahlt hast.',
+        ),
+        findsOneWidget,
+      );
+      expect(key('premium-beta-lifetime-body'), findsOneWidget);
+      expect(key('premium-beta-body'), findsNothing);
+      expect(key('premium-beta-privacy'), findsOneWidget);
+      expect(find.textContaining('Test und App-Prüfung'), findsNothing);
+      expect(find.textContaining('In der Beta'), findsNothing);
+      expect(find.textContaining('4 Wochen'), findsNothing);
+      for (final plan in PremiumPlan.values) {
+        expect(key('premium-card-${plan.name}'), findsNothing);
+        expect(key('premium-buy-${plan.name}'), findsNothing);
+      }
+      expect(find.byType(FilledButton), findsNothing);
+    });
+
+    testWidgets("a beta account's own grant for good, in English", (
+      tester,
+    ) async {
+      await openLifetime(
+        tester,
+        language: AppLanguage.en,
+        entitlements: FakeEntitlementsSource()
+          ..userRows['peter'] = [lifetimeGrantRow],
+      );
+      expect(
+        find.text(
+          'Snacklist Premium Lifetime, free as a thank-you for the beta',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'You pay nothing, and nothing renews automatically. It is not a '
+          'purchase. The unlock applies to your account for as long as it '
+          'exists and we run Snacklist. If you delete the account, it ends. '
+          'There is nothing to refund, because you paid nothing.',
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('a grant without end is a tester grant, in English', (
       tester,
     ) async {
@@ -1193,6 +1348,31 @@ void main() {
         find.text('Unlocked free of charge (testing and app review)'),
         findsOneWidget,
       );
+    });
+
+    testWidgets("a household's unlock says it is not the user's Premium; "
+        'their own grant does not need the note (job 419)', (tester) async {
+      await openLifetime(
+        tester,
+        entitlements: FakeEntitlementsSource()..rowsNow = [promotionalRow()],
+      );
+      expect(key('premium-household-only'), findsOneWidget);
+      expect(
+        find.text(
+          'Diese Freischaltung gilt für euren Haushalt. Snacklist Premium '
+          'selbst gilt für dein Konto.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('no household note next to the own grant', (tester) async {
+      await openLifetime(
+        tester,
+        entitlements: FakeEntitlementsSource()
+          ..userRows['peter'] = [lifetimeGrantRow],
+      );
+      expect(key('premium-household-only'), findsNothing);
     });
 
     testWidgets('a failed renewal: only the subscriber is told', (
@@ -1249,7 +1429,7 @@ void main() {
         tester,
         entitlements: FakeEntitlementsSource()..offline = true,
       );
-      expect(find.text('Einer kauft. Alle haben es.'), findsOneWidget);
+      expect(find.text('Snacklist Premium für dich'), findsOneWidget);
       expect(key('premium-card-yearly'), findsNothing);
       expect(key('premium-card-lifetime'), findsNothing);
       expect(key('premium-price-yearly'), findsNothing);
@@ -1338,18 +1518,59 @@ void main() {
     });
   });
 
-  testWidgets("on iOS the terms are Apple's standard EULA", (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    await openLifetime(tester);
-    expect(
-      tester.widget<LegalLink>(key('premium-terms')).url,
-      Uri.parse(
-        'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/',
+  for (final (platform, language, terms, privacy, apple) in [
+    for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) ...[
+      (
+        platform,
+        AppLanguage.de,
+        'https://snacklist.app/nutzungsbedingungen',
+        'https://snacklist.app/datenschutz',
+        'Lizenzvertrag von Apple (EULA)',
       ),
-    );
-    debugDefaultTargetPlatformOverride = null;
-  });
+      (
+        platform,
+        AppLanguage.en,
+        'https://snacklist.app/en/terms',
+        'https://snacklist.app/en/privacy',
+        'Apple’s License Agreement (EULA)',
+      ),
+    ],
+  ]) {
+    testWidgets('$platform, ${language.name}: terms and privacy open '
+        "snacklist.app; Apple's EULA only on iOS", (tester) async {
+      debugDefaultTargetPlatformOverride = platform;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await openLifetime(tester, language: language);
+      expect(
+        tester.widget<LegalLink>(key('premium-terms')).url,
+        Uri.parse(terms),
+      );
+      expect(
+        tester.widget<LegalLink>(key('premium-privacy')).url,
+        Uri.parse(privacy),
+      );
+      if (platform == TargetPlatform.iOS) {
+        expect(
+          tester.widget<LegalLink>(key('premium-apple-eula')).url,
+          Uri.parse(
+            'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/',
+          ),
+        );
+        expect(find.text(apple), findsOneWidget);
+        final terms = tester.getTopLeft(key('premium-terms'));
+        final eula = tester.getTopLeft(key('premium-apple-eula'));
+        expect(
+          eula.dy > terms.dy || (eula.dy == terms.dy && eula.dx > terms.dx),
+          isTrue,
+          reason: 'directly after the terms link',
+        );
+      } else {
+        expect(key('premium-apple-eula'), findsNothing);
+        expect(find.text(apple), findsNothing);
+      }
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
 
   testWidgets('the picked plan stays picked when the tiles scroll away and '
       'back', (tester) async {
@@ -1376,7 +1597,7 @@ void main() {
     final more = await openLifetime(tester);
     expect(key('premium-buy-yearly'), findsOneWidget);
     more.purchases.rows
-      ..rowsNow = [yearlyRow(from: DateTime.now())]
+      ..userRows['peter'] = [yearlyRow(from: DateTime.now())]
       ..change();
     await tester.pumpAndSettle();
     expect(key('premium-card-yearly'), findsNothing);
@@ -1385,7 +1606,7 @@ void main() {
     expect(key('premium-terms-lifetime'), findsOneWidget);
   });
 
-  group('Legal Review N-69: the refund link', () {
+  group('Legal Review N-69, N-346: the refund link', () {
     testWidgets('hidden before sales start', (tester) async {
       await openLifetime(tester, premium: FakePremiumServer(offer: false));
       expect(key('lifetime-refund-help'), findsNothing);
@@ -1399,7 +1620,7 @@ void main() {
         tester,
         premium: FakePremiumServer(offer: false),
         entitlements: FakeEntitlementsSource()
-          ..rowsNow = [
+          ..userRows['peter'] = [
             {
               'kind': 'premium',
               'source': 'purchase',
@@ -1416,8 +1637,75 @@ void main() {
       expect(key('lifetime-refund-help'), findsOneWidget);
     });
 
-    testWidgets('shown once sales start', (tester) async {
+    testWidgets('shown once sales start to a household that paid', (
+      tester,
+    ) async {
+      await openLifetime(
+        tester,
+        entitlements: FakeEntitlementsSource(unlockedNow: true),
+      );
+      expect(key('lifetime-refund-help'), findsOneWidget);
+    });
+
+    testWidgets('shown once sales start to a user who pays yearly', (
+      tester,
+    ) async {
+      await openLifetime(
+        tester,
+        entitlements: FakeEntitlementsSource()
+          ..userRows['peter'] = [yearlyRow(from: DateTime.now())],
+      );
+      expect(key('lifetime-refund-help'), findsOneWidget);
+    });
+
+    testWidgets('hidden once sales start to someone who bought nothing', (
+      tester,
+    ) async {
       await openLifetime(tester);
+      expect(key('premium-card-lifetime'), findsOneWidget);
+      expect(key('lifetime-refund-help'), findsNothing);
+    });
+
+    // Legal Review N-346: a refund of nothing paid.
+    for (final (who, entitlements) in [
+      (
+        "a beta account's own grant for good",
+        () => FakeEntitlementsSource()..userRows['peter'] = [lifetimeGrantRow],
+      ),
+      (
+        "a tester household's grant",
+        () => FakeEntitlementsSource()..rowsNow = [lifetimeGrantRow],
+      ),
+      (
+        "a beta household's grant with an end",
+        () =>
+            FakeEntitlementsSource()
+              ..rowsNow = [promotionalRow(from: DateTime.now(), days: 60)],
+      ),
+    ]) {
+      testWidgets('hidden once sales start to $who only', (tester) async {
+        await openLifetime(tester, entitlements: entitlements());
+        expect(key('lifetime-unlocked'), findsOneWidget);
+        expect(key('lifetime-refund-help'), findsNothing);
+        expect(find.textContaining('Doppelt gekauft'), findsNothing);
+      });
+    }
+
+    testWidgets('shown once sales start to a beta account that also paid', (
+      tester,
+    ) async {
+      await openLifetime(
+        tester,
+        entitlements: FakeEntitlementsSource()
+          ..rowsNow = [
+            {
+              'kind': 'premium',
+              'source': 'purchase',
+              'premium_source': 'lifetime',
+            },
+          ]
+          ..userRows['peter'] = [lifetimeGrantRow],
+      );
       expect(key('lifetime-refund-help'), findsOneWidget);
     });
   });
@@ -1434,7 +1722,8 @@ void main() {
       expect(find.text(siri), findsNothing);
       expect(
         find.text(
-          'KI-Assistenten, die MCP unterstützen, mit eurer Liste verbinden',
+          'KI-Assistenten, die MCP unterstützen, mit eurer Liste verbinden '
+          '(bis zu 1.000 Anfragen pro Konto und Tag, 60 pro Minute)',
         ),
         findsOneWidget,
       );

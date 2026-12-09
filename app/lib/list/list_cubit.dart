@@ -3,14 +3,19 @@ import 'dart:math';
 
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/events.dart';
-import 'package:family_groceries/app/network.dart';
+import 'package:family_groceries/core/network.dart';
 import 'package:family_groceries/list/add_sheet/suggestion.dart';
+import 'package:family_groceries/list/catalog/household_index.dart';
+import 'package:family_groceries/list/dictation.dart';
 import 'package:family_groceries/list/entry.dart';
 import 'package:family_groceries/list/list_cache.dart';
 import 'package:family_groceries/list/list_repository.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/list/pricing.dart';
 import 'package:family_groceries/list/quantity.dart';
+import 'package:family_groceries/list/retailer.dart';
+import 'package:family_groceries/list/store_done.dart';
+import 'package:family_groceries/list/subtotals.dart';
 import 'package:flutter/foundation.dart' show immutable, listEquals, setEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
@@ -48,6 +53,11 @@ class const ListState({
 
   /// The "Ich bringe" claims as last confirmed by the server (job 169b L).
   final Map<ClaimKey, Claim> claimRows = const {},
+
+  /// What the add sheet ranks with on the device (job 274), as of the last
+  /// resync while the flag `on-device-catalog` was on; [allItems] count on
+  /// top of it.
+  final HouseholdIndex householdIndex = HouseholdIndex.empty,
 }) {
   /// Every list's items, pending ops folded in.
   Map<String, Item> get allItems => visibleItems(server, pending);
@@ -97,6 +107,7 @@ class const ListState({
     SeenMark? seen,
     ListPrefs? prefs,
     Map<ClaimKey, Claim>? claimRows,
+    HouseholdIndex? householdIndex,
   }) => ListState(
     catalog: catalog ?? this.catalog,
     server: server ?? this.server,
@@ -109,6 +120,7 @@ class const ListState({
     seen: seen ?? this.seen,
     prefs: prefs ?? this.prefs,
     claimRows: claimRows ?? this.claimRows,
+    householdIndex: householdIndex ?? this.householdIndex,
   );
 }
 
@@ -148,6 +160,9 @@ final class const RenameTaken(final String name) extends Rejected;
 
 /// A category or layout change did not save; the catalog was reloaded.
 final class const CatalogRejected() extends Rejected;
+
+/// A list could not be added: the household has the most lists it may.
+final class const TooManyLists() extends Rejected;
 
 /// A store or category order change made offline; nothing changed.
 final class const NeedsConnection() extends Rejected;
@@ -199,7 +214,17 @@ final class const CategoriesReordered() extends ListActivity;
 final class const TripCompleted(final int ticked) extends ListActivity;
 
 /// The user ticked [item] off (active to bought), as it was before the tick.
-final class const OwnItemTicked(final Item item) extends ListActivity;
+/// [inAddSheet]: from the add sheet's match row (job 324), which no trip
+/// question may cover.
+final class const OwnItemTicked(
+  final Item item, {
+  final bool inAddSheet = false,
+}) extends ListActivity;
+
+/// A re-add put an item back on the still empty list within
+/// [ListCubit.undoWindow] of the tick that emptied it (job 326, SA2): told
+/// once per emptying.
+final class const TripReopened() extends ListActivity;
 
 const _maxResubscribe = Duration(seconds: 30);
 
@@ -233,15 +258,37 @@ class ListCubit(
   /// [networkSettle] retries at once. Without it, or when it says up while
   /// the server is out of reach, the list's own requests tell.
   Stream<Network>? network,
+
+  /// Whether the flag `on-device-catalog` is on (job 274): a resync then
+  /// fetches the household's index too.
+  bool Function() householdIndex = _off,
+
+  /// Whether the flag `learned-order` is on (job 352): the list switches
+  /// the household to the learned order once ([learnOrder]).
+  bool Function() learnedOrder = _off,
+
+  /// The country whose chains a store name matches first (job 313).
+  String Function() region = phoneRegion,
 }) extends Cubit<ListState> {
   this : super(const ListState());
+
+  static bool _off() => false;
+
+  final _householdIndex = householdIndex;
+  final _learnedOrder = learnedOrder;
+
+  /// `set_order_mode` in flight or answered: asked once per list; a failed
+  /// ask is tried again with the next resync.
+  Future<void>? _ordering;
+  final _region = region;
 
   final DateTime Function() _clock = clock ?? DateTime.now;
   final _graceLength = grace;
 
   /// Runs for [startGrace] after a start or a resume, until a request
   /// answers. Meanwhile a failed request or a dropped channel is retried
-  /// unseen; the OS's network down still shows offline at once.
+  /// unseen; the OS's network down still shows offline at the first
+  /// failure.
   Timer? _grace;
 
   /// The app is hidden, and on a phone its realtime socket closed on
@@ -253,14 +300,47 @@ class ListCubit(
   var _renewing = false;
 
   /// Whether a failure now is retried unseen.
-  bool get _holding => (_grace != null || _away) && !_networkDown;
+  bool get _holding => (_grace != null || _away) && !_downConfirmed;
   final _networkChanges = network;
   StreamSubscription<Network>? _network;
   Timer? _networkBack;
 
+  /// Outside the grace, the OS's down shows offline when the request it
+  /// started has not answered within [networkSettle].
+  Timer? _networkAsked;
+
   /// Whether the OS's network went down and has not been back for
-  /// [networkSettle] since.
+  /// [networkSettle] since, nor answered a request sent after.
   var _networkDown = false;
+
+  /// The resyncs started when the OS said down: an answer to a later one
+  /// shows the network works, whatever the OS said.
+  var _downAtResync = 0;
+
+  /// Whether a request sent after the OS said down failed, and in a grace no
+  /// up came within [networkSettle] after and the request sent then failed
+  /// too ([_downAsk]). Until then the down is a report,
+  /// and iOS reports none for a network that works (job 325): the grace
+  /// still holds.
+  var _downConfirmed = false;
+
+  /// In a grace, the [networkSettle] a failed request's confirmation waits
+  /// for an up: a cellular start reports none and fails its first requests
+  /// while the radio wakes (job 325 review 1).
+  Timer? _downConfirming;
+
+  /// The resync sent when [_downConfirming] ran out with no up: the OS's
+  /// silence proves nothing either (job 325 review 2), so only its failure
+  /// confirms the down.
+  int? _downAsk;
+
+  /// The channel's join has not told its first status yet and began in a
+  /// grace, or replaced a join that did: its first failure is not shown.
+  var _joinHeld = false;
+
+  /// Ends [_joinHeld] for a join that never told a status, so a much later
+  /// rejoin does not inherit it.
+  Timer? _joinHoldEnds;
 
   /// Whether the channel said up when the network went down and has said
   /// nothing since: its socket may have died with the network, unnoticed
@@ -277,6 +357,9 @@ class ListCubit(
 
   /// When this user's tick last completed a trip.
   DateTime? _tripDoneAt;
+
+  /// The [_tripDoneAt] a [TripReopened] was told for.
+  DateTime? _reopenedTrip;
 
   /// Renames sent again after a refusal; a second refusal is final.
   final _resentRenames = Set<EditItem>.identity();
@@ -305,6 +388,14 @@ class ListCubit(
   Timer? _catalogReload;
   Timer? _save;
   Timer? _usualsReload;
+
+  /// After a server row went (deletes are hard) or changed its store or
+  /// status, own or another member's: the index's history and store memory
+  /// read them, so it is fetched again once the changes settle.
+  Timer? _indexReload;
+
+  /// Bumped per household index fetch: only the latest one's answer counts.
+  var _indexRound = 0;
 
   /// The send loop in flight: a second flush joins it.
   Future<void>? _flushRun;
@@ -349,6 +440,13 @@ class ListCubit(
   /// ignored.
   var _watchGeneration = 0;
 
+  /// Open items per lowercased name in [_countedServer], so a server write
+  /// that names the rows it changed ([_serverWrite]) tells whether the open
+  /// names changed without reading the whole list.
+  var _nameCounts = <String, int>{};
+  Map<String, Item>? _countedServer;
+  ({Map<String, Item> server, Iterable<String> ids})? _serverWrite;
+
   /// Set as [close] starts: `isClosed` turns true only once it has
   /// awaited the channel and the network, and a cache read or a rewatch may
   /// resume in between.
@@ -357,6 +455,23 @@ class ListCubit(
   /// Whether the device cache was read: a resync sets the first seen mark
   /// only then, and only then may a save before the first load replace it.
   var _cacheRead = false;
+
+  /// The ticks whose rows still close, by item: saved with the queue from
+  /// the tap on ([willTick]), enqueued when the row has closed ([tick]).
+  final _promised = <String, SetStatus>{};
+
+  /// The ticks whose tap saved them ([willTick]): the device holds them.
+  final _savedPromises = <String>{};
+
+  /// The op being emitted is on the device already, at its place in the
+  /// queue: its emit saves nothing ([_enqueue]).
+  var _savedAhead = false;
+
+  /// The stores the user ticked in during this foreground session: only
+  /// theirs may show the „… ist erledigt“ card (never restored from items).
+  /// Any tick adds its store; [storeDoneCard] still wants a last item and
+  /// the tick window.
+  final _tickedStores = <String>{};
 
   Stream<Rejected> get rejections => _rejections.stream;
 
@@ -394,6 +509,7 @@ class ListCubit(
           loaded: true,
           usuals: cached.usuals,
           claimRows: {for (final c in cached.claims) c.key: c},
+          householdIndex: cached.householdIndex,
         ),
       );
     }
@@ -423,6 +539,13 @@ class ListCubit(
     if (away && state.connection != ConnectionStatus.offline) {
       emit(state.copyWith(connection: ConnectionStatus.connecting));
       _beginGrace();
+    }
+    // A channel that dropped in the background subscribes now, not when its
+    // backoff (up to 30 s) comes due.
+    if (away && !_channelUp && _resubscribe != null) {
+      _resubscribe?.cancel();
+      _resubscribeDelay = _firstResubscribe;
+      unawaited(_rewatch());
     }
     return resync();
   }
@@ -461,14 +584,19 @@ class ListCubit(
   void _watch() {
     final generation = ++_watchGeneration;
     bool current() => generation == _watchGeneration && !isClosed;
-    // A join begun in the grace gets its whole timeout, even past it.
-    var joiningInGrace = _grace != null;
+    // A join begun in the grace gets its whole timeout, even past it, and so
+    // does one that replaces it before its first status (job 325 review 0).
+    if (!_joinHeld && _grace != null) {
+      _joinHeld = true;
+      // Twice the join's own timeout: it has told a status by then.
+      _joinHoldEnds = Timer(startGrace * 2, () => _joinHeld = false);
+    }
     _unwatch = _repo.watch(
       onItem: (row) {
         if (current()) {
           _noteDuringResyncs({row.id: row}, answered: false);
           _heardInFlight?.add(row.id);
-          _setServer(mergeServerRow(state.server, row));
+          _setServer(mergeServerRow(state.server, row), [row.id]);
           // A new member or list: reload so the list can name them.
           if ((row.addedBy != null &&
                   state.catalog.member(row.addedBy) == null) ||
@@ -511,7 +639,7 @@ class ListCubit(
                 : at;
           }
           if (known != null) {
-            _setServer({...state.server}..remove(id));
+            _setServer({...state.server}..remove(id), [id]);
           }
         }
       },
@@ -527,8 +655,10 @@ class ListCubit(
       },
       onStatus: (status) {
         if (current()) {
+          final joiningInGrace = _joinHeld;
+          _joinHeld = false;
+          _joinHoldEnds?.cancel();
           _onChannelStatus(status, joiningInGrace: joiningInGrace);
-          joiningInGrace = false;
         }
       },
     );
@@ -545,7 +675,7 @@ class ListCubit(
     final held =
         status == ConnectionStatus.offline &&
         (_holding || joiningInGrace || renewing) &&
-        !_networkDown;
+        !_downConfirmed;
     if (status == ConnectionStatus.offline && !held) {
       _troubleRound = null;
     }
@@ -573,15 +703,33 @@ class ListCubit(
   void _onNetwork(Network network) {
     _networkBack?.cancel();
     _networkBack = null;
+    _networkAsked?.cancel();
+    _networkAsked = null;
+    _downConfirming?.cancel();
+    _downConfirming = null;
+    _downAsk = null;
     switch (network) {
       case Network.down:
         _networkDown = true;
+        _downAtResync = _resyncsStarted;
         if (_channelUp) {
           // Not trusted until it joins again.
           _channelUp = false;
           _channelSuspect = true;
         }
-        _goOffline();
+        // iOS says none for a network that works: on a new path monitor,
+        // and with an update dropped in the background (job 325). A request
+        // tells: with no network it fails at once and shows offline.
+        if (_grace == null) {
+          _networkAsked = Timer(networkSettle, () {
+            _networkAsked = null;
+            if (_networkDown) {
+              _downConfirmed = true;
+              _goOffline();
+            }
+          });
+        }
+        unawaited(resync());
       case Network.up when _networkDown:
         _networkBack = Timer(networkSettle, _reconnect);
       case Network.up:
@@ -590,10 +738,24 @@ class ListCubit(
   }
 
   /// The network is back: subscribe and fetch now, not when the backoff and
-  /// the 3 s retry come due. A suspect channel gets a new socket.
+  /// the 3 s retry come due.
   void _reconnect() {
+    _networkWorks();
+    unawaited(retry());
+  }
+
+  /// The OS's down is over: a suspect channel gets a new socket, a down one
+  /// subscribes now, not when its backoff comes due.
+  void _networkWorks() {
+    _networkBack?.cancel();
     _networkBack = null;
+    _networkAsked?.cancel();
+    _networkAsked = null;
+    _downConfirming?.cancel();
+    _downConfirming = null;
+    _downAsk = null;
     _networkDown = false;
+    _downConfirmed = false;
     if (_channelSuspect) {
       _channelSuspect = false;
       _renewing = true;
@@ -603,7 +765,6 @@ class ListCubit(
       _resubscribeDelay = _firstResubscribe;
       unawaited(_rewatch());
     }
-    unawaited(retry());
   }
 
   Future<void> _rewatch() async {
@@ -682,14 +843,16 @@ class ListCubit(
   AddResult addUsual(Usual usual) =>
       addEntry(Entry(usual.name, usual.quantity), source: AddSource.suggestion);
 
-  /// Splits a dictated sentence on the server and adds each entry.
+  /// Splits a sentence dictated in [language] on the server and adds each
+  /// entry.
   /// Throws when the server can't be reached; nothing is added then.
   /// `truncated`: the sentence held more items than the server takes at
   /// once; only the first ones were added.
   Future<({List<AddResult> results, bool truncated})> addSpoken(
     String text,
+    SpokenLanguage language,
   ) async {
-    final (:entries, :truncated) = await _repo.splitSpoken(text);
+    final (:entries, :truncated) = await _repo.splitSpoken(text, language);
     return (
       results: [
         for (final entry in entries)
@@ -711,10 +874,13 @@ class ListCubit(
   /// name, brand and details already on the list is not added twice.
   /// [source] is how the user picked it, for analytics. [autoCategory]: the
   /// entry's category is the server's guess, not the user's pick.
+  /// [separate] (job 324): the user saw the same item on the list and adds
+  /// this one next to it.
   AddResult addParsed(
     ParsedEntry entry, {
     bool noStore = false,
     bool autoCategory = false,
+    bool separate = false,
     AddSource source = AddSource.typed,
   }) {
     final name = entry.name.trim();
@@ -723,7 +889,8 @@ class ListCubit(
     }
     final key = _sameItem(name, entry.brand, entry.properties);
     for (final item in state.items.values) {
-      if (item.status == ItemStatus.active &&
+      if (!separate &&
+          item.status == ItemStatus.active &&
           _sameItem(item.name, item.brand, item.properties) == key) {
         return AlreadyOnList(item);
       }
@@ -748,6 +915,7 @@ class ListCubit(
         noStore: noStore,
         deviceParsed: entry.deviceParsed,
         autoCategory: autoCategory,
+        separate: separate,
       ),
     );
     _track('item_added', {'source': source.name, ..._actor()});
@@ -768,7 +936,21 @@ class ListCubit(
         .join(','),
   ].join('|');
 
-  void tick(String id) {
+  /// The tap that ticks [id], while its row still closes: [tick] follows
+  /// when it has closed. The tick is saved with the queue here already,
+  /// since the page may be gone before the row is (a closing Firefox tab
+  /// ends the running script and runs no `await` after it, job 222).
+  void willTick(String id) {
+    _promised[id] = SetStatus(id, ItemStatus.bought, _clock());
+    if (state.loaded || _cacheRead) {
+      _save?.cancel();
+      _saveNow(state);
+      _savedPromises.add(id);
+    }
+  }
+
+  /// [inAddSheet]: the add sheet's match row ticked it (job 324).
+  void tick(String id, {bool inAddSheet = false}) {
     final before = state.allItems[id];
     final active = before?.status == ItemStatus.active;
     // Counted before the enqueue, whose emptied list resets the count.
@@ -776,10 +958,24 @@ class ListCubit(
       _tripTicked.add(id);
     }
     final ticked = _tripTicked.length;
-    _enqueue(SetStatus(id, ItemStatus.bought, _clock()));
+    if (before?.storeId case final store?) {
+      _tickedStores.add(store);
+    }
+    // The last save holds the queue, then the promised ticks in order:
+    // with the first of them enqueued and no save due since, it already
+    // holds what this save would.
+    final tapSaved = _savedPromises.remove(id);
+    final saved =
+        tapSaved &&
+        _promised.keys.firstOrNull == id &&
+        !(_save?.isActive ?? false);
+    _enqueue(
+      _promised.remove(id) ?? SetStatus(id, ItemStatus.bought, _clock()),
+      saved: saved,
+    );
     if (before != null && active) {
       _track('item_ticked', _actor());
-      _tell(OwnItemTicked(before));
+      _tell(OwnItemTicked(before, inAddSheet: inAddSheet));
       final now = _clock();
       // Emptied again within the undo window (a re-add from "recently used"
       // ticked off again): the same trip, not a second one.
@@ -794,14 +990,72 @@ class ListCubit(
     }
   }
 
-  /// Puts a ticked item back: no analytics event.
-  void untick(String id) =>
-      _enqueue(SetStatus(id, ItemStatus.active, _clock()));
+  /// Puts [id] at [place] in its store's learned order (job 352): next to
+  /// the anchor with `place_item`, the midpoint of the gap as its key until
+  /// the server answers, so the row moves at once.
+  void place(String id, Placement place) {
+    final items = state.allItems;
+    final item = items[id];
+    if (item == null) {
+      return;
+    }
+    final run = [
+      for (final other in items.values)
+        if (other.status == ItemStatus.active &&
+            other.id != id &&
+            other.storeId == item.storeId)
+          other,
+    ]..sort(compareWalk);
+    final (anchor, edge) = switch (place) {
+      PlaceFirst() => (run.firstOrNull, Edge.before),
+      PlaceAfter(:final anchorId) => (
+        run.where((i) => i.id == anchorId).firstOrNull,
+        Edge.after,
+      ),
+    };
+    if (anchor == null) {
+      return;
+    }
+    final at = run.indexOf(anchor) + (edge == Edge.after ? 1 : -1);
+    final neighbour = at >= 0 && at < run.length ? run[at] : null;
+    _enqueue(
+      PlaceItem(
+        id,
+        anchorId: anchor.id,
+        edge: edge,
+        categoryId: item.categoryId ?? anchor.categoryId,
+        storeId: item.storeId,
+        sortKey: switch ((anchor.sortKey, neighbour?.sortKey)) {
+          (null, _) => null,
+          (final a?, final b?) => (a + b) / 2,
+          (final a?, null) => edge == Edge.after ? a + 1024 : a - 1024,
+        },
+      ),
+    );
+  }
 
-  /// Puts a bought item from "recently used" back on the list: an add, or
-  /// the tick's undo within [undoWindow] of the tick (job 29b: the tick has
-  /// no undo snackbar any more), which sends nothing, as `suggest_items`
-  /// does not count it as a purchase.
+  /// Puts a ticked item back at its place: no analytics event. The tick
+  /// snackbar's Rückgängig (job 471) and [readd] both come here, so either
+  /// reopens the trip of a list the tick emptied.
+  void untick(String id) {
+    final bought = state.allItems[id]?.status == ItemStatus.bought;
+    final now = _clock();
+    final emptied = !_hasOpenItem(state.items);
+    _enqueue(SetStatus(id, ItemStatus.active, now));
+    if (_tripDoneAt case final done?
+        when bought &&
+            emptied &&
+            done != _reopenedTrip &&
+            now.difference(done) <= undoWindow) {
+      _reopenedTrip = done;
+      _tell(const TripReopened());
+    }
+  }
+
+  /// Puts a bought item from "recently used" back on the list: an add, or,
+  /// within [undoWindow] of the tick, the tick's undo once its snackbar is
+  /// gone, which sends nothing, as `suggest_items` does not count it as a
+  /// purchase.
   void readd(String id) {
     final item = state.allItems[id];
     final bought = item?.status == ItemStatus.bought;
@@ -823,10 +1077,12 @@ class ListCubit(
   /// Writes only what [changes] holds; nothing when it holds nothing.
   /// A rename to an item that is open already merges into that item, as the
   /// duplicate hint's Zusammenführen does: it keeps its name, store and
-  /// category, and the quantities add up.
-  void edit(String id, ItemChanges changes) {
+  /// category, and the quantities add up. False when the edit did not stay
+  /// an edit of [id]: merged so, or refused because the merged quantity
+  /// would not fit; a snackbar says which.
+  bool edit(String id, ItemChanges changes) {
     if (changes.isEmpty) {
-      return;
+      return true;
     }
     final item = state.allItems[id];
     _tell(const ItemEdited());
@@ -848,7 +1104,7 @@ class ListCubit(
           emit(state.copyWith(pending: [...state.pending, ...ops]));
           unawaited(_flush());
         }
-        return;
+        return false;
       }
     }
     _enqueue(
@@ -859,6 +1115,7 @@ class ListCubit(
         deviceParsed: deviceParsed,
       ),
     );
+    return true;
   }
 
   /// The other open item of [items] on [item]'s list that [item] would be
@@ -1089,6 +1346,44 @@ class ListCubit(
     return fold.merge;
   }
 
+  /// Job 324: folds a typed [entry] into the open item [id] in one edit:
+  /// the Menge merges (`public.merge_quantities`), a brand or details the
+  /// item has none of come from [entry]. The item as it is then; null, with
+  /// a [MergeRefused], when it is gone or ticked by now or the merged
+  /// quantity would not fit.
+  Item? mergeTyped(String id, ParsedEntry entry) {
+    final item = state.items[id];
+    if (item == null || item.status != ItemStatus.active) {
+      _report(MergeRefused(item?.name ?? entry.name));
+      return null;
+    }
+    final String quantity;
+    try {
+      quantity = mergeQuantities(item.quantity, entry.quantity);
+    } on QuantityTooLong {
+      _report(MergeRefused(item.name));
+      return null;
+    }
+    final changes = ItemChanges(
+      quantity: SetTo(quantity),
+      brand: item.brand == null && entry.brand != null
+          ? SetTo(entry.brand)
+          : null,
+      properties: item.properties == null && entry.properties != null
+          ? SetTo(entry.properties)
+          : null,
+    );
+    edit(id, changes);
+    return changes.apply(item);
+  }
+
+  /// Job 324: the add sheet showed match rows for a text.
+  void matchShown() => _track('add_match_shown');
+
+  /// Job 324: what a match row or the add sheet's + row did.
+  void matchTaken(MatchOutcome outcome) =>
+      _track('add_match_outcome', {'outcome': outcome.name});
+
   /// The op that folds [other] into [kept] and the merge the UI can undo.
   /// Throws [QuantityTooLong] when the merged quantity would not fit.
   ({MergeItems op, Merge merge}) _fold(Item kept, Item other) {
@@ -1186,6 +1481,10 @@ class ListCubit(
 
   /// Takes the user's claim on the item back.
   void unclaim(String itemId) => _enqueue(UnclaimItem(itemId, userId: userId));
+
+  /// The trip question after the user's tick of [itemId] was answered
+  /// „Nein“ or dismissed (job 352, TD-Q5): that shop is not detected.
+  void declineShop(String itemId) => _enqueue(DeclineShop(itemId, _clock()));
 
   /// Shows the list [listId] on this device (job 169b K).
   void showList(String listId) {
@@ -1291,7 +1590,57 @@ class ListCubit(
     _setPrefs(state.prefs.copyWith(folded: folded));
   }
 
+  /// Sets the section [key] folded or not, whatever it was.
+  void setFold(String key, {required bool folded}) {
+    final now = {...state.prefs.folded};
+    if (folded ? !now.add(key) : !now.remove(key)) {
+      return;
+    }
+    _setPrefs(state.prefs.copyWith(folded: now));
+  }
+
   void dismissHint() => _setPrefs(state.prefs.copyWith(hintDismissed: true));
+
+  void closeStoreAppTip() {
+    if (!state.prefs.storeAppTipClosed) {
+      _setPrefs(state.prefs.copyWith(storeAppTipClosed: true));
+    }
+  }
+
+  /// The „… ist erledigt“ card to show now ([storeDoneCard]).
+  StoreDone? storeDone() => storeDoneCard(
+    items: [
+      for (final i in state.items.values)
+        if (_tickedStores.contains(i.storeId)) i,
+    ],
+    catalog: state.catalog,
+    userId: userId,
+    tickedHere: {
+      for (final op in state.pending)
+        if (op is SetStatus && op.status == ItemStatus.bought) op.itemId,
+    },
+    dismissed: state.prefs.storeDoneDismissed,
+    now: _clock(),
+  );
+
+  /// The app left the screen: the card is gone until the next tick.
+  void endStoreDoneSession() => _tickedStores.clear();
+
+  /// Closes [done]'s card until the store is finished again; closings
+  /// whose card has run out anyway are forgotten.
+  void dismissStoreDone(StoreDone done) {
+    final now = _clock();
+    _setPrefs(
+      state.prefs.copyWith(
+        storeDoneDismissed: {
+          for (final MapEntry(:key, :value)
+              in state.prefs.storeDoneDismissed.entries)
+            if (now.difference(value.at) < storeDoneShowFor) key: value,
+          done.store.id: StoreDoneDismissal(done.at, done.bought),
+        },
+      ),
+    );
+  }
 
   void _setPrefs(ListPrefs prefs) {
     emit(state.copyWith(prefs: prefs));
@@ -1324,7 +1673,21 @@ class ListCubit(
   /// the others when there is none, so that creating and picking a store is
   /// one step. Null when there is no name or it could not be saved; the user
   /// is told why. Not queued like item writes: offline it is refused.
-  Future<Store?> addStore(String name) async {
+  ///
+  /// With [retailer] (a picked chain, job 313) the store is linked to it
+  /// too; the store comes back even when only the link failed (reported).
+  Future<Store?> addStore(String name, {Retailer? retailer}) async {
+    final store = await _addStore(name);
+    if (store == null ||
+        retailer == null ||
+        store.retailer?.key == retailer.key) {
+      return store;
+    }
+    await linkStore(store.id, retailer);
+    return state.catalog.store(store.id) ?? store;
+  }
+
+  Future<Store?> _addStore(String name) async {
     final clean = name.trim().replaceAll(RegExp(r'\s+'), ' ');
     if (clean.isEmpty) {
       return null;
@@ -1357,6 +1720,82 @@ class ListCubit(
     }
     unawaited(_reloadCatalog());
     return store;
+  }
+
+  /// The chains a store named [name] may be, those of the phone's region
+  /// first (job 313): exact matches before prefixes, at most five. Empty
+  /// for fewer than two letters, and when the server can't be reached.
+  Future<List<RetailerMatch>> matchRetailers(String name) async {
+    final clean = name.trim();
+    if (clean.length < 2) {
+      return const [];
+    }
+    try {
+      return await _repo.matchRetailers(clean, _region());
+    } on Object {
+      return const [];
+    }
+  }
+
+  /// Every chain of the registry for the chain picker, the phone region's
+  /// first, each part by name; with [country], that country's only. Empty
+  /// when the server can't be reached.
+  Future<List<Retailer>> listRetailers({String? country}) async {
+    final List<Retailer> all;
+    try {
+      all = await _repo.listRetailers(country: country);
+    } on Object {
+      return const [];
+    }
+    final region = _region();
+    return [
+      ...all.where((r) => r.country == region),
+      ...all.where((r) => r.country != region),
+    ];
+  }
+
+  /// The household's stores to ask „Ist das …?“ about, one question per
+  /// store not linked or answered yet, also on this device. Empty when the
+  /// server can't be reached.
+  Future<List<StoreQuestion>> retailerQuestions() async {
+    final List<StoreQuestion> questions;
+    try {
+      questions = await _repo.retailerQuestions(_region());
+    } on Object {
+      return const [];
+    }
+    return [
+      for (final q in questions)
+        if (state.catalog.store(q.storeId) case final store?
+            when store.retailer == null && !store.retailerAnswered)
+          q,
+    ];
+  }
+
+  /// Links the store to [retailer] with its [app] (an android package of
+  /// the chain's apps, none for the default). Not queued: offline it is
+  /// refused. Whether the server took it.
+  Future<bool> linkStore(String storeId, Retailer retailer, {String? app}) =>
+      _changeStores(
+        state.catalog.withStoreRetailer(storeId, retailer, app: app),
+        () => _repo.answerStoreRetailer(storeId, retailer, app: app),
+      );
+
+  /// The household's „Nein“ (or „Lösen“): the store is no chain, and is
+  /// not asked about again. Whether the server took it.
+  Future<bool> declineStore(String storeId) => _changeStores(
+    state.catalog.withStoreRetailer(storeId, null),
+    () => _repo.answerStoreRetailer(storeId, null),
+  );
+
+  /// Picks the linked chain's app with the [android] package for the
+  /// store. False for a store without a chain, or when not saved.
+  Future<bool> setStoreApp(String storeId, String android) async {
+    final retailer = state.catalog.store(storeId)?.retailer;
+    if (retailer == null) {
+      return false;
+    }
+    return await linkStore(storeId, retailer, app: android);
   }
 
   /// Whether the server took it.
@@ -1481,11 +1920,11 @@ class ListCubit(
       if (optimistic != null && identical(state.catalog, optimistic)) {
         emit(state.copyWith(catalog: before));
       }
-      _report(
-        e is RejectedOp && e.nameTaken && taken != null
-            ? taken
-            : const CatalogRejected(),
-      );
+      _report(switch (e) {
+        RejectedOp(nameTaken: true) when taken != null => taken,
+        RejectedOp(message: 'too_many_lists') => const TooManyLists(),
+        _ => const CatalogRejected(),
+      });
     }
     await _reloadCatalog();
     return saved;
@@ -1536,6 +1975,9 @@ class ListCubit(
       // Not a record `.wait`: its ParallelWaitError would hide a
       // ServerTrouble.
       await Future.wait([catalog, rows, claims]);
+      if (_networkDown && number > _downAtResync) {
+        _networkWorks();
+      }
       if (number > _resyncShown) {
         _resyncShown = number;
         _showSnapshot(await catalog, await rows, await claims, heard);
@@ -1550,6 +1992,9 @@ class ListCubit(
       _goFailing(round);
     } on Object {
       fetched = false;
+      if (_networkDown && number > _downAtResync) {
+        _confirmDown(number);
+      }
       // A resync started later answered meanwhile: the server is reachable,
       // this one's socket died (job 212).
       if (number > _resyncShown) {
@@ -1567,6 +2012,32 @@ class ListCubit(
     }
     unawaited(_flush());
     return fetched;
+  }
+
+  /// The resync [number], sent after the OS said down, failed: the down is
+  /// the answer, in a grace once no up came for [networkSettle] and a request
+  /// sent then failed too.
+  void _confirmDown(int number) {
+    final ask = _downAsk;
+    if (ask != null && number >= ask) {
+      _downAsk = null;
+      _downConfirmed = true;
+      return;
+    }
+    if (_downConfirmed || _downConfirming != null || ask != null) {
+      return;
+    }
+    if (_grace == null && !_away) {
+      _downConfirmed = true;
+      return;
+    }
+    _downConfirming = Timer(networkSettle, () {
+      _downConfirming = null;
+      if (_networkDown && !isClosed) {
+        _downAsk = _resyncsStarted + 1;
+        unawaited(resync());
+      }
+    });
   }
 
   void _showSnapshot(
@@ -1614,8 +2085,43 @@ class ListCubit(
     }
     _usualsReload?.cancel();
     unawaited(_refreshUsuals());
+    if (_householdIndex()) {
+      unawaited(_refreshHouseholdIndex());
+    }
+    unawaited(learnOrder());
     if (unsure) {
       unawaited(resync());
+    }
+  }
+
+  /// With the flag `learned-order`, switches the household to the learned
+  /// order (job 352), once: the list sorts by it only while the server
+  /// answers learned.
+  Future<void> learnOrder() async {
+    if (_learnedOrder()) {
+      await (_ordering ??= _askOrder());
+    }
+  }
+
+  Future<void> _askOrder() async {
+    try {
+      final mode = await _repo.setOrderMode(OrderMode.learned);
+      // The switch gave the rows new sort keys: sorted by learned order, the
+      // rows held so far would jumble until their updates arrive.
+      if (mode == OrderMode.learned &&
+          !state.prefs.learnedOrder &&
+          !isClosed &&
+          !await resync()) {
+        _ordering = null;
+        return;
+      }
+      if (!isClosed) {
+        _setPrefs(
+          state.prefs.copyWith(learnedOrder: mode == OrderMode.learned),
+        );
+      }
+    } on Object {
+      _ordering = null;
     }
   }
 
@@ -1624,6 +2130,21 @@ class ListCubit(
     try {
       final usuals = await _repo.fetchUsuals();
       emit(state.copyWith(usuals: usuals));
+    } on Object {
+      return;
+    }
+  }
+
+  /// Like [_refreshUsuals]: a failure or a malformed answer keeps the
+  /// index there is.
+  Future<void> _refreshHouseholdIndex() async {
+    _indexReload?.cancel();
+    final round = ++_indexRound;
+    try {
+      if (await _repo.fetchSuggestIndex() case final index?
+          when round == _indexRound) {
+        emit(state.copyWith(householdIndex: index));
+      }
     } on Object {
       return;
     }
@@ -1642,8 +2163,14 @@ class ListCubit(
     }
   }
 
-  void _enqueue(ItemOp op) {
-    emit(state.copyWith(pending: [...state.pending, op]));
+  /// [saved]: the device holds the queue with [op] already ([tick]).
+  void _enqueue(ItemOp op, {bool saved = false}) {
+    _savedAhead = saved;
+    try {
+      emit(state.copyWith(pending: [...state.pending, op]));
+    } finally {
+      _savedAhead = false;
+    }
     unawaited(_flush());
   }
 
@@ -1761,6 +2288,7 @@ class ListCubit(
     final kept = op is AddItem && row == null
         ? answer.keys.where((id) => id != op.itemId).firstOrNull
         : null;
+    _serverWrite = (server: server, ids: rows.keys);
     emit(
       state.copyWith(
         server: server,
@@ -1795,8 +2323,9 @@ class ListCubit(
       unawaited(resync());
     }
     // Job 32b: once the server has keyed a new add, name an open item that
-    // is another spelling of it (the add itself went through).
-    if (op case AddItem(restored: false)) {
+    // is another spelling of it (the add itself went through). Not for a
+    // separate add (job 324): the user saw the open one and chose.
+    if (op case AddItem(restored: false, separate: false)) {
       final added = state.items[op.itemId];
       if (added != null && added.status == ItemStatus.active) {
         final similar = similarItems(added, state.items.values);
@@ -1893,8 +2422,12 @@ class ListCubit(
     _ => state.server[op.itemId]?.name ?? '',
   };
 
-  void _setServer(Map<String, Item> server) =>
-      emit(state.copyWith(server: server));
+  /// [ids] must name every row in which [server] differs from
+  /// `state.server`: `_openNamesChanged` counts only those.
+  void _setServer(Map<String, Item> server, Iterable<String> ids) {
+    _serverWrite = (server: server, ids: ids);
+    emit(state.copyWith(server: server));
+  }
 
   void _goOffline() {
     _troubleRound = null;
@@ -1923,6 +2456,9 @@ class ListCubit(
   }
 
   void _retryLater() {
+    if (_closing) {
+      return;
+    }
     _retry ??= Timer(const Duration(seconds: 3), () {
       _retry = null;
       _round++;
@@ -1935,7 +2471,9 @@ class ListCubit(
   /// Saves what a restart needs: a change to the queue at once, since the
   /// app may be killed right after a tap, and server churn once it settles.
   /// Not on close: the list closes on sign-out and household switches, which
-  /// drop the cache.
+  /// drop the cache. A list that is closing still saves its queue (a write
+  /// answered then, a tick made as its row went away), but arms no timer:
+  /// [close] has cancelled them.
   @override
   void onChange(Change<ListState> change) {
     super.onChange(change);
@@ -1944,12 +2482,23 @@ class ListCubit(
     if (_tripTicked.isNotEmpty && !_hasOpenItem(next.items)) {
       _tripTicked.clear();
     }
-    if (!identical(next.server, before.server) &&
-        !setEquals(_activeNames(next.server), _activeNames(before.server))) {
+    if (!_closing &&
+        !identical(next.server, before.server) &&
+        _openNamesChanged(before.server, next.server)) {
       _usualsReload?.cancel();
       _usualsReload = Timer(
         const Duration(milliseconds: 1500),
         () => unawaited(_refreshUsuals()),
+      );
+    }
+    if (!_closing &&
+        !identical(next.server, before.server) &&
+        _householdIndex() &&
+        _touchesIndex(before.server, next.server)) {
+      _indexReload?.cancel();
+      _indexReload = Timer(
+        const Duration(seconds: 2),
+        () => unawaited(_refreshHouseholdIndex()),
       );
     }
     final queued = !identical(next.pending, before.pending);
@@ -1959,33 +2508,111 @@ class ListCubit(
       return;
     }
     if (queued) {
-      _save?.cancel();
-      _saveNow(next);
-    } else if (!identical(next.catalog, before.catalog) ||
-        !identical(next.server, before.server) ||
-        !identical(next.usuals, before.usuals) ||
-        !identical(next.claimRows, before.claimRows)) {
+      if (!_savedAhead) {
+        _save?.cancel();
+        _saveNow(next);
+      }
+    } else if (!_closing &&
+        (!identical(next.catalog, before.catalog) ||
+            !identical(next.server, before.server) ||
+            !identical(next.usuals, before.usuals) ||
+            !identical(next.claimRows, before.claimRows) ||
+            !identical(next.householdIndex, before.householdIndex))) {
       _save?.cancel();
       _save = Timer(const Duration(milliseconds: 300), () => _saveNow(state));
     }
   }
 
+  /// With the ticks whose rows still close ([willTick]), so no later save
+  /// takes one off the device again.
   void _saveNow(ListState state) => unawaited(
     _cache.save(
       ListSnapshot(
         catalog: state.catalog,
-        server: [...state.server.values],
-        pending: state.pending,
+        server: _rowsOf(state.server),
+        pending: [...state.pending, ..._promised.values],
         usuals: state.usuals,
         claims: [...state.claimRows.values],
+        householdIndex: state.householdIndex,
       ),
     ),
   );
 
-  static Set<String> _activeNames(Map<String, Item> server) => {
-    for (final item in server.values)
-      if (item.status == ItemStatus.active) item.name.toLowerCase(),
-  };
+  /// One list per server state: a save while only the queue changed (a
+  /// tick, its undo) reuses the rows' text ([ListSnapshot.encode]).
+  List<Item> _rowsOf(Map<String, Item> server) {
+    if (!identical(server, _rowsServer)) {
+      _rowsServer = server;
+      _rows = List.unmodifiable(server.values);
+    }
+    return _rows;
+  }
+
+  Map<String, Item>? _rowsServer;
+  var _rows = const <Item>[];
+
+  static bool _touchesIndex(Map<String, Item> before, Map<String, Item> next) {
+    for (final MapEntry(:key, value: was) in before.entries) {
+      final now = next[key];
+      if (now == null ||
+          now.storeId != was.storeId ||
+          now.status != was.status) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  bool _openNamesChanged(Map<String, Item> before, Map<String, Item> next) {
+    final write = _serverWrite;
+    _serverWrite = null;
+    if (write == null ||
+        !identical(write.server, next) ||
+        !identical(_countedServer, before)) {
+      final names = identical(_countedServer, before)
+          ? _nameCounts.keys.toSet()
+          : {
+              for (final item in before.values)
+                if (item.status == ItemStatus.active) item.name.toLowerCase(),
+            };
+      _nameCounts = {};
+      for (final item in next.values) {
+        if (item.status == ItemStatus.active) {
+          final name = item.name.toLowerCase();
+          _nameCounts[name] = (_nameCounts[name] ?? 0) + 1;
+        }
+      }
+      _countedServer = next;
+      return !setEquals(names, _nameCounts.keys.toSet());
+    }
+    // Whether each name the write touched was open before it.
+    final touched = <String, bool>{};
+    void count(Item? item, int by) {
+      if (item == null || item.status != ItemStatus.active) {
+        return;
+      }
+      final name = item.name.toLowerCase();
+      final n = _nameCounts[name] ?? 0;
+      touched.putIfAbsent(name, () => n > 0);
+      if (n + by == 0) {
+        _nameCounts.remove(name);
+      } else {
+        _nameCounts[name] = n + by;
+      }
+    }
+
+    for (final id in write.ids) {
+      final (was, now) = (before[id], next[id]);
+      if (!identical(was, now)) {
+        count(was, -1);
+        count(now, 1);
+      }
+    }
+    _countedServer = next;
+    return touched.entries.any(
+      (e) => e.value != _nameCounts.containsKey(e.key),
+    );
+  }
 
   // Fetches and acks can land after the screen is gone.
   @override
@@ -2001,10 +2628,14 @@ class ListCubit(
     _retry?.cancel();
     _grace?.cancel();
     _networkBack?.cancel();
+    _networkAsked?.cancel();
+    _downConfirming?.cancel();
+    _joinHoldEnds?.cancel();
     _resubscribe?.cancel();
     _catalogReload?.cancel();
     _save?.cancel();
     _usualsReload?.cancel();
+    _indexReload?.cancel();
     await _network?.cancel();
     await _unwatch?.call();
     await _rejections.close();

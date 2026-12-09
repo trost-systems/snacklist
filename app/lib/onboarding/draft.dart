@@ -1,14 +1,17 @@
 import 'package:family_groceries/household/household_kind.dart';
+import 'package:family_groceries/session/new_store.dart';
 import 'package:flutter/foundation.dart';
 
 /// The steps of the guided start (job 168b), in order. Each has its own
 /// screen; [setup] is the moment after sign-in when the draft becomes the
-/// household, and [invite] the first step with an account. Stored by name:
-/// never rename one.
+/// household, and [invite] the first step with an account. [join] is the
+/// name step's way out to an existing household (job 271), no step of the
+/// progress. Stored by name: never rename one.
 enum OnboardingStep() {
   usage,
   who,
   name,
+  join,
   stores,
   need,
   account,
@@ -54,7 +57,7 @@ class const OnboardingDraft({
   final String? name,
 
   /// The stores picked, in that order.
-  final List<String> stores = const [],
+  final List<NewStore> stores = const [],
 
   /// What the user needs right now, in the order added.
   final List<DraftItem> items = const [],
@@ -75,6 +78,10 @@ class const OnboardingDraft({
   /// kill gets the household the first run made (job 168c); null for
   /// drafts from before.
   final String? requestId,
+
+  /// A sign-out left it (job 486): signed out, the start screen shows
+  /// instead of its step until „Los geht's“ takes it up again.
+  final bool parked = false,
 }) {
   /// The first household's kind: the first one picked.
   HouseholdKind? get kind => kinds.firstOrNull;
@@ -99,12 +106,13 @@ class const OnboardingDraft({
     List<HouseholdKind>? kinds,
     String? otherKind,
     String? Function()? name,
-    List<String>? stores,
+    List<NewStore>? stores,
     List<DraftItem>? items,
     String? userId,
     String? householdId,
     String? ownHouseholdFor,
     String? requestId,
+    bool? parked,
   }) => OnboardingDraft(
     step: step ?? this.step,
     kinds: kinds ?? this.kinds,
@@ -116,6 +124,7 @@ class const OnboardingDraft({
     householdId: householdId ?? this.householdId,
     ownHouseholdFor: ownHouseholdFor ?? this.ownHouseholdFor,
     requestId: requestId ?? this.requestId,
+    parked: parked ?? this.parked,
   );
 
   Map<String, Object?> toJson() => {
@@ -123,7 +132,7 @@ class const OnboardingDraft({
     'kinds': [for (final k in kinds) k.name],
     'other_kind': otherKind,
     'name': name,
-    'stores': stores,
+    'stores': [for (final s in stores) s.toJson()],
     'items': [
       for (final i in items) {'id': i.id, 'text': i.text},
     ],
@@ -131,6 +140,7 @@ class const OnboardingDraft({
     'household_id': householdId,
     'own_household_for': ownHouseholdFor,
     'request_id': requestId,
+    'parked': parked,
   };
 
   /// The draft in [json], or null when it is not one (a newer build's, a
@@ -152,7 +162,7 @@ class const OnboardingDraft({
           kinds: [...kinds.map(HouseholdKind.parse).nonNulls],
           otherKind: otherKind,
           name: name,
-          stores: [...stores.whereType<String>()],
+          stores: [...stores.map(NewStore.fromJson).nonNulls],
           items: [
             for (final item in items)
               if (item case {'id': final String id, 'text': final String text})
@@ -169,6 +179,7 @@ class const OnboardingDraft({
             {'request_id': final String id} => id,
             _ => null,
           },
+          parked: json['parked'] == true,
         );
       }
     }
@@ -187,7 +198,8 @@ class const OnboardingDraft({
       other.userId == userId &&
       other.householdId == householdId &&
       other.ownHouseholdFor == ownHouseholdFor &&
-      other.requestId == requestId;
+      other.requestId == requestId &&
+      other.parked == parked;
 
   @override
   int get hashCode => Object.hash(
@@ -201,5 +213,6 @@ class const OnboardingDraft({
     householdId,
     ownHouseholdFor,
     requestId,
+    parked,
   );
 }

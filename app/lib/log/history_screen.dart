@@ -1,9 +1,9 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:family_groceries/analytics/flags.dart';
-import 'package:family_groceries/app/device_cache.dart';
-import 'package:family_groceries/app/router.dart'
-    show historyTripPath, premiumPath;
+import 'package:family_groceries/core/device_cache.dart';
+import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/group_card.dart';
 import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/design/tokens.g.dart';
@@ -22,6 +22,8 @@ import 'package:family_groceries/purchases/purchase_cubit.dart';
 import 'package:family_groceries/purchases/purchase_repository.dart'
     show NoSale;
 import 'package:family_groceries/session/session_cubit.dart';
+import 'package:family_groceries/shell/router.dart'
+    show historyTripPath, premiumPath;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -302,6 +304,30 @@ String _dayLabel(BuildContext context, DateTime day, DateTime today) {
 
 String _locale(BuildContext context) =>
     Localizations.localeOf(context).toLanguageTag();
+
+/// A detected trip's line under its store (job 352): whose ticks it came
+/// from, the user's own first; null for any other trip.
+String? detectedLine(
+  AppLocalizations l10n,
+  List<String>? by, {
+  required String me,
+  required String Function(String userId) nameOf,
+}) {
+  if (by == null || by.isEmpty) {
+    return null;
+  }
+  final others = [
+    for (final id in by)
+      if (id != me) nameOf(id),
+  ];
+  return switch ((by.contains(me), others)) {
+    (true, []) => l10n.detectedOwn,
+    (true, [final name, ...]) => l10n.detectedYouAndOther(name),
+    (false, [final name]) => l10n.detectedOther(name),
+    (false, [final a, final b, ...]) => l10n.detectedTwoOthers(a, b),
+    (false, []) => null,
+  };
+}
 
 /// "Milch, Eier, Äpfel und 1 mehr".
 String _summary(AppLocalizations l10n, List<TripItem> items) {
@@ -586,7 +612,8 @@ class const _LockedHint({
         return MergeSemantics(
           child: Semantics(
             button: true,
-            child: InkWell(
+            child: FocusRingInkWell(
+              outline: _rectOutline,
               key: const ValueKey('log-locked-premium'),
               onTap: () => context.go(
                 Uri(
@@ -617,10 +644,21 @@ class const _TripTile({
     final l10n = AppLocalizations.of(context);
     final t = SnacklistColors.of(Theme.of(context).brightness);
     final count = l10n.tripItemCount(trip.items.length);
+    final list = context.read<ListCubit>();
+    final detected = detectedLine(
+      l10n,
+      trip.detectedBy,
+      me: list.userId,
+      nameOf: (id) => switch (list.state.catalog.member(id)?.displayName) {
+        final name? when name.trim().isNotEmpty => name,
+        _ => l10n.claimSomeone,
+      },
+    );
     return MergeSemantics(
       child: Semantics(
         button: true,
-        child: InkWell(
+        child: FocusRingInkWell(
+          outline: _rectOutline,
           key: ValueKey('log-trip-${trip.id}'),
           onTap: onTap,
           child: Padding(
@@ -663,6 +701,12 @@ class const _TripTile({
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      if (detected != null)
+                        Text(
+                          detected,
+                          key: ValueKey('log-trip-detected-${trip.id}'),
+                          style: HlType.caption.copyWith(color: t.textMuted),
+                        ),
                       Text(
                         _summary(l10n, trip.items),
                         maxLines: 2,
@@ -912,11 +956,27 @@ class const _Day({
       label: label,
       excludeSemantics: true,
       onTap: () => onTap(day),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(HlRadius.s),
+      child: FocusRingInkWell(
+        outline: _dayOutline,
+        customBorder: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(HlRadius.s)),
+        ),
         onTap: () => onTap(day),
         child: cell,
       ),
     );
   }
 }
+
+/// A row's outline: its box, which the focus ring runs inside.
+Path _rectOutline(Rect rect, double outset) =>
+    Path()..addRect(rect.inflate(outset));
+
+/// A day cell's outline, the ink's rounded box.
+Path _dayOutline(Rect rect, double outset) => Path()
+  ..addRRect(
+    RRect.fromRectAndRadius(
+      rect.inflate(outset),
+      Radius.circular(math.max(0, HlRadius.s + outset)),
+    ),
+  );

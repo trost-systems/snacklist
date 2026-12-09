@@ -44,12 +44,22 @@ scripts/ios-deployment-target.py
 python3 scripts/ios-deployment-target-test.py
 log "Siri phrases"
 deno run --allow-read scripts/siri-phrases.ts
+log "Siri in the release target"
+scripts/siri-target.py
+python3 scripts/siri-target-test.py
 log "SiriKit example phrases"
 scripts/siri-vocabulary.py app/ios
 python3 scripts/siri-vocabulary-test.py
 log "App Shortcuts bundle check"
 python3 scripts/app-shortcuts-bundle-test.py
+log "iOS push entitlements check"
+python3 scripts/ios-push-entitlements-test.py
+log "Android push evidence script"
+scripts/push-android-e2e-test.sh
 
+log "Auth templates carry no draft line"
+scripts/checks/auth-templates-no-draft-test.sh
+scripts/checks/auth-templates-no-draft.sh
 log "AI brand names"
 deno run --allow-read scripts/brand-names.ts
 deno test -q --config scripts/deno.json --allow-read --allow-write scripts/brand-names_test.ts
@@ -59,8 +69,24 @@ deno test -q --config scripts/deno.json --allow-read --allow-write scripts/workf
 log "pinned dependencies"
 deno run --frozen --allow-read scripts/pinned-deps.ts
 deno test -q --frozen --config scripts/deno.json --allow-read --allow-write scripts/pinned-deps_test.ts
+log "store listings"
+# Job 402: limits, Legal's word rules (N-366's "Alexa does"), HP2's cut features and the
+# integration lock's Premium block (docs/store/LISTING.md).
+deno run --allow-read app/fastlane/metadata/check.mjs >/dev/null
+log "brands in store listings (BN-1)"
+# Job 484: Legal's rule BN-1 over the listing texts, with docs/store/BRAND_LIVE.md and the baseline of older copy.
+deno run --allow-read scripts/store-brands.ts
+deno test -q --config scripts/deno.json --allow-read --allow-write scripts/store-brands_test.ts
+log "retailer registry"
+# Job 313: supabase/retailers/retailers.json is valid and the newest retailers migration holds its rows.
+deno run --allow-read scripts/retailers.ts --check
+deno test -q --config scripts/deno.json --allow-read scripts/retailers_test.ts
 log "mcp.snacklist.app routes"
 deno test -q --config scripts/deno.json --allow-read scripts/mcp-proxy-routes_test.ts
+log "import direction"
+# Job 305: core, feature and shell folders in app/lib, with the baseline of older imports.
+deno run --allow-read --allow-run=git scripts/import-direction.ts "$base"
+deno test -q --config scripts/deno.json --allow-read --allow-write scripts/import-direction_test.ts
 
 log "schema check against $base"
 # The check before its unit tests: a bad migration fails the test over the repository's own

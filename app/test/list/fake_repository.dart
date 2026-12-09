@@ -2,11 +2,14 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:family_groceries/list/add_sheet/suggestion.dart';
+import 'package:family_groceries/list/catalog/household_index.dart';
+import 'package:family_groceries/list/dictation.dart';
 import 'package:family_groceries/list/entry.dart';
 import 'package:family_groceries/list/list_repository.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/list/pricing.dart';
 import 'package:family_groceries/list/quantity.dart';
+import 'package:family_groceries/list/retailer.dart';
 
 /// An in-memory server. [online] false makes every call fail like a dropped
 /// connection; [reject] makes the next write fail like a refused one;
@@ -66,6 +69,15 @@ class FakeRepository() implements ListRepository {
   var usualsFail = false;
   var usualsCalls = 0;
 
+  /// What suggest_index answers (null: a malformed answer), and how often
+  /// it was asked.
+  HouseholdIndex? householdIndex = HouseholdIndex.empty;
+  var householdIndexCalls = 0;
+
+  /// When set, fetchSuggestIndex answers what it held when asked once this
+  /// completes.
+  Completer<void>? indexGate;
+
   /// When set, fetchUsuals waits for it, after the online check.
   Completer<void>? usualsGate;
   final rows = <String, Item>{};
@@ -75,6 +87,7 @@ class FakeRepository() implements ListRepository {
   final catalogCalls = <String>[];
   var online = true;
   var reject = false;
+  var rejectMessage = 'denied';
   var sendTrouble = false;
   var fetchTrouble = false;
   var _clock = DateTime.utc(2026, 10, 22, 12);
@@ -95,6 +108,10 @@ class FakeRepository() implements ListRepository {
 
   /// What the items trigger reports as `categorized_via` for a new row.
   String? categorizedVia;
+
+  /// How much later than the device's tick the server stamps `bought_at`
+  /// (the items trigger writes its own `now()`).
+  var boughtAtDelay = Duration.zero;
 
   /// Applies the next op, then fails as if its answer was lost.
   var loseNextAnswer = false;
@@ -205,7 +222,7 @@ class FakeRepository() implements ListRepository {
     _ensureOnline();
     if (reject) {
       reject = false;
-      throw const RejectedOp('denied');
+      throw RejectedOp(rejectMessage);
     }
     catalogCalls.add(call);
   }
@@ -296,6 +313,110 @@ class FakeRepository() implements ListRepository {
   /// What parse_item answers for a text; unknown texts parse to their name.
   final parsed = <String, ParsedEntry>{};
 
+  /// The chain registry (`public.retailers`); none by default. Matching
+  /// folds case only: a name or `aliases` entry equal to the typed name, or
+  /// starting it before a space, is exact; one the typed name starts
+  /// (two letters or more) a prefix.
+  var retailers = const <Retailer>[];
+
+  /// Lower-case alias words per registry entry.
+  var aliases = const <({String chain, String country}), List<String>>{};
+
+  /// The countries matchRetailers and retailerQuestions were asked for.
+  final retailerCountries = <String>[];
+
+  /// Like `public.match_retailers`: exact before prefix, [country] first,
+  /// then by name; exact matches of [country] drop other countries'.
+  @override
+  Future<List<RetailerMatch>> matchRetailers(
+    String name,
+    String country,
+  ) async {
+    _ensureOnline();
+    retailerCountries.add(country);
+    return _matches(name, country);
+  }
+
+  List<RetailerMatch> _matches(String name, String country) {
+    final matches = _ranked(name, country);
+    final local = matches.any((m) => m.exact && m.retailer.country == country);
+    return [
+      for (final m in matches)
+        if (!local || !m.exact || m.retailer.country == country) m,
+    ].take(5).toList();
+  }
+
+  List<RetailerMatch> _ranked(String typed, String country) {
+    final key = nameKey(typed);
+    return [
+      for (final r in retailers)
+        if (_words(r) case final words
+            when words.any((w) => key == w || key.startsWith('$w ')))
+          RetailerMatch(r, exact: true)
+        else if (key.length >= 2 && _words(r).any((w) => w.startsWith(key)))
+          RetailerMatch(r, exact: false),
+    ]..sort(
+      (a, b) => [
+        (a.exact ? 0 : 1).compareTo(b.exact ? 0 : 1),
+        (a.retailer.country == country ? 0 : 1).compareTo(
+          b.retailer.country == country ? 0 : 1,
+        ),
+        a.retailer.name.compareTo(b.retailer.name),
+      ].firstWhere((c) => c != 0, orElse: () => 0),
+    );
+  }
+
+  List<String> _words(Retailer r) => [nameKey(r.name), ...?aliases[r.key]];
+
+  @override
+  Future<List<Retailer>> listRetailers({String? country}) async {
+    _ensureOnline();
+    return [
+      for (final r in retailers)
+        if (country == null || r.country == country) r,
+    ]..sort((a, b) => a.name.compareTo(b.name));
+  }
+
+  /// Like `public.answer_store_retailer`: refuses a chain the registry
+  /// lacks and an app that is not one of the chain's.
+  @override
+  Future<void> answerStoreRetailer(
+    String storeId,
+    Retailer? retailer, {
+    String? app,
+  }) async {
+    final entry = retailers.where((r) => r.key == retailer?.key).firstOrNull;
+    if (retailer != null &&
+        (entry == null ||
+            (app != null && !entry.apps.any((a) => a.android == app)))) {
+      _ensureOnline();
+      throw const RejectedOp('invalid_retailer');
+    }
+    _writeCatalog(
+      'answerStoreRetailer($storeId, ${retailer?.chain}, '
+      '${retailer?.country}, $app)',
+    );
+    stores = Catalog(stores: stores)
+        .withStoreRetailer(storeId, entry, app: app)
+        .stores;
+  }
+
+  @override
+  Future<List<StoreQuestion>> retailerQuestions(String country) async {
+    _ensureOnline();
+    retailerCountries.add(country);
+    return [
+      for (final s in stores)
+        if (s.retailer == null && !s.retailerAnswered)
+          if ([
+                for (final m in _matches(s.name, country))
+                  if (m.exact && m.retailer.apps.isNotEmpty) m.retailer,
+              ]
+              case final chains when chains.isNotEmpty)
+            StoreQuestion(storeId: s.id, chains: chains),
+    ];
+  }
+
   @override
   Future<ParsedEntry> parse(String text) async {
     _ensureOnline();
@@ -360,6 +481,48 @@ class FakeRepository() implements ListRepository {
     return rows.values.toList();
   }
 
+  /// The household's order mode (job 352); `set_order_mode` sets it.
+  OrderMode orderMode = OrderMode.categories;
+
+  /// When set, `set_order_mode` answers this mode and changes nothing.
+  OrderMode? orderModeAnswer;
+
+  /// The modes `set_order_mode` was asked for, in order.
+  final orderModeAsks = <OrderMode>[];
+
+  /// How many more asks of `set_order_mode` fail like a dropped connection.
+  var orderModeFails = 0;
+
+  /// Runs when `set_order_mode` switches to learned: the server's replay,
+  /// which gives the rows new sort keys without a realtime event here.
+  void Function()? onLearned;
+
+  @override
+  Future<OrderMode> setOrderMode(OrderMode mode) async {
+    _ensureOnline();
+    orderModeAsks.add(mode);
+    if (orderModeFails > 0) {
+      orderModeFails--;
+      throw Exception('offline');
+    }
+    if (orderModeAnswer case final answer?) {
+      return answer;
+    }
+    if (mode == OrderMode.learned && orderMode != OrderMode.learned) {
+      onLearned?.call();
+    }
+    return orderMode = mode;
+  }
+
+  @override
+  Future<HouseholdIndex?> fetchSuggestIndex() async {
+    householdIndexCalls++;
+    _ensureOnline();
+    final answer = householdIndex;
+    await indexGate?.future;
+    return answer;
+  }
+
   @override
   Future<List<Usual>> fetchUsuals() async {
     usualsCalls++;
@@ -389,10 +552,17 @@ class FakeRepository() implements ListRepository {
     }
     // As the repository: a line typed offline is parsed before it is added.
     final op = switch (sentOp) {
-      AddItem(deviceParsed: true, :final item, :final noStore) => AddItem(
-        (await parse(item.name)).onto(item, noStore: noStore),
-        noStore: noStore,
-      ),
+      AddItem(
+        deviceParsed: true,
+        :final item,
+        :final noStore,
+        :final separate,
+      ) =>
+        AddItem(
+          (await parse(item.name)).onto(item, noStore: noStore),
+          noStore: noStore,
+          separate: separate,
+        ),
       EditItem(deviceParsed: true, :final changes, :final keyBefore) =>
         EditItem(
           sentOp.itemId,
@@ -416,7 +586,7 @@ class FakeRepository() implements ListRepository {
         // items_rename_duplicate fires on a list_id change too (job 169b K).
         sent.removeLast();
         throw const RejectedOp('already_on_list', nameTaken: true);
-      case AddItem(:final item) when _openTwin(item) != null:
+      case AddItem(:final item, separate: false) when _openTwin(item) != null:
         // put_item: the open item the add already is, unchanged.
         final kept = _openTwin(item)!;
         touched = {op.itemId: null, kept.id: kept};
@@ -436,6 +606,9 @@ class FakeRepository() implements ListRepository {
       case UnclaimItem(:final userId):
         claims.remove((op.itemId, userId));
         touched = {op.itemId: rows[op.itemId]};
+      case DeclineShop():
+        // decline_shop: no row changes.
+        touched = const {};
       default:
         return {op.itemId: _sendOne(op)};
     }
@@ -553,6 +726,7 @@ class FakeRepository() implements ListRepository {
     createdAt: item.createdAt,
     updatedAt: _tick(),
     boughtAt: item.boughtAt,
+    boughtBy: item.boughtBy,
     addedBy: item.addedBy,
     categorizedVia: item.categorizedVia,
     canonicalKey: item.canonicalKey,
@@ -625,7 +799,17 @@ class FakeRepository() implements ListRepository {
       status: next.status,
       createdAt: next.createdAt,
       updatedAt: _tick(),
-      boughtAt: next.boughtAt,
+      boughtAt:
+          current?.status != ItemStatus.bought &&
+              next.status == ItemStatus.bought
+          ? next.boughtAt?.add(boughtAtDelay)
+          : next.boughtAt,
+      // The items trigger: who ticked it.
+      boughtBy: switch ((current?.status, next.status)) {
+        (ItemStatus.bought, ItemStatus.bought) => current?.boughtBy,
+        (_, ItemStatus.bought) => me,
+        _ => null,
+      },
       addedBy: next.addedBy,
       categorizedVia: next.categorizedVia,
       canonicalKey: next.name == current?.name
@@ -660,6 +844,17 @@ class FakeRepository() implements ListRepository {
     if (current == null || anchor == null) {
       return current;
     }
+    // Learned (job 352): within its store's section, its category kept.
+    if (orderMode == OrderMode.learned) {
+      final section = [
+        for (final row in rows.values)
+          if (row.id != current.id &&
+              row.status == ItemStatus.active &&
+              row.storeId == current.storeId)
+            row,
+      ]..sort(compareWalk);
+      return current.copyWith(sortKey: () => _keyNextTo(section, anchor, edge));
+    }
     final moved = current.copyWith(
       categoryId: anchor.categoryId,
       storeId: () => anchor.storeId,
@@ -688,11 +883,20 @@ class FakeRepository() implements ListRepository {
     };
   }
 
+  /// When set, [splitSpoken] answers once it completes: the server is
+  /// still splitting.
+  Completer<void>? spokenGate;
+
+  /// The language of each [splitSpoken] call, in order.
+  final spokenLanguages = <SpokenLanguage>[];
+
   /// Stands in for the server's splitter: splits on commas and "und", then
   /// reads each part as [parse] does; at most 30, as the server.
   @override
-  Future<SpokenSplit> splitSpoken(String text) async {
+  Future<SpokenSplit> splitSpoken(String text, SpokenLanguage language) async {
+    await spokenGate?.future;
     _ensureOnline();
+    spokenLanguages.add(language);
     final entries = [
       for (final part in text.split(RegExp(r',|\bund\b')))
         if (parseEntry(part) case Entry(:final name, :final quantity)

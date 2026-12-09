@@ -3,39 +3,43 @@ import 'dart:math' show max;
 import 'dart:ui' show SemanticsHitTestBehavior;
 
 import 'package:family_groceries/analytics/flags.dart';
-import 'package:family_groceries/app/notices.dart';
-import 'package:family_groceries/app/router.dart';
-import 'package:family_groceries/app/scroll_through.dart';
-import 'package:family_groceries/app/shell.dart';
+import 'package:family_groceries/core/notices.dart';
+import 'package:family_groceries/core/scroll_through.dart';
 import 'package:family_groceries/design/bottom_scroll_edge.dart';
 import 'package:family_groceries/design/field_border.dart';
+import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/hex_border.dart';
 import 'package:family_groceries/design/measured_width.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/home_widget/widget_launch.dart';
-import 'package:family_groceries/household/household_switcher.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/add_sheet/add_sheet.dart';
 import 'package:family_groceries/list/add_sheet/add_sheet_cubit.dart';
+import 'package:family_groceries/list/add_sheet/match_rows.dart';
 import 'package:family_groceries/list/add_sheet/suggestion.dart';
+import 'package:family_groceries/list/catalog/catalog_index.dart';
+import 'package:family_groceries/list/catalog/catalog_loader.dart';
 import 'package:family_groceries/list/dictation.dart';
 import 'package:family_groceries/list/dictation_button.dart';
+import 'package:family_groceries/list/household_chip.dart';
 import 'package:family_groceries/list/list_cubit.dart';
+import 'package:family_groceries/list/list_holds.dart';
 import 'package:family_groceries/list/list_link.dart';
-import 'package:family_groceries/list/list_scope.dart';
+import 'package:family_groceries/list/list_parts.dart';
 import 'package:family_groceries/list/list_switcher_button.dart';
 import 'package:family_groceries/list/list_tabs.dart';
 import 'package:family_groceries/list/list_view/price_views.dart';
+import 'package:family_groceries/list/list_view/sheet_peek.dart';
 import 'package:family_groceries/list/list_view/shopping_list_view.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/list/sync_indicator.dart';
-import 'package:family_groceries/log/trip_prompts.dart';
 import 'package:family_groceries/review/review_prompt_trigger.dart';
 import 'package:family_groceries/session/session_cubit.dart';
+import 'package:family_groceries/shell/router.dart';
+import 'package:family_groceries/shell/shell.dart';
 import 'package:family_groceries/tips/hint_views.dart';
-import 'package:family_groceries/trip/trip_on_list.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter/services.dart';
@@ -92,15 +96,45 @@ class const ShoppingList({
     return MultiBlocProvider(
       key: ObjectKey(list),
       providers: [
-        BlocProvider(create: (_) => AddSheetCubit(list)),
-        BlocProvider(create: (_) => TripPrompts(list)),
+        BlocProvider(
+          create: (context) {
+            // The language last shown, read on every key while mounted;
+            // English before any read, as CatalogIndex.languageFor falls back.
+            String? shown;
+            return AddSheetCubit(
+              list,
+              // Read on every key: a flag PostHog turns while the sheet is
+              // open counts from the next key.
+              stableRows: () =>
+                  context.read<Flags?>()?.isOn(inputStableRowsFlag) ?? false,
+              onDeviceCatalog: () =>
+                  context.read<Flags?>()?.isOn(onDeviceCatalogFlag) ?? false,
+              catalogIndex: () =>
+                  context.read<CatalogCubit?>()?.state ?? CatalogIndex.bundled,
+              language: () {
+                if (context.mounted) {
+                  shown = Localizations.localeOf(context).languageCode;
+                }
+                return shown ?? 'en';
+              },
+              addFeedback: () =>
+                  context.read<Flags?>()?.isOn(addFeedbackListFlag) ?? false,
+              compact: () =>
+                  context.read<Flags?>()?.isOn(addSheetCompactFlag) ?? false,
+              matchRows: () =>
+                  context.read<Flags?>()?.isOn(addMatchRowsFlag) ?? false,
+              listPeeks: () =>
+                  context.read<Flags?>()?.isOn(addAe2ListPeeksFlag) ?? false,
+            );
+          },
+        ),
       ],
       child: ProvideHints(
         list: list,
         // The list's snackbars float above the add bar, not above the tabs.
         child: ScaffoldMessenger(
           // Job 234: the question after a tick, the summary after Beenden.
-          child: TripOnList(child: _ShoppingList(dictation: dictation)),
+          child: listParts(context).around(_ShoppingList(dictation: dictation)),
         ),
       ),
     );
@@ -138,12 +172,16 @@ class _ShoppingListState() extends State<_ShoppingList> {
   /// narrower than their line, it shows below the household chip instead.
   final _statusRoom = ValueNotifier<double?>(null);
 
+  /// The open add sheet's height: the list behind it ends above it.
+  final _sheetExtent = ValueNotifier<double>(0);
+
   /// The add bar around the input: it holds focus between a tap in the
   /// sheet and the input's refocus, and after a close, and takes Escape
   /// there (job 64). An Escape right after a tap on a row closed nothing,
   /// and a focused row going with the closing sheet sent focus back to the
-  /// input, which opened it again.
-  final _barFocus = FocusNode();
+  /// input, which opened it again. Tab passes it by: it draws no focus of
+  /// its own, and a stop on it showed none (job 488).
+  final _barFocus = FocusNode(skipTraversal: true);
   RejectionNotices? _notices;
   SheetOpenNotifier? _sheetOpen;
   AddSheetRequest? _addSheetRequest;
@@ -250,6 +288,7 @@ class _ShoppingListState() extends State<_ShoppingList> {
     _chipWidth.dispose();
     _anpassenWidth.dispose();
     _statusRoom.dispose();
+    _sheetExtent.dispose();
     _links?.changes.removeListener(_linked);
     _sheetOpen?.removeListener(_followShell);
     if (_addSheetRequest?.listTab == _openRequested) {
@@ -398,8 +437,30 @@ class _ShoppingListState() extends State<_ShoppingList> {
     _refocusAfterTap();
   }
 
+  /// A match row's tap (job 324): the input clears for the next item.
+  void _takeMatch(MatchRow row) {
+    if (context.read<AddSheetCubit>().takeMatch(row)) {
+      _input.clear();
+    }
+    _refocusAfterTap();
+  }
+
   Future<void> _submit() async {
-    _afterAdd(await context.read<AddSheetCubit>().takeFirst());
+    final sheet = context.read<AddSheetCubit>();
+    // Compact (job 322): Enter in the empty field is done adding.
+    if (sheet.compact && sheet.state.open && _input.text.trim().isEmpty) {
+      _close();
+      return;
+    }
+    // Job 324: only a ticked match, and Enter puts it back.
+    if (sheet.enterMatch case final row?) {
+      if (sheet.takeMatch(row)) {
+        _input.clear();
+      }
+      _inputFocus.requestFocus();
+      return;
+    }
+    _afterAdd(await sheet.takeFirst());
   }
 
   void _afterAdd(AddResult? result) {
@@ -458,6 +519,31 @@ class _ShoppingListState() extends State<_ShoppingList> {
     final hasItems = context.select<ListCubit, bool>(
       (c) => c.state.items.isNotEmpty,
     );
+    final addFeedback = context.select<Flags?, bool>(
+      (flags) => flags?.isOn(addFeedbackListFlag) ?? false,
+    );
+    final session = context.select<AddSheetCubit, List<String>?>(
+      (c) => addFeedback ? c.state.session : null,
+    );
+    // AddSheetCubit.compact's rule, read where a flag change rebuilds.
+    final compact =
+        addFeedback &&
+        context.select<Flags?, bool>(
+          (flags) => flags?.isOn(addSheetCompactFlag) ?? false,
+        );
+    // AddSheetCubit.listPeeks's rule (AE2, job 490): the list stays in view
+    // behind the open sheet, its rows marked.
+    final peeks =
+        compact &&
+        open &&
+        context.select<Flags?, bool>(
+          (flags) => flags?.isOn(addAe2ListPeeksFlag) ?? false,
+        );
+    final marks = context.select<AddSheetCubit, PeekMarks?>(
+      (c) => peeks ? c.state.peekMarks : null,
+    );
+    // The bar and the new adds below it go behind the sheet, but not AE2's.
+    final barAway = session != null && open && !peeks;
     return ReviewPromptTrigger(
       cubit: context.read<ListCubit>(),
       listening: _listening,
@@ -514,7 +600,7 @@ class _ShoppingListState() extends State<_ShoppingList> {
         // Tab goes input, suggestions, chips, Schließen, then the bar's
         // buttons (DECISIONS, Job 17).
         child: FocusTraversalGroup(
-          policy: OrderedTraversalPolicy(),
+          policy: OrderedTraversalPolicy(requestFocusCallback: revealFocus),
           child: Scaffold(
             // The shell's scaffold makes room for the keyboard.
             resizeToAvoidBottomInset: false,
@@ -526,12 +612,14 @@ class _ShoppingListState() extends State<_ShoppingList> {
                 ExcludeFocus(
                   excluding: open,
                   child: ExcludeSemantics(
-                    excluding: open,
+                    // AE2's list stays readable, its actions blocked.
+                    excluding: open && !peeks,
                     child: SyncIndicator(
                       rowTop: _Header._gap,
                       rowHeight: _Header.height,
                       cardTop: _Header.extentFor(tabs: tabs),
                       pillInset: _chipWidth,
+                      barAway: barAway,
                       // A screen reader reads the new adds below the chip
                       // before the list, not after its last row: one node, so
                       // the sync shell beside it doesn't split their order.
@@ -548,6 +636,22 @@ class _ShoppingListState() extends State<_ShoppingList> {
                                 child: ShoppingListView(
                                   onInteract: _leaveField,
                                   pricing: _pricing,
+                                  peek: marks == null
+                                      ? null
+                                      : SheetPeek(
+                                          marks: marks,
+                                          sheetExtent: _sheetExtent,
+                                          onTap: _close,
+                                          onTickMatch: (item) =>
+                                              _takeMatch(TickRow(item)),
+                                        ),
+                                  behindSheet: session != null && open && !peeks
+                                      ? BehindSheet(
+                                          added: session,
+                                          sheetExtent: _sheetExtent,
+                                          lastTwo: compact,
+                                        )
+                                      : null,
                                   header: _Header(
                                     chipWidth: _chipWidth,
                                     anpassenWidth: _anpassenWidth,
@@ -558,10 +662,20 @@ class _ShoppingListState() extends State<_ShoppingList> {
                                 ),
                               ),
                             ),
-                            _StatusBelow(
-                              room: _statusRoom,
-                              anpassenWidth: _anpassenWidth,
-                              tabs: tabs,
+                            // With the bar, behind the add sheet; with AE2's
+                            // a tap goes through to the list, which closes it.
+                            IgnorePointer(
+                              ignoring: session != null && open,
+                              child: AnimatedOpacity(
+                                opacity: barAway ? 0 : 1,
+                                duration: hlMotion(context, glideDuration),
+                                curve: HlEasing.standard,
+                                child: _StatusBelow(
+                                  room: _statusRoom,
+                                  anpassenWidth: _anpassenWidth,
+                                  tabs: tabs,
+                                ),
+                              ),
                             ),
                           ],
                         ),
@@ -589,20 +703,12 @@ class _ShoppingListState() extends State<_ShoppingList> {
                       },
                       child: AddSheet(
                         onTake: _take,
+                        onMatch: _takeMatch,
                         onClose: _close,
                         onPicked: _refocusAfterTap,
+                        extent: _sheetExtent,
                       ),
                     ),
-                  ),
-                ),
-                // Above the add bar, which the body extends under.
-                PositionedDirectional(
-                  start: HlSpace.s3,
-                  end: HlSpace.s3,
-                  bottom: MediaQuery.paddingOf(context).bottom + HlSpace.s2,
-                  child: Align(
-                    alignment: AlignmentDirectional.bottomEnd,
-                    child: AddBarHint(hidden: open),
                   ),
                 ),
               ],
@@ -615,7 +721,7 @@ class _ShoppingListState() extends State<_ShoppingList> {
                 children: [
                   // Job 234: the running trip, above the total and the
                   // field; away while typing or pricing.
-                  TripStripSlot(hidden: open || pricing != null),
+                  listParts(context).tripStrip(hidden: open || pricing != null),
                   // Decluttered, the total is a row of the list.
                   if (prices && hasItems && !declutter)
                     // In the add bar's place, it keeps clear of the shell's
@@ -653,9 +759,16 @@ class _ShoppingListState() extends State<_ShoppingList> {
                         onMessage: _snack,
                         onListening: (listening) =>
                             setState(() => _listening = listening),
-                        // The dictated text waits in the field; a tap opens it.
+                        // Text left in the field (offline, or nothing for
+                        // the list) opens the sheet on it, so the keyboard's
+                        // send key adds it (job 482).
                         onDone: () {
                           _openOnFocus = false;
+                          if (_input.text.trim().isNotEmpty) {
+                            context.read<AddSheetCubit>()
+                              ..show()
+                              ..type(_input.text);
+                          }
                           _inputFocus.requestFocus();
                         },
                       ),
@@ -796,7 +909,7 @@ class const _AddBar({
                         counterText: '',
                       ),
                       onTap: show,
-                      onChanged: cubit.type,
+                      onChanged: cubit.key,
                       // Keeps the soft keyboard up after submitting.
                       onEditingComplete: () {},
                       // On web every Enter, soft keyboards' too, reaches

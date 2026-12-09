@@ -4,235 +4,53 @@
 import 'dart:async';
 import 'dart:ui' show SemanticsHitTestBehavior;
 
-import 'package:bloc_test/bloc_test.dart';
-import 'package:family_groceries/analytics/analytics.dart';
-import 'package:family_groceries/app/device_cache.dart';
-import 'package:family_groceries/app/language.dart';
-import 'package:family_groceries/app/localizations.dart';
-import 'package:family_groceries/app/router.dart';
-import 'package:family_groceries/app/shell.dart';
-import 'package:family_groceries/app/theme.dart';
+import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/household/invite_repository.dart';
-import 'package:family_groceries/household/invite_share.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/edit_item_sheet.dart';
 import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/list/list_repository.dart';
-import 'package:family_groceries/list/list_screen.dart';
 import 'package:family_groceries/list/list_view/item_row.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/list/name_dialog.dart';
 import 'package:family_groceries/list/sync_indicator.dart';
 import 'package:family_groceries/more/app_update.dart';
-import 'package:family_groceries/more/more_screen.dart';
-import 'package:family_groceries/purchases/premium_server.dart';
+import 'package:family_groceries/onboarding/onboarding_cubit.dart';
+import 'package:family_groceries/onboarding/start_screen.dart';
+import 'package:family_groceries/push/household_add_alert.dart';
+import 'package:family_groceries/push/push_registration.dart';
 import 'package:family_groceries/session/login_screen.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/session/social_sign_in.dart';
+import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mocktail/mocktail.dart' show when;
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
-import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show AuthChangeEvent, AuthState;
 
 import '../analytics/fakes.dart' show MemoryAnalyticsStore, loadedAnalytics;
-import '../household/harness.dart' show FakeInvites, FakeSharer;
+import '../household/harness.dart' show FakeInvites, MemoryOnboardingStore;
 import '../list/fake_repository.dart';
 import '../more/more_harness.dart';
-import '../purchases/fakes.dart';
+import '../push/household_add_alert_test.dart' show FakePrefs;
+import '../push/push_registration_test.dart'
+    show FakePushPlugin, FakePushTokens, MemoryPushStore, Sessions;
 import '../session/fake_auth.dart';
+import '../settings/shopping_day_test.dart'
+    show FakePush, FakeShoppingDayServer;
 import 'fonts.dart';
-
-const _phone = Size(390, 844);
-const _desktop = Size(1280, 800);
-
-/// The 358 px compact design (snacklist-ui-craft).
-const _compact = Size(358, 780);
-
-Item _item(
-  String id,
-  String name,
-  String store,
-  String category, {
-  String? quantity,
-}) {
-  final at = DateTime.utc(2026, 10, 31, 12);
-  return Item(
-    id: id,
-    name: name,
-    quantity: quantity,
-    status: ItemStatus.active,
-    createdAt: at,
-    updatedAt: at,
-    storeId: store,
-    categoryId: category,
-    sortKey: id.hashCode.toDouble(),
-  );
-}
-
-/// Enough rows that the list scrolls under the add field.
-const _longList = [
-  'Äpfel',
-  'Birnen',
-  'Gurke',
-  'Tomaten',
-  'Paprika',
-  'Zucchini',
-  'Möhren',
-  'Kartoffeln',
-  'Zwiebeln',
-  'Knoblauch',
-  'Salat',
-  'Spinat',
-  'Brokkoli',
-  'Zitronen',
-  'Avocado',
-  'Ingwer',
-];
-
-/// The shell with List and More as the app builds it, a few items on the
-/// list, in [brightness].
-Future<FakeRepository> _pumpShell(
-  WidgetTester tester,
-  Brightness brightness, {
-  Size size = _phone,
-  bool empty = false,
-  bool long = false,
-  Locale locale = const Locale('de'),
-
-  /// The home indicator's or gesture bar's height.
-  double inset = 0,
-
-  /// The user's households, the first one shown (job 169b).
-  List<Household> households = const [
-    Household(id: 'home', name: 'Zuhause', isDefault: true),
-  ],
-  String initialLocation = listPath,
-
-  /// The household's invites and members; Peter and Lea by default.
-  FakeInvites? invites,
-
-  /// Sets the server up further (lists, claims) before the app starts.
-  void Function(FakeRepository repo)? seed,
-}) async {
-  tester.view
-    ..devicePixelRatio = 1
-    ..physicalSize = size
-    ..padding = FakeViewPadding(bottom: inset)
-    ..viewPadding = FakeViewPadding(bottom: inset);
-  addTearDown(tester.view.reset);
-  SharedPreferencesAsyncPlatform.instance =
-      InMemorySharedPreferencesAsync.empty();
-  final cache = DeviceCache(SharedPreferencesAsync());
-  final language = LanguageCubit(cache, AppLanguage.de);
-  addTearDown(language.close);
-  final session = FakeSession();
-  whenListen(
-    session,
-    const Stream<Session>.empty(),
-    initialState: InHousehold('peter', households.first, households),
-  );
-  when(session.refresh).thenAnswer((_) => Future.value());
-  final repo = FakeRepository();
-  for (final item in [
-    if (!empty) ...[
-      _item('1', 'Zahnpasta', 'dm', 'other'),
-      _item('2', 'Bananen', 'lidl', 'produce', quantity: '6×'),
-      _item('3', 'Vollmilch', 'lidl', 'chilled', quantity: '2 l'),
-      _item('4', 'Butter', 'lidl', 'chilled'),
-    ],
-    if (long)
-      for (final (i, name) in _longList.indexed)
-        _item('l$i', name, 'lidl', 'produce'),
-  ]) {
-    repo.rows[item.id] = item;
-  }
-  seed?.call(repo);
-  final router = GoRouter(
-    initialLocation: initialLocation,
-    routes: [
-      StatefulShellRoute.indexedStack(
-        builder: (_, _, shell) =>
-            AppShell(shell: shell, repositories: (_) => repo),
-        branches: [
-          StatefulShellBranch(
-            routes: [
-              GoRoute(path: listPath, builder: (_, _) => const ListScreen()),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: morePath,
-                builder: (_, _) => const MoreScreen(),
-                routes: [
-                  GoRoute(
-                    path: 'household',
-                    builder: (_, _) =>
-                        const MoreScreen(page: MorePage.household),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ],
-      ),
-    ],
-  );
-  addTearDown(router.dispose);
-  final purchases = TestPurchases(session: session);
-  addTearDown(purchases.close);
-  await tester.pumpWidget(
-    MultiRepositoryProvider(
-      providers: [
-        RepositoryProvider.value(value: cache),
-        RepositoryProvider<PremiumServer>.value(value: purchases.premium),
-        RepositoryProvider<InviteRepository>.value(
-          value:
-              invites ??
-              (FakeInvites()
-                ..memberLists['home'] = const [
-                  HouseholdMember(userId: 'peter', displayName: 'Peter'),
-                  HouseholdMember(userId: 'lea', displayName: 'Lea'),
-                ]),
-        ),
-        RepositoryProvider<InviteSharer>.value(value: FakeSharer()),
-      ],
-      child: MultiBlocProvider(
-        providers: [
-          BlocProvider<SessionCubit>.value(value: session),
-          BlocProvider.value(value: language),
-          BlocProvider.value(value: Analytics.off(cache)),
-          BlocProvider.value(value: purchases.entitlements),
-          BlocProvider.value(value: purchases.purchases),
-        ],
-        child: MaterialApp.router(
-          debugShowCheckedModeBanner: false,
-          theme: appTheme(brightness),
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          locale: locale,
-          routerConfig: router,
-        ),
-      ),
-    ),
-  );
-  await tester.pumpAndSettle();
-  return repo;
-}
+import 'shell_harness.dart';
 
 /// The sign-in screen with Google and Apple, the e-mail field focused.
 Future<void> _pumpLogin(WidgetTester tester, Brightness brightness) async {
   tester.view
     ..devicePixelRatio = 1
-    ..physicalSize = _phone;
+    ..physicalSize = shellPhone;
   addTearDown(tester.view.reset);
   final auth = FakeAuth();
   addTearDown(auth.close);
@@ -278,13 +96,55 @@ Future<void> _pumpLogin(WidgetTester tester, Brightness brightness) async {
   await tester.pumpAndSettle();
 }
 
+/// The signed-out start screen with "I already have an account" and the
+/// paste-invite button below the primary action.
+Future<void> _pumpStart(
+  WidgetTester tester,
+  Brightness brightness, {
+  String lang = 'de',
+  double textScale = 1,
+}) async {
+  tester.view
+    ..devicePixelRatio = 1
+    ..physicalSize = shellPhone;
+  addTearDown(tester.view.reset);
+  final onboarding = OnboardingCubit(MemoryOnboardingStore());
+  addTearDown(onboarding.close);
+  await tester.pumpWidget(
+    BlocProvider.value(
+      value: onboarding,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: appTheme(brightness),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: Locale(lang),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
+        home: const StartScreen(),
+      ),
+    ),
+  );
+  final context = tester.element(find.byType(StartScreen));
+  await tester.runAsync(
+    () => precacheImage(
+      AssetImage('assets/brand/mark-${brightness.name}.png'),
+      context,
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 /// The edit sheet over an empty screen, for an item with every field set.
 Future<void> _pumpEditSheet(WidgetTester tester, Brightness brightness) async {
   tester.view
     ..devicePixelRatio = 1
-    ..physicalSize = _phone;
+    ..physicalSize = shellPhone;
   addTearDown(tester.view.reset);
-  final item = _item('1', 'Vollmilch', 'lidl', 'chilled', quantity: '2');
+  final item = shellItem('1', 'Vollmilch', 'lidl', 'chilled', quantity: '2');
   await tester.pumpWidget(
     MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -333,7 +193,7 @@ Future<void> _pumpNameDialog(
 ) async {
   tester.view
     ..devicePixelRatio = 1
-    ..physicalSize = _phone
+    ..physicalSize = shellPhone
     ..viewInsets = const FakeViewPadding(bottom: _keyboard);
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
@@ -394,7 +254,7 @@ void main() {
   testWidgets('the add sheet keeps its two chips on one line at 390 px', (
     tester,
   ) async {
-    await _pumpShell(tester, Brightness.light);
+    await pumpShell(tester, Brightness.light);
     final field = find.byKey(const ValueKey('add-item-field'));
     await tester.tap(field);
     await tester.enterText(field, 'Spülmittel');
@@ -410,7 +270,7 @@ void main() {
   ) async {
     tester.platformDispatcher.textScaleFactorTestValue = 1.5;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await _pumpShell(
+    await pumpShell(
       tester,
       Brightness.light,
       size: const Size(375, 667),
@@ -438,7 +298,7 @@ void main() {
   });
 
   testWidgets('the list scrolls under the floating add field', (tester) async {
-    await _pumpShell(tester, Brightness.light, long: true);
+    await pumpShell(tester, Brightness.light, long: true);
     final hex = tester.getRect(
       find.ancestor(
         of: find.byKey(const ValueKey('add-item-field')),
@@ -449,7 +309,7 @@ void main() {
     );
     // The rows' own 16 px inset on both sides.
     expect(hex.left, 16);
-    expect(hex.right, _phone.width - 16);
+    expect(hex.right, shellPhone.width - 16);
     // A row runs on under the field. A near miss beside the hex counts as
     // a tap on the field and leaves that hidden row alone.
     final under = Offset(8, hex.center.dy);
@@ -515,6 +375,14 @@ void main() {
   for (final brightness in Brightness.values) {
     final mode = brightness.name;
 
+    testWidgets('start, $mode', (tester) async {
+      await _pumpStart(tester, brightness);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/start-$mode.png'),
+      );
+    });
+
     // Job 57 T2: every single-line field is a hex.
     testWidgets('login, $mode', (tester) async {
       await _pumpLogin(tester, brightness);
@@ -550,7 +418,7 @@ void main() {
     ]) {
       for (final kind in SyncTrouble.values) {
         testWidgets('sync $kind, $lang, $mode', (tester) async {
-          final repo = await _pumpShell(tester, brightness, locale: locale);
+          final repo = await pumpShell(tester, brightness, locale: locale);
           final cubit = BlocProvider.of<ListCubit>(
             tester.element(find.byKey(const ValueKey('list-header'))),
           );
@@ -590,18 +458,12 @@ void main() {
 
     // Job 169b: the switcher sheet over the list, and the household page.
     const households = [
-      Household(
-        id: 'home',
-        name: 'Zuhause',
-        isDefault: true,
-        memberCount: 2,
-        openCount: 4,
-      ),
-      Household(id: 'club', name: 'Sommerfest', memberCount: 12, openCount: 7),
+      Household(id: 'home', name: 'Zuhause', isDefault: true, memberCount: 2),
+      Household(id: 'club', name: 'Sommerfest', memberCount: 12),
       Household(id: 'parents', name: 'Eltern'),
     ];
     testWidgets('household sheet, $mode', (tester) async {
-      await _pumpShell(tester, brightness, households: households);
+      await pumpShell(tester, brightness, households: households);
       await tester.tap(find.byKey(const ValueKey('household-chip')));
       await tester.pumpAndSettle();
       await expectLater(
@@ -610,8 +472,24 @@ void main() {
       );
     });
 
+    // Job 474: the households without a count of open items, in English.
+    testWidgets('household sheet in English, $mode', (tester) async {
+      await pumpShell(
+        tester,
+        brightness,
+        households: households,
+        locale: const Locale('en'),
+      );
+      await tester.tap(find.byKey(const ValueKey('household-chip')));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/household-sheet-en-$mode.png'),
+      );
+    });
+
     testWidgets('household page, $mode', (tester) async {
-      await _pumpShell(
+      await pumpShell(
         tester,
         brightness,
         households: households,
@@ -631,7 +509,6 @@ void main() {
         name: 'Zuhause',
         isDefault: true,
         memberCount: 4,
-        openCount: 4,
         role: HouseholdRole.owner,
         premium: true,
         kind: HouseholdKind.family,
@@ -680,7 +557,7 @@ void main() {
     }
 
     testWidgets('household page with roles, $mode', (tester) async {
-      await _pumpShell(
+      await pumpShell(
         tester,
         brightness,
         households: owned,
@@ -694,7 +571,7 @@ void main() {
     });
 
     testWidgets('invite sheet, $mode', (tester) async {
-      await _pumpShell(
+      await pumpShell(
         tester,
         brightness,
         households: owned,
@@ -712,10 +589,10 @@ void main() {
     // Job 178 (Legal N-112): the join page hint above the controls at
     // 358 px, the sheet scrolled to its top.
     testWidgets('invite sheet, compact, $mode', (tester) async {
-      await _pumpShell(
+      await pumpShell(
         tester,
         brightness,
-        size: _compact,
+        size: shellCompact,
         households: owned,
         invites: crew(),
         initialLocation: householdPath,
@@ -748,10 +625,10 @@ void main() {
           ],
         ];
       for (final item in [
-        _item('p1', 'Kuchen', 'lidl', 'other', quantity: '3'),
-        _item('p2', 'Grillwürste', 'lidl', 'chilled', quantity: '40'),
-        _item('p3', 'Apfelschorle', 'lidl', 'other', quantity: '2 Kisten'),
-        _item('p4', 'Servietten', 'dm', 'other'),
+        shellItem('p1', 'Kuchen', 'lidl', 'other', quantity: '3'),
+        shellItem('p2', 'Grillwürste', 'lidl', 'chilled', quantity: '40'),
+        shellItem('p3', 'Apfelschorle', 'lidl', 'other', quantity: '2 Kisten'),
+        shellItem('p4', 'Servietten', 'dm', 'other'),
       ]) {
         repo.rows[item.id] = item.copyWith(listId: 'party');
       }
@@ -776,7 +653,7 @@ void main() {
     }
 
     testWidgets('list with tabs, $mode', (tester) async {
-      await _pumpShell(tester, brightness, seed: party);
+      await pumpShell(tester, brightness, seed: party);
       await showParty(tester);
       await expectLater(
         find.byType(MaterialApp),
@@ -785,10 +662,10 @@ void main() {
     });
 
     testWidgets('list with tabs, compact, $mode', (tester) async {
-      await _pumpShell(
+      await pumpShell(
         tester,
         brightness,
-        size: _compact,
+        size: shellCompact,
         seed: (repo) => party(repo, many: true),
       );
       await showParty(tester);
@@ -799,7 +676,7 @@ void main() {
     });
 
     testWidgets('household page lists, $mode', (tester) async {
-      await _pumpShell(
+      await pumpShell(
         tester,
         brightness,
         initialLocation: householdPath,
@@ -817,7 +694,7 @@ void main() {
     });
 
     testWidgets('list, $mode', (tester) async {
-      await _pumpShell(tester, brightness);
+      await pumpShell(tester, brightness);
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/list-$mode.png'),
@@ -826,7 +703,7 @@ void main() {
 
     // The honey hex with the cart, no emoji (Peter, job 56 item 31).
     testWidgets('list empty, $mode', (tester) async {
-      await _pumpShell(tester, brightness, empty: true);
+      await pumpShell(tester, brightness, empty: true);
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/list-empty-$mode.png'),
@@ -836,7 +713,7 @@ void main() {
     // The list's columns, the explainer and the add field in one frame
     // (job 57 item 27).
     testWidgets('list wide, $mode', (tester) async {
-      await _pumpShell(tester, brightness, size: _desktop);
+      await pumpShell(tester, brightness, size: shellDesktop);
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/list-wide-$mode.png'),
@@ -846,7 +723,7 @@ void main() {
     // The add field floats with the rows' inset; the list scrolls on
     // under it (job 135).
     testWidgets('list scrolled under the add field, $mode', (tester) async {
-      await _pumpShell(tester, brightness, long: true);
+      await pumpShell(tester, brightness, long: true);
       await tester.drag(find.text('Zwiebeln'), const Offset(0, -300));
       await tester.pumpAndSettle();
       await expectLater(
@@ -859,11 +736,11 @@ void main() {
     // (iPhone, 34 px) or the gesture bar (Android, 24 px); the list runs on
     // behind it.
     for (final (phone, size, inset) in const [
-      ('iphone', _phone, 34.0),
+      ('iphone', shellPhone, 34.0),
       ('android', Size(412, 915), 24.0),
     ]) {
       testWidgets('tab pill on $phone, $mode', (tester) async {
-        await _pumpShell(
+        await pumpShell(
           tester,
           brightness,
           size: size,
@@ -878,7 +755,7 @@ void main() {
     }
 
     testWidgets('add sheet wide, $mode', (tester) async {
-      await _pumpShell(tester, brightness, size: _desktop);
+      await pumpShell(tester, brightness, size: shellDesktop);
       final field = find.byKey(const ValueKey('add-item-field'));
       await tester.tap(field);
       await tester.enterText(field, 'Milch');
@@ -890,7 +767,7 @@ void main() {
     });
 
     testWidgets('add sheet, $mode', (tester) async {
-      await _pumpShell(tester, brightness);
+      await pumpShell(tester, brightness);
       final field = find.byKey(const ValueKey('add-item-field'));
       await tester.tap(field);
       await tester.enterText(field, 'Milch');
@@ -901,9 +778,47 @@ void main() {
       );
     });
 
+    // Job 288, flag `add-feedback-list`: no chip row, the list's top bar
+    // away and its rows up to the status bar.
+    testWidgets('add sheet feedback, $mode', (tester) async {
+      await pumpShell(
+        tester,
+        brightness,
+        flags: {addFeedbackListFlag},
+        top: 47,
+      );
+      await tester.tap(find.byKey(const ValueKey('add-item-field')));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/add-sheet-feedback-$mode.png'),
+      );
+    });
+
+    // Job 288: the added item's details, store and category among them.
+    testWidgets('add sheet feedback details, $mode', (tester) async {
+      await pumpShell(
+        tester,
+        brightness,
+        flags: {addFeedbackListFlag},
+        top: 47,
+      );
+      final field = find.byKey(const ValueKey('add-item-field'));
+      await tester.tap(field);
+      await tester.enterText(field, 'Joghurt');
+      await tester.pumpAndSettle();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('added-quantity')), findsOneWidget);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/add-sheet-feedback-details-$mode.png'),
+      );
+    });
+
     // Job 78: the chips share their line with Schließen, also at 358 px.
     testWidgets('add sheet compact, $mode', (tester) async {
-      await _pumpShell(tester, brightness, size: _compact);
+      await pumpShell(tester, brightness, size: shellCompact);
       final field = find.byKey(const ValueKey('add-item-field'));
       await tester.tap(field);
       await tester.enterText(field, 'Milch');
@@ -916,7 +831,7 @@ void main() {
 
     // Job 58: "+ Neuer Laden" turned into its field, a name typed.
     testWidgets('add sheet new store, $mode', (tester) async {
-      await _pumpShell(tester, brightness);
+      await pumpShell(tester, brightness);
       final field = find.byKey(const ValueKey('add-item-field'));
       await tester.tap(field);
       await tester.enterText(field, 'Milch');
@@ -1033,6 +948,58 @@ void main() {
       );
     });
 
+    // Job 463: More with the Mitteilungen row, below Einstellungen.
+    testWidgets('more with notifications, $mode', (tester) async {
+      final alert = HouseholdAddAlert(null, FakePrefs());
+      addTearDown(alert.close);
+      await pumpMore(
+        tester,
+        theme: ThemeMode.values.byName(mode),
+        flags: const {pushHouseholdAddFlag},
+        householdAdd: alert,
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('more-notifications')),
+        200,
+      );
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/more-notifications-row-$mode.png'),
+      );
+    });
+
+    // Job 463: Mitteilungen in a phone build with push, both flags on:
+    // the household-add switches, then the shopping-day reminder.
+    testWidgets('notifications, $mode', (tester) async {
+      final sessions = Sessions();
+      final plugin = FakePushPlugin();
+      final push = PushRegistration(
+        plugin,
+        MemoryPushStore(),
+        FakePushTokens(sessions),
+      );
+      final alert = HouseholdAddAlert(push, FakePrefs());
+      addTearDown(() async {
+        await alert.close();
+        await push.close();
+        await plugin.close();
+        await sessions.close();
+      });
+      await pumpMore(
+        tester,
+        location: notificationsPath,
+        theme: ThemeMode.values.byName(mode),
+        flags: const {pushHouseholdAddFlag, shoppingDayFlag},
+        householdAdd: alert,
+        shoppingDay: FakePush().service(FakeShoppingDayServer({2, 5})),
+      );
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/more-notifications-$mode.png'),
+      );
+    });
+
     // Job 57: the settings rows as hex pills; job 78: the List tab's
     // Anpassen, the stores and one store's or no store's details.
     for (final (name, location) in [
@@ -1054,4 +1021,26 @@ void main() {
       });
     }
   }
+
+  group('paste invite sits apart from the row above it', () {
+    for (final lang in ['de', 'en']) {
+      for (final scale in [1.0, 2.0]) {
+        testWidgets('start, $lang, text x$scale', (tester) async {
+          await _pumpStart(
+            tester,
+            Brightness.light,
+            lang: lang,
+            textScale: scale,
+          );
+          final above = tester.getRect(
+            find.byKey(const ValueKey('start-log-in')),
+          );
+          final paste = tester.getRect(
+            find.byKey(const ValueKey('invite-paste')),
+          );
+          expect(paste.top - above.bottom, greaterThanOrEqualTo(HlSpace.s2));
+        });
+      }
+    }
+  });
 }

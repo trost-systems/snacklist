@@ -17,6 +17,11 @@ const sameInBothLanguages = {
   'inviteLinkLabel': '"Link" is English too',
   'householdRoleAdmin': '"Admin" is the German role name too (job 169b W2)',
   'shopPause': '"Pause" is the German word too (job 234 strip)',
+  'chainCardProgress': 'two numbers and a slash (job 313 chain card)',
+  'chainWithCountry': 'a chain and its country in brackets (job 313)',
+  'storeAppCardTitle': '"App" is the German word too (job 313 app card)',
+  'feedbackToolText': '"Text" is the German word too (job 267 annotator)',
+  'settingsFeedback': '"Feedback" is the German word too (job 267 settings)',
   'moneyEstimate': 'only the sign ≈ before the amount (job 237)',
   'tokenHint': 'only an ellipsis and the token hint',
   'tokenName': '"Name" is English too',
@@ -26,10 +31,15 @@ const sameInBothLanguages = {
   'feedbackSection': '"Feedback" is German too',
   'feedbackCategoryBug': '"Bug" is what German testers say',
   'feedbackCounter': 'only numbers',
+  'reportCounter': 'only numbers (job 281)',
   'siriHeader': 'product name',
   'syncOffline': '"Offline" is German too (job 161)',
   'priceUnitKg': 'the unit symbol kg (job 190)',
+  'reminderMinute': '"Minute" is English too (job 472 time chips)',
   'priceUnitLitre': 'the unit symbol l (job 190)',
+  'feedbackWhen':
+      'only the date and the time, formatted per language (job 268)',
+  'feedbackReplyFrom': 'the name Snacklist Support and a date (job 268)',
 };
 
 Map<String, Object?> readArb(String path) =>

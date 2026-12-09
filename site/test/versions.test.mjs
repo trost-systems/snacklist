@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { buildSite, guide, legal, alternates, hrefs, htmlRoutes, meta, record, serve, tempDir, REAL_FLAGS, REAL_PUBSPEC, REAL_RECORD, SITE_DIR } from './helpers.mjs';
+import { buildSite, guide, legal, alternates, hrefs, htmlRoutes, meta, record, serve, tempDir, flagsWithPublicApi, REAL_PUBSPEC, REAL_RECORD, SITE_DIR } from './helpers.mjs';
 import { RecordError, parseRecord } from '../releases.mjs';
 
 const PROD = { VERCEL_ENV: 'production' };
@@ -25,7 +25,7 @@ const pair = (since = '1.4.0', extra = {}) => ({
 test('the live version is the newest public release, else app/pubspec.yaml', () => {
   const pubspecVersion = /^version:\s*(\d+\.\d+\.\d+)\+/m.exec(REAL_PUBSPEC)[1];
   assert.deepEqual(buildSite().live, { live: pubspecVersion, firstPublic: null, source: 'app/pubspec.yaml, no public release yet' });
-  assert.equal(pubspecVersion, '0.1.0', 'today no public release exists and the app is 0.1.0');
+  assert.match(pubspecVersion, /^\d+\.\d+\.\d+$/, 'the marketing version is that pubspec line; a bump edits only the line');
   assert.deepEqual(buildSite({ repo: { pubspec: 'name: x\nversion: 2.3.4+17\n' } }).live.live, '2.3.4');
   assert.deepEqual(buildSite({ repo: { record: record(['1.0.0', '1.2.0', '1.10.0']), pubspec: 'version: 9.9.9+1\n' } }).live, {
     live: '1.10.0',
@@ -38,18 +38,19 @@ test('the CLI logs the live version and reports a bad record as a build failure'
   const root = tempDir();
   const site = join(root, 'site');
   mkdirSync(site);
-  for (const f of ['build.mjs', 'releases.mjs', 'landing.mjs', 'waitlist.mjs', 'agent.mjs', 'history.mjs', 'api', 'config.json', 'vercel.json', 'package.json', 'config', 'scripts', 'public', 'content']) cpSync(join(SITE_DIR, f), join(site, f), { recursive: true });
+  for (const f of ['build.mjs', 'releases.mjs', 'landing.mjs', 'waitlist.mjs', 'report.mjs', 'agent.mjs', 'history.mjs', 'guide-data.mjs', 'api', 'config.json', 'vercel.json', 'package.json', 'config', 'scripts', 'public', 'content']) cpSync(join(SITE_DIR, f), join(site, f), { recursive: true });
   symlinkSync(join(SITE_DIR, 'node_modules'), join(site, 'node_modules'));
   mkdirSync(join(root, 'releases'));
   mkdirSync(join(root, 'app'));
   writeFileSync(join(root, 'app/pubspec.yaml'), REAL_PUBSPEC);
-  writeFileSync(join(root, 'releases/flags.json'), REAL_FLAGS);
+  writeFileSync(join(root, 'releases/flags.json'), flagsWithPublicApi('off'));
   const run = () => spawnSync(process.execPath, [join(site, 'build.mjs')], { encoding: 'utf8', env: { ...process.env, VERCEL_ENV: '' } });
 
   writeFileSync(join(root, 'releases/releases.json'), REAL_RECORD);
   let out = run();
   assert.equal(out.status, 0, out.stderr);
-  assert.match(out.stdout, /^live version: 0\.1\.0 \(from app\/pubspec\.yaml, no public release yet\)\nbuilt \d+ pages into dist\/\n$/);
+  const pubspecVersion = /^version:\s*(\d+\.\d+\.\d+)\+/m.exec(REAL_PUBSPEC)[1].replaceAll('.', '\\.');
+  assert.match(out.stdout, new RegExp(`^live version: ${pubspecVersion} \\(from app/pubspec\\.yaml, no public release yet\\)\\nbuilt \\d+ pages into dist/\\n$`));
 
   writeFileSync(join(root, 'releases/releases.json'), record(['1.0.0', '1.4.0']));
   assert.match(run().stdout, /^live version: 1\.4\.0 \(from public release record\)\n/);

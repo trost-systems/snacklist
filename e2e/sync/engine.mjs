@@ -167,10 +167,11 @@ for (const spec of config.clients) {
   c.page = await context.newPage();
   c.page.on('response', (/** @type {any} */ res) => {
     const req = res.request();
-    // Item writes only (an add is the put_item RPC): the app also POSTs RPCs (suggest_items) that
-    // are no ack of an action.
+    // Item writes only (an add is the put_item RPC, a tick set_item_status): the app also POSTs
+    // RPCs (suggest_items) that are no ack of an action.
     const path = new URL(req.url()).pathname;
-    if (req.method() !== 'GET' && (path === '/rest/v1/items' || path === '/rest/v1/rpc/put_item') && req.url().startsWith(supabaseUrl)) {
+    const write = path === '/rest/v1/items' || path === '/rest/v1/rpc/put_item' || path === '/rest/v1/rpc/set_item_status';
+    if (req.method() !== 'GET' && write && req.url().startsWith(supabaseUrl)) {
       c.writes.push({ at: Date.now(), method: req.method(), path: path.replace('/rest/v1/', ''), status: res.status() });
     }
   });
@@ -181,7 +182,7 @@ for (const spec of config.clients) {
 const byLabel = (/** @type {string} */ l) => clients.find((c) => c.label === l);
 const addField = (/** @type {any} */ page) => page.getByRole('textbox', { name: 'Was brauchst du?' });
 /** The add sheet (design H): it opens on typing and covers the list until it is closed. */
-const addSheet = (/** @type {any} */ page) => page.getByRole('group', { name: 'Hinzufügen', exact: true });
+const addSheet = (/** @type {any} */ page) => page.locator('[flt-semantics-identifier="add-sheet"]');
 /**
  * Design H has no store views: shopping at a store folds every other store section and unfolds
  * that one and "Ohne Laden", whose items can be bought anywhere, as the old store view showed them

@@ -30,6 +30,11 @@ manual gate: a build that the internal testers have had, after a full
 end-to-end pass on it, weekly or more often once that is quick and reliable.
 It needs its own job and Peter's go.
 
+Update, 26 Nov 2026: Ops put build 1541 (1.0.0) on Play production by hand in
+Play Console; it is approved and held by managed publishing until the
+1 December launch (Peter MP1). No workflow touches production. The staged
+Play listing goes out with that publish, see [Store listing upload](#store-listing-upload).
+
 The reliability beta from 2026-11-15 (job 183) is not a public release.
 Beta testers get the same internal builds: TestFlight group "Familie" and
 the Play internal track, uploaded after every green `main` as above. Work
@@ -105,6 +110,43 @@ warns, and the page shows "Fehlerbehebungen und Verbesserungen.". TestFlight's
 "What to Test" is written from the same notes, per upload, for the internal
 testers ([What to Test](#what-to-test)).
 
+## Store release checklist
+
+### Before submitting a public build
+
+- [ ] Peter's go for the public release (see [Public releases](#public-releases)).
+- [ ] App Privacy (Apple) and Data safety (Play) cover every data type the build sends; Snacklist Ops confirms.
+
+### Before launch day: Play listing preflight
+
+- [ ] **By 30 November 2026, Lead:** `gh workflow run play-listing.yml -f mode=preflight -f published_version_code=1541`. It opens no edit and changes nothing. It must log `Production releases: APPROVED_NOT_PUBLISHED 1541` and pass ([Store listing upload](#store-listing-upload)). If it fails, the launch-day upload would fail too: fix that first.
+
+### Launch day, before the Play publish (Ops)
+
+- [ ] Preflight once more (as above). It must still show `APPROVED_NOT_PUBLISHED 1541`.
+- [ ] **Required: Play listing upload with read-back** (Peter K1, Legal LK1). From 1 December 2026 00:00 Berlin, before 1541 is published: `gh workflow run play-listing.yml -f mode=upload -f published_version_code=1541 -f with_held_release=true`. The run must end with "Play's listing equals the repo text". It fails on any field whose sha256 differs.
+- [ ] At the planned publish: if Google has approved the listing change, publish 1541 and the listing together in the Publishing overview. If it has not, publish 1541 alone as planned (MP1), and publish the listing change once Google approves it. If the held-release upload did not happen, run it after the publish without `with_held_release`.
+
+### After both stores have the build live
+
+- [ ] `gh workflow run play-listing.yml -f mode=check` passes once the listing change is published: Play's de-DE and en-US listing and the public store pages equal the repo files by sha256, and the de-DE page no longer has „Kostenlos, ohne Werbung, für den ganzen Haushalt.“ If only the store page part fails on the US runner, use the manual check in [Store listing upload](#store-listing-upload).
+- [ ] If the upload failed with `!!! NOT SENT FOR REVIEW !!!`, the listing is committed but not in review: send the changes for review in Play Console's Publishing overview, then wait for Google's approval before `check`.
+- [ ] Only after that check passes: the sale opens ([`PAYWALL_RELEASE.md`](PAYWALL_RELEASE.md) 5.4, `premium_offer`). Until the staged listing is live, nobody outside the internal testers may be able to buy Premium (Legal LK1).
+- [ ] Public release record workflow ran (see above).
+- [ ] Flag rollouts that wait for a live store build (list below): open each, refresh its dates, get Legal's hash GO, merge.
+
+### After the integration-lock hold flip (second Play listing upload)
+
+- [ ] Releasing the `integration-lock` hold ([`PAYWALL_RELEASE.md`](PAYWALL_RELEASE.md) 6.5) changes the repo listing: `app/fastlane/metadata/check.mjs` then requires the AI assistants in its Premium paragraph ([`store/LISTING.md`](store/LISTING.md), "Snacklist Premium in the listing"), so the flip PR carries new listing text. After it merges, upload again on the after-publish path, without `with_held_release`: `gh workflow run play-listing.yml -f mode=upload -f published_version_code=<live production versionCode>`. Google must approve the change, someone publishes it in the Publishing overview, then `gh workflow run play-listing.yml -f mode=check` must pass. Until then Play still shows the listing without them.
+
+### Flag rollouts waiting for a live store build
+
+| Flag | PR / job | Needs before merge |
+| --- | --- | --- |
+| `report-content-entry` (in-app Report content, RC2, #524) | job 333 rollout PR | Both public store builds contain #524 and are live; Play Data safety "Other user-generated content" lists the purpose "Fraud prevention, security, and compliance" (Ops, Peter's DS1 yes; Apple already OK); N-279 dates on impressum, imprint, datenschutz, privacy set to the merge date; Legal's hash GO on the final head (Legal review 2026-11-21, Addenda B and C). |
+
+When a flagged feature's rollout depends on a public build, add a row here.
+
 ## When a run ships
 
 Three events start a run:
@@ -164,7 +206,9 @@ whichever run survives ships everything merged so far: three quick merges
 give one or two uploads, never an older commit after a newer one. CI on
 `main` runs per commit (`ci.yml` groups push runs by SHA), so an older
 commit's CI can finish after a newer one's; its run then finds the newer
-commit already shipped and skips.
+commit already shipped and skips. A run after a CI run that was no push (the
+nightly one, a dispatch) or not green ships nothing and queues in a group of its own, so it
+never replaces a pending run that would ship (job 308).
 
 ## Run it by hand
 
@@ -282,8 +326,14 @@ hotfix.
 Since job 63 the iOS app embeds a second bundle, the Home Screen widget
 extension `com.snacklist.app.HomeWidget` (Xcode target `HomeWidget`,
 [HOME_WIDGETS.md](HOME_WIDGETS.md)). It is signed with its own App Store
-profile; `Matchfile` and `WIDGET_ID` in the `Fastfile` name it. The app and
-the extension share the App Group `group.com.snacklist.app`. The extension
+profile; `Matchfile` and `WIDGET_ID` in the `Fastfile` name it. The SiriKit
+Lists extension is `com.snacklist.app.SnacklistIntents` (Xcode target
+`SnacklistIntents`, `INTENTS_ID`). It needs its own App ID, with Siri and
+Keychain Sharing (`group.com.snacklist.app`). It does not read the App Group
+container, so it has no App Group entitlement. Keychain Sharing on
+`com.snacklist.app` stays (the app's access group stays `com.snacklist.app`,
+then the shared group). Register those before the next release: until the
+profiles exist, `ios preflight` fails and names the missing one. The extension
 takes the app's version and build number (`FLUTTER_BUILD_NAME`,
 `FLUTTER_BUILD_NUMBER`), as App Store Connect requires.
 
@@ -303,6 +353,151 @@ takes the app's version and build number (`FLUTTER_BUILD_NAME`,
   2026-10-28 and set `PLAY_RELEASE_STATUS` to `completed`; from then on every
   upload run rolled out to internal testers until job 174.
 
+## Promote a build to closed testing
+
+`release.yml` uploads only to the internal track. To give closed testing
+(`alpha`, tester list "Snacklist Beta") a build Play already has, the Play
+promote workflow (`.github/workflows/play-promote.yml`, lane
+`android promote_draft`) sets that versionCode as alpha's draft release:
+
+```bash
+gh workflow run play-promote.yml -f version_code=<versionCode> -f commit=false   # validate only, first
+gh workflow run play-promote.yml -f version_code=<versionCode> -f track=alpha
+```
+
+Run it right after the release run that uploaded the build, and check with
+`commit=false` first. Observed in job 316, not documented by Google: the Play
+API stops offering an internal bundle once newer ones replace it. Its edit
+listed build 1414 at 07:59 UTC on 2026-11-19; by 08:53 UTC, after Release run
+411 had uploaded 1421, Play refused it with "The following APK version codes
+could not be found", and 1415 too. When Play gives that answer, add the build
+by hand in Play Console: Closed testing, alpha, Create release, Add from
+library, and save it as a draft without rolling it out.
+
+It never uploads a bundle, never touches production and creates only a draft,
+which the commit neither sends for review nor rolls out. The commit sets
+`changesNotSentForReview`; when Play answers "Changes are sent for review
+automatically", supply commits again without it, as release.yml's uploads
+always do. Alpha's other
+releases stay, so its testers keep their build until someone rolls the draft
+out in Play Console; an older draft is replaced. The release notes are copied
+from a release that already carries the versionCode (internal first), else the
+draft has none. Play refuses a versionCode it does not have when the lane
+sets the track or at validate or commit; the commit is atomic, so a refused
+run changes nothing, and the lane deletes its edit. The draft's name carries
+the versionCode, such as `0.1.0 (1422)`, so it differs from a live release of
+the same version. The log lists the edit's bundles and every track before, and alpha read back afterwards from a
+second edit that is deleted; the run fails if alpha then has no draft with
+the versionCode. Like a release run, it works from `main` only (the `release`
+environment).
+
+## Store listing upload
+
+`release.yml` never uploads the store listing (`android internal` skips it). The
+Play listing text staged in `app/fastlane/metadata/android/<locale>/`
+(`title.txt`, `short_description.txt`, `full_description.txt`; Legal owns the
+words, [`store/LISTING.md`](store/LISTING.md)) goes up with the Play listing
+workflow (`.github/workflows/play-listing.yml`, lanes `android listing` and
+`android listing_check`):
+
+```bash
+gh workflow run play-listing.yml -f mode=preflight -f published_version_code=1541  # production's state, no edit, any day
+gh workflow run play-listing.yml                                                   # validate only
+gh workflow run play-listing.yml -f mode=upload -f published_version_code=1541 -f with_held_release=true   # 1 Dec, before the publish
+gh workflow run play-listing.yml -f mode=upload -f published_version_code=1541                            # or: after the publish
+gh workflow run play-listing.yml -f mode=check                                     # read-back, any time
+```
+
+It goes out with the production release, never on its own before it (Peter
+K1, 26 Nov 2026). Production build 1541 is approved and held by managed
+publishing until 1 December. Only Play Console's Publishing overview publishes
+it; the API cannot. So the listing gets its own edit, in one of two orders:
+
+1. **With the held release (default on 1 December).** From
+   `held_release_from` (default 1 December 2026 00:00 Europe/Berlin), with
+   `with_held_release=true`. `held_release_from` may only move that date later: an earlier
+   value (a typo such as `2026-11-01`) refuses the upload before any edit
+   opens. Google reviews the listing change. Once it is
+   approved, one click in the Publishing overview publishes 1541 and the
+   listing together.
+2. **After the publish.** Without `with_held_release`, once 1541 is published.
+   The listing then goes live a Google review and a second publish later.
+
+Either way, the sale waits until `check` passes (Legal LK1). If Google has
+not approved the listing by the planned publish time, publish 1541 alone as
+planned (MP1); the listing follows, and the sale moves to when `check` passes.
+That is the risk to the sale time T ([`PAYWALL_RELEASE.md`](PAYWALL_RELEASE.md)
+5.3a, [`NEEDS_PETER.md`](NEEDS_PETER.md) "Job 480").
+
+The gate reads production's releases from Play's releases endpoint
+(`tracks/production/releases`) before it opens any edit. That endpoint gives
+each release's lifecycle state: `APPROVED_NOT_PUBLISHED` while managed
+publishing holds it, `PUBLISHED` once it is out. An upload refuses, and opens
+no edit, unless the release carrying `published_version_code` is:
+
+- with the held release: `APPROVED_NOT_PUBLISHED`, and it is
+  `held_release_from` or later. A held release only exists while managed
+  publishing is on, so this state also shows the switch is on.
+- after the publish: `PUBLISHED`.
+
+The public store page plays no part in an upload. The store watch has read
+`APPROVED_NOT_PUBLISHED` for 1541 from the same endpoint since 25 Nov 2026.
+
+What a run does:
+
+- **preflight**: no edit. Logs production's releases and, for each upload
+  path, whether an upload would commit now or what stops it. Fails unless the
+  named build is held or published.
+- **validate** (default): one edit sets every staged locale's title, short and
+  full description, validates the edit and deletes it. Nothing changes on Play.
+  It logs each locale's full description sha256 and whether an upload would
+  refuse now. Before launch day, use preflight instead: it needs no edit at all
+  (Peter K1).
+- **upload** (`RELEASE_UPLOAD=true`): the same edit, committed, then a second
+  edit reads every field back and the run fails unless each equals the repo
+  file. The video link stays as it is. No bundle, track, release notes, image
+  or screenshot is touched. A locale folder holding anything else (images,
+  `video.txt`) refuses the run: none is staged, and LISTING.md and Legal N-354
+  decide when one may be.
+- **check**: reads Play's listing in an edit it deletes, and each locale's
+  public store page (de-DE with `hl=de&gl=DE`, en-US with `hl=en&gl=US`), and
+  fails unless both equal the repo text. The page renders each line break as
+  `<br>`, which maps back, so it is compared exactly and its sha256 is logged
+  next to the repo's. A failure says whether the text differs only in
+  whitespace or in its words. The de-DE page must not have „Kostenlos, ohne
+  Werbung, für den ganzen Haushalt.“ (Legal LK1). If the API read-back matches
+  and the page differs only in whitespace, Play renders the text differently
+  from how the API stores it; Lead decides, with Legal, whether that closes LK1.
+  The page is fetched from a US GitHub runner. If Play answers it differently
+  there (the app is not offered in the US), check by hand from Germany:
+  `curl -s 'https://play.google.com/store/apps/details?id=com.snacklist.app&hl=de&gl=DE'`,
+  read the description with `PlayListing.public_description` (in `app/`:
+  `ruby -r ./fastlane/play_listing -e 'print PlayListing.public_description(File.read(ARGV[0]))' page.html | sha256sum`),
+  and compare it with the repo hash below. Lead records the result in the
+  release notes of the day; it then stands in for the page part of `check`.
+
+The hash is Legal's: sha256 of the file's text without its trailing newline,
+`head -c -1 app/fastlane/metadata/android/de-DE/full_description.txt | sha256sum`
+(each file ends in exactly one newline). The commit sends the listing to
+Google's review; with managed publishing on, Play holds the approved change
+until someone publishes it in the Publishing overview. If Play refuses to send
+changes for review from the API ("Please set the query parameter
+changesNotSentForReview to true"), the lane commits the edit without review,
+reads it back, and fails with `!!! NOT SENT FOR REVIEW !!!`: Google will not
+review the change until Ops opens Play Console, Publishing overview, and
+sends the changes for review by hand. After Google approves and the change is
+published, run `check`. An upload whose read-back fails has still committed: the
+log says so, and running it again sends the same text. Until `check` passes, the Premium purchase screen stays off (Legal
+LK1, [Store release checklist](#store-release-checklist)). Play keeps one edit
+current: a Release run that commits its internal upload while the listing edit
+is open makes Play refuse the listing commit, and a listing commit does the same
+to a Release run's open edit. The refused run deletes its edit and fails;
+running it again is safe. Start the listing run when no Release run is
+uploading (`gh run list --workflow release.yml --status in_progress`). A shared
+concurrency group would not help: GitHub cancels a pending run when a third
+one queues in the same group, which would drop a Release upload.
+Like a release run, it works from `main` only (the `release` environment).
+
 ## Lanes
 
 Run lanes from `app/` with `bundle exec fastlane <platform> <lane>`.
@@ -311,16 +506,22 @@ Run lanes from `app/` with `bundle exec fastlane <platform> <lane>`.
 | --- | --- |
 | `ios certificates` | Creates or renews the distribution certificate and profiles in the match repo. Run by the manual Certificates workflow only; the team keeps its three distribution certificates, so don't run it. |
 | `ios preflight` | Fails if either App Store profile (the app's, the widget's) is not `ACTIVE`, naming the ones that are not; writes TestFlight's highest build number and whether any build is installable to `TESTFLIGHT_JSON`. The plan job runs it. |
-| `ios beta` | Installs the certificate and both profiles from match (read-only), signs `Runner` and `HomeWidget` manually, each with its own profile, runs `flutter build ipa`. `RELEASE_UPLOAD=true` uploads to TestFlight (internal only, one retry), otherwise `altool --validate-app` validates the IPA. |
+| `ios beta` | Installs the certificate and the profiles from match (read-only), signs `Runner`, `HomeWidget` and `SnacklistIntents` manually, each with its own profile, runs `flutter build ipa`. `RELEASE_UPLOAD=true` uploads to TestFlight (internal only, one retry), otherwise `altool --validate-app` validates the IPA. |
 | `ios wait_processing` | Sets What to Test (de-DE and en-US) as soon as the build shows up (a refusal only warns), then polls until it is `VALID` (at most `WAIT_MINUTES`, 45). Fails on `INVALID`, `FAILED`, an expired build or two API errors in a row. |
-| `ios renew_profile` | Regenerates both App Store profiles (every identifier in the `Matchfile`) with the existing certificate `GN85KDC962` and pushes them to the match repo ([Capabilities](#capabilities)). |
+| `ios renew_profile` | Regenerates the App Store profiles (every identifier in the `Matchfile`, the app, the widget and the SiriKit extension) with the existing certificate `GN85KDC962` and pushes them to the match repo ([Capabilities](#capabilities)). |
 | `android build` | `flutter build appbundle`, signed with `android/key.properties`. |
 | `android play_access` | Gets a Google token for the service account (fails if that does not work), then tries to open a Play edit; writes `ok` or Play's refusal to `PLAY_ACCESS_FILE`. |
-| `android internal` | Uploads the AAB to the `internal` track with `PLAY_RELEASE_STATUS`, or validates it only (`RELEASE_UPLOAD` not `true`). Uploads no listing, changelog or images. |
+| `android internal` | Uploads the AAB to the `internal` track with `PLAY_RELEASE_STATUS`, or validates it only (`RELEASE_UPLOAD` not `true`). Uploads no listing, changelog or images. The listing goes up with `android listing`. |
+| `android listing` | Sets the staged Play listing text (title, short and full description of each locale) in one edit; with `RELEASE_UPLOAD=true` commits it only when production's release `PLAY_PUBLISHED_VERSION_CODE` is `PUBLISHED`, or, with `PLAY_LISTING_WITH_HELD_RELEASE=true`, `APPROVED_NOT_PUBLISHED` and it is `PLAY_LISTING_HELD_FROM` or later, then reads it back and fails on any difference; otherwise validates and deletes the edit. [Store listing upload](#store-listing-upload). |
+| `android listing_check` | Read only: Play's listing and the public store pages must equal the repo text. |
+| `android listing_preflight` | No edit: production's releases and which listing upload path would commit now; fails unless `PLAY_PUBLISHED_VERSION_CODE` is held or published. |
+| `android promote_draft` | Sets `VERSION_CODE` (already in Play's bundle library) as the draft release of `PROMOTE_TRACK` (`alpha` only), keeping the track's other releases; commits with `PROMOTE_COMMIT=true`, else validates only. [Promote a build to closed testing](#promote-a-build-to-closed-testing). |
 
 The lint gate runs `scripts/release/test.sh` and shellchecks
 `scripts/release/`; CI's `fastlane` job checks that the Gemfile.lock installs
-and the Fastfile parses.
+and the Fastfile parses, and runs `app/fastlane/test/play_listing_test.rb` (the
+listing lane's gate, edit and read-back against a fake Play client, and Play's
+limits on the staged text). The lint gate's `check.mjs` holds the same limits.
 
 ## What to Test
 
@@ -404,14 +605,13 @@ deployments from `main` only). Values marked "variable" may also be secrets.
 | `REVENUECAT_PURCHASES` | variable | both | Unset: no purchase screen ("bald verfügbar"). `true` at the paywall go-live ([`PAYWALL_RELEASE.md`](PAYWALL_RELEASE.md)). |
 | `REVENUECAT_APPLE_API_KEY` | secret | iOS | RevenueCat's public App Store SDK key (`appl_…`). Without it the build sells nothing. |
 | `REVENUECAT_GOOGLE_API_KEY` | secret | Android | RevenueCat's public Play SDK key (`goog_…`). Without it the build sells nothing. |
-| `INTEGRATION_LOCK` | variable | both | Unset: no Premium card in the integration settings. `true` once the server's `integration_lock` switch is on ([`PAYWALL_RELEASE.md`](PAYWALL_RELEASE.md)). |
 
 Play needs no key: the Android job signs in to Google with Workload Identity
 Federation (below). The workflow's `env` holds the non-secret identifiers:
 `BUILD_NUMBER_OFFSET`, `UPLOAD_CERT_SHA256`, the workload identity provider
 and the service account email.
 
-The build needs no Supabase defines: `app/lib/app/environment.dart` defaults
+The build needs no Supabase defines: `app/lib/core/environment.dart` defaults
 to the production URL and publishable key. Both platforms pass
 `--dart-define-from-file=config/auth.json`, the public Google and Apple
 sign-in client IDs and `APP_URL`.
@@ -432,11 +632,17 @@ to 1010 so that the next run (3) builds 1013, above both. The plan job fails
 a run whose number is not above TestFlight's highest; Play rejects a version
 code it already has, and the offset is the fix for both.
 
-The version name comes from `version` in `app/pubspec.yaml` (`0.1.0+1`; the
-`+1` is ignored because the lanes pass `--build-number`). To bump it, change
-`version` in a PR, for example to `0.2.0+1`. The next run uploads 0.2.0 with
-the next build number. TestFlight groups builds by version; Play shows the
-version name. A version bump never resets the build number.
+The version name comes from the one `version` line in `app/pubspec.yaml`
+(`MAJOR.MINOR.PATCH+BUILD`). The lanes pass `--build-number`, so the
+`+BUILD` is ignored and a bump leaves it as it is. Change that line alone,
+for example from `1.0.0+1` to `1.0.1+1`. The Widgetbook lock repeats the
+version on its path dependency; the flutter gate copies this line into that
+field for the lock check and restores the file, so a bump does not edit the
+lock. The next run uploads the new name
+with the next build number. TestFlight groups builds by version; Play shows
+the version name. A version bump never resets the build number. iOS takes
+the name as `FLUTTER_BUILD_NAME` (`CFBundleShortVersionString`, and the
+widget's `MARKETING_VERSION`); Android takes it as `flutter.versionName`.
 
 ## Android signing
 
@@ -525,6 +731,14 @@ does not exist yet fails the same way ("is missing"). The sequence:
    register the App ID `com.snacklist.app.HomeWidget`; enable App Groups on
    both `com.snacklist.app` and `com.snacklist.app.HomeWidget` and assign the
    group to each.
+   For the SiriKit Lists extension (job 503) that is a new App ID
+   `com.snacklist.app.SnacklistIntents` with Siri and Keychain Sharing
+   (`group.com.snacklist.app`), not App Groups (nothing in the extension reads
+   the container), and Keychain Sharing on `com.snacklist.app` with both
+   `com.snacklist.app` and `group.com.snacklist.app` (the app's own group stays
+   first, so the existing keychain stays readable). Do this, then `renew_profile`, before the next
+   release: the `Matchfile` already lists the new identifier, so `ios
+   preflight` fails until its profile exists.
 2. From CI: Actions, Certificates, Run workflow on `main` with lane
    `renew_profile` and confirm `renew` (`gh workflow run certificates.yml
    -f lane=renew_profile -f confirm=renew`). The log lists every profile of

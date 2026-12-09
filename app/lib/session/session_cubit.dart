@@ -7,6 +7,7 @@ import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/pending_invite.dart';
 import 'package:family_groceries/list/model.dart';
+import 'package:family_groceries/session/new_store.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -39,9 +40,6 @@ class const Household({
   final bool isDefault = false,
   final int memberCount = 1,
 
-  /// Items not ticked yet.
-  final int openCount = 0,
-
   /// Who it shops with (job 168b); null when never answered. Invites say
   /// it in their text.
   final HouseholdKind? kind,
@@ -67,10 +65,6 @@ class const Household({
         final int n => n,
         _ => 1,
       },
-      openCount: switch (json['open_count']) {
-        final int n => n,
-        _ => 0,
-      },
       kind: HouseholdKind.parse(json['kind']),
       role: HouseholdRole.parse(json['role']),
       premium: json['premium'] == true,
@@ -84,7 +78,6 @@ class const Household({
     'name': name,
     'is_default': isDefault,
     'member_count': memberCount,
-    'open_count': openCount,
     'kind': kind?.name,
     'role': role.name,
     'premium': premium,
@@ -96,7 +89,6 @@ class const Household({
     name: name ?? this.name,
     isDefault: isDefault ?? this.isDefault,
     memberCount: memberCount,
-    openCount: openCount,
     kind: kind,
     role: role,
     premium: premium,
@@ -308,16 +300,26 @@ class SessionCubit(
 
   /// The user whose household the server last confirmed.
   String? _loadedFor;
+
+  /// The user whose start read came back but was passed by a newer reload,
+  /// so its answer was dropped (see [_waitsFor]).
+  String? _passedFor;
   Timer? _retry;
 
   /// Counts [refresh]es: only the newest one's answer is shown, so a reload
   /// that started before a change can't undo it.
   var _reloads = 0;
 
+  /// The newest [refresh]'s number while it is still out.
+  int? _reading;
+
   /// The last household order sent: the next waits for it, so the server
   /// ends with the order shown.
   Future<void> _reorderSent = Future.value();
   var _reorders = 0;
+
+  /// Order changes shown here that the server has not answered yet.
+  var _reordering = 0;
 
   /// A household a change asked to show (a create, a join, an unarchive)
   /// until a reload shows it: a reload that failed leaves it to the next.
@@ -372,6 +374,10 @@ class SessionCubit(
   ({String code, JoinMethod method})? _unansweredJoin;
 
   Future<void> _load(String? userId) async {
+    // Signed out, or another account signed in over this one.
+    if (_passedFor != userId) {
+      _passedFor = null;
+    }
     if (userId == null) {
       // A reload still out for the old user must not show their household.
       _reloads++;
@@ -390,7 +396,7 @@ class SessionCubit(
       await _cache.forget();
       return;
     }
-    if (_loadedFor == userId) {
+    if (_loadedFor == userId || _waitsFor(userId)) {
       return;
     }
     // The device's households open the list at once and the server's answer
@@ -409,21 +415,57 @@ class SessionCubit(
         }
       }
     }
+    var failed = false;
     try {
       await refresh();
-      // A reload dropped by a sign-out meanwhile loaded nothing.
-      if (_client.auth.currentUser?.id == userId) {
-        _loadedFor = userId;
-      }
     } on Object {
-      // Offline: ask until the server answers.
-      _retry?.cancel();
-      _retry = Timer(const Duration(seconds: 3), () {
-        if (!isClosed && _client.auth.currentUser?.id == userId) {
-          unawaited(_load(userId));
-        }
-      });
+      failed = true;
     }
+    // This read failed, its answer was not kept on the device, or a newer
+    // reload passed it and it was dropped.
+    if (_loadedFor != userId) {
+      _askAgain(userId, passed: !failed);
+    }
+  }
+
+  /// Whether [userId]'s start waits: one of its reads came back and was
+  /// passed by a reload ([_passedFor]), and the newest reload is still out
+  /// or an order change is on its way. The reload's answer may be the one,
+  /// and a new read would drop it as the older one, on a slow network every
+  /// time. A read sent during an order change would answer the old order
+  /// and show it again. An older reload is not waited for: its answer is
+  /// dropped in any case. Until a start read came back, nothing is waited
+  /// for: a read that failed is sent again whatever else is out. Nor once
+  /// the answer is kept: the asking is over.
+  bool _waitsFor(String userId) =>
+      _loadedFor != userId &&
+      _passedFor == userId &&
+      (_reading == _reloads || _reordering > 0);
+
+  /// Asks for [userId]'s households again in 3 s, until an answer shows and
+  /// is kept on the device, or they sign out; while the start waits
+  /// ([_waitsFor]), it looks again 3 s later. [passed]: the read came back,
+  /// but a newer reload had passed it.
+  void _askAgain(String userId, {bool passed = false}) {
+    // Another account's asking, started meanwhile, goes on.
+    if (isClosed || _client.auth.currentUser?.id != userId) {
+      return;
+    }
+    if (passed) {
+      _passedFor = userId;
+    }
+    _retry?.cancel();
+    _retry = Timer(const Duration(seconds: 3), () {
+      // Not for an account that signed in over this one meanwhile.
+      if (isClosed || _client.auth.currentUser?.id != userId) {
+        return;
+      }
+      if (_waitsFor(userId)) {
+        _askAgain(userId);
+      } else {
+        unawaited(_load(userId));
+      }
+    });
   }
 
   /// Reads the user's households (`my_households()`) and shows [show], or
@@ -437,7 +479,17 @@ class SessionCubit(
     }
     // Counted first: a reload that answers while this one is still keeping
     // [show] on the device is older and must not undo it.
-    final reload = ++_reloads;
+    final reload = _reading = ++_reloads;
+    try {
+      await _refresh(userId, reload, show);
+    } finally {
+      if (_reading == reload) {
+        _reading = null;
+      }
+    }
+  }
+
+  Future<void> _refresh(String userId, int reload, String? show) async {
     if (show != null) {
       _toShow = show;
       // Kept on the device before the server answers: a reload of the page
@@ -549,6 +601,17 @@ class SessionCubit(
         _ => null,
       },
     );
+    // Shown and kept on the device: a start that still asked has its answer,
+    // whichever reload brought it. Not while the write runs (a read wanted
+    // meanwhile is sent). And not once they signed out or another account
+    // signed in during it, until their households show again: when they
+    // are back, that is the answer read for that sign-in.
+    if (state
+        case NeedsHousehold(userId: final user) ||
+            InHousehold(userId: final user)
+        when user == userId && _client.auth.currentUser?.id == userId) {
+      _loadedFor = userId;
+    }
     for (final d in decided) {
       _decisions.add((household: d.household, approved: d.approved));
     }
@@ -651,37 +714,42 @@ class SessionCubit(
       // A reload out now answers the old order.
       _reloads++;
       final reorder = ++_reorders;
-      emit(InHousehold(userId, household, ordered, requests: requests));
-      await _cache.remember(userId, households: ordered, shown: household.id);
-      final sent = _reorderSent.then(
-        (_) => householdCall(
-          () => _client.rpc<void>(
-            'reorder_households',
-            params: {'p_households': _ids(ordered)},
-          ),
-        ),
-      );
-      _reorderSent = sent.then((_) {}, onError: (Object _) {});
+      _reordering++;
       try {
-        await sent;
-        // The reload the order discarded: counts and names stay fresh.
-        if (reorder == _reorders) {
-          unawaited(refresh().catchError((Object _) {}));
+        emit(InHousehold(userId, household, ordered, requests: requests));
+        await _cache.remember(userId, households: ordered, shown: household.id);
+        final sent = _reorderSent.then(
+          (_) => householdCall(
+            () => _client.rpc<void>(
+              'reorder_households',
+              params: {'p_households': _ids(ordered)},
+            ),
+          ),
+        );
+        _reorderSent = sent.then((_) {}, onError: (Object _) {});
+        try {
+          await sent;
+          // The reload the order discarded: counts and names stay fresh.
+          if (reorder == _reorders) {
+            unawaited(refresh().catchError((Object _) {}));
+          }
+        } on HouseholdError {
+          if (state
+              case InHousehold(
+                userId: final user,
+                household: final shown,
+                households: final now,
+                requests: final waiting,
+              )
+              when user == userId) {
+            final back = _inOrder(now, _ids(households));
+            emit(InHousehold(userId, shown, back, requests: waiting));
+            await _cache.remember(userId, households: back, shown: shown.id);
+          }
+          rethrow;
         }
-      } on HouseholdError {
-        if (state
-            case InHousehold(
-              userId: final user,
-              household: final shown,
-              households: final now,
-              requests: final waiting,
-            )
-            when user == userId) {
-          final back = _inOrder(now, _ids(households));
-          emit(InHousehold(userId, shown, back, requests: waiting));
-          await _cache.remember(userId, households: back, shown: shown.id);
-        }
-        rethrow;
+      } finally {
+        _reordering--;
       }
     }
   }
@@ -837,9 +905,10 @@ class SessionCubit(
   }
 
   /// Creates a household named [name] with [stores] in that order (no
-  /// store without a pick) and shows it; returns its id. [kind] is who the
-  /// user shops with there (`partner`, `family`, `flat`, `club`, `solo`),
-  /// null when not asked; [from] where it was created, for analytics.
+  /// store without a pick), links those of a chain to it, and shows it;
+  /// returns its id. [kind] is who the user shops with there (`partner`,
+  /// `family`, `flat`, `club`, `solo`), null when not asked; [from] where it
+  /// was created, for analytics.
   ///
   /// Each call is one household: onboarding may call it once per household
   /// it creates, one after the other, and the last one created is shown.
@@ -852,12 +921,16 @@ class SessionCubit(
   /// households, [HouseholdProblem.offline] without an answer.
   Future<String> createHousehold(
     String name, {
-    List<String> stores = const [],
+    List<NewStore> stores = const [],
     String? kind,
     HouseholdOrigin from = HouseholdOrigin.onboarding,
     String? requestId,
   }) async {
-    final key = jsonEncode([name, stores, kind]);
+    final key = jsonEncode([
+      name,
+      [for (final s in stores) s.toJson()],
+      kind,
+    ]);
     requestId ??= switch (_create) {
       (key: final k, :final requestId) when k == key => requestId,
       _ => const Uuid().v4(),
@@ -869,7 +942,7 @@ class SessionCubit(
         params: {
           'p_name': name,
           'p_default_stores': false,
-          'p_stores': stores,
+          'p_stores': [for (final s in stores) s.name],
           'p_request_id': requestId,
           'p_kind': kind,
         },
@@ -882,6 +955,7 @@ class SessionCubit(
           'context': from.name,
         });
       }
+      await _linkStores(id, stores);
       // Kept until the household shows: a retry after a failed reload must
       // not make a second one.
       await householdCall(() => refresh(show: id));
@@ -891,6 +965,42 @@ class SessionCubit(
       return id;
     }
     throw const HouseholdError(HouseholdProblem.other);
+  }
+
+  /// Links each of [stores] that is a chain to it in household [id]. Runs
+  /// again whole on a retry: `add_store` answers the store there is, and a
+  /// second answer sets the same chain.
+  Future<void> _linkStores(String id, List<NewStore> stores) async {
+    for (final store in stores) {
+      if (store.chain case (:final chain, :final country)) {
+        final storeId = await householdCall(
+          () => _client.rpc<String>(
+            'add_store',
+            params: {'p_household': id, 'p_name': store.name},
+          ),
+        );
+        await householdCall(() async {
+          try {
+            await _client.rpc<void>(
+              'answer_store_retailer',
+              params: {
+                'p_store': storeId,
+                'p_chain': chain,
+                'p_country': country,
+                'p_app': null,
+              },
+            );
+          } on PostgrestException catch (e) {
+            // `unknown_retailer`: the app's copy of the registry names a
+            // chain the server no longer has. The store stays plain; the
+            // list's card asks about it later (job 313).
+            if (e.code != '22023') {
+              rethrow;
+            }
+          }
+        });
+      }
+    }
   }
 
   /// Joins the household of invite [code] and shows it; the user's other
@@ -1013,12 +1123,7 @@ class SessionCubit(
     Map<String, Object> properties = const {},
   ]) {
     analytics
-      ?..setUser(
-        AnalyticsUser(
-          email: _client.auth.currentUser?.email,
-          householdId: householdId,
-        ),
-      )
+      ?..setUser(_analyticsUser(householdId))
       ..track(event, properties);
   }
 
@@ -1042,6 +1147,8 @@ class SessionCubit(
   Future<void> accountDeleted(AccountDeletedNotice notice) async {
     _reloads++;
     _loadedFor = null;
+    // The start's wait ends with its asking.
+    _passedFor = null;
     _retry?.cancel();
     pendingInvite?.signedOut();
     _toShow = null;
@@ -1063,15 +1170,15 @@ class SessionCubit(
   void onChange(Change<Session> change) {
     super.onChange(change);
     analytics?.setUser(switch (change.nextState) {
-      NeedsHousehold() => AnalyticsUser(email: _client.auth.currentUser?.email),
-      InHousehold(:final household) => AnalyticsUser(
-        email: _client.auth.currentUser?.email,
-        householdId: household.id,
-      ),
+      NeedsHousehold() => _analyticsUser(null),
+      InHousehold(:final household) => _analyticsUser(household.id),
       SignedOut() || SessionLoading() => null,
     });
     _followRequests(change.nextState);
   }
+
+  AnalyticsUser _analyticsUser(String? householdId) =>
+      analyticsUserOf(_client.auth.currentUser, householdId: householdId);
 
   /// Realtime on the user's join requests while there are any: a decision
   /// shows at once, not only on the next refresh.
@@ -1134,3 +1241,15 @@ class SessionCubit(
     await super.close();
   }
 }
+
+/// [user] as analytics needs it: the e-mail and the sign-in providers
+/// (`app_metadata.providers`), which stay on the device.
+AnalyticsUser analyticsUserOf(User? user, {String? householdId}) =>
+    AnalyticsUser(
+      email: user?.email,
+      householdId: householdId,
+      providers: switch (user?.appMetadata['providers']) {
+        final List<Object?> providers => {...providers.whereType<String>()},
+        _ => const {},
+      },
+    );

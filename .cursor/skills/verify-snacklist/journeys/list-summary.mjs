@@ -1,5 +1,6 @@
 // Sub-feature ld-total of list-declutter (job 237, ST3): the summary block above „Zuletzt
-// verwendet“. Launch with VH_DEFINES="FLAGS_ON=list-declutter,prices-and-trip-total,trip-mode".
+// verwendet“, launched with VH_DEFINES="FLAGS_ON=prices-and-trip-total,trip-mode" (both off for
+// users since 2026-11-22, Peter HP2, job 401; a plain launch has no block and no trip question).
 // On demo-familie it ticks off every open item a day ago, then puts on Mia's list: at Lidl Milch
 // 1,19 €, Brot 2,49 €, Käse without a price and 846 g Bananen at 1,79 €/kg typed per kg (≈ 1,51 €);
 // at dm Seife 0,95 €; at „Wochenmarkt am Kollwitzplatz (Samstag)“ 2 kg Kartoffeln from the label's
@@ -11,7 +12,7 @@
 //   node journeys/list-summary.mjs <evidence dir> [--lang de|en] [--dark] [--scale 1.6] [--compact]
 import process from 'node:process';
 import { execFileSync } from 'node:child_process';
-import { apiAs, capture, instance, itemRow, logger, member, openApp, reveal, signIn } from '../helpers/lib.mjs';
+import { apiAs, capture, foldRecentlyUsed, instance, itemRow, logger, member, openApp, reveal, signIn } from '../helpers/lib.mjs';
 
 const [dir, ...rest] = process.argv.slice(2);
 const arg = (name, fallback) => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : fallback);
@@ -107,6 +108,7 @@ const toEnd = async () => {
 let failed = null;
 try {
   await signIn(page, L, mia);
+  if (await foldRecentlyUsed(page, L)) log(`folded „${L('recentlyUsed')}“ (it starts open)`);
   log(`signed in as mia (${tag}) on ${inst.webUrl}`);
   await until(async () => (await itemRow(page, 'Pinsel').count()) === 1, 'Pinsel on the list');
   const chip = page.getByRole('button', { name: flat(L('priceChipSet', { name: 'Bananen', amount: about(money(151)) })) });

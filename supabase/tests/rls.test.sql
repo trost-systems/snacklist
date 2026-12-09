@@ -1,10 +1,10 @@
 begin;
-select plan(123);
+select plan(147);
 
 create function pg_temp.login(uid uuid) returns void language plpgsql as $$
 begin
   perform set_config('role', 'authenticated', true);
-  perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated', 'session_id', gen_random_uuid())::text, true);
 end $$;
 
 create function pg_temp.anon() returns void language plpgsql as $$
@@ -31,6 +31,8 @@ create temp table alice_category as
   select id from public.categories where household_id = (select id from ha) and seed_key = 'drinks';
 -- Job 15: a learned brand and an item to place, move and reorder around.
 update public.items set brand = 'Lillydoo' where household_id = (select id from ha) and name = 'Milch';
+-- Job 352: Alice's household sorts by learned order (item_order_memory rows).
+select public.set_order_mode((select id from ha), 'learned');
 create temp table alice_item as select id, sort_key from public.items where household_id = (select id from ha) and name = 'Milch';
 -- Job 8: a bought and then deleted item stays in Alice's history as a suggestion.
 insert into public.items (household_id, name) select id, 'Kaffee' from ha;
@@ -41,6 +43,10 @@ insert into public.items (id, household_id, name) select '32b00000-0000-4000-800
 insert into public.items (id, household_id, name) select '32b00000-0000-4000-8000-000000000002', id, 'Karotten' from ha;
 do $$ begin perform public.merge_items('32b00000-0000-4000-8000-0000000000a1',
   '32b00000-0000-4000-8000-000000000001', '32b00000-0000-4000-8000-000000000002'); end $$;
+
+-- Job 272: a store Alice changed to none.
+set local role postgres;
+insert into public.item_store_cleared (household_id, item_key) select id, 'salz' from ha;
 
 select pg_temp.login('00000000-0000-0000-0000-0000000000b1');
 create temp table hb as select id from public.create_household('Bob');
@@ -62,11 +68,11 @@ select is((select count(*)::int from public.store_category_order where household
 select is((select count(*)::int from public.household_members where household_id = (select id from ha)), 0,
   'members of another household are invisible');
 select is((select count(*)::int from public.invites), 0, 'invites of another household are invisible');
-select is((select count(*)::int from public.item_events where household_id = (select id from ha)), 0,
-  'history of another household is invisible');
+select throws_ok($$ select from public.item_events $$, '42501', null,
+  'history is read through suggest_items only (job 352), so not that of another household');
 select is((select count(*)::int from public.profiles), 1, 'profiles outside the household are invisible');
-select is((select count(*)::int from public.suggest_items((select id from ha), '', 200)), 0,
-  'suggestions from another household''s history are empty');
+select throws_ok($$ select from public.suggest_items((select id from ha), '', 200) $$, '42501', 'not_a_member',
+  'suggestions from another household''s history are refused');
 select is((select count(*)::int from public.item_merges where household_id = (select id from ha)), 0,
   'duplicate-hint merges of another household are invisible');
 select throws_ok($$ select public.unmerge_items('32b00000-0000-4000-8000-0000000000a1') $$, '42501', null,
@@ -119,6 +125,11 @@ select is(
 -- Job 2: learned memories and the catalog RPCs.
 select is((select count(*)::int from public.category_memory), 0, 'category memories of another household are invisible');
 select is((select count(*)::int from public.item_store_memory), 0, 'store memories of another household are invisible');
+select is((select count(*)::int from public.item_store_cleared), 0, 'recorded store clears of another household are invisible');
+select throws_ok(
+  $$ insert into public.item_store_cleared (household_id, item_key) select id, 'brot' from hb $$,
+  '42501', null, 'recorded store clears cannot be written directly'
+);
 select throws_ok(
   $$ insert into public.category_memory (household_id, item_key, category_id) select id, 'x', (select id from alice_category) from ha $$,
   '42501', null, 'memories cannot be written directly'
@@ -155,6 +166,29 @@ select throws_ok($$ select public.place_item((select id from alice_item), (selec
   'P0002', 'item_not_found', 'placing another household''s item is denied');
 select throws_ok($$ select public.place_item((select id from bob_item), (select id from alice_item), 'after') $$,
   'P0002', 'item_not_found', 'an anchor in another household is not found');
+select throws_ok($$ select from public.item_order_memory where household_id = (select id from ha) $$,
+  '42501', null, 'the learned order of another household is no client''s to read');
+select throws_ok($$ select from public.item_order_memory where household_id = (select id from hb) $$,
+  '42501', null, 'nor the own household''s');
+select throws_ok($$ insert into public.item_order_memory (household_id, item_key, position, seed_position, source)
+  select id, 'brot', 1, 1, 'manual' from hb $$,
+  '42501', null, 'the learned order cannot be written directly, even in the own household');
+select throws_ok($$ select from public.trip_detection_state where household_id = (select id from ha) $$,
+  '42501', null, 'where trip detection stands is no client''s to read, another household''s included');
+select throws_ok($$ select from public.trip_detection_state where household_id = (select id from hb) $$,
+  '42501', null, 'nor the own household''s');
+select throws_ok($$ select from public.shop_declines where household_id = (select id from ha) $$,
+  '42501', null, 'who said „Nein, nur abgehakt" is no client''s to read, another household''s included');
+select throws_ok($$ select from public.shop_declines where household_id = (select id from hb) $$,
+  '42501', null, 'nor the own household''s');
+select throws_ok($$ select public.decline_shop((select id from alice_item), now()) $$,
+  'P0002', 'item_not_found', 'declining a shop for another household''s item is denied');
+select throws_ok($$ select public.set_order_mode((select id from ha), 'categories') $$,
+  '42501', 'not_a_member', 'switching another household''s order is denied');
+select throws_ok($$ select public.set_store_order((select id from ha), (select id from alice_store), array[(select id from alice_item)]) $$,
+  '42501', 'not_a_member', 'ordering another household''s store is denied');
+select throws_ok($$ select public.replay_store_order((select id from ha), (select id from alice_store)) $$,
+  '42501', null, 'replaying is internal');
 select throws_ok($$ select public.move_item((select id from alice_item), null, null) $$,
   'P0002', 'item_not_found', 'moving another household''s item is denied');
 select throws_ok($$ select public.move_item((select id from bob_item), null, (select id from alice_category)) $$,
@@ -168,6 +202,16 @@ select results_eq(
   $$ values ('milch'), ('milch') $$,
   'Alice''s memories are intact'
 );
+-- As the owner: members do not read item_order_memory.
+select set_config('role', 'postgres', true);
+select results_eq(
+  $$ select h.order_mode, m.source from public.households h
+     join public.item_order_memory m on m.household_id = h.id and m.store_id = (select id from alice_store) and m.item_key = 'milch'
+     where h.id = (select id from ha) $$,
+  $$ values ('learned', 'learned') $$,
+  'Alice''s learned order is intact'
+);
+select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
 select is((select count(*)::int from public.store_category_order where store_id = (select id from alice_store) and hidden), 0,
   'the other user''s layout update changed nothing');
 select results_eq(
@@ -205,8 +249,8 @@ select throws_ok($$ select count(*) from public.items $$, '42501', null, 'anon c
 select throws_ok($$ select count(*) from public.brands $$, '42501', null, 'anon cannot read brands');
 select throws_ok($$ select public.create_household('x') $$, '42501', null, 'anon cannot call household RPCs');
 
--- Job 21: feedback is insert-only. Bob's note lands in his own household whatever he claims,
--- he cannot send as Alice, and nobody reads notes back, Alice's included.
+-- Job 21: Bob's note lands in his own household whatever he claims and he cannot send as Alice.
+-- Job 268: the sender alone reads their notes back, without the household or the context.
 select pg_temp.login('00000000-0000-0000-0000-0000000000b1');
 insert into public.feedback (id, message, app_version, build, platform, os_version, locale, screen)
 values ('30000000-0000-4000-8000-0000000000b1', 'Bobs Notiz', '0.1.0', '1', 'web', 'Firefox on Linux', 'de', 'list');
@@ -215,13 +259,34 @@ select throws_ok(
      values (gen_random_uuid(), '00000000-0000-0000-0000-0000000000a1', 'Als Alice', '0.1.0', '1', 'web',
        'Firefox on Linux', 'de', 'list') $$,
   '42501', null, 'feedback cannot be sent in another household member''s name');
-select throws_ok($$ select count(*) from public.feedback $$, '42501', null, 'feedback is not readable by clients');
+select is((select count(*)::int from public.feedback), 1, 'the sender reads their own note back');
 select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
+select is((select count(*)::int from public.feedback where id = '30000000-0000-4000-8000-0000000000b1'), 0,
+  'nobody else does');
 select throws_ok($$ select count(*) from public.feedback where household_id = (select id from hb) $$, '42501', null,
-  'not across households either');
+  'nor filters notes by household');
 set local role postgres;
 select is((select household_id from public.feedback where id = '30000000-0000-4000-8000-0000000000b1'),
   (select id from hb), 'a note carries the sender''s household, not another one');
+
+-- Job 268: a household's +1 on an idea stays inside the household.
+insert into public.feedback_ideas (id, title_de, title_en) values ('26800000-0000-4000-8000-0000000000f1', 'Rezepte', 'Recipes');
+select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
+select public.vote_feedback_idea('26800000-0000-4000-8000-0000000000f1', (select id from ha), true);
+select is((select count(*)::int from public.feedback_idea_votes), 1, 'a member sees the own household''s vote');
+select pg_temp.login('00000000-0000-0000-0000-0000000000b1');
+select is((select count(*)::int from public.feedback_idea_votes where household_id = (select id from ha)), 0,
+  'votes of another household are invisible');
+select throws_ok($$ select public.vote_feedback_idea('26800000-0000-4000-8000-0000000000f1', (select id from ha), false) $$,
+  '42501', 'not_a_member', 'taking back another household''s vote is refused');
+select throws_ok($$ select * from public.feedback_ideas((select id from ha)) $$,
+  '42501', 'not_a_member', 'reading the ideas as another household is refused');
+select throws_ok($$ insert into public.feedback_idea_votes (idea_id, household_id)
+  select '26800000-0000-4000-8000-0000000000f1', id from hb $$,
+  '42501', null, 'votes are written by vote_feedback_idea only, even for the own household');
+select results_eq($$ select votes, voted from public.feedback_ideas((select id from hb))
+  where id = '26800000-0000-4000-8000-0000000000f1' $$,
+  $$ values (1, false) $$, 'Bob sees the total, not Alice''s household as voted');
 
 -- Job 47: ended memberships (for the buyer's claim) are service-only, in any household.
 select pg_temp.login('00000000-0000-0000-0000-0000000000b1');
@@ -449,6 +514,17 @@ select is(
        select from pg_index i where i.indrelid = c.oid and a.attnum = any(i.indkey)
          and ((c.relreplident = 'd' and i.indisprimary) or (c.relreplident = 'i' and i.indisreplident))))),
   '', 'no realtime delete event names a user');
+
+-- Job 377: the household-add alert's queue and preferences. Members of another household read
+-- neither, and a user reads only their own preference.
+select pg_temp.login('00000000-0000-0000-0000-0000000000a1');
+select public.set_push_household_add(true, 'de');
+select pg_temp.login('00000000-0000-0000-0000-0000000000b1');
+select throws_ok($$ select from public.push_add_queue $$, '42501', null, 'the push queue is no client''s to read');
+select is((select count(*)::int from public.push_preferences), 0, 'push preferences of another household''s member are invisible');
+select throws_ok($$ insert into public.push_add_queue (household_id, list_id, item_id, actor)
+  values ((select id from ha), gen_random_uuid(), gen_random_uuid(), '00000000-0000-0000-0000-0000000000b1') $$, '42501', null,
+  'and no client writes it, in any household');
 
 select * from finish();
 rollback;

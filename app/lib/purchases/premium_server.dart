@@ -1,4 +1,4 @@
-import 'package:family_groceries/app/guides.dart';
+import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/purchases/purchase_repository.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, immutable;
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -47,8 +47,20 @@ enum OfferSwitch() {
   unreadable,
 }
 
-/// The two server reads the Premium page and the billing warnings make;
-/// neither touches a store or RevenueCat.
+/// The signed-in account's own Snacklist Premium: its `user_entitlements`
+/// rows, which RevenueCat's events write, by `user_premium()`'s rule. A
+/// household's premium is not the account's.
+enum MyPremium() {
+  none,
+  active,
+
+  /// Active, and a yearly plan of the account still renews: the store keeps
+  /// billing it.
+  billed,
+}
+
+/// The server reads the Premium page, the billing warnings and the account
+/// deletion make; none touches a store or RevenueCat.
 abstract interface class PremiumServer() {
   /// The server switch `premium_offer` (seeded off): whether Snacklist
   /// Premium may be offered at all.
@@ -61,6 +73,9 @@ abstract interface class PremiumServer() {
   /// The server switch `integration_lock` (job 50, seeded off): Siri and MCP
   /// need Snacklist Premium; Alexa stays free. False when it cannot be read.
   Future<bool> integrationLock();
+
+  /// Throws when it cannot be read.
+  Future<MyPremium> myPremium();
 }
 
 class const SupabasePremiumServer(final SupabaseClient _client)
@@ -93,6 +108,22 @@ class const SupabasePremiumServer(final SupabaseClient _client)
       return false;
     }
   }
+
+  @override
+  Future<MyPremium> myPremium() async {
+    final user = _client.auth.currentUser ?? (throw StateError('signed out'));
+    final rows = await _client.rest
+        .from('user_entitlements')
+        .select('kind, source, premium_source, expires_at, auto_renew')
+        .eq('user_id', user.id);
+    final unlocks = unlocksOf(rows, own: true);
+    final now = DateTime.now();
+    return switch (unlocks.premiumAt(now)) {
+      NoPremium() => MyPremium.none,
+      ActivePremium() when unlocks.yearlyBilledAt(now) => MyPremium.billed,
+      ActivePremium() => MyPremium.active,
+    };
+  }
 }
 
 /// Apple's subscription settings, for when StoreKit's own sheet is not
@@ -118,17 +149,15 @@ final googleSubscriptionsUrl = Uri.parse(
   'https://play.google.com/store/account/subscriptions',
 );
 
-/// Apple's standard EULA, linked as the terms of use on iOS until Snacklist
-/// has its own (H-93: needs a lawyer; NEEDS_LEAD Job 49).
+/// Apple's standard EULA, linked on iOS next to Snacklist's own terms.
 final appleEulaUrl = Uri.parse(
   'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/',
 );
 
-/// The terms of use for [platform]: on Android and the web a placeholder,
-/// the support page, until Legal Review supplies Snacklist's terms
-/// (NEEDS_LEAD Job 49 lists it).
-Uri termsUrl(TargetPlatform platform, String language) =>
-    platform == TargetPlatform.iOS ? appleEulaUrl : supportUrl(language);
+/// Whether the link to [appleEulaUrl] is shown: only in the iPhone app, not
+/// on Android and not on the web (even in iOS Safari).
+bool appleEulaShown({required bool web, required TargetPlatform platform}) =>
+    !web && platform == TargetPlatform.iOS;
 
 /// Whether Snacklist Premium is offered to this user: More lists it and the
 /// history's locked row opens it (job 199). Before the launch nobody sees it

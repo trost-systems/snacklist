@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:family_groceries/analytics/analytics.dart';
-import 'package:family_groceries/app/device_cache.dart';
+import 'package:family_groceries/core/device_cache.dart';
 import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/trip/model.dart';
@@ -71,9 +71,12 @@ class FakeSessions() implements TripSessionRepository {
         : FinishedTrip.fromJson({...trip.toJson(), 'lines': null});
   }
 
+  /// What `trip_session` answers, by id.
+  final served = <String, FinishedTrip>{};
+
   @override
-  Future<FinishedTrip> fetch(String id) =>
-      throw UnimplementedError('not used by the cubit');
+  Future<FinishedTrip> fetch(String id) async =>
+      served[id] ?? (throw StateError('no trip $id'));
 
   @override
   Future<void> markPlanned(
@@ -95,6 +98,16 @@ class FakeSessions() implements TripSessionRepository {
       throw Exception('offline');
     }
     deleted.add(id);
+  }
+
+  final removed = <String>[];
+
+  @override
+  Future<void> removeDetected(String id) async {
+    if (fail) {
+      throw Exception('offline');
+    }
+    removed.add(id);
   }
 }
 
@@ -142,6 +155,9 @@ class World(
   final sessions = FakeSessions();
   final tracked = Tracked();
   var flag = true;
+
+  /// The `learned-order` flag (job 352).
+  var quiet = false;
   var jumped = Duration.zero;
   late final ListCubit list;
   late TripCubit trips;
@@ -159,6 +175,7 @@ class World(
       householdId: household,
       enabled: () => flag,
       logs: () => true,
+      quiet: () => quiet,
       clock: now,
       analytics: tracked,
     );
@@ -173,8 +190,8 @@ class World(
     async.flushMicrotasks();
   }
 
-  void tick(String id) {
-    list.tick(id);
+  void tick(String id, {bool inAddSheet = false}) {
+    list.tick(id, inAddSheet: inAddSheet);
     async.flushMicrotasks();
   }
 
@@ -203,7 +220,7 @@ void run(void Function(World w) body, {DeviceCache? cache}) =>
 Duration min(int n) => Duration(minutes: n);
 
 void main() {
-  test('every own tick asks while no trip runs, also after a no', () {
+  test('every own tick asks while no trip runs', () {
     run((w) {
       w.tick('milk');
       expect(w.state, isA<Asking>());
@@ -211,12 +228,119 @@ void main() {
       expect(asking.item.id, 'milk');
       expect(asking.at, w.now());
       expect(asking.snapshot.keys.toSet(), {'milk', 'bread', 'tea'});
-      w.trips.no();
-      expect(w.state, isA<NoTrip>());
-      w.tick('bread');
-      expect(w.state, isA<Asking>());
-      expect((w.state as Asking).snapshot.keys.toSet(), {'bread', 'tea'});
+    });
+  });
+
+  test('a no snoozes the question for 60 minutes, then it asks again', () {
+    run((w) {
+      w
+        ..tick('milk')
+        ..trips.no()
+        ..async.flushMicrotasks()
+        ..elapse(min(59))
+        ..tick('bread');
+      expect(w.state, isA<NoTrip>(), reason: 'within the hour');
+      w
+        ..elapse(min(1))
+        ..tick('tea');
+      expect(w.state, isA<Asking>(), reason: 'after the hour');
       expect(w.shopEvents(), ['shop_asked {answer: no}']);
+    });
+  });
+
+  test('learned-order: the question says that „Nein“ keeps it away '
+      '(job 352)', () {
+    run((w) {
+      expect(w.trips.quietsAfterNo, isFalse);
+      w.quiet = true;
+      expect(w.trips.quietsAfterNo, isTrue);
+    });
+  });
+
+  group('TD-Q5: with learned-order a „Nein“ tells the server (job 352)', () {
+    List<DeclineShop> declines(World w) =>
+        w.repo.sent.whereType<DeclineShop>().toList();
+
+    test('decline_shop with the item and the answer time, after the tick', () {
+      run((w) {
+        w
+          ..quiet = true
+          ..tick('milk')
+          ..elapse(const Duration(seconds: 20));
+        final answered = w.now();
+        w
+          ..trips.no()
+          ..async.flushMicrotasks();
+        expect(w.repo.sent.map((op) => (op.runtimeType, op.itemId)), [
+          (SetStatus, 'milk'),
+          (DeclineShop, 'milk'),
+        ]);
+        expect(declines(w).single.at, answered);
+        expect(w.list.state.pending, isEmpty);
+      });
+    });
+
+    test('offline it waits in the queue behind the tick and goes out once '
+        'online, retried until acknowledged', () {
+      run((w) {
+        w
+          ..quiet = true
+          ..repo.online = false
+          ..tick('milk');
+        final answered = w.now();
+        w
+          ..trips.no()
+          ..elapse(const Duration(seconds: 30));
+        expect(w.repo.sent, isEmpty);
+        expect(w.list.state.pending.map((op) => op.runtimeType), [
+          SetStatus,
+          DeclineShop,
+        ]);
+        w.repo
+          ..online = true
+          ..loseNextAnswer = true;
+        w.elapse(const Duration(seconds: 30));
+        expect(w.repo.sent.map((op) => (op.runtimeType, op.itemId)), [
+          (SetStatus, 'milk'),
+          (SetStatus, 'milk'),
+          (DeclineShop, 'milk'),
+        ], reason: 'the lost answer sends the tick again, then the decline');
+        expect(declines(w).single.at, answered);
+        expect(w.list.state.pending, isEmpty);
+      });
+    });
+
+    test('without the flag a Nein sends nothing', () {
+      run((w) {
+        w
+          ..tick('milk')
+          ..trips.no()
+          ..async.flushMicrotasks()
+          ..elapse(const Duration(seconds: 30));
+        expect(w.repo.sent.map((op) => op.runtimeType), [SetStatus]);
+      });
+    });
+  });
+
+  test('the snooze survives a restart', () {
+    run((w) {
+      w
+        ..tick('milk')
+        ..trips.no()
+        ..async.flushMicrotasks()
+        ..restart()
+        ..tick('bread');
+      expect(w.state, isA<NoTrip>());
+    });
+  });
+
+  test('a tick from the add sheet asks nothing (job 324)', () {
+    run((w) {
+      w.tick('milk', inAddSheet: true);
+      expect(w.state, isA<NoTrip>());
+      expect(w.list.state.allItems['milk']!.status, ItemStatus.bought);
+      w.tick('bread');
+      expect(w.state, isA<Asking>(), reason: 'a tick on the list still asks');
     });
   });
 
@@ -675,6 +799,156 @@ void main() {
       w.async.flushMicrotasks();
       w.restart();
       expect(w.sessions.saved, isEmpty);
+    });
+  });
+
+  group('activity for the rating prompt (job 326)', () {
+    /// What [w]'s trip cubit tells from now on, as text.
+    List<String> told(World w) {
+      final heard = <String>[];
+      w.trips.activity.listen(
+        (a) => heard.add(switch (a) {
+          QuestionAnswered(:final answer) => 'answered ${answer.name}',
+          SummaryLeft(:final bought, complete: true) => 'left $bought complete',
+          SummaryLeft(:final bought) => 'left $bought',
+          SaveFailed() => 'save failed',
+        }),
+      );
+      return heard;
+    }
+
+    /// Ticks the whole list off on a trip started by the first tick.
+    void shopAll(World w) {
+      w
+        ..tick('milk')
+        ..trips.yes()
+        ..tick('bread')
+        ..tick('tea');
+    }
+
+    test('the answers to the question', () {
+      run((w) {
+        final heard = told(w);
+        w
+          ..tick('milk')
+          ..trips.takeBack()
+          ..tick('bread')
+          ..trips.yes();
+        w.async.flushMicrotasks();
+        unawaited(w.trips.finish());
+        w.async.flushMicrotasks();
+        w.tick('tea');
+        w.trips.no();
+        w.async.flushMicrotasks();
+        expect(heard, ['answered takeBack', 'answered yes', 'answered no']);
+      });
+    });
+
+    test('leaving the summary of a Beenden saved at once with every planned '
+        'item bought is complete', () {
+      run((w) {
+        final heard = told(w);
+        shopAll(w);
+        unawaited(w.trips.finish());
+        w.async.flushMicrotasks();
+        w.trips.dismissEnded();
+        w.async.flushMicrotasks();
+        expect(heard, ['answered yes', 'left 3 complete']);
+      });
+    });
+
+    test('a planned item left over is not complete', () {
+      run((w) {
+        final heard = told(w);
+        w
+          ..tick('milk')
+          ..trips.yes()
+          ..tick('bread');
+        unawaited(w.trips.finish());
+        w.async.flushMicrotasks();
+        w.trips.dismissEnded();
+        w.async.flushMicrotasks();
+        expect(heard.last, 'left 2');
+      });
+    });
+
+    test('an end by the long-running rule is not complete', () {
+      run((w) {
+        final heard = told(w);
+        shopAll(w);
+        w.elapse(const Duration(hours: 4, seconds: 30));
+        expect(w.ended.auto, isTrue);
+        w.trips.dismissEnded();
+        w.async.flushMicrotasks();
+        expect(heard.last, 'left 3');
+      });
+    });
+
+    test('a failed save, even saved on Erneut versuchen, is told and not '
+        'complete', () {
+      run((w) {
+        final heard = told(w);
+        w.sessions.fail = true;
+        shopAll(w);
+        unawaited(w.trips.finish());
+        w.async.flushMicrotasks();
+        w.sessions.fail = false;
+        unawaited(w.trips.retry());
+        w.async.flushMicrotasks();
+        expect(w.ended.saved, isTrue);
+        w.trips.dismissEnded();
+        w.async.flushMicrotasks();
+        expect(heard, ['answered yes', 'save failed', 'left 3']);
+      });
+    });
+
+    test('a refused save is told', () {
+      run((w) {
+        final heard = told(w);
+        w.sessions.refuse = true;
+        shopAll(w);
+        unawaited(w.trips.finish());
+        w.async.flushMicrotasks();
+        w.trips.dismissEnded();
+        w.async.flushMicrotasks();
+        expect(heard, ['answered yes', 'save failed', 'left 3']);
+      });
+    });
+
+    test('a deleted end is not complete', () {
+      run((w) {
+        final heard = told(w);
+        shopAll(w);
+        unawaited(w.trips.finish());
+        w.async.flushMicrotasks();
+        unawaited(w.trips.delete());
+        w.async.flushMicrotasks();
+        w.trips.dismissEnded();
+        w.async.flushMicrotasks();
+        expect(heard.last, 'left 3');
+      });
+    });
+
+    test('Weiter einkaufen leaves no summary; the next Beenden can be '
+        'complete', () {
+      run((w) {
+        final heard = told(w);
+        w
+          ..tick('milk')
+          ..trips.yes()
+          ..tick('bread');
+        unawaited(w.trips.finish());
+        w.async.flushMicrotasks();
+        w.trips.keepShopping();
+        w.async.flushMicrotasks();
+        expect(heard, ['answered yes']);
+        w.tick('tea');
+        unawaited(w.trips.finish());
+        w.async.flushMicrotasks();
+        w.trips.dismissEnded();
+        w.async.flushMicrotasks();
+        expect(heard, ['answered yes', 'left 3 complete']);
+      });
     });
   });
 }

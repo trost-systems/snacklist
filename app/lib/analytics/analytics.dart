@@ -17,19 +17,23 @@ class const AnalyticsState({
   final bool loaded = false,
 
   /// Null: not asked yet, or a yes under an older consent text
-  /// ([consentTextVersion]). True: a yes to the current text; events,
-  /// errors and flag lookups are sent while signed in. False: nothing is
-  /// sent.
+  /// ([consentTextVersion]). True: a yes to the current text; events and
+  /// errors are sent while signed in, flags are this install's. Otherwise
+  /// nothing is sent and flags are the ones all installs without consent
+  /// share ([sharedFlagsId]).
   final bool? consent,
 
-  /// Marked internal under More: every event says `is_internal`.
-  final bool internalInstall = false,
+  /// The signed-in user's tester groups (`my_tester_groups`, job 337),
+  /// empty while signed out or not known.
+  final Set<String> testerGroups = const {},
 });
 
 /// What analytics keeps on the device, per install (not per account): the
-/// pseudonymous install id, the consent decision and whether `first_open`
-/// went out for this install id. The install id and the `first_open` mark
-/// exist only while the consent is yes (TDDDG §25).
+/// pseudonymous install id, the consent decision, whether `first_open`
+/// went out for this install id, the flags served without consent and the
+/// last user's tester groups. The
+/// install id and the `first_open` mark exist only while the consent is yes
+/// (TDDDG §25).
 abstract interface class AnalyticsStore() {
   Future<String?> installId();
 
@@ -57,15 +61,37 @@ abstract interface class AnalyticsStore() {
 
   Future<void> saveFirstOpenSentFor(String installId);
 
-  Future<bool> internalInstall();
+  /// Deletes the internal-install mark a long press under More set before
+  /// job 337: only the server's tester groups make a release build
+  /// internal now.
+  Future<void> forgetInternalInstallMark();
 
-  Future<void> saveInternalInstall({required bool internal});
+  /// [userId]'s tester groups as last read, or null if none were kept for
+  /// that user.
+  Future<Set<String>?> testerGroups(String userId);
+
+  /// Keeps [groups] as [userId]'s, in place of any other user's.
+  Future<void> saveTesterGroups(String userId, Set<String> groups);
+
+  /// Deletes the tester groups kept (at sign-out).
+  Future<void> forgetTesterGroups();
+
+  /// The flags last served without consent ([PostHogClient.sharedFlags]),
+  /// for an offline start; empty if none.
+  Future<Map<String, bool>> sharedFlags();
+
+  Future<void> saveSharedFlags(Map<String, bool> values);
 }
 
-/// Who is signed in, as analytics needs it. The e-mail only decides
-/// `is_internal` and is never sent.
+/// Who is signed in, as analytics needs it. The e-mail and the sign-in
+/// [providers] (`app_metadata.providers`) only decide `is_internal` and
+/// whether this is a test account ([isTestAccount]); they are never sent.
 @immutable
-class const AnalyticsUser({final String? email, final String? householdId});
+class const AnalyticsUser({
+  final String? email,
+  final String? householdId,
+  final Set<String> providers = const {},
+});
 
 /// Records this install's answer for the signed-in user on the server
 /// (`record_analytics_consent`, job 31), so server events such as an add over
@@ -100,16 +126,27 @@ class const AnalyticsConfig({
 
   /// Flags on without PostHog ([Flags.forced]).
   final Set<String> forcedFlags = const {},
-});
+
+  /// The shared flag request carries the flag targeting of an internal
+  /// user or one in a tester group ([sharedFlagsCarryTesterGroups]).
+  final bool sharedFlagsTargeting = sharedFlagsCarryTesterGroups,
+}) {
+  /// The build number of [appVersion] (`1023`), null without one.
+  int? get appBuild => switch (appVersion.split('+')) {
+    [_, final build] => int.tryParse(build),
+    _ => null,
+  };
+}
 
 /// Product analytics, error tracking and feature flags for PostHog EU, on
 /// the posthog_flutter SDK (docs/ANALYTICS.md).
 ///
-/// The SDK is set up only after a yes on this install and stopped by a no,
-/// so before the yes nothing at all goes to PostHog, flag requests
-/// included. Events and errors also need someone signed in. Every Dart-side
-/// event passes [checkEvent] and [checkContext] twice: here, and in the
-/// SDK's `beforeSend` ([_admit]), which also scrubs error reports.
+/// The SDK is set up only after a yes on this install and stopped by a no.
+/// Without a current yes the one request is for the flags every install
+/// without consent shares ([PostHogClient.sharedFlags], Legal §18 FL1').
+/// Events and errors also need someone signed in. Every Dart-side event
+/// passes [checkEvent] and [checkContext] twice: here, and in the SDK's
+/// `beforeSend` ([_admit]), which also scrubs error reports.
 class Analytics(
   final PostHogClient? _posthog,
   final AnalyticsStore _store,
@@ -130,17 +167,33 @@ class Analytics(
     ),
   );
 
-  /// The runtime toggles PostHog serves this install, all off until then.
+  /// The runtime toggles PostHog serves, all off until a first answer.
   late final flags = Flags(forced: _config.forcedFlags);
+
+  /// Counts shared flag requests: only the newest one's answer counts.
+  var _sharedRequest = 0;
 
   String? _installId;
   AnalyticsUser? _user;
 
+  /// Who the auth client restored at start ([load]), until the session
+  /// says who is signed in ([setUser]); decides only [_testAccount].
+  AnalyticsUser? _restored;
+
+  /// The SDK waits for a signed-in user who is not a test account: one was
+  /// signed in on this run, or a yes is stored without an install id (one
+  /// given while a test account was signed in), so signing out starts
+  /// nothing.
+  var _held = false;
+
   /// The SDK is set up and not stopped.
   var _running = false;
 
-  /// The `is_internal` PostHog has for flag targeting, null until sent.
-  bool? _flagsInternal;
+  /// The flag targeting PostHog has ([_flagTargeting]), null until sent.
+  Map<String, Object>? _flagsSent;
+
+  /// The targeting the newest shared flag request carried.
+  Map<String, Object>? _sharedTargeting;
 
   /// SDK set-ups and stops, one after the other.
   Future<void> _lifecycle = Future.value();
@@ -167,13 +220,24 @@ class Analytics(
   /// stored with or without consent and with or without a project key.
   bool get internalNow => isInternal(
     releaseBuild: _config.releaseBuild,
-    internalInstall: state.internalInstall,
+    testerGroups: state.testerGroups,
     householdId: _user?.householdId,
     email: _user?.email,
+    providers: _user?.providers ?? const {},
     internalHouseholds: _config.internalHouseholds,
     internalEmailDomains: _config.internalEmailDomains,
     testerHousehold: testerHousehold,
   );
+
+  /// Whether More offers the install id and a test error: in a build that
+  /// can send, a debug or profile build or a user in the tester group
+  /// `internal`. Not every [internalNow]: a test account or the RevenueCat
+  /// tester household (App and Play Review's accounts) only keeps the
+  /// analytics clean and gets no tools.
+  bool get showsInternalTools =>
+      enabled &&
+      (!_config.releaseBuild ||
+          state.testerGroups.contains(internalTesterGroup));
 
   /// The install id PostHog evaluates flags for, while the consent is yes:
   /// a flag can target this one install (`distinct_id`, job 190), e.g.
@@ -185,7 +249,18 @@ class Analytics(
   String? get testerHousehold => _testerHousehold;
   set testerHousehold(String? household) {
     _testerHousehold = household;
-    _registerContext();
+    _targetingChanged();
+  }
+
+  /// Set by the tester groups sync (`tester_groups.dart`): the signed-in
+  /// user's tester groups.
+  void setTesterGroups(Set<String> groups) {
+    if (setEquals(groups, state.testerGroups) || isClosed) {
+      return;
+    }
+    emit(_with(testerGroups: groups));
+    _syncConsent();
+    _targetingChanged();
   }
 
   String? _testerHousehold;
@@ -196,18 +271,21 @@ class Analytics(
 
   /// Reads the decision; after a yes it starts the SDK with the install id
   /// in the background. Without a yes no install id is kept, and one stored
-  /// by an older build is deleted. A yes under an older consent text (or
+  /// by an older build is deleted; the shared flags are cached ones at once,
+  /// then PostHog's. A yes under an older consent text (or
   /// none, from a build before [consentTextVersion]) is no decision: it is
   /// deleted with the install id and the SDK's data on the device, as on a
   /// no, and the consent screen asks again. Call once before the first
-  /// frame.
-  Future<void> load() async {
-    final (stored, decided, version, internal, firstOpen) = await (
+  /// frame, with the [user] the auth client restored, if any: a test
+  /// account's install then starts no SDK at all ([setUser]).
+  Future<void> load({AnalyticsUser? user}) async {
+    _restored = user;
+    final (stored, decided, version, firstOpen, _) = await (
       _store.installId(),
       _store.consent(),
       _store.consentTextVersion(),
-      _store.internalInstall(),
       _store.firstOpenSentFor(),
+      _store.forgetInternalInstallMark(),
     ).wait;
     final outdated = decided == true && version != consentTextVersion;
     final consent = outdated ? null : decided;
@@ -229,31 +307,71 @@ class Analytics(
       unawaited(_serially(_forgetSdkState));
     }
     emit(
-      AnalyticsState(loaded: true, consent: consent, internalInstall: internal),
+      AnalyticsState(
+        loaded: true,
+        consent: consent,
+        testerGroups: state.testerGroups,
+      ),
     );
-    if (consent == true) {
+    _held =
+        _testAccount ||
+        (consent == true && _installId == null && _restored == null);
+    if (_sdkWanted) {
       unawaited(_serially(() => _start(fresh: false)));
+    } else {
+      await _loadSharedFlags();
     }
   }
 
   /// Signed in as [user], or signed out (null). Events need a user.
+  /// A test account ([isTestAccount]) in a release build stops the SDK as
+  /// a no would, without touching the answer, and gets the shared flags;
+  /// the next signed-in user who is not one starts it again, signing out
+  /// does not.
   void setUser(AnalyticsUser? user) {
+    final wanted = _sdkWanted;
     _user = user;
+    _restored = null;
     if (user == null) {
       _recorded = null;
     }
+    if (_testAccount) {
+      _held = true;
+    } else if (user != null) {
+      _held = false;
+    }
+    if (wanted && !_sdkWanted) {
+      unawaited(_serially(_stop));
+      unawaited(_loadSharedFlags());
+    } else if (!wanted && _sdkWanted) {
+      unawaited(
+        _serially(() => _start(fresh: false)).then((_) => _sendFirstOpen()),
+      );
+    }
     _syncConsent();
-    _registerContext();
+    _targetingChanged();
     if (user != null) {
       // Not queued behind the SDK's set-ups: once it runs, decide() sends.
       unawaited(_sendFirstOpen());
     }
   }
 
+  /// A test account is signed in to a release build: nothing is sent.
+  bool get _testAccount => switch (_user ?? _restored) {
+    final user? =>
+      _config.releaseBuild &&
+          isTestAccount(email: user.email, providers: user.providers),
+    null => false,
+  };
+
+  /// The SDK should run: a yes, and no test account signed in or [_held].
+  bool get _sdkWanted => state.consent == true && !_testAccount && !_held;
+
   /// The user's answer on the consent screen or the More toggle. Yes starts
   /// the SDK with a new install id (unless it runs already) and sends
-  /// `first_open` once per install id; no stops the SDK and deletes the
-  /// install id, so a later yes starts with a new one.
+  /// `first_open` once per install id; the shared flags show until the
+  /// SDK's arrive. No stops the SDK and deletes the install id, so a later
+  /// yes starts with a new one, and switches to the shared flags.
   Future<void> decide({required bool granted}) async {
     _textVersion = consentTextVersion;
     emit(_with(consent: granted));
@@ -262,12 +380,17 @@ class Analytics(
       _syncConsent(answered: true, installId: _installId);
       _installId = null;
       _firstOpenFor = null;
-      flags.clear();
       await _store.saveConsent(granted: false, textVersion: consentTextVersion);
       await _store.forgetInstallId();
+      // Not behind the SDK's stop, which waits for a start in progress: the
+      // SDK's own flags no longer land once the consent is not yes.
+      await _loadSharedFlags();
       await _serially(_stop);
       return;
     }
+    // A yes signed out (the guided start) starts the SDK even after a test
+    // account; one while a test account is signed in does not.
+    _held = _testAccount;
     // Queued before the first await, so an event tracked right after the
     // yes waits for the start.
     final starting = _serially(() => _start(fresh: true));
@@ -301,7 +424,7 @@ class Analytics(
   /// replaces it.
   Future<void> _start({required bool fresh}) async {
     final posthog = _posthog;
-    if (posthog == null || _running || state.consent != true || isClosed) {
+    if (posthog == null || _running || !_sdkWanted || isClosed) {
       return;
     }
     final seed = fresh ? const Uuid().v4() : _installId;
@@ -314,8 +437,8 @@ class Analytics(
       if (fresh && id != seed) {
         id = await posthog.newDistinctId();
       }
-      if (state.consent != true) {
-        // A no came while the SDK started.
+      if (!_sdkWanted) {
+        // A no or a test account came while the SDK started.
         await posthog.stop();
         return;
       }
@@ -339,8 +462,7 @@ class Analytics(
       return;
     }
     _running = false;
-    _flagsInternal = null;
-    flags.clear();
+    _flagsSent = null;
     try {
       await _posthog?.stop();
     } on Object catch (e) {
@@ -363,7 +485,8 @@ class Analytics(
     }
     try {
       final values = await posthog.flags();
-      if (_running) {
+      // Empty: no answer yet, so the shared flags stay until one comes.
+      if (_running && _sdkWanted && values.isNotEmpty) {
         flags.replace(values);
       }
     } on Object catch (e) {
@@ -371,13 +494,67 @@ class Analytics(
     }
   }
 
-  /// More's switch for test devices: every event then says internal.
-  Future<void> markInternalInstall({required bool internal}) async {
-    emit(_with(internalInstall: internal));
-    _syncConsent();
-    _registerContext();
-    await _store.saveInternalInstall(internal: internal);
+  /// Without a current yes: the flags all installs without consent share,
+  /// the cached ones at once, then in the background PostHog's, which a
+  /// yes or a newer request in between discards.
+  Future<void> _loadSharedFlags() async {
+    final posthog = _posthog;
+    if (posthog == null || _sdkWanted) {
+      return;
+    }
+    final request = ++_sharedRequest;
+    final targeting = _sharedTargeting = _config.sharedFlagsTargeting
+        ? _sharedFlagTargeting()
+        : const <String, Object>{};
+    bool current() =>
+        request == _sharedRequest && !_sdkWanted && !flags.isClosed;
+    final cached = await _store.sharedFlags();
+    if (current()) {
+      flags.replace(cached);
+    }
+    unawaited(() async {
+      final served = await posthog.sharedFlags(
+        platform: _config.platform,
+        appVersion: _config.appVersion,
+        targeting: targeting,
+      );
+      if (served != null && current()) {
+        flags.replace(served);
+        // A tester's answer is theirs: the device keeps only everyone's.
+        if (targeting.isEmpty) {
+          await _store.saveSharedFlags(served);
+        }
+      }
+    }());
   }
+
+  /// The user, the household or the tester groups changed: the context
+  /// and the flag targeting follow, and so do the shared flags when they
+  /// carry the targeting ([AnalyticsConfig.sharedFlagsTargeting]).
+  void _targetingChanged() {
+    _registerContext();
+    if (_config.sharedFlagsTargeting &&
+        state.loaded &&
+        !_sdkWanted &&
+        !mapEquals(_sharedFlagTargeting(), _sharedTargeting)) {
+      unawaited(_loadSharedFlags());
+    }
+  }
+
+  /// What flags are targeted by: `is_internal` and `tester_groups`
+  /// ([testerGroupsProperty], empty for none, so that leaving a group
+  /// replaces the value the SDK had).
+  Map<String, Object> _flagTargeting() => {
+    'is_internal': internalNow,
+    'tester_groups': testerGroupsProperty(state.testerGroups),
+  };
+
+  /// [_flagTargeting] for the shared flag request: nothing unless internal
+  /// or in a group, so everyone else's request stays as without the switch.
+  Map<String, Object> _sharedFlagTargeting() =>
+      internalNow || state.testerGroups.isNotEmpty
+      ? _flagTargeting()
+      : const {};
 
   /// Hands [event] to PostHog if analytics is live; refuses (and drops)
   /// anything [checkEvent] does not allow.
@@ -466,7 +643,7 @@ class Analytics(
   void _registerContext() {
     final posthog = _posthog;
     final id = _installId;
-    if (posthog == null || !_running || id == null) {
+    if (posthog == null || !_running || !_sdkWanted || id == null) {
       return;
     }
     unawaited(
@@ -483,16 +660,24 @@ class Analytics(
             debugPrint('analytics: context not registered: ${e.runtimeType}');
           }),
     );
-    // Flags may be released to internal installs only (docs/ANALYTICS.md).
-    final internal = internalNow;
-    if (internal != _flagsInternal) {
-      _flagsInternal = internal;
+    // Flags may be released to internal installs or tester groups only,
+    // or from a build on (docs/ANALYTICS.md). Only installs with a yes send
+    // `app_build`, so a version condition never matches the shared request
+    // (Legal §18 L2).
+    final targeting = {
+      ..._flagTargeting(),
+      'platform': _config.platform,
+      'app_version': _config.appVersion,
+      'app_build': ?_config.appBuild,
+    };
+    if (!mapEquals(targeting, _flagsSent)) {
+      _flagsSent = targeting;
       unawaited(
         posthog
-            .flagProperties({'is_internal': internal})
+            .flagProperties(targeting)
             .then((_) => _refreshFlags())
             .catchError((Object e) {
-              _flagsInternal = null;
+              _flagsSent = null;
               debugPrint('analytics: flag targeting not set: ${e.runtimeType}');
             }),
       );
@@ -508,9 +693,9 @@ class Analytics(
   }
 
   /// Events are taken: the build can send, the answer is yes, someone is
-  /// signed in.
+  /// signed in who is not a test account.
   bool get _willSend =>
-      _posthog != null && state.consent == true && _user != null && !isClosed;
+      _posthog != null && _sdkWanted && _user != null && !isClosed;
 
   /// And the SDK runs with the install id.
   bool get _live => _willSend && _running && _installId != null;
@@ -581,7 +766,12 @@ class Analytics(
     final record = recordConsent;
     final consent = state.consent;
     final user = _user;
-    if (!enabled || record == null || consent == null || user == null) {
+    // A test account's answer is not recorded: no server events for it.
+    if (!enabled ||
+        record == null ||
+        consent == null ||
+        user == null ||
+        _testAccount) {
       return;
     }
     // A yes always has an install id; a no keeps the one it had, if any.
@@ -614,11 +804,11 @@ class Analytics(
     );
   }
 
-  AnalyticsState _with({bool? consent, bool? internalInstall}) =>
+  AnalyticsState _with({bool? consent, Set<String>? testerGroups}) =>
       AnalyticsState(
         loaded: state.loaded,
         consent: consent ?? state.consent,
-        internalInstall: internalInstall ?? state.internalInstall,
+        testerGroups: testerGroups ?? state.testerGroups,
       );
 
   @override

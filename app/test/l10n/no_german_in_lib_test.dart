@@ -6,24 +6,35 @@ import 'package:flutter_test/flutter_test.dart';
 /// against, never shown as UI text.
 const germanDataFiles = {
   'lib/list/entry.dart': 'item parsing: amounts, sizes, umlaut folding',
-  'lib/list/number_words.dart': 'item parsing: German number and unit words',
+  'lib/list/catalog/catalog_index.g.dart':
+      "the classifier's catalog, the item parser's number and unit words",
+  'lib/list/catalog/suggest_entries.dart':
+      "public.suggest_entries' port: the parser's pack, size and umlaut words",
+  'lib/list/catalog/pg.dart': "Postgres' ICU order and lower(): umlauts",
   'lib/list/quantity.dart': 'quantity merge: German unit words',
   'lib/list/pricing.dart': 'price parsing: unit words',
   'lib/list/model.dart': 'umlaut folding for the dedupe key',
+  'lib/list/retailer_registry.g.dart':
+      'the retailer registry: chain and app names, as the retailers write them',
+  'lib/list/retailer.dart': "public.retailer_key's port: umlaut and ß folding",
 };
 
 /// Single German literals outside [germanDataFiles], each with its reason.
 const germanLiterals = {
+  ('lib/design/hyphenate.dart', "'aeiouyäöü'"):
+      'the vowels hyphenation finds syllables by',
+  ('lib/design/hyphenate.dart', "'datenschutzerklärung'"):
+      'a long label hyphenation matches, not shown text',
+  ('lib/design/hyphenate.dart', "'da-ten-schutz-er-klä-rung'"):
+      "that label's syllables, not shown text",
   ('lib/design/section_label.dart', "'ß'"): 'upper-casing rule for ß',
   ('lib/list/list_view/dividers.dart', "'ß'"): 'upper-casing rule for ß',
-  ('lib/household/popular_stores.dart', "'Aldi Süd'"): 'a store name',
+  ('lib/list/new_stores_picker.dart', "'Aldi Süd'"): 'a store name',
   ('lib/settings/delete_account_dialog.dart', "'löschen'"):
       'accepted confirmation word, matched against input',
-  ('lib/siri/siri_phrases.dart', "'Etwas auf Snacklist setzen'"):
-      "Siri's German phrase, shown when Siri listens in German",
   ('lib/siri/siri_phrases.dart', "'Snacklist, füge etwas hinzu'"):
       "Siri's German phrase, shown when Siri listens in German",
-  ('lib/siri/siri_phrases.dart', "'Füge <Eintrag> zu Snacklist hinzu'"):
+  ('lib/siri/siri_phrases.dart', "'Öffne meine Snacklist'"):
       "Siri's German phrase, shown when Siri listens in German",
 };
 

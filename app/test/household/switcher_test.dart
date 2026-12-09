@@ -1,11 +1,11 @@
+import 'dart:async';
+
 import 'package:family_groceries/analytics/analytics.dart';
-import 'package:family_groceries/app/device_cache.dart';
-import 'package:family_groceries/app/language.dart';
-import 'package:family_groceries/app/localizations.dart';
-import 'package:family_groceries/app/notices.dart';
-import 'package:family_groceries/app/router.dart';
-import 'package:family_groceries/app/shell.dart';
-import 'package:family_groceries/app/theme.dart';
+import 'package:family_groceries/core/device_cache.dart';
+import 'package:family_groceries/core/language.dart';
+import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/core/notices.dart';
+import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/invite_share.dart';
@@ -18,6 +18,8 @@ import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/more/more_screen.dart';
 import 'package:family_groceries/purchases/premium_server.dart';
 import 'package:family_groceries/session/session_cubit.dart';
+import 'package:family_groceries/shell/router.dart';
+import 'package:family_groceries/shell/shell.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,14 +42,8 @@ const _home = Household(
   name: 'Zuhause',
   isDefault: true,
   memberCount: 2,
-  openCount: 9,
 );
-const _club = Household(
-  id: 'club',
-  name: 'Sommerfest',
-  memberCount: 12,
-  openCount: 1,
-);
+const _club = Household(id: 'club', name: 'Sommerfest', memberCount: 12);
 
 typedef _Shell = ({
   TestSession session,
@@ -213,9 +209,11 @@ void main() {
     expect(_key('household-sheet'), findsOneWidget);
     expect(s.popups.open, isTrue, reason: 'Notices see it');
     expect(find.text('Deine Haushalte'), findsOneWidget);
-    // The shown list's live count, not the server's last one.
-    expect(find.text('2 Mitglieder · 2 offen'), findsOneWidget);
-    expect(find.text('12 Mitglieder · 1 offen'), findsOneWidget);
+    // No count of open items per household: it read like pending invites
+    // (job 474).
+    expect(find.text('2 Mitglieder'), findsOneWidget);
+    expect(find.text('12 Mitglieder'), findsOneWidget);
+    expect(find.textContaining('offen'), findsNothing);
     expect(
       find.descendant(
         of: _key('household-row-home'),
@@ -319,6 +317,47 @@ void main() {
       (s.session.state as InHousehold).household.id,
       'home',
       reason: 'the shown household stays',
+    );
+  });
+
+  testWidgets('the default picker checks the tap at once; a refusal puts '
+      'the check back and says why', (tester) async {
+    final s = await _pumpShell(tester);
+    await _openSheet(tester);
+    await tester.tap(_key('household-default-row'));
+    await tester.pumpAndSettle();
+    final answer = s.session.hold = Completer<void>();
+    s.session.fail = HouseholdProblem.offline;
+    await tester.tap(_key('household-default-club'));
+    await tester.pump();
+    expect(
+      tester.getSemantics(_key('household-default-club')),
+      isSemantics(isChecked: true),
+    );
+    expect(
+      tester.getSemantics(_key('household-default-home')),
+      isSemantics(isChecked: false),
+    );
+    answer.complete();
+    await tester.pumpAndSettle();
+    expect(_key('household-default-picker'), findsOneWidget);
+    expect(
+      tester.getSemantics(_key('household-default-home')),
+      isSemantics(isChecked: true),
+    );
+    expect(
+      tester.getSemantics(_key('household-default-club')),
+      isSemantics(isChecked: false),
+    );
+    expect(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.text(
+          'Keine Internetverbindung. Versuche es erneut, sobald du online '
+          'bist.',
+        ),
+      ),
+      findsOneWidget,
     );
   });
 
@@ -542,7 +581,7 @@ void main() {
     await _pumpShell(tester, locale: const Locale('en'));
     await _openSheet(tester);
     expect(find.text('Your households'), findsOneWidget);
-    expect(find.text('2 members · 2 open'), findsOneWidget);
+    expect(find.text('2 members'), findsOneWidget);
     expect(find.text('New household'), findsOneWidget);
     expect(find.text('Join with a code'), findsOneWidget);
     expect(find.text('Siri, Alexa & AI use: Zuhause'), findsOneWidget);
@@ -568,7 +607,11 @@ void main() {
         findsOneWidget,
       );
       expect(
-        tester.widget<ListTile>(row).textColor,
+        tester
+            .widget<ListTile>(
+              find.descendant(of: row, matching: find.byType(ListTile)),
+            )
+            .textColor,
         SnacklistColors.light.textMuted,
       );
       await tester.tap(row);

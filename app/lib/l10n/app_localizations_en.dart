@@ -41,6 +41,88 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String itemTickedUndo(String name) {
+    return 'Ticked: $name';
+  }
+
+  @override
+  String itemAdded(String name) {
+    return '$name added';
+  }
+
+  @override
+  String itemReadded(String name) {
+    return '$name back on the list';
+  }
+
+  @override
+  String editSaidChanged(String changes) {
+    return 'Changed $changes';
+  }
+
+  @override
+  String editSaidRemoved(String fields) {
+    return 'Removed $fields';
+  }
+
+  @override
+  String editSaidAnd(String first, String last) {
+    return '$first and $last';
+  }
+
+  @override
+  String editSaidSet(String field, String value) {
+    String _temp0 = intl.Intl.selectLogic(field, {
+      'name': 'name',
+      'brand': 'brand',
+      'quantity': 'quantity',
+      'details': 'details',
+      'store': 'store',
+      'category': 'category',
+      'other': '$field',
+    });
+    return '$_temp0 to $value';
+  }
+
+  @override
+  String editSaidField(String field) {
+    String _temp0 = intl.Intl.selectLogic(field, {
+      'brand': 'brand',
+      'quantity': 'quantity',
+      'details': 'details',
+      'store': 'store',
+      'category': 'category',
+      'other': '$field',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get editSaidPlaceFirst => 'Moved to the top';
+
+  @override
+  String editSaidPlaceNextTo(String name) {
+    return 'Moved next to $name';
+  }
+
+  @override
+  String editSaidList(String list) {
+    return 'Moved to the list $list';
+  }
+
+  @override
+  String listTabArrived(int count, String list, String household) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'On list $list in household $household, $count open items',
+      one: 'On list $list in household $household, 1 open item',
+      zero: 'On list $list in household $household, no open items',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String alreadyOnList(String name) {
     return '$name is already on the list';
   }
@@ -72,8 +154,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Voice input isn\'t available. Allow microphone and speech recognition in Settings.';
 
   @override
-  String get dictationNoOfflineGerman =>
-      'Dictation only works offline, so your voice stays on the device. This device is missing German offline speech recognition. Download it in the system settings or type the item instead.';
+  String get dictationNoOfflineSpeech =>
+      'Dictation needs English offline speech recognition. Download it in the system settings or type the item instead.';
+
+  @override
+  String get dictationOfflineSpeechDownloading =>
+      'Snacklist asked Android to download English offline speech recognition. Try again once it\'s installed, or type the item instead.';
 
   @override
   String get dictationNothingHeard => 'I didn\'t hear anything.';
@@ -84,7 +170,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dictationSplitFailed =>
-      'No connection. The text is in the field; check it and tap Add.';
+      'No connection. The text is in the field; check it and tap Send on the keyboard.';
 
   @override
   String dictationAdded(String items) {
@@ -116,19 +202,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get brandNone => 'no brand';
 
   @override
-  String get itemQuantity => 'Qty';
-
-  @override
-  String get fieldProperties => 'Details';
-
-  @override
-  String get propertiesExample => 'e.g. organic, 1 l';
+  String get itemQuantity => 'Quantity';
 
   @override
   String get quantityMinus => 'One less';
 
   @override
   String get quantityPlus => 'One more';
+
+  @override
+  String get fieldProperties => 'Details';
+
+  @override
+  String get propertiesExample => 'e.g. organic, 1 l';
 
   @override
   String get noStore => 'No store';
@@ -197,7 +283,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get inviteMember => 'Invite your partner';
+  String get inviteMember => 'Invite people';
+
+  @override
+  String get inviteScreenTitle => 'Shop together';
 
   @override
   String get signOut => 'Sign out';
@@ -334,8 +423,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String consentListAccess(String client) {
-    return 'Read, add, tick off and move items on your shopping list. $client and its provider will receive your list contents.';
+  String consentListAccess(String client, String listsStores) {
+    String _temp0 = intl.Intl.selectLogic(listsStores, {
+      'on':
+          ', create and rename lists and stores, and set the order in a store',
+      'other': '',
+    });
+    return 'Read your shopping list. Can also add, change, tick off and remove items$_temp0. $client and its provider will receive your list contents.';
   }
 
   @override
@@ -389,20 +483,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get consentBackToList => 'Back to the list';
 
   @override
-  String get accessTitle => 'Access';
+  String get accessTitle => 'Integrations & Access';
 
   @override
   String get mcpServer => 'MCP server';
 
   @override
-  String get mcpServerBody =>
-      'For Claude, ChatGPT and other AI assistants. Connect by signing in (OAuth) or with an access token.';
-
-  @override
-  String get accessTokens => 'Access tokens';
-
-  @override
-  String get noTokens => 'No active token.';
+  String get noTokens => 'No active access key.';
 
   @override
   String tokenHint(String hint) {
@@ -429,7 +516,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get neverUsed => 'Never used';
 
   @override
-  String get createToken => 'Create token';
+  String get createToken => 'Create access key';
 
   @override
   String get create => 'Create';
@@ -441,10 +528,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tokenNameHint => 'e.g. Claude or Shortcuts';
 
   @override
-  String get tokenCreated => 'Token created';
+  String get tokenCreated => 'Access key created';
 
   @override
-  String get tokenShownOnce => 'Copy the token now. It won\'t be shown again.';
+  String get tokenShownOnce =>
+      'Copy the access key now. It won\'t be shown again.';
 
   @override
   String get done => 'Done';
@@ -455,7 +543,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get revokeTokenTitle => 'Revoke token?';
+  String get revokeTokenTitle => 'Revoke access key?';
 
   @override
   String get revokeTokenBody => 'Apps using it lose access right away.';
@@ -464,7 +552,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get revoke => 'Revoke';
 
   @override
-  String get tooManyTokens => 'At most 20 active tokens.';
+  String get tooManyTokens => 'At most 20 active access keys.';
 
   @override
   String get connectedApps => 'Connected apps';
@@ -482,14 +570,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get siriOtherIphone => 'Siri (other iPhone)';
 
   @override
-  String get siriSayHint => 'For example, say “Hey Siri, add to Snacklist”.';
+  String get siriSayHint => 'For example, say “Hey Siri, Snacklist add”.';
 
   @override
   String get siriShowPhrases => 'Show Siri phrases';
 
   @override
   String siriOldShortcutHint(String name) {
-    return 'You no longer need the old shortcut. You can delete its token “$name” below.';
+    return 'You no longer need the old shortcut. You can delete its access key “$name”.';
   }
 
   @override
@@ -577,6 +665,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get catalogSaveFailed => 'The change could not be saved.';
 
   @override
+  String get tooManyLists => 'A household can have up to 50 lists.';
+
+  @override
   String get storeLayoutHint =>
       'Order the categories the way you walk through the store. Tap a category to rename it.';
 
@@ -642,8 +733,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountExport => 'Export my data';
 
   @override
-  String get accountExportBody =>
-      'Everything stored about you, as a JSON file.';
+  String get accountExportBody => 'Everything stored about you';
 
   @override
   String get accountDelete => 'Delete account';
@@ -653,7 +743,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountDeleteWhat =>
-      'Your account, profile, access tokens and connected apps will be deleted for good. This can\'t be undone.';
+      'Your account, profile, access keys and connected apps will be deleted for good. This can\'t be undone.';
 
   @override
   String accountDeleteKept(String household, String names) {
@@ -684,14 +774,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'To keep a copy first, use “Export my data” under Account.';
 
   @override
-  String accountDeletePremium(String household) {
-    return '“$household” has Snacklist Premium. It belongs to the household and ends with it. Archiving isn\'t possible here, because an archived household is deleted with your account. To keep the household with Premium, invite someone first and delete your account only after they have joined.';
-  }
-
-  @override
-  String accountDeletePremiumLastMember(String household) {
-    return '“$household” has Snacklist Premium. It belongs to the household. If you delete your account, it ends. Do you want to keep it? Then ask someone to join first. Wait until they have joined. Then delete your account.';
-  }
+  String get accountDeletePremium =>
+      'You have Snacklist Premium. It belongs to your account and ends when you delete it. If you have a yearly subscription, Apple or Google keep billing you: cancel it first in the App Store or on Google Play.';
 
   @override
   String accountDeleteArchived(int count, String names) {
@@ -700,19 +784,6 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other: 'Your archived households $names are deleted with your account.',
       one: 'Your archived household $names is deleted with your account.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String accountDeleteArchivedPremium(int count, String names) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Your archived households $names are deleted with your account, and their Snacklist Premium with them.',
-      one:
-          'Your archived household $names is deleted with your account, and its Snacklist Premium with it.',
     );
     return '$_temp0';
   }
@@ -936,8 +1007,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Adding, renaming or deleting stores needs a connection.';
 
   @override
-  String get storesEmpty =>
-      'No stores yet. Add one and the list sorts your items in the order you walk through it.';
+  String get storesEmpty => 'No stores yet.';
 
   @override
   String storeDeleteBody(int count) {
@@ -1082,7 +1152,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get analyticsConsentBody =>
-      'Snacklist (run by Peter Trost) wants to see which features are used, find bugs, measure whether Snacklist pays for itself and switch new features on step by step. For that, Snacklist stores a random ID on this device and uses it to send pseudonymous usage data (for example about items, households and setup, which tips you see and how you use Siri), error reports, your household\'s ID and technical details of your device or browser to our service provider PostHog (servers in the EU). List contents, names and e-mail addresses are never sent. You can withdraw any time under More → Usage data. More in the';
+      'Snacklist (run by Peter Trost) wants to see which features are used, find bugs, measure whether Snacklist pays for itself and switch new features on step by step. For that, Snacklist stores a random ID on this device and uses it to send pseudonymous usage data (for example about items, households and setup, which tips you see and how you use Siri, connected apps and AI assistants via MCP, and API keys), error reports, your household\'s ID and technical details of your device or browser to our service provider PostHog (servers in the EU). List contents, names and e-mail addresses are never sent. You can withdraw any time under More → Usage data. More in the';
 
   @override
   String get analyticsConsentPrivacyLink => 'privacy policy';
@@ -1101,10 +1171,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get analyticsToggleHint =>
-      'Pseudonymous, to PostHog (servers in the EU), never list contents. Applies to this device. Turning it off deletes the ID on this device.';
-
-  @override
-  String get internalInstall => 'Internal installation';
+      'Applies to this device. Turning it off deletes the ID on this device.';
 
   @override
   String copyInstallId(String id) {
@@ -1142,11 +1209,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get feedbackCategories => 'Type (optional)';
 
   @override
-  String get feedbackContact => 'Peter may contact me about this';
-
-  @override
-  String get feedbackAttached =>
-      'App version, device, language and current screen. No list items.';
+  String get feedbackContact => 'Snacklist Support may contact me about this';
 
   @override
   String get feedbackAttachedTitle => 'Included:';
@@ -1167,6 +1230,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get feedbackFailed => 'Not sent. Check your connection and try again.';
 
   @override
+  String get feedbackScreenshotRefused =>
+      'The screenshot wasn\'t accepted. Switch it off to send your message without it.';
+
+  @override
   String feedbackTooLong(int max) {
     return 'Up to $max characters';
   }
@@ -1180,8 +1247,181 @@ class AppLocalizationsEn extends AppLocalizations {
   String get feedbackClose => 'Close';
 
   @override
+  String get feedbackAttachedBasics => 'App version, device and language.';
+
+  @override
+  String get feedbackScreenName => 'Screen name';
+
+  @override
+  String get feedbackScreenshot => 'Screenshot';
+
+  @override
+  String get feedbackScreenshotNote =>
+      'Shows everything that was on screen, including items and names from your household. Cover anything we shouldn\'t see first.';
+
+  @override
+  String get feedbackScreenshotPreview => 'Screenshot preview';
+
+  @override
+  String get feedbackAddScreenshot => 'Add screenshot';
+
+  @override
+  String get feedbackShakeTitle => 'Report a problem with this screen?';
+
+  @override
+  String get feedbackShakeWithScreenshot => 'With screenshot';
+
+  @override
+  String get feedbackShakeWithout => 'Without screenshot';
+
+  @override
+  String get feedbackShakeOffHint => 'Turn shaking off: More › Settings';
+
+  @override
+  String get feedbackAnnotateHint =>
+      'Mark what\'s wrong. Cover anything nobody should see.';
+
+  @override
+  String get feedbackToolPen => 'Pen';
+
+  @override
+  String get feedbackToolRectangle => 'Rectangle';
+
+  @override
+  String get feedbackToolText => 'Text';
+
+  @override
+  String get feedbackToolCover => 'Cover';
+
+  @override
+  String get feedbackAnnotateTools => 'Tool';
+
+  @override
+  String get feedbackAnnotateUndo => 'Undo';
+
+  @override
+  String get feedbackAnnotateTextHint => 'Type here';
+
+  @override
+  String get feedbackAnnotateDone => 'Done';
+
+  @override
+  String get settingsFeedback => 'Feedback';
+
+  @override
+  String get shakeToFeedback => 'Shake to send feedback';
+
+  @override
+  String get shakeToFeedbackHint =>
+      'Shake your phone to report a problem with the screen.';
+
+  @override
+  String get feedbackHubRow => 'Feedback & ideas';
+
+  @override
+  String feedbackHubUnread(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count updates',
+      one: '1 update',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get feedbackWrite => 'Write to Snacklist Support';
+
+  @override
+  String get feedbackYourNotes => 'Your notes';
+
+  @override
+  String get feedbackNoNotes =>
+      'No notes yet. What you write shows up here, with its status and the reply.';
+
+  @override
+  String get feedbackLoadFailed => 'Couldn\'t load.';
+
+  @override
+  String get feedbackStatusSent => 'Sent';
+
+  @override
+  String get feedbackStatusRead => 'Read';
+
+  @override
+  String get feedbackStatusPlanned => 'Planned';
+
+  @override
+  String feedbackStatusFixedIn(String version) {
+    return 'Fixed in $version';
+  }
+
+  @override
+  String get feedbackStatusFixed => 'Fixed';
+
+  @override
+  String get feedbackNewReply => 'New reply';
+
+  @override
+  String get feedbackNewStatus => 'New status';
+
+  @override
+  String get feedbackIdeas => 'Ideas being considered';
+
+  @override
+  String get feedbackIdeaConsidering => 'Being considered';
+
+  @override
+  String feedbackVote(String title, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count votes',
+      one: '1 vote',
+    );
+    return '$title: +1, $_temp0';
+  }
+
+  @override
+  String get feedbackIdeasNote => 'Snacklist Support writes the ideas.';
+
+  @override
+  String get feedbackVoteFailed => 'Your vote didn\'t go through. Try again.';
+
+  @override
+  String get feedbackNoteTitle => 'Your note';
+
+  @override
+  String feedbackWhen(DateTime date, DateTime time) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+    final intl.DateFormat timeDateFormat = intl.DateFormat.Hm(localeName);
+    final String timeString = timeDateFormat.format(time);
+
+    return '$dateString, $timeString';
+  }
+
+  @override
+  String feedbackWhenRead(String when) {
+    return '$when · read';
+  }
+
+  @override
+  String feedbackReplyFrom(String when) {
+    return 'Snacklist Support · $when';
+  }
+
+  @override
+  String feedbackWhatsNew(String version) {
+    return 'What\'s new in $version';
+  }
+
+  @override
+  String get feedbackNoteMissing => 'This note can\'t be found.';
+
+  @override
   String get onboardingCreateHint =>
-      'Start a new list, then invite your partner.';
+      'Start a new list, then invite the people you shop with.';
 
   @override
   String get onboardingJoin => 'Join with an invite';
@@ -1204,10 +1444,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storeHardware => 'Hardware store';
-
-  @override
-  String get storesDisclaimer =>
-      'We use shop names such as dm, Lidl or EDEKA only so you can see which shop a list is for. The names and trade marks belong to their owners. Snacklist is independent and isn\'t affiliated with, sponsored or endorsed by these companies.';
 
   @override
   String get skipStores => 'Skip';
@@ -1235,7 +1471,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get invitePartnerBody =>
-      'Share the link or the code with the person you shop with. The invite works for one person and is valid for 7 days.';
+      'Share the link or the code with the people you shop with. Each invite works for one person and is valid for 7 days.';
 
   @override
   String get later => 'Later';
@@ -1254,10 +1490,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get startGo => 'Get started';
 
   @override
-  String get startLogIn => 'Already have an account? Sign in';
+  String get startLogIn => 'I already have an account';
 
   @override
   String get loginNew => 'New to Snacklist? Get started';
+
+  @override
+  String get joinerAccountWhy =>
+      'You need an account so the shared list stays in sync with the household you were invited to.';
 
   @override
   String onboardingProgress(int step, int count) {
@@ -1291,24 +1531,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardingExitStay => 'Continue setup';
-
-  @override
-  String get onboardingDiscardTitle => 'Discard progress?';
-
-  @override
-  String onboardingDiscardBody(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: ' and $count items',
-      one: ' and 1 item',
-      zero: '',
-    );
-    return 'Your answers$_temp0 will be deleted from this device.';
-  }
-
-  @override
-  String get onboardingDiscard => 'Discard';
 
   @override
   String get whoTitle => 'Who do you shop with?';
@@ -1519,7 +1741,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lifetimeBody =>
-      'One purchase for your whole household: Snacklist Lifetime supports the development of Snacklist.';
+      'One purchase for your account: Snacklist Lifetime supports the development of Snacklist.';
 
   @override
   String get lifetimeBuy => 'Continue to purchase';
@@ -1530,10 +1752,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lifetimeRestore => 'Restore purchase';
-
-  @override
-  String get lifetimeUnlockedBody =>
-      'Snacklist Lifetime is unlocked for your whole household. Thank you!';
 
   @override
   String get lifetimePending => 'Waiting for approval';
@@ -1551,7 +1769,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lifetimeBoughtTwice =>
-      'Your household bought Snacklist Lifetime more than once. One of the purchases can be refunded.';
+      'Snacklist Lifetime was bought more than once. One of the purchases can be refunded.';
 
   @override
   String get lifetimeCanceled => 'Purchase canceled.';
@@ -1565,7 +1783,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lifetimeUsedElsewhere =>
-      'This purchase belongs to another, earlier household and stays there. It unlocks nothing here.';
+      'This purchase belongs to another account or to an earlier household and stays there. It unlocks nothing here.';
 
   @override
   String get lifetimeNothingRestored => 'No earlier purchase found.';
@@ -1574,10 +1792,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String lifetimeStoreFailed(String code) {
     return 'The purchase didn\'t go through ($code).';
   }
-
-  @override
-  String get lifetimeWeb =>
-      'You can buy Snacklist Lifetime in the iPhone or Android app. It\'s then unlocked here too, for your whole household.';
 
   @override
   String get lifetimeChecking =>
@@ -1592,7 +1806,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get refundHelpBody =>
-      'Snacklist Lifetime always belongs to the household it was bought in. Only Apple refunds App Store purchases. For Google Play, ask Google within 48 hours of buying; after that, email us at support@snacklist.app and we\'ll look at your request. Your statutory rights are not affected.';
+      'Snacklist Lifetime belongs to your account. Only Apple refunds App Store purchases. For Google Play, ask Google within 48 hours of buying; after that, email us at support@snacklist.app and we\'ll look at your request. Your statutory rights are not affected.';
 
   @override
   String get refundHelpApple =>
@@ -1604,7 +1818,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get refundHelpReason =>
-      'As the reason you can write: “My household was already unlocked.”';
+      'As the reason you can write: “I bought Snacklist Lifetime more than once.”';
 
   @override
   String get refundHelpAppleLink => 'Ask Apple';
@@ -1617,7 +1831,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get joinTargetUnlocked =>
-      'This household has Snacklist Lifetime. You don\'t need to buy anything.';
+      'This household has an earlier unlock. Snacklist Premium itself applies to your account.';
 
   @override
   String get joinRefundLink =>
@@ -1633,7 +1847,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get archivedEmpty => 'You haven\'t archived a household.';
 
   @override
-  String get archivedUnlocked => 'With Snacklist Lifetime';
+  String get archivedUnlocked => 'With an earlier unlock';
 
   @override
   String archivedDeletesOn(DateTime date) {
@@ -1660,18 +1874,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get premiumTitle => 'Snacklist Premium';
 
   @override
-  String get premiumHeroTitle => 'One buys. Everyone has it.';
+  String get premiumHeroTitle => 'Snacklist Premium for you';
 
   @override
   String get premiumHeroBody =>
-      'Snacklist Premium covers your whole household, including everyone who joins later.';
+      'Snacklist Premium applies to you, in every household you are a member of.';
 
   @override
   String get premiumBenefitAi =>
-      'Connect AI assistants that support MCP to your list';
+      'Connect AI assistants that support MCP to your list (up to 1,000 requests per account a day, 60 a minute)';
 
   @override
-  String get premiumBenefitApi => 'Your own automations with the Snacklist API';
+  String get premiumBenefitApi =>
+      'Your own automations with the Snacklist API (up to 1,000 requests per account a day, 60 a minute)';
 
   @override
   String premiumStatusRenews(DateTime date) {
@@ -1713,8 +1928,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Free in the beta, until Snacklist Premium launches';
 
   @override
+  String get premiumStatusBetaLifetime =>
+      'Snacklist Premium Lifetime, free as a thank-you for the beta';
+
+  @override
+  String get premiumBetaLifetimeBody =>
+      'You pay nothing, and nothing renews automatically. It is not a purchase. The unlock applies to your account for as long as it exists and we run Snacklist. If you delete the account, it ends. There is nothing to refund, because you paid nothing.';
+
+  @override
   String get premiumChecking =>
-      'Checking whether your household already has Snacklist Premium…';
+      'Checking whether you already have Snacklist Premium…';
+
+  @override
+  String get premiumHouseholdOnly =>
+      'This unlock applies to your household. Snacklist Premium itself applies to your account.';
 
   @override
   String get premiumYearlyTitle => 'Yearly';
@@ -1729,16 +1956,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get premiumOneTime => 'one-time';
 
   @override
-  String get premiumLifetimeValue => 'Pay once, for good.';
+  String get premiumLifetimeValue => 'Pay once, no subscription.';
 
   @override
   String get premiumYearlyTerms =>
       'Snacklist Premium yearly, 1 year. The plan renews automatically for another year unless you cancel it at least 24 hours before the end of the period. Your Apple or Google account is charged when you confirm the purchase and at every renewal. You can manage and cancel the plan in the App Store\'s or Google Play\'s subscription settings.';
 
   @override
-  String premiumHousehold(String household) {
-    return 'Premium then belongs to the household “$household” and stays there, even if you leave it later.';
-  }
+  String get premiumHousehold =>
+      'Premium then applies to your account, in every household you are a member of.';
 
   @override
   String get premiumBuyYearly => 'Subscribe yearly';
@@ -1751,22 +1977,25 @@ class AppLocalizationsEn extends AppLocalizations {
       'Snacklist Premium is not available right now.';
 
   @override
-  String get premiumTermsLink => 'Terms of Use (EULA)';
+  String get premiumTermsLink => 'Terms of Use';
+
+  @override
+  String get premiumAppleEulaLink => 'Apple’s License Agreement (EULA)';
 
   @override
   String get premiumPrivacyLink => 'Privacy policy';
 
   @override
   String get premiumUsedElsewhereYearly =>
-      'Your Apple or Google account already pays a yearly plan for another household. Someone else in this household can subscribe to Snacklist Premium.';
+      'Your Apple or Google account already pays a yearly plan on another account. That yearly plan applies to that other account, not to the one you are signed in with here.';
 
   @override
   String get premiumTwoYearly =>
-      'Your household has two yearly plans. Each can only be cancelled by whoever took it out.';
+      'Two yearly plans are running. Each can only be cancelled by whoever took it out.';
 
   @override
   String get premiumWeb =>
-      'You can buy Snacklist Premium in the iPhone or Android app. It is then unlocked here too, for your whole household.';
+      'You can buy Snacklist Premium in the iPhone or Android app. It is then unlocked here too, for your account.';
 
   @override
   String get premiumRefundYearly =>
@@ -1795,11 +2024,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get premiumLifetimeWhileYearly =>
-      'Your household already has a yearly plan. It keeps running and being billed after the one-time purchase until it is cancelled; the rest of the plan year isn\'t refunded automatically. Only the person who took out the plan can cancel it, in [Manage subscriptions]. Snacklist can\'t cancel it.';
+      'A yearly plan is already running. It keeps running and being billed after the one-time purchase until it is cancelled; the rest of the plan year isn\'t refunded automatically. Only the person who took out the plan can cancel it, in [Manage subscriptions]. Snacklist can\'t cancel it.';
 
   @override
   String get premiumLifetimeWhileYearlySubscriber =>
-      'Your household already has a yearly plan. It keeps running and being billed after the one-time purchase until it is cancelled; the rest of the plan year isn\'t refunded automatically. You can cancel it in [Manage subscription]. Snacklist can\'t cancel it.';
+      'You already have a yearly plan. It keeps running and being billed after the one-time purchase until it is cancelled; the rest of the plan year isn\'t refunded automatically. You can cancel it in [Manage subscription]. Snacklist can\'t cancel it.';
 
   @override
   String get premiumBuyAnyway => 'Buy anyway';
@@ -1823,14 +2052,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get integrationPremiumBody =>
-      'AI assistants are part of Snacklist Premium. Your connections stay saved and work again as soon as your household has Snacklist Premium.';
+      'AI assistants are part of Snacklist Premium. Your connections stay saved and work again as soon as you have Snacklist Premium.';
 
   @override
   String get integrationPremiumAi => 'AI assistants that support MCP';
-
-  @override
-  String get integrationPremiumLater =>
-      'Later: Google Assistant and Apple Watch';
 
   @override
   String get integrationPremiumBuy => 'Unlock Snacklist Premium';
@@ -1843,10 +2068,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get apiHeader => 'API';
-
-  @override
-  String get apiBody =>
-      'For your own scripts and automations: read and change your list over HTTP with an API key.';
 
   @override
   String get apiDocs => 'API documentation';
@@ -1871,7 +2092,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get apiScopeReadWrite => 'Read and write';
 
   @override
-  String get apiScopeReadWriteBody => 'Can also add, tick off and move items.';
+  String get apiScopeReadWriteBody =>
+      'Can also add, change, tick off and remove items, create and rename lists and stores, and set the order in a store.';
 
   @override
   String get apiKeyCreated => 'API key created';
@@ -1894,28 +2116,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get apiDisabled => 'The API isn\'t available yet.';
-
-  @override
-  String get apiPremium =>
-      'The Snacklist API is part of Snacklist Premium. Your keys stay and work again as soon as your household has Premium.';
-
-  @override
-  String get accessTokensHint =>
-      'Use a token to build your own automations that manage your list, like a script or an assistant on the MCP server.';
-
-  @override
-  String get accessTokensHintWithApi =>
-      'Use a token to build your own automations on the MCP server that manage your list. For programs without MCP, use the API below.';
-
-  @override
-  String accessKeysHousehold(String household) {
-    return 'A new token works in “$household”, the household open now.';
-  }
-
-  @override
-  String accessKeysHouseholdWithApi(String household) {
-    return 'New tokens and API keys work in “$household”, the household open now.';
-  }
 
   @override
   String lastActiveOn(DateTime date) {
@@ -2074,12 +2274,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String leaveLifetimeEnds(String household) {
-    return '“$household” has Snacklist Lifetime. You are the last member: if you leave, the household is deleted. Snacklist Lifetime ends with it, because a purchase belongs to its household.';
+    return '“$household” has an earlier unlock that belongs to the household. You are the last member: if you leave, the household is deleted. That earlier unlock ends with it. Snacklist Lifetime that belongs to your account is not affected.';
   }
 
   @override
   String leaveArchiveOffer(String household) {
-    return '“$household” has Snacklist Lifetime. You are the last member. Archive the household instead of deleting it: the list and Snacklist Lifetime are kept, and you can bring it back under “More” later. If you don\'t bring it back within 24 months, it is deleted.';
+    return '“$household” has an earlier unlock that belongs to the household. You are the last member. Archive the household instead of deleting it: the list and that earlier unlock are kept, and you can bring it back under “More” later. If you don\'t bring it back within 24 months, it is deleted. Snacklist Lifetime that belongs to your account is not affected.';
   }
 
   @override
@@ -2113,9 +2313,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get invitePremiumShared => 'Premium covers everyone in the household.';
-
-  @override
   String get invitePersonTitle => 'For one person';
 
   @override
@@ -2123,7 +2320,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inviteJoinPageHint =>
-      'Anyone with the link sees on the join page your first name (from your display name, if you have set one), the household\'s name, the number of members and open items, and whether the household has Snacklist Premium. Only share the link with people you want to invite.';
+      'Anyone with the link or code sees your name, the household\'s name and a few numbers about it before joining. Only share them with people you want to invite.';
 
   @override
   String get inviteGroupTitle => 'Group link';
@@ -2475,7 +2672,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hintSiriBody =>
-      'Say “Hey Siri, add to Snacklist” when your hands are full.';
+      'Say “Hey Siri, Snacklist add” when your hands are full.';
 
   @override
   String get hintWidgetTitle => 'Your list on the home screen';
@@ -2553,7 +2750,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get checklistAssistantBody =>
-      'Under More → Access. It can add things to your list.';
+      'Under More → Integrations & Access. It can add things to your list.';
 
   @override
   String get checklistOpen => 'Open';
@@ -2724,31 +2921,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String tripPromptAt(String store) {
-    return 'Log your trip to $store?';
-  }
-
-  @override
-  String get tripPrompt => 'Log your trip?';
-
-  @override
-  String tripPromptTicked(int count, String names) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count items',
-      one: '1 item',
-    );
-    return '$_temp0 ticked off: $names';
-  }
-
-  @override
-  String get tripPromptLog => 'Log';
-
-  @override
-  String get tripLogged => 'Trip logged';
-
-  @override
   String get priceAdd => 'Price';
 
   @override
@@ -2811,11 +2983,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get priceCountMore => 'One more';
-
-  @override
-  String priceCount(int count) {
-    return 'Quantity $count';
-  }
 
   @override
   String priceTogether(String amount) {
@@ -3227,5 +3394,739 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String voiceDefaultListBody(String household) {
     return 'What you say without naming a list goes onto this list in “$household”.';
+  }
+
+  @override
+  String get jh2StartHaveAccount => 'I already have an account';
+
+  @override
+  String get jh2JoinExisting => 'Join existing household';
+
+  @override
+  String get jh2JoinCodeHeading => 'Enter your invite code';
+
+  @override
+  String get jh2JoinCodeHelp =>
+      'The 8 characters from your invite. Once they\'re all in, you\'ll see the household.';
+
+  @override
+  String get jh2JoinCodeJoin => 'Join';
+
+  @override
+  String jh2InvitedBy(String inviter, String household) {
+    return '$inviter invites you to “$household”';
+  }
+
+  @override
+  String jh2InvitedTo(String household) {
+    return 'You’re invited to “$household”';
+  }
+
+  @override
+  String jh2InvitedByInviter(String inviter) {
+    return '$inviter invites you to a household';
+  }
+
+  @override
+  String get jh2InvitedToHousehold => 'You’re invited to a household';
+
+  @override
+  String jh2PreviewMembers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count members',
+      one: '1 member',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String jh2PreviewOpenItems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count open items',
+      one: '1 open item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get jh2CodeUnavailable =>
+      'This invite no longer works. Ask for a new invite.';
+
+  @override
+  String get jh2CodeRateLimited =>
+      'Too many tries right now. Try again in a while.';
+
+  @override
+  String get jh2InviteSheetBody => 'Do you already have a Snacklist account?';
+
+  @override
+  String get jh2InviteSheetCreate => 'Create account';
+
+  @override
+  String jh2JoinRequestWaiting(String name) {
+    return 'Your request is with “$name”. An admin sees your name there and lets you in. Your list opens by itself as soon as they do.';
+  }
+
+  @override
+  String get jh2JoinRequestOwnList => 'Start my own list instead';
+
+  @override
+  String get inviteQrPerson => 'QR code for this invite';
+
+  @override
+  String get openAppText => 'Snacklist works better in the app.';
+
+  @override
+  String get openAppAction => 'Open';
+
+  @override
+  String get justAdded => 'Just added';
+
+  @override
+  String get suggestionsLoading => 'Loading suggestions';
+
+  @override
+  String get suggestionStale => 'older suggestion, still loading';
+
+  @override
+  String get yourNameTitle => 'What should we call you?';
+
+  @override
+  String get yourNameBody =>
+      'Everyone in your household and the people you invite sees this name. You can change it later.';
+
+  @override
+  String get yourNameLabel => 'Your name';
+
+  @override
+  String get yourNameHint => 'e.g. Lea';
+
+  @override
+  String get yourNameInvalid => 'Enter a name of 1 to 80 characters.';
+
+  @override
+  String get yourNameConfirm => 'Yes, that\'s me';
+
+  @override
+  String get yourNameNotNow => 'Not now';
+
+  @override
+  String get yourNameLoadFailed => 'Couldn\'t load your name.';
+
+  @override
+  String get yourNameOffline =>
+      'No internet connection. Your name was not saved.';
+
+  @override
+  String get yourNameAdd => 'Add your name';
+
+  @override
+  String get yourNameEditBody =>
+      'Everyone in your household and the people you invite sees this name';
+
+  @override
+  String get yourNameSaved => 'Name saved';
+
+  @override
+  String get reportEntryAlso => 'Also: report content';
+
+  @override
+  String get reportContent => 'Report content';
+
+  @override
+  String get reportEntryHint =>
+      'Only we read the report, nobody in your household.';
+
+  @override
+  String get reportIntro =>
+      'Use this form to report content in Snacklist that you believe is illegal, for example an item, a list, a household name or a photo. For questions or bugs, please use feedback or support@snacklist.app. This form is not an emergency service: if someone is in immediate danger, call your local emergency number now (112 in the EU).';
+
+  @override
+  String get reportRequired => 'required';
+
+  @override
+  String get reportRecommended => 'recommended';
+
+  @override
+  String get reportAbout => 'What is it about?';
+
+  @override
+  String get reportCategoryHate => 'Insults, threats or hate';
+
+  @override
+  String get reportCategoryPersonalRights =>
+      'Violation of my personal rights or privacy (e.g. a photo of me)';
+
+  @override
+  String get reportCategoryIp => 'Copyright or trade mark';
+
+  @override
+  String get reportCategoryCsam => 'Child sexual abuse material';
+
+  @override
+  String get reportCategoryDanger => 'Threat to life or safety';
+
+  @override
+  String get reportCategoryOther => 'Other illegal content';
+
+  @override
+  String get reportWhere => 'Where is the content?';
+
+  @override
+  String get reportWhereHelp =>
+      'In the app we select the item, list or photo for you – please check it.';
+
+  @override
+  String get reportWhereChooseHelp =>
+      'Choose the item, list or household name. The more exact, the faster we can find it.';
+
+  @override
+  String get reportWhereElsewhereHelp =>
+      'Describe where it is: the household and list name and the exact text of the item. The more exact, the faster we can find it.';
+
+  @override
+  String get reportWhereChoose => 'Choose';
+
+  @override
+  String get reportWhereChange => 'Change';
+
+  @override
+  String get reportWhy => 'Why is this content illegal?';
+
+  @override
+  String get reportWhyHelp =>
+      'Please explain as precisely as you can which right is violated and why. If it concerns your own rights, tell us how you are connected to the content.';
+
+  @override
+  String reportCounter(int count, int max) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+    final intl.NumberFormat maxNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String maxString = maxNumberFormat.format(max);
+
+    return '$countString / $maxString';
+  }
+
+  @override
+  String get reportName => 'Your name';
+
+  @override
+  String get reportEmail => 'Your e-mail address';
+
+  @override
+  String get reportContactHelp =>
+      'We need your name and e-mail address to confirm receipt and tell you our decision. Without them we still review the report, but can\'t reply.';
+
+  @override
+  String get reportCsamNote =>
+      'For child sexual abuse material you can report without your name and e-mail address.';
+
+  @override
+  String get reportCsamAdd => 'Add my name and e-mail address';
+
+  @override
+  String get reportGoodFaith =>
+      'I believe in good faith that the information and allegations in this report are accurate and complete.';
+
+  @override
+  String get reportScreenshot => 'Attach screenshot (optional)';
+
+  @override
+  String get reportScreenshotHelp =>
+      'Cover anything that has nothing to do with the report.';
+
+  @override
+  String get reportScreenshotAttached => 'Screenshot attached';
+
+  @override
+  String get reportScreenshotRemove => 'Remove';
+
+  @override
+  String get reportPrivacyLead => 'How we handle your details:';
+
+  @override
+  String get reportPrivacyLink => 'Privacy policy, section 10';
+
+  @override
+  String get reportSend => 'Send report';
+
+  @override
+  String get reportErrorAbout => 'Choose what it is about.';
+
+  @override
+  String get reportErrorWhere => 'Choose where the content is.';
+
+  @override
+  String reportErrorShort(int count) {
+    return 'At least 20 characters ($count more).';
+  }
+
+  @override
+  String get reportErrorLong => 'At most 5,000 characters.';
+
+  @override
+  String get reportErrorEmail => 'Check the e-mail address.';
+
+  @override
+  String get reportErrorGoodFaith => 'Please confirm this to send the report.';
+
+  @override
+  String get reportFailedRateLimited =>
+      'Your report was not sent because too many reports are arriving right now. Your details are still here. Please try again in an hour or e-mail them to our point of contact support@snacklist.app: what it is about, where the content is and why it is illegal. We handle your report that way too.';
+
+  @override
+  String get reportFailedUnavailable =>
+      'The report couldn\'t be sent just now. Please try again shortly or write to support@snacklist.app.';
+
+  @override
+  String get reportFailedOffline =>
+      'No connection. Your details are still here: please try again shortly.';
+
+  @override
+  String get reportFailedScreenshotTooLarge =>
+      'The screenshot is too large. Remove it and send the report again.';
+
+  @override
+  String get reportPickerSearch => 'Search items and lists';
+
+  @override
+  String get reportPickerItems => 'Items';
+
+  @override
+  String get reportPickerLists => 'Lists';
+
+  @override
+  String get reportPickerHousehold => 'Household name';
+
+  @override
+  String get reportPickerElsewhere => 'Somewhere else';
+
+  @override
+  String get reportKindItem => 'Item';
+
+  @override
+  String get reportKindList => 'List';
+
+  @override
+  String get reportKindHousehold => 'Household';
+
+  @override
+  String reportQuoted(String name) {
+    return '“$name”';
+  }
+
+  @override
+  String reportItemContext(String list, String household) {
+    return 'List “$list” · $household';
+  }
+
+  @override
+  String get reportSentTitle => 'Report sent';
+
+  @override
+  String get reportNumber => 'Number';
+
+  @override
+  String get reportCopyNumber => 'Copy number';
+
+  @override
+  String get reportCopied => 'Copied';
+
+  @override
+  String reportThanks(String ref) {
+    return 'Thanks, we\'ve received your report. Number: $ref. We review it ourselves – with no automated decision – and will get back to you if you gave an e-mail address.';
+  }
+
+  @override
+  String reportMailed(String email) {
+    return 'A confirmation is on its way to $email.';
+  }
+
+  @override
+  String get reportNotMailed =>
+      'You gave no e-mail address, so we can\'t reply. Keep the number if you want to ask about it.';
+
+  @override
+  String get reportNotInNotes =>
+      'Reports don\'t appear under Your notes and nobody in your household sees them.';
+
+  @override
+  String get reportDone => 'Done';
+
+  @override
+  String storeAppOpen(String app) {
+    return 'Open $app';
+  }
+
+  @override
+  String countryName(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'DE': 'Germany',
+      'AT': 'Austria',
+      'CH': 'Switzerland',
+      'FR': 'France',
+      'NL': 'Netherlands',
+      'PL': 'Poland',
+      'IT': 'Italy',
+      'ES': 'Spain',
+      'BE': 'Belgium',
+      'CZ': 'Czechia',
+      'DK': 'Denmark',
+      'FI': 'Finland',
+      'HR': 'Croatia',
+      'HU': 'Hungary',
+      'IE': 'Ireland',
+      'LU': 'Luxembourg',
+      'NO': 'Norway',
+      'PT': 'Portugal',
+      'RO': 'Romania',
+      'SE': 'Sweden',
+      'SI': 'Slovenia',
+      'SK': 'Slovakia',
+      'other': '$code',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String chainQuestionOne(String chain, String country) {
+    return 'Is this $chain ($country)?';
+  }
+
+  @override
+  String chainQuestionOneExisting(String store, String chain, String country) {
+    return 'Is your “$store” the chain $chain ($country)?';
+  }
+
+  @override
+  String chainQuestionApp(String app) {
+    return 'Then you can open $app right from the list.';
+  }
+
+  @override
+  String get chainQuestionYes => 'Yes';
+
+  @override
+  String get chainQuestionKeep => 'No, keep it as is';
+
+  @override
+  String get chainQuestionNo => 'No';
+
+  @override
+  String chainQuestionWhich(String store) {
+    return 'Which $store?';
+  }
+
+  @override
+  String chainQuestionWhichExisting(String store) {
+    return 'Which chain is your “$store”?';
+  }
+
+  @override
+  String get chainQuestionNone => 'None of these';
+
+  @override
+  String chainWithCountry(String chain, String country) {
+    return '$chain ($country)';
+  }
+
+  @override
+  String get storeAppTip => 'Opens the store\'s app.';
+
+  @override
+  String chainCardProgress(int index, int total) {
+    return '$index / $total';
+  }
+
+  @override
+  String chainCardProgressLabel(int index, int total) {
+    return 'Store $index of $total';
+  }
+
+  @override
+  String chainSuggestionPick(String chain, String country) {
+    return 'Choose $chain ($country)';
+  }
+
+  @override
+  String get storeAppCardTitle => 'App';
+
+  @override
+  String get storeAppCardOpen => 'Open';
+
+  @override
+  String get storeAppCardChoose => 'Which app should open?';
+
+  @override
+  String storeChainLinked(String chain, String country) {
+    return 'Matched: $chain · $country';
+  }
+
+  @override
+  String get storeChainChange => 'Change';
+
+  @override
+  String get storeChainChangeLabel => 'Change chain';
+
+  @override
+  String get storeChainUnlink => 'Remove match';
+
+  @override
+  String get storeChainUnlinkLabel => 'Remove the chain match';
+
+  @override
+  String get storeChainConnect => 'Match to a chain';
+
+  @override
+  String get storeChainPickerTitle => 'Choose a chain';
+
+  @override
+  String get storeChainPickerSearch => 'Search chains';
+
+  @override
+  String get storeChainPickerEmpty => 'No chain found.';
+
+  @override
+  String get migrateBody =>
+      'Recognised stores can show a button for their app. Names stay as you wrote them.';
+
+  @override
+  String get migrateDone => 'Matched';
+
+  @override
+  String get addMatchTickOff => 'Tick off';
+
+  @override
+  String addMatchReadded(String item) {
+    return 'Back on the list: $item';
+  }
+
+  @override
+  String addMatchOnListHint(String name) {
+    return '$name is already on the list. Long-press to edit, tap to tick off.';
+  }
+
+  @override
+  String addMatchOnListReaderHint(String name) {
+    return '$name is already on the list. Activate to tick off, use actions to edit.';
+  }
+
+  @override
+  String placeNextTo(String name) {
+    return 'Next to $name';
+  }
+
+  @override
+  String get placeFirst => 'At the start';
+
+  @override
+  String chipPlace(String place) {
+    return 'Place on the list: $place';
+  }
+
+  @override
+  String get placeFilter => 'Search items';
+
+  @override
+  String get shopAskQuiet =>
+      'If you say No, we won\'t ask again for an hour, and this shop won\'t be detected.';
+
+  @override
+  String get detectedOwn => 'Detected from your ticks';
+
+  @override
+  String detectedOther(String name) {
+    return 'Detected from $name\'s ticks';
+  }
+
+  @override
+  String detectedYouAndOther(String name) {
+    return 'Detected from your and $name\'s ticks';
+  }
+
+  @override
+  String detectedTwoOthers(String name1, String name2) {
+    return 'Detected from $name1\'s and $name2\'s ticks';
+  }
+
+  @override
+  String get tripNoDuration => 'Ticked, no duration';
+
+  @override
+  String get tripNotShopping => 'Not a shopping trip';
+
+  @override
+  String get tripNotShoppingBody =>
+      'Not a shopping trip? The ticks stay, but the order no longer learns from it.';
+
+  @override
+  String get tripNotShoppingConfirm => 'Remove';
+
+  @override
+  String get tripRemoved => 'Removed';
+
+  @override
+  String get tripRemoveFailed =>
+      'The trip couldn\'t be removed. Please try again.';
+
+  @override
+  String detectedCardTitle(String store) {
+    return 'Shopping at $store detected';
+  }
+
+  @override
+  String get detectedCardTitleNoStore => 'Shopping trip detected';
+
+  @override
+  String get detectedCardBody =>
+      'Snacklist remembers the order you tick in and sorts the list that way next time. The trip is in History, for the others in your household without times. You can turn this off in Settings under “Detect trips from my ticks”.';
+
+  @override
+  String get detectedCardView => 'View';
+
+  @override
+  String get detectedCardGotIt => 'Got it';
+
+  @override
+  String get settingsTrips => 'Shopping trips';
+
+  @override
+  String get detectTrips => 'Detect trips from my ticks';
+
+  @override
+  String get accessKeysMcpBody => 'For AI assistants';
+
+  @override
+  String get accessKeysApiBody => 'For your own scripts and automations';
+
+  @override
+  String accessHousehold(String household) {
+    return 'Keys for “$household”';
+  }
+
+  @override
+  String get tooManyAccessKeys =>
+      'At most 20 active access keys. Revoke one first.';
+
+  @override
+  String get accessKeySessionRequired =>
+      'You can only create access keys here in the app while you\'re signed in.';
+
+  @override
+  String storeDoneTitle(String store) {
+    return '$store is done';
+  }
+
+  @override
+  String get storeDoneOpen => 'Open app';
+
+  @override
+  String get settingsPush => 'Notifications & Reminders';
+
+  @override
+  String get pushHouseholdAdd => 'When someone adds something';
+
+  @override
+  String get pushHouseholdAddHint => 'For example “Lea added Milk”';
+
+  @override
+  String get pushBlocked =>
+      'Notifications are turned off for Snacklist. Allow them in your device\'s settings.';
+
+  @override
+  String get pushNameHidden => 'Leave my name out of notifications';
+
+  @override
+  String get shoppingDayTitle => 'Shopping-day reminder';
+
+  @override
+  String get shoppingDayHint =>
+      'Pick your shopping days. The evening before, at 7 pm in your device\'s time zone, Snacklist sends a reminder to your phone.';
+
+  @override
+  String get shoppingDayBlocked =>
+      'Notifications are turned off for Snacklist. Turn them on in your phone\'s settings.';
+
+  @override
+  String get guideFailed => 'The guide could not be loaded. Are you online?';
+
+  @override
+  String get guidesFailed => 'The guides could not be loaded. Are you online?';
+
+  @override
+  String get guideMissing => 'This guide no longer exists.';
+
+  @override
+  String get guidesAll => 'All guides';
+
+  @override
+  String get remindersTitle => 'Shopping reminders';
+
+  @override
+  String get remindersEmpty => 'No reminders yet.';
+
+  @override
+  String get reminderAdd => 'Add reminder';
+
+  @override
+  String get reminderNew => 'New reminder';
+
+  @override
+  String get reminderEdit => 'Edit reminder';
+
+  @override
+  String get reminderShoppingDay => 'Shopping day';
+
+  @override
+  String get reminderWhen => 'When';
+
+  @override
+  String get reminderDayBefore => 'The day before';
+
+  @override
+  String get reminderOnTheDay => 'On the day';
+
+  @override
+  String get reminderTime => 'Time';
+
+  @override
+  String get reminderHour => 'Hour';
+
+  @override
+  String get reminderMinute => 'Minute';
+
+  @override
+  String reminderLineDayBefore(String time) {
+    return 'The day before, $time';
+  }
+
+  @override
+  String reminderLineOnTheDay(String time) {
+    return 'On the day, $time';
+  }
+
+  @override
+  String reminderNext(String when) {
+    return 'Next: $when';
+  }
+
+  @override
+  String reminderSkipsToday(String time, String when) {
+    return 'Saved. $time has passed today, so the first reminder comes on $when.';
+  }
+
+  @override
+  String get reminderDuplicate => 'You already have this reminder.';
+
+  @override
+  String reminderLimit(int count) {
+    return 'That\'s $count reminders, the most you can have. Delete one to add another.';
   }
 }

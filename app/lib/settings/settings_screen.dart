@@ -1,20 +1,33 @@
-import 'package:family_groceries/app/language.dart';
-import 'package:family_groceries/app/router.dart';
-import 'package:family_groceries/app/theme.dart';
+import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/core/language.dart';
+import 'package:family_groceries/core/theme.dart';
+import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/group_card.dart';
 import 'package:family_groceries/design/hex_radio.dart';
 import 'package:family_groceries/design/hex_segmented.dart';
+import 'package:family_groceries/design/hex_switch.dart';
 import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/design/tokens.g.dart';
+import 'package:family_groceries/design/word_wrap.dart';
+import 'package:family_groceries/feedback/shake.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
+import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// More's Einstellungen (`/more/settings`): the theme as one segmented
-/// control, System, Hell or Dunkel; and the language, a row that opens
-/// [LanguageScreen]. Both are kept on the device and apply at once.
-class const SettingsScreen({super.key}) extends StatelessWidget {
+/// control, System, Hell or Dunkel; the language, a row that opens
+/// [LanguageScreen]; on phones with the `feedback-fb2` flag, whether a
+/// shake opens feedback (job 267). All are kept on the device and apply at
+/// once. The push switches have their own page since job 463
+/// (`NotificationsPage`).
+class const SettingsScreen({
+  super.key,
+
+  /// The shell's trip detection section (job 352); none without it.
+  final Widget? tripDetection,
+}) extends StatelessWidget {
   /// A section overline over its group, at the group's inset.
   static const _labelPadding = EdgeInsets.fromLTRB(20, HlSpace.s5, 20, 0);
 
@@ -23,6 +36,10 @@ class const SettingsScreen({super.key}) extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = context.watch<ThemeCubit>();
     final t = SnacklistColors.of(Theme.of(context).brightness);
+    final shake = context.watch<ShakeSetting?>();
+    final fb2 = context.select<Flags?, bool>(
+      (flags) => flags?.isOn(feedbackFb2Flag) ?? false,
+    );
     return ListView(
       key: const ValueKey('settings-screen'),
       padding: const EdgeInsets.only(bottom: HlSpace.s5),
@@ -36,6 +53,7 @@ class const SettingsScreen({super.key}) extends StatelessWidget {
               child: HexSegmented<ThemeMode>(
                 key: const ValueKey('theme-mode'),
                 label: l10n.appearance,
+                stackWhenTight: true,
                 value: theme.state,
                 onChanged: theme.pick,
                 segments: [
@@ -66,25 +84,47 @@ class const SettingsScreen({super.key}) extends StatelessWidget {
         HlGroup(
           top: HlSpace.s2,
           children: [
-            ListTile(
+            FocusRingTile(
               key: const ValueKey('settings-language'),
-              minTileHeight: 56,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: HlSpace.s3,
-              ),
-              leading: HlRowHex(Icons.language, face: t.surfaceSunken),
-              title: Text(l10n.language),
-              subtitle: Text(switch (context.watch<LanguageCubit>().state) {
-                final picked? => picked.nativeName,
-                null => l10n.languageSystemPicked(
-                  deviceLanguage(context).nativeName,
+              child: ListTile(
+                minTileHeight: 56,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: HlSpace.s3,
                 ),
-              }),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.go(languagePath),
+                leading: HlRowHex(Icons.language, face: t.surfaceSunken),
+                title: HlWordWrapText(l10n.language),
+                subtitle: HlWordWrapText(switch (context
+                    .watch<LanguageCubit>()
+                    .state) {
+                  final picked? => picked.nativeName,
+                  null => l10n.languageSystemPicked(
+                    deviceLanguage(context).nativeName,
+                  ),
+                }),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.go(languagePath),
+              ),
             ),
           ],
         ),
+        ?tripDetection,
+        if (shake != null && fb2 && shakeHere) ...[
+          HlSectionLabel(l10n.settingsFeedback, padding: _labelPadding),
+          HlGroup(
+            top: HlSpace.s2,
+            children: [
+              HexSwitchTile(
+                key: const ValueKey('settings-shake'),
+                leading: HlRowHex(Icons.vibration, face: t.surfaceSunken),
+                title: HlWordWrapText(l10n.shakeToFeedback),
+                subtitle: HlWordWrapText(l10n.shakeToFeedbackHint),
+                isThreeLine: true,
+                value: shake.state,
+                onChanged: (on) => shake.set(on: on),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -109,8 +149,8 @@ class const LanguageScreen({super.key}) extends StatelessWidget {
           HexRadioTile<AppLanguage?>(
             key: const ValueKey('language-system'),
             value: null,
-            title: Text(l10n.languageSystem),
-            subtitle: Text(
+            title: HlWordWrapText(l10n.languageSystem),
+            subtitle: HlWordWrapText(
               l10n.languageSystemNow(deviceLanguage(context).nativeName),
             ),
           ),
@@ -119,7 +159,7 @@ class const LanguageScreen({super.key}) extends StatelessWidget {
             HexRadioTile<AppLanguage?>(
               key: ValueKey('language-${language.code}'),
               value: language,
-              title: Text(language.nativeName),
+              title: HlWordWrapText(language.nativeName),
             ),
         ],
       ),

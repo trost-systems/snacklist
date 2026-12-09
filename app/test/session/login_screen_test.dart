@@ -1,4 +1,5 @@
-import 'package:family_groceries/app/localizations.dart';
+import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/design/field_border.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/session/login_screen.dart';
@@ -6,6 +7,7 @@ import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/session/social_sign_in.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
@@ -13,7 +15,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
     show Session;
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
-import '../app/fake_launcher.dart';
+import '../core/fake_launcher.dart';
 import 'fake_auth.dart';
 import 'fake_households.dart';
 
@@ -34,6 +36,9 @@ void main() {
     Locale locale = const Locale('de'),
     Size size = const Size(390, 844),
     SupabaseClient Function(FakeAuth auth)? client,
+    String? invite,
+    Flags? flags,
+    GoRouter? router,
   }) async {
     tester.view
       ..devicePixelRatio = 1
@@ -55,19 +60,80 @@ void main() {
     await tester.pumpWidget(
       RepositoryProvider.value(
         value: SocialSignIn(auth, flows: flows, native: native),
-        child: BlocProvider.value(
-          value: session,
-          child: MaterialApp(
-            localizationsDelegates: appLocalizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            locale: locale,
-            home: const LoginScreen(),
-          ),
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider.value(value: session),
+            BlocProvider.value(value: flags ?? Flags()),
+          ],
+          child: router == null
+              ? MaterialApp(
+                  localizationsDelegates: appLocalizationsDelegates,
+                  supportedLocales: AppLocalizations.supportedLocales,
+                  locale: locale,
+                  home: LoginScreen(invite: invite),
+                )
+              : MaterialApp.router(
+                  localizationsDelegates: appLocalizationsDelegates,
+                  supportedLocales: AppLocalizations.supportedLocales,
+                  locale: locale,
+                  routerConfig: router,
+                ),
         ),
       ),
     );
     await tester.pumpAndSettle();
   }
+
+  // Job 486: one sign-in, „Neu bei Snacklist?“ on it but for an invite,
+  // whose sheet asks instead; a link goes along into the guided start.
+  group('„Neu bei Snacklist?“', () {
+    GoRouter routerAt(String location) {
+      final router = GoRouter(
+        initialLocation: location,
+        routes: [
+          GoRoute(
+            path: '/login',
+            builder: (_, state) => LoginScreen(
+              invite: state.uri.queryParameters['invite'],
+              next: state.uri.queryParameters['next'],
+            ),
+          ),
+          GoRoute(path: '/start', builder: (_, _) => const SizedBox()),
+        ],
+      );
+      addTearDown(router.dispose);
+      return router;
+    }
+
+    String location(GoRouter router) =>
+        router.routerDelegate.currentConfiguration.uri.toString();
+
+    for (final (from, to) in [
+      ('/login', '/start'),
+      ('/login?next=%2Fadd', '/start?next=%2Fadd'),
+      (
+        '/login?next=%2Foauth%2Fconsent%3Fauthorization_id%3Dabc',
+        '/start?next=%2Foauth%2Fconsent%3Fauthorization_id%3Dabc',
+      ),
+    ]) {
+      testWidgets('at $from it shows and opens $to', (tester) async {
+        final router = routerAt(from);
+        await pumpLogin(tester, router: router);
+        expect(find.text("Neu bei Snacklist? Los geht's"), findsOneWidget);
+        expect(find.byKey(const ValueKey('legal-imprint')), findsOneWidget);
+        expect(find.byKey(const ValueKey('legal-privacy')), findsOneWidget);
+        await tester.ensureVisible(find.byKey(const ValueKey('login-new')));
+        await tester.tap(find.byKey(const ValueKey('login-new')));
+        await tester.pumpAndSettle();
+        expect(location(router), to);
+      });
+    }
+
+    testWidgets('not for an invite', (tester) async {
+      await pumpLogin(tester, router: routerAt('/login?invite=ABCD2345'));
+      expect(find.byKey(const ValueKey('login-new')), findsNothing);
+    });
+  });
 
   Finder google() => find.bySemanticsLabel('Mit Google anmelden');
   Finder apple() => find.bySemanticsLabel('Mit Apple anmelden');
@@ -459,6 +525,155 @@ void main() {
       await fillIn(tester);
       await tester.pumpWidget(const SizedBox());
       expect(finishes(tester), [false]);
+    });
+  });
+
+  group('JH2 invite sheet (job 271)', () {
+    Flags jh2() => Flags(forced: {joinHouseholdJh2Flag});
+    Finder sheet() => find.byKey(const ValueKey('invite-sign-in-sheet'));
+
+    testWidgets('asks first whether the invited person has an account', (
+      tester,
+    ) async {
+      await pumpLogin(tester, invite: 'ABCD2345', flags: jh2());
+      expect(sheet(), findsOneWidget);
+      expect(find.text('Du bist in einen Haushalt eingeladen'), findsOneWidget);
+      expect(find.text('Hast du schon ein Snacklist-Konto?'), findsOneWidget);
+      expect(
+        find.widgetWithText(FilledButton, 'Konto erstellen'),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(OutlinedButton, 'Anmelden'), findsOneWidget);
+    });
+
+    testWidgets('Konto erstellen opens the email form with sign-up first', (
+      tester,
+    ) async {
+      await pumpLogin(tester, invite: 'ABCD2345', flags: jh2());
+      await tester.tap(find.byKey(const ValueKey('invite-sheet-create')));
+      await tester.pumpAndSettle();
+      expect(sheet(), findsNothing);
+      expect(find.byKey(const ValueKey('login-email')), findsOneWidget);
+      final signUp = find.widgetWithText(FilledButton, 'Registrieren');
+      final signIn = find.widgetWithText(OutlinedButton, 'Anmelden');
+      expect(signUp, findsOneWidget);
+      expect(signIn, findsOneWidget);
+      expect(
+        tester.getTopLeft(signUp).dy,
+        lessThan(tester.getTopLeft(signIn).dy),
+      );
+      expect(google(), findsOneWidget);
+      expect(apple(), findsOneWidget);
+      // Once per visit.
+      await tester.pumpAndSettle();
+      expect(sheet(), findsNothing);
+    });
+
+    for (final (how, act) in [
+      (
+        'Anmelden',
+        (WidgetTester tester) =>
+            tester.tap(find.byKey(const ValueKey('invite-sheet-sign-in'))),
+      ),
+      (
+        'a dismissal',
+        (WidgetTester tester) => tester.tapAt(const Offset(195, 40)),
+      ),
+    ]) {
+      testWidgets('$how leaves the sign-in as it is', (tester) async {
+        await pumpLogin(tester, invite: 'ABCD2345', flags: jh2());
+        await act(tester);
+        await tester.pumpAndSettle();
+        expect(sheet(), findsNothing);
+        expect(find.byKey(const ValueKey('login-email')), findsNothing);
+        expect(find.byKey(const ValueKey('sign-in-email')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('invite-paste-waiting')),
+          findsOneWidget,
+        );
+      });
+    }
+
+    testWidgets('shows when the flag arrives after the first frame', (
+      tester,
+    ) async {
+      final flags = Flags();
+      addTearDown(flags.close);
+      await pumpLogin(tester, invite: 'ABCD2345', flags: flags);
+      expect(sheet(), findsNothing);
+      flags.replace({joinHouseholdJh2Flag: true});
+      await tester.pumpAndSettle();
+      expect(sheet(), findsOneWidget);
+    });
+
+    testWidgets('no sheet without an invite, and no paste button', (
+      tester,
+    ) async {
+      await pumpLogin(tester, flags: jh2());
+      expect(sheet(), findsNothing);
+      expect(find.byKey(const ValueKey('invite-paste')), findsNothing);
+      expect(find.byKey(const ValueKey('login-new')), findsOneWidget);
+    });
+
+    testWidgets('with the flag off: no sheet, the paste button stays', (
+      tester,
+    ) async {
+      await pumpLogin(tester, invite: 'ABCD2345');
+      expect(sheet(), findsNothing);
+      await pumpLogin(tester);
+      expect(find.byKey(const ValueKey('invite-paste')), findsOneWidget);
+    });
+  });
+
+  group('why a joiner needs an account (job 356)', () {
+    const whyDe =
+        'Ein Konto brauchst du, damit die gemeinsame Liste mit dem Haushalt '
+        'synchron bleibt, zu dem du eingeladen wurdest.';
+    const whyEn =
+        'You need an account so the shared list stays in sync with the '
+        'household you were invited to.';
+    Flags joinerDirect() => Flags(forced: {joinerDirectListFlag});
+
+    for (final (locale, line) in [
+      (const Locale('de'), whyDe),
+      (const Locale('en'), whyEn),
+    ]) {
+      testWidgets('$locale: the sign-in for an invite says it under the logo', (
+        tester,
+      ) async {
+        await pumpLogin(
+          tester,
+          invite: 'ABCD2345',
+          locale: locale,
+          flags: joinerDirect(),
+        );
+        expect(find.text(line), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.text(line)).dy,
+          lessThan(
+            tester.getTopLeft(find.byKey(const ValueKey('sign-in-google'))).dy,
+          ),
+        );
+      });
+    }
+
+    testWidgets('it shows with JH2 too, behind its sheet', (tester) async {
+      await pumpLogin(
+        tester,
+        invite: 'ABCD2345',
+        flags: Flags(forced: {joinerDirectListFlag, joinHouseholdJh2Flag}),
+      );
+      expect(find.text(whyDe), findsOneWidget);
+    });
+
+    testWidgets('not without an invite', (tester) async {
+      await pumpLogin(tester, flags: joinerDirect());
+      expect(find.text(whyDe), findsNothing);
+    });
+
+    testWidgets('not with the flag off', (tester) async {
+      await pumpLogin(tester, invite: 'ABCD2345');
+      expect(find.text(whyDe), findsNothing);
     });
   });
 }

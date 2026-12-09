@@ -9,19 +9,9 @@
 /// docs/ANALYTICS.md.
 library;
 
-import 'package:family_groceries/app/router.dart' show screenNames;
-import 'package:family_groceries/household/invite_repository.dart'
-    show InviteKind;
-import 'package:family_groceries/household/invite_share.dart'
-    show InviteChannel, InviteContext;
-import 'package:family_groceries/log/model.dart' show TripSource;
+import 'package:family_groceries/core/screen_names.dart';
 import 'package:family_groceries/session/session_cubit.dart'
     show HouseholdOrigin;
-import 'package:family_groceries/tips/checklist.dart';
-import 'package:family_groceries/tips/hints.dart' show HintId;
-import 'package:family_groceries/trip/model.dart'
-    as shop
-    show TripEnd, TripSource;
 
 /// Where an added item came from, as the app knows it.
 enum AddSource() {
@@ -38,6 +28,22 @@ enum AddSource() {
   /// A barcode scan (job 195, F3). Listed before the scanner exists; only
   /// its flagged code path may send it.
   scan,
+}
+
+/// What a match row of the add sheet did, or its + row (job 324, flag
+/// `add-match-rows`).
+enum MatchOutcome() {
+  /// Folded what is typed into the open item.
+  merge,
+
+  /// Ticked the open item off.
+  tick,
+
+  /// Put the ticked item back on the list.
+  readd,
+
+  /// Added what is typed as a separate item next to the open one.
+  separate,
 }
 
 /// Which order a category reorder changed; [wire] is what is sent.
@@ -98,8 +104,9 @@ final class const IsBool() extends PropertyRule;
 
 /// How the server chose an added item's category (`items.categorized_via`,
 /// job 32a): a household correction, the dictionary (also after folding the
-/// spelling), a synonym, a typo match, the fallback Sonstiges, or picked (the
-/// add brought another category than the guess).
+/// spelling), a synonym, a typo match, the fallback Sonstiges, picked (the
+/// add brought another category than the guess), or device (a word the
+/// classifier does not know kept the app's guess, job 470).
 const categorizedVia = {
   'household',
   'exact',
@@ -107,11 +114,103 @@ const categorizedVia = {
   'fuzzy',
   'fallback',
   'picked',
+  'device',
 };
 
 const _roles = OneOf({'owner', 'admin', 'member'});
-final _hintIds = OneOf({for (final id in HintId.values) id.wire});
+const _hintIds = OneOf({
+  'edit-long-press',
+  'quick-add-amounts',
+  'dictation',
+  'siri',
+  'store-order',
+  'add-store',
+  'invite-partner',
+  'second-household',
+  'own-household',
+  'ai-assistant',
+  'home-widget',
+});
 const _householdSize = IntIn(1, 100);
+
+/// The chain ids of `supabase/retailers/retailers.json` (job 313); the lint
+/// gate's `scripts/retailers.ts --check` keeps the two equal.
+const retailerChains = {
+  'albert-heijn',
+  'aldi-nord',
+  'aldi-sued',
+  'auchan',
+  'b1-discount',
+  'bauhaus',
+  'biedronka',
+  'billa',
+  'carrefour',
+  'conad',
+  'coop-ch',
+  'coop-it',
+  'denner',
+  'dia',
+  'dino',
+  'dirk',
+  'dm',
+  'edeka',
+  'eroski',
+  'esselunga',
+  'eurospin',
+  'globus',
+  'globus-baumarkt',
+  'hagebau',
+  'hellweg',
+  'hornbach',
+  'ikea',
+  'intermarche',
+  'jumbo',
+  'kaufland',
+  'kruidvat',
+  'leclerc',
+  'lidl',
+  'mercadona',
+  'migros',
+  'monoprix',
+  'mpreis',
+  'netto-md',
+  'obi',
+  'penny',
+  'plus-nl',
+  'rewe',
+  'rossmann',
+  'sonderpreis-baumarkt',
+  'spar-at',
+  'super-u',
+  'toom',
+  'zabka',
+};
+
+/// The countries of that registry, ISO 3166-1 alpha-2.
+const retailerCountries = {
+  'AT',
+  'BE',
+  'CH',
+  'CZ',
+  'DE',
+  'DK',
+  'ES',
+  'FI',
+  'FR',
+  'HR',
+  'HU',
+  'IE',
+  'IT',
+  'LU',
+  'NL',
+  'NO',
+  'PL',
+  'PT',
+  'RO',
+  'SE',
+  'SI',
+  'SK',
+};
 
 /// Event name to its allowed properties. An event not in here is refused;
 /// so is a property not listed for it.
@@ -134,9 +233,9 @@ final eventCatalog = <String, Map<String, PropertyRule>>{
   // copied). Never the code, the link or the household's name. Job 169b
   // W2: which kind of invite, and the invite sheet's places.
   'invite_sent': {
-    'channel': OneOf({for (final c in InviteChannel.values) c.wire}),
-    'context': _namesOf(InviteContext.values),
-    'kind': _namesOf(InviteKind.values),
+    'channel': const OneOf({'share_sheet', 'copy_link', 'copy_code'}),
+    'context': const OneOf({'onboarding', 'settings', 'switcher', 'household'}),
+    'kind': const OneOf({'person', 'group'}),
   },
   // Job 169b W2: an owner or admin removed a member. Nothing else: not who.
   'member_removed': const {},
@@ -181,6 +280,11 @@ final eventCatalog = <String, Map<String, PropertyRule>>{
     'actor_role': _roles,
     'household_size': _householdSize,
   },
+  // Job 324 (AM2, flag add-match-rows): the add sheet showed the items
+  // already on the list that are the same thing as the typed text, and what
+  // one tap did with them. Never the text or the items.
+  'add_match_shown': const {},
+  'add_match_outcome': {'outcome': _namesOf(MatchOutcome.values)},
   // Job 50 (Spec #4 AC7): the Premium page offered a plan with its price,
   // once per visit, from More, the integration settings, the history's
   // locked row (job 199) or a trip summary's card (job 234). Never a price.
@@ -215,10 +319,7 @@ final eventCatalog = <String, Map<String, PropertyRule>>{
   // Job 168b: an item of „Erste Schritte“ done (once per user), and the X
   // on the card with how many items were open.
   'checklist_step_done': {
-    'step': OneOf({
-      for (final s in ChecklistStep.values)
-        if (s != ChecklistStep.started) s.wire,
-    }),
+    'step': const OneOf({'invite', 'first_shop', 'assistant'}),
   },
   'checklist_dismissed': const {'open_steps': IntIn(0, 3)},
   // Job 195 (F2): a shopping trip began, a price was entered or a remembered
@@ -227,12 +328,14 @@ final eventCatalog = <String, Map<String, PropertyRule>>{
   // Job 234's trip mode sends shop_started (asked after a tick, or by hand),
   // the answer to the question, and the end with its reason and a duration
   // bucket. Never an item, a store, a name or a price.
-  'shop_started': {'source': _namesOf(shop.TripSource.values)},
+  'shop_started': const {
+    'source': OneOf({'ask', 'manual'}),
+  },
   'shop_asked': {
     'answer': OneOf({for (final a in ShopAnswer.values) a.wire}),
   },
   'shop_ended': {
-    'reason': _namesOf(shop.TripEnd.values),
+    'reason': const OneOf({'user', 'auto'}),
     'minutes': OneOf({for (final m in ShopMinutes.values) m.wire}),
   },
   'price_entered': const {'confirmed': IsBool()},
@@ -245,13 +348,27 @@ final eventCatalog = <String, Map<String, PropertyRule>>{
   // Job 199: a new trip was saved in the grocery log, from the history's
   // "Einkauf eintragen" or the list's card after a store's section was
   // ticked off. Never the store, the day or the items.
-  'trip_logged': {'source': _namesOf(TripSource.values)},
+  'trip_logged': const {
+    'source': OneOf({'manual', 'prompt'}),
+  },
+  // Job 313 (DL1): a store's chain app, its store page or the chain's site
+  // opened; job 399: from the list's header key (`header`), the done card
+  // (`card`) or the store's screen (`store`). The chain and its country,
+  // never the store's name.
+  'store_app_opened': const {
+    'chain': OneOf(retailerChains),
+    'country': OneOf(retailerCountries),
+    'outcome': OneOf({'app', 'store_page'}),
+    'source': OneOf({'header', 'card', 'store'}),
+  },
   // Job 21: after the server took a note, once per note. Never its text.
+  // Job 267: whether a screenshot went along, never the image or its name.
   'feedback_submitted': {
     'category': const OneOf({'bug', 'idea', 'other', 'none'}),
-    'entry_point': const OneOf({'settings'}),
+    'entry_point': const OneOf({'settings', 'shake'}),
     'screen': const OneOf(screenNames),
     'contact_ok': const IsBool(),
+    'screenshot': const IsBool(),
   },
 };
 

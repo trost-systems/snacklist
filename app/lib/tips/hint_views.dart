@@ -1,18 +1,22 @@
 import 'dart:async';
 
 import 'package:family_groceries/analytics/analytics.dart';
-import 'package:family_groceries/app/notices.dart';
-import 'package:family_groceries/app/router.dart';
+import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/core/notices.dart';
+import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/pointy_hex.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/household_kind.dart';
+import 'package:family_groceries/household/switcher_sheet.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/add_sheet/add_sheet_cubit.dart';
 import 'package:family_groceries/list/list_cubit.dart';
+import 'package:family_groceries/list/list_holds.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/session/session_cubit.dart';
+import 'package:family_groceries/shell/router.dart';
 import 'package:family_groceries/tips/checklist.dart';
 import 'package:family_groceries/tips/hint_host.dart';
 import 'package:family_groceries/tips/hints.dart';
@@ -46,6 +50,7 @@ class const ProvideHints({
         kind: session is InHousehold ? session.household.kind : null,
         host: context.read<HintHost?>() ?? const HintHost(),
         analytics: context.read<Analytics?>(),
+        flags: context.read<Flags?>(),
       );
       unawaited(cubit.load());
       return cubit;
@@ -149,7 +154,6 @@ class const ListHints({super.key}) extends StatelessWidget {
           alignment: AlignmentDirectional.centerEnd,
           child: HintCallout(
             hint: hint,
-            pointing: AxisDirection.up,
             onDismiss: () => dismissHint(context),
             onAct: () => actOnHint(context, hint),
           ),
@@ -191,28 +195,6 @@ class const ListHints({super.key}) extends StatelessWidget {
   }
 }
 
-/// The dictation hint above the add bar, pointing at the microphone; empty
-/// for any other hint or while [hidden].
-class const AddBarHint({required final bool hidden, super.key})
-    extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final hint = context.watch<HintsCubit?>()?.state.hint;
-    return AnimatedSwitcher(
-      duration: hlMotion(context, HlDuration.short),
-      child: hint != null && hint.place == HintPlace.aboveAddBar && !hidden
-          ? HintCallout(
-              key: ValueKey('tip-${hint.id.wire}'),
-              hint: hint,
-              pointing: AxisDirection.down,
-              onDismiss: () => dismissHint(context),
-              onAct: () => actOnHint(context, hint),
-            )
-          : const SizedBox.shrink(),
-    );
-  }
-}
-
 /// X on the List tab's hint: hidden for good, and where to read it again.
 void dismissHint(BuildContext context) {
   context.read<HintsCubit>().dismiss();
@@ -238,12 +220,32 @@ void actOnHint(BuildContext context, Hint hint) {
 /// Opens what [action] is about.
 void openHintAction(BuildContext context, HintAction action) =>
     switch (action) {
-      HintAction.invite => context.go(invitesPath),
+      HintAction.invite => openInvite(context),
       HintAction.access => context.go(accessPath),
       HintAction.addHousehold => context.read<HintHost?>()?.addHousehold?.call(
         context,
       ),
     };
+
+/// Where "invite" leads: with the decluttered list (job 258) the switcher
+/// sheet's invite page, from the List tab where the sheet's scope is; More's
+/// Einladungen without it. More has no sheet, so a tap there goes to the
+/// List tab, whose hint opens it.
+void openInvite(BuildContext context) {
+  final declutter = context.read<Flags?>()?.isOn(listDeclutterFlag) ?? false;
+  if (!declutter) {
+    context.go(invitesPath);
+    return;
+  }
+  final session = context.read<SessionCubit>().state;
+  if (session is InHousehold && context.read<ListHolds?>() != null) {
+    unawaited(
+      showSwitcherSheet(context, initial: InvitePage(session.household.id)),
+    );
+  } else {
+    context.go(listPath);
+  }
+}
 
 /// One hint as a flat card: icon, title, text, its button if it has one,
 /// and an X that hides it for good. Flat: only the X and the button are
@@ -266,17 +268,15 @@ class const HintCard({
   );
 }
 
-/// One hint as a flat callout whose tip points at the control it is about:
-/// up at Anpassen, down at the microphone.
+/// One hint as a flat callout whose tip points up at the control it is
+/// about, Anpassen.
 class const HintCallout({
   required final Hint hint,
-  required final AxisDirection pointing,
   required final VoidCallback onAct,
   required final VoidCallback onDismiss,
   super.key,
 }) extends StatelessWidget {
-  /// From the callout's end edge to its tip's middle: under Anpassen, or
-  /// over the microphone at the add bar's end.
+  /// From the callout's end edge to its tip's middle, under Anpassen.
   static const tipFromEnd = 52.0;
 
   @override
@@ -291,17 +291,11 @@ class const HintCallout({
             color: t.surfaceRaised,
             shape: CalloutBorder(
               side: BorderSide(color: t.border, width: HlBorder.width),
-              up: pointing == AxisDirection.up,
               tipFromEnd: tipFromEnd,
             ),
           ),
           child: Padding(
-            padding: EdgeInsets.only(
-              top: pointing == AxisDirection.up ? CalloutBorder.tipHeight : 0,
-              bottom: pointing == AxisDirection.down
-                  ? CalloutBorder.tipHeight
-                  : 0,
-            ),
+            padding: const EdgeInsets.only(top: CalloutBorder.tipHeight),
             child: _HintContent(hint: hint, onAct: onAct, onDismiss: onDismiss),
           ),
         ),
@@ -310,12 +304,11 @@ class const HintCallout({
   }
 }
 
-/// A rounded box with the 2 px contour and a small tip on its top ([up])
-/// or bottom edge, [tipFromEnd] from its end edge.
+/// A rounded box with the 2 px contour and a small tip on its top edge,
+/// [tipFromEnd] from its end edge.
 @immutable
 class const CalloutBorder({
   required final BorderSide side,
-  required final bool up,
   required final double tipFromEnd,
 }) extends ShapeBorder {
   static const tipHeight = 8.0;
@@ -332,22 +325,18 @@ class const CalloutBorder({
   Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
     final box = Rect.fromLTRB(
       rect.left,
-      rect.top + (up ? tipHeight : 0),
+      rect.top + tipHeight,
       rect.right,
-      rect.bottom - (up ? 0 : tipHeight),
+      rect.bottom,
     );
     final x = textDirection == TextDirection.rtl
         ? rect.left + tipFromEnd
         : rect.right - tipFromEnd;
-    final edge = up ? box.top : box.bottom;
-    final point = up ? rect.top : rect.bottom;
     return Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(box, const Radius.circular(HlRadius.m)),
-      )
-      ..moveTo(x - _tipHalfWidth, edge)
-      ..lineTo(x, point)
-      ..lineTo(x + _tipHalfWidth, edge)
+      ..addRRect(RRect.fromRectAndRadius(box, Radius.circular(cardRadius)))
+      ..moveTo(x - _tipHalfWidth, box.top)
+      ..lineTo(x, rect.top)
+      ..lineTo(x + _tipHalfWidth, box.top)
       ..close();
   }
 
@@ -359,11 +348,11 @@ class const CalloutBorder({
         RRect.fromRectAndRadius(
           Rect.fromLTRB(
             rect.left,
-            rect.top + (up ? tipHeight : 0),
+            rect.top + tipHeight,
             rect.right,
-            rect.bottom - (up ? 0 : tipHeight),
+            rect.bottom,
           ),
-          const Radius.circular(HlRadius.m),
+          Radius.circular(cardRadius),
         ),
       ),
       getOuterPath(rect, textDirection: textDirection),
@@ -373,7 +362,7 @@ class const CalloutBorder({
 
   @override
   ShapeBorder scale(double t) =>
-      CalloutBorder(side: side.scale(t), up: up, tipFromEnd: tipFromEnd);
+      CalloutBorder(side: side.scale(t), tipFromEnd: tipFromEnd);
 }
 
 class const _HintContent({
@@ -556,7 +545,7 @@ class const ChecklistCard({
                   action: switch (step) {
                     ChecklistStep.invite => (
                       l10n.hintInviteAction,
-                      () => context.go(invitesPath),
+                      () => openInvite(context),
                     ),
                     ChecklistStep.assistant => (
                       l10n.checklistOpen,

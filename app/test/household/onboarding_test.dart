@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:family_groceries/analytics/events.dart';
-import 'package:family_groceries/app/router.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/purchases/premium_server.dart';
 import 'package:family_groceries/session/session_cubit.dart';
+import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -306,7 +306,8 @@ void main() {
       );
       expect(
         find.text(
-          'Dieser Haushalt hat Snacklist Lifetime. Du musst nichts kaufen.',
+          'Dieser Haushalt hat eine frühere Freischaltung. Snacklist Premium '
+          'selbst gilt für dein Konto.',
         ),
         findsOneWidget,
       );
@@ -342,6 +343,37 @@ void main() {
       expect(o.session.joins, [('ABCD2345', JoinMethod.link)]);
     });
 
+    testWidgets('an account-Lifetime buyer is not asked to refund for a '
+        "household's leftover unlock", (tester) async {
+      await pumpOnboarding(
+        tester,
+        location: '/join/ABCD2345',
+        session: inHome,
+        entitlements: FakeEntitlementsSource(unlockedNow: true),
+        invites: says(
+          const JoinLifetime(targetUnlocked: true, recentPurchase: true),
+        ),
+      );
+      expect(key('join-target-unlocked'), findsOneWidget);
+      expect(key('join-refund-help'), findsNothing);
+    });
+
+    testWidgets("a beta account's Lifetime grant gets no refund link at the "
+        'join', (tester) async {
+      await pumpOnboarding(
+        tester,
+        location: '/join/ABCD2345',
+        session: inHome,
+        entitlements: FakeEntitlementsSource()
+          ..userRows['peter'] = [lifetimeGrantRow],
+        invites: says(
+          const JoinLifetime(targetUnlocked: true, recentPurchase: true),
+        ),
+      );
+      expect(key('join-target-unlocked'), findsOneWidget);
+      expect(key('join-refund-help'), findsNothing);
+    });
+
     testWidgets('a recent purchase alone links nothing', (tester) async {
       await pumpOnboarding(
         tester,
@@ -365,8 +397,8 @@ void main() {
       );
       expect(
         find.text(
-          'This household has Snacklist Lifetime. '
-          "You don't need to buy anything.",
+          'This household has an earlier unlock. '
+          'Snacklist Premium itself applies to your account.',
         ),
         findsOneWidget,
       );
@@ -406,10 +438,27 @@ void main() {
       expect(o.session.origins, [HouseholdOrigin.switcher]);
       expect(location(o), invitePartnerPath);
       expect(key('invite-partner-screen'), findsOneWidget);
+      expect(find.text('Gemeinsam einkaufen'), findsOneWidget);
+      expect(find.text('Leute einladen'), findsOneWidget);
       expect(find.text(joinPageHintDe).hitTestable(), findsOneWidget);
       await tapKey(tester, 'invite-later');
       expect(location(o), '/');
       expect(o.onboarding.state, isNull);
+    });
+
+    testWidgets('an own store typed without the check is created too', (
+      tester,
+    ) async {
+      final o = await pumpOnboarding(
+        tester,
+        location: newHouseholdPath,
+        session: inHome,
+      );
+      await tester.enterText(key('household-name'), 'Ferienhaus');
+      await tapKey(tester, 'onboarding-store-own');
+      await tester.enterText(key('store-new-field'), 'Hofladen');
+      await tapKey(tester, 'create-household');
+      expect(o.session.creates, [('Ferienhaus', 'Hofladen')]);
     });
 
     for (final (locale, message) in [
@@ -561,7 +610,8 @@ void main() {
         session: inHome,
         locale: const Locale('en'),
       );
-      expect(find.text('Invite your partner'), findsWidgets);
+      expect(find.text('Shop together'), findsOneWidget);
+      expect(find.text('Invite people'), findsOneWidget);
       expect(find.text(joinPageHintEn).hitTestable(), findsOneWidget);
       expect(find.text('Later'), findsOneWidget);
       await tapKey(tester, 'invite-partner');

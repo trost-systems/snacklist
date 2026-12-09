@@ -10,10 +10,11 @@ import {
   authenticate,
   AuthError,
   discoverIssuer,
+  secretKeyFromEnv,
   sha256Hex,
   supabaseUrl,
 } from '../_shared/auth.ts';
-import { serviceDb } from '../_shared/db.ts';
+import { rowBusy, serviceDb } from '../_shared/db.ts';
 import { requirePremiumWith } from '../_shared/premium.ts';
 import { userEvents } from '../_shared/user_events.ts';
 import { fetchClientMetadata } from './cimd.ts';
@@ -21,13 +22,54 @@ import {
   LIMITS,
   lookupClient,
   resolveClient,
-  secretKeyFromEnv,
   supabaseClientAdmin,
   withinLimits,
 } from './cimd_clients.ts';
 import { type OAuthDeps, oauthRoute } from './oauth.ts';
 import { telemetry } from './telemetry.ts';
-import { buildServer, langOf, reportToolCalls } from './tools.ts';
+import { BURST, PER_DAY, PER_MINUTE } from '../api/limits.ts';
+import {
+  buildServer,
+  langOf,
+  type ReportCall,
+  reportToolCalls,
+  SWITCHED_OFF,
+  type Switches,
+  switchKeys,
+} from './tools.ts';
+
+/**
+ * Per user, over all MCP requests (job 336, like the API's per key, docs/MCP.md "Limits"): a token
+ * bucket of BURST refilled at PER_MINUTE a minute, and PER_DAY a UTC day. The numbers are the
+ * API's (api/limits.ts): the day's count is one per account, shared by both (job 419).
+ */
+export { BURST, PER_DAY, PER_MINUTE };
+
+/**
+ * The tools/call messages of a request (each one of a batch counts): only they use up the
+ * account's day (job 419); initialize, tools/list, ping and notifications do not. A body that is
+ * not JSON-RPC counts none; the server answers it.
+ */
+export async function toolCallsIn(req: Request): Promise<number> {
+  if (req.method !== 'POST') return 0;
+  try {
+    const body: unknown = await req.clone().json();
+    const messages = Array.isArray(body) ? body : [body];
+    return messages.filter((m) =>
+      typeof m === 'object' && m !== null && (m as { method?: unknown }).method === 'tools/call'
+    ).length;
+  } catch {
+    return 0;
+  }
+}
+
+/** Gives a call back to the day when the plan gate refused it. */
+export function refundLocked(report: ReportCall, refund: () => Promise<void>): ReportCall {
+  return async (call) => {
+    if (call.reason === 'premium_required') await refund();
+    await report(call);
+  };
+}
 
 const PRM_SUFFIXES = ['/.well-known/oauth-protected-resource', '/oauth-protected-resource'];
 
@@ -63,7 +105,7 @@ const cors: Record<string, string> = {
   'access-control-allow-headers':
     'authorization, content-type, accept, mcp-protocol-version, mcp-method, mcp-name, ' +
     'mcp-session-id, last-event-id',
-  'access-control-expose-headers': 'www-authenticate, mcp-session-id',
+  'access-control-expose-headers': 'www-authenticate, mcp-session-id, retry-after',
 };
 
 export type Endpoints = {
@@ -86,6 +128,14 @@ export type Deps = {
   /** The front's client mapping and token forwarding; it reads authServerMetadata above. */
   oauth: Omit<OAuthDeps, 'authServerMetadata'>;
   authenticate: (req: Request) => Promise<Auth>;
+  /**
+   * Takes one request from the user's bucket and [calls] tool calls from the account's day: null
+   * when it may go ahead, else seconds to wait. Throws AuthError user_deleted when the account
+   * went after authentication.
+   */
+  takeCall: (userId: string, calls: number) => Promise<number | null>;
+  /** Gives back [calls] of today's count: the plan gate refused them. Never throws. */
+  refundCalls: (userId: string, calls: number) => Promise<void>;
   serve: (req: Request, auth: Auth) => Promise<Response>;
   allowedOriginHosts: () => string[];
 };
@@ -152,6 +202,7 @@ export async function handle(req: Request, deps: Deps = productionDeps): Promise
   if (rejected) return withCors(rejected);
 
   let auth: Auth;
+  let retryAfter: number | null;
   try {
     auth = await deps.authenticate(req);
     if (auth.via === 'session') {
@@ -160,9 +211,14 @@ export async function handle(req: Request, deps: Deps = productionDeps): Promise
         'App-Sitzungen gelten hier nicht: per OAuth verbinden oder einen Zugriffstoken nutzen.',
       );
     }
+    retryAfter = await deps.takeCall(auth.userId, await toolCallsIn(req));
   } catch (e) {
+    if (rowBusy(e)) return withCors(refused(503, 'Temporarily unavailable. Retry later.', 1));
     if (!(e instanceof AuthError)) throw e;
     return withCors(challenge(e, isModern(req) ? endpoints.cimdMetadata : endpoints.metadata));
+  }
+  if (retryAfter !== null) {
+    return withCors(refused(429, 'Rate limit reached. Retry later.', retryAfter));
   }
   return withCors(await deps.serve(req, auth));
 }
@@ -246,6 +302,14 @@ function challenge(error: AuthError, metadata: string): Response {
   );
 }
 
+/** A JSON-RPC error without an id: the request was not read. */
+function refused(status: 429 | 503, message: string, retryAfter: number): Response {
+  return Response.json(
+    { jsonrpc: '2.0', id: null, error: { code: -32000, message } },
+    { status, headers: { 'retry-after': String(retryAfter) } },
+  );
+}
+
 const UMLAUTS: Record<string, string> = {
   ä: 'ae',
   ö: 'oe',
@@ -323,6 +387,18 @@ function supabaseAuthServerMetadata(): Promise<Record<string, unknown>> {
 const requirePremium = requirePremiumWith(telemetry);
 const sendEvent = userEvents(telemetry);
 
+/** The tools' server switches, read per request; unreadable, they count as off. */
+async function readSwitches(): Promise<Switches> {
+  try {
+    const [row] = await serviceDb()<{ listsStores: boolean }[]>`
+      select public.app_switch(${switchKeys.listsStores}) as "listsStores"`;
+    return row ?? SWITCHED_OFF;
+  } catch (e) {
+    if (!rowBusy(e)) telemetry.exception(e);
+    return SWITCHED_OFF;
+  }
+}
+
 export const productionDeps: Deps = {
   endpoints: projectEndpoints,
   authServerMetadata: supabaseAuthServerMetadata,
@@ -364,15 +440,38 @@ export const productionDeps: Deps = {
   },
   publicOrigins: publicOriginsFromEnv,
   authenticate,
-  serve: (req, auth) =>
-    createMcpHandler(() =>
+  refundCalls: async (userId, calls) => {
+    try {
+      await serviceDb()`select public.account_day_refund(${userId}::uuid, ${calls}::integer)`;
+    } catch (e) {
+      console.error('mcp: day refund failed', (e as Error)?.name);
+    }
+  },
+  takeCall: async (userId, calls) => {
+    try {
+      const [row] = await serviceDb()<{ retry: number | null }[]>`
+        select public.mcp_take(${userId}::uuid, ${BURST}, ${PER_MINUTE}, ${PER_DAY}, ${calls}::integer) as retry`;
+      return row?.retry ?? null;
+    } catch (e) {
+      if ((e as { code?: unknown })?.code === 'P0002') {
+        throw new AuthError('user_deleted', 'Dieses Konto ist gelöscht.');
+      }
+      throw e;
+    }
+  },
+  serve: async (req, auth) => {
+    const switches = await readSwitches();
+    return await createMcpHandler(() =>
       buildServer(
         auth,
         (householdId) => requirePremium({ userId: auth.userId, householdId }, 'mcp'),
-        reportToolCalls(sendEvent, auth.userId),
+        refundLocked(reportToolCalls(sendEvent, auth.userId), () =>
+          productionDeps.refundCalls(auth.userId, 1)),
         langOf(req.headers.get('accept-language')),
+        switches,
       )
-    ).fetch(req),
+    ).fetch(req);
+  },
   allowedOriginHosts: () =>
     (Deno.env.get('MCP_ALLOWED_ORIGIN_HOSTS') ?? '').split(',').map((h) => h.trim()).filter(
       Boolean,

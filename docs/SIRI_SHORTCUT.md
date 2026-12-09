@@ -1,5 +1,7 @@
 # Siri: „Hey Siri, Einkaufsliste“
 
+> Natürliche Sätze („Add milk to Snacklist“): Recherche und Empfehlung in [`docs/voice/SIRI_NATURAL_PHRASES.md`](voice/SIRI_NATURAL_PHRASES.md) (Job 502).
+
 > **Seit Job 51 gibt es natives Siri ohne Einrichtung** (iOS 17 und neuer,
 > Englisch und Deutsch): „Füge etwas zu Snacklist hinzu“. Wie das gebaut
 > ist, steht unten unter [Natives Siri](#natives-siri-job-51). Der
@@ -43,6 +45,13 @@ mit deinem Passwort.
    Die App zeigt den Token nur dieses eine Mal an. Füge ihn direkt im
    nächsten Schritt in den Kurzbefehl ein, oder lege ihn kurz in einer
    Notiz ab und lösche die Notiz danach.
+
+Mit einem Schlüssel für MCP und API (job 397: Server-Schalter `unified_keys` und
+PostHog-Flag `unified-keys` an) heißt der Abschnitt **Zugriffsschlüssel**: Tippe dort
+auf **Schlüssel erstellen**, gib `Siri` ein und wähle **Lesen und schreiben**. Ein
+Schlüssel mit **Nur lesen** kann vorlesen, aber nichts hinzufügen; der Kurzbefehl sagt
+dann „Dieser Zugriffsschlüssel darf nur lesen, also wurde nichts hinzugefügt. …“
+(HTTP 403, `error: "read_only"`).
 
 Wenn das iPhone verloren geht, widerrufe den Token in der App unter
 **Mehr** → **Zugänge**: Tippe neben dem Token auf den Papierkorb
@@ -163,6 +172,7 @@ auf der Liste: Möhren.“ Zusammenführen geht in der App.
 | --- | --- | --- |
 | „Der Zugriffstoken fehlt oder ist ungültig …“ | Token fehlt, ist falsch kopiert oder widerrufen | Header prüfen: `Bearer `, Leerzeichen, dann der ganze Token. Sonst neuen Token erstellen (Schritt 1). |
 | „Du bist noch in keinem Haushalt …“ | Das Konto, zu dem der Token gehört, ist in keinem Haushalt | In der App einen Haushalt anlegen oder beitreten. |
+| „Dieser Zugriffsschlüssel darf nur lesen …“ | Der Schlüssel wurde mit **Nur lesen** erstellt | Einen Schlüssel mit **Lesen und schreiben** erstellen (Schritt 1) und im Kurzbefehl einsetzen. |
 | „Ich habe nichts verstanden, was auf die Liste soll …“ | Das Diktat war leer oder bestand nur aus Füllwörtern | Noch einmal versuchen, zum Beispiel „Milch und Brot“. |
 | „Das war zu lang …“ | Mehr als 1000 Zeichen | Weniger auf einmal sagen (höchstens 30 Dinge). |
 | „Das hat leider nicht geklappt …“ | Server nicht erreichbar | Später noch einmal versuchen. |
@@ -176,7 +186,8 @@ die Erinnerungen-App, gib dem Kurzbefehl einen eindeutigeren Namen, etwa
 - Endpunkt: `POST https://jdwqrallbpdbshrdhenk.supabase.co/functions/v1/voice`
 - Anmeldung: `Authorization: Bearer <Zugriffstoken>` (oder ein Sitzungstoken
   der App). OAuth-Tokens verbundener KI-Assistenten (MCP) bekommen 401
-  (Job 213).
+  (Job 213). Mit `unified_keys` an geht jeder persönliche Schlüssel; hinzufügen
+  (`mode` `add`) nur einer mit `write`, sonst 403 `read_only` (Job 397).
 - Anfrage: JSON `{"text": "Milch, zwei Gurken und Klopapier"}`; ein
   reiner Text-Hauptteil geht auch. Optional `"list"`: die id oder der Name
   einer Liste des Haushalts (Job 207). Ohne `list` landen die Sachen auf
@@ -348,8 +359,9 @@ The fix:
   back as tasks Siri reads). In-app, no Intents extension. Needs `com.apple.developer.siri`
   (`Runner.entitlements`, the App ID capability and match profiles from #221),
   `INIntentsSupported` and `NSSiriUsageDescription`. SiriKit routes intents only after the user
-  allowed Siri for the app: `SiriBridge` asks once (`INPreferences.requestSiriAuthorization`)
-  when the app stores the Siri credential after sign-in. A list name Siri hands over
+  allowed Siri for the app: `SiriAuthorization` (`SiriBridge.swift`) asks
+  (`INPreferences.requestSiriAuthorization`) each time the app becomes active while the answer is
+  undetermined, and when the app stores a new Siri credential (job 467, below). A list name Siri hands over
   (`targetTaskList`) goes to `voice` as `list` (job 207) and is matched like Alexa's list slot:
   "Einkaufsliste" or "Snacklist" mean the default list, an unknown name adds there. Siri speaks
   its own confirmation here, not `voice`'s sentence, so an unknown name is not said aloud on
@@ -363,6 +375,55 @@ The fix:
   Guide shows them. Every example names the app. German examples avoid
   „Einkaufsliste“. `scripts/siri-vocabulary.py` checks the source tree (lint gate), the built app
   (ios gate) and the signed IPA (Fastfile) against every intent an `Info.plist` declares.
+
+### TestFlight 1541: "hasn't added support" (job 467)
+
+Build 1541, English Siri, after sign-in: "Add milk to Snacklist" got "Snacklist hasn't added
+support for that with Siri", and "What's on my Snacklist?" got Siri's question whether to turn on
+Snacklist's shortcuts. Both are what Siri says while an app's Siri switch is off: with the app
+closed "hasn't added support", with it open "Turn on … shortcuts with Siri?" (developer forum
+reports, threads 794162 and 775638; Apple documents neither sentence). The release IPA carried the
+App Shortcuts and their de/en phrases (`app-shortcuts-bundle.py` in release run 531), so the phrases
+were there and the switch was off.
+
+Before job 467 the app asked for "Use with Siri" only when it stored a new Siri credential
+(`SiriBridge` `store`). An install that kept a valid credential, one whose credential call failed,
+or one that missed the question at sign-in was never asked again, and SiriKit's Lists fallback
+routes nothing until the user answers. Since job 467 `AppDelegate` asks on every
+`UIApplication.didBecomeActiveNotification` while `INPreferences.siriAuthorizationStatus()` is
+`.notDetermined`, from the first launch on; iOS shows the question once. A user who said no turns
+it on in Settings › Apps › Snacklist › Siri. Whether "Use with Siri" is the same switch Siri's
+"Turn on shortcuts" question sets is not documented and is part of the retest
+(`docs/NEEDS_PETER.md`, "Job 467").
+
+Checks added: `scripts/siri-target.py` (lint gate) fails when a file of `Runner/AppIntents`, the
+`AppShortcutsProvider` among them, leaves the Runner target's Sources, when `AppShortcuts.xcstrings`
+or `Localizable.xcstrings` leaves its Resources, or when another target compiles a provider;
+`scripts/siri-phrases.ts` fails a phrase that spells the app's name instead of
+`${applicationName}`; `scripts/app-shortcuts-bundle.py` (built app and signed IPA) also needs
+the phrase model Xcode trains per language (`de.lproj` and `en.lproj/nlu.appintents/nlu.lzfse`).
+
+Ruled out on the release path (job 467, a throwaway workflow building `flutter build ipa --release
+--no-codesign` next to `flutter build ios --simulator --debug` on the CI runner image): both apps
+carry the same `extract.actionsdata` (7,400 bytes, the three App Shortcuts), compiled
+`AppShortcuts.strings` for de and en, and a trained `nlu.appintents/nlu.lzfse` in Base, de and en
+(11,218 and 9,980 bytes in release, 11,251 and 10,000 in debug). Only debug also carries
+`Metadata.appintents/root.ssu.yaml`, the training source the ios gate greps; release builds leave
+it out. The provider is in the Runner target (`scripts/siri-target.py`).
+
+### Natural phrases (job 503)
+
+"Add milk to Snacklist" and „Füge Milch zu Snacklist hinzu“ in one sentence, and the SiriKit
+Lists fallback on iPhone: `docs/voice/SIRI_NATURAL_PHRASES_FIX.md` (what was built, the limits),
+job 502's research `docs/voice/SIRI_NATURAL_PHRASES.md`. In short: `GroceryItem` (an AppEnum of
+common groceries, `Runner/AppIntents/GroceryItem.swift`) gives the add shortcut a phrase Xcode
+trains at build time, and `UIApplicationSupportsMultipleScenes` is on, without which iOS never
+calls `application(_:handlerFor:)`; `AppWindows` (`SceneDelegate.swift`) keeps the app to one
+Flutter window. UIKit ignores a `UIApplicationSceneManifest~iphone` key (CI's simulator, job 503).
+The `SnacklistIntents` extension handles the same two SiriKit Lists intents when iOS routes them
+there, and reads the Siri credential from the shared keychain group `group.com.snacklist.app`
+(the app's own keychain group stays first). Alternative app names in `Info.plist` apply because
+that extension exists. Mehr → Integrationen & Zugänge shows `SiriTipView` for the add shortcut.
 
 ### Gerätetest (job 97)
 

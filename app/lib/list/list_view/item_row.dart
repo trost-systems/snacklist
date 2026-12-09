@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:family_groceries/core/screen_reader.dart';
+import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/list_view/hold.dart';
 import 'package:family_groceries/list/list_view/item_icon.dart';
 import 'package:family_groceries/list/list_view/leaving_rows.dart';
+import 'package:family_groceries/list/list_view/sheet_peek.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/semantics.dart';
@@ -34,6 +37,10 @@ class const ItemRow({
   /// The last row of its block has no rule under it.
   required final bool last,
   required final ValueChanged<bool> onVisible,
+
+  /// The tap that ticks, at once. [onTick] follows when the row has closed,
+  /// or before that when the row or the app goes away first.
+  required final ValueChanged<Item> onTickStart,
   required final ValueChanged<Item> onTick,
   required final ValueChanged<Item> onEdit,
 
@@ -51,6 +58,11 @@ class const ItemRow({
 
   /// The open price editor under the row, outside its tap and semantics.
   final Widget? pricePanel,
+
+  /// Its mark behind the open AE2 sheet (job 490): an added row takes the
+  /// fresh tint and the tag „Neu“, the match an outline (job 498) and,
+  /// inside it, what a tap and a hold on it do (job 501).
+  final PeekMark? mark,
   super.key,
 }) extends StatefulWidget {
   @override
@@ -64,18 +76,27 @@ class _ItemRowState()
   /// [rowLeaveDuration].
   /// Null until the row is ticked.
   AnimationController? _leave;
-  Timer? _still;
+
+  /// The tick of a leaving row, until it is committed: when the row has
+  /// closed, or before that when the row or the app goes away first.
+  VoidCallback? _pending;
+  Timer? _closed;
+  AppLifecycleListener? _lifecycle;
 
   @override
   void dispose() {
     if (_leave != null) {
-      // Not while the tree is being torn down: the dividers listen.
+      // Not while the tree is being torn down: the dividers listen, and
+      // the tick changes the list.
       final leaving = widget.leaving;
       final id = widget.item.id;
-      scheduleMicrotask(() => leaving.left(id));
+      final pending = _take();
+      scheduleMicrotask(() {
+        leaving.left(id);
+        pending?.call();
+      });
     }
     _leave?.dispose();
-    _still?.cancel();
     super.dispose();
   }
 
@@ -87,28 +108,51 @@ class _ItemRowState()
       return;
     }
     final item = widget.item;
-    unawaited(
-      SemanticsService.sendAnnouncement(
-        View.of(context),
-        AppLocalizations.of(context).itemTicked(item.name),
-        Directionality.of(context),
-      ),
-    );
+    final onTick = widget.onTick;
+    widget.onTickStart(item);
+    final reader = ScreenReader.of(context);
+    final ticked = AppLocalizations.of(context).itemTicked(item.name);
     final leave = AnimationController(vsync: this, duration: rowLeaveDuration);
     setState(() => _leave = leave);
-    void commit() {
-      if (mounted) {
-        widget.onTick(item);
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    // Said as the row leaves; the focus stays among the rows instead of
+    // going back to the top of the screen.
+    _pending = () {
+      final next = reader.neighbourOf(
+        itemSemanticsId(item.id),
+        itemSemanticsId(''),
+      );
+      onTick(item);
+      if (next != null) {
+        reader.moveFocus([next]);
       }
-    }
-
-    if (MediaQuery.disableAnimationsOf(context)) {
+      reader.announce(ticked);
+    };
+    // A hidden app draws no frames, and may never come back.
+    _lifecycle = AppLifecycleListener(onHide: _commit);
+    if (reduced) {
       leave.value = _struck;
-      _still = Timer(HlDuration.medium, commit);
+      _closed = Timer(HlDuration.medium, _commit);
     } else {
       widget.leaving.leave(item.id);
-      unawaited(leave.forward().whenComplete(commit));
+      unawaited(leave.forward().whenComplete(_commit));
+      // A row that draws no frames (another tab in front) never closes, and
+      // would keep its tick until it is shown again. Later than the close,
+      // which starts with the next frame.
+      _closed = Timer(rowLeaveDuration * 2, _commit);
     }
+  }
+
+  void _commit() => _take()?.call();
+
+  /// The tick still to commit, which is no longer pending then.
+  VoidCallback? _take() {
+    final pending = _pending;
+    _pending = null;
+    _closed?.cancel();
+    _lifecycle?.dispose();
+    _lifecycle = null;
+    return pending;
   }
 
   @override
@@ -147,11 +191,16 @@ class _ItemRowState()
       if (details.isNotEmpty) details,
       ?item.quantity,
       ?widget.claims,
-      if (widget.fresh) l10n.newItem,
+      if (widget.fresh || widget.mark == PeekMark.added) l10n.newItem,
+      // Job 501 (addendum): the seen hint names touch gestures; a screen
+      // reader's are its own.
+      if (widget.mark == PeekMark.match)
+        l10n.addMatchOnListReaderHint(item.name),
     ].join('\n');
     // With a price chip the row keeps its child nodes, so the chip stays
     // a button of its own; the tile leaves its text and ink out.
     return Semantics(
+      identifier: itemSemanticsId(item.id),
       container: true,
       button: true,
       checked: _leave != null,
@@ -175,6 +224,10 @@ class _ItemRowState()
 // divider whose rows all leave closes on the same curves.
 final rowLeaveDuration = HlDuration.short + HlDuration.medium;
 
+/// A list row's `Semantics.identifier`, where the screen reader's focus can
+/// be sent (`ScreenReader.moveFocus`).
+String itemSemanticsId(String id) => 'item-$id';
+
 /// Where the line is drawn and the close begins.
 final _struck =
     HlDuration.short.inMicroseconds / rowLeaveDuration.inMicroseconds;
@@ -191,6 +244,14 @@ const _iconColumn = 28.0;
 const _iconGap = 10.0;
 const _detailSize = 13.0;
 const _rowPadding = 6.0;
+
+/// The largest text scale of the hint on a match behind the AE2 sheet
+/// (job 501).
+const _hintMaxScale = 1.3;
+
+/// A row has no contour: its focus ring runs along its own edges.
+Path _rowOutline(Rect rect, double outset) =>
+    Path()..addRect(rect.inflate(outset));
 
 /// The rule between two rows.
 const _hairline = 1.0;
@@ -227,7 +288,9 @@ class const _Tile({
     final hl = SnacklistColors.of(theme.brightness);
     final drawn = _draw.transform(t);
     // Yellow means new, mint means done, like the homepage hero (Peter).
-    final base = row.fresh ? hl.honeySoft : scheme.surface;
+    final base = row.fresh || row.mark == PeekMark.added
+        ? hl.honeySoft
+        : scheme.surface;
     // A ticked name turns muted as its line draws, like the site's done row.
     final ink = Color.lerp(scheme.onSurface, hl.textMuted, drawn)!;
     final name = TextSpan(
@@ -257,7 +320,8 @@ class const _Tile({
     final chip = row.priceChip;
     return Material(
       color: Color.lerp(base, hl.mintSoft, drawn),
-      child: InkWell(
+      child: FocusRingInkWell(
+        outline: _rowOutline,
         excludeFromSemantics: chip != null,
         onTap: onTap,
         onSecondaryTap: () => row.onEdit(item),
@@ -342,10 +406,38 @@ class const _Tile({
                                   ),
                                 ),
                               ),
+                            // Job 501: on the row it is about, not over
+                            // the sheet's rows; in the row's label already.
+                            if (row.mark == PeekMark.match)
+                              ExcludeSemantics(
+                                child: Padding(
+                                  key: ValueKey('on-list-hint-${item.id}'),
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    AppLocalizations.of(context)
+                                        .addMatchOnListHint(item.name),
+                                    // With the row's name at 200 % it still
+                                    // fits above the sheet and the keyboard
+                                    // of a 667 pt phone; the row's label
+                                    // says it in full to screen readers.
+                                    textScaler: scaler.clamp(
+                                      maxScaleFactor: _hintMaxScale,
+                                    ),
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      height: 1.3,
+                                      fontWeight: FontWeight.w600,
+                                      color: scheme.primary,
+                                    ),
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                       ),
                     ),
+                    if (row.mark == PeekMark.added)
+                      _NewTag(key: ValueKey('peek-tag-${item.id}')),
                     // Holds the chip's width, not its height; the chip
                     // itself sits over the row's full height below, a
                     // bigger target.
@@ -374,6 +466,17 @@ class const _Tile({
                   bottom: row.last ? 0 : _hairline,
                   child: chip,
                 ),
+              if (row.mark == PeekMark.match)
+                Positioned.fill(
+                  key: ValueKey('peek-match-${item.id}'),
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: scheme.primary, width: 2),
+                      ),
+                    ),
+                  ),
+                ),
               // Between rows of a section, a hairline from the name's start
               // to the content's end, like the category dividers' rules.
               if (!row.last)
@@ -385,6 +488,38 @@ class const _Tile({
                   child: ColoredBox(color: scheme.outlineVariant),
                 ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// „Neu“ on honey at the end of a row added behind the AE2 sheet; the word
+/// is in the row's label already.
+class const _NewTag({super.key}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final hl = SnacklistColors.of(Theme.of(context).brightness);
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: ExcludeSemantics(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: hl.honey,
+            borderRadius: BorderRadius.circular(HlSoft.sm),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            child: Text(
+              AppLocalizations.of(context).newItem,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.3,
+                fontWeight: FontWeight.w700,
+                color: hl.onHoney,
+              ),
+            ),
           ),
         ),
       ),

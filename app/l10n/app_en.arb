@@ -8,44 +8,215 @@
   "recentlyUsed": "Recently used",
   "readd": "Back on the list",
   "itemDeleted": "{name} deleted",
-  "@itemDeleted": {"placeholders": {"name": {"type": "String"}}},
+  "@itemDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "itemTicked": "{name} ticked off",
-  "@itemTicked": {"placeholders": {"name": {"type": "String"}}},
+  "@itemTicked": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "itemTickedUndo": "Ticked: {name}",
+  "@itemTickedUndo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "itemAdded": "{name} added",
+  "@itemAdded": {
+    "description": "Job 474: screen reader announcement after an add",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "itemReadded": "{name} back on the list",
+  "@itemReadded": {
+    "description": "Job 474: screen reader announcement after an item was put back from recently used",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "editSaidChanged": "Changed {changes}",
+  "@editSaidChanged": {
+    "description": "Job 474: screen reader after an edit; changes are editSaidSet parts joined",
+    "placeholders": {
+      "changes": {
+        "type": "String"
+      }
+    }
+  },
+  "editSaidRemoved": "Removed {fields}",
+  "@editSaidRemoved": {
+    "description": "Job 474: screen reader after an edit emptied fields",
+    "placeholders": {
+      "fields": {
+        "type": "String"
+      }
+    }
+  },
+  "editSaidAnd": "{first} and {last}",
+  "@editSaidAnd": {
+    "description": "Job 474: joins the last of several changes",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "editSaidSet": "{field, select, name{name} brand{brand} quantity{quantity} details{details} store{store} category{category} other{{field}}} to {value}",
+  "@editSaidSet": {
+    "description": "Job 474: one change after an edit, e.g. quantity to 2",
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "editSaidField": "{field, select, brand{brand} quantity{quantity} details{details} store{store} category{category} other{{field}}}",
+  "@editSaidField": {
+    "description": "Job 474: a field an edit emptied",
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "editSaidPlaceFirst": "Moved to the top",
+  "@editSaidPlaceFirst": {
+    "description": "Job 474: screen reader after an edit moved the item to the top of its section"
+  },
+  "editSaidPlaceNextTo": "Moved next to {name}",
+  "@editSaidPlaceNextTo": {
+    "description": "Job 474: screen reader after an edit placed the item next to another",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "editSaidList": "Moved to the list {list}",
+  "@editSaidList": {
+    "description": "Job 474: screen reader after an edit moved the item to another list",
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "listTabArrived": "{count, plural, =0{On list {list} in household {household}, no open items} =1{On list {list} in household {household}, 1 open item} other{On list {list} in household {household}, {count} open items}}",
+  "@listTabArrived": {
+    "description": "Job 474: screen reader when the List tab becomes the shown tab",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "list": {
+        "type": "String"
+      },
+      "household": {
+        "type": "String"
+      }
+    }
+  },
   "alreadyOnList": "{name} is already on the list",
-  "@alreadyOnList": {"placeholders": {"name": {"type": "String"}}},
+  "@alreadyOnList": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "dedupeMerge": "Merge",
   "dedupeMerged": "Merged: {item}",
-  "@dedupeMerged": {"placeholders": {"item": {"type": "String"}}},
+  "@dedupeMerged": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
   "mergeRefused": "Couldn't merge {name}",
-  "@mergeRefused": {"placeholders": {"name": {"type": "String"}}},
+  "@mergeRefused": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "dictationStart": "Dictate",
   "dictationStop": "Stop dictation",
   "dictationListening": "Listening…",
   "dictationUnavailable": "Voice input isn't available. Allow microphone and speech recognition in Settings.",
-  "dictationNoOfflineGerman": "Dictation only works offline, so your voice stays on the device. This device is missing German offline speech recognition. Download it in the system settings or type the item instead.",
+  "dictationNoOfflineSpeech": "Dictation needs English offline speech recognition. Download it in the system settings or type the item instead.",
+  "dictationOfflineSpeechDownloading": "Snacklist asked Android to download English offline speech recognition. Try again once it's installed, or type the item instead.",
   "dictationNothingHeard": "I didn't hear anything.",
   "dictationNothingUnderstood": "I didn't catch anything for the list.",
-  "dictationSplitFailed": "No connection. The text is in the field; check it and tap Add.",
+  "dictationSplitFailed": "No connection. The text is in the field; check it and tap Send on the keyboard.",
   "dictationAdded": "Added: {items}.",
-  "@dictationAdded": {"placeholders": {"items": {"type": "String"}}},
+  "@dictationAdded": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
   "dictationAlreadyOnList": "Already on the list: {items}.",
-  "@dictationAlreadyOnList": {"placeholders": {"items": {"type": "String"}}},
+  "@dictationAlreadyOnList": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
   "dictationTooMany": "More than thirty at once doesn't work; please say the rest again.",
   "undo": "Undo",
   "editSheet": "Edit",
   "fieldName": "Name",
   "fieldBrand": "Brand",
   "brandNone": "no brand",
-  "itemQuantity": "Qty",
-  "fieldProperties": "Details",
-  "propertiesExample": "e.g. organic, 1 l",
+  "itemQuantity": "Quantity",
   "quantityMinus": "One less",
   "quantityPlus": "One more",
+  "fieldProperties": "Details",
+  "propertiesExample": "e.g. organic, 1 l",
   "noStore": "No store",
   "chipStore": "Store: {name}",
-  "@chipStore": {"description": "Screen-reader name of the store chip in the edit and add sheets", "placeholders": {"name": {"type": "String"}}},
+  "@chipStore": {
+    "description": "Screen-reader name of the store chip in the edit and add sheets",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "chipCategory": "Category: {name}",
-  "@chipCategory": {"description": "Screen-reader name of the category chip", "placeholders": {"name": {"type": "String"}}},
+  "@chipCategory": {
+    "description": "Screen-reader name of the category chip",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "categoryAuto": "Category: automatic",
   "save": "Save",
   "cancel": "Cancel",
@@ -62,8 +233,18 @@
   "syncSynced": "Synced",
   "syncStillFailing": "Still failing",
   "syncFailed": "Change rejected: {name}",
-  "@syncFailed": {"placeholders": {"name": {"type": "String"}}},
-  "inviteMember": "Invite your partner",
+  "@syncFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteMember": "Invite people",
+  "inviteScreenTitle": "Shop together",
+  "@inviteScreenTitle": {
+    "description": "Invite screen (invite-partner route): title"
+  },
   "signOut": "Sign out",
   "inviteTitle": "Invite member",
   "inviteBody": "Enter this code in the app or share the link. The invite works for one person and is valid for 7 days.",
@@ -83,7 +264,13 @@
   "invalidEmail": "Please enter a valid email address",
   "passwordTooShort": "At least 6 characters",
   "authFailed": "Sign-in failed: {message}",
-  "@authFailed": {"placeholders": {"message": {"type": "String"}}},
+  "@authFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
   "signInWithGoogle": "Sign in with Google",
   "signInWithApple": "Sign in with Apple",
   "signInCanceled": "Sign-in canceled",
@@ -98,20 +285,55 @@
   "inviteCode": "Invite code",
   "joinHousehold": "Join household",
   "joinTitle": "Join a household",
-  "@joinTitle": {"description": "Title of the join screen when already in a household; shorter than the More row, which fits 360 px"},
+  "@joinTitle": {
+    "description": "Title of the join screen when already in a household; shorter than the More row, which fits 360 px"
+  },
   "invalidInvite": "This code is invalid or has expired.",
   "genericError": "Something went wrong: {message}",
-  "@genericError": {"placeholders": {"message": {"type": "String"}}},
+  "@genericError": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
   "loading": "Loading…",
   "consentTitle": "Allow access?",
   "consentSignedInAs": "Signed in as {email}",
-  "@consentSignedInAs": {"placeholders": {"email": {"type": "String"}}},
+  "@consentSignedInAs": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
   "consentHousehold": "Household: {name}",
-  "@consentHousehold": {"placeholders": {"name": {"type": "String"}}},
+  "@consentHousehold": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "consentWants": "{client} wants to:",
-  "@consentWants": {"placeholders": {"client": {"type": "String"}}},
-  "consentListAccess": "Read, add, tick off and move items on your shopping list. {client} and its provider will receive your list contents.",
-  "@consentListAccess": {"placeholders": {"client": {"type": "String"}}},
+  "@consentWants": {
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "consentListAccess": "Read your shopping list. Can also add, change, tick off and remove items{listsStores, select, on{, create and rename lists and stores, and set the order in a store} other{}}. {client} and its provider will receive your list contents.",
+  "@consentListAccess": {
+    "placeholders": {
+      "client": {
+        "type": "String"
+      },
+      "listsStores": {
+        "type": "String"
+      }
+    }
+  },
   "scopeOpenid": "Confirm your sign-in",
   "scopeEmail": "Your email address",
   "scopeProfile": "Your name and profile",
@@ -122,361 +344,968 @@
   "consentConnectedTitle": "Connected",
   "consentDeclinedTitle": "Not connected",
   "consentDone": "Done, you can return to {client}.",
-  "@consentDone": {"placeholders": {"client": {"type": "String"}}},
+  "@consentDone": {
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
   "consentDoneNoClient": "Done, you can return to your app.",
   "consentDeclined": "Declined, you can return to {client}.",
-  "@consentDeclined": {"placeholders": {"client": {"type": "String"}}},
+  "@consentDeclined": {
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
   "consentInvalid": "This request is invalid or has expired. Start the connection again in your app.",
   "consentErrorTitle": "Connection expired",
-  "@consentErrorTitle": {"description": "Title of the MCP consent page when the authorization is unknown or expired"},
+  "@consentErrorTitle": {
+    "description": "Title of the MCP consent page when the authorization is unknown or expired"
+  },
   "consentBackToList": "Back to the list",
-  "@consentBackToList": {"description": "Button on the failed MCP consent page"},
-  "accessTitle": "Access",
+  "@consentBackToList": {
+    "description": "Button on the failed MCP consent page"
+  },
+  "accessTitle": "Integrations & Access",
   "mcpServer": "MCP server",
-  "mcpServerBody": "For Claude, ChatGPT and other AI assistants. Connect by signing in (OAuth) or with an access token.",
-  "accessTokens": "Access tokens",
-  "noTokens": "No active token.",
+  "noTokens": "No active access key.",
   "tokenHint": "…{hint}",
-  "@tokenHint": {"placeholders": {"hint": {"type": "String"}}},
+  "@tokenHint": {
+    "placeholders": {
+      "hint": {
+        "type": "String"
+      }
+    }
+  },
   "createdOn": "Created {date}",
-  "@createdOn": {"placeholders": {"date": {"type": "DateTime", "format": "yMd"}}},
+  "@createdOn": {
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "yMd"
+      }
+    }
+  },
   "lastUsedOn": "Last used {date}",
-  "@lastUsedOn": {"placeholders": {"date": {"type": "DateTime", "format": "yMd"}}},
+  "@lastUsedOn": {
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "yMd"
+      }
+    }
+  },
   "neverUsed": "Never used",
-  "createToken": "Create token",
+  "createToken": "Create access key",
   "create": "Create",
   "tokenName": "Name",
   "tokenNameHint": "e.g. Claude or Shortcuts",
-  "tokenCreated": "Token created",
-  "tokenShownOnce": "Copy the token now. It won't be shown again.",
+  "tokenCreated": "Access key created",
+  "tokenShownOnce": "Copy the access key now. It won't be shown again.",
   "done": "Done",
   "revokeToken": "Revoke {name}",
-  "@revokeToken": {"placeholders": {"name": {"type": "String"}}},
-  "revokeTokenTitle": "Revoke token?",
+  "@revokeToken": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "revokeTokenTitle": "Revoke access key?",
   "revokeTokenBody": "Apps using it lose access right away.",
   "revoke": "Revoke",
-  "tooManyTokens": "At most 20 active tokens.",
+  "tooManyTokens": "At most 20 active access keys.",
   "connectedApps": "Connected apps",
   "noConnectedApps": "No apps connected yet.",
   "siriHeader": "Siri",
   "siriThisIphone": "Siri (this iPhone)",
   "siriOtherIphone": "Siri (other iPhone)",
-  "siriSayHint": "For example, say “Hey Siri, add to Snacklist”.",
+  "siriSayHint": "For example, say “Hey Siri, Snacklist add”.",
   "siriShowPhrases": "Show Siri phrases",
-  "siriOldShortcutHint": "You no longer need the old shortcut. You can delete its token “{name}” below.",
-  "@siriOldShortcutHint": {"placeholders": {"name": {"type": "String"}}},
+  "siriOldShortcutHint": "You no longer need the old shortcut. You can delete its access key “{name}”.",
+  "@siriOldShortcutHint": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "siriPhrasesTitle": "Siri phrases",
   "siriPhrasesEnglish": "In English",
   "siriPhrasesGerman": "In German",
   "siriPhrase": "“{phrase}”",
-  "@siriPhrase": {"placeholders": {"phrase": {"type": "String"}}},
+  "@siriPhrase": {
+    "placeholders": {
+      "phrase": {
+        "type": "String"
+      }
+    }
+  },
   "revokeSiriTitle": "Revoke Siri access?",
   "revokeSiriBody": "Siri on that iPhone can no longer add items. Snacklist sets Siri up again the next time it starts there.",
   "connectedOn": "Connected {date}",
-  "@connectedOn": {"placeholders": {"date": {"type": "DateTime", "format": "yMd"}}},
+  "@connectedOn": {
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "yMd"
+      }
+    }
+  },
   "disconnect": "Disconnect",
   "disconnectApp": "Disconnect {name}",
-  "@disconnectApp": {"placeholders": {"name": {"type": "String"}}},
+  "@disconnectApp": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "disconnectTitle": "Disconnect {name}?",
-  "@disconnectTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@disconnectTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "disconnectBody": "The app loses access to your list right away.",
   "categoriesHint": "Items without a store, and stores without their own order, follow this order. Tap a category to rename it.",
   "categoryName": "Name",
   "renameCategory": "Rename category",
   "addCategory": "Add category",
   "deleteCategory": "Delete {name}",
-  "@deleteCategory": {"placeholders": {"name": {"type": "String"}}},
+  "@deleteCategory": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "moveItemsTo": "Move items to",
   "dragCategory": "Move {name}",
-  "@dragCategory": {"placeholders": {"name": {"type": "String"}}},
+  "@dragCategory": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "categoryPosition": "{position} of {count}",
-  "@categoryPosition": {"placeholders": {"position": {"type": "int"}, "count": {"type": "int"}}},
+  "@categoryPosition": {
+    "placeholders": {
+      "position": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "categoryNameTaken": "A category named “{name}” already exists.",
-  "@categoryNameTaken": {"placeholders": {"name": {"type": "String"}}},
+  "@categoryNameTaken": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "catalogSaveFailed": "The change could not be saved.",
+  "tooManyLists": "A household can have up to 50 lists.",
   "storeLayoutHint": "Order the categories the way you walk through the store. Tap a category to rename it.",
   "newItemsFrom": "{count} new from {name}",
-  "@newItemsFrom": {"placeholders": {"count": {"type": "int"}, "name": {"type": "String"}}},
+  "@newItemsFrom": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "newItems": "{count} new",
-  "@newItems": {"placeholders": {"count": {"type": "int"}}},
+  "@newItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "newItem": "New",
   "storeSectionLabel": "{store}, {count, plural, =1{1 item} other{{count} items}}",
-  "@storeSectionLabel": {"placeholders": {"store": {"type": "String"}, "count": {"type": "int"}}},
+  "@storeSectionLabel": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "itemsWord": "{count, plural, =1{item} other{items}}",
-  "@itemsWord": {"placeholders": {"count": {"type": "int"}}},
+  "@itemsWord": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "expandSection": "Expand",
   "collapseSection": "Collapse",
   "listHint": "Tap to tick off · Hold to edit",
   "reorderNeedsConnection": "Reordering needs a connection.",
   "suggestion": "Suggestion: {label}",
-  "@suggestion": {"placeholders": {"label": {"type": "String"}}},
+  "@suggestion": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "dueSuggestions": "Need these again?",
   "account": "Account",
-  "@account": {"description": "Settings section header and list menu entry for account export and deletion."},
+  "@account": {
+    "description": "Settings section header and list menu entry for account export and deletion."
+  },
   "accountExport": "Export my data",
-  "accountExportBody": "Everything stored about you, as a JSON file.",
+  "accountExportBody": "Everything stored about you",
   "accountDelete": "Delete account",
   "accountDeleteTitle": "Delete account?",
-  "accountDeleteWhat": "Your account, profile, access tokens and connected apps will be deleted for good. This can't be undone.",
+  "accountDeleteWhat": "Your account, profile, access keys and connected apps will be deleted for good. This can't be undone.",
   "accountDeleteKept": "The household “{household}” stays with {names}, list and all. Your items stay there, but without your name.",
-  "@accountDeleteKept": {"placeholders": {"household": {"type": "String"}, "names": {"type": "String"}}},
+  "@accountDeleteKept": {
+    "placeholders": {
+      "household": {
+        "type": "String"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
   "accountDeleteKeptUnnamed": "The household “{household}” stays with the other members, list and all. Your items stay there, but without your name.",
-  "@accountDeleteKeptUnnamed": {"placeholders": {"household": {"type": "String"}}},
+  "@accountDeleteKeptUnnamed": {
+    "placeholders": {
+      "household": {
+        "type": "String"
+      }
+    }
+  },
   "namesAnd": "{first} and {last}",
-  "@namesAnd": {"description": "Joins the last two names of a list, e.g. 'Lea and Max'.", "placeholders": {"first": {"type": "String"}, "last": {"type": "String"}}},
+  "@namesAnd": {
+    "description": "Joins the last two names of a list, e.g. 'Lea and Max'.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
   "accountDeleteDeleted": "You're the last member, so the household “{household}” will be deleted with its list, history, categories and stores.",
-  "@accountDeleteDeleted": {"placeholders": {"household": {"type": "String"}}},
+  "@accountDeleteDeleted": {
+    "placeholders": {
+      "household": {
+        "type": "String"
+      }
+    }
+  },
   "accountDeleteNone": "You're not in a household, so there's no shared data.",
   "accountDeleteExportHint": "To keep a copy first, use “Export my data” under Account.",
-  "accountDeletePremium": "“{household}” has Snacklist Premium. It belongs to the household and ends with it. Archiving isn't possible here, because an archived household is deleted with your account. To keep the household with Premium, invite someone first and delete your account only after they have joined.",
-  "@accountDeletePremium": {"placeholders": {"household": {"type": "String"}}},
-  "accountDeletePremiumLastMember": "“{household}” has Snacklist Premium. It belongs to the household. If you delete your account, it ends. Do you want to keep it? Then ask someone to join first. Wait until they have joined. Then delete your account.",
-  "@accountDeletePremiumLastMember": {"description": "Account deletion (job 104): the last member's household has Snacklist Premium, in builds without the archive UI", "placeholders": {"household": {"type": "String"}}},
+  "accountDeletePremium": "You have Snacklist Premium. It belongs to your account and ends when you delete it. If you have a yearly subscription, Apple or Google keep billing you: cancel it first in the App Store or on Google Play.",
+  "@accountDeletePremium": {
+    "description": "Account deletion: the deleting account has Snacklist Premium itself (Legal N-362)"
+  },
   "accountDeleteArchived": "{count, plural, =1{Your archived household {names} is deleted with your account.} other{Your archived households {names} are deleted with your account.}}",
-  "@accountDeleteArchived": {"placeholders": {"count": {"type": "int"}, "names": {"type": "String"}}},
-  "accountDeleteArchivedPremium": "{count, plural, =1{Your archived household {names} is deleted with your account, and its Snacklist Premium with it.} other{Your archived households {names} are deleted with your account, and their Snacklist Premium with them.}}",
-  "@accountDeleteArchivedPremium": {"placeholders": {"count": {"type": "int"}, "names": {"type": "String"}}},
+  "@accountDeleteArchived": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
   "quotedName": "“{name}”",
-  "@quotedName": {"description": "A household name inside a sentence", "placeholders": {"name": {"type": "String"}}},
+  "@quotedName": {
+    "description": "A household name inside a sentence",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "accountDeletePremiumAck": "I know: Premium ends. I will not get my money back on its own.",
   "accountDeleteConfirmLabel": "Type DELETE to confirm",
   "accountDeleteConfirm": "Delete for good",
   "accountDeleteOffline": "No internet connection. Your account was not deleted. Try again once you're online.",
   "accountDeleteFailed": "Deletion failed ({code}). Your account was not deleted.",
-  "@accountDeleteFailed": {"placeholders": {"code": {"type": "String"}}},
+  "@accountDeleteFailed": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "accountDeleteCanceled": "Canceled. Your account was not deleted.",
   "accountFateOffline": "No internet connection. Couldn't load what happens to your household.",
   "accountFateFailed": "Couldn't load what happens to your household ({code}).",
-  "@accountFateFailed": {"placeholders": {"code": {"type": "String"}}},
+  "@accountFateFailed": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "accountDeletedNotice": "Your account was deleted.",
   "accountDeletedApple": "If you signed in with Apple, remove “Snacklist” on your iPhone under Settings › [your name] › Sign-In & Security › Sign in with Apple.",
   "exportDone": "Data exported",
   "exportDoneAt": "Data exported: {path}",
-  "@exportDoneAt": {"placeholders": {"path": {"type": "String"}}},
+  "@exportDoneAt": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "exportOffline": "No internet connection. Your data was not exported.",
   "exportFailed": "Export failed ({code}).",
-  "@exportFailed": {"placeholders": {"code": {"type": "String"}}},
+  "@exportFailed": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "tabList": "List",
-  "@tabList": {"description": "The List tab"},
+  "@tabList": {
+    "description": "The List tab"
+  },
   "tabMore": "More",
-  "@tabMore": {"description": "The More tab: settings, sign-out, legal"},
+  "@tabMore": {
+    "description": "The More tab: settings, sign-out, legal"
+  },
   "addSheetHint": "Tap to add · ↵ takes the first suggestion",
-  "@addSheetHint": {"description": "Under the open add sheet, where the tabs were"},
+  "@addSheetHint": {
+    "description": "Under the open add sheet, where the tabs were"
+  },
   "storeAuto": "Store: automatic",
-  "@storeAuto": {"description": "Screen-reader name of the add sheet's store chip while Snacklist picks the store and knows none yet"},
+  "@storeAuto": {
+    "description": "Screen-reader name of the add sheet's store chip while Snacklist picks the store and knows none yet"
+  },
   "chipStoreShort": "Store",
   "chipCategoryShort": "Category",
   "storeAutoValue": "Store: automatic, {name}",
-  "@storeAutoValue": {"placeholders": {"name": {"type": "String"}}},
+  "@storeAutoValue": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "categoryAutoValue": "Category: automatic, {name}",
-  "@categoryAutoValue": {"placeholders": {"name": {"type": "String"}}},
+  "@categoryAutoValue": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "typeToSuggest": "Type to see suggestions",
-  "@typeToSuggest": {"description": "The add sheet with nothing typed and nothing due"},
+  "@typeToSuggest": {
+    "description": "The add sheet with nothing typed and nothing due"
+  },
   "suggestionTyped": "As typed",
-  "@suggestionTyped": {"description": "Source of the first add suggestion"},
+  "@suggestionTyped": {
+    "description": "Source of the first add suggestion"
+  },
   "suggestionHistory": "Bought before",
-  "@suggestionHistory": {"description": "Source label of an add suggestion"},
+  "@suggestionHistory": {
+    "description": "Source label of an add suggestion"
+  },
   "suggestionPack": "Other pack",
-  "@suggestionPack": {"description": "Source label of an add suggestion"},
+  "@suggestionPack": {
+    "description": "Source label of an add suggestion"
+  },
   "suggestionVariant": "Other kind",
-  "@suggestionVariant": {"description": "Source label of an add suggestion"},
+  "@suggestionVariant": {
+    "description": "Source label of an add suggestion"
+  },
   "suggestionSize": "Other size",
-  "@suggestionSize": {"description": "Source label of an add suggestion"},
+  "@suggestionSize": {
+    "description": "Source label of an add suggestion"
+  },
   "suggestionBrand": "Other brand",
-  "@suggestionBrand": {"description": "Source label of an add suggestion"},
+  "@suggestionBrand": {
+    "description": "Source label of an add suggestion"
+  },
   "suggestionCatalog": "From the catalog",
-  "@suggestionCatalog": {"description": "Source label of an add suggestion"},
+  "@suggestionCatalog": {
+    "description": "Source label of an add suggestion"
+  },
   "suggestionDue": "Due again",
-  "@suggestionDue": {"description": "Source label of a due usual in the add sheet"},
+  "@suggestionDue": {
+    "description": "Source label of a due usual in the add sheet"
+  },
   "suggestionRecent": "Recently used",
-  "@suggestionRecent": {"description": "Source label of an item used in the last 30 days, shown in the add sheet before anything is typed"},
+  "@suggestionRecent": {
+    "description": "Source label of an item used in the last 30 days, shown in the add sheet before anything is typed"
+  },
   "addedTo": "Added: {name} → {store}",
-  "@addedTo": {"description": "The add sheet's note after an add", "placeholders": {"name": {"type": "String"}, "store": {"type": "String"}}},
+  "@addedTo": {
+    "description": "The add sheet's note after an add",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "store": {
+        "type": "String"
+      }
+    }
+  },
   "addedItem": "Added: {name}",
-  "@addedItem": {"description": "The add sheet's note after an add without a store", "placeholders": {"name": {"type": "String"}}},
+  "@addedItem": {
+    "description": "The add sheet's note after an add without a store",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clearInput": "Clear",
-  "@clearInput": {"description": "Clears the add field"},
+  "@clearInput": {
+    "description": "Clears the add field"
+  },
   "listItemCount": "{count, plural, =1{1 item} other{{count} items}}",
-  "@listItemCount": {"description": "Open items, under the list title", "placeholders": {"count": {"type": "int"}}},
+  "@listItemCount": {
+    "description": "Open items, under the list title",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "household": "Household",
-  "@household": {"description": "More: section"},
+  "@household": {
+    "description": "More: section"
+  },
   "storesTitle": "Stores",
-  "@storesTitle": {"description": "More: the stores screen"},
+  "@storesTitle": {
+    "description": "More: the stores screen"
+  },
   "listEdit": "Edit",
-  "@listEdit": {"description": "List tab header: opens the stores and categories (job 78)"},
+  "@listEdit": {
+    "description": "List tab header: opens the stores and categories (job 78)"
+  },
   "noStoreRowHint": "Categories for items without a store",
-  "@noStoreRowHint": {"description": "Stores screen: under the pinned No store row"},
+  "@noStoreRowHint": {
+    "description": "Stores screen: under the pinned No store row"
+  },
   "storeAdd": "Add store",
-  "@storeAdd": {"description": "Stores screen: the add button and its dialog"},
+  "@storeAdd": {
+    "description": "Stores screen: the add button and its dialog"
+  },
   "deleteCategoryEverywhere": "It disappears from every store.",
-  "@deleteCategoryEverywhere": {"description": "Delete category dialog: categories belong to the whole household"},
+  "@deleteCategoryEverywhere": {
+    "description": "Delete category dialog: categories belong to the whole household"
+  },
   "storesHint": "Drag the stores into the order you want on the list. Tap a store to rename it and order its categories.",
-  "@storesHint": {"description": "Stores screen hint"},
+  "@storesHint": {
+    "description": "Stores screen hint"
+  },
   "dragStore": "Move {store}",
-  "@dragStore": {"description": "Drag handle of a store", "placeholders": {"store": {"type": "String"}}},
+  "@dragStore": {
+    "description": "Drag handle of a store",
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
   "storeNew": "New store",
-  "@storeNew": {"description": "+ row in the store picker and on the stores screen"},
+  "@storeNew": {
+    "description": "+ row in the store picker and on the stores screen"
+  },
   "storeNewLabel": "Add a new store",
-  "@storeNewLabel": {"description": "a11y label of the + row"},
+  "@storeNewLabel": {
+    "description": "a11y label of the + row"
+  },
   "storeNameHint": "Store name",
-  "@storeNameHint": {"description": "the inline new-store or rename field"},
+  "@storeNameHint": {
+    "description": "the inline new-store or rename field"
+  },
   "storeCreateConfirm": "Add store",
-  "@storeCreateConfirm": {"description": "check button of the inline new-store field"},
+  "@storeCreateConfirm": {
+    "description": "check button of the inline new-store field"
+  },
   "storeAddedAndSelected": "{store} added and selected",
-  "@storeAddedAndSelected": {"description": "screen-reader announcement after create-and-select in the store picker", "placeholders": {"store": {"type": "String"}}},
+  "@storeAddedAndSelected": {
+    "description": "screen-reader announcement after create-and-select in the store picker",
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
   "storeAdded": "{store} added",
-  "@storeAdded": {"description": "screen-reader announcement after adding a store on the stores screen", "placeholders": {"store": {"type": "String"}}},
+  "@storeAdded": {
+    "description": "screen-reader announcement after adding a store on the stores screen",
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
   "storeSearch": "Search stores",
-  "@storeSearch": {"description": "search field on top of the store picker"},
+  "@storeSearch": {
+    "description": "search field on top of the store picker"
+  },
   "storeRename": "Rename {store}",
-  "@storeRename": {"description": "rename action of a store", "placeholders": {"store": {"type": "String"}}},
+  "@storeRename": {
+    "description": "rename action of a store",
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
   "storeDelete": "Delete {store}",
-  "@storeDelete": {"description": "delete action of a store", "placeholders": {"store": {"type": "String"}}},
+  "@storeDelete": {
+    "description": "delete action of a store",
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
   "storeDeleteTitle": "Delete {store}?",
-  "@storeDeleteTitle": {"description": "delete confirmation title", "placeholders": {"store": {"type": "String"}}},
+  "@storeDeleteTitle": {
+    "description": "delete confirmation title",
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
   "storeNameTaken": "A store named “{name}” already exists.",
-  "@storeNameTaken": {"description": "adding a store, or renaming one, onto a name the household has (any case)", "placeholders": {"name": {"type": "String"}}},
+  "@storeNameTaken": {
+    "description": "adding a store, or renaming one, onto a name the household has (any case)",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "storesNeedConnection": "Adding, renaming or deleting stores needs a connection.",
-  "@storesNeedConnection": {"description": "store add/rename/delete while offline"},
-  "storesEmpty": "No stores yet. Add one and the list sorts your items in the order you walk through it.",
-  "@storesEmpty": {"description": "stores screen of a household without stores"},
+  "@storesNeedConnection": {
+    "description": "store add/rename/delete while offline"
+  },
+  "storesEmpty": "No stores yet.",
+  "@storesEmpty": {
+    "description": "stores screen of a household without stores"
+  },
   "storeDeleteBody": "{count, plural, =0{This store has no open items.} =1{1 open item moves to “No store”.} other{{count} open items move to “No store”.}} Its aisle order goes too.",
-  "@storeDeleteBody": {"description": "delete confirmation: how many open items lose their store", "placeholders": {"count": {"type": "int"}}},
+  "@storeDeleteBody": {
+    "description": "delete confirmation: how many open items lose their store",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "settingsTitle": "Settings",
-  "@settingsTitle": {"description": "More: the settings page (theme, language)"},
+  "@settingsTitle": {
+    "description": "More: the settings page (theme, language)"
+  },
   "appearance": "Appearance",
-  "@appearance": {"description": "Settings: section with the theme segments (system, light, dark); also names the group"},
+  "@appearance": {
+    "description": "Settings: section with the theme segments (system, light, dark); also names the group"
+  },
   "themeSystem": "System",
-  "@themeSystem": {"description": "Settings: theme segment, the app follows the device's light or dark setting"},
+  "@themeSystem": {
+    "description": "Settings: theme segment, the app follows the device's light or dark setting"
+  },
   "themeLight": "Light",
-  "@themeLight": {"description": "Settings: theme segment, always light"},
+  "@themeLight": {
+    "description": "Settings: theme segment, always light"
+  },
   "themeDark": "Dark",
-  "@themeDark": {"description": "Settings: theme segment, always dark"},
+  "@themeDark": {
+    "description": "Settings: theme segment, always dark"
+  },
   "language": "Language",
-  "@language": {"description": "Settings: section, row and page title"},
+  "@language": {
+    "description": "Settings: section, row and page title"
+  },
   "languageSystem": "Device language",
-  "@languageSystem": {"description": "Language option: follow the device"},
+  "@languageSystem": {
+    "description": "Language option: follow the device"
+  },
   "languageSystemNow": "Currently {language}",
-  "@languageSystemNow": {"placeholders": {"language": {"type": "String"}}, "description": "Under the device option: the language the device gives now, in its own name"},
+  "@languageSystemNow": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    },
+    "description": "Under the device option: the language the device gives now, in its own name"
+  },
   "languageSystemPicked": "Device language ({language})",
-  "@languageSystemPicked": {"placeholders": {"language": {"type": "String"}}, "description": "Settings: the language row while it follows the device"},
+  "@languageSystemPicked": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    },
+    "description": "Settings: the language row while it follows the device"
+  },
   "imprint": "Imprint",
-  "@imprint": {"description": "More: legal notice"},
+  "@imprint": {
+    "description": "More: legal notice"
+  },
   "privacy": "Privacy",
-  "@privacy": {"description": "The sign-in footer: link to the privacy policy"},
+  "@privacy": {
+    "description": "The sign-in footer: link to the privacy policy"
+  },
   "licenses": "Licenses",
-  "@licenses": {"description": "More: open-source licenses"},
+  "@licenses": {
+    "description": "More: open-source licenses"
+  },
   "privacyPolicy": "Privacy policy",
   "updatePatchTitle": "Update ready",
   "updatePatchBody": "Snacklist has downloaded improvements. Restart the app to use them.",
   "updatePatchAction": "Restart",
   "updateStoreTitle": "New version available",
   "updateStoreBody": "Version {version} is in the store. Update to get everything new.",
-  "@updateStoreBody": {"description": "More: update card body, newer store version", "placeholders": {"version": {"type": "String", "example": "1.4.0"}}},
+  "@updateStoreBody": {
+    "description": "More: update card body, newer store version",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "1.4.0"
+      }
+    }
+  },
   "updateStoreAction": "Update",
   "updateLater": "Later",
   "appVersion": "Version {version}",
-  "@appVersion": {"description": "More: bottom line", "placeholders": {"version": {"type": "String"}}},
+  "@appVersion": {
+    "description": "More: bottom line",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
   "categoryProduce": "Fruit & veg",
-  "@categoryProduce": {"description": "Seeded category, exactly as public.seed_household names it in German"},
+  "@categoryProduce": {
+    "description": "Seeded category, exactly as public.seed_household names it in German"
+  },
   "categoryBakery": "Bread & bakery",
-  "@categoryBakery": {"description": "Seeded category, exactly as public.seed_household names it in German"},
+  "@categoryBakery": {
+    "description": "Seeded category, exactly as public.seed_household names it in German"
+  },
   "categoryChilled": "Chilled",
-  "@categoryChilled": {"description": "Seeded category, exactly as public.seed_household names it in German"},
+  "@categoryChilled": {
+    "description": "Seeded category, exactly as public.seed_household names it in German"
+  },
   "categoryMeat": "Meat & fish",
-  "@categoryMeat": {"description": "Seeded category, exactly as public.seed_household names it in German"},
+  "@categoryMeat": {
+    "description": "Seeded category, exactly as public.seed_household names it in German"
+  },
   "categoryPantry": "Pantry",
-  "@categoryPantry": {"description": "Seeded category, exactly as public.seed_household names it in German"},
+  "@categoryPantry": {
+    "description": "Seeded category, exactly as public.seed_household names it in German"
+  },
   "categorySweets": "Sweets & snacks",
-  "@categorySweets": {"description": "Seeded category, exactly as public.seed_household names it in German"},
+  "@categorySweets": {
+    "description": "Seeded category, exactly as public.seed_household names it in German"
+  },
   "categoryDrinks": "Drinks",
-  "@categoryDrinks": {"description": "Seeded category, exactly as public.seed_household names it in German"},
+  "@categoryDrinks": {
+    "description": "Seeded category, exactly as public.seed_household names it in German"
+  },
   "categoryFrozen": "Frozen",
-  "@categoryFrozen": {"description": "Seeded category, exactly as public.seed_household names it in German"},
+  "@categoryFrozen": {
+    "description": "Seeded category, exactly as public.seed_household names it in German"
+  },
   "categoryHousehold": "Household",
-  "@categoryHousehold": {"description": "Seeded category, exactly as public.seed_household names it in German"},
+  "@categoryHousehold": {
+    "description": "Seeded category, exactly as public.seed_household names it in German"
+  },
   "categoryDrugstore": "👶 Drugstore",
-  "@categoryDrugstore": {"description": "Seeded category, exactly as public.seed_household names it in German"},
+  "@categoryDrugstore": {
+    "description": "Seeded category, exactly as public.seed_household names it in German"
+  },
   "categoryPaint": "Paint & varnish",
-  "@categoryPaint": {"description": "Seeded Baumarkt category: its English name, shown while the household has not renamed it (the German one is in public.hardware_categories)"},
+  "@categoryPaint": {
+    "description": "Seeded Baumarkt category: its English name, shown while the household has not renamed it (the German one is in public.hardware_categories)"
+  },
   "categoryPlumbing": "Plumbing",
-  "@categoryPlumbing": {"description": "Seeded Baumarkt category: its English name, shown while the household has not renamed it (the German one is in public.hardware_categories)"},
+  "@categoryPlumbing": {
+    "description": "Seeded Baumarkt category: its English name, shown while the household has not renamed it (the German one is in public.hardware_categories)"
+  },
   "categoryElectrical": "Electrical & lighting",
-  "@categoryElectrical": {"description": "Seeded Baumarkt category: its English name, shown while the household has not renamed it (the German one is in public.hardware_categories)"},
+  "@categoryElectrical": {
+    "description": "Seeded Baumarkt category: its English name, shown while the household has not renamed it (the German one is in public.hardware_categories)"
+  },
   "categoryTools": "Tools",
-  "@categoryTools": {"description": "Seeded Baumarkt category: its English name, shown while the household has not renamed it (the German one is in public.hardware_categories)"},
+  "@categoryTools": {
+    "description": "Seeded Baumarkt category: its English name, shown while the household has not renamed it (the German one is in public.hardware_categories)"
+  },
   "categoryFasteners": "Screws & fixings",
-  "@categoryFasteners": {"description": "Seeded Baumarkt category: its English name, shown while the household has not renamed it (the German one is in public.hardware_categories)"},
+  "@categoryFasteners": {
+    "description": "Seeded Baumarkt category: its English name, shown while the household has not renamed it (the German one is in public.hardware_categories)"
+  },
   "categoryBuilding": "Wood & building",
-  "@categoryBuilding": {"description": "Seeded Baumarkt category: its English name, shown while the household has not renamed it (the German one is in public.hardware_categories)"},
+  "@categoryBuilding": {
+    "description": "Seeded Baumarkt category: its English name, shown while the household has not renamed it (the German one is in public.hardware_categories)"
+  },
   "categoryGarden": "Garden & plants",
-  "@categoryGarden": {"description": "Seeded Baumarkt category: its English name, shown while the household has not renamed it (the German one is in public.hardware_categories)"},
+  "@categoryGarden": {
+    "description": "Seeded Baumarkt category: its English name, shown while the household has not renamed it (the German one is in public.hardware_categories)"
+  },
   "categoryOther": "Other",
-  "@categoryOther": {"description": "Seeded category, exactly as public.seed_household names it in German"},
+  "@categoryOther": {
+    "description": "Seeded category, exactly as public.seed_household names it in German"
+  },
   "analyticsConsentTitle": "May Snacklist collect usage data?",
-  "analyticsConsentBody": "Snacklist (run by Peter Trost) wants to see which features are used, find bugs, measure whether Snacklist pays for itself and switch new features on step by step. For that, Snacklist stores a random ID on this device and uses it to send pseudonymous usage data (for example about items, households and setup, which tips you see and how you use Siri), error reports, your household's ID and technical details of your device or browser to our service provider PostHog (servers in the EU). List contents, names and e-mail addresses are never sent. You can withdraw any time under More → Usage data. More in the",
+  "analyticsConsentBody": "Snacklist (run by Peter Trost) wants to see which features are used, find bugs, measure whether Snacklist pays for itself and switch new features on step by step. For that, Snacklist stores a random ID on this device and uses it to send pseudonymous usage data (for example about items, households and setup, which tips you see and how you use Siri, connected apps and AI assistants via MCP, and API keys), error reports, your household's ID and technical details of your device or browser to our service provider PostHog (servers in the EU). List contents, names and e-mail addresses are never sent. You can withdraw any time under More → Usage data. More in the",
   "analyticsConsentPrivacyLink": "privacy policy",
   "analyticsAccept": "Allow",
   "analyticsDecline": "Don't allow",
   "analyticsSection": "Usage data",
   "analyticsToggle": "Send usage data and error reports",
-  "analyticsToggleHint": "Pseudonymous, to PostHog (servers in the EU), never list contents. Applies to this device. Turning it off deletes the ID on this device.",
-  "internalInstall": "Internal installation",
+  "analyticsToggleHint": "Applies to this device. Turning it off deletes the ID on this device.",
   "copyInstallId": "Copy installation ID: {id}",
-  "@copyInstallId": {"description": "More, internal installs only: copies the analytics install id", "placeholders": {"id": {"type": "String"}}},
+  "@copyInstallId": {
+    "description": "More, debug builds and the tester group internal only: copies the analytics install id",
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
   "sendTestError": "Send a test error",
   "feedbackRow": "Send feedback",
-  "@feedbackRow": {"description": "More: opens the feedback form; also the form's title"},
+  "@feedbackRow": {
+    "description": "More: opens the feedback form; also the form's title"
+  },
   "rateApp": "Rate Snacklist",
-  "@rateApp": {"description": "More: opens Snacklist's page in the App Store or Google Play, to rate it"},
+  "@rateApp": {
+    "description": "More: opens Snacklist's page in the App Store or Google Play, to rate it"
+  },
   "helpRow": "Help & contact",
-  "@helpRow": {"description": "More: opens the help and contact page on snacklist.app in the browser"},
+  "@helpRow": {
+    "description": "More: opens the help and contact page on snacklist.app in the browser"
+  },
   "feedbackMessage": "Your message",
-  "@feedbackMessage": {"description": "Feedback form: label of the text field"},
+  "@feedbackMessage": {
+    "description": "Feedback form: label of the text field"
+  },
   "feedbackMessageHint": "What did you notice?",
-  "@feedbackMessageHint": {"description": "Feedback form: hint in the empty text field"},
+  "@feedbackMessageHint": {
+    "description": "Feedback form: hint in the empty text field"
+  },
   "feedbackCategoryBug": "Bug",
-  "@feedbackCategoryBug": {"description": "Feedback form: category chip"},
+  "@feedbackCategoryBug": {
+    "description": "Feedback form: category chip"
+  },
   "feedbackCategoryIdea": "Idea",
-  "@feedbackCategoryIdea": {"description": "Feedback form: category chip"},
+  "@feedbackCategoryIdea": {
+    "description": "Feedback form: category chip"
+  },
   "feedbackCategoryOther": "Other",
-  "@feedbackCategoryOther": {"description": "Feedback form: category chip"},
+  "@feedbackCategoryOther": {
+    "description": "Feedback form: category chip"
+  },
   "feedbackCategories": "Type (optional)",
-  "@feedbackCategories": {"description": "Feedback form: label above the category chips"},
-  "feedbackContact": "Peter may contact me about this",
-  "@feedbackContact": {"description": "Feedback form: checkbox, off by default"},
-  "feedbackAttached": "App version, device, language and current screen. No list items.",
-  "@feedbackAttached": {"description": "Feedback form: what is sent along with the note"},
+  "@feedbackCategories": {
+    "description": "Feedback form: label above the category chips"
+  },
+  "feedbackContact": "Snacklist Support may contact me about this",
+  "@feedbackContact": {
+    "description": "Feedback form: checkbox, off by default"
+  },
   "feedbackAttachedTitle": "Included:",
-  "@feedbackAttachedTitle": {"description": "Feedback form: before the attached line"},
+  "@feedbackAttachedTitle": {
+    "description": "Feedback form: before the attached line"
+  },
   "feedbackSend": "Send",
-  "@feedbackSend": {"description": "Feedback form: send button"},
+  "@feedbackSend": {
+    "description": "Feedback form: send button"
+  },
   "feedbackRetry": "Retry",
-  "@feedbackRetry": {"description": "Feedback form: button after a failed send"},
+  "@feedbackRetry": {
+    "description": "Feedback form: button after a failed send"
+  },
   "feedbackSending": "Sending…",
-  "@feedbackSending": {"description": "Feedback form: while the note is on its way (screen readers)"},
+  "@feedbackSending": {
+    "description": "Feedback form: while the note is on its way (screen readers)"
+  },
   "feedbackThanks": "Thanks!",
-  "@feedbackThanks": {"description": "Snackbar after the note arrived"},
+  "@feedbackThanks": {
+    "description": "Snackbar after the note arrived"
+  },
   "feedbackFailed": "Not sent. Check your connection and try again.",
-  "@feedbackFailed": {"description": "Feedback form: error after a failed send; text, category and checkbox stay"},
+  "@feedbackFailed": {
+    "description": "Feedback form: error after a failed send; text, category and checkbox stay"
+  },
+  "feedbackScreenshotRefused": "The screenshot wasn't accepted. Switch it off to send your message without it.",
+  "@feedbackScreenshotRefused": {
+    "description": "Job 267 (flag feedback-fb2): Feedback form, error when storage turned the screenshot down (a daily or overall limit, its size or type); switching the screenshot off sends the note"
+  },
   "feedbackTooLong": "Up to {max} characters",
-  "@feedbackTooLong": {"description": "Feedback form: the note is too long", "placeholders": {"max": {"type": "int"}}},
+  "@feedbackTooLong": {
+    "description": "Feedback form: the note is too long",
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "feedbackCounter": "{count} / {max}",
-  "@feedbackCounter": {"description": "Feedback form: characters used, shown near the limit", "placeholders": {"count": {"type": "int"}, "max": {"type": "int"}}},
+  "@feedbackCounter": {
+    "description": "Feedback form: characters used, shown near the limit",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "feedbackClose": "Close",
-  "@feedbackClose": {"description": "Feedback form: close button"},
-  "onboardingCreateHint": "Start a new list, then invite your partner.",
+  "@feedbackClose": {
+    "description": "Feedback form: close button"
+  },
+  "feedbackAttachedBasics": "App version, device and language.",
+  "feedbackScreenName": "Screen name",
+  "feedbackScreenshot": "Screenshot",
+  "feedbackScreenshotNote": "Shows everything that was on screen, including items and names from your household. Cover anything we shouldn't see first.",
+  "feedbackScreenshotPreview": "Screenshot preview",
+  "feedbackAddScreenshot": "Add screenshot",
+  "feedbackShakeTitle": "Report a problem with this screen?",
+  "feedbackShakeWithScreenshot": "With screenshot",
+  "feedbackShakeWithout": "Without screenshot",
+  "feedbackShakeOffHint": "Turn shaking off: More › Settings",
+  "feedbackAnnotateHint": "Mark what's wrong. Cover anything nobody should see.",
+  "feedbackToolPen": "Pen",
+  "feedbackToolRectangle": "Rectangle",
+  "feedbackToolText": "Text",
+  "feedbackToolCover": "Cover",
+  "feedbackAnnotateTools": "Tool",
+  "feedbackAnnotateUndo": "Undo",
+  "feedbackAnnotateTextHint": "Type here",
+  "feedbackAnnotateDone": "Done",
+  "settingsFeedback": "Feedback",
+  "shakeToFeedback": "Shake to send feedback",
+  "shakeToFeedbackHint": "Shake your phone to report a problem with the screen.",
+  "feedbackHubRow": "Feedback & ideas",
+  "feedbackHubUnread": "{count, plural, =1{1 update} other{{count} updates}}",
+  "@feedbackHubUnread": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "feedbackWrite": "Write to Snacklist Support",
+  "feedbackYourNotes": "Your notes",
+  "feedbackNoNotes": "No notes yet. What you write shows up here, with its status and the reply.",
+  "feedbackLoadFailed": "Couldn't load.",
+  "feedbackStatusSent": "Sent",
+  "feedbackStatusRead": "Read",
+  "feedbackStatusPlanned": "Planned",
+  "feedbackStatusFixedIn": "Fixed in {version}",
+  "@feedbackStatusFixedIn": {
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "1.4.1"
+      }
+    }
+  },
+  "feedbackStatusFixed": "Fixed",
+  "feedbackNewReply": "New reply",
+  "feedbackNewStatus": "New status",
+  "feedbackIdeas": "Ideas being considered",
+  "feedbackIdeaConsidering": "Being considered",
+  "feedbackVote": "{title}: +1, {count, plural, =1{1 vote} other{{count} votes}}",
+  "@feedbackVote": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "feedbackIdeasNote": "Snacklist Support writes the ideas.",
+  "feedbackVoteFailed": "Your vote didn't go through. Try again.",
+  "feedbackNoteTitle": "Your note",
+  "feedbackWhen": "{date}, {time}",
+  "@feedbackWhen": {
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "yMMMd"
+      },
+      "time": {
+        "type": "DateTime",
+        "format": "Hm"
+      }
+    }
+  },
+  "feedbackWhenRead": "{when} · read",
+  "@feedbackWhenRead": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackReplyFrom": "Snacklist Support · {when}",
+  "@feedbackReplyFrom": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackWhatsNew": "What's new in {version}",
+  "@feedbackWhatsNew": {
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "1.4.1"
+      }
+    }
+  },
+  "feedbackNoteMissing": "This note can't be found.",
+  "onboardingCreateHint": "Start a new list, then invite the people you shop with.",
   "onboardingJoin": "Join with an invite",
   "onboardingJoinHint": "You've received a link or a code.",
   "householdNameInvalid": "Enter a name of 1 to 80 characters.",
   "storesChoice": "Stores",
   "onboardingStoresHint": "Pick the stores you shop at. Your list shows them in this order.",
-  "@onboardingStoresHint": {"description": "onboarding: hint above the store choices"},
+  "@onboardingStoresHint": {
+    "description": "onboarding: hint above the store choices"
+  },
   "storeAddOwn": "Add your own store",
-  "@storeAddOwn": {"description": "onboarding: the row that opens a field for a store not in the list"},
+  "@storeAddOwn": {
+    "description": "onboarding: the row that opens a field for a store not in the list"
+  },
   "storeHardware": "Hardware store",
-  "storesDisclaimer": "We use shop names such as dm, Lidl or EDEKA only so you can see which shop a list is for. The names and trade marks belong to their owners. Snacklist is independent and isn't affiliated with, sponsored or endorsed by these companies.",
-  "@storesDisclaimer": {"description": "Legal Review L-7 (N-23), approved by Peter 2026-11-01 (L1): character for character; the onboarding store step (job 78: no longer on the stores screen)"},
   "skipStores": "Skip",
   "skipStoresHint": "Start without stores. You can add them later under List → Edit.",
   "householdOffline": "No internet connection. Try again once you're online.",
@@ -484,16 +1313,26 @@
   "tooManyAttempts": "Too many attempts. Please try again later.",
   "inviteCheck": "Continue",
   "invitePreview": "Household invitation",
-  "invitePartnerBody": "Share the link or the code with the person you shop with. The invite works for one person and is valid for 7 days.",
+  "invitePartnerBody": "Share the link or the code with the people you shop with. Each invite works for one person and is valid for 7 days.",
   "later": "Later",
   "toTheList": "Go to the list",
   "startTagline": "Your shopping list. Live on every phone.",
   "startWelcome": "Welcome! In two minutes your shared list is ready, with everything you need right now.",
   "startGo": "Get started",
-  "startLogIn": "Already have an account? Sign in",
+  "startLogIn": "I already have an account",
   "loginNew": "New to Snacklist? Get started",
+  "joinerAccountWhy": "You need an account so the shared list stays in sync with the household you were invited to.",
   "onboardingProgress": "Step {step} of {count}",
-  "@onboardingProgress": {"placeholders": {"step": {"type": "int"}, "count": {"type": "int"}}},
+  "@onboardingProgress": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "onboardingBack": "Back",
   "onboardingNext": "Continue",
   "onboardingSkip": "Skip",
@@ -503,10 +1342,6 @@
   "onboardingExitLogIn": "Sign in instead",
   "onboardingExitDiscard": "Discard progress",
   "onboardingExitStay": "Continue setup",
-  "onboardingDiscardTitle": "Discard progress?",
-  "onboardingDiscardBody": "Your answers{count, plural, =0{} =1{ and 1 item} other{ and {count} items}} will be deleted from this device.",
-  "@onboardingDiscardBody": {"placeholders": {"count": {"type": "int"}}},
-  "onboardingDiscard": "Discard",
   "whoTitle": "Who do you shop with?",
   "whoBody": "Pick all that apply. We use this for the name, the invite and your first tips.",
   "kindPartner": "Partner",
@@ -518,7 +1353,14 @@
   "whoOtherLabel": "Who else?",
   "whoOtherHint": "e.g. neighbours",
   "whoSeveral": "We'll start with “{first}” and keep the others for later.",
-  "@whoSeveral": {"placeholders": {"first": {"type": "String", "example": "Partner·in"}}},
+  "@whoSeveral": {
+    "placeholders": {
+      "first": {
+        "type": "String",
+        "example": "Partner·in"
+      }
+    }
+  },
   "nameTitle": "What should your household be called?",
   "nameBody": "Everyone you invite sees this name. You can change it later.",
   "householdNameFamily": "Our family",
@@ -533,11 +1375,30 @@
   "needFieldHint": "e.g. 2 cucumbers",
   "needAdd": "Add",
   "needListTitle": "On your list ({count})",
-  "@needListTitle": {"placeholders": {"count": {"type": "int"}}},
+  "@needListTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "needRemove": "Remove {name}",
-  "@needRemove": {"placeholders": {"name": {"type": "String", "example": "Milch"}}},
+  "@needRemove": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Milch"
+      }
+    }
+  },
   "needNext": "{count, plural, =0{Continue} =1{Continue with 1 item} other{Continue with {count} items}}",
-  "@needNext": {"placeholders": {"count": {"type": "int"}}},
+  "@needNext": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "accountStepTitle": "Create your account",
   "accountStepBody": "Almost done. Create an account to save your list and invite someone.",
   "setupBusy": "Setting up your household…",
@@ -549,13 +1410,32 @@
   "inviteStepBody": "Share the link with the person you shop with. Each invite works for one person and is valid for 7 days.",
   "inviteStepBodyClub": "Send each member their own link. Everyone sees the same list.",
   "inviteStepWaiting": "{count, plural, =1{1 item is already waiting on the list.} other{{count} items are already waiting on the list.}}",
-  "@inviteStepWaiting": {"placeholders": {"count": {"type": "int"}}},
+  "@inviteStepWaiting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "inviteAnother": "Another invite",
   "inviteJoined": "Joined",
   "inviteJoinedName": "{name} joined",
-  "@inviteJoinedName": {"placeholders": {"name": {"type": "String", "example": "Lea"}}},
+  "@inviteJoinedName": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Lea"
+      }
+    }
+  },
   "inviteShareTextCodeOnly": "Join our Snacklist household. Code: {code}",
-  "@inviteShareTextCodeOnly": {"placeholders": {"code": {"type": "String"}}},
+  "@inviteShareTextCodeOnly": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "share": "Share",
   "copyLink": "Copy link",
   "copyCode": "Copy code",
@@ -564,63 +1444,111 @@
   "invitesTitle": "Invites",
   "newInvite": "New invite",
   "inviteValidUntil": "valid until {date}, {time}",
-  "@inviteValidUntil": {"placeholders": {"date": {"type": "DateTime", "format": "yMMMMd"}, "time": {"type": "DateTime", "format": "Hm"}}},
+  "@inviteValidUntil": {
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "yMMMMd"
+      },
+      "time": {
+        "type": "DateTime",
+        "format": "Hm"
+      }
+    }
+  },
   "inviteRevoke": "Revoke",
   "inviteRevokeLabel": "Revoke invite {code}",
-  "@inviteRevokeLabel": {"placeholders": {"code": {"type": "String"}}},
+  "@inviteRevokeLabel": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "retry": "Try again",
   "lifetimeTitle": "Snacklist Lifetime",
-  "@lifetimeTitle": {"description": "More: the one-time purchase; the product name, the same in every language"},
+  "@lifetimeTitle": {
+    "description": "More: the one-time purchase; the product name, the same in every language"
+  },
   "lifetimeRowHint": "Support Snacklist",
-  "@lifetimeRowHint": {"description": "More: under Snacklist Lifetime while not unlocked"},
-  "lifetimeBody": "One purchase for your whole household: Snacklist Lifetime supports the development of Snacklist.",
+  "@lifetimeRowHint": {
+    "description": "More: under Snacklist Lifetime while not unlocked"
+  },
+  "lifetimeBody": "One purchase for your account: Snacklist Lifetime supports the development of Snacklist.",
   "lifetimeBuy": "Continue to purchase",
   "lifetimePriceInStore": "The App Store or Google Play shows you the price before you buy.",
   "lifetimeRestore": "Restore purchase",
-  "lifetimeUnlockedBody": "Snacklist Lifetime is unlocked for your whole household. Thank you!",
   "lifetimePending": "Waiting for approval",
-  "@lifetimePending": {"description": "Snacklist Lifetime: Ask to Buy or a Play payment that completes later"},
+  "@lifetimePending": {
+    "description": "Snacklist Lifetime: Ask to Buy or a Play payment that completes later"
+  },
   "lifetimePendingBody": "Snacklist Lifetime is unlocked as soon as the purchase is approved. This can take a while.",
   "lifetimeUnlocking": "Unlocking…",
   "lifetimeUnlockDelayed": "Your purchase went through; unlocking just takes longer than usual. It appears here by itself, so please don't buy again.",
-  "lifetimeBoughtTwice": "Your household bought Snacklist Lifetime more than once. One of the purchases can be refunded.",
+  "lifetimeBoughtTwice": "Snacklist Lifetime was bought more than once. One of the purchases can be refunded.",
   "lifetimeCanceled": "Purchase canceled.",
   "lifetimeComingSoon": "Snacklist Lifetime is coming soon.",
-  "@lifetimeComingSoon": {"description": "Snacklist Lifetime: the store has no product yet"},
+  "@lifetimeComingSoon": {
+    "description": "Snacklist Lifetime: the store has no product yet"
+  },
   "lifetimeStoreOffline": "The store can't be reached right now. Check your connection.",
-  "lifetimeUsedElsewhere": "This purchase belongs to another, earlier household and stays there. It unlocks nothing here.",
+  "lifetimeUsedElsewhere": "This purchase belongs to another account or to an earlier household and stays there. It unlocks nothing here.",
   "lifetimeNothingRestored": "No earlier purchase found.",
   "lifetimeStoreFailed": "The purchase didn't go through ({code}).",
-  "@lifetimeStoreFailed": {"placeholders": {"code": {"type": "String"}}},
-  "lifetimeWeb": "You can buy Snacklist Lifetime in the iPhone or Android app. It's then unlocked here too, for your whole household.",
+  "@lifetimeStoreFailed": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "lifetimeChecking": "Checking whether your household has Snacklist Lifetime already…",
   "lifetimeRefundLink": "Bought it twice? How to get your money back",
   "refundHelpTitle": "Request a refund",
-  "refundHelpBody": "Snacklist Lifetime always belongs to the household it was bought in. Only Apple refunds App Store purchases. For Google Play, ask Google within 48 hours of buying; after that, email us at support@snacklist.app and we'll look at your request. Your statutory rights are not affected.",
+  "refundHelpBody": "Snacklist Lifetime belongs to your account. Only Apple refunds App Store purchases. For Google Play, ask Google within 48 hours of buying; after that, email us at support@snacklist.app and we'll look at your request. Your statutory rights are not affected.",
   "refundHelpApple": "iPhone: open reportaproblem.apple.com, sign in with your Apple Account, choose “Request a refund”, then Snacklist Lifetime.",
   "refundHelpGoogle": "Android, within 48 hours: open Google Play, tap your profile picture, then “Payments & subscriptions”, “Budget & order history”, choose Snacklist Lifetime and “Report a problem”. After that, email us with the order number (it starts with “GPA.”) or your Google account's email address.",
-  "refundHelpReason": "As the reason you can write: “My household was already unlocked.”",
+  "refundHelpReason": "As the reason you can write: “I bought Snacklist Lifetime more than once.”",
   "refundHelpAppleLink": "Ask Apple",
   "refundHelpGoogleLink": "Ask Google",
   "refundHelpFaqLink": "More in the FAQ",
-  "joinTargetUnlocked": "This household has Snacklist Lifetime. You don't need to buy anything.",
+  "joinTargetUnlocked": "This household has an earlier unlock. Snacklist Premium itself applies to your account.",
   "joinRefundLink": "Bought Snacklist Lifetime recently? How to request a refund",
   "joinLifetimeRefundLink": "Ask Apple or Google for a refund",
   "archivedTitle": "Archived households",
   "archivedEmpty": "You haven't archived a household.",
-  "archivedUnlocked": "With Snacklist Lifetime",
+  "archivedUnlocked": "With an earlier unlock",
   "archivedDeletesOn": "Will be deleted on {date}",
-  "@archivedDeletesOn": {"placeholders": {"date": {"type": "DateTime", "format": "yMMMMd"}}},
+  "@archivedDeletesOn": {
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "yMMMMd"
+      }
+    }
+  },
   "archivedRestore": "Restore",
   "archivedRestoreTitle": "Restore “{household}”?",
-  "@archivedRestoreTitle": {"placeholders": {"household": {"type": "String"}}},
+  "@archivedRestoreTitle": {
+    "placeholders": {
+      "household": {
+        "type": "String"
+      }
+    }
+  },
   "archivedRestoreBody": "You are a member of “{household}” again. Your other households stay.",
-  "@archivedRestoreBody": {"placeholders": {"household": {"type": "String"}}},
+  "@archivedRestoreBody": {
+    "placeholders": {
+      "household": {
+        "type": "String"
+      }
+    }
+  },
   "premiumTitle": "Snacklist Premium",
-  "premiumHeroTitle": "One buys. Everyone has it.",
-  "premiumHeroBody": "Snacklist Premium covers your whole household, including everyone who joins later.",
-  "premiumBenefitAi": "Connect AI assistants that support MCP to your list",
-  "premiumBenefitApi": "Your own automations with the Snacklist API",
+  "premiumHeroTitle": "Snacklist Premium for you",
+  "premiumHeroBody": "Snacklist Premium applies to you, in every household you are a member of.",
+  "premiumBenefitAi": "Connect AI assistants that support MCP to your list (up to 1,000 requests per account a day, 60 a minute)",
+  "premiumBenefitApi": "Your own automations with the Snacklist API (up to 1,000 requests per account a day, 60 a minute)",
   "premiumStatusRenews": "Snacklist Premium active (yearly, renews on {date})",
   "premiumStatusEnds": "Snacklist Premium active (yearly, ends on {date})",
   "premiumStatusLifetime": "Snacklist Premium Lifetime",
@@ -629,48 +1557,73 @@
   "premiumBetaBody": "You pay nothing, and nothing renews automatically. We'll let you know at least 4 weeks before the free unlock ends.",
   "premiumStatusFree": "Unlocked free of charge (testing and app review)",
   "premiumStatusBeta": "Free in the beta, until Snacklist Premium launches",
-  "premiumChecking": "Checking whether your household already has Snacklist Premium…",
+  "premiumStatusBetaLifetime": "Snacklist Premium Lifetime, free as a thank-you for the beta",
+  "premiumBetaLifetimeBody": "You pay nothing, and nothing renews automatically. It is not a purchase. The unlock applies to your account for as long as it exists and we run Snacklist. If you delete the account, it ends. There is nothing to refund, because you paid nothing.",
+  "premiumChecking": "Checking whether you already have Snacklist Premium…",
+  "premiumHouseholdOnly": "This unlock applies to your household. Snacklist Premium itself applies to your account.",
+  "@premiumHouseholdOnly": {
+    "description": "Job 419 (Terms §6): under a household's free unlock (beta or tester grant) when the user has no Premium of their own: the household's unlock is not the user's Snacklist Premium, so MCP and the API do not open for them"
+  },
   "premiumYearlyTitle": "Yearly",
   "premiumPerYear": "per year",
   "premiumLifetimeTitle": "Lifetime",
   "premiumOneTime": "one-time",
-  "premiumLifetimeValue": "Pay once, for good.",
+  "premiumLifetimeValue": "Pay once, no subscription.",
   "premiumYearlyTerms": "Snacklist Premium yearly, 1 year. The plan renews automatically for another year unless you cancel it at least 24 hours before the end of the period. Your Apple or Google account is charged when you confirm the purchase and at every renewal. You can manage and cancel the plan in the App Store's or Google Play's subscription settings.",
-  "premiumHousehold": "Premium then belongs to the household “{household}” and stays there, even if you leave it later.",
+  "premiumHousehold": "Premium then applies to your account, in every household you are a member of.",
   "premiumBuyYearly": "Subscribe yearly",
   "premiumBuyLifetime": "Buy Lifetime",
   "premiumUnavailable": "Snacklist Premium is not available right now.",
-  "premiumTermsLink": "Terms of Use (EULA)",
+  "premiumTermsLink": "Terms of Use",
+  "premiumAppleEulaLink": "Apple’s License Agreement (EULA)",
   "premiumPrivacyLink": "Privacy policy",
-  "premiumUsedElsewhereYearly": "Your Apple or Google account already pays a yearly plan for another household. Someone else in this household can subscribe to Snacklist Premium.",
-  "premiumTwoYearly": "Your household has two yearly plans. Each can only be cancelled by whoever took it out.",
-  "premiumWeb": "You can buy Snacklist Premium in the iPhone or Android app. It is then unlocked here too, for your whole household.",
+  "premiumUsedElsewhereYearly": "Your Apple or Google account already pays a yearly plan on another account. That yearly plan applies to that other account, not to the one you are signed in with here.",
+  "premiumTwoYearly": "Two yearly plans are running. Each can only be cancelled by whoever took it out.",
+  "premiumWeb": "You can buy Snacklist Premium in the iPhone or Android app. It is then unlocked here too, for your account.",
   "premiumRefundYearly": "The same goes for the yearly plan. Cancelling only stops the renewal; the current year is not refunded automatically.",
   "premiumManage": "Manage or cancel subscription",
   "premiumManageWeb": "You manage your yearly plan in the App Store or on Google Play.",
   "premiumManageApple": "App Store",
   "premiumManageGoogle": "Google Play",
   "premiumBillingIssue": "Apple or Google couldn't charge your yearly plan. Premium keeps running until {date}. Check your payment method in the store.",
-  "premiumLifetimeWhileYearly": "Your household already has a yearly plan. It keeps running and being billed after the one-time purchase until it is cancelled; the rest of the plan year isn't refunded automatically. Only the person who took out the plan can cancel it, in [Manage subscriptions]. Snacklist can't cancel it.",
-  "premiumLifetimeWhileYearlySubscriber": "Your household already has a yearly plan. It keeps running and being billed after the one-time purchase until it is cancelled; the rest of the plan year isn't refunded automatically. You can cancel it in [Manage subscription]. Snacklist can't cancel it.",
+  "premiumLifetimeWhileYearly": "A yearly plan is already running. It keeps running and being billed after the one-time purchase until it is cancelled; the rest of the plan year isn't refunded automatically. Only the person who took out the plan can cancel it, in [Manage subscriptions]. Snacklist can't cancel it.",
+  "premiumLifetimeWhileYearlySubscriber": "You already have a yearly plan. It keeps running and being billed after the one-time purchase until it is cancelled; the rest of the plan year isn't refunded automatically. You can cancel it in [Manage subscription]. Snacklist can't cancel it.",
   "premiumBuyAnyway": "Buy anyway",
   "premiumBillingContinues": "Your Snacklist Premium yearly plan keeps running and is billed to your Apple or Google account until you cancel it. Deleting or leaving doesn't cancel it.",
   "premiumBillingContinuesOther": "A yearly plan for this household keeps running until it is cancelled.",
   "premiumManageSubscription": "Manage subscription",
   "premiumContinueAnyway": "Continue anyway",
-  "@premiumStatusRenews": {"placeholders": {"date": {"type": "DateTime", "format": "yMMMMd"}}},
-  "@premiumStatusEnds": {"placeholders": {"date": {"type": "DateTime", "format": "yMMMMd"}}},
-  "@premiumBillingIssue": {"placeholders": {"date": {"type": "DateTime", "format": "yMMMMd"}}},
-  "@premiumHousehold": {"placeholders": {"household": {"type": "String"}}},
+  "@premiumStatusRenews": {
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "yMMMMd"
+      }
+    }
+  },
+  "@premiumStatusEnds": {
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "yMMMMd"
+      }
+    }
+  },
+  "@premiumBillingIssue": {
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "yMMMMd"
+      }
+    }
+  },
   "integrationPremiumTitle": "Part of Snacklist Premium",
-  "integrationPremiumBody": "AI assistants are part of Snacklist Premium. Your connections stay saved and work again as soon as your household has Snacklist Premium.",
+  "integrationPremiumBody": "AI assistants are part of Snacklist Premium. Your connections stay saved and work again as soon as you have Snacklist Premium.",
   "integrationPremiumAi": "AI assistants that support MCP",
-  "integrationPremiumLater": "Later: Google Assistant and Apple Watch",
   "integrationPremiumBuy": "Unlock Snacklist Premium",
   "integrationPremiumSoon": "Coming soon.",
   "integrationPaused": "Paused: needs Snacklist Premium",
   "apiHeader": "API",
-  "apiBody": "For your own scripts and automations: read and change your list over HTTP with an API key.",
   "apiDocs": "API documentation",
   "noApiKeys": "No active API key.",
   "createApiKey": "Create API key",
@@ -678,7 +1631,7 @@
   "apiScopeRead": "Read only",
   "apiScopeReadBody": "Reads the list, categories and stores. Changes nothing.",
   "apiScopeReadWrite": "Read and write",
-  "apiScopeReadWriteBody": "Can also add, tick off and move items.",
+  "apiScopeReadWriteBody": "Can also add, change, tick off and remove items, create and rename lists and stores, and set the order in a store.",
   "apiKeyCreated": "API key created",
   "apiKeyShownOnce": "Copy the key now. It won't be shown again.",
   "revokeApiKeyTitle": "Revoke API key?",
@@ -686,20 +1639,34 @@
   "tooManyApiKeys": "At most 10 active API keys. Revoke one first.",
   "apiKeySessionRequired": "You can only create API keys here in the app while you're signed in.",
   "apiDisabled": "The API isn't available yet.",
-  "apiPremium": "The Snacklist API is part of Snacklist Premium. Your keys stay and work again as soon as your household has Premium.",
-  "accessTokensHint": "Use a token to build your own automations that manage your list, like a script or an assistant on the MCP server.",
-  "accessTokensHintWithApi": "Use a token to build your own automations on the MCP server that manage your list. For programs without MCP, use the API below.",
-  "accessKeysHousehold": "A new token works in “{household}”, the household open now.",
-  "@accessKeysHousehold": {"placeholders": {"household": {"type": "String"}}},
-  "accessKeysHouseholdWithApi": "New tokens and API keys work in “{household}”, the household open now.",
-  "@accessKeysHouseholdWithApi": {"placeholders": {"household": {"type": "String"}}},
   "lastActiveOn": "Last active {date}",
-  "@lastActiveOn": {"placeholders": {"date": {"type": "DateTime", "format": "yMd"}}},
+  "@lastActiveOn": {
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "yMd"
+      }
+    }
+  },
   "notActiveYet": "Not active yet",
   "appDevice": "Approved on {device}",
-  "@appDevice": {"placeholders": {"device": {"type": "String", "example": "Chrome · macOS"}}},
+  "@appDevice": {
+    "placeholders": {
+      "device": {
+        "type": "String",
+        "example": "Chrome · macOS"
+      }
+    }
+  },
   "appCanTitle": "What {name} can do",
-  "@appCanTitle": {"placeholders": {"name": {"type": "String", "example": "Claude"}}},
+  "@appCanTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Claude"
+      }
+    }
+  },
   "appCanEmail": "See your email address.",
   "appCanProfile": "See your name.",
   "appCanPhone": "See your phone number.",
@@ -710,61 +1677,141 @@
   "tipAmountsTitle": "Type the amount too",
   "tipAmountsBody": "Write “2 cucumbers” or “milk 2 l” and Snacklist picks up the amount.",
   "tipDismiss": "Hide tip",
-  "@premiumWithVat": {"placeholders": {"period": {"type": "String"}}},
+  "@premiumWithVat": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
   "tooManyHouseholds": "You are in 20 households already. Leave one before you create or join another.",
   "householdSwitch": "Switch household",
   "householdsTitle": "Your households",
   "householdMembers": "{count, plural, =1{1 member} other{{count} members}}",
-  "@householdMembers": {"placeholders": {"count": {"type": "int"}}},
+  "@householdMembers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "householdOpenItems": "{count, plural, =0{nothing open} =1{1 open} other{{count} open}}",
-  "@householdOpenItems": {"placeholders": {"count": {"type": "int"}}},
+  "@householdOpenItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "householdCurrent": "Shown",
   "newHousehold": "New household",
   "joinWithCode": "Join with a code",
   "voiceDefaultRow": "Siri, Alexa & AI use: {household}",
-  "@voiceDefaultRow": {"placeholders": {"household": {"type": "String"}}},
+  "@voiceDefaultRow": {
+    "placeholders": {
+      "household": {
+        "type": "String"
+      }
+    }
+  },
   "voiceDefaultTitle": "Default for Siri, Alexa & AI",
   "voiceDefaultBody": "What you tell Siri, Alexa or an AI assistant goes into this household.",
   "voiceDefaultOn": "Siri, Alexa and AI assistants use this household.",
   "voiceDefaultOff": "Siri, Alexa and AI assistants now use “{household}”.",
-  "@voiceDefaultOff": {"placeholders": {"household": {"type": "String"}}},
+  "@voiceDefaultOff": {
+    "placeholders": {
+      "household": {
+        "type": "String"
+      }
+    }
+  },
   "householdPageTitle": "Household",
   "householdRename": "Rename",
   "householdRenameTitle": "Rename household",
   "householdMembersTitle": "Members",
   "householdMemberYou": "{name} (you)",
-  "@householdMemberYou": {"placeholders": {"name": {"type": "String"}}},
+  "@householdMemberYou": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "householdMemberUnnamed": "Unnamed",
   "householdMembersFailed": "The members could not be loaded.",
   "leaveHousehold": "Leave household",
   "leaveTitle": "Leave “{household}”?",
-  "@leaveTitle": {"placeholders": {"household": {"type": "String"}}},
+  "@leaveTitle": {
+    "placeholders": {
+      "household": {
+        "type": "String"
+      }
+    }
+  },
   "leaveShared": "The other members keep the list. You can only come back with a new invite.",
   "leaveLast": "You are the last member. The household is deleted with its list, history, categories and stores.",
-  "leaveLifetimeEnds": "“{household}” has Snacklist Lifetime. You are the last member: if you leave, the household is deleted. Snacklist Lifetime ends with it, because a purchase belongs to its household.",
-  "@leaveLifetimeEnds": {"placeholders": {"household": {"type": "String"}}},
-  "leaveArchiveOffer": "“{household}” has Snacklist Lifetime. You are the last member. Archive the household instead of deleting it: the list and Snacklist Lifetime are kept, and you can bring it back under “More” later. If you don't bring it back within 24 months, it is deleted.",
-  "@leaveArchiveOffer": {"placeholders": {"household": {"type": "String"}}},
+  "leaveLifetimeEnds": "“{household}” has an earlier unlock that belongs to the household. You are the last member: if you leave, the household is deleted. That earlier unlock ends with it. Snacklist Lifetime that belongs to your account is not affected.",
+  "@leaveLifetimeEnds": {
+    "placeholders": {
+      "household": {
+        "type": "String"
+      }
+    }
+  },
+  "leaveArchiveOffer": "“{household}” has an earlier unlock that belongs to the household. You are the last member. Archive the household instead of deleting it: the list and that earlier unlock are kept, and you can bring it back under “More” later. If you don't bring it back within 24 months, it is deleted. Snacklist Lifetime that belongs to your account is not affected.",
+  "@leaveArchiveOffer": {
+    "placeholders": {
+      "household": {
+        "type": "String"
+      }
+    }
+  },
   "leaveArchive": "Archive and leave",
   "leaveDelete": "Delete and leave",
   "consentDefaultHousehold": "Works in your default household “{name}”, and in any other of your households you name.",
-  "@consentDefaultHousehold": {"placeholders": {"name": {"type": "String"}}},
+  "@consentDefaultHousehold": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "voiceDefaultMake": "Make default",
   "defaultListTitle": "List for Siri, Alexa & AI",
   "defaultListRow": "List: {list}",
-  "@defaultListRow": {"placeholders": {"list": {"type": "String"}}},
+  "@defaultListRow": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
   "inviteSheetTitle": "Invite people",
   "inviteSheetOpen": "Invite people to {name}",
-  "@inviteSheetOpen": {"placeholders": {"name": {"type": "String"}}},
-  "invitePremiumShared": "Premium covers everyone in the household.",
+  "@inviteSheetOpen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "invitePersonTitle": "For one person",
   "invitePersonBody": "A link for one person, valid for 7 days.",
-  "inviteJoinPageHint": "Anyone with the link sees on the join page your first name (from your display name, if you have set one), the household's name, the number of members and open items, and whether the household has Snacklist Premium. Only share the link with people you want to invite.",
+  "inviteJoinPageHint": "Anyone with the link or code sees your name, the household's name and a few numbers about it before joining. Only share them with people you want to invite.",
   "inviteGroupTitle": "Group link",
   "inviteGroupBody": "For up to 50 people, valid for 30 days. Show the QR code or share the link.",
   "inviteGroupCreate": "Create group link",
   "inviteGroupUses": "{count} of {max} joined",
-  "@inviteGroupUses": {"placeholders": {"count": {"type": "int"}, "max": {"type": "int"}}},
+  "@inviteGroupUses": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "inviteGroupFull": "This link is full: no one else can join with it.",
   "inviteGroupRevoked": "Link revoked: no one can join with it any more.",
   "inviteGroupRevoke": "Revoke link",
@@ -778,25 +1825,80 @@
   "inviteJoinsTitle": "Who joined",
   "inviteJoinsEmpty": "No one yet.",
   "inviteJoinedOn": "on {date}",
-  "@inviteJoinedOn": {"placeholders": {"date": {"type": "DateTime", "format": "MMMd"}}},
+  "@inviteJoinedOn": {
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "MMMd"
+      }
+    }
+  },
   "inviteShareKind": "{kind, select, partner{I've set up our shopping list in Snacklist. Join me: {link} · Code: {code}} family{Our family shopping list “{name}” is on Snacklist now. Join us: {link} · Code: {code}} flat{Our flat's shopping list “{name}” is on Snacklist now. Join us: {link} · Code: {code}} club{We're planning the shopping for “{name}” in Snacklist. Join in: {link} · Code: {code}} solo{I'm sharing my shopping list “{name}” in Snacklist with you: {link} · Code: {code}} other{Join our Snacklist household: {link} · Code: {code}}}",
-  "@inviteShareKind": {"placeholders": {"kind": {"type": "String"}, "name": {"type": "String"}, "link": {"type": "String"}, "code": {"type": "String"}}},
+  "@inviteShareKind": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "link": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "householdRoleOwner": "Owner",
   "householdRoleAdmin": "Admin",
   "memberActions": "Options for {name}",
-  "@memberActions": {"placeholders": {"name": {"type": "String"}}},
+  "@memberActions": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "memberMakeAdmin": "Make admin",
   "memberRemoveAdmin": "Remove admin rights",
   "memberRemove": "Remove from household",
   "memberRemoveTitle": "Remove {name}?",
-  "@memberRemoveTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@memberRemoveTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "memberRemoveBody": "{name} will no longer see the list of “{household}” and can't come back through earlier invites or the current group link. For the next 30 days, only a new invite or a new group link from an admin brings them back.",
-  "@memberRemoveBody": {"placeholders": {"name": {"type": "String"}, "household": {"type": "String"}}},
+  "@memberRemoveBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "household": {
+        "type": "String"
+      }
+    }
+  },
   "memberRemoveConfirm": "Remove",
   "householdRemovedNotice": "You were removed from the household “{name}”. For 30 days, old invites won't let you back in. In that time you can only rejoin through a new invite from the owner or an admin.",
-  "@householdRemovedNotice": {"placeholders": {"name": {"type": "String"}}},
+  "@householdRemovedNotice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "householdGoneNotice": "You're no longer a member of “{name}”.",
-  "@householdGoneNotice": {"placeholders": {"name": {"type": "String"}}},
+  "@householdGoneNotice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "householdNotAdmin": "Only admins can do that.",
   "householdCannotRemove": "You can't remove this person.",
   "invitePaste": "Paste invite",
@@ -808,49 +1910,133 @@
   "listNew": "New list",
   "listNameLabel": "List name",
   "listAdded": "List “{name}” added",
-  "@listAdded": {"placeholders": {"name": {"type": "String"}}},
+  "@listAdded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "listRenameTitle": "Rename list",
   "listActions": "Actions for “{name}”",
-  "@listActions": {"placeholders": {"name": {"type": "String"}}},
+  "@listActions": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "listMoveUp": "Move up",
   "listMoveDown": "Move down",
   "listDeleteTitle": "Delete “{name}”?",
-  "@listDeleteTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@listDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "listDeleteBody": "{count, plural, =0{Nothing is open on this list.} =1{The 1 open item on it will be deleted too.} other{The {count} open items on it will be deleted too.}}",
-  "@listDeleteBody": {"placeholders": {"count": {"type": "int"}}},
+  "@listDeleteBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "listsNeedConnection": "Lists can only be added, renamed, sorted or deleted with a connection.",
   "onListAlready": "“{name}” is already on “{list}”.",
-  "@onListAlready": {"placeholders": {"name": {"type": "String"}, "list": {"type": "String"}}},
+  "@onListAlready": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "list": {
+        "type": "String"
+      }
+    }
+  },
   "editList": "List",
   "claimMine": "I'll bring it",
   "claimAmount": "How much?",
   "claimAmountHint": "e.g. 2",
   "claimBy": "{name}'s bringing it",
-  "@claimBy": {"placeholders": {"name": {"type": "String"}}},
+  "@claimBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "claimByAmount": "{name}'s bringing {amount}",
-  "@claimByAmount": {"placeholders": {"name": {"type": "String"}, "amount": {"type": "String"}}},
+  "@claimByAmount": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "claimYou": "You're bringing it",
   "claimYouAmount": "You're bringing {amount}",
-  "@claimYouAmount": {"placeholders": {"amount": {"type": "String"}}},
+  "@claimYouAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "claimSomeone": "Someone",
   "joinRequestSent": "Request sent. An admin of “{name}” needs to approve it.",
-  "@joinRequestSent": {"placeholders": {"name": {"type": "String"}}},
+  "@joinRequestSent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "joinDeclinedRecently": "Your request to join this household was declined recently. You can ask again after 24 hours.",
   "joinRequestWithdraw": "Withdraw request",
   "joinRequestToList": "Go to the list",
   "joinRequestCreateOwn": "Create your own household",
   "joinApprovedNotice": "You're now in “{name}”.",
-  "@joinApprovedNotice": {"placeholders": {"name": {"type": "String"}}},
+  "@joinApprovedNotice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "joinDeclinedNotice": "Your request to join “{name}” wasn't accepted.",
-  "@joinDeclinedNotice": {"placeholders": {"name": {"type": "String"}}},
+  "@joinDeclinedNotice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "joinRequestPending": "Request pending",
   "joinRequestWithdrawFor": "Withdraw your request for “{name}”?",
-  "@joinRequestWithdrawFor": {"placeholders": {"name": {"type": "String"}}},
+  "@joinRequestWithdrawFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "joinApprovalToggle": "Confirm new members",
   "joinApprovalHint": "New people wait until an admin lets them in.",
   "joinRequestsTitle": "Join requests",
   "joinRequestsCount": "{count, plural, =1{1 open request} other{{count} open requests}}",
-  "@joinRequestsCount": {"placeholders": {"count": {"type": "int"}}},
+  "@joinRequestsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "joinRequestsNone": "No open requests.",
   "joinRequestsFailed": "Couldn't load the requests.",
   "joinRequestApprove": "Approve",
@@ -869,7 +2055,7 @@
   "hintAssistantBody": "Let your AI assistant manage your list, or use the API to build automations.",
   "hintAssistantAction": "Manage access",
   "hintSiriTitle": "Add with Siri",
-  "hintSiriBody": "Say “Hey Siri, add to Snacklist” when your hands are full.",
+  "hintSiriBody": "Say “Hey Siri, Snacklist add” when your hands are full.",
   "hintWidgetTitle": "Your list on the home screen",
   "hintWidgetBody": "Add the Snacklist widget by pressing and holding your phone's home screen.",
   "hintOwnHouseholdTitle": "A list of your own",
@@ -888,13 +2074,40 @@
   "checklistInviteBody": "{kind, select, club{Everyone sees the same list and can add to it.} other{They see your items right away and can add their own.}}",
   "checklistShop": "Go shopping once",
   "checklistAssistant": "Connect an AI assistant",
-  "checklistAssistantBody": "Under More → Access. It can add things to your list.",
+  "checklistAssistantBody": "Under More → Integrations & Access. It can add things to your list.",
   "checklistOpen": "Open",
   "checklistDone": "{step}, done",
-  "@checklistProgress": {"placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}},
-  "@checklistInvite": {"placeholders": {"kind": {"type": "String"}}},
-  "@checklistInviteBody": {"placeholders": {"kind": {"type": "String"}}},
-  "@checklistDone": {"placeholders": {"step": {"type": "String"}}},
+  "@checklistProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@checklistInvite": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "@checklistInviteBody": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "@checklistDone": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "tabHistory": "History",
   "historyShowByStore": "Show by store",
   "historyShowByDate": "Show by date",
@@ -902,24 +2115,58 @@
   "tripAddShort": "Log",
   "tripEdit": "Edit trip",
   "tripAddAt": "Log a trip to {store}",
-  "@tripAddAt": {"placeholders": {"store": {"type": "String"}}},
+  "@tripAddAt": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
   "historyEmptyTitle": "No trips yet",
   "historyEmptyBody": "After shopping, log what you bought. Later you can look up what you got where, and when.",
   "historyLoadFailed": "The history couldn't be loaded.",
   "historyThisWeek": "This week",
   "historyLastWeek": "Last week",
   "historyDayFilter": "Trips on {day}",
-  "@historyDayFilter": {"placeholders": {"day": {"type": "DateTime", "format": "MMMMd"}}},
+  "@historyDayFilter": {
+    "placeholders": {
+      "day": {
+        "type": "DateTime",
+        "format": "MMMMd"
+      }
+    }
+  },
   "historyDayClear": "Show all trips",
   "historyDayEmpty": "No trips on this day",
   "historyDayLabel": "{date}, {count, plural, =1{1 trip} other{{count} trips}}",
-  "@historyDayLabel": {"placeholders": {"date": {"type": "String"}, "count": {"type": "int"}}},
+  "@historyDayLabel": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "historyStoreEmpty": "No trips yet",
   "historyLockedTitle": "See older trips with Snacklist Premium",
   "historyLockedCount": "{count, plural, =1{1 older trip} other{{count} older trips}}",
-  "@historyLockedCount": {"placeholders": {"count": {"type": "int"}}},
+  "@historyLockedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "historyDayLocked": "{date}, older trips with Snacklist Premium",
-  "@historyDayLocked": {"placeholders": {"date": {"type": "String"}}},
+  "@historyDayLocked": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "tripStoreMissing": "Pick a store.",
   "tripStoreGone": "This store was deleted.",
   "previousMonth": "Previous month",
@@ -933,28 +2180,57 @@
   "tripItemName": "Item",
   "tripAddItem": "Add item",
   "tripRemoveItem": "Remove {name}",
-  "@tripRemoveItem": {"placeholders": {"name": {"type": "String"}}},
+  "@tripRemoveItem": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "tripDelete": "Delete trip",
   "tripDeleteTitle": "Delete this trip?",
   "tripDeleteBody": "The trip disappears from everyone's history in the household.",
   "tripDeleteFailed": "The trip couldn't be deleted. Please try again.",
   "tripSaveFailed": "The trip couldn't be saved. Please try again.",
   "tripItemCount": "{count, plural, =1{1 item} other{{count} items}}",
-  "@tripItemCount": {"placeholders": {"count": {"type": "int"}}},
+  "@tripItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "tripSummaryMore": "{names} and {count} more",
-  "@tripSummaryMore": {"placeholders": {"names": {"type": "String"}, "count": {"type": "int"}}},
-  "tripPromptAt": "Log your trip to {store}?",
-  "@tripPromptAt": {"placeholders": {"store": {"type": "String"}}},
-  "tripPrompt": "Log your trip?",
-  "tripPromptTicked": "{count, plural, =1{1 item} other{{count} items}} ticked off: {names}",
-  "@tripPromptTicked": {"placeholders": {"count": {"type": "int"}, "names": {"type": "String"}}},
-  "tripPromptLog": "Log",
-  "tripLogged": "Trip logged",
+  "@tripSummaryMore": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "priceAdd": "Price",
   "priceChipEmpty": "Price for {name}",
-  "@priceChipEmpty": {"placeholders": {"name": {"type": "String"}}},
+  "@priceChipEmpty": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "priceChipSet": "Price for {name}: {amount}, change",
-  "@priceChipSet": {"placeholders": {"name": {"type": "String"}, "amount": {"type": "String"}}},
+  "@priceChipSet": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "priceField": "Price",
   "weightField": "Weight in kg",
   "pricePerPiece": "per item",
@@ -972,43 +2248,125 @@
   "priceUnitLabel": "Unit",
   "priceCountLess": "One less",
   "priceCountMore": "One more",
-  "priceCount": "Quantity {count}",
-  "@priceCount": {"placeholders": {"count": {"type": "int"}}},
   "priceTogether": "Altogether {amount}",
-  "@priceTogether": {"placeholders": {"amount": {"type": "String"}}},
+  "@priceTogether": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "priceUnitIs": "That is {amount} {per}",
-  "@priceUnitIs": {"placeholders": {"amount": {"type": "String"}, "per": {"type": "String"}}},
+  "@priceUnitIs": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "per": {
+        "type": "String"
+      }
+    }
+  },
   "priceTotalAfter": "New total {amount}",
-  "@priceTotalAfter": {"placeholders": {"amount": {"type": "String"}}},
+  "@priceTotalAfter": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "priceDearer": "{amount} more than last time",
-  "@priceDearer": {"placeholders": {"amount": {"type": "String"}}},
+  "@priceDearer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "priceCheaper": "{amount} less than last time",
-  "@priceCheaper": {"placeholders": {"amount": {"type": "String"}}},
+  "@priceCheaper": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "priceSame": "Same as last time",
   "priceErrorEmpty": "Enter a price.",
   "priceErrorTooLarge": "Between {min} and {max} per item.",
-  "@priceErrorTooLarge": {"placeholders": {"min": {"type": "String"}, "max": {"type": "String"}}},
+  "@priceErrorTooLarge": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
   "weightErrorEmpty": "Enter the weight.",
   "weightErrorZero": "The weight must be over 0 g.",
   "weightErrorTooLarge": "At most 50 kg.",
   "priceRemove": "Remove price",
   "tripTotal": "Shopping total",
   "tripCounts": "{priced} priced · {open} open",
-  "@tripCounts": {"placeholders": {"priced": {"type": "int"}, "open": {"type": "int"}}},
+  "@tripCounts": {
+    "placeholders": {
+      "priced": {
+        "type": "int"
+      },
+      "open": {
+        "type": "int"
+      }
+    }
+  },
   "tripTotalLabel": "Shopping total {amount}, {priced} priced, {open} open",
-  "@tripTotalLabel": {"placeholders": {"amount": {"type": "String"}, "priced": {"type": "int"}, "open": {"type": "int"}}},
+  "@tripTotalLabel": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "priced": {
+        "type": "int"
+      },
+      "open": {
+        "type": "int"
+      }
+    }
+  },
   "storeSubtotal": "{store} total {amount}",
-  "@storeSubtotal": {"placeholders": {"store": {"type": "String"}, "amount": {"type": "String"}}},
+  "@storeSubtotal": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "currencyTitle": "Currency",
   "currencyHint": "For prices and the shopping total, for everyone in the household",
   "currencyPick": "Choose currency",
   "listSwitch": "Switch list or household",
   "switcherHouseholds": "Households",
   "switcherBack": "Back: {page}",
-  "@switcherBack": {"placeholders": {"page": {"type": "String"}}},
+  "@switcherBack": {
+    "placeholders": {
+      "page": {
+        "type": "String"
+      }
+    }
+  },
   "switcherInvite": "Invite",
   "switcherOpenInvites": "{count, plural, =1{1 open invite} other{{count} open invites}}",
-  "@switcherOpenInvites": {"placeholders": {"count": {"type": "int"}}},
+  "@switcherOpenInvites": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "switcherOpenInvitesTitle": "Open invites",
   "shopAskTitle": "Are you shopping right now?",
   "shopAskBody": "Snacklist times your trip, and at the end you see what was planned and what you added.",
@@ -1019,37 +2377,121 @@
   "shopRunning": "Trip in progress",
   "shopPaused": "Paused",
   "shopAutoPaused": "Paused · nothing ticked since {time}",
-  "@shopAutoPaused": {"placeholders": {"time": {"type": "String"}}},
+  "@shopAutoPaused": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "shopPause": "Pause",
   "shopResume": "Resume",
   "shopEnd": "End",
   "shopEndAt": "End at {time}",
-  "@shopEndAt": {"placeholders": {"time": {"type": "String"}}},
+  "@shopEndAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "shopClockLabel": "{minutes, plural, =0{for less than a minute} =1{for 1 minute} other{for {minutes} minutes}}",
-  "@shopClockLabel": {"placeholders": {"minutes": {"type": "int"}}},
+  "@shopClockLabel": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "shopAutoEndedTitle": "Trip ended automatically",
   "shopAutoEndedBody": "Nothing was ticked off for 4 hours, so the trip ended at your last tick, at {time}.",
-  "@shopAutoEndedBody": {"placeholders": {"time": {"type": "String"}}},
+  "@shopAutoEndedBody": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "shopKeepGoing": "Keep going",
   "shopShowSummary": "See summary",
   "shopSummaryTitle": "Planned and bought",
   "shopSummaryWhen": "{day}, {from} to {to}",
-  "@shopSummaryWhen": {"placeholders": {"day": {"type": "String"}, "from": {"type": "String"}, "to": {"type": "String"}}},
+  "@shopSummaryWhen": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
   "shopMinutes": "{minutes} min",
-  "@shopMinutes": {"placeholders": {"minutes": {"type": "int"}}},
+  "@shopMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "shopUnderAMinute": "under 1 min",
   "shopHoursMinutes": "{hours} h {minutes} min",
-  "@shopHoursMinutes": {"placeholders": {"hours": {"type": "int"}, "minutes": {"type": "int"}}},
+  "@shopHoursMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "shopShoppedFor": "Shopped for {duration}",
-  "@shopShoppedFor": {"placeholders": {"duration": {"type": "String"}}},
+  "@shopShoppedFor": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
   "shopLede": "Bought {bought} of {planned} from the list",
-  "@shopLede": {"placeholders": {"bought": {"type": "int"}, "planned": {"type": "int"}}},
+  "@shopLede": {
+    "placeholders": {
+      "bought": {
+        "type": "int"
+      },
+      "planned": {
+        "type": "int"
+      }
+    }
+  },
   "shopLedeExtra": "{count} extra",
-  "@shopLedeExtra": {"placeholders": {"count": {"type": "int"}}},
+  "@shopLedeExtra": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "shopLedeNoList": "No list · {count} bought",
-  "@shopLedeNoList": {"placeholders": {"count": {"type": "int"}}},
+  "@shopLedeNoList": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "shopAutoEndHint": "Ended at the last tick at {time}, automatically.",
-  "@shopAutoEndHint": {"placeholders": {"time": {"type": "String"}}},
+  "@shopAutoEndHint": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "shopPlannedSection": "On the list at the start",
   "shopExtraSection": "Added since the start",
   "shopPlannedEmpty": "The list was empty.",
@@ -1057,31 +2499,88 @@
   "shopNotBought": "not bought",
   "shopBought": "bought",
   "shopBy": "added by {name}",
-  "@shopBy": {"placeholders": {"name": {"type": "String"}}},
+  "@shopBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "shopMarkPlanned": "Was planned",
   "shopMarkPlannedHint": "“Was planned” counts an item as on the list when it was agreed but not written down.",
   "shopPlannedPrice": "planned {amount}",
-  "@shopPlannedPrice": {"placeholders": {"amount": {"type": "String"}}},
+  "@shopPlannedPrice": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "shopMore": "{amount} more",
-  "@shopMore": {"placeholders": {"amount": {"type": "String"}}},
+  "@shopMore": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "shopLess": "{amount} less",
-  "@shopLess": {"placeholders": {"amount": {"type": "String"}}},
+  "@shopLess": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "shopAsPlanned": "as planned",
   "shopPaid": "Paid",
   "shopPaidTotal": "Paid in total",
   "shopCompared": "Planned {amount} · {difference}",
-  "@shopCompared": {"placeholders": {"amount": {"type": "String"}, "difference": {"type": "String"}}},
+  "@shopCompared": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "difference": {
+        "type": "String"
+      }
+    }
+  },
   "shopComparedCount": "{count, plural, =1{for 1 item} other{for {count} items}}",
-  "@shopComparedCount": {"placeholders": {"count": {"type": "int"}}},
+  "@shopComparedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "shopWithoutPrice": "{count} without a price",
-  "@shopWithoutPrice": {"placeholders": {"count": {"type": "int"}}},
+  "@shopWithoutPrice": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "shopWithoutPlan": "{count} without a planned price",
-  "@shopWithoutPlan": {"placeholders": {"count": {"type": "int"}}},
+  "@shopWithoutPlan": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "shopTotalsNote": "Paid counts only items with a price. The difference compares only items with a planned and a paid price.",
   "shopKeepShopping": "Keep shopping",
   "shopNotSaved": "The trip isn't saved yet.",
   "shopTicked": "{count, plural, =1{1 item ticked off} other{{count} items ticked off}}",
-  "@shopTicked": {"placeholders": {"count": {"type": "int"}}},
+  "@shopTicked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "shopLockedTitle": "What was planned, what did you add?",
   "shopLockedBody": "After every trip, Snacklist Premium shows what was on the list and what got added along the way, also by others in the household.",
   "shopLockedButton": "See Snacklist Premium",
@@ -1092,27 +2591,600 @@
   "shopMarkFailed": "“Was planned” couldn't be saved. Try again.",
   "subtotalsTotal": "Total",
   "subtotalsUnpriced": "{count} without price",
-  "@subtotalsUnpriced": {"placeholders": {"count": {"type": "int"}}},
+  "@subtotalsUnpriced": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "subtotalsPriced": "{count} with price",
-  "@subtotalsPriced": {"placeholders": {"count": {"type": "int"}}},
+  "@subtotalsPriced": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "subtotalsAllBought": "all bought",
   "subtotalsBought": "{amount} bought",
-  "@subtotalsBought": {"placeholders": {"amount": {"type": "String"}}},
+  "@subtotalsBought": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "subtotalsOpen": "{amount} open",
-  "@subtotalsOpen": {"placeholders": {"amount": {"type": "String"}}},
+  "@subtotalsOpen": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "subtotalsJump": "Go to the store in the list",
   "moneyAtLeast": "at least {amount}",
-  "@moneyAtLeast": {"placeholders": {"amount": {"type": "String"}}},
+  "@moneyAtLeast": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "moneyAtLeastSpoken": "at least {amount}",
-  "@moneyAtLeastSpoken": {"placeholders": {"amount": {"type": "String"}}},
+  "@moneyAtLeastSpoken": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "moneyEstimate": "≈ {amount}",
-  "@moneyEstimate": {"placeholders": {"amount": {"type": "String"}}},
+  "@moneyEstimate": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "moneyEstimateSpoken": "about {amount}",
-  "@moneyEstimateSpoken": {"placeholders": {"amount": {"type": "String"}}},
+  "@moneyEstimateSpoken": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "voiceDefaultLabel": "Siri, Alexa & AI add to:",
   "voiceDefaultHouseholdName": "Household: {household}",
-  "@voiceDefaultHouseholdName": {"placeholders": {"household": {"type": "String"}}},
+  "@voiceDefaultHouseholdName": {
+    "placeholders": {
+      "household": {
+        "type": "String"
+      }
+    }
+  },
   "voiceDefaultBack": "Siri, Alexa & AI",
   "voiceDefaultListBody": "What you say without naming a list goes onto this list in “{household}”.",
-  "@voiceDefaultListBody": {"placeholders": {"household": {"type": "String"}}}
+  "@voiceDefaultListBody": {
+    "placeholders": {
+      "household": {
+        "type": "String"
+      }
+    }
+  },
+  "jh2StartHaveAccount": "I already have an account",
+  "jh2JoinExisting": "Join existing household",
+  "jh2JoinCodeHeading": "Enter your invite code",
+  "jh2JoinCodeHelp": "The 8 characters from your invite. Once they're all in, you'll see the household.",
+  "jh2JoinCodeJoin": "Join",
+  "jh2InvitedBy": "{inviter} invites you to “{household}”",
+  "@jh2InvitedBy": {
+    "placeholders": {
+      "inviter": {
+        "type": "String"
+      },
+      "household": {
+        "type": "String"
+      }
+    }
+  },
+  "jh2InvitedTo": "You’re invited to “{household}”",
+  "@jh2InvitedTo": {
+    "placeholders": {
+      "household": {
+        "type": "String"
+      }
+    }
+  },
+  "jh2InvitedByInviter": "{inviter} invites you to a household",
+  "@jh2InvitedByInviter": {
+    "placeholders": {
+      "inviter": {
+        "type": "String"
+      }
+    }
+  },
+  "jh2InvitedToHousehold": "You’re invited to a household",
+  "jh2PreviewMembers": "{count, plural, =1{1 member} other{{count} members}}",
+  "@jh2PreviewMembers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "jh2PreviewOpenItems": "{count, plural, =1{1 open item} other{{count} open items}}",
+  "@jh2PreviewOpenItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "jh2CodeUnavailable": "This invite no longer works. Ask for a new invite.",
+  "jh2CodeRateLimited": "Too many tries right now. Try again in a while.",
+  "jh2InviteSheetBody": "Do you already have a Snacklist account?",
+  "jh2InviteSheetCreate": "Create account",
+  "jh2JoinRequestWaiting": "Your request is with “{name}”. An admin sees your name there and lets you in. Your list opens by itself as soon as they do.",
+  "@jh2JoinRequestWaiting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "jh2JoinRequestOwnList": "Start my own list instead",
+  "inviteQrPerson": "QR code for this invite",
+  "openAppText": "Snacklist works better in the app.",
+  "openAppAction": "Open",
+  "justAdded": "Just added",
+  "suggestionsLoading": "Loading suggestions",
+  "suggestionStale": "older suggestion, still loading",
+  "yourNameTitle": "What should we call you?",
+  "yourNameBody": "Everyone in your household and the people you invite sees this name. You can change it later.",
+  "yourNameLabel": "Your name",
+  "yourNameHint": "e.g. Lea",
+  "yourNameInvalid": "Enter a name of 1 to 80 characters.",
+  "yourNameConfirm": "Yes, that's me",
+  "yourNameNotNow": "Not now",
+  "yourNameLoadFailed": "Couldn't load your name.",
+  "yourNameOffline": "No internet connection. Your name was not saved.",
+  "yourNameAdd": "Add your name",
+  "yourNameEditBody": "Everyone in your household and the people you invite sees this name",
+  "yourNameSaved": "Name saved",
+  "reportEntryAlso": "Also: report content",
+  "reportContent": "Report content",
+  "reportEntryHint": "Only we read the report, nobody in your household.",
+  "reportIntro": "Use this form to report content in Snacklist that you believe is illegal, for example an item, a list, a household name or a photo. For questions or bugs, please use feedback or support@snacklist.app. This form is not an emergency service: if someone is in immediate danger, call your local emergency number now (112 in the EU).",
+  "reportRequired": "required",
+  "reportRecommended": "recommended",
+  "reportAbout": "What is it about?",
+  "reportCategoryHate": "Insults, threats or hate",
+  "reportCategoryPersonalRights": "Violation of my personal rights or privacy (e.g. a photo of me)",
+  "reportCategoryIp": "Copyright or trade mark",
+  "reportCategoryCsam": "Child sexual abuse material",
+  "reportCategoryDanger": "Threat to life or safety",
+  "reportCategoryOther": "Other illegal content",
+  "reportWhere": "Where is the content?",
+  "reportWhereHelp": "In the app we select the item, list or photo for you – please check it.",
+  "reportWhereChooseHelp": "Choose the item, list or household name. The more exact, the faster we can find it.",
+  "reportWhereElsewhereHelp": "Describe where it is: the household and list name and the exact text of the item. The more exact, the faster we can find it.",
+  "reportWhereChoose": "Choose",
+  "reportWhereChange": "Change",
+  "reportWhy": "Why is this content illegal?",
+  "reportWhyHelp": "Please explain as precisely as you can which right is violated and why. If it concerns your own rights, tell us how you are connected to the content.",
+  "reportCounter": "{count} / {max}",
+  "@reportCounter": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "max": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "reportName": "Your name",
+  "reportEmail": "Your e-mail address",
+  "reportContactHelp": "We need your name and e-mail address to confirm receipt and tell you our decision. Without them we still review the report, but can't reply.",
+  "reportCsamNote": "For child sexual abuse material you can report without your name and e-mail address.",
+  "reportCsamAdd": "Add my name and e-mail address",
+  "reportGoodFaith": "I believe in good faith that the information and allegations in this report are accurate and complete.",
+  "reportScreenshot": "Attach screenshot (optional)",
+  "reportScreenshotHelp": "Cover anything that has nothing to do with the report.",
+  "reportScreenshotAttached": "Screenshot attached",
+  "reportScreenshotRemove": "Remove",
+  "reportPrivacyLead": "How we handle your details:",
+  "reportPrivacyLink": "Privacy policy, section 10",
+  "reportSend": "Send report",
+  "reportErrorAbout": "Choose what it is about.",
+  "reportErrorWhere": "Choose where the content is.",
+  "reportErrorShort": "At least 20 characters ({count} more).",
+  "@reportErrorShort": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reportErrorLong": "At most 5,000 characters.",
+  "reportErrorEmail": "Check the e-mail address.",
+  "reportErrorGoodFaith": "Please confirm this to send the report.",
+  "reportFailedRateLimited": "Your report was not sent because too many reports are arriving right now. Your details are still here. Please try again in an hour or e-mail them to our point of contact support@snacklist.app: what it is about, where the content is and why it is illegal. We handle your report that way too.",
+  "reportFailedUnavailable": "The report couldn't be sent just now. Please try again shortly or write to support@snacklist.app.",
+  "reportFailedOffline": "No connection. Your details are still here: please try again shortly.",
+  "reportFailedScreenshotTooLarge": "The screenshot is too large. Remove it and send the report again.",
+  "reportPickerSearch": "Search items and lists",
+  "reportPickerItems": "Items",
+  "reportPickerLists": "Lists",
+  "reportPickerHousehold": "Household name",
+  "reportPickerElsewhere": "Somewhere else",
+  "reportKindItem": "Item",
+  "reportKindList": "List",
+  "reportKindHousehold": "Household",
+  "reportQuoted": "“{name}”",
+  "@reportQuoted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "reportItemContext": "List “{list}” · {household}",
+  "@reportItemContext": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      },
+      "household": {
+        "type": "String"
+      }
+    }
+  },
+  "reportSentTitle": "Report sent",
+  "reportNumber": "Number",
+  "reportCopyNumber": "Copy number",
+  "reportCopied": "Copied",
+  "reportThanks": "Thanks, we've received your report. Number: {ref}. We review it ourselves – with no automated decision – and will get back to you if you gave an e-mail address.",
+  "@reportThanks": {
+    "placeholders": {
+      "ref": {
+        "type": "String"
+      }
+    }
+  },
+  "reportMailed": "A confirmation is on its way to {email}.",
+  "@reportMailed": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "reportNotMailed": "You gave no e-mail address, so we can't reply. Keep the number if you want to ask about it.",
+  "reportNotInNotes": "Reports don't appear under Your notes and nobody in your household sees them.",
+  "reportDone": "Done",
+  "storeAppOpen": "Open {app}",
+  "@storeAppOpen": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "@countryName": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "countryName": "{code, select, DE{Germany} AT{Austria} CH{Switzerland} FR{France} NL{Netherlands} PL{Poland} IT{Italy} ES{Spain} BE{Belgium} CZ{Czechia} DK{Denmark} FI{Finland} HR{Croatia} HU{Hungary} IE{Ireland} LU{Luxembourg} NO{Norway} PT{Portugal} RO{Romania} SE{Sweden} SI{Slovenia} SK{Slovakia} other{{code}}}",
+  "chainQuestionOne": "Is this {chain} ({country})?",
+  "@chainQuestionOne": {
+    "placeholders": {
+      "chain": {
+        "type": "String"
+      },
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "chainQuestionOneExisting": "Is your “{store}” the chain {chain} ({country})?",
+  "@chainQuestionOneExisting": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      },
+      "chain": {
+        "type": "String"
+      },
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "chainQuestionApp": "Then you can open {app} right from the list.",
+  "@chainQuestionApp": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "chainQuestionYes": "Yes",
+  "chainQuestionKeep": "No, keep it as is",
+  "chainQuestionNo": "No",
+  "chainQuestionWhich": "Which {store}?",
+  "@chainQuestionWhich": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "chainQuestionWhichExisting": "Which chain is your “{store}”?",
+  "@chainQuestionWhichExisting": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "chainQuestionNone": "None of these",
+  "chainWithCountry": "{chain} ({country})",
+  "@chainWithCountry": {
+    "placeholders": {
+      "chain": {
+        "type": "String"
+      },
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "storeAppTip": "Opens the store's app.",
+  "chainCardProgress": "{index} / {total}",
+  "@chainCardProgress": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "chainCardProgressLabel": "Store {index} of {total}",
+  "@chainCardProgressLabel": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "chainSuggestionPick": "Choose {chain} ({country})",
+  "@chainSuggestionPick": {
+    "placeholders": {
+      "chain": {
+        "type": "String"
+      },
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "storeAppCardTitle": "App",
+  "storeAppCardOpen": "Open",
+  "storeAppCardChoose": "Which app should open?",
+  "storeChainLinked": "Matched: {chain} · {country}",
+  "@storeChainLinked": {
+    "placeholders": {
+      "chain": {
+        "type": "String"
+      },
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "storeChainChange": "Change",
+  "storeChainChangeLabel": "Change chain",
+  "storeChainUnlink": "Remove match",
+  "storeChainUnlinkLabel": "Remove the chain match",
+  "storeChainConnect": "Match to a chain",
+  "storeChainPickerTitle": "Choose a chain",
+  "storeChainPickerSearch": "Search chains",
+  "storeChainPickerEmpty": "No chain found.",
+  "migrateBody": "Recognised stores can show a button for their app. Names stay as you wrote them.",
+  "migrateDone": "Matched",
+  "addMatchTickOff": "Tick off",
+  "addMatchReadded": "Back on the list: {item}",
+  "@addMatchReadded": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "addMatchOnListHint": "{name} is already on the list. Long-press to edit, tap to tick off.",
+  "@addMatchOnListHint": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "addMatchOnListReaderHint": "{name} is already on the list. Activate to tick off, use actions to edit.",
+  "@addMatchOnListReaderHint": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "placeNextTo": "Next to {name}",
+  "@placeNextTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "placeFirst": "At the start",
+  "chipPlace": "Place on the list: {place}",
+  "@chipPlace": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "placeFilter": "Search items",
+  "shopAskQuiet": "If you say No, we won't ask again for an hour, and this shop won't be detected.",
+  "detectedOwn": "Detected from your ticks",
+  "detectedOther": "Detected from {name}'s ticks",
+  "@detectedOther": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "detectedYouAndOther": "Detected from your and {name}'s ticks",
+  "@detectedYouAndOther": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "detectedTwoOthers": "Detected from {name1}'s and {name2}'s ticks",
+  "@detectedTwoOthers": {
+    "placeholders": {
+      "name1": {
+        "type": "String"
+      },
+      "name2": {
+        "type": "String"
+      }
+    }
+  },
+  "tripNoDuration": "Ticked, no duration",
+  "tripNotShopping": "Not a shopping trip",
+  "tripNotShoppingBody": "Not a shopping trip? The ticks stay, but the order no longer learns from it.",
+  "tripNotShoppingConfirm": "Remove",
+  "tripRemoved": "Removed",
+  "tripRemoveFailed": "The trip couldn't be removed. Please try again.",
+  "detectedCardTitle": "Shopping at {store} detected",
+  "@detectedCardTitle": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "detectedCardTitleNoStore": "Shopping trip detected",
+  "detectedCardBody": "Snacklist remembers the order you tick in and sorts the list that way next time. The trip is in History, for the others in your household without times. You can turn this off in Settings under “Detect trips from my ticks”.",
+  "detectedCardView": "View",
+  "detectedCardGotIt": "Got it",
+  "settingsTrips": "Shopping trips",
+  "detectTrips": "Detect trips from my ticks",
+  "accessKeysMcpBody": "For AI assistants",
+  "accessKeysApiBody": "For your own scripts and automations",
+  "accessHousehold": "Keys for “{household}”",
+  "@accessHousehold": {
+    "placeholders": {
+      "household": {
+        "type": "String"
+      }
+    }
+  },
+  "tooManyAccessKeys": "At most 20 active access keys. Revoke one first.",
+  "accessKeySessionRequired": "You can only create access keys here in the app while you're signed in.",
+  "storeDoneTitle": "{store} is done",
+  "@storeDoneTitle": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "storeDoneOpen": "Open app",
+  "settingsPush": "Notifications & Reminders",
+  "pushHouseholdAdd": "When someone adds something",
+  "pushHouseholdAddHint": "For example “Lea added Milk”",
+  "pushBlocked": "Notifications are turned off for Snacklist. Allow them in your device's settings.",
+  "pushNameHidden": "Leave my name out of notifications",
+  "shoppingDayTitle": "Shopping-day reminder",
+  "shoppingDayHint": "Pick your shopping days. The evening before, at 7 pm in your device's time zone, Snacklist sends a reminder to your phone.",
+  "shoppingDayBlocked": "Notifications are turned off for Snacklist. Turn them on in your phone's settings.",
+  "guideFailed": "The guide could not be loaded. Are you online?",
+  "guidesFailed": "The guides could not be loaded. Are you online?",
+  "guideMissing": "This guide no longer exists.",
+  "guidesAll": "All guides",
+  "remindersTitle": "Shopping reminders",
+  "remindersEmpty": "No reminders yet.",
+  "reminderAdd": "Add reminder",
+  "reminderNew": "New reminder",
+  "reminderEdit": "Edit reminder",
+  "reminderShoppingDay": "Shopping day",
+  "reminderWhen": "When",
+  "reminderDayBefore": "The day before",
+  "reminderOnTheDay": "On the day",
+  "reminderTime": "Time",
+  "reminderHour": "Hour",
+  "reminderMinute": "Minute",
+  "reminderLineDayBefore": "The day before, {time}",
+  "@reminderLineDayBefore": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderLineOnTheDay": "On the day, {time}",
+  "@reminderLineOnTheDay": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderNext": "Next: {when}",
+  "@reminderNext": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderSkipsToday": "Saved. {time} has passed today, so the first reminder comes on {when}.",
+  "@reminderSkipsToday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderDuplicate": "You already have this reminder.",
+  "reminderLimit": "That's {count} reminders, the most you can have. Delete one to add another.",
+  "@reminderLimit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

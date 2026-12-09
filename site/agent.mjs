@@ -22,10 +22,33 @@ export class AgentError extends Error {}
 const escapeHtml = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+// The trademark lines a page carries when its text names the mark (Legal N-366): the build adds
+// them to the footer, so no page can miss one, and to llms.txt and llms-full.txt.
+export const MARKS = [
+  {
+    mark: /\balexa/i,
+    de: 'Amazon, Alexa und alle zugehörigen Marken sind Marken von Amazon.com, Inc. oder seinen verbundenen Unternehmen.',
+    en: 'Amazon, Alexa, and all related marks are trademarks of Amazon.com, Inc. or its affiliates.',
+  },
+];
+
+// The lines, in both languages, of the marks an agent file (llms.txt, llms-full.txt) names.
+const marksIn = (text) => MARKS.filter(({ mark }) => mark.test(text)).flatMap((m) => [m.en, m.de]);
+
 export const twinPath = (route) => `${route}.md`;
 
 // Node 22 runs CI and can't import TypeScript, so the stage line is read as text.
-export function readStage(siteDir = SITE_DIR) {
+// SITE_STAGE overrides it in preview and local builds only (job 370), so a preview can show the
+// launch stage while the one-line change in stage.ts stays the production switch.
+export function stageOverride(env = process.env) {
+  const override = env.VERCEL_ENV === 'production' ? undefined : env.SITE_STAGE || undefined;
+  if (override && !STAGES.includes(override)) throw new AgentError(`SITE_STAGE=${override}: allowed are ${STAGES.join(', ')}`);
+  return override;
+}
+
+export function readStage(siteDir = SITE_DIR, env = process.env) {
+  const override = stageOverride(env);
+  if (override) return override;
   const file = join(siteDir, 'config/stage.ts');
   const stage = /^export const stage: Stage = '([a-z]+)';$/m.exec(readFileSync(file, 'utf8'))?.[1];
   if (!STAGES.includes(stage)) throw new AgentError(`${file}: needs the line "export const stage: Stage = '<${STAGES.join('|')}>';"`);
@@ -135,14 +158,17 @@ const turndown = new TurndownService({ headingStyle: 'atx', codeBlockStyle: 'fen
 
 const absolute = (href, siteUrl, route) => (href.startsWith('#') ? `${siteUrl}${route}${href}` : href.startsWith('/') ? `${siteUrl}${href}` : href);
 
-// The page's <main> as Markdown: decoration out, links absolute, a demo video as its label.
+// The page's <main> as Markdown: decoration out, links absolute, a demo video as its label; then
+// the footer's trademark lines.
 export function markdownTwin(route, html, siteUrl) {
   const doc = parse(html);
   const main = doc.querySelector('main');
   const h1 = main.querySelector('h1');
   const title = h1.text.trim();
   h1.remove();
-  for (const el of main.querySelectorAll('svg, button, track, source, script, [aria-hidden="true"]')) el.remove();
+  // The report form (job 275) is controls and messages, the app hand-off (job 462) a control for
+  // phones; the page's text around them stays.
+  for (const el of main.querySelectorAll('svg, button, track, source, script, [aria-hidden="true"], [data-report], .open-in-app')) el.remove();
   for (const video of main.querySelectorAll('video')) {
     const label = video.getAttribute('aria-label');
     video.replaceWith(label ? `<p>${escapeHtml(label)}</p>` : '');
@@ -156,7 +182,9 @@ export function markdownTwin(route, html, siteUrl) {
     .map((l) => `Markdown (${l.getAttribute('hreflang')}): ${l.getAttribute('href')}.md`);
   // Turndown indents the blank lines of loose list items.
   const body = turndown.turndown(main.innerHTML).replace(/^[ \t]+$/gm, '');
-  return `# ${title}\n\n${body}\n\n---\n\n${[`Canonical URL: ${canonical}`, ...others].join('\n')}\n`;
+  // The footer's trademark lines (MARKS) belong to the page's text.
+  const marks = doc.querySelectorAll('footer .marks').map((p) => `\n\n${p.text.trim()}`).join('');
+  return `# ${title}\n\n${body}${marks}\n\n---\n\n${[`Canonical URL: ${canonical}`, ...others].join('\n')}\n`;
 }
 
 // llms.txt sections in order; a published page lands in the first that takes it.
@@ -203,13 +231,16 @@ export function writeAgentFiles({ outDir, rendered, siteUrl, contentDir, repoDir
     twins.set(siteUrl + twinPath(page.route), text);
   }
   // The pages behind the waitlist's mail links (job 82) are noindex and no content to list.
-  const published = rendered.map((r) => r.page).filter((p) => p.notices.length === 0 && p.kind !== 'waitlist');
+  const published = rendered.map((r) => r.page).filter((p) => p.notices.length === 0 && !p.unlisted && p.kind !== 'waitlist');
   // While the waitlist is open, assistants also read how a sign-up works (Legal L-1, job 82).
   const waitlist = stage === 'waitlist' ? `\n${readFileSync(join(contentDir, 'llms-waitlist.md'), 'utf8')}` : '';
   const head = `${readFileSync(join(contentDir, 'llms.md'), 'utf8').trimEnd()}\n${waitlist}`;
-  const llms = llmsTxt(head, published, siteUrl, publicApi);
+  const plain = llmsTxt(head, published, siteUrl, publicApi);
+  // llms.txt's sections hold only links, so its trademark lines close the head.
+  const marks = marksIn(plain.text);
+  const llms = marks.length === 0 ? plain : llmsTxt(`${head.trimEnd()}\n\n${marks.join('\n')}\n`, published, siteUrl, publicApi);
   writeFileSync(join(outDir, 'llms.txt'), llms.text);
-  writeFileSync(join(outDir, 'llms-full.txt'), `${head.trim()}\n${llms.twins.map((url) => `\n---\n\nURL: ${url}\n\n${twins.get(url)}`).join('')}`);
+  writeFileSync(join(outDir, 'llms-full.txt'), `${head.trim()}${marks.length === 0 ? '' : `\n\n${marks.join('\n')}`}\n${llms.twins.map((url) => `\n---\n\nURL: ${url}\n\n${twins.get(url)}`).join('')}`);
   const urls = published.map((p) => `<url><loc>${escapeXml(siteUrl + p.route)}</loc>${p.updated ? `<lastmod>${p.updated}</lastmod>` : ''}</url>`);
   writeFileSync(join(outDir, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`);
   writeFileSync(join(outDir, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`);
@@ -443,8 +474,8 @@ export const CHECKS = [
       return [
         ...rules.map((rule) => at('site/vercel.json', `stage is launch (site/config/stage.ts), so remove the X-Robots-Tag noindex header of the rule "${rule.source}"`)),
         ...site.content
-          // The pages behind the waitlist's mail links (job 82) stay noindex for good.
-          .filter((p) => p.noindex && !p.doc.querySelector('.draft-banner') && !p.doc.querySelector('.wl-page'))
+          // The pages behind the waitlist's mail links (job 82) and an unlisted guide (job 415) stay noindex for good.
+          .filter((p) => p.noindex && !p.doc.querySelector('.draft-banner') && !p.doc.querySelector('.wl-page') && !p.doc.querySelector('meta[name="snacklist-unlisted"]'))
           .map((p) => at(p.file, 'stage is launch (site/config/stage.ts), but this page has <meta name="robots" content="noindex"> without a draft or unreleased banner')),
       ];
     },
@@ -537,7 +568,7 @@ export const CHECKS = [
           const children = main.childNodes.filter((n) => n.tagName);
           const h1 = children.findIndex((n) => n.tagName === 'H1');
           const h2 = children.findIndex((n) => n.tagName === 'H2');
-          const intro = children.slice(h1 + 1, h2 === -1 ? undefined : h2).some((n) => n.tagName === 'P' && n.text.trim() !== '');
+          const intro = children.slice(h1 + 1, h2 === -1 ? undefined : h2).some((n) => n.tagName === 'P' && !n.hasAttribute('hidden') && n.text.trim() !== '');
           const problems = [
             ...(guide.doc.querySelector('meta[name="description"]')?.getAttribute('content')?.trim() ? [] : ['needs <meta name="description">']),
             ...(h1 === -1 ? ['needs an h1 in <main>'] : []),
@@ -618,11 +649,14 @@ export const CHECKS = [
 ];
 
 // Runs every check on dist/: { problems: [{ check, file, message }], skipped: [{ check, reason }] }.
+// `previewStage`: the stage came from SITE_STAGE (a preview build), so the launch guard, which
+// protects the real launch, has nothing to say.
 export function checkAgentSite(opts) {
   const site = loadSite(opts);
   const problems = [];
   const skipped = [];
   for (const { id, skip, run } of CHECKS) {
+    if (id === 'launch' && opts.previewStage) continue;
     const reason = skip?.(site);
     if (reason) skipped.push({ check: id, reason });
     else problems.push(...run(site).map((p) => ({ check: id, ...p })));

@@ -73,7 +73,8 @@ reasons.
   features (the list, Alexa, and later price entry, trip totals and barcode scanning) never ask
   for Premium: `integration_gate` knows only `siri`, `alexa`, `mcp` and `api`.
 - **Integration gate.** `integration_gate(household, integration, user)` opens for the
-  household's premium or the caller's own (`user_has_premium`); MCP and the API pass the
+  caller's own premium only (`user_has_premium`; a household's plan does not unlock it since job
+  419, so a tester's or reviewer's grant is a per-user RevenueCat grant); MCP and the API pass the
   caller (`_shared/premium.ts`, `Integration` is `'mcp' | 'api'`). The two-argument form stays for function deploys that still call
   it.
 - **Billing notes follow the subscriber.** `my_yearly_plan()` counts the caller's own yearly plan
@@ -82,8 +83,11 @@ reasons.
   delete the account (its text stays true; the copy review in NEEDS_PETER covers whether it
   should show on leaving).
 - **Promotional grants to a user customer** sync into `user_entitlements`
-  (`promotional_premium_sync_user`). `scripts/iap/promotional.ts` still grants households only:
-  the published privacy text describes household grants.
+  (`promotional_premium_sync_user`). `scripts/iap/promotional.ts` still grants households only.
+  `scripts/iap/beta-lifetime.ts` grants every beta account its own lifetime Premium at the launch
+  (job 371, `PAYWALL_RELEASE.md` step 5.3a; "Beta account" in the cases table below). The published privacy text
+  still describes household grants only, so Legal updates it before that run (NEEDS_LEAD "Job
+  371").
 - **Account deletion.** A trigger on `auth.users` marks the user's purchases (`user_deleted_at`;
   purged into tombstones 30 days later like a deleted household's) and queues the RevenueCat
   customer for deletion 30 days later, but only when `revenuecat_customers` says the account id
@@ -117,7 +121,7 @@ reasons.
    unless cancelled at least 24 hours before the period ends, charged at confirmation and
    renewal, where to cancel); the cards are followed by Restore, the terms (Apple's standard EULA
    on iOS, a placeholder elsewhere) and the privacy policy. All copy is placeholder (K.13 /
-   Snacklist Launch).
+   Snacklist PM).
 4. **The tap starts the SDK.** Buy configures `purchases_flutter` with the household id as App
    User ID (`logIn(householdId)` instead when this app run configured it for another household),
    loads that plan's product by id (`getProducts`, `ProductCategory.subscription` for yearly,
@@ -147,8 +151,8 @@ reasons.
    a yearly or promotional row whose end lies ahead. The page's status line: „Snacklist Premium
    aktiv (jährlich, verlängert sich am …)“, „… läuft am … aus“ (auto-renew off), „Snacklist Premium
    Lifetime“, „Snacklist Premium geschenkt (bis …)“
-   (promotional; placeholder copy for K.13). The server's check for the integrations is `household_has_premium()`
-   (same rule).
+   (promotional; placeholder copy for K.13). The server's check for the integrations is `user_has_premium()` (same
+   rule, the user's own rows only since job 419).
 8. While the household has an active yearly plan the page shows „Abo verwalten oder kündigen“
    (StoreKit's manage sheet on iOS, Play's subscription page on Android, a line with both pages on
    the web). Only the subscriber sees a failed renewal: „Apple bzw. Google konnten dein Jahresabo
@@ -169,23 +173,23 @@ reasons.
     which would pick a trial or intro offer the page doesn't show.
     With the project's restore behavior **Keep with original App User ID** (an Ops setting),
     RevenueCat refuses a purchase that belongs to another household; the app says "Dieser Kauf
-    gehört zu einem anderen, früheren Haushalt und bleibt dort." with the refund help. The server
+    gehört zu einem anderen Konto oder zu einem früheren Haushalt und bleibt dort." with the refund help. The server
     refuses it too (`purchase_record`: bound household, tombstones).
 
 | Case | What happens |
 | --- | --- |
 | Double tap on Buy, app killed mid-purchase | RevenueCat owns the transaction and finishes it; its webhook records it. A claim lost with a killed app leaves the buyer unknown: the unlock stands, `purchase_completed` is not sent (analytics undercount) |
 | Restore on a new phone or the partner's phone | Household already unlocked: shown at once, no Buy, no Restore (nothing to restore) |
-| The same purchase in another household (restore, re-buy, a RevenueCat `TRANSFER`) | Refused by RevenueCat (Keep with original App User ID) and by `purchase_record` (`used_elsewhere`): one household per purchase, for good. "Dieser Kauf gehört zu einem anderen, früheren Haushalt und bleibt dort." and the refund help link |
+| The same purchase in another household (restore, re-buy, a RevenueCat `TRANSFER`) | Refused by RevenueCat (Keep with original App User ID) and by `purchase_record` (`used_elsewhere`): one household per purchase, for good. "Dieser Kauf gehört zu einem anderen Konto oder zu einem früheren Haushalt und bleibt dort." and the refund help link |
 | Restore after its household was deleted | Refused (`used_elsewhere` with `household_gone`; after the 30-day purge `tombstoned`). Nothing unlocks anywhere else (H-56) |
-| A second purchase in an unlocked household (two phones, Ask to Buy, a race) | Its own row; refunding one keeps the other's unlock. Every member's page then shows "Euer Haushalt hat Snacklist Lifetime mehr als einmal gekauft. Einen der Käufe kannst du dir erstatten lassen." with the refund help |
+| A second purchase in an unlocked household (two phones, Ask to Buy, a race) | Its own row; refunding one keeps the other's unlock. Every member's page then shows "Snacklist Lifetime wurde mehr als einmal gekauft. Einen der Käufe kannst du dir erstatten lassen." with the refund help |
 | Buyer switches households between buying and claiming | The claim names the household the purchase was made for (job 47), not the one the buyer is in now. `purchase_claim` records the buyer if they were a member of it at the purchase time: a member now who joined before it, or one who left it in the last hour (`household_departures`, kept one hour) after joining before it. Otherwise (left more than an hour ago, joined after the purchase, never a member, or the household is gone) it answers 403 `no_household` and the buyer stays unknown (no `purchase_completed`); the unlock stands where it was bought |
 | Ask to Buy, Play pending payment | "Wartet auf Bestätigung"; RevenueCat's webhook records it when the store completes it, and the note goes once the unlock arrives |
 | A purchase or restore ends after the member switched households | The purchase is the user's (job 185): the unlock it waits for follows them into the household they switched to, also after they left their last household and started or joined another (job 211), so Buy stays off there until it arrives. Another account signed in on the device starts with nothing pending. Before job 185 the claim named the household bought for and the new household's page showed nothing of it (job 67) |
 | The plan ends while the app is open, also offline | The end-of-plan timer, and every return to the foreground, compute premium again from the last rows: the page offers the plans again, MCP and the API lock at the server (job 67) |
 | Products not loadable, offline, store down | Before the tap (no price read): no Buy, "Snacklist Premium ist gerade nicht verfügbar.". After the tap: the same line or the offline note; Buy stays and tries again; no crash |
 | Yearly-only storefront (BR, MX, IN) | The store returns no Lifetime: no Lifetime card and no Lifetime entry (warning, upgrade); the yearly card as usual. Lifetime holders and granted households there keep Premium |
-| The same Apple ID already pays the yearly plan for household A, and the person tries to buy or restore it in household B (iOS) | Apple allows one subscription per Apple ID per group, and RevenueCat (Keep with original App User ID) keeps the receipt with A: the store or RevenueCat refuses (`receiptAlreadyInUse`), the app says "Dieser Kauf gehört zu einem anderen, früheren Haushalt und bleibt dort." and "Dein Apple- bzw. Google-Konto zahlt schon ein Jahresabo für einen anderen Haushalt. Jemand anderes aus diesem Haushalt kann Snacklist Premium abschließen." The restore setting stays |
+| The same Apple ID already pays the yearly plan for household A, and the person tries to buy or restore it in household B (iOS) | Apple allows one subscription per Apple ID per group, and RevenueCat (Keep with original App User ID) keeps the receipt with A: the store or RevenueCat refuses (`receiptAlreadyInUse`), the app says "Dieser Kauf gehört zu einem anderen Konto oder zu einem früheren Haushalt und bleibt dort." and "Dein Apple- bzw. Google-Konto zahlt schon ein Jahresabo über ein anderes Konto. Dieses Jahresabo gilt für dieses andere Konto, nicht für das, mit dem du hier angemeldet bist." The restore setting stays |
 | Two yearly plans in one household (two members' store accounts, a race) | Both rows kept, never merged; premium runs to the later end; the page says so with the manage link; the function logs `second_yearly` |
 | Yearly plan cancelled (auto-renew off) | Premium stays until the period's end, the status says "läuft am … aus"; EXPIRATION ends it |
 | Yearly plan lapsed | Premium off at read time; the paywall offers both plans again. Nothing is deleted: household, list, Alexa links, tokens, MCP grants stay (integrations are paused by job 50's gate). The row stays with its past end |
@@ -193,9 +197,10 @@ reasons.
 | Lifetime bought while yearly renews | Both rows; Lifetime wins; the yearly plan keeps renewing until its subscriber cancels it; when it expires premium stays |
 | Archived household with a yearly plan | Archiving works as for Lifetime; the plan is still billed; at its end premium stops, the archive stays |
 | Payer leaves the household, hands it over or deletes the account | The unlock stays with the household. Account deletion removes the buyer link; the purchase keeps its household (`bound_household`) |
-| Last member leaves an unlocked household (joins another) | Joining asks first. With `HOUSEHOLD_ARCHIVE` on: "Archivieren und beitreten" keeps the household archived (list and unlock kept, re-enabled under Mehr → Archivierte Haushalte, deleted 24 months after archiving otherwise); "Löschen und beitreten" asks once more ("… Snacklist Lifetime endet mit ihm, denn ein Kauf gehört zu seinem Haushalt …", refund help). With it off (releases, until the legal texts say so): that warning and "Trotzdem beitreten". Never blocked. The server archives only while its switch `household_archive` is on (job 47, H-70); off, an archiving call is refused with `archive_disabled` and changes nothing, and the app says "Archivieren ist gerade nicht möglich. Dein Haushalt bleibt, wie er ist." |
-| Joiner into an unlocked household | The join screen says "Dieser Haushalt hat Snacklist Lifetime. Du musst nichts kaufen." With their own purchase from the last 30 days that stands: a link to the refund help |
+| Last member leaves an unlocked household (joins another) | Joining asks first. With `HOUSEHOLD_ARCHIVE` on: "Archivieren und beitreten" keeps the household archived (list and unlock kept, re-enabled under Mehr → Archivierte Haushalte, deleted 24 months after archiving otherwise); "Löschen und beitreten" asks once more ("… Diese frühere Freischaltung endet mit ihm. Snacklist Lifetime, das zu deinem Konto gehört, bleibt davon unberührt.", refund help). With it off (releases, until the legal texts say so): that warning and "Trotzdem beitreten". Never blocked. The server archives only while its switch `household_archive` is on (job 47, H-70); off, an archiving call is refused with `archive_disabled` and changes nothing, and the app says "Archivieren ist gerade nicht möglich. Dein Haushalt bleibt, wie er ist." |
+| Joiner into an unlocked household | The join screen says "Dieser Haushalt hat eine frühere Freischaltung. Snacklist Premium selbst gilt für dein Konto." With their own purchase from the last 30 days that stands: a link to the refund help, except for a holder of account Lifetime |
 | Promotional grant (RevenueCat dashboard) | Premium for the whole household until the grant's end (none: for good); nothing to buy, no Buy shown. Revoked or ended at RevenueCat: the row is deleted, premium ends at once. No `purchases` row, no analytics event |
+| Beta account (created before the sale opened) | Lifetime Premium for free (Peter, 22 Nov 2026): a RevenueCat promotional grant on the account's own customer until 2100-01-01 (`scripts/iap/beta-lifetime.ts`, `PAYWALL_RELEASE.md` 5.3a). Premium follows the account into every household, like a Lifetime bought by the user: API and MCP open under the integration lock, nothing offered for sale, the same household cap of 20. The Premium page says „Snacklist Premium Lifetime, kostenlos als Dank für die Beta“ (draft for Legal). Their household's own beta grant is never revoked and ends on its date. No `purchases` row, no revenue, no purchase event; the account counts as internal for analytics (`user_internal`), like a tester |
 | Tester | Their household gets a RevenueCat promotional grant until 2100 (`scripts/iap/promotional.ts grant`, "Testers"); it stays with that household like a purchase. Internal for analytics |
 | Archived household | No members, not readable by anyone, its invites lead nowhere; the archiving user alone sees and re-enables it (`archived_households`, `unarchive_household`), with "Wird am <Datum> gelöscht" per household. Deleted 24 months after archiving unless re-enabled (job 47, H-50), and at once with that user's account. Its purchases restore nowhere else, and in it again after re-enabling; re-enabling and archiving again start a new 24 months. Re-enabling works with the server switch off, unless it would archive the household the user leaves |
 | Family Sharing | Off at Apple; a webhook event with `is_family_share` is ignored |
@@ -313,7 +318,9 @@ https://www.revenuecat.com/docs/dashboard-and-metrics/customer-profile#granting-
    grant left: the row is deleted. RevenueCat unreachable: 502, the event id is not kept and
    RevenueCat retries.
 5. Check: Mehr → Snacklist Premium shows „Snacklist Premium geschenkt …“, and
-   `select public.household_has_premium('<household id>');` (service role) is true. A grant made
+   `select public.household_has_premium('<household id>');` (service role) is true for the page;
+   MCP and the API open only for a per-user grant (job 419): grant the tester's own user id
+   (`promotional.ts grant --user <user id>`) and check `select public.user_has_premium('<user id>');`. A grant made
    before this existed, or a webhook that never arrived:
    `deno run --allow-env --allow-net --allow-read scripts/iap/promotional.ts reconcile --household <id> [--apply]`
    (dry run: what RevenueCat grants; `--apply`: the reconcile route stores it).
@@ -471,7 +478,8 @@ RevenueCat retries, the app retries the claim.
 | `purchase_rate` | service connection | `purchase_take_call` | per-user window for claims |
 
 Functions for others to call: `household_premium(household)` (source and end) and
-`household_has_premium(household)`, server-only, the check the integrations use (job 50);
+`household_has_premium(household)`, server-only, what the app's household page reads (the
+integrations use `user_has_premium(user)` since job 419);
 `household_internal(household)`, server-only, whether its purchases are internal (a promotional
 grant);
 `my_yearly_plan()` (members: the caller's own subscriber facts) and `premium_offer()` (members:
@@ -544,8 +552,11 @@ households, not people: a tester who starts a second household needs a second gr
 about the tester (user id, e-mail, name) goes to RevenueCat or into a list of ours.
 
 ```
-deno run --allow-env --allow-net scripts/iap/promotional.ts grant --household <uuid> [--apply]
+deno run --allow-env --allow-net scripts/iap/promotional.ts grant --user <user id> [--apply]
 ```
+
+Since job 419 MCP and the API need the account's own Premium, so testers and reviewers get a
+grant per user (`--user`). `--household` is the legacy form: it no longer opens MCP or the API.
 
 Dry run unless `--apply`; a household that already has a grant to 2100 or without end is left
 alone, so a rerun changes nothing. `--apply` calls API v2 `grant_entitlement` (entitlement
@@ -568,6 +579,33 @@ it (`HouseholdUnlocks.tester`, `isInternal`'s `testerHousehold`). A tester's pur
 household without a grant is no longer internal (we no longer know who is a tester); Sandbox
 purchases (TestFlight, App Review, Play license testers) are internal as before (Peter,
 2026-10-31).
+
+### Beta accounts (job 371)
+
+Every account created before the sale opens gets lifetime Premium for free (Peter, 22 Nov 2026,
+L5). Unlike a tester's, the grant goes to the **account's** customer (App User ID = account id,
+per-user Premium), so it follows the person into every household and not the household's other
+members. `scripts/iap/beta-lifetime.ts` reads the accounts from the hosted database at run time
+(confirmed, not anonymous, created before the cut-off), asks RevenueCat which already have a grant
+to 2100 or without end, grants the rest until 2100-01-01 and asks the purchases function to store
+each grant (`reconcile`). An account whose grant is already stored is skipped, so a rerun finishes
+only what failed. Dry run unless `--apply`, which needs `--created-before` set to the public-launch
+cut-off, fixed in advance and the same in every run (Legal Review N-347); it prints counts, never an id. When it runs:
+`PAYWALL_RELEASE.md` step 5.3a.
+
+The app tells the grants apart by owner: the account's own grant for good shows „Snacklist Premium
+Lifetime, kostenlos als Dank für die Beta“ (`FreeUnlock.betaLifetime`), a household's grant for
+good the tester line, a household's grant with an end the beta line. The server needs no change:
+`user_premium` already counts a promotional row ending in 2100 as running, so `user_has_premium`,
+`integration_gate` (API, MCP) and the Premium page treat it like a bought Lifetime
+(`supabase/tests/beta_lifetime.test.sql`). The household cap is 20 for everyone.
+
+**Analytics.** A beta account is internal from its grant on, as a tester is: `user_internal` on
+the server, and in the app `Unlocks.tester` marks the household it shows (`testerHousehold`). The
+gate queries drop an internal household with all its events, so every household a beta account
+uses leaves every gate insight, members who joined after the launch included. The kill gate
+(`paying_share_wah`) then measures households without a beta account. A grant sends no purchase
+event and adds no revenue (`analytics/metrics_test.ts`, "a free grant is no sale").
 
 ### A second entitlement (model D, not built)
 
@@ -593,21 +631,26 @@ premium:
 
 Job 50 (Spec #4; DECISIONS "Job 50"). MCP / AI assistants and the API (job 73) are part of
 Snacklist Premium; the list, sync, categories, the app, the web app, Siri (job 184) and Alexa
-(job 72) stay free. Two switches, both off
-until Peter says go:
+(job 72) stay free. One switch, off until Peter says go; it is what job 328's brief calls
+`premium-gate-integrations`:
 
 - **Server:** `app_switches.integration_lock` (seeded off). Off, every integration works as it did
   before job 50, for every household. On, the mcp function (tool calls) and the api function
-  refuse a household without premium, as `public.integration_gate(household, integration)` decides with job 49's
-  `household_has_premium` (yearly not ended, Lifetime or a running promotional grant, testers'
-  included; read at request time).
-- **App:** the build define `INTEGRATION_LOCK` (off). On, the integration settings (More ›
-  Zugänge) show a household without premium, while the server switch is on, what Snacklist
-  Premium includes, its connections as paused, and a button to the Premium page where this build
-  sells (else "Bald verfügbar", on the web job 49's "buy it in the app" note). On in e2e
-  (`app/config/e2e.json`).
+  refuse a caller without premium, as `public.integration_gate(household, integration, user)`
+  decides: only `user_has_premium` of the caller since job 419 (a household's plan or grant
+  opens nothing; yearly not ended, Lifetime or a running promotional grant, testers' included; read at request
+  time). Nothing the app sends counts.
+- **App:** follows the server switch (`integration_lock()`, read when Zugänge opens); no define
+  and no PostHog flag since job 328 (#577 put a flag `premium-gate-integrations` in front of the
+  card, review 0 removed it: with the switch on and the flag off a user was refused without a
+  word). While the switch is on, the integration settings (More › Zugänge) show a user without
+  premium what Snacklist Premium includes, their connections as paused, and a button to the
+  Premium page where this build sells (else "Bald verfügbar", on the web job 49's "buy it in the
+  app" note). Builds before job 328 never show it.
+- **Not gated:** „Meine Daten exportieren“ (`export_my_data`, Konto). It is the account's GDPR
+  copy (Art. 12(5), 15, 20), free by law; Premium's "export" means the API and MCP (job 328).
 
-What a locked household gets: an MCP tool call a tool result with `isError: true` and HTTP 200
+What a locked user gets: an MCP tool call a tool result with `isError: true` and HTTP 200
 (German, or English for a client that prefers it). Nothing is added, queued or kept. OAuth
 discovery, initialize and tools/list stay free. Alexa is not locked at all (job 72, Legal Review
 N-27): `integration_gate` answers `alexa` open (`20261102120000_alexa_free.sql`), the alexa
@@ -617,11 +660,12 @@ function deployed before it never refuses, the voice function no longer asks, an
 credential's tile never shows as paused. A Shortcut's personal access token still shows as paused,
 since the same token also signs in MCP; on the voice function it stays free by design. OAuth
 tokens, which MCP and AI-assistant clients hold, get 401 from the voice function (job 213), so a
-locked client cannot add through it instead. All copy is a placeholder until Snacklist Launch.
+locked client cannot add through it instead. All copy is a placeholder until Snacklist PM.
 
 What it never does: delete, revoke or disconnect anything. A lapsed yearly plan (or a refund)
 locks again at read time; tokens, the Siri credential, the Alexa link, OAuth connections and the
-list stay, and buying or renewing opens everything at once, for every member, with no relinking.
+list stay, and buying or renewing opens everything at once for the buyer, in every household they
+are in, with no relinking. Another member's plan does not open it (per-user Premium, job 185, PB2).
 Connecting while locked is allowed. A failing check answers with the endpoint's normal "try again"
 error, never with the premium answer and never by adding.
 
@@ -640,10 +684,12 @@ its price (docs/ANALYTICS.md).
    cut-over with `scripts/iap/integration-cutover.sql` (read-only).
 3. Legal Review has added `integration_blocked` and `paywall_viewed` to privacy section 9 and the
    texts that call the integrations free are updated (NEEDS_LEAD "Job 50").
-4. The server switch on: `update public.app_switches set enabled = true, changed_at = now() where
-   key = 'integration_lock';` (service role, SQL editor). From now on locked households are refused.
-5. The app define on in the next store builds (`--dart-define=INTEGRATION_LOCK=true`), with the
-   changelog hold `integration-lock` released in `releases/flags.json`.
+4. Most installs run a build from job 328 on (older builds show no card while refusing).
+5. The server switch on: `update public.app_switches set enabled = true, changed_at = now() where
+   key = 'integration_lock';` (service role, SQL editor). From now on every user without Premium
+   is refused, everywhere at once: the switch has no per-user targeting, so a TestFlight trial
+   for Peter alone is not possible (use a local stack). Then the changelog hold
+   `integration-lock` released in `releases/flags.json`.
 
 Rolling back: the server switch off opens every integration at once and hides the app's card in
 every build (the app reads the switch). Testing locally: `update public.app_switches set enabled =

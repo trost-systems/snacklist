@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/flags.dart';
-import 'package:family_groceries/app/guides.dart';
-import 'package:family_groceries/app/legal_links.dart';
+import 'package:family_groceries/core/guides.dart';
+import 'package:family_groceries/core/legal_links.dart';
+import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/pointy_hex.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
@@ -85,6 +86,14 @@ class const _PremiumView() extends StatelessWidget {
     ];
     final launched = page.launch == OfferSwitch.on;
     final selling = launched && sells;
+    // The store took money: a purchase row, or one on its way here or bound
+    // to another household.
+    final paid =
+        entitlements.purchased ||
+        switch (state.flow) {
+          FlowUnlocking() || FlowUnlockDelayed() || FlowUsedElsewhere() => true,
+          _ => false,
+        };
     final yearlyRuns =
         premium is ActivePremium && premium.source == PremiumSource.yearly ||
         entitlements.yearlyBilled;
@@ -119,24 +128,31 @@ class const _PremiumView() extends StatelessWidget {
               :final source,
               :final expiresAt,
               :final renews,
-              :final testerGrant,
+              :final free,
             ))
-              _Unlocked(
-                free: source == PremiumSource.promotional,
-                switch (source) {
-                  PremiumSource.yearly when renews => l10n.premiumStatusRenews(
-                    expiresAt!.toLocal(),
-                  ),
-                  PremiumSource.yearly => l10n.premiumStatusEnds(
-                    expiresAt!.toLocal(),
-                  ),
-                  PremiumSource.lifetime => l10n.premiumStatusLifetime,
-                  // A free unlock (Legal Review final texts, 2026-11-03): the
-                  // grant says whose it is, not the switch (N-70).
-                  PremiumSource.promotional when testerGrant =>
-                    l10n.premiumStatusFree,
-                  PremiumSource.promotional => l10n.premiumStatusBeta,
+              _Unlocked(free: free, switch (source) {
+                PremiumSource.yearly when renews => l10n.premiumStatusRenews(
+                  expiresAt!.toLocal(),
+                ),
+                PremiumSource.yearly => l10n.premiumStatusEnds(
+                  expiresAt!.toLocal(),
+                ),
+                PremiumSource.lifetime => l10n.premiumStatusLifetime,
+                // A free unlock (Legal Review final texts, 2026-11-03): the
+                // grant says whose it is, not the switch (N-70).
+                PremiumSource.promotional => switch (free) {
+                  FreeUnlock.tester => l10n.premiumStatusFree,
+                  FreeUnlock.betaLifetime => l10n.premiumStatusBetaLifetime,
+                  FreeUnlock.beta || null => l10n.premiumStatusBeta,
                 },
+              }),
+            // A household's unlock is not the user's Premium (Terms §6).
+            if (premium is ActivePremium &&
+                entitlements.ownPremium is NoPremium)
+              _Note(
+                'premium-household-only',
+                Icons.info_outline,
+                l10n.premiumHouseholdOnly,
               ),
             if (mine case MyYearlyPlan(billingIssue: true, :final until?))
               _Note(
@@ -168,12 +184,14 @@ class const _PremiumView() extends StatelessWidget {
                 l10n.premiumTwoYearly,
               ),
             if (manage)
-              ListTile(
+              FocusRingTile(
                 key: const ValueKey('premium-manage'),
-                leading: const Icon(Icons.manage_accounts_outlined),
-                title: Text(l10n.premiumManage),
-                trailing: const Icon(Icons.open_in_new),
-                onTap: () => unawaited(openManageSubscriptions(context)),
+                child: ListTile(
+                  leading: const Icon(Icons.manage_accounts_outlined),
+                  title: Text(l10n.premiumManage),
+                  trailing: const Icon(Icons.open_in_new),
+                  onTap: () => unawaited(openManageSubscriptions(context)),
+                ),
               ),
             if (kIsWeb && yearlyRuns) _ManageOnWeb(language: language),
             if (entitlements.boughtLifetimeTwice)
@@ -202,15 +220,11 @@ class const _PremiumView() extends StatelessWidget {
                 ),
               },
             if (household != null && cards.isNotEmpty)
-              _Plans(
-                cards: cards,
-                prices: prices,
-                household: household.name,
-                onBuy: buy,
-              ),
-            // Only once sales start, or for a household that bought twice:
-            // before, it would suggest a purchase (Legal Review N-69).
-            if (launched || entitlements.boughtLifetimeTwice)
+              _Plans(cards: cards, prices: prices, onBuy: buy),
+            // Only to someone who paid, once sales start, or bought twice:
+            // before, it would suggest a purchase (Legal Review N-69); to a
+            // promotional grant alone, a refund of nothing paid (N-346).
+            if (launched && paid || entitlements.boughtLifetimeTwice)
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 16, 16, 0),
                 child: RefundHelpLink(
@@ -260,13 +274,15 @@ class const _PremiumView() extends StatelessWidget {
         Icons.schedule,
         l10n.premiumUnavailable,
       ),
-      FlowUsedElsewhere() => Semantics(
+      FlowUsedElsewhere(:final plan) => Semantics(
         container: true,
         child: ListTile(
           key: const ValueKey('lifetime-used-elsewhere'),
           leading: const Icon(Icons.home_outlined),
           title: Text(l10n.lifetimeUsedElsewhere),
-          subtitle: Text(l10n.premiumUsedElsewhereYearly),
+          subtitle: plan == PremiumPlan.yearly
+              ? Text(l10n.premiumUsedElsewhereYearly)
+              : null,
         ),
       ),
       FlowNothingRestored() => _Note(
@@ -299,7 +315,7 @@ class const _Unlocked(
 
   /// A free unlock: what it costs and how it ends, and where the privacy
   /// policy explains it.
-  required final bool free,
+  required final FreeUnlock? free,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -344,13 +360,19 @@ class const _Unlocked(
                           ),
                         ),
                       ),
-                      if (free) ...[
+                      if (free != null) ...[
                         const SizedBox(height: HlSpace.s1),
                         Semantics(
                           container: true,
                           child: Text(
-                            l10n.premiumBetaBody,
-                            key: const ValueKey('premium-beta-body'),
+                            free == FreeUnlock.betaLifetime
+                                ? l10n.premiumBetaLifetimeBody
+                                : l10n.premiumBetaBody,
+                            key: ValueKey(
+                              free == FreeUnlock.betaLifetime
+                                  ? 'premium-beta-lifetime-body'
+                                  : 'premium-beta-body',
+                            ),
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: t.onHoney,
                             ),
@@ -362,13 +384,16 @@ class const _Unlocked(
                             Localizations.localeOf(context).languageCode,
                           ).replace(fragment: 'premium-beta'),
                           builder: (context, open) => TextButton(
-                            style: TextButton.styleFrom(
-                              foregroundColor: t.onHoney,
-                              padding: EdgeInsets.zero,
-                              textStyle: theme.textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                decoration: TextDecoration.underline,
+                            style: withFocusRing(
+                              TextButton.styleFrom(
+                                foregroundColor: t.onHoney,
+                                padding: EdgeInsets.zero,
+                                textStyle: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  decoration: TextDecoration.underline,
+                                ),
                               ),
+                              focusRingColor(t, honey: 1),
                             ),
                             onPressed: open,
                             child: Text(l10n.premiumBetaPrivacyLink),
@@ -429,7 +454,7 @@ TextStyle _display(BuildContext context, double size, {Color? color}) {
   );
 }
 
-/// One buys, everyone has it: the household's members as hexes, what
+/// Premium for you (Legal N-348): the household's members as hexes, what
 /// Premium is for the household, and what it unlocks. No Siri or Alexa
 /// (both stay free, job 184 and Legal Review N-27).
 class const _Hero({
@@ -532,17 +557,14 @@ class const _Benefit(final IconData icon, final String text)
   }
 }
 
-/// The offered plans as tiles to pick from, the household the purchase
-/// binds to, one Buy for the picked plan with its terms, restore and the
-/// legal links. The pick lives in [PremiumPageCubit], so it survives the
-/// tiles scrolling out of the lazy list.
+/// The offered plans as tiles to pick from, that Premium is the
+/// account's (Legal N-350), one Buy for the picked plan with its terms,
+/// restore and the legal links. The pick lives in [PremiumPageCubit], so it
+/// survives the tiles scrolling out of the lazy list.
 class const _Plans({
   /// The plans on offer, each with a price in [prices]; never empty.
   required final List<PremiumPlan> cards,
   required final Map<PremiumPlan, StorePrice> prices,
-
-  /// The name of the household the purchase unlocks (Legal Review Q6).
-  required final String household,
   required final void Function(PremiumPlan plan) onBuy,
 }) extends StatelessWidget {
   @override
@@ -593,7 +615,7 @@ class const _Plans({
                 const SizedBox(width: HlSpace.s2),
                 Expanded(
                   child: Text(
-                    l10n.premiumHousehold(household),
+                    l10n.premiumHousehold,
                     style: theme.textTheme.bodySmall,
                   ),
                 ),
@@ -632,9 +654,16 @@ class const _Plans({
               _Link(
                 'premium-terms',
                 l10n.premiumTermsLink,
-                termsUrl(defaultTargetPlatform, language),
+                termsUrl(language),
                 small: true,
               ),
+              if (appleEulaShown(web: kIsWeb, platform: defaultTargetPlatform))
+                _Link(
+                  'premium-apple-eula',
+                  l10n.premiumAppleEulaLink,
+                  appleEulaUrl,
+                  small: true,
+                ),
               _Link(
                 'premium-privacy',
                 l10n.premiumPrivacyLink,
@@ -681,7 +710,9 @@ class const _PlanTile({
           color: picked ? t.honey : null,
           child: Material(
             type: MaterialType.transparency,
-            child: InkWell(
+            child: FocusRingInkWell(
+              outline: HlSticker.innerOutline,
+              color: focusRingColor(t, honey: picked ? 1 : 0),
               onTap: onTap,
               child: Padding(
                 padding: const EdgeInsets.all(HlSpace.s3),

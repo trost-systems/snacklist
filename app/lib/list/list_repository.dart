@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:family_groceries/list/add_sheet/suggestion.dart';
+import 'package:family_groceries/list/catalog/household_index.dart';
+import 'package:family_groceries/list/dictation.dart';
 import 'package:family_groceries/list/model.dart';
+import 'package:family_groceries/list/retailer.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 enum ConnectionStatus() {
@@ -39,6 +42,15 @@ abstract interface class ListRepository() {
   /// on the list now.
   Future<List<Usual>> fetchUsuals();
 
+  /// What public.suggest_entries reads of the household, for the add
+  /// sheet's rows ranked on the device (job 274); null when the answer is
+  /// malformed.
+  Future<HouseholdIndex?> fetchSuggestIndex();
+
+  /// Switches the household's order to [mode] (`set_order_mode`, job 352)
+  /// and answers the mode now in force.
+  Future<OrderMode> setOrderMode(OrderMode mode);
+
   /// Applies [op] on the server and returns the rows it touched, by id: the
   /// resulting row, or null when the item no longer exists. One row for most
   /// ops; a merge and its undo answer for both items.
@@ -67,6 +79,31 @@ abstract interface class ListRepository() {
   /// Its items fall back to no store.
   Future<void> deleteStore(String id);
 
+  /// The chains whose name or alias matches the store name [name], those
+  /// of [country] first (`public.match_retailers`, job 313): at most five,
+  /// exact matches before prefixes. Throws when the server can't be
+  /// reached.
+  Future<List<RetailerMatch>> matchRetailers(String name, String country);
+
+  /// The registry's chains by name, of [country] only when given (the
+  /// chain picker). Throws when the server can't be reached.
+  Future<List<Retailer>> listRetailers({String? country});
+
+  /// Links the store to [retailer] with its [app] (an android package of
+  /// the chain's apps, none for the default), or with none unlinks it; the
+  /// store counts as answered either way (`public.answer_store_retailer`).
+  Future<void> answerStoreRetailer(
+    String storeId,
+    Retailer? retailer, {
+    String? app,
+  });
+
+  /// The household's stores to ask „Ist das …?“ about once, each with the
+  /// chains with an app its name matches exactly, those of [country]
+  /// first (`public.retailer_questions`). Throws when the server can't be
+  /// reached.
+  Future<List<StoreQuestion>> retailerQuestions(String country);
+
   /// Splits one typed entry into its fields with the server's parser.
   /// Throws when the server can't be reached.
   Future<ParsedEntry> parse(String text);
@@ -85,11 +122,11 @@ abstract interface class ListRepository() {
     Set<String> hiddenIds,
   );
 
-  /// Splits a dictated sentence into entries with the server's German
-  /// splitter (the voice endpoint Siri uses), brand and details split off
-  /// as for a typed add; empty when it found nothing. `truncated`: it heard
+  /// Splits a sentence dictated in [language] into entries with the server's
+  /// splitter for it (the voice endpoint Siri uses), brand and details split
+  /// off as for a typed add; empty when it found nothing. `truncated`: it heard
   /// more than the 30 items one sentence takes, and only those came back.
-  Future<SpokenSplit> splitSpoken(String text);
+  Future<SpokenSplit> splitSpoken(String text, SpokenLanguage language);
 
   /// Live changes for the household; returns a function that unsubscribes.
   /// [onItemDeleted] gets the delete's commit time. A new or changed list of
@@ -137,14 +174,15 @@ final class const ServerTrouble(final String message) implements Exception {
 
 /// Whether [e] is the server's trouble rather than a refusal of this
 /// request: a JWT (PGRST3xx) or database connection (PGRST0xx) error, a
-/// 5xx status (the code when the body is no PostgREST error), or a
-/// transient SQLSTATE: connection (08), serialization (40001), deadlock
-/// (40P01), resources (53), operator intervention such as a statement
-/// timeout (57), system (58) or internal (XX).
+/// status (the code when the body is no PostgREST error) of 5xx or of a
+/// gateway that did not look at the request (401 for the session or key,
+/// 408, 429), or a transient SQLSTATE: connection (08), serialization
+/// (40001), deadlock (40P01), resources (53), operator intervention such as
+/// a statement timeout (57), system (58) or internal (XX).
 bool _isTrouble(PostgrestException e) {
   final code = e.code ?? '';
   if (code.length == 3) {
-    return code.startsWith('5');
+    return code.startsWith('5') || const ['401', '408', '429'].contains(code);
   }
   return code.startsWith('PGRST0') ||
       code.startsWith('PGRST3') ||
@@ -182,15 +220,35 @@ Future<T> _refusable<T>(Future<T> Function() write) async {
   }
 }
 
+/// `categoryStore`, the flag `input-stable-rows` (job 272, ST1): a grocery
+/// without a remembered store gets the household's usual store for its
+/// category, in the suggested rows, the parse of an add typed on the device
+/// and on the add. Off: the parameter is not
+/// sent, and the server answers as before. `language`: the app's, whose
+/// catalog words `suggest_entries` offers (job 470); German is the
+/// server's default and not sent.
 class SupabaseListRepository(
   final SupabaseClient _client,
-  final String householdId,
-) implements ListRepository {
+  final String householdId, {
+  bool Function() categoryStore = _off,
+  String Function() language = _german,
+}) implements ListRepository {
+  static bool _off() => false;
+
+  static String _german() => 'de';
+
+  final _categoryStore = categoryStore;
+  final _language = language;
+
   static const _itemColumns =
       'id, name, quantity, brand, properties, category_id, store_id, '
-      'sort_key, status, created_at, updated_at, bought_at, added_by, '
-      'categorized_via, canonical_key, list_id, price_unit_micros, '
-      'price_basis, price_per, price_currency, priced_at';
+      'sort_key, status, created_at, updated_at, bought_at, bought_by, '
+      'added_by, categorized_via, canonical_key, list_id, '
+      'price_unit_micros, price_basis, price_per, price_currency, priced_at';
+
+  static const _storeColumns =
+      'id, name, sort_order, seed_key, retailer_app, retailer_answered, '
+      'retailer:retailers(chain, country, name, apps)';
 
   @override
   Future<Catalog> fetchCatalog() => _answered(() async {
@@ -204,7 +262,7 @@ class SupabaseListRepository(
     final stores = _sent(
       _client.rest
           .from('stores')
-          .select('id, name, sort_order, seed_key')
+          .select(_storeColumns)
           .eq('household_id', householdId)
           .order('sort_order', ascending: true),
     );
@@ -359,10 +417,71 @@ class SupabaseListRepository(
   );
 
   @override
+  Future<List<RetailerMatch>> matchRetailers(String name, String country) =>
+      _answered(() async {
+        final rows = await _client.rpc<List<dynamic>>(
+          'match_retailers',
+          params: {'p_name': name, 'p_country': country},
+        );
+        return [
+          for (final row in rows.whereType<Map<String, dynamic>>())
+            RetailerMatch.fromJson(row),
+        ];
+      });
+
+  @override
+  Future<List<Retailer>> listRetailers({String? country}) =>
+      _answered(() async {
+        var query = _client.rest
+            .from('retailers')
+            .select('chain, country, name, apps');
+        if (country != null) {
+          query = query.eq('country', country);
+        }
+        final rows = await query
+            .order('name', ascending: true)
+            .order('country', ascending: true);
+        return rows.map(Retailer.fromJson).toList();
+      });
+
+  @override
+  Future<void> answerStoreRetailer(
+    String storeId,
+    Retailer? retailer, {
+    String? app,
+  }) => _refusable(
+    () => _client.rpc<void>(
+      'answer_store_retailer',
+      params: {
+        'p_store': storeId,
+        'p_chain': retailer?.chain,
+        'p_country': retailer?.country,
+        'p_app': retailer == null ? null : app,
+      },
+    ),
+  );
+
+  @override
+  Future<List<StoreQuestion>> retailerQuestions(String country) =>
+      _answered(() async {
+        final rows = await _client.rpc<List<dynamic>>(
+          'retailer_questions',
+          params: {'p_household': householdId, 'p_country': country},
+        );
+        return StoreQuestion.group(
+          rows.whereType<Map<String, dynamic>>().toList(),
+        );
+      });
+
+  @override
   Future<ParsedEntry> parse(String text) => _answered(() async {
     final Object? result = await _client.rpc<dynamic>(
       'parse_item',
-      params: {'p_household': householdId, 'p_text': text},
+      params: {
+        'p_household': householdId,
+        'p_text': text,
+        if (_categoryStore()) 'p_category_store': true,
+      },
     );
     return ParsedEntry.fromJson(_singleRow(result)!);
   });
@@ -371,7 +490,13 @@ class SupabaseListRepository(
   Future<List<Suggestion>> suggest(String text) async {
     final rows = await _client.rpc<List<dynamic>>(
       'suggest_entries',
-      params: {'p_household': householdId, 'p_text': text},
+      params: {
+        'p_household': householdId,
+        'p_text': text,
+        if (_categoryStore()) 'p_category_store': true,
+        if (_language() case final language when language != 'de')
+          'p_lang': language,
+      },
     );
     return [
       for (final row in rows) Suggestion.fromJson(row as Map<String, Object?>),
@@ -433,6 +558,29 @@ class SupabaseListRepository(
   }
 
   @override
+  Future<HouseholdIndex?> fetchSuggestIndex() async => HouseholdIndex.fromJson(
+    await _client.rpc<Object?>(
+      'suggest_index',
+      params: {'p_household': householdId},
+    ),
+  );
+
+  @override
+  Future<OrderMode> setOrderMode(OrderMode mode) async {
+    final answer = await _client.rpc<Object?>(
+      'set_order_mode',
+      params: {'p_household': householdId, 'p_mode': mode.name},
+    );
+    return switch (OrderMode.values.asNameMap()[answer]) {
+      final mode? => mode,
+      null => throw FormatException(
+        'set_order_mode: unexpected answer',
+        answer,
+      ),
+    };
+  }
+
+  @override
   Future<Map<String, Item?>> send(ItemOp op) async => switch (op) {
     MergeItems(:final mergeId, :final otherId) => await _merge(
       'merge_items',
@@ -447,40 +595,73 @@ class SupabaseListRepository(
       merged: merged.id,
     ),
     AddItem() => await _add(op),
+    DeclineShop() => await _decline(op),
     _ => {op.itemId: await _sendOne(op)},
   };
+
+  /// `decline_shop` changes no row. A refusal (the item gone, a backend
+  /// without the function) leaves nothing the user could do: done too.
+  Future<Map<String, Item?>> _decline(DeclineShop op) async {
+    try {
+      await _client.rpc<void>(
+        'decline_shop',
+        params: {'p_item': op.itemId, 'p_at': op.at.toUtc().toIso8601String()},
+      );
+    } on PostgrestException catch (e) {
+      if (_isTrouble(e)) {
+        throw ServerTrouble(e.message);
+      }
+    }
+    return const {};
+  }
 
   /// `put_item` answers with the row the add is: its own, or the open item
   /// that was already on the list (then this id is gone, answered as null).
   /// No row: the id is taken by a row this user cannot see.
   Future<Map<String, Item?>> _add(AddItem op) => _refusable(() async {
-    final AddItem(:noStore, :deviceParsed, :autoCategory) = op;
+    final AddItem(:noStore, :deviceParsed, :autoCategory, :separate) = op;
     final item = deviceParsed
         ? (await parse(op.item.name)).onto(op.item, noStore: noStore)
         : op.item;
-    final row = _singleRow(
-      await _client.rpc<dynamic>(
+    final params = <String, Object?>{
+      'p_id': item.id,
+      'p_household': householdId,
+      'p_name': item.name,
+      'p_quantity': item.quantity,
+      'p_brand': item.brand,
+      'p_properties': item.properties,
+      // None given: the server classifies the item.
+      'p_category': autoCategory ? null : item.categoryId,
+      // Job 470: the device's guess, which the server keeps for a word
+      // it does not know instead of filing it under Sonstiges.
+      if (autoCategory) 'p_category_guess': ?item.categoryId,
+      // None given: the server fills in the remembered store.
+      'p_store': item.storeId,
+      // A restored item keeps its place.
+      'p_sort_key': item.sortKey,
+      'p_status': item.status.name,
+      'p_no_store': noStore,
+      if (_categoryStore()) 'p_category_store': true,
+      // Job 324: next to the same open item.
+      if (separate) 'p_separate': true,
+      // None (an add queued before lists): the household's first list.
+      'p_list': ?item.listId,
+    };
+    Object? answer;
+    try {
+      answer = await _client.rpc<dynamic>('put_item', params: params);
+    } on PostgrestException catch (e) {
+      // A server without job 470's put_item knows no p_category_guess
+      // (PGRST202): the add goes without it, as before.
+      if (e.code != 'PGRST202' || !params.containsKey('p_category_guess')) {
+        rethrow;
+      }
+      answer = await _client.rpc<dynamic>(
         'put_item',
-        params: {
-          'p_id': item.id,
-          'p_household': householdId,
-          'p_name': item.name,
-          'p_quantity': item.quantity,
-          'p_brand': item.brand,
-          'p_properties': item.properties,
-          // None given: the server classifies the item.
-          'p_category': autoCategory ? null : item.categoryId,
-          // None given: the server fills in the remembered store.
-          'p_store': item.storeId,
-          // A restored item keeps its place.
-          'p_sort_key': item.sortKey,
-          'p_status': item.status.name,
-          'p_no_store': noStore,
-          // None (an add queued before lists): the household's first list.
-          'p_list': ?item.listId,
-        },
-      ),
-    );
+        params: {...params}..remove('p_category_guess'),
+      );
+    }
+    final row = _singleRow(answer);
     return switch (row == null ? null : Item.fromJson(row)) {
       null => {op.itemId: null},
       final own when own.id == op.itemId => {own.id: own},
@@ -510,8 +691,10 @@ class SupabaseListRepository(
       };
     } on PostgrestException catch (e) {
       if (e.code == 'P0002') {
-        final (k, m) = await (_fetchItem(kept), _fetchItem(merged)).wait;
-        return {kept: k, merged: m};
+        // Not a record `.wait`: its ParallelWaitError would hide the
+        // server's trouble, and the list would call itself offline.
+        final rows = await Future.wait([_fetchItem(kept), _fetchItem(merged)]);
+        return {kept: rows[0], merged: rows[1]};
       }
       rethrow;
     }
@@ -521,7 +704,25 @@ class SupabaseListRepository(
     final items = _client.rest.from('items');
     final List<Map<String, dynamic>> rows;
     switch (op) {
-      case SetStatus(:final status, :final storeId):
+      case SetStatus(:final status, :final at, :final storeId):
+        // set_item_status takes no store: the store goes first, so the
+        // tick's event records the store it was ticked at.
+        if (storeId != null) {
+          await items.update({'store_id': storeId}).eq('id', op.itemId);
+        }
+        try {
+          return await _rpcItem(op, 'set_item_status', {
+            'p_item': op.itemId,
+            'p_status': status.name,
+            'p_ticked_at': at.toUtc().toIso8601String(),
+          });
+        } on PostgrestException catch (e) {
+          // A store build can reach a backend whose deploy has not yet
+          // added set_item_status: tick as builds before it did.
+          if (e.code != 'PGRST202') {
+            rethrow;
+          }
+        }
         rows = await items
             .update({'status': status.name, 'store_id': ?storeId})
             .eq('id', op.itemId)
@@ -568,8 +769,8 @@ class SupabaseListRepository(
       case DeleteItem():
         await items.delete().eq('id', op.itemId).select('id');
         return null;
-      case AddItem() || MergeItems() || UnmergeItems():
-        throw StateError('$op goes through _add or _merge');
+      case AddItem() || MergeItems() || UnmergeItems() || DeclineShop():
+        throw StateError('$op goes through send');
     }
     // No row back: the item is gone.
     return rows.isEmpty
@@ -608,7 +809,7 @@ class SupabaseListRepository(
   };
 
   @override
-  Future<SpokenSplit> splitSpoken(String text) async {
+  Future<SpokenSplit> splitSpoken(String text, SpokenLanguage language) async {
     try {
       final response = await _client.functions.invoke(
         'voice',
@@ -619,6 +820,7 @@ class SupabaseListRepository(
           'mode': 'parse',
           'split': true,
           'household': householdId,
+          'lang': language.code,
         },
       );
       final items = switch (response.data) {

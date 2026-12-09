@@ -1,5 +1,6 @@
 // HTTP face of the API: CORS, the key and its limits (public.api_begin), the route table, scopes,
-// the Premium gate, strict input, then the operation as the key's member, idempotent for POSTs.
+// the Premium gate, strict input, then the operation as the key's member, idempotent where the
+// route takes an Idempotency-Key.
 // Every answer carries X-Request-Id and, once the limits are known, X-RateLimit-*.
 import { PAT_PREFIX, sha256Hex } from '../_shared/auth.ts';
 import {
@@ -11,7 +12,7 @@ import {
   rowBusy,
   serviceDb,
 } from '../_shared/db.ts';
-import { ToolError } from '../_shared/list.ts';
+import { LIST_CAP, STORE_CAP, ToolError } from '../_shared/list.ts';
 import { type Access, requirePremiumWith } from '../_shared/premium.ts';
 import { userEvents } from '../_shared/user_events.ts';
 import { ApiError, internalError, noSuchEndpoint, timedOut, unavailable } from './errors.ts';
@@ -64,7 +65,7 @@ export type Deps = {
 
 const cors: Record<string, string> = {
   'access-control-allow-origin': '*',
-  'access-control-allow-methods': 'GET, POST, PATCH, OPTIONS',
+  'access-control-allow-methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS',
   'access-control-allow-headers': 'authorization, content-type, idempotency-key',
   'access-control-expose-headers':
     'x-ratelimit-limit, x-ratelimit-remaining, x-ratelimit-reset, retry-after, x-request-id, ' +
@@ -95,6 +96,10 @@ export async function handle(req: Request, deps: Deps = defaultDeps): Promise<Re
     ...cors,
     ...reply.headers,
     'content-type': 'application/json; charset=utf-8',
+    // A shopping list is personal: no shared cache keeps it, and no browser reads it as anything
+    // but JSON (job 241 L5).
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
     'x-request-id': requestId,
   });
   return new Response(JSON.stringify(reply.body), { status: reply.status, headers });
@@ -103,7 +108,7 @@ export async function handle(req: Request, deps: Deps = defaultDeps): Promise<Re
 async function serve(req: Request, deps: Deps, trace: Trace): Promise<Reply> {
   let begun: Begin;
   try {
-    begun = await deps.begin(await tokenHash(req), await ipHash(req));
+    begun = await deps.begin(await tokenHash(req), await ipHash(req, viaProxy(new URL(req.url))));
   } catch (e) {
     if (!rowBusy(e)) deps.report(e);
     return errorReply(unavailable());
@@ -174,8 +179,9 @@ async function authorized(
     throw new ApiError(
       402,
       'premium_required',
-      'This household needs Snacklist Premium to use the API. Unlock it in the Snacklist app. ' +
+      'You need Snacklist Premium to use the API. Unlock it in the Snacklist app. ' +
         'Nothing was read or changed.',
+      { integration: 'api', unlock: 'app' },
     );
   }
 
@@ -183,7 +189,7 @@ async function authorized(
   const used = deps.used(key, route.scope);
   try {
     const idempotencyKey = route.idempotent ? idempotencyKeyOf(req) : null;
-    const raw: Raw = { id, query: queryOf(url), body: await bodyOf(req) };
+    const raw: Raw = { id, query: queryOf(url, viaProxy(url)), body: await bodyOf(req) };
     const run = operations[route.operation](raw);
     const idempotency = idempotencyKey === null ? null : {
       key: idempotencyKey,
@@ -243,11 +249,16 @@ function match(method: string, path: string): { route: Route; id: string | null 
 
 // Input --------------------------------------------------------------------------------------
 
-/** The query as one value per name; a name given twice is a validation failure. */
-function queryOf(url: URL): Record<string, string> {
+/**
+ * The query as one value per name; a name given twice is a validation failure. Through the proxy
+ * every `via` is the proxy's own marker (or a client's next to it, in an order Vercel doesn't
+ * document), never the caller's input.
+ */
+function queryOf(url: URL, proxied: boolean): Record<string, string> {
   const query: Record<string, string> = {};
   const repeated: string[] = [];
   for (const [name, value] of url.searchParams) {
+    if (proxied && name === 'via') continue;
     if (Object.hasOwn(query, name)) repeated.push(name);
     query[name] = value;
   }
@@ -333,14 +344,30 @@ async function tokenHash(req: Request): Promise<string | null> {
   return token?.startsWith(PAT_PREFIX) ? await sha256Hex(token) : null;
 }
 
+/** The query marker mcp-proxy/vercel.json adds to every request it forwards from api.snacklist.app. */
+const PROXY_MARKER = 'api-snacklist';
+
+function viaProxy(url: URL): boolean {
+  return url.searchParams.getAll('via').includes(PROXY_MARKER);
+}
+
 /**
- * SHA-256 of the caller's address, never the address itself. X-Real-IP is what the gateway saw:
- * hosted Supabase and the local Kong overwrite whatever a client sends in it, while hosted Supabase
- * passes X-Forwarded-For on exactly as the client wrote it (checked 2026-11-02, DECISIONS "Job
- * 73"). Without the header every caller shares one budget, so the throttle is never off.
+ * SHA-256 of the caller's address, never the address itself; api_begin salts it with the database's
+ * secret before it stores anything (N-255), so the stored key can't be reversed by hashing every IPv4
+ * address. Directly on supabase.co, X-Real-IP is what the gateway saw: hosted Supabase and the local
+ * Kong overwrite whatever a client sends in it, while hosted Supabase passes X-Forwarded-For on
+ * exactly as the client wrote it (checked 2026-11-02, DECISIONS "Job 73"), so it is never read.
+ * Through api.snacklist.app the gateway sees Vercel, so X-Real-IP would put every proxied caller in
+ * one bucket; Vercel sets x-vercel-forwarded-for to the client and overwrites a client's own. A
+ * direct caller adding the marker can pick its own bucket, which only gets around this guard as
+ * many addresses would (the same tradeoff as MCP, mcp-proxy/README.md). Without an address every
+ * caller shares one budget, so the throttle is never off.
  */
-async function ipHash(req: Request): Promise<string> {
-  return await sha256Hex(req.headers.get('x-real-ip')?.trim() || 'no-address');
+async function ipHash(req: Request, proxied: boolean): Promise<string> {
+  const client = proxied
+    ? req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim()
+    : undefined;
+  return await sha256Hex(client || req.headers.get('x-real-ip')?.trim() || 'no-address');
 }
 
 // Errors -------------------------------------------------------------------------------------
@@ -355,6 +382,17 @@ const listErrors = {
   list: { not_found: 'list_not_found', ambiguous: 'ambiguous_list', label: 'List' },
 } as const;
 
+const conflicts = {
+  item: 'An open item with this name, brand and details is already on the list.',
+  store: 'Another store of the household has this name.',
+  category: 'The categories changed meanwhile. Nothing was changed; retry.',
+} as const;
+
+const limits = {
+  list: { code: 'too_many_lists', cap: LIST_CAP },
+  store: { code: 'too_many_stores', cap: STORE_CAP },
+} as const;
+
 /** SQLSTATE classes of a database that is down, full or shutting down. */
 const UNAVAILABLE_STATES = /^(08|53|57P)/;
 
@@ -362,12 +400,69 @@ const UNAVAILABLE_STATES = /^(08|53|57P)/;
 function asApiError(e: unknown, deps: Deps): ApiError {
   if (e instanceof ApiError) return e;
   if (e instanceof ToolError) {
+    switch (e.reason) {
+      case 'anchor_in_other_store':
+        return new ApiError(
+          422,
+          'anchor_in_other_store',
+          'The anchor is in another store section. Move the item to that store first (PATCH).',
+        );
+      case 'order_mode':
+        return new ApiError(
+          409,
+          'order_mode',
+          'This household sorts by categories; a store order needs the learned order. ' +
+            'Place single items with POST /v1/items/{id}/place.',
+        );
+      case 'not_in_store':
+        return new ApiError(
+          422,
+          'items_not_in_store',
+          'Some items are not open items of this store.',
+          { items: e.candidates },
+        );
+    }
+    if (e.reason === 'conflict') {
+      return new ApiError(
+        409,
+        'conflict',
+        conflicts[e.subject === 'store' || e.subject === 'category' ? e.subject : 'item'],
+      );
+    }
+    // What a schema cannot see: a category named twice (by name and by id), or a name the
+    // database finds blank (whitespace JS trim keeps, such as U+0085).
+    if (e.reason === 'invalid') {
+      return new ApiError(400, 'validation_failed', 'The request body is not valid.', {
+        issues: [{
+          path: e.subject === 'category' ? 'body.categories' : 'body.name',
+          message: e.subject === 'category' ? 'A category is named twice' : 'Blank or too long',
+        }],
+      });
+    }
+    if (e.reason === 'limit' && (e.subject === 'list' || e.subject === 'store')) {
+      const { code, cap } = limits[e.subject];
+      return new ApiError(
+        409,
+        code,
+        `The household has ${cap} ${e.subject}s, as many as it may. Nothing was changed.`,
+        { limit: cap },
+      );
+    }
+    if (
+      (e.subject === 'list' || e.subject === 'store') && e.reason === 'not_found' &&
+      e.query === undefined
+    ) {
+      return new ApiError(404, `${e.subject}_not_found`, `No such ${e.subject} in this household.`);
+    }
     if (e.subject === 'item' && e.reason === 'not_found') {
       return new ApiError(404, 'item_not_found', 'No such item in this household.');
     }
+    if (e.subject === 'anchor' && e.reason === 'not_found') {
+      return new ApiError(422, 'anchor_not_found', 'The anchor is no open item of this household.');
+    }
     if (
       (e.subject === 'store' || e.subject === 'category' || e.subject === 'list') &&
-      e.reason !== 'invalid'
+      (e.reason === 'not_found' || e.reason === 'ambiguous')
     ) {
       const kind = listErrors[e.subject];
       return new ApiError(
@@ -494,7 +589,17 @@ const defaultDeps: Deps = {
         ${PER_DAY}, ${AUTH_FAILURES}, ${AUTH_FAILURE_WINDOW_SECONDS})`;
     return beginOf(oneRow(rows, 'api_begin'));
   },
-  premium: (key) => requirePremium({ userId: key.userId, householdId: key.householdId }, 'api'),
+  premium: async (key) => {
+    const access = await requirePremium(
+      { userId: key.userId, householdId: key.householdId },
+      'api',
+    );
+    // A request the plan gate refuses does not use up the account's day (job 419).
+    if (access === 'locked') {
+      await serviceDb()`select public.account_day_refund(${key.userId}::uuid, 1)`;
+    }
+    return access;
+  },
   used: (key, scope) => sendEvent(key.userId, key.householdId, 'api_key_used', { scope }),
   execute: async (execution) => {
     const { idempotency } = execution;

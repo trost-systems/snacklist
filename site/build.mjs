@@ -10,7 +10,10 @@ import { CATEGORIES, RecordError, compareVersions, draftFileNames, isVersion, pa
 import { CopyError, STAGES, STAGE_CTA, copyReader, readCopy, renderLanding } from './landing.mjs';
 import { HISTORY_ROUTES, HistoryCopyError, historyBody, t as historyText } from './history.mjs';
 import { ACTION_PAGES, actionPage, readConsent } from './waitlist.mjs';
-import { AgentError, agentHead, checkAgentSite, readPublicApi, readStage, readVercel, writeAgentFiles } from './agent.mjs';
+import { insertReportForm, reportForm, reportFormProblem } from './report.mjs';
+import { AgentError, MARKS, agentHead, checkAgentSite, readPublicApi, readStage, readVercel, stageOverride, writeAgentFiles } from './agent.mjs';
+import { ALEXA_SKILL_URLS, WEB_APP_URL } from './config/stores.mjs';
+import { writeGuideData } from './guide-data.mjs';
 
 const SITE_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_DIR = join(SITE_DIR, '..');
@@ -25,12 +28,15 @@ export const LOCALES = {
     footer: {
       imprint: { label: 'Impressum', href: '/impressum' },
       privacy: { label: 'Datenschutz', href: '/datenschutz' },
+      terms: { label: 'Nutzungsbedingungen', href: '/nutzungsbedingungen' },
+      report: { label: 'Inhalte melden', href: '/inhalte-melden' },
       support: { label: 'Hilfe', href: '/support' },
       changelog: { label: 'Neuigkeiten', href: '/de/changelog' },
       history: { label: historyText('history.footer', 'de'), href: HISTORY_ROUTES.de },
     },
     ui: {
       updated: 'Aktualisiert',
+      policyDate: { label: 'Stand', months: ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'], format: (d, month, y) => `${d}. ${month} ${y}` },
       languageNav: 'Sprache',
       mainNav: 'Hauptnavigation',
       footerNav: 'Rechtliches',
@@ -38,6 +44,7 @@ export const LOCALES = {
       home: 'Snacklist, zur Startseite',
       skip: 'Zum Inhalt',
       guides: 'Anleitungen',
+      openInApp: 'In der App öffnen',
       draft: 'ENTWURF: Freigabe durch Peter',
       unreleased: (v) => `Ab Version ${v}, noch nicht im Store`,
       since: (v) => `Ab App-Version ${v}`,
@@ -62,12 +69,15 @@ export const LOCALES = {
     footer: {
       imprint: { label: 'Imprint', href: '/en/imprint' },
       privacy: { label: 'Privacy', href: '/en/privacy' },
+      terms: { label: 'Terms', href: '/en/terms' },
+      report: { label: 'Report content', href: '/en/report' },
       support: { label: 'Support', href: '/en/support' },
       changelog: { label: "What's new", href: '/en/changelog' },
       history: { label: historyText('history.footer', 'en'), href: HISTORY_ROUTES.en },
     },
     ui: {
       updated: 'Updated',
+      policyDate: { label: 'Last updated', months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], format: (d, month, y) => `${d} ${month} ${y}` },
       languageNav: 'Language',
       mainNav: 'Main',
       footerNav: 'Legal',
@@ -75,6 +85,7 @@ export const LOCALES = {
       home: 'Snacklist, home',
       skip: 'Skip to content',
       guides: 'Guides',
+      openInApp: 'Open in the app',
       draft: "DRAFT: pending Peter's approval",
       unreleased: (v) => `From version ${v}, not in the stores yet`,
       since: (v) => `From app version ${v}`,
@@ -99,6 +110,9 @@ const SITE_NAME = 'Snacklist';
 const FOOTER_LINKS = [
   { key: 'imprint', shown: () => true },
   { key: 'privacy', shown: (config) => config.privacyPublished },
+  { key: 'terms', shown: (config) => config.termsPublished },
+  // The DSA notice route (Art. 16 DSA, job 275) must always be reachable.
+  { key: 'report', shown: () => true },
   { key: 'support', shown: (config) => config.supportPublished },
 ];
 
@@ -117,9 +131,12 @@ const banner = (text) => `<p class="draft-banner" role="note"><strong>${escapeHt
 // `once` content waits for a hold in releases/flags.json to be released, `until` content goes when
 // it is: what users see follows the release decision, not the app version. Production renders only
 // the side that is current; preview and local builds show the other side too, with a banner.
+// `launch-stage` is no hold but the site's stage (site/config/stage.ts, SITE_STAGE in previews): a
+// page says what is true in the stage it is built for, so every build shows only that side (job 402).
+const STAGE_GATE = 'launch-stage';
 function checkGate(mode, key, file, holds, where) {
-  if (!Object.hasOwn(holds, key)) fail(file, `${where} "${mode}" names the hold "${key}", but releases/flags.json has only ${Object.keys(holds).join(', ')}`);
-  return { mode, key, shown: mode === 'once' ? holds[key] : !holds[key] };
+  if (!Object.hasOwn(holds, key)) fail(file, `${where} "${mode}" names the hold "${key}", but releases/flags.json has only ${Object.keys(holds).filter((k) => k !== STAGE_GATE).join(', ')} (and the stage gate ${STAGE_GATE})`);
+  return { mode, key, shown: mode === 'once' ? holds[key] : !holds[key], strict: key === STAGE_GATE };
 }
 
 function checkSince(value, file, kind, where) {
@@ -169,8 +186,9 @@ md.core.ruler.push('since', (state) => {
   const { tokens } = state;
   const lines = state.src.split('\n');
   const ui = LOCALES[locale].ui;
-  const html = (content) => Object.assign(new state.Token('html_block', '', 0), { content });
-  const note = (since) => (noted(since, versions) ? [html(`<p class="since-note">${escapeHtml(ui.since(since))}</p>\n`)] : []);
+  // `meta.note` marks the one notice production shows, for the guide JSON.
+  const html = (content, meta = null) => Object.assign(new state.Token('html_block', '', 0), { content, meta });
+  const note = (since) => (noted(since, versions) ? [html(`<p class="since-note">${escapeHtml(ui.since(since))}</p>\n`, { note: ui.since(since) })] : []);
   // A section or block repeats no note its guide already shows; unreleased content shows the banner instead.
   const inner = (since) => (pageSince !== undefined && compareVersions(since, pageSince) <= 0 ? [] : note(since));
   const notices = (since) => (released(since, versions) ? inner(since) : [html(banner(ui.unreleased(since)))]);
@@ -200,7 +218,7 @@ md.core.ruler.push('since', (state) => {
         if (token.level !== 0) fail(file, `heading attribute "${since === undefined ? gate.mode : 'since'}" only works on headings outside lists, quotes and blocks`);
         const depth = Number(token.tag[1]);
         const next = tokens.findIndex((t, j) => j > i && t.type === 'heading_open' && t.level === 0 && Number(t.tag[1]) <= depth);
-        if ((!released(since, versions) || gate?.shown === false) && versions.production) hide(i, (next === -1 ? tokens.length : next) - 1);
+        if ((!released(since, versions) || gate?.shown === false) && (versions.production || gate?.strict)) hide(i, (next === -1 ? tokens.length : next) - 1);
         else insert(i + 2, [...(since === undefined ? [] : notices(since)), ...gateBanner(gate)]);
       }
       if (token.tag === 'h1' && !h1Seen) {
@@ -228,7 +246,7 @@ md.core.ruler.push('since', (state) => {
       if (gate ? gate.shown : released(since, versions)) {
         unwrapped.add(i).add(close);
         insert(i, gate ? [] : inner(since));
-      } else if (versions.production) hide(i, close);
+      } else if (versions.production || gate?.strict) hide(i, close);
       else {
         token.attrSet('class', 'since-block');
         insert(i, gate ? gateBanner(gate) : notices(since));
@@ -240,6 +258,29 @@ md.core.ruler.push('since', (state) => {
   const empty = (t, next) => t.nesting === 1 && next?.nesting === -1 && next.type === t.type.replace(/_open$/, '_close');
   for (let k = kept.length - 2; k >= 0; k--) if (empty(kept[k], kept[k + 1])) kept.splice(k, 2);
   state.tokens = kept;
+});
+
+// A Markdown link to `alexa-skill:<locale>` goes to that locale's skill page (config/stores.mjs)
+// while config.json's alexaPublished is on; off, only its text stays.
+md.core.ruler.push('skill-links', (state) => {
+  for (const token of state.tokens) {
+    if (token.type !== 'inline') continue;
+    let dropClose = false;
+    token.children = token.children.filter((child) => {
+      if (child.type === 'link_close' && dropClose) {
+        dropClose = false;
+        return false;
+      }
+      const href = child.type === 'link_open' ? child.attrGet('href') : null;
+      if (!href?.startsWith('alexa-skill:')) return true;
+      const locale = href.slice('alexa-skill:'.length);
+      const url = ALEXA_SKILL_URLS[locale];
+      if (!url) fail(state.env.file, `link alexa-skill:${locale}: config/stores.mjs has skill URLs for ${Object.keys(ALEXA_SKILL_URLS).join(', ')}`);
+      child.attrSet('href', url);
+      dropClose = state.env.skills !== true;
+      return !dropClose;
+    });
+  }
 });
 
 function markdownFiles(dir) {
@@ -310,20 +351,26 @@ function fail(file, reason) {
 
 function normalizeDate(value, file) {
   if (value instanceof Date && !Number.isNaN(value.getTime())) return value.toISOString().slice(0, 10);
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value))) return value;
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value)) return value;
   fail(file, `frontmatter field "updated" must be a date (YYYY-MM-DD), got ${JSON.stringify(value)}`);
 }
 
-function loadPage(kindName, { file, expect }, contentDir, versions) {
+function loadPage(kindName, { file, expect }, contentDir, versions, skills) {
   const kind = KINDS[kindName];
   const name = relative(contentDir, file);
-  const { data, content } = matter(readFileSync(file, 'utf8'));
+  const text = readFileSync(file, 'utf8');
+  const { data, content } = matter(text);
   for (const field of kind.fields) {
     const value = data[field];
     if (value === undefined || value === null || value === '') fail(name, `missing required frontmatter field "${field}"`);
   }
   const fm = { ...data };
   if (fm.updated !== undefined) fm.updated = normalizeDate(fm.updated, name);
+  const rawFrontMatter = text.slice(0, text.indexOf('\n---', 3));
+  // YAML rolls an impossible date over (2026-02-30 parses as 2026-03-02); the field must be the date it renders.
+  if (fm.updated !== undefined && !new RegExp(`^updated:[ \\t]+(['"]?)${fm.updated}\\1\\s*(#.*)?$`, 'm').test(rawFrontMatter)) {
+    fail(name, `frontmatter field "updated" must be a date (YYYY-MM-DD), got ${rawFrontMatter.match(/^updated:(.*)$/m)?.[1].trim()}`);
+  }
   for (const field of kind.fields.filter((f) => f !== 'updated')) {
     if (typeof fm[field] !== 'string') fail(name, `frontmatter field "${field}" must be a string`);
   }
@@ -331,9 +378,18 @@ function loadPage(kindName, { file, expect }, contentDir, versions) {
   for (const [field, expected] of Object.entries(expect)) {
     if (fm[field] !== expected) fail(name, `frontmatter field "${field}" is "${fm[field]}" but the file location requires "${expected}"`);
   }
+  // The apps open a guide by its slug (app/lib/guides/model.dart, GuideRef); any other would show the index.
+  if (kindName === 'guide' && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(fm.slug)) fail(name, `frontmatter field "slug" must be lowercase words joined by hyphens (the apps open guides by it), got "${fm.slug}"`);
+  if (kindName === 'guide' && fm.slug === 'index') fail(name, 'frontmatter field "slug" must not be "index": data/guides/<locale>/index.json is the index');
   if (fm.draft !== undefined && typeof fm.draft !== 'boolean') fail(name, `frontmatter field "draft" must be true or false, got ${JSON.stringify(fm.draft)}`);
+  if (fm.unlisted !== undefined && (typeof fm.unlisted !== 'boolean' || kindName !== 'guide')) fail(name, 'frontmatter field "unlisted" must be true or false and is only allowed on guides');
   if (fm.since !== undefined) checkSince(fm.since, name, kindName, 'frontmatter field');
   if (kindName === 'page' && !/^\/[a-z0-9/-]*[a-z0-9]$/.test(fm.path)) fail(name, `frontmatter field "path" must look like /some/path, got "${fm.path}"`);
+  if (fm.form !== undefined) {
+    if (kindName !== 'page') fail(name, 'frontmatter field "form" (the report form) is only allowed on legal pages');
+    const problem = reportFormProblem(fm.form);
+    if (problem) fail(name, `frontmatter field ${problem}`);
+  }
   const ui = LOCALES[fm.locale].ui;
   return {
     kind: kindName,
@@ -342,13 +398,43 @@ function loadPage(kindName, { file, expect }, contentDir, versions) {
     group: kind.group(fm),
     ogType: kind.ogType,
     locale: fm.locale,
+    slug: fm.slug,
     title: fm.title,
     description: fm.description,
     updated: fm.updated,
     // Why the page is not published: production leaves out a page with any notice.
     notices: [...(fm.draft === true ? [ui.draft] : []), ...(released(fm.since, versions) ? [] : [ui.unreleased(fm.since)])],
-    body: md.render(content, { file: name, kind: kindName, locale: fm.locale, versions, since: fm.since }),
+    unlisted: fm.unlisted === true,
+    report: fm.form !== undefined,
+    ...pageBody(withPolicyDate(content, fm, kindName, name), fm, { file: name, kind: kindName, locale: fm.locale, versions, since: fm.since, skills }),
   };
+}
+
+// A legal page's date line ("Stand: …", "Last updated: …") is `{{updated}}` in the Markdown, written from
+// `updated:` so a date bump (Legal N-279) is one edit (job 477). A hand-written one must agree with it.
+const UPDATED_PLACEHOLDER = '{{updated}}';
+
+function withPolicyDate(content, fm, kindName, file) {
+  if (kindName !== 'page' && !content.includes(UPDATED_PLACEHOLDER)) return content;
+  if (fm.updated === undefined) fail(file, `${UPDATED_PLACEHOLDER} needs the frontmatter field "updated" (YYYY-MM-DD)`);
+  const { label, months, format } = LOCALES[fm.locale].ui.policyDate;
+  const [y, m, d] = fm.updated.split('-').map(Number);
+  const date = format(d, months[m - 1], y);
+  if (kindName === 'page') {
+    for (const [line, value] of content.matchAll(new RegExp(`^${label}: (.*?)[ \\t]*$`, 'gm'))) {
+      if (value !== UPDATED_PLACEHOLDER && value !== date) fail(file, `"${line}" disagrees with updated: ${fm.updated} (${date}); write "${label}: ${UPDATED_PLACEHOLDER}"`);
+    }
+  }
+  return content.replaceAll(UPDATED_PLACEHOLDER, date);
+}
+
+// The tokens are what the HTML shows, gating done; a guide's JSON for the app is built from them.
+// A legal page with `form:` in its front matter gets the report form (job 275, report.mjs).
+function pageBody(content, fm, env) {
+  const tokens = md.parse(content, env);
+  const body = md.renderer.render(tokens, md.options, env);
+  if (fm.form === undefined) return { tokens, body };
+  return { tokens, body: insertReportForm(body, reportForm(fm.form, { locale: fm.locale, inline: (text) => md.renderInline(text, env) })) };
 }
 
 const escapeHtml = (s) =>
@@ -358,17 +444,22 @@ function formatDate(iso, locale) {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(iso));
 }
 
-function mainContent(page, guidesByLocale) {
+// The app claims the guide paths (public/.well-known); open-in-app.js shows this on phones. Only
+// from the launch stage: before it most phones have no app, and Safari calls the scheme invalid.
+const openInApp = (locale) => `<p class="open-in-app" hidden><a data-open-in-app>${LOCALES[locale].ui.openInApp}</a></p>\n`;
+
+function mainContent(page, guidesByLocale, handOff) {
   if (page.kind === 'index') {
     const items = guidesByLocale[page.locale]
       .map((g) => `<li><a href="${g.route}">${escapeHtml(g.title)}</a><p>${escapeHtml(g.description)}</p></li>`)
       .join('\n');
-    return `<h1>${escapeHtml(page.title)}</h1>\n${page.body}<ul class="guide-list">\n${items}\n</ul>`;
+    return `<h1>${escapeHtml(page.title)}</h1>\n${handOff}${page.body}<ul class="guide-list">\n${items}\n</ul>`;
   }
   if (page.kind === 'landing') return page.body;
   if (page.kind === 'guide') {
     const label = LOCALES[page.locale].ui.updated;
-    return `${page.body}<p class="updated">${label}: <time datetime="${page.updated}">${formatDate(page.updated, page.locale)}</time></p>`;
+    const body = page.body.replace(/(<\/h1>\n(?:<p class="since-note">.*<\/p>\n)?)/, `$1${handOff}`);
+    return `${body}<p class="updated">${label}: <time datetime="${page.updated}">${formatDate(page.updated, page.locale)}</time></p>`;
   }
   return page.body;
 }
@@ -381,19 +472,21 @@ function siteHeader(page, { switches, copy, current, stage }) {
   const cta = STAGE_CTA[stage];
   const href = `${page.kind === 'landing' ? '' : locale.landing}#${cta.anchor[page.locale]}`;
   const link = (href, label) => `<li><a href="${href}"${current === href ? ' aria-current="page"' : ''}>${label}</a></li>`;
+  const webApp = stage === 'launch' ? `<li><a href="${WEB_APP_URL}" data-copy-id="nav.web-app">${escapeHtml(copy.get('nav.web-app')[page.locale])}</a></li>` : '';
   return `<a class="skip" href="#inhalt">${locale.ui.skip}</a>
 <header class="site-header">
 <div class="wrap">
 <a class="brand" href="${locale.landing}" aria-label="${locale.ui.home}"><span class="mark" aria-hidden="true"></span>${SITE_NAME}</a>
-<nav class="nav" aria-label="${locale.ui.mainNav}"><ul>${link(locale.guidesBase, locale.ui.guides)}${link(locale.footer.changelog.href, locale.footer.changelog.label)}</ul></nav>
+<nav class="nav" aria-label="${locale.ui.mainNav}"><ul>${link(locale.guidesBase, locale.ui.guides)}${link(locale.footer.changelog.href, locale.footer.changelog.label)}${webApp}</ul></nav>
 <nav class="lang" aria-label="${locale.ui.languageNav}">${switches}</nav>
 <a class="hex hex--small header-cta" href="${href}"><span class="face" data-copy-id="${cta.id}">${escapeHtml(copy.get(cta.id)[page.locale])}</span></a>
 </div>
 </header>`;
 }
 
-function siteFooter(page, { config, copy }) {
+function siteFooter(page, { config, copy, text }) {
   const locale = LOCALES[page.locale];
+  const marks = MARKS.filter(({ mark }) => mark.test(text)).map((m) => `<p class="marks">${escapeHtml(m[page.locale])}</p>\n`).join('');
   const legal = FOOTER_LINKS.filter((link) => link.shown(config))
     .map(({ key }) => `<li><a href="${locale.footer[key].href}">${locale.footer[key].label}</a></li>`)
     .join('');
@@ -403,7 +496,7 @@ function siteFooter(page, { config, copy }) {
 <nav class="footer-site" aria-label="${locale.ui.siteNav}"><ul><li><a href="${locale.guidesBase}">${locale.ui.guides}</a></li><li><a href="${locale.footer.changelog.href}">${locale.footer.changelog.label}</a></li><li><a href="${locale.footer.history.href}">${escapeHtml(locale.footer.history.label)}</a></li></ul></nav>
 <nav class="footer-legal" aria-label="${locale.ui.footerNav}"><ul>${legal}</ul></nav>
 <p class="tagline" data-copy-id="footer.tagline">${escapeHtml(copy.get('footer.tagline')[page.locale])}</p>
-</div>
+${marks}</div>
 </footer>`;
 }
 
@@ -432,21 +525,28 @@ function renderPage(page, { config, groups, guidesByLocale, copy, stage }) {
   // The pages behind the mail links are never indexed; the sign-up form ships with the landing
   // page while the stage has one.
   const waitlistPage = page.kind === 'waitlist';
-  const noindex = page.notices.length > 0 || waitlistPage;
+  const noindex = page.notices.length > 0 || waitlistPage || page.unlisted;
   const form = waitlistPage || (landing && stage !== 'launch');
+  const report = page.report === true;
+  const handOff = (page.kind === 'guide' || page.kind === 'index') && stage === 'launch';
+  const main = mainContent(page, guidesByLocale, handOff ? openInApp(page.locale) : '');
   const assets = [
     landing && '<link rel="stylesheet" href="/landing.css">',
-    form && '<link rel="stylesheet" href="/waitlist.css">',
+    (form || report) && '<link rel="stylesheet" href="/waitlist.css">',
+    report && '<link rel="stylesheet" href="/report.css">',
     landing && '<script src="/demo.js" defer></script>',
     landing && '<script type="module" src="/stores.js"></script>',
+    landing && stage === 'launch' && '<script src="/get-app.js" defer></script>',
     form && '<script src="/waitlist.js" defer></script>',
+    report && '<script type="module" src="/report.js"></script>',
+    handOff && '<script src="/open-in-app.js" defer></script>',
   ].filter(Boolean).map((line) => `${line}\n`).join('');
   return `<!doctype html>
 <html lang="${page.locale}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-${comments}${noindex ? '<meta name="robots" content="noindex">\n' : ''}<title>${landing || page.kind === 'comparison' ? title : `${title} | ${SITE_NAME}`}</title>
+${comments}${noindex ? '<meta name="robots" content="noindex">\n' : ''}${page.unlisted ? '<meta name="snacklist-unlisted" content="true">\n' : ''}<title>${landing || page.kind === 'comparison' ? title : `${title} | ${SITE_NAME}`}</title>
 <meta name="description" content="${description}">
 <link rel="canonical" href="${url}">
 ${alternates}
@@ -463,9 +563,9 @@ ${HEAD_ASSETS}${assets}</head>
 <body${landing ? ' class="landing"' : ''}>
 ${page.notices.map(banner).join('')}${siteHeader(page, { switches, copy, current, stage })}
 <main id="inhalt"${landing ? '' : ' class="wrap prose"'}>
-${mainContent(page, guidesByLocale)}
+${main}
 </main>
-${siteFooter(page, { config, copy })}
+${siteFooter(page, { config, copy, text: `${page.title} ${page.description} ${main.replace(/<[^>]*>/g, ' ')}` })}
 </body>
 </html>
 `;
@@ -676,7 +776,7 @@ function landingPages(contentDir, publicDir, config, stage) {
   const copy = readCopy(contentDir);
   const consent = readConsent(contentDir);
   const confirmConsent = readConsent(contentDir, 'waitlist-confirm');
-  const used = new Set(['meta.title', 'meta.description', 'footer.tagline']);
+  const used = new Set(['meta.title', 'meta.description', 'footer.tagline', 'nav.web-app']);
   const pages = Object.keys(LOCALES).flatMap((locale) => {
     const render = (s) => renderLanding({ locale, copy, config, publicDir, stage: s, consent: consent[locale] });
     for (const other of STAGES) for (const id of render(other).used) used.add(id);
@@ -750,9 +850,10 @@ export function build({
 } = {}) {
   const live = liveVersion(repoDir);
   const holds = Object.fromEntries(Object.entries(parseGates(readRepoFile(repoDir, 'releases/flags.json')).holds).map(([key, hold]) => [key, hold.released]));
+  holds[STAGE_GATE] = stage === 'launch';
   const versions = { live: live.live, firstPublic: live.firstPublic, production: isProduction(env), holds };
   const pages = Object.keys(KINDS)
-    .flatMap((kind) => KINDS[kind].files(contentDir).map((entry) => loadPage(kind, entry, contentDir, versions)))
+    .flatMap((kind) => KINDS[kind].files(contentDir).map((entry) => loadPage(kind, entry, contentDir, versions, config.alexaPublished)))
     .filter((page) => !(versions.production && page.notices.length > 0))
     .concat(changelogPages(repoDir, versions.production), historyPages(repoDir));
   const landing = landingPages(contentDir, publicDir, config, stage);
@@ -775,7 +876,7 @@ export function build({
   const guidesByLocale = Object.fromEntries(
     Object.keys(LOCALES).map((code) => [
       code,
-      pages.filter((p) => p.kind === 'guide' && p.locale === code).sort((a, b) => a.title.localeCompare(b.title, code)),
+      pages.filter((p) => p.kind === 'guide' && p.locale === code && !p.unlisted).sort((a, b) => a.title.localeCompare(b.title, code)),
     ]),
   );
 
@@ -785,7 +886,7 @@ export function build({
   // A ⟦…⟧ marker stood for copy or legal text not written yet (job 82); none may ship in any build.
   const shipped = [
     ...rendered.map(({ page, html }) => ({ file: page.file, text: html })),
-    ...['waitlist.js', 'waitlist.css'].map((f) => ({ file: `public/${f}`, text: readFileSync(join(publicDir, f), 'utf8') })),
+    ...['waitlist.js', 'waitlist.css', 'report.js', 'report.css'].map((f) => ({ file: `public/${f}`, text: readFileSync(join(publicDir, f), 'utf8') })),
   ];
   const markers = shipped.flatMap(({ file, text }) => [...new Set(text.match(/⟦[^⟧]*⟧?/g) ?? [])].map((p) => `${file}: ${p}`));
   if (markers.length > 0) throw new BuildError(`placeholder markers left; replace them with the approved text:\n  ${markers.join('\n  ')}`);
@@ -807,13 +908,14 @@ export function build({
     writeFileSync(file, html);
   };
   for (const { page, html } of rendered) write(page.route, html);
+  writeGuideData({ outDir, pages, guidesByLocale, siteUrl: config.siteUrl });
   write('/', rootPage(config));
   write('/404', notFoundPage(config));
   const publicApi = readPublicApi(repoDir);
   writeAgentFiles({ outDir, rendered, siteUrl: config.siteUrl, contentDir, repoDir, publicApi, stage });
 
   for (const file of htmlFiles(outDir)) checkHtml(file, readFileSync(file, 'utf8'), outDir, config.siteUrl, vercel.rewrites);
-  const { problems } = checkAgentSite({ dist: outDir, siteUrl: config.siteUrl, vercel, stage, publicApi });
+  const { problems } = checkAgentSite({ dist: outDir, siteUrl: config.siteUrl, vercel, stage, publicApi, previewStage: Boolean(env.SITE_STAGE) });
   if (problems.length > 0) throw new BuildError(`agent checks failed:\n  ${problems.map((p) => `${p.check}: ${p.file}: ${p.message}`).join('\n  ')}`);
 
   return { routes: ['/', ...pages.map((p) => p.route)], warnings, live };
@@ -821,7 +923,7 @@ export function build({
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
-    const { routes, warnings, live } = build({ env: { VERCEL_ENV: process.env.VERCEL_ENV } });
+    const { routes, warnings, live } = build({ env: { VERCEL_ENV: process.env.VERCEL_ENV, SITE_STAGE: stageOverride() } });
     for (const w of warnings) console.warn(`warning: ${w}`);
     console.log(`live version: ${live.live} (from ${live.source})`);
     console.log(`built ${routes.length} pages into dist/`);

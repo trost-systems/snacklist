@@ -20,6 +20,15 @@ class const AccessState({
   /// The Siri credential in this iPhone's keychain, which the list calls
   /// "this iPhone".
   final String? siriHere,
+
+  /// Job 397: the server makes keys for the MCP server and the API alike.
+  /// Null until read, so the screen shows neither layout before it knows
+  /// which (vmaint-20261125).
+  final bool? unified,
+
+  /// Job 420: the server serves the list and store tools, so a connected
+  /// app's list says it may use them.
+  final bool listsStores = false,
 });
 
 class AccessCubit(
@@ -30,7 +39,13 @@ class AccessCubit(
 }) extends Cubit<AccessState> {
   this : super(const AccessState());
 
-  Future<void> load() => Future.wait([_loadTokens(), _loadApps(), _loadSiri()]);
+  Future<void> load() => Future.wait([
+    _loadTokens(),
+    _loadApps(),
+    _loadSiri(),
+    _loadUnified(),
+    _loadListsStores(),
+  ]);
 
   /// Throws [AccessError], e.g. `too_many_tokens`.
   Future<NewToken> create(String name) async {
@@ -60,7 +75,13 @@ class AccessCubit(
     final tokens = await _section(_repo.fetchTokens);
     if (!isClosed) {
       emit(
-        AccessState(tokens: tokens, apps: state.apps, siriHere: state.siriHere),
+        AccessState(
+          tokens: tokens,
+          apps: state.apps,
+          siriHere: state.siriHere,
+          unified: state.unified,
+          listsStores: state.listsStores,
+        ),
       );
     }
   }
@@ -69,7 +90,13 @@ class AccessCubit(
     final apps = await _section(_repo.fetchApps);
     if (!isClosed) {
       emit(
-        AccessState(tokens: state.tokens, apps: apps, siriHere: state.siriHere),
+        AccessState(
+          tokens: state.tokens,
+          apps: apps,
+          siriHere: state.siriHere,
+          unified: state.unified,
+          listsStores: state.listsStores,
+        ),
       );
     }
   }
@@ -83,7 +110,45 @@ class AccessCubit(
       return;
     }
     if (!isClosed && id != null) {
-      emit(AccessState(tokens: state.tokens, apps: state.apps, siriHere: id));
+      emit(
+        AccessState(
+          tokens: state.tokens,
+          apps: state.apps,
+          siriHere: id,
+          unified: state.unified,
+          listsStores: state.listsStores,
+        ),
+      );
+    }
+  }
+
+  Future<void> _loadUnified() async {
+    final unified = await _repo.unifiedKeys();
+    if (!isClosed) {
+      emit(
+        AccessState(
+          tokens: state.tokens,
+          apps: state.apps,
+          siriHere: state.siriHere,
+          unified: unified,
+          listsStores: state.listsStores,
+        ),
+      );
+    }
+  }
+
+  Future<void> _loadListsStores() async {
+    final listsStores = await _repo.listsStores();
+    if (!isClosed && listsStores) {
+      emit(
+        AccessState(
+          tokens: state.tokens,
+          apps: state.apps,
+          siriHere: state.siriHere,
+          unified: state.unified,
+          listsStores: true,
+        ),
+      );
     }
   }
 

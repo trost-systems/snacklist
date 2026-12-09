@@ -7,7 +7,8 @@ begin;
 create function pg_temp.login(p_email text) returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claims', json_build_object(
-    'sub', (select id from auth.users where email = p_email), 'role', 'authenticated')::text, true);
+    'sub', (select id from auth.users where email = p_email), 'role', 'authenticated',
+    'session_id', gen_random_uuid())::text, true);
   perform set_config('role', 'authenticated', true);
 end $$;
 
@@ -54,6 +55,9 @@ update public.items set category_id = pg_temp.category(household_id, 'drugstore'
   where household_id = (select id from fx where key = 'home') and name = 'Spülmittel';
 update public.items set store_id = pg_temp.store(household_id, 'Wochenmarkt')
   where household_id = (select id from fx where key = 'home') and name = 'Joghurt';
+-- Job 272: a store changed to none (item_store_cleared).
+update public.items set store_id = null
+  where household_id = (select id from fx where key = 'home') and name = 'Kaffee';
 -- Job 15: brand and properties from the parser, a brand the household teaches (household_brands),
 -- a drag in the walk order and a new store order.
 select public.add_item((select id from fx where key = 'home'), 'Windeln Pampers Größe 4');
@@ -66,7 +70,17 @@ select public.reorder_stores((select id from fx where key = 'home'),
   array[pg_temp.store((select id from fx where key = 'home'), 'Wochenmarkt'),
         pg_temp.store((select id from fx where key = 'home'), 'Supermarkt'),
         pg_temp.store((select id from fx where key = 'home'), 'Drogerie')]);
+-- Job 313: a store linked to a chain with a picked app, and one answered "none of these".
+select public.answer_store_retailer(pg_temp.store((select id from fx where key = 'home'), 'Drogerie'), 'dm', 'DE',
+  'de.dm.meindm.android');
+select public.answer_store_retailer(pg_temp.store((select id from fx where key = 'home'), 'Wochenmarkt'), null, null);
 select public.create_personal_access_token('Claude Desktop');
+-- Job 352: the household sorts by learned order (item_order_memory), Spülmittel placed by hand.
+select public.set_order_mode((select id from fx where key = 'home'), 'learned');
+select public.place_item(
+  (select id from public.items where household_id = (select id from fx where key = 'home') and name = 'Spülmittel'),
+  (select id from public.items where household_id = (select id from fx where key = 'home') and name = 'Joghurt'),
+  'after');
 -- Job 21: feedback as the app sends it; household_id and is_internal come from the trigger.
 insert into public.feedback (id, message, category, contact_ok, app_version, build, platform, os_version, locale, screen)
 values (gen_random_uuid(), 'Der Haken reagiert erst beim zweiten Tippen.', 'bug', true, '0.1.0', '42', 'android',
@@ -88,6 +102,30 @@ select public.accept_invite('FALSCH22');
 select public.add_items((select id from fx where key = 'other'), array['Bier', 'Chips']);
 insert into public.feedback (id, message, app_version, build, platform, os_version, locale, screen)
 values (gen_random_uuid(), 'Gibt es das auch auf Englisch?', '0.1.0', '42', 'web', 'Safari on iOS', 'en', 'more');
+reset role;
+-- Job 267: two notes with a screenshot; one is deleted by hand, so its stored image (a row
+-- without a file here) waits in the removal queue (service connection only).
+insert into storage.objects (bucket_id, name)
+select 'feedback-screenshots', u.id || '/6f2a3b4c-5d6e-4f70-8b8c-1d2e3f4a5b6c.png'
+from auth.users u where u.email = 'carl@backup.test';
+insert into public.feedback (id, user_id, message, app_version, build, platform, os_version, locale, screenshot)
+select n.id, u.id, n.message, '1.0.0', '50', 'ios', 'iOS 18.1', 'de', u.id || '/' || n.id || '.png'
+from auth.users u, (values ('5e1f2a3b-4c5d-4e6f-8a7b-0c1d2e3f4a5b'::uuid, 'Siehe Bild'),
+  ('6f2a3b4c-5d6e-4f70-8b8c-1d2e3f4a5b6c'::uuid, 'Doch nicht')) n (id, message)
+where u.email = 'carl@backup.test';
+delete from public.feedback where id = '6f2a3b4c-5d6e-4f70-8b8c-1d2e3f4a5b6c';
+-- Job 268: Peter answers Carl's note and lists two ideas; both households +1 one of them.
+update public.feedback set status = 'fixed', fixed_in = '1.0.1', reply = 'Danke, ist behoben.'
+  where id = '5e1f2a3b-4c5d-4e6f-8a7b-0c1d2e3f4a5b';
+insert into public.feedback_ideas (id, title_de, title_en, status, position) values
+  ('26800000-0000-4000-8000-0000000b0268', 'Rezepte speichern', 'Save recipes', 'considering', 1),
+  ('26800000-0000-4000-8000-0000000b0269', 'Dunkles Design', 'Dark mode', 'planned', 2);
+select pg_temp.login('carl@backup.test');
+select public.feedback_mark_seen('5e1f2a3b-4c5d-4e6f-8a7b-0c1d2e3f4a5b');
+select public.vote_feedback_idea('26800000-0000-4000-8000-0000000b0268', (select id from fx where key = 'other'), true);
+reset role;
+select pg_temp.login('lea@backup.test');
+select public.vote_feedback_idea('26800000-0000-4000-8000-0000000b0268', (select id from fx where key = 'home'), true);
 reset role;
 
 -- Job 31: the app records each install's analytics answer; the alexa function's link map and
@@ -148,6 +186,12 @@ select id, 12.5, now() from public.personal_access_tokens where token_hash = rep
 insert into public.api_household_days (household_id, day, requests)
 values ((select id from fx where key = 'home'), current_date, 8);
 insert into public.api_auth_failures (ip_hash, window_start, failures) values (repeat('e', 64), now(), 3);
+-- Job 336: Peter's MCP request counter.
+insert into public.mcp_rate (user_id, tokens, refilled_at, day, requests)
+select id, 17.5, now(), current_date, 4 from auth.users where email = 'peter@backup.test';
+-- Job 419: Peter's requests of the day over MCP and the API.
+insert into public.account_days (user_id, day, requests)
+select id, current_date, 9 from auth.users where email = 'peter@backup.test';
 insert into public.api_idempotency (token_id, key, request_hash, status, body)
 select id, 'backup-drill', repeat('f', 64), 201, '{"data":{"added":[]}}'
 from public.personal_access_tokens where token_hash = repeat('d', 64);
@@ -155,6 +199,38 @@ from public.personal_access_tokens where token_hash = repeat('d', 64);
 -- Job 80: where a connected app was approved.
 insert into public.oauth_app_devices (user_id, client_id, device)
 select id, '00000000-0000-4000-8000-0000000b0080', 'Chrome · macOS' from auth.users where email = 'peter@backup.test';
+
+-- Job 337: Peter is in a tester group, as the lead's SQL puts him there.
+insert into public.tester_groups (user_id, group_name)
+select id, 'internal' from auth.users where email = 'peter@backup.test';
+
+-- Job 376: Lea's phone, registered for push (a placeholder token).
+insert into public.push_tokens (user_id, token, platform)
+select id, 'test-token-backup-lea', 'ios' from auth.users where email = 'lea@backup.test';
+
+-- Job 377: Lea switched the household-add alert on, in English.
+insert into public.push_preferences (user_id, household_add, language)
+select id, true, 'en' from auth.users where email = 'lea@backup.test';
+
+-- Job 352: Peter has seen the first detected trip card (detection on since always); Carl switched
+-- detection off.
+insert into public.trip_detection_settings (user_id, detect_ticks_from, detected_card_at)
+select id, '-infinity'::timestamptz, now() from auth.users where email = 'peter@backup.test'
+union all
+select id, null::timestamptz, null::timestamptz from auth.users where email = 'carl@backup.test';
+-- Job 352 (TD-Q5): Lea said „Nein, nur abgehakt" to the trip question for her tick of Milch.
+insert into public.shop_declines (household_id, user_id, tick_id, client_at)
+select e.household_id, e.actor, e.id, now() from public.item_events e
+where e.actor = (select id from auth.users where email = 'lea@backup.test') and e.action = 'bought'
+  and e.item_name = 'Milch';
+
+-- Job 377: Lea's add of Milch waits to be pushed.
+insert into public.push_add_queue (household_id, list_id, item_id, actor)
+select (select id from fx where key = 'home'),
+  (select l.id from public.lists l where l.household_id = (select id from fx where key = 'home') limit 1),
+  coalesce((select i.id from public.items i where i.household_id = (select id from fx where key = 'home') and i.name = 'Milch' limit 1), gen_random_uuid()),
+  u.id
+from auth.users u where u.email = 'lea@backup.test';
 
 -- Job 82: a confirmed waitlist sign-up, a proof record and a rate counter (test addresses only).
 insert into public.waitlist (email, email_hmac, platform, locale, launch_news, consent_text_version,
@@ -226,5 +302,30 @@ values ('https://client.backup.test/mcp.json', '00000000-0000-4000-8000-0000000b
   array['http://127.0.0.1:8976/callback'], now() + interval '1 hour');
 insert into public.oauth_cimd_rate (key, window_start, hits)
 values ('fetch:client.backup.test', date_trunc('hour', now()), 1);
+
+-- Job 275: a made-up DSA report with a logged decision (test address only).
+insert into public.content_reports (ref, source, locale, category, location, reason, reporter_name,
+  reporter_email, good_faith, confirmation_sent_at, closed_at)
+values ('M-BACK-0275', 'web', 'de', 'other', 'Haushalt Backup, Liste Test',
+  'Eine erfundene Meldung für die Sicherungsprobe.', 'Backup Test', 'test+report@snacklist.app', true,
+  now(), now());
+insert into public.content_report_decisions (report_id, decided_at, outcome, ground)
+values ((select id from public.content_reports where ref = 'M-BACK-0275'), now(), 'no_change',
+  'Testmeldung.');
+
+-- Job 281: a made-up app report with its screenshot (a bare PNG signature) and its sender row.
+insert into public.content_reports (ref, source, locale, category, location, reason, good_faith,
+  target_kind, target_id)
+values ('M-BACK-0281', 'app', 'en', 'other', 'item "Backup" in list "Test", household "Backup"',
+  'A made-up report for the backup drill.', true, 'item', '00000000-0000-4000-8000-0000000b0281');
+insert into public.content_report_screenshots (report_id, png)
+values ((select id from public.content_reports where ref = 'M-BACK-0281'),
+  '\x89504e470d0a1a0a'::bytea);
+insert into public.content_report_app_senders (user_id, at)
+values ('00000000-0000-4000-8000-0000000b0281', now());
+
+-- Job 378: Lea gets a shopping-day reminder on Thursday evenings.
+insert into public.shopping_day_reminders (user_id, weekdays, time_zone, locale)
+select id, array[4]::smallint[], 'Europe/Berlin', 'de' from auth.users where email = 'lea@backup.test';
 
 commit;

@@ -1,7 +1,7 @@
 // GENERATED from tool/item_icons/*.tsv by tool/item_icons/build.mjs. Do not edit.
 
 /// The revision of [itemIconEntries]; a remote table applies only when newer.
-const itemIconsRevision = 2;
+const itemIconsRevision = 5;
 
 /// Folded item forms to their emoji, `''` for none: `=` marks a whole word.
 const itemIconEntries = <String, String>{
@@ -770,6 +770,8 @@ const itemIconEntries = <String, String>{
   'eau de parfum': '',
   'eau de toilette': '',
   'edamer': '🧀',
+  'egg roll': '',
+  'egg rolls': '',
   'egg salad': '',
   'eggplant': '🍆',
   'eggplants': '🍆',
@@ -2299,6 +2301,8 @@ const itemIconEntries = <String, String>{
   'roggenbrot': '🍞',
   'roggenmehl': '🌾',
   'rohrfrei': '🧴',
+  'rohrnudel': '',
+  'rohrnudeln': '',
   'roll on': '🧴',
   'rollschuhe': '🛼',
   'romaine': '🥬',
@@ -2753,8 +2757,10 @@ const itemIconEntries = <String, String>{
   'tassimo': '☕',
   'tastatur': '⌨️',
   'taucherbrille': '🥽',
+  'tea light': '🕯️',
   'tea lights': '🕯️',
   'tea tree oil': '',
+  'tealight': '🕯️',
   'tealights': '🕯️',
   'teapot': '🫖',
   'teddy': '🧸',

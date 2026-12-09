@@ -1,11 +1,12 @@
 import 'dart:async';
 
 import 'package:family_groceries/analytics/flags.dart';
-import 'package:family_groceries/app/environment.dart';
-import 'package:family_groceries/app/legal_links.dart';
-import 'package:family_groceries/app/notices.dart';
-import 'package:family_groceries/app/router.dart';
+import 'package:family_groceries/core/environment.dart';
+import 'package:family_groceries/core/legal_links.dart';
+import 'package:family_groceries/core/notices.dart';
+import 'package:family_groceries/core/pop_if_current.dart';
 import 'package:family_groceries/design/field_border.dart';
+import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/hex_radio.dart';
 import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/design/tokens.g.dart';
@@ -17,6 +18,7 @@ import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/settings/access_cubit.dart';
 import 'package:family_groceries/settings/access_repository.dart';
 import 'package:family_groceries/settings/integration_lock.dart';
+import 'package:family_groceries/shell/router.dart';
 import 'package:family_groceries/siri/siri_channel.dart';
 import 'package:family_groceries/siri/siri_phrases.dart';
 import 'package:flutter/foundation.dart';
@@ -108,17 +110,44 @@ class const _Access({required final bool onIphone}) extends StatelessWidget {
     final apiOffered = context.select<Flags?, bool>(
       (flags) => flags?.isOn(publicApiFlag) ?? false,
     );
+    final apiUrl =
+        context.select<Flags?, bool>(
+          (flags) => flags?.isOn(apiSnacklistAppFlag) ?? false,
+        )
+        ? Environment.proxiedApiUrl
+        : Environment.apiUrl;
+    // Job 397: with the flag and the server switch on, MCP tokens and API
+    // keys share one cap of 20, which the error texts say. The page itself
+    // keeps the two sections (job 500).
+    final unified =
+        context.select<Flags?, bool>(
+          (flags) => flags?.isOn(unifiedKeysFlag) ?? false,
+        ) &&
+        (state.unified ?? false);
     final access = _accessOf(context);
     final paused = access is IntegrationsLocked;
-    // With several households, the one new keys act in (job 169b).
-    final shownOfSeveral = context.select<SessionCubit?, String?>(
+    // The household new keys act in and the listed ones belong to (job 169b).
+    final household = context.select<SessionCubit?, String?>(
       (session) => switch (session?.state) {
-        InHousehold(:final household, :final households)
-            when households.length > 1 =>
-          household.name,
+        InHousehold(:final household) => household.name,
         _ => null,
       },
     );
+    final siri = [
+      if (onIphone || siriTokens.isNotEmpty)
+        HlSectionLabel(
+          l10n.siriHeader,
+          padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+        ),
+      if (onIphone) _SiriCard(shortcutTokens: shortcutTokens),
+      for (final token in siriTokens)
+        _TokenTile(
+          token: token,
+          label: token.id == state.siriHere
+              ? l10n.siriThisIphone
+              : l10n.siriOtherIphone,
+        ),
+    ];
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -133,93 +162,24 @@ class const _Access({required final bool onIphone}) extends StatelessWidget {
           children: [
             if (access case IntegrationsLocked(:final offer))
               _PremiumCard(offer: offer),
-            HlSectionLabel(
-              l10n.mcpServer,
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-            ),
-            ListTile(
-              title: const SelectionArea(child: Text(Environment.mcpUrl)),
-              subtitle: Text(l10n.mcpServerBody),
-              trailing: IconButton(
-                tooltip: l10n.copy,
-                icon: const Icon(Icons.copy),
-                onPressed: () => _copy(context, Environment.mcpUrl),
-              ),
-            ),
-            if (onIphone || siriTokens.isNotEmpty)
-              HlSectionLabel(
-                l10n.siriHeader,
-                padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-              ),
-            if (onIphone) _SiriCard(shortcutTokens: shortcutTokens),
-            for (final token in siriTokens)
-              _TokenTile(
-                token: token,
-                label: token.id == state.siriHere
-                    ? l10n.siriThisIphone
-                    : l10n.siriOtherIphone,
-              ),
-            HlSectionLabel(
-              l10n.accessTokens,
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-            ),
-            Padding(
-              key: const ValueKey('access-tokens-hint'),
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-              // Points at the API only where the API section offers it.
-              child: Text(
-                apiOffered
-                    ? l10n.accessTokensHintWithApi
-                    : l10n.accessTokensHint,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            if (shownOfSeveral case final household?)
-              Padding(
-                key: const ValueKey('access-keys-household'),
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                child: Text(
-                  apiOffered
-                      ? l10n.accessKeysHouseholdWithApi(household)
-                      : l10n.accessKeysHousehold(household),
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ..._section(
+            ..._mcpSection(
               context,
-              switch (state.tokens) {
-                SectionLoaded(:final value) => SectionLoaded([
-                  for (final t in value)
-                    if (t.kind == AccessKind.pat) t,
-                ]),
-                final other => other,
-              },
-              empty: l10n.noTokens,
-              tile: (token) =>
-                  _TokenTile(token: token, label: token.name, paused: paused),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: FilledButton.tonalIcon(
-                  icon: const Icon(Icons.add),
-                  label: Text(l10n.createToken),
-                  onPressed: () => unawaited(_createToken(context)),
-                ),
-              ),
+              state.tokens,
+              household: household,
+              paused: paused,
+              unified: unified,
             ),
             if (apiOffered || apiKeys.isNotEmpty)
               ..._apiSection(
                 context,
                 apiKeys: apiKeys,
+                url: apiUrl,
                 offered: apiOffered,
                 paused: paused,
+                household: household,
+                unified: unified,
               ),
+            ...siri,
             HlSectionLabel(
               l10n.connectedApps,
               padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
@@ -239,8 +199,9 @@ class const _Access({required final bool onIphone}) extends StatelessWidget {
     );
   }
 
-  /// Job 50: whether to show the lock. Without the app-wide cubit (a
-  /// screen on its own) or with the `INTEGRATION_LOCK` define off, never.
+  /// Job 50: whether to show the lock. The app follows the server switch
+  /// alone, so it explains every refusal the server makes (job 328 review
+  /// 0). Without the app-wide cubit (a screen on its own), never.
   static IntegrationAccess _accessOf(BuildContext context) {
     final server = context.watch<IntegrationLockCubit?>()?.state;
     if (server == null) {
@@ -261,12 +222,7 @@ class const _Access({required final bool onIphone}) extends StatelessWidget {
     required String empty,
     required Widget Function(T value) tile,
   }) => switch (section) {
-    SectionLoading() => const [
-      Padding(
-        padding: EdgeInsets.all(16),
-        child: Center(child: CircularProgressIndicator()),
-      ),
-    ],
+    SectionLoading() => const [_loading],
     SectionFailed(:final message) => [
       ListTile(title: Text(AppLocalizations.of(context).genericError(message))),
     ],
@@ -275,6 +231,11 @@ class const _Access({required final bool onIphone}) extends StatelessWidget {
   };
 }
 
+const _loading = Padding(
+  padding: EdgeInsets.all(16),
+  child: Center(child: CircularProgressIndicator()),
+);
+
 void _copy(BuildContext context, String text) {
   unawaited(Clipboard.setData(ClipboardData(text: text)));
   Notices.of(
@@ -282,17 +243,24 @@ void _copy(BuildContext context, String text) {
   ).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).copied)));
 }
 
-String _errorText(AppLocalizations l10n, Object error, AccessKind kind) =>
-    switch ((error, kind)) {
-      (AccessError(code: 'too_many_tokens'), AccessKind.api) =>
-        l10n.tooManyApiKeys,
-      (AccessError(code: 'too_many_tokens'), _) => l10n.tooManyTokens,
-      (AccessError(code: 'session_required'), AccessKind.api) =>
-        l10n.apiKeySessionRequired,
-      (AccessError(code: 'api_disabled'), AccessKind.api) => l10n.apiDisabled,
-      (AccessError(:final code), _) => l10n.genericError(code),
-      _ => l10n.genericError('$error'),
-    };
+String _errorText(
+  AppLocalizations l10n,
+  Object error,
+  AccessKind kind, {
+  required bool unified,
+}) => switch ((error, kind)) {
+  (AccessError(code: 'too_many_tokens'), _) when unified =>
+    l10n.tooManyAccessKeys,
+  (AccessError(code: 'session_required'), _) when unified =>
+    l10n.accessKeySessionRequired,
+  (AccessError(code: 'too_many_tokens'), AccessKind.api) => l10n.tooManyApiKeys,
+  (AccessError(code: 'too_many_tokens'), _) => l10n.tooManyTokens,
+  (AccessError(code: 'session_required'), AccessKind.api) =>
+    l10n.apiKeySessionRequired,
+  (AccessError(code: 'api_disabled'), AccessKind.api) => l10n.apiDisabled,
+  (AccessError(:final code), _) => l10n.genericError(code),
+  _ => l10n.genericError('$error'),
+};
 
 Future<bool> _confirm(
   BuildContext context, {
@@ -327,27 +295,55 @@ Future<void> _attempt(
   BuildContext context,
   Future<void> Function() action, {
   AccessKind kind = AccessKind.pat,
+  bool unified = false,
 }) async {
   final l10n = AppLocalizations.of(context);
   final messenger = Notices.of(context);
   try {
     await action();
   } on Object catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text(_errorText(l10n, e, kind))));
+    messenger.showSnackBar(
+      SnackBar(content: Text(_errorText(l10n, e, kind, unified: unified))),
+    );
   }
 }
 
-Future<void> _createToken(BuildContext context) async {
+/// An MCP key. With the shared keys on ([unified]) the user picks what it may
+/// do, read only by default: the server makes every `pat` key read-and-write
+/// (`create_personal_access_token`, `authenticate_key`), so a read-only one
+/// is an `api` key with `{read}`, which MCP takes and holds to its scopes
+/// while `unified_keys` is on. It is then listed under API, by its kind.
+Future<void> _createToken(BuildContext context, {required bool unified}) async {
   final cubit = context.read<AccessCubit>();
-  final name = await showDialog<String>(
-    context: context,
-    builder: (_) => const _NameDialog(),
-  );
-  if (name == null || !context.mounted) {
+  final ApiScopes scopes;
+  final String name;
+  if (unified) {
+    final picked = await showDialog<(String, ApiScopes)>(
+      context: context,
+      builder: (_) => const _ApiKeyDialog(mcp: true),
+    );
+    if (picked == null) {
+      return;
+    }
+    (name, scopes) = picked;
+  } else {
+    final named = await showDialog<String>(
+      context: context,
+      builder: (_) => const _NameDialog(),
+    );
+    if (named == null) {
+      return;
+    }
+    (name, scopes) = (named, ApiScopes.readWrite);
+  }
+  if (!context.mounted) {
     return;
   }
-  await _attempt(context, () async {
-    final token = await cubit.create(name);
+  await _attempt(context, unified: unified, () async {
+    final token = switch (scopes) {
+      ApiScopes.readWrite => await cubit.create(name),
+      ApiScopes.read => await cubit.createApi(name, scopes),
+    };
     if (context.mounted) {
       await showDialog<void>(
         context: context,
@@ -358,7 +354,10 @@ Future<void> _createToken(BuildContext context) async {
   });
 }
 
-Future<void> _createApiKey(BuildContext context) async {
+Future<void> _createApiKey(
+  BuildContext context, {
+  required bool unified,
+}) async {
   final cubit = context.read<AccessCubit>();
   final picked = await showDialog<(String, ApiScopes)>(
     context: context,
@@ -368,7 +367,7 @@ Future<void> _createApiKey(BuildContext context) async {
     return;
   }
   final (name, scopes) = picked;
-  await _attempt(context, kind: AccessKind.api, () async {
+  await _attempt(context, kind: AccessKind.api, unified: unified, () async {
     final token = await cubit.createApi(name, scopes);
     if (context.mounted) {
       await showDialog<void>(
@@ -403,6 +402,7 @@ class const _SiriCard({required final List<AccessToken> shortcutTokens})
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(l10n.siriSayHint),
+            const _SiriTip(),
             for (final token in shortcutTokens)
               Padding(
                 key: const ValueKey('siri-legacy-hint'),
@@ -423,6 +423,23 @@ class const _SiriCard({required final List<AccessToken> shortcutTokens})
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Apple's tip for the add shortcut: one tap opens Shortcuts.
+/// Off iOS it takes no space. The view type matches `SiriTipChannel.viewType`.
+class const _SiriTip() extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) {
+      return const SizedBox.shrink();
+    }
+    return const SizedBox(
+      key: ValueKey('siri-tip'),
+      height: 180,
+      width: double.infinity,
+      child: UiKitView(viewType: siriTipViewType),
     );
   }
 }
@@ -491,7 +508,9 @@ class const _TokenTile({
       subtitle: _Subtitle(
         [
           l10n.tokenHint(token.hint),
-          if (token.scopes case final scopes?) _scopesLabel(l10n, scopes),
+          // An MCP token is always read-and-write.
+          if (token.scopes case final scopes? when token.kind == AccessKind.api)
+            _scopesLabel(l10n, scopes),
           l10n.createdOn(token.createdAt),
           if (lastUsed == null) l10n.neverUsed else l10n.lastUsedOn(lastUsed),
         ].join(' · '),
@@ -530,15 +549,72 @@ class const _TokenTile({
 /// carries no redirect URIs, so its name is all the app can go by.
 const _alexaClientName = 'Amazon Alexa';
 
+/// The MCP server's URL and the MCP tokens of [household], the one open
+/// now. Rows of the page's list, so screen readers get the heading and each
+/// row on their own.
+List<Widget> _mcpSection(
+  BuildContext context,
+  Section<List<AccessToken>> tokens, {
+  required String? household,
+  required bool paused,
+  required bool unified,
+}) {
+  final l10n = AppLocalizations.of(context);
+  return [
+    HlSectionLabel(
+      key: const ValueKey('mcp-section'),
+      l10n.mcpServer,
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+    ),
+    if (household != null) _HouseholdLine(household),
+    ListTile(
+      title: const SelectionArea(child: Text(Environment.mcpUrl)),
+      subtitle: Text(l10n.accessKeysMcpBody),
+      trailing: IconButton(
+        tooltip: l10n.copy,
+        icon: const Icon(Icons.copy),
+        onPressed: () => _copy(context, Environment.mcpUrl),
+      ),
+    ),
+    ..._Access._section(
+      context,
+      switch (tokens) {
+        SectionLoaded(:final value) => SectionLoaded([
+          for (final t in value)
+            if (t.kind == AccessKind.pat) t,
+        ]),
+        final other => other,
+      },
+      empty: l10n.noTokens,
+      tile: (token) =>
+          _TokenTile(token: token, label: token.name, paused: paused),
+    ),
+    Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: FilledButton.tonalIcon(
+          key: const ValueKey('access-token-create'),
+          icon: const Icon(Icons.add),
+          label: Text(l10n.createToken),
+          onPressed: () => unawaited(_createToken(context, unified: unified)),
+        ),
+      ),
+    ),
+  ];
+}
+
 /// Job 73: the public REST API. Its keys are listed whenever there are
 /// any, so they can always be revoked; the URL, the docs and new keys only
-/// while the `public-api` flag is on. Rows of the page's list, not one
-/// widget, so screen readers get the heading and each row on their own.
+/// while the `public-api` flag is on.
 List<Widget> _apiSection(
   BuildContext context, {
   required List<AccessToken> apiKeys,
+  required String url,
   required bool offered,
   required bool paused,
+  required String? household,
+  required bool unified,
 }) {
   final l10n = AppLocalizations.of(context);
   return [
@@ -547,15 +623,16 @@ List<Widget> _apiSection(
       l10n.apiHeader,
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
     ),
+    if (household != null) _HouseholdLine(household),
     if (offered) ...[
       ListTile(
         key: const ValueKey('api-url'),
-        title: const SelectionArea(child: Text(Environment.apiUrl)),
-        subtitle: Text(l10n.apiBody),
+        title: SelectionArea(child: Text(url)),
+        subtitle: Text(l10n.accessKeysApiBody),
         trailing: IconButton(
           tooltip: l10n.copy,
           icon: const Icon(Icons.copy),
-          onPressed: () => _copy(context, Environment.apiUrl),
+          onPressed: () => _copy(context, url),
         ),
       ),
       Padding(
@@ -574,12 +651,6 @@ List<Widget> _apiSection(
         ),
       ),
     ],
-    if (paused)
-      Padding(
-        key: const ValueKey('api-premium'),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        child: Text(l10n.apiPremium),
-      ),
     for (final apiKey in apiKeys)
       _TokenTile(token: apiKey, label: apiKey.name, paused: paused),
     if (offered && apiKeys.isEmpty) ListTile(title: Text(l10n.noApiKeys)),
@@ -592,11 +663,36 @@ List<Widget> _apiSection(
             key: const ValueKey('api-create'),
             icon: const Icon(Icons.add),
             label: Text(l10n.createApiKey),
-            onPressed: () => unawaited(_createApiKey(context)),
+            onPressed: () =>
+                unawaited(_createApiKey(context, unified: unified)),
           ),
         ),
       ),
   ];
+}
+
+/// The household a section's keys belong to, at its top (job 500).
+class const _HouseholdLine(final String household) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Padding(
+    key: const ValueKey('access-keys-household'),
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+    child: Row(
+      spacing: 8,
+      children: [
+        Icon(
+          Icons.home_outlined,
+          size: MediaQuery.textScalerOf(context).scale(20),
+        ),
+        Expanded(
+          child: Text(
+            AppLocalizations.of(context).accessHousehold(household),
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// A connected app: where it was approved and when it was connected and
@@ -609,34 +705,40 @@ class const _AppTile({
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final lastUsed = app.lastUsedAt;
-    return ListTile(
+    return FocusRingTile(
       key: ValueKey('app-${app.clientId}'),
-      leading: const Icon(Icons.smart_toy_outlined),
-      title: Text(app.name),
-      subtitle: _Subtitle(
-        [
-          ?app.device,
-          l10n.connectedOn(app.grantedAt),
-          if (lastUsed != null) l10n.lastActiveOn(lastUsed),
-        ].join(' · '),
-        paused: paused,
-      ),
-      onTap: () => showModalBottomSheet<void>(
-        context: context,
-        // Above the tab bar, like a dialog.
-        useRootNavigator: true,
-        showDragHandle: true,
-        isScrollControlled: true,
-        useSafeArea: true,
-        builder: (_) => BlocProvider.value(
-          value: context.read<AccessCubit>(),
-          child: _AppDetails(app: app, paused: paused),
+      child: ListTile(
+        leading: const Icon(Icons.smart_toy_outlined),
+        title: Text(app.name),
+        subtitle: _Subtitle(
+          [
+            ?app.device,
+            l10n.connectedOn(app.grantedAt),
+            if (lastUsed != null) l10n.lastActiveOn(lastUsed),
+          ].join(' · '),
+          paused: paused,
         ),
-      ),
-      trailing: IconButton(
-        tooltip: l10n.disconnectApp(app.name),
-        icon: const Icon(Icons.link_off),
-        onPressed: () => unawaited(_disconnectApp(context, app)),
+        onTap: () => showModalBottomSheet<void>(
+          context: context,
+          // Above the tab bar, like a dialog.
+          useRootNavigator: true,
+          showDragHandle: true,
+          isScrollControlled: true,
+          useSafeArea: true,
+          builder: (_) => BlocProvider.value(
+            value: context.read<AccessCubit>(),
+            child: _AppDetails(
+              app: app,
+              paused: paused,
+              listsStores: context.read<AccessCubit>().state.listsStores,
+            ),
+          ),
+        ),
+        trailing: IconButton(
+          tooltip: l10n.disconnectApp(app.name),
+          icon: const Icon(Icons.link_off),
+          onPressed: () => unawaited(_disconnectApp(context, app)),
+        ),
       ),
     );
   }
@@ -668,6 +770,7 @@ Future<bool> _disconnectApp(BuildContext context, ConnectedApp app) async {
 class const _AppDetails({
   required final ConnectedApp app,
   required final bool paused,
+  required final bool listsStores,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -678,7 +781,7 @@ class const _AppDetails({
     );
     final lastUsed = app.lastUsedAt;
     final can = [
-      l10n.consentListAccess(app.name),
+      l10n.consentListAccess(app.name, listsStores ? 'on' : 'off'),
       for (final scope in app.scopes)
         ?switch (scope) {
           'email' => l10n.appCanEmail,
@@ -749,9 +852,8 @@ class const _AppDetails({
               icon: const Icon(Icons.link_off),
               label: Text(l10n.disconnectApp(app.name)),
               onPressed: () async {
-                final navigator = Navigator.of(context);
-                if (await _disconnectApp(context, app)) {
-                  navigator.pop();
+                if (await _disconnectApp(context, app) && context.mounted) {
+                  popIfCurrent(context);
                 }
               },
             ),
@@ -875,8 +977,9 @@ class _NameDialogState() extends State<_NameDialog> {
   }
 }
 
-/// A new API key's name and what it may do; pops both.
-class const _ApiKeyDialog() extends StatefulWidget {
+/// A new key's name and what it may do; pops both. [mcp]: an MCP-Server
+/// key, titled and hinted as one.
+class const _ApiKeyDialog({final bool mcp = false}) extends StatefulWidget {
   @override
   State<_ApiKeyDialog> createState() => _ApiKeyDialogState();
 }
@@ -900,7 +1003,7 @@ class _ApiKeyDialogState() extends State<_ApiKeyDialog> {
     final l10n = AppLocalizations.of(context);
     return AlertDialog(
       scrollable: true,
-      title: Text(l10n.createApiKey),
+      title: Text(widget.mcp ? l10n.createToken : l10n.createApiKey),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -912,7 +1015,9 @@ class _ApiKeyDialogState() extends State<_ApiKeyDialog> {
               controller: _name,
               autofocus: true,
               maxLength: 60,
-              decoration: InputDecoration(hintText: l10n.apiKeyNameHint),
+              decoration: InputDecoration(
+                hintText: widget.mcp ? l10n.tokenNameHint : l10n.apiKeyNameHint,
+              ),
               onSubmitted: (_) => _submit(),
             ),
           ),
@@ -961,9 +1066,10 @@ class const _NewTokenDialog({
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final (title, shownOnce) = kind == AccessKind.api
-        ? (l10n.apiKeyCreated, l10n.apiKeyShownOnce)
-        : (l10n.tokenCreated, l10n.tokenShownOnce);
+    final (title, shownOnce) = switch (kind) {
+      AccessKind.api => (l10n.apiKeyCreated, l10n.apiKeyShownOnce),
+      _ => (l10n.tokenCreated, l10n.tokenShownOnce),
+    };
     return AlertDialog(
       title: Text(title),
       content: Column(

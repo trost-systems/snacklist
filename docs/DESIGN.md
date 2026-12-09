@@ -22,7 +22,7 @@ node design/tokens/build.mjs --check   # writes nothing, exits 1 when an output 
 
 | Output | What it holds | Used by |
 | --- | --- | --- |
-| `app/lib/design/tokens.g.dart` | `SnacklistColors` (a `ThemeExtension`, light and dark), `HlFont`, `HlType`, `HlSpace`, `HlRadius`, `HlBorder`, `HlDepth`, `HlFocus`, `HlSize`, `HlHex`, `HlDuration`, `HlEasing` | `app/lib/app/theme.dart`, `app/lib/design/` |
+| `app/lib/design/tokens.g.dart` | `SnacklistColors` (a `ThemeExtension`, light and dark), `HlFont`, `HlType`, `HlSpace`, `HlRadius`, `HlBorder`, `HlDepth`, `HlFocus`, `HlSize`, `HlHex`, `HlDuration`, `HlEasing` | `app/lib/core/theme.dart`, `app/lib/design/` |
 | `site/public/tokens.css` | The same as `--hl-*` custom properties; dark colours under `prefers-color-scheme: dark` | The homepage (job 53) |
 
 The generator is plain Node with no packages. The `lint` gate runs the
@@ -53,7 +53,7 @@ pairs from the token file (`$extensions.com.snacklist.contrastPairs` and
 `contourRequired`) and fails when one drops under its minimum, or when a
 "contour required" pair stops needing its contour (then the rule is stale).
 The same test pins the lemon pairs below to two decimals.
-`app/test/app/theme_test.dart` checks the Material roles the screens use.
+`app/test/core/theme_test.dart` checks the Material roles the screens use.
 
 <!-- Generated from the token file; rerun the snippet in DECISIONS "Job 52" after a palette change. -->
 | Pair | Light | Dark | Min |
@@ -111,7 +111,7 @@ the label colour, not the theme's cobalt, which would be `#9fb6ff` on yellow
 
 ### Theme
 
-`appTheme(Brightness)` in `app/lib/app/theme.dart` builds Material 3
+`appTheme(Brightness)` in `app/lib/core/theme.dart` builds Material 3
 `ThemeData` for light and dark from the tokens. Screens keep their widgets,
 keys and strings; the theme gives them the 6b look.
 
@@ -162,16 +162,33 @@ because a button's text style replaces the theme's instead of merging.
 - `hex_border.dart`: `HexBorder`, the soft hexagon (tip 0.2887 of the
   height, corner radius 8 at 48 px, scaled with the height), horizontal or
   pointy-top, with a true parallel outset for strokes and focus rings.
+- `focus_ring.dart`: FH1, the one focus indicator (job 487, Peter's pick of
+  round FH). The control's contour turns the focus colour and a
+  `HlFocus.ringWidth` (3 px) ring grows inward from it; nothing is drawn
+  past the control, so a focused control keeps every gap. Navy (`onHoney`)
+  on a honey face (picked chip, main button, selected tab or segment),
+  cobalt (`accent`) on any other, in both themes. `paintFocusRing` strokes
+  it, `withFocusRing` gives a text button the ring instead of the focus
+  fill (lint `text-button-focus-ring`; the icon button theme uses it too),
+  `FocusRingChip` and `RingHexBorder` do it for chips, `FocusRingInkWell`
+  for InkWell rows and cards (the stores screen's pills, the list and add
+  sheet rows, sticker cards with `HlSticker.innerOutline`). When it shows did not change: a text field keeps it after
+  a tap, the other controls show it for keyboard focus. `FocusRingTile`
+  does it for Material list tiles (`ListTile`, `CheckboxListTile`,
+  `RadioListTile`, an `ExpansionTile`'s header and the hex switch, check box
+  and radio tiles; lint `list-tile-focus-ring`, job 488): a rectangle inside
+  the tile while the tile itself has focus, not while a control inside it
+  does. The list's add field shows only its caret (Peter, 27 Nov 2026).
 - `tactile.dart`: `TactileFace` and `tactileButtonStyle`. The face rests on
   its edge, lifts 2 px on hover, sinks 4 px flush into the edge on press in
   70 ms, and springs back in 160 ms on the bounce curve. A disabled face sits
-  flush. The 3 px focus ring sits 2 px outside the face. The button's
-  Material shape is its box grown by the ring, so the ring and the lift are
-  never clipped. A button that sets its own `backgroundColor` (the delete
+  flush. Focused, the face's contour turns the focus colour and the 3 px
+  ring grows inward from it (FH1, below). The button's Material shape is
+  its box grown by 7 px, so the lift is never clipped. A button that sets its own `backgroundColor` (the delete
   confirmation, the Google button, the fold-out chips) opts out and stays a
   plain Material button in its colours.
 - `hex_switch.dart`: `HexSwitch`, a 56 × 30 horizontal hex track in a
-  68 × 48 box (the target and the focus ring), its thumb a hex nested 4 px
+  68 × 48 box (the target), its thumb a hex nested 4 px
   inside with sides parallel to the track's. The thumb travels in 260 ms
   (`HlDuration.medium`, standard curve) while the colours cross-fade, and
   stretches 6 px towards where it goes while pressed. Disabled, the contours
@@ -243,16 +260,16 @@ quarter into its line and struck rows, one wrapped.
 - `HexPill`, `HexStep` (`hex_pill.dart`): settings rows (store layout,
   categories, Läden) as hex pills on a 4 px edge, lifted with `sticker-l`
   while dragged; the walk-order number a 32 px pointy honey hex.
-- `BrandBlock` (`brand_block.dart`): app icon #5 at 56 dp (exported by
+- `BrandBlock` (`brand_block.dart`): the app icon at 56 dp (exported by
   `design/app-icon/build.mjs` to `app/assets/brand/`) over the wordmark, on
   the start screen, login and welcome. The dark icon has the deep `#0b1024`
-  ground, so on the dark surface it shows as the ring and the inner hex without a tile.
+  ground, so on the dark surface it shows as the ring and the inner tile without a tile behind.
 - Sign-in with Google and Apple keep the providers' own buttons: Google's
   outlined (light) or dark pill with its "G", Apple's black or white button
   drawn per Apple's rules (DECISIONS job 57 item 15). Only "Weiter mit
   E-Mail" is a house hex button.
 - On phones the tabs float as a raised hex pill above the home indicator
-  (`app/lib/app/shell.dart`, job 144), the selected tab on a honey hex; the
+  (`app/lib/shell/shell.dart`, job 144), the selected tab on a honey hex; the
   navigation rail's indicator is the same honey hex. Snackbars float as
   contoured notes.
 
@@ -283,7 +300,7 @@ quarter into its line and struck rows, one wrapped.
   every store; divider rules are cobalt for every store. A logo variant
   (`StoreBadgeStyle.logo`) waits for the Legal Review.
 - Text fields: every single-line field is a hex from the input theme
-  (`field_border.dart`; focus: cobalt contour and the 3 px ring); the
+  (`field_border.dart`; focus: cobalt contour and the 3 px ring inside it); the
   multi-line feedback message is rounded (`RoundedFields`); the add field
   opts out with an empty local theme.
 - New rows from a partner are honey-soft; done rows are mint-soft.
@@ -317,57 +334,90 @@ disabled). Both load the real fonts
 cd app && flutter test --update-goldens test/design/
 ```
 
+`app/test/design/rd1_golden_test.dart` renders RD1's soft look (below) for the list, the add
+sheet, the household sheet, the empty list, More, Einstellungen, Läden and the components, light
+and dark, German and English, at text x0.85 and x3.1 (`goldens/rd1/`).
+
+### RD1, the look without hexagons (job 368, flag `redesign-rd1`)
+
+Peter picked RD1 of round RD (job 353) on 2026-11-22. Behind the flag every hexagon is a soft
+rounded rectangle and only buttons cast a shadow; the layout, the words and the app icon stay.
+
+- `app/lib/design/look.dart`: `Look.hex` (today) or `Look.soft`, fixed for one app run.
+  `startLook` (`core/theme.dart`) picks it before `runApp` from a forced flag or the flag's value
+  the device saw last (`DeviceCache` `look.soft`); `keepLook` saves each new value for the next
+  start. A live switch would leave const shapes and clip caches in the old look.
+- Radii are tokens: `shape.soft` in `design/tokens/snacklist.tokens.json` (`HlSoft`): xs 6 check
+  boxes, badges and the item placeholder; sm 8 chips; md 12 buttons, fields and tabs; lg 20 cards,
+  groups and the tab bar; xl 24 sheets and dialogs. `HexBorder` takes `softRadius` of its shorter
+  side, so every hex widget follows without a change at its call sites; `PointyHex` becomes a
+  rounded square centred in its old box, the radio a circle.
+- Shadows: `HlSticker.shadow` is empty and `HlSticker.elevation` 0 under the soft look, and the
+  colour scheme's `shadow` is transparent. The tactile buttons keep their hard edge; the stores
+  screen's rows lose theirs (rows are tiles). The lint `shadows-only-on-buttons` routes every
+  shadow through those helpers, and `app/test/design/rd1_shadows_test.dart` walks the screens'
+  render trees for any shadow.
+- Not yet soft: the Home Screen widgets, the web join page, the site and the store frames (RD-Q4:
+  their own round). The app icon and the brand mark (`BrandBlock`) lost their hexagons for everyone
+  in job 385 (below), since an icon cannot sit behind a flag.
+
 ## App icon and splash
 
-Icon #5 **Wabenstapel**: a lemon hex ring, inside it a hex with a check.
-`design/app-icon/build.mjs` draws it from the geometry of design job 45 and
-the colours in the token file, and writes every platform's files. It is plain
-Node with its own rasterizer and PNG encoder (`raster.mjs`), so the output is
-the same bytes on every machine.
+Icon **AI1 Soft tile** (job 385, Peter's pick from round AI, job 372): icon #5
+Wabenstapel with RD1's rounded squares in place of the hexagons. A honey ring
+tile on cobalt, inside it a white tile with a cobalt check.
+`design/app-icon/build.mjs` draws the art module `design/app-icon/art/ai1.mjs`
+in the colours of the token file and writes every platform's files. It is
+plain Node with its own rasterizer and PNG encoder (`raster.mjs`), so the
+output is the same bytes on every machine. `--art <module>` draws another
+module (round AI's five options live on branch `job/372-app-icon-prototypes`).
 
 ```sh
 node design/app-icon/build.mjs             # writes the platform files
 node design/app-icon/build.mjs --check     # exits 1 when one differs (lint gate)
-node design/app-icon/build.mjs --previews   # docs/screenshots/52/icon/ plus the numbers below
+node design/app-icon/build.mjs --previews   # docs/screenshots/385/icon/ plus the numbers below
 ```
 
 | | Light | Dark |
 | --- | --- | --- |
 | Background | cobalt `#1b3fae` | deep `#0b1024` |
-| Ring | lemon `#ffe24a` | lemon `#ffe24a` |
-| Inner hex | white `#ffffff` | `#9fb6ff` |
+| Ring | honey `#ffe24a` | honey `#ffe24a` |
+| Inner tile | white `#ffffff` | `#9fb6ff` |
 | Check | cobalt `#1b3fae` | deep `#0b1024` |
 
 Monochrome (Android themed icons, iOS tinted): the ring and the check, without
-the inner hex.
+the inner tile.
 
 | Pair | Light | Dark |
 | --- | --- | --- |
 | Background / ring | 6.85 | 14.57 |
-| Background / inner hex | 8.87 | 9.53 |
-| Inner hex / check | 8.87 | 9.53 |
-| Ring / inner hex | 1.29 | 1.53 |
+| Background / inner tile | 8.87 | 9.53 |
+| Inner tile / check | 8.87 | 9.53 |
+| Ring / inner tile | 1.29 | 1.53 |
 
-The ring and the inner hex never touch: 20 of 1024 units of background lie
-between them. The foreground reaches 25.3 dp from the centre, inside
-Android's 33 dp safe circle (the build fails if a shape leaves it). At 29 pt
-(29 and 87 px) and 48 dp the check reads clearly. At 16 px a lemon ring with a
-light core and a dot of check remains
-(`docs/screenshots/52/icon/small-sheet.png`).
+The ring and the inner tile never touch: 14 of 1024 units of background lie
+between them. The foreground reaches 29.3 dp from the centre, inside
+Android's 33 dp safe circle (the build fails if a shape leaves it). Its
+thinnest part at 29 pt @1x is 2.0 px (icon #5: 1.2 px), the tinted glyph's
+too (job 372's measurements). Small sizes side by side:
+`docs/screenshots/385/icon/small-sheet.png`.
 
 | Platform | Files |
 | --- | --- |
-| iOS | `Runner/AppIcon.icon` (Icon Composer bundle, the layered iOS 26 icon) and `Assets.xcassets/AppIcon.appiconset` (one 1024 icon, light, dark and tinted, for older iOS), both named `AppIcon` |
+| iOS | `Runner/AppIcon.icon` (Icon Composer bundle, the layered iOS 26 icon) and `Assets.xcassets/AppIcon.appiconset` (one 1024 icon, light, dark and tinted, for older iOS), both named `AppIcon`. The HomeWidget extension has no icon of its own |
 | Android | `mipmap-anydpi-v26/ic_launcher.xml` and `ic_launcher_round.xml` (background, foreground and monochrome vector drawables), legacy `mipmap-*/ic_launcher.png` and `ic_launcher_round.png` |
 | Web | `favicon.png`, `favicon.svg`, `icons/Icon-192.png`, `Icon-512.png`, the maskable pair, `icons/apple-touch-icon.png`; `manifest.json` colours |
+| Site and MCP page | `site/public/favicon.svg`, `favicon.png`, `apple-touch-icon.png`, `site/public/email/snacklist-icon-96.png` (the email header), `mcp-proxy/public/static/logo.svg` |
 | Alexa | `alexa/skill-package/assets/images/de-DE_smallIconUri.png` (108 px) and `de-DE_largeIconUri.png` (512 px): the light icon full bleed, like the App Store icon. Should Amazon crop it to a circle, the art stays inside |
+| Stores | `marketing/store-icons/app-store-1024.png` (no alpha, for App Store Connect) and `play-512.png` (full bleed, Play rounds it), uploaded by hand; the store screenshots' Play icon reads `play-512.png` |
 
-`scripts/gates/ios.sh` (CI, macos-26) checks that the built app's
+`scripts/gates/ios.sh` (CI, xcode-27) checks that the built app's
 `Assets.car` holds the AppIcon in light, dark and tinted, the icon stacks
 compiled from `AppIcon.icon`, and the launch screen's colour and mark.
 
-The splash screens show the 6b mark (cobalt hex, white check, lemon cell)
-centred on the surface colour, `#f7f7f2` or `#0b1024`: iOS
+The splash screens show the icon on a rounded tile, 128 pt, centred on the
+surface colour, `#f7f7f2` or `#0b1024` (in dark the tile is the surface, so the
+ring stands on its own): iOS
 `LaunchScreen.storyboard` with the `LaunchBackground` colour and
 `LaunchImage` set, Android `launch_background.xml` with night variants and
 `windowSplashScreen*` from API 31, and the web's `#splash` in `index.html`

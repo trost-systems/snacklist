@@ -1,9 +1,11 @@
 import 'dart:convert';
 
 import 'package:family_groceries/list/add_sheet/suggestion.dart';
+import 'package:family_groceries/list/dictation.dart';
 import 'package:family_groceries/list/list_repository.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/list/pricing.dart';
+import 'package:family_groceries/list/retailer.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -121,6 +123,29 @@ void main() {
         plain(404, 'Not Found').send(add),
         throwsA(isA<RejectedOp>()),
       );
+    });
+
+    test("a gateway's 401, 408 or 429 refuses no change: it is asked "
+        'again (job 222)', () async {
+      for (final status in [401, 408, 429]) {
+        await expectLater(
+          plain(status, 'gateway').send(add),
+          throwsA(isA<ServerTrouble>()),
+          reason: '$status, no JSON',
+        );
+        await expectLater(
+          answering(status, {'message': 'gateway'}).send(add),
+          throwsA(isA<ServerTrouble>()),
+          reason: '$status, JSON without a code',
+        );
+      }
+      for (final status in [400, 403, 404, 409, 413, 422]) {
+        await expectLater(
+          plain(status, 'no').send(add),
+          throwsA(isA<RejectedOp>()),
+          reason: '$status',
+        );
+      }
     });
 
     test('reads map the same way, and a refused read stays an error, not '
@@ -241,6 +266,7 @@ void main() {
     });
     final (:entries, :truncated) = await repo.splitSpoken(
       'Windeln Pampers Größe 3 Big Pack',
+      SpokenLanguage.de,
     );
     expect(truncated, isFalse);
     expect(
@@ -281,6 +307,7 @@ void main() {
       });
       final (:entries, truncated: _) = await repo.splitSpoken(
         'Pizza und Orangensaft',
+        SpokenLanguage.de,
       );
       expect(entries.map((e) => (e.name, e.categoryId)), [
         ('Pizza', 'frozen'),
@@ -289,33 +316,42 @@ void main() {
     },
   );
 
-  test('dictation asks the voice function for the split, in the shown '
-      'household (job 169b)', () async {
-    Object? sent;
-    final repo = SupabaseListRepository(
-      SupabaseClient(
-        'http://127.0.0.1:1',
-        'sb_publishable_test',
-        httpClient: MockClient((request) async {
-          sent = jsonDecode(request.body);
-          return http.Response(
-            jsonEncode({'items': <Object>[], 'truncated': false}),
-            200,
-            headers: {'content-type': 'application/json'},
-            request: request,
-          );
-        }),
-      ),
-      'household-b',
+  for (final (language, lang) in [
+    (SpokenLanguage.de, 'de'),
+    (SpokenLanguage.en, 'en'),
+  ]) {
+    test(
+      'dictation asks the voice function for the split, in the shown '
+      'household (job 169b) and the spoken language ($lang, job 256)',
+      () async {
+        Object? sent;
+        final repo = SupabaseListRepository(
+          SupabaseClient(
+            'http://127.0.0.1:1',
+            'sb_publishable_test',
+            httpClient: MockClient((request) async {
+              sent = jsonDecode(request.body);
+              return http.Response(
+                jsonEncode({'items': <Object>[], 'truncated': false}),
+                200,
+                headers: {'content-type': 'application/json'},
+                request: request,
+              );
+            }),
+          ),
+          'household-b',
+        );
+        await repo.splitSpoken('Milch', language);
+        expect(sent, {
+          'text': 'Milch',
+          'mode': 'parse',
+          'split': true,
+          'household': 'household-b',
+          'lang': lang,
+        });
+      },
     );
-    await repo.splitSpoken('Milch');
-    expect(sent, {
-      'text': 'Milch',
-      'mode': 'parse',
-      'split': true,
-      'household': 'household-b',
-    });
-  });
+  }
 
   test('a dictated list cut at 30 items says so (job 111)', () async {
     final repo = answering(200, {
@@ -331,7 +367,10 @@ void main() {
       ],
       'truncated': true,
     });
-    final (:entries, :truncated) = await repo.splitSpoken('Ding 0, …');
+    final (:entries, :truncated) = await repo.splitSpoken(
+      'Ding 0, …',
+      SpokenLanguage.de,
+    );
     expect(entries, hasLength(30));
     expect(truncated, isTrue);
   });
@@ -439,7 +478,10 @@ void main() {
       ],
       'truncated': false,
     });
-    final (:entries, truncated: _) = await repo.splitSpoken('Milch');
+    final (:entries, truncated: _) = await repo.splitSpoken(
+      'Milch',
+      SpokenLanguage.de,
+    );
     expect(entries.map((e) => (e.name, e.brand)), [('Milch', null)]);
   });
 
@@ -509,8 +551,10 @@ void main() {
     /// A repository whose server answers each request with [answer]'s
     /// (status, body); the requests land in [sent].
     SupabaseListRepository server(
-      (int, Object?) Function(http.Request request) answer,
-    ) {
+      (int, Object?) Function(http.Request request) answer, {
+      bool Function()? categoryStore,
+      String Function()? language,
+    }) {
       sent = [];
       return SupabaseListRepository(
         SupabaseClient(
@@ -528,6 +572,8 @@ void main() {
           }),
         ),
         'household',
+        categoryStore: categoryStore ?? () => false,
+        language: language ?? () => 'de',
       );
     }
 
@@ -727,6 +773,33 @@ void main() {
       },
     );
 
+    test("the household's index is suggest_index's answer", () async {
+      final answer = {
+        'history': [
+          ['Milch', null, null, '2', 'milch', '2026-11-15T08:00:00+00:00'],
+        ],
+        'brands': [
+          ['Lillydoo', 'lillydoo'],
+        ],
+        'unserved': ['paint'],
+        'known': ['kerzen'],
+      };
+      final repo = server((_) => (200, answer));
+      final index = await repo.fetchSuggestIndex();
+      expect(route(sent.single), 'POST /rest/v1/rpc/suggest_index');
+      expect(params(sent.single), {'p_household': 'household'});
+      expect(index?.history.single.name, 'Milch');
+      expect(index?.history.single.at, DateTime.utc(2026, 11, 15, 8));
+      expect(index?.brands.single.key, 'lillydoo');
+      expect(index?.unserved, ['paint']);
+      expect(index?.known, ['kerzen']);
+      expect(
+        await server((_) => (200, {'history': 1})).fetchSuggestIndex(),
+        isNull,
+        reason: 'a malformed answer',
+      );
+    });
+
     test('catalog edits call their function with the household', () async {
       final repo = server((_) => (200, null));
       final calls = <(Future<void> Function(), String, Object?)>[
@@ -798,6 +871,154 @@ void main() {
         expect(route(sent.last), 'POST /rest/v1/rpc/$function');
         expect(params(sent.last), expected, reason: function);
       }
+    });
+
+    group('chains (job 313)', () {
+      const lidlRow = {
+        'chain': 'lidl',
+        'country': 'DE',
+        'name': 'Lidl',
+        'apps': [
+          {
+            'name': 'Lidl Plus',
+            'android': 'com.lidl.eci.lidlplus',
+            'ios': '1238611143',
+            'universalLink': null,
+          },
+        ],
+      };
+      const lidl = Retailer(chain: 'lidl', country: 'DE', name: 'Lidl');
+
+      test('stores come with their chain', () async {
+        final repo = server(
+          (r) => switch (r.url.pathSegments.last) {
+            'stores' => (
+              200,
+              [
+                {
+                  'id': 's1',
+                  'name': 'Lidl am Markt',
+                  'sort_order': 1,
+                  'seed_key': null,
+                  'retailer_app': null,
+                  'retailer_answered': true,
+                  'retailer': lidlRow,
+                },
+              ],
+            ),
+            'household_members_of' || 'households' => (200, <Object?>[]),
+            _ => (200, <Object?>[]),
+          },
+        );
+        final store = (await repo.fetchCatalog()).stores.single;
+        expect(
+          sent
+              .singleWhere((r) => r.url.pathSegments.last == 'stores')
+              .url
+              .queryParameters['select'],
+          'id,name,sort_order,seed_key,retailer_app,retailer_answered,'
+          'retailer:retailers(chain,country,name,apps)',
+        );
+        expect(store.retailer?.key, lidl.key);
+        expect(store.app?.name, 'Lidl Plus');
+        expect(store.retailerAnswered, isTrue);
+      });
+
+      test('matching sends the name and the region', () async {
+        final repo = server(
+          (_) => (
+            200,
+            [
+              {...lidlRow, 'exact': true},
+            ],
+          ),
+        );
+        final matches = await repo.matchRetailers('Lidl am Markt', 'DE');
+        expect(route(sent.single), 'POST /rest/v1/rpc/match_retailers');
+        expect(params(sent.single), {
+          'p_name': 'Lidl am Markt',
+          'p_country': 'DE',
+        });
+        expect(matches.single.exact, isTrue);
+        expect(matches.single.retailer.key, lidl.key);
+      });
+
+      test(
+        "the picker reads the registry, a country's only when given",
+        () async {
+          final repo = server((_) => (200, [lidlRow]));
+          await repo.listRetailers();
+          await repo.listRetailers(country: 'AT');
+          expect(route(sent.first), 'GET /rest/v1/retailers');
+          expect(
+            sent.first.url.queryParameters['select'],
+            'chain,country,name,apps',
+          );
+          expect(sent.first.url.queryParameters['country'], isNull);
+          expect(sent.last.url.queryParameters['country'], 'eq.AT');
+          expect(sent.last.url.queryParametersAll['order'], [
+            'name.asc.nullslast,country.asc.nullslast',
+          ]);
+        },
+      );
+
+      test(
+        'an answer links with the app, or unlinks without a chain',
+        () async {
+          final repo = server((_) => (200, null));
+          await repo.answerStoreRetailer(
+            's1',
+            lidl,
+            app: 'com.lidl.eci.lidlplus',
+          );
+          await repo.answerStoreRetailer('s1', null, app: 'ignored');
+          expect([
+            for (final r in sent) route(r),
+          ], List.filled(2, 'POST /rest/v1/rpc/answer_store_retailer'));
+          expect(
+            [for (final r in sent) params(r)],
+            [
+              {
+                'p_store': 's1',
+                'p_chain': 'lidl',
+                'p_country': 'DE',
+                'p_app': 'com.lidl.eci.lidlplus',
+              },
+              {
+                'p_store': 's1',
+                'p_chain': null,
+                'p_country': null,
+                'p_app': null,
+              },
+            ],
+          );
+        },
+      );
+
+      test('questions are asked for the household, one per store', () async {
+        final repo = server(
+          (_) => (
+            200,
+            [
+              {...lidlRow, 'store_id': 's1'},
+              {...lidlRow, 'chain': 'aldi-nord', 'store_id': 's2'},
+              {...lidlRow, 'chain': 'aldi-sued', 'store_id': 's2'},
+            ],
+          ),
+        );
+        final questions = await repo.retailerQuestions('DE');
+        expect(params(sent.single), {
+          'p_household': 'household',
+          'p_country': 'DE',
+        });
+        expect(
+          [
+            for (final q in questions)
+              '${q.storeId}: ${q.chains.map((c) => c.chain).join(', ')}',
+          ],
+          ['s1: lidl', 's2: aldi-nord, aldi-sued'],
+        );
+      });
     });
 
     test('renaming a category writes its name', () async {
@@ -893,24 +1114,186 @@ void main() {
       expect(rows.last.entry.brand, 'Weihenstephan');
     });
 
+    test(
+      "the flag input-stable-rows asks for the category's usual store "
+      'on suggestions, parses and adds; off, no call names it (job 272)',
+      () async {
+        var on = false;
+        final repo = server(
+          (r) => (
+            200,
+            switch (r.url.pathSegments.last) {
+              'put_item' => [row('i1')],
+              'parse_item' => [
+                {'name': 'Brot'},
+              ],
+              _ => [],
+            },
+          ),
+          categoryStore: () => on,
+        );
+        final add = AddItem(
+          Item(
+            id: 'i1',
+            name: 'Brot',
+            status: ItemStatus.active,
+            createdAt: DateTime.utc(2026, 11, 15),
+            updatedAt: DateTime.utc(2026, 11, 15),
+          ),
+        );
+        Map<String, Object?> asked() =>
+            params(sent.last)! as Map<String, Object?>;
+
+        await repo.suggest('Brot');
+        expect(asked(), {'p_household': 'household', 'p_text': 'Brot'});
+        await repo.send(add);
+        expect(asked().containsKey('p_category_store'), isFalse);
+        await repo.parse('Brot');
+        expect(asked(), {'p_household': 'household', 'p_text': 'Brot'});
+
+        on = true;
+        await repo.suggest('Brot');
+        expect(asked(), {
+          'p_household': 'household',
+          'p_text': 'Brot',
+          'p_category_store': true,
+        });
+        await repo.send(add);
+        expect(route(sent.last), 'POST /rest/v1/rpc/put_item');
+        expect(asked()['p_category_store'], isTrue);
+        await repo.parse('Brot');
+        expect(route(sent.last), 'POST /rest/v1/rpc/parse_item');
+        expect(asked(), {
+          'p_household': 'household',
+          'p_text': 'Brot',
+          'p_category_store': true,
+        });
+      },
+    );
+
+    test(
+      'suggestions ask for the catalog words of the app language, German '
+      'by default; an automatic add sends the device guess (job 470)',
+      () async {
+        var language = 'de';
+        final repo = server(
+          (r) => (
+            200,
+            switch (r.url.pathSegments.last) {
+              'put_item' => [row('i1')],
+              _ => [],
+            },
+          ),
+          language: () => language,
+        );
+        Map<String, Object?> asked() =>
+            params(sent.last)! as Map<String, Object?>;
+
+        await repo.suggest('mil');
+        expect(asked(), {'p_household': 'household', 'p_text': 'mil'});
+        language = 'en';
+        await repo.suggest('mil');
+        expect(asked(), {
+          'p_household': 'household',
+          'p_text': 'mil',
+          'p_lang': 'en',
+        });
+
+        AddItem adding(String? categoryId, {required bool auto}) => AddItem(
+          Item(
+            id: 'i1',
+            name: 'Zwurbelquix',
+            categoryId: categoryId,
+            status: ItemStatus.active,
+            createdAt: DateTime.utc(2026, 11, 26),
+            updatedAt: DateTime.utc(2026, 11, 26),
+          ),
+          autoCategory: auto,
+        );
+        await repo.send(adding('produce', auto: true));
+        expect(asked()['p_category'], isNull);
+        expect(asked()['p_category_guess'], 'produce');
+        await repo.send(adding(null, auto: true));
+        expect(asked().containsKey('p_category_guess'), isFalse);
+        await repo.send(adding('produce', auto: false));
+        expect(asked()['p_category'], 'produce');
+        expect(asked().containsKey('p_category_guess'), isFalse);
+      },
+    );
+
+    test('a server without p_category_guess (PGRST202) gets the add '
+        'again without it (job 470)', () async {
+      final repo = server(
+        (r) =>
+            (jsonDecode(r.body) as Map<String, Object?>).containsKey(
+              'p_category_guess',
+            )
+            ? (
+                404,
+                {
+                  'code': 'PGRST202',
+                  'message': 'Could not find the function public.put_item',
+                },
+              )
+            : (200, [row('i1')]),
+      );
+      final acked = await repo.send(
+        AddItem(
+          Item(
+            id: 'i1',
+            name: 'Zwurbelquix',
+            categoryId: 'produce',
+            status: ItemStatus.active,
+            createdAt: DateTime.utc(2026, 11, 27),
+            updatedAt: DateTime.utc(2026, 11, 27),
+          ),
+          autoCategory: true,
+        ),
+      );
+      expect(acked.keys, ['i1']);
+      expect(sent, hasLength(2));
+      expect(
+        (params(sent.last)! as Map<String, Object?>).containsKey(
+          'p_category_guess',
+        ),
+        isFalse,
+      );
+    });
+
     group('item ops', () {
       final at = DateTime.utc(2026, 10, 28, 9);
 
-      test('ticking off at a store writes the status and the store', () async {
+      test('a tick at a store sets the store first, then ticks with '
+          'set_item_status at the tap time (job 352)', () async {
         final repo = server((_) => (200, [row('i1', status: 'bought')]));
         final rows = await repo.send(
           SetStatus('i1', ItemStatus.bought, at, storeId: 's1'),
         );
-        expect(route(sent.single), 'PATCH /rest/v1/items');
-        expect(sent.single.url.queryParameters['id'], 'eq.i1');
-        expect(params(sent.single), {'status': 'bought', 'store_id': 's1'});
+        expect(sent.map(route), [
+          'PATCH /rest/v1/items',
+          'POST /rest/v1/rpc/set_item_status',
+        ]);
+        expect(sent.first.url.queryParameters['id'], 'eq.i1');
+        expect(params(sent.first), {'store_id': 's1'});
+        expect(params(sent.last), {
+          'p_item': 'i1',
+          'p_status': 'bought',
+          'p_ticked_at': '2026-10-28T09:00:00.000Z',
+        });
         expect(rows['i1']!.status, ItemStatus.bought);
       });
 
-      test('ticking off without a store leaves the store alone', () async {
-        final repo = server((_) => (200, [row('i1', status: 'bought')]));
-        await repo.send(SetStatus('i1', ItemStatus.bought, at));
-        expect(params(sent.single), {'status': 'bought'});
+      test('a tick or untick without a store is set_item_status alone, the '
+          'tap time in UTC', () async {
+        final repo = server((_) => (200, [row('i1')]));
+        final tapped = DateTime(2026, 10, 28, 9, 30);
+        await repo.send(SetStatus('i1', ItemStatus.active, tapped));
+        expect(route(sent.single), 'POST /rest/v1/rpc/set_item_status');
+        expect(params(sent.single), {
+          'p_item': 'i1',
+          'p_status': 'active',
+          'p_ticked_at': tapped.toUtc().toIso8601String(),
+        });
       });
 
       test(
@@ -929,12 +1312,49 @@ void main() {
         },
       );
 
-      test('an update that hits no row asks for the item: gone', () async {
+      test('on a backend without set_item_status (PGRST202) a tick is the '
+          'old PATCH of its status and store (job 352)', () async {
+        final repo = server(
+          (r) => r.url.path.endsWith('/set_item_status')
+              ? (404, {'code': 'PGRST202', 'message': 'Could not find'})
+              : (200, [row('i1', status: 'bought')]),
+        );
+        final rows = await repo.send(
+          SetStatus('i1', ItemStatus.bought, at, storeId: 's1'),
+        );
+        expect(sent.map(route), [
+          'PATCH /rest/v1/items',
+          'POST /rest/v1/rpc/set_item_status',
+          'PATCH /rest/v1/items',
+        ]);
+        expect(sent.last.url.queryParameters['id'], 'eq.i1');
+        expect(params(sent.last), {'status': 'bought', 'store_id': 's1'});
+        expect(rows['i1']!.status, ItemStatus.bought);
+      });
+
+      test('a tick of a gone item asks for the item: gone', () async {
         final repo = server((r) => (200, <Object>[]));
         expect(await repo.send(SetStatus('i1', ItemStatus.active, at)), {
           'i1': null,
         });
-        expect(sent.map(route), ['PATCH /rest/v1/items', 'GET /rest/v1/items']);
+        expect(sent.map(route), [
+          'POST /rest/v1/rpc/set_item_status',
+          'GET /rest/v1/items',
+        ]);
+      });
+
+      test('set_order_mode names the household and mode, and reads the mode '
+          'in force (job 352)', () async {
+        final repo = server((_) => (200, 'categories'));
+        expect(
+          await repo.setOrderMode(OrderMode.learned),
+          OrderMode.categories,
+        );
+        expect(route(sent.single), 'POST /rest/v1/rpc/set_order_mode');
+        expect(params(sent.single), {
+          'p_household': 'household',
+          'p_mode': 'learned',
+        });
       });
 
       test('a delete answers that the item is gone', () async {
@@ -1022,6 +1442,35 @@ void main() {
         await repo.send(const UnclaimItem('i1', userId: 'peter'));
         expect(route(sent[2]), 'POST /rest/v1/rpc/unclaim_item');
         expect(params(sent[2]), {'p_item': 'i1'});
+      });
+
+      test('TD-Q5: a declined shop calls decline_shop with the item and the '
+          'time in UTC, and changes no row (job 352)', () async {
+        final repo = server((_) => (204, null));
+        final rows = await repo.send(
+          DeclineShop('i1', DateTime.utc(2026, 11, 22, 9, 30)),
+        );
+        expect(sent.map(route), ['POST /rest/v1/rpc/decline_shop']);
+        expect(params(sent.single), {
+          'p_item': 'i1',
+          'p_at': '2026-11-22T09:30:00.000Z',
+        });
+        expect(rows, isEmpty);
+      });
+
+      test('TD-Q5: a refused decline (item gone, a backend without '
+          'decline_shop) is done; trouble is asked again', () async {
+        for (final code in ['P0002', 'PGRST202', '42501']) {
+          final repo = server((_) => (404, {'code': code, 'message': 'no'}));
+          expect(await repo.send(DeclineShop('i1', at)), isEmpty);
+        }
+        final down = server(
+          (_) => (503, {'code': 'PGRST002', 'message': 'schema cache'}),
+        );
+        await expectLater(
+          down.send(DeclineShop('i1', at)),
+          throwsA(isA<ServerTrouble>()),
+        );
       });
 
       test('the claims are the household’s', () async {
@@ -1168,6 +1617,18 @@ void main() {
         },
       );
 
+      test('a merge with an item gone whose rows the server cannot give '
+          '(503) is trouble, asked again (job 222)', () async {
+        final repo = server(
+          (r) => r.method == 'POST'
+              ? (404, {'code': 'P0002', 'message': 'gone'})
+              : r.url.queryParameters['id'] == 'eq.keep'
+              ? (200, [row('keep')])
+              : (503, {'code': 'PGRST002', 'message': 'schema cache'}),
+        );
+        await expectLater(repo.send(merge), throwsA(isA<ServerTrouble>()));
+      });
+
       test('a merge answer of another shape is a rejection', () async {
         final repo = server((_) => (200, {'unexpected': true}));
         await expectLater(
@@ -1254,6 +1715,7 @@ void main() {
         );
         final (:entries, :truncated) = await repo.splitSpoken(
           'zwei Liter Milch und Brot',
+          SpokenLanguage.de,
         );
         expect(route(sent.single), 'POST /functions/v1/voice');
         expect(params(sent.single), {
@@ -1261,6 +1723,7 @@ void main() {
           'mode': 'parse',
           'split': true,
           'household': 'household',
+          'lang': 'de',
         });
         expect(
           [for (final e in entries) (e.name, e.quantity)],
@@ -1275,7 +1738,7 @@ void main() {
           (422, {'error': 'nothing'}),
         ]) {
           final (:entries, :truncated) = await server((_) => (status, body))
-              .splitSpoken('ähm');
+              .splitSpoken('ähm', SpokenLanguage.de);
           expect(entries, isEmpty, reason: '$status');
           expect(truncated, isFalse, reason: '$status');
         }
@@ -1283,11 +1746,13 @@ void main() {
 
       test('fails when the endpoint does', () async {
         await expectLater(
-          server((_) => (500, {'error': 'boom'})).splitSpoken('Milch'),
+          server((_) => (500, {'error': 'boom'}))
+              .splitSpoken('Milch', SpokenLanguage.de),
           throwsA(isA<ServerTrouble>()),
         );
         await expectLater(
-          server((_) => (400, {'error': 'bad'})).splitSpoken('Milch'),
+          server((_) => (400, {'error': 'bad'}))
+              .splitSpoken('Milch', SpokenLanguage.de),
           throwsA(isA<FunctionException>()),
         );
       });

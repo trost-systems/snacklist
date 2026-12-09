@@ -236,6 +236,7 @@ plunder	bakery
 pumpernickel	bakery
 quarkbällchen	bakery
 roggenbrot	bakery
+rohrnudel	bakery
 rosinenbrötchen	bakery
 sauerteigbrot	bakery
 schnecke	bakery
@@ -277,6 +278,7 @@ dips	chilled
 edamer	chilled
 ei	chilled
 eier	chilled
+spiegelei	chilled
 eiersalat	chilled
 emmentaler	chilled
 feta	chilled
@@ -457,6 +459,7 @@ rollmops	meat
 roulade	meat
 salami	meat
 scampi	meat
+schäufele	meat
 schenkel	meat
 schinken	meat
 schmalz	meat
@@ -924,7 +927,11 @@ backofenreiniger	household
 backpapier	household
 backpinsel	household
 # Wooden kitchen things (holz, brett): Nudelholz, Holzlöffel, Schneidebrett stay Haushalt.
+bräter	household
+bügel	household
+bügeleisen	household
 nudelholz	household
+pfanne	household
 pfannenwender	household
 löffel	household
 kochlöffel	household
@@ -939,9 +946,13 @@ frühstücksbrett	household
 brettchen	household
 schüssel	household
 holzschüssel	household
+siegel	household
+spiegel	household
 teller	household
 holzteller	household
 bilderrahmen	household
+topf	household
+töpfe	household
 wechselrahmen	household
 fotorahmen	household
 holzstäbchen	household
@@ -1072,6 +1083,7 @@ küchenrolle	household
 küchentücher	household
 kugelschreiber	household
 kühlakku	household
+kühlpack	household
 lampenöl	household
 lappen	household
 leckerli	household
@@ -1166,6 +1178,7 @@ abschminkpads	drugstore
 abschminktücher	drugstore
 after sun	drugstore
 aftershave	drugstore
+aloegel	drugstore
 anfangsmilch	drugstore
 antitranspirant	drugstore
 aronal	drugstore
@@ -1195,6 +1208,7 @@ brillenputztücher	drugstore
 colgate	drugstore
 concealer	drugstore
 creme	drugstore
+cremegel	drugstore
 deo	drugstore
 deodorant	drugstore
 deoroller	drugstore
@@ -1205,12 +1219,17 @@ duschgel	drugstore
 duschhaube	drugstore
 einlage	drugstore
 elmex	drugstore
+energiegel	drugstore
 entferner	drugstore
 eyeliner	drugstore
 fa	drugstore
+kältegel	drugstore
+massagegel	drugstore
+medikament	drugstore
 nagelfeile	drugstore
 hornhautfeile	drugstore
 glasfeile	drugstore
+pflegegel	drugstore
 sandblattfeile	drugstore
 fußfeile	drugstore
 festiger	drugstore
@@ -1390,12 +1409,14 @@ wattestäbchen	drugstore
 windel	drugstore
 windelbeutel	drugstore
 wundschutzcreme	drugstore
+wärmegel	drugstore
 zahnbürste	drugstore
 zahnpasta	drugstore
 zahnpaste	drugstore
 zahnseide	drugstore
 zahnungsgel	drugstore
 zahnzwischenraumbürste	drugstore
+zeckenzange	drugstore
 zäpfchen	drugstore
 nivea	drugstore
 

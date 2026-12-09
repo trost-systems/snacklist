@@ -11,15 +11,26 @@ import {
   buildServer,
   busyNow,
   type CallReason,
+  failedNow,
   type Gate,
   langOf,
+  planInfoUrl,
   premiumRequired,
   type ReportCall,
   reportToolCalls,
+  SWITCHED_OFF,
+  type Switches,
   tookTooLong,
+  toolScopes,
+  writeScopeRequired,
 } from './tools.ts';
 
-const auth: Auth = { userId: 'u', householdId: 'h', via: 'pat' };
+const auth: Auth = {
+  userId: 'u',
+  householdId: 'h',
+  via: 'pat',
+  scopes: ['read', 'write'] as const,
+};
 
 const rpc = (
   method: string,
@@ -40,10 +51,16 @@ const rpc = (
 /** The JSON-RPC message of a JSON or SSE answer. */
 interface Message {
   result: {
-    serverInfo: { name: string };
-    tools: { name: string; inputSchema: { properties?: Record<string, unknown> } }[];
+    serverInfo: { name: string; version: string };
+    tools: {
+      name: string;
+      title?: string;
+      inputSchema: { properties?: Record<string, unknown> };
+      annotations?: Record<string, boolean | string>;
+    }[];
     isError?: boolean;
     content: { type: string; text: string }[];
+    structuredContent?: unknown;
   };
   error?: unknown;
 }
@@ -54,7 +71,7 @@ async function message(res: Response): Promise<Message> {
   return JSON.parse(data ? data.slice(6) : text);
 }
 
-function serve(gate: Gate, lang?: string) {
+function serve(gate: Gate, lang?: string, switches: Switches = SWITCHED_OFF, caller: Auth = auth) {
   const asked: string[] = [];
   const counted: Gate = (household) => {
     asked.push(household);
@@ -67,7 +84,7 @@ function serve(gate: Gate, lang?: string) {
   };
   const handle = (req: Request) =>
     createMcpHandler(() =>
-      buildServer(auth, counted, report, langOf(req.headers.get('accept-language')))
+      buildServer(caller, counted, report, langOf(req.headers.get('accept-language')), switches)
     ).fetch(req);
   return { handle, asked: () => asked.length, households: () => asked, reports, lang };
 }
@@ -81,9 +98,29 @@ const calls: [string, Record<string, unknown>][] = [
   ['add_items', { items: [{ name: 'Milch' }] }],
   ['tick_items', { items: ['Milch'] }],
   ['move_item', { item: 'Milch', store: 'dm' }],
+  ['update_item', { item: 'Milch', quantity: null }],
+  ['remove_items', { items: ['Milch'] }],
+  ['untick_items', { items: ['Milch'] }],
+  ['get_item', { item: 'Milch' }],
+  ['merge_items', { keep: 'Möhren', merge: 'Karotten' }],
+  ['place_item', { item: 'Eier', after: 'Mehl' }],
+  ['set_store_order', { store: 'Rewe', items: ['Mehl', 'Eier'] }],
   ['list_categories', {}],
   ['list_stores', {}],
+  ['list_recent', {}],
+  ['suggest_items', { prefix: 'Mi' }],
 ];
+
+/** The tools behind app_switches.mcp_lists_stores (job 345), served only while it is on. */
+const switched: [string, Record<string, unknown>][] = [
+  ['create_list', { name: 'Baumarkt' }],
+  ['rename_list', { list: 'Einkaufsliste', name: 'Wocheneinkauf' }],
+  ['add_store', { name: 'Rewe' }],
+  ['rename_store', { store: 'dm', name: 'dm Drogerie' }],
+  ['set_store_layout', { store: 'dm', categories: ['Drogerie'] }],
+];
+
+const ON: Switches = { listsStores: true };
 
 Deno.test('locked: initialize and tools/list answer without asking the gate', async () => {
   const s = serve(locked);
@@ -93,7 +130,9 @@ Deno.test('locked: initialize and tools/list answer without asking the gate', as
     clientInfo: { name: 'test', version: '1' },
   }));
   assertEquals(init.status, 200);
-  assertEquals((await message(init)).result.serverInfo.name, 'snacklist');
+  const { serverInfo } = (await message(init)).result;
+  assertEquals(serverInfo.name, 'snacklist');
+  assertEquals(serverInfo.version, '1.7.0', 'move_item, place_item destructive since 1.7.0');
   const list = await s.handle(rpc('tools/list'));
   assertEquals(list.status, 200);
   assertEquals(
@@ -104,8 +143,8 @@ Deno.test('locked: initialize and tools/list answer without asking the gate', as
 });
 
 Deno.test('locked: every tool call is an isError result with HTTP 200, data untouched', async () => {
-  for (const [name, args] of calls) {
-    const s = serve(locked);
+  for (const [name, args] of [...calls, ...switched]) {
+    const s = serve(locked, undefined, ON);
     // The database is never reached: asUser would fail here without SUPABASE_DB_URL.
     const res = await s.handle(rpc('tools/call', { name, arguments: args }));
     assertEquals(res.status, 200, name);
@@ -113,14 +152,40 @@ Deno.test('locked: every tool call is an isError result with HTTP 200, data unto
     assertEquals(error, undefined, `${name}: a tool result, not a JSON-RPC error`);
     assertEquals(result.isError, true, name);
     assertEquals(result.content, [{ type: 'text', text: premiumRequired.de }], name);
+    assertEquals(result.structuredContent, {
+      error: 'plan_required',
+      details: { integration: 'mcp', info: planInfoUrl.de },
+    }, name);
     assertEquals(s.asked(), 1, name);
     assertEquals(s.households(), ['h'], `${name}: without "household" the credential's household`);
     assertEquals(s.reports, [{ tool: name, household: 'h', reason: 'premium_required' }], name);
   }
 });
 
+Deno.test('job 345: with mcp_lists_stores on, the list and store tools are listed too', async () => {
+  const s = serve(locked, undefined, ON);
+  const { tools } = (await message(await s.handle(rpc('tools/list')))).result;
+  assertEquals(
+    tools.map((t) => t.name).sort(),
+    ['list_households', ...calls.map(([name]) => name), ...switched.map(([name]) => name)].sort(),
+  );
+});
+
+Deno.test('job 345: with mcp_lists_stores off, a list or store write is no tool and runs nothing', async () => {
+  for (const [name, args] of switched) {
+    const s = serve(locked);
+    const { result, error } = await message(
+      await s.handle(rpc('tools/call', { name, arguments: args })),
+    );
+    const text = JSON.stringify(result ?? error);
+    assert(text.includes(name) && /not found|unknown/i.test(text), `${name}: ${text}`);
+    assertEquals(s.asked(), 0, `${name}: the gate is not asked`);
+    assertEquals(s.reports, [], `${name}: no tool call to report`);
+  }
+});
+
 Deno.test('job 195: mcp_tool_call can name every tool the server lists, no other', async () => {
-  const s = serve(locked);
+  const s = serve(locked, undefined, ON);
   const { tools } = (await message(await s.handle(rpc('tools/list')))).result;
   assertEquals(tools.map((t) => t.name).sort(), [...mcpTools].sort());
   assertEquals(s.reports, [], 'tools/list is no tool call');
@@ -192,8 +257,84 @@ Deno.test('job 169b W3: the item tools take an optional list', async () => {
   const takes = tools.filter((t) => Object.keys(t.inputSchema.properties ?? {}).includes('list'));
   assertEquals(
     takes.map((t) => t.name).sort(),
-    ['add_items', 'list_items', 'move_item', 'tick_items'],
+    [
+      'add_items',
+      'get_item',
+      'list_items',
+      'list_recent',
+      'merge_items',
+      'move_item',
+      'place_item',
+      'remove_items',
+      'set_store_order',
+      'tick_items',
+      'untick_items',
+      'update_item',
+    ],
   );
+});
+
+/** The hints each tool must declare, written out here on purpose: not derived from toolAnnotations. */
+const expectedHints = (kind: 'read' | 'add' | 'safe' | 'overwrite' | 'merge') => ({
+  readOnlyHint: kind === 'read',
+  destructiveHint: kind === 'overwrite' || kind === 'merge',
+  idempotentHint: kind !== 'add' && kind !== 'merge',
+  openWorldHint: false,
+});
+
+const expected = {
+  'list_households': expectedHints('read'),
+  'list_lists': expectedHints('read'),
+  'list_items': expectedHints('read'),
+  'get_item': expectedHints('read'),
+  'list_categories': expectedHints('read'),
+  'list_stores': expectedHints('read'),
+  'list_recent': expectedHints('read'),
+  'suggest_items': expectedHints('read'),
+  'add_items': expectedHints('add'),
+  'create_list': expectedHints('add'),
+  'tick_items': expectedHints('safe'),
+  'untick_items': expectedHints('safe'),
+  'move_item': expectedHints('overwrite'),
+  'place_item': expectedHints('overwrite'),
+  'add_store': expectedHints('safe'),
+  'update_item': expectedHints('overwrite'),
+  'remove_items': expectedHints('overwrite'),
+  'rename_list': expectedHints('overwrite'),
+  'rename_store': expectedHints('overwrite'),
+  'set_store_order': expectedHints('overwrite'),
+  'set_store_layout': expectedHints('overwrite'),
+  'merge_items': expectedHints('merge'),
+};
+
+Deno.test('job 415: each of the 22 tools declares exactly the hints it should, and a title', async () => {
+  const s = serve(locked, undefined, ON);
+  const { tools } = (await message(await s.handle(rpc('tools/list')))).result;
+  assertEquals(tools.map((t) => t.name).sort(), Object.keys(expected).sort());
+  for (const tool of tools) {
+    const { title: annotationTitle, ...hints } = tool.annotations ?? {};
+    assertEquals(hints, expected[tool.name as keyof typeof expected], tool.name);
+    assert(tool.title && tool.title.length > 0, `${tool.name}: Tool.title`);
+    assertEquals(annotationTitle, tool.title, `${tool.name}: annotations.title`);
+  }
+});
+
+Deno.test('job 344: update_item takes the fields to change and the list to move to', async () => {
+  const s = serve(locked);
+  const { tools } = (await message(await s.handle(rpc('tools/list')))).result;
+  const update = tools.find((t) => t.name === 'update_item');
+  assertEquals(Object.keys(update?.inputSchema.properties ?? {}).sort(), [
+    'brand',
+    'category',
+    'household',
+    'item',
+    'list',
+    'name',
+    'properties',
+    'quantity',
+    'store',
+    'toList',
+  ]);
 });
 
 Deno.test('locked: English for a client that prefers it', async () => {
@@ -202,17 +343,57 @@ Deno.test('locked: English for a client that prefers it', async () => {
     rpc('tools/call', { name: 'list_items', arguments: {} }, 'en-US,en;q=0.9,de;q=0.5'),
   );
   assertEquals((await message(res)).result.content[0]?.text, premiumRequired.en);
-  assert(premiumRequired.en.includes('Snacklist Premium'));
-  assert(premiumRequired.de.includes('Snacklist Premium'));
+  for (const lang of ['de', 'en'] as const) {
+    const text = premiumRequired[lang];
+    assert(text.includes(planInfoUrl[lang]), `${lang}: links the info page`);
+    assertFalse(
+      /premium|€|eur|preis|price|kauf|buy|upgrade|freischalt|unlock|abo|subscri/i.test(text),
+      `${lang}: neutral, no price or call to action: ${text}`,
+    );
+  }
 });
 
 Deno.test('the check fails: no premium answer (an error, like any database failure)', async () => {
   const s = serve(() => Promise.reject(new Error('connection refused')));
   const res = await s.handle(rpc('tools/call', { name: 'list_items', arguments: {} }));
-  const text = JSON.stringify(await message(res));
-  assertFalse(text.includes('Premium'));
-  assert(text.includes('error') || text.includes('isError'));
+  const { result } = await message(res);
+  assertEquals(result.isError, true);
+  assertEquals(result.content[0]?.text, failedNow.de);
   assertEquals(s.reports, [{ tool: 'list_items', household: 'h', reason: 'server' }]);
+});
+
+Deno.test("a failure's own message never reaches the client", async () => {
+  const internal = Object.assign(new Error('invalid byte sequence for encoding "UTF8": 0x00'), {
+    name: 'PostgresError',
+    code: '22021',
+  });
+  const s = serve(() => Promise.reject(internal));
+  const res = await s.handle(
+    rpc('tools/call', { name: 'list_items', arguments: {} }, 'en-US,en;q=0.9'),
+  );
+  const text = JSON.stringify(await message(res));
+  assertFalse(text.includes('UTF8'));
+  assert(text.includes(failedNow.en));
+});
+
+Deno.test('U+0000 in any text argument is refused before the database sees it', async () => {
+  const s = serve(locked);
+  for (
+    const [name, args] of [
+      ['add_items', { items: [{ name: 'Milch\u0000' }] }],
+      ['add_items', { items: [{ name: 'Milch', brand: 'Ja\u0000' }] }],
+      ['list_items', { store: 'dm\u0000' }],
+      ['tick_items', { items: ['Milch\u0000'] }],
+      ['place_item', { item: 'Eier', before: 'Mehl\u0000' }],
+      ['set_store_order', { store: 'Rewe', items: ['Mehl', 'Ei\u0000er'] }],
+      ['list_lists', { household: 'Zuhause\u0000' }],
+    ] as const
+  ) {
+    const { result } = await message(await s.handle(rpc('tools/call', { name, arguments: args })));
+    assertEquals(result.isError, true, name);
+    assert(result.content[0]?.text.includes('U+0000'), `${name}: ${result.content[0]?.text}`);
+  }
+  assertEquals(s.reports, []);
 });
 
 Deno.test('a call that ran out of its time is a tool error saying so, not a server failure', async () => {
@@ -266,4 +447,74 @@ Deno.test('langOf: English only when preferred over German', () => {
   assertEquals(langOf('de;q=0.4,en;q=0.9'), 'en');
   assertEquals(langOf('fr'), 'de');
   assertEquals(langOf('en;q=0'), 'de');
+});
+
+const readOnly: Auth = { userId: 'u', householdId: 'h', via: 'pat', scopes: ['read'] as const };
+
+const legalWriteScopeText = {
+  de:
+    'Dieser Zugriffsschlüssel darf nur lesen. Erstelle in der Snacklist-App unter Mehr › Zugänge einen Schlüssel zum Lesen und Schreiben. Es wurde nichts geändert.',
+  en:
+    'This access key can only read. Create a key that can read and write in the Snacklist app under More › Access. Nothing was changed.',
+} as const;
+
+Deno.test('job 397: a read-only key gets a tool error saying it can only read, data untouched', async () => {
+  for (const lang of ['de', 'en'] as const) {
+    for (const [name, args] of [...calls, ...switched]) {
+      if (toolScopes[name as keyof typeof toolScopes] !== 'write') continue;
+      const s = serve(locked, lang, ON, readOnly);
+      const res = await s.handle(rpc('tools/call', { name, arguments: args }, lang));
+      assertEquals(res.status, 200, name);
+      const { result, error } = await message(res);
+      assertEquals(error, undefined, `${name}: a tool result, not a JSON-RPC error`);
+      assertEquals(result.isError, true, name);
+      assertEquals(result.content, [{ type: 'text', text: writeScopeRequired[lang] }], name);
+      assertEquals(writeScopeRequired[lang], legalWriteScopeText[lang], 'Legal N-410 wording');
+      assertEquals(result.structuredContent, {
+        error: 'insufficient_scope',
+        details: { required: 'write' },
+      }, name);
+      assertEquals(s.asked(), 0, `${name}: refused before the Premium check`);
+      assertEquals(s.reports, [{ tool: name, household: 'h', reason: 'tool_error' }], name);
+    }
+  }
+});
+
+Deno.test('job 397: a read-only key reaches every read tool', async () => {
+  for (const [name, args] of calls) {
+    if (toolScopes[name as keyof typeof toolScopes] !== 'read') continue;
+    const s = serve(locked, undefined, ON, readOnly);
+    const { result } = await message(await s.handle(rpc('tools/call', { name, arguments: args })));
+    assertEquals(result.structuredContent, {
+      error: 'plan_required',
+      details: { integration: 'mcp', info: planInfoUrl.de },
+    }, `${name}: past the scope check, at the gate`);
+  }
+});
+
+Deno.test('job 397: a tool needs read exactly when it is marked read-only', async () => {
+  const s = serve(locked, undefined, ON);
+  const { tools } = (await message(await s.handle(rpc('tools/list')))).result;
+  for (const tool of tools) {
+    assertEquals(
+      toolScopes[tool.name as keyof typeof toolScopes],
+      tool.annotations?.readOnlyHint ? 'read' : 'write',
+      tool.name,
+    );
+  }
+});
+
+Deno.test('job 421: with the switch off, the 17 live tools each have the same title in both places', async () => {
+  const s = serve(locked);
+  const { tools } = (await message(await s.handle(rpc('tools/list')))).result;
+  const hidden = ['create_list', 'rename_list', 'add_store', 'rename_store', 'set_store_layout'];
+  assertEquals(
+    tools.map((t) => t.name).sort(),
+    Object.keys(expected).filter((n) => !hidden.includes(n)).sort(),
+  );
+  assertEquals(tools.length, 17);
+  for (const tool of tools) {
+    assert(tool.title && tool.title.length > 0, `${tool.name}: Tool.title`);
+    assertEquals(tool.annotations?.title, tool.title, tool.name);
+  }
 });

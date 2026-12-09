@@ -1,24 +1,29 @@
 import 'dart:async';
 
 import 'package:family_groceries/analytics/analytics.dart';
+import 'package:family_groceries/analytics/consent_screen.dart';
 import 'package:family_groceries/analytics/flags.dart';
-import 'package:family_groceries/app/environment.dart';
-import 'package:family_groceries/app/guides.dart';
-import 'package:family_groceries/app/legal_links.dart';
-import 'package:family_groceries/app/notices.dart';
-import 'package:family_groceries/app/router.dart';
-import 'package:family_groceries/app/shell.dart';
+import 'package:family_groceries/core/environment.dart';
+import 'package:family_groceries/core/guides.dart';
+import 'package:family_groceries/core/legal_links.dart';
+import 'package:family_groceries/core/notices.dart';
+import 'package:family_groceries/design/count_badge.dart';
+import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/group_card.dart';
 import 'package:family_groceries/design/hex_switch.dart';
 import 'package:family_groceries/design/pointy_hex.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
+import 'package:family_groceries/design/word_wrap.dart';
+import 'package:family_groceries/feedback/feedback_hub.dart';
+import 'package:family_groceries/feedback/feedback_inbox.dart';
 import 'package:family_groceries/feedback/feedback_sheet.dart';
 import 'package:family_groceries/household/archived_households.dart';
 import 'package:family_groceries/household/household_page.dart';
 import 'package:family_groceries/household/invites_page.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/more/app_update.dart';
+import 'package:family_groceries/more/notifications_page.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/purchases/premium_page_cubit.dart';
 import 'package:family_groceries/purchases/premium_screen.dart';
@@ -30,7 +35,10 @@ import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/settings/access_screen.dart';
 import 'package:family_groceries/settings/account_screen.dart';
 import 'package:family_groceries/settings/settings_screen.dart';
+import 'package:family_groceries/shell/router.dart';
+import 'package:family_groceries/shell/shell.dart';
 import 'package:family_groceries/tips/tips_page.dart';
+import 'package:family_groceries/trip/detection.dart';
 import 'package:family_groceries/trip/trip_cubit.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -61,6 +69,10 @@ enum MorePage() {
   /// Theme and language (`/more/settings`).
   settings,
 
+  /// The push switches and the shopping-day reminder
+  /// (`/more/notifications`, job 463).
+  notifications,
+
   /// The language list below [settings] (`/more/settings/language`).
   language,
 
@@ -69,6 +81,12 @@ enum MorePage() {
 
   /// Every hint of the List tab (`/more/tips`).
   tips,
+
+  /// Feedback & Ideen (`/more/feedback`, job 268, flag `feedback-fb4`).
+  feedback,
+
+  /// One of the user's notes below [feedback] (`/more/feedback/<id>`).
+  feedbackNote,
 }
 
 /// The More tab (M-P2, job 85): the update card when there is one, inset
@@ -76,6 +94,9 @@ enum MorePage() {
 class const MoreScreen({
   super.key,
   final MorePage? page,
+
+  /// The note [MorePage.feedbackNote] shows.
+  final String? noteId,
 
   /// Shows "Hilfe & Kontakt"; tests pass false to see a release build.
   @visibleForTesting final bool showHelp = supportLinkShown,
@@ -96,22 +117,18 @@ class const MoreScreen({
     if (wide) {
       final shown = page ?? MorePage.access;
       return Scaffold(
-        // The pages sit below `/more`; beside the list there is nothing to
-        // go back to.
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          title: Text(l10n.tabMore),
-        ),
         body: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
               width: 360,
-              child: _MoreList(
-                showHelp: showHelp,
-                showArchived: showArchived,
-                updates: updates,
-                selected: shown,
+              child: _MoreRoot(
+                child: _MoreList(
+                  showHelp: showHelp,
+                  showArchived: showArchived,
+                  updates: updates,
+                  selected: shown,
+                ),
               ),
             ),
             const VerticalDivider(width: 1),
@@ -130,9 +147,11 @@ class const MoreScreen({
                           BackButton(
                             onPressed: () => context.go(appSettingsPath),
                           ),
+                        if (shown == MorePage.feedbackNote)
+                          BackButton(onPressed: () => context.go(feedbackPath)),
                         // Large text wraps a long title in the narrow pane.
                         Flexible(
-                          child: Text(
+                          child: HlWordWrapText(
                             _title(l10n, shown),
                             style: Theme.of(context).textTheme.titleLarge,
                           ),
@@ -140,7 +159,7 @@ class const MoreScreen({
                       ],
                     ),
                   ),
-                  Expanded(child: _Page(shown, paywallEntry)),
+                  Expanded(child: _Page(shown, paywallEntry, noteId)),
                 ],
               ),
             ),
@@ -152,16 +171,17 @@ class const MoreScreen({
       // Every page is a route below `/more`, so back (the app bar's or the
       // system's) pops to the list, also after a deep link.
       return Scaffold(
-        appBar: AppBar(title: Text(_title(l10n, page))),
-        body: _Page(page, paywallEntry),
+        appBar: hlWrappingAppBar(context, _title(l10n, page)),
+        body: _Page(page, paywallEntry, noteId),
       );
     }
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.tabMore)),
-      body: _MoreList(
-        showHelp: showHelp,
-        showArchived: showArchived,
-        updates: updates,
+      body: _MoreRoot(
+        child: _MoreList(
+          showHelp: showHelp,
+          showArchived: showArchived,
+          updates: updates,
+        ),
       ),
     );
   }
@@ -173,14 +193,20 @@ class const MoreScreen({
     MorePage.household => l10n.householdPageTitle,
     MorePage.premium => l10n.premiumTitle,
     MorePage.settings => l10n.settingsTitle,
+    MorePage.notifications => l10n.settingsPush,
     MorePage.language => l10n.language,
     MorePage.usageData => l10n.analyticsSection,
     MorePage.tips => l10n.hintsTitle,
+    MorePage.feedback => l10n.feedbackHubRow,
+    MorePage.feedbackNote => l10n.feedbackNoteTitle,
   };
 }
 
-class const _Page(final MorePage page, final PaywallEntry paywallEntry)
-    extends StatelessWidget {
+class const _Page(
+  final MorePage page,
+  final PaywallEntry paywallEntry,
+  final String? noteId,
+) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => switch (page) {
     MorePage.access => const AccessScreen(),
@@ -188,10 +214,15 @@ class const _Page(final MorePage page, final PaywallEntry paywallEntry)
     MorePage.invites => const InvitesPage(),
     MorePage.household => const HouseholdPage(),
     MorePage.premium => PremiumScreen(entry: paywallEntry),
-    MorePage.settings => const SettingsScreen(),
+    MorePage.settings => const SettingsScreen(
+      tripDetection: DetectTripsSettings(),
+    ),
+    MorePage.notifications => const NotificationsPage(),
     MorePage.language => const LanguageScreen(),
     MorePage.usageData => const _UsageDataPage(),
     MorePage.tips => const TipsPage(),
+    MorePage.feedback => const FeedbackHubPage(),
+    MorePage.feedbackNote => FeedbackNotePage(noteId ?? ''),
   };
 }
 
@@ -207,6 +238,7 @@ enum _Item(final IconData icon, final String key, final _Tint tint) {
   archived(Icons.inventory_2_outlined, 'more-archived', _Tint.honey),
   access(Icons.key_outlined, 'more-access', _Tint.cobalt),
   settings(Icons.settings_outlined, 'more-settings', _Tint.mint),
+  notifications(Icons.notifications_none, 'more-notifications', _Tint.mint),
   usageData(Icons.insights_outlined, 'more-usage-data', _Tint.mint),
   tips(Icons.lightbulb_outline, 'more-tips', _Tint.plain),
   feedback(Icons.feedback_outlined, 'more-feedback', _Tint.plain),
@@ -215,6 +247,7 @@ enum _Item(final IconData icon, final String key, final _Tint tint) {
   imprint(Icons.info_outline, 'more-imprint', _Tint.plain),
   privacyPolicy(Icons.privacy_tip_outlined, 'more-privacy-policy', _Tint.plain),
   terms(Icons.article_outlined, 'more-terms', _Tint.plain),
+  appleEula(Icons.article_outlined, 'more-apple-eula', _Tint.plain),
   licenses(Icons.description_outlined, 'more-licenses', _Tint.plain),
   signOut(Icons.logout, 'more-sign-out', _Tint.plain);
 
@@ -226,9 +259,9 @@ enum _Item(final IconData icon, final String key, final _Tint tint) {
     [account, premium],
     [household, invite, archived],
     [access],
-    [settings, usageData],
+    [settings, notifications, usageData],
     [tips, feedback, rate, help],
-    [imprint, privacyPolicy, terms, licenses],
+    [imprint, privacyPolicy, terms, appleEula, licenses],
     [signOut],
   ];
 }
@@ -238,6 +271,34 @@ enum _Tint() {
   cobalt,
   mint,
   plain,
+}
+
+/// More's own page, its rows without a visible title (job 474). A screen
+/// reader still hears "Mehr" on arrival: a heading that names the page, as
+/// the app bar's title did, above the rows and below the status bar.
+class const _MoreRoot({required final Widget child}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    bottom: false,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          key: const ValueKey('more-heading'),
+          container: true,
+          header: true,
+          // As AppBar names its route: iOS reads the first element instead.
+          namesRoute: switch (defaultTargetPlatform) {
+            TargetPlatform.iOS || TargetPlatform.macOS => null,
+            _ => true,
+          },
+          label: AppLocalizations.of(context).tabMore,
+          child: const SizedBox(height: HlSpace.s3),
+        ),
+        Expanded(child: child),
+      ],
+    ),
+  );
 }
 
 class const _MoreList({
@@ -267,6 +328,11 @@ class _MoreListState() extends State<_MoreList> {
       (c) => c.state.noSale,
     );
     // Job 234: by hand, only while no trip runs for the user.
+    // Job 258: with the decluttered list the household sits in the list
+    // tab's switcher sheet, so More has no household rows.
+    final declutter = context.select<Flags?, bool>(
+      (flags) => flags?.isOn(listDeclutterFlag) ?? false,
+    );
     final tripMode = context.select<Flags?, bool>(
       (flags) => flags?.isOn(tripModeFlag) ?? false,
     );
@@ -277,6 +343,13 @@ class _MoreListState() extends State<_MoreList> {
       },
     );
     final canStartTrip = tripMode && noTrip;
+    final feedbackHub = context.select<Flags?, bool>(
+      (flags) => flags?.isOn(feedbackFb4Flag) ?? false,
+    );
+    final report = context.select<Flags?, bool>(
+      (flags) => flags?.isOn(reportContentEntryFlag) ?? false,
+    );
+    final notifications = notificationsShown(context, context.watch<Flags?>());
     return FutureBuilder(
       future: _offer,
       builder: (context, offer) {
@@ -289,13 +362,18 @@ class _MoreListState() extends State<_MoreList> {
         bool shown(_Item item) => switch (item) {
           _Item.startTrip => canStartTrip,
           _Item.premium => premium,
-          _Item.household || _Item.invite => household != null,
+          _Item.household || _Item.invite => household != null && !declutter,
           _Item.archived => widget.showArchived,
           _Item.help => widget.showHelp,
           _Item.rate => storeListingShown(
             web: kIsWeb,
             platform: defaultTargetPlatform,
           ),
+          _Item.appleEula => appleEulaShown(
+            web: kIsWeb,
+            platform: defaultTargetPlatform,
+          ),
+          _Item.notifications => notifications,
           _Item.usageData => context.read<Analytics>().enabled,
           _ => true,
         };
@@ -313,7 +391,14 @@ class _MoreListState() extends State<_MoreList> {
                 HlGroup(
                   children: [
                     for (final item in items)
-                      _row(context, l10n, item, household),
+                      _row(
+                        context,
+                        l10n,
+                        item,
+                        household,
+                        feedbackHub: feedbackHub,
+                        report: report,
+                      ),
                   ],
                 ),
             const _Version(),
@@ -327,8 +412,12 @@ class _MoreListState() extends State<_MoreList> {
     BuildContext context,
     AppLocalizations l10n,
     _Item item,
-    Household? household,
-  ) {
+    Household? household, {
+    required bool feedbackHub,
+
+    /// The feedback row says reporting is there too (job 281).
+    required bool report,
+  }) {
     final selected = widget.selected;
     final lang = Localizations.localeOf(context).languageCode;
     void go(String path) => context.go(path);
@@ -386,6 +475,12 @@ class _MoreListState() extends State<_MoreList> {
             selected == MorePage.settings || selected == MorePage.language,
         onTap: () => go(appSettingsPath),
       ),
+      _Item.notifications => _Row(
+        item,
+        label: l10n.settingsPush,
+        selected: selected == MorePage.notifications,
+        onTap: () => go(notificationsPath),
+      ),
       _Item.usageData => _Row(
         item,
         label: l10n.analyticsSection,
@@ -398,9 +493,16 @@ class _MoreListState() extends State<_MoreList> {
         selected: selected == MorePage.tips,
         onTap: () => go(tipsPath),
       ),
+      _Item.feedback when feedbackHub => _FeedbackHubRow(
+        subtitle: report ? l10n.reportEntryAlso : null,
+        selected:
+            selected == MorePage.feedback || selected == MorePage.feedbackNote,
+        onTap: () => go(feedbackPath),
+      ),
       _Item.feedback => _Row(
         item,
         label: l10n.feedbackRow,
+        subtitle: report ? l10n.reportEntryAlso : null,
         onTap: () => unawaited(showFeedbackSheet(context)),
       ),
       // The listing, never the store's prompt: Apple refuses apps that ask
@@ -433,7 +535,13 @@ class _MoreListState() extends State<_MoreList> {
         item,
         label: l10n.premiumTermsLink,
         trailing: _Trailing.external,
-        onTap: () => web(termsUrl(defaultTargetPlatform, lang)),
+        onTap: () => web(termsUrl(lang)),
+      ),
+      _Item.appleEula => _Row(
+        item,
+        label: l10n.premiumAppleEulaLink,
+        trailing: _Trailing.external,
+        onTap: () => web(appleEulaUrl),
       ),
       _Item.licenses => _Row(
         item,
@@ -478,35 +586,85 @@ class const _Row(
   final String? subtitle,
   final bool selected = false,
   final _Trailing trailing = _Trailing.chevron,
+
+  /// Instead of the item's own glyph.
+  final IconData? icon,
+
+  /// Before the chevron: a count, silent (name it in [semanticsLabel]).
+  final Widget? badge,
+
+  /// What screen readers hear instead of [label].
+  final String? semanticsLabel,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = SnacklistColors.of(Theme.of(context).brightness);
-    return ListTile(
+    return FocusRingTile(
       key: ValueKey(item.key),
-      minTileHeight: 52,
-      contentPadding: const EdgeInsets.symmetric(horizontal: HlSpace.s3),
-      leading: HlRowHex(
-        item.icon,
-        face: switch (item.tint) {
-          _Tint.honey => t.honeySoft,
-          _Tint.cobalt => t.accentSoft,
-          _Tint.mint => t.mintSoft,
-          _Tint.plain => t.surfaceSunken,
+      child: ListTile(
+        minTileHeight: 52,
+        contentPadding: const EdgeInsets.symmetric(horizontal: HlSpace.s3),
+        leading: HlRowHex(
+          icon ?? item.icon,
+          face: switch (item.tint) {
+            _Tint.honey => t.honeySoft,
+            _Tint.cobalt => t.accentSoft,
+            _Tint.mint => t.mintSoft,
+            _Tint.plain => t.surfaceSunken,
+          },
+        ),
+        title: HlWordWrapText(label, semanticsLabel: semanticsLabel),
+        subtitle: switch (subtitle) {
+          final text? => HlWordWrapText(text),
+          null => null,
         },
+        trailing: switch (trailing) {
+          _Trailing.chevron when badge != null => Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: HlSpace.s2,
+            children: [?badge, const Icon(Icons.chevron_right)],
+          ),
+          _Trailing.chevron => const Icon(Icons.chevron_right),
+          _Trailing.external => const Icon(Icons.open_in_new, size: 18),
+          _Trailing.none => null,
+        },
+        selected: selected,
+        onTap: onTap,
       ),
-      title: Text(label),
-      subtitle: switch (subtitle) {
-        final text? => Text(text),
-        null => null,
-      },
-      trailing: switch (trailing) {
-        _Trailing.chevron => const Icon(Icons.chevron_right),
-        _Trailing.external => const Icon(Icons.open_in_new, size: 18),
-        _Trailing.none => null,
-      },
-      selected: selected,
-      onTap: onTap,
+    );
+  }
+}
+
+/// Feedback & Ideen (flag `feedback-fb4`): its badge counts the notes with
+/// a reply or status the user has not opened yet.
+class const _FeedbackHubRow({
+  required final bool selected,
+  required final VoidCallback onTap,
+  final String? subtitle,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final unread = context.select<FeedbackInbox, int>((i) => i.state.unread);
+    final label = l10n.feedbackHubRow;
+    // More stays up all session: the badge follows the session and the
+    // app's resume.
+    return InboxLoader(
+      onResume: true,
+      child: _Row(
+        _Item.feedback,
+        label: label,
+        subtitle: subtitle,
+        icon: Icons.forum_outlined,
+        selected: selected,
+        badge: unread > 0
+            ? HlCountBadge(unread, key: const ValueKey('more-feedback-badge'))
+            : null,
+        semanticsLabel: unread > 0
+            ? '$label, ${l10n.feedbackHubUnread(unread)}'
+            : null,
+        onTap: onTap,
+      ),
     );
   }
 }
@@ -659,7 +817,8 @@ String _versionOf(PackageInfo info) => info.buildNumber.isEmpty
     : '${info.version} (${info.buildNumber})';
 
 /// The analytics consent of this install (job 19): off stops sending at
-/// once and drops what waits.
+/// once and drops what waits. On asks the consent question first (Legal
+/// N-298): the switch's short hint names no purpose, so it cannot be the yes.
 class const _AnalyticsSwitch() extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -673,30 +832,35 @@ class const _AnalyticsSwitch() extends StatelessWidget {
       subtitle: Text(l10n.analyticsToggleHint),
       isThreeLine: true,
       value: consent,
-      onChanged: (on) =>
-          unawaited(context.read<Analytics>().decide(granted: on)),
+      onChanged: (on) => unawaited(_switch(context, on: on)),
     );
+  }
+
+  Future<void> _switch(BuildContext context, {required bool on}) async {
+    final analytics = context.read<Analytics>();
+    if (on && !await askAnalyticsConsent(context)) {
+      return;
+    }
+    await analytics.decide(granted: on);
   }
 }
 
-/// The version; a long press marks this install internal (or not), so a
-/// test phone's events are filtered out of the gate insights. An internal
-/// install can raise a test error for error tracking.
+/// The version, and where [Analytics.showsInternalTools] (a debug or
+/// profile build, the tester group `internal`) the install id to copy and a
+/// test error for error tracking.
 class const _Version() extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final internal = context.select<Analytics, bool>(
-      (a) => a.state.internalInstall,
+      (a) => a.showsInternalTools,
     );
     return Column(
       children: [
-        GestureDetector(
-          // The whole row, padding included, takes the long press.
-          behavior: HitTestBehavior.opaque,
-          onLongPress: () => unawaited(
-            context.read<Analytics>().markInternalInstall(internal: !internal),
-          ),
+        // Its own node: with the buttons below, the line would otherwise
+        // become their group's label on the web instead of text.
+        Semantics(
+          container: true,
           child: FutureBuilder(
             future: PackageInfo.fromPlatform(),
             builder: (context, snapshot) => Padding(
@@ -714,11 +878,6 @@ class const _Version() extends StatelessWidget {
           ),
         ),
         if (internal) ...[
-          Text(
-            l10n.internalInstall,
-            key: const ValueKey('more-internal'),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
           if (context.read<Analytics>().flagInstallId case final id?)
             TextButton(
               key: const ValueKey('more-install-id'),

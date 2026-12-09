@@ -19,7 +19,7 @@ test('each index lists only its own locale with title and description', () => {
   const de = listed(page('/de/anleitungen'));
   assert.deepEqual(de.map((g) => g.href), ['/de/anleitungen/widget', '/de/anleitungen/claude', '/de/anleitungen/alexa', '/de/anleitungen/siri-kurzbefehl']);
   assert.match(de[2].text, /Snacklist per Alexa: Skill einrichten/);
-  assert.match(de[2].text, /Mit dem Snacklist-Skill für Amazon Alexa setzt du Sachen per Sprache auf deine Snacklist/);
+  assert.match(de[2].text, /Mit dem Snacklist-Skill für Alexa kannst du Sachen per Sprache auf deine Snacklist setzen/);
   assert.match(de[0].text, /Snacklist auf dem Home-Bildschirm: das Widget/);
   assert.match(de[1].text, /Snacklist mit Claude verbinden/);
   assert.match(de[3].text, /Snacklist per Siri: Kurzbefehl einrichten/);
@@ -29,8 +29,21 @@ test('each index lists only its own locale with title and description', () => {
   assert.match(en[0].text, /Connect Snacklist to Claude/);
   assert.match(en[2].text, /Snacklist with Alexa: set up the skill/);
   assert.match(en[1].text, /Snacklist on your Home Screen: the widget/);
-  assert.match(en[3].text, /Snacklist with Siri \(German only for now\)/);
-  assert.match(en[3].text, /works in German only for now/);
+  assert.match(en[3].text, /Snacklist with Siri/);
+  assert.match(en[3].text, /English and German/);
+});
+
+test('an unlisted guide builds at its route but is not on the index, the sitemap or llms.txt (job 415)', () => {
+  const { page, outDir } = buildSite({
+    files: { 'guides/de/nur-per-link.md': guide({ locale: 'de', slug: 'nur-per-link', title: 'Nur per Link', description: 'Nur über einen Link erreichbar.' }).replace('\n---\n', '\nunlisted: true\n---\n') },
+  });
+  assert.equal(page('/de/anleitungen/nur-per-link').querySelector('h1').text, 'Nur per Link');
+  assert.ok(!hrefs(page('/de/anleitungen')).includes('/de/anleitungen/nur-per-link'));
+  assert.match(page('/de/anleitungen/nur-per-link').querySelector('head').innerHTML, /name="robots" content="noindex"/);
+  for (const f of ['sitemap.xml', 'llms.txt']) assert.ok(!readFileSync(join(outDir, f), 'utf8').includes('nur-per-link'), f);
+  const real = buildSite();
+  assert.ok(!hrefs(real.page('/en/guides')).includes('/en/guides/ai-assistants-plan'));
+  assert.equal(real.page('/en/guides/ai-assistants-plan').querySelector('h1').text, 'AI assistants and your Snacklist plan');
 });
 
 test('a new guide file appears at its route and on its index', () => {
@@ -68,9 +81,9 @@ test('two files with the same route fail', () => {
   assert.throws(() => buildSite({ files: { 'legal/clash.md': clash } }), /route \/de\/anleitungen\/siri-kurzbefehl/);
 });
 
-test('the EN stub says German only and links to the German guide', () => {
+test('the EN guide says Siri works in English and German and links to the German guide', () => {
   const doc = buildSite().page('/en/guides/siri-shortcut');
-  assert.match(doc.querySelector('main').text, /only works in German/);
+  assert.match(doc.querySelector('main').text, /Siri works with Snacklist in English and German/);
   assert.ok(hrefs(doc, 'main a').includes('/de/anleitungen/siri-kurzbefehl'));
 });
 
@@ -127,4 +140,16 @@ test('every invocation phrase in the Alexa guides matches a sample of that langu
     assert.ok(phrases.length >= 5, `${locale}: found ${phrases.length} phrases`);
     for (const phrase of phrases) assert.ok(samples.some((s) => s.test(words(phrase))), `${locale}: no sample matches „${phrase}“`);
   }
+});
+
+test('the Bring comparison says free only with LK1\'s Premium qualifier; the other free claims are Bring!\'s own, quoted (job 495)', () => {
+  const doc = buildSite().page('/de/einkaufsliste-vergleich-bring');
+  for (const el of doc.querySelectorAll('script:not([type="application/ld+json"])')) el.remove();
+  const html = doc.toString();
+  assert.match(html, /Kostenlos nutzbar, ohne Werbung\. Premium ist optional\./);
+  const rest = html
+    .replace('Kostenlos nutzbar, ohne Werbung. Premium ist optional.', '')
+    .replace(/„[^“]*“/g, '');
+  const claim = /.{0,60}(kostenlos|gratis|umsonst|\bfree\b).{0,40}/i.exec(rest);
+  assert.equal(claim, null, `a free claim without LK1's qualifier: ${claim?.[0]}`);
 });

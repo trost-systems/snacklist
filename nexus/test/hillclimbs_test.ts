@@ -11,22 +11,31 @@ Deno.test('every registered doc on main parses to its known numbers', async () =
     })),
   );
   assertEquals(got, {
+    'hc-add-item-voice': [61.72, 61.72, 2],
     'hc-backend-perf': [122.82, 91.98, 1],
+    'hc-category-sorting': [217, 202, 1],
     'hc-design-v2-app': [4, 5, 11],
     'hc-design-v3-app': [5, 6, 10],
+    'hc-invite-join': [146, 6, 5],
+    'hc-onboarding-enabled-flow': [4, 0, 4],
     'hc-size-start': [1, 1, 0],
     'hc-strictness': [1030, 2, 6],
     'hc-sync': [175.000509, 0.000491, 8],
     'hc-tests': [10.36, 19.2368, 2],
+    'hc-tick-untick': [22413, 12385, 2],
     'hc-ui-app': [6.5, 6.5, 0],
     'hc-ui-perf': [7.479, 6.598, 1],
+    'hc-voice-perf': [51.5, 38.01, 1],
   });
 });
 
 Deno.test('every hc doc on main is registered', async () => {
   const onDisk: string[] = [];
   for await (const e of Deno.readDir(docsDir)) {
-    if (e.isFile && /^hc-.*\.md$/.test(e.name)) onDisk.push(e.name.replace(/\.md$/, ''));
+    // A climb's prototype candidates (`hc-<goal>-prototype-candidates.md`) have no score.
+    if (e.isFile && /^hc-.*\.md$/.test(e.name) && !e.name.endsWith('-prototype-candidates.md')) {
+      onDisk.push(e.name.replace(/\.md$/, ''));
+    }
   }
   assertEquals(onDisk.sort(), hillClimbDocs.map((d) => d.id).sort());
 });

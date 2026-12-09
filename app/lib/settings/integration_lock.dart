@@ -8,9 +8,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 /// integration settings open.
 @immutable
 class const ServerLock({
-  /// `integration_lock` is on: MCP and the API refuse a household without
-  /// Snacklist Premium. Siri (job 184) and Alexa (Legal Review N-27) stay
-  /// free.
+  /// `integration_lock` is on: MCP and the API refuse a user without
+  /// Snacklist Premium of their own (neither the household's nor another
+  /// member's plan counts, job 419). Siri (job 184) and Alexa (Legal Review
+  /// N-27) stay free.
   required final bool enforced,
 
   /// `premium_offer` is on, or could not be read: the card links to the
@@ -19,21 +20,16 @@ class const ServerLock({
   required final bool offerOpen,
 });
 
-/// The server's switches, app-wide. With the `INTEGRATION_LOCK` define off
-/// ([enabled] false) it never asks and the state stays null, so the app
-/// shows nothing of the lock.
-class IntegrationLockCubit(
-  final PremiumServer _server, {
-  required final bool enabled,
-}) extends Cubit<ServerLock?> {
+/// The server's switches, app-wide; null until first read. Zugänge shows the
+/// lock exactly while the server enforces it (job 328 review 0).
+class IntegrationLockCubit(final PremiumServer _server)
+    extends Cubit<ServerLock?> {
   this : super(null);
 
-  /// Reads both switches again. A lock that cannot be read counts as off
-  /// (the server decides); an offer that cannot be read as open.
+  /// Reads both switches again: one call while the lock is off. A lock that
+  /// cannot be read counts as off (the server decides); an offer that
+  /// cannot be read as open.
   Future<void> refresh() async {
-    if (!enabled) {
-      return;
-    }
     final enforced = await _server.integrationLock();
     final offerOpen =
         enforced && await _server.offerSwitch() != OfferSwitch.off;
@@ -46,12 +42,12 @@ class IntegrationLockCubit(
 /// What the integration settings say about Snacklist Premium.
 sealed class const IntegrationAccess();
 
-/// Nothing: the lock is off, the household has premium, or either is not
-/// known yet (loading, offline).
+/// Nothing: the lock is off, the user has premium, or either is not known
+/// yet (loading, offline).
 final class const IntegrationsOpen() extends IntegrationAccess;
 
-/// The household is known to have no premium while the server enforces the
-/// lock: its connections are paused, and [offer] says how it unlocks.
+/// The user is known to have no premium while the server enforces the lock:
+/// their connections are paused, and [offer] says how they unlock.
 final class const IntegrationsLocked(final LockOffer offer)
     extends IntegrationAccess;
 
@@ -67,8 +63,9 @@ enum LockOffer() {
 }
 
 /// The one decision: locked only when the server enforces the lock and
-/// [Entitlements.canOffer] says the household has no premium (it is false
-/// while unknown, so an unlocked household never sees Buy).
+/// [Entitlements.canOffer] says the user has no premium of their own (it is
+/// false while unknown, so an unlocked user never sees Buy; a household's
+/// plan does not count, as on the server).
 IntegrationAccess integrationAccess({
   required ServerLock? server,
   required Entitlements entitlements,

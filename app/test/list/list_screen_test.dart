@@ -1,8 +1,7 @@
 import 'dart:async';
 
-import 'package:family_groceries/app/localizations.dart';
-import 'package:family_groceries/app/router.dart';
-import 'package:family_groceries/app/theme.dart';
+import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -16,6 +15,7 @@ import 'package:family_groceries/list/list_view/item_icon.dart';
 import 'package:family_groceries/list/list_view/item_row.dart';
 import 'package:family_groceries/list/list_view/shopping_list_view.dart';
 import 'package:family_groceries/list/model.dart';
+import 'package:family_groceries/shell/router.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -343,8 +343,9 @@ void main() {
     expect(find.text('Ohne Laden'), findsOneWidget);
   });
 
-  testWidgets('a tap ticks without a snackbar; a tap on it under "Zuletzt '
-      'verwendet" puts it back in its place', (tester) async {
+  testWidgets('a tap ticks with an undo snackbar; once it is gone, a tap on '
+      'the item under "Zuletzt verwendet" puts it back in its place, '
+      'without one', (tester) async {
     await pumpList(
       tester,
       seed: (repo) => repo
@@ -357,9 +358,12 @@ void main() {
     expect(row('Bohnen'), findsOneWidget, reason: 'it leaves first');
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
-    expect(find.byType(SnackBar), findsNothing);
-    expect(find.text('Rückgängig'), findsNothing);
+    expect(find.text('Abgehakt: Bohnen'), findsOneWidget);
+    expect(find.text('Rückgängig'), findsOneWidget);
     expect(row('Bohnen'), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing, reason: 'it timed out');
     expect(itemNamed('Bohnen').status, ItemStatus.bought);
 
     await showUsed(tester, 'Bohnen');
@@ -369,6 +373,68 @@ void main() {
     expect(rowOrder(tester), ['Erbsen', 'Bohnen', 'Linsen']);
     expect(find.text('Zuletzt verwendet'), findsNothing, reason: 'none left');
     expect(find.byType(SnackBar), findsNothing, reason: 'it is back in place');
+  });
+
+  group("a tick within the row's leave is not lost (job 222):", () {
+    Future<void> tickBohnen(WidgetTester tester) async {
+      await pumpList(
+        tester,
+        seed: (repo) => repo
+          ..remoteAdd('Erbsen', categoryId: 'produce')
+          ..remoteAdd('Bohnen', categoryId: 'produce'),
+      );
+      await tester.tap(row('Bohnen'));
+      expect(cache.saved!.pending, [
+        isA<SetStatus>().having((op) => op.status, 'status', ItemStatus.bought),
+      ], reason: 'on the device from the tap on: the page may go any time');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(itemNamed('Bohnen').status, ItemStatus.active);
+      expect(repo.sent, isEmpty, reason: 'the row still closes');
+    }
+
+    testWidgets('the app goes to the background: the tick is queued on the '
+        'device and sent at once', (tester) async {
+      await tickBohnen(tester);
+      repo.gate = Completer<void>();
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      expect(cache.saved!.pending, [
+        isA<SetStatus>().having((op) => op.status, 'status', ItemStatus.bought),
+      ], reason: 'the one tick, queued now');
+      repo.gate!.complete();
+      // No frame: a hidden app draws none.
+      await tester.idle();
+      expect(itemNamed('Bohnen').status, ItemStatus.bought);
+
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(row('Bohnen'), findsNothing);
+      expect(repo.sent.whereType<SetStatus>(), hasLength(1), reason: 'once');
+    });
+
+    testWidgets('the list goes away: the tick still reaches its list', (
+      tester,
+    ) async {
+      await tickBohnen(tester);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      expect(itemNamed('Bohnen').status, ItemStatus.bought);
+      expect(repo.sent.whereType<SetStatus>(), hasLength(1), reason: 'once');
+    });
+
+    testWidgets('its store is folded: the tick is made', (tester) async {
+      await tickBohnen(tester);
+      await tester.tap(find.bySemanticsLabel(RegExp('^Ohne Laden')));
+      await tester.pump();
+      await tester.pump();
+      expect(itemNamed('Bohnen').status, ItemStatus.bought);
+      await tester.pumpAndSettle();
+      expect(repo.sent.whereType<SetStatus>(), hasLength(1), reason: 'once');
+    });
   });
 
   testWidgets('the last row of a category takes its divider along as it '
@@ -492,14 +558,25 @@ void main() {
     await pumpList(tester, seed: (repo) => repo.remoteAdd('Brot'));
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await tester.pump();
+    final height = tester.getSize(row('Brot')).height;
     await tester.tap(row('Brot'));
     await tester.pump();
     expect(itemNamed('Brot').status, ItemStatus.active, reason: 'seen first');
+    for (var t = 0; t < 4; t++) {
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(
+        tester.getSize(row('Brot')).height,
+        height,
+        reason: 'no close: the struck row holds its height',
+      );
+    }
     await tester.pump(HlDuration.medium);
     expect(itemNamed('Brot').status, ItemStatus.bought);
-    expect(tester.hasRunningAnimations, isFalse);
-    tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+    await tester.pump();
+    expect(row('Brot'), findsNothing, reason: 'gone in the next frame');
+    expect(find.text('Abgehakt: Brot'), findsOneWidget);
     await tester.pumpAndSettle();
   });
 

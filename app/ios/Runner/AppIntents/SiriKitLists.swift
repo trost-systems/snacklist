@@ -4,10 +4,13 @@ import Intents
 /// SiriKit's Lists domain, for what no App Shortcut phrase matches. "Füge Zahnpasta zu Snacklist
 /// hinzu" with an item the app never suggested reaches the app as an INAddTasksIntent; without
 /// these handlers Siri answered "Snacklist unterstützt das nicht" (job 92). AppDelegate hands them
-/// out in-app (`application(_:handlerFor:)`, no Intents extension). The titles go to `voice` like
-/// AddItemsIntent's dictation, with the target list's name when Siri heard one (job 207): the
-/// server matches it against the default household's lists like Alexa's list slot; "Einkaufsliste"
-/// or "Snacklist" mean the default list, an unknown name adds there too.
+/// out in-app (`application(_:handlerFor:)`) and from the SnacklistIntents extension
+/// (`IntentHandler`), which iOS calls when the app is not in front. The in-app path runs only in
+/// an app that supports multiple scenes: until Info.plist said so, Siri never got here
+/// (job 503). The titles go to `voice` like AddItemsIntent's dictation, with the target list's name
+/// when Siri heard one (job 207): the server matches it against the default household's lists like
+/// Alexa's list slot; "Einkaufsliste" or "Snacklist" mean the default list, an unknown name adds
+/// there too.
 ///
 /// Every failure, signed out and no household included, answers `.failure`: Siri says its own
 /// localized "couldn't do that" and stays in its sheet. `.failureRequiringAppLaunch` made iOS open
@@ -84,8 +87,12 @@ final class SearchTasksHandler: NSObject, INSearchForNotebookItemsIntentHandling
     Task { completion(await respond()) }
   }
 
-  func respond() async -> INSearchForNotebookItemsIntentResponse {
-    switch await client.send(text: nil, mode: .read, lang: VoiceLanguage.of(nil)) {
+  /// `lang` is Siri's language. A read has no dictated text, and the extension's own
+  /// localization would answer an English device in English even when Siri is German.
+  func respond(lang: VoiceLanguage = VoiceLanguage.siri(INPreferences.siriLanguageCode())) async
+    -> INSearchForNotebookItemsIntentResponse
+  {
+    switch await client.send(text: nil, mode: .read, lang: lang) {
     case .read(_, let items):
       let response = INSearchForNotebookItemsIntentResponse(code: .success, userActivity: nil)
       let tasks = items.map(task)

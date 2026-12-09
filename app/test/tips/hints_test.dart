@@ -1,4 +1,4 @@
-import 'package:family_groceries/app/environment.dart';
+import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/entry.dart';
@@ -23,6 +23,7 @@ void main() {
     bool owner = true,
     HouseholdKind? kind,
     bool canAddHousehold = false,
+    bool categoriesHidden = false,
   }) => HintContext(
     platform: platform,
     startedAt: start,
@@ -35,6 +36,7 @@ void main() {
     owner: owner,
     kind: kind,
     canAddHousehold: canAddHousehold,
+    categoriesHidden: categoriesHidden,
   );
 
   Hint hint(
@@ -267,6 +269,11 @@ void main() {
       expect(pick(shopped, c)?.id, HintId.storeOrder);
       expect(pick(shopped, context(members: 2, items: 0, stores: 0)), isNull);
       expect(pick(shopped.record(Signal.categoryReorder), c), isNull);
+      expect(
+        pick(shopped, context(members: 2, items: 0, categoriesHidden: true)),
+        isNull,
+        reason: 'flag hide-categories: no category order to teach',
+      );
     });
 
     test('add-store: 3 active days without a store', () {
@@ -276,14 +283,14 @@ void main() {
       expect(pick(days(3).note(Signal.storeAdded), c), isNull);
     });
 
-    test('dictation: 10 typed adds, phones only, above the add bar', () {
+    test('dictation: 10 typed adds, phones only, a card on the list', () {
       final c = context(members: 2, items: 0);
       var log = fresh();
       for (var i = 0; i < 10; i++) {
         log = log.record(Signal.typedAdd);
       }
       expect(pick(log, c)?.id, HintId.dictation);
-      expect(pick(log, c)?.place, HintPlace.aboveAddBar);
+      expect(pick(log, c)?.place, HintPlace.card);
       expect(
         pick(log, context(members: 2, items: 0, platform: HintPlatform.web)),
         isNull,

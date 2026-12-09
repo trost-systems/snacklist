@@ -1,6 +1,8 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:family_groceries/list/pricing.dart';
+import 'package:family_groceries/list/retailer.dart';
 import 'package:flutter/foundation.dart' show immutable, listEquals, mapEquals;
 
 enum ItemStatus() {
@@ -48,12 +50,30 @@ class const Store({
   required final String name,
   required final int sortOrder,
   final String? seedKey,
+
+  /// The chain the store is linked to (job 313); none when unlinked or on
+  /// a server or device copy from before chains.
+  final Retailer? retailer,
+
+  /// The android package of the chain's app the household picked; none
+  /// for the default.
+  final String? retailerApp,
+
+  /// Whether the household answered „Ist das …?“ for the store, yes or no:
+  /// it is never asked again.
+  final bool retailerAnswered = false,
 }) {
   factory fromJson(Map<String, Object?> json) => Store(
     id: json['id']! as String,
     name: json['name']! as String,
     sortOrder: json['sort_order']! as int,
     seedKey: json['seed_key'] as String?,
+    retailer: switch (json['retailer']) {
+      final Map<String, Object?> row => Retailer.fromJson(row),
+      _ => null,
+    },
+    retailerApp: json['retailer_app'] as String?,
+    retailerAnswered: json['retailer_answered'] == true,
   );
 
   Map<String, Object?> toJson() => {
@@ -61,10 +81,34 @@ class const Store({
     'name': name,
     'sort_order': sortOrder,
     'seed_key': seedKey,
+    'retailer': retailer?.toJson(),
+    'retailer_app': retailerApp,
+    'retailer_answered': retailerAnswered,
   };
 
+  /// The chain's app the store opens: the picked one, else the chain's
+  /// default; none when unlinked or the chain has no app.
+  RetailerApp? get app => retailer?.app(retailerApp);
+
+  Store copyWith({
+    String? name,
+    int? sortOrder,
+    String? Function()? seedKey,
+    Retailer? Function()? retailer,
+    String? Function()? retailerApp,
+    bool? retailerAnswered,
+  }) => Store(
+    id: id,
+    name: name ?? this.name,
+    sortOrder: sortOrder ?? this.sortOrder,
+    seedKey: seedKey == null ? this.seedKey : seedKey(),
+    retailer: retailer == null ? this.retailer : retailer(),
+    retailerApp: retailerApp == null ? this.retailerApp : retailerApp(),
+    retailerAnswered: retailerAnswered ?? this.retailerAnswered,
+  );
+
   /// Legal GL-2 (N-167): a pharmacy by its name or seed key, in any case.
-  /// Its ticks raise no trip question and no "Einkauf eintragen?" card, so
+  /// Its ticks raise no trip question, so
   /// what is bought there is only logged when the user chooses to.
   /// Drugstores (dm, Rossmann) are not pharmacies.
   bool get isPharmacy {
@@ -244,13 +288,38 @@ class const Catalog({
     stores: [
       for (final s in stores)
         if (s.id == storeId)
-          Store(
-            id: s.id,
+          s.copyWith(
             name: name,
-            sortOrder: s.sortOrder,
-            seedKey: s.seedKey == 'hardware' || nameKey(name) == nameKey(s.name)
+            seedKey: () =>
+                s.seedKey == 'hardware' || nameKey(name) == nameKey(s.name)
                 ? s.seedKey
                 : null,
+          )
+        else
+          s,
+    ],
+    layout: layout,
+    members: members,
+    lists: lists,
+    currency: currency,
+  );
+
+  /// The store linked to [retailer] with its [app] (none: the default),
+  /// or, without a retailer, unlinked; answered either way, as
+  /// `public.answer_store_retailer` does.
+  Catalog withStoreRetailer(
+    String storeId,
+    Retailer? retailer, {
+    String? app,
+  }) => Catalog(
+    categories: categories,
+    stores: [
+      for (final s in stores)
+        if (s.id == storeId)
+          s.copyWith(
+            retailer: () => retailer,
+            retailerApp: () => retailer == null ? null : app,
+            retailerAnswered: true,
           )
         else
           s,
@@ -277,13 +346,7 @@ class const Catalog({
       categories: categories,
       stores: [
         for (final (i, id) in ids.indexed)
-          if (byId[id] case final s?)
-            Store(
-              id: s.id,
-              name: s.name,
-              sortOrder: (i + 1) * 10,
-              seedKey: s.seedKey,
-            ),
+          if (byId[id] case final s?) s.copyWith(sortOrder: (i + 1) * 10),
       ],
       layout: layout,
       members: members,
@@ -496,7 +559,17 @@ typedef Stop = ({Category category, bool hidden});
 /// The categories in the order [storeId] walks them, or in route order for
 /// no store. A store's layout rows come first; categories it has no row for
 /// follow in route order.
-List<Stop> walkingOrder(Catalog catalog, String? storeId) {
+List<Stop> walkingOrder(Catalog catalog, String? storeId) =>
+    (_walkingOrders[catalog] ??= {}).putIfAbsent(
+      storeId,
+      () => List.unmodifiable(_walkingOrder(catalog, storeId)),
+    );
+
+/// Per catalog, which a list build keeps while only items change: the list
+/// regroups every section after each add or edit (job 459).
+final _walkingOrders = Expando<Map<String?, List<Stop>>>();
+
+List<Stop> _walkingOrder(Catalog catalog, String? storeId) {
   final route = [...catalog.categories]
     ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
   if (storeId == null) {
@@ -538,6 +611,11 @@ class const Item({
   final double? sortKey,
   final DateTime? boughtAt,
 
+  /// The member who ticked it, as the server's items trigger records it;
+  /// null while it is open, until the server confirms the tick, and in
+  /// snapshots older than the field.
+  final String? boughtBy,
+
   /// The member who added it; null until the server confirms the add, and
   /// in snapshots older than the field.
   final String? addedBy,
@@ -577,6 +655,7 @@ class const Item({
       final String at => DateTime.parse(at),
       _ => null,
     },
+    boughtBy: json['bought_by'] as String?,
     addedBy: json['added_by'] as String?,
     categorizedVia: json['categorized_via'] as String?,
     canonicalKey: json['canonical_key'] as String?,
@@ -598,6 +677,7 @@ class const Item({
     'created_at': createdAt.toIso8601String(),
     'updated_at': updatedAt.toIso8601String(),
     'bought_at': boughtAt?.toIso8601String(),
+    'bought_by': boughtBy,
     'added_by': addedBy,
     'categorized_via': categorizedVia,
     'canonical_key': canonicalKey,
@@ -615,6 +695,7 @@ class const Item({
     double? Function()? sortKey,
     ItemStatus? status,
     DateTime? Function()? boughtAt,
+    String? Function()? boughtBy,
     String? listId,
     Price? Function()? price,
   }) => Item(
@@ -630,6 +711,7 @@ class const Item({
     createdAt: createdAt,
     updatedAt: updatedAt,
     boughtAt: boughtAt == null ? this.boughtAt : boughtAt(),
+    boughtBy: boughtBy == null ? this.boughtBy : boughtBy(),
     addedBy: addedBy,
     categorizedVia: categorizedVia,
     canonicalKey: canonicalKey,
@@ -716,26 +798,41 @@ class const ItemChanges({
     if (storeId case SetTo(:final value)) 'store_id': value,
   };
 
-  Item apply(Item item) => item.copyWith(
-    name: name,
-    quantity: switch (quantity) {
-      SetTo(:final value) => () => value,
-      null => null,
-    },
-    brand: switch (brand) {
-      SetTo(:final value) => () => value,
-      null => null,
-    },
-    properties: switch (properties) {
-      SetTo(:final value) => () => value,
-      null => null,
-    },
-    categoryId: categoryId,
-    storeId: switch (storeId) {
-      SetTo(:final value) => () => value,
-      null => null,
-    },
-  );
+  /// A new store or category puts the item last in its new group, as the
+  /// server numbers it (items_before_write); a null key sorts last. In a
+  /// learned household the server re-places it only on a store change and
+  /// keeps the key on a category change: the learned order (flag off) would
+  /// need that distinction here.
+  Item apply(Item item) {
+    final store = switch (storeId) {
+      SetTo(:final value) => value,
+      null => item.storeId,
+    };
+    final regrouped =
+        store != item.storeId ||
+        (categoryId != null && categoryId != item.categoryId);
+    return item.copyWith(
+      name: name,
+      quantity: switch (quantity) {
+        SetTo(:final value) => () => value,
+        null => null,
+      },
+      brand: switch (brand) {
+        SetTo(:final value) => () => value,
+        null => null,
+      },
+      properties: switch (properties) {
+        SetTo(:final value) => () => value,
+        null => null,
+      },
+      categoryId: categoryId,
+      storeId: switch (storeId) {
+        SetTo(:final value) => () => value,
+        null => null,
+      },
+      sortKey: regrouped ? () => null : null,
+    );
+  }
 
   @override
   bool operator ==(Object other) =>
@@ -753,6 +850,43 @@ class const ItemChanges({
 enum Edge() {
   before,
   after,
+}
+
+/// Where an item stands in its store's learned order (job 352, IO4): first,
+/// or right after another open item of the same section.
+@immutable
+sealed class const Placement();
+
+/// „Ganz vorne“.
+final class const PlaceFirst() extends Placement {
+  @override
+  bool operator ==(Object other) => other is PlaceFirst;
+
+  @override
+  int get hashCode => 0;
+}
+
+/// „Neben {name}“: right after the item [anchorId].
+final class const PlaceAfter(final String anchorId) extends Placement {
+  @override
+  bool operator ==(Object other) =>
+      other is PlaceAfter && other.anchorId == anchorId;
+
+  @override
+  int get hashCode => anchorId.hashCode;
+}
+
+/// Where [itemId] stands in [run], its section's open items in walk order.
+Placement placementIn(List<Item> run, String itemId) {
+  final index = run.indexWhere((i) => i.id == itemId);
+  return index <= 0 ? const PlaceFirst() : PlaceAfter(run[index - 1].id);
+}
+
+/// How the household's list is ordered (`households.order_mode`, job 352):
+/// by its stores' category walks, or by the walk it learned from trips.
+enum OrderMode() {
+  categories,
+  learned,
 }
 
 /// What `public.parse_item` makes of one typed entry. [deviceParsed]: the
@@ -817,6 +951,7 @@ sealed class const ItemOp(final String itemId) {
         noStore: json['no_store'] == true,
         deviceParsed: json['device_parsed'] == true,
         autoCategory: json['auto_category'] == true,
+        separate: json['separate'] == true,
       ),
       'status' => SetStatus(
         id,
@@ -839,7 +974,7 @@ sealed class const ItemOp(final String itemId) {
         id,
         anchorId: json['anchor_id']! as String,
         edge: Edge.values.byName(json['edge']! as String),
-        categoryId: json['category_id']! as String,
+        categoryId: json['category_id'] as String?,
         storeId: json['store_id'] as String?,
         sortKey: (json['sort_key'] as num?)?.toDouble(),
       ),
@@ -866,6 +1001,7 @@ sealed class const ItemOp(final String itemId) {
         at: DateTime.parse(json['at']! as String),
       ),
       'unclaim' => UnclaimItem(id, userId: json['user_id']! as String),
+      'decline' => DeclineShop(id, DateTime.parse(json['at']! as String)),
       'price' => SetPrice(
         id,
         price: switch (json['price']) {
@@ -927,6 +1063,7 @@ sealed class const ItemOp(final String itemId) {
         at: at,
       ),
       UnclaimItem(:final userId) => UnclaimItem(kept, userId: userId),
+      DeclineShop(:final at) => DeclineShop(kept, at),
       // An undone delete's price is that copy's: a partner's open twin
       // keeps its own.
       SetPrice(restored: true) => null,
@@ -992,6 +1129,7 @@ sealed class const ItemOp(final String itemId) {
         :final noStore,
         :final deviceParsed,
         :final autoCategory,
+        :final separate,
       ) =>
         {
           'op': 'add',
@@ -1000,6 +1138,7 @@ sealed class const ItemOp(final String itemId) {
           if (noStore) 'no_store': true,
           if (deviceParsed) 'device_parsed': true,
           if (autoCategory) 'auto_category': true,
+          if (separate) 'separate': true,
         },
       SetStatus(:final status, :final at, :final storeId) => {
         'op': 'status',
@@ -1042,6 +1181,7 @@ sealed class const ItemOp(final String itemId) {
         'at': at.toIso8601String(),
       },
       UnclaimItem(:final userId) => {'op': 'unclaim', 'user_id': userId},
+      DeclineShop(:final at) => {'op': 'decline', 'at': at.toIso8601String()},
       SetPrice(:final price, :final quantity, :final restored) => {
         'op': 'price',
         'price': price?.toColumns(),
@@ -1081,13 +1221,16 @@ sealed class const ItemOp(final String itemId) {
 /// shows until then, so a category correction queued ahead of this add is
 /// learned first. The server answers with the open item the add already is
 /// when the list has one (`put_item`), and the app folds this item into it
-/// ([ItemOp.ontoKept]).
+/// ([ItemOp.ontoKept]). [separate] (job 324, flag `add-match-rows`): the
+/// user chose to add it next to the same open item, which the server then
+/// keeps as a second item (`put_item`'s `p_separate`).
 final class AddItem(
   final Item item, {
   final bool restored = false,
   final bool noStore = false,
   final bool deviceParsed = false,
   final bool autoCategory = false,
+  final bool separate = false,
 }) extends ItemOp {
   this : super(item.id);
 
@@ -1106,6 +1249,7 @@ final class const SetStatus(
   Item? apply(Item? current) => current?.copyWith(
     status: status,
     boughtAt: () => status == ItemStatus.bought ? at : null,
+    boughtBy: status == ItemStatus.active ? () => null : null,
     storeId: storeId == null ? null : () => storeId,
   );
 }
@@ -1153,7 +1297,10 @@ final class const PlaceItem(
   super.itemId, {
   required final String anchorId,
   required final Edge edge,
-  required final String categoryId,
+
+  /// Null when neither the item nor the anchor has one: the learned order
+  /// needs none.
+  required final String? categoryId,
   required final String? storeId,
 
   /// Null when the anchor had no key yet.
@@ -1197,6 +1344,15 @@ final class const ClaimItem(
 /// Takes [userId]'s claim back: `unclaim_item`.
 final class const UnclaimItem(super.itemId, {required final String userId})
     extends ItemOp {
+  @override
+  Item? apply(Item? current) => current;
+}
+
+/// The user answered the trip question after ticking [itemId] with
+/// „Nein, nur abgehakt“ or dismissed it, at [at] (job 352, TD-Q5):
+/// `decline_shop` keeps that tick's run out of trip detection. Queued after
+/// the tick, so the server finds it.
+final class const DeclineShop(super.itemId, final DateTime at) extends ItemOp {
   @override
   Item? apply(Item? current) => current;
 }
@@ -1413,65 +1569,241 @@ List<Usual> suggestUsuals(
   if (typed.isEmpty) {
     return const [];
   }
-  final ranked = [
-    for (final (order, usual) in _offList(usuals, visible).indexed)
-      if (suggestionMatch(typed, foldName(usual.name)) case final rank?)
-        (rank, order, usual),
-  ]..sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
-  return [for (final (_, _, usual) in ranked.take(limit)) usual];
+  final index = _UsualIndex.of(usuals);
+  final active = _activeNames(visible);
+  bool offList(int i) => !active.contains(usuals[i].name.toLowerCase());
+  if (index.startingWith(typed, offList, limit) case final found?) {
+    return [for (final i in found) usuals[i]];
+  }
+  // One list per rank, each in the usuals' order. Once [limit] usuals rank
+  // better than `below`, a later one ranking `below` or worse can't make it.
+  final byRank = [for (var rank = 0; rank < 5; rank++) <Usual>[]];
+  var below = 5;
+  for (var i = 0; i < usuals.length; i++) {
+    if (suggestionMatch(typed, index.names[i], below: below) case final rank?
+        when offList(i)) {
+      byRank[rank].add(usuals[i]);
+      for (var (r, found) = (0, 0); r < below; r++) {
+        if ((found += byRank[r].length) >= limit) {
+          below = r;
+        }
+      }
+    }
+  }
+  return byRank.expand((same) => same).take(limit).toList();
+}
+
+/// One usuals list's folded names by position, and where each name and each
+/// word after its first starts, sorted: what starts with the typed text is
+/// one range. Kept for the same usuals: each keystroke ranks them again.
+final class _UsualIndex._(
+  final List<Usual> _usuals,
+  final List<String> names,
+  final List<({String start, int position, bool whole})> _starts,
+) {
+  factory of(List<Usual> usuals) {
+    if (_last case final last? when _same(last._usuals, usuals)) {
+      return last;
+    }
+    final names = [for (final usual in usuals) foldName(usual.name)];
+    final starts = [
+      for (final (position, name) in names.indexed) ...[
+        (start: name, position: position, whole: true),
+        for (var at = 1; at < name.length; at++)
+          if (_isSeparator(name.codeUnitAt(at - 1)) &&
+              !_isSeparator(name.codeUnitAt(at)))
+            (start: name.substring(at), position: position, whole: false),
+      ],
+    ]..sort((a, b) => a.start.compareTo(b.start));
+    return _last = _UsualIndex._(
+      List.of(usuals, growable: false),
+      names,
+      starts,
+    );
+  }
+
+  /// The last index built. It keeps that usuals list alive (after a
+  /// household switch too) until another list is ranked: at most the 200
+  /// usuals `ListRepository.fetchUsuals` loads.
+  static _UsualIndex? _last;
+
+  /// The best [limit] positions (rank, then position) of usuals ranking 0 to
+  /// 2 for [typed] (`suggestionMatch`) that are [offList]; null when there
+  /// are fewer: then ranks 3 and 4 count too.
+  List<int>? startingWith(String typed, bool Function(int) offList, int limit) {
+    final words = !typed.contains(' ') && !typed.contains('-');
+    // Per rank the [limit] first positions. A position can sit in more
+    // than one bucket but counts once, at its best rank, so a later bucket
+    // loses at most as many entries as the ones before it hold; and those
+    // hold every position of their rank while they have fewer than [limit].
+    final byRank = [for (var rank = 0; rank < 3; rank++) <int>[]];
+    for (var at = _firstFrom(typed); at < _starts.length; at++) {
+      final (:start, :position, :whole) = _starts[at];
+      if (!start.startsWith(typed)) {
+        break;
+      }
+      if (whole || words) {
+        final same = byRank[whole ? (start == typed ? 0 : 1) : 2];
+        if (same.length < limit || (same.isNotEmpty && position < same.last)) {
+          final slot = _slot(same, position);
+          if ((slot == same.length || same[slot] != position) &&
+              offList(position)) {
+            same.insert(slot, position);
+            if (same.length > limit) {
+              same.removeLast();
+            }
+          }
+        }
+      }
+    }
+    final seen = <int>{};
+    final best = [
+      for (final same in byRank)
+        for (final position in same)
+          if (seen.add(position)) position,
+    ];
+    return best.length >= limit ? best.take(limit).toList() : null;
+  }
+
+  /// Where [position] goes in the sorted [positions].
+  static int _slot(List<int> positions, int position) {
+    var (low, high) = (0, positions.length);
+    while (low < high) {
+      final mid = (low + high) ~/ 2;
+      if (positions[mid] < position) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    return low;
+  }
+
+  /// The first of [_starts] not sorting before [typed].
+  int _firstFrom(String typed) {
+    var (low, high) = (0, _starts.length);
+    while (low < high) {
+      final mid = (low + high) ~/ 2;
+      if (_starts[mid].start.compareTo(typed) < 0) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    return low;
+  }
+}
+
+bool _same(List<Usual> a, List<Usual> b) {
+  if (a.length != b.length) {
+    return false;
+  }
+  for (var i = 0; i < a.length; i++) {
+    if (!identical(a[i], b[i])) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /// How a folded [name] matches folded [typed] text, best first, as
 /// `public.suggest_match` on the server: 0 the same name, 1 it starts with
 /// it, 2 a word of it does, 3 it has it inside (from 4 letters), 4 a word of
 /// it or the whole name is a typo of it (from 3 letters: same first letter,
-/// one edit up to 5 letters, two from 6). Null: no match.
-int? suggestionMatch(String typed, String name) {
-  if (name == typed) {
+/// one edit up to 5 letters, two from 6). Null: no match, or none better
+/// than [below].
+int? suggestionMatch(String typed, String name, {int below = 5}) {
+  if (below > 0 && name == typed) {
     return 0;
   }
-  if (name.startsWith(typed)) {
+  if (below > 1 && name.startsWith(typed)) {
     return 1;
   }
-  final words = name.split(RegExp('[ -]+'));
-  if (words.any((w) => w.startsWith(typed))) {
+  if (below > 2 && _startsAWord(typed, name)) {
     return 2;
   }
   if (typed.length < 3) {
     return null;
   }
-  if (typed.length >= 4 && name.contains(typed)) {
+  if (below > 3 && typed.length >= 4 && name.contains(typed)) {
     return 3;
   }
+  if (below < 5) {
+    return null;
+  }
   final most = typed.length < 6 ? 1 : 2;
-  for (final word in {name, ...words}) {
-    if (word.isNotEmpty &&
-        word[0] == typed[0] &&
-        (word.length - typed.length).abs() <= most &&
-        _editDistance(typed, word) <= most) {
+  if (_isTypo(typed, name, 0, name.length, most)) {
+    return 4;
+  }
+  for (var start = 0, end = 0; start < name.length; start = end) {
+    while (start < name.length && _isSeparator(name.codeUnitAt(start))) {
+      start++;
+    }
+    end = start;
+    while (end < name.length && !_isSeparator(name.codeUnitAt(end))) {
+      end++;
+    }
+    if (end > start && _isTypo(typed, name, start, end, most)) {
       return 4;
     }
   }
   return null;
 }
 
-/// Inserts, deletes and replacements that turn [a] into [b].
-int _editDistance(String a, String b) {
-  var previous = [for (var j = 0; j <= b.length; j++) j];
+bool _isSeparator(int unit) => unit == 0x20 || unit == 0x2D;
+
+/// Whether `name.substring(from, to)` is a typo of [typed]: the same first
+/// letter, a length and an edit distance at most [most] apart.
+bool _isTypo(String typed, String name, int from, int to, int most) =>
+    to > from &&
+    name.codeUnitAt(from) == typed.codeUnitAt(0) &&
+    (to - from - typed.length).abs() <= most &&
+    _editDistance(typed, name, from, to) <= most;
+
+/// Whether a word of [name] (split at spaces and hyphens) starts with
+/// [typed], found without splitting: [typed] right after a separator.
+bool _startsAWord(String typed, String name) {
+  if (name.isEmpty || typed.contains(' ') || typed.contains('-')) {
+    return false;
+  }
+  for (
+    var at = name.indexOf(typed, 1);
+    at > 0;
+    at = name.indexOf(typed, at + 1)
+  ) {
+    if (name[at - 1] case ' ' || '-') {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// Inserts, deletes and replacements that turn [a] into
+/// `b.substring(from, to)`, in two rows reused from call to call.
+int _editDistance(String a, String b, int from, int to) {
+  final length = to - from;
+  if (_rows.$1.length <= length) {
+    _rows = (Int32List(length + 1), Int32List(length + 1));
+  }
+  var (previous, current) = _rows;
+  for (var j = 0; j <= length; j++) {
+    previous[j] = j;
+  }
   for (var i = 1; i <= a.length; i++) {
-    final current = [i];
-    for (var j = 1; j <= b.length; j++) {
-      current.add(
-        min(
-          min(previous[j], current[j - 1]) + 1,
-          previous[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1),
-        ),
+    current[0] = i;
+    final unit = a.codeUnitAt(i - 1);
+    for (var j = 1; j <= length; j++) {
+      current[j] = min(
+        min(previous[j], current[j - 1]) + 1,
+        previous[j - 1] + (unit == b.codeUnitAt(from + j - 1) ? 0 : 1),
       );
     }
-    previous = current;
+    (previous, current) = (current, previous);
   }
-  return previous.last;
+  return previous[length];
 }
+
+var _rows = (Int32List(32), Int32List(32));
 
 /// The due [usuals] not on the list, in the server's order.
 List<Usual> dueUsualsOf(
@@ -1497,12 +1829,15 @@ List<Usual> recentUsualsOf(
 }
 
 Iterable<Usual> _offList(List<Usual> usuals, Iterable<Item> visible) {
-  final active = {
-    for (final item in visible)
-      if (item.status == ItemStatus.active) item.name.toLowerCase(),
-  };
+  final active = _activeNames(visible);
   return usuals.where((u) => !active.contains(u.name.toLowerCase()));
 }
+
+/// The names on the list in lower case: usuals with one of them are left out.
+Set<String> _activeNames(Iterable<Item> visible) => {
+  for (final item in visible)
+    if (item.status == ItemStatus.active) item.name.toLowerCase(),
+};
 
 /// How far a user has looked at partner adds: everything created up to
 /// [until] (null: from the beginning), plus the items in [ids] after it.

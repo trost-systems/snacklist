@@ -13,7 +13,10 @@ Every push to `main` that touches `supabase/**`,
 (`.github/workflows/supabase-deploy.yml`):
 
 1. Migrations, through the Management API (`supabase/deploy/migrate.ts`).
-2. Edge functions, bundled by Supabase (`supabase functions deploy --use-api`).
+2. Edge functions, bundled by Supabase (`supabase functions deploy --use-api`). It deploys
+   every directory under `supabase/functions/` except `_shared`, so a new function needs no list
+   entry, only its `[functions.<name>]` section in `supabase/config.toml` (the shared import map,
+   checked by `supabase/deploy/config_test.ts`, and `verify_jwt`).
 3. Smoke test, `scripts/smoke-remote.sh` (see below). The step retries
    for about half a minute while the new version rolls out, then fails the run.
 
@@ -227,6 +230,7 @@ check. It exits 1 if any check fails. The one exception is the opt-in
 | `GET /functions/v1/health` | 200 and `{"ok": true, "database": true}`: the function read from Postgres. |
 | `POST /functions/v1/voice` with a made-up bearer token | 401 and `WWW-Authenticate: Bearer`. |
 | `scripts/mcp-smoke.sh <project>/functions/v1/mcp` | Its discovery checks pass: 401 without a token and with a made-up one, both pointing at the metadata on the same host; the metadata names the endpoint as `resource`; the authorization server's metadata has the authorize, token and registration endpoints. `initialize` + `tools/list` report `SKIP` (no token in CI; set `MCP_SMOKE_TOKEN` to run them). |
+| `POST /functions/v1/push` with a made-up `x-push-secret` | 503 `not_configured` until Ops sets `PUSH_SEND_SECRET`, 401 `unauthorized` after ([`PUSH.md`](PUSH.md)). |
 | `GET /functions/v1/api/v1/items` without a key | 404 `not_found` while `app_switches.public_api` is off, 401 `missing_token` once it is on ([`API.md`](API.md)). |
 | The same with `SMOKE_PUBLIC_API=1`, for the day the API is switched on | 401 `missing_token`; then unknown keys, each with another made-up address in `X-Forwarded-For` and `X-Real-IP`, get 401 until a 429 `auth_throttled` by request 21: the limit counts the gateway's address, not a header the client sets. This part writes the caller's failure count: unknown keys from that address get 429 for up to 10 minutes, valid keys go on working. Run it once: a second run within those 10 minutes gets its 429 at the first request and fails, since that shows nothing about the headers. |
 
@@ -234,6 +238,19 @@ The public MCP URL `https://mcp.snacklist.app` (also `https://mcp.hummlist.com`)
 the same function ([`MCP.md`](MCP.md#public-url-mcpsnacklistapp)). It needs no
 deploy of its own beyond Vercel building `mcp-proxy/` from `main`; check it
 with `scripts/mcp-smoke.sh https://mcp.snacklist.app`.
+
+The same Vercel project, `hummlist-mcp`, serves the public REST API at
+`https://api.snacklist.app/v1`: its first rewrite sends every path on that host to the `api`
+function with the marker `via=api-snacklist` ([`mcp-proxy/README.md`](../mcp-proxy/README.md#apisnacklistapp)).
+One step by hand, once: the lead adds the domain `api.snacklist.app` to `hummlist-mcp` in the
+Vercel dashboard (Settings, Domains). The wildcard DNS record already points at Vercel; until the
+domain is attached the host answers `DEPLOYMENT_NOT_FOUND`. Then check it with
+`scripts/api-proxy-smoke.sh https://api.snacklist.app/v1`: without a key, `GET /items` gets 401
+`missing_token` (404 `not_found` while `app_switches.public_api` is off) with
+`Cache-Control: no-store` and no cache hit; with `API_SMOKE_KEY=fgp_…` (a read key, never printed)
+also `/categories?via=smoke` answers 200 (the proxy's marker arrives, so every `via` is dropped)
+and `/items?limit=abc` 400 `validation_failed` (the caller's query arrives). It cannot show from
+one machine that callers get separate unknown-key budgets; the api tests cover that.
 
 Run it from any machine with `curl` and `jq`:
 
@@ -313,6 +330,10 @@ that failed, or comments on it if it is already open. The
 next green run closes it. GitHub mails a scheduled run's failure only to
 whoever last edited its cron line (the bot account), so the issue is the
 signal for Peter: watch the repository's issues.
+
+A second step posts to `feedback-screenshots/sweep`, which removes the screenshots of deleted
+feedback notes and uploads that never got a note (`docs/FEEDBACK.md`, "Screenshots"). It needs
+no secret. The step fails on anything but 200 with `{"removed": n}`, and the issue names it.
 
 GitHub disables scheduled workflows in a public repository after 60 days
 without repository activity, and never turns them back on by itself.

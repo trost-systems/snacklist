@@ -7,6 +7,7 @@ import { sha256Hex } from '../_shared/auth.ts';
 import { asUser, databaseUrl } from '../_shared/db.ts';
 import { ADD_BUDGET_MS, SIMILAR_SHOWN } from '../_shared/list.ts';
 import { handle } from './handler.ts';
+import { productionDeps } from '../mcp/handler.ts';
 import { routes } from './routes.ts';
 
 const enabled = Deno.env.get('FG_DB_TEST') === '1';
@@ -101,6 +102,7 @@ async function withMembers(
       await sql`update public.app_switches set enabled = ${enabled} where key = ${key}`;
     }
     for (const userId of users) {
+      await sql`delete from public.purchases where bound_user = ${userId}`;
       await sql`delete from public.households where id in (
         select household_id from public.household_members where user_id = ${userId})`;
       await sql`delete from auth.users where id = ${userId}`;
@@ -202,6 +204,8 @@ test('add, read, tick, untick and move through the API, one household only', () 
         ['GET', `/items/${gurken.id}`, undefined],
         ['POST', `/items/${gurken.id}/tick`, undefined],
         ['PATCH', `/items/${gurken.id}`, { store: null }],
+        ['PATCH', `/items/${gurken.id}`, { name: 'Fremd' }],
+        ['DELETE', `/items/${gurken.id}`, undefined],
       ] as const
     ) {
       const res = await api(other.token, method, path, { body });
@@ -211,9 +215,13 @@ test('add, read, tick, untick and move through the API, one household only', () 
     const theirList = await (await api(other.token, 'GET', '/items')).json();
     assertEquals(theirList.data, []);
     assertEquals(theirList.counts, { open: 0, checkedLast24h: 0 });
-    const [item] = await sql<{ status: string }[]>`
-      select status from public.items where id = ${gurken.id}`;
-    assertEquals(item?.status, 'active', 'the other household could not tick it');
+    const [item] = await sql<{ status: string; name: string }[]>`
+      select status, name from public.items where id = ${gurken.id}`;
+    assertEquals(
+      [item?.status, item?.name],
+      ['active', 'Gurken'],
+      'the other household could not tick, rename or delete it',
+    );
   }));
 
 test('pages follow the aisle order with stable cursors that belong to their filter', () =>
@@ -286,6 +294,11 @@ test('job 169b W3: lists, the list filter with its cursors, adds to a list, list
       lists.data.map((l: { name: string; sortOrder: number }) => [l.name, l.sortOrder]),
       [['Einkaufsliste', 0], ['Baumarkt', 1]],
       "only the key's household, in order",
+    );
+    assertEquals(
+      lists.data.map((l: { default: boolean }) => l.default),
+      [true, false],
+      'without a choice the first list is the default',
     );
     const [first, hardware] = lists.data as { id: string }[];
     assertExists(first);
@@ -464,8 +477,54 @@ test('limits: the burst runs out into 429, unknown keys from one address into au
       );
       await stranger.body?.cancel();
     } finally {
-      await sql`delete from public.api_auth_failures
-                where ip_hash in (${await sha256Hex(ip)}, ${await sha256Hex(quiet)})`;
+      const hashes = [await sha256Hex(ip), await sha256Hex(quiet)];
+      await sql`delete from public.api_auth_failures where ip_hash in (
+                  select encode(extensions.digest(s.salt || convert_to(a, 'UTF8'), 'sha256'), 'hex')
+                  from public.invite_preview_salt s, unnest(${hashes}::text[]) a)`;
+    }
+  }));
+
+test('through api.snacklist.app each caller has its own unknown-key budget', () =>
+  withMembers(async (sql, [mine]) => {
+    const key = await mint(sql, mine, ['read']);
+    const address = (net: string) =>
+      `${net}.${Math.floor(Math.random() * 250)}-${crypto.randomUUID()}`;
+    const [vercel, first, second] = [
+      address('76.76.21'),
+      address('198.51.100'),
+      address('203.0.113'),
+    ];
+    const from = (client: string) => ({
+      headers: { 'x-real-ip': vercel, 'x-vercel-forwarded-for': client },
+    });
+    try {
+      const bad = 'fgp_' + 'x'.repeat(43);
+      for (let i = 0; i < 20; i++) {
+        const res = await api(bad, 'GET', '/items?via=api-snacklist', from(first));
+        assertEquals(res.status, 401);
+        await res.body?.cancel();
+      }
+      const blocked = await api(bad, 'GET', '/items?via=api-snacklist', from(first));
+      assertEquals(blocked.status, 429);
+      await blocked.body?.cancel();
+      const other = await api(bad, 'GET', '/items?via=api-snacklist', from(second));
+      assertEquals(other.status, 401, 'another caller behind the same Vercel address');
+      assertEquals(other.headers.get('x-ratelimit-remaining'), '19');
+      await other.body?.cancel();
+      await refill(sql, key.id);
+      const page = await api(
+        key.token,
+        'GET',
+        '/items?limit=1&via=api-snacklist',
+        from(first),
+      );
+      assertEquals(page.status, 200, 'the marker is not part of the query');
+      await page.body?.cancel();
+    } finally {
+      const hashes = await Promise.all([vercel, first, second].map((a) => sha256Hex(a)));
+      await sql`delete from public.api_auth_failures where ip_hash in (
+                  select encode(extensions.digest(s.salt || convert_to(a, 'UTF8'), 'sha256'), 'hex')
+                  from public.invite_preview_salt s, unnest(${hashes}::text[]) a)`;
     }
   }));
 
@@ -477,19 +536,75 @@ test('a revoked key is 401; the integration lock without Premium is 402 until it
       body: { items: [{ name: 'Kaffee' }] },
     });
     assertEquals(locked.status, 402);
-    assertEquals((await locked.json()).error.code, 'premium_required');
+    const { error } = await locked.json();
+    assertEquals(error.code, 'premium_required');
+    assertEquals(
+      error.message,
+      'You need Snacklist Premium to use the API. Unlock it in the Snacklist app. ' +
+        'Nothing was read or changed.',
+    );
     const rows = await sql`select from public.items where household_id = ${mine.householdId}`;
     assertEquals(rows.length, 0, 'nothing was changed');
+    const day = async () =>
+      (await sql<{ requests: number }[]>`
+        select coalesce(sum(requests), 0)::int as requests from public.account_days
+        where user_id = ${mine.userId}`)[0]?.requests;
+    assertEquals(await day(), 0, "a 402 does not use up the account's day (job 419)");
 
     await sql`update public.app_switches set enabled = false where key = 'integration_lock'`;
     const open = await api(key.token, 'GET', '/items');
     assertEquals(open.status, 200, 'the same key works once the household may use the API');
     await open.body?.cancel();
+    assertEquals(await day(), 1, 'an answered request is one');
 
     await sql`update public.personal_access_tokens set revoked_at = now() where id = ${key.id}`;
     const revoked = await api(key.token, 'GET', '/items');
     assertEquals(revoked.status, 401);
     assertEquals((await revoked.json()).error.code, 'invalid_token');
+  }));
+
+test("job 328: with the integration lock on, the key holder's own Premium opens the API", () =>
+  withMembers(async (sql, [mine]) => {
+    const key = await mint(sql, mine, ['read', 'write']);
+    await sql`update public.app_switches set enabled = true where key = 'integration_lock'`;
+    const tx = `u328-${mine.userId.slice(0, 8)}`;
+    await sql`select public.purchase_record_user('apple', ${tx}, ${tx}, ${await sha256Hex(tx)},
+          'com.snacklist.app.yearly', 'premium', 'yearly', 'Production', now() - interval '1 minute',
+          24.99, 'EUR', 'DE', ${mine.userId}::uuid, now(), now() + interval '365 days', true, false)`;
+    const added = await api(key.token, 'POST', '/items', { body: { items: [{ name: 'Kaffee' }] } });
+    assertEquals(added.status, 201);
+    await added.body?.cancel();
+    const read = await api(key.token, 'GET', '/items');
+    assertEquals(read.status, 200);
+    assertEquals((await read.json()).data.map((i: Item) => i.name), ['Kaffee']);
+  }));
+
+test("job 328 review 0: another member's Premium does not open the API for you", () =>
+  withMembers(async (sql, [mine, theirs]) => {
+    await sql`insert into public.household_members (household_id, user_id, role)
+              values (${mine.householdId}, ${theirs.userId}, 'member')`;
+    const key = await mint(sql, mine, ['read', 'write'], mine.householdId);
+    const theirKey = await mint(sql, theirs, ['read', 'write'], mine.householdId);
+    await sql`update public.app_switches set enabled = true where key = 'integration_lock'`;
+    const tx = `m328-${theirs.userId.slice(0, 8)}`;
+    await sql`select public.purchase_record_user('apple', ${tx}, ${tx}, ${await sha256Hex(tx)},
+          'com.snacklist.app.yearly', 'premium', 'yearly', 'Production', now() - interval '1 minute',
+          24.99, 'EUR', 'DE', ${theirs.userId}::uuid, now(), now() + interval '365 days', true, false)`;
+
+    const locked = await api(key.token, 'GET', '/items');
+    assertEquals(locked.status, 402, "the partner's plan is theirs");
+    const { error } = await locked.json();
+    assertEquals(
+      [error.code, error.message],
+      [
+        'premium_required',
+        'You need Snacklist Premium to use the API. Unlock it in the Snacklist app. ' +
+        'Nothing was read or changed.',
+      ],
+    );
+    const open = await api(theirKey.token, 'GET', '/items');
+    assertEquals(open.status, 200, 'the buyer, in the same household');
+    await open.body?.cancel();
   }));
 
 test('switched off, no key can be made and a key from before gets 404 until it is on', () =>
@@ -540,21 +655,63 @@ test('a read key reads on every route and changes nothing; a read-write key does
     });
     const [milk] = (await added.json()).data.added as Item[];
     assertExists(milk);
+    const others = await api(writer.token, 'POST', '/items', {
+      body: { items: [{ name: 'Tee' }, { name: 'Zahnpasta', store: 'dm' }] },
+    });
+    const [tea, paste] = (await others.json()).data.added as (Item & { storeId: string })[];
+    assertExists(tea);
+    assertExists(paste);
+    (await api(writer.token, 'PATCH', `/items/${tea.id}`, { body: { store: null } })).body
+      ?.cancel();
+    await asUser(
+      mine.userId,
+      (tx) => tx`select public.set_order_mode(${mine.householdId}, 'learned')`,
+    );
     const bodies: Record<string, unknown> = {
       addItems: { items: [{ name: 'Brot' }] },
-      moveItem: { store: null },
+      updateItem: { store: null },
+      createList: { name: 'Baumarkt' },
+      updateList: { position: 0 },
+      addStore: { name: 'Rewe' },
+      updateStore: { name: 'dm' },
+      setStoreLayout: { categories: [] },
+      placeItem: { after: tea.id },
+      setStoreOrder: { items: [paste.id] },
     };
-    const call = (token: string, route: (typeof routes)[number]) =>
-      api(token, route.method, route.path.replace('/v1', '').replace('{id}', milk.id), {
-        body: bodies[route.operation],
-      });
-    const state = () =>
-      sql`select id, name, status, store_id, category_id, updated_at from public.items
-          where household_id = ${mine.householdId} order by id`;
+    const [[list], [store]] = await Promise.all([
+      sql<{ id: string }[]>`select id from public.lists where household_id = ${mine.householdId}`,
+      sql<{ id: string }[]>`select id from public.stores
+                            where household_id = ${mine.householdId} and name = 'dm'`,
+    ]);
+    assertExists(list);
+    assertExists(store);
+    const idFor = (path: string) =>
+      path.startsWith('/v1/lists/') ? list.id : path.startsWith('/v1/stores/') ? store.id : milk.id;
+    // More routes than a burst: each call starts from a full bucket.
+    const call = async (key: { id: string; token: string }, route: (typeof routes)[number]) => {
+      await refill(sql, key.id);
+      return await api(
+        key.token,
+        route.method,
+        route.path.replace('/v1', '').replace('{id}', idFor(route.path)),
+        { body: bodies[route.operation] },
+      );
+    };
+    const state = async () =>
+      (await Promise.all([
+        sql`select id, name, status, store_id, category_id, updated_at from public.items
+            where household_id = ${mine.householdId} order by id`,
+        sql`select id, name, position from public.lists
+            where household_id = ${mine.householdId} order by id`,
+        sql`select id, name, sort_order from public.stores
+            where household_id = ${mine.householdId} order by id`,
+        sql`select store_id, category_id, sort_order, hidden from public.store_category_order
+            where household_id = ${mine.householdId} order by store_id, category_id`,
+      ])).map((rows) => [...rows]);
 
     const before = await state();
     for (const route of routes) {
-      const res = await call(reader.token, route);
+      const res = await call(reader, route);
       const where = `${route.method} ${route.path}`;
       if (route.scope === 'read') {
         assertEquals(res.status, 200, where);
@@ -567,8 +724,12 @@ test('a read key reads on every route and changes nothing; a read-write key does
     }
     assertEquals(await state(), before, 'the read key changed nothing');
 
-    for (const route of routes) {
-      const res = await call(writer.token, route);
+    // The delete last: the routes after it would not find the item.
+    const deleteLast = [...routes].sort((a, b) =>
+      Number(a.method === 'DELETE') - Number(b.method === 'DELETE')
+    );
+    for (const route of deleteLast) {
+      const res = await call(writer, route);
       assert(res.ok, `${route.method} ${route.path} with a read-write key: ${res.status}`);
       await res.body?.cancel();
     }
@@ -843,6 +1004,32 @@ async function seedVarieties(sql: postgres.Sql, member: Member, from: number, to
   assertEquals(keys?.n, 1, 'the varieties share one canonical key');
 }
 
+test("job 336: a member's own insert with an endless created_at does not break paging", () =>
+  withMembers(async (sql, [mine]) => {
+    const key = await mint(sql, mine, ['read']);
+    const names = ['Unendlich', 'Minus', 'Fern', 'Heute'];
+    await asUser(
+      mine.userId,
+      (tx) =>
+        tx`insert into public.items (household_id, list_id, name, created_at)
+         select ${mine.householdId}, public.first_list(${mine.householdId}), v.name, v.at::timestamptz
+         from (values ('Unendlich', 'infinity'), ('Minus', '-infinity'), ('Fern', '10000-01-01Z'),
+                      ('Heute', now()::text)) v (name, at)`,
+    );
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      await refill(sql, key.id);
+      const query: string = cursor ? `?limit=1&cursor=${cursor}` : '?limit=1';
+      const res = await api(key.token, 'GET', `/items${query}`);
+      assertEquals(res.status, 200, `page ${seen.length + 1}`);
+      const page = await res.json();
+      seen.push(...page.data.map((i: Item) => i.name));
+      cursor = page.nextCursor;
+    } while (cursor && seen.length <= names.length);
+    assertEquals(seen.toSorted(), names.toSorted(), 'every item once, and it ends');
+  }));
+
 test('an add names at most three similar open items per added item, oldest first, with their number', () =>
   withMembers(async (sql, [mine]) => {
     const key = await mint(sql, mine, ['read', 'write']);
@@ -885,6 +1072,9 @@ test('an add answers within its size and time whatever is on the list', () =>
     const first = await post(1);
     assertEquals(first.status, 201);
     await seedVarieties(sql, mine, 51, 1000);
+    // As autovacuum would soon after: right after the other tests emptied items, the planner
+    // believes the table empty and the add's reads loop over 1050 rows per row.
+    await sql`analyze public.items`;
     const later = await post(1001);
 
     assert(
@@ -965,4 +1155,609 @@ test("one member's requests at once hold one connection; another household is an
         delete from public.items where household_id = ${loud.householdId} returning name`;
       assertEquals(open.map((r) => r.name).toSorted(), names.toSorted());
     }
+  }));
+
+test('job 344: PATCH edits the text fields and the list like the app; a twin is 409', () =>
+  withMembers(async (sql, [mine]) => {
+    const key = await mint(sql, mine, ['read', 'write']);
+    await asUser(
+      mine.userId,
+      (tx) => tx`select public.create_list(${mine.householdId}, 'Baumarkt', gen_random_uuid())`,
+    );
+    const added = await api(key.token, 'POST', '/items', {
+      body: { items: [{ name: '2 Gurken' }, { name: 'Milch' }, { name: 'Hafermilch' }] },
+    });
+    const [gurken, milch, hafer] = (await added.json()).data.added as Item[];
+    assertExists(gurken);
+    assertExists(milch);
+    assertExists(hafer);
+
+    const edited = await api(key.token, 'PATCH', `/items/${gurken.id}`, {
+      body: { name: ' Salatgurken ', quantity: null, brand: 'Bio', properties: 'lose' },
+    });
+    assertEquals(edited.status, 200);
+    const item = (await edited.json()).data;
+    assertEquals(
+      [item.name, item.quantity, item.brand, item.properties, item.status],
+      ['Salatgurken', null, 'Bio', 'lose', 'open'],
+    );
+    const cleared = await api(key.token, 'PATCH', `/items/${gurken.id}`, {
+      body: { brand: ' ', properties: null, quantity: '3' },
+    });
+    const clearedItem = (await cleared.json()).data;
+    assertEquals(
+      [clearedItem.brand, clearedItem.properties, clearedItem.quantity],
+      [null, null, '3'],
+      'blank or null clears',
+    );
+
+    const moved = await api(key.token, 'PATCH', `/items/${gurken.id}`, {
+      body: { list: 'baumarkt', category: 'Kühlregal' },
+    });
+    assertEquals(moved.status, 200);
+    const movedItem = (await moved.json()).data;
+    const [hardware] = await sql<{ id: string }[]>`
+      select id from public.lists where household_id = ${mine.householdId} and name = 'Baumarkt'`;
+    assertEquals([movedItem.listId, movedItem.category], [hardware?.id, 'Kühlregal']);
+
+    const twin = await api(key.token, 'PATCH', `/items/${hafer.id}`, { body: { name: 'milch' } });
+    assertEquals(twin.status, 409);
+    assertEquals((await twin.json()).error, {
+      code: 'conflict',
+      message: 'An open item with this name, brand and details is already on the list.',
+    });
+    const [still] = await sql<
+      { name: string }[]
+    >`select name from public.items where id = ${hafer.id}`;
+    assertEquals(still?.name, 'Hafermilch', 'the refused rename changed nothing');
+
+    const noList = await api(key.token, 'PATCH', `/items/${hafer.id}`, { body: { list: 'Fest' } });
+    assertEquals(noList.status, 422);
+    assertEquals((await noList.json()).error.code, 'list_not_found');
+  }));
+
+test('job 344: DELETE removes an item in any status and keeps what the household learned', () =>
+  withMembers(async (sql, [mine]) => {
+    const key = await mint(sql, mine, ['read', 'write']);
+    const added = await api(key.token, 'POST', '/items', {
+      body: { items: [{ name: 'Basilikum' }, { name: 'Brot' }] },
+    });
+    const [basil, bread] = (await added.json()).data.added as Item[];
+    assertExists(basil);
+    assertExists(bread);
+    assert((basil as unknown as { category: string }).category !== 'Kühlregal');
+    await api(key.token, 'PATCH', `/items/${basil.id}`, { body: { category: 'Kühlregal' } });
+
+    const deleted = await api(key.token, 'DELETE', `/items/${basil.id}`);
+    assertEquals(deleted.status, 200);
+    const gone = (await deleted.json()).data;
+    assertEquals([gone.id, gone.name, gone.category], [basil.id, 'Basilikum', 'Kühlregal']);
+    assertEquals((await api(key.token, 'GET', `/items/${basil.id}`)).status, 404);
+    const again = await api(key.token, 'DELETE', `/items/${basil.id}`);
+    assertEquals(again.status, 404);
+    assertEquals((await again.json()).error.code, 'item_not_found');
+
+    const readded = await api(key.token, 'POST', '/items', {
+      body: { items: [{ name: 'Basilikum' }] },
+    });
+    const [back] = (await readded.json()).data.added as { category: string }[];
+    assertEquals(back?.category, 'Kühlregal', 'the delete kept the lesson');
+
+    await api(key.token, 'POST', `/items/${bread.id}/tick`);
+    const headers = { 'idempotency-key': `d-${crypto.randomUUID()}` };
+    const ticked = await api(key.token, 'DELETE', `/items/${bread.id}`, { headers });
+    assertEquals(ticked.status, 200);
+    assertEquals((await ticked.json()).data.status, 'ticked', 'a ticked item can be deleted');
+    const replay = await api(key.token, 'DELETE', `/items/${bread.id}`, { headers });
+    assertEquals(replay.status, 200, 'a retry with the key replays the answer');
+    assertEquals(replay.headers.get('idempotent-replayed'), 'true');
+    await replay.body?.cancel();
+    const [count] = await sql<{ count: number }[]>`
+      select count(*)::int from public.items where id in (${basil.id}, ${bread.id})`;
+    assertEquals(count?.count, 0);
+  }));
+
+test('job 344: GET /v1/household names the household, its currency and size, no members', () =>
+  withMembers(async (sql, [mine, theirs]) => {
+    await sql`insert into public.household_members (household_id, user_id, role)
+              values (${mine.householdId}, ${theirs.userId}, 'member')`;
+    const key = await mint(sql, mine, ['read']);
+    const res = await api(key.token, 'GET', '/household');
+    assertEquals(res.status, 200);
+    assertEquals(await res.json(), {
+      data: { id: mine.householdId, name: '73', currency: 'EUR', memberCount: 2 },
+    });
+    const theirKey = await mint(sql, theirs, ['read'], theirs.householdId);
+    const theirs1 = (await (await api(theirKey.token, 'GET', '/household')).json()).data;
+    assertEquals([theirs1.id, theirs1.memberCount], [theirs.householdId, 1], "the key's household");
+  }));
+
+type Recent = Item & { listId: string; tickedAt: string };
+
+test("job 345: GET /v1/items/recent is the app's Zuletzt verwendet, one household only", () =>
+  withMembers(async (sql, [mine, theirs]) => {
+    const key = await mint(sql, mine, ['read', 'write']);
+    const other = await mint(sql, theirs, ['read', 'write']);
+    const add = async (name: string) => {
+      const res = await api(key.token, 'POST', '/items', { body: { items: [{ name }] } });
+      const [item] = (await res.json()).data.added as Item[];
+      assertExists(item, name);
+      return item;
+    };
+    const tick = async (item: Item) =>
+      assertEquals((await api(key.token, 'POST', `/items/${item.id}/tick`)).status, 200);
+    const recent = async (query = '', token = key.token) => {
+      const res = await api(token, 'GET', `/items/recent${query}`);
+      assertEquals(res.status, 200, query);
+      const body = await res.json();
+      assertEquals(body.nextCursor, null);
+      return body.data as Recent[];
+    };
+
+    const firstMilk = await add('Milch');
+    await tick(firstMilk);
+    const bread = await add('Brot');
+    await tick(bread);
+    const milk = await add('Milch');
+    await tick(milk);
+    const butter = await add('Butter');
+    await tick(butter);
+    await add('Butter');
+
+    const shown = await recent();
+    assertEquals(
+      shown.map((i) => [i.name, i.id, i.status]),
+      [['Milch', milk.id, 'ticked'], ['Brot', bread.id, 'ticked']],
+      'newest first, Milch once (its newest purchase), Butter left out: it is open again',
+    );
+    assert(shown.every((i) => !Number.isNaN(Date.parse(i.tickedAt))), 'tickedAt is a time');
+    assertEquals((await recent('?limit=1')).map((i) => i.name), ['Milch']);
+
+    const [list] = await sql<{ id: string; name: string }[]>`
+      select id, name from public.lists where household_id = ${mine.householdId}`;
+    assertExists(list);
+    assertEquals((await recent(`?list=${encodeURIComponent(list.name)}`)).length, 2);
+    await sql`insert into public.lists (household_id, name, position)
+              values (${mine.householdId}, 'Baumarkt', 1)`;
+    assertEquals(await recent('?list=Baumarkt'), [], 'another list has its own');
+
+    assertEquals(await recent('', other.token), [], 'another household sees none of it');
+    const unknown = await api(key.token, 'GET', '/items/recent?list=Garten');
+    assertEquals(unknown.status, 422);
+    assertEquals((await unknown.json()).error.code, 'list_not_found');
+    for (const bad of ['?limit=0', '?limit=51', '?store=dm']) {
+      const res = await api(key.token, 'GET', `/items/recent${bad}`);
+      assertEquals(res.status, 400, bad);
+      assertEquals((await res.json()).error.code, 'validation_failed', bad);
+    }
+  }));
+
+test("job 345: GET /v1/suggestions answers public.suggest_items, the app's usuals ranking", () =>
+  withMembers(async (sql, [mine, theirs]) => {
+    const key = await mint(sql, mine, ['read', 'write']);
+    const other = await mint(sql, theirs, ['read']);
+    for (const name of ['Brot', 'Brötchen', 'Milch', 'Bio-Brot']) {
+      const res = await api(key.token, 'POST', '/items', { body: { items: [{ name }] } });
+      const [item] = (await res.json()).data.added as Item[];
+      assertExists(item);
+      if (name !== 'Milch') await api(key.token, 'POST', `/items/${item.id}/tick`);
+    }
+    const suggestions = async (query: string, token = key.token) => {
+      const res = await api(token, 'GET', `/suggestions${query}`);
+      assertEquals(res.status, 200, query);
+      return (await res.json()).data as Record<string, unknown>[];
+    };
+    const direct = (prefix: string, limit: number) =>
+      asUser(
+        mine.userId,
+        (tx) =>
+          tx`select name, quantity, uses, to_json(last_used) #>> '{}' as "lastUsed", due
+           from public.suggest_items(${mine.householdId}, ${prefix}, ${limit})`,
+      );
+
+    const all = await suggestions('');
+    assertEquals(all, [...await direct('', 10)], 'the same rows in the same order');
+    assertFalse(all.some((u) => u.name === 'Milch'), 'what is open on a list is left out');
+    const br = await suggestions('?prefix=br&limit=5');
+    assertEquals(br, [...await direct('br', 5)]);
+    assertEquals(
+      br.map((u) => u.name).slice(0, 2).sort(),
+      ['Brot', 'Brötchen'],
+      'names starting with it first, then a word starting with it',
+    );
+    assertEquals(br.at(-1)?.name, 'Bio-Brot');
+    assertEquals(Object.keys(br[0] ?? {}).sort(), ['due', 'lastUsed', 'name', 'quantity', 'uses']);
+    assertEquals(await suggestions('?prefix=br', other.token), [], "only the key's household");
+    for (const bad of ['?limit=0', '?limit=51', `?prefix=${'x'.repeat(61)}`, '?list=x']) {
+      const res = await api(key.token, 'GET', `/suggestions${bad}`);
+      assertEquals(res.status, 400, bad);
+    }
+  }));
+
+test("job 365: GET /v1/suggestions?due=true is the app's due set, not the due ones among the top 10", () =>
+  withMembers(async (sql, [mine]) => {
+    const key = await mint(sql, mine, ['read', 'write']);
+    // Twelve daily usuals outrank three weekly-ish ones that are due (gap 10 days, last 10 days ago).
+    const daily = Array.from({ length: 12 }, (_, i) => `Tagesding${i}`);
+    const due = ['Käse', 'Milch', 'Joghurt'];
+    const res = await api(key.token, 'POST', '/items', {
+      body: { items: [...daily, ...due].map((name) => ({ name })) },
+    });
+    const added = (await res.json()).data.added as Item[];
+    assertEquals(added.length, 15);
+    // The burst limit is 20 calls, so the history goes in by SQL, not by ticking one by one.
+    for (const item of added) {
+      const days = daily.includes(item.name) ? [0, 1, 2, 3, 4] : [20, 10];
+      await sql`update public.items set status = 'bought', bought_at = now() where id = ${item.id}`;
+      await sql`delete from public.item_events where item_id = ${item.id} and action = 'bought'`;
+      for (const d of days) {
+        await sql`insert into public.item_events (household_id, item_id, action, item_name, actor, created_at)
+          values (${mine.householdId}, ${item.id}, 'bought', ${item.name}, ${mine.userId},
+                  now() - ${d} * interval '1 day' - interval '1 minute')`;
+      }
+    }
+    const names = async (query: string) => {
+      const res = await api(key.token, 'GET', `/suggestions${query}`);
+      assertEquals(res.status, 200, query);
+      return ((await res.json()).data as { name: string; due: boolean }[]);
+    };
+    const appDue = (await asUser(
+      mine.userId,
+      (tx) => tx`select name from public.suggest_items(${mine.householdId}, '', 200) where due`,
+    )).map((r) => r.name).sort();
+    assertEquals(appDue, [...due].sort(), 'the app marks all three due');
+    const top = await names('');
+    assertFalse(due.every((n) => top.some((u) => u.name === n && u.due)), 'the top 10 miss some');
+    const dueOnly = await names('?due=true');
+    assertEquals(dueOnly.map((u) => u.name).sort(), appDue);
+    assertEquals(dueOnly.every((u) => u.due), true);
+    assertEquals((await names('?due=true&limit=2')).length, 2);
+    assertEquals((await names('?due=false')).length, top.length);
+  }));
+
+type List = { id: string; name: string; sortOrder: number; default: boolean };
+
+test('job 345: POST and PATCH /v1/lists make and change lists like the app, up to 50', () =>
+  withMembers(async (sql, [mine, theirs]) => {
+    const key = await mint(sql, mine, ['read', 'write']);
+    const other = await mint(sql, theirs, ['read', 'write']);
+    const lists = async (token = key.token) =>
+      (await (await api(token, 'GET', '/lists')).json()).data as List[];
+    const [first] = await lists();
+    assertExists(first);
+
+    const made = await api(key.token, 'POST', '/lists', { body: { name: '  Bau   markt ' } });
+    assertEquals(made.status, 201);
+    const baumarkt = (await made.json()).data as List;
+    assertEquals([baumarkt.name, baumarkt.sortOrder, baumarkt.default], ['Bau markt', 1, false]);
+    assertEquals((await lists()).map((l) => l.name), [first.name, 'Bau markt']);
+
+    const headers = { 'idempotency-key': crypto.randomUUID() };
+    const once = await api(key.token, 'POST', '/lists', { body: { name: 'Garten' }, headers });
+    const twice = await api(key.token, 'POST', '/lists', { body: { name: 'Garten' }, headers });
+    assertEquals([once.status, twice.status], [201, 201]);
+    assertEquals(twice.headers.get('idempotent-replayed'), 'true');
+    assertEquals((await once.json()).data, (await twice.json()).data);
+    assertEquals((await lists()).filter((l) => l.name === 'Garten').length, 1);
+
+    const renamed = await api(key.token, 'PATCH', `/lists/${baumarkt.id}`, {
+      body: { name: 'Baumarkt', position: 0 },
+    });
+    assertEquals(renamed.status, 200);
+    assertEquals(
+      (await renamed.json()).data,
+      { ...baumarkt, name: 'Baumarkt', sortOrder: 0, default: true },
+      'first now, it is the default of a member who never picked one, as in the app',
+    );
+    assertEquals((await lists()).map((l) => [l.name, l.sortOrder]), [
+      ['Baumarkt', 0],
+      [first.name, 1],
+      ['Garten', 2],
+    ]);
+    await asUser(mine.userId, (tx) => tx`select public.set_default_list(${first.id})`);
+    await api(key.token, 'PATCH', `/lists/${first.id}`, { body: { position: 2 } });
+    assertEquals((await lists()).find((l) => l.default)?.id, first.id, 'a picked default stays');
+
+    const [theirList] = await lists(other.token);
+    assertExists(theirList);
+    for (const id of [theirList.id, crypto.randomUUID()]) {
+      const res = await api(key.token, 'PATCH', `/lists/${id}`, { body: { name: 'Meins' } });
+      assertEquals(res.status, 404);
+      assertEquals((await res.json()).error.code, 'list_not_found');
+    }
+    assertEquals((await lists(other.token))[0]?.name, theirList.name, 'theirs is untouched');
+
+    for (
+      const body of [{}, { name: '' }, { name: 'x'.repeat(61) }, { position: -1 }, { sortOrder: 1 }]
+    ) {
+      const res = await api(key.token, 'PATCH', `/lists/${baumarkt.id}`, { body });
+      assertEquals(res.status, 400, JSON.stringify(body));
+    }
+    const tooLong = await api(key.token, 'POST', '/lists', { body: { name: ' '.repeat(3) } });
+    assertEquals(tooLong.status, 400);
+    // JS trim keeps U+0085, Postgres finds the name blank: a 400, not a failure.
+    await refill(sql, key.id);
+    for (
+      const [path, method] of [['/lists', 'POST'], [`/lists/${baumarkt.id}`, 'PATCH'], [
+        '/stores',
+        'POST',
+      ]] as const
+    ) {
+      const blank = await api(key.token, method, path, { body: { name: '\u0085' } });
+      assertEquals(
+        [blank.status, (await blank.json()).error.code],
+        [400, 'validation_failed'],
+        path,
+      );
+    }
+
+    await sql`insert into public.lists (household_id, name, position)
+              select ${mine.householdId}, 'Liste ' || n, 2 + n from generate_series(1, 47) n`;
+    await refill(sql, key.id);
+    const full = await api(key.token, 'POST', '/lists', { body: { name: 'Eine zu viel' } });
+    assertEquals(full.status, 409);
+    assertEquals((await full.json()).error, {
+      code: 'too_many_lists',
+      message: 'The household has 50 lists, as many as it may. Nothing was changed.',
+      details: { limit: 50 },
+    });
+    assertEquals((await lists()).length, 50);
+  }));
+
+type Store = { id: string; name: string; sortOrder: number };
+type Layout = { id: string; name: string; sortOrder: number; hidden: boolean };
+
+test('job 345: stores by plain name only, their walk order, one household, up to 50', () =>
+  withMembers(async (sql, [mine, theirs]) => {
+    const key = await mint(sql, mine, ['read', 'write']);
+    const other = await mint(sql, theirs, ['read', 'write']);
+    const stores = async (token = key.token) =>
+      (await (await api(token, 'GET', '/stores')).json()).data as Store[];
+
+    const made = await api(key.token, 'POST', '/stores', { body: { name: 'Rewe' } });
+    assertEquals(made.status, 201);
+    const rewe = (await made.json()).data as Store;
+    assertEquals(Object.keys(rewe).sort(), ['id', 'name', 'sortOrder'], 'no chain, country or app');
+    const again = await api(key.token, 'POST', '/stores', { body: { name: ' rewe ' } });
+    assertEquals(again.status, 200, 'a name the household has is that store');
+    assertEquals((await again.json()).data, rewe);
+    for (
+      const body of [
+        { name: 'Rewe', chain: 'rewe' },
+        { name: 'Rewe', country: 'DE' },
+        { name: '' },
+        {
+          name: 'x'.repeat(41),
+        },
+      ]
+    ) {
+      const res = await api(key.token, 'POST', '/stores', { body });
+      assertEquals(res.status, 400, JSON.stringify(body));
+    }
+    const [row] = await sql`
+      select retailer_chain, retailer_country, retailer_app from public.stores where id = ${rewe.id}`;
+    assertEquals(
+      row,
+      { retailer_chain: null, retailer_country: null, retailer_app: null },
+      'no retailer chain is set',
+    );
+
+    const renamed = await api(key.token, 'PATCH', `/stores/${rewe.id}`, {
+      body: { name: 'REWE City' },
+    });
+    assertEquals(renamed.status, 200);
+    assertEquals((await renamed.json()).data, { ...rewe, name: 'REWE City' });
+    const taken = await api(key.token, 'PATCH', `/stores/${rewe.id}`, { body: { name: 'DM' } });
+    assertEquals(taken.status, 409);
+    assertEquals(
+      (await taken.json()).error.message,
+      'Another store of the household has this name.',
+    );
+
+    await refill(sql, key.id);
+    const theirs1 = (await stores(other.token))[0];
+    assertExists(theirs1);
+    for (
+      const [method, path, body] of [
+        ['PATCH', `/stores/${theirs1.id}`, { name: 'Meins' }],
+        ['GET', `/stores/${theirs1.id}/layout`, undefined],
+        ['PUT', `/stores/${theirs1.id}/layout`, { categories: ['Kühlregal'] }],
+        ['PATCH', `/stores/${crypto.randomUUID()}`, { name: 'Meins' }],
+      ] as const
+    ) {
+      const res = await api(key.token, method, path, { body });
+      assertEquals(res.status, 404, `${method} ${path}`);
+      assertEquals((await res.json()).error.code, 'store_not_found');
+    }
+    assertEquals((await stores(other.token))[0], theirs1, 'theirs is untouched');
+
+    const layout = async () =>
+      (await (await api(key.token, 'GET', `/stores/${rewe.id}/layout`)).json()).data as Layout[];
+    const before = await layout();
+    assertEquals(before.length, 11);
+    assert(before.every((c) => !c.hidden));
+    const set = await api(key.token, 'PUT', `/stores/${rewe.id}/layout`, {
+      body: { categories: ['kühlregal', 'Getränke'], hidden: ['Drogerie'] },
+    });
+    assertEquals(set.status, 200);
+    const after = (await set.json()).data as Layout[];
+    assertEquals(after, await layout());
+    assertEquals(
+      after.map((c) => c.name),
+      [
+        'Kühlregal',
+        'Getränke',
+        ...before.map((c) => c.name).filter((n) => !['Kühlregal', 'Getränke'].includes(n)),
+      ],
+      'the named first, the rest in their order',
+    );
+    assertEquals(after.filter((c) => c.hidden).map((c) => c.name), ['👶 Drogerie']);
+    const keep = await api(key.token, 'PUT', `/stores/${rewe.id}/layout`, {
+      body: { categories: ['Getränke'] },
+    });
+    assertEquals(
+      ((await keep.json()).data as Layout[]).filter((c) => c.hidden).map((c) => c.name),
+      ['👶 Drogerie'],
+      'hidden stays unless given',
+    );
+
+    await refill(sql, key.id);
+    const items = await api(key.token, 'POST', '/items', {
+      body: { items: [{ name: 'Brot' }, { name: 'Milch' }, { name: 'Wasser' }] },
+    });
+    assertEquals(items.status, 201);
+    const walk = await api(key.token, 'GET', `/items?store=${encodeURIComponent('REWE City')}`);
+    assertEquals(
+      ((await walk.json()).data as Item[]).map((i) => i.name),
+      ['Wasser', 'Milch', 'Brot'],
+      'GET /v1/items with the store walks its new order',
+    );
+
+    const kuehl = after.find((c) => c.name === 'Kühlregal');
+    assertExists(kuehl);
+    for (
+      const [body, status, code] of [
+        [{ categories: ['Kühlregal', kuehl.id] }, 400, 'validation_failed'],
+        [{ categories: ['Garten'] }, 422, 'category_not_found'],
+        [{}, 400, 'validation_failed'],
+      ] as const
+    ) {
+      const res = await api(key.token, 'PUT', `/stores/${rewe.id}/layout`, { body });
+      assertEquals(
+        [res.status, (await res.json()).error.code],
+        [status, code],
+        JSON.stringify(body),
+      );
+    }
+    assertEquals(
+      (await layout()).map((c) => c.name)[0],
+      'Getränke',
+      'a refused PUT changes nothing',
+    );
+
+    await sql`insert into public.stores (household_id, name, sort_order)
+              select ${mine.householdId}, 'Laden ' || n, 100 + n from generate_series(1, 46) n`;
+    await refill(sql, key.id);
+    assertEquals((await stores()).length, 50);
+    const full = await api(key.token, 'POST', '/stores', { body: { name: 'Aldi' } });
+    assertEquals(full.status, 409);
+    assertEquals((await full.json()).error.code, 'too_many_stores');
+    const known = await api(key.token, 'POST', '/stores', { body: { name: 'lidl' } });
+    assertEquals(known.status, 200, 'a known name still answers at the cap');
+    assertEquals((await stores()).length, 50, 'nothing was added');
+  }));
+
+test("job 345 review 0: a member of two households: the new routes stay in the key's household", () =>
+  withMembers(async (sql, [mine, theirs]) => {
+    // RLS lets this member see both households: only the household filters keep the key in its own.
+    await sql`insert into public.household_members (household_id, user_id, role)
+              values (${theirs.householdId}, ${mine.userId}, 'member')`;
+    const key = await mint(sql, mine, ['read', 'write'], mine.householdId);
+    const theirKey = await mint(sql, theirs, ['read', 'write']);
+    const addAndTick = async (token: string, name: string) => {
+      const res = await api(token, 'POST', '/items', { body: { items: [{ name }] } });
+      const [item] = (await res.json()).data.added as Item[];
+      assertExists(item, name);
+      assertEquals((await api(token, 'POST', `/items/${item.id}/tick`)).status, 200);
+    };
+    await addAndTick(key.token, 'Eigenmilch');
+    await addAndTick(theirKey.token, 'Fremdbrot');
+
+    const names = async (path: string) => {
+      const res = await api(key.token, 'GET', path);
+      assertEquals(res.status, 200, path);
+      return ((await res.json()).data as { name: string }[]).map((r) => r.name);
+    };
+    assertEquals(await names('/items/recent'), ['Eigenmilch'], 'recent without list');
+    const [ownList] = await sql<{ id: string }[]>`
+      select id from public.lists where household_id = ${mine.householdId}`;
+    assertExists(ownList);
+    assertEquals(
+      await names(`/items/recent?list=${ownList.id}`),
+      ['Eigenmilch'],
+      'recent with list',
+    );
+    assertEquals(await names('/suggestions'), ['Eigenmilch'], 'suggestions');
+    assertEquals(await names('/suggestions?prefix=fremd'), [], 'no usual of the other household');
+
+    const theirState = () =>
+      Promise.all([
+        sql`select id, name, position from public.lists where household_id = ${theirs.householdId}
+            order by id`,
+        sql`select id, name, sort_order from public.stores where household_id = ${theirs.householdId}
+            order by id`,
+        sql`select store_id, category_id, sort_order, hidden from public.store_category_order
+            where household_id = ${theirs.householdId} order by store_id, category_id`,
+      ]).then((all) => all.map((rows) => [...rows]));
+    const before = await theirState();
+    const [[theirList], [theirStore]] = await Promise.all([
+      sql<{ id: string }[]>`select id from public.lists where household_id = ${theirs.householdId}`,
+      sql<{ id: string }[]>`select id from public.stores
+                            where household_id = ${theirs.householdId} order by sort_order`,
+    ]);
+    assertExists(theirList);
+    assertExists(theirStore);
+    await refill(sql, key.id);
+    for (
+      const [method, path, body, status, code] of [
+        ['GET', `/items/recent?list=${theirList.id}`, undefined, 422, 'list_not_found'],
+        [
+          'PATCH',
+          `/lists/${theirList.id}`,
+          { name: 'Gekapert', position: 0 },
+          404,
+          'list_not_found',
+        ],
+        ['PATCH', `/stores/${theirStore.id}`, { name: 'Gekapert' }, 404, 'store_not_found'],
+        ['GET', `/stores/${theirStore.id}/layout`, undefined, 404, 'store_not_found'],
+        [
+          'PUT',
+          `/stores/${theirStore.id}/layout`,
+          { categories: ['Sonstiges'] },
+          404,
+          'store_not_found',
+        ],
+      ] as const
+    ) {
+      const res = await api(key.token, method, path, { body });
+      assertEquals(
+        [res.status, (await res.json()).error.code],
+        [status, code],
+        `${method} ${path}`,
+      );
+    }
+
+    const list =
+      (await (await api(key.token, 'POST', '/lists', { body: { name: 'Baumarkt' } })).json())
+        .data;
+    const store =
+      (await (await api(key.token, 'POST', '/stores', { body: { name: 'Rewe' } })).json())
+        .data;
+    const [madeList] = await sql<{ household_id: string }[]>`
+      select household_id from public.lists where id = ${list.id}`;
+    const [madeStore] = await sql<{ household_id: string }[]>`
+      select household_id from public.stores where id = ${store.id}`;
+    assertEquals(
+      [madeList?.household_id, madeStore?.household_id],
+      [mine.householdId, mine.householdId],
+      "made in the key's household",
+    );
+    assertEquals(await theirState(), before, 'the other household is as it was');
+  }));
+
+test("job 419: one day of 1000 for MCP and the API together; the 1001st has each one's own shape", () =>
+  withMembers(async (sql, [mine]) => {
+    const key = await mint(sql, mine, ['read', 'write']);
+    await sql`insert into public.account_days (user_id, day, requests)
+              values (${mine.userId}, (now() at time zone 'utc')::date, 998)`;
+    assertEquals(await productionDeps.takeCall(mine.userId, 1), null, 'MCP tool call 999');
+    const last = await api(key.token, 'GET', '/items');
+    assertEquals(last.status, 200, 'API request 1000');
+    await last.body?.cancel();
+    const refused = await api(key.token, 'GET', '/items');
+    assertEquals(refused.status, 429, 'API request 1001');
+    assertEquals((await refused.json()).error.code, 'rate_limited');
+    assert(Number(refused.headers.get('retry-after')) > 1);
+    const wait = await productionDeps.takeCall(mine.userId, 1);
+    assert(wait !== null && wait > 1, 'MCP tool call 1001 waits for the next UTC day');
   }));

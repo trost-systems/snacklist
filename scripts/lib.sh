@@ -109,6 +109,26 @@ stack_migrations_diff() {
 # Starts the local Supabase stack if it is not running and exports its URLs and publishable key,
 # so the e2e tests and the web build talk to this checkout's stack whatever its port block.
 # The lock lets CI start the stack in the background early (ci.yml) while this waits for it.
+# `supabase start` fails now and then on a runner while docker programs a container's published
+# port ("failed to set up container networking: driver failed programming external connectivity",
+# issue 517: no test ran, the rerun passed). That error is the docker daemon's, not the stack's:
+# stop what half started and start again, twice at most. Any other failure stops the run.
+supabase_start_retrying() {
+  local attempt out rc
+  out="$(mktemp)"
+  for attempt in 1 2 3; do
+    rc=0
+    supabase start >"$out" 2>&1 || rc=$?
+    cat "$out"
+    if (( rc == 0 )); then rm -f "$out"; return 0; fi
+    if (( attempt == 3 )) || ! grep -q 'driver failed programming external connectivity\|failed to set up container networking' "$out"; then
+      rm -f "$out"; return "$rc"
+    fi
+    log "supabase start hit a docker networking error; stopping the half-started stack and starting again (attempt $((attempt + 1)) of 3)"
+    supabase stop --no-backup || true
+  done
+}
+
 supabase_up() {
   reserve_port_block
   # Job 31: the alexa function's test CA and skill id, in supabase/functions/.env before the start.
@@ -121,7 +141,7 @@ supabase_up() {
     # `supabase start` leaves a database started alone (`supabase db start`) as it is and
     # starts nothing else, so stop it first. Only this checkout's project is stopped.
     if docker ps -q --filter "name=^supabase_db_$(project_id)$" | grep -q .; then supabase stop --no-backup; fi
-    supabase start
+    supabase_start_retrying
   ) 7>"/tmp/fg-supabase-start-$(project_id).lock"
   local env
   env="$(cd "$REPO_ROOT" && supabase status -o env 2>/dev/null)"
@@ -236,14 +256,14 @@ changelog_verdict() {
     cat >&2 <<'FORMAT'
 Format (docs/CHANGELOG.md): one item per paragraph, a category (new, improved or fixed) and one
 sentence per language, in user words; or the single word none when users see no change. An item
-users don't get yet adds "flag: <key>" (behind a feature flag) or "hold: <key>" (e.g. the
-uncertified Alexa skill), a key from releases/flags.json.
+users don't get yet adds "flag: <key>" (behind a feature flag) or "hold: <key>" (e.g. Premium
+before it is on sale), a key from releases/flags.json.
 
 ## Changelog
 new
-de: Mit Alexa fügst du Artikel per Sprache hinzu.
-en: Add items by voice with Alexa.
-hold: alexa-certification
+de: Die Liste sortiert sich nach deinem Einkauf.
+en: The list sorts itself after your shopping trip.
+flag: smart-sort
 
 fixed
 de: Die Liste springt beim Abhaken nicht mehr nach oben.
@@ -300,4 +320,46 @@ fg_on_repo_stack() {
   FG_STACK_WORKDIR="$REPO_ROOT"
   FG_STATE_DIR="$(mktemp -d)"
   export FG_PORT_PREFIX FG_PROJECT_ID FG_STACK_WORKDIR FG_STATE_DIR
+}
+
+# git_fetch <git fetch args...>: git fetch, tried 3 times, 1 s and 3 s apart. Agents share one
+# clone; a fetch that updates a ref another fetch is updating fails ("cannot lock ref") and goes
+# through on the next try.
+git_fetch() {
+  local try
+  for try in 1 2 3; do
+    git fetch "$@" && return 0
+    if ((try < 3)); then
+      echo "git fetch $* failed (try $try of 3); retrying" >&2
+      sleep $((try * 2 - 1))
+    fi
+  done
+  return 1
+}
+
+# run_detached <log> <command...>: starts the command in the background, its output appended to
+# the log, with no file of the caller open, and returns at once. A command run under a lock
+# (merge-lock's flock, its ssh to the Mac) that left a child holding the lock's descriptor would
+# keep the lock until that child ends.
+run_detached() {
+  local log_file="$1" fd
+  shift
+  (
+    for fd in /dev/fd/*; do
+      fd="${fd##*/}"
+      if ((fd > 2)); then eval "exec $fd>&-" 2>/dev/null || true; fi
+    done
+    if command -v setsid >/dev/null; then
+      exec setsid nohup "$@" </dev/null >>"$log_file" 2>&1
+    fi
+    exec nohup "$@" </dev/null >>"$log_file" 2>&1
+  ) &
+  disown 2>/dev/null || true
+}
+
+# The shell scripts the lint gate runs shellcheck on, one per line, relative to the repository
+# root (scripts/push-checks.sh checks the changed ones).
+shell_scripts() {
+  (cd "$REPO_ROOT" && printf '%s\n' scripts/*.sh scripts/gates/*.sh scripts/backup/*.sh scripts/ci/*.sh \
+    scripts/release/*.sh scripts/checks/*.sh scripts/ios/*.sh nexus/scripts/*.sh scripts/fg .githooks/*)
 }

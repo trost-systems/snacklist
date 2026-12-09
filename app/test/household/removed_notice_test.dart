@@ -1,8 +1,7 @@
 import 'package:family_groceries/analytics/analytics.dart';
-import 'package:family_groceries/app/device_cache.dart';
-import 'package:family_groceries/app/localizations.dart';
-import 'package:family_groceries/app/notices.dart';
-import 'package:family_groceries/app/router.dart';
+import 'package:family_groceries/core/device_cache.dart';
+import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/household/join_decision_notices.dart';
 import 'package:family_groceries/household/pending_invite.dart';
 import 'package:family_groceries/household/removed_notice.dart';
@@ -10,6 +9,7 @@ import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/list_link.dart';
 import 'package:family_groceries/onboarding/onboarding_cubit.dart';
 import 'package:family_groceries/session/session_cubit.dart';
+import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,6 +25,7 @@ import '../analytics/fakes.dart';
 import '../more/more_harness.dart';
 import '../session/fake_auth.dart';
 import '../session/fake_households.dart';
+import '../session/fake_your_name.dart';
 
 const _peter = User(
   id: 'peter',
@@ -90,6 +91,7 @@ void main() {
       ListLinks(),
       popups,
       OnboardingCubit(cache),
+      idleYourName(),
     );
     addTearDown(router.dispose);
     addTearDown(session.close);

@@ -1,20 +1,23 @@
 import 'dart:async';
 
 import 'package:family_groceries/analytics/analytics.dart';
+import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/analytics/setup.dart';
-import 'package:family_groceries/app/app.dart';
-import 'package:family_groceries/app/device_cache.dart';
-import 'package:family_groceries/app/early_keys.dart';
-import 'package:family_groceries/app/environment.dart';
-import 'package:family_groceries/app/language.dart';
-import 'package:family_groceries/app/network.dart';
-import 'package:family_groceries/app/theme.dart';
+import 'package:family_groceries/analytics/tester_groups.dart';
+import 'package:family_groceries/core/device_cache.dart';
+import 'package:family_groceries/core/early_keys.dart';
+import 'package:family_groceries/core/environment.dart';
+import 'package:family_groceries/core/language.dart';
+import 'package:family_groceries/core/network.dart';
+import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/design/fonts.dart';
+import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/feedback/feedback_repository.dart';
 import 'package:family_groceries/home_widget/home_widget_sync.dart';
 import 'package:family_groceries/home_widget/widget_launch.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/pending_invite.dart';
+import 'package:family_groceries/list/catalog/catalog_loader.dart';
 import 'package:family_groceries/list/item_icons_remote.dart';
 import 'package:family_groceries/list/list_view/item_icon.dart';
 import 'package:family_groceries/onboarding/onboarding_cubit.dart';
@@ -23,6 +26,10 @@ import 'package:family_groceries/purchases/premium_server.dart';
 import 'package:family_groceries/purchases/purchase_cubit.dart';
 import 'package:family_groceries/purchases/setup.dart';
 import 'package:family_groceries/purchases/store_prices.dart';
+import 'package:family_groceries/push/firebase_push.dart';
+import 'package:family_groceries/push/household_add_alert.dart';
+import 'package:family_groceries/push/push_registration.dart';
+import 'package:family_groceries/report/report_repository.dart';
 import 'package:family_groceries/review/review_gates.dart';
 import 'package:family_groceries/review/review_prompt.dart';
 import 'package:family_groceries/review/store_review.dart';
@@ -30,8 +37,12 @@ import 'package:family_groceries/session/mail_language.dart';
 import 'package:family_groceries/session/plugin_sign_in.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/session/social_sign_in.dart';
+import 'package:family_groceries/session/your_name.dart';
 import 'package:family_groceries/settings/access_repository.dart';
 import 'package:family_groceries/settings/account_repository.dart';
+import 'package:family_groceries/settings/shopping_day.dart';
+import 'package:family_groceries/settings/shopping_reminders.dart';
+import 'package:family_groceries/shell/app.dart';
 import 'package:family_groceries/siri/siri_channel.dart';
 import 'package:family_groceries/siri/siri_credentials.dart';
 import 'package:family_groceries/tips/hint_host.dart';
@@ -104,13 +115,20 @@ Future<void> _main(WidgetsBinding Function() binding) async {
   );
   final cache = DeviceCache.onDevice();
   final storeReview = InAppStoreReview();
-  final analytics = _analytics = await startAnalytics(cache);
+  final restored = client.auth.currentUser;
+  final analytics = _analytics = await startAnalytics(
+    cache,
+    user: restored == null ? null : analyticsUserOf(restored),
+  );
+  appLook = await startLook(analytics.flags, cache);
+  keepLook(analytics.flags, cache);
   final reviewPrompt = _reviewPrompt = ReviewPrompt(
     cache,
     storeReview,
     channel: BuildChannel.current,
     version: appVersionName(),
     analytics: analytics,
+    v2: () => analytics.flags.isOn(ratingTriggersV2Flag),
   );
   unawaited(reviewPrompt.load());
   reportUncaughtErrors(
@@ -140,14 +158,84 @@ Future<void> _main(WidgetsBinding Function() binding) async {
     ),
     null => null,
   };
+  // Push only on iOS and Android in a build with the Firebase defines.
+  final push = switch (pushPluginFor(
+    web: kIsWeb,
+    platform: defaultTargetPlatform,
+  )) {
+    final plugin? => PushRegistration(
+      plugin,
+      cache,
+      SupabasePushTokens(client),
+    ),
+    null => null,
+  };
   final session = SessionCubit(
     client,
     cache,
     analytics: analytics,
     pendingInvite: pendingInvite,
-    beforeSignOut: siri?.signingOut,
+    // Push forgets the device even when Siri's step fails.
+    beforeSignOut: () async {
+      try {
+        await siri?.signingOut();
+      } finally {
+        await push?.forget();
+      }
+    },
   );
   siri?.follow(session);
+  push?.follow(session);
+  // The name switch (Art. 21) exists everywhere; the alert's switch needs push.
+  // Each in-app push type that joins registers itself with [pushAlerts]: the
+  // alert's off keeps the device registered while another is on (N-427).
+  final pushAlerts = PushAlertRegistry();
+  final householdAdd = HouseholdAddAlert(
+    push,
+    SupabaseHouseholdAddPrefs(client),
+    alerts: pushAlerts,
+    pending: cache,
+  )..follow(session);
+  final shoppingDay = switch (push) {
+    final push? => ShoppingDayService(
+      SupabaseShoppingDayRepository(client),
+      const FlutterDeviceTimeZone(),
+      push.optIn,
+      () async {
+        await push.resume();
+        return push.state is PushOn;
+      },
+      push.forget,
+      householdAdd.isOn,
+      readPending: cache.pendingShoppingDayClear,
+      writePending: cache.savePendingShoppingDayClear,
+    )..follow(session),
+    null => null,
+  };
+  if (shoppingDay != null) {
+    pushAlerts.register(shoppingDay.hasDays);
+  }
+  final shoppingReminders = switch (push) {
+    final push? => ShoppingReminders(
+      SupabaseShoppingRemindersRepository(client),
+      const FlutterDeviceTimeZone(),
+      push.optIn,
+      () async {
+        await push.resume();
+        return push.state is PushOn;
+      },
+      push.forget,
+      householdAdd.isOn,
+      settlePendingClear: shoppingDay?.retryPendingClear,
+      dropPendingClear: shoppingDay?.dropPendingClear,
+    ),
+    null => null,
+  };
+  TesterGroupsSync(
+    SupabaseTesterGroupsSource(client),
+    cache,
+    analytics,
+  ).follow(session);
   final homeWidgets = homeWidgetSyncFor(
     web: kIsWeb,
     platform: defaultTargetPlatform,
@@ -164,6 +252,7 @@ Future<void> _main(WidgetsBinding Function() binding) async {
     }
   });
   final itemIcons = ItemIconsCubit();
+  final catalog = CatalogCubit();
   if (kIsWeb) {
     warmItemIconFonts(itemIcons.state);
     itemIcons.stream.listen(warmItemIconFonts);
@@ -172,6 +261,7 @@ Future<void> _main(WidgetsBinding Function() binding) async {
     App(
       mailLanguage: MailLanguageSync(client.auth),
       itemIcons: itemIcons,
+      catalog: catalog,
       language: language,
       theme: theme,
       session: session,
@@ -191,8 +281,14 @@ Future<void> _main(WidgetsBinding Function() binding) async {
       cache: cache,
       account: account,
       feedback: SupabaseFeedbackRepository(client),
+      report: SupabaseReportRepository(client),
       invites: SupabaseInviteRepository(client),
       pendingInvite: pendingInvite,
+      yourName: YourNameCubit(
+        SupabaseNameRepository(client),
+        cache,
+        client.auth.onAuthStateChange,
+      ),
       onboarding: onboarding,
       onboardingBackend: SupabaseOnboardingBackend(client),
       homeWidgets: homeWidgets,
@@ -205,6 +301,10 @@ Future<void> _main(WidgetsBinding Function() binding) async {
         web: kIsWeb,
         platform: defaultTargetPlatform,
       ),
+      pushTaps: push?.taps,
+      householdAdd: householdAdd,
+      shoppingDay: shoppingDay,
+      shoppingReminders: shoppingReminders,
       network: networkWatchFor(web: kIsWeb, platform: defaultTargetPlatform),
     ),
   );
@@ -221,4 +321,19 @@ Future<void> _main(WidgetsBinding Function() binding) async {
           : Uri.parse(Environment.itemIconsUrl),
     ).start().whenComplete(iconClient.close),
   );
+  // The catalog follows the server only while the flag is on (job 274).
+  final catalogLoader = CatalogLoader(
+    store: cache,
+    repository: SupabaseCatalogRepository(client),
+    cubit: catalog,
+  );
+  void followCatalog() => unawaited(
+    catalogLoader.follow(
+      on: analytics.flags.isOn(onDeviceCatalogFlag),
+      signedIn: session.state is NeedsHousehold || session.state is InHousehold,
+    ),
+  );
+  analytics.flags.stream.listen((_) => followCatalog());
+  session.stream.listen((_) => followCatalog());
+  followCatalog();
 }

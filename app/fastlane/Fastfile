@@ -19,22 +19,35 @@
 #                                              the Play app?
 #   bundle exec fastlane android internal      upload the AAB to the internal
 #                                              track, or only validate it
+#   bundle exec fastlane android promote_draft an uploaded versionCode as the
+#                                              alpha track's draft release
+#   bundle exec fastlane android listing       upload the staged Play listing text
+#                                              with or after the production
+#                                              release, or only validate it
+#   bundle exec fastlane android listing_check compare Play's listing and store
+#                                              page with the repo text
+#   bundle exec fastlane android listing_preflight production's releases and
+#                                              which listing upload would pass
 
 opt_out_usage
 
 require "json"
 require "plist"
 require "shellwords"
+require_relative "play_listing"
 
 APP_ID = "com.snacklist.app"
-# The Home Screen widget extension (docs/HOME_WIDGETS.md); the Matchfile lists both.
+# The Home Screen widget extension (docs/HOME_WIDGETS.md) and the SiriKit Lists extension
+# (docs/voice/SIRI_NATURAL_PHRASES_FIX.md). The Matchfile lists each.
 WIDGET_ID = "#{APP_ID}.HomeWidget"
+INTENTS_ID = "#{APP_ID}.SnacklistIntents"
 # Each signed bundle ID and its Xcode target.
-SIGNED_TARGETS = { APP_ID => "Runner", WIDGET_ID => "HomeWidget" }.freeze
+SIGNED_TARGETS = { APP_ID => "Runner", WIDGET_ID => "HomeWidget", INTENTS_ID => "SnacklistIntents" }.freeze
 # fastlane runs lane code inside fastlane/ and actions in app/, so paths are
 # absolute.
 APP_DIR = File.expand_path("..", __dir__)
 AAB = File.join(APP_DIR, "build/app/outputs/bundle/release/app-release.aab")
+PLAY_METADATA = File.join(__dir__, "metadata/android")
 
 def build_number
   ENV.fetch("BUILD_NUMBER") { UI.user_error!("BUILD_NUMBER is not set") }
@@ -53,17 +66,21 @@ end
 # households, from the release environment. Unset, the build has analytics off.
 ANALYTICS_DEFINES = %w[POSTHOG_PROJECT_API_KEY POSTHOG_HOST ANALYTICS_INTERNAL_HOUSEHOLDS].freeze
 
-# Snacklist Premium (job 67, docs/PAYWALL_RELEASE.md): the purchase screen, RevenueCat's public SDK
-# keys and the integration lock, from the release environment. Unset, the build sells nothing and
-# locks nothing.
-PREMIUM_DEFINES = %w[REVENUECAT_PURCHASES REVENUECAT_APPLE_API_KEY REVENUECAT_GOOGLE_API_KEY
-                     INTEGRATION_LOCK].freeze
+# Snacklist Premium (job 67, docs/PAYWALL_RELEASE.md): the purchase screen and RevenueCat's public
+# SDK keys, from the release environment. Unset, the build sells nothing. The integration lock
+# follows the server switch integration_lock alone (job 328).
+PREMIUM_DEFINES = %w[REVENUECAT_PURCHASES REVENUECAT_APPLE_API_KEY REVENUECAT_GOOGLE_API_KEY].freeze
+
+# Push (job 376, docs/PUSH.md): Firebase's client config from the release environment's variables,
+# the iOS pair on the iOS build and the Android pair on the Android one. Unset, the build has no push.
+PUSH_DEFINES = %w[FIREBASE_PROJECT_ID FIREBASE_MESSAGING_SENDER_ID FIREBASE_IOS_APP_ID FIREBASE_IOS_API_KEY
+                  FIREBASE_ANDROID_APP_ID FIREBASE_ANDROID_API_KEY].freeze
 
 # releases/flags.json at the repo root: a hold released there switches its define on.
 FLAGS_JSON = File.expand_path("../../releases/flags.json", __dir__)
 
 # Each build define and the hold it follows: NATIVE_SIRI_LIVE (the iPhone's Siri hint,
-# app/lib/app/environment.dart) once native Siri is released.
+# app/lib/core/environment.dart) once native Siri is released.
 HOLD_DEFINES = { "NATIVE_SIRI_LIVE" => "native-siri" }.freeze
 
 def hold_defines
@@ -73,7 +90,7 @@ def hold_defines
 end
 
 def analytics_defines
-  (ANALYTICS_DEFINES + PREMIUM_DEFINES).reject { |name| ENV.fetch(name, "").empty? }
+  (ANALYTICS_DEFINES + PREMIUM_DEFINES + PUSH_DEFINES).reject { |name| ENV.fetch(name, "").empty? }
                                        .map { |name| "--dart-define=#{name}=#{ENV.fetch(name)}" } +
     hold_defines
 end
@@ -221,6 +238,8 @@ platform :ios do
     sh("python3", File.join(APP_DIR, "../scripts/siri-vocabulary.py"), ipa)
     # The App Shortcuts Siri matches, with their de and en phrases (job 97).
     sh("python3", File.join(APP_DIR, "../scripts/app-shortcuts-bundle.py"), ipa)
+    # TestFlight devices get push only from a build signed with aps-environment production (job 468).
+    sh("python3", File.join(APP_DIR, "../scripts/ios-push-entitlements.py"), ipa)
     upload? ? upload_ipa(api_key, ipa) : validate_ipa(ipa)
   end
 
@@ -390,5 +409,161 @@ platform :android do
       skip_upload_images: true,
       skip_upload_screenshots: true
     )
+  end
+
+  def play_client(**options)
+    require "supply"
+    Supply.config = FastlaneCore::Configuration.create(Supply::Options.available_options,
+                                                       { json_key: play_json_key, package_name: APP_ID, **options })
+    client = Supply::Client.make_from_config(params: Supply.config)
+    client.begin_edit(package_name: APP_ID)
+    client
+  end
+
+  def describe_releases(track)
+    (track&.releases || []).map { |r| "#{r.status} #{r.version_codes&.join(',')} (#{r.name})" }.join("; ")
+  end
+
+  # Play sends a release's versionCodes as strings (int64).
+  def carries?(release, version_code)
+    (release.version_codes || []).map(&:to_s).include?(version_code.to_s)
+  end
+
+  # Only closed testing: production and the open track stay with Play Console.
+  PROMOTE_TRACKS = %w[alpha].freeze
+
+  # Sets a bundle already in Play's library (VERSION_CODE) as the draft release of PROMOTE_TRACK.
+  # The track's other releases stay as they are, so its testers keep their build until someone
+  # rolls the draft out in Play Console; an older draft there is replaced. The release notes are
+  # those of a release that already carries the version code (internal first), else none. The
+  # commit asks Play not to send changes for review; when Play answers that this app's changes are
+  # sent for review automatically, supply's rescue commits without that flag. The edit holds only
+  # a draft, which this commit neither sends for review nor rolls out. Afterwards a second edit
+  # reads the track back and is deleted.
+  desc "Set an uploaded versionCode as the draft release of a closed testing track"
+  lane :promote_draft do
+    version_code = Integer(ENV.fetch("VERSION_CODE"), 10)
+    track_name = ENV.fetch("PROMOTE_TRACK")
+    UI.user_error!("PROMOTE_TRACK must be one of #{PROMOTE_TRACKS.join(', ')}, not #{track_name}") unless PROMOTE_TRACKS.include?(track_name)
+
+    client = play_client(changes_not_sent_for_review: true)
+    # The edit's bundle list stopped naming 1414 after newer builds arrived (job 316), so it only
+    # informs. Play refuses a versionCode it lacks when the track is set or at validate or commit;
+    # the commit is atomic, so nothing lands.
+    listed = client.aab_version_codes
+    UI.message("The edit lists #{listed.size} bundles (#{listed.sort.join(',')}), " \
+               "#{listed.include?(version_code) ? '' : 'not '}#{version_code}")
+    tracks = client.tracks
+    tracks.each { |t| UI.message("Before: #{t.track}: #{describe_releases(t)}") }
+    source = (tracks.sort_by { |t| t.track == "internal" ? 0 : 1 })
+             .flat_map { |t| t.releases || [] }
+             .find { |r| carries?(r, version_code) }
+    UI.message(source ? "Release notes from the release #{source.name}" : "No release carries #{version_code}: no release notes")
+    # The versionCode in the name tells the draft apart from a live release of the same version.
+    # A field set to nil is sent and breaks the client's serializer; leave it unset instead.
+    copied = { release_notes: source&.release_notes }.compact
+    draft = AndroidPublisher::TrackRelease.new(name: source ? "#{source.name} (#{version_code})" : version_code.to_s,
+                                               status: Supply::ReleaseStatus::DRAFT, version_codes: [version_code], **copied)
+    track = tracks.find { |t| t.track == track_name } || AndroidPublisher::Track.new(track: track_name, releases: [])
+    track.releases = (track.releases || []).reject { |r| r.status == Supply::ReleaseStatus::DRAFT } + [draft]
+    begin
+      client.update_track(track_name, track)
+      if ENV.fetch("PROMOTE_COMMIT", "false") == "true"
+        client.commit_current_edit!
+        UI.success("Committed: #{track_name} has versionCode #{version_code} as its draft release")
+      else
+        client.validate_current_edit!
+        client.abort_current_edit
+        UI.success("Validated only (PROMOTE_COMMIT is not true); nothing changed on Play")
+      end
+    rescue StandardError
+      begin
+        client.abort_current_edit
+      rescue StandardError => e
+        UI.important("Could not delete the edit (Play expires it): #{e.message}")
+      end
+      raise
+    end
+
+    check = play_client
+    after = check.tracks(track_name).first
+    check.abort_current_edit
+    UI.message("After: #{track_name}: #{describe_releases(after)}")
+    next unless ENV.fetch("PROMOTE_COMMIT", "false") == "true"
+
+    drafts = (after&.releases || []).select { |r| r.status == Supply::ReleaseStatus::DRAFT }
+    UI.user_error!("#{track_name} has no draft with versionCode #{version_code}") unless drafts.any? { |r| carries?(r, version_code) }
+  end
+
+  # Production's releases with their lifecycle state, read without opening an edit.
+  def production_releases
+    require "supply"
+    Supply.config = FastlaneCore::Configuration.create(Supply::Options.available_options,
+                                                       { json_key: play_json_key, package_name: APP_ID })
+    PlayListing.production_releases(Supply::Client.make_from_config(params: Supply.config).client, APP_ID)
+  end
+
+  # supply's client without its changesNotSentForReview rescue: PlayListing.commit retries that
+  # commit itself and fails the run, since such a change waits for Ops to send it for review.
+  def listing_client
+    play_client(rescue_changes_not_sent_for_review: false).extend(PlayListing::SupplyCommit)
+  end
+
+  # PLAY_LISTING_HELD_FROM (ISO 8601): when the held-release path opens. The Play listing workflow
+  # passes Peter K1's launch-day start unless the dispatch names a later one (an earlier one refuses,
+  # PlayListing::HELD_FROM_FLOOR).
+  def listing_held_from
+    raw = ENV.fetch("PLAY_LISTING_HELD_FROM", "")
+    raw.empty? ? nil : Time.iso8601(raw)
+  end
+
+  # The staged listing text (title, short and full description of every locale under
+  # metadata/android) in one edit, nothing else: no bundle, track, changelog, image or screenshot.
+  # RELEASE_UPLOAD=true commits only when production's release PLAY_PUBLISHED_VERSION_CODE is
+  # PUBLISHED, or, with PLAY_LISTING_WITH_HELD_RELEASE=true, still held by managed publishing and
+  # it is PLAY_LISTING_HELD_FROM or later (PlayListing.blockers; Peter K1, Legal LK1); then it
+  # reads every field back and fails on any difference. Otherwise it validates and deletes the
+  # edit. docs/RELEASE.md "Store listing upload".
+  desc "Upload the staged Play listing text with or after the production release (RELEASE_UPLOAD=true) or validate it"
+  lane :listing do
+    texts = PlayListing.load(PLAY_METADATA)
+    PlayListing.run(texts: texts, upload: upload?, version_code: ENV.fetch("PLAY_PUBLISHED_VERSION_CODE", ""),
+                    production_releases: production_releases, new_client: -> { listing_client },
+                    with_held_release: ENV.fetch("PLAY_LISTING_WITH_HELD_RELEASE", "false") == "true",
+                    held_from: listing_held_from, log: ->(line) { UI.message(line) })
+    UI.success(upload? ? "Play's listing equals the repo text in #{texts.keys.join(', ')}" : "Validated only")
+  rescue PlayListing::Refused => e
+    UI.user_error!(e.message)
+  end
+
+  # Read only and without an edit: production's releases, and whether each upload path would
+  # commit for PLAY_PUBLISHED_VERSION_CODE now. Fails unless the build is held or published.
+  desc "Show production's releases and which listing upload path would pass, without opening an edit"
+  lane :listing_preflight do
+    PlayListing.preflight(production_releases: production_releases,
+                          version_code: ENV.fetch("PLAY_PUBLISHED_VERSION_CODE", ""), held_from: listing_held_from,
+                          now: Time.now, log: ->(line) { UI.message(line) })
+    UI.success("An upload path can use production #{ENV.fetch('PLAY_PUBLISHED_VERSION_CODE', '')}")
+  rescue PlayListing::Refused => e
+    UI.user_error!(e.message)
+  end
+
+  # Read only. Play's listing (a fresh edit, deleted) must equal the repo text field by field, and
+  # each locale's public store page must show the repo's full description, without Legal LK1's
+  # sentence. Fails until the listing is uploaded and published.
+  desc "Compare Play's listing and public store page with the staged repo text"
+  lane :listing_check do
+    texts = PlayListing.load(PLAY_METADATA)
+    log = ->(line) { UI.message(line) }
+    mismatches = PlayListing.read_back(client: play_client, texts: texts, log: log)
+    texts.each do |locale, fields|
+      status, html = PlayListing.fetch_store_page(APP_ID, locale)
+      mismatches += PlayListing.public_mismatches(locale: locale, status: status, html: html,
+                                                  text: fields["full_description"], log: log)
+    end
+    UI.user_error!("Listing not live as staged: #{mismatches.join('; ')}") unless mismatches.empty?
+    UI.success("Play's listing and store pages equal the repo text in #{texts.keys.join(', ')}")
+  rescue PlayListing::Refused => e
+    UI.user_error!(e.message)
   end
 end

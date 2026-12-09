@@ -1,4 +1,6 @@
+import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/hex_border.dart';
+import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,7 +14,8 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// Built on [ToggleableStateMixin] like Material's check box: keyboard
 /// activation, focus, hover and the checked semantics come from Flutter. Its
-/// box is [HlSize.target] square.
+/// box is [HlSize.target] square. Under [Look.soft] the hex is a rounded
+/// square as wide as the hex.
 class const HexCheckbox({
   required final bool value,
   required final ValueChanged<bool>? onChanged,
@@ -68,7 +71,7 @@ class _HexCheckboxState()
           checkedFace: enabled ? t.honey : t.honeySoft,
           checkedContour: enabled ? t.edge : t.divider,
           check: enabled ? t.onHoney : t.textMuted,
-          focus: states.contains(WidgetState.focused) ? t.accent : null,
+          focus: states.contains(WidgetState.focused) ? t : null,
         ),
       ),
     );
@@ -82,7 +85,9 @@ class _HexCheckboxPainter({
   required final Color checkedFace,
   required final Color checkedContour,
   required final Color check,
-  required final Color? focus,
+
+  /// The colours to draw the focus ring from; null when not focused.
+  required final SnacklistColors? focus,
 }) extends CustomPainter {
   this : super(repaint: checked);
 
@@ -92,10 +97,16 @@ class _HexCheckboxPainter({
   void paint(Canvas canvas, Size size) {
     const height = HexCheckbox.height;
     final hex = Alignment.center.inscribe(
-      const Size(height * 0.866, height),
+      softLook
+          ? const Size.square(height * 0.866)
+          : const Size(height * 0.866, height),
       Offset.zero & size,
     );
     final p = checked.value;
+    final focus = switch (this.focus) {
+      final t? => focusRingColor(t, honey: p),
+      null => null,
+    };
     canvas
       ..drawPath(_shape.pathFor(hex), Paint()..color = face)
       ..drawPath(
@@ -107,8 +118,16 @@ class _HexCheckboxPainter({
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = HlBorder.width
-          ..color = Color.lerp(contour, checkedContour, p)!,
+          ..color = focus ?? Color.lerp(contour, checkedContour, p)!,
       );
+    if (focus != null) {
+      paintFocusRing(
+        canvas,
+        (outset) => _shape.pathFor(hex, outset: outset),
+        focus,
+        contour: HlBorder.width,
+      );
+    }
     if (p > 0) {
       final tick = Path()
         ..moveTo(hex.left + hex.width * 0.28, hex.top + hex.height * 0.52)
@@ -123,15 +142,6 @@ class _HexCheckboxPainter({
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round
           ..color = check,
-      );
-    }
-    if (focus case final focus?) {
-      canvas.drawPath(
-        _shape.pathFor(hex, outset: HlFocus.ringGap + HlFocus.ringWidth / 2),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = HlFocus.ringWidth
-          ..color = focus,
       );
     }
   }
@@ -160,19 +170,21 @@ class const HexCheckboxListTile({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MergeSemantics(
-    child: ListTile(
-      contentPadding: contentPadding,
-      // The row takes focus and taps; the box only shows the value.
-      leading: ExcludeFocus(
-        child: HexCheckbox(value: value, onChanged: onChanged),
+    child: FocusRingTile(
+      child: ListTile(
+        contentPadding: contentPadding,
+        // The row takes focus and taps; the box only shows the value.
+        leading: ExcludeFocus(
+          child: HexCheckbox(value: value, onChanged: onChanged),
+        ),
+        title: title,
+        subtitle: subtitle,
+        enabled: onChanged != null,
+        onTap: switch (onChanged) {
+          final changed? => () => changed(!value),
+          null => null,
+        },
       ),
-      title: title,
-      subtitle: subtitle,
-      enabled: onChanged != null,
-      onTap: switch (onChanged) {
-        final changed? => () => changed(!value),
-        null => null,
-      },
     ),
   );
 }

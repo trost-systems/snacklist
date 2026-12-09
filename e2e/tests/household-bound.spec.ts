@@ -22,7 +22,7 @@ const newPage = async (browser: Browser) => {
 /** The status tile: its title says which Premium the household has (job 49). */
 const unlocked = (page: Page) => page.getByText(/^Snacklist Premium (Lifetime|aktiv|über)/);
 const buyButton = (page: Page) => page.getByRole('button', { name: /Weiter zum Kauf|kaufen/ });
-const BOUGHT_TWICE = /^Euer Haushalt hat Snacklist Lifetime mehr als einmal gekauft\./;
+const BOUGHT_TWICE = /^Snacklist Lifetime wurde mehr als einmal gekauft\./;
 
 async function inviteCode(email: string): Promise<string> {
   const { data, error } = await (await apiAs(email)).rpc('create_invite', {
@@ -69,14 +69,14 @@ test('joining an unlocked household: nothing to buy, the refund help; the purcha
   // Ben opens Anna's invite link as the last member of his unlocked household. Joining adds a
   // household (job 169b), so the join screen no longer offers to archive or delete his own.
   await ben.goto(invitePath(await inviteCode(annaEmail)));
-  await expect(ben.getByText('Dieser Haushalt hat Snacklist Lifetime. Du musst nichts kaufen.')).toBeVisible();
+  await expect(ben.getByText('Dieser Haushalt hat eine frühere Freischaltung. Snacklist Premium selbst gilt für dein Konto.')).toBeVisible();
   await expect(ben.getByText(/Archiviere den Haushalt/), 'nothing about his own household').toHaveCount(0);
   const refundLink = ben.getByRole('button', { name: /vor Kurzem gekauft\? So forderst du den Kauf zurück/ });
   await expect(refundLink).toBeVisible();
   await screenshot(ben, 'job43-join-unlocked-de-390');
   await refundLink.click();
   await expect(ben.getByText('Kauf zurückfordern', { exact: true })).toBeVisible();
-  await expect(ben.getByText(/^Snacklist Lifetime gehört immer zu dem Haushalt, in dem es gekauft wurde\. Käufe im App Store erstattet nur Apple\./)).toBeVisible();
+  await expect(ben.getByText(/^Snacklist Lifetime gehört zu deinem Konto\. Käufe im App Store erstattet nur Apple\./)).toBeVisible();
   await expect(ben.getByRole('link', { name: 'Mehr in den häufigen Fragen' })).toHaveAttribute('href', 'https://snacklist.app/support');
   await expect(ben.getByRole('link', { name: 'Bei Apple anfragen' })).toHaveAttribute('href', 'https://reportaproblem.apple.com/');
   await expect(ben.getByRole('link', { name: 'Bei Google anfragen' })).toHaveAttribute(
@@ -168,7 +168,7 @@ test('the last member archives an unlocked household, its purchase stays its own
   deletes.setMonth(deletes.getMonth() + 24);
   // In the browser's zone (playwright.config.ts): on a UTC runner just before midnight the day differs.
   const date = deletes.toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Berlin' });
-  await expect(frank.getByRole('group', { name: new RegExp(`Mit Snacklist Lifetime\\s+Wird am ${date} gelöscht$`) }))
+  await expect(frank.getByRole('group', { name: new RegExp(`Mit früherer Freischaltung\\s+Wird am ${date} gelöscht$`) }))
     .toBeVisible();
   await screenshot(frank, 'job43-archived-de-390');
   await screenshot(frank, 'job47-archived-deletes-de-390');
@@ -194,7 +194,7 @@ test('the web says nothing about buying before sales start, also in English', as
     .toHaveCount(0);
   await openPremium(page);
   // Job 87, Legal Review's final texts: nothing about buying before sales start (premium_offer off).
-  await expect(page.getByText('Snacklist Premium gilt für euren ganzen Haushalt, auch für alle, die später dazukommen.')).toBeVisible();
+  await expect(page.getByText('Snacklist Premium gilt für dich, in jedem Haushalt, in dem du Mitglied bist.')).toBeVisible();
   await expect(page.getByText(/^Snacklist Premium kaufst du in der iPhone- oder Android-App\./)).toHaveCount(0);
   await expect(buyButton(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Doppelt gekauft\?/ }), 'no refund link before sales start (N-69)')
@@ -219,7 +219,7 @@ test.describe('in English', () => {
     await page.getByRole('button', { name: 'Later', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'What do you need?' })).toBeVisible();
     await page.goto('/more/lifetime');
-    await expect(page.getByText('Snacklist Premium covers your whole household, including everyone who joins later.')).toBeVisible();
+    await expect(page.getByText('Snacklist Premium applies to you, in every household you are a member of.')).toBeVisible();
     await expect(page.getByText(/^You can buy Snacklist Premium in the iPhone or Android app\./)).toHaveCount(0);
     await screenshot(page, 'job43-web-en-390');
     // Before sales start the refund help shows only to a household that bought twice (N-69).
@@ -236,10 +236,11 @@ test.describe('in English', () => {
   });
 });
 
-// Job 68: deleting the account as the last member of an unlocked household, or with an unlocked
-// archived household, says that Snacklist Premium ends and is not refunded; Delete waits for the
-// tick. Neither household is archived: an archive would go with the account (DECISIONS 68).
-test('account deletion: the last member of an unlocked household confirms that Premium is not refunded', async ({ browser }) => {
+// Job 68, per account since job 392 (Legal N-362): deleting an account that has Snacklist Premium
+// itself says that Premium ends with the account and is not refunded; Delete waits for the tick. A
+// household's Premium, here household-bound Lifetime, no longer shows the warning. Neither household
+// is archived: an archive would go with the account (DECISIONS 68).
+test('account deletion: an account with its own Premium confirms that it ends and is not refunded', async ({ browser }) => {
   const email = newEmail('acct68');
   const page = await newPage(browser);
   await signUpWithHousehold(page, email);
@@ -256,12 +257,24 @@ test('account deletion: the last member of an unlocked household confirms that P
 
   await page.reload();
   await openMore(page, 'Konto');
-  await page.getByRole('button', { name: 'Konto löschen', exact: true }).click();
-  await expect(page.getByRole('group', { name: /^„Zuhause“ hat Snacklist Premium\. Es gehört zum Haushalt und endet mit ihm\. Archivieren geht hier nicht/ })).toBeVisible();
+  const deleteAccount = page.getByRole('button', { name: 'Konto löschen', exact: true });
+  await deleteAccount.click();
   // The dialog's paragraphs reach the screen reader as one text.
-  await expect(page.getByText(/Dein archivierter Haushalt „Unser Haushalt“ wird mit deinem Konto gelöscht, und mit ihm sein Snacklist Premium\./)).toBeVisible();
+  await expect(page.getByText(/Dein archivierter Haushalt „Unser Haushalt“ wird mit deinem Konto gelöscht\./)).toBeVisible();
   const ack = page.getByRole('checkbox', { name: 'Ich weiß: Premium endet. Ich bekomme mein Geld nicht von selbst zurück.' });
+  await expect(ack, "a household's Premium is not the account's").toHaveCount(0);
+  await page.getByRole('button', { name: 'Abbrechen' }).click();
+
+  // A free unlock for good granted to the account at RevenueCat, as the beta thanks (job 371).
+  const { data: { user } } = await api.auth.getUser();
+  if (!user) throw new Error('signed out');
+  const { error: grant } = await adminClient().from('user_entitlements')
+    .insert({ user_id: user.id, source: 'promotional', premium_source: 'promotional' });
+  expect(grant).toBeNull();
+  await deleteAccount.click();
+  await expect(page.getByRole('group', { name: /^Du hast Snacklist Premium\. Es gehört zu deinem Konto und endet, wenn du es löschst\. Hast du ein Jahresabo/ })).toBeVisible();
   await expect(ack).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Abo verwalten' }), 'no yearly plan to manage').toHaveCount(0);
   // Scroll the dialog in Flutter first: a click on the field below the fold would land on the
   // canvas where the box is now.
   await page.mouse.move(195, 400);

@@ -4,8 +4,48 @@
       "sha": "f9a2fe87da175a4334dce5d057cdc48846817ba5",
       "item": 2,
       "why": "Siri stays free (job 184); only AI-assistant access is Premium under the integration lock (job 213, docs/PAYWALL_RELEASE.md 6.5)",
-      "de": "Der Zugang für KI-Assistenten gehört jetzt zu Snacklist Premium; dein Haushalt schaltet ihn mit einem Kauf für alle frei.",
-      "en": "Access for AI assistants is now part of Snacklist Premium; one purchase unlocks it for your whole household."
+      "de": "Der Zugang für KI-Assistenten gehört jetzt zu Snacklist Premium; mit Premium nutzt du ihn in jedem deiner Haushalte.",
+      "en": "Access for AI assistants is now part of Snacklist Premium; with Premium you use it in every household you are in."
+    },
+    {
+      "sha": "4dd8b715ba5bbd85f0190d831a9a611c51e17393",
+      "item": 1,
+      "why": "the compact add sheet (add-sheet-compact, full since 2026-11-22) has no Undo after an add, and categories are hidden (hide-categories): the item describes nothing users see (job 456)",
+      "drop": true
+    },
+    {
+      "sha": "e2bc46ec3527ee61f29a39ac9e9f6e2d7263a052",
+      "item": 1,
+      "why": "job 379 changed nothing users could see: the invite already rode in the sign-in link (job 379 review 0)",
+      "drop": true
+    },
+    {
+      "sha": "b41a60e1501ad1022b4862e3dfcea9364e9bf729",
+      "item": 1,
+      "why": "job 498 (Peter's simpler version): nothing merges any more, Enter adds a second item; an item already on the list is shown on the list, where a tap ticks it off and a long-press edits it",
+      "de": "Beim Hinzufügen bleibt deine Liste sichtbar, neue Artikel erscheinen an ihrem Platz mit „Neu“, und tippst du einen Artikel, der schon auf der Liste steht, zeigt dir die Liste ihn: Tippen hakt ihn ab, langes Drücken bearbeitet ihn.",
+      "en": "While you add, your list stays in view, new items show up in their place marked “New”, and when you type an item that is already on the list, the list shows it to you: tap to tick it off, long-press to edit it."
+    },
+    {
+      "sha": "09d45fbcb8b1c16f171b7c4fe45326f08820bd3d",
+      "item": 1,
+      "why": "Add milk to Snacklist and What's on my Snacklist? do not work yet (Peter, build 1625). The phrases that work are Snacklist add, Snacklist what's on the list and Open my Snacklist.",
+      "de": "Snacklist fragt jetzt gleich beim Öffnen, ob es Siri nutzen darf, damit „Snacklist, füge etwas hinzu“, „Snacklist, was steht drauf“ und „Öffne meine Snacklist“ funktionieren.",
+      "en": "Snacklist now asks for Siri access as soon as the app opens, so \"Snacklist add\", \"Snacklist what's on the list\" and \"Open my Snacklist\" work."
+    },
+    {
+      "sha": "6cbef21aabbbe0f4fe2b9538cfbd407ef1c6ce65",
+      "item": 1,
+      "why": "The item still used the old app name and Show my <old name>. The phrase that works is Open my Snacklist (Öffne meine Snacklist). Item phrases are not live yet.",
+      "de": "Siri versteht auf dem iPhone „Snacklist, füge etwas hinzu“, „Snacklist, was steht drauf“ und „Öffne meine Snacklist“, auf Deutsch und Englisch.",
+      "en": "On iPhone, Siri understands \"Snacklist add\", \"Snacklist what's on the list\" and \"Open my Snacklist\", in German and English."
+    },
+    {
+      "sha": "88e948948bbad46e8bad4f80ab3f4f6a85f5ee3f",
+      "item": 1,
+      "why": "home-widgets hold release (2026-12-03): the item named the old app name and promised the Add tap, which no device test covered. Only the tested claims stay: the open count on iPhone and Android and a tap that opens the app",
+      "de": "Das Snacklist-Widget zeigt dir auf dem Home-Bildschirm von iPhone und Android, wie viel auf deiner Liste noch offen ist, und ein Tipp öffnet Snacklist.",
+      "en": "The Snacklist widget shows how many items are still open on your list right on your iPhone or Android Home Screen, and a tap opens Snacklist."
     }
   ]
 }

@@ -1,4 +1,4 @@
-import 'package:family_groceries/app/environment.dart';
+import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/tips/usage_log.dart';
@@ -56,9 +56,6 @@ enum HintPlace() {
 
   /// A callout under Anpassen, pointing up at it.
   belowEdit,
-
-  /// A callout above the add bar, pointing down at the microphone.
-  aboveAddBar,
 }
 
 /// A hint's one button.
@@ -109,6 +106,9 @@ class const HintContext({
   /// The app can create a second household: [HintAction.addHousehold]
   /// works. False until job 169b (`HintHost.addHousehold`).
   final bool canAddHousehold = false,
+
+  /// Flag `hide-categories`: nothing on screen names a category.
+  final bool categoriesHidden = false,
 });
 
 /// One hint: its text, when it is useful, and what retires it.
@@ -131,11 +131,19 @@ class const Hint({
   /// Null shows it everywhere.
   final Set<HintPlatform>? platforms,
   final HintAction? action,
+
+  /// It teaches categories, which flag `hide-categories` hides.
+  final bool aboutCategories = false,
 }) {
   /// Whether it can show at all on [platform], its action included.
-  bool offered(HintPlatform platform, {required bool canAddHousehold}) =>
+  bool offered(
+    HintPlatform platform, {
+    required bool canAddHousehold,
+    bool categoriesHidden = false,
+  }) =>
       (platforms?.contains(platform) ?? true) &&
-      (action != HintAction.addHousehold || canAddHousehold);
+      (action != HintAction.addHousehold || canAddHousehold) &&
+      !(aboutCategories && categoriesHidden);
 
   /// The user did what it is about.
   bool usedIn(UsageLog log) => switch (retiredBy) {
@@ -203,6 +211,7 @@ final hints = <Hint>[
     icon: Icons.swap_vert,
     place: HintPlace.belowEdit,
     retiredBy: Signal.categoryReorder,
+    aboutCategories: true,
     when: (log, c, _) => c.stores > 0 && log.saw(Signal.shopDone),
   ),
   Hint(
@@ -219,7 +228,6 @@ final hints = <Hint>[
     title: (l10n) => l10n.hintDictationTitle,
     body: (l10n) => l10n.hintDictationBody,
     icon: Icons.mic_none,
-    place: HintPlace.aboveAddBar,
     platforms: const {HintPlatform.ios, HintPlatform.android},
     retiredBy: Signal.micUsed,
     when: (log, _, _) => log.count(Signal.typedAdd) >= 10,
@@ -300,6 +308,7 @@ Hint? nextHint(
         hint.offered(
           context.platform,
           canAddHousehold: context.canAddHousehold,
+          categoriesHidden: context.categoriesHidden,
         ) &&
         !hint.doneIn(log) &&
         hint.when(log, context, now),

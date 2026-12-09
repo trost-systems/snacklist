@@ -1,8 +1,10 @@
 import 'dart:async';
 
-import 'package:family_groceries/app/language.dart';
+import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/design/hex_checkbox.dart';
+import 'package:family_groceries/feedback/feedback_context.dart';
 import 'package:family_groceries/feedback/feedback_repository.dart';
+import 'package:family_groceries/feedback/feedback_sheet.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -58,18 +60,16 @@ void main() {
       'Bug',
       'Idee',
       'Sonstiges',
-      'Peter darf mich dazu kontaktieren',
+      'Snacklist Support darf mich dazu kontaktieren',
       'Senden',
     ]) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
     expect(
-      find.textContaining(
-        'App-Version, Gerät, Sprache und aktueller Bildschirm. '
-        'Keine Listeneinträge.',
-      ),
+      find.textContaining('App-Version, Gerät und Sprache.'),
       findsOneWidget,
     );
+    expect(find.textContaining('Bildschirm'), findsNothing);
     expect(enabled(tester, 'feedback-send'), isFalse, reason: 'nothing typed');
     final contact = tester.widget<HexCheckboxListTile>(key('feedback-contact'));
     expect(contact.value, isFalse, reason: 'off by default');
@@ -92,17 +92,16 @@ void main() {
       'Bug',
       'Idea',
       'Other',
-      'Peter may contact me about this',
+      'Snacklist Support may contact me about this',
       'Send',
     ]) {
       expect(find.text(text), findsWidgets, reason: text);
     }
     expect(
-      find.textContaining(
-        'App version, device, language and current screen. No list items.',
-      ),
+      find.textContaining('App version, device and language.'),
       findsOneWidget,
     );
+    expect(find.textContaining('screen'), findsNothing);
     more.feedback.failNext = 1;
     await tester.enterText(key('feedback-message'), 'Offline note');
     await tester.pump();
@@ -137,10 +136,39 @@ void main() {
         context.platform,
         context.osVersion,
         context.locale,
-        context.screen,
       ],
-      ['1.2.3', '45', 'android', 'Android 14 (SDK 34)', 'de', 'list'],
+      ['1.2.3', '45', 'android', 'Android 14 (SDK 34)', 'de'],
     );
+    expect(context.entryPoint, FeedbackEntryPoint.settings);
+    expect(context.screen, isNull, reason: 'More attaches no screen');
+  });
+
+  testWidgets('the shake entry offers the screen name and sends it', (
+    tester,
+  ) async {
+    final more = await pumpMore(tester, language: AppLanguage.en);
+    final context = tester.element(key('more-screen'));
+    unawaited(
+      showFeedbackSheet(
+        context,
+        entryPoint: FeedbackEntryPoint.shake,
+        screen: 'list',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('App version, device and language.'),
+      findsOneWidget,
+      reason: 'a screen name shows no list item',
+    );
+    expect(find.text('Screen name'), findsOneWidget);
+    expect(find.text('list'), findsOneWidget);
+    await tester.enterText(key('feedback-message'), 'Geschüttelt');
+    await tester.pump();
+    await tapKey(tester, 'feedback-send');
+    final sentContext = more.feedback.rows.values.single.context;
+    expect(sentContext.entryPoint, FeedbackEntryPoint.shake);
+    expect(sentContext.screen, 'list');
   });
 
   testWidgets('category and contact go along', (tester) async {

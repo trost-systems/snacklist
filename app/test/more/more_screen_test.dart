@@ -1,11 +1,11 @@
 import 'dart:io';
 
-import 'package:family_groceries/app/environment.dart';
-import 'package:family_groceries/app/guides.dart';
-import 'package:family_groceries/app/router.dart';
+import 'package:family_groceries/core/environment.dart';
+import 'package:family_groceries/core/guides.dart';
 import 'package:family_groceries/more/more_screen.dart';
 import 'package:family_groceries/purchases/purchase_repository.dart';
 import 'package:family_groceries/review/store_review.dart';
+import 'package:family_groceries/shell/router.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,7 +13,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
-import '../app/fake_launcher.dart';
+import '../core/fake_launcher.dart';
 import '../purchases/fakes.dart';
 import '../review/fakes.dart';
 import 'more_harness.dart';
@@ -73,12 +73,39 @@ void main() {
   String path(More more) =>
       more.router.routerDelegate.currentConfiguration.uri.toString();
 
+  for (final (device, said) in [
+    (const [Locale('de', 'DE')], 'Mehr'),
+    (const [Locale('en', 'US')], 'More'),
+  ]) {
+    testWidgets('no visible title, yet a screen reader hears "$said" first: '
+        'a heading that names the page (job 474)', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpMore(tester, device: device);
+      expect(find.text(said), findsNothing);
+      expect(find.byType(AppBar), findsNothing);
+      expect(
+        tester.getSemantics(key('more-heading')),
+        isSemantics(label: said, isHeader: true),
+      );
+      final first = tester.semantics
+          .simulatedAccessibilityTraversal()
+          .firstWhere((n) => n.label.isNotEmpty);
+      expect(first.label, said);
+      // The rows start right under it.
+      expect(
+        tester.getTopLeft(key('more-screen')).dy,
+        tester.getRect(key('more-heading')).bottom,
+      );
+      semantics.dispose();
+    });
+  }
+
   testWidgets('a phone shows the list alone, with the version at the end', (
     tester,
   ) async {
     await pumpMore(tester);
     expect(key('more-screen'), findsOneWidget);
-    expect(find.text('Mehr'), findsOneWidget);
+    expect(find.text('Mehr'), findsNothing, reason: 'no title (job 474)');
     // Job 78: stores and categories are the List tab's Anpassen now.
     expect(find.text('Kategorien verwalten'), findsNothing);
     expect(find.text('Läden'), findsNothing);
@@ -93,7 +120,7 @@ void main() {
     expect(find.text('Version 1.2.3 (45)'), findsOneWidget);
   });
 
-  testWidgets('Partner einladen opens Einladungen; back returns to More', (
+  testWidgets('Leute einladen opens Einladungen; back returns to More', (
     tester,
   ) async {
     final more = await pumpMore(tester);
@@ -122,7 +149,11 @@ void main() {
     final more = await pumpMore(tester);
     await tapKey(tester, 'more-access');
     expect(path(more), '/more/access');
-    expect(find.text('Zugänge'), findsOneWidget, reason: 'the page title');
+    expect(
+      find.text('Integrationen & Zugänge'),
+      findsOneWidget,
+      reason: 'the page title',
+    );
     expect(find.text('MCP-SERVER'), findsOneWidget);
     expect(find.text('VERBUNDENE APPS'), findsOneWidget);
     expect(key('account-delete'), findsNothing, reason: 'Konto is apart');
@@ -160,11 +191,21 @@ void main() {
   });
 
   for (final (link, shown, title, absent) in const [
-    ('/more/access', '/more/access', 'Zugänge', 'account-delete'),
+    (
+      '/more/access',
+      '/more/access',
+      'Integrationen & Zugänge',
+      'account-delete',
+    ),
     ('/more/account', '/more/account', 'Konto', 'access-screen'),
-    ('/settings', '/more/access', 'Zugänge', 'account-delete'),
+    ('/settings', '/more/access', 'Integrationen & Zugänge', 'account-delete'),
     ('/settings?section=account', '/more/account', 'Konto', 'access-screen'),
-    ('/settings?section=other', '/more/access', 'Zugänge', 'account-delete'),
+    (
+      '/settings?section=other',
+      '/more/access',
+      'Integrationen & Zugänge',
+      'account-delete',
+    ),
   ]) {
     testWidgets('the link $link opens $shown; back goes to More', (
       tester,
@@ -185,13 +226,13 @@ void main() {
       const Locale('de', 'DE'),
       'https://snacklist.app/impressum',
       'https://snacklist.app/datenschutz',
-      'https://snacklist.app/support',
+      'https://snacklist.app/nutzungsbedingungen',
     ),
     (
       const Locale('en', 'US'),
       'https://snacklist.app/en/imprint',
       'https://snacklist.app/en/privacy',
-      'https://snacklist.app/en/support',
+      'https://snacklist.app/en/terms',
     ),
   ]) {
     testWidgets('$device: the legal rows on More open the site in the '
@@ -210,22 +251,55 @@ void main() {
     });
   }
 
-  testWidgets("on iOS Nutzungsbedingungen is Apple's standard EULA", (
-    tester,
-  ) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final launcher = fakeLauncher();
-    await pumpMore(tester);
-    await tapKey(tester, 'more-terms');
-    expect(launcher.opened, [
-      (
-        'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/',
-        PreferredLaunchMode.externalApplication,
-      ),
-    ]);
-    debugDefaultTargetPlatformOverride = null;
-  });
+  const appleEula =
+      'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
+  for (final (device, label, terms, apple) in [
+    (
+      const Locale('de', 'DE'),
+      'Lizenzvertrag von Apple (EULA)',
+      'https://snacklist.app/nutzungsbedingungen',
+      appleEula,
+    ),
+    (
+      const Locale('en', 'US'),
+      'Apple’s License Agreement (EULA)',
+      'https://snacklist.app/en/terms',
+      appleEula,
+    ),
+  ]) {
+    testWidgets('$device: on iOS Terms and the Apple EULA are two rows', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final launcher = fakeLauncher();
+      await pumpMore(tester, size: const Size(390, 2600), device: [device]);
+      await tester.scrollUntilVisible(key('more-apple-eula'), 200);
+      expect(
+        find.descendant(of: key('more-apple-eula'), matching: find.text(label)),
+        findsOneWidget,
+      );
+      await tapKey(tester, 'more-terms');
+      await tapKey(tester, 'more-apple-eula');
+      expect(launcher.opened, [
+        (terms, PreferredLaunchMode.externalApplication),
+        (apple, PreferredLaunchMode.externalApplication),
+      ]);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('$device: on Android there is no Apple EULA row', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await pumpMore(tester, size: const Size(390, 2600), device: [device]);
+      expect(key('more-terms'), findsOneWidget);
+      expect(key('more-apple-eula'), findsNothing);
+      expect(find.text(label), findsNothing);
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
 
   // DDG §5: the imprint is reachable at once, from the list in two taps.
   testWidgets('from the list: Mehr, then Impressum opens the imprint', (
@@ -447,7 +521,7 @@ void main() {
       await pumpMore(tester, size: const Size(1024, 768));
       expect(key('more-screen'), findsOneWidget);
       expect(find.text('MCP-SERVER'), findsOneWidget);
-      expect(find.text('Zugänge'), findsWidgets);
+      expect(find.text('Integrationen & Zugänge'), findsWidgets);
       final list = tester.getRect(key('more-screen'));
       final page = tester.getRect(find.text('MCP-SERVER'));
       expect(page.left, greaterThan(list.right), reason: 'two panes');

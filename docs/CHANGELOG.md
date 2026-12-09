@@ -18,9 +18,8 @@ category, then one German and one English sentence.
 ```
 ## Changelog
 new
-de: Mit Alexa fügst du Artikel per Sprache hinzu: „Alexa, sag Snacklist, füg Milch hinzu“.
-en: Add items with Alexa: "Alexa, tell Snacklist to add milk".
-hold: alexa-certification
+de: Die Liste sortiert sich nach deinem Einkauf.
+en: The list sorts itself after your shopping trip.
 
 fixed
 de: Die Liste springt beim Abhaken nicht mehr nach oben.
@@ -30,8 +29,7 @@ en: The list no longer jumps to the top when you check off an item.
 If users see no change, the whole section is the single word `none`.
 
 An item may also have a `flag:` line, a `hold:` line, or both, when users
-don't get it yet ("Gated items" below). The Alexa item above has a hold,
-because the skill is not certified yet.
+don't get it yet ("Gated items" below).
 
 | Category | For |
 | --- | --- |
@@ -111,7 +109,7 @@ Commits without a section count as `none`. These are everything before job
 ## Gated items (job 40)
 
 Peter's rule: a feature that is behind a feature flag, or not ready for
-everyone (the Alexa skill is a beta and not certified), stays out of the
+everyone (an unlaunched feature such as Premium), stays out of the
 public changelog until everyone has it. Its item says why it waits:
 
 ```
@@ -123,14 +121,14 @@ flag: smart-sort
 
 - `flag: <key>`: the item ships behind the feature flag `<key>`.
 - `hold: <key>`: the item waits for something else, such as
-  `hold: alexa-certification`.
+  `hold: premium-launch`.
 
 [`releases/flags.json`](../releases/flags.json) says which gates are open:
 
 ```json
 {
   "flags": { "smart-sort": { "rollout": "partial", "note": "half the households" } },
-  "holds": { "alexa-certification": { "released": false, "note": "the Alexa skill is in beta and not certified by Amazon yet", "match": ["alexa"] } }
+  "holds": { "premium-launch": { "released": false, "note": "Premium is not on sale yet", "match": ["premium"] } }
 }
 ```
 
@@ -156,13 +154,19 @@ names Alexa fails with the reason. Redraft with `--force` after fixing
 
 Two kinds of flags, two places (job 44). Runtime toggles in the app are
 PostHog feature flags, read through `Analytics.flags.isOn(key)`
-([`docs/ANALYTICS.md`](ANALYTICS.md), "Feature flags"); the Lead creates
-them in PostHog. `flags.json` only gates the changelog: it says whether a
+([`docs/ANALYTICS.md`](ANALYTICS.md), "Feature flags"). A new key in
+`app/lib/analytics/flags.dart` becomes a PostHog flag for internal installs
+once it is on main (job 332). For the changelog, `flags.json` says whether a
 feature's changelog item is public yet. A feature behind a PostHog flag gets
 a key of the same name here, and `flags.json` is updated by hand, in a PR,
 when the PostHog rollout changes (`full` once everyone has it). Release and
 changelog holds (`hold:`) live only here. The changelog tooling never
 reads PostHog. A later job may add a read-only check that compares the two.
+A flag may also carry `min_version` (`"1.4.0"`, `"1.4.0+1420"` or an object
+with `default` and a version per platform): the lowest app version that gets
+the flag. The changelog ignores it; it is the one field PostHog reads: the flag sync writes it into the
+flag's conditions (docs/ANALYTICS.md, "Flags from main and minimum
+versions").
 
 What happens to a gated item:
 
@@ -265,6 +269,8 @@ held item named Siri, which stays free since job 184), give it new wording in
 ```
 
 - `item` counts the items of that commit's note from 1, in the order written.
+- An item users never saw (a fix that changed nothing) is taken out with
+  `"drop": true` instead of `de` and `en`; `why` says what was wrong.
 - Only `de` and `en` change. The category, the flag or hold, the PR and the
   commit stay the note's, so a held item stays held.
 - `draft` and `record.mjs` (for items merged after a draft) read the new

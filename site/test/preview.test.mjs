@@ -102,21 +102,29 @@ test('every page and file carries the privacy headers, noindex included, and no 
   for (const path of paths) {
     const res = await get(path);
     assert.equal(res.headers.get('set-cookie'), null, path);
-    assert.equal(res.headers.get('x-robots-tag'), 'noindex', path);
+    assert.equal(res.headers.get('x-robots-tag'), null, `${path}: launch sends no noindex header`);
     assert.match(res.headers.get('content-security-policy'), /^default-src 'self'/, path);
     assert.equal(res.headers.get('x-frame-options'), 'DENY', path);
     assert.equal(res.headers.get('referrer-policy'), 'no-referrer', path);
   }
 });
 
-test('the landing pages load /demo.js, /stores.js and /waitlist.js, the mail-link pages /waitlist.js; no file in the build has an inline script but JSON-LD, or an external resource', () => {
+test('the landing pages load /demo.js, /stores.js and /waitlist.js, the mail-link pages /waitlist.js, the report pages /report.js (the guides wait for the launch to load /open-in-app.js, app-links.test.mjs); no file in the build has an inline script but JSON-LD, or an external resource', () => {
   const files = readdirSync(site.outDir, { recursive: true }).filter((f) => /\.(html|css)$/.test(f));
   assert.ok(files.length >= 9);
   for (const file of files) {
     const text = readFileSync(join(site.outDir, file), 'utf8').replace(/<script type="application\/ld\+json">[^<]*<\/script>/g, '');
     const scripts = [...text.matchAll(/<script[^>]*>/gi)].map((m) => m[0]);
     const waitlist = '<script src="/waitlist.js" defer>';
-    const want = ['de.html', 'en.html'].includes(file) ? ['<script src="/demo.js" defer>', '<script type="module" src="/stores.js">', waitlist] : /^(de\/warteliste|en\/waitlist)\//.test(file) ? [waitlist] : [];
+    const want = ['de.html', 'en.html'].includes(file)
+      ? ['<script src="/demo.js" defer>', '<script type="module" src="/stores.js">', '<script src="/get-app.js" defer>']
+      : /^(de\/warteliste|en\/waitlist)\//.test(file)
+        ? [waitlist]
+        : ['inhalte-melden.html', 'en/report.html'].includes(file)
+          ? ['<script type="module" src="/report.js">']
+          : /^(de\/anleitungen|en\/guides)(\/|\.html)/.test(file)
+            ? ['<script src="/open-in-app.js" defer>']
+            : [];
     assert.deepEqual(scripts, want, file);
     assert.doesNotMatch(text, /<script[^>]*>[^<]/i, file);
     assert.doesNotMatch(text, /<iframe/i, file);

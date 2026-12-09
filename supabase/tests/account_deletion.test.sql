@@ -1,10 +1,13 @@
 begin;
 select plan(44);
+-- Job 352 revoked members' read of item_events; this file checks the history the trigger writes
+-- as a member reads it under the policy that still guards it.
+grant select on public.item_events to authenticated;
 
 create function pg_temp.login(uid uuid) returns void language plpgsql as $$
 begin
   perform set_config('role', 'authenticated', true);
-  perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated', 'session_id', gen_random_uuid())::text, true);
 end $$;
 
 create function pg_temp.as_postgres() returns void language plpgsql as $$
@@ -38,6 +41,8 @@ language sql as $$
   union all select 'item_events', count(*)::int from public.item_events where household_id = p_household
   union all select 'category_memory', count(*)::int from public.category_memory where household_id = p_household
   union all select 'item_store_memory', count(*)::int from public.item_store_memory where household_id = p_household
+  union all select 'item_store_cleared', count(*)::int from public.item_store_cleared where household_id = p_household
+  union all select 'item_order_memory', count(*)::int from public.item_order_memory where household_id = p_household
   union all select 'personal_access_tokens', count(*)::int from public.personal_access_tokens where household_id = p_household
   union all select 'household_brands', count(*)::int from public.household_brands where household_id = p_household
   union all select 'feedback', count(*)::int from public.feedback where household_id = p_household
@@ -50,7 +55,11 @@ language sql as $$
   union all select 'item_claims', count(*)::int from public.item_claims where household_id = p_household
   union all select 'join_requests', count(*)::int from public.join_requests where household_id = p_household
   union all select 'trips', count(*)::int from public.trips where household_id = p_household
-  union all select 'trip_sessions', count(*)::int from public.trip_sessions where household_id = p_household;
+  union all select 'trip_sessions', count(*)::int from public.trip_sessions where household_id = p_household
+  union all select 'trip_detection_state', count(*)::int from public.trip_detection_state where household_id = p_household
+  union all select 'push_add_queue', count(*)::int from public.push_add_queue where household_id = p_household
+  union all select 'shop_declines', count(*)::int from public.shop_declines where household_id = p_household
+  union all select 'feedback_idea_votes', count(*)::int from public.feedback_idea_votes where household_id = p_household;
 $$;
 
 -- A finished trip-mode trip (job 234) as the app saves it, with one bought line.
@@ -248,7 +257,17 @@ where name = 'Brot';
 select public.save_trip((select id from h), gen_random_uuid(), null, current_date, '[{"name": "Brot"}]');
 -- Job 234: and shopped in trip mode.
 select public.save_trip_session((select id from h), pg_temp.session('Brot'), false);
+-- Job 352: and the household sorts by learned order.
+select public.set_order_mode((select id from h), 'learned');
 select pg_temp.as_postgres();
+-- Job 352 (TD-Q5): Carl said „Nein, nur abgehakt" to the trip question for a tick.
+insert into public.shop_declines (household_id, user_id, tick_id)
+select id, '00000000-0000-0000-0000-0000000000c1',
+  (select max(e.id) from public.item_events e where e.household_id = h.id) from h;
+-- Job 377: an add waiting to be pushed.
+insert into public.push_add_queue (household_id, list_id, item_id, actor)
+select h.id, (select l.id from public.lists l where l.household_id = h.id limit 1), gen_random_uuid(),
+  '00000000-0000-0000-0000-0000000000c1' from h;
 -- Job 25 (as of job 43, through RevenueCat): Carl bought Snacklist Lifetime for the household.
 select public.purchase_claim('00000000-0000-0000-0000-0000000000c1', (select id from h), 'apple', '2000000000002501');
 select public.purchase_record('apple', '2000000000002501', '2000000000002501', repeat('a', 64),
@@ -257,6 +276,8 @@ select public.purchase_record('apple', '2000000000002501', '2000000000002501', r
 insert into public.integration_blocks (household_id, integration, reported_at) values ((select id from h), 'siri', now());
 -- Job 73: the household's API requests today.
 insert into public.api_household_days (household_id, day, requests) values ((select id from h), current_date, 3);
+-- Job 272: a store changed to none.
+insert into public.item_store_cleared (household_id, item_key) values ((select id from h), 'salz');
 -- Job 169b W2: a former member was removed from it.
 insert into public.household_removals (household_id, user_id)
 values ((select id from h), '00000000-0000-0000-0000-0000000000a2');
@@ -264,6 +285,9 @@ values ((select id from h), '00000000-0000-0000-0000-0000000000a2');
 insert into public.item_claims (item_id, household_id, user_id)
 select i.id, i.household_id, '00000000-0000-0000-0000-0000000000c1' from public.items i where i.name = 'Brot';
 insert into public.join_requests (household_id, user_id) values ((select id from h), '00000000-0000-0000-0000-0000000000d1');
+-- Job 268: the household +1'd an idea.
+insert into public.feedback_ideas (id, title_de, title_en) values ('26800000-0000-4000-8000-0000000000f1', 'Rezepte', 'Recipes');
+insert into public.feedback_idea_votes (idea_id, household_id) values ('26800000-0000-4000-8000-0000000000f1', (select id from h));
 select is(
   (select array_agg(tbl order by tbl) from pg_temp.household_rows((select id from h)) where n = 0),
   null, 'before: every household table has rows'
@@ -329,9 +353,9 @@ create temp table export as select public.export_my_data() as doc;
 select is(
   (select array_agg(k order by k) from export, jsonb_object_keys(doc) k),
   array['access_tokens', 'account', 'alexa_links', 'analytics_decisions', 'archived_households', 'connected_apps', 'exported_at',
-        'feedback', 'format', 'history', 'household', 'household_removals', 'households', 'invite_uses', 'invites_created', 'item_claims',
-        'items_added', 'join_requests', 'lists_created', 'profile', 'purchases', 'trip_sessions_started', 'trips_logged',
-        'version'],
+        'feedback', 'feedback_idea_votes', 'format', 'history', 'household', 'household_removals', 'households', 'invite_uses', 'invites_created', 'item_claims',
+        'items_added', 'join_requests', 'lists_created', 'profile', 'purchases', 'push_devices', 'push_preferences', 'shopping_reminders', 'tester_groups', 'trip_detection', 'trip_sessions_started',
+        'trips_detected', 'trips_logged', 'version'],
   'the export has the documented sections'
 );
 select is(
@@ -353,7 +377,7 @@ select is(
       'category', 'Obst & Gemüse', 'store', null, 'list', 'Einkaufsliste', 'created_at', now(), 'bought_at', null,
       'price_unit_micros', null, 'price_basis', null, 'price_per', null, 'price_currency', null, 'priced_at', null)),
     'history', jsonb_build_array(jsonb_build_object('action', 'added', 'item_name', 'Äpfel',
-      'category', 'Obst & Gemüse', 'created_at', now())),
+      'category', 'Obst & Gemüse', 'created_at', now(), 'client_at', null, 'source', null)),
     'access_tokens', jsonb_build_array(jsonb_build_object('name', 'Kurzbefehl',
       'token_hint', (select token_hint from public.personal_access_tokens where name = 'Kurzbefehl'),
       'created_at', now(), 'last_used_at', null, 'revoked_at', null)),
@@ -363,7 +387,10 @@ select is(
     'feedback', jsonb_build_array(jsonb_build_object('created_at', now(), 'message', 'Bitte dunkles Design',
       'category', 'idea', 'contact_ok', true, 'screen', 'list', 'platform', 'ios', 'app_version', '0.1.0',
       'build', '7', 'os_version', 'iOS 18.1', 'locale', 'de', 'household_id', (select id from he),
-      'is_internal', true)),
+      'is_internal', true, 'screenshot', null, 'status', 'sent', 'fixed_in', null, 'reply', null, 'replied_at', null,
+      'answered_at', null, 'seen_at', null)),
+    -- Job 268: the Emil & Frida household +1'd no idea (feedback_fb4.test.sql covers a vote).
+    'feedback_idea_votes', '[]'::jsonb,
     'connected_apps', jsonb_build_array(jsonb_build_object('client_name', 'Claude', 'scopes', 'openid email',
       'granted_at', now(), 'revoked_at', null, 'device', null)),
     'analytics_decisions', '[]'::jsonb,
@@ -380,6 +407,17 @@ select is(
     'item_claims', jsonb_build_array(jsonb_build_object('household_id', (select id from he),
       'item_name', 'Äpfel', 'quantity', null, 'created_at', now())),
     'join_requests', '[]'::jsonb,
+    -- Job 337: Emil is in no tester group (tester_groups.test.sql covers a tester's export).
+    'tester_groups', '[]'::jsonb,
+    -- Job 376: Emil registered no device for push (push_tokens.test.sql covers one).
+    'push_devices', '[]'::jsonb,
+    -- Job 377: Emil never switched an alert on.
+    'push_preferences', null,
+    -- Job 472: Emil set no shopping reminder (shopping_reminders.test.sql covers some).
+    'shopping_reminders', '[]'::jsonb,
+    -- Job 352: no detected trip, detection never switched.
+    'trips_detected', '[]'::jsonb,
+    'trip_detection', null,
     -- Job 199: his trip, not Frida's.
     'trips_logged', jsonb_build_array(jsonb_build_object('household_id', (select id from he), 'store_name', null,
       'shopped_on', current_date, 'items', jsonb_build_array(jsonb_build_object('name', 'Äpfel', 'quantity', '1 kg')),

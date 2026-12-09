@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:fake_async/fake_async.dart';
-import 'package:family_groceries/app/network.dart';
+import 'package:family_groceries/core/network.dart';
+import 'package:family_groceries/list/catalog/household_index.dart';
+import 'package:family_groceries/list/dictation.dart';
 import 'package:family_groceries/list/entry.dart';
 import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/list/list_repository.dart';
@@ -684,13 +686,14 @@ void main() {
       async.flushMicrotasks();
     }
 
-    test('down shows offline at once, with no request and no tap', () {
+    test('down shows offline at once, with no tap: the one fetch it asks '
+        'fails', () {
       fakeAsync((async) {
         final (c, _) = following(async);
         final fetches = repo.itemFetches;
         down(async);
         expect(c.state.trouble, SyncTrouble.offline);
-        expect(repo.itemFetches, fetches, reason: 'the OS told, not a fetch');
+        expect(repo.itemFetches, fetches + 1, reason: 'job 325');
         close(async, c);
       });
     });
@@ -836,21 +839,22 @@ void main() {
       },
     );
 
-    test('a retry that gets through before the network settled does not '
-        'trust the channel either, and the renewal does not flicker', () {
+    test('a retry that gets through before the network settled clears '
+        'offline, renews the channel once, and the renewal does not '
+        'flicker', () {
       fakeAsync((async) {
         final (c, seen) = following(async);
         repo.rejoinOnRenew = false;
         down(async);
         async.elapse(const Duration(seconds: 2));
         up(async);
-        // The 3 s retry answers while the network settles: the OS still
-        // says down until it settled.
+        // The 3 s retry answers while the network settles: sent after the
+        // down, its answer says the network works (job 325).
         async.elapse(const Duration(milliseconds: 1100));
-        expect(c.state.trouble, SyncTrouble.offline);
-        async.elapse(const Duration(milliseconds: 400));
+        expect(c.state.trouble, isNull);
         expect(repo.renewals, 1);
-        expect(c.state.trouble, isNull, reason: 'the reconnect answered');
+        async.elapse(const Duration(milliseconds: 400));
+        expect(repo.renewals, 1, reason: 'the settle has nothing left to do');
         // The renewed socket errors the channel once, then it joins again.
         repo.emitStatus!(ConnectionStatus.offline);
         async.elapse(Duration.zero);
@@ -866,6 +870,44 @@ void main() {
           everyElement(isNull),
           reason: 'offline once, never back after it cleared',
         );
+        close(async, c);
+      });
+    });
+
+    test('a channel that dropped in an outage subscribes again as soon as '
+        'a retry answers, before the network settled (job 325)', () {
+      fakeAsync((async) {
+        final (c, _) = following(async);
+        down(async);
+        repo.emitStatus!(ConnectionStatus.offline);
+        // Resubscribed at 3 s and 9 s, each timing out; the next is due at
+        // 21 s.
+        async.elapse(const Duration(seconds: 3));
+        repo.emitStatus!(ConnectionStatus.offline);
+        async.elapse(const Duration(seconds: 6));
+        repo.emitStatus!(ConnectionStatus.offline);
+        async.elapse(const Duration(seconds: 2));
+        final watches = repo.watches;
+        up(async);
+        async.elapse(const Duration(milliseconds: 1600));
+        expect(repo.watches, watches + 1, reason: 'now, not at 21 s');
+        expect(c.state.trouble, isNull);
+        close(async, c);
+      });
+    });
+
+    test('down while a request hangs shows offline after 1.5 s (job 325)', () {
+      fakeAsync((async) {
+        final (c, _) = following(async);
+        async.elapse(const Duration(seconds: 11));
+        repo.itemsGate = Completer();
+        network.add(Network.down);
+        async.elapse(networkSettle - const Duration(milliseconds: 100));
+        expect(c.state.trouble, isNull, reason: 'the request may answer');
+        async.elapse(const Duration(milliseconds: 200));
+        expect(c.state.trouble, SyncTrouble.offline);
+        repo.itemsGate!.complete();
+        repo.itemsGate = null;
         close(async, c);
       });
     });
@@ -960,6 +1002,334 @@ void main() {
     }
 
     const justBefore = Duration(milliseconds: 9900);
+
+    group('the OS saying no network on a working one (job 325)', () {
+      late StreamController<Network> network;
+
+      setUp(() => network = StreamController<Network>());
+      tearDown(() => network.close());
+
+      test('none, then wifi a moment later (iOS) shows no offline', () {
+        fakeAsync((async) {
+          final (c, seen) = started(async, network: network.stream);
+          network.add(Network.down);
+          async.elapse(const Duration(milliseconds: 30));
+          network.add(Network.up);
+          async.elapse(const Duration(seconds: 15));
+          expect(seen, everyElement(isNull));
+          expect(c.state.connection, ConnectionStatus.online);
+          close(async, c);
+        });
+      });
+
+      test('none that stays while the server answers shows no offline', () {
+        fakeAsync((async) {
+          repo.itemsGate = Completer();
+          final (c, seen) = started(async, network: network.stream);
+          network.add(Network.down);
+          async.elapse(const Duration(milliseconds: 300));
+          repo.itemsGate!.complete();
+          repo.itemsGate = null;
+          async.elapse(const Duration(seconds: 15));
+          expect(seen, everyElement(isNull));
+          expect(c.state.connection, ConnectionStatus.online);
+          close(async, c);
+        });
+      });
+
+      test('none after the first answer, slow channel: no offline', () {
+        fakeAsync((async) {
+          final (c, seen) = started(async, network: network.stream);
+          network.add(Network.down);
+          async.elapse(const Duration(seconds: 12));
+          repo.emitStatus!(ConnectionStatus.online);
+          async.elapse(const Duration(seconds: 5));
+          expect(seen, everyElement(isNull));
+          expect(c.state.connection, ConnectionStatus.online);
+          close(async, c);
+        });
+      });
+
+      test('airplane mode on start shows offline once no up came for 1.5 s '
+          'after the failed request', () {
+        fakeAsync((async) {
+          repo.online = false;
+          final (c, _) = started(async, network: network.stream);
+          network.add(Network.down);
+          async.elapse(networkSettle - const Duration(milliseconds: 100));
+          expect(c.state.trouble, isNull, reason: 'an up may still come');
+          async.elapse(const Duration(milliseconds: 100));
+          expect(c.state.trouble, SyncTrouble.offline);
+          close(async, c);
+        });
+      });
+
+      test('a false none, then the first join refused (an expired token) '
+          'before the server answers: no offline (review 0, A)', () {
+        fakeAsync((async) {
+          repo.itemsGate = Completer();
+          final (c, seen) = started(async, network: network.stream);
+          network.add(Network.down);
+          async.elapse(const Duration(milliseconds: 5));
+          network.add(Network.up);
+          async.elapse(const Duration(milliseconds: 100));
+          repo.emitStatus!(ConnectionStatus.offline);
+          async.elapse(const Duration(milliseconds: 300));
+          repo.itemsGate!.complete();
+          repo.itemsGate = null;
+          async.elapse(const Duration(seconds: 15));
+          expect(seen, everyElement(isNull));
+          close(async, c);
+        });
+      });
+
+      test('none that stays, the first join refused before the server '
+          'answers: no offline (review 0, B)', () {
+        fakeAsync((async) {
+          repo.itemsGate = Completer();
+          final (c, seen) = started(async, network: network.stream);
+          network.add(Network.down);
+          async.elapse(const Duration(milliseconds: 100));
+          repo.emitStatus!(ConnectionStatus.offline);
+          async.elapse(const Duration(milliseconds: 300));
+          repo.itemsGate!.complete();
+          repo.itemsGate = null;
+          async.elapse(const Duration(seconds: 15));
+          expect(seen, everyElement(isNull));
+          expect(c.state.connection, ConnectionStatus.online);
+          close(async, c);
+        });
+      });
+
+      test('a false none whose answer subscribes the joining channel again: '
+          'the new join keeps the start hold (review 0, D)', () {
+        fakeAsync((async) {
+          final watches = repo.watches;
+          final (c, seen) = started(async, network: network.stream);
+          network.add(Network.down);
+          async.elapse(const Duration(milliseconds: 5));
+          network.add(Network.up);
+          async.elapse(const Duration(milliseconds: 500));
+          expect(repo.watches, watches + 2, reason: 'the join was restarted');
+          repo.emitStatus!(ConnectionStatus.offline);
+          async.elapse(const Duration(milliseconds: 300));
+          expect(seen, everyElement(isNull));
+          async.elapse(const Duration(seconds: 3));
+          repo.emitStatus!(ConnectionStatus.online);
+          async.elapse(const Duration(seconds: 15));
+          expect(seen, everyElement(isNull));
+          close(async, c);
+        });
+      });
+
+      test('a cellular start: none for 1 s, a slow server, the first join '
+          'refused and the next joining after the grace: no offline', () {
+        fakeAsync((async) {
+          repo.itemsGate = Completer();
+          final (c, seen) = started(async, network: network.stream);
+          network.add(Network.down);
+          async.elapse(const Duration(seconds: 1));
+          network.add(Network.up);
+          async.elapse(const Duration(milliseconds: 200));
+          repo.emitStatus!(ConnectionStatus.offline);
+          async.elapse(const Duration(milliseconds: 1300));
+          repo.itemsGate!.complete();
+          repo.itemsGate = null;
+          async.elapse(const Duration(seconds: 10));
+          repo.emitStatus!(ConnectionStatus.online);
+          async.elapse(const Duration(seconds: 5));
+          expect(seen, everyElement(isNull));
+          expect(c.state.connection, ConnectionStatus.online);
+          close(async, c);
+        });
+      });
+
+      test('a start join that never told a status does not pass its hold '
+          'to a rejoin long after (review 1)', () {
+        fakeAsync((async) {
+          final (c, _) = started(async, network: network.stream);
+          async.elapse(const Duration(seconds: 25));
+          network.add(Network.down);
+          async.elapse(Duration.zero);
+          network.add(Network.up);
+          async.elapse(Duration.zero);
+          repo.emitStatus!(ConnectionStatus.offline);
+          async.elapse(Duration.zero);
+          expect(c.state.trouble, SyncTrouble.offline);
+          close(async, c);
+        });
+      });
+
+      test('no report, the first requests failing for 800 ms (a cellular '
+          'radio waking): no offline (review 1, E0)', () {
+        fakeAsync((async) {
+          repo.online = false;
+          final (c, seen) = started(async, network: network.stream);
+          async.elapse(const Duration(milliseconds: 800));
+          repo.online = true;
+          async.elapse(const Duration(seconds: 12));
+          repo.emitStatus!(ConnectionStatus.online);
+          async.elapse(const Duration(seconds: 2));
+          expect(seen, everyElement(isNull));
+          close(async, c);
+        });
+      });
+
+      test('none at start while the cellular radio wakes, its requests '
+          'failing, up 800 ms later: no offline (review 1, E1)', () {
+        fakeAsync((async) {
+          repo.online = false;
+          final (c, seen) = started(async, network: network.stream);
+          network.add(Network.down);
+          async.elapse(const Duration(milliseconds: 800));
+          repo.online = true;
+          network.add(Network.up);
+          async.elapse(const Duration(seconds: 12));
+          repo.emitStatus!(ConnectionStatus.online);
+          async.elapse(const Duration(seconds: 2));
+          expect(seen, everyElement(isNull));
+          close(async, c);
+        });
+      });
+
+      test('a false none, the request sent before the report failing: no '
+          'offline (review 1, E2)', () {
+        fakeAsync((async) {
+          final first = Completer<void>();
+          repo.itemsGate = first;
+          final (c, seen) = started(async, network: network.stream);
+          final second = Completer<void>();
+          repo.itemsGate = second;
+          network.add(Network.down);
+          async.elapse(const Duration(milliseconds: 1));
+          first.completeError(Exception('socket'));
+          async.elapse(const Duration(milliseconds: 300));
+          repo.itemsGate = null;
+          second.complete();
+          async.elapse(const Duration(seconds: 12));
+          repo.emitStatus!(ConnectionStatus.online);
+          async.elapse(const Duration(seconds: 2));
+          expect(seen, everyElement(isNull));
+          close(async, c);
+        });
+      });
+
+      test('none at start that stays, the requests failing for 800 ms, no '
+          'up: no offline (review 2, F4)', () {
+        fakeAsync((async) {
+          repo.online = false;
+          final (c, seen) = started(async, network: network.stream);
+          network.add(Network.down);
+          async.elapse(const Duration(milliseconds: 800));
+          repo.online = true;
+          async.elapse(const Duration(seconds: 12));
+          expect(seen, everyElement(isNull));
+          close(async, c);
+        });
+      });
+
+      test('none at start that stays, the requests failing for 800 ms, the '
+          'channel joining at 3 s: no offline (review 2, F1)', () {
+        fakeAsync((async) {
+          repo.online = false;
+          final (c, seen) = started(async, network: network.stream);
+          network.add(Network.down);
+          async.elapse(const Duration(milliseconds: 800));
+          repo.online = true;
+          async.elapse(const Duration(milliseconds: 2200));
+          repo.emitStatus!(ConnectionStatus.online);
+          async.elapse(const Duration(seconds: 12));
+          expect(seen, everyElement(isNull));
+          close(async, c);
+        });
+      });
+
+      test('none at start that stays, the request asked after the settle '
+          'slow to answer: no offline while it is out (review 2)', () {
+        fakeAsync((async) {
+          repo.online = false;
+          final (c, seen) = started(async, network: network.stream);
+          network.add(Network.down);
+          async.elapse(const Duration(milliseconds: 800));
+          repo.online = true;
+          final slow = Completer<void>();
+          repo.itemsGate = slow;
+          async.elapse(const Duration(seconds: 2));
+          expect(seen, everyElement(isNull));
+          repo.itemsGate = null;
+          slow.complete();
+          async.elapse(const Duration(seconds: 12));
+          expect(seen, everyElement(isNull));
+          close(async, c);
+        });
+      });
+
+      test('none at start that stays and no request answering: offline once '
+          'the request asked after the settle fails too (review 2)', () {
+        fakeAsync((async) {
+          repo.online = false;
+          final (c, seen) = started(async, network: network.stream);
+          network.add(Network.down);
+          async.elapse(const Duration(milliseconds: 1400));
+          expect(seen, everyElement(isNull));
+          async.elapse(const Duration(milliseconds: 200));
+          expect(c.state.trouble, SyncTrouble.offline);
+          close(async, c);
+        });
+      });
+
+      test('a cellular start whose first join takes longer than the grace, '
+          'the server slow too: no offline', () {
+        fakeAsync((async) {
+          repo.itemsGate = Completer();
+          final (c, seen) = started(async, network: network.stream);
+          async.elapse(const Duration(seconds: 4));
+          repo.itemsGate!.complete();
+          repo.itemsGate = null;
+          async.elapse(const Duration(seconds: 9));
+          repo.emitStatus!(ConnectionStatus.offline);
+          async.elapse(const Duration(seconds: 3));
+          repo.emitStatus!(ConnectionStatus.online);
+          async.elapse(const Duration(seconds: 2));
+          expect(seen, everyElement(isNull));
+          close(async, c);
+        });
+      });
+
+      test('flight mode on start: the first join failing first is held, '
+          'the report and its failed request show offline 1.5 s later', () {
+        fakeAsync((async) {
+          repo.online = false;
+          final (c, _) = started(async, network: network.stream);
+          repo.emitStatus!(ConnectionStatus.offline);
+          async.elapse(const Duration(milliseconds: 100));
+          expect(c.state.trouble, isNull, reason: 'in the grace');
+          network.add(Network.down);
+          async.elapse(networkSettle);
+          expect(c.state.trouble, SyncTrouble.offline);
+          close(async, c);
+        });
+      });
+
+      test('an up missed in the background: back in front, an answer clears '
+          'offline', () {
+        fakeAsync((async) {
+          final (c, _) = started(async, network: network.stream);
+          async.elapse(const Duration(seconds: 11));
+          repo.online = false;
+          network.add(Network.down);
+          async.elapse(Duration.zero);
+          expect(c.state.trouble, SyncTrouble.offline);
+          c.hidden();
+          // iOS drops the plugin's updates in the background: no up.
+          repo.online = true;
+          unawaited(c.resumed());
+          async.elapse(Duration.zero);
+          expect(c.state.trouble, isNull);
+          close(async, c);
+        });
+      });
+    });
 
     test('a first fetch still in flight stays connecting through the grace, '
         'then shows offline', () {
@@ -1143,13 +1513,14 @@ void main() {
       });
     });
 
-    test('the OS saying no network shows offline at once, in the grace', () {
+    test('the OS saying no network shows offline in the grace, 1.5 s after '
+        'its request failed (job 325 review 1)', () {
       fakeAsync((async) {
         repo.online = false;
         final network = StreamController<Network>();
         final (c, _) = started(async, network: network.stream);
         network.add(Network.down);
-        async.elapse(Duration.zero);
+        async.elapse(networkSettle);
         expect(c.state.trouble, SyncTrouble.offline);
         close(async, c);
         unawaited(network.close());
@@ -1191,6 +1562,28 @@ void main() {
       });
     });
 
+    test('a channel that dropped in the background subscribes again on '
+        'resume, not when its backoff comes due (job 325)', () {
+      fakeAsync((async) {
+        final (c, seen) = started(async);
+        repo.emitStatus!(ConnectionStatus.online);
+        async.elapse(const Duration(seconds: 11));
+        c.hidden();
+        repo.emitStatus!(ConnectionStatus.offline);
+        async.elapse(const Duration(seconds: 3));
+        repo.emitStatus!(ConnectionStatus.offline);
+        async.elapse(const Duration(seconds: 2));
+        final watches = repo.watches;
+        unawaited(c.resumed());
+        async.elapse(Duration.zero);
+        expect(repo.watches, watches + 1);
+        repo.emitStatus!(ConnectionStatus.online);
+        async.elapse(const Duration(seconds: 15));
+        expect(seen, everyElement(isNull));
+        close(async, c);
+      });
+    });
+
     test('a web window that only got the focus back gets no new grace', () {
       fakeAsync((async) {
         repo.online = false;
@@ -1226,13 +1619,22 @@ void main() {
       });
     });
 
-    test('an answer while the OS says no network keeps offline', () {
+    test('an answer to a request sent before the OS said no network keeps '
+        'offline', () {
       fakeAsync((async) {
         final network = StreamController<Network>();
         final (c, _) = started(async, network: network.stream);
+        async.elapse(const Duration(seconds: 11));
+        final sent = repo.itemsGate = Completer();
+        unawaited(c.resync());
+        async.elapse(Duration.zero);
+        repo
+          ..itemsGate = null
+          ..online = false;
         network.add(Network.down);
         async.elapse(Duration.zero);
-        unawaited(c.resync());
+        expect(c.state.trouble, SyncTrouble.offline);
+        sent.complete();
         async.elapse(Duration.zero);
         expect(c.state.trouble, SyncTrouble.offline);
         close(async, c);
@@ -1403,6 +1805,147 @@ void main() {
     repo.gate!.complete();
     await settle();
     expect(cache.saved!.pending, isEmpty);
+  });
+
+  group('a tick whose row still closes (job 222):', () {
+    late String bread;
+
+    Matcher theTick() => isA<SetStatus>()
+        .having((op) => op.itemId, 'item', bread)
+        .having((op) => op.status, 'status', ItemStatus.bought);
+
+    setUp(() async {
+      bread = (cubit.addEntry(parseEntry('Brot')) as Added).item.id;
+      await settle();
+      repo.sent.clear();
+    });
+
+    test('it is on the device from the tap on; the list shows no tick yet '
+        'and sends none', () async {
+      cubit.willTick(bread);
+      expect(cache.saved!.pending, [theTick()]);
+      await settle();
+      expect(cubit.state.pending, isEmpty);
+      expect(cubit.state.items[bread]!.status, ItemStatus.active);
+      expect(repo.sent, isEmpty);
+    });
+
+    test('a later save keeps it there: of another op, of its answer, of '
+        "a partner's add", () async {
+      cubit.willTick(bread);
+      repo.gate = Completer();
+      cubit.addEntry(parseEntry('Käse'));
+      expect(cache.saved!.pending, [isA<AddItem>(), theTick()]);
+
+      repo.gate!.complete();
+      await settle();
+      expect(cache.saved!.pending, [theTick()]);
+
+      repo.emitItem!(repo.remoteAdd('Tee'));
+      // Longer than the cubit's save debounce.
+      await elapse(const Duration(milliseconds: 400));
+      expect([for (final i in cache.saved!.server) i.name], contains('Tee'));
+      expect(cache.saved!.pending, [theTick()]);
+    });
+
+    test('the closed row queues that tick: one op, sent once, then off the '
+        'device', () async {
+      cubit.willTick(bread);
+      final promised = cache.saved!.pending.single;
+      repo.gate = Completer();
+      cubit.tick(bread);
+      expect(cubit.state.pending, [same(promised)]);
+      expect(cache.saved!.pending, [same(promised)]);
+
+      repo.gate!.complete();
+      await settle();
+      expect(repo.sent, [same(promised)]);
+      expect(repo.rows[bread]!.status, ItemStatus.bought);
+      expect(cache.saved!.pending, isEmpty);
+
+      repo.emitItem!(repo.remoteAdd('Tee'));
+      await elapse(const Duration(milliseconds: 400));
+      expect(cache.saved!.pending, isEmpty, reason: 'no tick left over');
+    });
+
+    test('the closed row saves nothing new: the tap saved that queue '
+        '(job 458)', () async {
+      cubit.willTick(bread);
+      final tapped = cache.saved;
+      repo.gate = Completer();
+      cubit.tick(bread);
+      expect(cache.saved, same(tapped));
+      expect(cache.saved!.pending, [theTick()]);
+      repo.gate!.complete();
+      await settle();
+      expect(cache.saved!.pending, isEmpty);
+    });
+
+    test('rows closing out of order save the queue in its new order '
+        '(job 458)', () async {
+      final milk = (cubit.addEntry(parseEntry('Milch')) as Added).item.id;
+      await settle();
+      repo.gate = Completer();
+      cubit
+        ..willTick(bread)
+        ..willTick(milk)
+        ..tick(milk);
+      expect([for (final op in cache.saved!.pending) op.itemId], [milk, bread]);
+      final saved = cache.saved;
+      cubit.tick(bread);
+      expect(cache.saved, same(saved), reason: 'the order is the same');
+      expect(cubit.state.pending.map((op) => op.itemId), [milk, bread]);
+      repo.gate!.complete();
+      await settle();
+      expect(cache.saved!.pending, isEmpty);
+    });
+
+    test('a tap before the device copy was read saved nothing: the closed '
+        'row saves its tick (job 458)', () async {
+      final fresh = MemoryListCache();
+      repo.itemsGate = Completer();
+      final starting = ListCubit(
+        repo,
+        fresh,
+        userId: 'peter',
+        grace: Duration.zero,
+      )..start();
+      addTearDown(starting.close);
+      starting.willTick(bread);
+      expect(fresh.saved, isNull);
+      await settle();
+      expect(starting.state.loaded, isFalse);
+      repo.gate = Completer();
+      starting.tick(bread);
+      expect(fresh.saved?.pending, [theTick()]);
+      repo.itemsGate!.complete();
+      repo.gate!.complete();
+      await settle();
+    });
+
+    test("a partner's add while the row closes is saved with the tick "
+        '(job 458)', () async {
+      cubit.willTick(bread);
+      repo.emitItem!(repo.remoteAdd('Tee'));
+      repo.gate = Completer();
+      cubit.tick(bread);
+      expect([for (final i in cache.saved!.server) i.name], contains('Tee'));
+      expect(cache.saved!.pending, [theTick()]);
+      repo.gate!.complete();
+      await settle();
+    });
+
+    test('the app is gone before the row has closed: the next start shows '
+        'the tick and sends it, once', () async {
+      cubit.willTick(bread);
+      await cubit.close();
+      cubit = ListCubit(repo, cache, userId: 'peter')..start();
+      await settle();
+      expect(cubit.state.items[bread]!.status, ItemStatus.bought);
+      expect(repo.sent, [theTick()]);
+      expect(repo.rows[bread]!.status, ItemStatus.bought);
+      expect(cache.saved!.pending, isEmpty);
+    });
   });
 
   test('a delete can be undone with the same id', () async {
@@ -1613,7 +2156,7 @@ void main() {
   });
 
   test('a dictated add leaves the category to the server', () async {
-    await cubit.addSpoken('Milch und Brot');
+    await cubit.addSpoken('Milch und Brot', SpokenLanguage.de);
     await settle();
     expect(
       [for (final op in repo.sent.cast<AddItem>()) op.autoCategory],
@@ -1800,6 +2343,176 @@ void main() {
     await settle();
   }
 
+  group("the household's index (on-device-catalog)", () {
+    const index = HouseholdIndex(unserved: ['paint'], known: ['kerzen']);
+
+    Future<void> startWith({required bool flag}) async {
+      await cubit.close();
+      cubit = ListCubit(
+        repo,
+        cache,
+        userId: 'peter',
+        grace: Duration.zero,
+        householdIndex: () => flag,
+      )..start();
+      await settle();
+    }
+
+    test('a resync fetches it only while the flag is on', () async {
+      repo.householdIndex = index;
+      await startWith(flag: false);
+      await cubit.resync();
+      await settle();
+      expect(repo.householdIndexCalls, 0);
+      expect(cubit.state.householdIndex, same(HouseholdIndex.empty));
+
+      await startWith(flag: true);
+      expect(repo.householdIndexCalls, greaterThan(0));
+      expect(cubit.state.householdIndex.known, ['kerzen']);
+    });
+
+    test('a failed or malformed answer keeps the one there is', () async {
+      repo.householdIndex = index;
+      await startWith(flag: true);
+      repo.householdIndex = null;
+      await cubit.resync();
+      await settle();
+      expect(cubit.state.householdIndex.unserved, ['paint']);
+      repo.online = false;
+      await cubit.resync();
+      await settle();
+      expect(cubit.state.householdIndex.unserved, ['paint']);
+    });
+
+    // Deletes are hard: the server's history drops the item at once, and
+    // the device stops offering it without waiting for a resync.
+    for (final flag in [true, false]) {
+      test(
+        'deletes the server acknowledged refresh it '
+        '${flag ? 'once, 2 s after the last' : 'never with the flag off'}',
+        () {
+          fakeAsync((async) {
+            final list = ListCubit(
+              repo,
+              MemoryListCache(),
+              userId: 'peter',
+              grace: Duration.zero,
+              householdIndex: () => flag,
+            )..start();
+            async.elapse(Duration.zero);
+            final ids = [
+              for (final name in ['Brot', 'Eier'])
+                (list.addEntry(parseEntry(name)) as Added).item.id,
+            ];
+            async.elapse(const Duration(seconds: 5));
+            final before = repo.householdIndexCalls;
+            list.delete(ids[0]);
+            async.elapse(const Duration(seconds: 1));
+            list.delete(ids[1]);
+            async.elapse(const Duration(milliseconds: 1900));
+            expect(repo.householdIndexCalls, before, reason: 'debounced');
+            async.elapse(const Duration(seconds: 5));
+            expect(repo.householdIndexCalls, before + (flag ? 1 : 0));
+            unawaited(list.close());
+            async.flushMicrotasks();
+          });
+        },
+      );
+    }
+
+    // The index's store memory and cleared keys learn from store changes
+    // and ticks, its history from ticks and restores: the device must not
+    // keep offering a store the household cleared (review 1 of job 274).
+    for (final flag in [true, false]) {
+      test(
+        'store and status changes, own or heard, refresh it '
+        '${flag ? 'once each, 2 s after the last' : 'never with the flag off'}',
+        () {
+          fakeAsync((async) {
+            final list = ListCubit(
+              repo,
+              MemoryListCache(),
+              userId: 'peter',
+              grace: Duration.zero,
+              householdIndex: () => flag,
+            )..start();
+            async.elapse(Duration.zero);
+            final id = (list.addEntry(parseEntry('Brot')) as Added).item.id;
+            async.elapse(const Duration(seconds: 5));
+            var calls = repo.householdIndexCalls;
+            void expectRefresh(String change, void Function() make) {
+              make();
+              async.elapse(const Duration(milliseconds: 1900));
+              expect(
+                repo.householdIndexCalls,
+                calls,
+                reason: '$change: debounced',
+              );
+              async.elapse(const Duration(seconds: 5));
+              expect(
+                repo.householdIndexCalls,
+                calls + (flag ? 1 : 0),
+                reason: change,
+              );
+              calls = repo.householdIndexCalls;
+            }
+
+            expectRefresh(
+              'a store',
+              () => list.edit(id, const ItemChanges(storeId: SetTo('aldi'))),
+            );
+            expectRefresh(
+              'no store',
+              () => list.edit(id, const ItemChanges(storeId: SetTo(null))),
+            );
+            expectRefresh('a tick', () => list.tick(id));
+            expectRefresh('a restore', () => list.untick(id));
+            expectRefresh(
+              "another member's store",
+              () => repo.emitItem!(
+                repo.rows[id] = repo.rows[id]!.copyWith(storeId: () => 'lidl'),
+              ),
+            );
+
+            list.edit(id, const ItemChanges(quantity: SetTo('2')));
+            async.elapse(const Duration(seconds: 5));
+            expect(repo.householdIndexCalls, calls, reason: 'a quantity');
+            unawaited(list.close());
+            async.flushMicrotasks();
+          });
+        },
+      );
+    }
+
+    test('an older answer never replaces a newer one', () async {
+      repo.householdIndex = index;
+      await startWith(flag: true);
+      final slow = repo.indexGate = Completer<void>();
+      repo.householdIndex = const HouseholdIndex(known: ['old']);
+      unawaited(cubit.resync());
+      await settle();
+      repo
+        ..indexGate = null
+        ..householdIndex = const HouseholdIndex(known: ['new']);
+      await cubit.resync();
+      await settle();
+      expect(cubit.state.householdIndex.known, ['new']);
+      slow.complete();
+      await settle();
+      expect(cubit.state.householdIndex.known, ['new']);
+    });
+
+    test('it is saved with the list and there offline', () async {
+      repo.householdIndex = index;
+      await startWith(flag: true);
+      await elapse(const Duration(milliseconds: 400));
+      repo.online = false;
+      await startWith(flag: true);
+      expect(cubit.state.connection, isNot(ConnectionStatus.online));
+      expect(cubit.state.householdIndex.known, ['kerzen']);
+    });
+  });
+
   group('who added what', () {
     test('rows carry who added them', () async {
       final theirs = repo.remoteAdd('Tee').id;
@@ -1981,6 +2694,135 @@ void main() {
         expect(names(settling.dueUsuals), ['Brot']);
         unawaited(settling.close());
         async.flushMicrotasks();
+      });
+    });
+
+    test('realtime rows refresh them only when the open names change', () {
+      fakeAsync((async) {
+        final watching = ListCubit(repo, MemoryListCache(), userId: 'peter')
+          ..start();
+        repo.emitStatus!(ConnectionStatus.online);
+        async.elapse(const Duration(seconds: 2));
+        final at = DateTime.utc(2026, 10, 22, 13);
+        var minute = 0;
+        Item row(String id, String name, ItemStatus status) => Item(
+          id: id,
+          name: name,
+          status: status,
+          createdAt: at,
+          updatedAt: at.add(Duration(minutes: ++minute)),
+        );
+        int refreshes(void Function() change) {
+          final before = repo.usualsCalls;
+          change();
+          async.elapse(const Duration(seconds: 2));
+          return repo.usualsCalls - before;
+        }
+
+        void heard(Item item) => repo.emitItem!(item);
+        expect(refreshes(() => heard(row('a', 'Milch', ItemStatus.active))), 1);
+        expect(
+          refreshes(() => heard(row('b', 'MILCH', ItemStatus.active))),
+          0,
+          reason: 'open already, in any case',
+        );
+        expect(
+          refreshes(() => heard(row('a', 'Milch', ItemStatus.bought))),
+          0,
+          reason: 'the other copy is still open',
+        );
+        expect(refreshes(() => repo.emitDelete!('b')), 1);
+        expect(
+          refreshes(() => heard(row('a', 'Milch', ItemStatus.active))),
+          1,
+          reason: 'back on the list',
+        );
+        expect(refreshes(() => heard(row('a', 'Brot', ItemStatus.active))), 1);
+        expect(
+          refreshes(() => heard(row('c', 'Brot', ItemStatus.bought))),
+          0,
+          reason: 'a bought row names nothing open',
+        );
+        unawaited(watching.close());
+        async.flushMicrotasks();
+      });
+    });
+
+    for (final answered in [true, false]) {
+      final what = answered ? 'answered' : 'that failed';
+      test('a write $what while the list closes starts no refresh and no '
+          'retry: a closed list keeps no timer (job 222)', () {
+        fakeAsync((async) {
+          final memory = MemoryListCache();
+          final closing = ListCubit(repo, memory, userId: 'peter')..start();
+          async.elapse(Duration.zero);
+          final id = (closing.addEntry(parseEntry('Brot')) as Added).item.id;
+          async.elapse(const Duration(seconds: 2));
+          final usuals = repo.usualsCalls;
+          final fetches = repo.itemFetches;
+
+          repo.gate = Completer();
+          final channel = Completer<void>();
+          repo.unwatchGates.add(channel);
+          closing.tick(id);
+          unawaited(closing.close());
+          async.flushMicrotasks();
+          repo.online = answered;
+          repo.gate!.complete();
+          async.flushMicrotasks();
+          expect(
+            repo.rows[id]!.status,
+            answered ? ItemStatus.bought : ItemStatus.active,
+          );
+          expect(
+            memory.saved!.pending,
+            answered ? isEmpty : [isA<SetStatus>()],
+            reason: 'the queue is saved as it stands, also while closing',
+          );
+          channel.complete();
+          async.flushMicrotasks();
+          expect(closing.isClosed, isTrue);
+
+          expect(async.pendingTimers, isEmpty);
+          async.elapse(const Duration(seconds: 4));
+          expect(repo.usualsCalls, usuals);
+          expect(repo.itemFetches, fetches);
+        });
+      });
+    }
+
+    test("a reload answered while the list closes, with a partner's add, "
+        'starts no save and no refresh (job 222)', () {
+      fakeAsync((async) {
+        final closing = ListCubit(repo, MemoryListCache(), userId: 'peter')
+          ..start();
+        async.elapse(const Duration(seconds: 2));
+
+        repo
+          ..remoteAdd('Tee')
+          ..itemsGate = Completer();
+        unawaited(closing.resync());
+        async.flushMicrotasks();
+        final channel = Completer<void>();
+        repo.unwatchGates.add(channel);
+        unawaited(closing.close());
+        async.flushMicrotasks();
+        repo.itemsGate!.complete();
+        async.flushMicrotasks();
+        expect(
+          [for (final i in closing.state.items.values) i.name],
+          ['Tee'],
+          reason: 'the answer still shows',
+        );
+        channel.complete();
+        async.flushMicrotasks();
+        expect(closing.isClosed, isTrue);
+
+        expect(async.pendingTimers, isEmpty);
+        // The reload read the usuals itself.
+        final usuals = repo.usualsCalls;
+        async.elapse(const Duration(seconds: 4));
+        expect(repo.usualsCalls, usuals);
       });
     });
   });
@@ -2738,6 +3580,92 @@ void main() {
       cubit.tick(eggs);
       await settle();
       expect(trips(), [1]);
+    });
+
+    group('a re-add right after the emptying tick (job 326, SA2)', () {
+      late DateTime now;
+      late ListCubit clocked;
+      late List<ListActivity> told;
+
+      setUp(() async {
+        now = DateTime.utc(2026, 11, 6, 9);
+        clocked = ListCubit(
+          FakeRepository(),
+          MemoryListCache(),
+          userId: 'peter',
+          clock: () => now,
+        )..start();
+        told = [];
+        final sub = clocked.activity.listen(told.add);
+        addTearDown(() async {
+          await sub.cancel();
+          await clocked.close();
+        });
+        await settle();
+      });
+
+      Future<List<String>> emptied(List<String> names) async {
+        final ids = [
+          for (final n in names)
+            (clocked.addEntry(parseEntry(n)) as Added).item.id,
+        ];
+        await settle();
+        ids.forEach(clocked.tick);
+        await settle();
+        return ids;
+      }
+
+      int reopened() => told.whereType<TripReopened>().length;
+
+      test('reopens the trip, once per emptying', () async {
+        final ids = await emptied(['Milch', 'Brot', 'Eier']);
+        now = now.add(const Duration(minutes: 9));
+        clocked.readd(ids.first);
+        await settle();
+        expect(reopened(), 1);
+        clocked
+          ..tick(ids.first)
+          ..readd(ids[1]);
+        await settle();
+        expect(reopened(), 1, reason: 'still the same emptying');
+      });
+
+      test("the tick snackbar's undo reopens it too", () async {
+        final ids = await emptied(['Milch', 'Brot']);
+        clocked.untick(ids.last);
+        await settle();
+        expect(reopened(), 1);
+      });
+
+      test('not once the list has new items', () async {
+        final ids = await emptied(['Milch', 'Brot', 'Eier']);
+        clocked.addEntry(parseEntry('Butter'));
+        await settle();
+        clocked.readd(ids.first);
+        await settle();
+        expect(reopened(), 0);
+      });
+
+      test('after the undo window it is a plain re-add', () async {
+        final ids = await emptied(['Milch', 'Brot', 'Eier']);
+        now = now.add(ListCubit.undoWindow + const Duration(seconds: 1));
+        clocked.readd(ids.first);
+        await settle();
+        expect(reopened(), 0);
+      });
+
+      test('a later emptying can be reopened again', () async {
+        final first = await emptied(['Milch']);
+        clocked.readd(first.single);
+        await settle();
+        now = now.add(ListCubit.undoWindow + const Duration(minutes: 1));
+        clocked.tick(first.single);
+        await settle();
+        final second = await emptied(['Brot']);
+        clocked.readd(second.single);
+        await settle();
+        expect(reopened(), 2);
+      });
     });
 
     test('an item unticked and ticked again counts once', () async {

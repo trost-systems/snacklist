@@ -2,5 +2,8 @@
   "siteUrl": "https://snacklist.app",
   "defaultLocale": "de",
   "privacyPublished": true,
-  "supportPublished": true
+  "termsPublished": true,
+  "supportPublished": true,
+  "alexaPublished": true,
+  "appStorePublished": false
 }

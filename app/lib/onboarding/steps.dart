@@ -1,51 +1,47 @@
 import 'dart:async';
 
 import 'package:family_groceries/analytics/consent_screen.dart';
-import 'package:family_groceries/app/legal_links.dart';
+import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/core/legal_links.dart';
 import 'package:family_groceries/design/field_border.dart';
+import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/household/invite_repository.dart';
+import 'package:family_groceries/household/join_code_screen.dart';
 import 'package:family_groceries/household/onboarding_page.dart';
-import 'package:family_groceries/household/popular_stores.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
-import 'package:family_groceries/list/model.dart';
-import 'package:family_groceries/list/store_name_field.dart';
+import 'package:family_groceries/list/new_stores_picker.dart';
 import 'package:family_groceries/onboarding/draft.dart';
 import 'package:family_groceries/onboarding/invite_step.dart';
 import 'package:family_groceries/onboarding/onboarding_cubit.dart';
 import 'package:family_groceries/onboarding/onboarding_frame.dart';
+import 'package:family_groceries/session/household_name.dart';
 import 'package:family_groceries/session/login_screen.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The longest household name, in characters (code points, as Postgres'
-/// char_length counts them).
-const maxHouseholdName = 80;
+/// The screen of the guided start's [step]: the counted steps in their
+/// shared [OnboardingSteps], join and setup on their own.
+Widget onboardingStepScreen(OnboardingStep step) => countedSteps.contains(step)
+    ? OnboardingSteps(step: step, body: _step)
+    : _SignedInBackStays(child: _step(step));
 
-/// Whether [name] is a household name the server takes: 1 to 80
-/// characters once trimmed.
-bool validHouseholdName(String name) {
-  final length = name.trim().runes.length;
-  return length >= 1 && length <= maxHouseholdName;
-}
-
-/// The screen of the guided start's [step].
-Widget onboardingStepScreen(OnboardingStep step) => _SignedInBackStays(
-  child: switch (step) {
-    OnboardingStep.usage => const _UsageStep(),
-    OnboardingStep.who => const _WhoStep(),
-    OnboardingStep.name => const _NameStep(),
-    OnboardingStep.stores => const _StoresStep(),
-    OnboardingStep.need => const _NeedStep(),
-    OnboardingStep.account => const _AccountStep(),
-    OnboardingStep.setup => const _SetupStep(),
-    OnboardingStep.invite => const InviteStep(),
-  },
-);
+Widget _step(OnboardingStep step) => switch (step) {
+  OnboardingStep.usage => const _UsageStep(),
+  OnboardingStep.who => const _WhoStep(),
+  OnboardingStep.name => const _NameStep(),
+  OnboardingStep.join => const JoinCodeScreen(),
+  OnboardingStep.stores => const _StoresStep(),
+  OnboardingStep.need => const _NeedStep(),
+  OnboardingStep.account => const _AccountStep(),
+  OnboardingStep.setup => const _SetupStep(),
+  OnboardingStep.invite => const InviteStep(),
+};
 
 /// Android's back on a step without Zurück: signed out to the first
 /// screen, the route under every step. Signed in, that screen („Schon ein
@@ -169,6 +165,19 @@ class _WhoStepState() extends State<_WhoStep> {
     return OnboardingStepPage(
       step: OnboardingStep.who,
       title: l10n.whoTitle,
+      footer: _NextAndSkip(
+        nextLabel: l10n.onboardingNext,
+        onNext: draft.kinds.isEmpty
+            ? null
+            : () => onboarding.at(OnboardingStep.name),
+        onSkip: () => onboarding.update(
+          (d) => d.copyWith(
+            kinds: const [],
+            otherKind: '',
+            step: OnboardingStep.name,
+          ),
+        ),
+      ),
       children: [
         Text(l10n.whoBody),
         const SizedBox(height: HlSpace.s4),
@@ -178,14 +187,16 @@ class _WhoStepState() extends State<_WhoStep> {
           runSpacing: HlSpace.s2,
           children: [
             for (final kind in HouseholdKind.values)
-              FilterChip(
-                key: ValueKey('onboarding-kind-${kind.name}'),
-                label: Text(kindLabel(l10n, kind)),
-                labelStyle: theme.chipTheme.labelStyle?.copyWith(
-                  color: draft.kinds.contains(kind) ? t.onHoney : t.text,
+              FocusRingChip(
+                chip: FilterChip(
+                  key: ValueKey('onboarding-kind-${kind.name}'),
+                  label: Text(kindLabel(l10n, kind)),
+                  labelStyle: theme.chipTheme.labelStyle?.copyWith(
+                    color: draft.kinds.contains(kind) ? t.onHoney : t.text,
+                  ),
+                  selected: draft.kinds.contains(kind),
+                  onSelected: (_) => _toggle(kind),
                 ),
-                selected: draft.kinds.contains(kind),
-                onSelected: (_) => _toggle(kind),
               ),
           ],
         ),
@@ -198,6 +209,7 @@ class _WhoStepState() extends State<_WhoStep> {
               key: const ValueKey('onboarding-kind-other-text'),
               controller: _other,
               maxLength: maxHouseholdName,
+              inputFormatters: const [HouseholdNameLimit()],
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(hintText: l10n.whoOtherHint),
               onChanged: (text) =>
@@ -213,20 +225,6 @@ class _WhoStepState() extends State<_WhoStep> {
             style: theme.textTheme.bodySmall?.copyWith(color: t.textMuted),
           ),
         ],
-        const SizedBox(height: HlSpace.s5),
-        _NextAndSkip(
-          nextLabel: l10n.onboardingNext,
-          onNext: draft.kinds.isEmpty
-              ? null
-              : () => onboarding.at(OnboardingStep.name),
-          onSkip: () => onboarding.update(
-            (d) => d.copyWith(
-              kinds: const [],
-              otherKind: '',
-              step: OnboardingStep.name,
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -268,6 +266,16 @@ class _NameStepState() extends State<_NameStep> {
     super.dispose();
   }
 
+  /// [text] as the draft keeps it: null while it is the suggestion, so a
+  /// kind changed on the way back suggests its own name.
+  String? _kept(String text) => switch (context.read<OnboardingCubit>().state) {
+    final draft?
+        when text.trim() ==
+            suggestedHouseholdName(AppLocalizations.of(context), draft) =>
+      null,
+    _ => text,
+  };
+
   void _next() {
     if (!validHouseholdName(_name.text)) {
       setState(() => _invalid = true);
@@ -275,7 +283,7 @@ class _NameStepState() extends State<_NameStep> {
     }
     context.read<OnboardingCubit>().update(
       (d) => d.copyWith(
-        name: () => _name.text.trim(),
+        name: () => _kept(_name.text.trim()),
         step: OnboardingStep.stores,
       ),
     );
@@ -287,7 +295,23 @@ class _NameStepState() extends State<_NameStep> {
     return OnboardingStepPage(
       step: OnboardingStep.name,
       title: l10n.nameTitle,
-      back: OnboardingStep.who,
+      footer: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HlSpace.s2,
+        children: [
+          _NextAndSkip(nextLabel: l10n.onboardingNext, onNext: _next),
+          if (context.select<Flags?, bool>(
+            (f) => f?.isOn(joinHouseholdJh2Flag) ?? false,
+          ))
+            OutlinedButton(
+              key: const ValueKey('onboarding-join-existing'),
+              // The name typed so far stays in the draft for the way back.
+              onPressed: () =>
+                  context.read<OnboardingCubit>().at(OnboardingStep.join),
+              child: Text(l10n.jh2JoinExisting, textAlign: TextAlign.center),
+            ),
+        ],
+      ),
       children: [
         Text(l10n.nameBody),
         const SizedBox(height: HlSpace.s4),
@@ -302,6 +326,7 @@ class _NameStepState() extends State<_NameStep> {
               key: const ValueKey('household-name'),
               controller: _name,
               maxLength: maxHouseholdName,
+              inputFormatters: const [HouseholdNameLimit()],
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
                 error: _invalid ? FieldError(l10n.householdNameInvalid) : null,
@@ -311,145 +336,75 @@ class _NameStepState() extends State<_NameStep> {
                   setState(() => _invalid = false);
                 }
                 context.read<OnboardingCubit>().update(
-                  (d) => d.copyWith(name: () => text),
+                  (d) => d.copyWith(name: () => _kept(text)),
                 );
               },
               onSubmitted: (_) => _next(),
             ),
           ),
         ),
-        const SizedBox(height: HlSpace.s5),
-        _NextAndSkip(nextLabel: l10n.onboardingNext, onNext: _next),
       ],
     );
   }
 }
 
-/// The stores: [popularStores] to pick, nothing picked, plus own ones typed
-/// in place. „Überspringen“ starts without stores.
+/// The stores: [NewStoresPicker]. „Überspringen“ starts without stores.
+/// With the flag `open-store-app` the chips are the region's chains and
+/// both hints go (job 321 OB-Q1).
 class const _StoresStep() extends StatefulWidget {
   @override
   State<_StoresStep> createState() => _StoresStepState();
 }
 
 class _StoresStepState() extends State<_StoresStep> {
-  /// The own store being typed.
-  var _naming = false;
-
-  void _toggle(String store) {
-    final key = nameKey(store);
-    context.read<OnboardingCubit>().update(
-      (d) => d.copyWith(
-        stores: d.stores.any((s) => nameKey(s) == key)
-            ? [...d.stores.where((s) => nameKey(s) != key)]
-            : [...d.stores, store],
-      ),
-    );
-  }
-
-  /// A typed name of an offered chain ticks its chip; one already picked
-  /// stays picked.
-  Future<bool> _addOwn(String name) async {
-    final key = nameKey(name);
-    final offered = popularStores(AppLocalizations.of(context))
-        .where((p) => nameKey(p) == key);
-    context.read<OnboardingCubit>().update(
-      (d) => d.stores.any((s) => nameKey(s) == key)
-          ? d
-          : d.copyWith(
-              stores: [
-                ...d.stores,
-                offered.firstOrNull ??
-                    name.trim().replaceAll(RegExp(r'\s+'), ' '),
-              ],
-            ),
-    );
-    setState(() => _naming = false);
-    return true;
-  }
+  final _picker = GlobalKey<NewStoresPickerState>();
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final t = SnacklistColors.of(theme.brightness);
-    final stores = _draft(context).stores;
     final onboarding = context.read<OnboardingCubit>();
-    final own = [
-      for (final s in stores)
-        if (!popularStores(l10n).contains(s)) s,
-    ];
+    final linked = context.select<Flags?, bool>(
+      (f) => f?.isOn(openStoreAppFlag) ?? false,
+    );
     return OnboardingStepPage(
       step: OnboardingStep.stores,
       title: l10n.storesStepTitle,
-      back: OnboardingStep.name,
-      children: [
-        Text(l10n.onboardingStoresHint),
-        const SizedBox(height: HlSpace.s3),
-        Wrap(
-          key: const ValueKey('onboarding-stores'),
-          spacing: HlSpace.s2,
-          runSpacing: HlSpace.s2,
-          children: [
-            for (final store in [...popularStores(l10n), ...own])
-              FilterChip(
-                key: ValueKey('onboarding-store-$store'),
-                label: Text(store),
-                // The theme's label colour is white in dark; on honey the
-                // text is navy.
-                labelStyle: theme.chipTheme.labelStyle?.copyWith(
-                  color: stores.contains(store) ? t.onHoney : t.text,
-                ),
-                selected: stores.contains(store),
-                onSelected: (_) => _toggle(store),
-              ),
-            if (!_naming)
-              // A button, not an ActionChip: Flutter web names a chip a
-              // check box.
-              TextButton.icon(
-                key: const ValueKey('onboarding-store-own'),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, HlSize.target),
-                ),
-                icon: const Icon(Icons.add),
-                label: Text(l10n.storeAddOwn),
-                onPressed: () => setState(() => _naming = true),
-              ),
-          ],
-        ),
-        if (_naming) ...[
-          const SizedBox(height: HlSpace.s2),
-          StoreNameField(
-            confirmLabel: l10n.storeAddOwn,
-            onConfirm: _addOwn,
-            onCancel: () => setState(() => _naming = false),
-          ),
-        ],
-        const SizedBox(height: HlSpace.s3),
-        Text(
-          l10n.storesDisclaimer,
-          key: const ValueKey('stores-disclaimer'),
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: HlSpace.s5),
-        _NextAndSkip(
-          nextLabel: l10n.onboardingNext,
-          onNext: () => onboarding.at(OnboardingStep.need),
-          onSkip: () => onboarding.update(
-            (d) => d.copyWith(stores: const [], step: OnboardingStep.need),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(top: HlSpace.s2),
-          child: Text(
-            l10n.skipStoresHint,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+      footer: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HlSpace.s2,
+        children: [
+          _NextAndSkip(
+            nextLabel: l10n.onboardingNext,
+            onNext: () {
+              _picker.currentState?.addTyped();
+              onboarding.at(OnboardingStep.need);
+            },
+            onSkip: () => onboarding.update(
+              (d) => d.copyWith(stores: const [], step: OnboardingStep.need),
             ),
           ),
+          if (!linked)
+            Text(
+              l10n.skipStoresHint,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+        ],
+      ),
+      children: [
+        if (!linked) ...[
+          Text(l10n.onboardingStoresHint),
+          const SizedBox(height: HlSpace.s3),
+        ],
+        NewStoresPicker(
+          key: _picker,
+          stores: _draft(context).stores,
+          onChanged: (stores) =>
+              onboarding.update((d) => d.copyWith(stores: stores)),
+          linked: linked,
         ),
       ],
     );
@@ -498,6 +453,16 @@ class _NeedStepState() extends State<_NeedStep> {
     });
   }
 
+  /// Weiter: what is still in the field goes on the list too, + or not.
+  /// Signed in already (a household created from „Willkommen“): no account
+  /// step.
+  void _next() {
+    final signedIn = context.read<SessionCubit>().state is! SignedOut;
+    context.read<OnboardingCubit>()
+      ..addItem(_field.text)
+      ..at(signedIn ? OnboardingStep.setup : OnboardingStep.account);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -505,7 +470,6 @@ class _NeedStepState() extends State<_NeedStep> {
     final t = SnacklistColors.of(theme.brightness);
     final items = _draft(context).items;
     final onboarding = context.read<OnboardingCubit>();
-    final signedIn = context.watch<SessionCubit>().state is! SignedOut;
     final staples = [
       for (final s in l10n.needStaples.split(','))
         if (s.trim().isNotEmpty) s.trim(),
@@ -513,7 +477,10 @@ class _NeedStepState() extends State<_NeedStep> {
     return OnboardingStepPage(
       step: OnboardingStep.need,
       title: l10n.needTitle,
-      back: OnboardingStep.stores,
+      footer: _NextAndSkip(
+        nextLabel: l10n.needNext(items.length),
+        onNext: _next,
+      ),
       children: [
         Text(l10n.needBody),
         const SizedBox(height: HlSpace.s4),
@@ -523,16 +490,18 @@ class _NeedStepState() extends State<_NeedStep> {
           runSpacing: HlSpace.s2,
           children: [
             for (final staple in staples)
-              FilterChip(
-                key: ValueKey('onboarding-staple-$staple'),
-                label: Text(staple),
-                labelStyle: theme.chipTheme.labelStyle?.copyWith(
-                  color: onboarding.hasItem(staple) ? t.onHoney : t.text,
+              FocusRingChip(
+                chip: FilterChip(
+                  key: ValueKey('onboarding-staple-$staple'),
+                  label: Text(staple),
+                  labelStyle: theme.chipTheme.labelStyle?.copyWith(
+                    color: onboarding.hasItem(staple) ? t.onHoney : t.text,
+                  ),
+                  selected: onboarding.hasItem(staple),
+                  onSelected: (on) => on
+                      ? onboarding.addItem(staple)
+                      : onboarding.removeItem(staple),
                 ),
-                selected: onboarding.hasItem(staple),
-                onSelected: (on) => on
-                    ? onboarding.addItem(staple)
-                    : onboarding.removeItem(staple),
               ),
           ],
         ),
@@ -583,15 +552,6 @@ class _NeedStepState() extends State<_NeedStep> {
             ],
           ),
         ],
-        const SizedBox(height: HlSpace.s5),
-        _NextAndSkip(
-          nextLabel: l10n.needNext(items.length),
-          // Signed in already (a household created from „Willkommen“): no
-          // account step.
-          onNext: () => onboarding.at(
-            signedIn ? OnboardingStep.setup : OnboardingStep.account,
-          ),
-        ),
       ],
     );
   }
@@ -604,53 +564,34 @@ class const _AccountStep() extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    void back() => context.read<OnboardingCubit>().at(OnboardingStep.need);
-    // Android's back too, as on the other steps ([OnboardingPage]); popped,
-    // it showed the first screen.
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) {
-          back();
-        }
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(onboardingProgressText(context, OnboardingStep.account)),
-          automaticallyImplyLeading: false,
-          leading: BackButton(onPressed: back),
-          actions: const [OnboardingExitButton()],
-        ),
-        body: SafeArea(
-          top: false,
-          child: Column(
+    return OnboardingStepLayout(
+      body: Center(
+        child: SignInPanel(
+          key: const ValueKey('onboarding-account'),
+          // Back at the root, where the router finds the draft (a web
+          // sign-in reloads the page, the apps return through their
+          // callback), with the link or MCP authorization the guided start
+          // carries (job 486): a reload forgets the router's memory.
+          returnPath: Uri(
+            path: '/',
+            queryParameters: switch (GoRouterState.of(context)
+                .uri
+                .queryParameters['next']) {
+              final next? => {'next': next},
+              null => null,
+            },
+          ).toString(),
+          header: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: Center(
-                  child: SignInPanel(
-                    key: const ValueKey('onboarding-account'),
-                    // Back at the root, where the router finds the draft
-                    // (a web sign-in reloads the page, the apps return through
-                    // their callback).
-                    returnPath: '/',
-                    header: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const OnboardingProgress(step: OnboardingStep.account),
-                        const SizedBox(height: HlSpace.s5),
-                        OnboardingHeading(l10n.accountStepTitle),
-                        const SizedBox(height: HlSpace.s3),
-                        Text(l10n.accountStepBody),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const LegalFooter(),
+              OnboardingHeading(l10n.accountStepTitle),
+              const SizedBox(height: HlSpace.s3),
+              Text(l10n.accountStepBody),
             ],
           ),
         ),
       ),
+      footer: const LegalFooter(),
     );
   }
 }

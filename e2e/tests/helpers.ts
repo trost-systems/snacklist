@@ -43,7 +43,18 @@ export function firstOf<T>(rows: readonly T[] | null, what: string): T {
   return row;
 }
 
+/**
+ * A new account's address. Its domain is internal for analytics (`ANALYTICS_INTERNAL_EMAIL_DOMAINS`
+ * in app/config/e2e.json), so its events carry `is_internal` and still go out. The domain is the
+ * project's own: mail to it stays in the local stack's Mailpit, but a hosted stack would try to
+ * deliver it, so run the specs only against the local stack.
+ */
 export function newEmail(tag: string): string {
+  return `${tag}-${randomUUID().slice(0, 8)}@e2e.snacklist.app`;
+}
+
+/** A test account's address: a reserved test domain, so a release build sends no analytics for it (job 466). */
+export function testAccountEmail(tag: string): string {
   return `${tag}-${randomUUID().slice(0, 8)}@example.test`;
 }
 
@@ -80,8 +91,8 @@ export const usedRow = (page: Page, name: string): Locator =>
   page.getByRole('button', { name: new RegExp(`^${escape(name)}( .*)? ${usedAction}$`) });
 
 /**
- * Puts a ticked item back with a tap on it under "Zuletzt verwendet", the tick's undo since the
- * tick has no snackbar (job 29b); opens the section first if it is closed.
+ * Puts a ticked item back with a tap on it under "Zuletzt verwendet", the tick's undo once its
+ * snackbar is gone; opens the section first if it is closed.
  */
 export async function putBack(page: Page, name: string): Promise<void> {
   const section = page.getByRole('button', { name: 'Zuletzt verwendet' });
@@ -157,8 +168,8 @@ export async function reveal(page: Page, target: Locator, margin = 0): Promise<v
 
 /**
  * Ticks an item off: a tap on its row (design H has no check box). The row strikes through and
- * closes for 440 ms before the tick commits, so this waits for the row to go (the tick has no
- * snackbar since job 29b): an add of the same name before then finds the item still on the list.
+ * closes for 440 ms before the tick commits, so this waits for the row to go (its undo snackbar
+ * „Abgehakt: <name>“ shows then): an add of the same name before then finds the item still on the list.
  */
 export async function tick(page: Page, name: string): Promise<void> {
   await reveal(page, itemRow(page, name));
@@ -177,8 +188,8 @@ export async function tickSaved(page: Page, name: string): Promise<void> {
   let saved = false;
   const seen = (r: PageResponse): void => {
     const request = r.request();
-    saved ||= r.ok() && request.method() === 'PATCH' && new URL(r.url()).pathname === '/rest/v1/items' &&
-      request.postDataJSON()?.status === 'bought';
+    saved ||= r.ok() && request.method() === 'POST' && new URL(r.url()).pathname === '/rest/v1/rpc/set_item_status' &&
+      request.postDataJSON()?.p_status === 'bought';
   };
   page.on('response', seen);
   try {
@@ -408,6 +419,23 @@ export async function openEmailSignIn(page: Page, { button = 'Weiter mit E-Mail'
 }
 
 /**
+ * Signed out by „Abmelden“ (job 486): the start screen, as on a cold start, with „Los geht's“ and
+ * „Ich habe schon ein Konto“.
+ */
+export async function expectSignedOutStart(page: Page): Promise<void> {
+  await expect(page).toHaveURL(/\/start$/);
+  await expect(page.getByRole('button', { name: "Los geht's", exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ich habe schon ein Konto', exact: true })).toBeVisible();
+}
+
+/** „Ich habe schon ein Konto“ on the start screen: the sign-in, with „Neu bei Snacklist?“ on it. */
+export async function haveAccount(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Ich habe schon ein Konto', exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('button', { name: "Neu bei Snacklist? Los geht's", exact: true })).toBeVisible();
+}
+
+/**
  * Signs up in a fresh browser context, then answers the analytics consent that follows the first
  * sign-in on an install (job 19): declined unless [consent] says otherwise. Ends on onboarding
  * (or its join form for an invite, [invitePath]). [path] `/` opens the sign-in itself: signed out,
@@ -519,10 +547,10 @@ export interface Captured {
 /**
  * Answers the e2e build's PostHog host (app/config/e2e.json, a .invalid host) in [context] the way
  * PostHog does for posthog-js (job 44): events (`/e/`, `/batch/`, one or a list, JSON or
- * `data=<base64>`), and flags (`/flags/`) as [flags] says, all off by default; remote config is
- * refused as the app's CSP refuses it in production. It keeps every
- * request: nothing leaves the machine. Any request to a real PostHog host fails the spec through
- * [Collector.leaks].
+ * `data=<base64>`), and flags (`/flags/`, posthog-js' after a yes and the app's own without consent,
+ * job 257) as [flags] says, all off by default; remote config is refused as the app's CSP refuses
+ * it in production. It keeps every request: nothing leaves the machine. Any request to a real
+ * PostHog host fails the spec through [Collector.leaks].
  */
 export async function fakeCollector(
   context: BrowserContext,
@@ -533,6 +561,7 @@ export async function fakeCollector(
     events: [] as Captured[],
     leaks: [] as string[],
     bodies: [] as string[],
+    flags: [] as unknown[],
   };
   await context.route('https://posthog.invalid/**', async (route) => {
     const request = route.request();
@@ -549,6 +578,7 @@ export async function fakeCollector(
       const raw = request.postData() ?? '';
       collector.bodies.push(raw);
       if (path.startsWith('/flags')) {
+        collector.flags.push(decodeBody(raw));
         body = JSON.stringify({
           flags: Object.fromEntries(Object.entries(flags).map(([key, enabled]) => [key, { key, enabled }])),
           featureFlags: flags,
@@ -576,18 +606,66 @@ export async function fakeCollector(
   return collector;
 }
 
-/** The events in one capture request body: JSON or `data=<base64 JSON>`, one event or a list. */
-function decodeEvents(raw: string): Captured[] {
+/** A request body posthog-js or the app sent: JSON or `data=<base64 JSON>`. */
+function decodeBody(raw: string): unknown {
   const text = raw.startsWith('data=')
     ? Buffer.from(decodeURIComponent(raw.slice(5)), 'base64').toString('utf8')
     : raw;
-  const parsed = JSON.parse(text) as Captured | Captured[] | { batch: Captured[] };
+  return JSON.parse(text);
+}
+
+/** The events in one capture request body: one event or a list. */
+function decodeEvents(raw: string): Captured[] {
+  const parsed = decodeBody(raw) as Captured | Captured[] | { batch: Captured[] };
   if (Array.isArray(parsed)) return parsed;
   if ('batch' in parsed) return parsed.batch;
   return [parsed];
 }
 
-export type Collector = { requests: string[]; events: Captured[]; leaks: string[]; bodies: string[] };
+/**
+ * What the collector received: each request as `METHOD /path`, the events, requests to a real
+ * PostHog host, every POST body as sent, and the decoded body of each `/flags/` request.
+ */
+export type Collector = { requests: string[]; events: Captured[]; leaks: string[]; bodies: string[]; flags: unknown[] };
+
+/** How much [collector] had received, for [expectOnlyNoConsentFlags]' `since`. */
+export const collectorMark = (collector: Collector): { requests: number; events: number; flags: number } =>
+  ({ requests: collector.requests.length, events: collector.events.length, flags: collector.flags.length });
+
+/**
+ * Without analytics consent the app asks PostHog for flags under one id all such installs share
+ * (Legal §18 FL1', app/lib/analytics/posthog_client.dart `sharedFlags`): this body, nothing else.
+ */
+const noConsentFlags = {
+  token: 'phc_e2e_fake_collector',
+  'distinct_id': 'no-consent',
+  'person_properties': { platform: 'web', 'app_version': expect.stringMatching(/^\d/) },
+  'geoip_disable': true,
+};
+
+/**
+ * Asserts that [collector] received, after [since], nothing but the app's flag requests without
+ * consent: no event, no other path, each `/flags/` body exactly the no-consent one. A CORS preflight
+ * (`OPTIONS /flags/`) carries no data.
+ */
+export function expectOnlyNoConsentFlags(
+  collector: Collector,
+  message: string,
+  since = { requests: 0, events: 0, flags: 0 },
+): void {
+  expect(collector.events.slice(since.events), `${message}: no event`).toEqual([]);
+  expect(
+    collector.requests.slice(since.requests).filter((r) => !/^(POST|OPTIONS) \/flags\/$/.test(r)),
+    `${message}: no request but /flags/`,
+  ).toEqual([]);
+  for (const body of collector.flags.slice(since.flags)) {
+    expect(body, `${message}: the no-consent flag request`).toEqual(noConsentFlags);
+  }
+}
+
+/** Whether [collector] got a flag request for the install [installId] (posthog-js, after a yes). */
+export const askedFlagsFor = (collector: Collector, installId: string): boolean =>
+  collector.flags.some((body) => (body as { 'distinct_id'?: unknown })['distinct_id'] === installId);
 
 /** The names of what [collector] received, in order. */
 export const eventNames = (collector: Collector): string[] => collector.events.map((e) => e.event);
@@ -599,7 +677,7 @@ export async function signUpWithHousehold(page: Page, email: string, { stores }:
   await skipInvite(page);
 }
 
-/** Onboarding's store offer (app/lib/household/popular_stores.dart). */
+/** Onboarding's store offer (app/lib/list/new_stores_picker.dart). */
 export const popularStores = ['EDEKA', 'REWE', 'Lidl', 'Aldi Süd', 'Aldi Nord', 'Kaufland', 'Netto', 'Penny', 'dm', 'Rossmann', 'Baumarkt'];
 
 /**
@@ -744,7 +822,7 @@ export async function confirmJoin(page: Page, household?: string): Promise<void>
 export const householdChip = (page: Page, household: string): Locator =>
   page.getByRole('button', { name: new RegExp(`^${escape(household)}(\\s|$)`) });
 
-/** The switcher sheet's row of [household]: "Familie Trost 2 Mitglieder · 1 offen". */
+/** The switcher sheet's row of [household]: "Familie Trost 2 Mitglieder" (no open count, job 474). */
 export const householdRow = (page: Page, household: string): Locator =>
   page.getByRole('button', { name: new RegExp(`^${escape(household)}\\s+\\d+ Mitglied`) });
 
@@ -762,8 +840,15 @@ export async function switchHousehold(page: Page, shown: string, to: string): Pr
   await expect(householdChip(page, to)).toBeVisible();
 }
 
-/** The add sheet (job 17): a group whose rect is the sheet's content, open while adding. */
-export const addSheet = (page: Page): Locator => page.getByRole('group', { name: 'Hinzufügen', exact: true });
+/** A node by its `Semantics.identifier`, which Flutter web writes as `flt-semantics-identifier`. */
+export const bySemanticsId = (page: Page, identifier: string): Locator =>
+  page.locator(`[flt-semantics-identifier="${identifier}"]`);
+
+/**
+ * The add sheet (job 17): the node whose rect is the sheet's content, open while adding. It has no
+ * name of its own (job 474: a group „Hinzufügen“ was a screen reader stop before its buttons).
+ */
+export const addSheet = (page: Page): Locator => bySemanticsId(page, 'add-sheet');
 
 /**
  * The sheet's line about the last add, as shown: "✓ Hinzugefügt: Milch → Lidl" (with Rückgängig)
@@ -836,7 +921,7 @@ export async function wheelTo(page: Page, target: Locator): Promise<void> {
   throw new Error(`could not scroll ${target} into view`);
 }
 
-/** Opens an entry of the More tab by its title ("Partner einladen", "Zugänge", "Abmelden" …). */
+/** Opens an entry of the More tab by its title ("Leute einladen", "Integrationen & Zugänge", "Abmelden" …). */
 export async function openMore(page: Page, entry: string): Promise<void> {
   await openTab(page, 'Mehr');
   // The tab comes back to the page it was left on; a second tap goes to its first page, More's list.
@@ -879,11 +964,11 @@ export async function shownInviteCodes(page: Page): Promise<string[]> {
 }
 
 /**
- * Makes a new invite under More, Partner einladen (Einladungen, job 22), reads its code, then returns
+ * Makes a new invite under More, Leute einladen (Einladungen, job 22), reads its code, then returns
  * to the list.
  */
 export async function createInviteCode(page: Page): Promise<string> {
-  await openMore(page, 'Partner einladen');
+  await openMore(page, 'Leute einladen');
   await expect(page).toHaveURL(/\/more\/invites$/);
   // Since job 169b W2 the page has no empty text: the button shows once the invites are read.
   await expect(page.getByRole('button', { name: 'Neue Einladung' })).toBeEnabled();

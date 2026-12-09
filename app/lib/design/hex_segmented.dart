@@ -1,8 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/hex_border.dart';
+import 'package:family_groceries/design/hex_radio.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/tokens.g.dart';
+import 'package:family_groceries/design/word_wrap.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// One option of a [HexSegmented]: the [value] it picks, its [label] and
@@ -24,11 +27,20 @@ class const HexSegment<T>({
 /// its label, Space and Enter pick, the arrow keys move the pick and the
 /// focused segment gets the focus ring. [label] names the group for screen
 /// readers. Without [onChanged] the control is disabled.
+///
+/// When a label does not fit its share of the track at the full text size,
+/// with [stackWhenTight] the options stack instead, one [HexRadioTile] each,
+/// with labels that wrap at the full size; without it every label shrinks
+/// by the same factor.
 class const HexSegmented<T>({
   required final List<HexSegment<T>> segments,
   required final T value,
   required final ValueChanged<T>? onChanged,
   final String? label,
+
+  /// Whether the options stack when a label does not fit; without it the
+  /// labels shrink to fit the track, for a toolbar with no room to grow.
+  final bool stackWhenTight = false,
   super.key,
 }) extends StatelessWidget {
   /// Between the track's contour and the indicator's: the contour and 2 px.
@@ -42,8 +54,8 @@ class const HexSegmented<T>({
     final t = SnacklistColors.of(Theme.of(context).brightness);
     final enabled = onChanged != null;
     final picked = segments.indexWhere((s) => s.value == value);
-    // The indicator's slanted sides sit [_gap] from the track's.
-    final along = _gap / math.sin(math.atan(1 / (2 * HlHex.tip)));
+    // The indicator's sides sit [_gap] from the track's.
+    final along = HexBorder.alongFor(_gap);
     final slide = hlMotion(context, HlDuration.medium);
     final scaler = MediaQuery.textScalerOf(context);
     // The picked weight, the widest a label gets.
@@ -52,7 +64,7 @@ class const HexSegmented<T>({
           .copyWith(fontWeight: FontWeight.w800),
     );
     final inset = hexLabelInset(style, scaler);
-    double widthOf(HexSegment<T> segment) {
+    double labelWidth(HexSegment<T> segment) {
       final text = TextPainter(
         text: TextSpan(text: segment.label, style: style),
         textScaler: scaler,
@@ -61,10 +73,15 @@ class const HexSegmented<T>({
       )..layout();
       final width = text.width;
       text.dispose();
-      return width + (segment.icon == null ? 0 : _iconSize + _iconGap);
+      return width;
     }
 
-    final widest = segments.map(widthOf).reduce(math.max);
+    final labels = segments.map(labelWidth).toList();
+    final widestLabel = labels.reduce(math.max);
+    final widest = [
+      for (final (i, segment) in segments.indexed)
+        labels[i] + (segment.icon == null ? 0 : _iconSize + _iconGap),
+    ].reduce(math.max);
     return Semantics(
       container: true,
       label: label,
@@ -76,48 +93,68 @@ class const HexSegmented<T>({
           }
         },
         child: LayoutBuilder(
-          builder: (context, constraints) => SizedBox(
-            height: HlSize.target,
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      color: t.surfaceSunken,
-                      shape: HexBorder(
-                        side: BorderSide(
-                          color: enabled ? t.border : t.divider,
-                          width: HlBorder.width,
+          builder: (context, constraints) {
+            final share = (constraints.maxWidth - 2 * along) / segments.length;
+            final tight = widestLabel + 2 * inset > share;
+            if (tight && stackWhenTight) {
+              return ListTileTheme.merge(
+                contentPadding: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    for (final segment in segments)
+                      HexRadioTile<T>(
+                        key: segment.key,
+                        value: segment.value,
+                        enabled: enabled,
+                        title: HlWordWrapText(segment.label),
+                      ),
+                  ],
+                ),
+              );
+            }
+            return SizedBox(
+              height: HlSize.target,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: t.surfaceSunken,
+                        shape: HexBorder(
+                          side: BorderSide(
+                            color: enabled ? t.border : t.divider,
+                            width: HlBorder.width,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                Positioned.fill(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: along,
-                      vertical: _gap,
-                    ),
-                    child: AnimatedAlign(
-                      duration: slide,
-                      curve: HlEasing.standard,
-                      alignment: Alignment(
-                        segments.length == 1
-                            ? 0
-                            : -1 + 2 * picked / (segments.length - 1),
-                        0,
+                  Positioned.fill(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: along,
+                        vertical: _gap,
                       ),
-                      child: FractionallySizedBox(
-                        widthFactor: 1 / segments.length,
-                        heightFactor: 1,
-                        child: DecoratedBox(
-                          decoration: ShapeDecoration(
-                            color: enabled ? t.honey : t.honeySoft,
-                            shape: HexBorder(
-                              side: BorderSide(
-                                color: enabled ? t.edge : t.divider,
-                                width: HlBorder.width,
+                      child: AnimatedAlign(
+                        duration: slide,
+                        curve: HlEasing.standard,
+                        alignment: Alignment(
+                          segments.length == 1
+                              ? 0
+                              : -1 + 2 * picked / (segments.length - 1),
+                          0,
+                        ),
+                        child: FractionallySizedBox(
+                          widthFactor: 1 / segments.length,
+                          heightFactor: 1,
+                          child: DecoratedBox(
+                            decoration: ShapeDecoration(
+                              color: enabled ? t.honey : t.honeySoft,
+                              shape: HexBorder(
+                                side: BorderSide(
+                                  color: enabled ? t.edge : t.divider,
+                                  width: HlBorder.width,
+                                ),
                               ),
                             ),
                           ),
@@ -125,34 +162,32 @@ class const HexSegmented<T>({
                       ),
                     ),
                   ),
-                ),
-                Positioned.fill(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: along),
-                    child: Row(
-                      children: [
-                        for (final segment in segments)
-                          Expanded(
-                            child: _Segment<T>(
-                              key: segment.key,
-                              segment: segment,
-                              picked: segment.value == value,
-                              enabled: enabled,
-                              slide: slide,
-                              inset: inset,
-                              icon:
-                                  widest + 2 * inset <=
-                                  (constraints.maxWidth - 2 * along) /
-                                      segments.length,
+                  Positioned.fill(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: along),
+                      child: Row(
+                        children: [
+                          for (final segment in segments)
+                            Expanded(
+                              child: _Segment<T>(
+                                key: segment.key,
+                                segment: segment,
+                                picked: segment.value == value,
+                                enabled: enabled,
+                                slide: slide,
+                                inset: inset,
+                                labelWidth: tight ? widestLabel : null,
+                                icon: widest + 2 * inset <= share,
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
@@ -167,6 +202,10 @@ class const _Segment<T>({
 
   /// Room between the label and the segment's tips.
   required final double inset,
+
+  /// The widest label's width when it does not fit: every label then
+  /// shrinks by the same factor. Null when they fit.
+  required final double? labelWidth,
 
   /// Whether the segment shows its icon: all of them or none.
   required final bool icon,
@@ -217,7 +256,14 @@ class _SegmentState<T>() extends State<_Segment<T>> {
           );
           final focused = state.states.contains(WidgetState.focused);
           return CustomPaint(
-            foregroundPainter: focused ? _Ring(t.accent) : null,
+            // On the honey indicator the ring takes its contour along.
+            foregroundPainter: focused
+                ? HexFocusRingPainter(
+                    focusRingColor(t, honey: picked ? 1 : 0),
+                    contour: picked ? HlBorder.width : 0,
+                    inset: HexSegmented._gap,
+                  )
+                : null,
             child: Center(
               child: TweenAnimationBuilder<Color?>(
                 tween: ColorTween(end: color),
@@ -243,7 +289,15 @@ class _SegmentState<T>() extends State<_Segment<T>> {
                           Flexible(
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
-                              child: Text(segment.label, maxLines: 1),
+                              child: SizedBox(
+                                width: widget.labelWidth,
+                                child: Text(
+                                  segment.label,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -258,30 +312,4 @@ class _SegmentState<T>() extends State<_Segment<T>> {
       ),
     );
   }
-}
-
-/// The focus ring: round the indicator's hex, [HlFocus.ringGap] off it, in
-/// [color].
-class const _Ring(final Color color) extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawPath(
-      const HexBorder().pathFor(
-        Rect.fromLTRB(
-          0,
-          HexSegmented._gap,
-          size.width,
-          size.height - HexSegmented._gap,
-        ),
-        outset: HlFocus.ringGap + HlFocus.ringWidth / 2,
-      ),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = HlFocus.ringWidth
-        ..color = color,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_Ring oldDelegate) => oldDelegate.color != color;
 }

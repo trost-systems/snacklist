@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show lerpDouble;
 
 import 'package:family_groceries/design/motion.dart';
+import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/household_switcher.dart';
 import 'package:family_groceries/household/member_tiles.dart';
@@ -9,7 +10,7 @@ import 'package:family_groceries/household/switcher_household.dart';
 import 'package:family_groceries/household/voice_default_pages.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/list_cubit.dart';
-import 'package:family_groceries/list/list_scope.dart';
+import 'package:family_groceries/list/list_holds.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter/semantics.dart';
@@ -20,8 +21,9 @@ import 'package:material_ui/material_ui.dart';
 /// `list-declutter`): today's household sheet as its first page, a page per
 /// household with its lists, one with its members and one to invite people
 /// (job 242). It opens on the shown household's page, never taller than the
-/// room below the status bar. Needs the [ListScope] above [context].
-Future<void> showSwitcherSheet(BuildContext context) {
+/// room below the status bar, or on [initial] (job 258: where the invite
+/// hints lead). Needs the `ListScope` above [context].
+Future<void> showSwitcherSheet(BuildContext context, {SwitcherPage? initial}) {
   // Fresh counts while the sheet opens; offline it shows the last ones.
   unawaited(context.read<SessionCubit>().refresh().catchError((Object _) {}));
   final holds = context.read<ListHolds>();
@@ -33,7 +35,7 @@ Future<void> showSwitcherSheet(BuildContext context) {
     showDragHandle: true,
     builder: (_) => RepositoryProvider<ListHolds>.value(
       value: holds,
-      child: const SwitcherSheet(),
+      child: SwitcherSheet(initial: initial),
     ),
   );
 }
@@ -76,7 +78,8 @@ final class const VoiceListsPage(
   final List<HouseholdList> lists,
 ) extends SwitcherPage;
 
-class const SwitcherSheet({super.key}) extends StatefulWidget {
+class const SwitcherSheet({final SwitcherPage? initial, super.key})
+    extends StatefulWidget {
   @override
   State<SwitcherSheet> createState() => _SwitcherSheetState();
 }
@@ -89,10 +92,12 @@ class _SwitcherSheetState() extends State<SwitcherSheet> {
   String? _shownId;
   ListCubit? _shownList;
 
-  late SwitcherPage _page = switch (context.read<SessionCubit>().state) {
-    InHousehold(:final household) => HouseholdListsPage(household.id),
-    _ => const HouseholdsPage(),
-  };
+  late SwitcherPage _page =
+      widget.initial ??
+      switch (context.read<SessionCubit>().state) {
+        InHousehold(:final household) => HouseholdListsPage(household.id),
+        _ => const HouseholdsPage(),
+      };
 
   @override
   void initState() {
@@ -206,7 +211,6 @@ class _SwitcherSheetState() extends State<SwitcherSheet> {
                     HouseholdsPage() => _HouseholdsView(
                       key: const ValueKey('switcher-households'),
                       session: session,
-                      held: _shownId,
                       open: (id) => _go(HouseholdListsPage(id)),
                       voiceDefault: () => _go(const VoiceHouseholdsPage()),
                     ),
@@ -267,10 +271,6 @@ Widget _topAligned(Widget? current, List<Widget> previous) =>
 /// orders the households.
 class const _HouseholdsView({
   required final InHousehold session,
-
-  /// The household whose list counts its open items better than the
-  /// server's last answer: shown when the sheet opened.
-  required final String? held,
   required final ValueChanged<String> open,
 
   /// Opens the pages for Siri, Alexa and AI.
@@ -283,16 +283,6 @@ class const _HouseholdsView({
     final t = SnacklistColors.of(Theme.of(context).brightness);
     final households = session.households;
     final shown = session.household.id;
-    // The shown household's open items now, pending changes included.
-    final openNow = context.select<ListCubit?, int?>(
-      (list) => switch (list?.state) {
-        final state? when state.loaded =>
-          state.allItems.values
-              .where((i) => i.status == ItemStatus.active)
-              .length,
-        _ => null,
-      },
-    );
     return CustomScrollView(
       shrinkWrap: true,
       slivers: [
@@ -321,9 +311,6 @@ class const _HouseholdsView({
                 context,
                 household: household,
                 shown: isShown,
-                open: household.id == held
-                    ? openNow ?? household.openCount
-                    : household.openCount,
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -396,7 +383,7 @@ Widget liftedRow(Widget child, int index, Animation<double> animation) =>
         final theme = Theme.of(context);
         final lift = Curves.easeOut.transform(animation.value);
         return Material(
-          elevation: lerpDouble(0, 6, lift) ?? 0,
+          elevation: HlSticker.elevation(lerpDouble(0, 6, lift) ?? 0),
           color:
               theme.bottomSheetTheme.backgroundColor ??
               theme.colorScheme.surface,

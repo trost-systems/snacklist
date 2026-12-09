@@ -152,6 +152,78 @@ abstract class AppLocalizations {
   /// **'{name} abgehakt'**
   String itemTicked(String name);
 
+  /// No description provided for @itemTickedUndo.
+  ///
+  /// In de, this message translates to:
+  /// **'Abgehakt: {name}'**
+  String itemTickedUndo(String name);
+
+  /// Job 474: screen reader announcement after an add
+  ///
+  /// In de, this message translates to:
+  /// **'{name} hinzugefügt'**
+  String itemAdded(String name);
+
+  /// Job 474: screen reader announcement after an item was put back from recently used
+  ///
+  /// In de, this message translates to:
+  /// **'{name} wieder auf der Liste'**
+  String itemReadded(String name);
+
+  /// Job 474: screen reader after an edit; changes are editSaidSet parts joined
+  ///
+  /// In de, this message translates to:
+  /// **'{changes} geändert'**
+  String editSaidChanged(String changes);
+
+  /// Job 474: screen reader after an edit emptied fields
+  ///
+  /// In de, this message translates to:
+  /// **'{fields} entfernt'**
+  String editSaidRemoved(String fields);
+
+  /// Job 474: joins the last of several changes
+  ///
+  /// In de, this message translates to:
+  /// **'{first} und {last}'**
+  String editSaidAnd(String first, String last);
+
+  /// Job 474: one change after an edit, e.g. Menge auf 2
+  ///
+  /// In de, this message translates to:
+  /// **'{field, select, name{Name} brand{Marke} quantity{Menge} details{Eigenschaften} store{Laden} category{Kategorie} other{{field}}} auf {value}'**
+  String editSaidSet(String field, String value);
+
+  /// Job 474: a field an edit emptied
+  ///
+  /// In de, this message translates to:
+  /// **'{field, select, brand{Marke} quantity{Menge} details{Eigenschaften} store{Laden} category{Kategorie} other{{field}}}'**
+  String editSaidField(String field);
+
+  /// Job 474: screen reader after an edit moved the item to the top of its section
+  ///
+  /// In de, this message translates to:
+  /// **'Nach vorne gesetzt'**
+  String get editSaidPlaceFirst;
+
+  /// Job 474: screen reader after an edit placed the item next to another
+  ///
+  /// In de, this message translates to:
+  /// **'Neben {name} gesetzt'**
+  String editSaidPlaceNextTo(String name);
+
+  /// Job 474: screen reader after an edit moved the item to another list
+  ///
+  /// In de, this message translates to:
+  /// **'Auf die Liste {list} verschoben'**
+  String editSaidList(String list);
+
+  /// Job 474: screen reader when the List tab becomes the shown tab
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =0{Auf Liste {list} im Haushalt {household}, nichts offen} =1{Auf Liste {list} im Haushalt {household}, 1 offen} other{Auf Liste {list} im Haushalt {household}, {count} offen}}'**
+  String listTabArrived(int count, String list, String household);
+
   /// No description provided for @alreadyOnList.
   ///
   /// In de, this message translates to:
@@ -200,11 +272,17 @@ abstract class AppLocalizations {
   /// **'Spracheingabe ist nicht verfügbar. Erlaube Mikrofon und Spracherkennung in den Einstellungen.'**
   String get dictationUnavailable;
 
-  /// No description provided for @dictationNoOfflineGerman.
+  /// The device can't recognize speech offline in the app's language. Dictation listens in the app's language, so each translation names its own language (job 256).
   ///
   /// In de, this message translates to:
-  /// **'Diktieren geht nur offline, damit deine Stimme auf dem Gerät bleibt. Dafür fehlt hier die deutsche Offline-Spracherkennung. Lade sie in den Systemeinstellungen herunter oder tippe den Eintrag ein.'**
-  String get dictationNoOfflineGerman;
+  /// **'Diktieren braucht die deutsche Offline-Spracherkennung. Lade sie in den Systemeinstellungen herunter oder tippe den Eintrag ein.'**
+  String get dictationNoOfflineSpeech;
+
+  /// Android lacks offline speech recognition in the app's language and was asked to download it (or is downloading it). Dictation listens in the app's language, so each translation names its own language (job 256).
+  ///
+  /// In de, this message translates to:
+  /// **'Snacklist hat Android gebeten, die deutsche Offline-Spracherkennung herunterzuladen. Versuch es noch einmal, sobald sie installiert ist, oder tippe den Eintrag ein.'**
+  String get dictationOfflineSpeechDownloading;
 
   /// No description provided for @dictationNothingHeard.
   ///
@@ -218,10 +296,10 @@ abstract class AppLocalizations {
   /// **'Ich habe nichts verstanden, was auf die Liste soll.'**
   String get dictationNothingUnderstood;
 
-  /// No description provided for @dictationSplitFailed.
+  /// Dictation heard a sentence but the server could not split it (no connection). Names the keyboard's send key: the add field's keyboard action is send, and the add sheet shows no add button (job 482).
   ///
   /// In de, this message translates to:
-  /// **'Keine Verbindung. Der Text steht im Feld; prüfe ihn und tippe auf Hinzufügen.'**
+  /// **'Keine Verbindung. Der Text steht im Feld; prüfe ihn und tippe auf der Tastatur auf Senden.'**
   String get dictationSplitFailed;
 
   /// No description provided for @dictationAdded.
@@ -278,18 +356,6 @@ abstract class AppLocalizations {
   /// **'Menge'**
   String get itemQuantity;
 
-  /// No description provided for @fieldProperties.
-  ///
-  /// In de, this message translates to:
-  /// **'Eigenschaften'**
-  String get fieldProperties;
-
-  /// No description provided for @propertiesExample.
-  ///
-  /// In de, this message translates to:
-  /// **'z. B. Bio, 1 l'**
-  String get propertiesExample;
-
   /// No description provided for @quantityMinus.
   ///
   /// In de, this message translates to:
@@ -301,6 +367,18 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Eins mehr'**
   String get quantityPlus;
+
+  /// No description provided for @fieldProperties.
+  ///
+  /// In de, this message translates to:
+  /// **'Eigenschaften'**
+  String get fieldProperties;
+
+  /// No description provided for @propertiesExample.
+  ///
+  /// In de, this message translates to:
+  /// **'z. B. Bio, 1 l'**
+  String get propertiesExample;
 
   /// No description provided for @noStore.
   ///
@@ -419,8 +497,14 @@ abstract class AppLocalizations {
   /// No description provided for @inviteMember.
   ///
   /// In de, this message translates to:
-  /// **'Partner einladen'**
+  /// **'Leute einladen'**
   String get inviteMember;
+
+  /// Invite screen (invite-partner route): title
+  ///
+  /// In de, this message translates to:
+  /// **'Gemeinsam einkaufen'**
+  String get inviteScreenTitle;
 
   /// No description provided for @signOut.
   ///
@@ -665,8 +749,8 @@ abstract class AppLocalizations {
   /// OAuth consent: the list permission and that the client's provider receives the list (legal review H-17)
   ///
   /// In de, this message translates to:
-  /// **'Einträge deiner Einkaufsliste lesen, hinzufügen, abhaken und verschieben. {client} und sein Anbieter erhalten dabei die Inhalte eurer Liste.'**
-  String consentListAccess(String client);
+  /// **'Einträge deiner Einkaufsliste lesen. Kann auch Einträge hinzufügen, ändern, abhaken und löschen{listsStores, select, on{, Listen und Läden anlegen und umbenennen und die Reihenfolge in einem Laden festlegen} other{}}. {client} und sein Anbieter erhalten dabei die Inhalte eurer Liste.'**
+  String consentListAccess(String client, String listsStores);
 
   /// No description provided for @scopeOpenid.
   ///
@@ -761,7 +845,7 @@ abstract class AppLocalizations {
   /// No description provided for @accessTitle.
   ///
   /// In de, this message translates to:
-  /// **'Zugänge'**
+  /// **'Integrationen & Zugänge'**
   String get accessTitle;
 
   /// No description provided for @mcpServer.
@@ -770,22 +854,10 @@ abstract class AppLocalizations {
   /// **'MCP-Server'**
   String get mcpServer;
 
-  /// No description provided for @mcpServerBody.
-  ///
-  /// In de, this message translates to:
-  /// **'Für Claude, ChatGPT und andere KI-Assistenten. Verbinde per Anmeldung (OAuth) oder mit einem Zugriffstoken.'**
-  String get mcpServerBody;
-
-  /// No description provided for @accessTokens.
-  ///
-  /// In de, this message translates to:
-  /// **'Zugriffstoken'**
-  String get accessTokens;
-
   /// No description provided for @noTokens.
   ///
   /// In de, this message translates to:
-  /// **'Kein aktiver Token.'**
+  /// **'Kein aktiver Zugriffsschlüssel.'**
   String get noTokens;
 
   /// No description provided for @tokenHint.
@@ -815,7 +887,7 @@ abstract class AppLocalizations {
   /// No description provided for @createToken.
   ///
   /// In de, this message translates to:
-  /// **'Token erstellen'**
+  /// **'Zugriffsschlüssel erstellen'**
   String get createToken;
 
   /// No description provided for @create.
@@ -839,13 +911,13 @@ abstract class AppLocalizations {
   /// No description provided for @tokenCreated.
   ///
   /// In de, this message translates to:
-  /// **'Token erstellt'**
+  /// **'Zugriffsschlüssel erstellt'**
   String get tokenCreated;
 
   /// No description provided for @tokenShownOnce.
   ///
   /// In de, this message translates to:
-  /// **'Kopiere den Token jetzt. Er wird nicht noch einmal angezeigt.'**
+  /// **'Kopiere den Zugriffsschlüssel jetzt. Er wird nicht noch einmal angezeigt.'**
   String get tokenShownOnce;
 
   /// No description provided for @done.
@@ -863,7 +935,7 @@ abstract class AppLocalizations {
   /// No description provided for @revokeTokenTitle.
   ///
   /// In de, this message translates to:
-  /// **'Token widerrufen?'**
+  /// **'Zugriffsschlüssel widerrufen?'**
   String get revokeTokenTitle;
 
   /// No description provided for @revokeTokenBody.
@@ -881,7 +953,7 @@ abstract class AppLocalizations {
   /// No description provided for @tooManyTokens.
   ///
   /// In de, this message translates to:
-  /// **'Höchstens 20 aktive Tokens.'**
+  /// **'Höchstens 20 aktive Zugriffsschlüssel.'**
   String get tooManyTokens;
 
   /// No description provided for @connectedApps.
@@ -917,7 +989,7 @@ abstract class AppLocalizations {
   /// Zugänge, Siri card on this iPhone (job 80): one example sentence, no hint that Siri ever needed setting up
   ///
   /// In de, this message translates to:
-  /// **'Sag zum Beispiel: „Hey Siri, etwas auf Snacklist setzen“.'**
+  /// **'Sag zum Beispiel: „Hey Siri, Snacklist, füge etwas hinzu“.'**
   String get siriSayHint;
 
   /// No description provided for @siriShowPhrases.
@@ -929,7 +1001,7 @@ abstract class AppLocalizations {
   /// No description provided for @siriOldShortcutHint.
   ///
   /// In de, this message translates to:
-  /// **'Den alten Kurzbefehl brauchst du nicht mehr. Seinen Token „{name}“ kannst du unten löschen.'**
+  /// **'Den alten Kurzbefehl brauchst du nicht mehr. Seinen Zugriffsschlüssel „{name}“ kannst du löschen.'**
   String siriOldShortcutHint(String name);
 
   /// No description provided for @siriPhrasesTitle.
@@ -1058,6 +1130,12 @@ abstract class AppLocalizations {
   /// **'Die Änderung konnte nicht gespeichert werden.'**
   String get catalogSaveFailed;
 
+  /// No description provided for @tooManyLists.
+  ///
+  /// In de, this message translates to:
+  /// **'Hier passen höchstens 50 Listen rein.'**
+  String get tooManyLists;
+
   /// No description provided for @storeLayoutHint.
   ///
   /// In de, this message translates to:
@@ -1145,7 +1223,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountExportBody.
   ///
   /// In de, this message translates to:
-  /// **'Alles, was über dich gespeichert ist, als JSON-Datei.'**
+  /// **'Alles, was über dich gespeichert ist'**
   String get accountExportBody;
 
   /// No description provided for @accountDelete.
@@ -1163,7 +1241,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountDeleteWhat.
   ///
   /// In de, this message translates to:
-  /// **'Dein Konto, dein Profil, deine Zugangs-Tokens und deine verbundenen Apps werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.'**
+  /// **'Dein Konto, dein Profil, deine Zugriffsschlüssel und deine verbundenen Apps werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.'**
   String get accountDeleteWhat;
 
   /// No description provided for @accountDeleteKept.
@@ -1187,7 +1265,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountDeleteDeleted.
   ///
   /// In de, this message translates to:
-  /// **'Du bist das letzte Mitglied. Deshalb wird der Haushalt „{household}“ mit Liste, Verlauf, Kategorien und Geschäften gelöscht.'**
+  /// **'Du bist das letzte Mitglied. Deshalb wird der Haushalt „{household}“ mit Liste, Verlauf, Kategorien und Läden gelöscht.'**
   String accountDeleteDeleted(String household);
 
   /// No description provided for @accountDeleteNone.
@@ -1202,29 +1280,17 @@ abstract class AppLocalizations {
   /// **'Mit „Meine Daten exportieren“ unter Konto kannst du vorher eine Kopie sichern.'**
   String get accountDeleteExportHint;
 
-  /// No description provided for @accountDeletePremium.
+  /// Account deletion: the deleting account has Snacklist Premium itself (Legal N-362)
   ///
   /// In de, this message translates to:
-  /// **'„{household}“ hat Snacklist Premium. Es gehört zum Haushalt und endet mit ihm. Archivieren geht hier nicht, denn ein archivierter Haushalt wird mit deinem Konto gelöscht. Soll der Haushalt mit Premium bleiben, lade vorher jemanden ein und lösche dein Konto erst, wenn die Person beigetreten ist.'**
-  String accountDeletePremium(String household);
-
-  /// Account deletion (job 104): the last member's household has Snacklist Premium, in builds without the archive UI; accountDeletePremium without its archive sentence
-  ///
-  /// In de, this message translates to:
-  /// **'„{household}“ hat Snacklist Premium. Das gehört zum Haushalt. Löschst du dein Konto, endet es. Soll es bleiben? Dann lad erst jemand ein. Warte, bis die Person beigetreten ist. Lösch dann dein Konto.'**
-  String accountDeletePremiumLastMember(String household);
+  /// **'Du hast Snacklist Premium. Es gehört zu deinem Konto und endet, wenn du es löschst. Hast du ein Jahresabo, rechnen Apple bzw. Google weiter ab: Kündige es vorher im App Store oder bei Google Play.'**
+  String get accountDeletePremium;
 
   /// names: quoted and joined, like „Ferien“ und „Büro“
   ///
   /// In de, this message translates to:
   /// **'{count, plural, =1{Dein archivierter Haushalt {names} wird mit deinem Konto gelöscht.} other{Deine archivierten Haushalte {names} werden mit deinem Konto gelöscht.}}'**
   String accountDeleteArchived(int count, String names);
-
-  /// No description provided for @accountDeleteArchivedPremium.
-  ///
-  /// In de, this message translates to:
-  /// **'{count, plural, =1{Dein archivierter Haushalt {names} wird mit deinem Konto gelöscht, und mit ihm sein Snacklist Premium.} other{Deine archivierten Haushalte {names} werden mit deinem Konto gelöscht, und mit ihnen ihr Snacklist Premium.}}'**
-  String accountDeleteArchivedPremium(int count, String names);
 
   /// A household name inside a sentence
   ///
@@ -1571,7 +1637,7 @@ abstract class AppLocalizations {
   /// stores screen of a household without stores
   ///
   /// In de, this message translates to:
-  /// **'Noch keine Läden. Leg einen an, dann sortiert die Liste deine Artikel nach seinem Laufweg.'**
+  /// **'Noch keine Läden.'**
   String get storesEmpty;
 
   /// delete confirmation: how many open items lose their store
@@ -1820,10 +1886,10 @@ abstract class AppLocalizations {
   /// **'Darf Snacklist Nutzungsdaten erfassen?'**
   String get analyticsConsentTitle;
 
-  /// Analytics consent screen: who asks, why, what is stored and sent and what never is, how to withdraw. Ends right before analyticsConsentPrivacyLink, which follows after a space and is closed by a full stop. Version 2026-11-14 (consentTextVersion, docs/consent/2026-11-14.md): changing it needs a new version. Approved by Peter 2026-11-01 (Legal 12:55); 2026-11-10 swaps only the name (job 174); 2026-11-11 names examples of the usage data (job 178, Legal N-125), wording approved by Peter 2026-11-11 with PR #363; 2026-11-14 also names Siri (Legal N-146: the server sends siri_add and siri_read)
+  /// Analytics consent screen: who asks, why, what is stored and sent and what never is, how to withdraw. Ends right before analyticsConsentPrivacyLink, which follows after a space and is closed by a full stop. Version 2026-11-18 (consentTextVersion, docs/consent/2026-11-18.md): changing it needs a new version. Approved by Peter 2026-11-01 (Legal 12:55); 2026-11-10 swaps only the name (job 174); 2026-11-11 names examples of the usage data (job 178, Legal N-125), wording approved by Peter 2026-11-11 with PR #363; 2026-11-14 also names Siri (Legal N-146: the server sends siri_add and siri_read); 2026-11-18 also names connected apps, MCP and API keys, Legal's verbatim N-251 (the server sends api_key_used, N-147b)
   ///
   /// In de, this message translates to:
-  /// **'Snacklist (Anbieter: Peter Trost) möchte verstehen, welche Funktionen genutzt werden, Fehler finden, messen, ob sich Snacklist trägt, und neue Funktionen schrittweise freischalten. Dafür speichert Snacklist eine zufällige Kennung auf diesem Gerät und sendet damit pseudonyme Nutzungsdaten (etwa zu Einträgen, Haushalten und der Einrichtung, welche Tipps du siehst und wie du Siri nutzt), Fehlerberichte, die Kennung deines Haushalts und technische Angaben zu Gerät oder Browser an unseren Dienstleister PostHog (Server in der EU). Listeninhalte, Namen und E-Mail-Adressen werden nie gesendet. Du kannst jederzeit unter Mehr → Nutzungsdaten widerrufen. Mehr in der'**
+  /// **'Snacklist (Anbieter: Peter Trost) möchte verstehen, welche Funktionen genutzt werden, Fehler finden, messen, ob sich Snacklist trägt, und neue Funktionen schrittweise freischalten. Dafür speichert Snacklist eine zufällige Kennung auf diesem Gerät und sendet damit pseudonyme Nutzungsdaten (etwa zu Einträgen, Haushalten und der Einrichtung, welche Tipps du siehst und wie du Siri, verbundene Apps und KI-Assistenten über MCP und API-Schlüssel nutzt), Fehlerberichte, die Kennung deines Haushalts und technische Angaben zu Gerät oder Browser an unseren Dienstleister PostHog (Server in der EU). Listeninhalte, Namen und E-Mail-Adressen werden nie gesendet. Du kannst jederzeit unter Mehr → Nutzungsdaten widerrufen. Mehr in der'**
   String get analyticsConsentBody;
 
   /// Analytics consent screen: the link to the privacy policy that ends analyticsConsentBody. approved by Peter 2026-10-30 (legal review H-03)
@@ -1856,25 +1922,19 @@ abstract class AppLocalizations {
   /// **'Nutzungsdaten und Fehlerberichte senden'**
   String get analyticsToggle;
 
-  /// More: below the analytics switch. Turning it off deletes the install id. approved by Peter 2026-10-30 (legal review H-03)
+  /// More: below the analytics switch. Turning it off deletes the install id. approved by Peter 2026-10-30 (legal review H-03); shortened by Legal N-298 (2026-11-19, job 317) once switching on asks the consent question first
   ///
   /// In de, this message translates to:
-  /// **'Pseudonym an PostHog (Server in der EU), ohne Listeninhalte. Gilt für dieses Gerät. Ausschalten löscht die Kennung auf diesem Gerät.'**
+  /// **'Gilt für dieses Gerät. Ausschalten löscht die Kennung auf diesem Gerät.'**
   String get analyticsToggleHint;
 
-  /// More: shown under the version while this install is marked internal (its analytics are filtered out)
-  ///
-  /// In de, this message translates to:
-  /// **'Interne Installation'**
-  String get internalInstall;
-
-  /// More, internal installs only: copies the analytics install id, so a PostHog feature flag can be turned on for this one install (job 190)
+  /// More, debug builds and the tester group internal only: copies the analytics install id, so a PostHog feature flag can be turned on for this one install (job 190)
   ///
   /// In de, this message translates to:
   /// **'Installations-ID kopieren: {id}'**
   String copyInstallId(String id);
 
-  /// More, internal installs only: raises a test exception for error tracking
+  /// More, debug builds and the tester group internal only: raises a test exception for error tracking
   ///
   /// In de, this message translates to:
   /// **'Testfehler senden'**
@@ -1937,14 +1997,8 @@ abstract class AppLocalizations {
   /// Feedback form: checkbox, off by default
   ///
   /// In de, this message translates to:
-  /// **'Peter darf mich dazu kontaktieren'**
+  /// **'Snacklist Support darf mich dazu kontaktieren'**
   String get feedbackContact;
-
-  /// Feedback form: what is sent along with the note
-  ///
-  /// In de, this message translates to:
-  /// **'App-Version, Gerät, Sprache und aktueller Bildschirm. Keine Listeneinträge.'**
-  String get feedbackAttached;
 
   /// Feedback form: before the attached line
   ///
@@ -1982,6 +2036,12 @@ abstract class AppLocalizations {
   /// **'Nicht gesendet. Prüfe die Verbindung und versuch es noch einmal.'**
   String get feedbackFailed;
 
+  /// Job 267 (flag feedback-fb2): Feedback form, error when storage turned the screenshot down (a daily or overall limit, its size or type); switching the screenshot off sends the note
+  ///
+  /// In de, this message translates to:
+  /// **'Das Bildschirmfoto wurde nicht angenommen. Schalte es aus, dann geht deine Nachricht ohne Bild.'**
+  String get feedbackScreenshotRefused;
+
   /// Feedback form: the note is too long
   ///
   /// In de, this message translates to:
@@ -2000,10 +2060,286 @@ abstract class AppLocalizations {
   /// **'Schließen'**
   String get feedbackClose;
 
+  /// Feedback form with the feedback-fb2 flag (job 267), while a screenshot is attached and switched on: the facts always sent, without "no list items" (the screenshot can show some); screen name and screenshot follow as switches
+  ///
+  /// In de, this message translates to:
+  /// **'App-Version, Gerät und Sprache.'**
+  String get feedbackAttachedBasics;
+
+  /// Feedback form opened by shaking (job 267): switch that sends the name of the screen (only its name, no picture); the name follows on the next line
+  ///
+  /// In de, this message translates to:
+  /// **'Bildschirmname'**
+  String get feedbackScreenName;
+
+  /// Feedback form (job 267): switch that sends the marked-up screenshot shown below it
+  ///
+  /// In de, this message translates to:
+  /// **'Bildschirmfoto'**
+  String get feedbackScreenshot;
+
+  /// Feedback form (job 267): under the screenshot switch; the screenshot is not redacted automatically
+  ///
+  /// In de, this message translates to:
+  /// **'Zeigt alles, was auf dem Bildschirm war, auch Einträge und Namen aus deinem Haushalt. Verdecke vorher, was wir nicht sehen sollen.'**
+  String get feedbackScreenshotNote;
+
+  /// Feedback form (job 267): screen-reader label of the screenshot preview
+  ///
+  /// In de, this message translates to:
+  /// **'Vorschau des Bildschirmfotos'**
+  String get feedbackScreenshotPreview;
+
+  /// Feedback form from More (job 267): marks up the screen shown before More and attaches it
+  ///
+  /// In de, this message translates to:
+  /// **'Bildschirmfoto hinzufügen'**
+  String get feedbackAddScreenshot;
+
+  /// Bottom sheet after shaking the phone (job 267): title
+  ///
+  /// In de, this message translates to:
+  /// **'Problem mit diesem Bildschirm melden?'**
+  String get feedbackShakeTitle;
+
+  /// Shake sheet (job 267): opens the screenshot to mark up, then the feedback form
+  ///
+  /// In de, this message translates to:
+  /// **'Mit Bildschirmfoto'**
+  String get feedbackShakeWithScreenshot;
+
+  /// Shake sheet (job 267): opens the feedback form without a picture
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Bildschirmfoto'**
+  String get feedbackShakeWithout;
+
+  /// Shake sheet (job 267): small line at the bottom, where the shake switch is
+  ///
+  /// In de, this message translates to:
+  /// **'Schütteln ausschalten: Mehr › Einstellungen'**
+  String get feedbackShakeOffHint;
+
+  /// Screenshot markup (job 267): hint above the tools
+  ///
+  /// In de, this message translates to:
+  /// **'Markiere, was nicht stimmt. Verdecke, was niemand sehen soll.'**
+  String get feedbackAnnotateHint;
+
+  /// Screenshot markup (job 267): free drawing tool
+  ///
+  /// In de, this message translates to:
+  /// **'Stift'**
+  String get feedbackToolPen;
+
+  /// Screenshot markup (job 267): rectangle tool
+  ///
+  /// In de, this message translates to:
+  /// **'Rechteck'**
+  String get feedbackToolRectangle;
+
+  /// Screenshot markup (job 267): text tool
+  ///
+  /// In de, this message translates to:
+  /// **'Text'**
+  String get feedbackToolText;
+
+  /// Screenshot markup (job 290, Legal C1): tool that paints a filled, opaque box over what nobody should see; flattened into the PNG before upload
+  ///
+  /// In de, this message translates to:
+  /// **'Verdecken'**
+  String get feedbackToolCover;
+
+  /// Screenshot markup (job 267): screen-reader name of the pen / rectangle / text control
+  ///
+  /// In de, this message translates to:
+  /// **'Werkzeug'**
+  String get feedbackAnnotateTools;
+
+  /// Screenshot markup (job 267): removes the last rectangle or text
+  ///
+  /// In de, this message translates to:
+  /// **'Rückgängig'**
+  String get feedbackAnnotateUndo;
+
+  /// Screenshot markup (job 267): hint in the text placed on the screenshot
+  ///
+  /// In de, this message translates to:
+  /// **'Text eingeben'**
+  String get feedbackAnnotateTextHint;
+
+  /// Screenshot markup (job 267): attaches the marked-up screenshot and opens the form
+  ///
+  /// In de, this message translates to:
+  /// **'Fertig'**
+  String get feedbackAnnotateDone;
+
+  /// Settings (job 267): section label above the shake switch
+  ///
+  /// In de, this message translates to:
+  /// **'Feedback'**
+  String get settingsFeedback;
+
+  /// Settings (job 267, iOS and Android): switch, on by default
+  ///
+  /// In de, this message translates to:
+  /// **'Schütteln für Feedback'**
+  String get shakeToFeedback;
+
+  /// Settings (job 267): under the shake switch
+  ///
+  /// In de, this message translates to:
+  /// **'Schüttle das Handy, um ein Problem mit dem Bildschirm zu melden.'**
+  String get shakeToFeedbackHint;
+
+  /// More (flag feedback-fb4, job 268): the row that opens Feedback & ideas; also that page's title
+  ///
+  /// In de, this message translates to:
+  /// **'Feedback & Ideen'**
+  String get feedbackHubRow;
+
+  /// More (job 268): read with the Feedback & ideas row, for its badge: notes with a new reply or status since the user last opened them
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Neuigkeit} other{{count} Neuigkeiten}}'**
+  String feedbackHubUnread(int count);
+
+  /// Feedback & ideas (job 268): the button that opens the feedback form. Never a person's name
+  ///
+  /// In de, this message translates to:
+  /// **'An Snacklist Support schreiben'**
+  String get feedbackWrite;
+
+  /// Feedback & ideas (job 268): section title above the user's own notes
+  ///
+  /// In de, this message translates to:
+  /// **'Deine Notizen'**
+  String get feedbackYourNotes;
+
+  /// Feedback & ideas (job 268): shown while the user has sent no note
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Notizen. Was du schreibst, steht danach hier, mit Status und Antwort.'**
+  String get feedbackNoNotes;
+
+  /// Feedback & ideas (job 268): the notes did not load; a retry button follows
+  ///
+  /// In de, this message translates to:
+  /// **'Konnte nicht geladen werden.'**
+  String get feedbackLoadFailed;
+
+  /// Feedback & ideas (job 268): status chip of a note nobody has opened yet
+  ///
+  /// In de, this message translates to:
+  /// **'Gesendet'**
+  String get feedbackStatusSent;
+
+  /// Feedback & ideas (job 268): status chip of a note Snacklist Support has read
+  ///
+  /// In de, this message translates to:
+  /// **'Gelesen'**
+  String get feedbackStatusRead;
+
+  /// Feedback & ideas (job 268): status chip of a planned note, and of a planned idea
+  ///
+  /// In de, this message translates to:
+  /// **'Geplant'**
+  String get feedbackStatusPlanned;
+
+  /// Feedback & ideas (job 268): status chip of a note fixed in an app version
+  ///
+  /// In de, this message translates to:
+  /// **'Behoben in {version}'**
+  String feedbackStatusFixedIn(String version);
+
+  /// Feedback & ideas (job 268): status chip of a fixed note without a version
+  ///
+  /// In de, this message translates to:
+  /// **'Behoben'**
+  String get feedbackStatusFixed;
+
+  /// Feedback & ideas (job 268): marker on a note with a reply the user has not opened
+  ///
+  /// In de, this message translates to:
+  /// **'Neue Antwort'**
+  String get feedbackNewReply;
+
+  /// Feedback & ideas (job 268): marker on a note whose status changed since the user opened it, without a reply
+  ///
+  /// In de, this message translates to:
+  /// **'Neuer Status'**
+  String get feedbackNewStatus;
+
+  /// Feedback & ideas (job 268): section title above the listed ideas. Never a person's name
+  ///
+  /// In de, this message translates to:
+  /// **'Ideen, die wir abwägen'**
+  String get feedbackIdeas;
+
+  /// Feedback & ideas (job 268): status of an idea that is still weighed
+  ///
+  /// In de, this message translates to:
+  /// **'Wird überlegt'**
+  String get feedbackIdeaConsidering;
+
+  /// Feedback & ideas (job 268): screen reader label of an idea's +1 toggle: the idea and every household's +1s, never who gave them
+  ///
+  /// In de, this message translates to:
+  /// **'{title}: +1, {count, plural, =1{1 Stimme} other{{count} Stimmen}}'**
+  String feedbackVote(String title, int count);
+
+  /// Feedback & ideas (job 268): under the ideas. Who voted moved to the privacy policy §10 (Legal N-300, 2026-11-19, job 317)
+  ///
+  /// In de, this message translates to:
+  /// **'Ideen schreibt Snacklist Support.'**
+  String get feedbackIdeasNote;
+
+  /// Feedback & ideas (job 268): snackbar after a +1 the server refused or never got; the +1 is undone
+  ///
+  /// In de, this message translates to:
+  /// **'Deine Stimme ist nicht angekommen. Versuch es noch einmal.'**
+  String get feedbackVoteFailed;
+
+  /// Feedback & ideas (job 268): title of one note's page
+  ///
+  /// In de, this message translates to:
+  /// **'Deine Notiz'**
+  String get feedbackNoteTitle;
+
+  /// Feedback & ideas (job 268): when a note was written or answered
+  ///
+  /// In de, this message translates to:
+  /// **'{date}, {time}'**
+  String feedbackWhen(DateTime date, DateTime time);
+
+  /// Feedback & ideas (job 268): under the user's own note once it was read. Never a person's name
+  ///
+  /// In de, this message translates to:
+  /// **'{when} · gelesen'**
+  String feedbackWhenRead(String when);
+
+  /// Feedback & ideas (job 268): under a reply. Never a person's name
+  ///
+  /// In de, this message translates to:
+  /// **'Snacklist Support · {when}'**
+  String feedbackReplyFrom(String when);
+
+  /// Feedback & ideas (job 268): link from a fixed note to the changelog entry of its version
+  ///
+  /// In de, this message translates to:
+  /// **'Was ist neu in {version}'**
+  String feedbackWhatsNew(String version);
+
+  /// Feedback & ideas (job 268): a note's page for an id that is not among the user's notes
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Notiz gibt es nicht.'**
+  String get feedbackNoteMissing;
+
   /// No description provided for @onboardingCreateHint.
   ///
   /// In de, this message translates to:
-  /// **'Eine neue Liste, zu der du danach deinen Partner einlädst.'**
+  /// **'Eine neue Liste, zu der du danach Leute einlädst.'**
   String get onboardingCreateHint;
 
   /// No description provided for @onboardingJoin.
@@ -2047,12 +2383,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Baumarkt'**
   String get storeHardware;
-
-  /// Legal Review L-7 (N-23), approved by Peter 2026-11-01 (L1): character for character; the onboarding store step (job 78: no longer on the stores screen)
-  ///
-  /// In de, this message translates to:
-  /// **'Ladennamen wie dm, Lidl oder EDEKA verwenden wir nur, damit du erkennst, für welchen Laden eine Liste gedacht ist. Die Namen und Marken gehören den jeweiligen Unternehmen. Snacklist ist ein unabhängiges Angebot und steht in keiner Verbindung zu diesen Unternehmen. Sie unterstützen oder empfehlen Snacklist nicht.'**
-  String get storesDisclaimer;
 
   /// No description provided for @skipStores.
   ///
@@ -2099,7 +2429,7 @@ abstract class AppLocalizations {
   /// No description provided for @invitePartnerBody.
   ///
   /// In de, this message translates to:
-  /// **'Teile den Link oder den Code mit der Person, mit der du einkaufst. Die Einladung gilt 7 Tage und für eine Person.'**
+  /// **'Teile den Link oder den Code mit den Leuten, mit denen du einkaufst. Die Einladung gilt 7 Tage und für eine Person.'**
   String get invitePartnerBody;
 
   /// No description provided for @later.
@@ -2135,7 +2465,7 @@ abstract class AppLocalizations {
   /// Guided start, first screen: secondary button to the sign-in
   ///
   /// In de, this message translates to:
-  /// **'Schon ein Konto? Anmelden'**
+  /// **'Ich habe schon ein Konto'**
   String get startLogIn;
 
   /// Sign-in screen: link back to the guided start
@@ -2143,6 +2473,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Neu bei Snacklist? Los geht\'s'**
   String get loginNew;
+
+  /// Sign-in screen for an invite, under the logo: why a joiner needs an account (job 356, flag joiner-direct-list). New joiner sign-in copy, pending Legal
+  ///
+  /// In de, this message translates to:
+  /// **'Ein Konto brauchst du, damit die gemeinsame Liste mit dem Haushalt synchron bleibt, zu dem du eingeladen wurdest.'**
+  String get joinerAccountWhy;
 
   /// Guided start: progress under the title
   ///
@@ -2203,24 +2539,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Weiter einrichten'**
   String get onboardingExitStay;
-
-  /// Guided start: confirmation before dropping the progress
-  ///
-  /// In de, this message translates to:
-  /// **'Fortschritt verwerfen?'**
-  String get onboardingDiscardTitle;
-
-  /// Guided start: what discarding deletes; count is the number of items entered
-  ///
-  /// In de, this message translates to:
-  /// **'Deine Antworten{count, plural, =0{} =1{ und 1 Artikel} other{ und {count} Artikel}} werden von diesem Gerät gelöscht.'**
-  String onboardingDiscardBody(int count);
-
-  /// Guided start: confirm discarding
-  ///
-  /// In de, this message translates to:
-  /// **'Verwerfen'**
-  String get onboardingDiscard;
 
   /// Guided start, step who: title
   ///
@@ -2555,7 +2873,7 @@ abstract class AppLocalizations {
   /// No description provided for @lifetimeBody.
   ///
   /// In de, this message translates to:
-  /// **'Ein Kauf, für euren ganzen Haushalt: Snacklist Lifetime unterstützt die Entwicklung von Snacklist.'**
+  /// **'Ein Kauf, für dein Konto: Snacklist Lifetime unterstützt die Entwicklung von Snacklist.'**
   String get lifetimeBody;
 
   /// Snacklist Lifetime: the buy button; the store's sheet shows the price (no store call before this tap, H-67)
@@ -2575,12 +2893,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Kauf wiederherstellen'**
   String get lifetimeRestore;
-
-  /// No description provided for @lifetimeUnlockedBody.
-  ///
-  /// In de, this message translates to:
-  /// **'Snacklist Lifetime ist für euren ganzen Haushalt freigeschaltet. Danke!'**
-  String get lifetimeUnlockedBody;
 
   /// Snacklist Lifetime: Ask to Buy or a Play payment that completes later
   ///
@@ -2609,7 +2921,7 @@ abstract class AppLocalizations {
   /// Snacklist Lifetime: the household has two or more store purchases; the refund help link is on the page
   ///
   /// In de, this message translates to:
-  /// **'Euer Haushalt hat Snacklist Lifetime mehr als einmal gekauft. Einen der Käufe kannst du dir erstatten lassen.'**
+  /// **'Snacklist Lifetime wurde mehr als einmal gekauft. Einen der Käufe kannst du dir erstatten lassen.'**
   String get lifetimeBoughtTwice;
 
   /// No description provided for @lifetimeCanceled.
@@ -2633,7 +2945,7 @@ abstract class AppLocalizations {
   /// No description provided for @lifetimeUsedElsewhere.
   ///
   /// In de, this message translates to:
-  /// **'Dieser Kauf gehört zu einem anderen, früheren Haushalt und bleibt dort. Hier schaltet er nichts frei.'**
+  /// **'Dieser Kauf gehört zu einem anderen Konto oder zu einem früheren Haushalt und bleibt dort. Hier schaltet er nichts frei.'**
   String get lifetimeUsedElsewhere;
 
   /// No description provided for @lifetimeNothingRestored.
@@ -2647,12 +2959,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Der Kauf hat nicht geklappt ({code}).'**
   String lifetimeStoreFailed(String code);
-
-  /// No description provided for @lifetimeWeb.
-  ///
-  /// In de, this message translates to:
-  /// **'Kaufen kannst du Snacklist Lifetime in der iPhone- oder Android-App. Danach ist es auch hier für deinen ganzen Haushalt freigeschaltet.'**
-  String get lifetimeWeb;
 
   /// Snacklist Lifetime: the household's unlock is not known yet (loading or offline); no Buy button meanwhile
   ///
@@ -2675,7 +2981,7 @@ abstract class AppLocalizations {
   /// No description provided for @refundHelpBody.
   ///
   /// In de, this message translates to:
-  /// **'Snacklist Lifetime gehört immer zu dem Haushalt, in dem es gekauft wurde. Käufe im App Store erstattet nur Apple. Bei Google Play beantragst du die Erstattung in den ersten 48 Stunden bei Google; danach schreib uns an support@snacklist.app, wir prüfen jede Anfrage einzeln. Deine gesetzlichen Rechte bleiben unberührt.'**
+  /// **'Snacklist Lifetime gehört zu deinem Konto. Käufe im App Store erstattet nur Apple. Bei Google Play beantragst du die Erstattung in den ersten 48 Stunden bei Google; danach schreib uns an support@snacklist.app, wir prüfen jede Anfrage einzeln. Deine gesetzlichen Rechte bleiben unberührt.'**
   String get refundHelpBody;
 
   /// No description provided for @refundHelpApple.
@@ -2693,7 +2999,7 @@ abstract class AppLocalizations {
   /// No description provided for @refundHelpReason.
   ///
   /// In de, this message translates to:
-  /// **'Als Grund kannst du schreiben: „Mein Haushalt war schon freigeschaltet.“'**
+  /// **'Als Grund kannst du schreiben: „Ich habe Snacklist Lifetime mehr als einmal gekauft.“'**
   String get refundHelpReason;
 
   /// No description provided for @refundHelpAppleLink.
@@ -2717,7 +3023,7 @@ abstract class AppLocalizations {
   /// No description provided for @joinTargetUnlocked.
   ///
   /// In de, this message translates to:
-  /// **'Dieser Haushalt hat Snacklist Lifetime. Du musst nichts kaufen.'**
+  /// **'Dieser Haushalt hat eine frühere Freischaltung. Snacklist Premium selbst gilt für dein Konto.'**
   String get joinTargetUnlocked;
 
   /// No description provided for @joinRefundLink.
@@ -2747,7 +3053,7 @@ abstract class AppLocalizations {
   /// No description provided for @archivedUnlocked.
   ///
   /// In de, this message translates to:
-  /// **'Mit Snacklist Lifetime'**
+  /// **'Mit früherer Freischaltung'**
   String get archivedUnlocked;
 
   /// Archived households: the household is deleted 24 months after archiving unless re-enabled
@@ -2780,28 +3086,28 @@ abstract class AppLocalizations {
   /// **'Snacklist Premium'**
   String get premiumTitle;
 
-  /// Premium page (PW-P4, job 87): the hero's title; one member buys, the household has it
+  /// Premium page (PW-P4, job 87): the hero's title. Legal N-348 (job 383): Premium is per account; the title must never promise sharing
   ///
   /// In de, this message translates to:
-  /// **'Einer kauft. Alle haben es.'**
+  /// **'Snacklist Premium für dich'**
   String get premiumHeroTitle;
 
-  /// Premium page (PW-P4, job 87): under the hero title
+  /// Premium page (PW-P4, job 87): under the hero title; Premium is per account (Legal Review N-345)
   ///
   /// In de, this message translates to:
-  /// **'Snacklist Premium gilt für euren ganzen Haushalt, auch für alle, die später dazukommen.'**
+  /// **'Snacklist Premium gilt für dich, in jedem Haushalt, in dem du Mitglied bist.'**
   String get premiumHeroBody;
 
   /// FINAL (Legal Review N-67, 2026-11-04; Peter 2026-10-31: no assistant brand named): Premium page, benefit line, AI assistants over MCP
   ///
   /// In de, this message translates to:
-  /// **'KI-Assistenten, die MCP unterstützen, mit eurer Liste verbinden'**
+  /// **'KI-Assistenten, die MCP unterstützen, mit eurer Liste verbinden (bis zu 1.000 Anfragen pro Konto und Tag, 60 pro Minute)'**
   String get premiumBenefitAi;
 
   /// Premium page (PW-P4, job 87): benefit line, the public API; only while the public-api flag is on
   ///
   /// In de, this message translates to:
-  /// **'Eigene Automationen mit der Snacklist API'**
+  /// **'Eigene Automationen mit der Snacklist API (bis zu 1.000 Anfragen pro Konto und Tag, 60 pro Minute)'**
   String get premiumBenefitApi;
 
   /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: an active yearly plan that renews
@@ -2852,11 +3158,29 @@ abstract class AppLocalizations {
   /// **'In der Beta kostenlos freigeschaltet, bis Snacklist Premium startet'**
   String get premiumStatusBeta;
 
+  /// DRAFT for Legal Review (job 371): Premium page: status of an account that existed before launch, with its own free lifetime unlock (a promotional grant to the account, as thanks for the beta)
+  ///
+  /// In de, this message translates to:
+  /// **'Snacklist Premium Lifetime, kostenlos als Dank für die Beta'**
+  String get premiumStatusBetaLifetime;
+
+  /// DRAFT for Legal Review (job 371): Premium page: under premiumStatusBetaLifetime, what it costs, that it is not a purchase and when it ends (Legal Review N-343)
+  ///
+  /// In de, this message translates to:
+  /// **'Du zahlst nichts, und nichts verlängert sich automatisch. Es ist kein Kauf. Die Freischaltung gilt für dein Konto, solange es besteht und wir Snacklist betreiben. Löschst du das Konto, endet sie. Es gibt nichts zu erstatten, weil du nichts gezahlt hast.'**
+  String get premiumBetaLifetimeBody;
+
   /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: the household's rows are loading or offline; no Buy
   ///
   /// In de, this message translates to:
-  /// **'Wir prüfen, ob euer Haushalt Snacklist Premium schon hat …'**
+  /// **'Wir prüfen, ob du Snacklist Premium schon hast …'**
   String get premiumChecking;
+
+  /// Job 419 (Terms §6): under a household's free unlock (beta or tester grant) when the user has no Premium of their own: the household's unlock is not the user's Snacklist Premium, so MCP and the API do not open for them
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Freischaltung gilt für euren Haushalt. Snacklist Premium selbst gilt für dein Konto.'**
+  String get premiumHouseholdOnly;
 
   /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: the yearly plan's card title, offered first
   ///
@@ -2882,10 +3206,10 @@ abstract class AppLocalizations {
   /// **'einmalig'**
   String get premiumOneTime;
 
-  /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: the line under the Lifetime tile. No amount and no ratio to the yearly price: the store sets both prices (Peter, t788u, 11 Nov 2026, supersedes Spec #4 AC9's three-years framing)
+  /// Wording from Legal N-302 (2026-11-19, job 317): no "für immer", Lifetime belongs to the account (privacy §14). Premium page: the line under the Lifetime tile. No amount and no ratio to the yearly price: the store sets both prices (Peter, t788u, 11 Nov 2026, supersedes Spec #4 AC9's three-years framing)
   ///
   /// In de, this message translates to:
-  /// **'Einmal zahlen, für immer.'**
+  /// **'Einmal zahlen, kein Abo.'**
   String get premiumLifetimeValue;
 
   /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: the subscription disclosures next to the yearly card and its Buy button (App Store Review Guidelines 3.1.2, Google Play)
@@ -2894,11 +3218,11 @@ abstract class AppLocalizations {
   /// **'Snacklist Premium jährlich, Laufzeit 1 Jahr. Das Abo verlängert sich automatisch um ein Jahr, wenn du es nicht mindestens 24 Stunden vor Ende der Laufzeit kündigst. Bezahlt wird über dein Apple- bzw. Google-Konto, bei der Bestätigung des Kaufs und bei jeder Verlängerung. Verwalten und kündigen kannst du das Abo in den Abo-Einstellungen des App Store bzw. von Google Play.'**
   String get premiumYearlyTerms;
 
-  /// LEGAL REVIEW Q6 (job 87): the household binding, shown before purchase. Wording pending Legal Review.
+  /// Legal N-350 (job 383): shown above the buy button, before purchase; Premium belongs to the buyer's account
   ///
   /// In de, this message translates to:
-  /// **'Premium gehört dann zum Haushalt „{household}“ und bleibt dort, auch wenn du den Haushalt später verlässt.'**
-  String premiumHousehold(String household);
+  /// **'Premium gilt dann für dein Konto, in jedem Haushalt, in dem du Mitglied bist.'**
+  String get premiumHousehold;
 
   /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: buy the yearly plan; RevenueCat starts only on this tap (H-67)
   ///
@@ -2918,11 +3242,17 @@ abstract class AppLocalizations {
   /// **'Snacklist Premium ist gerade nicht verfügbar.'**
   String get premiumUnavailable;
 
-  /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: link to the terms; Apple's standard EULA on iOS, a placeholder page elsewhere (no Snacklist terms exist, H-93)
+  /// Premium page and More: link to the terms of use on snacklist.app (Legal L24-7: label without EULA, the Apple link has its own)
   ///
   /// In de, this message translates to:
-  /// **'Nutzungsbedingungen (EULA)'**
+  /// **'Nutzungsbedingungen'**
   String get premiumTermsLink;
+
+  /// iOS only, on the Premium page and in More, right after the terms link: opens Apple's standard license agreement (EULA), which App Store rules require next to the subscription terms (Legal L24-7)
+  ///
+  /// In de, this message translates to:
+  /// **'Lizenzvertrag von Apple (EULA)'**
+  String get premiumAppleEulaLink;
 
   /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: link to the privacy policy
   ///
@@ -2930,22 +3260,22 @@ abstract class AppLocalizations {
   /// **'Datenschutzerklärung'**
   String get premiumPrivacyLink;
 
-  /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: after lifetimeUsedElsewhere when the yearly plan belongs to another household (one subscription per Apple ID and group)
+  /// Premium page: shown after a refused yearly buy when the store account already pays a yearly plan bound to another Snacklist account
   ///
   /// In de, this message translates to:
-  /// **'Dein Apple- bzw. Google-Konto zahlt schon ein Jahresabo für einen anderen Haushalt. Jemand anderes aus diesem Haushalt kann Snacklist Premium abschließen.'**
+  /// **'Dein Apple- bzw. Google-Konto zahlt schon ein Jahresabo über ein anderes Konto. Dieses Jahresabo gilt für dieses andere Konto, nicht für das, mit dem du hier angemeldet bist.'**
   String get premiumUsedElsewhereYearly;
 
   /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: two yearly plans run at once (H-84); followed by the manage link
   ///
   /// In de, this message translates to:
-  /// **'Euer Haushalt hat zwei Jahresabos. Kündigen kann jedes nur, wer es abgeschlossen hat.'**
+  /// **'Es laufen zwei Jahresabos. Kündigen kann jedes nur, wer es abgeschlossen hat.'**
   String get premiumTwoYearly;
 
   /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page on the web: no sales on the web
   ///
   /// In de, this message translates to:
-  /// **'Snacklist Premium kaufst du in der iPhone- oder Android-App. Danach ist es auch hier für deinen ganzen Haushalt freigeschaltet.'**
+  /// **'Snacklist Premium kaufst du in der iPhone- oder Android-App. Danach ist es auch hier für dein Konto freigeschaltet.'**
   String get premiumWeb;
 
   /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Refund help: a short note for the yearly plan below the H-76 texts, which name only Lifetime (NEEDS_LEAD Job 49)
@@ -2987,13 +3317,13 @@ abstract class AppLocalizations {
   /// Legal Review K.13 (job 49 ADDENDUM 2), word for word: do not reword. Before buying Lifetime while a yearly plan runs, and after (H-84). The part in [brackets] is the link to the store's subscription page; the app shows it without the brackets
   ///
   /// In de, this message translates to:
-  /// **'Euer Haushalt hat schon ein Jahresabo. Es läuft nach dem Einmalkauf weiter und wird weiter abgerechnet, bis es gekündigt wird; das restliche Abojahr wird nicht automatisch erstattet. Kündigen kann nur, wer das Abo abgeschlossen hat, unter [Abos verwalten]. Snacklist kann das Abo nicht kündigen.'**
+  /// **'Es läuft schon ein Jahresabo. Es läuft nach dem Einmalkauf weiter und wird weiter abgerechnet, bis es gekündigt wird; das restliche Abojahr wird nicht automatisch erstattet. Kündigen kann nur, wer das Abo abgeschlossen hat, unter [Abos verwalten]. Snacklist kann das Abo nicht kündigen.'**
   String get premiumLifetimeWhileYearly;
 
   /// Legal Review K.13 (job 49 ADDENDUM 2), word for word: do not reword. premiumLifetimeWhileYearly for the subscriber (H-84). [brackets]: the store link
   ///
   /// In de, this message translates to:
-  /// **'Euer Haushalt hat schon ein Jahresabo. Es läuft nach dem Einmalkauf weiter und wird weiter abgerechnet, bis es gekündigt wird; das restliche Abojahr wird nicht automatisch erstattet. Du kannst es unter [Abo verwalten] kündigen. Snacklist kann das Abo nicht kündigen.'**
+  /// **'Du hast schon ein Jahresabo. Es läuft nach dem Einmalkauf weiter und wird weiter abgerechnet, bis es gekündigt wird; das restliche Abojahr wird nicht automatisch erstattet. Du kannst es unter [Abo verwalten] kündigen. Snacklist kann das Abo nicht kündigen.'**
   String get premiumLifetimeWhileYearlySubscriber;
 
   /// Legal Review K.13 (job 49 ADDENDUM 2), word for word: do not reword. Lifetime-while-yearly warning: opens the store sheet (RevenueCat starts only here, H-67). EN: Lead wording, PLACEHOLDER
@@ -3032,10 +3362,10 @@ abstract class AppLocalizations {
   /// **'Teil von Snacklist Premium'**
   String get integrationPremiumTitle;
 
-  /// PLACEHOLDER (job 50): Snacklist Launch writes the final copy (NEEDS_LEAD Job 50). Integration settings, locked household: why the connections are paused; nothing is removed
+  /// PLACEHOLDER (job 50): Snacklist Launch writes the final copy (NEEDS_LEAD Job 50). Integration settings, locked user (job 328 review 0: per user, another member's Premium does not unlock you): why the connections are paused; nothing is removed
   ///
   /// In de, this message translates to:
-  /// **'KI-Assistenten gehören zu Snacklist Premium. Eure Verbindungen bleiben gespeichert und funktionieren wieder, sobald euer Haushalt Snacklist Premium hat.'**
+  /// **'KI-Assistenten gehören zu Snacklist Premium. Deine Verbindungen bleiben gespeichert und funktionieren wieder, sobald du Snacklist Premium hast.'**
   String get integrationPremiumBody;
 
   /// PLACEHOLDER (job 50): Snacklist Launch writes the final copy (NEEDS_LEAD Job 50). Integration settings, locked household: included in Snacklist Premium
@@ -3043,12 +3373,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'KI-Assistenten, die MCP unterstützen'**
   String get integrationPremiumAi;
-
-  /// PLACEHOLDER (job 50): Snacklist Launch writes the final copy (NEEDS_LEAD Job 50). Integration settings, locked household: planned, not built yet
-  ///
-  /// In de, this message translates to:
-  /// **'Später: Google Assistant und Apple Watch'**
-  String get integrationPremiumLater;
 
   /// PLACEHOLDER (job 50): Snacklist Launch writes the final copy (NEEDS_LEAD Job 50). Integration settings, locked household: button that opens the Snacklist Premium page (only where it is sold)
   ///
@@ -3073,12 +3397,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'API'**
   String get apiHeader;
-
-  /// Zugänge, API section (shown while the public-api flag is on): below the API's base URL
-  ///
-  /// In de, this message translates to:
-  /// **'Für eigene Skripte und Automationen: Lies und ändere eure Liste über HTTP, mit einem API-Schlüssel.'**
-  String get apiBody;
 
   /// Zugänge, API section: link to docs/API.md on GitHub
   ///
@@ -3125,7 +3443,7 @@ abstract class AppLocalizations {
   /// Create API key dialog: what the read-and-write choice allows
   ///
   /// In de, this message translates to:
-  /// **'Kann auch Einträge hinzufügen, abhaken und verschieben.'**
+  /// **'Kann auch Einträge hinzufügen, ändern, abhaken und löschen, Listen und Läden anlegen und umbenennen und die Reihenfolge in einem Laden festlegen.'**
   String get apiScopeReadWriteBody;
 
   /// Dialog title right after an API key was created
@@ -3169,36 +3487,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Die API ist noch nicht freigeschaltet.'**
   String get apiDisabled;
-
-  /// PLACEHOLDER (job 73): Snacklist Launch writes the final copy. Zugänge, API section, locked household (job 50): the keys stay, unused for now; new ones can still be made
-  ///
-  /// In de, this message translates to:
-  /// **'Die Snacklist-API gehört zu Snacklist Premium. Deine Schlüssel bleiben und funktionieren wieder, sobald dein Haushalt Premium hat.'**
-  String get apiPremium;
-
-  /// Zugänge, under the access token heading while the public API is hidden (job 80)
-  ///
-  /// In de, this message translates to:
-  /// **'Mit einem Token baust du eigene Automationen, die eure Liste pflegen, etwa ein Skript oder einen Assistenten am MCP-Server.'**
-  String get accessTokensHint;
-
-  /// Zugänge, under the access token heading while the public-api flag is on (job 80)
-  ///
-  /// In de, this message translates to:
-  /// **'Mit einem Token baust du eigene Automationen am MCP-Server, die eure Liste pflegen. Für Programme ohne MCP gibt es unten die API.'**
-  String get accessTokensHintWithApi;
-
-  /// Job 169b: Zugänge, under the token hint when the user is in several households: the household a new token acts in
-  ///
-  /// In de, this message translates to:
-  /// **'Ein neuer Token gilt für „{household}“, den Haushalt, der gerade offen ist.'**
-  String accessKeysHousehold(String household);
-
-  /// Job 169b: as accessKeysHousehold while the public-api flag is on
-  ///
-  /// In de, this message translates to:
-  /// **'Neue Token und API-Schlüssel gelten für „{household}“, den Haushalt, der gerade offen ist.'**
-  String accessKeysHouseholdWithApi(String household);
 
   /// Zugänge, connected app row and details: the newest token refresh of the app (job 80)
   ///
@@ -3425,19 +3713,19 @@ abstract class AppLocalizations {
   /// Job 169b: leave dialog body for the last member
   ///
   /// In de, this message translates to:
-  /// **'Du bist das letzte Mitglied. Der Haushalt wird mit Liste, Verlauf, Kategorien und Geschäften gelöscht.'**
+  /// **'Du bist das letzte Mitglied. Der Haushalt wird mit Liste, Verlauf, Kategorien und Läden gelöscht.'**
   String get leaveLast;
 
   /// Job 169b: leave dialog, last member of a household with Lifetime, archive off
   ///
   /// In de, this message translates to:
-  /// **'„{household}“ hat Snacklist Lifetime. Du bist das letzte Mitglied: Verlässt du ihn, wird der Haushalt gelöscht. Snacklist Lifetime endet mit ihm, denn ein Kauf gehört zu seinem Haushalt.'**
+  /// **'„{household}“ hat eine frühere Freischaltung, die zum Haushalt gehört. Du bist das letzte Mitglied: Verlässt du ihn, wird der Haushalt gelöscht. Diese frühere Freischaltung endet mit ihm. Snacklist Lifetime, das zu deinem Konto gehört, bleibt davon unberührt.'**
   String leaveLifetimeEnds(String household);
 
   /// Job 169b: leave dialog, last member of a household with Lifetime, archive on
   ///
   /// In de, this message translates to:
-  /// **'„{household}“ hat Snacklist Lifetime. Du bist das letzte Mitglied. Archiviere den Haushalt, statt ihn zu löschen: Liste und Snacklist Lifetime bleiben erhalten, und du kannst ihn später unter „Mehr“ wieder aktivieren. Aktivierst du ihn nicht innerhalb von 24 Monaten wieder, wird er gelöscht.'**
+  /// **'„{household}“ hat eine frühere Freischaltung, die zum Haushalt gehört. Du bist das letzte Mitglied. Archiviere den Haushalt, statt ihn zu löschen: Liste und diese frühere Freischaltung bleiben erhalten, und du kannst ihn später unter „Mehr“ wieder aktivieren. Aktivierst du ihn nicht innerhalb von 24 Monaten wieder, wird er gelöscht. Snacklist Lifetime, das zu deinem Konto gehört, bleibt davon unberührt.'**
   String leaveArchiveOffer(String household);
 
   /// Job 169b: leave dialog button that archives the household
@@ -3488,12 +3776,6 @@ abstract class AppLocalizations {
   /// **'Leute in {name} einladen'**
   String inviteSheetOpen(String name);
 
-  /// Job 169b W2 (moment 5): in the invite sheet when the household has Premium
-  ///
-  /// In de, this message translates to:
-  /// **'Premium gilt für alle im Haushalt.'**
-  String get invitePremiumShared;
-
   /// Job 169b W2: section of the invite sheet for a one-person invite
   ///
   /// In de, this message translates to:
@@ -3506,10 +3788,10 @@ abstract class AppLocalizations {
   /// **'Ein Link für eine Person, 7 Tage gültig.'**
   String get invitePersonBody;
 
-  /// Job 178 (Legal N-112): plain text on every surface that makes or shares an invite (invite sheet, Einladungen, onboarding invite steps): what the public join page shows. Wording from Legal, 2026-11-10; N-151b wording from Legal, 2026-11-13 (job 216), names exactly what the page shows; change only with Legal
+  /// Job 178 (Legal N-112): plain text on every surface that makes or shares an invite (invite sheet, Einladungen, onboarding invite steps): what the public join page shows. Wording from Legal, 2026-11-10; N-151b wording from Legal, 2026-11-13 (job 216), names exactly what the page shows; change only with Legal. Shortened by Legal N-299 (2026-11-19, job 317): the full list is in the privacy policy §5
   ///
   /// In de, this message translates to:
-  /// **'Wer den Link hat, sieht auf der Beitrittsseite deinen Vornamen (aus deinem Anzeigenamen, falls du einen eingetragen hast), den Namen des Haushalts, die Zahl der Mitglieder und der offenen Einträge und ob der Haushalt Snacklist Premium hat. Gib den Link nur an Personen weiter, die du einladen willst.'**
+  /// **'Wer Link oder Code hat, sieht vor dem Beitritt deinen Namen, den Namen des Haushalts und ein paar Zahlen dazu. Gib beides nur an Personen weiter, die du einladen willst.'**
   String get inviteJoinPageHint;
 
   /// Job 169b W2: section of the invite sheet for the reusable group link (owner and admins)
@@ -4004,13 +4286,13 @@ abstract class AppLocalizations {
   /// **'Hier kannst du weitere Läden anlegen, bei denen du einkaufst.'**
   String get hintAddStoreBody;
 
-  /// Hint dictation (job 168b, iPhone and Android): title of the callout above the add bar
+  /// Hint dictation (job 168b, iPhone and Android): title of the card at the top of the list
   ///
   /// In de, this message translates to:
   /// **'Sag einfach, was fehlt'**
   String get hintDictationTitle;
 
-  /// Hint dictation: callout pointing at the microphone after 10 typed adds
+  /// Hint dictation: card at the top of the list after 10 typed adds
   ///
   /// In de, this message translates to:
   /// **'Tipp aufs Mikrofon und sprich: „Milch, zwei Gurken und Klopapier“.'**
@@ -4019,19 +4301,19 @@ abstract class AppLocalizations {
   /// Hint ai-assistant (job 168b): title
   ///
   /// In de, this message translates to:
-  /// **'Noch besser mit KI & Automatisierung'**
+  /// **'Noch besser mit KI & Automationen'**
   String get hintAssistantTitle;
 
   /// Hint ai-assistant: for clubs, or after 7 active days on the web or a computer
   ///
   /// In de, this message translates to:
-  /// **'Lass deinen KI-Assistenten deine Liste verwalten oder nutze die API, um Automatisierungen zu erstellen.'**
+  /// **'Lass deinen KI-Assistenten deine Liste verwalten oder nutze die API, um Automationen zu erstellen.'**
   String get hintAssistantBody;
 
   /// Hint ai-assistant: button that opens More → Zugänge
   ///
   /// In de, this message translates to:
-  /// **'Zugriffe verwalten'**
+  /// **'Zugänge verwalten'**
   String get hintAssistantAction;
 
   /// Hint siri (job 168b, iPhone): title
@@ -4040,10 +4322,10 @@ abstract class AppLocalizations {
   /// **'Mit Siri hinzufügen'**
   String get hintSiriTitle;
 
-  /// Hint siri: a native Siri App Shortcut phrase (app/ios/Runner/AppShortcuts.xcstrings, Add to Snacklist)
+  /// Hint siri: a native Siri App Shortcut phrase (app/ios/Runner/AppShortcuts.xcstrings, Snacklist add)
   ///
   /// In de, this message translates to:
-  /// **'Sag „Hey Siri, füge etwas zu Snacklist hinzu“, wenn die Hände voll sind.'**
+  /// **'Sag „Hey Siri, Snacklist, füge etwas hinzu“, wenn die Hände voll sind.'**
   String get hintSiriBody;
 
   /// Hint home-widget (job 168b, iPhone and Android): title
@@ -4133,7 +4415,7 @@ abstract class AppLocalizations {
   /// Checklist item: invite someone; kind is the household's answer to Mit wem kaufst du ein? (partner, family, flat, club, other)
   ///
   /// In de, this message translates to:
-  /// **'{kind, select, partner{Partner einladen} family{Familie einladen} flat{Mitbewohner einladen} club{Mitglieder einladen} other{Jemanden einladen}}'**
+  /// **'{kind, select, partner{Partner·in einladen} family{Familie einladen} flat{Mitbewohner einladen} club{Mitglieder einladen} other{Jemanden einladen}}'**
   String checklistInvite(String kind);
 
   /// Checklist item invite: the line under it; done once a second member joined
@@ -4157,7 +4439,7 @@ abstract class AppLocalizations {
   /// Checklist item KI-Assistenten verbinden: the line under it
   ///
   /// In de, this message translates to:
-  /// **'Mehr → Zugänge. Er setzt Dinge auf eure Liste.'**
+  /// **'Mehr → Integrationen & Zugänge. Er setzt Dinge auf eure Liste.'**
   String get checklistAssistantBody;
 
   /// Checklist item KI-Assistenten verbinden: button that opens More → Zugänge
@@ -4412,36 +4694,6 @@ abstract class AppLocalizations {
   /// **'{names} und {count} mehr'**
   String tripSummaryMore(String names, int count);
 
-  /// List: the card offered once all of a store's items are ticked off; opens the trip sheet with them
-  ///
-  /// In de, this message translates to:
-  /// **'Einkauf bei {store} eintragen?'**
-  String tripPromptAt(String store);
-
-  /// List: the card offered once all items without a store are ticked off
-  ///
-  /// In de, this message translates to:
-  /// **'Einkauf eintragen?'**
-  String get tripPrompt;
-
-  /// List, trip card: how many items this device ticked off at the store, then their names (up to three, then and N more)
-  ///
-  /// In de, this message translates to:
-  /// **'{count} Artikel abgehakt: {names}'**
-  String tripPromptTicked(int count, String names);
-
-  /// List, trip card: the button that opens the trip sheet with the ticked items
-  ///
-  /// In de, this message translates to:
-  /// **'Eintragen'**
-  String get tripPromptLog;
-
-  /// Snackbar: the trip from the list's card was saved to the history
-  ///
-  /// In de, this message translates to:
-  /// **'Einkauf eingetragen'**
-  String get tripLogged;
-
   /// Job 190: ghost chip on a row without today's price, after a plus icon
   ///
   /// In de, this message translates to:
@@ -4561,12 +4813,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Eins mehr'**
   String get priceCountMore;
-
-  /// Job 190: quantity stepper value for screen readers
-  ///
-  /// In de, this message translates to:
-  /// **'Menge {count}'**
-  String priceCount(int count);
 
   /// Job 190: hint under the price field when a unit price is typed
   ///
@@ -5161,6 +5407,1158 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Was du sagst, ohne eine Liste zu nennen, landet in „{household}“ auf dieser Liste.'**
   String voiceDefaultListBody(String household);
+
+  /// Job 271 JH2: the start screen's second button, to the sign-in
+  ///
+  /// In de, this message translates to:
+  /// **'Ich habe schon ein Konto'**
+  String get jh2StartHaveAccount;
+
+  /// Job 271 JH2: the household-name step's second button, to the code step
+  ///
+  /// In de, this message translates to:
+  /// **'Bestehendem Haushalt beitreten'**
+  String get jh2JoinExisting;
+
+  /// Job 271 JH2: heading of the guided start's code step
+  ///
+  /// In de, this message translates to:
+  /// **'Gib deinen Einladungscode ein'**
+  String get jh2JoinCodeHeading;
+
+  /// Job 271 JH2: the line under the code step's heading
+  ///
+  /// In de, this message translates to:
+  /// **'Die 8 Zeichen aus der Einladung. Sobald alle drin sind, siehst du den Haushalt.'**
+  String get jh2JoinCodeHelp;
+
+  /// Job 271 JH2: the code step's button, on once the household shows
+  ///
+  /// In de, this message translates to:
+  /// **'Beitreten'**
+  String get jh2JoinCodeJoin;
+
+  /// Job 271 JH2: the code step's preview title, as the join page's
+  ///
+  /// In de, this message translates to:
+  /// **'{inviter} lädt dich zu „{household}“ ein'**
+  String jh2InvitedBy(String inviter, String household);
+
+  /// Job 271 JH2: the preview title without the inviter's name
+  ///
+  /// In de, this message translates to:
+  /// **'Du bist zu „{household}“ eingeladen'**
+  String jh2InvitedTo(String household);
+
+  /// Job 271 JH2: the preview title without the household's name
+  ///
+  /// In de, this message translates to:
+  /// **'{inviter} lädt dich in einen Haushalt ein'**
+  String jh2InvitedByInviter(String inviter);
+
+  /// Job 271 JH2: the invite sign-in sheet's heading, and the preview title without either name
+  ///
+  /// In de, this message translates to:
+  /// **'Du bist in einen Haushalt eingeladen'**
+  String get jh2InvitedToHousehold;
+
+  /// Job 271 JH2: the preview's member count, as the join page's
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Mitglied} other{{count} Mitglieder}}'**
+  String jh2PreviewMembers(int count);
+
+  /// Job 271 JH2: the preview's open-item count, as the join page's
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 offener Eintrag} other{{count} offene Einträge}}'**
+  String jh2PreviewOpenItems(int count);
+
+  /// Job 271 JH2: the code step for any code that leads nowhere (made up, expired, revoked, used, full): one answer for all
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Einladung gilt nicht mehr. Bitte um eine neue Einladung.'**
+  String get jh2CodeUnavailable;
+
+  /// Job 271 JH2: the code step when the lookup is rate-limited
+  ///
+  /// In de, this message translates to:
+  /// **'Gerade zu viele Versuche. Versuch es später noch einmal.'**
+  String get jh2CodeRateLimited;
+
+  /// Job 271 JH2: the invite sign-in sheet's line
+  ///
+  /// In de, this message translates to:
+  /// **'Hast du schon ein Snacklist-Konto?'**
+  String get jh2InviteSheetBody;
+
+  /// Job 271 JH2: the invite sign-in sheet's first button: the email form with sign-up first
+  ///
+  /// In de, this message translates to:
+  /// **'Konto erstellen'**
+  String get jh2InviteSheetCreate;
+
+  /// Job 271 JH2: the joiner's wait for an admin's approval
+  ///
+  /// In de, this message translates to:
+  /// **'Deine Anfrage liegt bei „{name}“. Ein Admin sieht dort deinen Namen und lässt dich rein. Deine Liste öffnet sich von selbst, sobald das passiert.'**
+  String jh2JoinRequestWaiting(String name);
+
+  /// Job 271 JH2: the wait's text button without a household: the guided start instead of waiting
+  ///
+  /// In de, this message translates to:
+  /// **'Lieber eigene Liste anlegen'**
+  String get jh2JoinRequestOwnList;
+
+  /// Job 271 (JH-Q7): screen-reader label of a one-person invite's QR code, its link
+  ///
+  /// In de, this message translates to:
+  /// **'QR-Code dieser Einladung'**
+  String get inviteQrPerson;
+
+  /// Job 271: the only text of the web app's card in a phone's browser that opens the installed app (Peter's copy, addendum 1)
+  ///
+  /// In de, this message translates to:
+  /// **'Snacklist funktioniert in der App besser.'**
+  String get openAppText;
+
+  /// Job 271: the open-the-app card's button; opens the installed app (never „App holen“)
+  ///
+  /// In de, this message translates to:
+  /// **'Öffnen'**
+  String get openAppAction;
+
+  /// Job 276: the heading of the list's section with the items added while the add sheet is open
+  ///
+  /// In de, this message translates to:
+  /// **'Gerade hinzugefügt'**
+  String get justAdded;
+
+  /// Job 276: the screen-reader name of the thin line above the add field while suggestions load
+  ///
+  /// In de, this message translates to:
+  /// **'Vorschläge laden'**
+  String get suggestionsLoading;
+
+  /// Job 276: read after a dimmed suggestion row that still answers an older text
+  ///
+  /// In de, this message translates to:
+  /// **'älterer Vorschlag, lädt noch'**
+  String get suggestionStale;
+
+  /// Job 297: the name step's heading after the sign-in
+  ///
+  /// In de, this message translates to:
+  /// **'Wie sollen wir dich nennen?'**
+  String get yourNameTitle;
+
+  /// Job 297: the name step's text under its heading
+  ///
+  /// In de, this message translates to:
+  /// **'Alle in deinem Haushalt und die Menschen, die du einlädst, sehen diesen Namen. Du kannst ihn später ändern.'**
+  String get yourNameBody;
+
+  /// Job 297: the name field's label, the name step's title bar, Konto's row and the edit sheet's title
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Name'**
+  String get yourNameLabel;
+
+  /// Job 297: the empty name field's hint
+  ///
+  /// In de, this message translates to:
+  /// **'z. B. Lea'**
+  String get yourNameHint;
+
+  /// Job 297: under the name field when the name is empty or too long
+  ///
+  /// In de, this message translates to:
+  /// **'Gib einen Namen mit 1 bis 80 Zeichen ein.'**
+  String get yourNameInvalid;
+
+  /// Job 297: the name step's button while the field holds the Google or Apple name unchanged
+  ///
+  /// In de, this message translates to:
+  /// **'Ja, das bin ich'**
+  String get yourNameConfirm;
+
+  /// Job 297: the name step's button to skip it, only for members of a household
+  ///
+  /// In de, this message translates to:
+  /// **'Jetzt nicht'**
+  String get yourNameNotNow;
+
+  /// Job 297: the name step when reading the name failed; a retry button follows
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Name konnte nicht geladen werden.'**
+  String get yourNameLoadFailed;
+
+  /// Job 297: saving the name failed for lack of a connection
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Internetverbindung. Dein Name wurde nicht gespeichert.'**
+  String get yourNameOffline;
+
+  /// Job 297: Konto's name row while the name is still the e-mail address' first part
+  ///
+  /// In de, this message translates to:
+  /// **'Namen eintragen'**
+  String get yourNameAdd;
+
+  /// Job 297: the text of the sheet that changes the name
+  ///
+  /// In de, this message translates to:
+  /// **'Alle in deinem Haushalt und die Menschen, die du einlädst, sehen diesen Namen'**
+  String get yourNameEditBody;
+
+  /// Job 297: the notice after the sheet saved the name
+  ///
+  /// In de, this message translates to:
+  /// **'Name gespeichert'**
+  String get yourNameSaved;
+
+  /// More (flag report-content-entry, job 281): subtitle of the feedback row (Feedback & ideas or Send feedback); Legal N-226's second label route
+  ///
+  /// In de, this message translates to:
+  /// **'Auch: Inhalte melden'**
+  String get reportEntryAlso;
+
+  /// Job 281: the button in Feedback & ideas (and at the top of the feedback form without FB4) that opens the report form; also the form's title
+  ///
+  /// In de, this message translates to:
+  /// **'Inhalt melden'**
+  String get reportContent;
+
+  /// Job 281: under the Report content button
+  ///
+  /// In de, this message translates to:
+  /// **'Nur wir lesen die Meldung, niemand in deinem Haushalt.'**
+  String get reportEntryHint;
+
+  /// Report form (Legal B.4, verbatim): the intro at the top
+  ///
+  /// In de, this message translates to:
+  /// **'Hier meldest du Inhalte in Snacklist, die du für rechtswidrig hältst, zum Beispiel einen Eintrag, eine Liste, einen Haushaltsnamen oder ein Foto. Für Fragen oder Fehler nutze bitte Feedback oder support@snacklist.app. Dieses Formular ist kein Notruf: Ist jemand in akuter Gefahr, ruf sofort den örtlichen Notruf an, in der EU die 112.'**
+  String get reportIntro;
+
+  /// Report form (Legal B.4): tag after a required question, shown in brackets
+  ///
+  /// In de, this message translates to:
+  /// **'Pflicht'**
+  String get reportRequired;
+
+  /// Report form (Legal B.4): tag after the name and e-mail labels, shown in brackets
+  ///
+  /// In de, this message translates to:
+  /// **'empfohlen'**
+  String get reportRecommended;
+
+  /// Report form (Legal B.4): question 1, the kind of report
+  ///
+  /// In de, this message translates to:
+  /// **'Worum geht es?'**
+  String get reportAbout;
+
+  /// Report form (Legal B.4): kind of report, sent as hate
+  ///
+  /// In de, this message translates to:
+  /// **'Beleidigung, Bedrohung oder Hetze'**
+  String get reportCategoryHate;
+
+  /// Report form (Legal B.4): kind of report, sent as personal_rights
+  ///
+  /// In de, this message translates to:
+  /// **'Verletzung meiner Persönlichkeitsrechte oder Privatsphäre (z. B. Foto von mir)'**
+  String get reportCategoryPersonalRights;
+
+  /// Report form (Legal B.4): kind of report, sent as ip
+  ///
+  /// In de, this message translates to:
+  /// **'Urheber- oder Markenrecht'**
+  String get reportCategoryIp;
+
+  /// Report form (Legal B.4): kind of report, sent as csam; hides name and e-mail
+  ///
+  /// In de, this message translates to:
+  /// **'Darstellung sexuellen Kindesmissbrauchs'**
+  String get reportCategoryCsam;
+
+  /// Report form (Legal B.4): kind of report, sent as danger
+  ///
+  /// In de, this message translates to:
+  /// **'Gefahr für Leben oder Sicherheit'**
+  String get reportCategoryDanger;
+
+  /// Report form (Legal B.4): kind of report, sent as other
+  ///
+  /// In de, this message translates to:
+  /// **'Anderer Rechtsverstoß'**
+  String get reportCategoryOther;
+
+  /// Report form (Legal B.4): question 2; also the title of the picker sheet
+  ///
+  /// In de, this message translates to:
+  /// **'Wo ist der Inhalt?'**
+  String get reportWhere;
+
+  /// Report form (Legal B.4, the app's sentence, N-260 cut 2): help under question 2 once something is picked
+  ///
+  /// In de, this message translates to:
+  /// **'In der App wählen wir den Eintrag, die Liste oder das Foto für dich aus – bitte prüfe die Auswahl.'**
+  String get reportWhereHelp;
+
+  /// Report form (job 278 prototype): help under question 2 before anything is picked
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle den Eintrag, die Liste oder den Haushaltsnamen. Je genauer, desto schneller finden wir ihn.'**
+  String get reportWhereChooseHelp;
+
+  /// Report form (Legal N-260, verbatim): help with the text field after Somewhere else was picked
+  ///
+  /// In de, this message translates to:
+  /// **'Beschreibe, wo er ist: Name des Haushalts und der Liste und der genaue Text des Eintrags. Je genauer, desto schneller finden wir ihn.'**
+  String get reportWhereElsewhereHelp;
+
+  /// Report form (job 278 prototype): opens the picker for question 2
+  ///
+  /// In de, this message translates to:
+  /// **'Auswählen'**
+  String get reportWhereChoose;
+
+  /// Report form (job 278 prototype): opens the picker again once something is picked
+  ///
+  /// In de, this message translates to:
+  /// **'Ändern'**
+  String get reportWhereChange;
+
+  /// Report form (Legal B.4): question 3
+  ///
+  /// In de, this message translates to:
+  /// **'Warum ist der Inhalt rechtswidrig?'**
+  String get reportWhy;
+
+  /// Report form (Legal B.4): help under question 3
+  ///
+  /// In de, this message translates to:
+  /// **'Erkläre bitte so genau wie möglich, welches Recht verletzt wird und warum. Wenn es um deine eigenen Rechte geht, sag uns, in welcher Beziehung du zum Inhalt stehst.'**
+  String get reportWhyHelp;
+
+  /// Report form: characters of the reason used, of at most 5,000
+  ///
+  /// In de, this message translates to:
+  /// **'{count} / {max}'**
+  String reportCounter(int count, int max);
+
+  /// Report form (Legal B.4): label of the name field
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Name'**
+  String get reportName;
+
+  /// Report form (Legal B.4): label of the e-mail field
+  ///
+  /// In de, this message translates to:
+  /// **'Deine E-Mail-Adresse'**
+  String get reportEmail;
+
+  /// Report form (Legal B.4): help under name and e-mail
+  ///
+  /// In de, this message translates to:
+  /// **'Wir brauchen Namen und E-Mail-Adresse, um dir den Eingang zu bestätigen und dir unsere Entscheidung mitzuteilen. Ohne sie prüfen wir die Meldung trotzdem, können dir aber nicht antworten.'**
+  String get reportContactHelp;
+
+  /// Report form (Legal B.4): shown for child sexual abuse material instead of name and e-mail, and as their help once added
+  ///
+  /// In de, this message translates to:
+  /// **'Bei Darstellungen sexuellen Kindesmissbrauchs kannst du ohne Namen und E-Mail-Adresse melden.'**
+  String get reportCsamNote;
+
+  /// Report form (job 278 prototype): shows the hidden name and e-mail fields for child sexual abuse material
+  ///
+  /// In de, this message translates to:
+  /// **'Namen und E-Mail-Adresse angeben'**
+  String get reportCsamAdd;
+
+  /// Report form (Legal B.4): the required check box
+  ///
+  /// In de, this message translates to:
+  /// **'Ich bin in gutem Glauben davon überzeugt, dass meine Angaben und Vorwürfe in dieser Meldung richtig und vollständig sind.'**
+  String get reportGoodFaith;
+
+  /// Report form (Legal B.4 without 'in the app', N-260 cut 1): opens the annotator on the screen before More (flag feedback-fb2)
+  ///
+  /// In de, this message translates to:
+  /// **'Screenshot anhängen (optional)'**
+  String get reportScreenshot;
+
+  /// Report form (Legal B.4): help under the screenshot button; also the annotator's hint when it opens for a report
+  ///
+  /// In de, this message translates to:
+  /// **'Verdecke darauf, was nichts mit der Meldung zu tun hat.'**
+  String get reportScreenshotHelp;
+
+  /// Report form (job 278 prototype): next to the attached screenshot's preview
+  ///
+  /// In de, this message translates to:
+  /// **'Screenshot angehängt'**
+  String get reportScreenshotAttached;
+
+  /// Report form (job 278 prototype): removes the attached screenshot
+  ///
+  /// In de, this message translates to:
+  /// **'Entfernen'**
+  String get reportScreenshotRemove;
+
+  /// Report form (Legal B.4): footer before the link to the privacy policy
+  ///
+  /// In de, this message translates to:
+  /// **'Wie wir mit deinen Angaben umgehen:'**
+  String get reportPrivacyLead;
+
+  /// Report form (Legal B.4): footer link to the privacy policy's section on reports
+  ///
+  /// In de, this message translates to:
+  /// **'Datenschutzerklärung, Abschnitt 10'**
+  String get reportPrivacyLink;
+
+  /// Report form (Legal B.4): the send button
+  ///
+  /// In de, this message translates to:
+  /// **'Meldung senden'**
+  String get reportSend;
+
+  /// Report form (job 278 prototype): error under question 1 after Send
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle, worum es geht.'**
+  String get reportErrorAbout;
+
+  /// Report form (job 278 prototype): error under question 2 after Send
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle, wo der Inhalt ist.'**
+  String get reportErrorWhere;
+
+  /// Report form (job 278 prototype): error under question 3 after Send, with the characters still missing
+  ///
+  /// In de, this message translates to:
+  /// **'Mindestens 20 Zeichen (noch {count}).'**
+  String reportErrorShort(int count);
+
+  /// Report form (job 278 prototype): error under question 3 after Send
+  ///
+  /// In de, this message translates to:
+  /// **'Höchstens 5.000 Zeichen.'**
+  String get reportErrorLong;
+
+  /// Report form (job 281): error under the e-mail field after Send when it is no address
+  ///
+  /// In de, this message translates to:
+  /// **'Prüfe die E-Mail-Adresse.'**
+  String get reportErrorEmail;
+
+  /// Report form (job 278 prototype): error under the good-faith check box after Send
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte bestätige das, um die Meldung zu senden.'**
+  String get reportErrorGoodFaith;
+
+  /// Report form (Legal N-242, without the link): the server refused it, too many reports this hour
+  ///
+  /// In de, this message translates to:
+  /// **'Deine Meldung wurde nicht gesendet, weil gerade zu viele Meldungen ankommen. Deine Angaben sind noch da. Bitte versuch es in einer Stunde noch einmal oder schick sie per E-Mail an unsere Kontaktstelle support@snacklist.app: worum es geht, wo der Inhalt ist und warum er rechtswidrig ist. Auch so bearbeiten wir deine Meldung.'**
+  String get reportFailedRateLimited;
+
+  /// Report form (the web form's text, without the link): the server answered with an error
+  ///
+  /// In de, this message translates to:
+  /// **'Die Meldung konnte gerade nicht gesendet werden. Bitte versuch es gleich noch einmal oder schreib an support@snacklist.app.'**
+  String get reportFailedUnavailable;
+
+  /// Report form (the web form's text): no answer from the server
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Verbindung. Deine Angaben sind noch da: Bitte versuch es gleich noch einmal.'**
+  String get reportFailedOffline;
+
+  /// Report form: the screenshot is over the 2 MiB the server takes, refused before sending or by the server (413)
+  ///
+  /// In de, this message translates to:
+  /// **'Der Screenshot ist zu groß. Entferne ihn und sende die Meldung noch einmal.'**
+  String get reportFailedScreenshotTooLarge;
+
+  /// Report picker (job 278 prototype): the search field's hint
+  ///
+  /// In de, this message translates to:
+  /// **'Einträge und Listen suchen'**
+  String get reportPickerSearch;
+
+  /// Report picker (job 278 prototype): section of the household's items
+  ///
+  /// In de, this message translates to:
+  /// **'Einträge'**
+  String get reportPickerItems;
+
+  /// Report picker (job 278 prototype): section of the household's lists
+  ///
+  /// In de, this message translates to:
+  /// **'Listen'**
+  String get reportPickerLists;
+
+  /// Report picker (job 278 prototype): section with the household's name
+  ///
+  /// In de, this message translates to:
+  /// **'Name des Haushalts'**
+  String get reportPickerHousehold;
+
+  /// Report picker (job 278 prototype): the last row, for a place the picker does not list
+  ///
+  /// In de, this message translates to:
+  /// **'Woanders'**
+  String get reportPickerElsewhere;
+
+  /// Report form (job 278 prototype): kind of the picked place, above its name
+  ///
+  /// In de, this message translates to:
+  /// **'Eintrag'**
+  String get reportKindItem;
+
+  /// Report form (job 278 prototype): kind of the picked place, above its name
+  ///
+  /// In de, this message translates to:
+  /// **'Liste'**
+  String get reportKindList;
+
+  /// Report form (job 278 prototype): kind of the picked place, above its name
+  ///
+  /// In de, this message translates to:
+  /// **'Haushalt'**
+  String get reportKindHousehold;
+
+  /// Report form: the picked item's, list's or household's name in quotes
+  ///
+  /// In de, this message translates to:
+  /// **'„{name}“'**
+  String reportQuoted(String name);
+
+  /// Report form (job 278 prototype): under a picked item, its list and household
+  ///
+  /// In de, this message translates to:
+  /// **'Liste „{list}“ · {household}'**
+  String reportItemContext(String list, String household);
+
+  /// Report confirmation (job 278 prototype): heading
+  ///
+  /// In de, this message translates to:
+  /// **'Meldung gesendet'**
+  String get reportSentTitle;
+
+  /// Report confirmation (job 278 prototype): above the report's number
+  ///
+  /// In de, this message translates to:
+  /// **'Nummer'**
+  String get reportNumber;
+
+  /// Report confirmation (job 278 prototype): copies the number
+  ///
+  /// In de, this message translates to:
+  /// **'Nummer kopieren'**
+  String get reportCopyNumber;
+
+  /// Report confirmation (job 278 prototype): the copy button once the number was copied
+  ///
+  /// In de, this message translates to:
+  /// **'Kopiert'**
+  String get reportCopied;
+
+  /// Report confirmation (Legal B.4, verbatim)
+  ///
+  /// In de, this message translates to:
+  /// **'Danke, deine Meldung ist eingegangen. Nummer: {ref}. Wir prüfen sie selbst – ohne automatische Entscheidung – und melden uns, wenn du eine E-Mail-Adresse angegeben hast.'**
+  String reportThanks(String ref);
+
+  /// Report confirmation (job 278 prototype): when an e-mail address was sent
+  ///
+  /// In de, this message translates to:
+  /// **'Eine Bestätigung ist an {email} unterwegs.'**
+  String reportMailed(String email);
+
+  /// Report confirmation (job 278 prototype): when no e-mail address was sent
+  ///
+  /// In de, this message translates to:
+  /// **'Du hast keine E-Mail-Adresse angegeben, darum können wir dir nicht antworten. Heb die Nummer auf, wenn du nachfragen willst.'**
+  String get reportNotMailed;
+
+  /// Report confirmation (job 278 prototype)
+  ///
+  /// In de, this message translates to:
+  /// **'Meldungen stehen nicht unter Deine Notizen, und niemand in deinem Haushalt sieht sie.'**
+  String get reportNotInNotes;
+
+  /// Report confirmation (job 278 prototype): back to where the report was started
+  ///
+  /// In de, this message translates to:
+  /// **'Fertig'**
+  String get reportDone;
+
+  /// Job 313 DL1: the action that opens a store's app, e.g. „Lidl Plus öffnen“: the list header key's screen-reader name and the store screen's button name. {app} is the retailer app's name from the registry
+  ///
+  /// In de, this message translates to:
+  /// **'{app} öffnen'**
+  String storeAppOpen(String app);
+
+  /// Job 313: a chain's country by its ISO 3166-1 code, e.g. after a chain name: „REWE · Deutschland“
+  ///
+  /// In de, this message translates to:
+  /// **'{code, select, DE{Deutschland} AT{Österreich} CH{Schweiz} FR{Frankreich} NL{Niederlande} PL{Polen} IT{Italien} ES{Spanien} BE{Belgien} CZ{Tschechien} DK{Dänemark} FI{Finnland} HR{Kroatien} HU{Ungarn} IE{Irland} LU{Luxemburg} NO{Norwegen} PT{Portugal} RO{Rumänien} SE{Schweden} SI{Slowenien} SK{Slowakei} other{{code}}}'**
+  String countryName(String code);
+
+  /// Job 313 SS2: asked once after saving a new store whose name is a chain's, e.g. „Ist das REWE (Deutschland)?“. {chain} is the chain's name, {country} the country's name
+  ///
+  /// In de, this message translates to:
+  /// **'Ist das {chain} ({country})?'**
+  String chainQuestionOne(String chain, String country);
+
+  /// Job 313 SS5: asked once about an existing store whose name is a chain's. {store} is the household's store name
+  ///
+  /// In de, this message translates to:
+  /// **'Ist dein „{store}“ die Kette {chain} ({country})?'**
+  String chainQuestionOneExisting(String store, String chain, String country);
+
+  /// Job 313: the line under the chain question when the chain has an app. {app} is the app's name, e.g. „Lidl Plus“
+  ///
+  /// In de, this message translates to:
+  /// **'Dann kannst du {app} direkt aus der Liste öffnen.'**
+  String chainQuestionApp(String app);
+
+  /// Job 313: the chain question's yes: link the store to the chain
+  ///
+  /// In de, this message translates to:
+  /// **'Ja'**
+  String get chainQuestionYes;
+
+  /// Job 313 SS2: the chain question's no after creating a store: keep it as typed, not linked, never asked again
+  ///
+  /// In de, this message translates to:
+  /// **'Nein, so lassen'**
+  String get chainQuestionKeep;
+
+  /// Job 313 SS5: the chain question's no for an existing store: not linked, never asked again
+  ///
+  /// In de, this message translates to:
+  /// **'Nein'**
+  String get chainQuestionNo;
+
+  /// Job 313 SS2: asked after saving a new store whose name fits several chains, e.g. „Welches Aldi?“, one button per chain below
+  ///
+  /// In de, this message translates to:
+  /// **'Welches {store}?'**
+  String chainQuestionWhich(String store);
+
+  /// Job 313 SS5: asked about an existing store whose name fits several chains, one button per chain below
+  ///
+  /// In de, this message translates to:
+  /// **'Welche Kette ist dein „{store}“?'**
+  String chainQuestionWhichExisting(String store);
+
+  /// Job 313: the answer to „Welches Aldi?“ when the store is none of the chains: not linked, never asked again
+  ///
+  /// In de, this message translates to:
+  /// **'Keins davon'**
+  String get chainQuestionNone;
+
+  /// Job 313: a chain with its country, where chains of several countries are listed, e.g. „Hofer (Österreich)“
+  ///
+  /// In de, this message translates to:
+  /// **'{chain} ({country})'**
+  String chainWithCountry(String chain, String country);
+
+  /// Job 313 DL1: one-time tip line under the first store header that has an open-store-app key, next to the key's icon; gone after its X or the first tap on a key
+  ///
+  /// In de, this message translates to:
+  /// **'Öffnet die App des Ladens.'**
+  String get storeAppTip;
+
+  /// Job 313 SS5: the progress on the list's card that asks existing stores for their chain, e.g. „1 / 3“
+  ///
+  /// In de, this message translates to:
+  /// **'{index} / {total}'**
+  String chainCardProgress(int index, int total);
+
+  /// Job 313 SS5: the screen-reader name of the chain card's progress „1 / 3“
+  ///
+  /// In de, this message translates to:
+  /// **'Laden {index} von {total}'**
+  String chainCardProgressLabel(int index, int total);
+
+  /// Job 313 SS2: screen-reader name of a chain suggested under a new store's name while typing; a tap creates the store linked to the chain
+  ///
+  /// In de, this message translates to:
+  /// **'{chain} ({country}) wählen'**
+  String chainSuggestionPick(String chain, String country);
+
+  /// Job 313 OS3: the label of the store screen's card with the chain's app
+  ///
+  /// In de, this message translates to:
+  /// **'App'**
+  String get storeAppCardTitle;
+
+  /// Job 313 OS3: the store screen's button that opens the chain's app (screen readers hear storeAppOpen)
+  ///
+  /// In de, this message translates to:
+  /// **'Öffnen'**
+  String get storeAppCardOpen;
+
+  /// Job 313 SS-Q8: above the choice of app when the chain has several; the choice is kept per store
+  ///
+  /// In de, this message translates to:
+  /// **'Welche App soll sich öffnen?'**
+  String get storeAppCardChoose;
+
+  /// Job 313 SS1: the store screen's line naming the chain the store is linked to, e.g. „Zugeordnet: Lidl · Deutschland“ (Legal N-293: never „verbunden“)
+  ///
+  /// In de, this message translates to:
+  /// **'Zugeordnet: {chain} · {country}'**
+  String storeChainLinked(String chain, String country);
+
+  /// Job 313 SS1: button beside the linked chain: pick another chain
+  ///
+  /// In de, this message translates to:
+  /// **'Ändern'**
+  String get storeChainChange;
+
+  /// Job 313: screen-reader name of storeChainChange
+  ///
+  /// In de, this message translates to:
+  /// **'Kette ändern'**
+  String get storeChainChangeLabel;
+
+  /// Job 313 SS1: button beside the linked chain: the store is no chain's any more (and is not asked again)
+  ///
+  /// In de, this message translates to:
+  /// **'Zuordnung aufheben'**
+  String get storeChainUnlink;
+
+  /// Job 313: screen-reader name of storeChainUnlink
+  ///
+  /// In de, this message translates to:
+  /// **'Zuordnung zur Kette aufheben'**
+  String get storeChainUnlinkLabel;
+
+  /// Job 313 SS1: the store screen's button for a store without a chain; opens the chain picker
+  ///
+  /// In de, this message translates to:
+  /// **'Kette zuordnen'**
+  String get storeChainConnect;
+
+  /// Job 313 SS1: title of the chain picker
+  ///
+  /// In de, this message translates to:
+  /// **'Kette wählen'**
+  String get storeChainPickerTitle;
+
+  /// Job 313 SS1: the chain picker's search field hint; finds chains of every country
+  ///
+  /// In de, this message translates to:
+  /// **'Kette suchen'**
+  String get storeChainPickerSearch;
+
+  /// Job 313 SS1: the chain picker when the search finds nothing
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Kette gefunden.'**
+  String get storeChainPickerEmpty;
+
+  /// Job 313, Legal N-293 (word for word): the list card that asks about stores made before, under its question
+  ///
+  /// In de, this message translates to:
+  /// **'Erkannte Läden können einen Knopf für ihre App zeigen. Die Namen bleiben, wie du sie geschrieben hast.'**
+  String get migrateBody;
+
+  /// Job 313, Legal N-293 (word for word, not „Verbunden“): said to screen readers after a store was matched to its chain from the list card
+  ///
+  /// In de, this message translates to:
+  /// **'Zugeordnet'**
+  String get migrateDone;
+
+  /// Job 324 (AM2, flag add-match-rows): the action a screen reader names on the add sheet's match row that ticks the open item off, before the item
+  ///
+  /// In de, this message translates to:
+  /// **'Abhaken'**
+  String get addMatchTickOff;
+
+  /// Job 324 (AM2): the add sheet's note after a ticked item was put back from its match row or with Enter; item is its Menge and name (10× Eier)
+  ///
+  /// In de, this message translates to:
+  /// **'Wieder auf der Liste: {item}'**
+  String addMatchReadded(String item);
+
+  /// Job 498 (flag add-ae2-list-peeks), job 501: the hint under the name of the list row outlined behind the add sheet while what is typed is that item, already open on the list; a hold on the row edits it and a tap ticks it off. Seen only; screen readers get addMatchOnListReaderHint. name is the item's name on the list
+  ///
+  /// In de, this message translates to:
+  /// **'{name} ist schon auf der Liste. Lange drücken zum Bearbeiten, tippen zum Abhaken.'**
+  String addMatchOnListHint(String name);
+
+  /// Job 501 (flag add-ae2-list-peeks): what screen readers say for addMatchOnListHint, in the outlined row's label and announced once per match; generic, since the gesture for a custom action differs by screen reader, device and version. Activate ticks the item off, the custom action Bearbeiten edits it. name is the item's name on the list
+  ///
+  /// In de, this message translates to:
+  /// **'{name} ist schon auf der Liste. Aktivieren zum Abhaken, Aktionen zum Bearbeiten.'**
+  String addMatchOnListReaderHint(String name);
+
+  /// Job 352 (IO4, flag learned-order): the edit sheet's place chip and option label; name is the item the item stands after in its store's order
+  ///
+  /// In de, this message translates to:
+  /// **'Neben {name}'**
+  String placeNextTo(String name);
+
+  /// Job 352: the place chip when the item is first in its store's order, and the option that puts it there
+  ///
+  /// In de, this message translates to:
+  /// **'Ganz vorne'**
+  String get placeFirst;
+
+  /// Job 352: screen-reader name of the place chip; place is placeNextTo or placeFirst
+  ///
+  /// In de, this message translates to:
+  /// **'Platz in der Liste: {place}'**
+  String chipPlace(String place);
+
+  /// Job 352: hint of the filter field above the place options when the store has more than 15 other items
+  ///
+  /// In de, this message translates to:
+  /// **'Artikel suchen'**
+  String get placeFilter;
+
+  /// Job 352 (flag learned-order): under the trip question's buttons; after „Nein“ or a dismissal the question stays away for 60 minutes (TripCubit.snooze, job 357), and that tick run is not detected as a shopping trip (decline_shop, TD-Q5)
+  ///
+  /// In de, this message translates to:
+  /// **'Nach „Nein“ fragen wir eine Stunde lang nicht mehr, und dieser Einkauf wird nicht erkannt.'**
+  String get shopAskQuiet;
+
+  /// Job 352: Verlauf, secondary line under the store of a trip detected from the user's own ticks
+  ///
+  /// In de, this message translates to:
+  /// **'Aus deinen Häkchen erkannt'**
+  String get detectedOwn;
+
+  /// Job 352: Verlauf, a trip detected from another member's ticks
+  ///
+  /// In de, this message translates to:
+  /// **'Aus den Häkchen von {name} erkannt'**
+  String detectedOther(String name);
+
+  /// Job 352: Verlauf, a trip detected from the user's and another member's ticks
+  ///
+  /// In de, this message translates to:
+  /// **'Aus deinen Häkchen und denen von {name} erkannt'**
+  String detectedYouAndOther(String name);
+
+  /// Job 352: Verlauf, a trip detected from two other members' ticks
+  ///
+  /// In de, this message translates to:
+  /// **'Aus den Häkchen von {name1} und {name2} erkannt'**
+  String detectedTwoOthers(String name1, String name2);
+
+  /// Job 352: trip page title of a detected trip without a walk (ticks in one burst), where the duration would be
+  ///
+  /// In de, this message translates to:
+  /// **'Abgehakt, ohne Dauer'**
+  String get tripNoDuration;
+
+  /// Job 352: the trip page's action on a detected trip; any member may remove it
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Einkauf'**
+  String get tripNotShopping;
+
+  /// Job 352: the confirm dialog of tripNotShopping
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Einkauf? Die Häkchen bleiben, aber die Reihenfolge lernt nicht mehr daraus.'**
+  String get tripNotShoppingBody;
+
+  /// Job 352: the confirm dialog's button that removes the detected trip
+  ///
+  /// In de, this message translates to:
+  /// **'Entfernen'**
+  String get tripNotShoppingConfirm;
+
+  /// Job 352: snackbar in Verlauf after a detected trip was removed
+  ///
+  /// In de, this message translates to:
+  /// **'Entfernt'**
+  String get tripRemoved;
+
+  /// Job 352: snackbar when removing a detected trip failed
+  ///
+  /// In de, this message translates to:
+  /// **'Der Einkauf konnte nicht entfernt werden. Versuch es noch mal.'**
+  String get tripRemoveFailed;
+
+  /// Job 352: title of the list's card after the user's first detected trip, shown once per person
+  ///
+  /// In de, this message translates to:
+  /// **'Einkauf bei {store} erkannt'**
+  String detectedCardTitle(String store);
+
+  /// Job 352: the first-detected-trip card's title for a trip without a store
+  ///
+  /// In de, this message translates to:
+  /// **'Einkauf erkannt'**
+  String get detectedCardTitleNoStore;
+
+  /// Job 352: body of the first-detected-trip card; names the Settings switch detectTrips word for word
+  ///
+  /// In de, this message translates to:
+  /// **'Snacklist merkt sich, in welcher Reihenfolge du abhakst, und sortiert die Liste beim nächsten Mal so. Der Einkauf steht im Verlauf, für die anderen im Haushalt ohne Uhrzeit. Abschalten kannst du das in den Einstellungen unter „Einkäufe aus meinen Häkchen erkennen“.'**
+  String get detectedCardBody;
+
+  /// Job 352: the first-detected-trip card's button that opens the trip
+  ///
+  /// In de, this message translates to:
+  /// **'Ansehen'**
+  String get detectedCardView;
+
+  /// Job 352: the first-detected-trip card's button that closes it for good
+  ///
+  /// In de, this message translates to:
+  /// **'Verstanden'**
+  String get detectedCardGotIt;
+
+  /// Job 352: Einstellungen, section label over the trip detection switch
+  ///
+  /// In de, this message translates to:
+  /// **'Einkäufe'**
+  String get settingsTrips;
+
+  /// Job 352: Einstellungen switch; on, the server detects shopping trips from the user's own ticks and learns the list's order from them
+  ///
+  /// In de, this message translates to:
+  /// **'Einkäufe aus meinen Häkchen erkennen'**
+  String get detectTrips;
+
+  /// Job 397: access keys section, under the MCP server URL
+  ///
+  /// In de, this message translates to:
+  /// **'Für KI-Assistenten'**
+  String get accessKeysMcpBody;
+
+  /// Job 397: access keys section, under the API URL (public-api flag on)
+  ///
+  /// In de, this message translates to:
+  /// **'Für eigene Skripte und Automationen'**
+  String get accessKeysApiBody;
+
+  /// Job 500: Integrationen & Zugänge, at the top of the MCP and the API section: the household the keys listed there belong to, the one open now
+  ///
+  /// In de, this message translates to:
+  /// **'Schlüssel für „{household}“'**
+  String accessHousehold(String household);
+
+  /// Job 397: snack bar, the member already has 20 active access keys (MCP and API together)
+  ///
+  /// In de, this message translates to:
+  /// **'Höchstens 20 aktive Zugriffsschlüssel. Widerrufe erst einen.'**
+  String get tooManyAccessKeys;
+
+  /// Job 397: snack bar, the server refused to create an access key outside the app's own sign-in (session_required)
+  ///
+  /// In de, this message translates to:
+  /// **'Zugriffsschlüssel kannst du nur hier in der App erstellen, während du angemeldet bist.'**
+  String get accessKeySessionRequired;
+
+  /// Job 399 SC1: the card at the list's top after the user ticked the last open item of a store linked to a chain app, e.g. „Lidl ist erledigt“. {store} is the household's store name
+  ///
+  /// In de, this message translates to:
+  /// **'{store} ist erledigt'**
+  String storeDoneTitle(String store);
+
+  /// Job 399 SC1: the done card's button that opens the store's chain app (its screen-reader name is storeAppOpen with the app's name)
+  ///
+  /// In de, this message translates to:
+  /// **'App öffnen'**
+  String get storeDoneOpen;
+
+  /// Job 463: More row and page title of the push settings (household-add alert, shopping-day reminder); was the Einstellungen section label of job 377
+  ///
+  /// In de, this message translates to:
+  /// **'Benachrichtigungen & Erinnerungen'**
+  String get settingsPush;
+
+  /// Job 377 (flag push-household-add): Einstellungen switch, off by default; on, the user gets a push when another member adds an item
+  ///
+  /// In de, this message translates to:
+  /// **'Wenn jemand etwas hinzufügt'**
+  String get pushHouseholdAdd;
+
+  /// Job 377: under the pushHouseholdAdd switch; the example names a member and an item, as the push does
+  ///
+  /// In de, this message translates to:
+  /// **'Zum Beispiel „Lea hat Milch hinzugefügt“'**
+  String get pushHouseholdAddHint;
+
+  /// Job 377: snackbar when the switch is turned on but the OS refuses notifications
+  ///
+  /// In de, this message translates to:
+  /// **'Mitteilungen sind für Snacklist ausgeschaltet. Erlaube sie in den Einstellungen deines Geräts.'**
+  String get pushBlocked;
+
+  /// Job 377 (N-401, Art. 21): Einstellungen switch under Mitteilungen; on, the user's display name is left out of other members' pushes
+  ///
+  /// In de, this message translates to:
+  /// **'Meinen Namen in Mitteilungen weglassen'**
+  String get pushNameHidden;
+
+  /// Job 378: Mitteilungen page (job 463), section label over the weekday chips of the shopping-day reminder
+  ///
+  /// In de, this message translates to:
+  /// **'Einkaufstag-Erinnerung'**
+  String get shoppingDayTitle;
+
+  /// Job 378: above the weekday chips; the reminder is a push at 19:00 local the evening before a picked weekday, none picked means off
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle deine Einkaufstage. Am Abend davor um 19 Uhr in der Zeitzone deines Geräts schickt Snacklist dir einen Hinweis aufs Handy.'**
+  String get shoppingDayHint;
+
+  /// Job 378: snackbar when a weekday was picked but the OS refuses notifications; nothing is saved
+  ///
+  /// In de, this message translates to:
+  /// **'Mitteilungen sind für Snacklist ausgeschaltet. Schalte sie in den Einstellungen deines Handys ein.'**
+  String get shoppingDayBlocked;
+
+  /// Job 462: a guide from snacklist.app opened in the app could not be fetched (offline, server error)
+  ///
+  /// In de, this message translates to:
+  /// **'Die Anleitung konnte nicht geladen werden. Bist du online?'**
+  String get guideFailed;
+
+  /// Job 462: the guide index from snacklist.app could not be fetched
+  ///
+  /// In de, this message translates to:
+  /// **'Die Anleitungen konnten nicht geladen werden. Bist du online?'**
+  String get guidesFailed;
+
+  /// Job 462: the guide link points to a guide the site no longer has (404)
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Anleitung gibt es nicht mehr.'**
+  String get guideMissing;
+
+  /// Job 462: button on a missing guide, opens the guide index in the guide's language
+  ///
+  /// In de, this message translates to:
+  /// **'Alle Anleitungen'**
+  String get guidesAll;
+
+  /// Job 472 (flag push-shopping-reminders): SR1 title on More › Benachrichtigungen & Erinnerungen, inside the card since job 500
+  ///
+  /// In de, this message translates to:
+  /// **'Einkaufserinnerungen'**
+  String get remindersTitle;
+
+  /// Job 472: SR1 empty state, above the add button
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Erinnerung.'**
+  String get remindersEmpty;
+
+  /// Job 472: SR1 button that opens the add sheet
+  ///
+  /// In de, this message translates to:
+  /// **'Erinnerung hinzufügen'**
+  String get reminderAdd;
+
+  /// Job 472: title of the add sheet
+  ///
+  /// In de, this message translates to:
+  /// **'Neue Erinnerung'**
+  String get reminderNew;
+
+  /// Job 472: title of the sheet for a saved reminder
+  ///
+  /// In de, this message translates to:
+  /// **'Erinnerung bearbeiten'**
+  String get reminderEdit;
+
+  /// Job 472: sheet label above the weekday chips (one day)
+  ///
+  /// In de, this message translates to:
+  /// **'Einkaufstag'**
+  String get reminderShoppingDay;
+
+  /// Job 472: sheet label above the day before / on the day control
+  ///
+  /// In de, this message translates to:
+  /// **'Wann'**
+  String get reminderWhen;
+
+  /// Job 472: segment; Legal M1: „am Tag davor“, never Vorabend
+  ///
+  /// In de, this message translates to:
+  /// **'Am Tag davor'**
+  String get reminderDayBefore;
+
+  /// Job 472: segment for a reminder on the shopping day itself
+  ///
+  /// In de, this message translates to:
+  /// **'Am Einkaufstag'**
+  String get reminderOnTheDay;
+
+  /// Job 472: sheet label above the hour and minute chips
+  ///
+  /// In de, this message translates to:
+  /// **'Uhrzeit'**
+  String get reminderTime;
+
+  /// Job 472: screen-reader name of the hour chips
+  ///
+  /// In de, this message translates to:
+  /// **'Stunde'**
+  String get reminderHour;
+
+  /// Job 472: screen-reader name of the minute chips
+  ///
+  /// In de, this message translates to:
+  /// **'Minute'**
+  String get reminderMinute;
+
+  /// Job 472: SR1 row under the shopping day, a reminder the day before (Legal M1)
+  ///
+  /// In de, this message translates to:
+  /// **'Am Tag davor, {time}'**
+  String reminderLineDayBefore(String time);
+
+  /// Job 472: SR1 row under the shopping day, a reminder on the day itself
+  ///
+  /// In de, this message translates to:
+  /// **'Am Einkaufstag, {time}'**
+  String reminderLineOnTheDay(String time);
+
+  /// Job 472: when a reminder comes next, a real date and time (SR-Q11)
+  ///
+  /// In de, this message translates to:
+  /// **'Nächste: {when}'**
+  String reminderNext(String when);
+
+  /// Job 472 (SR-Q7): snackbar after a save at or after today's time; today is skipped
+  ///
+  /// In de, this message translates to:
+  /// **'Gespeichert. Heute ist {time} schon vorbei, die erste Erinnerung kommt am {when}.'**
+  String reminderSkipsToday(String time, String when);
+
+  /// Job 472 (SR-Q6): same day, same day before / on the day and same time as a saved reminder; refused
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Erinnerung hast du schon.'**
+  String get reminderDuplicate;
+
+  /// Job 472 (SR-Q9): the cap of 14 per person, enforced on the server
+  ///
+  /// In de, this message translates to:
+  /// **'Das sind {count} Erinnerungen, mehr geht nicht. Lösch eine, um eine neue anzulegen.'**
+  String reminderLimit(int count);
 }
 
 class _AppLocalizationsDelegate

@@ -21,7 +21,7 @@ Owners:
 - **Lead** (snacklist-lead): repository PRs, repository variables and
   secrets, function secrets, SQL on the hosted project.
 - **Legal** (Legal Review): legal texts and their publication.
-- **Launch** (Snacklist Launch): user-facing copy that is still a placeholder.
+- **PM** (Snacklist PM): user-facing copy that is still a placeholder.
 
 ## Product prerequisites (Peter, 11 Nov 2026)
 
@@ -72,14 +72,16 @@ status are in [`PRODUCT_FEATURE_MAP.md`](PRODUCT_FEATURE_MAP.md).
 | `premium-launch` | `releases/flags.json` hold | `released: false` | 5.6 |
 | PR #153 (privacy section 5a, FAQ, terms draft) | repository | open, not merged | 4.1 |
 | `app_switches.integration_lock` | hosted database | `false` | 6.4 |
-| `INTEGRATION_LOCK` | GitHub variable, `release` environment, and the Vercel project's environment | unset | 6.5 |
 | `integration-lock` | `releases/flags.json` hold | `released: false` | 6.5 |
 
-Store builds read the four build switches through `app/fastlane/Fastfile`
-(`PREMIUM_DEFINES`) and `.github/workflows/release.yml`. The web build reads
-`INTEGRATION_LOCK` through `scripts/vercel.sh`. The web app never sells, so
-it takes no purchase define. While a variable is unset the build sells
-nothing and locks nothing.
+Store builds read the three build switches through `app/fastlane/Fastfile`
+(`PREMIUM_DEFINES`) and `.github/workflows/release.yml`. The web app never
+sells, so it takes no purchase define. While a variable is unset the build
+sells nothing. `integration_lock` is the one switch of the integration
+lock, the brief's `premium-gate-integrations` (job 328): the servers refuse
+by it, and every build since job 328 shows the lock exactly while it is on.
+There is no PostHog flag for it (review 0 of job 328 removed one, since a
+flag off with the switch on left users refused without a word).
 
 The Home Screen widgets are not part of the lock. They show the list the
 app already has and never call Siri's, Alexa's, the MCP or the API endpoint, so they
@@ -224,11 +226,10 @@ from the PR's checkout.
 4.2 **Legal, Peter's yes**: the terms of use (`nutzungsbedingungen.md`,
 `terms.md`). They stay `draft: true` until a lawyer has cleared the
 ⟦NEEDS A LAWYER BEFORE PUBLISHING⟧ markers. Until then the Premium page
-links Apple's standard EULA on iOS and the support page on Android and the
-web (`termsUrl` in `app/lib/purchases/premium_server.dart`). Once the page is
-published, a one-line PR points `termsUrl` at `/nutzungsbedingungen` and
-`/en/terms` on Android and the web. Apple's EULA can stay on iOS, or the
-terms page can replace it there too (Legal decides).
+links the terms on snacklist.app (`termsUrl` in `app/lib/core/guides.dart`,
+`/nutzungsbedingungen` or `/en/terms`) on every platform. On iOS only, a
+second link right after it opens Apple's standard EULA (`appleEulaUrl`,
+Legal L24-7). Done in PR 695.
 
 4.3 **Legal**: privacy section 9 names `paywall_viewed` and
 `integration_blocked` (and the Siri events), and section 7 says that AI
@@ -287,7 +288,61 @@ household, or a fresh test household without a promotional grant:
 
 Turn `premium_offer` off again when the run ends.
 
-5.4 **Lead, Peter's yes**: the sale opens, together with 4.1:
+5.3a **Lead**: lifetime Premium for every beta account (Peter, 22 Nov 2026, L5: "all beta users
+get lifetime premium for free"; job 371). A beta account is every confirmed account created
+before the sale opens in 5.4: all accounts so far came through the beta. Each gets a RevenueCat
+promotional grant of `premium` on its own customer (App User ID = the account id, per-user
+Premium) until 2100-01-01. RevenueCat's API v2 needs an end, and the app and the server treat
+2100 as for good. It covers API and MCP under the integration lock (6.4) and shows on the Premium
+page as „Snacklist Premium Lifetime, kostenlos als Dank für die Beta“ (Legal's text). Needs
+`REVENUECAT_SECRET_KEY`, `REVENUECAT_PROJECT_ID`, `REVENUECAT_DELETIONS_SECRET` and
+`SUPABASE_ACCESS_TOKEN` from `~/groceries-ops/env`. The script prints counts only, never an id.
+
+The public-launch cut-off is the moment the sale opens, fixed before the launch day: one time T
+in ISO 8601 with `Z` or an offset (for example `2027-01-15T09:00:00+01:00`). The 5.4 `update` runs
+at T, never before it. The privacy notice promises the grant to "every confirmed account that
+existed before the public launch" (Legal Review N-344), so every grant run passes exactly T as
+`--created-before` (N-347). `--apply` refuses to run without `--created-before`; it never takes
+the moment of the run as its cut-off. `--apply` also needs `--used-before <U>`, the planned
+flip time of the integration lock (6.4), fixed with T: use of MCP or the API after U never earns
+the grant, and the script refuses `--apply` once the lock is on. T may still be in the future when a run starts: accounts
+created later are picked up by the next run with the same T.
+
+T comes after the staged Play listing is live (Legal LK1, job 480): 5.4 has a hard precondition
+on it. If the listing is not live by the planned T, the sale waits past T. Whether T then moves,
+and so which `--created-before` the grant runs pass, is Peter's call with Legal (N-344, N-347);
+[`NEEDS_PETER.md`](NEEDS_PETER.md) "Job 480".
+
+1. Before the launch day, and again right before T, the dry run. It changes nothing and prints
+   how many accounts there are, how many already have the grant, how many need only the
+   reconcile, and how many need a grant:
+   `deno run --allow-env --allow-net scripts/iap/beta-lifetime.ts --created-before <T>`
+2. Shortly before T, the first grant run:
+   `... beta-lifetime.ts --created-before <T> --used-before <U> --apply`. A run that reports failures exits 1; run
+   it again, same command. It skips every account that is done, so a rerun only finishes the rest.
+3. At T, not earlier, and only once 5.4's Play listing precondition holds: 5.4.
+4. Right after 5.4, the same command again, `... beta-lifetime.ts --created-before <T> --used-before <U> --apply`:
+   it grants the accounts created between step 2 and T and skips the rest. Every later run (a
+   rerun, 6.2's check) passes the same T, never another value.
+
+Never revoke a beta household's existing promotional grant, not at the launch and not later
+(`revoke_granted_entitlement` ends every promotional grant of that customer at once). These
+grants end by themselves on the date they were given with. The account's own grant from this
+step keeps Premium after that.
+
+5.4 **Lead, Peter's yes**: the sale opens, together with 4.1.
+
+Hard precondition (Legal LK1): the live Play de-DE description still opens with „Kostenlos, ohne
+Werbung, für den ganzen Haushalt.“ until the staged repo listing replaces it. Do not run the
+`update` below until both hold:
+
+- `gh workflow run play-listing.yml -f mode=upload …` ended with "Play's listing equals the repo
+  text", and the listing change is published in Play Console's Publishing overview;
+- `gh workflow run play-listing.yml -f mode=check` passed after that publish.
+
+The order and the two upload paths: [`RELEASE.md`](RELEASE.md), "Store listing upload". If the
+check does not pass by T, the sale waits (5.3a).
+
 
 ```sql
 update public.app_switches set enabled = true, changed_at = now() where key = 'premium_offer';
@@ -311,12 +366,12 @@ Premium items: job 49's ("Snacklist Premium gibt es jetzt jährlich oder als
 Lifetime …") and job 67's. Whoever owns the release checks the "What's new"
 texts against the 500-character limit (`node scripts/release/changelog.mjs drafts`).
 
-5.7 **Launch, Peter's yes**: the placeholder copy. Every `premium*` key
+5.7 **Snacklist PM, Peter's yes**: the placeholder copy. Every `premium*` key
 marked PLACEHOLDER in `app/l10n/app_de.arb` and `app_en.arb`, and the rename
 „Snacklist Lifetime“ → „Snacklist Premium“ in the older strings (S-11, about
 45 lines; for example `joinTargetUnlocked` "Dieser Haushalt hat Snacklist
 Lifetime" also shows for yearly and granted households). The guides on
-snacklist.app that call the integrations free. Launch can do this before 5.4.
+snacklist.app that call the integrations free. Snacklist PM can do this before 5.4.
 A sale with the placeholder copy is possible but not recommended.
 
 ## 6. The integration lock (after the sale is live)
@@ -326,44 +381,64 @@ Alexa certification (job 69): the reviewer's household relies on the lock being 
 first (6.2, needs Peter). Job 72 takes Alexa out of the lock (Alexa is free, Legal N-27); once
 that is on main this note no longer applies.
 
-6.1 **Peter's yes**: the households that keep the integrations for free
-(beta households). Spec #4 says no grandfathering.
+6.1 Beta accounts keep the integrations: they have lifetime Premium since 5.3a (Peter, 22 Nov
+2026, L5). This replaces "Spec #4 says no grandfathering" for the beta. Accounts created after the
+launch get no grant.
 
-6.2 **Lead**: a promotional grant for each of them, a dry run first:
-`deno run --allow-env --allow-net scripts/iap/promotional.ts grant --household <uuid>`,
-then with `--apply`. The Alexa certification account and the App Review and
-Play Review households need a grant too, or they hear only the Premium
-answer.
+6.2 **Lead**: before 6.4, run the 5.3a dry run once more with the public-launch cut-off T of
+5.3a (`--created-before <T>`, no `--apply`). It must report no account that
+needs a grant. Accounts created after the launch that need the integrations for a review get a
+grant of their own, a dry run first:
+`deno run --allow-env --allow-net scripts/iap/promotional.ts grant --user <user id>`,
+then with `--apply`: the Alexa certification account and the App Review and Play Review
+accounts (a household grant no longer opens MCP or the API), or they hear only the Premium answer.
 
 6.3 **Lead**: the cut-over count, read-only, in the SQL editor:
-`scripts/iap/integration-cutover.sql`. It lists every household without
-Premium that uses an integration now. Peter sees the numbers before 6.4.
+`scripts/iap/integration-cutover.sql`. It lists every user without
+Premium of their own (job 419: a household's plan does not count) who uses MCP or the API now. Peter sees the numbers before 6.4.
 
-6.4 **Lead, Peter's yes**, after 4.3:
+6.4 **Lead, Peter's yes**, after 4.3. **Hard precondition (job 419, Legal must-fix 7 and 17):
+never before the public launch and a lead decision, and only when (a) the Lifetime grants ran
+(`scripts/iap/beta-lifetime.ts --apply --created-before <cut-off> --used-before <flip time>`
+for every confirmed beta account plus every account that used MCP or the API before the flip; it
+refuses once the lock is on; the 6.3 count shows who would still be refused) and
+(b) users accepted the new Terms in the app.** The switch is seeded off, and a pgTAP test and the
+`app_switches` table comment pin that:
 
 ```sql
 update public.app_switches set enabled = true, changed_at = now() where key = 'integration_lock';
 ```
 
 From this moment MCP tool calls and the Snacklist API (job 73,
-`docs/API.md`) refuse households without Premium: MCP with the Premium
+`docs/API.md`) refuse every user without Premium, all at once: the switch
+is global, so there is no trial for Peter alone (try it on a local stack,
+`e2e/tests/integration-lock.spec.ts`). Refused: MCP with the Premium
 sentence, the API with `402 premium_required`. Siri (Shortcut and native,
 job 184) and Alexa (add, read, launch, job 72) stay open. Nothing is deleted
-or disconnected. The API's keys keep working once the household unlocks;
+or disconnected. The API's keys keep working once the user has Premium;
 the API section under Mehr › Zugänge shows a Premium line while the lock is
-shown.
+shown. Store builds and the web app from job 328 on show the Premium card
+under Mehr › Zugänge at once; older store builds show none, so wait until
+most installs run a newer build (Play and App Store version stats).
 
-6.5 **Lead**: the app side. Set the variable `INTEGRATION_LOCK=true` in the
-`release` environment and in the Vercel project's environment (production
-and preview). The next store builds and the next web deploy then show the
-Premium card under Mehr › Zugänge. A PR sets `"released": true` for
+6.5 **Lead**: after 6.4. A PR sets `"released": true` for
 `integration-lock` in `releases/flags.json`. The held item then reaches
 the next release. Its commit's text named Siri, which stays free (job 184).
 `releases/changelog/rewords.json` (job 213, docs/CHANGELOG.md, "Rewording an
 item on main") replaces it, so the draft says only "Der Zugang für
-KI-Assistenten gehört jetzt zu Snacklist Premium; dein Haushalt schaltet ihn
-mit einem Kauf für alle frei." Check that line in the next draft before
+KI-Assistenten gehört jetzt zu Snacklist Premium; mit Premium nutzt du ihn
+in jedem deiner Haushalte." (per user since job 185; reworded in job 328) Check that line in the next draft before
 releasing the hold.
+The same PR changes the Play listing: `app/fastlane/metadata/check.mjs` then
+requires the AI assistants in the Premium paragraph of
+`app/fastlane/metadata/android/` (`docs/store/LISTING.md`, "Snacklist Premium
+in the listing"), and Legal owns those words. The listing on
+Play changes only with a second upload after the merge, on the after-publish
+path (without `with_held_release`):
+`gh workflow run play-listing.yml -f mode=upload -f published_version_code=<live production versionCode>`.
+Google must approve the change and someone publishes it in the Publishing
+overview; then `gh workflow run play-listing.yml -f mode=check` must pass
+(`docs/RELEASE.md`, "After the integration-lock hold flip").
 
 ## 7. After each step: what to watch
 
@@ -381,8 +456,8 @@ releasing the hold.
 | --- | --- | --- |
 | Anything with the sale (wrong price, store problem, a bug) | `update public.app_switches set enabled = false, changed_at = now() where key = 'premium_offer';` | At once, on every build: no card, no Buy, no store price query. What was bought stays unlocked |
 | A price drifted | The same statement, then fix the price (Ops, Peter's yes) | As above |
-| The integration lock refuses the wrong households | `update public.app_switches set enabled = false, changed_at = now() where key = 'integration_lock';` | At once: every integration open for every household, and the app hides the card in every build (it reads the switch) |
-| A build should not sell at all | Unset `REVENUECAT_PURCHASES` (and `INTEGRATION_LOCK`), and let the next Release run ship | The next builds show "bald verfügbar". Installed builds follow the server switch |
+| The integration lock refuses the wrong households | `update public.app_switches set enabled = false, changed_at = now() where key = 'integration_lock';` | At once: every integration open for every household, and the app hides the card in every build (it reads the switch). Rerun `beta-lifetime.ts --apply` only with `--used-before <the first flip time>`: the lock row's `changed_at` is now the rollback |
+| A build should not sell at all | Unset `REVENUECAT_PURCHASES`, and let the next Release run ship | The next builds show "bald verfügbar". Installed builds follow the server switch |
 | The privacy text must come back | Revert the #153 commit on main in a PR | snacklist.app redeploys from main |
 | A webhook secret leaked | Rotate `REVENUECAT_WEBHOOK_AUTH` in RevenueCat and the function secrets together. Never rotate `REVENUECAT_TOMBSTONE_HMAC_KEY` | Deliveries between the two changes fail and are retried |
 | A single purchase is wrong | Refunds go through Apple or Google (the refund help, `PURCHASES.md` "Refunds when something is off"). RevenueCat's refund event locks that purchase | Snacklist never refunds itself |

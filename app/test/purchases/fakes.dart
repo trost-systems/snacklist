@@ -58,8 +58,9 @@ class FakePurchaseRepository({
 
 class FakeEntitlementsSource({var bool unlockedNow = false})
     implements EntitlementsSource {
-  /// The household's rows as the server has them; null: one Lifetime
-  /// purchase's row while [unlockedNow].
+  /// The household's rows as the server has them; null: none, and while
+  /// [unlockedNow] the user's own Lifetime purchase (since job 185 a purchase
+  /// belongs to the buyer; a household's plan opens nothing, job 419).
   List<Map<String, dynamic>>? rowsNow;
 
   /// Reads fail (offline) while set.
@@ -88,17 +89,17 @@ class FakeEntitlementsSource({var bool unlockedNow = false})
       heldReads.add(answer);
       return await answer.future;
     }
-    return unlocksOf(
-      rowsNow ??
-          [
-            if (unlockedNow)
-              {
-                'kind': 'premium',
-                'source': 'purchase',
-                'premium_source': 'lifetime',
-              },
-          ],
-    ).merge(unlocksOf(userRows[userId] ?? []));
+    return unlocksOf(rowsNow ?? []).merge(
+      unlocksOf([
+        ...?userRows[userId],
+        if (unlockedNow && rowsNow == null)
+          {
+            'kind': 'premium',
+            'source': 'purchase',
+            'premium_source': 'lifetime',
+          },
+      ], own: true),
+    );
   }
 
   @override
@@ -127,6 +128,16 @@ Map<String, dynamic> promotionalRow({DateTime? from, int days = 30}) => {
   'auto_renew': null,
 };
 
+/// A RevenueCat promotional grant for good, to `testerGrantEnd`: a tester
+/// household's, or a beta account's own (job 371).
+const lifetimeGrantRow = <String, dynamic>{
+  'kind': 'premium',
+  'source': 'promotional',
+  'premium_source': 'promotional',
+  'expires_at': '2100-01-01T00:00:00Z',
+  'auto_renew': null,
+};
+
 Map<String, dynamic> yearlyRow({
   required DateTime from,
   int days = 200,
@@ -139,11 +150,14 @@ Map<String, dynamic> yearlyRow({
   'auto_renew': renews,
 };
 
-/// The server's switch and the caller's own yearly plan; [calls] lists the
-/// `offer` and `mine` reads.
+/// The server's switch, the caller's own yearly plan and own premium;
+/// [calls] lists the `offer`, `mine` and `premium` reads.
 class FakePremiumServer({
   var bool offer = true,
   var MyYearlyPlan mine = const MyYearlyPlan(),
+
+  /// The account's own premium (`user_entitlements`).
+  var MyPremium premium = MyPremium.none,
 
   /// The `integration_lock` switch (job 50).
   var bool lock = false,
@@ -155,6 +169,9 @@ class FakePremiumServer({
 
   /// premium_offer cannot be read (offline) while set.
   var offerFails = false;
+
+  /// The account's own premium cannot be read (offline) while set.
+  var premiumFails = false;
 
   @override
   Future<OfferSwitch> offerSwitch() async {
@@ -178,6 +195,15 @@ class FakePremiumServer({
       throw Exception('offline');
     }
     return mine;
+  }
+
+  @override
+  Future<MyPremium> myPremium() async {
+    calls.add('premium');
+    if (premiumFails) {
+      throw Exception('offline');
+    }
+    return premium;
   }
 }
 

@@ -4,8 +4,9 @@ The landing pages, guides, changelog and legal pages: static HTML from Markdown 
 `build.mjs` (markdown-it, gray-matter) writes `dist/`; it is its own Vercel project, separate from
 the app on app.snacklist.app. The JavaScript is `public/demo.js`, which starts and pauses the
 landing pages' demo videos, `public/stores.js`, which switches the stores card's route when a
-store button is pressed, and `public/waitlist.js`, the sign-up form and the pages behind the
-waitlist mails (below).
+store button is pressed, `public/waitlist.js`, the sign-up form and the pages behind the
+waitlist mails (below), `public/report.js`, the report form (below), and `public/open-in-app.js`,
+the guides' hand-off to the app (Data for the app, App links).
 
 ```bash
 npm ci
@@ -26,7 +27,7 @@ production build. The browser checks (axe, contrast, Lighthouse, CSP crawl) live
 - `content/landing/copy.yml`: every string, with `de`, `en`, `status` (`draft` or `reused`) and
   `source`. A string missing in one language, an unknown field or an id the page doesn't use fails
   the build. In the page every string carries `data-copy-id="<id>"`. After a change run
-  `node scripts/copy-needed.mjs`, which writes `COPY_NEEDED.md` (the list for Snacklist Launch; a
+  `node scripts/copy-needed.mjs`, which writes `COPY_NEEDED.md` (the list for Snacklist PM; a
   test fails while it is stale).
 - `public/media/`: the illustrations' posters (light and dark, wide and compact) and the demo
   videos' files; `public/media/README.md` names them. A missing poster, a poster of the wrong
@@ -56,6 +57,47 @@ when `schema` is 1 and `revision` is above the bundled table's. A file it cannot
 nothing. `vercel.json` serves `/data/` to any origin (`Access-Control-Allow-Origin: *`, for the
 web app on app.snacklist.app) with a day's cache; Vercel sets the ETag. A new schema gets a new file
 name (`item-icons.v2.json`), so apps in the stores keep reading v1.
+
+### Guides as JSON
+
+The app shows the guides in its own view (job 462), so the build writes each guide it renders as
+`dist/data/guides/<locale>/<slug>.json` and each locale's list as `dist/data/guides/<locale>/index.json`,
+served at `https://snacklist.app/data/guides/...` with the `/data/` headers above. `guide-data.mjs`
+walks the same markdown-it tokens the page is rendered from, after the `since`, `once` and `until`
+gating and the `alexa-skill:` links, so the JSON holds what that build's page shows: production
+leaves out what its pages leave out, and no draft or gate banner gets in. A shown version note
+("Ab App-Version 1.4.0") is an `em` paragraph.
+
+```
+Guide  = { "schema": 1, "locale": "de"|"en", "slug", "title", "description", "updated": "YYYY-MM-DD",
+           "url": "https://snacklist.app/de/anleitungen/<slug>", "blocks": [Block] }   // no h1: that is "title"
+Block  = { "type": "heading", "level": 2..4, "id": string|null, "text": [Span] }
+       | { "type": "paragraph", "text": [Span] }
+       | { "type": "list", "ordered": bool, "items": [[Block]] }
+       | { "type": "quote", "blocks": [Block] }
+       | { "type": "code", "text": string }
+       | { "type": "table", "header": [[Span]], "rows": [[[Span]]] }
+Span   = { "text": string, "strong"?: true, "em"?: true, "code"?: true, "href"?: string }
+Index  = { "schema": 1, "locale", "title", "guides": [{ "slug", "title", "description", "url" }] }
+```
+
+`href` is absolute (a site-relative link gets `https://snacklist.app`), an in-page anchor stays
+`#id`. A line break inside a paragraph is `\n` in the text. The app skips block types it does not
+know, so a new type needs no new schema; a change to an existing shape does. `test/guide-data.test.mjs`
+pins the contract.
+
+### App links
+
+The app claims the guide indexes and guides on snacklist.app (job 462): `public/.well-known/apple-app-site-association`
+lists `/de/anleitungen`, `/en/guides` and the paths below them for `VCZSHMZY25.com.snacklist.app`,
+`public/.well-known/assetlinks.json` is the `com.snacklist.app` statement of the app host's file
+(`app/web/.well-known/assetlinks.json`; `test/app-links.test.mjs` fails when they differ).
+`vercel.json` serves the AASA as JSON, also at `/apple-app-site-association`. Keep both paths
+out of redirects. The link table is `app/lib/core/deep_links.dart`; a path claimed here must be
+in it. From the `launch` stage on, when the link opens the browser anyway, `public/open-in-app.js` shows "In der App öffnen" /
+"Open in the app" under a guide's or an index's title on iOS and Android: the app's
+`com.snacklist.app://open<path>` on iOS, an `intent://` URL with this page as its fallback on
+Android.
 
 ## Adding a guide
 
@@ -125,7 +167,7 @@ Today's answer, shown until the hold is released.
 The answer for after the release.
 :::
 
-## Ohne Einrichtung {#ohne-einrichtung once=native-siri}
+## Ohne Kurzbefehl: Siri kennt Snacklist {#ohne-einrichtung once=native-siri}
 ~~~
 
 Works in guides and legal pages, also next to `since=` on a heading (then both must allow it).
@@ -135,6 +177,12 @@ the other side too, under the banner "Erst wenn native-siri freigegeben ist, noc
 the hold in flags.json is the only change the site needs; `test/gates.test.mjs` fails if any
 native-Siri wording renders while `native-siri` is held.
 
+`launch-stage` gates on the site's stage instead (`config/stage.ts`, `SITE_STAGE` in previews):
+`::: once launch-stage` shows only in the `launch` stage, `::: until launch-stage` in the others.
+Every build, production or not, renders only its stage's side, without a banner. The DE Bring!
+comparison uses it for availability; `test/waitlist.test.mjs` fails a launch page outside the legal
+texts that still names a beta or an upcoming start.
+
 ## Live version
 
 The build reads the live version from outside `site/`: the newest public release in
@@ -143,7 +191,7 @@ built commit (what TestFlight and Play internal testers get), so today everythin
 have shows. `../releases/README.md` explains the record. It logs the version before the page count:
 
 ~~~text
-live version: 0.1.0 (from app/pubspec.yaml, no public release yet)
+live version: 1.0.0 (from app/pubspec.yaml, no public release yet)
 live version: 1.4.0 (from public release record)
 ~~~
 
@@ -213,11 +261,66 @@ cd checks && node crawl.mjs ../dist-history --pages /history,/en/history
   `/datenschutz` and `/en/privacy` (`/privacy` redirects there, `vercel.json`), and the help
   pages `/support` and `/en/support` (job 24). A heading ending in `{#id}` gets that anchor:
   `/datenschutz#rechte` is the stores' privacy-choices URL.
+- A policy's date line is `Stand: {{updated}}` (German) or `Last updated: {{updated}}` (English)
+  in the Markdown. The build writes the front matter's `updated:` there, as `26. November 2026`
+  or `26 November 2026` (day without a leading zero), so a date bump (Legal N-279) edits only
+  `updated:` (job 477). A legal page whose hand-written `Stand:` or `Last updated:` line differs
+  from `updated:` fails the build; so does `{{updated}}` on a page without a valid `updated:`.
 - `config.json`: `privacyPublished` shows the Datenschutz/Privacy footer links,
   `supportPublished` the Hilfe/Support one. Set a flag to `true` only together with its pages;
-  a footer link to a missing page fails the build. Impressum is always linked.
+  a footer link to a missing page fails the build. Impressum and the report page are always linked.
+
+## Alexa
+
+The Snacklist skill for Alexa follows Legal N-366 (job 402):
+
+- `config/stores.mjs` `ALEXA_SKILL_URLS` holds the skill's page per language, the one place for
+  them. Markdown links them as `[Alexa Skill Store](alexa-skill:de)` (or `:en`); another locale
+  fails the build.
+- `config.json` `alexaPublished` (on) shows the landing page's Alexa card next to Siri's and turns
+  those links into links; off, the card is gone and the link text stays as plain text.
+- Every page whose text names Alexa gets Amazon's trademark line in its language in the footer and
+  its Markdown twin (`MARKS` in `build.mjs`); no page needs to carry it in its own text.
+- Name the skill „der Snacklist-Skill für Alexa“ / "the Snacklist skill for Alexa" and say what the
+  skill does, not what Alexa does. Every „Alexa, …“ on a page must be a sentence the skill
+  understands: an invocation docs/ALEXA.md names followed by a request matching a sample of the
+  de-DE or en-US model, or one of the two own-list sentences the guides warn about. Never
+  "Hey Alexa"; no Alexa logo, badge or Echo picture. `test/alexa.test.mjs` checks all of it.
+
+## Report content
+
+`/inhalte-melden` and `/en/report` are the DSA notice route (job 275, Legal Addendum B): legal
+pages (`content/legal/inhalte-melden.md`, `report.md`) whose front matter `form:` holds every word
+of the report form. `report.mjs` checks that mapping (every key, no other, non-empty strings, the
+six reasons `hate`, `personal_rights`, `ip`, `csam`, `danger`, `other`, `{ref}` in `done`) and
+renders the form between the page's intro and its first `##` section; a missing or misspelled key
+fails the build with the file and the key. Strings are inline Markdown (links).
+
+- The browser's own validation explains a missing reason, field or box and a reason under 20
+  characters (`required`, `minlength`, `maxlength`, `type="email"`); `public/report.js` adds the
+  edge function's rules on top (trimmed text, code points, the address pattern) with
+  `form.ui.invalid` as the message, counts the reason's characters, folds name and e-mail away
+  behind `form.ui.show_contact` for child sexual abuse material (unless something is typed in
+  them), posts JSON to `/api/report` and shows `form.done` with the number from the answer, or
+  the `form.ui` message for 400, 429, any other status, or no connection. Without the script the
+  fields all show and the form posts to `/api/report`.
+- Only these two pages load `report.js` (a module) and `report.css` (on top of `waitlist.css`,
+  whose fields and tiles the form reuses). Their Markdown twins leave the form out.
+- `api/report.mjs` (code in `api/_report.mjs`) forwards the body to the `report` edge function:
+  `WAITLIST_UPSTREAM_URL` with its last segment `waitlist` replaced by `report`, with
+  `WAITLIST_PROXY_SECRET` and `x-region: eu-central-1`, no client address, and passes the answer
+  through. It answers `404` while either variable is unset or the URL doesn't end in `/waitlist`,
+  `405` to anything but `POST`, `403` unless the body is JSON from the site's own page
+  (`Sec-Fetch-Site: same-origin`, or a same-host Origin without fetch metadata), `400` to a body over 64 KiB or not a JSON object, `429` after 5
+  requests per client network (an IPv6 /64) in a rolling hour, held in the function instance's
+  memory only, and `503` when the edge function can't be reached or answers no JSON. It logs one
+  line, `report <status>`. `npm run preview` serves it like the waitlist functions (below).
 
 ## Drafts
+
+`unlisted: true` in a guide's frontmatter (job 415) keeps a published guide out of the guide index, the
+sitemap and llms.txt and marks it noindex; it still builds and answers at its URL, for a page only a
+link points to (the AI assistants' plan page).
 
 `draft: true` in a page's or guide's frontmatter keeps it unpublished: preview and local builds
 show it with a banner ("ENTWURF: Freigabe durch Peter" / "DRAFT: pending Peter's approval"), an
@@ -230,13 +333,22 @@ link to a draft fails the production build.
 
 `config/stage.ts` holds the site's stage in one line, `export const stage: Stage = 'waitlist';`
 (the build reads that line as text; job 93's launch guard reads it too). Switching the stage is a
-one-line PR. It decides every call to action; no stage links the browser app (job 82):
+one-line PR. It decides every call to action; only `launch` links the browser app, as „Web-App“ /
+"Web app" in the top nav (job 370) and as „Snacklist im Browser öffnen“ / "Open Snacklist in your
+browser" under the store badges (job 402). A preview or local build can pick a stage without touching the
+file: `SITE_STAGE=launch npm run build` (ignored when `VERCEL_ENV=production`, and it skips the
+launch guard, so it never ships):
 
 | Stage | Header button, hero button | Closing block (`#test`) |
 | --- | --- | --- |
 | `waitlist` (now) | „Auf die Warteliste“ / "Join the waitlist", to `#warteliste` / `#waitlist` | the sign-up form |
 | `beta` | „Zur Beta anmelden“ / "Join the beta", same anchor | the sign-up form |
-| `launch` | „App laden“ / "Get the app", to `#app`; the hero shows the store badges | badges and, from 720 px, a QR code for snacklist.app/get |
+| `launch` | „App laden“ / "Get the app", to `#app`; the hero shows the chip „Jetzt verfügbar“, the store badges and the web app link | each store's badge to its listing and, on desktops, a QR code of the listing URL under it; the web app link |
+
+In `launch` the QR codes are drawn at build time (`qrSvg` in `landing.mjs`, no service). `public/get-app.js`
+sets `data-os` on `<html>` from the user agent: a phone shows only its store's badge, a desktop both
+with their QR codes, no script both badges. `checks/get-app.mjs` proves it in Chromium. The waitlist
+form and script are not rendered; `/api/waitlist*` stays up for old mail links.
 
 On other pages the header button links the landing page's anchor (`/de#warteliste`). The rest of
 the landing page is the same in every stage. The copy ids are `waitlist.cta`, `beta.cta` and
@@ -316,7 +428,7 @@ fragments, the API description, and at `launch` in `config/stage.ts` any noindex
 `node agent.mjs [dist]` runs the checks alone.
 
 Text that waits for Peter's approval in his own words starts with a marker: `⟦LAUNCH COPY⟧` and
-`⟦LAUNCH COPY FAQ⟧` (Snacklist Launch's copy), `⟦LEGAL W1⟧` (a retention period), `⟦LEGAL W2⟧` (consent
+`⟦LAUNCH COPY FAQ⟧` (Snacklist PM's copy), `⟦LEGAL W1⟧` (a retention period), `⟦LEGAL W2⟧` (consent
 and privacy policy) and `⟦LEGAL privacy.website⟧`. Preview builds show each as a lemon tag in the
 text; a production build fails while any page, `waitlist.js` or `waitlist.css` still contains `⟦`.
 Delete the marker when Peter has approved that text.

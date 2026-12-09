@@ -3,6 +3,7 @@ import { openStores, storeRow } from './catalog';
 import {
   apiAs, closeSheet, editSheet, enterItem, firstOf, itemRow, must, newEmail, openEdit, openMore, openTab, screenshot,
   signUpWithHousehold, storeDivider, inviteCodeLabel,
+  expectSignedOutStart,
 } from './helpers';
 
 // Job 29e: Einstellungen (More) holds the theme, kept on the device, and the language list. Every
@@ -98,7 +99,7 @@ async function tour(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await expect(editSheet(page)).toHaveCount(0);
 
   // Job 22: the invite dialog became More's Einladungen page.
-  await openMore(page, 'Partner einladen');
+  await openMore(page, 'Leute einladen');
   await page.getByRole('button', { name: 'Neue Einladung' }).click();
   await expect(inviteCodeLabel(page).first()).toBeVisible();
   await shot('04', 'invites');
@@ -124,7 +125,7 @@ async function tour(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await openTab(page, 'Mehr');
   await expect(page).toHaveURL(/\/more$/);
 
-  await page.getByRole('button', { name: /^Zugänge/ }).click();
+  await page.getByRole('button', { name: /^Integrationen & Zugänge/ }).click();
   await expect(page.getByText('MCP-Server', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Kopieren' }).first().click();
   // The snackbar's text, not the screen-reader announcement of it.
@@ -182,7 +183,7 @@ test('Dunkel switches every screen at once and survives a reload; System follows
   await pickTheme(page, 'dark');
   await page.getByRole('button', { name: 'Zurück' }).click();
   await page.getByRole('button', { name: /^Abmelden/ }).click();
-  await expect(page.getByRole('button', { name: 'Weiter mit E-Mail' })).toBeVisible();
+  await expectSignedOutStart(page);
   await expectTheme(page, 'dark', 'the pick outlives the session');
-  await screenshot(page, 'theme-dark-12-login');
+  await screenshot(page, 'theme-dark-12-start');
 });

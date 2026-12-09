@@ -17,10 +17,24 @@ export interface HillClimbDoc {
 
 export const hillClimbDocs: readonly HillClimbDoc[] = [
   {
+    id: 'hc-add-item-voice',
+    metric: 'add sheet key and Enter ms, ranking and add-path tests',
+    direction: 'lower',
+    baseline: /^Baseline \*\*([\d.]+)\*\*/m,
+    target: null,
+  },
+  {
     id: 'hc-backend-perf',
     metric: 'p95 latency, geometric mean (ms)',
     direction: 'lower',
     baseline: /^Median \*\*([\d.]+)\*\*/m,
+    target: null,
+  },
+  {
+    id: 'hc-category-sorting',
+    metric: 'list regroup p50, order gates at 0 (µs)',
+    direction: 'lower',
+    baseline: /^Baseline \*\*([\d.]+)\*\*/m,
     target: null,
   },
   {
@@ -36,6 +50,20 @@ export const hillClimbDocs: readonly HillClimbDoc[] = [
     direction: 'higher',
     baseline: /Score \(median\) \*\*([\d.]+)\*\*/,
     target: null,
+  },
+  {
+    id: 'hc-invite-join',
+    metric: 'failed tests x 100 + untested join errors x 10 + join steps',
+    direction: 'lower',
+    baseline: /^Baseline score \*\*([\d.]+)\*\*/m,
+    target: null,
+  },
+  {
+    id: 'hc-onboarding-enabled-flow',
+    metric: 'onboarding dead-ends (10 per failing test)',
+    direction: 'lower',
+    baseline: /^Baseline \*\*([\d.]+)\*\*/m,
+    target: 0,
   },
   {
     id: 'hc-size-start',
@@ -59,6 +87,13 @@ export const hillClimbDocs: readonly HillClimbDoc[] = [
     target: 0,
   },
   {
+    id: 'hc-tick-untick',
+    metric: 'n3000 tick + undo p50 (µs)',
+    direction: 'lower',
+    baseline: /^Baseline score \*\*([\d.]+)\*\*/m,
+    target: null,
+  },
+  {
     id: 'hc-tests',
     metric: 'coverage x mutation score per wall second',
     direction: 'higher',
@@ -78,6 +113,13 @@ export const hillClimbDocs: readonly HillClimbDoc[] = [
     metric: 'frame time score',
     direction: 'lower',
     baseline: /\*\*Baseline ([\d.]+), band/,
+    target: null,
+  },
+  {
+    id: 'hc-voice-perf',
+    metric: 'HTTP warm p50 latency, geometric mean (ms)',
+    direction: 'lower',
+    baseline: /^Baseline \*\*([\d.]+)\*\*/m,
     target: null,
   },
 ];

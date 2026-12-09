@@ -1,9 +1,9 @@
-import 'package:family_groceries/app/router.dart';
 import 'package:family_groceries/list/list_screen.dart';
 import 'package:family_groceries/list/stores_screen.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/purchases/purchase_repository.dart';
 import 'package:family_groceries/purchases/revenuecat_repository.dart';
+import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,10 +14,10 @@ import '../purchases/fake_revenuecat.dart';
 import '../purchases/fakes.dart';
 
 /// Job 50: the integration settings with the integration lock. The card and
-/// its Buy button show only while the server enforces the lock and the
-/// household is known to have no Snacklist Premium (Spec #4 AC3); existing
-/// connections stay listed as paused; a purchase by any member hides it all
-/// within one sync (AC4).
+/// its Buy button show exactly while the server enforces the lock and the
+/// user is known to have no Snacklist Premium (Spec #4 AC3; no app flag,
+/// job 328 review 0); existing connections stay listed as paused; a purchase
+/// hides it all within one sync (AC4).
 void main() {
   setUpAll(fakeSupabase);
   setUp(() {
@@ -38,7 +38,6 @@ void main() {
 
   Future<More> access(
     WidgetTester tester, {
-    bool define = true,
     bool lock = true,
     bool offer = true,
     bool offerReadable = true,
@@ -49,7 +48,6 @@ void main() {
     tester,
     location: accessPath,
     size: const Size(390, 1600),
-    integrationLock: define,
     premium: FakePremiumServer(lock: lock, offer: offer)
       ..offerFails = !offerReadable,
     entitlements: rows,
@@ -110,6 +108,11 @@ void main() {
     expect(key('integration-premium'), findsOneWidget);
     expect(find.text('Teil von Snacklist Premium'), findsOneWidget);
     expect(
+      find.textContaining('Google Assistant'),
+      findsNothing,
+      reason: 'nothing planned is promised (FEATURES-FOR-WRITERS, job 456)',
+    );
+    expect(
       find.textContaining('Siri'),
       findsNothing,
       reason: 'Siri stays free (job 184)',
@@ -131,7 +134,7 @@ void main() {
     expect(more.purchases.premium.calls, containsAll(['lock', 'offer']));
   });
 
-  testWidgets('locked: API keys stay listed as paused, with the hint', (
+  testWidgets('locked: API keys stay listed as paused, the card explains it', (
     tester,
   ) async {
     serverTokens.add({
@@ -144,13 +147,11 @@ void main() {
       'last_used_at': null,
     });
     await access(tester);
-    expect(key('api-premium'), findsOneWidget);
+    expect(key('integration-premium'), findsOneWidget);
     expect(
-      find.text(
-        'Die Snacklist-API gehört zu Snacklist Premium. Deine Schlüssel '
-        'bleiben und funktionieren wieder, sobald dein Haushalt Premium hat.',
-      ),
-      findsOneWidget,
+      find.textContaining('Die Snacklist-API gehört zu Snacklist Premium.'),
+      findsNothing,
+      reason: 'job 500: no second hint in the API section',
     );
     expect(key('api-key-tile'), findsOneWidget);
     expect(key('access-paused'), findsNWidgets(2));
@@ -178,8 +179,8 @@ void main() {
     expect(more.purchases.repository.calls, isEmpty, reason: 'no purchase');
   });
 
-  testWidgets('a purchase by the partner hides the card and the pause within '
-      'one sync, without leaving the page', (tester) async {
+  testWidgets('the own premium hides the card and the pause within one sync, '
+      'without leaving the page', (tester) async {
     final more = await access(tester);
     expect(key('integration-buy'), findsOneWidget);
     more.purchases.unlock();
@@ -192,14 +193,25 @@ void main() {
 
   for (final (name, rows) in [
     (
-      'a yearly plan',
+      "the user's own yearly plan",
       () =>
-          FakeEntitlementsSource()..rowsNow = [yearlyRow(from: DateTime.now())],
+          FakeEntitlementsSource()
+            ..userRows['peter'] = [yearlyRow(from: DateTime.now())],
     ),
-    ('Lifetime', () => FakeEntitlementsSource(unlockedNow: true)),
     (
-      "a tester's grant (RevenueCat promotional)",
-      () => FakeEntitlementsSource()..rowsNow = [promotionalRow()],
+      "the user's own Lifetime",
+      () => FakeEntitlementsSource()
+        ..userRows['peter'] = [
+          {
+            'kind': 'premium',
+            'source': 'purchase',
+            'premium_source': 'lifetime',
+          },
+        ],
+    ),
+    (
+      "a tester's own grant (RevenueCat promotional)",
+      () => FakeEntitlementsSource()..userRows['peter'] = [promotionalRow()],
     ),
     (
       'rows that cannot be read (offline)',
@@ -216,19 +228,73 @@ void main() {
     });
   }
 
-  testWidgets('the define off: nothing shown, the switch not even read', (
-    tester,
-  ) async {
-    final more = await access(tester, define: false);
-    expect(key('integration-premium'), findsNothing);
-    expect(key('access-paused'), findsNothing);
-    expect(more.purchases.premium.calls, isNot(contains('lock')));
-  });
+  // Job 328 review 0: the app follows the server switch alone, so it
+  // explains every refusal the server makes.
+  group('the server switch', () {
+    testWidgets('off: no card, nothing paused', (tester) async {
+      await access(tester, lock: false);
+      expect(key('integration-premium'), findsNothing);
+      expect(key('integration-buy'), findsNothing);
+      expect(key('access-paused'), findsNothing);
+      expect(find.text('Kurzbefehl'), findsOneWidget);
+    });
 
-  testWidgets('the server switch off: nothing shown', (tester) async {
-    await access(tester, lock: false);
-    expect(key('integration-premium'), findsNothing);
-    expect(key('access-paused'), findsNothing);
+    testWidgets('on, own Premium: no card, nothing paused', (tester) async {
+      await access(tester, rows: FakeEntitlementsSource(unlockedNow: true));
+      expect(key('integration-premium'), findsNothing);
+      expect(key('integration-buy'), findsNothing);
+      expect(key('access-paused'), findsNothing);
+      expect(find.text('Kurzbefehl'), findsOneWidget);
+    });
+
+    for (final (name, rows) in [
+      (
+        "the household's Lifetime",
+        () => FakeEntitlementsSource()
+          ..rowsNow = [
+            {
+              'kind': 'premium',
+              'source': 'purchase',
+              'premium_source': 'lifetime',
+            },
+          ],
+      ),
+      (
+        "the household's grant (testers, beta)",
+        () => FakeEntitlementsSource()..rowsNow = [promotionalRow()],
+      ),
+    ]) {
+      testWidgets('on, only $name: the card and the pause, as the server '
+          'refuses (job 419)', (tester) async {
+        await access(tester, rows: rows());
+        expect(key('integration-premium'), findsOneWidget);
+        expect(key('integration-buy'), findsOneWidget);
+        expect(key('access-paused'), findsOneWidget);
+      });
+    }
+
+    testWidgets('on, Free: the card, Buy to the Premium page, the token '
+        'paused', (tester) async {
+      final more = await access(tester);
+      expect(key('integration-premium'), findsOneWidget);
+      expect(find.text('Teil von Snacklist Premium'), findsOneWidget);
+      expect(
+        find.text(
+          'KI-Assistenten gehören zu Snacklist Premium. Deine Verbindungen '
+          'bleiben gespeichert und funktionieren wieder, sobald du Snacklist '
+          'Premium hast.',
+        ),
+        findsOneWidget,
+      );
+      expect(key('access-paused'), findsOneWidget);
+      await tester.tap(key('integration-buy'));
+      await tester.pumpAndSettle();
+      expect(
+        more.router.routerDelegate.currentConfiguration.uri.toString(),
+        '$premiumPath?from=integrations',
+      );
+      expect(key('premium-buy-yearly'), findsOneWidget);
+    });
   });
 
   testWidgets('REVENUECAT_PURCHASES off: what is included and "Bald '
@@ -282,7 +348,6 @@ void main() {
       tester,
       location: accessPath,
       size: const Size(390, 1600),
-      integrationLock: true,
       premium: FakePremiumServer(lock: true),
       analytics: analytics,
     );
@@ -351,7 +416,6 @@ void main() {
       tester,
       location: accessPath,
       size: const Size(390, 1600),
-      integrationLock: true,
       premium: FakePremiumServer(lock: true),
       sdk: RevenueCatRepository('appl_public', native.noteCustomer),
     );
@@ -383,7 +447,7 @@ void main() {
 
   // Spec #4 AC5: the list, sync, categories, stores, settings (theme, app
   // icon, language), account and invites stay free; only the integration
-  // settings show the lock, for a locked household with the define on.
+  // settings show the lock, for a locked user.
   for (final location in [
     listPath,
     morePath,
@@ -392,14 +456,11 @@ void main() {
     accountPath,
     invitesPath,
   ]) {
-    testWidgets('locked, define on: $location shows no paywall', (
-      tester,
-    ) async {
+    testWidgets('locked: $location shows no paywall', (tester) async {
       final more = await pumpMore(
         tester,
         location: location,
         size: const Size(390, 1600),
-        integrationLock: true,
         premium: FakePremiumServer(lock: true),
         routes: [
           GoRoute(path: listPath, builder: (_, _) => const ListScreen()),
@@ -424,12 +485,11 @@ void main() {
     (storeDetailsPath(null), 'categories'),
     (storeDetailsPath('lidl'), 'store details'),
   ]) {
-    testWidgets('locked, define on: $title show no paywall', (tester) async {
+    testWidgets('locked: $title show no paywall', (tester) async {
       await pumpMore(
         tester,
         location: location,
         size: const Size(390, 1600),
-        integrationLock: true,
         premium: FakePremiumServer(lock: true),
         routes: listTabRoutes(),
       );

@@ -1,0 +1,364 @@
+# Job 470, EN6 (Peter, 26 Nov 2026 20:07 CET, t1388u): the English rows of this draft are dropped (199
+# rows: every word or form of supabase/classifier/dictionary.en.tsv, rows whose note names English, UK
+# or US, and "lamp oil"); English words live in dictionary.en.tsv. Its German terms stay, so once this
+# draft is accepted, point these English words at them as their concept: walnuts -> walnuss,
+# hazelnuts -> haselnuss, pumpkin seeds -> kürbiskerne, maple syrup -> ahornsirup, cereal bars ->
+# müsliriegel. salsa, matcha, sorbet, guacamole and pancetta are English concepts of their own now; to
+# offer them in the German catalog, add them as German terms and give the English rows that concept.
+# accept_drafts_test.ts checks that this draft, accepted whole, fits every language's words.
+# Catalog draft, 2026-11-16, drafted by Claude (job 279, S4). Waits for human review: see catalog/REVIEW.md.
+# Inputs: only supabase/classifier/*.tsv and general knowledge. No user data, no Open Food Facts, no
+# Wikipedia or Commons. No allergen, nutrition or health facts. One brand, as plain text: coke.
+# kind term: a dictionary.tsv row (term, category). kind synonym: a synonyms.tsv row (variant, canonical).
+# Every row was probed on the local stack (supabase/classifier/probe_drafts.sh): each fixes a word the
+# classifier misses or files wrongly today (gap), joins a variant to its canonical's key (key), or is a
+# canonical another row needs. No word in the probe's regression set (dictionary terms, synonyms, wordlist
+# and sweep words) changes category. Some compounds outside it do (probe_compounds.txt; catalog/REVIEW.md
+# lists the wrong ones).
+# Job 283 (Opus review, catalog/REVIEW-opus.md) fixed 9 rows and added 23, all with source opus-review. The review cells stay
+# empty for the person's review that N-215 requires.
+# Order: high confidence first, then medium, then low; within each, the most common words first.
+kind	term	value	source	confidence	review	note
+synonym	apfelsine	orange	claude-draft	high		north German for orange
+term	plätzchen	sweets	claude-draft	high		cookies; today it ends in lätzchen (bib) and lands in drugstore; Plätzchendose and Plätzchenausstecher go to sweets with it
+synonym	klorolle	toilettenpapier	claude-draft	high		DE colloquial
+synonym	pampelmuse	grapefruit	claude-draft	high		common German for grapefruit
+term	pfeffernüsse	sweets	claude-draft	high		Christmas cookie; head nüsse would put it in pantry
+synonym	wc papier	toilettenpapier	claude-draft	high		CH
+synonym	truthahn	pute	claude-draft	high		common German for turkey
+term	pfeffernuss	sweets	claude-draft	high		Christmas cookie, singular
+synonym	haushaltpapier	küchenrolle	claude-draft	high		CH
+synonym	hachse	haxe	claude-draft	high		southern spelling
+synonym	pfefferkuchen	lebkuchen	claude-draft	high		North/East Germany for Lebkuchen
+synonym	küchenkrepp	küchenrolle	claude-draft	high		DE
+synonym	stelze	haxe	claude-draft	high		AT pork knuckle
+term	zimtsterne	sweets	claude-draft	high		Christmas cookies
+synonym	klarsichtfolie	frischhaltefolie	claude-draft	high		AT/CH and DE
+synonym	ripperl	rippchen	claude-draft	high		Bavaria AT
+term	vanillekipferl	sweets	claude-draft	high		Christmas cookies
+synonym	gefriertüte	gefrierbeutel	claude-draft	high		DE
+synonym	würstel	würstchen	claude-draft	high		AT
+term	kokosmakronen	sweets	claude-draft	high		cookies
+synonym	papiertaschentücher	taschentücher	claude-draft	high		long form plural
+synonym	würstl	würstchen	claude-draft	high		Bavaria
+term	makronen	sweets	claude-draft	high		cookies
+synonym	sackerl	tüte	claude-draft	high		AT bag
+synonym	dorsch	kabeljau	claude-draft	high		Baltic name for cod
+term	spritzgebäck	sweets	claude-draft	high		packaged cookies, sweets aisle
+synonym	plastiksackerl	tüte	claude-draft	high		AT plastic bag
+term	dried figs	pantry	opus-review	high		dried fruit is pantry; pairs with figs, which would file it in produce
+synonym	gambas	garnele	claude-draft	high		Spanish loanword common in German
+term	marzipankartoffeln	sweets	claude-draft	high		confection; head kartoffel would say produce
+synonym	müllsackerl	müllbeutel	claude-draft	high		AT
+synonym	egerling	champignon	claude-draft	high		Bavaria
+term	mozartkugeln	sweets	claude-draft	high		AT confection
+synonym	nastuch	taschentuch	claude-draft	high		CH
+synonym	radi	rettich	claude-draft	high		Bavaria AT
+synonym	weingummi	fruchtgummi	claude-draft	high		common word
+synonym	damenbinde	binde	claude-draft	high		long form
+synonym	braunkohl	grünkohl	claude-draft	high		north German
+synonym	gummitiere	fruchtgummi	claude-draft	high		common word
+synonym	haarshampoo	shampoo	claude-draft	high		long form
+term	schwarzwurzel	produce	claude-draft	high		root vegetable
+term	brausepulver	sweets	claude-draft	high		candy powder; head pulver would say pantry
+synonym	haarspülung	spülung	claude-draft	high		long form
+term	passionsfrucht	produce	claude-draft	high		fruit
+term	schokobananen	sweets	claude-draft	high		candy; head bananen would say produce
+synonym	wimperntusche	mascara	claude-draft	high		DE word for mascara
+synonym	gipfeli	croissant	claude-draft	high		CH
+synonym	schoki	schokolade	claude-draft	high		colloquial
+synonym	einwegrasierer	rasierer	claude-draft	high		DE
+term	gugelhupf	bakery	claude-draft	high		cake
+synonym	knabbersachen	knabberzeug	claude-draft	high		common word
+synonym	duschmittel	duschgel	claude-draft	high		CH
+term	bienenstich	bakery	claude-draft	high		cake
+term	salzmandeln	sweets	claude-draft	high		snack nuts are sweets
+synonym	nuggi	schnuller	claude-draft	high		CH
+term	windbeutel	bakery	claude-draft	high		ends beutel which is household
+term	knabbergebäck	sweets	claude-draft	high		snack; head gebäck would say bakery
+synonym	nuckel	schnuller	claude-draft	high		North DE
+term	apfeltasche	bakery	claude-draft	high		pastry
+synonym	mostrich	senf	claude-draft	high		North/East Germany for Senf
+term	katzenmilch	household	claude-draft	high		pet food; milch would make it chilled
+term	nussecke	bakery	claude-draft	high		pastry
+term	puderzucker	pantry	claude-draft	high		canonical for Staubzucker (already pantry via zucker)
+term	hundekuchen	household	claude-draft	high		pet treat; kuchen would make it bakery
+term	schweineohr	bakery	claude-draft	high		pastry not meat
+synonym	sultaninen	rosine	claude-draft	high		common word
+term	hundekekse	household	claude-draft	high		pet treat plural
+synonym	sauerrahm	saure sahne	claude-draft	high		south and AT
+synonym	korinthen	rosine	claude-draft	high		common word
+term	hundekeks	household	claude-draft	high		pet treat; keks would make it sweets
+synonym	obatzter	obatzda	claude-draft	high		Bavaria
+synonym	backpflaumen	trockenpflaumen	claude-draft	high		common word
+synonym	katzensand	katzenstreu	claude-draft	high		common DE word for cat litter
+synonym	knöpfle	spätzle	claude-draft	high		Swabian
+term	pflaumenmus	pantry	claude-draft	high		canonical for Powidl (already pantry via mus)
+term	meisenknödel	household	claude-draft	high		bird food with the pet food; knödel is food
+term	appenzeller	chilled	claude-draft	high		cheese
+term	linguine	pantry	claude-draft	high		pasta
+term	akku	household	claude-draft	high		batteries and Akkus stay Haushalt
+term	tilsiter	chilled	claude-draft	high		cheese
+term	orecchiette	pantry	claude-draft	high		pasta
+term	akkus	household	claude-draft	high		plural
+term	wurstsalat	chilled	claude-draft	high		deli salad; ends salat which is produce
+term	cannelloni	pantry	claude-draft	high		pasta
+term	bügelwasser	household	claude-draft	high		ironing water; wasser would make it drinks
+term	kürbiskerne	pantry	claude-draft	high		canonical for pumpkin seeds
+term	tafelspitz	meat	claude-draft	high		beef cut
+term	graupen	pantry	claude-draft	high		grain
+term	spülsalz	household	claude-draft	high		dishwasher salt; salz would make it pantry
+term	schweinekamm	meat	claude-draft	high		kamm alone is a comb
+term	perlgraupen	pantry	claude-draft	high		grain
+term	brotdose	household	claude-draft	high		lunch box
+term	cordon bleu	meat	claude-draft	high		dish at the meat counter
+term	buchweizen	pantry	claude-draft	high		grain
+term	vorratsdose	household	claude-draft	high		storage tin
+synonym	kaiserschoten	zuckerschoten	opus-review	medium		AT/CH for Zuckerschoten; other today
+term	heilbutt	meat	claude-draft	high		fish
+synonym	klöße	knödel	opus-review	high		Kloß is the northern and central word for Knödel: one dish, one key (Opus review: was its own pantry term)
+term	schmierseife	household	claude-draft	high		cleaning soap; seife alone is drugstore
+term	wolfsbarsch	meat	claude-draft	high		fish
+term	kartoffelklöße	pantry	claude-draft	high		packet dumplings
+synonym	thüringer klöße	kartoffelklöße	opus-review	high		pairs with thüringer, which would file it in meat (the longest word of a phrase wins)
+term	wäschestärke	household	claude-draft	high		laundry starch; stärke would make it pantry
+term	meeresfrüchte	meat	claude-draft	high		seafood
+term	zitronat	pantry	claude-draft	high		baking
+term	waschnüsse	household	claude-draft	high		laundry nuts; nüsse would make it sweets
+term	nusshörnchen	bakery	claude-draft	high		pastry; today pantry
+term	orangeat	pantry	claude-draft	high		baking
+term	waschkapseln	household	claude-draft	high		laundry pods; kapsel is coffee
+term	handkäse	chilled	claude-draft	high		Hesse cheese; today unmatched
+term	mandelstifte	pantry	claude-draft	high		baking
+term	putzessig	household	claude-draft	high		cleaning vinegar; essig would make it pantry
+term	backtrennspray	pantry	claude-draft	high		baking; head spray is drugstore
+term	fleckenspray	household	claude-draft	high		stain spray; spray alone is drugstore
+term	walnussöl	pantry	claude-draft	high		oil
+term	backofenspray	household	claude-draft	high		oven cleaner spray
+term	kürbiskernöl	pantry	claude-draft	high		oil
+term	schimmelspray	household	claude-draft	high		mould spray
+term	erdnussöl	pantry	claude-draft	high		oil
+term	imprägnierspray	household	claude-draft	high		shoe and textile proofing
+term	zuckerrübensirup	pantry	claude-draft	high		canonical for Rübensirup (already pantry via sirup)
+term	wc gel	household	claude-draft	high		toilet cleaner gel; gel alone is drugstore
+term	nussnougatcreme	pantry	claude-draft	high		spread; head creme is drugstore
+term	urinsteinentferner	household	claude-draft	high		toilet cleaner; entferner alone is drugstore
+term	nougatcreme	pantry	claude-draft	high		spread; head creme is drugstore
+term	schimmelentferner	household	claude-draft	high		mould remover
+term	balsamicocreme	pantry	claude-draft	high		dressing; head creme is drugstore
+term	fettlöser	household	claude-draft	high		degreaser
+term	anzündgel	household	claude-draft	high		grill lighter gel
+term	chutney	pantry	claude-draft	high		condiment
+term	briketts	household	claude-draft	high		grill and stove fuel
+term	mango chutney	pantry	claude-draft	high		condiment; head mango
+term	grablicht	household	claude-draft	high		grave candle
+term	noriblätter	pantry	claude-draft	high		sushi; head blätter
+term	räucherstäbchen	household	claude-draft	high		incense sticks
+term	perlzwiebeln	pantry	claude-draft	high		jar; head zwiebel is produce
+term	duftstäbchen	household	claude-draft	high		room fragrance
+term	artischockenherzen	pantry	claude-draft	high		jar
+term	mottenkugeln	household	claude-draft	high		pest control
+term	rote bohnen	pantry	claude-draft	high		canned
+term	möbelpflege	household	claude-draft	high		furniture care
+term	dosenpfirsiche	pantry	claude-draft	high		canned fruit
+term	lederpflege	household	claude-draft	high		leather care
+term	fruchtcocktail	pantry	claude-draft	high		canned fruit; head cocktail
+term	schuhpflege	household	claude-draft	high		shoe care
+term	dosenfisch	pantry	claude-draft	high		canned fish
+term	edelstahlpflege	household	claude-draft	high		cleaning care; pflege alone is drugstore
+term	garam masala	pantry	claude-draft	high		spice
+term	schrubber	household	claude-draft	high		floor brush
+term	piment	pantry	claude-draft	high		spice
+term	einmachglas	household	claude-draft	high		preserving jar
+term	sternanis	pantry	claude-draft	high		spice
+term	plastikbecher	household	claude-draft	high		disposable cups
+term	kardamom	pantry	claude-draft	high		spice
+term	küchengarn	household	claude-draft	high		kitchen twine
+term	knoblauchgranulat	pantry	claude-draft	high		spice
+term	gummiband	household	claude-draft	high		rubber bands
+term	kräuter der provence	pantry	claude-draft	high		dried herbs
+term	radiergummi	household	claude-draft	high		eraser; gummi alone is sweets
+term	wacholderbeeren	pantry	claude-draft	high		spice; head beere produce
+term	klebestift	household	claude-draft	high		glue stick; stift alone is drugstore
+term	safran	pantry	claude-draft	high		spice
+term	bleistift	household	claude-draft	high		stationery; stift alone is drugstore
+term	espressobohnen	pantry	claude-draft	high		espresso; head bohnen
+synonym	kluppe	klammer	claude-draft	high		AT clothes peg
+term	salbeitee	pantry	claude-draft	high		tea
+synonym	wäschekluppe	klammer	claude-draft	high		AT clothes peg
+term	hagebuttentee	pantry	claude-draft	high		tea
+synonym	zündholz	streichholz	claude-draft	high		AT/CH/South DE
+term	earl grey	pantry	claude-draft	high		tea
+synonym	zündhölzer	streichhölzer	claude-draft	high		AT/CH/South DE plural
+term	darjeeling	pantry	claude-draft	high		tea
+synonym	bartwisch	handfeger	claude-draft	high		AT
+synonym	handbesen	handfeger	claude-draft	high		DE/CH
+term	haferbrei	pantry	claude-draft	high		porridge
+synonym	müllschippe	kehrschaufel	claude-draft	high		DE
+synonym	o saft	orangensaft	claude-draft	high		colloquial O-Saft
+synonym	feudel	putzlappen	claude-draft	high		North DE floor cloth
+synonym	apfelwein	cider	claude-draft	high		Hesse; cider
+synonym	aufnehmer	putzlappen	claude-draft	high		West DE floor cloth
+synonym	sprudelwasser	mineralwasser	claude-draft	high		common word
+synonym	putzlumpen	putzlappen	claude-draft	high		CH/Southwest DE
+synonym	alsterwasser	alster	claude-draft	high		North Germany
+synonym	javelwasser	bleiche	claude-draft	high		CH
+term	weinschorle	drinks	opus-review	high		wine spritzer; Schorle alone mostly means Apfelschorle (Opus review: was a synonym of schorle)
+term	säuglingsmilch	drugstore	claude-draft	high		formula is Drogerie; milch would make it chilled
+synonym	helles	bier	claude-draft	high		Bavaria beer
+term	beikost	drugstore	claude-draft	high		baby food
+synonym	kölsch	bier	claude-draft	high		Cologne beer
+term	wickelunterlage	drugstore	claude-draft	high		baby care
+synonym	weizenbier	weißbier	claude-draft	high		common word
+term	körperbutter	drugstore	claude-draft	high		skin care; butter would make it chilled
+synonym	pilsener	pils	claude-draft	high		common word
+term	duschöl	drugstore	claude-draft	high		shower oil
+synonym	pilsner	pils	claude-draft	high		common word
+term	badeöl	drugstore	claude-draft	high		bath oil
+term	federweißer	drinks	claude-draft	high		seasonal wine
+term	sonnenöl	drugstore	claude-draft	high		sun care
+synonym	schaumwein	sekt	claude-draft	high		common word
+term	bartöl	drugstore	claude-draft	high		beard care; öl would make it pantry
+term	obstler	drinks	claude-draft	high		South Germany/AT fruit brandy
+term	sonnenschutzmittel	drugstore	claude-draft	high		sun care; mittel would make it Haushalt
+term	doppelkorn	drinks	claude-draft	high		spirit
+term	abschminkmilch	drugstore	claude-draft	high		make-up remover
+term	grappa	drinks	claude-draft	high		spirit
+term	haarwasser	drugstore	claude-draft	high		hair tonic; wasser would make it drinks
+term	ouzo	drinks	claude-draft	high		spirit
+term	eau de toilette	drugstore	claude-draft	high		perfume
+term	tequila	drinks	claude-draft	high		spirit
+term	gebissreiniger	drugstore	claude-draft	high		denture care; reiniger would make it Haushalt
+term	cognac	drinks	claude-draft	high		spirit
+term	bimsstein	drugstore	claude-draft	high		foot care; stein would make it Haushalt
+term	brandy	drinks	claude-draft	high		spirit
+term	rasierapparat	drugstore	claude-draft	high		razor
+term	sangria	drinks	claude-draft	high		wine drink
+term	rasierhobel	drugstore	claude-draft	high		safety razor; hobel is DIY
+term	bitter lemon	drinks	claude-draft	high		soft drink
+term	wachsstreifen	drugstore	claude-draft	high		hair removal
+synonym	eis am stiel	stieleis	claude-draft	high		common phrase
+term	haarwachs	drugstore	claude-draft	high		hair styling
+synonym	fritten	pommes	claude-draft	high		Rhineland/North for Pommes
+term	haarreif	drugstore	claude-draft	high		hair accessory
+term	zopfgummi	drugstore	claude-draft	high		hair tie; gummi is sweets
+term	ahornsirup	pantry	claude-draft	high		canonical for maple syrup; today matched through its head only
+term	dosenchampignons	pantry	claude-draft	high		canned mushrooms; head champignon is produce
+term	lockenwickler	drugstore	claude-draft	high		hair accessory
+term	dosenananas	pantry	claude-draft	high		canned fruit; head ananas is produce
+term	schminkschwamm	drugstore	claude-draft	high		make-up sponge; schwamm alone is Haushalt
+term	dosenmandarinen	pantry	claude-draft	high		canned fruit; head mandarine is produce
+term	badeschwamm	drugstore	claude-draft	high		bath sponge
+term	dosenerbsen	pantry	claude-draft	high		canned; erbse alone defaults to frozen
+term	peeling	drugstore	claude-draft	high		skin care
+term	dosenbohnen	pantry	claude-draft	high		canned; head bohne is produce
+term	selbstbräuner	drugstore	claude-draft	high		tanning
+term	dosenravioli	pantry	claude-draft	high		canned; ravioli alone are chilled
+term	erfrischungstücher	drugstore	claude-draft	high		wet wipes; tücher alone is Haushalt
+term	walnuss	pantry	claude-draft	high		canonical for walnuts; today matched through its head only
+term	haselnuss	pantry	claude-draft	high		canonical for hazelnuts; today matched through its head only
+term	müsliriegel	sweets	claude-draft	high		canonical for cereal bars; today matched through its head only
+synonym	coke	cola	claude-draft	high		
+synonym	karbonade	kotelett	claude-draft	medium		north and east German for chop
+synonym	platzerl	plätzchen	opus-review	medium		Bavaria/AT for Plätzchen (Opus review: was keks; Platzerl are Plätzchen, which the draft lists)
+term	anzünder	household	claude-draft	medium		firelighter; check compounds
+synonym	honigkuchen	lebkuchen	claude-draft	medium		North/West Germany for Lebkuchen
+term	printen	sweets	opus-review	medium		Aachen's hard gingerbread, not Lebkuchen (Opus review: was a synonym of lebkuchen)
+term	magenbrot	sweets	claude-draft	medium		CH/South German spiced sweet; head brot would say bakery
+term	baumkuchen	sweets	claude-draft	medium		packaged, sweets shelf
+synonym	kalmar	tintenfisch	claude-draft	medium		squid
+synonym	klopse	frikadelle	claude-draft	medium		north and east German meatballs
+synonym	schoggi	schokolade	claude-draft	medium		CH for Schokolade
+synonym	süßkram	süßigkeiten	claude-draft	medium		North Germany for sweets
+synonym	herdöpfel	kartoffel	claude-draft	medium		CH
+synonym	naschzeug	süßigkeiten	claude-draft	medium		colloquial
+synonym	kabis	weißkohl	claude-draft	medium		CH
+term	macadamia	sweets	claude-draft	medium		snack nuts are sweets; also baked with
+term	pistazienkerne	sweets	claude-draft	medium		snack nuts; head kern would say pantry
+synonym	kappes	weißkohl	claude-draft	medium		Rhineland
+synonym	sauerkappes	sauerkraut	opus-review	medium		Rhineland for Sauerkraut; pairs with kappes, which would file it in produce
+synonym	wirz	wirsing	claude-draft	medium		CH
+synonym	germ	hefe	claude-draft	medium		AT/Bavaria for Hefe
+synonym	weckmehl	paniermehl	claude-draft	medium		Swabia/Baden for Paniermehl
+synonym	staubzucker	puderzucker	claude-draft	medium		AT for Puderzucker
+synonym	weinbeeren	rosine	claude-draft	medium		South Germany/AT/CH for raisins; head beere would say produce
+synonym	batate	süßkartoffel	claude-draft	medium		other name
+synonym	dörrobst	trockenobst	claude-draft	medium		South Germany/AT/CH
+synonym	schwarzbeere	heidelbeere	claude-draft	medium		Bavaria AT
+synonym	powidl	pflaumenmus	claude-draft	medium		AT/Bavaria for Pflaumenmus
+synonym	sharonfrucht	kaki	claude-draft	medium		variety name
+synonym	teigwaren	nudel	claude-draft	medium		CH/AT for pasta
+term	marone	produce	claude-draft	medium		fresh chestnut
+synonym	knöpfli	spätzle	claude-draft	medium		CH for Spätzle
+synonym	maroni	marone	claude-draft	medium		AT Bavaria
+term	orzo	pantry	claude-draft	medium		pasta
+term	morchel	produce	claude-draft	medium		mushroom
+term	kerbel	produce	claude-draft	medium		fresh herb
+term	udon	pantry	claude-draft	medium		noodles
+term	satsuma	produce	claude-draft	medium		fruit
+term	ramen	pantry	claude-draft	medium		instant noodles
+synonym	weggli	brötchen	claude-draft	medium		CH
+term	grünkern	pantry	claude-draft	medium		grain
+term	dinkel	pantry	claude-draft	medium		grain; check compounds
+term	dinkelmehl	pantry	claude-draft	high		sweets today through a fuzzy match (review 0); weizenmehl and roggenmehl are listed
+synonym	hörnchen	croissant	claude-draft	medium		north German
+term	sauerteig	pantry	claude-draft	medium		dry sourdough sits with baking
+synonym	pide	fladenbrot	claude-draft	medium		Turkish flatbread
+synonym	rübensirup	zuckerrübensirup	claude-draft	medium		common word
+term	strudel	bakery	claude-draft	medium		Apfelstrudel at the bakery
+term	donauwelle	bakery	claude-draft	medium		cake
+term	kokoscreme	pantry	claude-draft	medium		cooking; head creme is drugstore
+term	eierschecke	bakery	claude-draft	medium		Saxon cake
+term	sriracha	pantry	claude-draft	medium		sauce
+term	aioli	pantry	claude-draft	medium		jar sauce; fresh ones are chilled
+term	käsestange	bakery	claude-draft	medium		pastry
+term	wasabi	pantry	claude-draft	medium		condiment
+synonym	saurer rahm	saure sahne	claude-draft	medium		AT
+synonym	doppelrahm	creme double	claude-draft	medium		CH
+term	miso	pantry	claude-draft	medium		paste
+synonym	kaffeerahm	kaffeesahne	claude-draft	medium		CH
+term	harissa	pantry	claude-draft	medium		paste
+synonym	vollrahm	schlagsahne	claude-draft	medium		CH
+term	nori	pantry	claude-draft	medium		sushi
+synonym	fingernudeln	schupfnudeln	claude-draft	medium		ends nudeln which is pantry
+term	jalapenos	pantry	claude-draft	medium		jar
+term	mixed pickles	pantry	claude-draft	medium		jar
+term	dosenpilze	pantry	claude-draft	medium		canned; head pilz produce
+term	würze	pantry	claude-draft	medium		seasoning; short head
+term	gruyere	chilled	claude-draft	medium		cheese
+term	italienische kräuter	pantry	claude-draft	medium		dried herb mix; fresh would be produce
+term	manchego	chilled	claude-draft	medium		cheese
+term	roquefort	chilled	claude-draft	medium		cheese
+synonym	süßmost	apfelsaft	claude-draft	medium		CH for apple juice
+term	krabbensalat	chilled	claude-draft	medium		deli salad
+term	apfelmost	drinks	opus-review	medium		South Germany/AT/CH; cider in some regions, apple juice in others, so its own key; pantry without the row (Opus review: was a synonym of cider)
+synonym	ebbelwoi	cider	claude-draft	medium		Hesse dialect
+term	medaillons	meat	claude-draft	medium		cut
+term	dunkles	drinks	opus-review	medium		Bavarian dark beer, bought as its own kind next to plain beer (Opus review: was a synonym of bier)
+term	hirsch	meat	claude-draft	medium		game
+term	knacker	meat	claude-draft	medium		sausage
+term	nussknacker	household	opus-review	medium		pairs with knacker, which would file it in meat; pantry today via nuss
+term	krakauer	meat	claude-draft	medium		sausage
+term	frizzante	drinks	opus-review	medium		semi-sparkling wine, often not Prosecco (Opus review: was a synonym of prosecco)
+synonym	schampus	sekt	opus-review	medium		colloquial for sparkling wine, mostly Sekt (Opus review: was champagner)
+term	salsiccia	meat	claude-draft	medium		sausage
+term	sake	drinks	claude-draft	medium		rice wine
+term	thüringer	meat	claude-draft	medium		sausage
+term	pinkel	meat	claude-draft	medium		north German sausage
+synonym	eislutscher	stieleis	claude-draft	medium		lolly-shaped ice; head lutscher is sweets
+term	presssack	meat	claude-draft	medium		Bavaria; ends sack
+synonym	reiberdatschi	kartoffelpuffer	claude-draft	medium		Bavaria for Kartoffelpuffer
+synonym	kartoffelpfannkuchen	kartoffelpuffer	claude-draft	medium		North/East Germany
+term	karpfen	meat	claude-draft	medium		fish
+term	beerenmischung	frozen	claude-draft	medium		usually frozen
+term	steinbutt	meat	claude-draft	medium		fish
+term	sprotten	meat	claude-draft	medium		smoked
+term	bückling	meat	claude-draft	medium		smoked herring
+term	hummer	meat	claude-draft	medium		seafood
+term	auster	meat	claude-draft	medium		seafood
+term	oktopus	meat	claude-draft	medium		seafood
+term	pulpo	meat	claude-draft	medium		seafood
+term	apfelstrudel	bakery	claude-draft	medium		pastry; today produce via apfel
+term	schichtkäse	chilled	claude-draft	medium		soft cheese; today unmatched
+term	russ	drinks	opus-review	low		Bavarian (Russn): Weißbier with lemonade, its own drink, so not on Radler's key (Opus review: was a synonym of radler)
+term	sauerkirschen	pantry	claude-draft	low		usually the jar; fresh ones are produce

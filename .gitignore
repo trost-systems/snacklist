@@ -24,6 +24,7 @@ build/
 .flutter-plugins-dependencies
 node_modules/
 e2e/test-results/
+e2e/shard-tests.txt
 e2e/stack-logs/
 e2e/playwright-report/
 e2e/screenshots/
@@ -56,3 +57,5 @@ e2e/sync-evidence/
 # Job 31: ASK CLI state (skill id, profile) after `ask deploy`
 alexa/.ask/
 .deno.strict*.json
+__pycache__/
+marketing/store-previews/out/

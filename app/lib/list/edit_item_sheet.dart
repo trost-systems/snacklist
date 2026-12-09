@@ -4,10 +4,15 @@ import 'package:family_groceries/design/field_border.dart';
 import 'package:family_groceries/design/hex_checkbox.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
+import 'package:family_groceries/list/add_sheet/compact_details.dart'
+    show QuantityGroup, QuantitySemantics;
+import 'package:family_groceries/list/chain_suggestions.dart';
 import 'package:family_groceries/list/entry.dart';
 import 'package:family_groceries/list/foldout_chips.dart';
 import 'package:family_groceries/list/list_names.dart';
 import 'package:family_groceries/list/model.dart';
+import 'package:family_groceries/list/place_options.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,8 +27,99 @@ class const ItemEdit({
 
   /// Null when the user's claim stays as it was.
   final ClaimChange? claim,
+
+  /// Its new place in its store's learned order (job 352); null when it
+  /// stays.
+  final Placement? place,
 }) {
-  bool get isEmpty => changes.isEmpty && listId == null && claim == null;
+  bool get isEmpty =>
+      changes.isEmpty && listId == null && claim == null && place == null;
+}
+
+/// The fields [editSaid] names.
+enum _Said() {
+  name,
+  brand,
+  quantity,
+  details,
+  store,
+  category,
+}
+
+/// What a screen reader hears once the sheet saved [edit] (job 474): what
+/// was set, „Name auf Kosmetiktücher, Menge auf 2 und Laden auf Edeka
+/// geändert“, then what was emptied, „Marke entfernt“, in the sheet's order;
+/// then a new place, „Neben Milch gesetzt“, and a new list, „Auf die Liste
+/// Party verschoben“.
+/// Nothing when only the claim changed, whose checkbox said it already.
+/// [catalog] is the one after the save, with a store made in the sheet.
+List<String> editSaid(
+  AppLocalizations l10n,
+  ItemEdit edit, {
+  required Catalog catalog,
+  List<Item>? placeRun,
+}) {
+  final ItemEdit(:changes, :listId, :place) = edit;
+  final set = <String>[];
+  final removed = <String>[];
+  void said(_Said field, SetTo<String?>? change) {
+    switch (change) {
+      case SetTo(value: final value?):
+        set.add(l10n.editSaidSet(field.name, value));
+      case SetTo(value: null):
+        removed.add(l10n.editSaidField(field.name));
+      case null:
+    }
+  }
+
+  said(_Said.name, switch (changes.name) {
+    final name? => SetTo(name),
+    null => null,
+  });
+  said(_Said.brand, changes.brand);
+  said(_Said.quantity, changes.quantity);
+  said(_Said.details, changes.properties);
+  said(_Said.store, switch (changes.storeId) {
+    SetTo(value: final id?) => switch (catalog.store(id)) {
+      final store? => SetTo(store.name),
+      null => null,
+    },
+    final cleared => cleared,
+  });
+  said(_Said.category, switch (catalog.categories
+      .where((c) => c.id == changes.categoryId)
+      .firstOrNull) {
+    final category? => SetTo(category.name),
+    null => null,
+  });
+  // Where it went has its own words: „Neben Milch gesetzt“, not „Platz
+  // auf neben Milch“ (review 1).
+  final placed = switch (place) {
+    PlaceFirst() => l10n.editSaidPlaceFirst,
+    PlaceAfter(:final anchorId) => switch (placeRun
+        ?.where((i) => i.id == anchorId)
+        .firstOrNull) {
+      final anchor? => l10n.editSaidPlaceNextTo(anchor.name),
+      null => null,
+    },
+    null => null,
+  };
+  final moved = switch (catalog.list(listId)) {
+    final list? when listId != null => l10n.editSaidList(listName(list, l10n)),
+    _ => null,
+  };
+  String and(List<String> parts) => parts.length == 1
+      ? parts.single
+      : l10n.editSaidAnd(
+          parts.sublist(0, parts.length - 1).join(', '),
+          parts.last,
+        );
+  return [
+    if (set.isNotEmpty) l10n.editSaidChanged(and(set)),
+    if (removed.isNotEmpty) l10n.editSaidRemoved(and(removed)),
+    ?placed,
+    ?moved,
+  ];
 }
 
 /// The user's claim, said or taken back in the edit sheet.
@@ -46,6 +142,21 @@ Future<ItemEdit?> showEditItemSheet(
   String? listId,
   Claim? myClaim,
   String? othersBring,
+
+  /// A new store's chain, offered and asked as in the add sheet (job 313,
+  /// flag open-store-app); null without the flag.
+  StoreChains? chains,
+
+  /// The add sheet's − Menge + in one hex (job 340, flag add-sheet-compact).
+  bool hexQuantity = false,
+
+  /// The category chip; off with flag `hide-categories`.
+  bool categories = true,
+
+  /// The learned order (job 352): the item's section, its open items in walk
+  /// order, the item among them. The place chip („Neben …“) then stands
+  /// where the category chip would; null without it.
+  List<Item>? placeRun,
 }) => showModalBottomSheet<ItemEdit>(
   context: context,
   // Over the whole app, tabs included: the sheet stands on the bottom edge.
@@ -67,6 +178,10 @@ Future<ItemEdit?> showEditItemSheet(
     listId: listId,
     myClaim: myClaim,
     othersBring: othersBring,
+    chains: chains,
+    hexQuantity: hexQuantity,
+    categories: categories,
+    placeRun: placeRun,
   ),
 );
 
@@ -77,6 +192,10 @@ class const _EditItemSheet({
   required final String? listId,
   required final Claim? myClaim,
   required final String? othersBring,
+  required final StoreChains? chains,
+  required final bool hexQuantity,
+  required final bool categories,
+  required final List<Item>? placeRun,
 }) extends StatefulWidget {
   @override
   State<_EditItemSheet> createState() => _EditItemSheetState();
@@ -86,11 +205,6 @@ class _EditItemSheetState() extends State<_EditItemSheet> {
   late final _name = TextEditingController(text: widget.item.name);
   late final _brand = TextEditingController(text: widget.item.brand);
   late final _quantity = TextEditingController(text: widget.item.quantity);
-
-  // The fields move between one row and two as the width changes (turning
-  // the phone); global keys carry their focus across.
-  final _brandField = GlobalKey();
-  final _quantityField = GlobalKey();
   late final _properties = TextEditingController(text: widget.item.properties);
   late final _claimAmount = TextEditingController(
     text: widget.myClaim?.quantity,
@@ -105,6 +219,14 @@ class _EditItemSheetState() extends State<_EditItemSheet> {
   late String? _storeId = _originalStore;
   late String? _categoryId = widget.item.categoryId;
 
+  late final Placement? _placedAt = switch (widget.placeRun) {
+    final run? => placementIn(run, widget.item.id),
+    null => null,
+  };
+
+  /// The place picked in the sheet; null while it stays.
+  Placement? _place;
+
   /// The catalog as opened, plus the stores made in the sheet.
   late Catalog _catalog = widget.catalog;
 
@@ -115,6 +237,24 @@ class _EditItemSheetState() extends State<_EditItemSheet> {
     }
     return store;
   }
+
+  /// The chains passed in, with a linked store made here added to the sheet's
+  /// catalog like [_createStore]'s.
+  late final StoreChains? _chains = switch (widget.chains) {
+    final chains? => StoreChains(
+      match: chains.match,
+      addLinked: (name, retailer) async {
+        final store = await chains.addLinked(name, retailer);
+        if (store != null && mounted && _catalog.store(store.id) == null) {
+          setState(() => _catalog = _catalog.withStore(store));
+        }
+        return store;
+      },
+      link: chains.link,
+      decline: chains.decline,
+    ),
+    null => null,
+  };
 
   @override
   void dispose() {
@@ -129,15 +269,14 @@ class _EditItemSheetState() extends State<_EditItemSheet> {
   /// What differs from the item, trimmed; an empty field is null.
   ItemChanges _changes() {
     final item = widget.item;
-    String? orNull(String text) => text.trim().isEmpty ? null : text.trim();
     SetTo<String?>? changed(String? now, String? before) =>
         now == before ? null : SetTo(now);
     final name = _name.text.trim();
     return ItemChanges(
       name: name == item.name ? null : name,
-      quantity: changed(orNull(_quantity.text), item.quantity),
-      brand: changed(orNull(_brand.text), item.brand),
-      properties: changed(orNull(_properties.text), item.properties),
+      quantity: changed(fieldValue(_quantity.text), item.quantity),
+      brand: changed(fieldValue(_brand.text), item.brand),
+      properties: changed(fieldValue(_properties.text), item.properties),
       categoryId: _categoryId == item.categoryId ? null : _categoryId,
       storeId: changed(_storeId, _originalStore),
     );
@@ -164,14 +303,39 @@ class _EditItemSheetState() extends State<_EditItemSheet> {
       changes: _changes(),
       listId: _listId == widget.listId ? null : _listId,
       claim: _claim(),
+      // Placed in its old store's order: a new store gives it its place
+      // there.
+      place: _storeId == _originalStore && _place != _placedAt ? _place : null,
     );
     Navigator.of(context).pop(edit.isEmpty ? null : edit);
   }
 
-  void _step({required bool up}) {
-    if (stepQuantity(_quantity.text, up: up) case final next?) {
-      _quantity.text = next;
+  /// The place chip and its options, in the item's section as opened; none
+  /// once another store is picked.
+  ChipFold? _placeFold(AppLocalizations l10n) {
+    final run = widget.placeRun;
+    final at = _place ?? _placedAt;
+    if (run == null || at == null || _storeId != _originalStore) {
+      return null;
     }
+    final label = placementLabel(l10n, at, run);
+    return ChipFold(
+      chipKey: const ValueKey('chip-place'),
+      icon: Icons.swap_vert,
+      label: label,
+      semanticsLabel: l10n.chipPlace(label),
+      panel: (foldBack) => PlaceOptions(
+        others: [
+          for (final i in run)
+            if (i.id != widget.item.id) i,
+        ],
+        selected: at,
+        onPick: (place) {
+          setState(() => _place = place);
+          foldBack();
+        },
+      ),
+    );
   }
 
   @override
@@ -222,100 +386,12 @@ class _EditItemSheetState() extends State<_EditItemSheet> {
                       bold: true,
                       onSubmitted: _save,
                     ),
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final brand = KeyedSubtree(
-                          key: _brandField,
-                          child: _Field(
-                            fieldKey: 'edit-brand',
-                            label: l10n.fieldBrand,
-                            hint: l10n.brandNone,
-                            controller: _brand,
-                            maxLength: 60,
-                            onSubmitted: _save,
-                          ),
-                        );
-                        final quantity = KeyedSubtree(
-                          key: _quantityField,
-                          child: _Field(
-                            fieldKey: 'edit-quantity',
-                            label: l10n.itemQuantity,
-                            controller: _quantity,
-                            maxLength: 40,
-                            narrow: true,
-                            onSubmitted: _save,
-                          ),
-                        );
-                        final steppers = ValueListenableBuilder(
-                          valueListenable: _quantity,
-                          builder: (context, value, _) {
-                            final text = value.text;
-                            if (stepQuantity(text, up: true) == null) {
-                              return const SizedBox.shrink();
-                            }
-                            final canLower =
-                                stepQuantity(text, up: false) != null;
-                            return Row(
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: _stepperGap,
-                              children: [
-                                _Stepper(
-                                  key: const ValueKey('edit-quantity-minus'),
-                                  icon: Icons.remove,
-                                  label: l10n.quantityMinus,
-                                  onPressed: canLower
-                                      ? () => _step(up: false)
-                                      : null,
-                                ),
-                                _Stepper(
-                                  key: const ValueKey('edit-quantity-plus'),
-                                  icon: Icons.add,
-                                  label: l10n.quantityPlus,
-                                  onPressed: () => _step(up: true),
-                                ),
-                              ],
-                            );
-                          },
-                        );
-                        if (_fitsOneRow(
-                          context,
-                          constraints.maxWidth,
-                          l10n.itemQuantity,
-                        )) {
-                          return Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            spacing: _rowGap,
-                            children: [
-                              Expanded(child: brand),
-                              SizedBox(width: _quantityWidth, child: quantity),
-                              steppers,
-                            ],
-                          );
-                        }
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: _rowGap,
-                          children: [
-                            brand,
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              spacing: _rowGap,
-                              children: [
-                                Expanded(child: quantity),
-                                steppers,
-                              ],
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                    _Field(
-                      fieldKey: 'edit-properties',
-                      label: l10n.fieldProperties,
-                      hint: l10n.propertiesExample,
-                      controller: _properties,
-                      maxLength: 120,
+                    ItemDetailFields(
+                      brand: _brand,
+                      quantity: _quantity,
+                      properties: _properties,
                       onSubmitted: _save,
+                      hexQuantity: widget.hexQuantity,
                     ),
                   ],
                 ),
@@ -343,8 +419,12 @@ class _EditItemSheetState() extends State<_EditItemSheet> {
                     storeChanged: _storeId != _originalStore,
                     categoryChanged: _categoryId != widget.item.categoryId,
                     onCreateStore: _createStore,
+                    chains: _chains,
                     onStore: (id) => setState(() => _storeId = id),
-                    onCategory: (id) => setState(() => _categoryId = id),
+                    onCategory: widget.categories && widget.placeRun == null
+                        ? (id) => setState(() => _categoryId = id)
+                        : null,
+                    fold: _placeFold(l10n),
                   ),
                 ),
               ),
@@ -436,6 +516,294 @@ class _EditItemSheetState() extends State<_EditItemSheet> {
   }
 }
 
+/// The value an item's text field stands for: trimmed, an empty field is
+/// none. The edit sheet and the add sheet's details read their fields so.
+String? fieldValue(String text) => text.trim().isEmpty ? null : text.trim();
+
+/// Marke, Menge with its steppers, and Eigenschaften: the edit sheet's
+/// fields under the name, also the add sheet's details of the item just
+/// added (job 276). [onStep] follows a stepper's change of [quantity].
+class const ItemDetailFields({
+  required final TextEditingController brand,
+  required final TextEditingController quantity,
+  required final TextEditingController properties,
+  required final VoidCallback onSubmitted,
+  final VoidCallback? onStep,
+
+  /// Menge as the compact add sheet's hex group instead of the field with
+  /// side steppers (job 340).
+  final bool hexQuantity = false,
+
+  /// Starts the fields' keys: `edit-brand`, `edit-quantity`, ….
+  final String keyPrefix = 'edit',
+
+  /// Lays the fields out in one line instead (the add sheet's details, job
+  /// 288): Menge and its steppers, what [inLine] puts between them and the
+  /// rest (the store and category chips), then Marke and Eigenschaften. It
+  /// gets the controls before and after and returns the line.
+  final Widget Function(List<Widget> before, List<Widget> after)? inLine,
+  super.key,
+}) extends StatefulWidget {
+  @override
+  State<ItemDetailFields> createState() => _ItemDetailFieldsState();
+}
+
+class _ItemDetailFieldsState() extends State<ItemDetailFields> {
+  // The fields move between one row and two as the width changes (turning
+  // the phone); global keys carry their focus across.
+  final _brandField = GlobalKey();
+  final _quantityField = GlobalKey();
+
+  void _step({required bool up}) {
+    if (stepQuantity(widget.quantity.text, up: up) case final next?) {
+      widget.quantity.text = next;
+      widget.onStep?.call();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final ItemDetailFields(
+      :brand,
+      :quantity,
+      :properties,
+      :onSubmitted,
+      :keyPrefix,
+      :inLine,
+      :hexQuantity,
+    ) = widget;
+    if (inLine != null) {
+      return _line(context, l10n, inLine);
+    }
+    Widget adjustable(Widget child) => QuantitySemantics(
+      controller: quantity,
+      onStep: _step,
+      identifier: '$keyPrefix-quantity-stepper',
+      child: child,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        if (hexQuantity) ...[
+          _Field(
+            fieldKey: '$keyPrefix-brand',
+            label: l10n.fieldBrand,
+            hint: l10n.brandNone,
+            controller: brand,
+            maxLength: 60,
+            onSubmitted: onSubmitted,
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: QuantityGroup(
+              keyPrefix: keyPrefix,
+              controller: quantity,
+              onStep: widget.onStep ?? () {},
+              onSubmitted: onSubmitted,
+            ),
+          ),
+        ] else
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final brandField = KeyedSubtree(
+                key: _brandField,
+                child: _Field(
+                  fieldKey: '$keyPrefix-brand',
+                  label: l10n.fieldBrand,
+                  hint: l10n.brandNone,
+                  controller: brand,
+                  maxLength: 60,
+                  onSubmitted: onSubmitted,
+                ),
+              );
+              final quantityField = KeyedSubtree(
+                key: _quantityField,
+                child: _Field(
+                  fieldKey: '$keyPrefix-quantity',
+                  label: l10n.itemQuantity,
+                  controller: quantity,
+                  maxLength: 40,
+                  narrow: true,
+                  onSubmitted: onSubmitted,
+                ),
+              );
+              final steppers = ValueListenableBuilder(
+                valueListenable: quantity,
+                builder: (context, value, _) {
+                  final text = value.text;
+                  if (stepQuantity(text, up: true) == null) {
+                    return const SizedBox.shrink();
+                  }
+                  final canLower = stepQuantity(text, up: false) != null;
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: _stepperGap,
+                    children: [
+                      _Stepper(
+                        key: ValueKey('$keyPrefix-quantity-minus'),
+                        icon: Icons.remove,
+                        label: l10n.quantityMinus,
+                        onPressed: canLower ? () => _step(up: false) : null,
+                      ),
+                      _Stepper(
+                        key: ValueKey('$keyPrefix-quantity-plus'),
+                        icon: Icons.add,
+                        label: l10n.quantityPlus,
+                        onPressed: () => _step(up: true),
+                      ),
+                    ],
+                  );
+                },
+              );
+              if (_fitsOneRow(
+                context,
+                constraints.maxWidth,
+                l10n.itemQuantity,
+              )) {
+                final menge = SizedBox(
+                  width: _quantityWidth,
+                  child: quantityField,
+                );
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  spacing: _rowGap,
+                  children: [
+                    Expanded(child: brandField),
+                    adjustable(
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        spacing: _rowGap,
+                        children: [menge, steppers],
+                      ),
+                    ),
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: _rowGap,
+                children: [
+                  brandField,
+                  adjustable(
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      spacing: _rowGap,
+                      children: [
+                        Expanded(child: quantityField),
+                        steppers,
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        _Field(
+          fieldKey: '$keyPrefix-properties',
+          label: l10n.fieldProperties,
+          hint: l10n.propertiesExample,
+          controller: properties,
+          maxLength: 120,
+          onSubmitted: onSubmitted,
+        ),
+      ],
+    );
+  }
+
+  Widget _line(
+    BuildContext context,
+    AppLocalizations l10n,
+    Widget Function(List<Widget> before, List<Widget> after) inLine,
+  ) {
+    final ItemDetailFields(
+      :brand,
+      :quantity,
+      :properties,
+      :onSubmitted,
+      :keyPrefix,
+    ) = widget;
+    final ems = MediaQuery.textScalerOf(context).scale(18);
+    final menge = SizedBox(
+      width: _quantityWidth,
+      child: _Field(
+        fieldKey: '$keyPrefix-quantity',
+        label: l10n.itemQuantity,
+        controller: quantity,
+        maxLength: 40,
+        narrow: true,
+        onSubmitted: onSubmitted,
+      ),
+    );
+    return inLine(
+      [
+        // One control with its steppers, so none leaves a gap while they
+        // are away.
+        QuantitySemantics(
+          controller: quantity,
+          onStep: _step,
+          identifier: '$keyPrefix-quantity-stepper',
+          child: ValueListenableBuilder(
+            valueListenable: quantity,
+            builder: (context, value, menge) => Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                menge!,
+                if (stepQuantity(value.text, up: true) != null) ...[
+                  const SizedBox(width: _rowGap),
+                  _Stepper(
+                    key: ValueKey('$keyPrefix-quantity-minus'),
+                    icon: Icons.remove,
+                    label: l10n.quantityMinus,
+                    onPressed: stepQuantity(value.text, up: false) != null
+                        ? () => _step(up: false)
+                        : null,
+                  ),
+                  const SizedBox(width: _stepperGap),
+                  _Stepper(
+                    key: ValueKey('$keyPrefix-quantity-plus'),
+                    icon: Icons.add,
+                    label: l10n.quantityPlus,
+                    onPressed: () => _step(up: true),
+                  ),
+                ],
+              ],
+            ),
+            child: menge,
+          ),
+        ),
+      ],
+      [
+        SizedBox(
+          width: 2 * hexFieldInset + ems * _lineBrandEms,
+          child: _Field(
+            fieldKey: '$keyPrefix-brand',
+            label: l10n.fieldBrand,
+            hint: l10n.brandNone,
+            controller: brand,
+            maxLength: 60,
+            onSubmitted: onSubmitted,
+          ),
+        ),
+        SizedBox(
+          width: 2 * hexFieldInset + ems * _linePropertiesEms,
+          child: _Field(
+            fieldKey: '$keyPrefix-properties',
+            label: l10n.fieldProperties,
+            hint: l10n.propertiesExample,
+            controller: properties,
+            maxLength: 120,
+            onSubmitted: onSubmitted,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// "Ich bringe das" with who else brings it under it, and once ticked, how
 /// much the user brings (optional).
 class const _ClaimArea({
@@ -502,6 +870,12 @@ const _stepperGap = 4.0;
 /// Room a brand needs, in ems of its scaled 18 px text: Weihenstephan
 /// takes 7.8 in Inter, caret included.
 const _brandEms = 8;
+
+/// Marke's and Eigenschaften's widths in the add sheet's line, in ems of
+/// their scaled 18 px text: Bärenmarke, and "e.g. organic, 1 l". Longer
+/// text scrolls in its field.
+const _lineBrandEms = 6;
+const _linePropertiesEms = 9;
 
 /// Whether Marke, Menge and its steppers fit one row of [width] at the
 /// user's text size: Menge's label within its 72 px, and a brand like
@@ -577,6 +951,8 @@ class const _Field({
   }
 }
 
+/// − or + beside Menge, stepped by screen readers through
+/// [QuantitySemantics] instead; on the web a button named [label].
 class const _Stepper({
   required final IconData icon,
   required final String label,
@@ -589,15 +965,18 @@ class const _Stepper({
   /// a click into Menge right after hovering a stepper lost its focus
   /// (job 122).
   @override
-  Widget build(BuildContext context) => OutlinedButton(
-    onPressed: onPressed,
-    style: OutlinedButton.styleFrom(
-      visualDensity: VisualDensity.standard,
-      fixedSize: const Size(_stepperWidth, HlSize.target),
-      minimumSize: const Size(_stepperWidth, HlSize.target),
-      padding: EdgeInsets.zero,
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+  Widget build(BuildContext context) => ExcludeSemantics(
+    excluding: !kIsWeb,
+    child: OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        visualDensity: VisualDensity.standard,
+        fixedSize: const Size(_stepperWidth, HlSize.target),
+        minimumSize: const Size(_stepperWidth, HlSize.target),
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      child: Icon(icon, size: 22, semanticLabel: label),
     ),
-    child: Icon(icon, size: 22, semanticLabel: label),
   );
 }

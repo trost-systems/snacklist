@@ -16,6 +16,12 @@ export const REPO_DIR = join(SITE_DIR, '..');
 export const REAL_RECORD = readFileSync(join(REPO_DIR, 'releases/releases.json'), 'utf8');
 export const REAL_PUBSPEC = readFileSync(join(REPO_DIR, 'app/pubspec.yaml'), 'utf8');
 export const REAL_FLAGS = readFileSync(join(REPO_DIR, 'releases/flags.json'), 'utf8');
+// The real flags with public-api set to `rollout`: tests of the API-off and API-on builds state it, so they don't follow the live rollout.
+export function flagsWithPublicApi(rollout) {
+  const data = JSON.parse(REAL_FLAGS);
+  data.flags['public-api'].rollout = rollout;
+  return JSON.stringify(data);
+}
 export const REAL_OPENAPI = readFileSync(join(REPO_DIR, 'docs/api/openapi.yaml'), 'utf8');
 
 const temps = [];
@@ -29,7 +35,7 @@ export function tempDir() {
 
 // The files the build reads from outside site/: the real ones unless given, null for missing.
 // `drafts` maps a file name in releases/changelog/ to its text (today's repo has none).
-export function repoDir({ record = REAL_RECORD, pubspec = REAL_PUBSPEC, flags = REAL_FLAGS, openapi = REAL_OPENAPI, drafts = {} } = {}) {
+export function repoDir({ record = REAL_RECORD, pubspec = REAL_PUBSPEC, flags = flagsWithPublicApi('off'), openapi = REAL_OPENAPI, drafts = {} } = {}) {
   const dir = tempDir();
   const draftFiles = Object.entries(drafts).map(([name, text]) => [`releases/changelog/${name}`, text]);
   const files = [['releases/releases.json', record], ['app/pubspec.yaml', pubspec], ['releases/flags.json', flags], ['docs/api/openapi.yaml', openapi], ...draftFiles];
@@ -119,8 +125,9 @@ export function guide({ locale, slug, title = `Title ${slug}`, description = `De
   return `---\n${lines.join('\n')}\n---\n\n${body}`;
 }
 
-export function legal({ locale, path, key, title = `Legal ${key}`, body = `# ${title}\n\nText.\n` }) {
-  return `---\ntitle: "${title}"\ndescription: "About ${key}"\nlocale: ${locale}\npath: ${path}\ntranslation_key: ${key}\nupdated: 2026-10-01\n---\n\n${body}`;
+export function legal({ locale, path, key, title = `Legal ${key}`, body = `# ${title}\n\nText.\n`, updated = '2026-10-01' }) {
+  const updatedLine = updated === null ? '' : `updated: ${updated}\n`;
+  return `---\ntitle: "${title}"\ndescription: "About ${key}"\nlocale: ${locale}\npath: ${path}\ntranslation_key: ${key}\n${updatedLine}---\n\n${body}`;
 }
 
 export const hrefs = (doc, selector = 'a') => doc.querySelectorAll(selector).map((a) => a.getAttribute('href'));
@@ -149,8 +156,17 @@ export async function serve(outDir, paths) {
 
 // The site in one of the CTA stages (site/config/stage.ts, job 82). The launch stage needs the
 // noindex header gone (job 93's launch guard), so it builds against vercel.json without it.
+// Waitlist and beta stages need noindex added if not present (for launch PR where vercel.json has noindex removed).
 export function stageBuild(stage, options = {}) {
   const vercel = readVercel();
   const indexable = { ...vercel, headers: vercel.headers.map((rule) => ({ ...rule, headers: rule.headers.filter((h) => h.key !== 'X-Robots-Tag') })) };
-  return buildSite({ stage, ...(stage === 'launch' ? { vercel: indexable } : {}), ...options });
+  const withNoindex = {
+    ...vercel,
+    headers: vercel.headers.map((rule) =>
+      rule.source === '/(.*)'
+        ? { ...rule, headers: [...rule.headers.filter((h) => h.key !== 'X-Robots-Tag'), { key: 'X-Robots-Tag', value: 'noindex' }] }
+        : rule
+    ),
+  };
+  return buildSite({ stage, ...(stage === 'launch' ? { vercel: indexable } : { vercel: withNoindex }), ...options });
 }

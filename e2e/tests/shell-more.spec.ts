@@ -2,10 +2,11 @@ import { readFileSync } from 'node:fs';
 import { expect, type Locator, test, type Page } from './fixtures';
 import { openStores, storeRow } from './catalog';
 import {
-  addField, addItem, boxOf, itemRow, newEmail, password, screenshot, signUpWithHousehold, typeInto, inviteCodeLabel, wheelTo,
+  addField, addItem, addSheet, boxOf, itemRow, newEmail, password, screenshot, signUpWithHousehold, typeInto, inviteCodeLabel, wheelTo,
   openEmailSignIn,
   onboardingChip,
   openHouseholds,
+  expectSignedOutStart,
 } from './helpers';
 
 const moreTab = (page: Page) => page.getByRole('tab', { name: 'Mehr' });
@@ -22,10 +23,10 @@ test('More opens every entry; Nutzungsdaten is a page; the legal rows sit on Mor
   await screenshot(page, 'more-01-phone');
   // More is a lazy list taller than the window (job 21 added Feedback): wheel to what is below.
   await wheelTo(page, page.getByText(/^Version \d+\.\d+\.\d+/));
-  await wheelTo(page, page.getByRole('button', { name: /^Partner einladen/ }));
+  await wheelTo(page, page.getByRole('button', { name: /^Leute einladen/ }));
 
   // Job 22: Einladungen, a page below More: a new invite, its code, revoke.
-  await page.getByRole('button', { name: /^Partner einladen/ }).click();
+  await page.getByRole('button', { name: /^Leute einladen/ }).click();
   await expect(page).toHaveURL(/\/more\/invites$/);
   await page.getByRole('button', { name: 'Neue Einladung' }).click();
   await expect(inviteCodeLabel(page).first()).toBeVisible();
@@ -33,7 +34,7 @@ test('More opens every entry; Nutzungsdaten is a page; the legal rows sit on Mor
   await expect(page).toHaveURL(/\/more$/);
 
   // Job 206: joining is the list's household sheet's; More offers no join, and back (and Abbrechen) return to the list.
-  await expect(page.getByRole('button', { name: /^Partner einladen/ }), 'More is drawn').toBeVisible();
+  await expect(page.getByRole('button', { name: /^Leute einladen/ }), 'More is drawn').toBeVisible();
   await expect(page.getByRole('button', { name: /beitreten/ }), 'no join row on More').toHaveCount(0);
   await page.getByRole('tab', { name: 'Liste' }).click();
   for (const leave of ['Zurück', 'Abbrechen']) {
@@ -63,9 +64,9 @@ test('More opens every entry; Nutzungsdaten is a page; the legal rows sit on Mor
   await openMore(page);
 
   // Job 29d: Zugänge and Konto are two pages, each with its own route.
-  await page.getByRole('button', { name: /^Zugänge/ }).click();
+  await page.getByRole('button', { name: /^Integrationen & Zugänge/ }).click();
   await expect(page).toHaveURL(/\/more\/access$/);
-  await expect(page.getByRole('heading', { name: 'Zugänge' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Integrationen & Zugänge' })).toBeVisible();
   await expect(page.getByText('MCP-Server', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Konto löschen', exact: true }), 'Konto is its own page').toHaveCount(0);
   await screenshot(page, 'more-04-access');
@@ -102,7 +103,7 @@ test('More opens every entry; Nutzungsdaten is a page; the legal rows sit on Mor
   await expect(page).toHaveURL(/\/more$/);
   await expect(page.getByRole('heading', { name: 'Mehr' })).toBeVisible();
 
-  const legalRows = ['Impressum', 'Datenschutzerklärung', 'Nutzungsbedingungen (EULA)', 'Lizenzen'];
+  const legalRows = ['Impressum', 'Datenschutzerklärung', 'Nutzungsbedingungen', 'Lizenzen'];
   const signOut = page.getByRole('button', { name: /^Abmelden/ });
   await wheelTo(page, signOut);
   await screenshot(page, 'more-07-legal');
@@ -130,8 +131,8 @@ test('More opens every entry; Nutzungsdaten is a page; the legal rows sit on Mor
     await expect(page, 'the app stays on More').toHaveURL(/\/more$/);
   }
   await opensSitePage('Datenschutzerklärung', 'https://snacklist.app/datenschutz');
-  // Apple's EULA on iOS; the web build links the support page until there are terms of our own.
-  await opensSitePage('Nutzungsbedingungen (EULA)', 'https://snacklist.app/support');
+  // The web build links the terms on snacklist.app.
+  await opensSitePage('Nutzungsbedingungen', 'https://snacklist.app/nutzungsbedingungen');
 
   await page.getByRole('button', { name: 'Lizenzen', exact: true }).click();
   await expect.poll(() => page.locator('body').ariaSnapshot(), { message: 'the licenses page names the app and lists packages' })
@@ -143,8 +144,7 @@ test('More opens every entry; Nutzungsdaten is a page; the legal rows sit on Mor
 
   await wheelTo(page, page.getByRole('button', { name: /^Abmelden/ }));
   await page.getByRole('button', { name: /^Abmelden/ }).click();
-  await expect(page.getByRole('button', { name: 'Weiter mit E-Mail' })).toBeVisible();
-  await expect(page).toHaveURL(/\/login/);
+  await expectSignedOutStart(page);
 });
 
 test('the Impressum is two taps from the list: Mehr, Impressum (DDG §5); old /more/legal links land on More', async ({ page }) => {
@@ -256,7 +256,7 @@ test.describe('with an English browser', () => {
     await expect(page).toHaveURL(/\/start$/);
     await expect(page.getByRole('button', { name: 'Get started' })).toBeVisible();
     await expectNoGerman(page, 'first screen', german);
-    await page.getByRole('button', { name: 'Already have an account? Sign in' }).click();
+    await page.getByRole('button', { name: 'I already have an account' }).click();
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole('button', { name: 'Continue with email' })).toBeVisible();
     await expectNoGerman(page, 'login', german);
@@ -297,7 +297,7 @@ test.describe('with an English browser', () => {
     const field = page.getByRole('textbox', { name: 'What do you need?' });
     await expect(field).toBeFocused();
     await typeInto(field, 'Milch');
-    await expect(page.getByRole('group', { name: 'Add', exact: true })).toBeVisible();
+    await expect(addSheet(page)).toBeVisible();
     await expect(page.getByRole('button', { name: /^Milch, As typed/ })).toBeVisible();
     await expectNoGerman(page, 'add sheet', german);
     await screenshot(page, 'en-01-add-sheet');
@@ -315,7 +315,7 @@ test.describe('with an English browser', () => {
     await page.getByRole('tab', { name: 'More' }).click();
     await expect(page.getByRole('heading', { name: 'More' })).toBeVisible();
     await expectNoGerman(page, 'More', german);
-    await page.getByRole('button', { name: /^Access/ }).click();
+    await page.getByRole('button', { name: /^Integrations & Access/ }).click();
     await expect(page.getByText('MCP server', { exact: true })).toBeVisible();
     await expectNoGerman(page, 'access', german);
     await page.getByRole('button', { name: 'Back' }).click();
@@ -330,7 +330,7 @@ test.describe('with an English browser', () => {
     await expectNoGerman(page, 'usage data', german);
     await page.getByRole('button', { name: 'Back' }).click();
     await wheelTo(page, page.getByRole('button', { name: /^Sign out/ }));
-    for (const name of ['Imprint', 'Privacy policy', 'Terms of Use (EULA)', 'Licenses']) {
+    for (const name of ['Imprint', 'Privacy policy', 'Terms of Use', 'Licenses']) {
       await expect(page.getByRole('button', { name, exact: true }), `${name} on More`).toBeVisible();
     }
     await expect(page.getByRole('heading', { name: 'Legal', exact: true }), 'no label above the legal rows').toHaveCount(0);
@@ -355,7 +355,7 @@ test('wide screens: a rail, a sheet as wide as the list column, More in two pane
   expect(rail.x, 'the rail is on the left').toBeLessThan(120);
 
   await typeInto(addField(page), 'Butter');
-  const sheet = page.getByRole('group', { name: 'Hinzufügen', exact: true });
+  const sheet = addSheet(page);
   await expect(sheet).toBeVisible();
   const box = await boxOf(sheet);
   expect(box.width, 'the sheet keeps to the list column').toBeLessThanOrEqual(641);
@@ -379,8 +379,8 @@ test('wide screens: a rail, a sheet as wide as the list column, More in two pane
   // Job 85: the legal rows stay in the left pane, the Impressum one tap away.
   await wheelTo(page, page.getByRole('button', { name: 'Impressum', exact: true }));
   await expect(page.getByRole('button', { name: 'Impressum', exact: true })).toBeInViewport();
-  await wheelTo(page, page.getByRole('button', { name: /^Zugänge/ }));
-  await page.getByRole('button', { name: /^Zugänge/ }).click();
+  await wheelTo(page, page.getByRole('button', { name: /^Integrationen & Zugänge/ }));
+  await page.getByRole('button', { name: /^Integrationen & Zugänge/ }).click();
   await expect(page).toHaveURL(/\/more\/access$/);
   await expect(page.getByText('MCP-Server', { exact: true })).toBeVisible();
 

@@ -13,16 +13,37 @@ import UIKit
     // After every install or update, not only once a list has loaded and the app pushed its
     // suggestions: Siri trains the App Shortcut phrases with these parameters (job 92).
     SnacklistShortcuts.updateAppShortcutParameters()
+    // Each time the app comes forward until the user has answered: asking only when the app
+    // stored a new Siri credential left installs that kept theirs, or missed the question at
+    // sign-in, without "Use with Siri" (job 467).
+    NotificationCenter.default.addObserver(
+      forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
+    ) { _ in
+      SiriAuthorization.askIfUndetermined()
+    }
+    // Copies a Siri credential stored before the shared keychain group existed, so the
+    // SnacklistIntents extension can read it the next time Siri asks (job 503).
+    _ = SiriCredentialStore.live().load()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
   /// SiriKit's Lists domain in-app (SiriKitLists.swift): what no App Shortcut phrase matches.
+  /// "The system only invokes this method in apps that support multiple scenes" (Apple), hence
+  /// `UIApplicationSupportsMultipleScenes` in Info.plist (job 503) and `AppWindows`.
   override func application(_ application: UIApplication, handlerFor intent: INIntent) -> Any? {
     switch intent {
     case is INAddTasksIntent: return AddTasksHandler(client: .live(caller: "Lists.add"))
     case is INSearchForNotebookItemsIntent: return SearchTasksHandler(client: .live(caller: "Lists.read"))
     default: return nil
     }
+  }
+
+  override func application(
+    _ application: UIApplication, configurationForConnecting session: UISceneSession,
+    options: UIScene.ConnectionOptions
+  ) -> UISceneConfiguration {
+    let flutterShown = application.connectedScenes.contains { $0.session.configuration.name == AppWindows.flutter }
+    return AppWindows.configuration(role: session.role, flutterShown: flutterShown) ?? session.configuration
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
@@ -36,11 +57,17 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "StorePrices") {
       StorePrices.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SiriTip") {
+      registrar.register(SiriTipFactory(), withId: SiriTipChannel.viewType)
+    }
   }
 }
 
 /// Answers lib/list/dictation.dart's check: speech_to_text reports a device
-/// without on-device German only once listening has started.
+/// without on-device recognition in the app's language only once listening
+/// has started. Gets the candidate locales, best first (en_GB, en_US), and
+/// answers the first one Siri recognizes on the device as "installed", else
+/// "missing".
 final class OfflineSpeech: NSObject, FlutterPlugin {
   static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(
@@ -49,11 +76,16 @@ final class OfflineSpeech: NSObject, FlutterPlugin {
   }
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    guard call.method == "offlineGerman" else {
+    guard call.method == "offlineSpeech",
+      let locales = (call.arguments as? [String: Any])?["locales"] as? [String]
+    else {
       result(FlutterMethodNotImplemented)
       return
     }
-    result(SFSpeechRecognizer(locale: Locale(identifier: "de_DE"))?.supportsOnDeviceRecognition ?? false)
+    let ready = locales.first {
+      SFSpeechRecognizer(locale: Locale(identifier: $0))?.supportsOnDeviceRecognition == true
+    }
+    result(ready.map { ["status": "installed", "locale": $0] } ?? ["status": "missing"])
   }
 }
 

@@ -45,11 +45,20 @@ export function labels(lang) {
   };
 }
 
+/** Whether the build has a PostHog flag on: env.sh's FLAGS_ON from the same VH_* variables doctor.sh checks the build against. */
+export function flagOn(key) {
+  const { flags } = JSON.parse(readFileSync(join(repo, 'releases/flags.json'), 'utf8'));
+  const off = (process.env.VH_FLAGS_OFF ?? '').split(',').map((s) => s.trim());
+  const full = process.env.VH_FLAGS_FULL === '0' ? [] : Object.keys(flags).filter((k) => flags[k].rollout === 'full' && !off.includes(k));
+  const extra = (process.env.VH_DEFINES ?? '').split(/\s+/).filter((p) => p.startsWith('FLAGS_ON=')).flatMap((p) => p.slice('FLAGS_ON='.length).split(','));
+  return [...full, ...extra].includes(key);
+}
+
 /** The add field, found like a user finds it: by its hint. */
 export const addField = (page, L) => page.getByRole('textbox', { name: L('addFieldHint') });
 
-/** The add sheet (a group named like the add button). */
-export const addSheet = (page, L) => page.getByRole('group', { name: L('addButton'), exact: true });
+/** The add sheet: a node without a name (job 474), by its `Semantics.identifier`. */
+export const addSheet = (page) => page.locator('[flt-semantics-identifier="add-sheet"]');
 
 /** A list row by item name: a checkbox (since job 57) named by the item, then the quantity. */
 export const itemRow = (page, name) => page.getByRole('checkbox', { name: new RegExp(`^${escape(name)}( |$)`) });
@@ -92,13 +101,14 @@ export async function typeInto(field, text, { perKey = 0 } = {}) {
  * A fresh browser context on the web build. lang 'de' or 'en' sets the browser locale, which the
  * app follows while its language is "System". Video goes to `videoDir` when given.
  */
-export async function openApp(inst, { lang = 'de', viewport = { width: 390, height: 844 }, dpr = 2, dark = false, videoDir, headless = true } = {}) {
+export async function openApp(inst, { lang = 'de', locale, viewport = { width: 390, height: 844 }, dpr = 2, dark = false, videoDir, headless = true } = {}) {
   const browser = await chromium.launch({ headless });
   const context = await browser.newContext({
     baseURL: inst.webUrl,
     viewport,
     deviceScaleFactor: dpr,
-    locale: lang === 'en' ? 'en-US' : 'de-DE',
+    // The browser's language region is the phone's region on the web (`de-AT`: Austria's store chips).
+    locale: locale ?? (lang === 'en' ? 'en-US' : 'de-DE'),
     timezoneId: 'Europe/Berlin',
     colorScheme: dark ? 'dark' : 'light',
     ...(videoDir && { recordVideo: { dir: videoDir, size: viewport } }),
@@ -184,6 +194,81 @@ export async function headingAbove(page, row) {
     if (box && box.y < y && (!best || box.y > best.y)) best = { y: box.y, text: (await heading.textContent()).trim() };
   }
   return best?.text ?? null;
+}
+
+/**
+ * The list's button naming household [name]: the switcher („Einkaufsliste · Familie Brandt“, with
+ * list-declutter, as users have it) or the household chip of a `VH_FLAGS_FULL=0` build.
+ */
+export const householdButton = (page, name) => page.getByRole('button', { name: new RegExp(`(^|· )${escape(name)}(\\s|$)`) });
+
+/**
+ * Opens „Deine Haushalte“ from the list showing household [name]: the switcher sheet opens on the
+ * household's page, whose „Zurück: Haushalte“ leads there; the chip opens it directly.
+ */
+export async function openHouseholds(page, L, name) {
+  await householdButton(page, name).first().click();
+  const heading = page.getByRole('heading', { name: L('householdsTitle') });
+  const back = page.getByRole('button', { name: L('switcherBack', { page: L('switcherHouseholds') }), exact: true });
+  await heading.or(back).first().waitFor({ timeout: 10_000 });
+  if (!(await heading.count())) await back.click();
+  await heading.waitFor({ timeout: 10_000 });
+}
+
+/**
+ * Shows household [to]'s first list from the list showing [from]: on „Deine Haushalte“ its row
+ * switches at once with the chip; the switcher sheet opens the household's page, whose list row
+ * („Einkaufsliste nichts offen“) switches and closes the sheet.
+ */
+export async function switchHousehold(page, L, from, to) {
+  await openHouseholds(page, L, from);
+  await page.getByRole('button', { name: new RegExp(`^${escape(to)}\\s+\\d+ `) }).click();
+  const listRow = page.getByRole('button', { name: /\s(nichts offen|nothing open|\d+ (offen|open))( \S+)?$/ });
+  const back = page.getByRole('button', { name: L('switcherBack', { page: L('switcherHouseholds') }), exact: true });
+  if (await back.waitFor({ timeout: 3_000 }).then(() => true, () => false)) {
+    await listRow.first().click();
+    await back.waitFor({ state: 'detached', timeout: 10_000 });
+  }
+  await householdButton(page, to).first().waitFor({ timeout: 10_000 });
+}
+
+/**
+ * Answers „Kaufst du gerade ein?“, the question trip-mode asks after a member's own tick while no
+ * trip runs (off for users since 2026-11-22, Peter HP2, job 401; `VH_DEFINES="FLAGS_ON=trip-mode"`
+ * turns it on), with the button of ARB key [key]: 'shopAskNo', 'shopAskYes' or 'shopAskTakeBack'. Returns false when the question did not come within [timeout] ms (a
+ * pharmacy's item, a running trip, the hour after a 'shopAskNo' in this browser context, a
+ * build without trip-mode, a plain launch included).
+ */
+export async function answerShopAsk(page, L, key = 'shopAskNo', timeout = 3_000) {
+  const button = page.getByRole('button', { name: L(key), exact: true });
+  try {
+    await button.waitFor({ timeout });
+  } catch {
+    return false;
+  }
+  await button.click();
+  await button.waitFor({ state: 'detached', timeout: 5_000 });
+  return true;
+}
+
+/**
+ * Folds „Zuletzt verwendet“ when it is open, as it starts with recently-used-open (full since
+ * 2026-11-22). A journey that scrolls to the list's end needs it: the open section's rows push the
+ * summary block and the store sections out of the rows the list builds. The fold is kept per device.
+ */
+export async function foldRecentlyUsed(page, L) {
+  const section = page.getByRole('button', { name: L('recentlyUsed'), exact: true });
+  const rows = page.getByRole('button', { name: new RegExp(` ${escape(L('readd'))}$`) });
+  // Below a few open rows the list has not built the section yet (vmaint-20261127: list-summary
+  // then found nothing to fold), so wheel to it first, and back to the top after.
+  if (!(await reveal(page, section).then(() => true, () => false))) return false;
+  await rows.first().waitFor({ state: 'attached', timeout: 2_000 }).catch(() => {});
+  if (!(await rows.count())) return false;
+  await section.click();
+  await rows.first().waitFor({ state: 'detached', timeout: 5_000 });
+  await page.mouse.wheel(0, -20_000);
+  await page.waitForTimeout(300);
+  return true;
 }
 
 /** A tab of the shell by its ARB key ('tabList' or 'tabMore'): the bottom bar on phones, the rail from 840 px. */

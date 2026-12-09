@@ -2,6 +2,7 @@ import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/list/pricing.dart';
 import 'package:family_groceries/list/subtotals.dart';
 import 'package:family_groceries/trip/model.dart';
+import 'package:family_groceries/trip/rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final _now = DateTime(2026, 11, 14, 10);
@@ -51,8 +52,12 @@ RunningTrip _trip(DateTime startedAt) => RunningTrip(
 
 /// Job 237: what the summary block above „Zuletzt verwendet“ adds up.
 void main() {
-  Summary summary(Iterable<Item> items, {RunningTrip? trip}) =>
-      summaryOf(items, _catalog, now: _now, trip: trip);
+  Summary summary(Iterable<Item> items, {RunningTrip? trip}) => summaryOf(
+    items,
+    _catalog,
+    now: _now,
+    onTrip: trip == null ? null : (item) => boughtOnTrip(trip, item),
+  );
 
   test('without a trip only open items count: a ticked one drops out', () {
     final s = summary([
@@ -154,6 +159,40 @@ void main() {
     expect(apples.lineCentsNow, isNull);
     final s = summary([apples, _item('Milch', store: 'lidl', cents: 119)]);
     expect(s.total, const Sum(cents: 119, priced: 1, unpriced: 1));
+  });
+
+  test('the bar (list-declutter off) and the block (on) count a price per '
+      'kg without a weight alike: „ohne Preis“', () {
+    final items = [
+      _item(
+        'Gurken',
+        store: 'lidl',
+        cents: 299,
+        per: PricePer.kg,
+        quantity: '3',
+      ),
+      _item(
+        'Kartoffeln',
+        store: 'lidl',
+        cents: 120,
+        per: PricePer.kg,
+        quantity: '1,5 kg',
+      ),
+      _item('Milch', store: 'dm', cents: 119, quantity: '2'),
+    ];
+    final bar = tripTotal(
+      items,
+      currency: _catalog.currency,
+      now: _now,
+      stores: {for (final s in _catalog.stores) s.id},
+    );
+    final block = summary(items).total;
+    expect((bar.cents, bar.priced, bar.open), (180 + 238, 2, 1));
+    expect(
+      (block.cents, block.priced, block.unpriced),
+      (bar.cents, bar.priced, bar.open),
+    );
+    expect(bar.byStore, {'lidl': 180, 'dm': 238});
   });
 
   test('a price per kg typed per kg on an open item is an estimate, and so '

@@ -7,11 +7,14 @@ On an Echo set to English (en-US, en-GB, en-AU, en-CA, en-IN), "Alexa, ask snack
 and eggs" does the same in English (job 69). Certification readiness:
 [ALEXA_CERTIFICATION.md](ALEXA_CERTIFICATION.md).
 
+**Status (2026-11-17):** the Snacklist skill passed Amazon certification and has been live worldwide
+since 2026-11-16. The beta passages below describe the pre-launch setup and stay as history.
+
 | | |
 | --- | --- |
 | Skill name, invocation name | `Snacklist`, `snacklist` in all six locales (S4 rename; `skill_package_test.ts` fails on any Hummlist left in the package except the old host `app.hummlist.com` in the account-linking domains) |
-| Skill ids | Hummlist `amzn1.ask.skill.fee316d1-e9c1-44a4-a06e-955fbda63a1b` (job 31b), Snacklist `amzn1.ask.skill.ad766331-e979-4a6e-95f1-30198b0a34cb` (job 174, development only). The hosted `ALEXA_SKILL_ID` lists both |
-| Endpoint (and skill events) | `https://jdwqrallbpdbshrdhenk.supabase.co/functions/v1/alexa` (`sslCertificateType: Wildcard`) |
+| Skill ids | Hummlist `amzn1.ask.skill.fee316d1-e9c1-44a4-a06e-955fbda63a1b` (job 31b, development only), Snacklist `amzn1.ask.skill.ad766331-e979-4a6e-95f1-30198b0a34cb` (job 174; live since 2026-11-16, plus a development stage for changes). The hosted `ALEXA_SKILL_ID` lists both |
+| Endpoint (and skill events) | `https://jdwqrallbpdbshrdhenk.supabase.co/functions/v1/alexa?forceFunctionRegion=eu-central-1` (`sslCertificateType: Wildcard`). The query parameter pins the function to Frankfurt, next to the database ([Regional Invocations](https://supabase.com/docs/guides/functions/regional-invocation)). The live Snacklist skill still has the unpinned URL until a certification submission copies the development manifest; see [Keep-warm](#keep-warm) |
 | Function | [`supabase/functions/alexa/`](../supabase/functions/alexa/) |
 | Replies | The quoted replies below are the Snacklist wording of the speech PR #353 (deployed 2026-11-10) |
 | Skill package | [`alexa/skill-package/`](../alexa/skill-package/) (`skill.json`, `interactionModels/custom/de-DE.json` and the five identical `en-*.json`, icons from `design/app-icon/build.mjs`), [`alexa/ask-resources.json`](../alexa/ask-resources.json) |
@@ -22,7 +25,39 @@ and eggs" does the same in English (job 69). Certification readiness:
 | Decisions | [DECISIONS.md](DECISIONS.md), "Job 31" |
 | Manual steps | [NEEDS_PETER.md](NEEDS_PETER.md), "Job 31" |
 
+## Keep-warm
+
+Alexa's first request after a quiet spell can take 2–3 s: the edge isolate starts in the caller's
+region (often `eu-west-1` or a US region) and then talks to Postgres in `eu-central-1`. The skill
+endpoint is pinned to Frankfurt, and `public.alexa_keep_warm_set` can schedule an unsigned POST
+every minute so that isolate stays warm. The function answers `400 {"error":"missing_signature"}`
+and logs `alexa: … -> refused missing_signature`; it queues no PostHog events. No secrets and no
+user data go in the request.
+
+The migration creates the setter and does not turn the job on (same pattern as the feedback digest
+and the shopping-day reminder), so a local stack never pings the hosted project. On the hosted
+project:
+
+```sql
+select public.alexa_keep_warm_set(
+  true,
+  'https://jdwqrallbpdbshrdhenk.supabase.co/functions/v1/alexa?forceFunctionRegion=eu-central-1'
+);
+```
+
+The job is named `alexa-keep-warm`. Off: `select public.alexa_keep_warm_set(false);`. The URL must
+be https (plain http only for localhost, 127.0.0.1 or kong) and end with
+`/functions/v1/alexa?forceFunctionRegion=eu-central-1`.
+
+This does not update the live Snacklist skill. Amazon does not allow editing a live manifest;
+store users keep the unpinned endpoint until Snacklist Ops / Peter submit the development skill
+for certification and the new version is published
+([Revise and update your skill after certification](https://developer.amazon.com/en-US/docs/alexa/devconsole/test-and-submit-your-skill.html#revise-and-update-your-skill-after-certification)).
+Do not submit that from this change alone. The developer account's development enablement, and
+the Hummlist development skill, already use the pinned URL.
+
 ## How a request flows
+
 
 ```
 Echo ──> Alexa (speech to text, intent "AddItemIntent", slot items = "milch und eier")
@@ -207,7 +242,9 @@ Amazon requires it of every skill hosted outside Lambda; `verify.ts`, unit-teste
    next one (a CA, valid now) until one is signed by a pinned root: Amazon Root CA 1-4 and
    Starfield Services Root CA - G2 ([`anchors.ts`](../supabase/functions/alexa/anchors.ts)). A test
    checks Amazon's real `echo-api-cert-12` chain against them. **If Amazon moves to another root,
-   add it there.**
+   add it there.** A chain that passed is not parsed and walked again while its leaf and every CA
+   the walk went through are still valid (at most 16 per worker); after that it is checked from
+   scratch. Rule 3 runs on every request.
 3. `Signature-256`: RSA PKCS#1 v1.5 with SHA-256 over the raw body bytes.
 4. `request.timestamp` at most 150 s from now; one hour for `AlexaSkillEvent.*` (they are delivered
    later and retried, as the ASK SDK allows).
@@ -237,8 +274,8 @@ keeps its hash. It is never in the repo, the function's environment or a log.
   Alexa ids or tokens in any event or log; the server catalog allows nothing else.
 - Errors reach PostHog error tracking (project 319492) through `withTelemetry` and
   `telemetry.exception`, tagged `function_name: alexa`, scrubbed (no names, no tokens).
-- Amazon processes the voice audio and the transcript. The privacy policy must name the skill
-  before certification (NEEDS_PETER, Job 31).
+- Amazon processes the voice audio and the transcript. The privacy policy names the skill
+  (§7); the skill has been live since 2026-11-16.
 - "Meine Daten exportieren" lists the stored analytics answers and the Alexa links (last use).
 
 ## Request log
@@ -341,7 +378,7 @@ fault is in how Amazon routes that device's requests.
 | the same | `linked=true -> link invalid_token:issuer`, `:audience`, `:signature`, `:claims` or `:malformed` | The token is not a user token from this project's auth server: the Access Token URI points at another host or project, or the signing keys were rotated (`signature`) | Check the Authorization and Access Token URIs against [Account linking](#account-linking), then link again |
 | the same | `linked=true -> link invalid_token:unverified` | Snacklist could not check the token: its key set did not load | Try again. If it repeats, look for an auth outage in the function logs. Linking again does not help |
 | the same | `-> empty invalid_token:<check>` on `SkillAccountLinked` | Linking finished in the Alexa app, but Snacklist rejects the new token. Requests after it log `-> link` with the same reason | The row for that reason above |
-| Skill not found: no Snacklist in the Alexa app's skill search, or „Ich konnte den Skill nicht finden“ | No row | The skill is not live. Only beta testers can see it, through their invitation link, on amazon.de | Open the invitation link while signed in to the invited Amazon account (beta rules) |
+| Skill not found: no Snacklist in the Alexa app's skill search, or „Ich konnte den Skill nicht finden“ | No row | The skill is not live in that locale or marketplace (it has been live since 2026-11-16). Before launch only beta testers can see it, through their invitation link, on amazon.de | Open the invitation link while signed in to the invited Amazon account (beta rules) |
 | The Alexa app reports that linking failed | No new link in alexa_links | Check the Account linking section. A 403 `bad_jwt` on `authorization` means the Snacklist sign-in in the browser had expired, and the consent page asks to sign in again. A `token` row that is not 200 means a problem with the client secret or PKCE | Try linking again and sign in on the consent page. A token error: [Account linking](#account-linking) |
 
 **Beta rules.** All four must hold for the Echo that is being tested:
@@ -368,8 +405,11 @@ trust.
 names heard in lowercase); every en-* locale is English (`speech_en.ts`, `voice/parse_en.ts`,
 names stored as heard, like Siri in English). The five English models are one model
 (`skill_package_test.ts` keeps them identical). English one-shots: "Alexa, ask snacklist to add
-milk", "Alexa, tell snacklist we need milk", "Alexa, ask snacklist what's on the list"; "Alexa, add
-milk to Snacklist" goes to Alexa's own lists, as in German.
+milk", "Alexa, tell snacklist we need milk", "Alexa, ask snacklist what's on the list"; "Alexa, open
+snacklist" is the LaunchRequest, like „Alexa, öffne snacklist“; "Alexa, add milk to Snacklist"
+goes to Alexa's own lists, as in German („Alexa, setz Milch auf die Snacklist“). The site's
+`site/test/alexa.test.mjs` takes these invocation forms from this paragraph and the Invocation line
+above, and fails a page that quotes an own-list sentence (N-366: a quoted utterance must work).
 
 The invocation name is `snacklist` in every locale (S4 of the Hummlist → Snacklist rename,
 2026-11-10). Hummlist used the split form `humm list` (Q75 IN1, Peter, 2026-11-05), because German
@@ -391,14 +431,14 @@ a sample utterance of the de-DE model; `skill_package_test.ts` keeps the common 
 
 Deployed by job 31b (2026-10-30) to Peter's Amazon Developer account: skill
 `amzn1.ask.skill.fee316d1-e9c1-44a4-a06e-955fbda63a1b` (development stage, de-DE), account linking
-with the Supabase client "Amazon Alexa", development testing on, a beta test created and running
+with the Supabase client "Amazon Alexa", development testing on, a beta test created (pre-launch)
 with no testers. Status and smoke results: [done/31b-alexa-deploy.md](done/31b-alexa-deploy.md).
 The steps below are how it was done and how to redo it.
 
 Job 174 (2026-11-10) added a second skill, "Snacklist", with the id
-`amzn1.ask.skill.ad766331-e979-4a6e-95f1-30198b0a34cb`. It is in the development stage only, with
-the invocation „snacklist“ in all six locales, the same endpoint and the same account linking. Its
-beta test runs with Lea and Max. The hosted `ALEXA_SKILL_ID` is
+`amzn1.ask.skill.ad766331-e979-4a6e-95f1-30198b0a34cb`. It was in the development stage only at first (live since
+2026-11-16, see the status above), with the invocation „snacklist“ in all six locales, the same endpoint and the same account linking. Its
+beta test ran with Lea and Max until the public launch. The hosted `ALEXA_SKILL_ID` is
 `amzn1.ask.skill.fee316d1-e9c1-44a4-a06e-955fbda63a1b,amzn1.ask.skill.ad766331-e979-4a6e-95f1-30198b0a34cb`,
 so the function takes requests from both skills. The scripts take one id in `ALEXA_SKILL_ID`; pass
 the skill you mean. Since S4, `alexa/skill-package/` holds Snacklist's name, invocation and
@@ -465,7 +505,7 @@ zuerst dein Snacklist-Konto …" with a LinkAccount card, and the function logs
 `alexa: LaunchRequest - de-DE linked=false -> link` ([Request log](#request-log)). A refused one
 logs `alexa: - - - linked=false -> refused <reason>` and answers 400.
 
-## Beta and certification
+## Beta and certification (pre-launch history; the skill is live since 2026-11-16)
 
 Both need Peter's yes first ([NEEDS_PETER.md](NEEDS_PETER.md), Job 31). Neither needs the other:
 beta testing runs without certification.

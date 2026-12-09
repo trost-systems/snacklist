@@ -3,8 +3,9 @@
 // set of en and de phrases that each name the app once and keep the Swift phrase's parameter, no
 // German phrase is left in English or said twice, and each language names the app the way its
 // Siri writes it (INAlternativeAppNames, job 71). German phrases stay out of Reminders' grammar,
-// the add phrase without an item comes first, every spoken name carries a pronunciation hint
-// (job 92), and the negative phrases never name the app. RunnerTests checks the same on macOS;
+// the add phrase without a parameter comes first, every spoken name carries a pronunciation hint
+// (job 92), and the negative phrases never name the app. Every GroceryItem title has an en and a de
+// name, and the app runs with scenes so SiriKit reaches AppDelegate (job 503). RunnerTests checks the same on macOS;
 // this runs everywhere.
 // Usage: deno run --allow-read scripts/siri-phrases.ts [ios-dir]
 const ios = Deno.args[0] ?? new URL("../app/ios", import.meta.url).pathname;
@@ -73,6 +74,11 @@ if (shortcuts === 0 || shortcuts > 10) {
   );
 }
 for (const phrase of phrases) {
+  if (/snacklist/i.test(phrase)) {
+    problems.push(
+      `"${phrase}": spells the app's name; \\(.applicationName) says it`,
+    );
+  }
   if (!phrase.includes("${applicationName}")) {
     problems.push(`"${phrase}": every App Shortcut phrase names the app`);
   }
@@ -83,20 +89,91 @@ if (phraseLists.length !== shortcuts) {
 if (negatives.length === 0) {
   problems.push("SnacklistIntents.swift: no negativePhrases");
 }
-// Siri asks for the items after a phrase without one, so that works for any item; an item phrase
-// matches only the names the app suggested.
+// Siri asks for the items after a phrase without a parameter, so that works for any item; an item
+// or grocery phrase matches only the names the app suggested or GroceryItem's.
 const add = literals(
   source.match(/intent: AddItemsIntent\(\)([\s\S]*?)shortTitle:/)?.[1] ?? "",
 );
-const firstWithItem = add.findIndex((p) => p.includes("${item}"));
+const firstWithParameter = add.findIndex((p) => parameters(p).length > 0);
 if (add.length === 0) {
   problems.push("SnacklistIntents.swift: no AddItemsIntent phrases found");
 } else if (
-  firstWithItem === 0 ||
-  add.slice(firstWithItem).some((p) => !p.includes("${item}"))
+  firstWithParameter === 0 ||
+  (firstWithParameter > 0 &&
+    add.slice(firstWithParameter).some((p) => parameters(p).length === 0))
 ) {
   problems.push(
-    "SnacklistIntents.swift: the add phrases without an item must come first",
+    "SnacklistIntents.swift: the add phrases without a parameter must come first",
+  );
+}
+
+// GroceryItem's titles are keys of Localizable.xcstrings, whose de value Siri matches in German
+// and the intent sends (job 503).
+const groceryPath = "Runner/AppIntents/GroceryItem.swift";
+const grocerySource = read(groceryPath);
+const groceryCases = [
+  ...(grocerySource.match(/enum GroceryItem[^{]*\{([\s\S]*?)\n\n/)?.[1] ?? "")
+    .matchAll(/^ {2}case (\w+)$/gm),
+].map((m) => m[1] ?? "");
+const groceryTitles = new Map(
+  [
+    ...(grocerySource.match(/caseDisplayRepresentations[^=]*= \[([\s\S]*?)\]/)
+      ?.[1] ?? "").matchAll(/\.(\w+): "([^"\\]+)"/g),
+  ].map((m) => [m[1] ?? "", m[2] ?? ""]),
+);
+if (groceryCases.length === 0) {
+  problems.push(`${groceryPath}: no cases found`);
+}
+for (const name of groceryCases) {
+  if (!groceryTitles.has(name)) {
+    problems.push(`${groceryPath}: .${name} has no caseDisplayRepresentation`);
+  }
+}
+for (const name of groceryTitles.keys()) {
+  if (!groceryCases.includes(name)) {
+    problems.push(`${groceryPath}: "${name}" is no case`);
+  }
+}
+type Units = {
+  strings?: Record<
+    string,
+    { localizations?: Record<string, { stringUnit?: { value?: string } }> }
+  >;
+};
+const localizablePath = "Runner/Localizable.xcstrings";
+let localizable: Units = {};
+try {
+  localizable = JSON.parse(read(localizablePath) || "{}");
+} catch (error) {
+  problems.push(`${localizablePath}: ${error}`);
+}
+const groceryNames: Record<string, string[]> = { en: [], de: [] };
+const untranslated: string[] = [];
+for (const title of groceryTitles.values()) {
+  const names: Record<string, string> = {};
+  for (const lang of ["en", "de"]) {
+    const name = localizable.strings?.[title]?.localizations?.[lang]?.stringUnit
+      ?.value?.trim();
+    if (!name) {
+      problems.push(
+        `${localizablePath}: no ${lang} name for the grocery "${title}"`,
+      );
+      continue;
+    }
+    if (groceryNames[lang]?.includes(name)) {
+      problems.push(`${localizablePath}: two groceries are ${lang} "${name}"`);
+    }
+    groceryNames[lang]?.push(name);
+    names[lang] = name;
+  }
+  if (names.de !== undefined && names.de === names.en) untranslated.push(title);
+}
+// German shares a few words (Butter, Pizza); more than that is a missing translation.
+if (untranslated.length > 8) {
+  problems.push(
+    `${localizablePath}: ${untranslated.length} groceries say the same in de as in en (${
+      untranslated.join(", ")
+    }); translate them`,
   );
 }
 for (const phrase of phrases) {
@@ -151,8 +228,13 @@ for (const key of Object.keys(catalogEntries)) {
 }
 
 // Apple expands every parameter value into each phrase that has it, up to 1,000 phrases per app;
-// the app sends at most 100 item names and synonyms (ItemSuggestionStore).
+// the app sends at most 100 item names and synonyms (ItemSuggestionStore), and GroceryItem has its
+// cases.
 const spokenItems = 100;
+const expansions: Record<string, number> = {
+  "${item}": spokenItems,
+  "${grocery}": groceryCases.length,
+};
 const prepositions = new Set([
   "auf",
   "zu",
@@ -176,7 +258,20 @@ for (const lang of ["en", "de"]) {
     for (const value of set) {
       const where = `${catalogPath} ${lang} "${value}"`;
       known[lang].add(value.toLowerCase());
-      expanded += parameters(value).length ? spokenItems : 1;
+      for (const parameter of parameters(value)) {
+        if (expansions[parameter] === undefined) {
+          problems.push(`${where}: ${parameter} has no known number of values`);
+        }
+      }
+      expanded += parameters(value).reduce(
+        (n, parameter) => n * (expansions[parameter] ?? 1),
+        1,
+      );
+      if (/snacklist/i.test(value)) {
+        problems.push(
+          `${where}: spells the app's name; \${applicationName} says it`,
+        );
+      }
       if (value.split("${applicationName}").length !== 2) {
         problems.push(
           `${where}: names the app ${
@@ -217,7 +312,7 @@ for (const lang of ["en", "de"]) {
   }
   if (expanded > 1000) {
     problems.push(
-      `${catalogPath}: ${lang} expands to ${expanded} phrases with ${spokenItems} items; Apple allows 1,000`,
+      `${catalogPath}: ${lang} expands to ${expanded} phrases with ${spokenItems} items and ${groceryCases.length} groceries; Apple allows 1,000`,
     );
   }
   for (const negative of negatives) {
@@ -247,7 +342,8 @@ for (const lang of ["en", "de"]) {
   }
 }
 
-// The phrases the Zugänge page shows (app/lib/siri/siri_phrases.dart) must be ones Siri knows.
+// The phrases the Zugänge page shows (app/lib/siri/siri_phrases.dart) must be ones Siri knows; a
+// grocery in its own language stands for ${grocery}.
 const dart = read("../lib/siri/siri_phrases.dart");
 for (const lang of ["en", "de"]) {
   const block = dart.match(new RegExp(`\\b${lang}: \\[([\\s\\S]*?)\\]`))?.[1] ??
@@ -259,7 +355,13 @@ for (const lang of ["en", "de"]) {
   for (const phrase of list) {
     const asTable = phrase.replace(/[?.!]$/, "").replace(/<[^>]+>/g, "${item}")
       .replaceAll("Snacklist", "${applicationName}").toLowerCase();
-    if (!known[lang].has(asTable)) {
+    const asGrocery = (groceryNames[lang] ?? []).map((name) =>
+      asTable.replace(
+        new RegExp(`(^|\\s)${name.toLowerCase()}(?=\\s|$)`),
+        "$1${grocery}",
+      )
+    );
+    if (![asTable, ...asGrocery].some((p) => known[lang]?.has(p))) {
       problems.push(
         `siri_phrases.dart shows "${phrase}", which is no ${lang} phrase Siri knows`,
       );
@@ -299,6 +401,27 @@ for (const intent of ["INAddTasksIntent", "INSearchForNotebookItemsIntent"]) {
 }
 if (variables.length === 0) {
   problems.push("Info.plist: no INAlternativeAppNames");
+}
+// iOS calls application(_:handlerFor:) only in an app that supports multiple scenes (job 503).
+// UIKit ignores a device-suffixed manifest (UIApplicationSceneManifest~iphone stayed single-scene
+// on CI's iPhone simulator), so the one manifest says true and AppDelegate keeps a second window
+// (iPad) off Flutter.
+const sceneManifest = plist.match(
+  /<key>UIApplicationSceneManifest<\/key>\s*<dict>([\s\S]*?)\n\t<\/dict>/,
+)?.[1] ?? "";
+if (
+  !/<key>UIApplicationSupportsMultipleScenes<\/key>\s*<true\/>/.test(
+    sceneManifest,
+  )
+) {
+  problems.push(
+    "Info.plist: UIApplicationSceneManifest must say UIApplicationSupportsMultipleScenes true, or Siri never reaches the Lists handlers",
+  );
+}
+if (/<key>UIApplicationSceneManifest[~-]/.test(plist)) {
+  problems.push(
+    "Info.plist: a device-suffixed UIApplicationSceneManifest; UIKit reads only the plain key",
+  );
 }
 if (
   !/<key>CFBundleSpokenName<\/key>\s*<string>Snacklist<\/string>/.test(plist)
@@ -343,5 +466,5 @@ if (problems.length) {
   Deno.exit(1);
 }
 console.log(
-  `siri-phrases: ${phrases.length} App Shortcut phrases with ${known.en.size} en and ${known.de.size} de variants, ${negatives.length} negative phrases, ${variables.length} spoken app names per language`,
+  `siri-phrases: ${phrases.length} App Shortcut phrases with ${known.en?.size} en and ${known.de?.size} de variants, ${groceryCases.length} groceries, ${negatives.length} negative phrases, ${variables.length} spoken app names per language`,
 );

@@ -3,29 +3,37 @@ import 'dart:convert';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/flags.dart';
-import 'package:family_groceries/app/device_cache.dart';
-import 'package:family_groceries/app/language.dart';
-import 'package:family_groceries/app/localizations.dart';
-import 'package:family_groceries/app/notices.dart';
-import 'package:family_groceries/app/router.dart';
-import 'package:family_groceries/app/theme.dart';
+import 'package:family_groceries/core/device_cache.dart';
+import 'package:family_groceries/core/language.dart';
+import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/core/notices.dart';
+import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/feedback/feedback_context.dart';
 import 'package:family_groceries/feedback/feedback_cubit.dart';
+import 'package:family_groceries/feedback/feedback_inbox.dart';
+import 'package:family_groceries/feedback/screen_capture.dart';
 import 'package:family_groceries/feedback/screen_tracker.dart';
+import 'package:family_groceries/feedback/shake.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/invite_share.dart';
 import 'package:family_groceries/household/pending_invite.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
-import 'package:family_groceries/list/list_scope.dart';
+import 'package:family_groceries/list/store_app.dart';
 import 'package:family_groceries/more/app_update.dart';
 import 'package:family_groceries/more/more_screen.dart';
 import 'package:family_groceries/purchases/premium_server.dart';
 import 'package:family_groceries/purchases/purchase_repository.dart';
 import 'package:family_groceries/purchases/store_prices.dart';
+import 'package:family_groceries/push/household_add_alert.dart';
+import 'package:family_groceries/report/report_repository.dart';
 import 'package:family_groceries/review/store_review.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/settings/account_repository.dart';
 import 'package:family_groceries/settings/integration_lock.dart';
+import 'package:family_groceries/settings/shopping_day.dart';
+import 'package:family_groceries/settings/shopping_reminders.dart';
+import 'package:family_groceries/shell/list_scope.dart';
+import 'package:family_groceries/shell/router.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,6 +43,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:sensors_plus/sensors_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -45,10 +54,28 @@ import '../household/harness.dart'
     show FakeInvites, FakeSharer, MemoryPendingStore;
 import '../list/fake_repository.dart';
 import '../purchases/fakes.dart';
+import '../report/fakes.dart';
 import '../review/fakes.dart';
 import '../settings/fake_account.dart';
 
 class FakeSession() extends MockCubit<Session> implements SessionCubit;
+
+/// Opens every app it is asked to; records what was launched, in order.
+final class FakeStoreApps() implements StoreAppOpener {
+  final opened = <String>[];
+
+  @override
+  Future<bool> launchPackage(String package) async {
+    opened.add(package);
+    return true;
+  }
+
+  @override
+  Future<bool> openLink(Uri url, {required bool appOnly}) async {
+    opened.add('$url');
+    return true;
+  }
+}
 
 /// An update source that always offers [update] and records what is applied.
 final class FakeAppUpdates(final AppUpdate? update) implements AppUpdates {
@@ -67,9 +94,20 @@ final serverTokens = <Map<String, Object?>>[];
 /// The OAuth grants (connected apps) the fake auth server answers.
 final serverGrants = <Map<String, Object?>>[];
 
+/// A [Text] showing [label], also when a word too wide for its line was
+/// hyphenated onto more lines (the test font's glyphs are wide:
+/// „Datenschutzerklärung“ does not fit a 390 px row): its screen-reader
+/// label is then [label].
+Finder findLabel(String label) => find.byWidgetPredicate(
+  (widget) =>
+      widget is Text &&
+      (widget.data == label || widget.semanticsLabel == label),
+);
+
 /// Supabase against a server that answers every request with `[]`, or
 /// [serverTokens] and [serverGrants]: More's access page builds its
 /// repository from the global client. Once per test file, in `setUpAll`.
+
 Future<void> fakeSupabase() async {
   // Supabase listens for deep links; with no plugin the listen fails late,
   // inside whichever test runs then.
@@ -123,7 +161,10 @@ typedef More = ({
   GoRouter router,
   Analytics analytics,
   FakeFeedbackRepository feedback,
+  FakeReportRepository report,
   ScreenTracker screens,
+  ScreenCapture capture,
+  ShakeSetting shake,
   TestPurchases purchases,
   FakeSession session,
 });
@@ -177,9 +218,6 @@ Future<More> pumpMore(
   /// The server's invites and archived households.
   FakeInvites? invites,
 
-  /// The `INTEGRATION_LOCK` define (job 50); the switch is `premium.lock`.
-  bool integrationLock = false,
-
   /// More's update source; set, More is the only route (no pages).
   AppUpdates? updates,
 
@@ -188,6 +226,33 @@ Future<More> pumpMore(
 
   /// The store's rating prompt and listing.
   FakeStoreReview? storeReview,
+
+  /// The feedback server: the notes and ideas Feedback & Ideen reads (job
+  /// 268); an empty one by default.
+  FakeFeedbackRepository? feedback,
+
+  /// The `report` function (job 281); one without a prefill by default.
+  FakeReportRepository? report,
+
+  /// The accelerometer of `app`'s shell; none by default (tests have no
+  /// sensors plugin).
+  Stream<AccelerometerEvent> shakeSamples = const Stream.empty(),
+
+  /// Session states after the first (Peter in Zuhause), e.g. a household
+  /// switch.
+  Stream<Session> sessions = const Stream.empty(),
+
+  /// What a store's app key and Öffnen launch (job 313); one that takes
+  /// every app by default.
+  StoreAppOpener? storeApps,
+
+  /// The household-add alert and the shopping-day reminder as `App` gets
+  /// them; neither by default (a build without push, no alert).
+  HouseholdAddAlert? householdAdd,
+  ShoppingDayService? shoppingDay,
+
+  /// Shopping reminders SR1 (job 472); none by default.
+  ShoppingReminders? shoppingReminders,
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -209,7 +274,7 @@ Future<More> pumpMore(
   final session = FakeSession();
   whenListen(
     session,
-    const Stream<Session>.empty(),
+    sessions,
     initialState: const InHousehold(
       'peter',
       Household(id: 'home', name: 'Zuhause'),
@@ -228,24 +293,28 @@ Future<More> pumpMore(
     clock: clock,
   );
   addTearDown(purchases.close);
-  final lock = IntegrationLockCubit(
-    purchases.premium,
-    enabled: integrationLock,
-  );
+  final lock = IntegrationLockCubit(purchases.premium);
   addTearDown(lock.close);
   final repo = FakeRepository();
   seed?.call(repo);
-  final feedback = FakeFeedbackRepository();
-  final feedbackCubit = FeedbackCubit(feedback, analytics: shownAnalytics);
+  final server = feedback ?? FakeFeedbackRepository();
+  final reports = report ?? FakeReportRepository();
+  final feedbackCubit = FeedbackCubit(server, analytics: shownAnalytics);
   addTearDown(feedbackCubit.close);
+  final inbox = FeedbackInbox(server);
+  addTearDown(inbox.close);
   final screens = ScreenTracker();
+  final capture = ScreenCapture();
+  addTearDown(capture.dispose);
+  final shake = ShakeSetting(cache);
+  addTearDown(shake.close);
   final popups = Popups();
   final router = GoRouter(
     initialLocation: location,
     observers: [popups],
     redirect: app ? (_, state) => authRedirect(session.state, state.uri) : null,
     routes: app
-        ? appRoutes(repositories: (_) => repo)
+        ? appRoutes(repositories: (_) => repo, shakeSamples: shakeSamples)
         : [
             // As in the app, the list sits above the tabs (AppShell's
             // ListScope).
@@ -267,8 +336,13 @@ Future<More> pumpMore(
           ],
   );
   addTearDown(router.dispose);
-  // As App does: the tracker follows the router.
-  void visit() => screens.visit(router.routerDelegate.currentConfiguration.uri);
+  // As App does: the tracker and the capture follow the router.
+  void visit() {
+    final uri = router.routerDelegate.currentConfiguration.uri;
+    screens.visit(uri);
+    capture.visit(uri);
+  }
+
   router.routerDelegate.addListener(visit);
   addTearDown(() => router.routerDelegate.removeListener(visit));
   await tester.pumpWidget(
@@ -279,7 +353,9 @@ Future<More> pumpMore(
           value: FakeAccountRepository(),
         ),
         RepositoryProvider.value(value: screens),
+        RepositoryProvider.value(value: capture),
         RepositoryProvider<FeedbackDevice>.value(value: FakeFeedbackDevice()),
+        RepositoryProvider<ReportRepository>.value(value: reports),
         RepositoryProvider<InviteRepository>.value(
           value: invites ?? FakeInvites(),
         ),
@@ -292,6 +368,11 @@ Future<More> pumpMore(
         RepositoryProvider<StoreReview>.value(
           value: storeReview ?? FakeStoreReview(),
         ),
+        RepositoryProvider<StoreAppOpener>.value(
+          value: storeApps ?? FakeStoreApps(),
+        ),
+        RepositoryProvider<ShoppingDayService?>.value(value: shoppingDay),
+        RepositoryProvider<ShoppingReminders?>.value(value: shoppingReminders),
       ],
       child: MultiBlocProvider(
         providers: [
@@ -300,10 +381,13 @@ Future<More> pumpMore(
           BlocProvider.value(value: themeCubit),
           BlocProvider.value(value: shownAnalytics),
           BlocProvider.value(value: feedbackCubit),
+          BlocProvider.value(value: inbox),
+          BlocProvider.value(value: shake),
           BlocProvider.value(value: purchases.entitlements),
           BlocProvider.value(value: purchases.purchases),
           BlocProvider.value(value: lock),
           BlocProvider(create: (_) => Flags(forced: flags)),
+          if (householdAdd case final alert?) BlocProvider.value(value: alert),
         ],
         child: Builder(
           builder: (context) => MaterialApp.router(
@@ -319,7 +403,8 @@ Future<More> pumpMore(
             localeListResolutionCallback: (preferred, _) =>
                 resolveLocale(preferred, null),
             routerConfig: router,
-            builder: (_, child) => NoticesHost(popups: popups, child: child!),
+            builder: (_, child) =>
+                capture.wrap(NoticesHost(popups: popups, child: child!)),
           ),
         ),
       ),
@@ -333,8 +418,11 @@ Future<More> pumpMore(
     theme: themeCubit,
     router: router,
     analytics: shownAnalytics,
-    feedback: feedback,
+    feedback: server,
+    report: reports,
     screens: screens,
+    capture: capture,
+    shake: shake,
     purchases: purchases,
     session: session,
   );

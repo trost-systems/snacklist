@@ -1,10 +1,11 @@
-import 'package:family_groceries/app/router.dart';
+import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/design/hex_switch.dart';
 import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/more/app_update.dart';
 import 'package:family_groceries/more/more_screen.dart';
+import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -97,14 +98,41 @@ void main() {
     );
   });
 
+  testWidgets('with the decluttered list More has no household rows', (
+    tester,
+  ) async {
+    await pumpMore(
+      tester,
+      size: tall,
+      flags: const {listDeclutterFlag},
+      routes: [
+        GoRoute(
+          path: morePath,
+          builder: (_, _) => const MoreScreen(showArchived: true),
+        ),
+      ],
+    );
+    expect(key('more-household'), findsNothing);
+    expect(key('more-invite'), findsNothing);
+    expect(key('more-archived'), findsOneWidget, reason: 'stays in More');
+    expect(key('more-access'), findsOneWidget);
+    expect(find.text('Leute einladen'), findsNothing);
+  });
+
+  testWidgets('without the flag More keeps the household rows', (tester) async {
+    await pumpMore(tester, size: tall);
+    expect(key('more-household'), findsOneWidget);
+    expect(key('more-invite'), findsOneWidget);
+  });
+
   testWidgets('German labels in menu order', (tester) async {
     await pumpMore(tester, size: tall);
-    expect(find.text('Mehr'), findsOneWidget);
+    expect(find.text('Mehr'), findsNothing, reason: 'no title (job 474)');
     const labels = [
       'Konto',
       'Snacklist Premium',
-      'Partner einladen',
-      'Zugänge',
+      'Leute einladen',
+      'Integrationen & Zugänge',
       'Einstellungen',
       'Tipps',
       'Feedback senden',
@@ -112,13 +140,13 @@ void main() {
       'Hilfe & Kontakt',
       'Impressum',
       'Datenschutzerklärung',
-      'Nutzungsbedingungen (EULA)',
+      'Nutzungsbedingungen',
       'Lizenzen',
       'Abmelden',
     ];
     for (final (i, row) in menuRows.indexed) {
       expect(
-        find.descendant(of: key(row), matching: find.text(labels[i])),
+        find.descendant(of: key(row), matching: findLabel(labels[i])),
         findsOneWidget,
         reason: row,
       );
@@ -136,12 +164,12 @@ void main() {
 
   testWidgets('English labels in menu order', (tester) async {
     await pumpMore(tester, size: tall, device: const [Locale('en', 'US')]);
-    expect(find.text('More'), findsOneWidget);
+    expect(find.text('More'), findsNothing, reason: 'no title (job 474)');
     const labels = [
       'Account',
       'Snacklist Premium',
-      'Invite your partner',
-      'Access',
+      'Invite people',
+      'Integrations & Access',
       'Settings',
       'Tips',
       'Send feedback',
@@ -149,13 +177,13 @@ void main() {
       'Help & contact',
       'Imprint',
       'Privacy policy',
-      'Terms of Use (EULA)',
+      'Terms of Use',
       'Licenses',
       'Sign out',
     ];
     for (final (i, row) in menuRows.indexed) {
       expect(
-        find.descendant(of: key(row), matching: find.text(labels[i])),
+        find.descendant(of: key(row), matching: findLabel(labels[i])),
         findsOneWidget,
         reason: row,
       );
@@ -326,7 +354,7 @@ void main() {
       expect(
         find.descendant(
           of: key('more-privacy-policy'),
-          matching: find.text('Datenschutzerklärung'),
+          matching: findLabel('Datenschutzerklärung'),
         ),
         findsOneWidget,
       );

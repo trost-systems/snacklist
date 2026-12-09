@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
-import { LOCALES, SHOTS } from './sets.mjs';
+import { LOCALES, SETS, SHOTS, plan } from './sets.mjs';
 
 const FILE = join(import.meta.dirname, 'captions.yaml');
 const ALT_MAX = 140;
@@ -56,7 +56,7 @@ export function captionProblems() {
         const where = `${locale} ${id} (${store})`;
         if (id !== 'feature' && (!Array.isArray(c.h) || c.h.length !== 2 || !c.s)) problems.push(`${where}: needs h as two lines and s`);
         if (!c.alt || c.alt.length > ALT_MAX) problems.push(`${where}: alt text missing or over ${ALT_MAX} characters`);
-        if (!['draft', 'approved'].includes(c.status)) problems.push(`${where}: status must be draft or approved`);
+        if (!['draft', 'approved', 'blocked', 'on-hold'].includes(c.status)) problems.push(`${where}: status must be draft, approved, blocked or on-hold`);
         for (const t of strings({ h: c.h, s: c.s, alt: c.alt, tagline: c.tagline })) problems.push(...textProblems(t, { store }).map((p) => `${where}: "${t}" ${p}`));
         if (c.premium) problems.push(...textProblems(c.premium, { store, premium: true }).map((p) => `${where} premium label: "${c.premium}" ${p}`));
         if (c.sticker && Object.values(c.sticker).some((v) => v === null || v === undefined)) problems.push(`${where}: a sticker key without a value (quote text with commas)`);
@@ -68,12 +68,41 @@ export function captionProblems() {
 }
 
 /**
- * The words of a locale's shots for one store: a shot's `appstore:` fields replace its own on the
- * App Store set only (Siri, N-195). `feature` holds the feature graphic's words.
+ * The words of a locale's shots for one store: a shot's `appstore:` (Siri, N-195) or `play:` fields replace its own
+ * on that store's set only. `feature` holds the feature graphic's words.
  */
 export function captionsFor(locale, { store }) {
   const out = {};
-  for (const [id, { appstore, ...base }] of Object.entries(all[locale].shots)) out[id] = { ...base, ...(store === 'appstore' ? appstore : {}) };
+  for (const [id, { appstore, play, ...base }] of Object.entries(all[locale].shots)) out[id] = { ...base, ...(store === 'appstore' ? appstore : play) };
   out.feature = { ...all[locale].feature };
   return out;
+}
+
+const HELD = {
+  'de-DE': { blocked: 'BLOCKED: needs a real-device German capture' },
+  'en-US': { blocked: 'BLOCKED: needs a real-device English test after #487' },
+};
+
+/** CAPTIONS.md: every caption, alt and held note per locale, set and frame, straight from captions.yaml. */
+export function captionsDoc({ locales, stores, premiumLabel = false }) {
+  const rows = [];
+  for (const locale of locales) {
+    const byStore = Object.fromEntries(stores.map((store) => [store, captionsFor(locale, { store })]));
+    for (const { set, shot } of plan({ locales: [locale], stores })) {
+      const s = SETS[set];
+      const c = byStore[s.store][shot];
+      const caption = s.text ? [...c.h, c.s, ...(premiumLabel && c.premium ? [c.premium] : [])].join(' / ') : '(no text, spec D4-B)';
+      rows.push([locale, set, shot, caption, c.alt ?? '', HELD[locale]?.[c.status] ?? c.status ?? '']);
+    }
+    if (stores.includes('play')) {
+      const f = byStore.play.feature;
+      rows.push([locale, 'play-feature-graphic', 'feature-graphic', f.tagline, f.alt ?? '', f.status ?? '']);
+    }
+  }
+  return `${[
+    '# Every caption per frame and locale', '',
+    'Siri appears on the App Store voice frame only; no Alexa, API, automations, free, AI brand, alcohol or tobacco anywhere (Legal N-187 to N-195, job 252).', '',
+    '| Locale | Set | Frame | Caption (headline / subline) | Alt text | Status |', '| --- | --- | --- | --- | --- | --- |',
+    ...rows.map((r) => `| ${r.join(' | ')} |`),
+  ].join('\n')}\n`;
 }

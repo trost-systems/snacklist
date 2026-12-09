@@ -16,6 +16,9 @@ sources are in [`DECISIONS.md`](DECISIONS.md), job 13b.
   or Apple sign-in, and every row still points at its user.
 - Not the schema. Tables, functions, policies and triggers come from
   `supabase/migrations/`, so a restore applies the migrations first.
+- Not the rows of `public.content_report_app_senders` (who sent an app
+  report when, kept a day at most), so they never sit in a 90-day backup
+  (Legal N-284). The table comes back empty; the restore drill checks that.
 
 `scripts/backup/dump.sh` makes the backup. It runs `pg_dump 17 --data-only`
 through the session pooler (`aws-1-eu-central-1.pooler.supabase.com:5432`,
@@ -180,7 +183,8 @@ Sign in to the app. Everyone signs in again (see below).
 - **OAuth consents and authorizations** of the MCP server: MCP clients
   (Claude) connect again. Personal access tokens are in the backup and keep
   working.
-- **Storage objects** (the app stores none) and anything else outside
+- **Storage objects** (feedback screenshots since job 267: restored notes keep the name of an
+  image that is gone) and anything else outside
   `public`, `auth.users` and `auth.identities`, such as the auth audit log.
 - **Project settings**: edge function secrets, auth URLs and providers,
   the database password, Vercel's environment variables. They live in the

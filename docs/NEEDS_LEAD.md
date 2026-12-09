@@ -759,7 +759,7 @@ Apple requires `com.apple.developer.siri` for SiriKit Intents extensions, not fo
 
 No `NSSiriUsageDescription`: the app never calls `INPreferences.requestSiriAuthorization`.
 
-### 3. Placeholder copy for Snacklist Launch (Spec #5)
+### 3. Placeholder copy for Snacklist PM (Spec #5)
 
 - `premium_required` (voice, not reachable until job 50): de "Sprachbefehle sind Teil von
   Snacklist Premium. Du kannst es in der App freischalten. Ich habe nichts hinzugefügt." en "Voice
@@ -768,7 +768,7 @@ No `NSSiriUsageDescription`: the app never calls `INPreferences.requestSiriAutho
   (`app/ios/Runner/AppIntents`).
 - The guides' native Siri sections (`site/content/guides/de/siri-kurzbefehl.md` "Ohne
   Einrichtung", `en/siri-shortcut.md` "Siri without setup") carry a draft note. They show on
-  production from version 1.0.0. The EN guide's title still says "German only for now". Launch
+  production from version 1.0.0. The EN guide's title still says "German only for now". Snacklist PM
   rewrites it once native Siri is public.
 - The Zugänge card text (`siriWorksWithoutSetup`, `siriOldShortcutHint` in `app/l10n/app_*.arb`).
 
@@ -781,7 +781,7 @@ No `NSSiriUsageDescription`: the app never calls `INPreferences.requestSiriAutho
   Shortcuts system so that "Add milk to Snacklist" works. Apple states it "may extract anonymized
   App Shortcuts data such as localized phrases, display representation values … Machine learning
   models use this data" (https://developer.apple.com/documentation/appintents/app-shortcuts). The
-  display representation values are our item names. The privacy text should say so, or Launch
+  display representation values are our item names. The privacy text should say so, or Snacklist PM
   drops the one-shot phrase.
 - **Analytics.** `siri_add` and `siri_read` (docs/ANALYTICS.md) count Siri use per household under
   the existing consent. No text and no names.
@@ -944,9 +944,9 @@ Turning it on is Peter's go. Decisions: DECISIONS "Job 50". Behavior: docs/PURCH
    now() where key = 'integration_lock';` From that moment Siri, Alexa and MCP refuse households
    without premium. Off again: the same with `false`; everything opens at once and the app hides
    the card in every build.
-6. The app define in the next store builds: `--dart-define=INTEGRATION_LOCK=true` (release
-   workflow defines, like `REVENUECAT_PURCHASES`), and `releases/flags.json` hold
-   `integration-lock` set to released in a PR with the changelog item.
+6. Superseded by job 328: no app define any more (nothing reads `INTEGRATION_LOCK`); builds
+   from job 328 on follow the server switch. Only `releases/flags.json` hold `integration-lock`
+   set to released in a PR with the changelog item.
 
 ### Legal Review touchpoints (no legal text was edited)
 
@@ -961,7 +961,7 @@ Turning it on is Peter's go. Decisions: DECISIONS "Job 50". Behavior: docs/PURCH
 - The new service-only table `integration_blocks` (household, integration, last report time) is
   in docs/PRIVACY_DATA_MAP.md; it cascades with the household.
 
-### Snacklist Launch: placeholder copy
+### Snacklist PM: placeholder copy
 
 | Where | Key | Text (DE; EN in the same file) |
 | --- | --- | --- |
@@ -992,7 +992,7 @@ certifier hears only the premium answer. No Alexa console change was made.
 ### MCP and docs for clients
 
 `docs/MCP.md` has the engineering note. Client-facing texts that will need a premium note
-(Snacklist Launch, not edited here): the site guides under `site/content/guides/` about connecting
+(Snacklist PM, not edited here): the site guides under `site/content/guides/` about connecting
 Claude, ChatGPT, Codex, Siri and Alexa, and the app's own help links. `mcp-proxy/vercel.json`
 needed no change.
 
@@ -1021,7 +1021,7 @@ None new.
   reduced motion on (iOS: Settings › Accessibility › Motion), the cards show the still and a play
   button. Then approve together with job 53 (NEEDS_PETER "Job 53"); the videos go live only with
   53's merge.
-- **Launch copy.** Every word on screen is a draft: `site/COPY_NEEDED.md`, section "Demo videos:
+- **Snacklist PM copy.** Every word on screen is a draft: `site/COPY_NEEDED.md`, section "Demo videos:
   words on screen" (`marketing/videos/copy.json`), plus the rewritten text alternatives
   `demo.add-tick`, `demo.household-sync`, `demo.mcp-chat`. A copy change needs only
   `node marketing/videos/build.mjs` (no new filming).
@@ -1118,7 +1118,7 @@ German setting names differ between iOS versions, so the English ones are given.
 - Step 3 also opens the app, or step 2 shows English tiles: the phone does not use the German
   phrases. Do "Job 51" section 2 (the Siri capability and entitlement; Apple reads the
   alternative app names only with it, according to its documentation), then test again.
-- Everything works: tell the lead. The `native-siri` hold stays until Snacklist Launch.
+- Everything works: tell the lead. The `native-siri` hold stays until Snacklist PM.
 
 ## Job 72: Alexa data cleanup and fact answers for Legal Review (2026-11-02)
 
@@ -1245,7 +1245,7 @@ no dashboard, console or hosted database. Merging deploys the `api` function and
 4. **The integration-lock card's copy** names Siri, Alexa and AI assistants
    (`integrationPremiumTitle`, `integrationPremiumBody` in `app/l10n/app_*.arb`) and the held
    changelog item for `integration-lock` too. Neither mentions the API; the API section has its own
-   Premium line. Whether the card should name the API is copy for Snacklist Launch.
+   Premium line. Whether the card should name the API is copy for Snacklist PM.
 5. **The PostHog insight** "Locked integrations" (`analytics/queries/integration_blocked_weekly.sql`)
    gained an `api` column. If the insight in PostHog is a copy of the query, paste the new one.
 6. **A public domain** (`api.snacklist.app`, a Vercel rewrite like `mcp-proxy/`) needs Peter's OK;
@@ -1314,7 +1314,7 @@ own switch, `public.app_switches` key `public_api`, seeded **off** by
 The deploy of this migration (`supabase-deploy.yml` after the merge) is the only production change.
 Nothing else was switched.
 
-### Turning the API on (when Snacklist Launch says so)
+### Turning the API on (when Snacklist PM says so)
 
 1. Server: in the SQL editor of project `jdwqrallbpdbshrdhenk` (or the Management API's
    `database/query`, service role):
@@ -1777,7 +1777,7 @@ switch: it publishes the waitlist stage on snacklist.app. The secrets decide whe
 Per the lead (2026-11-04) PR #210 stays open: no merge before Peter approves the copy in his own
 words and Legal has reviewed. There are no placeholder markers any more (Addendum 10: none may be
 in the build, every build fails on one). Every text is the draft it would ship with: Legal's
-versioned texts byte for byte, Launch's drafts for the rest, listed in the PR description. Merging
+versioned texts byte for byte, Snacklist PM's drafts for the rest, listed in the PR description. Merging
 publishes the waitlist at once (Addendum 8: the stage file replaced the env switch).
 
 Region proof (Addendum 4): the preview is behind Vercel login, so `curl -si -X POST
@@ -1828,9 +1828,9 @@ period tested to the minute in `supabase/tests/waitlist.test.sql`.
 4. **Sender name:** "Peter · Snacklist" in German and English mails since #357 (2026-11-10);
    before, per language "Peter von Hummlist" and "Peter from Hummlist" (Legal handoff 2.5).
 5. **Welcome mail** goes out automatically right after confirming (consent text names it). It is
-   not an invite. Its text is a neutral draft (Launch's draft 5b was not in the brief), and with
+   not an invite. Its text is a neutral draft (the former Launch bot's draft 5b was not in the brief), and with
    the markers gone it would go out as written once `WAITLIST_MAIL_ALLOW=*`; the same holds for
-   the invite mail. Launch should approve both before.
+   the invite mail. Snacklist PM should approve both before.
 6. **Root `/`.** Live today it already redirects by language to `/de` or `/en` (307), the landing
    pages, not the browser app. Kept as it is (PM override 3).
 7. **Backups.** The backup drill dumps every public table, so encrypted backups hold waitlist
@@ -1852,7 +1852,7 @@ period tested to the minute in `supabase/tests/waitlist.test.sql`.
 13. **The beta stage needs its own texts before it is switched on.** Legal's form text v2 names
     the button „Auf die Warteliste“ / "Join the waitlist", but the beta stage's button is „Zur
     Beta anmelden“ / "Join the beta"; the form intro and the thanks say "once the beta starts".
-    Switching to `beta` needs a v3 form text from Legal and Launch's beta copy.
+    Switching to `beta` needs a v3 form text from Legal and Snacklist PM's beta copy.
 14. **L-1 sits in llms.txt's head, as a bold lead-in.** Legal wrote it as an `##` section, but
     llms.txt allows only link lists in `##` sections (job 93's check fails otherwise). The text is
     word for word; only „## Beta waitlist: signing up your human“ became
@@ -2110,9 +2110,9 @@ To close: close #78 and #79 with a link to the PR. If either one fails again wit
 - **English video hears German (your call).** The app's dictation listens in German in every
   language, so the English voice-add cut shows the German sentence with "Snacklist listens in
   German." (DECISIONS "Job 150" 3). The other way is English dictation in the app (its own job),
-  then a re-take with an English sentence.
+  then a re-take with an English sentence. (Superseded by #487: dictation follows the app language, German or English.)
 - **Copy.** New strings are drafts in `site/COPY_NEEDED.md` (voice.app.*, demo.voice-add,
-  voice-add.*) for Snacklist Launch; voice.siri.now lost its in-app sentence to the new card.
+  voice-add.*) for Snacklist PM; voice.siri.now lost its in-app sentence to the new card.
 
 
 ## Job 156: nexus.snacklist.app (ops dashboard), 2026-11-07
@@ -2400,3 +2400,311 @@ Status: open. Nothing was uploaded. Store frames follow Legal N-187 to N-195 (#4
 2. **Legal's final check** of every caption: `docs/screenshots/215/CAPTIONS.md`. Open there: the feature-graphic tagline („Gemeinsam einkaufen, ohne Werbung.“ / "Shop together, no ads."), and „So viele Listen, wie ihr wollt“ against the 50-list cap.
 3. **1 Dec release (N-193):** when `integration-lock` goes on, render with `scripts/store-screenshots.sh --premium-label` before uploading the AI frame, so both stores carry „Mit Snacklist Premium“ / "With Snacklist Premium".
 4. The old frames in `docs/screenshots/215/` (Alexa, Siri-and-Alexa, API) are deleted; the contact sheets there are the new set.
+
+## Job 222: offline and sync gaps that need a decision (2026-11-14)
+
+Status: open, the lead's call. Nothing here blocks the job's PR. The map and the reasons are in
+`docs/done/222-robustness-offline-sync.md`.
+
+1. **A write that never answers stalls the queue (server change).** Item writes have no HTTP
+   timeout, and job 122 showed that one alone reorders last-write-wins writes. The safe fix is
+   a stale-write guard on the server (a per-item op sequence or time check in `put_item` and the
+   update path, a migration), then a timeout in `ListRepository`. Not built: a migration on the
+   write path is more than a robustness test job should land between jobs 202 to 217.
+2. **A forced sign-out drops queued changes (product).** A token refresh the server refuses
+   signs the user out; sign-out forgets the device's data, queued adds and ticks included,
+   without a word. Job 122 recorded it as intended. The options: keep the queue per user id and
+   replay it when the same user signs in again, or say so on the sign-in screen. A user who
+   signs out by hand with unsent changes is not warned either.
+3. **Realtime channels other than the list's never rejoin after a server `phx_close`
+   (purchases, household).** Read from the code and the library (`realtime_client` 2.13.2), not
+   reproduced. Entitlements and invites re-read on a rejoin but a closed channel does not
+   rejoin; the own and the household's join-request channels re-read nothing. Resume refreshes
+   and the invites panel's 5 s poll hide most of it. Worst case: an owner with the approval
+   section open misses a request until the section is rebuilt. The list's channel has its own
+   resubscribe loop (`ListCubit`); the fix would give the four the same, in files jobs on
+   purchases and the household own.
+4. **A start read that never answers has no timeout** (`SessionCubit._load`), on main and on
+   this branch. Until one of the start's reads came back, a failed read is sent again after
+   3 s whatever is out. After a dropped answer the asking does not pass the newest read while
+   that is out (the reason is in `docs/DECISIONS.md`, "Job 222"), so a newest read that hangs
+   holds it, and an order change on its way holds it until it ends (each request ends 15 s
+   after it was sent at the latest, two are sent one behind the other, and each one's
+   write to the device comes first: the households at 31.0 s after two order changes that
+   never answer, measured); main asked nothing at all in that state. If the lead wants a timeout, it has to
+   keep the slow answer: one that only arms a second read and takes whichever answers. Four
+   more calls the lead may want to look at, all measured in the done file ("The start
+   against main"). The asking goes on every 3 s without backoff for as long as no answer
+   shows and is written to the device (up to 41 more reads than main in 120 s when the
+   server never gives a usable answer). One hand-built row where main shows another account's households sooner
+   (9.0 s against 15.4 s) is the price of two rows where main never shows them. A read that
+   fails after its account signed out arms no timer any more: in two generated rows of
+   13,278, with the same account back within 3 s, main shows or keeps the households 3.1 to
+   3.9 s sooner, and in four it shows them 0.1 to 3.0 s later. And four defects of main are
+   left as found, for a job of their own:
+   - A second account's late answer can show to the first account when it signs in again
+     over it (one row of 6022 on both versions).
+   - A households read answered while an order change is on its way shows the old order
+     again and writes it to the device, until the order change's own reload answers. After
+     a start read that failed, main's 3 s timer sends such a read: in 11 of 33 hand rows
+     the old order was back for 1.2 to 11.2 s, the same on main and on this branch (an
+     order change that takes 5 s or more, or never answers). An auth event after a failed
+     start read does the same (23 of review 7's 25 rows, 0.6 to 13.1 s, the same on both),
+     and so does a resume's reload, also after a dropped answer (5 of 5 rows, 0.6 to
+     13.1 s, the same on both). The switcher's reload was not driven. After a dropped
+     answer, where main read nothing, this branch holds its own asking at both doors, the
+     3 s timer and an auth event, until the order change ended (no old order in the 53
+     rows driven, as on main); it holds nothing else. Every order change on its way
+     counts, another account's too: an account signed in over one whose order change
+     never answers reads at 17.0 s (main: never). One way to fix the defect, not tried:
+     `_refresh` drops an answer read while an order change was on its way, whoever asked.
+   - Two order changes refused one behind the other leave the first one's order on screen
+     and on the device: the second's refusal puts back the order it found, which is the
+     first's (`reorderHouseholds`, job 229). In review 7's row B main ends with it at 60 s
+     while the server has the old order. This branch shows it for 2.8 s there, then its
+     read brings the server's order; that row has a dropped start answer, and without one
+     this branch does what main does (read from the code, not driven).
+   - After the account's deletion the deleted-account notice can be replaced before the
+     user saw it: an order change that was on its way and is answered as accepted after
+     the deletion reloads, finds nobody signed in and shows `SignedOut` without the
+     notice (2 of the job's 24 rows, at 8.2 s, the same on main and here; a fake server
+     that still accepts it, and a device sign-out of 5 s; a faster one was not driven).
+
+   Not a defect of the app, though earlier text of this job said so: a failed write of the
+   told removals would fail every later reload (`_toldWrites`), but the app's store
+   (`DeviceCache`) drops every write error, so the session cubit never sees one (review 6,
+   measured with the app's store over preferences that throw). It is a property of the
+   `SessionCache` interface that only a store that throws reaches.
+5. **Job 219's point 4 (a tick right before the page goes away) is fixed** for the window it
+   names: a row's tick now commits when the page is hidden, and `e2e/tests/tick-leave.spec.ts`
+   drives a reload and a closed tab right after the click on three engines (3 of 18 passed on
+   main, 30 of 30 on the branch). The CI trace of that point was not reproduced.
+
+## NEEDS_LEAD Job 295: re-film the voice-add English video (2026-11-17)
+
+`site/public/media/voice-add-en-*.mp4/.webm/.webp` still show the burned-in caption "Snacklist listens in German." while `voice-add-en.vtt` and `marketing/videos/copy.json` now say "Dictation follows the app language." Re-film with `marketing/videos` (README) so video and captions match. The caption wording (DE "Diktat folgt der App-Sprache.", EN "Dictation follows the app language.") is Engineering's own: PM's answer for job 295 gave no replacement text for it, so PM may want to confirm it.
+
+## NEEDS_LEAD Job 358: merged
+
+https://github.com/trost-systems/snacklist/pull/617 and a follow-up merged. #598 check: confirmed on for everyone (`public-api` full in `releases/flags.json`, `app_switches.public_api` on per #598), so no discrepancy. The writers file quotes the approved EN API key dialog sentence and says #605 and #615 are live. The ARB files on main still carry the older shorter `apiScopeReadWriteBody`; the app needs the approved EN sentence plus a DE one.
+
+## NEEDS_LEAD Job 370: PR ready, needs Legal (2026-11-22)
+
+PR #627 (https://github.com/trost-systems/snacklist/pull/627), site only, not merged, switch not flipped. Legal's hash GO is needed for these strings (`site/content/landing/copy.yml`), DE / EN:
+
+- `hero.badge-launch` (new, launch stage only): „Jetzt verfügbar“ / "Available now"
+- `nav.web-app` (new, launch stage only): „Web-App“ / "Web app"
+- `launch.qr-app-store` (new): „Mit der iPhone-Kamera scannen“ / "Scan with your iPhone camera"
+- `launch.qr-play` (new): „Mit dem Android-Handy scannen“ / "Scan with your Android phone"
+- `launch.qr` (removed; was „Mit dem Handy scannen, dann landest du im passenden Store.“ / "Scan it with your phone to open the right store.")
+- `launch.app-store` (changed, de only; alt text of Apple's German badge): „Download on the App Store“ → „Laden im App Store“
+- Unchanged but shown at launch, Legal may want them looked at: `launch.cta` „App laden“, `launch.title` „Hol dir Snacklist“, `launch.lead` „Für iPhone und Android, ohne Werbung.“, `launch.google-play`, `test.help` „Fragen zum Test?“ and `privacy.website` (mentions the waitlist and invite emails).
+
+sha256 of changed content files:
+- `site/content/landing/copy.yml` fef87f5cc9a1df904b3cab0537a1517b1a4699dcb05b2b04864198bc72a3e854 (as of the first PR commit; the squashed commit may differ only if copy.yml is edited again)
+- `site/COPY_NEEDED.md` f349b24efca4bb628d3f8b7c8e804b7fa0b64fd45633db15f17808178c777363
+- no legal markdown under `site/content/legal` changed.
+
+Previews (family-groceries-design, protected, one deployment per mode, preview only): beta/waitlist https://family-groceries-design-34hhp4x2x-peter-trost.vercel.app, launch https://family-groceries-design-95er5hct9-peter-trost.vercel.app. The lead mints share links.
+
+Launch day is NOT one line: change the `stage.ts` line AND remove the `X-Robots-Tag: noindex` entry from `site/vercel.json` in the same PR (job 93's guard fails otherwise). Also `/get` redirects phones to the store listings from the merge on, in every stage. Proposed launch wording (not built): „Fragen zum Test?“ → „Fragen?“ / "Questions?"; `privacy.website` without the waitlist sentence once the waitlist API is retired. The preview deployments sit at the root of family-groceries-design; prototype rounds should base on dpl_6RCZRM97GbiFSj7MU986aU3JN7fH.
+
+Launch-day inventory (review 1; none of it is changed in this PR, every new string needs Legal's GO). Proposed DE wording, EN to follow once DE is approved:
+- `site/content/comparisons/de/einkaufsliste-vergleich-bring.md` (sha256 1447d410daa1f146f1fc6fa9ad083208aa80bb199ec588b172fb1e6ea9b72655): line 19 „Snacklist startet am 15. November 2026 als Beta für Freunde und Familie.“ → „Snacklist gibt es für iPhone und Android.“; table row „Verfügbarkeit“ „Beta ab 15.11.2026 für Freunde und Familie, Warteliste“ → „Im App Store und bei Google Play“; lines 88 and 110 „Die Beta startet … Warteliste setzen.“ → „Snacklist gibt es im App Store und bei Google Play: snacklist.app.“; lines 80 and 116 „In der Beta ist das für alle kostenlos.“ needs Legal's call on the Premium wording.
+- `site/content/legal/support.md` and `support-en.md`: the TestFlight beta FAQ („Wie installiere ich die Beta …“) and the waitlist/beta-invite mention; the launch page's „Fragen zum Test?“ links there.
+- `site/content/llms-waitlist.md` is only included in the waitlist stage; `llms-full.txt` takes the comparison text above.
+Previews were redeployed from the review-1 head (landing.css and the Google badge size changed): URLs above are current.
+
+Deviations: no new `SITE_MODE`; the existing `stage` line is the switch (default stays `waitlist`, which is the live beta mode). Badge sources are in docs/DECISIONS.md "Job 370".
+
+## NEEDS_LEAD Job 371: PR ready, needs Legal (2026-11-22 14:25 CET)
+
+PR https://github.com/trost-systems/snacklist/pull/631 (lifetime Premium for every beta account).
+Not merged: it changes user-facing strings. `--apply` was not run.
+
+**New strings (drafts, Premium page, only for an account with its own grant for good):**
+
+| Key | DE | EN | sha256 DE / EN (value) |
+| --- | --- | --- | --- |
+| `premiumStatusBetaLifetime` | Snacklist Premium Lifetime, kostenlos als Dank für die Beta | Snacklist Premium Lifetime, free as a thank-you for the beta | b0a48f1b98f716f38bb4934c293944fbaa1bf6489af3a6f76c02fb6f708d9ffc / d16d27622a467b2ef08ac9b636f5a81a7a7081e79244f92d510aa76faababc46 |
+| `premiumBetaLifetimeBody` | Du zahlst nichts, und nichts verlängert sich automatisch. Die Freischaltung gehört zu deinem Konto und endet nicht. | You pay nothing, and nothing renews automatically. The unlock belongs to your account and does not end. | 8d9610de3f92d94c1fbb7e983a57522362d9a3e065da176294fe7aea29a470af / 8764b0fae16940ecfab6f350f31dd9a054d8a50ed963aec760db03a43c9fa1c3 |
+
+ARB files: `app/l10n/app_de.arb` sha256 520a1cf7345dc79c321aff275142aedc1bf7726d3312f326cb04a631d7c21778,
+`app/l10n/app_en.arb` sha256 3176b00083dd17f11ad439ca2be6104bf92461b7f718ad1405316dc8aba1aef7.
+The link under them stays „Mehr dazu in der Datenschutzerklärung“ (`/datenschutz#premium-beta`).
+
+**For Legal, besides the strings:**
+1. The privacy text blocks `--apply`. `/datenschutz#premium-beta` and the purchases page say a free
+   unlock goes to the household's id and RevenueCat gets no account ids. The beta grants go to
+   the account id (per-user Premium, as Peter's brief asks). The section needs per-account
+   wording before the run: the recipients (every account created before the launch), what
+   RevenueCat receives (the account id and the grant), the storage, and the deletion with the
+   account (30 days, as for purchases).
+2. The page's hero still says „Snacklist Premium gilt für euren ganzen Haushalt …“. An account's
+   grant covers that account only. This is the same open point as NEEDS_PETER "Job 185".
+3. With sales on, the refund link „Doppelt gekauft? …“ also shows for a free grant (already noted
+   in NEEDS_LEAD "Job 324c").
+
+**For Peter:** beta accounts stay "internal" for analytics, as testers are. Every household they
+use, later members included, leaves the gate insights, so the kill gate measures households
+without a beta account. DECISIONS 371.7. If he wants them counted, that is a follow-up, and it
+changes the privacy text too.
+
+**Dry run (read-only, production, 2026-11-22 12:51 UTC): 396 accounts** would get the grant
+(confirmed, not anonymous, created before now). 0 already stored. 414 auth rows in total, 18
+unconfirmed, 0 anonymous. RevenueCat was not checked: hz has no RevenueCat key. The hosted
+`SUPABASE_ACCESS_TOKEN` in the hz ops env answers 401 for any Management API call, so the
+count came from the script's query run read-only through the database pooler. The run itself
+needs a valid token in the ops env.
+
+**Run at launch:** `docs/PAYWALL_RELEASE.md` 5.3a. Never revoke a beta household's grant; no
+launch step did.
+
+## NEEDS_LEAD Job 408: IKEA and the onboarding chips
+
+IKEA is in the registry for 22 countries (docs/done/408.md). To keep the setup's store step unchanged I made
+`registryChains`/`registryRegion` skip chain `ikea` (no IKEA chip, no one-chip picker for BE, CZ and the other new
+countries). Not asked for, so please confirm. Also: `phoneRegion()` now returns BE, CZ... for those phones (they
+joined `retailerCountries`), where it fell back to DE before; it only orders matches of typed names.
+Also: in the onboarding's store field a phone in a new country (BE, CZ...) matches typed names with no region (the
+chip region ignores IKEA), so "Ikea" lists every country's IKEA alphabetically. And no IKEA entry has a URL scheme
+(no APK manifest read, no universal link: the AASA paths are templated per country), so an iPhone with the app
+installed opens its App Store page ("Öffnen" there). A manifest check (`tool/retailers/app_schemes.py`) would fix that.
+
+## NEEDS_LEAD Job 408 follow-up: IKEA's franchise apps
+
+BG, CY, GR, IS (own apps) and EE, LV, LT (one shared app) have a different official IKEA app, ids in docs/done/408.md.
+Should they get entries? Their Android packages must be verified first. Note: `match_retailers('IKEA', 'GR')` today
+returns five foreign IKEAs (AT, BE, CH, CZ, DE), as Lidl does outside its countries; the app's `phoneRegion()` falls
+back to DE.
+
+## NEEDS_LEAD Job 415: MCP directory submission blockers
+
+1. **No Terms of service page exists on the site** (`site/content/legal/` has privacy, imprint, support, report, dpa). ChatGPT's submission requires a `termsOfServiceURL`, so Peter cannot submit there until Legal writes it. Claude's form does not ask for one. This PR adds no legal text.
+2. **Privacy section 7 and the listings.** It calls assistants "AI assistants you connect yourself" (independent controllers). A directory listing promotes the connection; Legal decides whether a sentence on listing in the vendors' directories is needed, and accepts the vendors' directory terms (Anthropic Software Directory Terms, OpenAI usage policies) for Peter as operator.
+3. **Two new guide pages** (`site/content/guides/{de,en}/ki-assistenten-tarif.md`, `ai-assistants-plan.md`) say an assistant may need a different plan and point to support. They hold no price or checkout and no legal text I know of; Legal may want a look because they describe plan terms. Hash after merge: `git log -1 --format=%H -- site/content/guides/en/ai-assistants-plan.md`.
+4. **Brand names in `docs/connectors/`** (Claude, ChatGPT) are outside the `brand-names` lint (docs only); the listing texts name the vendors only where the form needs it. Legal confirms that fits N-80..N-86 before submission.
+5. **Ops step**: confirm captcha is off in production Auth (not readable from the runner), see `docs/done/415.md` FOR OPS A3.
+
+## NEEDS_LEAD Job 419: household-only Premium no longer opens MCP and the API
+
+- **Order at launch.** Run `scripts/iap/beta-lifetime.ts` (every beta account's own lifetime Premium) before `integration_lock` goes on. Until then a household's free unlock or old household-bound purchase opens nothing for MCP and the API when the lock is on.
+- **Old store builds** that still use a household id as RevenueCat App User ID can create household-bound purchases; those open nothing for MCP and the API. Sales are held until the launch, so none should exist.
+- **Tester and reviewer grants** must be per-user RevenueCat grants: `scripts/iap/promotional.ts grant --user <uuid>` (a household id no longer unlocks MCP or the API).
+- **Verlauf and trip locks** still open for a household's Premium or the user's (server `household_has_premium or user_has_premium`, app `has()`). The Terms speak of MCP and the API only; say if Terms §6 should cover them too.
+- **Lifetime grants before the lock** (AC7, AC9): `scripts/iap/beta-lifetime.ts` (see DECISIONS "Job 419"), dry run first; the lock needs your decision and the Terms accepted in the app.
+- **App follows the server (review 0).** `integrationAccess` and Buy (`Entitlements.canOffer`) now go by the user's own Premium (`Entitlements.ownPremium`). A user with only a household plan or grant sees the card and paused tiles, and may buy their own.
+
+## NEEDS_LEAD Job 424: is the unified access key on in production?
+
+- The PM brief says the unified key ("Zugriffsschlüssel") is not switched on. The repo says otherwise: `releases/flags.json` has `holds.unified-keys-guides.released: true` (#672), so the live Siri guide shows "Zugriffsschlüssel" twice, and `docs/done/411.md` lines 36 and 66 record `app_switches.unified_keys` reading true. The app shows "Zugriffsschlüssel" while that switch is on and "Zugriffstoken" while it is off.
+- Please confirm the production value of `app_switches.unified_keys`. If it is off, set `holds.unified-keys-guides.released` back to `false` (both the Siri and Claude guides then show the "Zugriffstoken" steps); if it is on, the guide is right and nothing changes. Left as is in job 424.
+
+## NEEDS_LEAD Job 418: where the manage-subscription row lives
+
+The "Abo verwalten oder kündigen" row is on More › Snacklist Premium, not in More › Einstellungen. Legal N-129 allows "or equivalent". Please confirm before the Nov 25 build, or ask for a second row in Einstellungen.
+
+## NEEDS_LEAD Job 423: privacy timing words
+
+The Terms now say MCP and the API are Premium already. The privacy pages still imply Premium is not on sale yet: `datenschutz.md` "sobald Snacklist Premium verkauft wird" and "vor dem Verkaufsstart", `privacy.md` "once Snacklist Premium is sold" and "before sales start". Not edited under this brief (the beta RevenueCat unlock stays as a GDPR disclosure). Please have Legal decide. Also close #679 once Legal accepts #689.
+
+## NEEDS_LEAD Job 432: Legal GO before merge
+
+PR for English MCP tool descriptions and the L24-10 / ChatGPT listing redlines. Do not merge until Legal reviews the English strings, the privacy §7/§12 edits and the listing texts (hashes and patch-ids in `docs/done/432.md`). After the deploy, Claude's already approved listing sees English descriptions: see "Claude re-sync" in `docs/done/432.md`. Left for others: C-1 countries (Peter), the optional A-1 reviewer note, and Engineering's call on `destructiveHint: false` for `tick_items` and `untick_items` (OpenAI guideline 6.3; `move_item` and `place_item` are now true).
+
+The PR title carries "DO NOT MERGE (Legal)" until Legal says GO.
+
+Job 432, Claude re-sync: `docs/connectors/claude-listing.md:40` ("its descriptions in German") is the approved Claude text and is wrong after this deploys. Also, `move_item` and `place_item` are now `destructiveHint: true` (server 1.7.0) after OpenAI's scan finding; Claude's listing may show the new hint after a re-sync.
+
+## NEEDS_LEAD Job 405: research ready, decisions needed (2026-11-22)
+
+PR (draft, docs only): https://github.com/trost-systems/snacklist/pull/645. Report: `docs/research/official-ai-connectors.md`.
+
+**Recommendation.** Claude first (about 1 job: annotation fixes, English docs page, listing text, reviewer account; Peter submits in the portal), ChatGPT second (1.5 to 2 jobs, only after confirming the directory is open to German users), Gemini last (apply for the Connected Apps preview now, build nothing). All code after the Nov 25 freeze.
+
+Open questions, default in brackets:
+- OC-Q1. MCP free or Premium when listed? [free for now; reviewer account gets a Premium grant if the lock goes on]
+- OC-Q2. Server and proxy changes before Nov 25? [no, after]
+- OC-Q3. Which Legal items need a yes before any listing (brand-name rule exception, vendor terms, age 16+, sensitive free text, support contact)? [Legal reviews section 4 first; no submission before a written yes]
+- OC-Q4. Do ChatGPT if its directory is not open in the EU? [check first with a Developer Mode test; defer if EEA excluded]
+- OC-Q5. Who submits? [Peter Trost as natural person, as in the imprint]
+- OC-Q6. Annotation policy for overwrites (`update_item`, `rename_*`, `set_store_order`, `set_store_layout`). [follow OpenAI's reading: overwrites are destructive]
+- OC-Q7. English tool text? [keep German; English listing and docs page]
+- OC-Q8. Research the GPT Store? [no]
+- OC-Q9. Claude plugin bundle with skills after the connector? [later, if traction]
+
+## NEEDS_LEAD Job 438: PostHog bug 1 (semantics TypeError) is still open
+
+Peter asked for both fixes. Bug 2 is fixed at its cause (a pop after a popup was closed during a save; `popIfCurrent`, a lint, and back on an empty router now returns to the list and reports it). Bug 1, `geometry!` in `_RenderObjectSemantics._updateSemanticsNodeGeometry`, has no repro in app code; see `docs/done/438.md` for what was audited and the leads (Flutter 3.50.0's deferred semantics geometry, upstream 368a6dc1 / flutter#192146; bug 2's shell teardown under a closing popup). If bug 1's reports stop on builds with this PR, the second lead was it. Needs the app build and platform of the four testers, or a repro, before a root-cause fix. Granting the PostHog key `query:read` would show the build and platform of the events.
+
+## NEEDS_LEAD Job 453: PostHog bug 1 is upstream Flutter, waits for a Flutter release
+
+Follows "Job 438" above. Bug 1 (`geometry!` in `_updateSemanticsNodeGeometry`) is flutter#195316: a stale `firstAncestorNodeWithCleanGeometry` cache in `flushSemantics` while a branch is blocked (a dialog or sheet, or the add sheet's `ExcludeSemantics`, or an offstage tab). Fixed on Flutter master by flutter#192724 (24 Nov 2026); not in 3.50.1 stable or 3.51 beta. The upstream test fails on our 3.50.0. About 1,000 fuzz runs of the real list found no app trigger, so no app workaround ships. Action: once a stable has #192724 (check command in `docs/done/453.md`), bump `FLUTTER_VERSION:` in every workflow that pins it, `release.yml` included (it builds the store binaries; `check-gates.sh` syncs only `ci.yml` and `e2e.yml`). Close bug 1 only after a store build from the bumped `release.yml` has shipped and its reports stop. 438's 368a6dc1 lead is ruled out.
+
+## NEEDS_LEAD Job 476: legal-go-merge merges start no hold flip (2026-11-26 16:57 CET)
+
+`scripts/hold-flip-draft.sh` opens the draft hold flip after a merge, but only merges through `scripts/merge-pr.sh` start it. Since 26 Nov the box's `bin/legal-go-merge` merges Legal PRs with `gh pr merge --match-head-commit`, so a gated legal text merged that way gets no flip: the #643 gap again. Ask: after each successful merge in `bin/legal-go-merge`, run `scripts/hold-flip-draft.sh <pr>` from a main checkout, detached and after the merge lock is released (as `run_detached` in `scripts/lib.sh` does for merge-pr.sh), logging to a file. It is idempotent and never merges. Until then, run it by hand after such a merge. Also: merge-pr.sh now refuses every PR labelled `do-not-merge` (no `legal-go` exception), matching legal-go-merge. PR #755.
+
+## NEEDS_LEAD Job 480: Play listing preflight by 30 November 2026
+
+Owner: Lead. Deadline: 30 Nov 2026, again on 1 Dec before the upload. Run `gh workflow run play-listing.yml -f mode=preflight -f published_version_code=1541` from `main`. It reads production's releases from Play's releases endpoint and opens no edit, so it is no listing edit under Peter's K1. It must log `Production releases: APPROVED_NOT_PUBLISHED 1541` and `Held-release path: the listing may join the held release only from 2026-12-01T00:00:00+01:00 (Peter K1)`, and it must pass. If it fails, the 1 Dec upload would fail as well, and with it the sale's precondition (PAYWALL_RELEASE.md 5.4). Fix the cause before launch day: a missing permission for `play-release@family-groceries-ci`, or 1541 in another state. Job 480 ran it once after its merge; the result is in `docs/done/480.md`.
+
+## NEEDS_LEAD Job 500: FL4 Legal ask, then the old menu name outside the app
+
+1. **FL4 before merge.** The PR's `LEGAL_COPY` section is the before/after table of every changed or
+   removed string (DE and EN), generated from the ARB diff. Send it to Legal on the exact head, merge only
+   after the GO, then set the hold `text-reduction-tx1` to `released: true` in `releases/flags.json`.
+   Legal should hear: `remindersHint` is removed (manifest IDs `sr1-de-remindersHint`,
+   `sr1-en-remindersHint` in `745-rebase.tsv` and `472-shopping-reminders-sr1.tsv`; the "number of open
+   items, never item names" fact stays only in the privacy policy); `settingsPush` is unchanged; the name
+   switch stays on the same page (Addendum 1), so SR1 M2 and the Art. 21 pointer still hold, only its
+   description `pushNameHiddenHint` is removed; push behaviour is unchanged; `yourNameBody` and
+   `yourNameEditBody` now say invitees see the name (Peter's sentence), where they said "first name".
+   Before they join, the invite page still shows only the first name (`split_part` in
+   `20261114112215_invite_preview_without_kind.sql`); after joining they are household members and see
+   the whole name. Legal may want "first name" back, or accept the shorter sentence as Peter wrote it.
+   The account deletion pages `app/web/konto-loeschen.html` and `delete-account.html` (Legal #713)
+   now name „Integrationen & Zugänge“ and its sections „MCP-Server“, „API“ and „Siri“: they deploy with
+   the web app, so they change with the label.
+   Land this PR before part B (#798): both change the ARB files, the generated l10n and the
+   `hint_cards` goldens, so #798 is rebased after this one lands and its FL4 names the new head. Also for
+   Legal: "sees" in Peter's English name sentence ("see" would be grammatical), and `apiPremium`'s removal
+   goes beyond Peter's list (production never showed it).
+2. **The old name „Zugänge“ / "Access" outside the app**, to change once a store build with
+   „Integrationen & Zugänge“ is live (a `::: since <version>` block on the site): the guides
+   (`site/content/guides/de/claude.md`, `siri-kurzbefehl.md`, `alexa.md`, `en/claude.md`), the Bring
+   comparison, `site/content/llms.md`, the legal pages (`privacy.md`, `datenschutz.md`, `support.md`:
+   Legal's), the MCP tool error in `supabase/functions/mcp/tools.ts` ("More › Access") and the Siri
+   answers in `supabase/functions/voice/copy.ts` („Mehr, Zugänge“). The guides also name the one-list
+   button „Schlüssel erstellen“ / "Create key", which is now „Zugriffsschlüssel erstellen“ (MCP) and
+   „API-Schlüssel erstellen“ (API).
+
+## NEEDS_LEAD Job 500 fix2 S1: a read-only key made under „MCP-Server“ is listed under „API“
+
+The MCP-Server button now offers „Nur lesen“ / „Lesen und schreiben“ (Legal S1). The server makes every `pat`
+read-and-write (`create_personal_access_token`; `authenticate_key` and `api_begin` return `{read,write}` for
+`pat`), so the enforced read-only MCP key is an `api` key with `{read}`. MCP takes it while `unified_keys` is
+on and refuses its writes with `insufficient_scope`. The list sorts by kind, so it appears under „API“.
+
+Options, if it should be listed under „MCP-Server“ instead (each is a server change, so none is in this PR):
+1. A migration: `create_personal_access_token(p_name, p_household, p_scopes default '{read,write}')` as a new
+   overload, plus `authenticate_key` and `api_begin` returning the row's scopes for `pat`. Old builds keep
+   calling the two-argument function, and existing `pat` rows were backfilled to `{read,write}` (job 397).
+2. A column marking where a key was made, which the list reads.
+3. Accept it: every read-only key is listed under „API“, and both sections' keys work for assistants.
+
+## Enable checklist: hold shopping-reminders
+
+- [2026-11-29 10:05 CET] Enable checklist for hold shopping-reminders: owner Snacklist Engineering Lead; flip PR on this branch (rebases #779 onto current main); open items: Legal GO, Peter E4-A yes (2026-11-29 09:57 CET) for enabling the feature, live check after deploy, remaining ENABLE GO items in docs/PUSH.md (push-capable store build, real-device evidence). Flags and server switches stay off until Legal's enable GO.
+
+## NEEDS_LEAD Job 500 part B: FL4 for the whole-app pass
+
+The part B PR has its own `LEGAL_COPY` table (seven strings shortened, two removed). It is NOT
+independent of part A (#796): both change `app/l10n/app_{de,en}.arb`, the generated `app_localizations*`
+and the binary goldens `hint_cards_{dark,light}.png`, so the second to land needs a hand-resolved rebase,
+regenerated l10n and goldens, and gets a new head. Order: FL4 and land #796 first; then rebase #798 with
+`scripts/push-pr.sh` (keep both sides' ARB lines, `flutter gen-l10n`, `flutter test --update-goldens
+test/design/hint_card_golden_test.dart`), and ask for FL4 on #798's new head. Legal can read #798's
+table now (its keys do not overlap #796's), but the GO must name the rebased head. Changelog: none (copy
+only). Legal may want to keep „damit deine Stimme auf dem Gerät bleibt“ (dictation) or „Keine
+Listeneinträge.“ (feedback) as transparency lines; Peter's rule puts them in the privacy policy.

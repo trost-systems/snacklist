@@ -1035,7 +1035,7 @@ below are done the purchase flow is inert: the app says "not available yet", the
 1. Read `releases/changelog/1.0.0.override.md`. It holds the German and English texts for Play (500 characters max) and the App Store. The full text is also in `docs/done/40-changelog-flags.md`.
 2. Change the wording in a PR if you like. `node scripts/release/changelog.mjs drafts` checks the limits.
 3. To approve it, delete the first line (`status: draft — pending Peter's review`) in that PR. Until then, `record.mjs add` refuses to record 1.0.0 as a public release.
-4. When the Alexa skill is certified, set `"released": true` for `alexa-certification` in `releases/flags.json`. The next release draft then takes the held Alexa items.
+4. ~~When the Alexa skill is certified, set `"released": true` for `alexa-certification` in `releases/flags.json`. The next release draft then takes the held Alexa items.~~ **Done 2026-11-17 (job 294, #532):** the skill went live 2026-11-16 and the hold is released.
 
    **Answered by Peter 2026-10-31:** keep them; testers also get free grants that stay with their
    households (DECISIONS 43.12, 43.13).
@@ -1090,7 +1090,7 @@ push to `main` goes live on snacklist.app.
    dark mode, on the phone and the desktop. The guides, the changelog and the legal pages now
    share the new header and footer; their texts are unchanged.
 2. **Copy is a draft.** `site/COPY_NEEDED.md` lists every new or changed string (DE and EN) for
-   Snacklist Launch. Approve them as they are, or have Launch change them in
+   Snacklist PM. Approve them as they are, or have PM change them in
    `site/content/landing/copy.yml`. The Siri card says „Bald“ / "Coming soon" until native Siri
    (job 51) is in the stores.
 3. **Merge** when you're happy: on the box, under the merge lock,
@@ -1167,8 +1167,15 @@ Then the device test, on an iPhone (TestFlight build) and an Android phone:
   else opens the list (also from the More tab, and with the app closed).
 - [ ] Sign out: the widget asks to sign in; a tap opens sign-in.
 - [ ] German and English phone language; light and dark mode.
-- [ ] If all is well, set `home-widgets` to `"released": true` in
+- [x] If all is well, set `home-widgets` to `"released": true` in
   `releases/flags.json` and remove `draft: true` from both widget guides.
+  Done 2026-12-03 (hold-flip PR, waits for Legal's GO), for the checks that were run, not the whole list above:
+  - iPhone: Peter, 2026-11-26, TestFlight 1541: the widget works (`verified-by-peter.md`). No step-by-step result.
+  - Android: Firebase Test Lab, 2026-12-03, Pixel 8a (Android 14) and Pixel 6a (Android 12L), synthetic account without Premium:
+    the widget can be added and shows the open count, the count follows an add and a tick in the app, a tap opens the app.
+  - Not tested, so the guides and the changelog item do not claim them: the 4-column size and the Add button, the medium
+    iPhone widget and its store pills, airplane mode, sign-out, English, dark mode, what other household members add.
+    Test them before the text promises any of it.
 
 ## Job 66: deep links (app.snacklist.app opens the app)
 
@@ -1703,8 +1710,9 @@ merge; these are the steps to see it and the one open legal question.
    person property `is_internal` equals `true`, rollout 100 %, everyone else off. The app sends
    `is_internal` only with the flag request (no person profile is created; docs/ANALYTICS.md,
    "Feature flags"). On the phone: the analytics yes must be given (More → Nutzungsdaten), and
-   the install must be internal: long-press the version line under More until "Interne
-   Installation" shows (or the household is in `ANALYTICS_INTERNAL_HOUSEHOLDS`); then restart the
+   the install must be internal: since job 337 the lead adds your account to the tester group
+   `internal` (docs/ANALYTICS.md, "Tester groups"; or the household is in
+   `ANALYTICS_INTERNAL_HOUSEHOLDS`); then restart the
    app. The next green `main` build after this merge carries the code to
    TestFlight (`release.yml`). Lea's install sees it too if it is internal; for you alone, add a
    second condition on the install's distinct id instead (PostHog → Activity, your events).
@@ -1732,7 +1740,8 @@ your install only. Flags load only after the analytics yes, so:
 
 1. On the TestFlight build that carries this change (the first green `main` build after it
    merges), say yes to Nutzungsdaten (More → Nutzungsdaten) if you have not.
-2. More → long press the version line at the bottom → "Interne Installation" appears. Tap
+2. More → at the bottom, below the version line (shown to internal users: since job 337 the
+   lead adds your account to the tester group `internal`), tap
    "Installations-ID kopieren: …" and send the id to the lead (it is the PostHog distinct id of
    this install, not your account; a reinstall makes a new one).
 3. Lead, in PostHog (project 319492): create the flag `prices-and-trip-total` if it does not
@@ -1971,8 +1980,8 @@ TestFlight:
 
 1. PostHog → Feature flags → `trip-mode` (the lead creates it): release condition
    `is_internal = true` (the person property job 199 added for flags), or "`distinct_id` equals
-   <your install id>" (More → long press on the version → „Installations-ID kopieren“).
-   Everyone else stays off.
+   <your install id>" (More → „Installations-ID kopieren“ below the version, for internal users
+   since job 337). Everyone else stays off.
 2. The summary's lines (planned, extra, prices) need Premium; the stopwatch, the question and
    the Free card work without. The prices in the summary need `prices-and-trip-total` on too, the
    Verlauf entries `grocery-log`. Keep all three internal until Legal's N-163 to N-168 land.
@@ -1990,3 +1999,222 @@ Open questions, answered for now as in DECISIONS "Job 234" (say if any should ch
 - **TQ7, early own additions.** Not treated as planned; „War geplant“ fixes them.
 - **TQ11, the strip and the price total.** The strip sits above the list total; it does not
   carry the total.
+
+## Job 274: on-device catalog, flag targeting and a phone measurement (2026-11-16)
+
+The add sheet's rows ranked on the device are merged behind the PostHog flag `on-device-catalog`
+(off for everyone). To see them on TestFlight:
+
+1. PostHog → Feature flags → `on-device-catalog` (the lead creates it): release condition
+   `is_internal = true`, or "`distinct_id` equals <your install id>" (More → „Installations-ID
+   kopieren“ below the version, for internal users since job 337). Everyone else stays off. It needs no other flag; it
+   brings job 272's rows that stay put with it.
+2. What to look for: type a word you bought before, letter by letter. From the second letter the
+   sheet shows its full rows at once (bought before, catalogue words, brands) and they do not move
+   when the server answers; offline they still come.
+
+A phone measurement (the 16 ms target) needs a device, which this runner does not have:
+`cd app && flutter run --profile --dart-define=ADD_SHEET_TIMING=true` on a mid-range Android or an
+iPhone, turn the flag on for that install, type, and read the `[add-sheet timing]` lines (they hold
+lengths and times only, never the text). `rows` is key to the frame with that text's rows, `rank=`
+the ranking's own time. The emulator's numbers are in DECISIONS "Job 274", point 7.
+The latest numbers, on main with job 276's sheet code, show the target is not met yet:
+- Android emulator (run 43867414509), UI thread per key, p50 / p95: 6.1 / 29.3 ms with the flag on,
+  3.9 / 14.9 with `input-stable-rows` only. The second letter, where one row becomes about eight,
+  reaches p95 53.1 ms.
+- Web on the Hetzner box (review 1): key to rows p50 7.9 ms, p95 21.1 ms.
+- The ranking itself takes at most 1.2 ms on the web. The cost is building the sheet's frame.
+
+A phone tells whether this shows on real hardware. The lead has follow-up work queued: a
+side-by-side run to find the slowdown, and lighter rows for the second letter.
+
+## Job 306: the iOS 27 SDK warning
+
+TestFlight builds from this job's merge on are built with Xcode 27.2 and the iOS 27.2 SDK
+(`DTSDKName iphoneos27.2`, minimum iOS still 17.0). Nothing to set up.
+
+1. Optional check: after the next TestFlight build, App Store Connect (Apple's upload email, or
+   TestFlight → the build) should no longer warn that builds need the iOS 27 SDK. The
+   warning's exact wording is not in the Release logs (fastlane does not print altool's
+   warnings), so the job could not quote it. If it is still there, send it to the lead.
+
+## Job 275: DSA report route, a test report and the first look (2026-11-16)
+
+The report form (`/inhalte-melden`, `/en/report`) goes live with the merge: it reuses the site's
+existing proxy secret and the edge functions' `RESEND_API_KEY`, so no new secret or setting is
+needed. `docs/MODERATION.md` is the runbook.
+
+1. **No BKA registration in advance** (Legal N-235, accepted by you on 16 Nov 2026). If a report
+   ever suggests a crime threatening someone's life or safety: call 110 if anyone is in immediate
+   danger, report by phone to the BKA (+49 611 55-35062, Kriminaldauerdienst outside working
+   hours), then register for the portal with Legal's draft e-mail in `docs/MODERATION.md`
+   ("Art. 18 runbook").
+2. **Send yourself one test report** after the merge's deploy, with your own address, on
+   snacklist.app/inhalte-melden: the page shows a number, the confirmation arrives from
+   no-reply@snacklist.app, and replying reaches support@snacklist.app. Then close it in the SQL
+   editor with `select public.content_report_decide('<number>', 'no_change', 'Testmeldung.');`
+   and try `scripts/moderation/notify.ts --decision <id>` without `--send` (MODERATION.md).
+3. **Look at new reports daily** in the Table Editor (`content_reports`): `danger` and `csam` the
+   same day, the rest within 7 days. Agents never read them.
+
+## Job 349: production deploy failed, the classifier fix is not live
+
+`supabase-deploy` for #606 (run 44951268460) failed in "Migrations" with `Management API 401:
+Invalid access token`. Replace `SUPABASE_ACCESS_TOKEN` in the `ops` environment, rerun
+`supabase-deploy.yml` on main and check that `scripts/smoke-remote.sh` passed in that run. The
+classifier runs on the server, so users see the fix only after that deploy.
+
+## Job 385: check the new app icon on your iPhone (iOS 26 Clear)
+
+The first TestFlight build after job 385's merge carries the AI1 Soft tile icon. On the iPhone:
+long-press the Home Screen → Edit → Customize, and look at Default, Dark, Clear and Tinted. Clear
+is rendered by iOS from the Icon Composer layers and could not be checked on the runners. If one
+looks wrong, say which, and a follow-up job adjusts `design/app-icon/art/ai1.mjs`.
+
+Store listings: the App Store and Play Console icons are uploaded by hand from
+`marketing/store-icons/app-store-1024.png` and `marketing/store-icons/play-512.png` (Ops does it
+with the next release).
+
+## Job 397: switch on one key for MCP and the API (after Legal's GO)
+
+Job 397 (#647) ships dark. The server switch changes what every existing key can do at once, so
+the privacy text goes live first. After Legal's GO and the merge:
+
+1. Release the hold: set `holds.unified-keys.released` to `true` in `releases/flags.json` (a small
+   PR), so snacklist.app shows the merged privacy paragraphs. Wait for the
+   site's production deploy.
+2. In production, as the service role (SQL editor or Management API):
+   `update public.app_switches set enabled = true where key = 'unified_keys';`
+   From then on MCP tokens work on the API and API keys on MCP and the Shortcut, each with its
+   scopes. Old screens keep working.
+3. In PostHog, target the flag `unified-keys` to your install first (More shows the install id),
+   check Mehr › Zugänge on TestFlight: one „Zugriffsschlüssel“ list, both URLs, „Schlüssel
+   erstellen“ with „Nur lesen“ / „Lesen und schreiben“. Then roll it out to everyone.
+4. Once everyone has the flag: in `releases/flags.json` set the flag's `rollout` to `full` and
+   `holds.unified-keys-guides.released` to `true` (a small PR), so the Claude and Siri guides show
+   the „Zugriffsschlüssel“ steps. Not earlier: until then most apps still show „Zugriffstoken“.
+
+To undo: `enabled = false`. Keys stay; API keys stop working on MCP and MCP tokens on the API.
+
+**Update, job 434 (2026-11-24).** Steps 4 and 5 are done: the reason lines are confirmed and `auth_mail.ts` put the six templates and `smtp_sender_name` = `Snacklist` on the hosted project; a second dry-run reports nothing left to change. The seven security notices stay off. Sending yourself a sign-in link in each language is still the one check left.
+
+## Job 480: Play listing on 1 December, and the sale time it can move
+
+**A decision for Peter, with a default already applied.** Legal LK1 lets the sale open only once
+the staged Play listing is live. A listing change needs Google's review first: hours, sometimes
+longer. Your K1 rules out any listing edit before 1 December. So on launch day the review can
+still be running at the planned publish (~09:00) and at the sale time T.
+
+Default (applied unless you say otherwise): Ops runs this order on 1 December
+([RELEASE.md](RELEASE.md), "Store listing upload"):
+
+1. As early as possible from 00:00 Berlin, run `gh workflow run play-listing.yml -f mode=upload -f published_version_code=1541 -f with_held_release=true`
+   from `main`. It commits only while Play reports 1541 as approved and held, and it must end
+   with "Play's listing equals the repo text". The listing then waits with 1541 under managed
+   publishing. (Lead runs the edit-free `mode=preflight` by 30 November; see NEEDS_LEAD "Job 480".)
+2. At the planned publish: if Google has approved the listing, one click publishes 1541 and the
+   listing together. If not, publish 1541 alone as planned (MP1), and publish the listing change
+   once Google approves it.
+3. Run `gh workflow run play-listing.yml -f mode=check` until it passes.
+4. Only then does the sale open ([PAYWALL_RELEASE.md](PAYWALL_RELEASE.md) 5.4). If that is after T,
+   the sale waits past T.
+
+What you could tell us instead:
+
+- Hold the 1541 publish itself until Google approves the listing, so the app, the listing and the
+  sale go live together, later than 09:00 if the review is slow.
+- Allow the listing upload before 1 December, so its review is done by launch day. Under managed
+  publishing nothing goes live before the publish click, but this goes against K1 as worded.
+- Use Legal's interim sentence on the live page instead („Kostenlos nutzbar, ohne Werbung. Premium
+  ist optional.“), which Ops would paste by hand and which needs its own Google review as well.
+
+If the sale moves past T, whether T moves with it (and so the beta grant cut-off,
+PAYWALL_RELEASE.md 5.3a) is your call with Legal.
+
+## Job 468: retest iOS push on TestFlight
+
+1. Install the TestFlight build from the first green main release after job 468's PR.
+2. Push is sent only while the server switches `push_household_add` (and, for the Friday reminder, `push_shopping_day`) are on. Both went off at 10:41 CET on 26 Nov 2026. Turning them back on is the owner's call: the brief said to leave them on, but the `push-notifications` hold in `releases/flags.json` keeps them off until Legal's enable GO (NEEDS_LEAD, job 468). Job 468 did not flip them.
+3. Signed in, check iOS Settings › Snacklist › Mitteilungen is allowed and the app's Mitteilungen has „Wenn jemand etwas hinzufügt“ on. No reinstall, no sign-out, no off/on toggle: your token is valid.
+4. Lock the phone or leave the app, then have someone else add an item. While Snacklist is open, iOS shows no notification.
+
+## Job 467: Siri retest on the first TestFlight build with the fix
+
+On TestFlight 1541 (English Siri) "Add milk to Snacklist" got "Snacklist hasn't added support for
+that with Siri", and "What's on my Snacklist?" got a question whether to turn on Snacklist's
+shortcuts. Job 467 makes the app ask "Use with Siri" when it opens, until you answer (before, it
+asked only when it stored a new Siri key). Retest on the **first TestFlight build that contains
+job 467**, not 1541. If Siri still behaves as on 1541, delete the app and install that build
+again.
+
+Setup: install the new TestFlight build; open Snacklist; sign in; open the list once; background
+the app. If iOS asks to allow Siri or to turn on shortcuts for Snacklist, allow it. Settings › Apps
+› Snacklist › Siri: **Use with Siri** and **Learn from this App** on (DE: **Mit Siri verwenden**,
+**Von dieser App lernen**). Settings › Siri › Siri Responses › **Always Show Speech**. Shortcuts
+app: the Snacklist tile lists **Add to Snacklist**, **Read my Snacklist**, **Open Snacklist** (DE:
+**Zu Snacklist hinzufügen**, **Meine Snacklist vorlesen**, **Snacklist öffnen**). Siri language
+English (United States) first, then Deutsch (Deutschland).
+
+Note while you set up: did iOS ask "Allow Snacklist to use Siri?" (DE „Darf Snacklist Siri
+verwenden?“) on the first open, before sign-in? Was **Use with Siri** off before you switched it
+on?
+
+English:
+
+- "Add to Snacklist" or "Add something to my Snacklist" → Siri asks what to add → "milk" → "Added
+  milk to Snacklist." (the App Shortcut without an item; milk need not be on the list already).
+- "What's on my Snacklist?" → Siri reads the open items. It must not ask to turn on shortcuts.
+- "Show my Snacklist" → the app opens on the list.
+- "Add milk to Snacklist" → adds in one sentence (the App Shortcut if milk was suggested,
+  otherwise SiriKit Lists). It must not say "Snacklist hasn't added support for that with Siri."
+
+Deutsch: „Füge etwas zu meiner Snacklist hinzu“ (then „Milch“), „Was steht auf meiner Snacklist?“,
+„Zeig meine Snacklist“, „Füge Milch zu Snacklist hinzu“. Same expectations; no „unterstützt das
+nicht“, no question to turn on shortcuts.
+
+If "Add to Snacklist" and "What's on my Snacklist?" work but a brand-new name in "Add X to
+Snacklist" still fails, record it as the item-suggestion limit, not as this bug again, and say
+whether SiriKit then adds it. Per phrase, note the build number and what Siri wrote (a screenshot of
+the transcript).
+## Job 474: check the VoiceOver / TalkBack pass on your phone
+
+Widget tests cover every item; what they cannot show is VoiceOver's own timing. On the next
+TestFlight build (and Play internal for TalkBack), with VoiceOver on:
+
+1. Tick an item: you hear „<Name> abgehakt“ and the focus lands on the next row, not the household
+   chip. Tick a linked store's last item: „Lidl ist erledigt. Lidl Plus öffnen.“, focus on the card.
+2. Put an item back from „Zuletzt verwendet“: „<Name> wieder auf der Liste“, focus on the section's
+   top row.
+3. Add, then edit an item (name, Menge, Laden): „… hinzugefügt“, then „Name auf …, Menge auf … und
+   Laden auf … geändert“.
+4. Edit an item and swipe to „Menge“: you hear „Menge, 1“ (swipe up or down steps it), then the text
+   field „Menge“ for typing „500 g“. If two stops are one too many, say so: the field could read
+   „Menge eingeben“ instead, or the stepper could take the typing (DECISIONS, Job 474).
+5. Tick an item and wait: you hear „<Name> abgehakt“ once, not also „Abgehakt: <Name>“. Swipe to
+   „Rückgängig“ and double-tap: „<Name> wieder auf der Liste“, focus on the item.
+6. Open Mehr: VoiceOver reads „Mehr, Überschrift“ first. Its focus ring sits on a thin strip at the
+   top (the heading has no visible title); say if that looks odd.
+7. Edit wording beyond your copy: emptied fields („Menge entfernt“ / "Removed quantity"), brand,
+   details, category („Marke auf … geändert“), a new place („Neben Milch gesetzt“, „Nach vorne
+   gesetzt“) and list („Auf die Liste Party verschoben“). Change any you would word differently.
+
+If an announcement is cut off or missing, the one knob is `announceSettle` (300 ms) in
+`app/lib/core/screen_reader.dart`: tell the lead which step and whether it was cut or never heard.
+
+## Job 503: Siri natural phrases on TestFlight
+
+Before the next store build (not before merging PR #815): register the App ID
+`com.snacklist.app.SnacklistIntents` with Siri and Keychain Sharing
+(`group.com.snacklist.app`). The extension does not read the App Group container, so it does not
+need App Groups. Enable Keychain Sharing on `com.snacklist.app` with both
+`com.snacklist.app` and `group.com.snacklist.app` (the app's own group stays first). Then, on main,
+`gh workflow run certificates.yml -f lane=renew_profile -f confirm=renew`. Until that profile exists,
+`ios preflight` fails. Simulator CI does not need it. After installing the update, open Snacklist
+once while signed in: that copies the existing Siri credential into the shared keychain. Until that
+launch, the extension cannot read it.
+
+On the first TestFlight build that contains PR #815, run "Peter's TestFlight checklist (job 503)" in
+`DONE_SUMMARY.md` (the steps in `docs/voice/SIRI_NATURAL_PHRASES.md` section 10, English then German,
+plus the link and widget smoke). Report per step the phrase and what Siri said, with the build number,
+the iOS version, the Siri language and whether the new Siri is on. The one tap is Siri's own "Turn On"
+card; Mehr → Integrationen & Zugänge also shows Apple's tip for the add phrase.

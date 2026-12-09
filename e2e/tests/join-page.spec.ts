@@ -50,12 +50,12 @@ async function englishPage(browser: Browser, baseURL: string | undefined): Promi
   return context.newPage();
 }
 
-test('DE: the invite names inviter, household, members, open items and Premium; the button joins in the browser', async ({ page }) => {
+test('DE: the invite names inviter, household, members and open items, nothing of Premium (job 419); the button joins in the browser', async ({ page }) => {
   const { calls, cspErrors } = await joinPage(page, okAnswer);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Peter lädt dich zu „Familie Brandt“ ein');
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   await expect(page.getByText('3 Mitglieder · 12 offene Einträge')).toBeVisible();
-  await expect(page.getByText('Premium gilt für alle im Haushalt')).toBeVisible();
+  await expect(page.getByText('Premium gilt für alle im Haushalt')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Im Browser beitreten' })).toHaveAttribute('href', `/?invite=${code}`);
   await expect(page.getByText('ABCD-2345')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Code kopieren' })).toBeVisible();
@@ -84,7 +84,7 @@ test('EN, dark: the invite in English', async ({ browser, baseURL }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Peter invites you to “Familie Brandt”');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.getByText('3 members · 12 open items')).toBeVisible();
-  await expect(page.getByText('Premium covers everyone in the household')).toBeVisible();
+  await expect(page.getByText('Premium covers everyone in the household')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Join in the browser' })).toHaveAttribute('href', `/?invite=${code}`);
   await expect(page.getByRole('button', { name: 'Copy code' })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -203,11 +203,57 @@ test('a lower-case code and a trailing slash land on the same invite', async ({ 
   expect(calls).toHaveLength(1);
 });
 
+// Job 462: when the App Link or Universal Link did not fire, the page hands off to the installed app.
+const iPhoneAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
+const androidAgent = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+
+async function phonePage(browser: Browser, baseURL: string | undefined, userAgent: string): Promise<Page> {
+  const context = await browser.newContext({ userAgent, locale: 'de-DE', baseURL: baseURL ?? '' });
+  return context.newPage();
+}
+
+test('"In der App öffnen": the app\'s scheme on an iPhone (not for a dead invite), an intent falling back to this page on Android, none on a desktop', async ({ browser, baseURL, page }) => {
+  const iphone = await phonePage(browser, baseURL, iPhoneAgent);
+  await joinPage(iphone, okAnswer, `/join/${code.toLowerCase()}`);
+  await expect(iphone.getByRole('link', { name: 'In der App öffnen' })).toHaveAttribute('href', `com.snacklist.app://open/join/${code}`);
+
+  for (const failure of failures) {
+    await iphone.unrouteAll();
+    await joinPage(iphone, failure.answer);
+    await expect(iphone.getByRole('heading', { level: 1 })).toHaveText(failure.de);
+    await expect(iphone.locator('#open-app'), failure.de).toBeVisible({ visible: failure.showsCode });
+  }
+  await joinPage(iphone, okAnswer, '/join/not-a-code');
+  await expect(iphone.getByRole('heading', { level: 1 })).toHaveText('Diese Einladung gilt nicht mehr');
+  await expect(iphone.locator('#open-app')).toBeHidden();
+
+  const android = await phonePage(browser, baseURL, androidAgent);
+  await joinPage(android, okAnswer);
+  const here = new URL(android.url());
+  await expect(android.getByRole('link', { name: 'In der App öffnen' })).toHaveAttribute(
+    'href',
+    `intent://${here.host}/join/${code}#Intent;scheme=https;package=com.snacklist.app;S.browser_fallback_url=${encodeURIComponent(here.href)};end`,
+  );
+
+  await joinPage(page, okAnswer);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Peter/);
+  await expect(page.getByRole('link', { name: 'In der App öffnen' })).toHaveCount(0);
+  await expect(page.locator('#open-app')).toBeHidden();
+});
+
 test('no store button and no Smart App Banner while the listings are not public', async ({ page }) => {
   await joinPage(page, okAnswer);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Peter/);
   await expect(page.getByRole('link', { name: /App Store|Google Play/ })).toHaveCount(0);
   await expect(page.locator('meta[name="apple-itunes-app"]')).toHaveCount(0);
+});
+
+test("/join without a code, with or without its slash, opens the web app's code entry", async ({ page }) => {
+  await page.route((url) => url.pathname === '/', (route) => route.fulfill({ contentType: 'text/html', body: '<p>app</p>' }));
+  for (const path of ['/join', '/join/']) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/\?next=%2Fjoin$/);
+  }
 });
 
 test('a sign-in that comes back to /join/<code> goes on to the app with its parameters', async ({ page }) => {

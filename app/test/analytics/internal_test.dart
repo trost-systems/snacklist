@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   bool internal({
     bool release = true,
-    bool install = false,
+    Set<String> groups = const {},
     String? household,
     String? email,
     Set<String> households = const {},
@@ -12,7 +12,7 @@ void main() {
     String? tester,
   }) => isInternal(
     releaseBuild: release,
-    internalInstall: install,
+    testerGroups: groups,
     householdId: household,
     email: email,
     internalHouseholds: households,
@@ -31,8 +31,24 @@ void main() {
     expect(internal(release: false, email: 'anna@gmail.com'), isTrue);
   });
 
-  test('an internal install is internal', () {
-    expect(internal(install: true), isTrue);
+  test('the tester group internal is internal; other groups are not', () {
+    expect(internal(groups: {'internal'}), isTrue);
+    expect(internal(groups: {'beta-de', 'internal'}), isTrue);
+    expect(internal(groups: {'beta-de'}), isFalse);
+    expect(internal(groups: {'internal-de'}), isFalse);
+  });
+
+  test('a release build alone is not internal: no mark on the device', () {
+    expect(internal(email: 'lea@gmail.com', household: 'h1'), isFalse);
+  });
+
+  test('the tester_groups flag property is sorted and comma-joined', () {
+    expect(testerGroupsProperty({}), '');
+    expect(testerGroupsProperty({'internal'}), 'internal');
+    expect(
+      testerGroupsProperty({'internal', 'beta-de', 'alexa'}),
+      'alexa,beta-de,internal',
+    );
   });
 
   test('listed households are internal', () {
@@ -79,6 +95,64 @@ void main() {
       internal(email: 'p@notpetertrost.com', domains: {'petertrost.com'}),
       isFalse,
     );
+  });
+
+  group('test accounts (job 466)', () {
+    const google = {'google'};
+    final cases = <(String?, Set<String>, bool)>[
+      // Play pre-launch: Google only, <letters>.<five digits>@gmail.com.
+      ('johnsmith.12345@gmail.com', google, true),
+      ('ab.00000@gmail.com', google, true),
+      ('  JohnSmith.12345@Gmail.COM ', google, true),
+      ('a.12345@gmail.com', google, false),
+      ('johnsmith.1234@gmail.com', google, false),
+      ('johnsmith.123456@gmail.com', google, false),
+      ('john.smith.12345@gmail.com', google, false),
+      ('john-smith.12345@gmail.com', google, false),
+      ('johnsmith12345@gmail.com', google, false),
+      ('johnsmith.12345@googlemail.com', google, false),
+      ('johnsmith.12345@gmail.com.example.de', google, false),
+      ('anna.mueller@gmail.com', google, false),
+      // Same shape, but not Google only.
+      ('johnsmith.12345@gmail.com', {'email'}, false),
+      ('johnsmith.12345@gmail.com', {'google', 'email'}, false),
+      ('johnsmith.12345@gmail.com', {'google', 'apple'}, false),
+      ('johnsmith.12345@gmail.com', {}, false),
+      // Reserved test domains, whatever the provider.
+      ('lea@fg-test.invalid', {'email'}, true),
+      ('peter@fg.test', {}, true),
+      ('e2e-1@example.test', {'email'}, true),
+      ('x@sub.example.com', google, true),
+      ('x@localhost', {'email'}, true),
+      ('anna@test.de', {'email'}, false),
+      (null, google, false),
+    ];
+    // Named by index: no e-mail in the test output.
+    for (final (index, (email, providers, expected)) in cases.indexed) {
+      test('case $index', () {
+        expect(isTestAccount(email: email, providers: providers), expected);
+      });
+    }
+
+    test('a test account is internal, in any build', () {
+      expect(
+        isInternal(
+          releaseBuild: true,
+          testerGroups: const {},
+          householdId: null,
+          email: 'johnsmith.12345@gmail.com',
+          providers: google,
+        ),
+        isTrue,
+      );
+    });
+
+    test('the extra internal domains are people, not test accounts', () {
+      expect(
+        isTestAccount(email: 'p@petertrost.com', providers: {'email'}),
+        isFalse,
+      );
+    });
   });
 
   test('csvSet trims, lower-cases and drops blanks', () {

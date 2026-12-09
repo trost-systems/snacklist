@@ -1,8 +1,9 @@
 import 'dart:async';
 
 import 'package:family_groceries/analytics/analytics.dart';
-import 'package:family_groceries/app/notices.dart';
-import 'package:family_groceries/design/hex_border.dart';
+import 'package:family_groceries/core/notices.dart';
+import 'package:family_groceries/core/screen_reader.dart';
+import 'package:family_groceries/design/count_badge.dart';
 import 'package:family_groceries/design/hex_switch.dart';
 import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/design/tokens.g.dart';
@@ -10,7 +11,6 @@ import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/onboarding_page.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/session/session_cubit.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -112,8 +112,7 @@ class _JoinApprovalSectionState() extends State<JoinApprovalSection> {
   Future<void> _decide(PendingJoin request, {required bool approve}) async {
     final session = context.read<SessionCubit>();
     final analytics = context.read<Analytics>();
-    final view = View.of(context);
-    final direction = Directionality.of(context);
+    final reader = ScreenReader.of(context);
     final full = AppLocalizations.of(context).joinRequestInviteFull;
     setState(() => _deciding.add(request.id));
     try {
@@ -123,7 +122,7 @@ class _JoinApprovalSectionState() extends State<JoinApprovalSection> {
       );
       if (decision == JoinRequestOutcome.inviteFull) {
         _full.add(request.id);
-        unawaited(SemanticsService.sendAnnouncement(view, full, direction));
+        reader.announce(full);
       } else {
         _full.remove(request.id);
       }
@@ -164,33 +163,25 @@ class _JoinApprovalSectionState() extends State<JoinApprovalSection> {
         HlSectionLabel(
           l10n.joinRequestsTitle,
           badge: switch (requests?.length) {
-            final int n when n > 0 => _CountBadge(
+            final int n when n > 0 => HlCountBadge(
               n,
+              key: const ValueKey('join-requests-count'),
               label: l10n.joinRequestsCount(n),
             ),
             _ => null,
           },
         ),
+        // The explainer is the switch's subtitle: one stop that reads both
+        // (job 474).
         HexSwitchTile(
           key: const ValueKey('join-approval-switch'),
           title: Text(l10n.joinApprovalToggle),
+          subtitle: Text(
+            l10n.joinApprovalHint,
+            style: theme.textTheme.bodySmall?.copyWith(color: t.textMuted),
+          ),
           value: on,
           onChanged: _turning == null ? (on) => unawaited(_turn(on)) : null,
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            HlSpace.s4,
-            0,
-            HlSpace.s4,
-            HlSpace.s2,
-          ),
-          child: Semantics(
-            container: true,
-            child: Text(
-              l10n.joinApprovalHint,
-              style: theme.textTheme.bodySmall?.copyWith(color: t.textMuted),
-            ),
-          ),
         ),
         if (_failed)
           ListTile(
@@ -261,45 +252,6 @@ class _JoinApprovalSectionState() extends State<JoinApprovalSection> {
             child: Text(l10n.joinRequestApprove),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// How many requests wait: a small lemon hex with the navy contour.
-class const _CountBadge(final int count, {required final String label})
-    extends StatelessWidget {
-  static const _height = 20.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = SnacklistColors.of(Theme.of(context).brightness);
-    return Semantics(
-      container: true,
-      label: label,
-      excludeSemantics: true,
-      child: Container(
-        key: const ValueKey('join-requests-count'),
-        constraints: const BoxConstraints(minWidth: 30, minHeight: _height),
-        padding: const EdgeInsets.symmetric(
-          horizontal: HlHex.tip * _height + HlSpace.s1,
-        ),
-        alignment: Alignment.center,
-        decoration: ShapeDecoration(
-          color: t.honey,
-          shape: HexBorder(
-            side: BorderSide(color: t.edge, width: HlBorder.width),
-          ),
-        ),
-        child: Text(
-          '$count',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-            height: 1,
-            color: t.onHoney,
-          ),
-        ),
       ),
     );
   }

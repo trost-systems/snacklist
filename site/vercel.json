@@ -8,7 +8,10 @@
   "regions": ["fra1"],
   "cleanUrls": true,
   "trailingSlash": false,
-  "rewrites": [{ "source": "/get", "destination": "/api/get" }],
+  "rewrites": [
+    { "source": "/get", "destination": "/api/get" },
+    { "source": "/apple-app-site-association", "destination": "/.well-known/apple-app-site-association" }
+  ],
   "redirects": [
     {
       "source": "/((?!data/|api/).*)",
@@ -35,7 +38,9 @@
       "permanent": false
     },
     { "source": "/", "destination": "/de", "permanent": false },
-    { "source": "/privacy", "destination": "/en/privacy", "permanent": true }
+    { "source": "/privacy", "destination": "/en/privacy", "permanent": true },
+    { "source": "/terms", "destination": "/en/terms", "permanent": true },
+    { "source": "/de/nutzungsbedingungen", "destination": "/nutzungsbedingungen", "permanent": true }
   ],
   "headers": [
     {
@@ -46,8 +51,7 @@
         { "key": "Referrer-Policy", "value": "no-referrer" },
         { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), interest-cohort=()" },
         { "key": "Strict-Transport-Security", "value": "max-age=63072000" },
-        { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "X-Robots-Tag", "value": "noindex" }
+        { "key": "X-Frame-Options", "value": "DENY" }
       ]
     },
     {
@@ -65,6 +69,14 @@
         { "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" },
         { "key": "Content-Type", "value": "application/json; charset=utf-8" }
       ]
+    },
+    {
+      "source": "/.well-known/apple-app-site-association",
+      "headers": [{ "key": "Content-Type", "value": "application/json" }]
+    },
+    {
+      "source": "/apple-app-site-association",
+      "headers": [{ "key": "Content-Type", "value": "application/json" }]
     },
     {
       "source": "/(llms|llms-full)\\.txt",

@@ -20,7 +20,7 @@ waitlist"):
 | --- | --- | --- |
 | `waitlist` (now) | „Auf die Warteliste“ / "Join the waitlist" | the sign-up form |
 | `beta` (built, off) | „Zur Beta anmelden“ / "Join the beta" | the sign-up form |
-| `launch` (built, off) | „App laden“ / "Get the app"; store badges in the hero | badges and a QR code for snacklist.app/get |
+| `launch` (built, off) | „App laden“ / "Get the app"; chip „Jetzt verfügbar“, store badges in the hero, „Web-App“ in the nav | each store's badge to its listing and, on desktops, a QR code per store |
 
 `/get` (`site/api/get.mjs`) sends an iPhone or iPad to the App Store and Android to Google Play once
 `site/config/stores.mjs` has their URLs, and everything else to the landing page.
@@ -195,7 +195,7 @@ open and click tracking stay off in the domain settings.
 
 The confirmation mail is Legal's M-1/M-2 of 2026-11-04 word for word: it says an assistant may
 have entered the address and has no launch sentence. The footers are Legal's of 2026-11-02. The
-welcome and invite mails are drafts for Snacklist Launch. All of it waits for Peter's approval; the PR
+welcome and invite mails are drafts for Snacklist PM. All of it waits for Peter's approval; the PR
 is not merged before.
 
 Links: confirm `<origin>/de/warteliste/bestaetigen#t=<token>` (`/en/waitlist/confirm`),

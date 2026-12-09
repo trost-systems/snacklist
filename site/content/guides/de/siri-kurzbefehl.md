@@ -4,7 +4,7 @@ description: "Mit einem Kurzbefehl setzt du per Siri Sachen auf deine Snacklist:
 slug: siri-kurzbefehl
 locale: de
 translation_key: siri-shortcut
-updated: 2026-10-30
+updated: 2026-12-02
 ---
 
 # Snacklist per Siri: Kurzbefehl einrichten
@@ -16,15 +16,13 @@ Mit einem Kurzbefehl setzt du Sachen per Siri auf deine Snacklist, ohne die App 
 > **Du:** Milch, zwei Gurken und Klopapier.
 > **Siri:** Hinzugefügt: Milch, 2 Gurken, Klopapier.
 
-Siri schickt deinen Satz an Snacklist. Snacklist teilt ihn in einzelne Einträge auf, sortiert jeden in seine Kategorie ein, und die Einträge erscheinen sofort auf allen Geräten in eurem Haushalt. Das Aufteilen funktioniert bisher nur auf Deutsch.
+Siri schickt deinen Satz an Snacklist. Snacklist teilt ihn in einzelne Einträge auf, setzt jeden an die passende Stelle der Liste, und die Einträge erscheinen sofort auf allen Geräten in eurem Haushalt. Das Aufteilen funktioniert bisher nur auf Deutsch.
 
-## Ohne Einrichtung: Siri kennt Snacklist {#ohne-einrichtung since=1.0.0 once=native-siri}
+## Ohne Kurzbefehl: Siri kennt Snacklist {#ohne-einrichtung since=1.0.0 once=native-siri}
 
-> Entwurf für Snacklist Launch: Text und Sätze bitte vor dem Start prüfen.
+Mit der aktuellen App brauchst du keinen Kurzbefehl mehr. Sobald du in Snacklist angemeldet bist und zu einem Haushalt gehörst, versteht Siri Snacklist, auf Deutsch und auf Englisch. Beim ersten Mal fragt iOS „Möchtest du „Snacklist“ mit Siri benutzen?“. Tippe auf **Erlauben**.
 
-Mit der aktuellen App brauchst du keinen Kurzbefehl mehr. Sobald du in Snacklist angemeldet bist und zu einem Haushalt gehörst, versteht Siri Snacklist von selbst, auf Deutsch und auf Englisch. Du musst nichts einrichten und keinen Token kopieren.
-
-> **Du:** Hey Siri, etwas auf Snacklist setzen.
+> **Du:** Hey Siri, Snacklist, füge etwas hinzu.
 > **Siri:** Was soll auf die Liste?
 > **Du:** Milch, Eier und Brot.
 > **Siri:** Hinzugefügt: Milch, Eier, Brot.
@@ -33,16 +31,15 @@ Diese Sätze versteht Siri:
 
 | Du sagst | Was passiert |
 | --- | --- |
-| Etwas auf Snacklist setzen | Siri fragt, was auf die Liste soll. |
 | Snacklist, füge etwas hinzu | Siri fragt, was auf die Liste soll. |
-| Füge Zahnpasta zu Snacklist hinzu | Zahnpasta kommt direkt auf die Liste. |
-| Snacklist, was steht drauf? | Siri liest die ersten zehn offenen Einträge vor. |
+| Snacklist, was steht drauf | Siri liest die ersten zehn offenen Einträge vor. |
+| Öffne meine Snacklist | Snacklist öffnet sich. |
 
 Sag „Snacklist“ ruhig deutlich als „Snack-List“. Sätze mit „Einkaufsliste“ nimmt Siri für die Erinnerungen-App.
 
 Siri sagt erst „Hinzugefügt“, wenn Snacklist die Einträge gespeichert hat. Ohne Internet oder bei einem Fehler sagt Siri, dass nichts hinzugefügt wurde. Dann versuch es einfach noch einmal.
 
-Alle Sätze siehst du auch in der App unter **Mehr** → **Zugänge** → **Siri-Sätze anzeigen**. Dort steht auch „Siri (dieses iPhone)“: Das ist die Anmeldung, mit der Siri für dich spricht. Wenn du dich in Snacklist abmeldest, endet sie.
+Diese Sätze siehst du auch in der App unter **Mehr** → **Zugänge** → **Siri-Sätze anzeigen**. Dort steht auch „Siri (dieses iPhone)“: Das ist die Anmeldung, mit der Siri für dich spricht. Wenn du dich in Snacklist abmeldest, endet sie.
 
 Hast du dir früher den Kurzbefehl unten eingerichtet? Der funktioniert weiter. Du kannst ihn aber löschen und den alten Token widerrufen ([Siri wieder abschalten](#siri-wieder-abschalten)).
 
@@ -54,8 +51,9 @@ Den Kurzbefehl unten brauchst du nur noch, wenn du einen eigenen Satz wie „Ein
 - die Snacklist-App, in der du angemeldet bist und zu einem Haushalt gehörst
 - etwa fünf Minuten
 
-## Schritt 1: Zugriffstoken in Snacklist erstellen
+## Schritt 1: Zugriffsschlüssel in Snacklist erstellen
 
+::: until unified-keys-guides
 Der Kurzbefehl meldet sich mit einem persönlichen Zugriffstoken an, nicht mit deinem Passwort.
 
 1. Öffne die Snacklist-App.
@@ -63,6 +61,17 @@ Der Kurzbefehl meldet sich mit einem persönlichen Zugriffstoken an, nicht mit d
 3. Tippe unter **Zugriffstoken** auf **Token erstellen**.
 4. Gib als Name `Siri` ein und tippe auf **Erstellen**.
 5. Kopiere den Token. Er beginnt mit `fgp_`.
+:::
+
+::: once unified-keys-guides
+Der Kurzbefehl meldet sich mit einem persönlichen Zugriffsschlüssel an, nicht mit deinem Passwort. In dieser Anleitung heißt er kurz Token.
+
+1. Öffne die Snacklist-App.
+2. Tippe auf **Mehr** und dann auf **Zugänge**.
+3. Tippe unter **Zugriffsschlüssel** auf **Schlüssel erstellen**.
+4. Gib als Name `Siri` ein, wähle **Lesen und schreiben** und tippe auf **Erstellen**. Mit **Nur lesen** kann der Kurzbefehl nichts auf die Liste setzen.
+5. Kopiere den Schlüssel. Er beginnt mit `fgp_`.
+:::
 
 Die App zeigt den Token nur dieses eine Mal an. Füge ihn am besten direkt in Schritt 2 ein. Wenn du ihn kurz in einer Notiz zwischenspeicherst, lösch die Notiz danach.
 
@@ -131,7 +140,7 @@ Ab jetzt geht es ohne Hände: „Hey Siri, Einkaufsliste“ (oder „Siri, Einka
 >
 > - Teile den fertigen Kurzbefehl nicht mit anderen. Dein Token steckt darin, und wer ihn hat, kann Sachen auf deine Liste setzen.
 > - Zeig deinen Token niemandem und schick ihn nicht per Nachricht oder Mail.
-> - Wenn dein iPhone verloren geht oder du glaubst, jemand kennt deinen Token: Widerrufe ihn in der App: **Mehr** → **Zugänge**, tippe auf **Siri widerrufen** (oder „[Name] widerrufen“, wenn du den Token anders genannt hast). Die App fragt „Token widerrufen?“. Bestätige mit **Widerrufen**. Danach hat der Kurzbefehl keinen Zugriff mehr.
+> - Wenn dein iPhone verloren geht oder du glaubst, jemand kennt deinen Token: Widerrufe ihn in der App: **Mehr** → **Zugänge**, tippe auf **Siri widerrufen** (oder „[Name] widerrufen“, wenn du den Token anders genannt hast). Die App fragt „Zugriffsschlüssel widerrufen?“. Bestätige mit **Widerrufen**. Danach hat der Kurzbefehl keinen Zugriff mehr.
 
 ## So kannst du sprechen
 
@@ -146,7 +155,7 @@ Sag mehrere Dinge in einem Satz. Trenne sie mit einer kurzen Pause, mit „und�
 | Eine Packung Eier sowie zwei Flaschen Wein | 1 Packung Eier · 2 Flaschen Wein |
 | Einen Kasten Wasser, auch Kaffee | 1 Kasten Wasser · Kaffee |
 
-Füllwörter wie „bitte“, „wir brauchen“, „schreib auf“, „noch“, „auf die Liste“ und Artikel lässt Snacklist weg. Zahlwörter werden zu Ziffern („zwei“ wird 2). Mengen bleiben als Menge am Eintrag, die App zeigt sie vor dem Namen („2× Gurken“, „1 kg Äpfel“). Was schon auf der Liste steht, kommt nicht doppelt dazu. Siri sagt dann zum Beispiel „Schon auf der Liste: Milch.“ Steht etwas Ähnliches schon drauf, etwa Möhren, wenn du Karotten sagst, kommt der neue Eintrag trotzdem dazu, und Siri sagt „Möhren steht schon auf der Liste.“
+Füllwörter wie „bitte“, „wir brauchen“, „schreib auf“, „noch“, „auf die Liste“ und Artikel lässt Snacklist weg. Zahlwörter werden zu Ziffern („zwei“ wird 2). Mengen bleiben als Menge am Eintrag, die App zeigt sie vor dem Namen („2× Gurken“, „1 kg Äpfel“). Was schon auf der Liste steht, kommt nicht doppelt dazu. Siri sagt dann zum Beispiel „Schon auf der Liste: Milch.“ Steht etwas Ähnliches schon drauf, etwa Möhren, wenn du Karotten sagst, kommt der neue Eintrag trotzdem dazu, und Siri sagt „Hinzugefügt: Karotten. Schon auf der Liste: Möhren.“
 
 ## Wenn es nicht klappt
 
@@ -163,8 +172,8 @@ Startet Siri bei „Einkaufsliste“ nicht deinen Kurzbefehl? Prüf, ob er genau
 ## Siri wieder abschalten {#siri-wieder-abschalten}
 
 1. Lösch den Kurzbefehl in der Kurzbefehle-App: Leg den Finger auf **Einkaufsliste**, tippe auf **Löschen** und bestätige.
-2. Widerrufe den Token in Snacklist: **Mehr** → **Zugänge**, tippe auf **Siri widerrufen** (oder „[Name] widerrufen“, wenn du den Token anders genannt hast). Die App fragt „Token widerrufen?“. Bestätige mit **Widerrufen**.
+2. Widerrufe den Token in Snacklist: **Mehr** → **Zugänge**, tippe auf **Siri widerrufen** (oder „[Name] widerrufen“, wenn du den Token anders genannt hast). Die App fragt „Zugriffsschlüssel widerrufen?“. Bestätige mit **Widerrufen**.
 
 Damit ist die Verbindung getrennt.
 
-Fragen oder Probleme? Schreib mir in der App über **Mehr** → **Feedback senden**.
+Fragen oder Probleme? Schreib mir in der App über **Mehr** → **Feedback & Ideen**.

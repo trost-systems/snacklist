@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import 'package:family_groceries/list/catalog/household_index.dart';
 import 'package:family_groceries/list/model.dart';
+import 'package:family_groceries/list/store_done.dart';
 import 'package:flutter/foundation.dart' show immutable;
 
 typedef _Json = Map<String, Object?>;
@@ -18,6 +20,10 @@ class const ListSnapshot({
 
   /// The "Ich bringe" claims on the household's open items (job 169b L).
   final List<Claim> claims = const [],
+
+  /// What the add sheet ranks with (job 274). Optional in the JSON, so a
+  /// copy from before and an older app reading this one both work.
+  final HouseholdIndex householdIndex = HouseholdIndex.empty,
 }) {
   /// Upgrades an older snapshot first, so its queued ops survive an app
   /// update. Throws on a version newer than [version] (the app was
@@ -49,6 +55,9 @@ class const ListSnapshot({
         for (final row in current['claims']! as List<Object?>)
           Claim.fromJson(row! as _Json),
       ],
+      householdIndex:
+          HouseholdIndex.fromJson(current['household_index']) ??
+          HouseholdIndex.empty,
     );
   }
 
@@ -116,6 +125,7 @@ class const ListSnapshot({
     'pending': [for (final op in pending) op.toJson()],
     'usuals': [for (final u in usuals) u.toJson()],
     'claims': [for (final c in claims) c.toJson()],
+    'household_index': householdIndex.toJson(),
   };
 
   /// [toJson] as JSON text, character for character what `jsonEncode` makes
@@ -126,12 +136,25 @@ class const ListSnapshot({
   String encode() =>
       '{"version":$version'
       ',"catalog":${jsonEncode(catalog.toJson())}'
-      ',"server":[${server.map(_itemText).join(',')}]'
+      ',"server":[${_serverTexts[server] ??= server.map(_itemText).join(',')}]'
       ',"pending":${jsonEncode([for (final op in pending) op.toJson()])}'
       ',"usuals":${jsonEncode([for (final u in usuals) u.toJson()])}'
-      ',"claims":${jsonEncode([for (final c in claims) c.toJson()])}}';
+      ',"claims":${jsonEncode([for (final c in claims) c.toJson()])}'
+      ',"household_index":${_indexText(householdIndex)}}';
 
   static final _itemTexts = Expando<String>();
+
+  /// The rows' text per [server] list: the list saves pass one list while
+  /// the server's rows stay the same, so a save after a tick or its undo
+  /// joins no row again.
+  static final _serverTexts = Expando<String>();
+
+  /// Encoded once per index: it changes only with a resync, and its history
+  /// can be a few hundred KB.
+  static final _indexTexts = Expando<String>();
+
+  static String _indexText(HouseholdIndex index) =>
+      _indexTexts[index] ??= jsonEncode(index.toJson());
 
   static String _itemText(Item item) =>
       _itemTexts[item] ??= jsonEncode(item.toJson());
@@ -159,6 +182,11 @@ abstract interface class ListCache() {
 /// [ListPrefs.folded] next to store ids.
 const noStoreKey = 'none';
 
+/// The key of „Zuletzt verwendet“ in [ListPrefs.folded] while the flag
+/// `recently-used-open` is on: the section starts open, so the key means the
+/// user closed it.
+const recentlyUsedFoldKey = 'recently-used';
+
 /// How the user left the list on this device: which sections are folded
 /// (store ids and [noStoreKey]; ids of deleted stores are ignored), whether
 /// the explainer card was dismissed, and which of the household's lists
@@ -168,26 +196,68 @@ class const ListPrefs({
   final Set<String> folded = const {},
   final bool hintDismissed = false,
   final String? shownList,
+
+  /// The tip under the first store's app key was closed or the key used
+  /// (job 313).
+  final bool storeAppTipClosed = false,
+
+  /// `set_order_mode` last answered learned for the household (job 352):
+  /// the list starts in that order before the server answers again.
+  final bool learnedOrder = false,
+
+  /// The „… ist erledigt“ cards closed (job 399): store id to its bought
+  /// items then, so a new item ticked off shows a card again.
+  final Map<String, StoreDoneDismissal> storeDoneDismissed = const {},
 }) {
   factory fromJson(Map<String, Object?> json) => ListPrefs(
     folded: {...(json['folded'] as List<Object?>? ?? const []).cast<String>()},
     hintDismissed: json['hint_dismissed'] as bool? ?? false,
     shownList: json['shown_list'] as String?,
+    storeAppTipClosed: json['store_app_tip_closed'] as bool? ?? false,
+    learnedOrder: json['learned_order'] as bool? ?? false,
+    storeDoneDismissed: {
+      for (final MapEntry(:key, :value)
+          in (json['store_done_dismissed'] as Map<String, Object?>? ?? const {})
+              .entries)
+        if (value case {
+          'at': final String at,
+          'items': final List<Object?> items,
+        })
+          key: StoreDoneDismissal(DateTime.parse(at), {
+            ...items.whereType<String>(),
+          }),
+    },
   );
 
   Map<String, Object?> toJson() => {
     'folded': [...folded],
     'hint_dismissed': hintDismissed,
     'shown_list': ?shownList,
+    if (storeAppTipClosed) 'store_app_tip_closed': true,
+    if (learnedOrder) 'learned_order': true,
+    if (storeDoneDismissed.isNotEmpty)
+      'store_done_dismissed': {
+        for (final MapEntry(:key, :value) in storeDoneDismissed.entries)
+          key: {
+            'at': value.at.toIso8601String(),
+            'items': [...value.items],
+          },
+      },
   };
 
   ListPrefs copyWith({
     Set<String>? folded,
     bool? hintDismissed,
     String? shownList,
+    bool? storeAppTipClosed,
+    bool? learnedOrder,
+    Map<String, StoreDoneDismissal>? storeDoneDismissed,
   }) => ListPrefs(
     folded: folded ?? this.folded,
     hintDismissed: hintDismissed ?? this.hintDismissed,
     shownList: shownList ?? this.shownList,
+    storeAppTipClosed: storeAppTipClosed ?? this.storeAppTipClosed,
+    learnedOrder: learnedOrder ?? this.learnedOrder,
+    storeDoneDismissed: storeDoneDismissed ?? this.storeDoneDismissed,
   );
 }

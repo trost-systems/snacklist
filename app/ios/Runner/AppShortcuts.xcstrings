@@ -1,6 +1,31 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Add ${grocery} to ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Füge ${grocery} zu ${applicationName} hinzu",
+              "Füge ${grocery} zu meiner ${applicationName} hinzu",
+              "Füge ${grocery} zur ${applicationName} hinzu",
+              "Setz ${grocery} auf die ${applicationName}"
+            ]
+          }
+        },
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Add ${grocery} to ${applicationName}",
+              "Add ${grocery} to my ${applicationName}",
+              "Put ${grocery} on ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
     "Add ${item} to ${applicationName}": {
       "localizations": {
         "de": {

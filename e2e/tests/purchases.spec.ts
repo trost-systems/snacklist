@@ -29,9 +29,9 @@ const webNote = (page: Page) => page.getByText(/^Snacklist Premium kaufst du in 
 /** The status tile: its title says which Premium the household has (job 49). */
 const unlocked = (page: Page) => page.getByText(/^Snacklist Premium (Lifetime|aktiv|über)/);
 /** Job 87: PW-P4's hero body, on every state of the page, the web's included. */
-const hero = (page: Page) => page.getByText('Snacklist Premium gilt für euren ganzen Haushalt, auch für alle, die später dazukommen.');
+const hero = (page: Page) => page.getByText('Snacklist Premium gilt für dich, in jedem Haushalt, in dem du Mitglied bist.');
 /** Its buying slogan, only while sales are on (Legal Review N-68): never on the e2e stack. */
-const slogan = (page: Page) => page.getByText('Einer kauft. Alle haben es.');
+const slogan = (page: Page) => page.getByText('Snacklist Premium für dich', { exact: true });
 
 test('the web shows the unlock live for both partners, sells nothing, and a refund locks again', async ({ browser }) => {
   const peterEmail = newEmail('iap-peter');
@@ -123,7 +123,7 @@ test('More lists Premium only once the household has it (premium_offer off), liv
   await page.setViewportSize({ width: 390, height: 844 });
   await signUpWithHousehold(page, email);
   await page.getByRole('tab', { name: 'Mehr' }).click();
-  await expect(page.getByRole('button', { name: /^Partner einladen/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Leute einladen/ })).toBeVisible();
   await expect(lifetimeRow(page), 'not listed before the launch (job 64)').toHaveCount(0);
   await screenshot(page, 'job25-more-de-390');
   expect(await buy(email, `2001${Date.now()}`)).toBe('granted');
@@ -175,8 +175,8 @@ test.describe('in English', () => {
     await page.getByRole('button', { name: 'Later', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'What do you need?' })).toBeVisible();
     await page.goto('/more/lifetime');
-    await expect(page.getByText('Snacklist Premium covers your whole household, including everyone who joins later.')).toBeVisible();
-    await expect(page.getByText('One buys. Everyone has it.')).toHaveCount(0);
+    await expect(page.getByText('Snacklist Premium applies to you, in every household you are a member of.')).toBeVisible();
+    await expect(page.getByText('Snacklist Premium for you', { exact: true })).toHaveCount(0);
     await expect(page.getByText(/^You can buy Snacklist Premium in the iPhone or Android app\./),
       'nothing about buying before sales start').toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Restore purchase' })).toHaveCount(0);

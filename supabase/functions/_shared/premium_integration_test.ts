@@ -124,7 +124,12 @@ function alexa(m: Member, telemetry: Telemetry) {
 function mcp(m: Member, telemetry: Telemetry) {
   const gate = requirePremiumWith(telemetry);
   const send = userEvents(telemetry);
-  const auth = { userId: m.userId, householdId: m.householdId, via: 'pat' as const };
+  const auth = {
+    userId: m.userId,
+    householdId: m.householdId,
+    via: 'pat' as const,
+    scopes: ['read', 'write'] as const,
+  };
   return async (name: string) => {
     const res = await createMcpHandler(() =>
       buildServer(
@@ -246,38 +251,24 @@ test('switch on: Siri and Alexa add and read without premium (free, jobs 184 and
     }
   }));
 
-test('a yearly plan opens MCP with the same credentials; its lapse locks it and deletes nothing, Siri stays open', () =>
+test("job 419: a household's yearly plan alone opens no MCP; Siri and Alexa stay open, the user's own plan opens it", () =>
   withHousehold(true, async (m, sql) => {
     const t = recorder();
     const tx = `y50-${m.householdId.slice(0, 8)}`;
-    await sql`insert into public.personal_access_tokens (household_id, user_id, name, token_hash, token_hint)
+    await sql`insert into public.personal_access_tokens (household_id, user_id, name, token_hash, token_hint, scopes)
               values (${m.householdId}, ${m.userId}, 'Kurzbefehl', ${
       crypto.randomUUID().replaceAll('-', '').padEnd(64, '5')
-    }, '5050')`;
+    }, '5050', '{read,write}')`;
     assertEquals((await mcp(m, t)('list_items')).isError, true);
 
     await yearly(sql, m, tx);
     assertEquals((await voice(m, t)('Milch')).body.speech, 'Hinzugefügt: Milch.');
     assertEquals(await alexa(m, t)('Eier'), 'Ich habe Eier auf die Snacklist gesetzt.');
-    assertFalse((await mcp(m, t)('list_items')).isError);
-
-    await sql`select public.purchase_lifecycle('apple', ${tx}, now() + interval '1 second',
-                now() - interval '1 minute', false, false)`;
-    assertEquals((await mcp(m, t)('list_items')).isError, true);
+    const locked = await mcp(m, t)('list_items');
     assertEquals(
-      (await voice(m, t)('Brot')).body.outcome,
-      'added',
-      'lapsed: Siri stays open',
-    );
-    assertEquals(
-      await alexa(m, t)('Käse'),
-      'Ich habe Käse auf die Snacklist gesetzt.',
-      'lapsed: Alexa stays open',
-    );
-    assertEquals(
-      await items(sql, m.householdId),
-      ['Milch', 'Eier', 'Brot', 'Käse'],
-      'the list is kept',
+      [locked.isError, locked.content[0]?.text],
+      [true, premiumRequired.de],
+      'the household plan does not unlock MCP',
     );
     const [kept] = await sql<{ tokens: number; rows: number }[]>`
       select (select count(*)::int from public.personal_access_tokens
@@ -285,9 +276,8 @@ test('a yearly plan opens MCP with the same credentials; its lapse locks it and 
              (select count(*)::int from public.entitlements where household_id = ${m.householdId}) as rows`;
     assertEquals(kept, { tokens: 1, rows: 1 }, 'the token and the plan row stay');
 
-    await sql`select public.purchase_lifecycle('apple', ${tx}, now() + interval '2 seconds',
-                now() + interval '365 days', true, false)`;
-    assert(!(await mcp(m, t)('list_items')).isError, 'renewed: open again, nothing to relink');
+    await ownYearly(sql, m, `o419-${m.userId.slice(0, 8)}`);
+    assert(!(await mcp(m, t)('list_items')).isError, "the user's own plan opens it");
   }));
 
 test("job 185: a user's own yearly plan opens MCP; its lapse locks it, Siri, Alexa and the list stay", () =>
@@ -320,4 +310,28 @@ test("job 185: a user's own yearly plan opens MCP; its lapse locks it, Siri, Ale
     await sql`select public.purchase_lifecycle('apple', ${tx}, now() + interval '2 seconds',
                 now() + interval '365 days', true, false)`;
     assertFalse((await mcp(m, t)('list_items')).isError, 'renewed: MCP open again');
+  }));
+
+test("job 328 review 0: another member's own plan does not open MCP for you", () =>
+  withHousehold(true, async (m, sql) => {
+    const t = recorder();
+    const partner: Member = { ...m, userId: crypto.randomUUID() };
+    try {
+      await sql`insert into auth.users (id, email)
+                values (${partner.userId}, ${`${partner.userId}@fg-test.invalid`})`;
+      await sql`insert into public.household_members (household_id, user_id, role)
+                values (${m.householdId}, ${partner.userId}, 'member')`;
+      await ownYearly(sql, partner, `m328-${partner.userId.slice(0, 8)}`);
+
+      const mine = await mcp(m, t)('list_items');
+      assertEquals([mine.isError, mine.content[0]?.text], [true, premiumRequired.de]);
+      assertFalse(
+        (await mcp(partner, t)('list_items')).isError,
+        'the buyer, in the same household',
+      );
+    } finally {
+      await sql`delete from public.purchases where bound_user = ${partner.userId}`;
+      await sql`delete from public.household_members where user_id = ${partner.userId}`;
+      await sql`delete from auth.users where id = ${partner.userId}`;
+    }
   }));

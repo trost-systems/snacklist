@@ -386,11 +386,8 @@ abstract final class HlDepth {
 }
 
 abstract final class HlFocus {
-  /// Focus ring around a hex control, drawn on the unmasked control so the hex mask never clips it
+  /// Focus ring of a control: the app draws it inside the control, from its contour inward, nothing past the control (FH1)
   static const double ringWidth = 3;
-
-  /// Surface-coloured gap between the control and its focus ring
-  static const double ringGap = 2;
 }
 
 abstract final class HlSize {
@@ -407,6 +404,24 @@ abstract final class HlHex {
 
   /// Hex Soft: every corner rounded with this radius at reference-height (48 px), scaled with the control's height
   static const double cornerRadius = 8;
+}
+
+/// RD1's radii (job 368): what the hex shapes become under the soft look.
+abstract final class HlSoft {
+  /// Check boxes, count badges, the item placeholder: shapes under 28 px
+  static const double xs = 6;
+
+  /// Chips: shapes 28 to 40 px
+  static const double sm = 8;
+
+  /// Buttons, icon buttons, fields, switcher, tabs: shapes 40 to 60 px
+  static const double md = 12;
+
+  /// Tab bar capsule, cards, groups, the empty list's motif: from 60 px
+  static const double lg = 20;
+
+  /// Sheets and dialogs
+  static const double xl = 24;
 }
 
 abstract final class HlDuration {

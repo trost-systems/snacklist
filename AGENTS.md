@@ -9,8 +9,10 @@ reasons are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 - `app/`: the Flutter app. `lib/list/` is the list feature (model, cubit,
   repository, screen), `lib/session/` auth and household state,
-  `lib/household/` onboarding and invites, `lib/app/` router, environment
-  and app shell. UI strings live in `app/l10n/app_de.arb` (German template).
+  `lib/household/` onboarding and invites, `lib/core/` what every folder
+  shares (environment, network, notices, device cache, theme), `lib/shell/`
+  the router, the tab shell and `app.dart`. UI strings live in
+  `app/l10n/app_de.arb` (German template).
 - `supabase/`: `config.toml` for the local stack, `migrations/`, pgTAP tests
   in `tests/`, Deno edge functions in `functions/` (`_shared/` for helpers).
 - `e2e/`: Playwright tests that drive the Flutter web build against the local
@@ -82,6 +84,9 @@ reasons are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
   replayed as rebases), `e2e-duplicates.mjs` (helpers copied between e2e specs) and `stale-head.py`
   (lands refused as "behind main" right after a push). Results:
   `docs/hillclimb/fable-improvement-2026-11.md`.
+- `tool/mutate/mutate.py`: which app logic no test pins. It flips operators in line ranges of
+  `app/lib` and runs chosen tests against each mutant (`run`), and shows new tests kill the
+  survivors (`prove`). `hotpaths.tsv` is the list, sync and entitlements spec (`docs/done/448.md`).
 
 ## Conventions
 
@@ -132,8 +137,8 @@ reasons are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
   reason, `error` rules enforced by `tool/lint/ts/strict.ts` in the lint gate
   (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, no `!`, return
   types on exports). Narrow instead of asserting; `docs/hillclimb/hc-strictness.md`.
-- Build-time defines are read only in `app/lib/app/environment.dart`.
-- Auth gating happens only in `authRedirect` (`app/lib/app/router.dart`).
+- Build-time defines are read only in `app/lib/core/environment.dart`.
+- Auth gating happens only in `authRedirect` (`app/lib/shell/router.dart`).
 - Every household-owned table carries `household_id` and the RLS policy
   `is_household_member(household_id)`. A new table gets the same policy and a
   cross-household case in `supabase/tests/rls.test.sql`.
@@ -141,6 +146,18 @@ reasons are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
   `app/lib/list/model.dart`) applied optimistically and retried until the
   server acknowledges them; the screen shows server rows with pending ops
   folded on top. Add new mutations as new `ItemOp` variants.
+- A control without its own loading state (a switch, radio, checkbox, menu
+  pick) shows the user's change at once, then calls the server; a failure
+  puts the old value back and says so in a snackbar (`Notices`). Show a
+  spinner only where the control has one, never just to wait (job 464). A
+  widget test covers the immediate change and the revert.
+- Paths the app handles on `app.snacklist.app` and `snacklist.app` (join,
+  list and household links, guides, other product screens) open the
+  installed app, the browser only when it is not installed. `appLinks` in
+  `app/lib/core/deep_links.dart` (or its successor), the AASA, `assetlinks.json`, the Android
+  `autoVerify` filter, the iOS entitlements and the router change together
+  (`docs/DEEP_LINKS.md`). Never claim a browser-only path: the web sign-in
+  redeem, OAuth, login, welcome and consent, the legal pages.
 - Analytics events pass the allow-list in `app/lib/analytics/events.dart`
   (`eventCatalog`): a new event or property gets a rule there, a test and a
   row in `docs/ANALYTICS.md`. Never list text, names or free text.
@@ -161,17 +178,25 @@ reasons are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
   `supabase/` or `alexa/`, and stops the others without one; the
   `changelog` gate checks the structure.
 - `main` takes one commit per PR with `ci-ok` green. To land a PR:
-  1. Push the branch once (`git push -u origin HEAD`) and `gh pr create`.
+  1. Push the branch once (`git push -u origin HEAD`) and `gh pr create --draft`.
+     A PR opened as a draft runs no CI; without `--draft` its first run is
+     cancelled seconds later by step 2's push.
   2. From then on push only with `scripts/push-pr.sh`, fix rounds included.
-     It rebases onto `origin/main` and pushes the one commit main takes
-     (subject `<PR title> (#n)`, noreply author, trailers). The pre-push
-     hook warns when a PR branch goes up as several commits.
+     It rebases onto `origin/main`, runs `scripts/push-checks.sh` (`lint.sh`,
+     and format, l10n and analyze where the app changed: under a minute) and
+     stops when one fails, then pushes the one commit main takes (subject
+     `<PR title> (#n)`, noreply author, trailers) and marks a draft ready.
+     The pre-push hook warns when a PR branch goes up as several commits.
   3. Under the merge lock: `scripts/merge-pr.sh --wait <n>` waits for
      `ci-ok` on that commit and rebase-merges it. One CI run per merge.
+     It refuses a PR labelled `do-not-merge`. After a merge it opens a draft hold flip in the
+     background when the PR changed legal text behind an unreleased hold (`scripts/hold-flip-draft.sh`,
+     `docs/CI.md` "Hold flips after a merge").
      It gives up after 30 minutes. A run with the ios job can take longer:
-     land a PR that changes the native projects, the pubspec, `scripts/gates/android.sh`
-     or `ios.sh`, the ios gate's two Python checks, `scripts/lib.sh` or the CI definition
-     (the list is `scripts/ci-changes.sh`) with `MERGE_WAIT_MINUTES=45`.
+     land a PR that changes the native projects, the pubspec, `scripts/gates/android.sh`,
+     `ios.sh` or `ios-storekit.sh`, `scripts/ios/build-for-testing.sh`, the ios gate's two Python checks, `scripts/lib.sh` or the CI definition
+     (the list is `scripts/ci-changes.sh`) with `MERGE_WAIT_MINUTES=70` (the ios-storekit job
+     downloads a simulator runtime, up to 60 minutes).
   If main moved since your push, merge-pr.sh says so: rerun
   `scripts/push-pr.sh` (one more rebase, push and CI run), then merge-pr.sh.
   The old way still works: merge-pr.sh on a multi-commit PR squashes,
@@ -197,13 +222,14 @@ its reason, and the secrets or actions it covers, in `scripts/workflow-hardening
 
 | Rule | What fails | Why |
 | --- | --- | --- |
-| `no-from-environment` | `String/bool/int.fromEnvironment` outside `app/lib/app/environment.dart` | One inventory of build-time defines |
+| `no-from-environment` | `String/bool/int.fromEnvironment` outside `app/lib/core/environment.dart` | One inventory of build-time defines |
 | `dispose-after-dialog` | A local controller or FocusNode disposed after `await showDialog`/`showModalBottomSheet` (or a picker or pushed route), or in its `.then` | The route still animates out with it; the join dialog crashed (fixed in 1177b52) |
 | `shared-preferences-only-in-device-cache`, `device-cache-own-file` | A shared-preferences store outside `DeviceCache`, or one without its own Linux file | A second store on supabase's file signed Linux users out (c4ed2e4) |
 | `auth-navigation-only-in-router` | The `/login` or `/welcome` route named outside `router.dart` (path, `loginPath`, `goNamed('login')`) | Auth gating happens only in `authRedirect` |
 | `no-hardcoded-ui-text` | A string literal with letters in `Text(...)` or a `label`/`tooltip`/`hintText`-style argument in `app/lib`, also through a same-file constant, list, map, getter or function | UI text lives in `app/l10n/app_de.arb` |
 | `purchases-flutter-only-in-revenuecat-repository` | Importing `package:purchases_flutter` anywhere in `app/` but `app/lib/purchases/revenuecat_repository.dart` | One file configures RevenueCat, lazily and with the household id only (Legal Review K.9.9 C3) |
 | `posthog-flutter-only-in-posthog-client` | Importing `package:posthog_flutter` anywhere in `app/lib` but `app/lib/analytics/posthog_client.dart` | One file sets the SDK up, only after the analytics yes, with the allow-list as its `beforeSend` (job 44) |
+| `firebase-only-in-firebase-push` | Importing `package:firebase_core`, `package:firebase_messaging` or `package:firebase_app_installations` anywhere in `app/` but `app/lib/push/firebase_push.dart` | One file initializes Firebase, deletes the installation and opens the notification prompt, only from `PushRegistration` (job 376, `docs/PUSH.md`) |
 | `revenuecat-user-id-from-session` | `RevenueCatUserId(...)` (also `const`/`new`), its tear-off, or an `as` cast to it, in `app/lib` outside `app/lib/purchases/purchase_cubit.dart` | RevenueCat's App User ID is the session's user id (job 185); built anywhere else it could wrap a household id (job 211) |
 | `no-revenuecat-customer-data` | `Purchases.set*`, `collectDeviceIdentifiers`, `enableAdServices*`, `logOut` or `sync*`, called or torn off | RevenueCat gets the Snacklist user id (the App User ID, job 185) and the purchase: no attributes, no device ids, never an anonymous customer (C3) |
 | `store-price-channel-only-in-store-prices` | The string `familygroceries/store_prices` in Dart outside `app/lib/purchases/store_prices.dart` (tests use `ChannelStorePrices.channel`) | One file asks the store for prices, only once the Premium page is open (job 49, Legal Review A2-5) |
@@ -212,23 +238,29 @@ its reason, and the secrets or actions it covers, in `scripts/workflow-hardening
 | `in-app-review-only-in-store-review` | Importing `package:in_app_review` anywhere in `app/` but `app/lib/review/store_review.dart` | One file holds the store's rating prompt and listing (`StoreReview`, job 155) |
 | `request-review-only-in-review-prompt` | A `.requestReview` call or tear-off in `app/lib` outside `app/lib/review/` | The prompt comes only after `ReviewPrompt`'s gates, never from a button (Apple refuses that); a button opens the listing |
 | `no-wall-time-wait-in-tests` | `Future.delayed` in `app/test` | It races the timers it waits for: after a stall the test resumes mid-reload (DECISIONS 18.17). Use `elapse()` or `fakeAsync` |
-| `snackbars-through-notices` | `ScaffoldMessenger.of`/`maybeOf` in `app/lib` outside `app/lib/app/notices.dart` | A page's messenger shows under an open dialog's or sheet's barrier (job 116). Use `Notices.of(context)` |
+| `snackbars-through-notices` | `ScaffoldMessenger.of`/`maybeOf` in `app/lib` outside `app/lib/core/notices.dart` | A page's messenger shows under an open dialog's or sheet's barrier (job 116). Use `Notices.of(context)` |
 | `localizations-through-app-list` | `AppLocalizations.localizationsDelegates` in `app/` outside the generated `lib/l10n/` | gen-l10n still lists the in-framework Material delegate; material_ui widgets then find no MaterialLocalizations (job 201). Use `appLocalizationsDelegates` |
 | `text-field-autofill-explicit` | A `TextField`, `TextFormField` or `CupertinoTextField` in `app/lib` without `autofillHints:` | Flutter 3.50 web keeps a hidden copy of each left autofill field, a second textbox of the same name for screen readers (job 201). `null` for none; a field with hints ends its autofill context before the next screen's field takes the input (job 226) |
 | `popups-on-root-navigator` | `showModalBottomSheet` without `useRootNavigator: true`, a dialog with `useRootNavigator: false` | `Notices` sees open popups on the root navigator only |
 | `sheet-below-status-bar` | `showModalBottomSheet` with `isScrollControlled: true` but without `useSafeArea: true` | Grown to full height it runs under the status bar with its drag handle and cannot be closed (the switcher's invite sheet on TestFlight build 1325, job 242) |
 | `scroll-animation-through-hl-scroll-to` | A `.animateTo(...)` with `duration: hlMotion(...)` in `app/lib` outside `app/lib/design/motion.dart` | Reduced motion makes it `Duration.zero`: a scroll animation then asserts, and throws on release web before what follows runs (job 231). Use `hlScrollTo`; an AnimationController's is fine, ignore it with that reason |
+| `text-button-focus-ring` | A `TextButton.styleFrom` or `IconButton.styleFrom` with `foregroundColor:` in `app/lib` that is not inside `withFocusRing(...)`; an `IconButton` with its own `color:` and no `focusColor:` | Its own foreground brings its own 10 % focus fill, which fails WCAG 2.4.13 and sits under the theme's inset ring; eight text buttons and two icon buttons kept it (FH1, job 487) |
+| `list-tile-focus-ring` | A `ListTile` with `onTap:` or `onLongPress:`, or a `CheckboxListTile`, `RadioListTile`, `SwitchListTile` or `ExpansionTile`, in `app/lib` that is not the direct `child:` of `FocusRingTile(...)` | Its ink takes the 12 % grey focus fill from `ThemeData.focusColor`, which fails WCAG 2.4.13; 36 tiles on More, Einstellungen, the household pages and in dialogs had it (job 488) |
 | `no-label-in-hex-field` | `labelText:` or `label:` in an `InputDecoration` in `app/lib`, outside `RoundedFields` | A hex field is an outline: a floating label would sit on its contour and pushed the text off centre (job 148). Use `LabeledField` |
+| `shadows-only-on-buttons` | In `app/lib` outside `app/lib/design/`: a `BoxShadow`, `drawShadow` or `kElevationToShadow`, a `boxShadow:` or `shadows:` that is not `HlSticker.shadow(...)`, an `elevation:` that is not `0` or `HlSticker.elevation(...)`, a `DropdownButton` or `DropdownButtonFormField` without `elevation:` (its menu paints its own shadow) | Under the soft look (flag `redesign-rd1`, job 368) only buttons cast a shadow; the design helpers drop the rest, and `rd1_shadows_test.dart` checks the screens |
 | schema check: history | Editing or deleting a migration on `main`; a new one sorting before main's newest | Production already ran it; deploys refuse older migrations |
 | schema check: membership reads | A new migration reading `household_members` by user without a `household_id`, `is_default` or `order by` (existence tests and counts pass) | A user is in several households (job 169b): an unfiltered read picks an arbitrary one or fails with "more than one row" |
 | schema check: RLS | A public table without RLS; a `household_id` table without an `is_household_member(household_id)` policy or a two-household pgTAP case | PostgREST serves every public table |
 | squawk compat rules | Dropping or renaming a column or table, NOT NULL without default, type changes, dropping a function or view | TestFlight and Play builds lag `main`; old apps must keep working |
-| `brand-names` | ChatGPT, OpenAI, Claude or Anthropic in site/content, site/public, mcp-proxy/public or an ARB value, outside `scripts/brand-names.allow.json` (or a stale entry there) | Legal N-80..N-86: brand names only in functional help and the trademark notice |
+| `brand-names` | ChatGPT, OpenAI, Claude or Anthropic in site/content, site/public, mcp-proxy/public or an ARB value, outside `scripts/brand-names.allow.json` (or a stale entry there) | Legal N-80..N-86, replaced by BN-1 (2026-11-27, `docs/store/LISTING.md`): no brand is live (`docs/store/BRAND_LIVE.md`), so brand names stay in functional help and the trademark notice |
+| `store-brands` (BN-1) | In `app/fastlane/metadata`: Siri, Alexa, Claude, ChatGPT, Apple, Amazon, Anthropic, OpenAI, Gemini or Copilot in a name, subtitle, keywords, promotional text, Play title or short description or in-app purchase text, also inside a compound (never baselined); in a long description a brand without a BN-1 row, a brand (also only in a notice sentence) that `docs/store/BRAND_LIVE.md` does not mark live or that lists no such text, a second mention, a wording outside BN-1 point 4, a Siri or Alexa line naming Premium, an AI line without „mit Snacklist Premium“, a ChatGPT line without the plan qualifier, a missing trademark notice; unless `scripts/store-brands.baseline.json` lists that exact finding, sentence included (or the entry is stale). `--publish` ignores the baseline and needs today's verification | Legal BN-1 (Peter, 2026-11-27): brand names only where the integration works for an ordinary user, verified on the day, in the agreed wording |
 | `action-pinned` | A `uses:` in `.github/workflows` or `.github/actions` that is neither a local path nor a full 40-hex commit SHA (a `docker://` image: its sha256 digest) | A tag can be moved to other code, which then runs with the job's token and secrets (job 220) |
 | `secret-in-step` | `secrets.X` anywhere but a step's `env:` or `with:`, such as a job's or the workflow's `env:`, a `run:` or an `if:` (`secrets.GITHUB_TOKEN` is the run's own token and exempt) | From a job's `env:` every step and action of the job gets it; one step needs it |
 | `secret-needs-environment` | A job that reads a secret without `environment:`, or in one that is neither `release` nor `ops` | A workflow file on any pushed branch can read a repository-level secret; an environment can be limited to `main`, and its secrets go only to its jobs (`release` for the store release, `ops` for the scheduled production jobs) |
 | `no-cache-in-trusted-job` | In a job that reads a secret, names an environment or whose token may write: an action with `cache` in its name, a `cache:` or `...-cache:` input that is not `false` (`no-cache:` that is not `true`; setup-java's `cache-jdk:` too), `actions/setup-node` without `package-manager-cache: false`, the local `deno` action without `cache: false`, `oven-sh/setup-bun` without `no-cache: true`, `supabase/setup-cli` (it has no such input), or a local action that runs one of these | Any run on `main` can write a cache entry, which the job would unpack and run next to its secrets and token; it installs from the lockfile instead |
+| `runner-pinned` | A `runs-on:` label ending in `-latest` in `.github/workflows` | GitHub moves `-latest` to a new image without a commit; ubuntu-latest became 26.04 and failed main's green commit on rerun (job 302) |
 | `pinned-deps` | An `npm:` or `jsr:` specifier in `supabase/functions/deno.json` that is not one exact version (`^`, `~`, a range, a tag, none); another URL there, an `importMap` or `workspace` key, or a `package.json` beside it; in a function's source: `npm:<name>` or `jsr:<name>` anywhere, an `http(s):` or `data:` URL after `from` or `import` or in a `@jsxImportSource`, `@ts-types` or `<reference types>` pragma; `gradle-wrapper.properties` without a `distributionSha256Sum=` line | A range could resolve at deploy to a version no gate tested; the release job runs the downloaded Gradle next to the signing keys (job 220) |
+| `import-direction` | An import in `app/lib` from core (`core`, `design`, `l10n`, `analytics`, `session`) of a feature, from a feature of another feature, or from either of the shell (`shell`, `more`, `main.dart`), unless `scripts/import-direction.baseline` lists it; a baseline line that no longer occurs; more baseline lines for a pair of folders than main has; a folder of `app/lib` without a layer (`scripts/import-direction.ts`) | Folder-level LEGO layers (job 305): a lint error stops a new cross-feature import where a written convention does not; the baseline only shrinks |
 | merge conflict markers | A tracked file with a line starting `<<<<<<< ` or `>>>>>>> ` | A 3-way apply that stopped left them staged in two feature docs (job 169b W2); no other gate reads those files |
 | `no-hummlist` | A tracked file naming Hummlist (any case) that `scripts/checks/hummlist-allow.txt` does not list with its exception and reason | The product is Snacklist (job 174); only redirects, old builds' ids and wire names, and history keep the old name, each until it retires |
 | `ignore-needs-reason`, schema check: ignores | An `ast-grep-ignore` or `squawk-ignore` without ` -- <reason>` | An exception a reviewer cannot judge gets copied |

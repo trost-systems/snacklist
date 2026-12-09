@@ -2,9 +2,11 @@ import 'dart:convert';
 
 import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/household/invite_repository.dart';
-import 'package:family_groceries/household/popular_stores.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
+import 'package:family_groceries/list/new_stores_picker.dart';
 import 'package:family_groceries/onboarding/draft.dart';
+import 'package:family_groceries/session/login_screen.dart';
+import 'package:family_groceries/session/new_store.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,7 +26,10 @@ OnboardingDraft answered(OnboardingStep step) => OnboardingDraft(
   step: step,
   kinds: const [HouseholdKind.family, HouseholdKind.club],
   name: 'Familie Trost',
-  stores: const ['REWE', 'Bäcker Kühn'],
+  stores: const [
+    NewStore('REWE', chain: (chain: 'rewe', country: 'DE')),
+    NewStore('Bäcker Kühn'),
+  ],
   items: const [
     DraftItem(id: 'i1', text: 'Milch'),
     DraftItem(id: 'i2', text: '2 Gurken'),
@@ -37,6 +42,11 @@ Future<void> typeAndSubmit(WidgetTester tester, String k, String text) async {
   await tester.testTextInput.receiveAction(TextInputAction.done);
   await tester.pumpAndSettle();
 }
+
+/// The draft's stores by name, in order.
+List<String> storeNames(Onboarding o) => [
+  for (final s in o.onboarding.state?.stores ?? const <NewStore>[]) s.name,
+];
 
 bool chipSelected(WidgetTester tester, String k) =>
     tester.widget<FilterChip>(key(k)).selected;
@@ -52,7 +62,7 @@ void main() {
       );
       expect(location(o), '/start');
       expect(find.text("Los geht's"), findsOneWidget);
-      expect(find.text('Schon ein Konto? Anmelden'), findsOneWidget);
+      expect(find.text('Ich habe schon ein Konto'), findsOneWidget);
       expect(find.text('Einladung einfügen'), findsOneWidget);
       await tapKey(tester, 'start-log-in');
       expect(location(o), '/login');
@@ -205,6 +215,62 @@ void main() {
       expect(chipSelected(tester, 'onboarding-kind-family'), isTrue);
     });
 
+    testWidgets('another kind picked on the way back suggests its own name; '
+        'a typed name stays', (tester) async {
+      final o = await pumpOnboarding(
+        tester,
+        location: '/start/who',
+        session: const SignedOut(),
+        draft: const OnboardingDraft(step: OnboardingStep.who),
+      );
+      Future<void> backToWho() async {
+        for (final _ in [1, 2]) {
+          await tester.tap(find.byType(BackButton));
+          await tester.pumpAndSettle();
+        }
+        expect(location(o), '/start/who');
+      }
+
+      Future<void> switchKind(String from, String to) async {
+        await tapKey(tester, 'onboarding-kind-$from');
+        await tapKey(tester, 'onboarding-kind-$to');
+        await tapKey(tester, 'onboarding-next');
+      }
+
+      await tapKey(tester, 'onboarding-kind-family');
+      await tapKey(tester, 'onboarding-next');
+      expect(find.widgetWithText(TextField, 'Unsere Familie'), findsOneWidget);
+      await tapKey(tester, 'onboarding-next');
+      await backToWho();
+      await switchKind('family', 'flat');
+      expect(find.widgetWithText(TextField, 'Unsere WG'), findsOneWidget);
+      await tester.enterText(key('household-name'), 'WG Kastanienallee');
+      await tapKey(tester, 'onboarding-next');
+      await backToWho();
+      await switchKind('flat', 'club');
+      expect(
+        find.widgetWithText(TextField, 'WG Kastanienallee'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a name the field takes is one the server takes: an emoji '
+        'past 80 code points is cut whole', (tester) async {
+      final o = await pumpOnboarding(
+        tester,
+        location: '/start/name',
+        session: const SignedOut(),
+        draft: const OnboardingDraft(
+          step: OnboardingStep.name,
+          kinds: [HouseholdKind.family],
+        ),
+      );
+      await tester.enterText(key('household-name'), '${'A' * 74}👨‍👩‍👧‍👦');
+      await tapKey(tester, 'onboarding-next');
+      expect(location(o), '/start/stores');
+      expect(o.onboarding.state?.name, 'A' * 74);
+    });
+
     testWidgets("Android's back goes a step back, as Zurück does", (
       tester,
     ) async {
@@ -275,7 +341,11 @@ void main() {
       )) {
         expect(chipSelected(tester, 'onboarding-store-$store'), isFalse);
       }
-      expect(key('stores-disclaimer'), findsOneWidget);
+      expect(
+        key('stores-disclaimer'),
+        findsNothing,
+        reason: 'L-7 lives only in the Impressum (Legal N-292)',
+      );
       await tapKey(tester, 'onboarding-store-REWE');
       await tapKey(tester, 'onboarding-store-dm');
       await tapKey(tester, 'onboarding-store-dm');
@@ -284,10 +354,35 @@ void main() {
       await tapKey(tester, 'onboarding-store-own');
       await typeAndSubmit(tester, 'store-new-field', 'edeka');
       expect(chipSelected(tester, 'onboarding-store-EDEKA'), isTrue);
-      expect(o.onboarding.state?.stores, ['REWE', 'Bäcker Kühn', 'EDEKA']);
+      expect(storeNames(o), ['REWE', 'Bäcker Kühn', 'EDEKA']);
       await tapKey(tester, 'onboarding-skip');
       expect(o.onboarding.state?.stores, isEmpty);
       expect(location(o), '/start/need');
+    });
+  });
+
+  group('own stores typed without the check', () {
+    testWidgets('Weiter keeps the store; Überspringen leaves it out', (
+      tester,
+    ) async {
+      final o = await pumpOnboarding(
+        tester,
+        location: '/start/stores',
+        session: const SignedOut(),
+        draft: const OnboardingDraft(step: OnboardingStep.stores),
+      );
+      await tapKey(tester, 'onboarding-store-REWE');
+      await tapKey(tester, 'onboarding-store-own');
+      await tester.enterText(key('store-new-field'), ' Bäcker  Kühn ');
+      await tapKey(tester, 'onboarding-next');
+      expect(location(o), '/start/need');
+      expect(storeNames(o), ['REWE', 'Bäcker Kühn']);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'onboarding-store-own');
+      await tester.enterText(key('store-new-field'), 'Hofladen');
+      await tapKey(tester, 'onboarding-skip');
+      expect(o.onboarding.state?.stores, isEmpty);
     });
   });
 
@@ -334,6 +429,26 @@ void main() {
       expect(o.session.creates, [('Familie Trost', 'REWE, Bäcker Kühn')]);
       expect(location(o), '/start/invite');
     });
+
+    testWidgets('Weiter keeps what is typed but not added yet', (tester) async {
+      final o = await pumpOnboarding(
+        tester,
+        location: '/start/need',
+        session: const SignedOut(),
+        draft: const OnboardingDraft(
+          step: OnboardingStep.need,
+          items: [DraftItem(id: 'i1', text: 'Milch')],
+        ),
+      );
+      await scrollTo(tester, key('onboarding-need-field'));
+      await tester.enterText(key('onboarding-need-field'), ' Hafermilch ');
+      await tapKey(tester, 'onboarding-next');
+      expect(location(o), '/start/account');
+      expect(o.onboarding.state?.items.map((i) => i.text), [
+        'Milch',
+        'Hafermilch',
+      ]);
+    });
   });
 
   group('sign-in deferred to the end', () {
@@ -349,6 +464,9 @@ void main() {
       o.session.emit(const NeedsHousehold('peter'));
       await tester.pumpAndSettle();
       expect(o.session.creates, [('Familie Trost', 'REWE, Bäcker Kühn')]);
+      expect(o.session.createStores, [
+        answered(OnboardingStep.account).stores,
+      ], reason: 'REWE with its chain');
       expect(o.session.createKinds, ['family'], reason: 'with the create');
       expect(o.backend.kinds, isEmpty, reason: 'no second write');
       expect(o.backend.items['home']?.map((i) => i.id), ['i1', 'i2']);
@@ -361,6 +479,23 @@ void main() {
       expect(
         find.text('2 Artikel warten schon auf der Liste.'),
         findsOneWidget,
+      );
+    });
+
+    // Job 486: „Neu bei Snacklist?“ on a link's sign-in; a web sign-in
+    // reloads the page, so the link comes back in the return address.
+    testWidgets('a link the guided start carries comes back after a web '
+        'sign-in', (tester) async {
+      final o = await pumpOnboarding(
+        tester,
+        location: '/start?next=%2Fadd',
+        session: const SignedOut(),
+        draft: answered(OnboardingStep.account),
+      );
+      expect(location(o), '/start/account?next=%2Fadd');
+      expect(
+        tester.widget<SignInPanel>(find.byType(SignInPanel)).returnPath,
+        '/?next=%2Fadd',
       );
     });
 
@@ -526,7 +661,9 @@ void main() {
       expect(saved['step'], 'stores');
       expect(saved['kinds'], ['flat']);
       expect(saved['name'], 'WG Sonnenallee');
-      expect(saved['stores'], ['Penny']);
+      expect(saved['stores'], [
+        {'name': 'Penny', 'chain': null, 'country': null},
+      ]);
 
       // The app is killed and started again.
       await tester.pumpWidget(const SizedBox());
@@ -575,7 +712,7 @@ void main() {
       expect(location(o), '/start/stores');
     });
 
-    testWidgets('discarding asks first; Abbrechen keeps everything', (
+    testWidgets('discarding clears the draft at once, no second dialog', (
       tester,
     ) async {
       final o = await pumpOnboarding(
@@ -586,19 +723,8 @@ void main() {
       );
       await tapKey(tester, 'onboarding-exit');
       await tapKey(tester, 'onboarding-exit-discard');
-      expect(
-        find.text(
-          'Deine Antworten und 2 Artikel werden von diesem Gerät gelöscht.',
-        ),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Abbrechen'));
-      await tester.pumpAndSettle();
-      expect(o.onboarding.state, isNotNull);
-      expect(location(o), '/start/need');
-      await tapKey(tester, 'onboarding-exit');
-      await tapKey(tester, 'onboarding-exit-discard');
-      await tapKey(tester, 'onboarding-discard-confirm');
+      expect(key('onboarding-exit-dialog'), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
       expect(o.onboarding.state, isNull);
       expect(location(o), '/start');
       await tester.runAsync(() => o.onboarding.saved);
@@ -617,8 +743,62 @@ void main() {
       expect(key('onboarding-exit-sign-in'), findsNothing);
       expect(key('onboarding-exit-sign-out'), findsOneWidget);
       await tapKey(tester, 'onboarding-exit-discard');
-      await tapKey(tester, 'onboarding-discard-confirm');
       expect(location(o), '/welcome');
+    });
+  });
+
+  // Job 486: a sign-out shows the start screen; the answers wait for
+  // „Los geht's“ (or the next sign-in) instead of opening at once.
+  group('a sign-out mid-way', () {
+    testWidgets("the start screen; „Los geht's“ goes on where it was", (
+      tester,
+    ) async {
+      final o = await pumpOnboarding(
+        tester,
+        location: '/',
+        draft: answered(OnboardingStep.who),
+      );
+      expect(location(o), '/start/who');
+      await tapKey(tester, 'onboarding-exit');
+      await tapKey(tester, 'onboarding-exit-sign-out');
+      expect(location(o), '/start');
+      expect(key('start-go'), findsOneWidget);
+      expect(key('start-log-in'), findsOneWidget);
+      expect(key('legal-imprint'), findsOneWidget);
+      expect(key('legal-privacy'), findsOneWidget);
+      expect(o.onboarding.state?.parked, isTrue);
+      expect(o.onboarding.state?.kinds, answered(OnboardingStep.who).kinds);
+      await tapKey(tester, 'start-go');
+      expect(location(o), '/start/who');
+      expect(o.onboarding.state?.parked, isFalse);
+    });
+
+    testWidgets('signed in again, the questions go on', (tester) async {
+      final o = await pumpOnboarding(
+        tester,
+        location: '/',
+        draft: answered(OnboardingStep.who),
+      );
+      await o.session.signOut();
+      await tester.pumpAndSettle();
+      expect(location(o), '/start');
+      o.session.emit(const NeedsHousehold('peter'));
+      await tester.pumpAndSettle();
+      expect(location(o), '/start/who');
+      expect(o.onboarding.state?.parked, isFalse);
+    });
+
+    testWidgets('a start signed out with a draft still resumes it', (
+      tester,
+    ) async {
+      final o = await pumpOnboarding(
+        tester,
+        location: '/',
+        session: const SignedOut(),
+        draft: answered(OnboardingStep.stores),
+      );
+      expect(location(o), '/start/stores');
+      expect(o.onboarding.state?.parked, isFalse);
     });
   });
 
@@ -728,7 +908,7 @@ void main() {
         locale: const Locale('en'),
       );
       expect(find.text('Get started'), findsOneWidget);
-      expect(find.text('Already have an account? Sign in'), findsOneWidget);
+      expect(find.text('I already have an account'), findsOneWidget);
       await tapKey(tester, 'start-go');
       expect(find.text('Who do you shop with?'), findsOneWidget);
       await tapKey(tester, 'onboarding-kind-club');
@@ -748,7 +928,7 @@ void main() {
       );
       expect(key('onboarding-store-Baumarkt'), findsNothing);
       await tapKey(tester, 'onboarding-store-Hardware store');
-      expect(o.onboarding.state?.stores, ['Hardware store']);
+      expect(storeNames(o), ['Hardware store']);
     });
   });
 }

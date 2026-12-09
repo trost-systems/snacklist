@@ -1,11 +1,14 @@
+import 'dart:async';
+
 import 'package:family_groceries/analytics/flags.dart';
-import 'package:family_groceries/app/localizations.dart';
+import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/design/field_border.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/settings/access_repository.dart';
 import 'package:family_groceries/settings/access_screen.dart';
 import 'package:family_groceries/siri/siri_channel.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +29,16 @@ class FakeAccessRepository() implements AccessRepository {
   /// The scopes of every API key asked for.
   final apiScopes = <ApiScopes>[];
 
+  /// The server switch `app_switches.unified_keys` (job 397).
+  var unified = false;
+
+  /// When set, [unifiedKeys] answers only once it completes.
+  Completer<bool>? unifiedAnswer;
+  var listsStoresOn = false;
+
+  /// The name of every API key asked for.
+  final apiNames = <String>[];
+
   @override
   Future<List<AccessToken>> fetchTokens() async => [
     for (final t in tokens.reversed)
@@ -42,6 +55,8 @@ class FakeAccessRepository() implements AccessRepository {
       AccessToken(
         id: 't${tokens.length}',
         name: name,
+        // The server makes every MCP token read-and-write (job 397).
+        scopes: ApiScopes.readWrite,
         hint: '1234',
         createdAt: DateTime(2026, 10, 22),
       ),
@@ -52,6 +67,7 @@ class FakeAccessRepository() implements AccessRepository {
   @override
   Future<NewToken> createApiToken(String name, ApiScopes scopes) async {
     apiScopes.add(scopes);
+    apiNames.add(name);
     if (apiRefusal case final code?) {
       throw AccessError(code);
     }
@@ -79,6 +95,12 @@ class FakeAccessRepository() implements AccessRepository {
 
   @override
   Future<void> disconnect(String clientId) async => disconnected.add(clientId);
+
+  @override
+  Future<bool> unifiedKeys() async => await unifiedAnswer?.future ?? unified;
+
+  @override
+  Future<bool> listsStores() async => listsStoresOn;
 }
 
 const apiSecret = 'fgp_apikeyapikeyapikeyapikeyapikeyapike9876';
@@ -94,6 +116,10 @@ void main() {
 
     /// The flags PostHog serves; none provided at all when null.
     Set<String>? flags,
+
+    /// False while a read is held open: its spinner never settles.
+    bool settle = true,
+    SessionCubit? session,
   }) async {
     // Tall enough for every section without scrolling.
     tester.view.physicalSize = const Size(800, 1400);
@@ -102,23 +128,29 @@ void main() {
     repo = FakeAccessRepository();
     seed?.call(repo);
     final Widget screen = AccessScreen(repositories: (_) => repo, siri: siri);
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: appLocalizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        locale: Locale(language),
-        home: Scaffold(
-          body: switch (flags) {
-            null => screen,
-            final on => BlocProvider(
-              create: (_) => Flags(forced: on),
-              child: screen,
-            ),
-          },
-        ),
+    final app = MaterialApp(
+      localizationsDelegates: appLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: Locale(language),
+      home: Scaffold(
+        body: switch (flags) {
+          null => screen,
+          final on => BlocProvider(
+            create: (_) => Flags(forced: on),
+            child: screen,
+          ),
+        },
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pumpWidget(switch (session) {
+      null => app,
+      final s => BlocProvider<SessionCubit>.value(value: s, child: app),
+    });
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+    }
   }
 
   Future<void> tapText(WidgetTester tester, String text) async {
@@ -133,20 +165,39 @@ void main() {
     expect(find.text('MCP-SERVER'), findsOneWidget);
     // Tests build for the production project, whose MCP URL is the proxy.
     expect(find.text('https://mcp.snacklist.app'), findsOneWidget);
-    expect(find.text('Kein aktiver Token.'), findsOneWidget);
+    expect(find.text('Für KI-Assistenten'), findsOneWidget);
+    expect(find.text('Kein aktiver Zugriffsschlüssel.'), findsOneWidget);
     expect(find.text('Noch keine App verbunden.'), findsOneWidget);
+  });
+
+  testWidgets('job 500: the long hints are gone', (tester) async {
+    await pumpAccess(tester, flags: {'public-api'});
+    for (final removed in [
+      // mcpServerBody, apiBody, accessTokensHint(WithApi).
+      'Für Claude, ChatGPT und andere KI-Assistenten',
+      'Lies und ändere eure Liste über HTTP',
+      'Mit einem Zugriffsschlüssel baust du eigene Automationen',
+      'Für Programme ohne MCP gibt es unten die API.',
+      // accessKeysUnifiedHint, accessKeysHousehold(WithApi).
+      'Ein Zugriffsschlüssel verbindet KI-Assistenten',
+      'den Haushalt, der gerade offen ist',
+    ]) {
+      expect(find.textContaining(removed), findsNothing, reason: removed);
+    }
+    expect(find.text('ZUGRIFFSSCHLÜSSEL'), findsNothing);
   });
 
   testWidgets('a new token is shown once, then only its hint', (tester) async {
     await pumpAccess(tester);
-    await tapText(tester, 'Token erstellen');
+    await tapText(tester, 'Zugriffsschlüssel erstellen');
     await tester.enterText(find.widgetWithText(LabeledField, 'Name'), 'Claude');
     await tapText(tester, 'Erstellen');
 
     expect(find.text(secret), findsOneWidget);
     expect(
       find.text(
-        'Kopiere den Token jetzt. Er wird nicht noch einmal angezeigt.',
+        'Kopiere den Zugriffsschlüssel jetzt. '
+        'Er wird nicht noch einmal angezeigt.',
       ),
       findsOneWidget,
     );
@@ -185,23 +236,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(
-      find.text(
-        'Ein neuer Token gilt für „Zuhause“, den Haushalt, der gerade offen '
-        'ist.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Schlüssel für „Zuhause“'), findsOneWidget);
     await session.switchTo('club');
     await tester.pumpAndSettle();
-    expect(
-      find.text(
-        'Ein neuer Token gilt für „Sommerfest“, den Haushalt, der gerade '
-        'offen ist.',
-      ),
-      findsOneWidget,
-    );
-    await tapText(tester, 'Token erstellen');
+    expect(find.text('Schlüssel für „Sommerfest“'), findsOneWidget);
+    expect(find.text('Schlüssel für „Zuhause“'), findsNothing);
+    await tapText(tester, 'Zugriffsschlüssel erstellen');
     await tester.enterText(find.widgetWithText(LabeledField, 'Name'), 'Skript');
     await tapText(tester, 'Erstellen');
     await tapText(tester, 'Fertig');
@@ -209,17 +249,36 @@ void main() {
     expect(repos['home']!.tokens, isEmpty);
   });
 
-  testWidgets('one household: no line about which one', (tester) async {
+  testWidgets('job 500: one household is named too, atop both sections', (
+    tester,
+  ) async {
+    const home = Household(id: 'home', name: 'Brandt', isDefault: true);
+    final session = TestSession(const InHousehold('peter', home, [home]));
+    addTearDown(session.close);
+    await pumpAccess(tester, session: session, flags: {'public-api'});
+    expect(find.text('Schlüssel für „Brandt“'), findsNWidgets(2));
+  });
+
+  testWidgets('job 500: the household line in English', (tester) async {
+    const home = Household(id: 'home', name: 'Brandt', isDefault: true);
+    final session = TestSession(const InHousehold('peter', home, [home]));
+    addTearDown(session.close);
+    await pumpAccess(tester, session: session, language: 'en');
+    expect(find.text('Keys for “Brandt”'), findsOneWidget);
+    expect(find.text('For AI assistants'), findsOneWidget);
+  });
+
+  testWidgets('no session: no household line', (tester) async {
     await pumpAccess(tester);
     expect(find.byKey(const ValueKey('access-keys-household')), findsNothing);
   });
 
   testWidgets('the token limit is explained', (tester) async {
     await pumpAccess(tester, seed: (r) => r.limitReached = true);
-    await tapText(tester, 'Token erstellen');
+    await tapText(tester, 'Zugriffsschlüssel erstellen');
     await tester.enterText(find.widgetWithText(LabeledField, 'Name'), 'Siri');
     await tapText(tester, 'Erstellen');
-    expect(find.text('Höchstens 20 aktive Tokens.'), findsOneWidget);
+    expect(find.text('Höchstens 20 aktive Zugriffsschlüssel.'), findsOneWidget);
     expect(find.textContaining('fgp_'), findsNothing);
   });
 
@@ -243,7 +302,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Siri widerrufen'));
     await tester.pumpAndSettle();
-    expect(find.text('Token widerrufen?'), findsOneWidget);
+    expect(find.text('Zugriffsschlüssel widerrufen?'), findsOneWidget);
     await tapText(tester, 'Abbrechen');
     expect(repo.revoked, isEmpty);
 
@@ -252,7 +311,7 @@ void main() {
     await tapText(tester, 'Widerrufen');
     expect(repo.revoked, ['siri']);
     expect(find.text('Siri'), findsNothing);
-    expect(find.text('Kein aktiver Token.'), findsOneWidget);
+    expect(find.text('Kein aktiver Zugriffsschlüssel.'), findsOneWidget);
   });
 
   ConnectedApp claude({String? device, DateTime? lastUsedAt}) => ConnectedApp(
@@ -296,7 +355,9 @@ void main() {
   ) async {
     await pumpAccess(
       tester,
-      seed: (r) => r.apps.add(claude(device: 'Safari · iOS')),
+      seed: (r) => r
+        ..listsStoresOn = true
+        ..apps.add(claude(device: 'Safari · iOS')),
     );
     await tapText(tester, 'Claude');
     final details = find.byKey(const ValueKey('app-details'));
@@ -308,9 +369,10 @@ void main() {
     expect(inSheet('WAS CLAUDE DARF'), findsOneWidget);
     expect(
       inSheet(
-        'Einträge deiner Einkaufsliste lesen, hinzufügen, abhaken und '
-        'verschieben. Claude und sein Anbieter erhalten dabei die Inhalte '
-        'eurer Liste.',
+        'Einträge deiner Einkaufsliste lesen. Kann auch Einträge hinzufügen, '
+        'ändern, abhaken und löschen, Listen und Läden anlegen und '
+        'umbenennen und die Reihenfolge in einem Laden festlegen. Claude und '
+        'sein Anbieter erhalten dabei die Inhalte eurer Liste.',
       ),
       findsOneWidget,
     );
@@ -327,6 +389,21 @@ void main() {
     expect(details, findsNothing, reason: 'the sheet closes once it is gone');
     expect(find.text('Noch keine App verbunden.'), findsOneWidget);
   });
+
+  testWidgets(
+    'the details leave out lists and stores while the switch is off',
+    (tester) async {
+      await pumpAccess(tester, seed: (r) => r.apps.add(claude()));
+      await tapText(tester, 'Claude');
+      expect(
+        find.textContaining(
+          'Kann auch Einträge hinzufügen, ändern, abhaken und löschen.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Listen und Läden'), findsNothing);
+    },
+  );
 
   testWidgets('the details in English; cancelling keeps the sheet', (
     tester,
@@ -404,14 +481,6 @@ void main() {
       await pumpAccess(tester, flags: {});
       expect(key('api-section'), findsNothing);
       expect(key('api-create'), findsNothing);
-      expect(
-        find.text(
-          'Mit einem Token baust du eigene Automationen, die eure Liste '
-          'pflegen, etwa ein Skript oder einen Assistenten am MCP-Server.',
-        ),
-        findsOneWidget,
-        reason: 'the token hint names no API while it is hidden',
-      );
     });
 
     testWidgets('no Flags above the screen counts as off', (tester) async {
@@ -442,7 +511,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text('Kein aktiver Token.'),
+        find.text('Kein aktiver Zugriffsschlüssel.'),
         findsOneWidget,
         reason: 'API keys are not MCP tokens',
       );
@@ -465,15 +534,43 @@ void main() {
         findsOneWidget,
       );
       expect(key('api-docs'), findsOneWidget);
+      expect(find.text('Für eigene Skripte und Automationen'), findsOneWidget);
       expect(find.text('Kein aktiver API-Schlüssel.'), findsOneWidget);
+    });
+
+    testWidgets('api-snacklist-app: the own domain, shown and copied', (
+      tester,
+    ) async {
+      final copied = <Object?>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied.add((call.arguments as Map<Object?, Object?>)['text']);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await pumpAccess(tester, flags: {'public-api', 'api-snacklist-app'});
+      expect(find.text('https://api.snacklist.app/v1'), findsOneWidget);
       expect(
         find.text(
-          'Mit einem Token baust du eigene Automationen am MCP-Server, die '
-          'eure Liste pflegen. Für Programme ohne MCP gibt es unten die API.',
+          'https://jdwqrallbpdbshrdhenk.supabase.co/functions/v1/api/v1',
         ),
-        findsOneWidget,
+        findsNothing,
       );
-      expect(key('api-premium'), findsNothing);
+
+      await tester.tap(
+        find.descendant(of: key('api-url'), matching: find.byIcon(Icons.copy)),
+      );
+      await tester.pump();
+      expect(copied, ['https://api.snacklist.app/v1']);
     });
 
     testWidgets('a read-only key by default, shown once', (tester) async {
@@ -500,7 +597,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Kein aktiver Token.'), findsOneWidget);
+      expect(find.text('Kein aktiver Zugriffsschlüssel.'), findsOneWidget);
     });
 
     testWidgets('a read-and-write key, in English', (tester) async {
@@ -596,18 +693,21 @@ void main() {
       await pumpAccess(tester, siri: thisIphone('here-id'), seed: twoIphones);
 
       expect(
-        find.text('Sag zum Beispiel: „Hey Siri, etwas auf Snacklist setzen“.'),
+        find.text('Sag zum Beispiel: „Hey Siri, Snacklist, füge etwas hinzu“.'),
         findsOneWidget,
       );
       expect(find.text('Siri (dieses iPhone)'), findsOneWidget);
       expect(find.text('Siri (anderes iPhone)'), findsOneWidget);
-      expect(find.text('Kein aktiver Token.'), findsOneWidget);
+      expect(find.text('Kein aktiver Zugriffsschlüssel.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('siri-card')), findsOneWidget);
       expect(find.byKey(const ValueKey('siri-legacy-hint')), findsNothing);
+      expect(find.byKey(const ValueKey('siri-tip')), findsNothing);
 
       await tapText(tester, 'Siri-Sätze anzeigen');
-      expect(find.text('„Etwas auf Snacklist setzen“'), findsOneWidget);
-      expect(find.text('„Snacklist, was steht drauf?“'), findsOneWidget);
-      expect(find.text('„Add to Snacklist“'), findsOneWidget);
+      expect(find.text('„Snacklist, füge etwas hinzu“'), findsOneWidget);
+      expect(find.text('„Snacklist, was steht drauf“'), findsOneWidget);
+      expect(find.text('„Öffne meine Snacklist“'), findsOneWidget);
+      expect(find.text('„Snacklist add“'), findsOneWidget);
       expect(find.text('Auf Englisch'), findsOneWidget);
       await tapText(tester, 'Schließen');
       expect(find.text('Siri-Sätze'), findsNothing);
@@ -622,17 +722,17 @@ void main() {
       );
 
       expect(
-        find.text('For example, say “Hey Siri, add to Snacklist”.'),
+        find.text('For example, say “Hey Siri, Snacklist add”.'),
         findsOneWidget,
       );
       expect(find.text('Siri (this iPhone)'), findsOneWidget);
       expect(find.text('Siri (other iPhone)'), findsOneWidget);
 
       await tapText(tester, 'Show Siri phrases');
-      expect(find.text('“Add something to my Snacklist”'), findsOneWidget);
-      expect(find.text('“Add <item> to Snacklist”'), findsOneWidget);
-      expect(find.text("“What's on my Snacklist?”"), findsOneWidget);
-      expect(find.text('“Füge <Eintrag> zu Snacklist hinzu”'), findsOneWidget);
+      expect(find.text('“Snacklist add”'), findsOneWidget);
+      expect(find.text("“Snacklist what's on the list”"), findsOneWidget);
+      expect(find.text('“Open my Snacklist”'), findsOneWidget);
+      expect(find.text('“Snacklist, füge etwas hinzu”'), findsOneWidget);
     });
 
     testWidgets('a Siri credential is revoked like a token', (tester) async {
@@ -679,7 +779,7 @@ void main() {
       expect(
         find.text(
           'Den alten Kurzbefehl brauchst du nicht mehr. '
-          'Seinen Token „Mein Kurzbefehl“ kannst du unten löschen.',
+          'Seinen Zugriffsschlüssel „Mein Kurzbefehl“ kannst du löschen.',
         ),
         findsOneWidget,
       );
@@ -744,7 +844,7 @@ void main() {
       tester,
     ) async {
       await pumpAccess(tester);
-      await tapText(tester, 'Token erstellen');
+      await tapText(tester, 'Zugriffsschlüssel erstellen');
       await shrink(tester);
       expectFits(tester);
       final field = tester.getRect(find.widgetWithText(LabeledField, 'Name'));
@@ -764,6 +864,283 @@ void main() {
       await tester.pumpAndSettle();
       await shrink(tester);
       expectFits(tester);
+    });
+  });
+
+  group('job 397 with job 500: one cap, two sections', () {
+    Finder key(String k) => find.byKey(ValueKey(k));
+
+    void unifiedWithKeys(FakeAccessRepository r) {
+      r.unified = true;
+      r.tokens.addAll([
+        AccessToken(
+          id: 'mcp',
+          name: 'KI-Assistent',
+          scopes: ApiScopes.readWrite,
+          hint: 'aaaa',
+          createdAt: DateTime(2026, 11, 20),
+        ),
+        AccessToken(
+          id: 'api',
+          name: 'Dashboard',
+          kind: AccessKind.api,
+          scopes: ApiScopes.read,
+          hint: 'bbbb',
+          createdAt: DateTime(2026, 11, 21),
+        ),
+      ]);
+    }
+
+    Future<void> createVia(WidgetTester tester, String button) async {
+      await tester.scrollUntilVisible(key(button), 200);
+      await tester.tap(key(button));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(LabeledField, 'Name'), 'x');
+      await tapText(tester, 'Erstellen');
+    }
+
+    testWidgets('MCP tokens under MCP, API keys under API, each once', (
+      tester,
+    ) async {
+      await pumpAccess(
+        tester,
+        seed: unifiedWithKeys,
+        flags: {'unified-keys', 'public-api'},
+      );
+      expect(key('mcp-section'), findsOneWidget);
+      expect(key('api-section'), findsOneWidget);
+      expect(find.text('KI-Assistent'), findsOneWidget);
+      expect(find.text('Dashboard'), findsOneWidget);
+      final order = [
+        key('mcp-section'),
+        find.text('KI-Assistent'),
+        key('api-section'),
+        find.text('Dashboard'),
+      ].map((f) => tester.getTopLeft(f).dy).toList();
+      expect(order, [...order]..sort(), reason: 'top to bottom');
+      expect(
+        find.text('…aaaa · Erstellt am 20.11.2026 · Noch nie benutzt'),
+        findsOneWidget,
+        reason: 'an MCP token names no scopes',
+      );
+      expect(
+        find.text(
+          '…bbbb · Nur lesen · Erstellt am 21.11.2026 · Noch nie benutzt',
+        ),
+        findsOneWidget,
+      );
+      expect(key('access-token-create'), findsOneWidget);
+      expect(key('api-create'), findsOneWidget);
+      expect(find.text('Schlüssel erstellen'), findsNothing);
+      expect(
+        find.textContaining('Ein Zugriffsschlüssel verbindet'),
+        findsNothing,
+      );
+
+      await tester.tap(find.byTooltip('Dashboard widerrufen'));
+      await tester.pumpAndSettle();
+      expect(find.text('API-Schlüssel widerrufen?'), findsOneWidget);
+    });
+
+    Future<void> openMcpDialog(WidgetTester tester) async {
+      await tester.scrollUntilVisible(key('access-token-create'), 200);
+      await tester.tap(key('access-token-create'));
+      await tester.pumpAndSettle();
+    }
+
+    ApiScopes picked(WidgetTester tester) => tester
+        .widget<RadioGroup<ApiScopes>>(find.byType(RadioGroup<ApiScopes>))
+        .groupValue!;
+
+    testWidgets('job 500 S1: the MCP button asks what the key may do, read '
+        'only by default; read only is an API key with {read}', (tester) async {
+      await pumpAccess(
+        tester,
+        seed: (r) => r.unified = true,
+        flags: {'unified-keys', 'public-api'},
+      );
+      await openMcpDialog(tester);
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Zugriffsschlüssel erstellen'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('z. B. Claude oder Kurzbefehle'), findsOneWidget);
+      expect(find.text('Nur lesen'), findsOneWidget);
+      expect(find.text('Lesen und schreiben'), findsOneWidget);
+      expect(picked(tester), ApiScopes.read);
+      await tester.enterText(find.widgetWithText(LabeledField, 'Name'), 'x');
+      await tapText(tester, 'Erstellen');
+      expect(find.text('Zugriffsschlüssel erstellt'), findsOneWidget);
+      await tapText(tester, 'Fertig');
+      expect(repo.apiNames, ['x']);
+      expect(repo.apiScopes, [ApiScopes.read]);
+      expect(
+        [for (final t in repo.tokens) (t.kind, t.scopes)],
+        [(AccessKind.api, ApiScopes.read)],
+        reason: 'the server holds an api key to its scopes on MCP',
+      );
+    });
+
+    testWidgets('job 500 S1: read and write makes an MCP token', (
+      tester,
+    ) async {
+      await pumpAccess(
+        tester,
+        seed: (r) => r.unified = true,
+        flags: {'unified-keys', 'public-api'},
+      );
+      await openMcpDialog(tester);
+      await tester.tap(key('api-scope-write'));
+      await tester.pumpAndSettle();
+      expect(picked(tester), ApiScopes.readWrite);
+      await tester.enterText(find.widgetWithText(LabeledField, 'Name'), 'x');
+      await tapText(tester, 'Erstellen');
+      await tapText(tester, 'Fertig');
+      expect(repo.apiScopes, isEmpty);
+      expect(
+        [for (final t in repo.tokens) (t.kind, t.scopes)],
+        [(AccessKind.pat, ApiScopes.readWrite)],
+      );
+      expect(find.text('x'), findsOneWidget, reason: 'listed once');
+    });
+
+    testWidgets('job 500 S1: read and write at the cap is explained', (
+      tester,
+    ) async {
+      await pumpAccess(
+        tester,
+        seed: (r) => r
+          ..unified = true
+          ..limitReached = true,
+        flags: {'unified-keys', 'public-api'},
+      );
+      await openMcpDialog(tester);
+      await tester.tap(key('api-scope-write'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(LabeledField, 'Name'), 'x');
+      await tapText(tester, 'Erstellen');
+      expect(
+        find.text(
+          'Höchstens 20 aktive Zugriffsschlüssel. Widerrufe erst einen.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('job 500 S1: Abbrechen makes no key', (tester) async {
+      await pumpAccess(
+        tester,
+        seed: (r) => r.unified = true,
+        flags: {'unified-keys', 'public-api'},
+      );
+      await openMcpDialog(tester);
+      await tapText(tester, 'Abbrechen');
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(repo.tokens, isEmpty);
+      expect(repo.apiNames, isEmpty);
+    });
+
+    testWidgets('job 500 S1: without the shared keys the MCP button asks only '
+        'the name (an API key would not work on MCP)', (tester) async {
+      await pumpAccess(tester, flags: {'public-api'});
+      await openMcpDialog(tester);
+      expect(find.byType(RadioGroup<ApiScopes>), findsNothing);
+      await tester.enterText(find.widgetWithText(LabeledField, 'Name'), 'x');
+      await tapText(tester, 'Erstellen');
+      await tapText(tester, 'Fertig');
+      expect([for (final t in repo.tokens) t.kind], [AccessKind.pat]);
+    });
+
+    testWidgets('the API button makes an API key', (tester) async {
+      await pumpAccess(
+        tester,
+        seed: (r) => r.unified = true,
+        flags: {'unified-keys', 'public-api'},
+      );
+      await tester.scrollUntilVisible(key('api-create'), 200);
+      await tester.tap(key('api-create'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('API-Schlüssel erstellen'),
+        ),
+        findsOneWidget,
+      );
+      await tester.enterText(find.widgetWithText(LabeledField, 'Name'), 'y');
+      await tapText(tester, 'Erstellen');
+      expect(find.text('API-Schlüssel erstellt'), findsOneWidget);
+      expect(repo.apiNames, ['y']);
+    });
+
+    for (final (button, seed) in [
+      (
+        'access-token-create',
+        (FakeAccessRepository r) => r.apiRefusal = 'too_many_tokens',
+      ),
+      (
+        'api-create',
+        (FakeAccessRepository r) => r.apiRefusal = 'too_many_tokens',
+      ),
+    ]) {
+      testWidgets('$button: the shared cap of 20 is explained', (tester) async {
+        await pumpAccess(
+          tester,
+          seed: (r) {
+            r.unified = true;
+            seed(r);
+          },
+          flags: {'unified-keys', 'public-api'},
+        );
+        await createVia(tester, button);
+        expect(
+          find.text(
+            'Höchstens 20 aktive Zugriffsschlüssel. Widerrufe erst einen.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('fgp_'), findsNothing);
+      });
+    }
+
+    testWidgets('outside the app session: the access key text', (tester) async {
+      await pumpAccess(
+        tester,
+        seed: (r) => r
+          ..unified = true
+          ..apiRefusal = 'session_required',
+        flags: {'unified-keys', 'public-api'},
+      );
+      await createVia(tester, 'api-create');
+      expect(
+        find.text(
+          'Zugriffsschlüssel kannst du nur hier in der App erstellen, während '
+          'du angemeldet bist.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the sections show while the server switch is unread, with '
+        'no spinner', (tester) async {
+      final answer = Completer<bool>();
+      await pumpAccess(
+        tester,
+        seed: (r) => r.unifiedAnswer = answer,
+        flags: {'unified-keys'},
+        settle: false,
+      );
+      expect(key('mcp-section'), findsOneWidget);
+      expect(key('access-token-create'), findsOneWidget);
+      expect(find.text('Kein aktiver Zugriffsschlüssel.'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      answer.complete(true);
+      await tester.pumpAndSettle();
+      expect(key('mcp-section'), findsOneWidget);
+      expect(key('access-token-create'), findsOneWidget);
     });
   });
 }

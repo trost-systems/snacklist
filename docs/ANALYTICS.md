@@ -49,7 +49,8 @@ Our guarantees sit on top of it (DECISIONS Job 44):
 - **No yes, no SDK.** `Posthog().setup()` runs only once this install said yes; a no calls
   `close()`. The SDKs' own opt-out does not stop their remote-config and flag requests, so it
   is not used as the gate. Before the yes nothing at all is requested or stored by PostHog's
-  code; on the web `posthog/array.js` is not even fetched. `AUTO_INIT` is false in the Android
+  code; on the web `posthog/array.js` is not even fetched. The one request without a yes is the
+  app's own flag request under the shared id (see "Feature flags"), plain HTTP from Dart. `AUTO_INIT` is false in the Android
   manifest and the iOS Info.plist.
 - **Two allow-list checks.** `track` checks every event against `eventCatalog`; the SDK's
   `beforeSend` (`Analytics._admit`) checks it and the context again, drops it if analytics is
@@ -63,24 +64,27 @@ Our guarantees sit on top of it (DECISIONS Job 44):
 | Part | Where |
 | --- | --- |
 | Consent gate, install id, context, the SDK's `beforeSend` | `app/lib/analytics/analytics.dart` (`Analytics`, a cubit) |
-| The SDK: setup, capture, flags, super properties | `app/lib/analytics/posthog_client.dart` (`PostHogClient`) |
+| The SDK: setup, capture, flags, super properties; the flag request without consent | `app/lib/analytics/posthog_client.dart` (`PostHogClient`, `sharedFlags`, `sharedFlagsId`) |
 | posthog-js on the web: loading, `init`, `before_send` | `app/lib/analytics/posthog_platform_web.dart` (`loadPostHogJs`), the pinned build in `app/web/posthog/` |
 | Deleting the native SDK's files at an off | `app/lib/analytics/posthog_platform_io.dart` (`forgetPostHogState`), Android: `MainActivity.forgetPostHog` (`familygroceries/posthog`) |
 | Event catalog and allow-list | `app/lib/analytics/events.dart` (`eventCatalog`, `checkEvent`, `contextKeys`, `webEventKeys`) |
-| `is_internal` rules | `app/lib/analytics/internal.dart` (`isInternal`) |
+| `is_internal` rules, the `tester_groups` property | `app/lib/analytics/internal.dart` (`isInternal`, `testerGroupsProperty`) |
+| Tester groups: read at sign-in and on return from the background, kept per user | `app/lib/analytics/tester_groups.dart` (`TesterGroupsSync`), `public.my_tester_groups()`, `DeviceCache` `analytics.tester_groups` |
 | Error type names and the scrubber | `app/lib/analytics/exceptions.dart` (`errorType`, `scrubMessage`, `scrubException`) |
-| Uncaught-error hooks, start-up from the build defines | `app/lib/analytics/setup.dart` (`reportUncaughtErrors`, `startAnalytics`, `allowedHost`); defines in `app/lib/app/environment.dart` |
+| Uncaught-error hooks, start-up from the build defines | `app/lib/analytics/setup.dart` (`reportUncaughtErrors`, `startAnalytics`, `allowedHost`); defines in `app/lib/core/environment.dart` |
 | Feature flags | `app/lib/analytics/flags.dart` (`Flags`, read as `Analytics.flags`) |
 | Consent screen | `app/lib/analytics/consent_screen.dart`, route `/analytics-consent` |
-| More switch, internal install | `app/lib/more/more_screen.dart` (`more-analytics`, long press on `more-version`) |
+| More switch; install id and test error for internal users | `app/lib/more/more_screen.dart` (`more-analytics`, `more-install-id`, `more-test-error`) |
 | Edge-function error tracking | `supabase/functions/_shared/telemetry.ts` (`withTelemetry`, `Telemetry`); its own sender, not posthog-node (DECISIONS Job 44, item 16) |
 | Purchase events | `supabase/functions/purchases/` (job 25), `supabase/functions/_shared/purchases.ts` |
 | HogQL and its reference | `analytics/queries/*.sql`, `analytics/metrics.ts`, tests in `analytics/metrics_test.ts` |
 
 ## Consent
 
-- **Opted out by default.** Nothing is captured, queued or sent until the user says yes on this
-  install. A "no" is stored too and never asked again.
+- **Opted out by default.** No event and no error is captured, queued or sent until the user
+  says yes on this install. A "no" is stored too and never asked again. Without a yes the app
+  only asks PostHog for flags under one id every such install shares, which carries nothing
+  about the install (see "Feature flags", Legal §18 FL1').
 - **When it is asked:** right after the first sign-in on an install, before onboarding (create or
   join a household) and before the list (Peter, 2026-10-27). The router's only gate,
   `authRedirect`, sends a signed-in user to `/analytics-consent` while the install has not
@@ -89,7 +93,7 @@ Our guarantees sit on top of it (DECISIONS Job 44):
   asks the next time it is opened. Signed out, nothing is captured, not even errors: the login
   screen sends nothing.
 - **Per install**: a later sign-in on the same install (another account included) is not asked
-  again. More → Nutzungsdaten switches it. Off stops the SDK at once and deletes the install id,
+  again. More → Nutzungsdaten switches it; on asks the consent question first in a sheet and only „Erlauben“ says yes (Legal N-298, job 317). Off stops the SDK at once and deletes the install id,
   ours and the SDK's: after `close()` the app deletes the native SDK's files (ids, queue, flags;
   DECISIONS Job 44, item 3), and a start with a stored no deletes them again. Nothing captured
   before a yes is ever sent later; an event handed to the SDK just before the off is sent if
@@ -108,11 +112,13 @@ Our guarantees sit on top of it (DECISIONS Job 44):
   same text with Snacklist for Hummlist (job 174). Version 2026-11-11 adds
   examples of the usage data (items, households, setup, which tips are shown), since the app sends
   household and setup events and tip ids: the policy promises a new ask when the notice covers new
-  data (job 178, Legal N-125). The current text, version 2026-11-14, also names Siri among the
-  examples, since the voice function sends `siri_add` and `siri_read` (Legal N-146).
+  data (job 178, Legal N-125). Version 2026-11-14 also names Siri among the
+  examples, since the voice function sends `siri_add` and `siri_read` (Legal N-146). The current
+  text, version 2026-11-18, also names connected apps, MCP and API keys, since the API sends
+  `api_key_used` (Legal N-251, N-147b).
 - **Consent text version** (Legal Review 2026-11-01, addendum 12:35; EDPB Guidelines 05/2020
   Rn. 108, 110): every decision is stored with the version of the text it was given under,
-  `consentTextVersion` in `app/lib/analytics/consent_version.dart` (now `2026-11-14`). On the
+  `consentTextVersion` in `app/lib/analytics/consent_version.dart` (now `2026-11-18`). On the
   device it is `analytics.consent_text_version` next to `analytics.consent`; on the server
   `analytics_consents.consent_text_version` (`record_analytics_consent(p_install, p_consent,
   p_internal, p_answered, p_text_version)`). Each version's exact DE and EN text is kept in
@@ -121,13 +127,13 @@ Our guarantees sit on top of it (DECISIONS Job 44):
   strings against the current file and the functions' `CONSENT_TEXT_VERSION` against the app's.
   **A yes with no version or an older one counts as no decision**: at the start the app deletes
   it, the install id, the `first_open` mark and the SDK's data on the device, as on a no, sends
-  nothing (no events, no errors, no `/flags`) and shows the consent screen again; only a new yes
+  no events and no errors (flags only under the shared id) and shows the consent screen again; only a new yes
   starts the SDK, with a new install id. A no stays a no whatever its version. The server does
   the same for its events (`analyticsSubject` in `supabase/functions/alexa/store.ts`): only a
   newest answer that is a yes to a current version counts (`CURRENT_CONSENT_TEXT_VERSIONS` in
-  `supabase/functions/_shared/consent_version.ts`: only 2026-11-14, since the policy promises to
+  `supabase/functions/_shared/consent_version.ts`: only 2026-11-18, since the policy promises to
   send nothing after a notice that names new data until the user answers again; job 178, Legal
-  N-125, and N-146 for Siri), so a yes an older build recorded
+  N-125, N-146 for Siri and N-251 for API keys), so a yes an older build recorded
   (the four-argument `record_analytics_consent`, kept for those builds, stores no version) sends
   nothing. Changing the text means a new version: a new file in `docs/consent/`, the new date in
   both constants, and everyone is asked again.
@@ -165,16 +171,19 @@ property and `$lib: hummlist-app`; no query reads them.
 | `item_ticked` | the user ticked an item off | `actor_role`, `household_size` |
 | `category_reordered` | a new category order reached the server | `scope`: `default` (route order) or `store` (a store's layout) |
 | `store_reordered` | a new store order reached the server | none |
-| `trip_logged` | job 199 (flag `grocery-log`): the server saved a new trip in the grocery log, once per trip on the save that closes its sheet (a save whose answer was lost and that the user then abandons is not counted); not for an edit, a retry or a delete | `source`: `manual` (the history's "Einkauf eintragen") or `prompt` (the list's card after a store's section was ticked off); never the store, the day or the items |
-| `feedback_submitted` | the server stored a feedback note (job 21, docs/FEEDBACK.md); once per note, also after a Retry whose first answer was lost | `category` (`bug`, `idea`, `other`, `none`), `entry_point` (`settings`; More is the only entry), `screen` (a name from `screenNames` in `router.dart`, e.g. `list`; `stores` for the List tab's Anpassen pages, never a store's id, job 78), `contact_ok` (true, false). Never the note's text |
-| `item_categorized` | the server confirmed an add from the app (job 32a); once per added item, also after a retry whose first answer was lost; not for a restored deletion | `via`: how the server chose the category (`items.categorized_via`): `household` (a correction of this household, also for the item's spelling variants and synonyms), `exact` (the dictionary, also after folding spelling: Karrotten), `synonym` (Paradeiser), `fuzzy` (a typo: Schokolde), `fallback` (Sonstiges), `picked` (the add brought another category than the guess). Never the name or the canonical key |
+| `trip_logged` | job 199 (flag `grocery-log`): the server saved a new trip in the grocery log, once per trip on the save that closes its sheet (a save whose answer was lost and that the user then abandons is not counted); not for an edit, a retry or a delete | `source`: `manual` (the history's "Einkauf eintragen") or `prompt` (the list's card (removed in job 264; old builds still send it) after a store's section was ticked off); never the store, the day or the items |
+| `store_app_opened` | job 313 (flag `open-store-app`): a tap on a linked store's app key in the list, „App öffnen“ on the list's „… ist erledigt“ card (job 399) or „Öffnen“ on its screen opened something; not counted when nothing opened | `chain` (the registry's chain id, e.g. `lidl`, from `retailerChains` in `analytics/events.dart`, which a test keeps equal to `supabase/retailers/retailers.json`), `country` (its ISO code, e.g. `DE`), `outcome` (`app`: the chain's app; `store_page`: its Play or App Store page, the app not installed; `web`: the chain's site, on the web and desktop), `source` (job 399: `header`, the key in the store's header; `card`, the done card; `store`, the store's screen). Never the store's name. Like every event it carries the context's `platform` (`ios`, `android`, `web`, ...), which the "Store app opens" insight breaks down by (job 335, `analytics/queries/store_app_opens.sql`) |
+| `feedback_submitted` | the server stored a feedback note (job 21, docs/FEEDBACK.md); once per note, also after a Retry whose first answer was lost | `category` (`bug`, `idea`, `other`, `none`), `entry_point` (`settings`: More's row; `shake`: a shake on iOS or Android, job 267, flag `feedback-fb2`), `screen` (only from a shake with „Bildschirmname“ left on, never from More since job 259: a name from `screenNames` in `core/screen_names.dart`, e.g. `list`; `stores` for the List tab's Anpassen pages, never a store's id, job 78), `contact_ok` (true, false), `screenshot` (true when a marked-up screenshot went along, job 267; never the image or its storage name). Never the note's text |
+| `item_categorized` | the server confirmed an add from the app (job 32a); once per added item, also after a retry whose first answer was lost; not for a restored deletion | `via`: how the server chose the category (`items.categorized_via`): `household` (a correction of this household, also for the item's spelling variants and synonyms), `exact` (the dictionary, also after folding spelling: Karrotten), `synonym` (Paradeiser), `fuzzy` (a typo: Schokolde), `fallback` (Sonstiges), `picked` (the add brought another category than the guess), `device` (a word the classifier does not know kept the app's guess, job 470). Never the name or the canonical key |
 | `dedupe_hint_shown`, `dedupe_hint_merged`, `dedupe_hint_ignored` | job 32b's duplicate hint ("Möhren steht schon auf der Liste"): `shown` when the snackbar shows, then once either `merged` (Zusammenführen) or `ignored` (any other close); the merge's undo sends nothing. Listed by 32a, sent by `ListCubit` since 32b | `actor_role`, `household_size`. Never the item names |
+| `add_match_shown` | job 324 (AM2, flag `add-match-rows` on top of `add-sheet-compact`): the add sheet went from no match rows to some while typing, that is, items already on the shown list are the same thing as the typed text (open ones, or ticked ones from Zuletzt verwendet); once per such change, not per key | none; never the text or the items |
+| `add_match_outcome` | job 324 (AM2): a tap on a match row or the + row next to them, or Enter (the + row; with only ticked matches, the first ticked one) did something | `outcome`: `merge` (the typed Menge folded into the open item), `tick` (the open item ticked off), `readd` (a ticked one back on the list), `separate` (the typed item added as a separate item next to the open one); never the text or the items |
 | `purchase_completed`, `purchase_refunded` | server only, after store verification (see Purchases) | `product_id` (`com.snacklist.app.yearly`, `com.snacklist.app.lifetime`; from Hummlist builds `com.hummlist.app.yearly`, `com.hummlist.app.lifetime`), `premium_source` (`yearly`, `lifetime`; job 49, absent on earlier events, which are all Lifetime), `price`, `currency`, `app_store` (`apple`, `google`), `country`, `net_amount` when known, `transaction_ref` |
 | `purchase_restored` | server only | `product_id`, `app_store` |
 | `siri_add` | server only (job 51): a Siri add reached the `voice` function, signed in with the app's Siri credential or a Shortcut's PAT; once per request, after authentication, for a user whose newest consent answer is yes (the Alexa lookup) | `result` (`success`, `fail`), `reason` (`added`, `nothing_added`, `no_text`, `too_long`, `nothing_understood`, `server`; `no_household` is allowed but not sent yet; `premium_required` (job 50) is refused since job 184, Siri is free), `language` (`en`, `de`), `source` (`native`: the Siri credential, `shortcut`: a PAT), `count` (items understood, 0 to 30). Never a name or the text |
 | `siri_read` | server only (job 51): "What's on my Snacklist?" (`mode: read`) through the `voice` function, same rules as `siri_add` | `result`, `reason` (`read`, `server`; `no_household` allowed, not sent yet; `premium_required` refused since job 184), `language`, `source`, `count` (open items). Never a name |
 | `integration_blocked` | server only (job 50): a household without Snacklist Premium used MCP or the API (job 73) while the server's `integration_lock` switch is on and was refused; at most once an hour per household and integration (`integration_blocks`), for a caller whose newest consent answer is yes (the Alexa lookup). Off while the switch is off | `integration` (`mcp`, `api`; Alexa stays free since job 72 and Siri since job 184, so `alexa` and `siri` are refused) and the household id. Never what was said, a tool name or its arguments |
-| `mcp_tool_call` | server only (job 195, F5): one per MCP `tools/call` the `mcp` function answered, for a caller whose newest consent answer is yes (the Alexa lookup); also a locked or failed call. Not for `initialize`, `tools/list` or a request refused before a tool ran | `tool`: the tool's name from the fixed list `mcpTools` in `telemetry.ts` (`list_households`, `list_lists`, `list_items`, `add_items`, `tick_items`, `move_item`, `list_categories`, `list_stores`); `result` (`success`, `fail`); `reason` (`done`, `tool_error`: a tool-level error such as an unknown item or store, `premium_required`, `server`); the household the call acted in. Never the arguments, an item, store, list or household name, or the client. Like every server event, nothing for a user without a default household |
+| `mcp_tool_call` | server only (job 195, F5): one per MCP `tools/call` the `mcp` function answered, for a caller whose newest consent answer is yes (the Alexa lookup); also a locked or failed call. Not for `initialize`, `tools/list` or a request refused before a tool ran | `tool`: the tool's name from the fixed list `mcpTools` in `telemetry.ts` (`list_households`, `list_lists`, `list_items`, `add_items`, `tick_items`, `move_item`, `update_item`, `remove_items`, `untick_items`, `get_item`, `merge_items`, `place_item`, `set_store_order`, `list_categories`, `list_stores`, `list_recent`, `suggest_items`, `create_list`, `rename_list`, `add_store`, `rename_store`, `set_store_layout`); `result` (`success`, `fail`); `reason` (`done`, `tool_error`: a tool-level error such as an unknown item or store, `premium_required`, `server`); the household the call acted in. Never the arguments, an item, store, list or household name, or the client. Like every server event, nothing for a user without a default household |
 | `api_key_used` | server only (job 195, F5): one per REST API request whose key, scope and household access let it through, before the operation runs (also when it then fails), for a key owner whose newest consent answer is yes. Not for a missing, unknown or rate-limited key, a missing scope, a locked household or an unknown path. At most 1000 a day per household (the API's day limit) | `scope` (`read`, `write`: the route's scope); the key's household. Never the token, its hint or id, the route or the body |
 | `shop_started` | job 195 (F2): a shopping trip began. Sent since job 234, only with the flag `trip-mode` on (`TripCubit`): once per trip, when „Ja, Einkauf starten“ answers the question after a tick or Mehr's „Einkauf starten“ is tapped; not for „Weiter einkaufen“ or „Doch weiter“ (the same trip) | `source` (`ask`: the question after a tick, `manual`: Mehr). Never the store, the list or an item |
 | `shop_asked` | job 234 (flag `trip-mode`): the answer to „Kaufst du gerade ein?“, the sheet after each own tick while no trip runs; once per sheet (a dismissed sheet counts as `no`) | `answer` (`yes`, `no`, `take_back`: „Zurücknehmen“ put the item back). Never the item |
@@ -187,7 +196,7 @@ property and `$lib: hummlist-app`; no query reads them.
 | `review_prompt_requested` | job 155: the app asked the store for its rating prompt (`ReviewPrompt.requestIfDue`) after a completed trip in a public store build, every gate passed (`app/lib/review/review_gates.dart`) and the store had a prompt; at most twice per version, three times a year. The store decides whether it shows and never says, so this counts requests, not prompts shown. iPhone release builds count as store builds, so TestFlight installs send it too, although Apple shows nothing there (their counters also start the 120-day cooldown, which carries over when a tester installs the App Store build); filter internal installs before reading it. More's "Snacklist bewerten" opens the store listing and sends nothing | none |
 | `hint_shown` | job 168b: a List tab hint showed, once per session that shows it (at most one per session; a hint shows at most three sessions) | `hint_id`: the catalogue id (`HintId` in `app/lib/tips/hints.dart`: `edit-long-press`, `quick-add-amounts`, `dictation`, `siri`, `store-order`, `add-store`, `invite-partner`, `second-household`, `own-household`, `ai-assistant`, `home-widget`). Never its text |
 | `hint_dismissed` | job 168b: the X on a hint (it never shows again) | `hint_id` |
-| `hint_acted` | job 168b: a hint's button (Einladen, Zugriffe verwalten, Haushalt erstellen) on the List tab; not on More → Tipps | `hint_id` |
+| `hint_acted` | job 168b: a hint's button (Einladen, Zugänge verwalten, Haushalt erstellen) on the List tab; not on More → Tipps | `hint_id` |
 | `checklist_step_done` | job 168b: an item of the „Erste Schritte“ card is done while the card is not hidden; once per user and step on the device | `step`: `invite` (a second member joined), `first_shop` (the user ticked an item off or saved an edit; until job 204, the user's tick emptied the list), `assistant` (clubs: an AI assistant, MCP token or API key has access) |
 | `checklist_dismissed` | job 168b: the X on the „Erste Schritte“ card | `open_steps`: items still open, 0 to 3 |
 | `onboarding_completed` | job 168b: the guided start's invite step was left (the household made with the answers before the account); once per guided start. „Nur ich“ alone, which has no invite step, sends it when the setup ends. Not for someone whose draft went into a household they already had | `kind`: the first „Mit wem“ pick (`partner`, `family`, `flat`, `club`, `solo`, `other`) or `skipped`; `kind_count` 0-6; `item_count` 0-500 (things added on „Was fehlt gerade?“); `store_count` 0-50; `invited` (an invite was made on the step). Never the name, the „Andere“ words, stores or items |
@@ -197,9 +206,9 @@ Rules that keep it one event per user action (AC3, AC9):
 - Events fire where the user acts (`ListCubit.tick`, `addParsed`, `readd`, the reorder methods,
   `SessionCubit.createHousehold` and `join`), never where ops are sent. An op retried after a
   reconnect, a realtime echo, or a resync sends nothing.
-- Undo sends nothing: the tick has no snackbar since job 29b, and a tap on the item under "Zuletzt
-  verwendet" within 10 minutes of the tick (`ListCubit.undoWindow`, the window in which
-  `suggest_items` drops the purchase too) is its undo, no `item_added`; the add sheet's undo deletes, a
+- Undo sends nothing: the tick snackbar's "Rückgängig" (`ListCubit.untick`, job 471) and a tap on
+  the item under "Zuletzt verwendet" within 10 minutes of the tick (`ListCubit.undoWindow`, the window in which
+  `suggest_items` drops the purchase too) are its undo, no `item_added`; the add sheet's undo deletes, a
   restored deletion re-inserts; none is an event. Ticking again after an undo is a new action and
   sends a new `item_ticked`.
 - A tick of an item that is not on the list, an add of something already on it, a reorder that
@@ -270,18 +279,59 @@ arrives (AC4, the lead runs it).
 
 ## `is_internal`
 
+In a build that can send, a debug or profile build and a user in the tester group `internal`
+see "Installations-ID kopieren" (after a yes) and "Testfehler senden" below the version line under
+More (`Analytics.showsInternalTools`). The other rules below only mark analytics: a test account
+or the RevenueCat tester household (App and Play Review's accounts) gets no tools.
+
 True when any of these holds (`isInternal`, `app/lib/analytics/internal.dart`):
 
 - a debug or profile build, or a Vercel preview deployment (`ANALYTICS_INTERNAL_BUILD`, set by
   `scripts/vercel.sh` for every deployment but production);
-- the install is marked internal: a long press on the version line under More (a snackbar says
-  so; "Interne Installation" shows below it, with a "Testfehler senden" button for error
-  tracking);
+- the signed-in user is in the tester group `internal` (`public.tester_groups`, "Tester groups"
+  below). There is no switch on the device: the long press on the version line that marked an
+  install internal is gone since job 337, and the app deletes the mark older builds kept
+  (`analytics.internal`) at start;
 - the household is in `ANALYTICS_INTERNAL_HOUSEHOLDS` (Peter's family; a build define, not in
   code);
 - the user's e-mail domain is a reserved test domain (`.test`, `.invalid`, `.example`,
   `.localhost`, `example.com/.net/.org`: the fixtures' `fg.test` and `fg-test.invalid`, e2e's
   `example.test`) or in `ANALYTICS_INTERNAL_EMAIL_DOMAINS`. The e-mail is read on the device only.
+- the user is a test account (below).
+
+### Test accounts send nothing
+
+Play's pre-launch robots and our fixtures are not people, so a release build sends them no
+analytics at all (job 466, Peter t1322u: "maybe we can filter that on-device"). A test account
+(`isTestAccount`, `app/lib/analytics/internal.dart`) is either:
+
+- an e-mail on a reserved test domain (the list above, without `ANALYTICS_INTERNAL_EMAIL_DOMAINS`,
+  whose addresses are people and keep sending, marked internal); or
+- a Google-only account (`app_metadata.providers` is exactly `google`) whose e-mail, trimmed and
+  lower-cased, matches `^[a-z]+[a-z]+\.[0-9]{5}@gmail\.com$`: the shape of Play's pre-launch test
+  accounts, the same pattern the purge of Google test users (DEL-G1) matches.
+
+While one is signed in to a release build, `Analytics` stops the SDK as a no would (no event, no
+error report, no native crash report, no flag request with the install id) and serves the shared
+flags (`sharedFlags`), but keeps the stored answer and the install id: the consent switch still
+shows the user's answer. Signing out starts nothing: the SDK waits for a signed-in user who is not
+a test account, who starts it again with the same id. A yes given while a test account is signed
+in stores the yes and starts nothing, and a stored yes without an install id (which only such a
+yes leaves) starts nothing at a signed-out start either. At a new start with a stored yes, `main.dart` hands the user the auth client restored to
+`Analytics.load` (`startAnalytics(user:)`), so a test account's install starts no SDK there either.
+The e-mail is read on the device only; no event or property says "test account".
+
+On the server: a test account's answer is not recorded (`record_analytics_consent` is not called
+while one is signed in), so no server event (Alexa, MCP, voice, API) follows a yes given on a test
+install; the server keeps that user's earlier answer, if any (least data). One contact is outside this rule: a yes before any account (the
+guided start's first step) starts the SDK, which asks PostHog for its flags with a fresh id before
+the account is known; it stops at the sign-in.
+
+Not stopped, only marked `is_internal`: debug and profile builds (also with a test account, so a
+local proof still sees its events), the tester group `internal`, `ANALYTICS_INTERNAL_HOUSEHOLDS`
+and the RevenueCat tester household. The e2e build lists `e2e.snacklist.app` in
+`ANALYTICS_INTERNAL_EMAIL_DOMAINS` (`app/config/e2e.json`) and `newEmail` uses it, so the specs'
+accounts keep sending; `testAccountEmail` makes an `example.test` one that sends nothing.
 
 Server events are internal when the `ANALYTICS_INTERNAL` function secret is `true` (local proofs)
 or when the install they are sent for was recorded internal with its consent answer
@@ -290,6 +340,35 @@ Every gate query drops every event of an install or household that **ever** sent
 `is_internal = true` (`internal.sql`, AC10), so a phone marked internal late, or a tester in a
 household, leaves no trace. PostHog cohorts need person profiles, which the app does not create,
 so the filter is this pair of lists in each query rather than a saved cohort.
+
+### Tester groups
+
+Testers are segmented on the server only (job 337, Peter TG1). `public.tester_groups` holds one
+row per user and group: `user_id` (cascades with the account), `group_name` (`^[a-z0-9-]{2,32}$`)
+and `added_at`. A user reads only their own rows, through `public.my_tester_groups()` (a sorted
+`text[]`); no client can insert, change or delete one. The lead writes them with SQL as the
+service role (the Supabase SQL editor, or `psql` on the project's connection string):
+
+```sql
+-- Find the user (never commit the id).
+select id, email from auth.users where email = '<email>';
+-- Add them to a group: `internal` makes them internal; any other name is an opt-in group.
+insert into public.tester_groups (user_id, group_name)
+values ('<user-uuid>', '<group>') on conflict do nothing;
+-- Remove them from it.
+delete from public.tester_groups where user_id = '<user-uuid>' and group_name = '<group>';
+-- Who is in which group.
+select u.email, t.group_name, t.added_at
+from public.tester_groups t join auth.users u on u.id = t.user_id order by 2, 1;
+```
+
+The app reads the groups at every sign-in and whenever it comes back from the background
+(`TesterGroupsSync`), keeps the last user's in `analytics.tester_groups` for an offline start and
+deletes them at sign-out. A change reaches a running app at its next return from the background.
+
+`internal` makes the user internal (above). Every group goes to PostHog as the flag property
+`tester_groups` (below); nothing else depends on a group name. Name groups by what they test:
+`beta-de`, `alexa`, `trip-mode`.
 
 ### PostHog's "Filter out internal and test users"
 
@@ -368,16 +447,45 @@ call (`docs/NEEDS_PETER.md`, job 195); unlike `internal.sql` it drops only the e
 Runtime toggles are PostHog feature flags, read in one place: `Analytics.flags.isOn('<key>')`
 (`Flags`, a cubit, so a widget can `select` it). Nothing else in the app reads PostHog flags.
 
-- **Off unless PostHog said on.** `isOn` is false for an unknown key, before the yes (the SDK
-  does not run, so no flag request is made), after a no (every flag back to off at once), in a
-  build without a project key (CI, fg, local debug), and offline until a first answer. After
-  the first answer the SDK serves what it received last, also offline and at the next start
-  (native SDKs keep it on disk; posthog-js asks again at every page load).
-- **Only installs that said yes to the current consent text get flags.** The flag request
-  carries the install id, so a rollout through a flag never reaches users who declined, nor an
-  install whose yes was given under an older text (no `/flags` until the new yes; Peter kept the
-  flag lookups on 2026-11-01 instead of PR #164, which stays unmerged). A change that must reach everyone
-  ships without a flag.
+- **Off unless PostHog said on.** `isOn` is false for an unknown key, in a build without a
+  project key (CI, fg, local debug), and offline until a first answer.
+- **Two modes, chosen by the consent** (job 257, Legal §18 FL1', Art. 6(1)(f) GDPR):
+  - *With a yes to the current consent text*: the SDK evaluates flags for this install, its
+    distinct id the install id, as before. After the first answer it serves what it received
+    last, also offline and at the next start (native SDKs keep it on disk; posthog-js asks again
+    at every page load). Until the SDK has an answer the shared values stay.
+  - *Without one* (not asked yet, a no, a yes under an older text): one plain HTTP POST from
+    Dart, the same on iOS, Android and web, to `<host>/flags/?v=2` (`PostHogClient.sharedFlags`)
+    with exactly `{"token": <project key>, "distinct_id": "no-consent", "person_properties":
+    {"platform", "app_version"}, "geoip_disable": true}`: one fixed id for every install
+    without consent (`sharedFlagsId`), no install or device id, no cookies, no events (no
+    `$feature_flag_called`), no person profile (flag requests make none), no session recording
+    or experiments, no GeoIP lookup. PostHog still sees the IP address and, on the web, the
+    browser's User-Agent header (a page cannot change it; iOS and Android send `Dart/x (dart:io)`),
+    and keeps them with the id in technical logs, with no published period (Legal §19 N-196,
+    N-197; policy §9 says so). Not the SDK, since it keeps anonymous and device ids on
+    the device and sends them (`$anon_distinct_id`, `$device_id`) with its flag requests. It
+    asks at every start without a yes and right after a no. The answer's on/off values, and
+    nothing else, are cached in `analytics.shared_flags` (a JSON object of booleans), shown at
+    once at the next start or no, so features work offline. An answer that is not 200, has
+    `errorsWhileComputingFlags` or a `quotaLimited` list naming `feature_flags` (PostHog then
+    serves everything off) keeps the cache; an answer that comes after a yes or a newer request
+    is dropped.
+  - A no switches to the shared values at once (the cache, then a fresh answer) and deletes the
+    install id as before; a yes keeps them until the SDK's arrive.
+- **What reaches users without consent.** Every one of them is the same id to PostHog, so a
+  flag reaches them only at 0 % or 100 %: a percentage rollout hashes the one shared id and puts
+  all of them on the same side, and conditions on person properties (`is_internal`,
+  `distinct_id`) never match them.
+- **Rule for whoever edits flags in PostHog (Legal §18 L2).** Without consent there is no person
+  or property targeting. `platform` and `app_version` go as `person_properties`, so a release
+  condition on them would target installs without consent by property; a negative condition
+  (`is_internal` is not `true`) would match `no-consent` too. A flag meant for everyone gets one
+  unconditional condition at 0 % or 100 %; internal-only flags use `is_internal = true`, and
+  group flags `tester_groups` contains `<group>`, which never match `no-consent` (Legal N-313
+  keeps both out of it, "Tester groups without consent"). The version conditions the flag sync
+  writes (job 332, below) keep this rule: each one needs `app_build`, which only installs with a
+  yes send.
 - **Forcing a flag locally.** `--dart-define=FLAGS_ON=public-api` (comma-separated keys,
   `Environment.flagsOn`) turns flags on whatever PostHog serves, only in a build whose
   `POSTHOG_HOST` is not PostHog EU (local, fg, e2e and verify-snacklist builds); store and
@@ -388,24 +496,147 @@ Runtime toggles are PostHog feature flags, read in one place: `Analytics.flags.i
   ("Installations-ID kopieren", `Analytics.flagInstallId`); the id leaves the device only when
   the user copies it.
 - **Reading a flag sends nothing** (`sendFeatureFlagEvent` off, no `$feature_flag_called`).
-  Flags are read with `getAllFeatureFlags()` after the SDK starts and whenever it reports new
-  ones.
-- **Keys and rollouts live in PostHog** (project 319492); the Lead creates them. The app reads
+  After a yes flags are read with `getAllFeatureFlags()` after the SDK starts and whenever it
+  reports new ones.
+- **Keys and rollouts live in PostHog** (project 319492). A new key in `flags.dart` reaches
+  PostHog by itself once it is on main ("Flags from main and minimum versions" below); the Lead
+  sets rollouts beyond internal installs by hand. The app reads
   `public-api` (the API keys under Zugänge, job 73), `grocery-log` (the Verlauf tab, job 199),
   `prices-and-trip-total` (prices and the trip total, job 190), `default-list-voice-target`
   (the list Siri, Alexa and AI add to without a named list, on the household page and sheet,
   job 207) and `list-declutter` (one switcher for household and list in a see-through header,
-  the total as a row of the list, the switcher sheet, job 229). A flag gates code paths only; it never gates consent, data or legal texts.
-- **Targeting internal installs.** A flag may be released by the person property
-  `is_internal`, so that only internal installs get it (Peter's TestFlight build, marked
-  internal under More). The app sends `{'is_internal': Analytics.internalNow}` with
-  `setPersonPropertiesForFlags` when the SDK starts and whenever the value changes, then
-  reads the flags again (`PostHogClient.flagProperties`). It clears the value on a no. No
-  person profile is created: the property goes only with the flag request.
+  the total as a row of the list, the switcher sheet, job 229) and `feedback-fb2` (feedback with a
+  screenshot: the shake question on iOS and Android, the annotator, the form's Bildschirmname and
+  Bildschirmfoto switches, More's „Bildschirmfoto hinzufügen“ and the shake switch under
+  Einstellungen, job 267). A flag gates code paths only; it never gates consent, data or legal texts.
+- **Targeting internal users and tester groups.** A flag may be released by the person
+  properties `is_internal` (internal users only: members of the group `internal`, debug and
+  profile builds, and the other `isInternal` rules) and `tester_groups` (the user's groups,
+  sorted and comma-joined, `''` for none: `alexa,beta-de,internal`). After a yes the app sends
+  `{'is_internal', 'tester_groups', 'platform', 'app_version', 'app_build'}` with
+  `setPersonPropertiesForFlags` when the SDK starts and whenever a value changes, then reads the
+  flags again (`PostHogClient.flagProperties`). It clears them on a no. No person profile is
+  created: the properties go only with the flag request. `app_build` (the build number, a whole
+  number) goes only here, never with the shared no-consent request, which sends `platform` and
+  `app_version`. So a condition that needs `app_build` never matches an install without consent
+  (Legal §18 L2).
+  - Internal only: release condition "person property `is_internal` equals `true`", rollout
+    100 %. Flags set up this way before job 337 keep working unchanged.
+  - One opt-in group: "person property `tester_groups` contains `beta-de`" (PostHog's
+    `icontains`), rollout 100 %. Pick group names that are not part of another one (`beta-de`
+    also matches `beta-de-2`), or use the regex operator `(^|,)beta-de(,|$)`.
+  - Internal or a group: two conditions in one flag (they are OR-ed).
+  - Never a negative condition on either (`is_internal` is not `true`, `tester_groups` does not
+    contain …): it matches `no-consent` (rule above).
+- **Tester groups without consent: rejected by Legal (N-313).** Without a current yes, personal
+  flags are not fetched (Legal §18 FL1'), so a tester who declined analytics gets only the shared
+  flags and none released to `is_internal` or a group. Job 337 proposed adding `is_internal` and
+  `tester_groups` (no id) to the shared `no-consent` request for testers. Legal rejected it
+  (N-313, Nov 21 2026): the no-consent flag request never carries `is_internal` or
+  `tester_groups`. The switch `sharedFlagsCarryTesterGroups` (`app/lib/analytics/posthog_client.dart`)
+  stays `false` and must not be turned on; with it off, every install's shared request is the
+  same (`app/test/analytics/flags_test.dart`, group "shared flags with tester groups").
 - **`releases/flags.json` is not this.** It only says which changelog items wait for a rollout
   or a hold (job 40, docs/CHANGELOG.md, "Gated items"). A feature behind a PostHog flag gets its
   key there too (`"rollout": "off"`, `partial`, `full`), set by hand when the PostHog rollout
   changes, so its changelog item goes public once everyone has it.
+
+### Flags from main and minimum versions (job 332)
+
+The workflow `posthog-flag-sync.yml` runs `scripts/posthog/sync-flags.ts` every 15 minutes and
+after every push to main that changes `app/lib/analytics/flags.dart`, `releases/flags.json` or
+`scripts/posthog/`. It only creates flags and adds conditions. It never deletes a flag, never switches one off and
+never changes a rollout. One exception narrows (job 498): a flag that gets a `"tester_group"` in
+`releases/flags.json` while it is still on the internal default it was created with (one condition,
+`is_internal = true` alone, 100 %) is switched to that tester group instead (`tester_groups`
+matches `(^|,)<group>(,|$)`). A flag whose conditions a human changed is left alone; narrow it in
+PostHog by hand. Put the testers in the group (SQL under "Tester groups") before the change
+reaches main, or they lose the flag until they are.
+
+**A new flag.** Add a constant to `app/lib/analytics/flags.dart`, with a `///` comment that says
+what the flag shows:
+
+```dart
+/// The flag that shows the pantry tab (job 400).
+const pantryFlag = 'pantry';
+```
+
+Once the PR is on main, PostHog has the flag `pantry`: active, named after the comment, with one
+condition `is_internal = true` at 100 %. Only internal installs get it. To release it further,
+add a condition in PostHog by hand. The sync does nothing else to a flag that already exists,
+active or not. A flag deleted in PostHog comes back at the next run while its key is in
+`flags.dart`.
+
+**A minimum version.** A flag in `releases/flags.json` can carry `min_version`, the app version in
+which the feature became complete; older versions never get the flag. Set it once when the feature
+ships and leave it: a later release does not move it (Peter, t1100u). A feature complete in 1.1.0
+keeps `>= 1.1.0` when another one ships in 1.3.0 with `>= 1.3.0`:
+
+```json
+"pantry": { "rollout": "partial", "note": "...", "min_version": "1.4.0" }
+"pantry": { "rollout": "partial", "note": "...", "min_version": "1.4.0+1420" }
+"pantry": { "rollout": "partial", "note": "...",
+            "min_version": { "default": "1.4.0", "ios": "1.4.1+1420", "android": "1.4.0" } }
+```
+
+A version is `MAJOR.MINOR.PATCH`, optionally `+BUILD`. The object form needs `default`; its
+other keys are platforms (`ios`, `android`, `web`, `macos`, `linux`, `windows`). The site's
+`parseGates` and `plan_test.ts` reject anything else, so a bad value fails CI on the PR.
+
+The sync adds the version to every condition of the flag in PostHog except the internal ones
+(`is_internal = true`), which it leaves as they are:
+
+- `"1.4.0"`: `app_version` semver ≥ `1.4.0` and `app_build` is set.
+- `"1.4.0+1420"`: `app_version` semver ≥ `1.4.0` and `app_build` ≥ 1420.
+- An object: a condition without a `platform` condition is split once into one per named
+  platform (`platform` = `ios` and its version) and one more for every other platform
+  (`platform` is not `ios`, `android`) with the `default` version. Each keeps its rollout
+  percentage and variant. A condition that already names its platform (`platform` = `web`, by
+  hand or from an earlier split) gets that platform's version and is never split again.
+
+The sync owns one pair per condition: `app_version` semver ≥ directly followed by `app_build` ≥
+(or is set). Later runs replace only that pair. Everything else in a condition stays as it is: a
+rollout raised on the iOS half of a split, a `platform` condition set by hand, or a version
+condition set by hand, such as `app_version` is not `1.5.0` for a broken release or `app_build` ≥
+1600 for a newer build; it stays ANDed with the pair, so it can only narrow the flag. A platform that gets its own version after a split is added as a new condition next to the
+`platform is not` one, which then also excludes it.
+
+Each flag carries its own conditions, not a shared cohort, so a flag shows its version on its own
+page. PostHog evaluates them on what the flag request sends. Every version condition needs
+`app_build`, which only installs with an analytics yes send, so none matches the no-consent request
+(Legal §18 L2). So a version-gated flag, even at 100 %, never reaches users who said no or never
+answered. For a feature meant for everyone, skip `min_version` and add a condition without
+properties at 100 % once the store release carrying it is out. A flag with only internal conditions gets no version condition until someone adds
+another condition in PostHog; the next run then adds the version to it. So release a version-gated
+flag in this order: add the new condition at 0 %, run the workflow by hand (or wait for its
+quarter-hourly run) and check the flag shows the version conditions, then raise the percentage.
+Between the two steps no old version gets the flag. Removing `min_version` from `flags.json` leaves
+the conditions in PostHog: remove them there by hand. A group-based flag
+(`aggregation_group_type_index`) with a `min_version` fails the run and stays as it is.
+
+**Which version to write.** `deno run --allow-read=. scripts/posthog/latest-store.ts` prints the
+newest public App Store and Google Play release from `releases/releases.json` as a `min_version`
+value, or the version in `app/pubspec.yaml` while there is none. Every store build has been
+`0.1.0` so far, so a build number (`+1420`, the TestFlight or Play build that carries the feature)
+is what tells builds apart today.
+
+**Running it.** The workflow also runs every 15 minutes, so a condition added in PostHog gets its
+version soon without a push. Actions › PostHog flag sync › Run workflow runs it by hand; tick
+`dry_run` to see the plan without a change. Locally, with a personal API key (scopes
+`feature_flag:read` and `feature_flag:write` on project 319492) in `POSTHOG_PERSONAL_API_KEY`:
+
+```sh
+deno run --allow-read=. --allow-env --allow-net=eu.posthog.com \
+  scripts/posthog/sync-flags.ts --dry-run
+```
+
+`POSTHOG_API_HOST` and `POSTHOG_PROJECT_ID` override `https://eu.posthog.com` and `319492`.
+The workflow reads the key from the secret `POSTHOG_PERSONAL_API_KEY` of the `ops` environment.
+Without it the run says so in a notice and passes. A plan error (a bad flag) fails a push or a
+run by hand red after the other flags are synced; a scheduled run only warns, so a bad condition
+in PostHog does not fail every 15 minutes. An HTTP error stops the run at once, and a rerun picks
+up where it stopped. Right before it changes a flag the sync reads that flag again and plans it
+anew, so an edit made in PostHog since the run started is not overwritten.
 
 ## Configuration
 
@@ -529,8 +760,9 @@ that function, after RevenueCat confirmed the purchase:
 - `e2e/tests/analytics.spec.ts` drives the web build against the local stack with a fake
   collector on the PostHog host that speaks posthog-js' wire format (`/e/`, `/flags/`; remote
   config refused as the CSP refuses it): sign-in → consent → onboarding or list (with
-  screenshots), zero requests and posthog-js not even fetched before consent and after
-  declining, nothing after switching off, one event per action, only allow-listed keys, no
+  screenshots), before consent, after declining and after switching off only the no-consent
+  flag request (`expectOnlyNoConsentFlags` in `e2e/tests/helpers.ts`) and posthog-js not even
+  fetched, one event per action, only allow-listed keys, no
   PostHog cookie or storage, no list text or invite code in any request. Every other spec
   answers the consent through `signUp` or `answerConsent` (declined).
 - Native: fg's Linux app with `FG_POSTHOG_HOST` against `cli/posthog_collector.ts`

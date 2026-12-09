@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/events.dart';
-import 'package:family_groceries/app/localizations.dart';
-import 'package:family_groceries/app/router.dart';
+import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/household/create_household_screen.dart';
 import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/household/household_page.dart';
@@ -21,13 +21,14 @@ import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/onboarding/draft.dart';
 import 'package:family_groceries/onboarding/onboarding_cubit.dart';
 import 'package:family_groceries/onboarding/start_screen.dart';
-import 'package:family_groceries/onboarding/steps.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/purchases/premium_server.dart';
 import 'package:family_groceries/purchases/store_prices.dart';
+import 'package:family_groceries/session/new_store.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/session/social_sign_in.dart';
 import 'package:family_groceries/settings/account_repository.dart';
+import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -196,6 +197,32 @@ class FakeInvites() implements InviteRepository {
     return own.contains(code)
         ? InviteMember(name)
         : InviteOpen(name, lifetime: lifetime[code] ?? const JoinLifetime());
+  }
+
+  /// What `preview_invite_public` answers, by code; without one, an open
+  /// invite for each of [households] and unavailable for anything else.
+  final publicAnswers = <String, PublicInvite>{};
+
+  /// The codes `preview_invite_public` was asked about.
+  final publicPreviews = <String>[];
+
+  @override
+  Future<PublicInvite> previewPublic(String code) async {
+    publicPreviews.add(code);
+    await _answer();
+    if (publicAnswers[code] case final answer?) {
+      return answer;
+    }
+    return switch (households[code]) {
+      final name? => PublicInviteOpen(
+        household: name,
+        inviter: 'Peter',
+        members: 2,
+        openItems: 5,
+        premium: false,
+      ),
+      null => const PublicInviteUnavailable(),
+    };
   }
 
   @override
@@ -379,6 +406,9 @@ class TestSession(super.initialState)
   /// Each create: the name and the stores, joined with ", ", and where.
   final creates = <(String, String)>[];
 
+  /// Each create's stores, with their chains.
+  final createStores = <List<NewStore>>[];
+
   /// Each create's kind, null when none was sent.
   final createKinds = <String?>[];
   final origins = <HouseholdOrigin>[];
@@ -390,6 +420,9 @@ class TestSession(super.initialState)
 
   /// Each leave: the household and whether it archives.
   final leaves = <(String, bool)>[];
+
+  /// Held after a leave emitted, as SessionCubit.leave's reload is.
+  Completer<void>? afterLeave;
   HouseholdProblem? fail;
   var refreshes = 0;
   Completer<void>? hold;
@@ -500,7 +533,7 @@ class TestSession(super.initialState)
   @override
   Future<String> createHousehold(
     String name, {
-    List<String> stores = const [],
+    List<NewStore> stores = const [],
     String? kind,
     HouseholdOrigin from = HouseholdOrigin.onboarding,
     String? requestId,
@@ -510,7 +543,8 @@ class TestSession(super.initialState)
       _show(_households.firstWhere((h) => h.id == id));
       return id;
     }
-    creates.add((name, stores.join(', ')));
+    creates.add((name, [for (final s in stores) s.name].join(', ')));
+    createStores.add(stores);
     createKinds.add(kind);
     origins.add(from);
     await _answer();
@@ -641,6 +675,7 @@ class TestSession(super.initialState)
         ),
       );
     }
+    await afterLeave?.future;
   }
 
   @override
@@ -707,6 +742,13 @@ Future<Onboarding> pumpOnboarding(
 
   /// The guided start's server calls; a fresh fake by default.
   FakeOnboardingBackend? backend,
+
+  /// The PostHog flags; all off by default.
+  Flags? flags,
+
+  /// Whether the router asks „Wie sollen wir dich nennen?“ (`/your-name`,
+  /// a stub here); set it false to say the name was given.
+  ValueNotifier<bool>? askName,
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -755,6 +797,7 @@ Future<Onboarding> pumpOnboarding(
       _SessionListenable(testSession),
       _SessionListenable(onboarding),
       _SessionListenable(analytics),
+      ?askName,
     ]),
     redirect: (_, state) {
       if (inviteIn(state.uri) case final code?) {
@@ -766,6 +809,7 @@ Future<Onboarding> pumpOnboarding(
         pendingInvite: pending.code,
         draft: onboarding.state,
         askConsent: analytics.asksConsent,
+        askName: askName?.value ?? false,
       );
     },
     routes: [
@@ -782,6 +826,7 @@ Future<Onboarding> pumpOnboarding(
         ),
       ),
       GoRoute(path: consentPath, builder: (_, _) => const Text('CONSENT')),
+      GoRoute(path: yourNamePath, builder: (_, _) => const Text('YOUR NAME')),
       GoRoute(
         path: invitesPath,
         builder: (_, _) => const Scaffold(body: InvitesPage()),
@@ -813,13 +858,7 @@ Future<Onboarding> pumpOnboarding(
       GoRoute(
         path: startPath,
         builder: (_, _) => const StartScreen(),
-        routes: [
-          for (final step in OnboardingStep.values)
-            GoRoute(
-              path: step.name,
-              builder: (_, _) => onboardingStepScreen(step),
-            ),
-        ],
+        routes: onboardingStepRoutes(),
       ),
       GoRoute(path: joinCodePath, builder: (_, _) => const JoinScreen()),
       GoRoute(
@@ -858,6 +897,7 @@ Future<Onboarding> pumpOnboarding(
           BlocProvider.value(value: onboarding),
           BlocProvider.value(value: analytics),
           BlocProvider.value(value: rows),
+          BlocProvider.value(value: flags ?? Flags()),
         ],
         child: MaterialApp.router(
           localizationsDelegates: appLocalizationsDelegates,
@@ -931,15 +971,12 @@ Future<void> scrollTo(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
 }
 
-/// Legal's invite-sheet hint (N-112, N-151b), byte for byte.
+/// Legal's invite-sheet hint (N-112, N-151b, N-264, N-299), byte for byte.
 const joinPageHintDe =
-    'Wer den Link hat, sieht auf der Beitrittsseite deinen Vornamen (aus '
-    'deinem Anzeigenamen, falls du einen eingetragen hast), den Namen des '
-    'Haushalts, die Zahl der Mitglieder und der offenen Einträge und ob der '
-    'Haushalt Snacklist Premium hat. Gib den Link nur an Personen weiter, die '
-    'du einladen willst.';
+    'Wer Link oder Code hat, sieht vor dem Beitritt deinen Namen, den Namen '
+    'des Haushalts und ein paar Zahlen dazu. Gib beides nur an Personen '
+    'weiter, die du einladen willst.';
 const joinPageHintEn =
-    'Anyone with the link sees on the join page your first name (from your '
-    "display name, if you have set one), the household's name, the number of "
-    'members and open items, and whether the household has Snacklist '
-    'Premium. Only share the link with people you want to invite.';
+    "Anyone with the link or code sees your name, the household's name and a "
+    'few numbers about it before joining. Only share them with people you '
+    'want to invite.';

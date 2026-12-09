@@ -2,17 +2,22 @@ import { expect, type Locator, type Page, test } from './fixtures';
 import {
   addField,
   addItem,
+  adminClient,
   answerConsent,
-  boxOf,
+  apiAs,
+  askedFlagsFor,
   type Collector,
+  collectorMark,
   createInviteCode,
   eventNames,
+  expectOnlyNoConsentFlags,
   fakeCollector,
   firstOf,
   itemRow,
   must,
   newEmail,
   openMore,
+  testAccountEmail,
   openTab,
   password,
   putBack,
@@ -23,6 +28,8 @@ import {
   typeInto, createHousehold, skipInvite, confirmJoin,
   openEmailSignIn,
   invitePath,
+  expectSignedOutStart,
+  haveAccount,
 } from './helpers';
 
 // Job 19: analytics to PostHog EU, asked for right after the first sign-in (Peter, 2026-10-27).
@@ -33,10 +40,11 @@ import {
 /** Long enough for posthog-js' 3 s flush to have happened, had it anything to send. */
 const flushWindow = 7_000;
 
-async function quietFor(page: Page, collector: Collector, before: number) {
+/** Waits out a flush, then asserts that only no-consent flag requests came [since]. */
+async function quietFor(page: Page, collector: Collector, since = collectorMark(collector)) {
   // The app sends on a timer; the only way to see that it sent nothing is to wait it out.
   await page.waitForTimeout(flushWindow);
-  expect(collector.requests.length, `requests: ${collector.requests.join(', ')}`).toBe(before);
+  expectOnlyNoConsentFlags(collector, `requests: ${collector.requests.join(', ')}`, since);
 }
 
 /** Wheels the page until [target] is on screen above the tab bar. */
@@ -170,7 +178,8 @@ test('sign-in, then consent, then onboarding; declining sends nothing, ever', as
   expect((await popup).url(), 'the policy opens in a new tab').toBe('https://snacklist.app/datenschutz');
   await (await popup).close();
   await expect(page, 'still asking').toHaveURL(/\/analytics-consent$/);
-  expect(collector.requests, 'the login screen sent nothing').toEqual([]);
+  expectOnlyNoConsentFlags(collector, 'the login screen');
+  expect(collector.flags.length, 'the login screen asked for the shared flags').toBeGreaterThan(0);
   expect(await storedInstallId(page), 'no install id before the answer').toBeNull();
   expect(await posthogJsLoaded(page), 'posthog-js is not even fetched before the answer').toBe(false);
 
@@ -182,7 +191,7 @@ test('sign-in, then consent, then onboarding; declining sends nothing, ever', as
   await skipInvite(page);
   await addItem(page, 'Hafermilch');
   await tick(page, 'Hafermilch');
-  await quietFor(page, collector, 0);
+  await quietFor(page, collector, { requests: 0, events: 0, flags: 0 });
   expect(await posthogJsLoaded(page), 'nor after a no').toBe(false);
 
   // The switch under More → Nutzungsdaten shows the decision.
@@ -193,6 +202,53 @@ test('sign-in, then consent, then onboarding; declining sends nothing, ever', as
   await showLog(log, 'Declined at the consent screen, then: household, add, tick.\n' +
     `localStorage analytics.install_id at the login, on the consent screen, after the no, now: null, null, null, ${after}`, collector);
   await screenshot(log, 'analytics-03-collector-declined');
+});
+
+test('after a no, the switch asks the consent question again; only Erlauben turns it on (Legal N-298)', async ({ browser }) => {
+  const context = await browser.newContext();
+  const collector = await fakeCollector(context);
+  const page = await context.newPage();
+  await signUp(page, newEmail('consent-switch'), '/', { consent: 'decline' });
+  await createHousehold(page);
+  await skipInvite(page);
+
+  const toggle = await analyticsSwitch(page);
+  await expect(toggle).not.toBeChecked();
+  await expect(toggle).toHaveAccessibleName(/Gilt für dieses Gerät\. Ausschalten löscht die Kennung auf diesem Gerät\.$/);
+  await expect(toggle).not.toHaveAccessibleName(/PostHog/);
+  const question = page.getByRole('heading', { name: 'Darf Snacklist Nutzungsdaten erfassen?' })
+    .or(page.getByText('Darf Snacklist Nutzungsdaten erfassen?'));
+  const allow = page.getByRole('button', { name: 'Erlauben', exact: true });
+  const decline = page.getByRole('button', { name: 'Nicht erlauben', exact: true });
+
+  await toggle.click();
+  await expect(question, 'on opens the consent question').toBeVisible();
+  await expect(page.getByRole('link', { name: 'Datenschutzerklärung', exact: true })).toBeVisible();
+  await screenshot(page, 'analytics-09-switch-asks');
+  await decline.click();
+  await expect(question).toBeHidden();
+  await expect(toggle, 'Nicht erlauben leaves it off').not.toBeChecked();
+  expect(await storedInstallId(page), 'no install id after Nicht erlauben').toBeNull();
+
+  await toggle.click();
+  await expect(question).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(question).toBeHidden();
+  await expect(toggle, 'closing the sheet leaves it off').not.toBeChecked();
+  expect(await storedInstallId(page), 'no install id after closing').toBeNull();
+  await quietFor(page, collector, { requests: 0, events: 0, flags: 0 });
+
+  await toggle.click();
+  await expect(question).toBeVisible();
+  await allow.click();
+  await expect(question).toBeHidden();
+  await expect(toggle, 'Erlauben turns it on').toBeChecked();
+  await expect.poll(() => storedInstallId(page), { message: 'the yes stores an install id' }).toMatch(/^[0-9a-f-]{36}$/);
+  await received(collector, ['first_open']);
+  await toggle.click();
+  await expect(toggle, 'off is one tap').not.toBeChecked();
+  await expect.poll(() => storedInstallId(page), { message: 'off deletes the install id' }).toBeNull();
+  expect(collector.leaks).toEqual([]);
 });
 
 test('accepting sends first_open once, then one event per action, no list text; off stops at once', async ({ browser }) => {
@@ -240,11 +296,22 @@ test('accepting sends first_open once, then one event per action, no list text; 
     expect(e.properties.$process_person_profile).toBe(false);
     expect(e.properties.$geoip_disable).toBe(true);
     expect(e.properties.platform).toBe('web');
-    // A test account: e2e mail domains are reserved test domains.
+    // e2e accounts are on an internal mail domain (newEmail).
     expect(e.properties.is_internal).toBe(true);
     expect('$ip' in e.properties).toBe(false);
   }
   expectAllowedKeys(collector);
+  // A version condition needs app_build, which only an install with a yes sends (job 332).
+  await expect.poll(() => collector.flags, { message: 'the install asks for its flags with its version and build' })
+    .toContainEqual(expect.objectContaining({
+      'distinct_id': installId,
+      'person_properties': expect.objectContaining({
+        'is_internal': true,
+        platform: 'web',
+        'app_version': expect.stringMatching(/^\d+\.\d+\.\d+\+\d+$/),
+        'app_build': expect.any(Number),
+      }),
+    }));
   await expectNoPostHogStorage(page);
   const sent = JSON.stringify(collector.events) + collector.bodies.join('');
   for (const secret of ['Hafermilch', 'Brot', 'Familie Geheim', email, email.split('@')[0], '127.0.0.1']) {
@@ -263,19 +330,56 @@ test('accepting sends first_open once, then one event per action, no list text; 
   const toggle = await analyticsSwitch(page);
   await expect(toggle).toBeChecked();
   await screenshot(page, 'analytics-04-more-switch-on');
+  const atOff = collectorMark(collector);
   await toggle.click();
   await expect(toggle).not.toBeChecked();
   await expect.poll(() => storedInstallId(page), { message: 'off deletes the install id' }).toBeNull();
   await screenshot(page, 'analytics-05-more-switch-off');
-  const before = collector.requests.length;
+  const before = collectorMark(collector);
   await openTab(page, 'Liste');
   await tick(page, 'Käse');
   await quietFor(page, collector, before);
+  await expect.poll(() => collector.flags.at(-1), { message: 'off switches to the shared flags' })
+    .toMatchObject({ 'distinct_id': 'no-consent' });
+  expect(collector.flags.slice(atOff.flags), 'no flag request with the install id after the off')
+    .not.toContainEqual(expect.objectContaining({ 'distinct_id': installId }));
   expect(collector.leaks).toEqual([]);
   const log = await context.newPage();
   await showLog(log, 'Accepted; household, 3 adds, 3 ticks (one undone), reload; then switched off and ticked.\n' +
     `localStorage analytics.install_id after the yes: ${installId}; after switching off: ${await storedInstallId(page)}`, collector);
   await screenshot(log, 'analytics-06-collector-accepted');
+});
+
+test('a test account sends nothing after a yes, and the answer stays yes (job 466)', async ({ browser }) => {
+  const context = await browser.newContext();
+  const collector = await fakeCollector(context);
+  const page = await context.newPage();
+  await signUp(page, testAccountEmail('test-account'), '/', { consent: 'accept' });
+  await createHousehold(page, { name: 'Familie Geheim' });
+  await skipInvite(page);
+  await addItem(page, 'Hafermilch');
+  await tick(page, 'Hafermilch');
+  // A new start with the stored yes knows the restored account before the SDK would start.
+  const beforeReload = collector.flags.length;
+  await page.reload();
+  await expect(addField(page)).toBeVisible();
+  await quietFor(page, collector, { requests: 0, events: 0, flags: 0 });
+  expect(collector.flags.length, 'the new start asked for the shared flags').toBeGreaterThan(beforeReload);
+  expect(await storedInstallId(page), 'no install id: the SDK never started').toBeNull();
+  await expect(await analyticsSwitch(page)).toBeChecked();
+  await screenshot(page, 'analytics-test-account-switch-on');
+  // Signed out, and a cold start signed out: still nothing (Play's robot taps through More).
+  await openMore(page, 'Abmelden');
+  await expectSignedOutStart(page);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Ich habe schon ein Konto', exact: true })).toBeVisible({ timeout: 15_000 });
+  await quietFor(page, collector, { requests: 0, events: 0, flags: 0 });
+  expect(await storedInstallId(page), 'no install id after the sign-out').toBeNull();
+  expect(collector.leaks).toEqual([]);
+  const log = await context.newPage();
+  await showLog(log, 'Test account (example.test), accepted; household, 1 add, 1 tick, reload, sign-out, reload: no event, only no-consent flags.\n' +
+    `requests: ${collector.requests.join(', ')}`, collector);
+  await screenshot(log, 'analytics-test-account-collector');
 });
 
 test('in English: the consent text links the English policy; the switch under More → Usage data', async ({ browser }) => {
@@ -381,41 +485,49 @@ test('a member with a household is asked once on a new install, then goes to the
 
   // Signing out and in again on this install does not ask again.
   await openMore(page, 'Abmelden');
+  await expectSignedOutStart(page);
+  await haveAccount(page);
   await openEmailSignIn(page);
   await typeInto(page.getByRole('textbox', { name: 'E-Mail' }), email);
   await typeInto(page.getByRole('textbox', { name: 'Passwort' }), password);
   await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
   await expect(addField(page)).toBeFocused();
-  expect(collector.requests).toEqual([]);
+  expectOnlyNoConsentFlags(collector, 'declined, signed out and in');
 });
 
-test('an internal device sends a test error, scrubbed, to error tracking', async ({ browser }) => {
+test('an internal user sends a test error, scrubbed, to error tracking', async ({ browser }) => {
   const context = await browser.newContext();
   const collector = await fakeCollector(context);
   const page = await context.newPage();
-  await signUp(page, newEmail('errors'), '/', { consent: 'accept' });
+  // An e2e account (an internal mail domain) is internal for analytics but gets no tools in a release build
+  // (job 337: App Review's tester accounts must not see them). The server's tester group internal
+  // shows "Testfehler senden" below the version; there is no long press any more.
+  const email = newEmail('errors');
+  await signUp(page, email, '/', { consent: 'accept' });
   await createHousehold(page);
   await skipInvite(page);
   await openTab(page, 'Mehr');
   await expect(page).toHaveURL(/\/more$/);
-  // More is a lazy list: wheel down to the version line at its end.
+  // More is a lazy list: wheel down to its end.
   await page.mouse.move(240, 400);
   const version = page.getByText(/^Version /);
   await expect(async () => {
     await page.mouse.wheel(0, 800);
     await expect(version).toBeVisible({ timeout: 500 });
   }).toPass();
-  // Let the scroll settle before measuring where to press.
-  await page.waitForTimeout(500);
-  const box = await boxOf(version);
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.waitForTimeout(1_000);
-  await page.mouse.up();
-  // "Interne Installation" and "Testfehler senden" show below the version: wheel down to them.
   const testError = page.getByRole('button', { name: 'Testfehler senden' });
+  await expect(testError).toHaveCount(0);
+
+  const { data: { user } } = await (await apiAs(email)).auth.getUser();
+  const added = await adminClient().from('tester_groups').insert({ user_id: must(user, 'signed-in user').id, group_name: 'internal' });
+  expect(added.error).toBeNull();
+  // The app reads the groups again at the next start.
+  await page.goto('/');
+  await expect(addField(page)).toBeFocused();
+  await openTab(page, 'Mehr');
+  await page.mouse.move(240, 400);
   await expect(async () => {
-    await page.mouse.wheel(0, 400);
+    await page.mouse.wheel(0, 800);
     await expect(testError).toBeVisible({ timeout: 500 });
   }).toPass();
   await page.waitForTimeout(500);
@@ -450,24 +562,26 @@ function storedTextVersion(page: Page): Promise<{ key: string; raw: string } | n
 
 // Legal Review 2026-11-01, addendum 12:35: a yes counts only for the consent text it was given
 // under. A yes an older build stored (no version) or one under an older text is no decision: the
-// app asks again and sends nothing to PostHog before the new yes, no event and no /flags lookup.
+// app asks again and sends PostHog nothing but the no-consent flag request before the new yes.
 for (const [label, outdate] of [
   ['without a version (an older build)', (_raw: string) => null],
-  ['under the 2026-10-30 text', (raw: string) => raw.replace('2026-11-14', '2026-10-30')],
-  ['under the 2026-11-11 text, before it named Siri', (raw: string) => raw.replace('2026-11-14', '2026-11-11')],
+  ['under the 2026-10-30 text', (raw: string) => raw.replace('2026-11-18', '2026-10-30')],
+  ['under the 2026-11-11 text, before it named Siri', (raw: string) => raw.replace('2026-11-18', '2026-11-11')],
+  ['under the 2026-11-14 text, before it named API keys', (raw: string) => raw.replace('2026-11-18', '2026-11-14')],
 ] as const) {
-  test(`a yes ${label} is asked again; nothing goes to PostHog before the new yes`, async ({ browser }) => {
+  test(`a yes ${label} is asked again; only no-consent flags before the new yes`, async ({ browser }) => {
     const context = await browser.newContext();
     const collector = await fakeCollector(context);
     const page = await context.newPage();
     await signUp(page, newEmail('consent-version'), '/', { consent: 'accept' });
     await expect(page).toHaveURL(/\/welcome$/);
     await expect.poll(() => storedInstallId(page)).toMatch(/^[0-9a-f-]{36}$/);
+    const installId = await storedInstallId(page) ?? '';
     const stored = await storedTextVersion(page);
-    expect(stored?.raw, 'the yes is stored with the current version').toContain('2026-11-14');
+    expect(stored?.raw, 'the yes is stored with the current version').toContain('2026-11-18');
     if (stored === null) throw new Error('no stored consent text version');
     await received(collector, ['first_open']);
-    expect(collector.requests.some((r) => r.startsWith('POST /flags')), 'a current yes asks for flags')
+    await expect.poll(() => askedFlagsFor(collector, installId), { message: 'a current yes asks for the install\'s flags' })
       .toBe(true);
 
     // What an older build (or the older text) left: the yes stays, the version goes or ages.
@@ -478,22 +592,26 @@ for (const [label, outdate] of [
     }, { key: stored.key, raw: outdated });
     collector.requests.length = 0;
     collector.events.length = 0;
+    collector.flags.length = 0;
     await page.reload();
 
     await expect(page, 'asked again').toHaveURL(/\/analytics-consent$/);
     await expect(page.getByRole('button', { name: 'Erlauben', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Nicht erlauben', exact: true })).toBeVisible();
-    await quietFor(page, collector, 0);
-    expect(collector.requests, 'no event, no /flags').toEqual([]);
+    await quietFor(page, collector, { requests: 0, events: 0, flags: 0 });
+    expect(collector.flags.length, 'the shared flags instead').toBeGreaterThan(0);
+    expect(askedFlagsFor(collector, installId), 'nothing for the old install id').toBe(false);
     expect(await posthogJsLoaded(page), 'posthog-js is not even fetched').toBe(false);
     expect(await storedInstallId(page), 'the old install id is gone, as on a no').toBeNull();
     expect(collector.leaks).toEqual([]);
 
     await answerConsent(page, 'accept');
-    await expect.poll(() => storedTextVersion(page).then((v) => v?.raw)).toContain('2026-11-14');
+    await expect.poll(() => storedTextVersion(page).then((v) => v?.raw)).toContain('2026-11-18');
     await received(collector, ['first_open']);
-    await expect.poll(() => collector.requests.some((r) => r.startsWith('POST /flags')),
-      { message: 'flags work again after the new yes' }).toBe(true);
+    const newId = await storedInstallId(page) ?? '';
+    expect(newId, 'a new install id').not.toBe(installId);
+    await expect.poll(() => askedFlagsFor(collector, newId),
+      { message: 'the new install\'s flags after the new yes' }).toBe(true);
     expect(collector.leaks).toEqual([]);
     await context.close();
   });

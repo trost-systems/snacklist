@@ -4,10 +4,12 @@ import process from 'node:process';
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
+import { readStage } from '../agent.mjs';
+import { build } from '../build.mjs';
 import { checkSignupForm, readConsent } from './agent-forms.mjs';
 import { serve } from './lib.mjs';
 
@@ -96,29 +98,58 @@ describe('waitlist form check on fixtures', () => {
   test('a thank-you without the confirmation step fails', () => failsWith('done', { done: 'Danke, du bist dabei!' }, 'pending'));
 });
 
-// On until the waitlist (job 82) is on main: the form and Legal's consent texts come with it.
+// The real build follows site/config/stage.ts. Launch has no sign-up form, so the form check is
+// not applied to it. A waitlist-stage build of the same content keeps the check.
 const consent = readConsent(join(SITE, 'content'));
-describe('waitlist form on the built site', { skip: consent ? false : 'waits for job 82: no Legal consent text in site/content/legal/consent/ yet, so no waitlist form' }, () => {
+describe('waitlist form on the built site', { concurrency: false, skip: consent ? false : 'waits for job 82: no Legal consent text in site/content/legal/consent/ yet, so no waitlist form' }, () => {
   let browser;
   let upstream;
-  let site;
+  let launchSite;
+  let waitlistSite;
+  let waitlistDir;
   before(async () => {
     upstream = createServer((req, res) => res.writeHead(req.url === '/signup' ? 202 : 404, { 'content-type': 'application/json' }).end('{"status":"ok"}'));
     await new Promise((r) => upstream.listen(0, '127.0.0.1', r));
     process.env.WAITLIST_UPSTREAM_URL = `http://127.0.0.1:${upstream.address().port}`;
     process.env.WAITLIST_PROXY_SECRET = 'agent-forms-check';
-    site = await serve(join(SITE, 'dist'), Number(process.env.PORT ?? 57641));
+    launchSite = await serve(join(SITE, 'dist'), 0);
+    waitlistDir = mkdtempSync(join(tmpdir(), 'waitlist-stage-'));
+    build({ stage: 'waitlist', outDir: waitlistDir });
+    waitlistSite = await serve(waitlistDir, 0);
     browser = await chromium.launch();
   });
   after(async () => {
     await browser?.close();
-    await site?.close();
+    await launchSite?.close();
+    await waitlistSite?.close();
     upstream?.close();
+    if (waitlistDir) rmSync(waitlistDir, { recursive: true, force: true });
   });
   for (const locale of ['de', 'en']) {
-    test(`/${locale}`, async () => {
-      const problems = await checkSignupForm(browser, { origin: site.origin, path: `/${locale}`, locale, consent });
-      assert.deepEqual(problems, []);
+    test(`launch /${locale} has no sign-up form`, async () => {
+      assert.equal(readStage(), 'launch');
+      const ctx = await browser.newContext();
+      const page = await ctx.newPage();
+      try {
+        await page.goto(`${launchSite.origin}/${locale}`, { waitUntil: 'networkidle' });
+        assert.equal(await page.locator('form').count(), 0, `/${locale}`);
+        assert.equal(await page.locator('[data-waitlist="signup"]').count(), 0, `/${locale}`);
+      } finally {
+        await ctx.close();
+      }
+    });
+    test(`waitlist fixture /${locale} passes the form check`, async () => {
+      // The page is a waitlist-stage build. The API follows that same preview override, so the
+      // form still posts; production ignores SITE_STAGE and the launch stage answers 410.
+      const previous = process.env.SITE_STAGE;
+      process.env.SITE_STAGE = 'waitlist';
+      try {
+        const problems = await checkSignupForm(browser, { origin: waitlistSite.origin, path: `/${locale}`, locale, consent });
+        assert.deepEqual(problems, [], `/${locale}`);
+      } finally {
+        if (previous === undefined) delete process.env.SITE_STAGE;
+        else process.env.SITE_STAGE = previous;
+      }
     });
   }
 });

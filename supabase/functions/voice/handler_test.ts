@@ -2,6 +2,7 @@ import { assertEquals, assertMatch } from '@std/assert';
 import { AuthError } from '../_shared/auth.ts';
 import type { ListCatalog } from '../_shared/list.ts';
 import { type Added, type Caller, confirmation, createHandler, type Deps } from './handler.ts';
+import { copy } from './copy.ts';
 import type { ParsedItem } from './parse.ts';
 
 const caller: Caller = { userId: 'u1', householdId: 'h1' };
@@ -29,6 +30,9 @@ function fakeDeps(overrides: Partial<Deps> = {}) {
       if (token === 'Bearer app-session') return Promise.resolve({ ...caller, via: 'session' });
       if (token === 'Bearer fgp_siri') return Promise.resolve({ ...caller, via: 'siri' });
       if (token === 'Bearer mcp-client') return Promise.resolve({ ...caller, via: 'oauth' });
+      if (token === 'Bearer fgp_read') {
+        return Promise.resolve({ ...caller, via: 'pat', scopes: ['read'] as const });
+      }
       return Promise.reject(fail(401));
     },
     // u1 is in h1 (the default) and h2.
@@ -264,6 +268,25 @@ Deno.test('job 213: an OAuth client token (MCP, AI assistants) is refused, nothi
   }
 });
 
+Deno.test('job 397: a read-only key cannot add; it may read and parse', async () => {
+  for (const lang of ['de', 'en'] as const) {
+    const { handle, calls } = fakeDeps({ lists: () => Promise.reject(new Error('not asked')) });
+    const res = await handle(post({ text: 'Milch', lang }, { token: 'fgp_read' }));
+    assertEquals(res.status, 403, lang);
+    const body = await res.json();
+    assertEquals(body.error, 'read_only', lang);
+    assertEquals(body.speech, copy[lang].failures.read_only, lang);
+    assertEquals(calls, [], `${lang}: nothing added`);
+  }
+  const { handle } = fakeDeps({ readItems: () => Promise.resolve([]) });
+  const read = await handle(post({ mode: 'read', lang: 'de' }, { token: 'fgp_read' }));
+  assertEquals(read.status, 200);
+  const parse = await handle(
+    post({ text: 'Milch', mode: 'parse', lang: 'de' }, { token: 'fgp_read' }),
+  );
+  assertEquals(parse.status, 200);
+});
+
 Deno.test('parse mode without split answers as before, for installed apps', async () => {
   let splits = 0;
   const { handle } = fakeDeps({
@@ -292,6 +315,29 @@ Deno.test('parse mode with split: a failing split answers the items as heard, re
     { name: 'Milch', quantity: null },
   ]);
   assertEquals(reported.length, 1);
+});
+
+Deno.test('job 256: the app dictating in English gets the English split', async () => {
+  const { handle } = fakeDeps();
+  for (
+    const [text, lang, items] of [
+      ['Milch, zwei Bananen und Brot', 'de', [
+        { name: 'Milch', quantity: null },
+        { name: 'Bananen', quantity: '2' },
+        { name: 'Brot', quantity: null },
+      ]],
+      ['milk, two bananas and bread', 'en', [
+        { name: 'milk', quantity: null },
+        { name: 'bananas', quantity: '2' },
+        { name: 'bread', quantity: null },
+      ]],
+      ['add eggs', 'en', [{ name: 'eggs', quantity: null }]],
+    ] as const
+  ) {
+    const res = await handle(post({ text, mode: 'parse', split: true, lang }));
+    assertEquals(res.status, 200, text);
+    assertEquals<readonly ParsedItem[]>(heard(await res.json()), items, text);
+  }
 });
 
 Deno.test('parse mode, the in-app dictation, reads a count said after the item', async () => {

@@ -1,4 +1,6 @@
+import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/hex_border.dart';
+import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +10,8 @@ import 'package:material_ui/material_ui.dart';
 /// outline, grows in its middle in [HlDuration.short] (at once with reduced
 /// motion). One of a [RadioGroup] above it, like Material's [Radio]: the
 /// group, keyboard, focus and the radio semantics come from [RawRadio].
+/// Under [Look.soft] the hex and its dot are circles, the outline as wide
+/// as the hex is tall.
 class const HexRadio<T>({
   required final T value,
   final bool enabled = true,
@@ -52,7 +56,7 @@ class _HexRadioState<T>() extends State<HexRadio<T>> {
             pickedFill: enabled ? t.honey : t.honeySoft,
             pickedContour: enabled ? t.edge : t.divider,
             dot: enabled ? t.onHoney : t.textMuted,
-            focus: state.states.contains(WidgetState.focused) ? t.accent : null,
+            focus: state.states.contains(WidgetState.focused) ? t : null,
           ),
         );
       },
@@ -66,7 +70,9 @@ class _HexRadioPainter({
   required final Color pickedFill,
   required final Color pickedContour,
   required final Color dot,
-  required final Color? focus,
+
+  /// The colours to draw the focus ring from; null when not focused.
+  required final SnacklistColors? focus,
 }) extends CustomPainter {
   this : super(repaint: picked);
 
@@ -75,22 +81,45 @@ class _HexRadioPainter({
   /// From the outline to the dot: the contour and 3 px of lemon.
   static const _gap = HlBorder.width + 3;
 
+  /// The outline of [hex] moved out by [outset]: the hexagon, or under the
+  /// soft look the circle in its middle.
+  static Path _outline(Rect hex, {double outset = 0}) => softLook
+      ? (Path()..addOval(
+          Rect.fromCircle(
+            center: hex.center,
+            radius: hex.shortestSide / 2 + outset,
+          ),
+        ))
+      : _shape.pathFor(hex, outset: outset);
+
   @override
   void paint(Canvas canvas, Size size) {
     final hex = Alignment.center.inscribe(HexRadio.hex, Offset.zero & size);
     final p = picked.value;
+    final focus = switch (this.focus) {
+      final t? => focusRingColor(t, honey: p),
+      null => null,
+    };
     canvas
       ..drawPath(
-        _shape.pathFor(hex),
+        _outline(hex),
         Paint()..color = pickedFill.withValues(alpha: pickedFill.a * p),
       )
       ..drawPath(
-        _shape.pathFor(hex, outset: -HlBorder.width / 2),
+        _outline(hex, outset: -HlBorder.width / 2),
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = HlBorder.width
-          ..color = Color.lerp(contour, pickedContour, p)!,
+          ..color = focus ?? Color.lerp(contour, pickedContour, p)!,
       );
+    if (focus != null) {
+      paintFocusRing(
+        canvas,
+        (outset) => _outline(hex, outset: outset),
+        focus,
+        contour: HlBorder.width,
+      );
+    }
     if (p > 0) {
       final center = hex.center;
       canvas
@@ -98,17 +127,8 @@ class _HexRadioPainter({
         ..translate(center.dx, center.dy)
         ..scale(p)
         ..translate(-center.dx, -center.dy)
-        ..drawPath(_shape.pathFor(hex, outset: -_gap), Paint()..color = dot)
+        ..drawPath(_outline(hex, outset: -_gap), Paint()..color = dot)
         ..restore();
-    }
-    if (focus case final focus?) {
-      canvas.drawPath(
-        _shape.pathFor(hex, outset: HlFocus.ringGap + HlFocus.ringWidth / 2),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = HlFocus.ringWidth
-          ..color = focus,
-      );
     }
   }
 
@@ -128,16 +148,22 @@ class const HexRadioTile<T>({
   required final T value,
   required final Widget title,
   final Widget? subtitle,
+  final bool enabled = true,
   super.key,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MergeSemantics(
-    child: ListTile(
-      // The row takes focus and taps; the radio only shows the pick.
-      leading: ExcludeFocus(child: HexRadio<T>(value: value)),
-      title: title,
-      subtitle: subtitle,
-      onTap: () => RadioGroup.maybeOf<T>(context)?.onChanged(value),
+    child: FocusRingTile(
+      child: ListTile(
+        // The row takes focus and taps; the radio only shows the pick.
+        leading: ExcludeFocus(
+          child: HexRadio<T>(value: value, enabled: enabled),
+        ),
+        title: title,
+        subtitle: subtitle,
+        enabled: enabled,
+        onTap: () => RadioGroup.maybeOf<T>(context)?.onChanged(value),
+      ),
     ),
   );
 }

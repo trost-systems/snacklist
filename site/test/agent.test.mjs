@@ -3,14 +3,22 @@ import assert from 'node:assert/strict';
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CHECKS, checkAgentSite, readStage, readVercel } from '../agent.mjs';
-import { buildSite, serve, tempDir, REAL_FLAGS, REAL_OPENAPI, SITE_DIR } from './helpers.mjs';
+import { buildSite, serve, tempDir, flagsWithPublicApi, REAL_OPENAPI, SITE_DIR } from './helpers.mjs';
 
 const SITE = 'https://snacklist.app';
-const FLAGS_ON = JSON.stringify({ ...JSON.parse(REAL_FLAGS), flags: { 'public-api': { ...JSON.parse(REAL_FLAGS).flags['public-api'], rollout: 'full' } } });
+const FLAGS_ON = flagsWithPublicApi('full');
 const VERCEL = readVercel();
 const VERCEL_INDEXABLE = {
   ...VERCEL,
   headers: VERCEL.headers.map((rule) => ({ ...rule, headers: rule.headers.filter((h) => h.key !== 'X-Robots-Tag') })),
+};
+const VERCEL_WITH_NOINDEX = {
+  ...VERCEL,
+  headers: VERCEL.headers.map((rule) => 
+    rule.source === '/(.*)' 
+      ? { ...rule, headers: [...rule.headers, { key: 'X-Robots-Tag', value: 'noindex' }] }
+      : rule
+  ),
 };
 
 const base = buildSite();
@@ -45,7 +53,7 @@ test('the real build has no problems and says why the openapi check is skipped',
 });
 
 test('the stage is read from config/stage.ts and must be one of the three', () => {
-  assert.equal(readStage(), 'waitlist');
+  assert.equal(readStage(), 'launch');
   const at = (line) => {
     const siteDir = tempDir();
     cpSync(join(SITE_DIR, 'config'), join(siteDir, 'config'), { recursive: true });
@@ -63,7 +71,10 @@ test('a twin is the page as Markdown: h1 first, links absolute, alt texts kept, 
   const landing = read(base.outDir, 'de.md');
   assert.doesNotMatch(landing, /<svg|<video|<button|\]\(\/(?!\/)/);
   assert.match(landing, /!\[[^\]]+\]\(https:\/\/snacklist\.app\/media\/hero-de-wide\.webp\)/);
-  assert.match(landing, /\]\(https:\/\/snacklist\.app\/de#/, 'same-page anchors made absolute');
+  // Launch calls to action leave the page (store and web app), so the landing twin has no #anchor.
+  // A guide that links its own heading still proves same-page anchors are made absolute.
+  assert.doesNotMatch(landing, /\]\(#[^)]*\)/);
+  assert.match(read(base.outDir, 'de/anleitungen/siri-kurzbefehl.md'), /\]\(https:\/\/snacklist\.app\/de\/anleitungen\/siri-kurzbefehl#/, 'same-page anchors made absolute');
   assert.match(base.page('/de').querySelector('link[type="text/markdown"]').getAttribute('href'), /^\/de\.md$/);
 });
 
@@ -100,18 +111,20 @@ test('llms-full: missing a listed twin, or another H1', () => {
 
 test('robots: a Disallow over a noindex page fails for any group; the longer Allow or a tie keeps it crawlable', () => {
   assertCatches('robots', { 'robots.txt': (t) => t.replace('Allow: /', 'Disallow: /en/guides') }, /user-agent \* disallows \/en\/guides/);
-  assertCatches('robots', { 'robots.txt': (t) => `User-agent: Googlebot\nUser-agent: Bingbot\nDisallow: /impressum\n\n${t}` }, /user-agent Googlebot, Bingbot disallows \/impressum/);
+  // Impressum is indexable once the launch header is gone; the draft AVV page stays noindex.
+  assertCatches('robots', { 'robots.txt': (t) => `User-agent: Googlebot\nUser-agent: Bingbot\nDisallow: /avv\n\n${t}` }, /user-agent Googlebot, Bingbot disallows \/avv/);
   assertCatches('robots', { 'robots.txt': 'User-agent: *\nAllow: /\n' }, /needs the line "Sitemap: https:\/\/snacklist\.app\/sitemap\.xml"/);
   const allowed = distWith({ 'robots.txt': (t) => t.replace('Allow: /', 'Disallow: /en\nAllow: /en/\nAllow: /en$\nDisallow: /de/*\nAllow: /de/*') });
   assert.deepEqual(reported(check(allowed), 'robots'), []);
 });
 
 test('launch: any noindex header fails at stage launch, the indexable vercel.json passes, other stages never check', () => {
-  assertCatches('launch', {}, /site\/vercel\.json: stage is launch .*X-Robots-Tag noindex header of the rule "\/\(\.\*\)"/, { stage: 'launch' });
+  assertCatches('launch', {}, /site\/vercel\.json: stage is launch .*X-Robots-Tag noindex header of the rule "\/\(\.\*\)"/, { stage: 'launch', vercel: VERCEL_WITH_NOINDEX });
   assert.deepEqual(reported(check(base.outDir, { stage: 'launch', vercel: VERCEL_INDEXABLE }), 'launch'), []);
   assert.deepEqual(reported(check(base.outDir, { stage: 'waitlist' }), 'launch'), []);
   assertCatches('launch', { 'en/imprint.html': (t) => t.replace('<title>', '<meta name="robots" content="noindex">\n<title>') }, /en\/imprint\.html: stage is launch/, { stage: 'launch', vercel: VERCEL_INDEXABLE });
-  assert.throws(() => buildSite({ stage: 'launch' }), /agent checks failed:\n {2}launch: site\/vercel\.json: /);
+  // Actual vercel.json now has noindex removed for launch, so buildSite({ stage: 'launch' }) passes
+  assert.doesNotThrow(() => buildSite({ stage: 'launch' }));
 });
 
 test('hreflang: a target in another language, and a target that does not link back', () => {
@@ -122,20 +135,20 @@ test('hreflang: a target in another language, and a target that does not link ba
 
 test('sitemap: a missing and an extra URL', () => {
   assertCatches('sitemap', { 'sitemap.xml': (t) => t.replace(/<url><loc>https:\/\/snacklist\.app\/en\/imprint<\/loc>.*\n/, '') }, /missing public page https:\/\/snacklist\.app\/en\/imprint$/);
-  assertCatches('sitemap', { 'sitemap.xml': (t) => t.replace('</urlset>', '<url><loc>https://snacklist.app/en/guides/widget</loc></url>\n</urlset>') }, /lists https:\/\/snacklist\.app\/en\/guides\/widget, which is no public page/);
+  assertCatches('sitemap', { 'sitemap.xml': (t) => t.replace('</urlset>', '<url><loc>https://snacklist.app/en/guides/no-such-guide</loc></url>\n</urlset>') }, /lists https:\/\/snacklist\.app\/en\/guides\/no-such-guide, which is no public page/);
 });
 
 test('jsonld: support pages carry their FAQ, guides a TechArticle, landing pages a WebSite', () => {
   const ld = (route) => base.page(route).querySelectorAll('script[type="application/ld+json"]').map((s) => JSON.parse(s.innerHTML));
   const [faq] = ld('/en/support');
   assert.equal(faq['@type'], 'FAQPage');
-  assert.deepEqual(faq.mainEntity.find((q) => q.name === 'How do I invite my partner?'), {
+  assert.deepEqual(faq.mainEntity.find((q) => q.name === 'How do I invite someone?'), {
     '@type': 'Question',
-    name: 'How do I invite my partner?',
-    acceptedAnswer: { '@type': 'Answer', text: 'Tap More, then Invite your partner. Share the link or the code. An invite is valid for one person. You can revoke open invites there too.' },
+    name: 'How do I invite someone?',
+    acceptedAnswer: { '@type': 'Answer', text: "Tap your household's name at the top left of the list, then Invite. Share the link or the code. An invite is valid for one person. Revoke open invites on the members page under Open invites." },
   });
   assert.deepEqual(faq.mainEntity.map((q) => q.name), base.page('/en/support').querySelectorAll('main h3').map((h) => h.text));
-  assert.deepEqual(ld('/de/anleitungen/alexa').map((d) => [d['@type'], d.dateModified, d.inLanguage]), [['TechArticle', '2026-11-04', 'de']]);
+  assert.deepEqual(ld('/de/anleitungen/alexa').map((d) => [d['@type'], d.dateModified, d.inLanguage]), [['TechArticle', '2026-11-22', 'de']]);
   assert.deepEqual(ld('/en'), [{ '@context': 'https://schema.org', '@type': 'WebSite', name: 'Snacklist', url: `${SITE}/en`, inLanguage: 'en' }]);
 });
 
@@ -151,7 +164,7 @@ test('jsonld: broken JSON, a missing property, an unknown type and FAQ questions
 
 test('structure: an index missing a guide, a guide without intro or date, a FAQ question without "?"', () => {
   assertCatches('structure', { 'en/guides.html': (t) => t.replace(/<li><a href="\/en\/guides\/claude">.*?<\/li>/s, '') }, /en\/guides\.html: guide index does not list \/en\/guides\/claude/);
-  assertCatches('structure', { 'en/guides/alexa.html': (t) => t.replace(/(<\/h1>\n)(?:<p>.*?<\/p>\n|<blockquote>[\s\S]*?<\/blockquote>\n)+/, '$1') }, /en\/guides\/alexa\.html: needs an intro paragraph/);
+  assertCatches('structure', { 'en/guides/alexa.html': (t) => t.replace(/(<\/h1>\n(?:<p class="open-in-app" hidden>.*<\/p>\n)?)(?:<p>.*?<\/p>\n|<blockquote>[\s\S]*?<\/blockquote>\n)+/, '$1') }, /en\/guides\/alexa\.html: needs an intro paragraph/);
   assertCatches('structure', { 'en/guides/alexa.html': (t) => t.replace(/<time datetime="[^"]*">/, '<time>') }, /needs the updated date as <time datetime/);
   assertCatches('structure', { 'en/support.html': (t) => t.replace('<h3>How do I export my data?</h3>', '<h3>How to export your data</h3>') }, /FAQ question "How to export your data" must end with "\?"/);
 });
@@ -182,5 +195,5 @@ test('the preview serves twins as Markdown and llms.txt as plain text, like verc
   assert.equal(res['/en/guides/claude.md'].headers['content-type'], 'text/markdown; charset=utf-8');
   assert.equal(res['/llms.txt'].headers['content-type'], 'text/plain; charset=utf-8');
   assert.equal(res['/llms-full.txt'].status, 200);
-  assert.equal(res['/llms.txt'].headers['x-robots-tag'], 'noindex', 'the noindex header stays until launch');
+  assert.equal(res['/llms.txt'].headers['x-robots-tag'], undefined, 'launch sends no noindex header');
 });

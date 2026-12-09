@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:family_groceries/app/localizations.dart';
+import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/dictation.dart';
 import 'package:family_groceries/list/list_cubit.dart';
@@ -17,8 +17,14 @@ import 'memory_cache.dart';
 class FakeDictation({final DictationProblem? problem}) implements Dictation {
   final finish = Completer<Dictated>();
 
+  /// The language of each [prepare].
+  final prepared = <SpokenLanguage>[];
+
   @override
-  Future<DictationProblem?> prepare() async => problem;
+  Future<DictationProblem?> prepare(SpokenLanguage language) async {
+    prepared.add(language);
+    return problem;
+  }
 
   @override
   Future<Dictated> listen({
@@ -43,7 +49,7 @@ class SpeakingDictation() implements Dictation {
   var _said = '';
 
   @override
-  Future<DictationProblem?> prepare() async => null;
+  Future<DictationProblem?> prepare(SpokenLanguage language) async => null;
 
   @override
   Future<Dictated> listen({
@@ -58,10 +64,44 @@ class SpeakingDictation() implements Dictation {
   Future<void> stop() async {}
 }
 
+/// Gets ready only when the test completes `ready`, as the recognizer
+/// does while it asks for the microphone or checks the offline model.
+class SlowDictation() implements Dictation {
+  final ready = Completer<void>();
+  var finish = Completer<Dictated>();
+  var prepares = 0;
+  var listens = 0;
+
+  @override
+  Future<DictationProblem?> prepare(SpokenLanguage language) async {
+    prepares++;
+    await ready.future;
+    return null;
+  }
+
+  void Function(String words) say = (_) {};
+
+  @override
+  Future<Dictated> listen({
+    required void Function(String words) onWords,
+  }) async {
+    listens++;
+    say = onWords;
+    return await finish.future;
+  }
+
+  @override
+  Future<void> stop() async {}
+}
+
 void main() {
   late FakeRepository repo;
 
-  Future<void> pumpList(WidgetTester tester, Dictation? dictation) async {
+  Future<void> pumpList(
+    WidgetTester tester,
+    Dictation? dictation, {
+    Locale locale = const Locale('de'),
+  }) async {
     // A phone: the microphone is a phone feature.
     tester.view
       ..devicePixelRatio = 3
@@ -72,7 +112,7 @@ void main() {
       MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        locale: const Locale('de'),
+        locale: locale,
         home: BlocProvider(
           create: (_) =>
               ListCubit(repo, MemoryListCache(), userId: 'peter')..start(),
@@ -128,6 +168,22 @@ void main() {
     expect(fieldText(tester), isEmpty);
     expect(find.byTooltip('Diktieren'), findsOneWidget);
     expect(tester.widget<TextField>(addField()).focusNode!.hasFocus, isTrue);
+    expect(dictation.prepared, [SpokenLanguage.de]);
+    expect(repo.spokenLanguages, [SpokenLanguage.de]);
+  });
+
+  testWidgets('in the English app the user dictates in English and the '
+      'server splits English (job 256)', (tester) async {
+    final dictation = FakeDictation();
+    await pumpList(tester, dictation, locale: const Locale('en'));
+    await tester.tap(find.byTooltip('Dictate'));
+    await tester.pump();
+    dictation.finish.complete(Heard('Milk, 2 cucumbers'));
+    await tester.pumpAndSettle();
+
+    expect(dictation.prepared, [SpokenLanguage.en]);
+    expect(repo.spokenLanguages, [SpokenLanguage.en]);
+    expect(repo.rows.values.map((i) => i.name), ['Milk', 'cucumbers']);
   });
 
   testWidgets('while the user speaks, the field shows the latest words', (
@@ -221,6 +277,91 @@ void main() {
     );
   });
 
+  testWidgets('a second tap while the recognizer gets ready starts no '
+      'second session (job 457)', (tester) async {
+    final dictation = SlowDictation();
+    await pumpList(tester, dictation);
+    await tester.tap(find.byTooltip('Diktieren'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Diktieren'));
+    await tester.pump();
+    dictation.ready.complete();
+    await tester.pump();
+    expect(dictation.prepares, 1);
+    expect(dictation.listens, 1);
+    expect(find.byTooltip('Diktat beenden'), findsOneWidget);
+
+    dictation.finish.complete(Heard('Milch und Brot'));
+    await tester.pumpAndSettle();
+    expect(repo.rows.values.map((i) => i.name), ['Milch', 'Brot']);
+    expect(find.byTooltip('Diktieren'), findsOneWidget);
+  });
+
+  testWidgets('a tap while the server splits the sentence starts the next '
+      'one, and the first answer leaves its live words alone (job 457)', (
+    tester,
+  ) async {
+    final dictation = SlowDictation()..ready.complete();
+    await pumpList(tester, dictation);
+    final gate = repo.spokenGate = Completer<void>();
+    await tester.tap(find.byTooltip('Diktieren'));
+    await tester.pump();
+    dictation.say('Milch und Brot');
+    dictation.finish.complete(Heard('Milch und Brot'));
+    await tester.pump();
+    expect(fieldText(tester), 'Milch und Brot');
+
+    dictation.finish = Completer<Dictated>();
+    await tester.tap(find.byTooltip('Diktieren'));
+    await tester.pump();
+    expect(find.byTooltip('Diktat beenden'), findsOneWidget);
+    dictation.say('Eier');
+    await tester.pump();
+
+    gate.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(repo.rows.values.map((i) => i.name), ['Milch', 'Brot']);
+    expect(fieldText(tester), 'Eier', reason: 'the live words stay');
+    expect(
+      tester.widget<TextField>(addField()).focusNode!.hasFocus,
+      isFalse,
+      reason: 'no keyboard while the next sentence is heard',
+    );
+    expect(find.byTooltip('Diktat beenden'), findsOneWidget);
+
+    dictation.finish.complete(Heard('Eier'));
+    await tester.pumpAndSettle();
+    expect(repo.rows.values.map((i) => i.name), ['Milch', 'Brot', 'Eier']);
+    expect(fieldText(tester), isEmpty);
+    expect(find.byTooltip('Diktieren'), findsOneWidget);
+  });
+
+  testWidgets('when the next sentence hears nothing, the first answer '
+      'still hands the field back (job 457)', (tester) async {
+    final dictation = SlowDictation()..ready.complete();
+    await pumpList(tester, dictation);
+    final gate = repo.spokenGate = Completer<void>();
+    await tester.tap(find.byTooltip('Diktieren'));
+    await tester.pump();
+    dictation.say('Milch und Brot');
+    dictation.finish.complete(Heard('Milch und Brot'));
+    await tester.pump();
+
+    dictation.finish = Completer<Dictated>();
+    await tester.tap(find.byTooltip('Diktieren'));
+    await tester.pump();
+    dictation.finish.complete(NothingHeard());
+    await tester.pump();
+    expect(find.byTooltip('Diktieren'), findsOneWidget);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(repo.rows.values.map((i) => i.name), ['Milch', 'Brot']);
+    expect(fieldText(tester), isEmpty);
+    expect(tester.widget<TextField>(addField()).focusNode!.hasFocus, isTrue);
+  });
+
   testWidgets('offline, the sentence stays in the field', (tester) async {
     final dictation = FakeDictation();
     await pumpList(tester, dictation);
@@ -259,31 +400,51 @@ void main() {
     expect(find.byTooltip('Diktieren'), findsOneWidget);
   });
 
-  testWidgets('without offline German the microphone says why and stays off', (
-    tester,
-  ) async {
-    await pumpList(
-      tester,
-      FakeDictation(problem: DictationProblem.noOfflineGerman),
-    );
-    await tester.tap(find.byTooltip('Diktieren'));
-    await tester.pumpAndSettle();
+  // Each app language names its own offline speech recognition.
+  for (final (locale, dictate, listening, missing, downloading) in [
+    (
+      const Locale('de'),
+      'Diktieren',
+      'Ich höre zu …',
+      'Diktieren braucht die deutsche Offline-Spracherkennung.',
+      'Snacklist hat Android gebeten, die deutsche Offline-Spracherkennung '
+          'herunterzuladen.',
+    ),
+    (
+      const Locale('en'),
+      'Dictate',
+      'Listening…',
+      'Dictation needs English offline speech recognition.',
+      'Snacklist asked Android to download English offline speech '
+          'recognition.',
+    ),
+  ]) {
+    for (final (problem, says) in [
+      (DictationProblem.noOfflineSpeech, missing),
+      (DictationProblem.offlineSpeechDownloading, downloading),
+    ]) {
+      testWidgets('${problem.name} in the ${locale.languageCode} app: the '
+          'microphone says why and stays off', (tester) async {
+        await pumpList(tester, FakeDictation(problem: problem), locale: locale);
+        await tester.tap(find.byTooltip(dictate));
+        await tester.pumpAndSettle();
 
-    expect(find.textContaining('deutsche Offline-Spracherkennung'), findsOne);
-    expect(find.text('Ich höre zu …'), findsNothing);
-    expect(find.byTooltip('Diktieren'), findsOneWidget);
-  });
+        expect(find.textContaining(says), findsOne);
+        expect(find.text(listening), findsNothing);
+        expect(find.byTooltip(dictate), findsOneWidget);
+      });
+    }
 
-  testWidgets('a recognizer that finds no German model mid-way says why', (
-    tester,
-  ) async {
-    final dictation = FakeDictation();
-    await pumpList(tester, dictation);
-    await tester.tap(find.byTooltip('Diktieren'));
-    dictation.finish.complete(Refused(DictationProblem.noOfflineGerman));
-    await tester.pumpAndSettle();
+    testWidgets('a recognizer that finds no ${locale.languageCode} model '
+        'mid-way says why', (tester) async {
+      final dictation = FakeDictation();
+      await pumpList(tester, dictation, locale: locale);
+      await tester.tap(find.byTooltip(dictate));
+      dictation.finish.complete(Refused(DictationProblem.noOfflineSpeech));
+      await tester.pumpAndSettle();
 
-    expect(find.textContaining('deutsche Offline-Spracherkennung'), findsOne);
-    expect(repo.rows, isEmpty);
-  });
+      expect(find.textContaining(missing), findsOne);
+      expect(repo.rows, isEmpty);
+    });
+  }
 }

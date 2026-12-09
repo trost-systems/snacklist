@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import 'package:family_groceries/app/router.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/invite_share.dart';
 import 'package:family_groceries/household/invites_cubit.dart';
 import 'package:family_groceries/household/onboarding_page.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/session/session_cubit.dart';
+import 'package:family_groceries/shell/router.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -44,7 +44,7 @@ class const _InvitePartnerView(final Household household)
     final invite = state.invites?.firstOrNull;
     final problem = state.problem;
     return OnboardingPage(
-      title: l10n.inviteMember,
+      title: l10n.inviteScreenTitle,
       listKey: const ValueKey('invite-partner-screen'),
       children: [
         Icon(

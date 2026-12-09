@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:family_groceries/app/localizations.dart';
+import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -150,12 +150,7 @@ void main() {
       app(
         Align(
           alignment: Alignment.topRight,
-          child: HintCallout(
-            hint: order,
-            pointing: AxisDirection.up,
-            onAct: () {},
-            onDismiss: () {},
-          ),
+          child: HintCallout(hint: order, onAct: () {}, onDismiss: () {}),
         ),
       ),
     );
@@ -173,7 +168,7 @@ void main() {
                     .decoration
                 as ShapeDecoration)
             .shape;
-    expect(shape, isA<CalloutBorder>().having((b) => b.up, 'up', isTrue));
+    expect(shape, isA<CalloutBorder>());
     expect(find.byTooltip('Tipp ausblenden'), findsOneWidget);
   });
 
@@ -203,7 +198,7 @@ void main() {
       expect(find.text('Erste Schritte'), findsOneWidget);
       expect(find.text('1 von 3'), findsOneWidget);
       expect(find.text('Liste angelegt'), findsOneWidget);
-      expect(find.text('Partner einladen'), findsOneWidget);
+      expect(find.text('Partner·in einladen'), findsOneWidget);
       expect(find.text('Einmal einkaufen'), findsOneWidget);
       expect(find.text('Tippen hakt ab · Halten bearbeitet'), findsOneWidget);
       expect(find.text('KI-Assistenten verbinden'), findsNothing);

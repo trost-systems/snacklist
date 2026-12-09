@@ -1,8 +1,9 @@
 import 'dart:async';
 
 import 'package:family_groceries/analytics/analytics.dart';
-import 'package:family_groceries/app/notices.dart';
-import 'package:family_groceries/app/theme.dart';
+import 'package:family_groceries/core/notices.dart';
+import 'package:family_groceries/core/theme.dart';
+import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
@@ -154,9 +155,9 @@ class _InvitesScopeState() extends State<InvitesScope> {
       BlocProvider.value(value: _cubit, child: widget.child);
 }
 
-/// Everything the invite sheet offers for [household]: that Premium covers
-/// everyone (moment 5), what the join page shows, a person invite (any
-/// member), and the group link with who joined (owner and admins).
+/// Everything the invite sheet offers for [household]: what the join page
+/// shows, a person invite (any member), and the group link with who joined
+/// (owner and admins).
 class const InvitePanel({
   required final Household household,
   required final InviteContext origin,
@@ -171,10 +172,6 @@ class const InvitePanel({
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (household.premium) ...[
-          const SizedBox(height: HlSpace.s4),
-          const _PremiumNote(),
-        ],
         const SizedBox(height: HlSpace.s3),
         const InviteJoinPageHint(),
         PersonInviteSection(household: household, origin: origin),
@@ -194,38 +191,6 @@ class const InvitePanel({
 
 /// Section labels inside the panel: flush with its text.
 const _labelPadding = EdgeInsets.fromLTRB(0, HlSpace.s5, 0, HlSpace.s2);
-
-/// "Premium gilt für alle im Haushalt.": one mint line, so the inviter can
-/// say it.
-class const _PremiumNote() extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final t = SnacklistColors.of(theme.brightness);
-    return DecoratedBox(
-      key: const ValueKey('invite-premium'),
-      decoration: BoxDecoration(
-        color: t.mintSoft,
-        borderRadius: const BorderRadius.all(Radius.circular(HlRadius.s)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(HlSpace.s3),
-        child: Row(
-          spacing: HlSpace.s3,
-          children: [
-            Icon(Icons.workspace_premium_outlined, size: 20, color: t.text),
-            Expanded(
-              child: Text(
-                AppLocalizations.of(context).invitePremiumShared,
-                style: theme.textTheme.bodyMedium?.copyWith(color: t.text),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 /// A person invite: "Neue Einladung" makes one (the apps open the share
 /// sheet at once), and each open one shows as an [InviteCard] to share,
@@ -367,8 +332,13 @@ class const GroupLinkSection({
                 renew(confirm: true),
                 TextButton.icon(
                   key: const ValueKey('invite-group-revoke'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.error,
+                  style: withFocusRing(
+                    TextButton.styleFrom(
+                      foregroundColor: Theme.of(context).colorScheme.error,
+                    ),
+                    focusRingColor(
+                      SnacklistColors.of(Theme.of(context).brightness),
+                    ),
                   ),
                   icon: const Icon(Icons.block),
                   label: Text(l10n.inviteGroupRevoke),

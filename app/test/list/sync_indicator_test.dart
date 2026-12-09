@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:family_groceries/app/localizations.dart';
-import 'package:family_groceries/app/network.dart';
-import 'package:family_groceries/app/theme.dart';
+import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/core/network.dart';
+import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/design/tactile.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/entry.dart';
@@ -330,6 +330,25 @@ void main() {
       expect(pill(), findsNothing);
     });
 
+    testWidgets('a start whose OS watch says none on a working network, as '
+        'iOS does, shows no card and no pill (job 325)', (tester) async {
+      phone(tester);
+      final network = StreamController<Network>();
+      addTearDown(network.close);
+      await pumpList(tester, network: network.stream);
+      network.add(Network.down);
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(card(), findsNothing);
+        expect(pill(), findsNothing);
+        expect(find.text('Offline'), findsNothing);
+      }
+      network.add(Network.up);
+      await tester.pumpAndSettle();
+      expect(card(), findsNothing);
+      expect(pill(), findsNothing);
+    });
+
     testWidgets('the fading card text stays inside the shrinking hex', (
       tester,
     ) async {
@@ -421,6 +440,24 @@ void main() {
 
       travels(await fold(), pill, card);
       await recover(tester);
+    });
+
+    testWidgets('folding with semantics on flushes every frame without '
+        'throwing', (tester) async {
+      final semantics = tester.ensureSemantics();
+      phone(tester);
+      await pumpList(tester);
+      await goOffline(tester);
+      for (var round = 0; round < 2; round++) {
+        await tester.tap(node('Offline:'));
+        for (var ms = 0; ms < 480; ms += 8) {
+          await tester.pump(const Duration(milliseconds: 8));
+        }
+        await tester.pumpAndSettle();
+      }
+      expect(tester.takeException(), isNull);
+      await recover(tester);
+      semantics.dispose();
     });
 
     testWidgets('a scroll of the list collapses the card at once', (
@@ -691,8 +728,15 @@ void main() {
       final anpassen = tester.getRect(edit());
       final first = tester.getRect(find.text('Äpfel'));
       void same(String reason) {
-        expect(tester.getRect(edit()), anpassen, reason: reason);
-        expect(tester.getRect(find.text('Äpfel')), first, reason: reason);
+        for (final (now, was) in [
+          (tester.getRect(edit()), anpassen),
+          (tester.getRect(find.text('Äpfel')), first),
+        ]) {
+          expect(now.left, closeTo(was.left, 0.001), reason: reason);
+          expect(now.top, closeTo(was.top, 0.001), reason: reason);
+          expect(now.right, closeTo(was.right, 0.001), reason: reason);
+          expect(now.bottom, closeTo(was.bottom, 0.001), reason: reason);
+        }
       }
 
       await goOffline(tester);

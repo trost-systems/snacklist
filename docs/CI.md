@@ -1,15 +1,41 @@
 # CI
 
-`.github/workflows/ci.yml` runs on every PR, on every push to `main` and on
-demand (`gh workflow run ci.yml --ref <branch>`). `ci-ok` is the one check a
+`.github/workflows/ci.yml` runs on every PR, on every push to `main`, every
+night on `main` and on demand (`gh workflow run ci.yml --ref <branch>`). `ci-ok` is the one check a
 merge waits for (`scripts/merge-pr.sh`). For only the e2e and db gates on a
 branch, with a spec filter, use `scripts/ci-e2e.sh` (On-demand e2e, below).
 
 ## Gates
 
-Each CI job installs its tools and runs one script in `scripts/gates/`.
-`scripts/verify.sh` runs the same scripts locally, so a local run and CI check
-the same things.
+Each gate is one script in `scripts/gates/`, and `scripts/verify.sh` runs the
+same scripts locally, so a local run and CI check the same things.
+
+### Jobs and gates (job 309)
+
+A CI job installs its tools and runs one gate, or several small ones. GitHub
+runs at most 20 of the repository's jobs at once, and a job that runs for 20 s
+still holds a runner for its setup, so the small gates share jobs:
+
+| Job | Gates | Runs when |
+| --- | --- | --- |
+| `lint` | `gitleaks`, `changelog` (pull requests only, not Dependabot), `lint` | always, but a reused `main` push (job 308) |
+| `deno` | `functions`, `nexus`, `fg-cli` | `heavy` |
+| `site` | `site`, `site-agent` | always, but a reused `main` push |
+| `db`, `e2e` (4 shards) | their own | `stack` |
+| `flutter`, `web-prod` | their own | `app` |
+| `emails`, `fastlane`, `android`, `ios`, `ios-storekit` | their own | their own switch |
+
+In a job of several gates each gate is its own step, and a gate after the first
+runs `if: ${{ !cancelled() ... }}`: a failed `gitleaks` still lets `lint`
+report its findings in the same run. The step's name in the run is
+`Run scripts/gates/<gate>.sh`. `scripts/check-gates.sh` (lint gate) fails
+unless exactly one ci.yml job runs each gate, once, that job is in `ci-ok`'s
+`needs`, and every gate after a job's first has that `if:`. It also refuses a
+second gate in a matrix job (the e2e shards would run it four times) and any
+`continue-on-error`. `scripts/ci-changes-test.sh` holds the table above, from
+job to switch, and fails when a job moves to another switch.
+A code PR started 17 jobs before (with `changes` and `ci-ok`), 20 with the
+native gates; now 12 and 15 (`docs/done/309.md`).
 
 | Gate | What it checks | Runs locally |
 | --- | --- | --- |
@@ -25,10 +51,11 @@ the same things.
 | `fg-cli` | Deno fmt, lint and tests for the verify skill's CLI | yes |
 | `flutter` | Generated l10n, format, `flutter analyze --fatal-infos`, tests; the same for the Widgetbook (`app/widgetbook/`) | yes |
 | `web-prod` | The production web build, into `app/build/web-prod` | yes |
-| `fastlane` | The Gemfile.lock installs and the Fastfile parses | yes |
+| `fastlane` | The Gemfile.lock installs, the Fastfile parses and the Play listing lane's tests pass | yes |
 | `e2e` | Playwright against the release web build and the local stack | yes, under `/tmp/fg-e2e.lock` |
 | `android` | Debug APK build (the app's Kotlin) and its JVM unit tests (`WidgetPayloadTest`) | `--only android` |
-| `ios` | Simulator build (the app's Swift); the built app holds the app icon (light, dark, tinted, the Icon Composer stacks) and the launch screen's assets; macOS only | no |
+| `ios` | Simulator build (the app's Swift); the built app holds the app icon (light, dark, tinted, the Icon Composer stacks) and the launch screen's assets; RunnerTests but the StoreKit tests; macOS only | no |
+| `ios-storekit` | The same build; RunnerTests' StoreKit tests on an iOS 26.2 simulator (job 304), downloaded while it builds (job 306); macOS only | no |
 
 `.github/workflows/widgetbook.yml` is not a gate: on pushes to `main` that touch
 `app/` and by hand it builds the Widgetbook for the web (`scripts/widgetbook.sh`)
@@ -147,6 +174,21 @@ sets the count: the job passes Playwright `strategy.job-total`, and
 when `e2e.yml`'s `auto` count for the full suite differs from that list, or
 when that workflow's shard list and Playwright's count no longer both come
 from its plan step's one `$total`.
+A shard given only `--shard=i/n` runs its part of a split by measured time
+(job 304), not Playwright's equal count of tests in file order:
+`e2e/shards.mjs` lists the suite, puts the longest tests first onto the
+shard that would end earliest (shard 1 keeps about 65 s free for the
+integration-lock run and the fg sync smoke test after its suite, and
+Firefox's tests count as running one at a time), writes this shard's part to
+`e2e/shard-tests.txt` (in the `playwright-<shard>` artifact) and checks that
+Playwright's `--test-list` selects exactly that part. Every shard plans the
+same split from the same files, so each test runs in exactly one shard. The
+times are the medians of the last five green `main` runs in
+`e2e/shard-durations.json`; a test it lacks counts as the median one, so a
+stale file only balances worse. Refresh it with `scripts/e2e-durations.sh`
+and commit it when the shards' Playwright times drift apart
+(`node e2e/shards.mjs show 4` prints the planned estimates). A spec with
+`--shard` (`scripts/ci-e2e.sh --spec ... --shards n`) keeps Playwright's own.
 Each shard starts the Supabase stack in the background before installing
 Flutter and Playwright; the gate's `supabase_up` (`scripts/lib.sh`) waits on
 the same per-project lock and reuses the stack. CI pulls the Supabase images
@@ -174,12 +216,47 @@ the sleeping phone).
 The `changes` job (`scripts/ci-changes.sh`) reads the PR's changed files:
 
 - Only `docs/` and Markdown changed (the verify skill's files under
-  `.cursor/` and `.claude/` count as code): only `gitleaks`, `lint`,
-  `site` and `site-agent` run. Both site gates always run because the guides
-  are Markdown.
-- `android` and `ios` run when `app/ios/`, `app/android/` or `app/pubspec.*`
-  changed, or their own gate scripts, or the two checks the ios gate runs on
-  the built app (`scripts/siri-vocabulary.py`,
+  `.cursor/` and `.claude/` count as code): only the `lint` and `site` jobs
+  run. The site job always runs because the guides are Markdown.
+- `heavy` (the `deno` job): any change that is not documentation.
+- `stack` (`db` and the e2e shards): any change but documentation and the
+  paths off the app: `site/`, `nexus/`, `marketing/`, `research/`,
+  `mcp-proxy/`, `tool/hotspots/` and `tool/hillclimb/` (job 309). A PR that
+  only changes those runs `lint`, `deno` and `site`.
+- `app` (`flutter` and `web-prod`): as `stack`, and off as well when the rest
+  is `supabase/`, `alexa/` or `e2e/`. A migration, a function or an e2e spec
+  runs db and e2e, not the Flutter build and tests. The exception is what the
+  Flutter tests read outside `app/`: the parity tables in `supabase/tests/`,
+  `supabase/classifier/`, two shared sources in `supabase/functions/_shared/`,
+  `docs/RELEASE.md`, `docs/consent/` and the guides in `site/content/guides/`.
+  These turn `app` on (and `heavy`), not `stack`. `scripts/ci-changes-test.sh`
+  finds every `'../...'` path literal in the Flutter tests and fails when one
+  of them does not turn `app` on; a path built from a variable root is not
+  seen, so write it as one literal.
+  `docs/hillclimb/`, which the nexus tests read, turns `heavy` on.
+  `releases/flags.json` counts like a site file (`heavy`, not `stack` or
+  `app`) when only its `holds` change and none of them is in `APP_HOLDS`
+  (job 475). The filter compares the base and head JSON with `node`. A hold
+  flip or note edit for a hold that only the site and the changelog gate read
+  qualifies. A changed `flags` entry, a hold added or removed, invalid JSON
+  or an `APP_HOLDS` hold (`native-siri` for the Fastfile's `NATIVE_SIRI_LIVE`
+  define, `integration-lock` for the store metadata check) is code, as before.
+  Other files in the PR count by their own rules, so a hold flip next to
+  `app/` runs everything. `scripts/ci-changes-test.sh` fails when a file
+  under `app/`, `scripts/`, `e2e/`, `supabase/`, `alexa/` or `.github/` that
+  reads flags.json's holds names a hold `APP_HOLDS` lacks, or the other way
+  round. `scripts/release/` is left out of that scan because the changelog
+  gate runs in the lint job on every PR, and `scripts/hold-flip-draft.sh`
+  because it runs after a merge on main and its test runs in the lint job. For #710 (a hold flip with the
+  privacy policy) the filter said `stack` and `app` before and now says
+  neither: lint, deno and site instead of every gate.
+  Every other path, `scripts/` included, runs everything.
+  The job 309 brief also asked to skip e2e for DB-only PRs. That rule was not
+  adopted. The e2e suite is the only test where the app, the migrated schema,
+  RLS and the edge functions run together (DECISIONS, job 309).
+- `android`, `ios` and `ios-storekit` run when `app/ios/`, `app/android/`
+  or `app/pubspec.*` changed, or their own gate scripts, their iOS build
+  (`scripts/ios/build-for-testing.sh`), or the two checks the ios gate runs on the built app (`scripts/siri-vocabulary.py`,
   `scripts/app-shortcuts-bundle.py`). They compile the app's Swift and Kotlin
   and the plugin registrant generated from pubspec. A Dart change in
   `app/lib/` is compiled by the flutter, web-prod and e2e gates already.
@@ -189,9 +266,10 @@ The `changes` job (`scripts/ci-changes.sh`) reads the PR's changed files:
   `design/tokens/`, `site/public/email/` or its gate script changed.
 - A change to `ci.yml`, `.github/actions/`, `scripts/ci-changes.sh`,
   `scripts/lib.sh` or `scripts/e2e-summary.sh` runs everything, and so does
-  a push to `main` or a manual run.
-- A gate's own script (`scripts/gates/<gate>.sh`) is code: it runs the heavy
-  gates and its own job, but `android` and `ios` only when it is theirs.
+  the nightly run on `main` or a manual run. A push to `main` mostly runs
+  nothing ([Main and the nightly run](#main-and-the-nightly-run-job-308)).
+- A gate's own script (`scripts/gates/<gate>.sh`) is code: it runs the heavy,
+  stack and app gates and its own job, but `android`, `ios` and `ios-storekit` only when it is theirs.
   Until job 221 any gate script ran everything. That rule, applied to the
   full file lists of the 136 PRs merged from 7 November to 14 November
   2026, 19:13 UTC, turns the native gates on for 32: 14 for a native path
@@ -202,7 +280,7 @@ The `changes` job (`scripts/ci-changes.sh`) reads the PR's changed files:
   in all (with e2e in two shards). `scripts/ci-changes-test.sh` (lint gate)
   holds the table of paths, and checks for every gate that a change to its
   script, or to a script it runs as `$REPO_ROOT/scripts/<file>`, turns on
-  the switch its job runs on.
+  the switch of the job that runs it.
 - The filter reads the range with `--no-renames`: a file moved out of
   `app/ios/` counts as a change there, not only where it went.
 - `e2e.yml` and `scripts/ci-e2e.sh` (On-demand e2e) count like
@@ -211,6 +289,73 @@ The `changes` job (`scripts/ci-changes.sh`) reads the PR's changed files:
 
 A skipped job counts as passed for `ci-ok`. A failed or cancelled one fails
 it.
+
+## Main and the nightly run (job 308)
+
+`scripts/push-pr.sh` and `scripts/merge-pr.sh` land a PR as one commit,
+rebase-merged onto the `main` it was pushed on. That commit on `main` has the
+PR head's tree and parent, so the PR's run already tested exactly what `main`
+now holds. Of the 40 merges before 18 November 2026 all did (openclaw
+report; `scripts/ci-main-reuse.sh` answers `reuse=true` for the last 8), and each push to
+`main` ran a median of 19 jobs again (`ci-ok` 24:11 median over the last 9,
+an ios job last in each).
+
+On a push to `main`, the `changes` job asks `scripts/ci-main-reuse.sh`:
+
+- **Reuse.** A merged PR into `main` has the commit, its head has the same
+  tree and the same single parent, and the newest `ci-ok` on that head
+  passed. Then only `changes`, `keepalive-schedule` and `ci-ok` run; every
+  gate is skipped (gitleaks too since job 309 moved it into the `lint` job:
+  the PR run scanned the same tree), and `ci-ok` passes in about a minute.
+- **Otherwise** (no PR, another tree or parent, `ci-ok` not green, an API
+  error), the push runs what its PR would have: `scripts/ci-changes.sh`
+  over `HEAD^..HEAD`. A commit that changed a native path runs `android`,
+  `ios` and `ios-storekit`; a commit that did not, does not. A push of
+  several commits at once runs every gate.
+
+Every night at 01:17 UTC (`schedule`) CI runs every gate on `main`'s tip,
+`android`, `ios` and `ios-storekit` included. That is where a flaky e2e test,
+a runner image that moved, or a native break that no PR's paths showed comes
+up. A red nightly run opens the issue "Nightly CI failed on main" (one open
+issue, commented on by each further red night) and the next green one closes
+it. On that issue: open the run, rerun the failed jobs; a failure that
+repeats is a bug on `main`, fixed by a PR like any other. Start a nightly run
+by hand with `gh workflow run ci.yml --ref main` (the same jobs, but no
+issue).
+
+The Release workflow ships as before: it starts when the push run on `main`
+concludes, and a reused run concludes `success` like a full one
+(`docs/RELEASE.md`). Its iOS and Android jobs build and sign the app
+themselves, so a native build break still stops the upload. A nightly run
+does not start a release (`plan` takes green push runs only), and its no-op
+Release run queues alone, like the one after a red push run, so neither
+replaces a pending one that ships.
+`scripts/e2e-durations.sh` reads the shards' times from the nightly runs
+first, since reused pushes have no e2e results. Caches: branch runs restore
+`main`'s entries, which a reused push no longer writes. After a cache key
+changes (a Flutter bump, a lockfile, a new NDK), PRs run cold until the next
+nightly run, or a manual run on `main`, has saved the new entry.
+A manual run on `main` has its own concurrency group per run, like the
+nightly one, so neither cancels the other.
+
+## The e2e budget (job 309)
+
+Every PR waits for the e2e shards, and the suite grew from 153 tests on
+1 November 2026 to 290 on 18 November. The lint gate runs `node
+e2e/budget.mjs`. It lists the suite as CI runs it (every project, without
+`@perf` and the separate integration-lock run) and adds each test's median
+seconds from `e2e/shard-durations.json`. A test without a measured duration
+counts as the median one. The gate fails when the count or the seconds exceed
+`e2e/budget.json`, and prints a warning from 98 % of either.
+
+- Test what one screen shows in a Flutter widget test (`app/test/`). Write an
+  e2e test for what needs the real stack, the browser or two clients.
+- A PR that needs more raises `e2e/budget.json` and says why in its
+  description.
+- Job 309 set the budget at 300 tests and 3,800 s. The suite then had 288
+  tests and about 3,650 s, after removing two duplicates (`DONE_SUMMARY.md`,
+  job 309). That leaves about a day and a half of November's growth (8 tests
+  a day) before a PR must decide.
 
 ## On-demand e2e (job 27)
 
@@ -316,11 +461,23 @@ intervals while scrolling a 200-item list (DECISIONS job 28, 7).
 
 ## Landing a PR: one CI run
 
-1. Push the branch once (`git push -u origin HEAD`), then `gh pr create`.
+1. Push the branch once (`git push -u origin HEAD`), then `gh pr create --draft`.
+   On a PR opened as a draft, the `pull_request` run of its first push skips
+   every job, `ci-ok` included (each job's `if:` in `ci.yml`). Opened ready,
+   that run starts and is cancelled seconds later by step 2's push: 62 of the
+   138 PR runs cancelled in the week to 18 November were such first runs
+   (job 307). Pushes to a draft after it was opened run CI as usual.
 2. From then on, push with `scripts/push-pr.sh`. It rebases the branch onto
    `origin/main` and squashes it into the one commit `main` takes: subject
-   `<PR title> (#n)`, the noreply author, the trailers. Then it pushes with
-   `--force-with-lease`. It refuses `main`.
+   `<PR title> (#n)`, the noreply author, the trailers. Then it runs
+   `scripts/push-checks.sh` (below) and, when they pass, pushes with
+   `--force-with-lease` and marks a draft PR ready for review. Marking ready
+   starts no run: `ready_for_review` is not among the workflow's
+   `pull_request` types, and the pushed commit's run is already going. A
+   draft marked ready by hand without a push therefore has no `ci-ok` on its
+   head, only the skipped one of the opening run. merge-pr.sh stops at once on
+   a skipped `ci-ok` and says so: make a new commit (`git commit --amend
+   --no-edit`) and push it with push-pr.sh. It refuses `main`.
 3. `scripts/merge-pr.sh --wait <n>` waits for `ci-ok` on that commit and
    rebase-merges it. No second squash, no second push, no second CI run.
    `--dry-run` runs every check and stops before the merge. `--wait` gives
@@ -333,14 +490,110 @@ intervals while scrolling a 200-item list (DECISIONS job 28, 7).
    (green first attempts, 7 to 13 November; job 219's baseline). A land that
    gives up starts again with a new turn at the merge lock and, when main
    moved meanwhile, a new push and a new CI run. The ios job runs when a PR
-   changes the native projects, the pubspec, `scripts/gates/android.sh` or
-   `ios.sh`, the ios gate's two Python checks, `scripts/lib.sh` or the CI
+   changes the native projects, the pubspec, `scripts/gates/android.sh`,
+   `ios.sh` or `ios-storekit.sh`, `scripts/ios/build-for-testing.sh`, the ios gate's two Python checks, `scripts/lib.sh` or the CI
    definition (the list is `scripts/ci-changes.sh`): land those with
-   `MERGE_WAIT_MINUTES=45`.
+   `MERGE_WAIT_MINUTES=70`. Since job 306 the ios-storekit gate downloads the
+   iOS 26.2 simulator runtime, and its job may take 60 minutes.
    The wait sleeps 20 s between its looks at `ci-ok`. A signal that ends
    only that sleep (a kill by name elsewhere on the machine, job 219) is
    logged and the wait goes on. The 21st such sleep of one wait stops it
    with exit 1, a sleep that fails without a signal with the sleep's status.
+
+### Hold flips after a merge (job 476)
+
+Legal text behind a hold goes live only when a later PR releases the hold.
+#643 merged the push privacy text on 23 November, and its flip PR (#710)
+was opened only on 25 November. Nobody owned it for two days. Now the merge
+opens the flip itself.
+
+After every merge, `scripts/merge-pr.sh` starts
+`scripts/hold-flip-draft.sh <n>` in the background (`run_detached` in
+`lib.sh`) and returns. The child keeps none of the caller's files open, so
+the merge lock is free at once. The output goes to
+`.git/hold-flip-draft.log` in the clone. A failure there never changes the
+merge's exit code. Instead, the script writes one line naming the merge and
+the rerun command to that log and to `.git/hold-flip-draft.failed`, and the
+next merge-pr.sh in the clone prints that file first. A run that gets
+through removes its line.
+
+Agents share one clone, and a plain `git fetch origin main` fails with
+`cannot lock ref 'refs/remotes/origin/main'` while another process updates
+that ref. The first run of the hook, after #755, hit this (job 483). The
+script therefore fetches into a ref of its own (`refs/hold-flip-run/<pid>/`,
+deleted again) and never updates `origin/*`. Each fetch is tried 3 times
+(`git_fetch` in `lib.sh`), and so are the fetches of push-pr.sh and
+merge-pr.sh.
+
+The script reads the lines the merge added or changed in
+`site/content/legal/*.md`. It acts when a line sits inside a
+`::: once <hold>` or `::: until <hold>` block, or under a heading with
+`once=<hold>` or `until=<hold>` (the gates of `site/build.mjs`), and main
+still has `holds.<hold>.released` false in `releases/flags.json`. For each
+such hold without an open PR on `hold-flip/<hold>`, it:
+
+1. Branches from main and makes the flip Legal reviewed in #710:
+   `released` true (the note stays), and the date lines (front matter
+   `updated:`, `Stand: <D>. <Monat> <YYYY>`, `Last updated: <D> <Month>
+   <YYYY>`) set to today in Europe/Berlin. It changes only the legal files
+   that hold a block for that hold.
+2. Opens a draft PR, `Hold flip: <hold> (draft, waits for Legal GO)`, with
+   the label `do-not-merge`. The body names the merged PR, lists the legal
+   files with their sha256, and has the checklist: Legal's GO, Peter's yes,
+   Legal's live check.
+3. Appends the enable-checklist line for the hold to `docs/NEEDS_LEAD.md`,
+   once per hold, and pushes with `PUSH_PR_KEEP_DRAFT=1 scripts/push-pr.sh`.
+   The draft stays a draft, and CI runs on its head.
+
+A rerun finds the open PR. It only finishes what an earlier run left undone,
+and comments once on the open PR when a later merge changed the hold's text
+again. The script never merges and never changes a rollout. merge-pr.sh
+refuses a PR labelled `do-not-merge`, and so does the box's
+`bin/legal-go-merge`. Remove the label by hand once Legal's GO and Peter's
+yes are recorded, then land the PR as usual.
+
+The box's `bin/legal-go-merge` (`gh pr merge`, since 26 November) starts
+the script the same way after each Legal PR it merges. Guides carry `::: once` blocks too; they are not
+legal text and open no flip.
+
+By hand, for a merge made before this existed or a run that failed:
+`scripts/hold-flip-draft.sh <pr-or-commit>`. `--dry-run` prints the holds,
+the flip's diff and the PR body without pushing. `--base <rev>` checks the
+holds against another main, for example the merge commit itself.
+Tests: `scripts/hold-flip-draft-test.sh` (lint gate).
+
+### Checks before the push (job 307)
+
+`scripts/push-checks.sh` runs the quick checks of the lint and flutter gates
+for what the branch changes against `origin/main`, every one that applies,
+and then names the ones that failed. push-pr.sh pushes nothing when one fails.
+`scripts/push-checks.sh --list` prints the checks without running them.
+
+| Check | When | What |
+| --- | --- | --- |
+| `lint.sh` | always | `scripts/lint.sh`: the schema check against main, ast-grep, the old-name check, brand names, workflow hardening |
+| `actionlint` | `.github/` changed | the workflows |
+| `shellcheck` | a script the lint gate checks changed | shellcheck on the changed ones (`shell_scripts` in `lib.sh`) |
+| `typescript-pack` | a TS or JS file, a `deno.json`, `deno.lock`, `package.json`, `package-lock.json`, `tsconfig*.json` or `.dvmrc` changed | `tool/lint/ts/strict.ts` |
+| `e2e-tsc` | `e2e/` changed | `tsc` over the e2e project |
+| `flutter` | `app/` changed | `scripts/gates/flutter.sh --no-tests`: lockfiles, l10n, format, analyze, for the app and the Widgetbook |
+
+Format, analyze and `tsc` read every file in their directory, CI only the
+committed ones. So `typescript-pack`, `e2e-tsc` and `flutter` first fail on
+untracked files in the directories they read (`e2e/`, `emails/`,
+`supabase/functions/`, `tool/`; `e2e/`; `app/`) and name them: an import of
+a file never added would pass here and fail in CI.
+
+In the week to 18 November, 29 of the 49 failed PR runs failed in the lint
+or flutter job. Of the 28 failed job logs still readable, these checks catch
+20: 8 schema checks (7 deleted migrations of main, 1 out of order), 3
+shellcheck, 2 TypeScript pack, 1 e2e `tsc`, 1 old product name, 2 format, 1 l10n and
+2 lockfiles. The other 8 were flutter tests (6) and the lint gate's script
+tests (2), which stay in CI and `verify.sh`.
+On hz a clean run takes 36 s for a branch without app changes and about 46 s
+with them; CI reports the same failures only after a run of about 20 minutes.
+`PUSH_PR_SKIP_CHECKS=1 scripts/push-pr.sh` pushes without them, for a
+machine where one cannot run (no Flutter of CI's version, say).
 
 The commit message is the PR as GitHub shows it: the title with ` (#n)` as
 the subject and the PR description as the body. Messages of the branch's
@@ -467,6 +720,21 @@ tools and retries what is still downloaded.
   come from Docker Hub (`SUPABASE_INTERNAL_IMAGE_REGISTRY`, DECISIONS job
   15b).
 
+## Runner images
+
+Every Linux job runs on `ubuntu-24.04`, the iOS jobs on `xcode-27`, never on
+a `-latest` label (lint rule `runner-pinned`). GitHub's Xcode images carry one
+major Xcode each (`xcode-27` runs macOS 27); `macos-26` never got Xcode 27.
+Each macOS job selects one Xcode by path with `.github/actions/xcode`
+(27.2, job 306): App Store Connect takes builds from the iOS 27 SDK on, and
+the image's default Xcode moves with its updates. Bump it there to a newer
+stable 27.x from the image's Readme, never to a beta. GitHub moves `ubuntu-latest`
+to a new image without a commit of ours. On 2026-11-18 it became
+ubuntu-26.04, and a rerun of main's green commit failed three jobs: lint (the
+image's newer shellcheck reports SC2329), flutter (8 goldens 2 to 13 px off)
+and WebKit in e2e (4) (job 302). Move to a new image in its own PR, with the
+gates green on it and any golden update explained there.
+
 ## Dependencies
 
 `.github/dependabot.yml` opens grouped weekly PRs for GitHub Actions, pub
@@ -482,9 +750,15 @@ counted from the run's start, and their median and range. With
 `--steps <job>` it adds the median step durations of one job (`e2e` takes
 every shard's steps, `e2e (1)` one shard's). Use it before and after a CI
 change.
-`scripts/ci-ios-phases.sh <run-id>...` splits each ios job of those runs
-(every attempt) into the phases of `scripts/gates/ios.sh`: config, build,
-checks, boot, tests (DECISIONS, Job 118).
+`scripts/ci-queue.sh [--since <date>]` lists finished pull_request runs: the
+jobs that ran, the longest wait of an e2e shard for a runner, and `ci-ok`'s
+end. It then counts the runs whose e2e waited more than 1 and 3 minutes
+(job 309).
+`scripts/ci-ios-phases.sh <run-id>...` splits each ios and ios-storekit job
+of those runs (every attempt) into the phases of `scripts/gates/ios.sh`
+(config, build, checks, boot, tests; DECISIONS, Job 118) and
+`scripts/gates/ios-storekit.sh` (config, build, storekit_boot,
+storekit_tests; job 304).
 
 ```bash
 scripts/ci-timings.sh --limit 10 --steps e2e
@@ -516,7 +790,7 @@ What a PR waits for now:
   in the 5 full runs above. One real filtered run so far: Dependabot's npm
   PR (#33), `ci-ok` at 3:58.
 - A docs-only change waits about 30 s.
-- A change to the CI definition runs everything, like a push to `main`.
+- A change to the CI definition runs everything, like a push to `main` did then.
   After a cache key changes (a Flutter bump, a new NDK), the first run on
   `main` refills the Gradle and NDK cache. The first `main` run after this
   job's merge took 6:49, android 6:43 against ~2:45 once cached. Branch runs
@@ -574,3 +848,45 @@ What a PR waits for since then:
   run's creation there), so a run with a fast ios job gains from four
   shards too. In CI run 43632050929 `ci-ok` came 28:37 after the run's
   start, 4 s after ios ended.
+
+## Measurements (job 304, November 2026)
+
+Before: PR and `main` runs from 15 to 18 November that ran every job, with
+first attempts only. After: the three CI runs of #540, which also ran every
+job, because the PR changes the CI definition. Times are minutes from the
+run's creation (`ci-ok`), the job's own running time, and the Playwright
+line of each shard ("N passed (M m)").
+
+| Run | `ci-ok` | ios job | ios-storekit job | Slowest e2e job | Playwright per shard |
+| --- | --- | --- | --- | --- | --- |
+| Before, PR 44242102263 | 35.7 | 35.2 | none | (rerun) | 7.1, 4.8, 8.6, 9.5 |
+| Before, PR 44236144523 | 29.3 | 28.7 | none | 16.4 | 7.5, 4.4, 9.9, 9.6 |
+| Before, PR 44188358573 | 35.8 | 33.8 | none | 14.9 | |
+| Before, 7 green `main` runs | 24.2-38.5 | 23.8-35.5 | none | 15.1-17.3 | |
+| After, #540 run 44252828321 | 24.1 | 20.0 | 15.4 | 14.1 | 6.6, 7.5, 9.7, 9.6 |
+| After, #540 run 44255892833 | 28.9 | 17.8 | 21.6 | 28.5 (apt, below) | 6.5, 7.5, 7.6, 7.8 |
+| After, #540 run 44259795582 | 16.4 | 16.0 | 13.5 | 12.2 | 6.6, 7.6, 7.5, 7.6 |
+| After, #540 run 44262138767 | 31.5 (macOS queue) | 16.6 | 11.9 | 14.1 | 9.6, 7.4, 7.1, 7.7 |
+
+- **ios.** The StoreKit boot and tests (6 to 18 min before) left the ios job,
+  which now ends with RunnerTests (16 to 20 min in three runs, against 24 to 35
+  min). `ios-storekit` builds again and runs alongside it (13.5 to 21.6 min).
+  A native run now waits for whichever of the two ends later, not for their
+  sum. Two macOS jobs per native run instead of one also take two of the
+  account's macOS slots. In run 44262138767 both started 14.8 min after the
+  run's creation, while other jobs' macOS runs were going, so `ci-ok` came at
+  31.5 min although neither job ran longer than 16.6.
+- **e2e.** Each shard plans about 474 s of tests. In the old split, shard 4
+  held about 1210 s of test time (median durations) and shard 2 about 540 s.
+  Runners differ in speed: a whole shard's tests ran 0.86 to 1.28 times their
+  medians, the same factor for every test in that shard. That is why run
+  44252828321's shards 3 and 4 still took 9.6 to 9.7 min. A simulation (each
+  shard's median test time times one of the 16 observed factors, drawn at
+  random, 20,000 times) gives a slowest shard of 559 s at the median and 583 s at p90 with the new split,
+  against 618 s and 733 s with the old one: about 1 min at the median and
+  2.5 min at p90, not a flat 2 min.
+- **apt.** In run 44255892833, shards 1 to 3 spent 10 to 19 min installing
+  WebKit's packages. They had restored an entry that the PR's first
+  pruning version saved, which held ubuntu-26.04's package versions. That
+  entry was scoped to the PR, so main never saw it, and it is deleted. With
+  the fixed pruning, run 44259795582's shards spent 1.7 to 2.3 min in setup.

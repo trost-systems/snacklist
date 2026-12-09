@@ -1,9 +1,9 @@
 // Goldens of the Premium page as PW-P4 „Haushalt“ (job 87), light and dark,
 // with the real fonts. After a deliberate look change:
 //   flutter test --update-goldens test/design/premium_golden_test.dart
-import 'package:family_groceries/app/language.dart';
-import 'package:family_groceries/app/router.dart';
+import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/purchases/purchase_repository.dart';
+import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,7 +11,7 @@ import '../more/more_harness.dart';
 import '../purchases/fakes.dart';
 import 'fonts.dart';
 
-/// Tall enough for the whole offer, down to the refund link.
+/// Tall enough for the whole offer, down to the legal links.
 const _phone = Size(390, 1100);
 
 /// The 358 px compact design (snacklist-ui-craft).
@@ -78,6 +78,20 @@ void main() {
         );
       });
     }
+  }
+
+  // A beta account's own grant for good (job 371), once sales started.
+  for (final language in ['de', 'en']) {
+    testWidgets('premium-beta-lifetime-$language-light', (tester) async {
+      await golden(
+        tester,
+        'premium-beta-lifetime-$language-light',
+        mode: 'light',
+        language: language,
+        entitlements: FakeEntitlementsSource()
+          ..userRows['peter'] = [lifetimeGrantRow],
+      );
+    });
   }
 
   // The web build sells nothing (PurchasesUnsupported), as the page's own

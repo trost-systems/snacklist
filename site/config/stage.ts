@@ -3,4 +3,4 @@
 // 'launch' also turns on the launch guard: the build fails while any noindex is left.
 export type Stage = 'waitlist' | 'beta' | 'launch';
 
-export const stage: Stage = 'waitlist';
+export const stage: Stage = 'launch';

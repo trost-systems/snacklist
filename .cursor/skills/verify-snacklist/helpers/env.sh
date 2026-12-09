@@ -20,7 +20,11 @@ VH_WEB_PORT="${VH_WEB_PORT:-${VH_PREFIX}81}"
 VH_WEB_URL="http://127.0.0.1:$VH_WEB_PORT"
 VH_BUILD_DIR="$REPO_ROOT/app/build/verify-snacklist-web"
 VH_INSTANCE="$VH_STATE_DIR/instance.json"
-export VH_HELPERS VH_SKILL VH_PREFIX VH_PROJECT_ID VH_STATE_DIR VH_EVIDENCE_DIR VH_WEB_PORT VH_WEB_URL VH_BUILD_DIR VH_INSTANCE
+# Server switches (public.app_switches) production has on for everyone; launch.sh turns them on,
+# doctor.sh checks them. The migrations seed every switch off. Not listed: mcp_lists_stores, which
+# docs/MCP.md keeps off until Legal's privacy text names lists and stores (not read from production).
+VH_USER_SWITCHES="'public_api', 'unified_keys', 'integration_lock'"
+export VH_HELPERS VH_SKILL VH_PREFIX VH_PROJECT_ID VH_STATE_DIR VH_EVIDENCE_DIR VH_WEB_PORT VH_WEB_URL VH_BUILD_DIR VH_INSTANCE VH_USER_SWITCHES
 
 # fg (seed, teardown, db query) on this checkout's stack, with its run files in our state dir.
 export FG_PORT_PREFIX="$VH_PREFIX" FG_PROJECT_ID="$VH_PROJECT_ID" FG_STACK_WORKDIR="$REPO_ROOT" \
@@ -28,10 +32,17 @@ export FG_PORT_PREFIX="$VH_PREFIX" FG_PROJECT_ID="$VH_PROJECT_ID" FG_STACK_WORKD
 
 # What a production build gets (app/config/auth.json minus the hosted Google client and APP_URL),
 # with the e2e stand-in PostHog host so nothing reaches a real PostHog project.
-# VH_DEFINES adds space-separated NAME=value pairs, e.g. "FLAGS_ON=public-api INTEGRATION_LOCK=true".
+# VH_DEFINES adds space-separated NAME=value pairs, e.g. "FLAGS_ON=hide-categories LEGAL_DRAFTS=true".
+# FLAGS_ON always holds the flags releases/flags.json rolls out to everyone ("full"), because users
+# get them and this build reaches no PostHog; VH_FLAGS_FULL=0 leaves them out (the sheet a new
+# install sees before PostHog's first answer), VH_FLAGS_OFF (comma-separated) leaves out only those.
 vh_defines() {
-  local extra="" pair
-  for pair in ${VH_DEFINES:-}; do extra+="$(printf ',\n  "%s": "%s"' "${pair%%=*}" "${pair#*=}")"; done
+  local extra="" pair flags=""
+  if [[ ${VH_FLAGS_FULL:-1} != 0 ]]; then flags="$(vh_full_flags)" || return 1; fi
+  for pair in ${VH_DEFINES:-}; do
+    if [[ ${pair%%=*} == FLAGS_ON ]]; then [[ -z ${pair#*=} ]] || flags="${flags:+$flags,}${pair#*=}"; else extra+="$(printf ',\n  "%s": "%s"' "${pair%%=*}" "${pair#*=}")"; fi
+  done
+  [[ -z $flags ]] || extra+="$(printf ',\n  "FLAGS_ON": "%s"' "$flags")"
   cat <<JSON
 {
   "GOOGLE_WEB_CLIENT_ID": "family-groceries-e2e",
@@ -46,6 +57,10 @@ JSON
 # and the Flutter version CI builds with (launch.sh refuses any other).
 vh_build_stamp() {
   { git -C "$REPO_ROOT" rev-parse HEAD:app; git -C "$REPO_ROOT" diff HEAD -- app; vh_defines; vh_flutter_version; } | sha256sum | cut -c1-16
+}
+
+vh_full_flags() {
+  node -e 'const f=require(process.argv[1]).flags;const full=Object.keys(f).filter(k=>f[k].rollout==="full");const off=process.argv[2].split(",").map(s=>s.trim()).filter(Boolean);const bad=off.filter(k=>!full.includes(k));if(bad.length){console.error(`VH_FLAGS_OFF: not a full-rollout flag in releases/flags.json: ${bad.join(", ")}`);process.exit(1)}console.log(full.filter(k=>!off.includes(k)).join(","))' "$REPO_ROOT/releases/flags.json" "${VH_FLAGS_OFF:-}"
 }
 
 vh_flutter_version() { sed -n 's/^ *FLUTTER_VERSION: *//p' "$REPO_ROOT/.github/workflows/ci.yml" | head -1; }

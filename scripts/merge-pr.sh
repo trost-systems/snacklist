@@ -18,6 +18,11 @@
 #   --dry-run checks everything and stops before the merge.
 #   --wait gives up after MERGE_WAIT_MINUTES (whole minutes, default 30), so a ci-ok that never
 #   reports can't hold the merge lock forever.
+#   A PR labelled do-not-merge is refused; the label comes off only by hand (a hold flip waits for
+#   Legal's GO and Peter's yes, job 476).
+#   After the merge it starts scripts/hold-flip-draft.sh for the PR in the background, with none of
+#   this process's files open, so the merge lock is released at once (log in .git/hold-flip-draft.log).
+#   A run of it that failed is shown at the start of the next merge-pr.sh, with its rerun command.
 #   A signal that ends only the wait's sleep (a kill by name elsewhere on the machine) does not
 #   end the wait: it is logged and the wait goes on, up to 20 times.
 set -euo pipefail
@@ -41,11 +46,20 @@ fi
 wait_minutes=$((10#$wait_minutes))
 
 cd "$REPO_ROOT"
+hold_flip_failed="$(git rev-parse --path-format=absolute --git-common-dir)/hold-flip-draft.failed"
+if [[ -s $hold_flip_failed ]]; then
+  echo "warning: a hold-flip-draft.sh run after an earlier merge failed, so a draft hold flip may be missing. Run the rerun it names (a run that gets through removes its line from $hold_flip_failed):" >&2
+  cat "$hold_flip_failed" >&2
+fi
+if gh pr view "$PR" --json labels -q '.labels[].name' | grep -qx do-not-merge; then
+  echo "#$PR is labelled do-not-merge; not merging. Remove the label by hand once what it waits for is recorded (a hold flip: Legal's GO and Peter's yes), then rerun" >&2
+  exit 1
+fi
 branch="$(gh pr view "$PR" --json headRefName -q .headRefName)"
 title="$(gh pr view "$PR" --json title -q .title)"
 subject="$title (#$PR)"
-git fetch -q origin main
-git fetch -q origin "$branch"
+git_fetch -q origin main
+git_fetch -q origin "$branch"
 head="$(git rev-parse FETCH_HEAD)"
 # The head is what the branch holds. For some seconds after a push GitHub's record of the PR still
 # names the head before it, and the checks and the merge go by that record: wait until it follows.
@@ -91,7 +105,7 @@ if [[ $wait == 1 ]]; then
   deadline=$((SECONDS + wait_minutes * 60))
   ended_sleeps=0
   log "waiting for ci-ok on $head (up to $wait_minutes min)"
-  while [[ $state != pass && $state != fail && $state != cancel ]]; do
+  while [[ $state != pass && $state != fail && $state != cancel && $state != skipping ]]; do
     if [[ $SECONDS -ge $deadline ]]; then
       echo "ci-ok is still '${state:-missing}' on $head after $wait_minutes min; not merging. Check the run, then rerun (release the merge lock meanwhile)" >&2
       exit 1
@@ -114,6 +128,11 @@ if [[ $wait == 1 ]]; then
     state="$(ci_ok)"
   done
 fi
+# Skipped only in the run of a draft's opening push (ci.yml, job 307): no gate ran on this commit.
+if [[ $state == skipping ]]; then
+  echo "ci-ok was skipped on $head: no CI ran on it (the run of a PR opened as a draft). Make a new commit (git commit --amend --no-edit), push it with scripts/push-pr.sh, then rerun" >&2
+  exit 1
+fi
 if [[ $state != pass ]]; then
   echo "ci-ok is '${state:-pending or missing}' on $head; not merging" >&2
   exit 1
@@ -124,3 +143,6 @@ if [[ $dry_run == 1 ]]; then
 fi
 gh pr merge "$PR" --rebase --match-head-commit "$head"
 log "merged #$PR as $head ($AUTHOR_EMAIL)"
+hold_flip_log="$(git rev-parse --path-format=absolute --git-common-dir)/hold-flip-draft.log"
+run_detached "$hold_flip_log" scripts/hold-flip-draft.sh "$PR"
+log "scripts/hold-flip-draft.sh $PR runs in the background (a draft flip PR if #$PR changed legal text behind an unreleased hold); log: $hold_flip_log"

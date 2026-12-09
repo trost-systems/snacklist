@@ -1,15 +1,19 @@
 // Feature ai-assistants, sub-features ai-apps and ai-app-details (job 80), entry point Mehr →
-// Zugänge. Gives the member a connected app the way an approval leaves it (a client registered over
+// Integrationen & Zugänge. Gives the member a connected app the way an approval leaves it (a client registered over
 // DCR, the grant, a session and the consent page's device label, written as postgres since a real approval
 // needs an MCP client: e2e/tests/mcp.spec.ts drives that), then proves the row names the device
-// and the last activity, the token hint, and the details sheet in plain words.
+// and the last activity, the MCP section's top (since job 500, with the switch unified_keys on or
+// off: „MCP-Server“, „Schlüssel für „<household>““, the URL with „Für KI-Assistenten“), and the
+// details sheet in plain words. With the server switch integration_lock on
+// (production since 2026-11-24, so a plain launch) and no Premium of the member's own, the card „Teil
+// von Snacklist Premium“ and the row's „Pausiert: braucht Snacklist Premium“; with it off, neither.
 //
 //   node journeys/ai-assistants.mjs <evidence dir> [--lang de|en]
 import process from 'node:process';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { apiAs, capture, instance, logger, member, openApp, openTab, repo, signIn } from '../helpers/lib.mjs';
+import { apiAs, capture, instance, logger, member, openApp, openTab, repo, reveal, signIn } from '../helpers/lib.mjs';
 
 const [dir, ...rest] = process.argv.slice(2);
 const lang = rest.includes('--lang') ? rest[rest.indexOf('--lang') + 1] : 'de';
@@ -49,13 +53,31 @@ try {
   await signIn(page, L, user);
   await openTab(page, L, 'tabMore');
   await page.getByRole('button', { name: new RegExp(`^${L('accessTitle')}`) }).first().click();
-  await page.getByText(L('accessTokensHint')).waitFor({ timeout: 15_000 });
-  log(`token hint shown: „${L('accessTokensHint')}“`);
+  const household = sql(`select name from public.households where id = '${user.householdId}'`).trim();
+  const line = L('accessHousehold', { household });
+  await page.getByText(line, { exact: true }).first().waitFor({ timeout: 15_000 });
+  await page.getByText(L('mcpServer'), { exact: true }).first().waitFor();
+  await page.getByLabel(new RegExp(L('accessKeysMcpBody'))).or(page.getByText(L('accessKeysMcpBody'))).first().waitFor();
+  log(`MCP section: „${L('mcpServer')}“, „${line}“, the URL with „${L('accessKeysMcpBody')}“`);
   const row = page.getByRole('button', { name: /^Claude Chrome · macOS · / });
   await row.waitFor({ timeout: 15_000 });
   log(`row: „${await row.getAttribute('aria-label') ?? await row.textContent()}“`);
   if ((await page.getByText(L('scopeOpenid')).count()) > 0) throw new Error('the scopes are still listed on the row');
-  await page.mouse.wheel(0, 600);
+  const locked = sql(`select enabled from public.app_switches where key = 'integration_lock'`).trim() === 't';
+  const card = page.getByRole('heading', { name: L('integrationPremiumTitle') });
+  const paused = (await row.getAttribute('aria-label') ?? '').endsWith(L('integrationPaused'));
+  if (locked) {
+    await card.waitFor({ timeout: 10_000 });
+    if (!paused) throw new Error(`lock on: the row does not end with „${L('integrationPaused')}“`);
+    // The card is one semantics node: its text is in the group's aria-label.
+    const footer = page.locator(`[aria-label*="${L('premiumWeb').slice(0, 40)}"]`);
+    log(`lock on, no Premium of her own: „${L('integrationPremiumTitle')}“ card, row „${L('integrationPaused')}“; web footer „${L('premiumWeb')}“ shown: ${(await footer.count()) > 0}`);
+  } else {
+    if ((await card.count()) > 0 || paused) throw new Error('lock off: the Premium card or the paused line shows');
+    log('lock off: no Premium card, the row not paused');
+  }
+  // The row's last line („Pausiert …“ when locked) clear of the tab bar for the capture.
+  await reveal(page, row);
   await capture(page, dir, '01-access-connected-app');
 
   await row.click();

@@ -91,6 +91,8 @@
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Snacklist braucht das Mikrofon, damit du Einträge diktieren kannst.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Schüttle das Handy, um ein Problem mit dem Bildschirm zu melden, auf dem du gerade bist.</string>
 	<key>NSSiriUsageDescription</key>
 	<string>Mit Siri setzt du Einträge auf deine Snacklist und lässt sie dir vorlesen.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
@@ -102,7 +104,7 @@
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
-		<false/>
+		<true/>
 		<key>UISceneConfigurations</key>
 		<dict>
 			<key>UIWindowSceneSessionRoleApplication</key>
@@ -117,15 +119,25 @@
 					<key>UISceneStoryboardFile</key>
 					<string>Main</string>
 				</dict>
+				<dict>
+					<key>UISceneClassName</key>
+					<string>UIWindowScene</string>
+					<key>UISceneConfigurationName</key>
+					<string>snacklist-extra</string>
+					<key>UISceneDelegateClassName</key>
+					<string>$(PRODUCT_MODULE_NAME).ExtraWindowSceneDelegate</string>
+				</dict>
 			</array>
 		</dict>
 	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
-	<key>UIMainStoryboardFile</key>
-	<string>Main</string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

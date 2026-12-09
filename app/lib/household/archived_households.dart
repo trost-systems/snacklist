@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:family_groceries/core/pop_if_current.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/onboarding_page.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -82,7 +83,7 @@ class _ArchivedHouseholdsState() extends State<ArchivedHouseholds> {
     try {
       await session.unarchive(household.id);
       if (mounted) {
-        Navigator.of(context).pop();
+        popIfCurrent(context);
       }
     } on HouseholdError catch (e) {
       if (mounted) {
@@ -136,7 +137,7 @@ class _ArchivedHouseholdsState() extends State<ArchivedHouseholds> {
     );
   }
 
-  /// With Snacklist Lifetime, and when it is deleted unless brought back.
+  /// With an earlier unlock, and when it is deleted unless brought back.
   static Widget? _subtitle(AppLocalizations l10n, ArchivedHousehold household) {
     final deletesAt = household.deletesAt;
     final lines = [

@@ -255,6 +255,23 @@ const parseJson = (text, source) => {
   }
 };
 
+// A flag's lowest app version, which scripts/posthog/sync-flags.ts turns into PostHog conditions
+// (job 332, docs/ANALYTICS.md): "1.4.0" or "1.4.0+1420" for every platform, or an object with
+// `default` and a version per platform. plan.ts parses the same shape.
+const REQUIREMENT = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(\+[1-9]\d*)?$/;
+const MIN_VERSION_PLATFORMS = ['android', 'ios', 'linux', 'macos', 'web', 'windows'];
+const checkMinVersion = (c, value, path) => {
+  const requirement = (v, at) => c.matches(typeof v === 'string' && REQUIREMENT.test(v), v, at, 'a version "MAJOR.MINOR.PATCH" or "MAJOR.MINOR.PATCH+BUILD"');
+  if (typeof value === 'string') return requirement(value, path);
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) c.fail(path, 'must be a version or an object with "default"');
+  if (!('default' in value)) c.fail(`${path}.default`, 'missing (the version for every other platform)');
+  for (const [platform, v] of Object.entries(value)) {
+    if (platform !== 'default' && !MIN_VERSION_PLATFORMS.includes(platform)) c.fail(`${path}.${platform}`, `unknown platform (allowed: default, ${MIN_VERSION_PLATFORMS.join(', ')})`);
+    requirement(v, `${path}.${platform}`);
+  }
+  return value;
+};
+
 // releases/flags.json: the rollout of each feature flag and the state of each hold. An item is
 // public only when its flag is `full` and its hold `released`. `match` lists words that, while
 // the hold is not released, hold back every item mentioning them (the Alexa skill).
@@ -265,9 +282,11 @@ export function parseGates(text, source = 'releases/flags.json') {
   c.object(data.flags, 'flags', Object.keys(data.flags ?? {}));
   for (const [key, flag] of Object.entries(data.flags)) {
     gateKey(c, key, `flags.${key}`);
-    c.object(flag, `flags.${key}`, ['rollout', 'note']);
+    c.object(flag, `flags.${key}`, ['rollout', 'note', ...['min_version', 'tester_group'].filter((k) => typeof flag === 'object' && flag !== null && k in flag)]);
     c.matches(ROLLOUTS.includes(flag.rollout), flag.rollout, `flags.${key}.rollout`, `one of ${ROLLOUTS.join(', ')}`);
     c.string(flag.note, `flags.${key}.note`);
+    if ('tester_group' in flag) c.matches(typeof flag.tester_group === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(flag.tester_group), flag.tester_group, `flags.${key}.tester_group`, 'a tester group name (lowercase, digits, hyphens)');
+    if ('min_version' in flag) checkMinVersion(c, flag.min_version, `flags.${key}.min_version`);
   }
   c.object(data.holds, 'holds', Object.keys(data.holds ?? {}));
   for (const [key, hold] of Object.entries(data.holds)) {
@@ -290,7 +309,7 @@ export function parsePending(text, source = `releases/changelog/${PENDING_FILE}`
 }
 
 // releases/changelog/rewords.json (job 213): new wording for an item already on main, whose commit
-// message can't change. `item` counts the note's items from 1; `why` is for the reviewer.
+// message can't change, or `drop: true` to take an item out that users never saw. `item` counts the note's items from 1; `why` is for the reviewer.
 export function parseRewords(text, source = `releases/changelog/${REWORDS_FILE}`) {
   const c = checker(source);
   const data = parseJson(text, source);
@@ -298,11 +317,12 @@ export function parseRewords(text, source = `releases/changelog/${REWORDS_FILE}`
   const seen = new Set();
   c.array(data.items, 'items').forEach((reword, i) => {
     const at = `items[${i}]`;
-    c.object(reword, at, ['sha', 'item', 'why', 'de', 'en']);
+    // `drop: true` takes the item out instead of rewording it: no `de` and `en` then.
+    c.object(reword, at, ['sha', 'item', 'why', ...(reword?.drop === true ? ['drop'] : ['de', 'en'])]);
     c.matches(SHA.test(c.string(reword.sha, `${at}.sha`)), reword.sha, `${at}.sha`, 'a full commit sha (40 hex)');
     c.matches(Number.isInteger(reword.item) && reword.item > 0, reword.item, `${at}.item`, 'the item\'s place in the note, from 1');
     if (c.string(reword.why, `${at}.why`).trim() === '') c.fail(`${at}.why`, 'must not be empty');
-    texts(c, { de: reword.de, en: reword.en }, at, { nonEmpty: true });
+    if (reword.drop !== true) texts(c, { de: reword.de, en: reword.en }, at, { nonEmpty: true });
     const key = `${reword.sha}#${reword.item}`;
     if (seen.has(key)) c.fail(at, `rewords item ${reword.item} of ${reword.sha.slice(0, 7)} a second time`);
     seen.add(key);

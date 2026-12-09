@@ -1,14 +1,17 @@
 import 'dart:async';
 
-import 'package:family_groceries/app/router.dart';
+import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/design/brand_block.dart';
+import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/sticker.dart';
+import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/onboarding_page.dart';
 import 'package:family_groceries/household/paste_invite.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/onboarding/onboarding_cubit.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/settings/delete_account_dialog.dart';
+import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -52,14 +55,20 @@ class const WelcomeScreen({super.key}) extends StatelessWidget {
           hint: l10n.onboardingJoinHint,
           onTap: () => context.go(_keepNext(context, joinCodePath)),
         ),
-        const SizedBox(height: 12),
-        const Align(child: PasteInvite()),
+        // JH2 (job 271, JH-Q1) has no Einladung einfügen.
+        if (!context.select<Flags?, bool>(
+          (f) => f?.isOn(joinHouseholdJh2Flag) ?? false,
+        )) ...[
+          const SizedBox(height: 12),
+          const Align(child: PasteInvite()),
+        ],
         const SizedBox(height: 32),
         Align(
           child: TextButton(
             key: const ValueKey('account-delete'),
-            style: TextButton.styleFrom(
-              foregroundColor: theme.colorScheme.error,
+            style: withFocusRing(
+              TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
+              focusRingColor(SnacklistColors.of(theme.brightness)),
             ),
             onPressed: () => unawaited(deleteAccount(context)),
             child: Text(l10n.accountDelete),
@@ -91,13 +100,15 @@ class const _Choice({
   Widget build(BuildContext context) => HlSticker(
     child: Material(
       type: MaterialType.transparency,
-      child: ListTile(
-        minTileHeight: 72,
-        leading: Icon(icon),
-        title: Text(label),
-        subtitle: Text(hint),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: onTap,
+      child: FocusRingTile(
+        child: ListTile(
+          minTileHeight: 72,
+          leading: Icon(icon),
+          title: Text(label),
+          subtitle: Text(hint),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: onTap,
+        ),
       ),
     ),
   );

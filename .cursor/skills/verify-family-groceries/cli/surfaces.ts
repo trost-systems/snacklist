@@ -37,8 +37,6 @@ export function defines(inst: Instance, env: StackEnv, surface: SurfaceKind): st
     `--dart-define=FAKE_STORE=${Deno.env.get('FG_FAKE_STORE') || 'ok'}`,
     // Job 44: analytics against a local stand-in (cli/posthog_collector.ts, features/analytics.md).
     ...posthogDefines(Deno.env.get('FG_POSTHOG_HOST')),
-    // Job 50: the integration lock's settings card (features/purchases.md); the server switch too.
-    ...(Deno.env.get('FG_INTEGRATION_LOCK') === '1' ? ['--dart-define=INTEGRATION_LOCK=true'] : []),
   ];
 }
 
@@ -146,6 +144,8 @@ async function launchLinuxApp(ctx: Ctx, inst: Instance, name: ClientName, displa
       XDG_CONFIG_HOME: `${dir}/config`,
       XDG_CACHE_HOME: `${dir}/cache`,
       NO_AT_BRIDGE: '1',
+      // The app takes the host's locale, English on a C.UTF-8 host; the journeys and maps are German.
+      LC_ALL: Deno.env.get('FG_LOCALE') ?? 'de_DE.UTF-8',
     },
   });
   const vm = await vmService(ctx.sh, () => ctx.sh.readText(log), log);

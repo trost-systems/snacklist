@@ -9,18 +9,32 @@ import type { Access } from '../_shared/premium.ts';
 import { type Deps, handle } from './handler.ts';
 import { buildServer } from './tools.ts';
 
-const auth: Auth = { userId: 'u', householdId: 'h', via: 'pat' };
+const auth: Auth = {
+  userId: 'u',
+  householdId: 'h',
+  via: 'pat',
+  scopes: ['read', 'write'] as const,
+};
 const MODERN = '2026-07-28';
 const LEGACY = '2025-11-25';
 const TOOLS = [
   'add_items',
+  'get_item',
   'list_categories',
   'list_households',
   'list_items',
   'list_lists',
+  'list_recent',
   'list_stores',
+  'merge_items',
   'move_item',
+  'place_item',
+  'remove_items',
+  'set_store_order',
+  'suggest_items',
   'tick_items',
+  'untick_items',
+  'update_item',
 ];
 
 const d: Deps = {
@@ -42,6 +56,8 @@ const d: Deps = {
     allowTokenRequest: () => Promise.resolve(true),
   },
   authenticate: () => Promise.resolve(auth),
+  refundCalls: () => Promise.resolve(),
+  takeCall: () => Promise.resolve(null),
   // The database is never reached: the gate says locked, so tool calls touch no data.
   serve: (req, a) =>
     createMcpHandler(() =>

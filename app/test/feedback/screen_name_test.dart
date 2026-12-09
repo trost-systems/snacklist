@@ -1,5 +1,6 @@
-import 'package:family_groceries/app/router.dart';
+import 'package:family_groceries/core/screen_names.dart';
 import 'package:family_groceries/feedback/screen_tracker.dart';
+import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -12,6 +13,13 @@ void main() {
       '/edit': 'stores',
       '/edit/none': 'stores',
       '/edit/3f0c-Hafermilch': 'stores',
+      // Job 462: the guides, never a guide's slug.
+      '/de/anleitungen': 'guides',
+      '/en/guides/': 'guides',
+      '/de/anleitungen/siri-kurzbefehl': 'guide',
+      '/en/guides/siri-shortcut': 'guide',
+      '/en/guides/Siri': 'guides',
+      '/de/anleitungen/alexa.md': 'guide',
       '/more/usage-data': 'usage_data',
       '/more/tips': 'tips',
       // Gone in job 85: the switch moved, the legal rows sit on More.
@@ -21,14 +29,19 @@ void main() {
       '/more/settings': 'settings',
       '/more/lifetime': 'lifetime',
       '/more/household': 'household',
+      '/more/feedback': 'feedback',
+      '/more/feedback/0b8c1f0e-1d2a-4c55-9e1f-3a4b5c6d7e8f': 'feedback_note',
+      '/more/feedback/a/b': 'other',
       '/households/new': 'new_household',
       '/more/settings/language': 'language',
+      '/more/notifications': 'notifications',
       '/settings': 'access',
       '/settings?section=account': 'account',
       '/settings?section=Milch': 'access',
       '/login?invite=ABCD2345': 'login',
       '/welcome': 'welcome',
       '/analytics-consent': 'analytics_consent',
+      '/your-name?invite=ABCD2345': 'your_name',
       '/oauth/consent?authorization_id=abc': 'oauth_consent',
       '/join/ABCD2345': 'join',
       '/join/Milch%20und%20Brot': 'join',
@@ -65,32 +78,14 @@ void main() {
       return tracker;
     }
 
-    test('list, then More: the list (AC3)', () {
-      expect(visited(['/', '/more']).feedbackScreen, 'list');
+    test('the screen on show, More included', () {
+      expect(visited(['/']).current, 'list');
+      expect(visited(['/', '/more']).current, 'more');
+      expect(visited(['/', '/more', '/more/account']).current, 'account');
     });
 
-    test('More pages in between do not count', () {
-      expect(
-        visited(['/', '/more', '/more/account', '/more']).feedbackScreen,
-        'list',
-      );
-      expect(
-        visited(['/', '/more', '/more/access', '/more']).feedbackScreen,
-        'list',
-      );
-    });
-
-    test('opened beside a More page (wide): that page', () {
-      expect(visited(['/', '/more/account']).feedbackScreen, 'account');
-    });
-
-    test('a join link before More: join, without the code', () {
-      expect(visited(['/join/ABCD2345', '/', '/more']).feedbackScreen, 'list');
-      expect(visited(['/join/ABCD2345', '/more']).feedbackScreen, 'join');
-    });
-
-    test('straight to More (a reload there): more', () {
-      expect(visited(['/more']).feedbackScreen, 'more');
+    test('a join link: join, without the code', () {
+      expect(visited(['/join/ABCD2345']).current, 'join');
     });
   });
 }

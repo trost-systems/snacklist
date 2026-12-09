@@ -11,7 +11,7 @@ function `mcp` and speaks MCP over streamable HTTP.
 | Endpoint (local stack) | `http://127.0.0.1:54321/functions/v1/mcp` |
 | Protected Resource Metadata | `<endpoint>/.well-known/oauth-protected-resource` |
 | Authorization server | Supabase Auth, `https://jdwqrallbpdbshrdhenk.supabase.co/auth/v1` |
-| Credentials | OAuth 2.1 access token, or a personal access token (`fgp_…`) |
+| Credentials | OAuth 2.1 access token, or a personal access token (`fgp_…`); with the switch `unified_keys` on, any personal key with its scopes ([below](#scopes-one-key-for-mcp-and-the-api)) |
 | Protocol versions | 2026-07-28 (`server/discover`, stateless) and 2025-11-25 down to 2024-11-05 (`initialize`), chosen per request by `MCP-Protocol-Version` |
 | Authorization server, 2025-11-25 and older | Supabase Auth (dynamic client registration) |
 | Authorization server, 2026-07-28 | `<endpoint>/oauth`, Supabase Auth behind a front that adds Client ID Metadata Documents ([below](#protocol-2026-07-28-client-id-metadata-documents)); dynamic registration works there too |
@@ -108,6 +108,23 @@ They matter for one case only: a tool call that sends no byte for 120 s
 fails on mcp.snacklist.app (and mcp.hummlist.com) with `ROUTER_EXTERNAL_TARGET_ERROR`. The tools
 answer in well under a second, and the supabase.co URL has no such limit.
 
+## Limits
+
+Per signed-in user, over all MCP requests after authentication (any household,
+OAuth or access token): a token bucket of 20 requests refilled at 60 a minute,
+and, since job 419, 1000 requests a UTC day per account that MCP and the API (`docs/API.md`)
+share: one tool call (`tools/call`, each one of a batch) or one API request counts one;
+`initialize`, `tools/list`, `ping` and notifications use the bucket only, and a tool call the plan
+gate refuses (the locked answer) is given back. Over either limit, the function answers `429` with
+`Retry-After` (seconds) and a JSON-RPC error `-32000` "Rate limit reached.
+Retry later." without reading the request. A request while the account is
+being deleted gets `503`. The numbers are `BURST`, `PER_MINUTE` and `PER_DAY`
+in `supabase/functions/api/limits.ts`, one place for MCP and the API; `public.mcp_take` counts the bucket in
+`public.mcp_rate` (one row per user, service only) and the day in `public.account_days` (one row
+per user and day, shared with `api_begin`), and `purge_mcp_rate()`
+deletes buckets unused for a day and days before yesterday (pg_cron `purge-mcp-rate`, 03:43 UTC). Before
+job 336, 60 concurrent calls with one token were all served (job 331 F5).
+
 ## Tools
 
 A user can be in several households (job 169b). Without the optional
@@ -127,7 +144,8 @@ caller's default list in the household (chosen in the app, else the first list;
 job 207), where Siri and Alexa add too; `list` takes a list's id
 or its exact name (any case) as `list_lists` shows them, in the chosen
 household; another household's list is a tool error naming this one's lists.
-`tick_items` and `move_item` without `list` find an item given by its id on
+`tick_items`, `move_item`, `place_item`, `set_store_order`, `update_item`, `remove_items`,
+`untick_items`, `get_item` and `merge_items` without `list` find an item given by its id on
 any list of the household (ids from `list_items` with `list`); names still
 mean the default list. Items carry `listId`. Claims ("Ich bringe") are not exposed: they are a
 person's promise, not an agent's.
@@ -135,29 +153,87 @@ person's promise, not an agent's.
 | Tool | Input | What it does |
 | --- | --- | --- |
 | `list_households` | none | The user's households as `[{id, name, members, default}]` in joining order; `default` marks where calls without `household` go. A personal access token sees only its own household. Not behind the Premium lock: it lists only the user's own households, so a locked default can find an unlocked one. |
-| `list_lists` | `household?` | The household's lists as `[{id, name, default}]` in their order; `default` marks the first, where calls without `list` go. |
-| `list_items` | `store?`, `category?`, `household?`, `list?` | Open items of one list (`list` in the answer names it) in aisle order, and inside a category in the household's walk order (`sort_key`, the order the app's drag and drop sets), then by age. With `store`: that store's items plus untagged ones, in that store's order. Next to `items`, `counts: {open, checkedLast24h}` counts that whole list whatever the filter: open items, and items ticked in the last 24 hours (one query on `items_household_status_idx`). |
-| `add_items` | `items: [{name, quantity?, brand?, properties?, category?, store?}]` (1–50), `household?`, `list?` | Adds items to the list through `public.add_list_item`, the add path Siri shares. The name is split by the parser (`public.parse_item`): "Windeln Pampers Größe 3" becomes name "Windeln", brand "Pampers", properties "Größe 3"; "2 Gurken" becomes name "Gurken", quantity "2". A non-blank `quantity` (max 40), `brand` (max 60) or `properties` (max 120, comma-separated) replaces the parsed value. The category comes from the household's learned corrections, then the German dictionary. The store comes from where the item was last bought, else a store brand's store (Balea: dm), else dm for drugstore items. Items already on the list come back under `alreadyOnList` instead of being duplicated: name, brand and properties are compared, so "Gurke" is "2 Gurken" but "Windeln Größe 5" is not "Windeln Größe 4". An explicit `category` is learned like a correction. A new item whose spelling variant or synonym is already open ("Karotten" with "Möhren", `public.similar_items`, job 32b) is still added and reported under `similarOnList: [{added, onList: [item], total}]`: `onList` holds at most three of the similar open items, oldest first, `total` says how many there are; nothing is merged. A call whose adds take longer than 5 seconds ends with a tool error and adds nothing. Calls of one user wait for each other; one that waited 5 seconds ends with the same tool error. |
+| `list_lists` | `household?` | The household's lists as `[{id, name, default}]` in their order; `default` marks the caller's default list (chosen in the app, else the first), where calls without `list` go. |
+| `list_items` | `store?`, `category?`, `household?`, `list?` | Open items of one list (`list` in the answer names it). `order` in the answer says how they are sorted. A household with the learned order (`households.order_mode` `learned`, job 352) gets `"walk"`: store by store in the stores' order, then the items without a store, each in its walk order (`sort_key`, the store's learned and hand-set places). Every other household gets `"aisle"`, as before: aisle order of the categories, inside a category the household's walk order (`sort_key`), then by age. With `store`: that store's items plus untagged ones, in that store's order. Next to `items`, `counts: {open, checkedLast24h}` counts that whole list whatever the filter: open items, and items ticked in the last 24 hours (one query on `items_household_status_idx`). |
+| `add_items` | `items: [{name, quantity?, brand?, properties?, category?, store?}]` (1–50), `household?`, `list?` | Adds items to the list through `public.add_list_item`, the add path Siri shares. The name is split by the parser (`public.parse_item`): "Windeln Pampers Größe 3" becomes name "Windeln", brand "Pampers", properties "Größe 3"; "2 Gurken" becomes name "Gurken", quantity "2". A non-blank `quantity` (max 40), `brand` (max 60) or `properties` (max 120, comma-separated) replaces the parsed value. The category comes from the household's learned corrections, then the German dictionary. The store comes from where the item was last bought, else a store brand's store (Balea: dm), else dm for drugstore items. Items already on the list come back under `alreadyOnList` instead of being duplicated: name, brand and properties are compared, so "Gurke" is "2 Gurken" but "Windeln Größe 5" is not "Windeln Größe 4". An explicit `category` is learned like a correction. A new item whose spelling variant or synonym is already open ("Karotten" with "Möhren", `public.similar_items`, job 32b) is still added and reported under `similarOnList: [{added, onList: [item], total}]`: `onList` holds at most three of the similar open items, oldest first, `total` says how many there are. Nothing is merged by itself: on the user's word, `merge_items` with `keep` the `onList` item and `merge` the new one does what the app's „Zusammenführen“ does. A call whose adds take longer than 5 seconds ends with a tool error and adds nothing. Calls of one user wait for each other; one that waited 5 seconds ends with the same tool error. |
 | `tick_items` | `items: [name or id]` (1–50), `household?`, `list?` | Ticks items off; they move to "Zuletzt verwendet". Unresolvable or already ticked names come back under `notFound` with the reason, so a repeated call changes nothing. |
-| `move_item` | `item`, `category?`, `store?` (`null` removes the store), `household?`, `list?` | Changes category and/or store through `public.move_item`; the item goes to the end of its new group in the walk order. The household remembers both: the next `add_items` (or app add) of that item uses them. `store: null` forgets the store. |
-| `list_categories` | `household?` | Categories in aisle order. |
+| `move_item` | `item`, `category?`, `store?` (`null` removes the store), `household?`, `list?` | Changes category and/or store through `public.move_item`. With the learned order the item takes its place in the new store (the place that store learned for it, else where its category starts); otherwise it goes to the end of its new group in the walk order. The household remembers both: the next `add_items` (or app add) of that item uses them. `store: null` removes the item's store and deletes every store the household remembered for it, with how often (`item_store_memory`, by the `items_learn` trigger): the next add of that item gets no remembered store. The item itself keeps its name, brand, properties and quantity. Moving it back to a store restores that store's remembered place, not the other stores or the counts. |
+| `place_item` | `item`, `before?` or `after?` (exactly one, a name or id), `household?`, `list?` | Puts an open item right before or after another ("die Eier hinter das Mehl") through `public.place_item`. With the learned order it is a place in the store set by hand, kept until three trips in a row disagree; the other item must be in the same store, else a tool error naming `move_item`. With the categories order the item takes the other's store and category, like a drag in the app. Placing next to the same item again changes nothing. Names resolve like `move_item`'s. |
+| `set_store_order` | `store`, `items: [name or id]` (1–200), `household?`, `list?` | Learned order only: the named items, open items of that store, come first in that order (places set by hand, `public.set_store_order`); the store's other open items keep their order after them. Returns `{store, items}` with the store's open items in their new order. A household with the categories order gets a tool error pointing to `place_item`. Repeating the call changes nothing. |
+| `update_item` | `item`, `name?`, `quantity?`, `brand?`, `properties?` (each `null` or blank clears it), `category?`, `store?` (`null` removes the store and deletes its remembered stores, as in `move_item`), `toList?`, `household?`, `list?` | Edits an open item like the app's edit sheet, in one transaction: the given text fields first (the name is taken as it is, not split), then `toList` (moves it to that list, keeping its category and store), then category and store as in `move_item` (with the learned order a new store gives the item its place in that store). `list` says where to find the item, `toList` where it goes. With nothing to change the tool error is „Gib an, was sich ändern soll.“ A rename that would make the item the twin of another open item on its list (same name, brand and properties) is the tool error `„<name>“ steht schon offen auf der Liste.` and changes nothing. Returns the item. |
+| `remove_items` | `items: [name or id]` (1–50), `household?`, `list?` | Removes open items from the list, found like `tick_items` finds them (names on the list, ids on any list of the household). Returns `{removed, notFound}`: `removed` holds the items as they were. A plain delete, like the app's: what the household taught Snacklist about an item (its category and store memory) stays for the next add, except what the add itself taught when the item is removed within 10 minutes of being added (`items_unlearn_delete`). A repeated call finds nothing and changes nothing. |
+| `untick_items` | `items: [name or id]` (1–50), `household?`, `list?` | Puts ticked items back on the list. An id finds a ticked item on any list of the household (or on `list`); an open one comes back under `notFound` with `Eintrag „<id>“ ist nicht abgehakt.` A name looks among the list's ticked items, the most recently ticked row of each name, of the 50 most recently ticked names; open items are not candidates, and a name whose item is open on the list already comes back under `notFound` with `„<Name>“ steht schon offen auf der Liste.` (every purchase leaves a ticked row, so a repeat would otherwise bring back an older one). Returns `{unticked, notFound}`, so a repeated call changes nothing. |
+| `get_item` | `item`, `household?`, `list?` | One item with `status` (`open` or `ticked`) and `addedAt`. An id finds it in any status on any list of the household (or on `list`); a name looks among the list's open items. |
+| `merge_items` | `keep`, `merge`, `household?`, `list?` | Folds `merge` into `keep`, like the app's „Zusammenführen“, through `public.merge_items`. Both must be open items, found like `tick_items` finds them; usually `keep` is the `onList` item of a `similarOnList` and `merge` the new one. `keep` keeps its name; the quantities add up („2“ and „3“ make „5“, `public.merge_quantities`); brand and properties are `keep`'s, else `merge`'s; the `merge` row is deleted. Two items on different lists are refused as in the app, which merges only on the list it shows: „<keep>“ und „<merge>“ stehen auf verschiedenen Listen. Zusammengeführt wird nur auf einer Liste.“ One item for both is a tool error, and so is a merged quantity over 40 characters: „Die zusammengeführte Menge wäre zu lang (höchstens 40 Zeichen).“ Returns `{kept, merged}`, `merged` as it was before. |
+| `list_categories` | `store?`, `household?` | Categories in aisle order. With `store`, every category in that store's walk order (the order `list_items` with `store` shows), each with `hidden` (the store does not carry it). |
 | `list_stores` | `household?` | Stores. |
+| `list_recent` | `limit?` (1–50, default 20), `household?`, `list?` | The app's „Zuletzt verwendet“ for one list (`list` in the answer names it): ticked items, newest first, one per thing (`canonical_key`, else the folded name; its newest purchase), none for a thing that is open on the list again. Each item carries `tickedAt`; its id works with `untick_items`. The same query as the API's `GET /v1/items/recent` (`recentItems` in `_shared/list.ts`), a port of the app's `recentlyUsed`. |
+| `suggest_items` | `prefix?` (up to 60), `limit?` (1–50, default 10), `due?` (only the due ones, picked from all usuals, not from the first `limit` by rank: the app's "due again" set), `household?` | The household's usuals through `public.suggest_items`, the ranking the app's add sheet shows: `[{name, quantity, uses, lastUsed, due}]`, bought often and lately first, things open on a list left out; with `prefix`, names starting with it, then names with a word starting with it (the add sheet also matches inner text and typos on the device; this tool does not). `lastUsed` is the start of that day in Berlin, never the time of a tick (job 352). `due`: its usual interval since the last purchase is up. |
+| `create_list` (switch) | `name` (1–60), `household?` | A new list after the others through `public.create_list`, the app's path. At most 50 lists per household: the 51st is the tool error „Der Haushalt hat schon 50 Listen, mehr gehen nicht.“ Returns `{id, name}`. |
+| `rename_list` (switch) | `list` (id or exact name), `name` (1–60), `household?` | Renames a list through `public.rename_list`. Another household's list is not found. Returns `{id, name}`. |
+| `add_store` (switch) | `name` (1–40), `household?` | A store by its plain name through `public.add_store` (dm, Lidl, Edeka and a Baumarkt get their layout); no chain, country or app field: an extra argument is dropped. A name the household has (any case, umlauts folded) returns that store with `created: false`. At most 50 stores this way („Der Haushalt hat schon 50 Läden, mehr gehen nicht.“). Returns `{id, name, created}`. |
+| `rename_store` (switch) | `store`, `name` (1–40), `household?` | Renames a store through `public.rename_store`; a name another store has is the tool error „Ein anderer Laden heißt schon „<Name>“.“ and changes nothing. Returns `{id, name}`. |
+| `set_store_layout` (switch) | `store`, `categories?`, `hidden?`, `household?` | A store's walk order through `public.set_store_layout`, like the store screen in the app: `categories` first in that order, the others after in their current order; `hidden`, when given, every category the store does not carry (else they stay). A category named twice is a tool error. With the learned order the walk order is only the default order for new items; the items' order in the store is what the household learned and what `place_item` and `set_store_order` set. Returns `{store, categories: [{id, name, hidden}]}`, the whole order. |
+
+The five tools marked (switch) are served only while `app_switches.mcp_lists_stores` is on (job
+345; migration `20261121222637_mcp_lists_stores_switch.sql`, seeded off). Privacy section 7 says a
+connected assistant reads and changes the entries of the list; lists and stores need its new text
+first (NEEDS_LEAD "Job 345: Legal text for A8 MCP"). The function reads the switch once per request
+(`readSwitches` in `mcp/handler.ts`; unreadable counts as off). Off, the tools are not registered:
+`tools/list` leaves them out and a call is an unknown tool. To turn them on, after Legal's yes:
+`update public.app_switches set enabled = true where key = 'mcp_lists_stores'` with the service
+role. The API's list and store routes need no switch: section 7's API paragraph names lists and
+stores.
+
+Each tool tells the client what kind it is (MCP tool annotations). Since job 415 every tool
+declares all four hints, explicit, in one table (`toolAnnotations` in `tools.ts`) that
+`tools_test.ts` pins tool by tool, because the directories' reviews reject a tool that leaves one
+to the spec's defaults. Since job 421 each entry also carries a short English `title`, published in
+both `Tool.title` and `annotations.title` (the Claude portal flagged "Missing title annotation" when only the first
+existed); keep both. `openWorldHint` is false everywhere: a tool reaches only the caller's
+household. The `list_*` tools, `suggest_items` and `get_item` only read (`readOnlyHint: true`,
+`destructiveHint: false`, `idempotentHint: true`). `add_items` and `create_list` add on every call
+(`destructiveHint: false`, `idempotentHint: false`). `tick_items`, `untick_items` and `add_store` change the list and keep every
+value the user typed, so repeating them changes nothing more (`destructiveHint: false`,
+`idempotentHint: true`). `destructiveHint: true` is for a call that deletes or overwrites text the
+user typed or replaces a store's whole order, or overwrites an item's store, category or hand-placed position (`move_item` resets the position, `place_item` overwrites the remembered place or the store and category): `remove_items`, `update_item`, `move_item`, `place_item`, the two renames,
+`set_store_order` and `set_store_layout` (repeatable, `idempotentHint: true`), and `merge_items`
+(not repeatable). A client may ask the user before a destructive call.
+
+The server names itself `snacklist` with `serverInfo.version` `1.7.0` (job 432: 1.6.0 made the descriptions English, 1.7.0 made move_item and place_item destructive; job 421 added the titles; job 415 made every annotation explicit; job 344 added five tools,
+job 345 seven, job 352 two).
+Clients cache `tools/list` for an hour; the version moves whenever the tools change, so a new
+version says the list is worth fetching again.
 
 Results are JSON text. Every item in a result carries `id`, `name`,
-`brand`, `properties`, `quantity`, `category` and `store`; `brand` and
-`properties` are `null` when the item has none. Errors that the assistant can fix (unknown or
+`brand`, `properties`, `quantity`, `category`, `store`, `position` and `listId`; `brand` and
+`properties` are `null` when the item has none. `position` is the item's 1-based place among the
+open items of its list in its store (or among those without a store) in the household's order,
+`null` for a ticked item. Ticks through `tick_items` are marked as an agent's
+(`item_events.source` `agent`): they never make a shopping trip and never teach the learned order. Errors that the assistant can fix (unknown or
 ambiguous names) come back as tool errors (`isError: true`) with a German
 message that lists the valid options. A call that arrives while its household is being changed
 (a member leaves, a role changes, an account is deleted) and would write the Premium check's record
 ends with a tool error that says nothing was changed and to try again (`busyNow` in `tools.ts`).
+Any other failure is reported to error tracking and answered with a tool error that says nothing
+was changed (`failedNow`); the failure's own text (a database message, say) never reaches the
+client. Text arguments with U+0000, which Postgres cannot store, fail the input check like the
+API's.
 
-**Integration lock (job 50, off).** With the server switch `integration_lock` on, a household
-without Snacklist Premium can still discover the server, run OAuth, `initialize` and `tools/list`,
-but every `tools/call` answers HTTP 200 with a tool result `{isError: true}` and "Dieser Haushalt
-braucht Snacklist Premium für den Zugang über KI-Assistenten. Schalte es in der Snacklist-App frei.
-Es wurde nichts gelesen oder geändert." (English for a client whose `Accept-Language` prefers it;
-placeholder copy, `tools.ts` `premiumRequired`). Never 401 or 403: the client keeps its token or
-PAT, and once the household has Premium the same connection works without signing in again. The
+**Integration lock (job 50, off).** With the server switch `integration_lock` on, a user
+without Snacklist Premium (neither their own plan nor a grant of the household the call acts in;
+another member's plan does not count) can still discover the server, run OAuth, `initialize` and `tools/list`,
+but every `tools/call` answers HTTP 200 with a tool result `{isError: true}` and, since job 415,
+a neutral text that names no plan, price or action: "Dafür brauchst du einen anderen
+Snacklist-Tarif. Infos: https://snacklist.app/de/anleitungen/ki-assistenten-tarif Es wurde nichts
+gelesen oder geändert." (English for a client whose `Accept-Language` prefers it, with
+`https://snacklist.app/en/guides/ai-assistants-plan`; `tools.ts` `premiumRequired` and
+`planInfoUrl`), and `structuredContent: {error: "plan_required", details: {integration: "mcp",
+info: <that URL>}}` for a client that acts on it. OpenAI's rule (section 5.1): a connector may say
+a feature needs another plan and link to an information page, never show plans or prices, start a
+purchase or promote an upgrade. The page is plain information with no checkout, and `tools_test.ts`
+pins the text free of price and call-to-action words. Never 401 or 403: the client keeps its token or
+PAT, and once the user has Premium the same connection works without signing in again. The
 check (`requirePremium`, `_shared/premium.ts`, once per request and household, for the household
 the call acts in) reads nothing else; a failing check is an error like any database failure. No change to
 `mcp-proxy/vercel.json`. docs/PURCHASES.md, "Integration lock".
@@ -178,7 +254,27 @@ URL works the same way. Two ways to authenticate:
 - **Personal access token.** For clients without OAuth support, scripts and
   the Siri shortcut. Create one under **Zugänge → Token erstellen**. It is
   shown once; copy it then. Send it as `Authorization: Bearer fgp_…`. Revoke
-  it under **Zugänge**; requests with it get `401` immediately.
+  it under **Zugänge**; requests with it get `401` immediately. With one key
+  for MCP and the API switched on, it is **Zugänge → Zugriffsschlüssel →
+  Schlüssel erstellen**, with "Lesen und schreiben" for an assistant that
+  should change the list ([Scopes](#scopes-one-key-for-mcp-and-the-api)).
+
+### Scopes: one key for MCP and the API
+
+Job 397 (AU1). While the server switch `app_switches.unified_keys` is on (seeded off;
+docs/API.md, "One key for MCP and the API"), every personal key works on the MCP server and on
+the [API](API.md), with the API's scopes: `read`, or `read` and `write`. MCP access tokens made
+before are `read` and `write`, so they keep doing what they did. A `read` key may call the tools
+marked `readOnlyHint` (`list_households`, `list_lists`, `list_items`, `get_item`,
+`list_categories`, `list_stores`, `list_recent`, `suggest_items`); every other tool answers HTTP
+200 with a tool result `{isError: true}`, "Dieser Zugriffsschlüssel darf nur lesen. Erstelle in
+der Snacklist-App unter Mehr › Zugänge einen Schlüssel zum Lesen und Schreiben. Es wurde nichts
+geändert." (English for an English `Accept-Language`, `tools.ts` `writeScopeRequired`),
+and `structuredContent: {error: "insufficient_scope", details: {required: "write"}}`, before the
+Premium check and without touching data. The table is `toolScopes` in `tools.ts`; a test keeps it
+equal to the tools' `readOnlyHint`. `tools/list` still lists every tool. Rate limits stay per
+surface: on MCP a key counts in its user's bucket (below), on the API in the key's own. OAuth
+connections and the app's Siri credential have no scopes and are not limited by them.
 
 ### Claude (claude.ai, Desktop, mobile)
 
@@ -377,8 +473,10 @@ The function (`supabase/functions/mcp/handler.ts`):
      for the app's own calls (the voice endpoint), but refused by the MCP
      endpoint, so a token issued to the app cannot be replayed at it.
    - **Personal access token** (`fgp_` + 43 base64url characters). Its
-     SHA-256 hash is looked up with
-     `public.authenticate_personal_access_token`. The lookup fails when the
+     SHA-256 hash is looked up with `public.authenticate_key` (job 397;
+     before it `authenticate_access_token`, which older function versions
+     still call), which returns the key's scopes, and API keys too while
+     `unified_keys` is on. The lookup fails when the
      token is revoked or its creator has left the household, and it records
      `last_used_at`.
 5. Runs every tool in one database transaction as the user
@@ -484,7 +582,8 @@ working until it expires.
 Personal access tokens live in `public.personal_access_tokens` (migration
 `*_personal_access_tokens.sql`). Only the hash is stored, plus the last four
 characters for the list in the app. `create_personal_access_token(p_name)`
-returns the plaintext once. Clients can read their own rows except the hash,
+returns the plaintext once, and only to the app's own sign-in: an OAuth client's
+token, or a call without a `session_id`, gets `session_required` (job 389). Clients can read their own rows except the hash,
 and can only set `revoked_at`, which a trigger keeps from being cleared (and
 stamps with the server's `now()`, whatever time the client sends). At
 most 20 active tokens exist per user.
@@ -494,7 +593,7 @@ most 20 active tokens exist per user.
 Every access key, kind `pat` or `siri`, is deleted 30 days after it ended
 (privacy policy §7; Legal Review 2026-11-01, N-4 (b);
 `supabase/migrations/20261101100000_access_key_retention.sql`). A key works
-while all of these hold (`authenticate_access_token`): `revoked_at` is null,
+while all of these hold (`authenticate_key`): `revoked_at` is null,
 its creator is a member of the key's household (for `siri`: of any household),
 and for `siri` its session
 is in `auth.sessions` and `not_after` has not passed. It has ended once one
@@ -614,6 +713,17 @@ stack or the hosted project, not only the docs:
 
 ## Tests
 
+- `mcp/tools_test.ts` (Deno): the tool list, each tool's annotations and the Premium refusal's
+  `structuredContent`.
+- `mcp/lists_stores_integration_test.ts` (db gate): `list_recent` once per thing and not what is
+  open again, `suggest_items` against the household's history, the list and store tools with
+  their caps and another household's list or store not found, a chain argument dropped, the walk
+  order `list_items` then shows, and the switch: off, the five tools are unknown and change
+  nothing; production reads `app_switches.mcp_lists_stores` per request.
+- `mcp/item_ops_integration_test.ts` (db gate, `FG_DB_TEST=1`): per item operation the happy
+  path, another household's id not found, a rename onto an open twin refused, learning kept after
+  a remove, the merged quantity („2“ and „3“ make „5“), untick by name picking the latest ticked
+  row.
 - `supabase/tests/personal_access_tokens.test.sql` (pgTAP): hashing, one-time
   plaintext, owner-only visibility, cross-household isolation, one-way revoke,
   token death on leaving the household.

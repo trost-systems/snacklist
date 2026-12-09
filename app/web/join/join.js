@@ -15,12 +15,12 @@ const codePattern = /^[A-HJ-NP-Z2-9]{8}$/;
 const texts = {
   de: {
     title: 'Einladung · Snacklist',
+    openApp: 'In der App öffnen',
     loading: 'Einladung wird geladen …',
     invitedBy: (inviter, household) => `${inviter} lädt dich zu „${household}“ ein`,
     invited: (household) => `Du bist zu „${household}“ eingeladen`,
     members: (n) => (n === 1 ? '1 Mitglied' : `${n} Mitglieder`),
     openItems: (n) => (n === 1 ? '1 offener Eintrag' : `${n} offene Einträge`),
-    premium: 'Premium gilt für alle im Haushalt',
     join: 'Im Browser beitreten',
     enterCode: 'Code im Browser eingeben',
     codeLabel: 'Einladungscode',
@@ -39,12 +39,12 @@ const texts = {
   },
   en: {
     title: 'Invite · Snacklist',
+    openApp: 'Open in the app',
     loading: 'Loading the invite…',
     invitedBy: (inviter, household) => `${inviter} invites you to “${household}”`,
     invited: (household) => `You’re invited to “${household}”`,
     members: (n) => (n === 1 ? '1 member' : `${n} members`),
     openItems: (n) => (n === 1 ? '1 open item' : `${n} open items`),
-    premium: 'Premium covers everyone in the household',
     join: 'Join in the browser',
     enterCode: 'Enter a code in the browser',
     codeLabel: 'Invite code',
@@ -75,7 +75,7 @@ function language() {
 
 /**
  * The answer of preview_invite_public as one of the page's states:
- * { status: 'ok', household, inviter (null when unnamed), members, openItems, premium }, or
+ * { status: 'ok', household, inviter (null when unnamed), members, openItems, premium (parsed, not shown) }, or
  * { status: 'invalid' | 'full' | 'rate_limited' | 'error' }.
  */
 function parsePreview(body) {
@@ -133,14 +133,14 @@ function render(t, code, preview) {
   show('title', title);
   show('body', body);
   show('facts', ok ? `${t.members(preview.members)} · ${t.openItems(preview.openItems)}` : null);
-  byId('premium').hidden = !(ok && preview.premium);
-  byId('premium-text').textContent = t.premium;
 
   const join = byId('join');
   join.hidden = false;
   join.href = code ? `/?invite=${code}` : '/';
   const usable = ok || preview.status === 'rate_limited' || preview.status === 'error';
   join.querySelector('.face').textContent = usable ? t.join : t.enterCode;
+  // The app cannot join with a dead invite either.
+  if (!usable) byId('open-app').hidden = true;
 
   byId('code').hidden = !(code && usable);
   if (code) {
@@ -171,6 +171,32 @@ function renderStores(t) {
     return link;
   }));
   byId('stores').hidden = false;
+}
+
+/**
+ * Where "Open in the app" goes when the App Link or Universal Link did not fire (job 462): the
+ * app's scheme on iOS, an intent on Android that stays on this page without the app; null on a
+ * desktop, where the link stays hidden.
+ */
+function appLink(code) {
+  const agent = navigator.userAgent;
+  // iPadOS reports itself as a Mac; only the touch screen tells them apart.
+  const ios = /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
+  if (ios) return `com.snacklist.app://open/join/${code}`;
+  if (/Android/.test(agent)) {
+    const fallback = encodeURIComponent(location.href);
+    return `intent://${location.host}/join/${code}#Intent;scheme=https;package=${playPackage};S.browser_fallback_url=${fallback};end`;
+  }
+  return null;
+}
+
+function showOpenApp(t, code) {
+  const href = code && appLink(code);
+  if (!href) return;
+  const link = byId('open-app-link');
+  link.href = href;
+  link.textContent = t.openApp;
+  byId('open-app').hidden = false;
 }
 
 function addSmartAppBanner(code) {
@@ -216,6 +242,12 @@ function codeFromPath(pathname) {
 }
 
 async function main() {
+  // Vercel serves this folder for /join itself too: that is the app's code entry, which the web app
+  // opens after its sign-in (docs/DEEP_LINKS.md).
+  if (/^\/join\/?$/.test(location.pathname)) {
+    location.replace('/?next=%2Fjoin');
+    return;
+  }
   const code = codeFromPath(location.pathname);
 
   // Query or fragment on a join link belong to the app: an OAuth or email sign-in that started on
@@ -233,6 +265,7 @@ async function main() {
   document.title = t.title;
   document.getElementById('title').textContent = t.loading;
   addSmartAppBanner(code);
+  showOpenApp(t, code);
   wireCopy(t, code ?? '');
   render(t, code, code ? await fetchPreview(code) : { status: 'invalid' });
 }

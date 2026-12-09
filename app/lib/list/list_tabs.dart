@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:family_groceries/core/screen_reader.dart';
+import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/hex_border.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/sticker.dart';
@@ -109,8 +111,8 @@ class _ListTabsState() extends State<ListTabs> {
               height: ListTabs.height,
               child: Padding(
                 // Clear of the track's tips.
-                padding: const EdgeInsets.symmetric(
-                  horizontal: HlHex.tip * ListTabs.height,
+                padding: EdgeInsets.symmetric(
+                  horizontal: hexTextInset(ListTabs.height),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -165,8 +167,7 @@ class _ListTabsState() extends State<ListTabs> {
 Future<void> addList(BuildContext context) {
   final l10n = AppLocalizations.of(context);
   final cubit = context.read<ListCubit>();
-  final view = View.of(context);
-  final direction = Directionality.of(context);
+  final reader = ScreenReader.of(context);
   return showNameDialog(
     context,
     title: l10n.listNew,
@@ -177,13 +178,7 @@ Future<void> addList(BuildContext context) {
       if (list == null) {
         return false;
       }
-      unawaited(
-        SemanticsService.sendAnnouncement(
-          view,
-          l10n.listAdded(listName(list, l10n)),
-          direction,
-        ),
-      );
+      reader.announce(l10n.listAdded(listName(list, l10n)));
       return true;
     },
   );
@@ -262,6 +257,9 @@ class const _Tab({
 }) extends StatefulWidget {
   static const _indicatorHeight = 32.0;
 
+  /// The selected hex's contour.
+  static const _contour = 1.5;
+
   @override
   State<_Tab> createState() => _TabState();
 }
@@ -289,7 +287,7 @@ class _TabState() extends State<_Tab> {
             : null,
         shape: HexBorder(
           side: selected
-              ? BorderSide(color: t.border, width: 1.5)
+              ? BorderSide(color: t.border, width: _Tab._contour)
               : BorderSide.none,
         ),
       ),
@@ -324,7 +322,12 @@ class _TabState() extends State<_Tab> {
             height: ListTabs.height,
             child: Center(
               child: CustomPaint(
-                foregroundPainter: _focused ? _Ring(t.accent) : null,
+                foregroundPainter: _focused
+                    ? HexFocusRingPainter(
+                        focusRingColor(t, honey: selected ? 1 : 0),
+                        contour: selected ? _Tab._contour : 0,
+                      )
+                    : null,
                 child: indicator,
               ),
             ),
@@ -333,24 +336,4 @@ class _TabState() extends State<_Tab> {
       ),
     );
   }
-}
-
-/// The focus ring round a tab's hex, [HlFocus.ringGap] off it.
-class const _Ring(final Color color) extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawPath(
-      const HexBorder().pathFor(
-        Offset.zero & size,
-        outset: HlFocus.ringGap + HlFocus.ringWidth / 2,
-      ),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = HlFocus.ringWidth
-        ..color = color,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_Ring oldDelegate) => oldDelegate.color != color;
 }

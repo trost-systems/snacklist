@@ -3,6 +3,8 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- In-app dictation (speech_to_text). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Push notifications (docs/PUSH.md): Android 13 and later ask only at the opt-in. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="Snacklist"
         android:name="${applicationName}"
@@ -39,7 +41,7 @@
             </intent-filter>
             <!-- App Links (docs/DEEP_LINKS.md): these app.snacklist.app paths (and app.hummlist.com,
                  for old Hummlist invite links until R1) open the app,
-                 lib/app/deep_links.dart's table; app/web/.well-known/assetlinks.json
+                 lib/core/deep_links.dart's table; app/web/.well-known/assetlinks.json
                  verifies the domain. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
@@ -52,7 +54,29 @@
                 <data android:pathPrefix="/stores/"/>
                 <data android:path="/more"/>
                 <data android:pathPrefix="/more/"/>
+                <data android:path="/join"/>
                 <data android:pathPrefix="/join/"/>
+                <data android:path="/edit"/>
+                <data android:pathPrefix="/edit/"/>
+                <data android:path="/history"/>
+                <data android:pathPrefix="/history/"/>
+                <data android:pathPrefix="/trip/"/>
+                <data android:path="/households/new"/>
+                <data android:pathPrefix="/households/new/"/>
+            </intent-filter>
+            <!-- The guides on snacklist.app open the app's own guide view. A filter of their
+                 own: Android pairs every host of a filter with every path of it, so sharing one
+                 would claim /more on the site and the guides on the web app.
+                 site/public/.well-known/assetlinks.json verifies the domain. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="snacklist.app"/>
+                <data android:path="/de/anleitungen"/>
+                <data android:pathPrefix="/de/anleitungen/"/>
+                <data android:path="/en/guides"/>
+                <data android:pathPrefix="/en/guides/"/>
             </intent-filter>
         </activity>
         <!-- The Home Screen widget (job 63, docs/HOME_WIDGETS.md). -->
@@ -70,6 +94,10 @@
         <!-- PostHog starts only after the analytics yes (docs/ANALYTICS.md), never on its own. -->
         <meta-data
             android:name="com.posthog.posthog.AUTO_INIT"
+            android:value="false" />
+        <!-- FCM mints no token before the notifications yes; token() turns auto-init on after it (docs/PUSH.md). -->
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
             android:value="false" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

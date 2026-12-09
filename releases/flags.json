@@ -1,53 +1,161 @@
 {
   "flags": {
     "public-api": {
-      "rollout": "off",
-      "note": "the Snacklist API keys under Mehr > Zugänge show only while the PostHog flag public-api is on (job 73)"
+      "rollout": "full",
+      "note": "the Snacklist API keys under Mehr > Zugänge show only while the PostHog flag public-api is on (job 73); on at 100 % for everyone since 2026-11-21 14:08 CET (flag id 373927, app_switches.public_api on) after job 336 (#590) and a green production smoke"
+    },
+    "unified-keys": {
+      "rollout": "full",
+      "note": "one list of Zugriffsschlüssel under Mehr > Zugänge (each key works for the MCP server and the API, read-only or read and write, at most 20 per member) shows only while the PostHog flag unified-keys is on (job 397); it also needs the server switch app_switches.unified_keys on; on at 100 % for everyone from 2026-11-23 (job 411c) after the server switch unified_keys went on and a production check with a synthetic account"
     },
     "grocery-log": {
       "rollout": "off",
-      "note": "the Verlauf tab (the grocery log: logged trips by date and by store, Einkauf eintragen) shows only while the PostHog flag grocery-log is on (job 199)"
+      "note": "the Verlauf tab (the grocery log: logged trips by date and by store, Einkauf eintragen) shows only while the PostHog flag grocery-log is on (job 199); off for everyone, Peter's accounts and internal installs included, since 2026-11-22 (Peter HP2, job 401)"
     },
     "prices-and-trip-total": {
       "rollout": "off",
-      "note": "prices on the list's rows, the list's total with per-store subtotals and the household's currency show only while the PostHog flag prices-and-trip-total is on (job 190); free for everyone"
+      "note": "prices on the list's rows, the list's total with per-store subtotals and the household's currency show only while the PostHog flag prices-and-trip-total is on (job 190; free, not Premium); off for everyone, Peter's accounts and internal installs included, since 2026-11-22 (Peter HP2, job 401)"
     },
     "default-list-voice-target": {
-      "rollout": "off",
+      "rollout": "full",
       "note": "picking the list Siri, Alexa and AI add to when no list is named (household page and household sheet) shows only while the PostHog flag default-list-voice-target is on (job 207)"
     },
     "list-declutter": {
-      "rollout": "off",
+      "rollout": "full",
       "note": "the decluttered list (one switcher for household and list in a see-through header, with prices-and-trip-total also on, the totals block after the open items with a subtotal per store (job 237; the bought/open split needs trip-mode on too), the switcher sheet with a page per household and its members) shows only while the PostHog flag list-declutter is on (jobs 229, 237)"
     },
     "trip-mode": {
       "rollout": "off",
-      "note": "trip mode (the question on a tick, the trip strip with its stopwatch, pause and end, and the trip's summary per store) shows only while the PostHog flag trip-mode is on (job 234); the lead targets it to internal installs"
+      "note": "trip mode (the question on a tick, the trip strip with its stopwatch, pause and end, and the trip's summary per store) shows only while the PostHog flag trip-mode is on (job 234); off for everyone, Peter's accounts and internal installs included, since 2026-11-22 (Peter HP2, job 401)"
+    },
+    "feedback-fb2": {
+      "rollout": "full",
+      "note": "feedback with a screenshot (shake on iOS and Android asks to report the screen, the screenshot is marked up and sent with the note, More's form can add one, the shake switch under Einstellungen) shows only while the PostHog flag feedback-fb2 is on (job 267); on at 100 % since 2026-11-18 20:07 CET (flag id 369540) after the Legal Review GO, with the policy texts and the cover tool"
+    },
+    "feedback-fb4": {
+      "rollout": "full",
+      "note": "Feedback & ideas (More's row opens a page with the user's own notes, their status Sent, Read, Planned or Fixed in <version>, Snacklist Support's replies, a badge for new answers, and listed ideas the household can +1) shows only while the PostHog flag feedback-fb4 is on (job 268); on for everyone"
+    },
+    "join-household-jh2": {
+      "rollout": "full",
+      "note": "JH2, joining a household in the browser first (the start screen's two buttons without Einladung einfügen, Bestehendem Haushalt beitreten on the name step with the 8-character code and its preview, the sign-in sheet for an invite, joining from a link without asking again, the approval wait's new words, the QR code on a person's invite, the web app's Öffnen card on phones) shows only while the PostHog flag join-household-jh2 is on (job 271); full. Legal approved the typed-code preview (JH-Q9) and the texts; on at 100 % for everyone"
+    },
+    "open-store-app": {
+      "rollout": "full",
+      "note": "opening a store's chain app (the app key in a linked store's section header with its one-time tip, the store screen's app card and chain row, chains suggested while naming a store, Ist das ...? for a saved chain name, the list's card asking about existing stores) shows only while the PostHog flag open-store-app is on (job 313); full (Peter OS-A, Nov 25). Legal N-292 (no inline trademark line) closed 2026-11-20"
+    },
+    "input-stable-rows": {
+      "rollout": "full",
+      "note": "the add sheet's rows stay put while typing (made on the device on every key with a category guess, the server's rows merged in below without moving them, none changes under a finger) and a new grocery without a remembered store goes to the store the household uses most for its category, only while the PostHog flag input-stable-rows is on (job 272)"
+    },
+    "on-device-catalog": {
+      "rollout": "full",
+      "note": "the add sheet's rows ranked on the device in the same frame as the key (the bundled catalog with the server's daily changes, the household's suggest_index fetched on each resync), the server's answer only enriching them, only while the PostHog flag on-device-catalog is on (job 274)"
+    },
+    "add-feedback-list": {
+      "rollout": "full",
+      "note": "while the add sheet is open the list behind it shows its items without store and category headings and ends in a Just added section with each add, and slides back into stores and categories when the sheet closes; after an add the sheet shows the item's details (amount, brand, details, store, category) until the next letter, store and category in its one sideways line, the list's top bar away while the sheet is open (job 288); a thin line above the field while suggestions load, older ones dimmed; only while the PostHog flag add-feedback-list is on (job 276)"
+    },
+    "add-sheet-compact": {
+      "rollout": "full",
+      "note": "AS1, the compact add sheet on top of add-feedback-list (no close key, only the grab handle; after an add no Added note or Undo but one row of chips for amount, store, category and details, whose options fold out as one sideways line; the sheet as tall as its content; the list behind it only the last two adds; a swipe down, a tap beside it, the back key or Enter in the empty field closes it) shows only while the PostHog flag add-sheet-compact is on (job 322); on for Peter and the testers; full since 2026-11-22 for beta and launch (N-355)"
+    },
+    "add-match-rows": {
+      "rollout": "full",
+      "note": "AM2, the add sheet's match rows on top of add-sheet-compact (while typing, the items already on the list that are the same thing, also as a plural or a synonym, show as rows: merge into the open one, tick it off, or put a ticked one back on the list, each one tap; the + row and Enter add the typed item separately next to an open one, and Enter puts a ticked one back) shows only while the PostHog flag add-match-rows is on (job 324); full since 2026-11-25 (Peter kept the 100 % everyone rollout; the earlier launch-plan 'off' was outdated)"
+    },
+    "add-ae2-list-peeks": {
+      "rollout": "full",
+      "note": "AE2, the list in view while adding, on top of add-sheet-compact and add-match-rows (no scrim and no swap for the last two adds: the real list stays above the add sheet, adds marked New in their place and scrolled into view, a tap on the list closes the sheet, two suggestion rows); an item already on the list (job 498, Peter's simpler version of job 490's merge and tick row, job 501): the list scrolls to it and outlines it, the outlined row says that it is already on the list (long-press to edit, tap to tick off), a tap on it ticks it off and a long-press edits it, the rows add as usual and the top one, Enter too, adds a second, separate item; nothing merges; shows only while the PostHog flag add-ae2-list-peeks is on (job 490); full since 2026-11-29 (Peter ADD-ALL-1129); previously the tester group add-ae2-list-peeks (Peter only, job 498)"
+    },
+    "display-name": {
+      "rollout": "full",
+      "note": "the name step after sign-in (Wie sollen wir dich nennen?, prefilled from Google or Apple, required before a household is created or joined, once with Jetzt nicht for members whose name is still their e-mail prefix) and Konto > Dein Name show only while the PostHog flag display-name is on (job 297)"
+    },
+    "report-content-entry": {
+      "rollout": "full",
+      "note": "reporting content in the app (More's feedback row says Also: report content; Feedback & ideas, or without FB4 the feedback form opened from More, has Report content, which opens the report form with Legal's B.4 texts, its picker of the household's items, lists and name or somewhere else, an optional covered screenshot with feedback-fb2, and the confirmation with the report's number) shows only while the PostHog flag report-content-entry is on (job 281); full since 2026-11-29 (Peter E4-A), with the Impressum's in-app path and privacy section 10 on app reports (job 333, N-281, N-283, N-284)"
+    },
+    "rating-triggers-v2": {
+      "rollout": "full",
+      "note": "the store rating prompt's trip moments (ST1: after leaving the summary of a finished trip with everything planned bought; ST2: after an emptied list answered Nein, nur abgehakt; no ask while a trip runs, after an undo of the emptying, a failed trip save, a join or household switch, or within 14 days of a bug note; at most 2 asks a year, 180 days apart) apply only while the PostHog flag rating-triggers-v2 is on (job 326); full since 2026-11-25 (Peter kept the 100 % everyone rollout; the earlier launch-plan 'off' was outdated). Trip mode itself stays off for everyone (Peter HP2), so v2 does not move the prompt: job 155's emptied-list moment still stands, and ST1/ST2 only run if trip mode is on. v2's tighter cooldown and setback gates still apply"
+    },
+    "hide-categories": {
+      "rollout": "full",
+      "note": "categories leave what users see only while the PostHog flag hide-categories is on (job 350): no category headings in the list (also trip mode, Zuletzt verwendet and the add sheet's list), no category chip or picker in the add sheet and the edit sheet, no category order on the store screens and no hint about it; the order stays (categories sort underneath); on for internal installs (Peter and the internal tester group) only; full since 2026-11-22 for beta and launch (N-355)"
+    },
+    "learned-order": {
+      "rollout": "full",
+      "note": "learned order (job 352, IO4) shows only while the PostHog flag learned-order is on: the app switches its household to order_mode learned (set_order_mode), the list runs each store as one walk order without category headings, the edit sheet's Neben/Ganz vorne chip places an item, the trip question says that after Nein (or a dismissal) it stays away for an hour, per person and device (job 357's snooze), and that this shop is not detected (decline_shop: that tick run makes no trip and teaches no order), Verlauf shows detected trips with Kein Einkauf, the list's first-detected-trip card and the Einstellungen switch Einkäufe aus meinen Häkchen erkennen; full since 2026-11-29 (Peter E4-A); the trip-detection privacy notice has been live on snacklist.app since 22 November 2026 (#622, Legal N-322 lifted); previously the tester group learned-order (Peter and three testers)"
+    },
+    "recently-used-open": {
+      "rollout": "full",
+      "note": "the list's Zuletzt verwendet section starts open (faded rows as before, no count, nothing added to the add field) and a fold the user makes is remembered per device, only while the PostHog flag recently-used-open is on (job 367, RU1); on at 100 % for all testers since 2026-11-22 (Peter)"
+    },
+    "redesign-rd1": {
+      "rollout": "full",
+      "note": "RD1, the look without hexagons (job 368): every hexagon a soft rounded rectangle in RD1's radii (check boxes, badges and the item placeholder 6, chips 8, buttons, fields and tabs 12, cards, groups and the tab bar 20, sheets and dialogs 24), radios round, and a drop shadow only on buttons; read at start, so a change shows from the next start; the layout, the words and the app icon stay; the flag targets the tester group redesign-rd1 (person property tester_groups), never is_internal; the flag sync creates it that way; full since 2026-11-22 for beta and launch (N-355)"
+    },
+    "total-priced-only": {
+      "rollout": "off",
+      "note": "TE1 for the list's summary block (on top of list-declutter and prices-and-trip-total): no block while no item has a price, a line only for a store with a price, one „N ohne Preis“ under Gesamt instead of one per store and no „mit Preis“ count, an amount too wide beside its name under it, only while the PostHog flag total-priced-only is on (job 348); off for everyone, Peter's accounts and internal installs included, since 2026-11-22 (Peter HP2, job 401); no tester group"
+    },
+    "joiner-direct-list": {
+      "rollout": "full",
+      "note": "joining straight to the shared list (an invite link joins after the sign-in and the name step without asking again, also with join-household-jh2 off, and so does a code typed in the guided start (JH2); the sign-in for an invite says in one line why an account is needed) shows only while the PostHog flag joiner-direct-list is on (job 356); full since 2026-11-29 (Peter E4-A); the sign-in line joinerAccountWhy was approved as written for testers (#612, Legal 22 Nov); previously internal installs only (Peter and the internal testers)"
+    },
+    "api-snacklist-app": {
+      "rollout": "full",
+      "note": "Zugänge shows and copies https://api.snacklist.app/v1, the Vercel proxy (mcp-proxy/), instead of the supabase.co function URL while the PostHog flag api-snacklist-app is on (job 398); full since 2026-11-25 after the U1 verify passed (Peter AP-A): DNS/TLS live, the privacy notice names api.snacklist.app, and a synthetic account without Premium got 402 premium_required on the host (and on the function URL). The API is a Premium surface"
+    },
+    "push-household-add": {
+      "rollout": "full",
+      "note": "the Mitteilungen switch under Benachrichtigungen & Erinnerungen (a push when another household member adds an item, \"Lea hat Milch hinzugefügt\"; off for each person until they switch it on) shows only while the PostHog flag push-household-add is on (job 377); also needs the server switch push_household_add (docs/PUSH.md, \"Household add\"); full since 2026-11-29 (Peter E4-A), going straight to 100% (Legal C3 / MUST 6); sending stays off until Legal's enable GO and Ops turns the server switch on"
+    },
+    "push-shopping-day": {
+      "rollout": "full",
+      "note": "the shopping-day reminder (Einstellungen > Einkaufstag-Erinnerung: weekdays, a push at 19:00 local the evening before; job 378, P2) shows only while the PostHog flag push-shopping-day is on, and the server sends only after the switch push_shopping_day is on (docs/PUSH.md); full since 2026-11-29 (Peter E4-A); the shopping-reminders flag, when on, replaces this flag's weekday chips; sending stays off until Legal's enable GO, the shopping-reminders hold is live, and Ops turns the server switch on"
+    },
+    "push-shopping-reminders": {
+      "rollout": "full",
+      "note": "shopping reminders (SR1, job 472): on More's Benachrichtigungen & Erinnerungen page a list of reminders, each a shopping day, the day before or on the day, and a time, with an add sheet, instead of push-shopping-day's weekday chips; shows only while the PostHog flag push-shopping-reminders is on, and the server still sends only after the switch push_shopping_day is on (docs/PUSH.md). full since 2026-11-29 (Peter E4-A); merge only after Legal has seen the hold shopping-reminders' policy text live and given the enable GO; this PR does not release that hold or turn server switches on"
     }
   },
   "holds": {
-    "alexa-certification": {
+    "text-reduction-tx1": {
       "released": false,
-      "note": "the Alexa skill is in beta and not certified by Amazon yet",
-      "match": ["alexa"]
+      "note": "job 500 (Peter TX1, 2026-11-28): shorter texts on Benachrichtigungen & Erinnerungen, Konto and the Zugänge page, renamed Integrationen & Zugänge; the PR merges only after Legal's FL4 GO, then the lead releases this hold so the item reaches the next changelog",
+      "match": []
+    },
+    "alexa-certification": {
+      "released": true,
+      "note": "the Alexa skill passed Amazon certification and has been live worldwide since 2026-11-16. A recertification of the development stage (pinned eu-central-1 endpoint, AUTO_PUBLISHING) was submitted 2026-11-25 12:55 CET",
+      "match": [
+        "alexa"
+      ]
     },
     "premium-launch": {
       "released": false,
-      "note": "Snacklist Premium (yearly and Lifetime) is not on sale yet: nothing is sold or gated",
-      "match": ["lifetime", "premium"]
+      "note": "Snacklist Premium (yearly and Lifetime) is submitted for store review and is not on sale until the Dec 1 publish (server switch premium_offer still off). API and MCP are already gated by integration_lock (Peter TL-A, 24 Nov); testers keep per-user Lifetime",
+      "match": [
+        "lifetime",
+        "premium"
+      ]
     },
     "native-siri": {
-      "released": false,
-      "note": "native Siri (no Shortcut setup) waits for Snacklist Launch and Peter's device test"
+      "released": true,
+      "note": "native Siri (no Shortcut of your own): shortcut phrases verified by Peter on 1625 on 2026-12-01 21:45 Europe/Berlin; the first use needs one tap on Turn On; natural phrases come in 1.0.1"
     },
     "new-design": {
       "released": true,
       "note": "Peter switched the new design on (2026-11-01)",
-      "match": ["design"]
+      "match": [
+        "design"
+      ]
     },
     "home-widgets": {
-      "released": false,
-      "note": "waits for Peter's device test on iPhone and Android"
+      "released": true,
+      "note": "the Home Screen widget is announced for what was tested: iPhone, Peter's check on TestFlight 1541 on 2026-11-26 (it works); Android, Firebase Test Lab on a Pixel 8a (Android 14) and a Pixel 6a (Android 12L) on 2026-12-03: add, open count, update after an add or tick in the app, no Premium needed, a tap opens the app (evidence: Engineering Lead's box). Not tested and not claimed: sizes, the Add button, offline, other household members' changes, sign-out, English, dark mode"
     },
     "auth-mail-look": {
       "released": false,
@@ -55,7 +163,23 @@
     },
     "integration-lock": {
       "released": false,
-      "note": "AI assistants and the API need Snacklist Premium only once Peter turns the integration lock on (server switch, then the INTEGRATION_LOCK define); Siri and Alexa stay free"
+      "note": "AI assistants and the API need Snacklist Premium; Siri and Alexa stay free. The server switch integration_lock was turned on in production on 2026-11-24 11:46 CET (Peter TL-A); testers keep access via per-user Lifetime, and the app follows the switch since job 328. This changelog and store-listing hold stays unreleased until the Dec 1 go-live (N-193, N-354): listings must not advertise the Premium block until then"
+    },
+    "push-notifications": {
+      "released": true,
+      "note": "the privacy policy's push sections go live with this hold (26 November 2026, Europe/Berlin); sending stays off until Legal's hash-bound enable GO: the server switches push_household_add and push_shopping_day stay off, and the PostHog flags push-household-add and push-shopping-day stay is_internal-only (push-household-add then goes straight to full, the Art. 21 name switch is gated on it)"
+    },
+    "shopping-reminders": {
+      "released": true,
+      "note": "the privacy policy's shopping-reminder paragraphs (several reminders per person, a time, the day before or on the day; job 472, Legal review 2026-11-26 M1-M3) replace the 19:00 weekday text once released; release it in its own small PR after Legal's hash-bound GO and bump updated/Stand/Last updated to the Europe/Berlin publish day there; the PostHog flag push-shopping-reminders stays off until Legal has seen this text live"
+    },
+    "unified-keys": {
+      "released": true,
+      "note": "one access key for MCP, the API and the Siri Shortcut (job 397): the privacy text's merged key paragraphs show once released (the guides wait for unified-keys-guides); release it after Legal's GO and before the server switch unified_keys goes on, since the switch widens every existing key at once"
+    },
+    "unified-keys-guides": {
+      "released": true,
+      "note": "the Claude and Siri-Kurzbefehl guides' steps for the one Zugriffsschlüssel list (job 397); release only when the flag unified-keys reaches everyone (rollout full), since until then most apps still show Zugriffstoken and API"
     }
   }
 }

@@ -1,0 +1,2777 @@
+{
+  "version": 2,
+  "updated": "2026-11-23",
+  "entries": [
+    {
+      "chain": "edeka",
+      "country": "DE",
+      "name": "EDEKA",
+      "aliases": [],
+      "web": "www.edeka.de",
+      "apps": [
+        {
+          "name": "EDEKA",
+          "android": "de.edeka.genuss",
+          "ios": "1272688648",
+          "universalLink": null,
+          "scheme": "edeka"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1272688648&country=de",
+        "https://play.google.com/store/apps/details?id=de.edeka.genuss&hl=en&gl=DE",
+        "https://app-site-association.cdn-apple.com/a/v1/www.edeka.de",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.edeka.de&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "No universal link: www.edeka.de has no apple-app-site-association on Apple's CDN and no asset links. Scheme edeka for the app (job 335, Android manifest: apkpure v5.14.1, certificate subject valuephone GmbH, activity MainActivity; the iOS app's Info.plist is not public): edeka is on the launcher MainActivity with app hosts (catalog_overview, ...); edekabeta is a self-scan test scheme and the old 1.3.2 build used edekagpapp."
+    },
+    {
+      "chain": "rewe",
+      "country": "DE",
+      "name": "REWE",
+      "aliases": [],
+      "web": "www.rewe.de",
+      "apps": [
+        {
+          "name": "REWE",
+          "android": "de.rewe.app.mobile",
+          "ios": "714121079",
+          "universalLink": "https://www.rewe.de/shop",
+          "scheme": "rewe"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=714121079&country=de",
+        "https://play.google.com/store/apps/details?id=de.rewe.app.mobile&hl=en&gl=DE",
+        "https://app-site-association.cdn-apple.com/a/v1/www.rewe.de",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.rewe.de&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "No home path in the AASA; /shop opens the app's shop section. Scheme rewe for the app (job 335, Android manifest: apkpure v5.21.1, certificate subject REWE Digital GmbH, activity MainActivity; the iOS app's Info.plist is not public): rewe on the launcher MainActivity."
+    },
+    {
+      "chain": "lidl",
+      "country": "DE",
+      "name": "Lidl",
+      "aliases": [],
+      "web": "www.lidl.de",
+      "apps": [
+        {
+          "name": "Lidl Plus",
+          "android": "com.lidl.eci.lidlplus",
+          "ios": "1238611143",
+          "universalLink": "https://app.lidlplus.com/",
+          "scheme": "lidlplus"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1238611143&country=de",
+        "https://play.google.com/store/apps/details?id=com.lidl.eci.lidlplus&hl=en&gl=DE",
+        "https://app-site-association.cdn-apple.com/a/v1/www.lidl.de",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.lidl.de&relation=delegate_permission/common.handle_all_urls",
+        "https://app-site-association.cdn-apple.com/a/v1/app.lidlplus.com"
+      ],
+      "note": "One Lidl Plus app for all countries (same iOS id and package everywhere). Universal link for the app (job 335): app.lidlplus.com's AASA on Apple's CDN claims / for com.lidl.eci.lidl.plus. Scheme lidlplus for the app (job 335, Android manifest: apkpure v17.14.7, certificate subject Lidl E-Commerce International GmbH & Co. KG, activity StandardLauncher; the iOS app's Info.plist is not public): Ambiguous: lidlplus is on the launcher activities (StandardLauncher, MourningLauncher); lidlplus-app sits on AppLinkingActivity and com.lidlplus.app is the OAuth redirect; Lidl's web pages deep-link via https://lidlplus.com through Adjust, no scheme."
+    },
+    {
+      "chain": "aldi-sued",
+      "country": "DE",
+      "name": "ALDI SÜD",
+      "aliases": [
+        "aldi",
+        "aldi sued"
+      ],
+      "web": "www.aldi-sued.de",
+      "apps": [
+        {
+          "name": "ALDI SÜD",
+          "android": "de.apptiv.business.android.aldi_de",
+          "ios": "379054402",
+          "universalLink": "https://www.aldi-sued.de/homescreen",
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=379054402&country=de",
+        "https://play.google.com/store/apps/details?id=de.apptiv.business.android.aldi_de&hl=en&gl=DE",
+        "https://app-site-association.cdn-apple.com/a/v1/www.aldi-sued.de",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.aldi-sued.de&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "ALDI SÜD (ALDI International Services) app; iOS bundle de.bjoerndemming.aldisued. /homescreen opens the app home. No scheme for the app (job 335): Only aldi-de, on AuthRedirectHandlerActivity with host callback: an OAuth redirect, not a launch scheme."
+    },
+    {
+      "chain": "aldi-nord",
+      "country": "DE",
+      "name": "ALDI Nord",
+      "aliases": [
+        "aldi"
+      ],
+      "web": "www.aldi-nord.de",
+      "apps": [
+        {
+          "name": "ALDI Nord",
+          "android": "de.aldiNord.android",
+          "ios": "543651999",
+          "universalLink": "https://www.aldi-nord.de/app-only/dashboard.html",
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=543651999&country=de",
+        "https://play.google.com/store/apps/details?id=de.aldiNord.android&hl=en&gl=DE",
+        "https://app-site-association.cdn-apple.com/a/v1/www.aldi-nord.de",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.aldi-nord.de&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "ALDI Nord (ALDI Einkauf) app. /app-only/dashboard.html is claimed for the app and names its dashboard. No scheme for the app (job 335): aldinord is declared by all four ALDI Nord country apps, so iOS could open another country's app; the universal link opens this one."
+    },
+    {
+      "chain": "kaufland",
+      "country": "DE",
+      "name": "Kaufland",
+      "aliases": [],
+      "web": "www.kaufland.de",
+      "apps": [
+        {
+          "name": "Kaufland",
+          "android": "com.kaufland.Kaufland",
+          "ios": "1087780386",
+          "universalLink": null,
+          "scheme": "com.kaufland.iosapp"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1087780386&country=de",
+        "https://play.google.com/store/apps/details?id=com.kaufland.Kaufland&hl=en&gl=DE",
+        "https://app-site-association.cdn-apple.com/a/v1/www.kaufland.de",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.kaufland.de&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "Same app as Kaufland PL. No universal link: the AASA claims only URLs carrying ivy_redirect=true (a redirect marker), no plain home path. Scheme com.kaufland.iosapp for the app (job 335): the iOS app's bundle id, which the Android app's AcceptInvitationActivity accepts as a scheme for invites from iPhones (apkpure, certificate subject Kaufland Informationssysteme); com.kaufland.corpapp on the Android launcher is not it."
+    },
+    {
+      "chain": "netto-md",
+      "country": "DE",
+      "name": "Netto Marken-Discount",
+      "short": "Netto",
+      "aliases": [
+        "netto"
+      ],
+      "web": "www.netto-online.de",
+      "apps": [
+        {
+          "name": "Netto",
+          "android": "com.valuephone.vpnetto",
+          "ios": "379404334",
+          "universalLink": "https://app.netto-online.de/",
+          "scheme": "netto-app"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=379404334&country=de",
+        "https://play.google.com/store/apps/details?id=com.valuephone.vpnetto&hl=en&gl=DE",
+        "https://app-site-association.cdn-apple.com/a/v1/www.netto-online.de",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.netto-online.de&relation=delegate_permission/common.handle_all_urls",
+        "https://app-site-association.cdn-apple.com/a/v1/app.netto-online.de"
+      ],
+      "note": "Universal link for the app (job 335): app.netto-online.de's AASA on Apple's CDN claims / for com.valuephone.nettoOfferFinder. Scheme netto-app for the app (job 335, Android manifest: apkpure v9.3.0, certificate subject valuephone GmbH, activity MainActivity; the iOS app's Info.plist is not public): Ambiguous: netto and netto-app both on the launcher MainActivity; netto is also the AppAuth redirect, so netto-app picked."
+    },
+    {
+      "chain": "penny",
+      "country": "DE",
+      "name": "PENNY",
+      "aliases": [],
+      "web": "www.penny.de",
+      "apps": [
+        {
+          "name": "PENNY",
+          "android": "de.penny.app",
+          "ios": "1096204041",
+          "universalLink": "https://www.penny.de/app/",
+          "scheme": "penny"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1096204041&country=de",
+        "https://play.google.com/store/apps/details?id=de.penny.app&hl=en&gl=DE",
+        "https://app-site-association.cdn-apple.com/a/v1/www.penny.de",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.penny.de&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "PENNY Germany app; PENNY Austria is a different app. Universal link for the app (job 335): www.penny.de's AASA on Apple's CDN claims /app/ for de.penny.ios.app. Scheme penny for the app (job 335, Android manifest: apkpure v2036-83310, certificate subject Google Inc., activity MainActivity; the iOS app's Info.plist is not public): penny on the launcher MainActivity; penny-auth is the login redirect."
+    },
+    {
+      "chain": "dm",
+      "country": "DE",
+      "name": "dm",
+      "aliases": [],
+      "web": "www.dm.de",
+      "apps": [
+        {
+          "name": "Mein dm",
+          "android": "de.dm.meindm.android",
+          "ios": "1186271926",
+          "universalLink": "https://www.dm.de/applink/",
+          "scheme": "dm"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1186271926&country=de",
+        "https://play.google.com/store/apps/details?id=de.dm.meindm.android&hl=en&gl=DE",
+        "https://app-site-association.cdn-apple.com/a/v1/www.dm.de",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.dm.de&relation=delegate_permission/common.handle_all_urls",
+        "https://www.dm.at/ (href dm://couponslist, rendered with iPhone 13 UA)"
+      ],
+      "note": "Mein dm, the same app in DE and AT. Universal link for the app (job 335): www.dm.de's AASA on Apple's CDN claims /applink/ for de.dm.meindm. Scheme dm for the app (job 335, iOS evidence): dm.at (rendered as iPhone) links dm://couponslist and an Adjust deep_link=dm://couponslist; the Android launcher StartActivity declares dm too."
+    },
+    {
+      "chain": "rossmann",
+      "country": "DE",
+      "name": "Rossmann",
+      "aliases": [],
+      "web": "www.rossmann.de",
+      "apps": [
+        {
+          "name": "Rossmann",
+          "android": "de.rossmann.app.android",
+          "ios": "1034309353",
+          "universalLink": null,
+          "scheme": "rossmann"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1034309353&country=de",
+        "https://play.google.com/store/apps/details?id=de.rossmann.app.android&hl=en&gl=DE",
+        "https://app-site-association.cdn-apple.com/a/v1/www.rossmann.de",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.rossmann.de&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "Rossmann Germany app; Rossmann PL is a different app. No universal link: the AASA lists three legacy paths without a leading slash and no asset links. Scheme rossmann for the app (job 335, Android manifest: apkpure v5.11.1, certificate subject Dirk Rossmann GmbH, activity SplashScreen; the iOS app's Info.plist is not public): rossmann on the launcher SplashScreen; rossmannlegals is a legal-notes screen scheme."
+    },
+    {
+      "chain": "ikea",
+      "country": "DE",
+      "name": "IKEA",
+      "aliases": [],
+      "web": "www.ikea.com",
+      "apps": [
+        {
+          "name": "IKEA",
+          "android": "com.ingka.ikea.app",
+          "ios": "1452164827",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-22",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1452164827&country=de",
+        "https://play.google.com/store/apps/details?id=com.ingka.ikea.app&hl=en&gl=DE",
+        "https://app-site-association.cdn-apple.com/a/v1/www.ikea.com"
+      ],
+      "note": "The IKEA app (Inter IKEA Systems B.V., iOS bundle com.ingka.ikea.app), one app for every country; not the separate IKEA Home smart apps. No universal link: www.ikea.com's AASA claims only product, category, search and offer paths templated per country and language, no plain home path. No scheme: no evidence checked."
+    },
+    {
+      "chain": "billa",
+      "country": "AT",
+      "name": "BILLA",
+      "aliases": [],
+      "web": "www.billa.at",
+      "apps": [
+        {
+          "name": "BILLA",
+          "android": "at.billa.service",
+          "ios": "378479081",
+          "universalLink": null,
+          "scheme": "billaaustria"
+        },
+        {
+          "name": "jö Bonus Club",
+          "android": "at.joeclub.app.joecard",
+          "ios": "1456364903",
+          "universalLink": "https://www.joe-club.at/ul/home",
+          "scheme": "joeclub"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-19",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=378479081&country=at",
+        "https://play.google.com/store/apps/details?id=at.billa.service&hl=en&gl=AT",
+        "https://app-site-association.cdn-apple.com/a/v1/www.billa.at",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.billa.at&relation=delegate_permission/common.handle_all_urls",
+        "https://www.billa.at/",
+        "https://itunes.apple.com/lookup?id=1456364903&country=at",
+        "https://play.google.com/store/apps/details?id=at.joeclub.app.joecard",
+        "https://app-site-association.cdn-apple.com/a/v1/www.joe-club.at"
+      ],
+      "note": "billa.at links exactly the BILLA pair. Second app: the jö Bonus Club loyalty app (REWE group AT). Mein BILLA (at.billa.mapp) has no iOS app found and BILLA Scan & Go (iOS 1459386248) no Android one, so neither is listed. Scheme billaaustria for BILLA (job 335, Android manifest: apkpure v26.43.0-1008259, certificate subject BILLA AG, activity MainActivity; the iOS app's Info.plist is not public): billaaustria on the launcher MainActivity; the rest are Klarna SDK schemes. Universal link for jö Bonus Club (job 335): www.joe-club.at's AASA on Apple's CDN claims /ul/home for at.joeclub.app. Scheme joeclub for jö Bonus Club (job 335, Android manifest: apkpure:https://d.apkpure.net/b/XAPK/at.joeclub.app.joecard?version=latest v5.4.1-1004279 signer L = Vienns activity .onboarding.Dispatcher; the iOS app's Info.plist is not public): Ambiguous: joeclub and joeclub-bc both on the launcher Dispatcher; joeclub picked as the plain brand scheme."
+    },
+    {
+      "chain": "spar-at",
+      "country": "AT",
+      "name": "SPAR",
+      "aliases": [
+        "eurospar",
+        "interspar"
+      ],
+      "web": "www.spar.at",
+      "apps": [
+        {
+          "name": "SPAR",
+          "android": "at.spar.app",
+          "ios": "6448124258",
+          "universalLink": "https://www.spar.at/app/link/",
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=6448124258&country=at",
+        "https://play.google.com/store/apps/details?id=at.spar.app&hl=en&gl=AT",
+        "https://app-site-association.cdn-apple.com/a/v1/www.spar.at",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.spar.at&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "SPAR Österreich's own app; SPAR Croatia (hr.spar.app) and Slovenia (si.spar.plus) are separate apps. Universal link for the app (job 335): www.spar.at's AASA on Apple's CDN claims /app/link/ for at.spar.mobile.spar-app. No scheme for the app (job 335): No APK on apkpure, Aptoide or APKMirror and no scheme on spar.at, so no evidence."
+    },
+    {
+      "chain": "aldi-sued",
+      "country": "AT",
+      "name": "Hofer",
+      "aliases": [
+        "aldi"
+      ],
+      "web": "www.hofer.at",
+      "apps": [
+        {
+          "name": "HOFER",
+          "android": "de.apptiv.business.android.aldi_at",
+          "ios": "395677652",
+          "universalLink": "https://www.hofer.at/homescreen",
+          "scheme": null
+        },
+        {
+          "name": "Unser HOFER",
+          "android": "com.hofer.unserhofer.android",
+          "ios": "1529571062",
+          "universalLink": null,
+          "scheme": "staffbase-hofer"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-19",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=395677652&country=at",
+        "https://play.google.com/store/apps/details?id=de.apptiv.business.android.aldi_at&hl=en&gl=AT",
+        "https://app-site-association.cdn-apple.com/a/v1/www.hofer.at",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.hofer.at&relation=delegate_permission/common.handle_all_urls",
+        "https://itunes.apple.com/lookup?id=1529571062&country=at",
+        "https://play.google.com/store/apps/details?id=com.hofer.unserhofer.android"
+      ],
+      "note": "Hofer is ALDI SÜD in Austria with its own app (bundle com.aldisued.HoferAT), not the German ALDI SÜD app. Second app: Unser HOFER (iOS bundle at.hofer.unserhofer.at). No scheme for HOFER (job 335): Only aldi-at, on AuthRedirectHandlerActivity with host callback: an OAuth redirect, not a launch scheme. Scheme staffbase-hofer for Unser HOFER (job 335, Android manifest: apkpure v2026.3.289403619, certificate subject mitarbeiterapp.de, activity MainActivity; the iOS app's Info.plist is not public): Ambiguous Staffbase employee app: staffbase-hofer and hofer-staffbase on MainActivity; first picked, generic staffbase avoided."
+    },
+    {
+      "chain": "lidl",
+      "country": "AT",
+      "name": "Lidl",
+      "aliases": [],
+      "web": "www.lidl.at",
+      "apps": [
+        {
+          "name": "Lidl Plus",
+          "android": "com.lidl.eci.lidlplus",
+          "ios": "1238611143",
+          "universalLink": "https://app.lidlplus.com/",
+          "scheme": "lidlplus"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1238611143&country=at",
+        "https://play.google.com/store/apps/details?id=com.lidl.eci.lidlplus&hl=en&gl=AT",
+        "https://app-site-association.cdn-apple.com/a/v1/www.lidl.at",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.lidl.at&relation=delegate_permission/common.handle_all_urls",
+        "https://app-site-association.cdn-apple.com/a/v1/app.lidlplus.com"
+      ],
+      "note": "Same Lidl Plus app as DE. www.lidl.at claims only /prm/* and has no asset links. Universal link for the app (job 335): app.lidlplus.com's AASA on Apple's CDN claims / for com.lidl.eci.lidl.plus. Scheme lidlplus for the app (job 335, Android manifest: apkpure v17.14.7, certificate subject Lidl E-Commerce International GmbH & Co. KG, activity StandardLauncher; the iOS app's Info.plist is not public): Ambiguous: lidlplus is on the launcher activities (StandardLauncher, MourningLauncher); lidlplus-app sits on AppLinkingActivity and com.lidlplus.app is the OAuth redirect; Lidl's web pages deep-link via https://lidlplus.com through Adjust, no scheme."
+    },
+    {
+      "chain": "penny",
+      "country": "AT",
+      "name": "PENNY",
+      "aliases": [],
+      "web": "www.penny.at",
+      "apps": [
+        {
+          "name": "PENNY",
+          "android": "at.penny.app",
+          "ios": "1176990925",
+          "universalLink": "https://www.penny.at/unser-penny/app-direkt/",
+          "scheme": "pennyaustria"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1176990925&country=at",
+        "https://play.google.com/store/apps/details?id=at.penny.app&hl=en&gl=AT",
+        "https://app-site-association.cdn-apple.com/a/v1/www.penny.at",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.penny.at&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "PENNY Österreich, a different app from PENNY DE. Universal link for the app (job 335): www.penny.at's AASA on Apple's CDN claims /unser-penny/app-direkt/ for penny.app.at. Scheme pennyaustria for the app (job 335, Android manifest: apkpure v26.43.0-1008259, certificate subject Google Inc., activity MainActivity; the iOS app's Info.plist is not public): pennyaustria on the launcher MainActivity."
+    },
+    {
+      "chain": "mpreis",
+      "country": "AT",
+      "name": "MPREIS",
+      "aliases": [],
+      "web": "www.mpreis.at",
+      "apps": [
+        {
+          "name": "MPREIS",
+          "android": "at.mpreis.app",
+          "ios": "6462646115",
+          "universalLink": null,
+          "scheme": "mpreis"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=6462646115&country=at",
+        "https://play.google.com/store/apps/details?id=at.mpreis.app&hl=en&gl=AT",
+        "https://app-site-association.cdn-apple.com/a/v1/www.mpreis.at",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.mpreis.at&relation=delegate_permission/common.handle_all_urls",
+        "https://www.mpreis.at/"
+      ],
+      "note": "mpreis.at links exactly this pair. No universal link: no AASA on www.mpreis.at. Scheme mpreis for the app (job 335, Android manifest: apkpure v1.9.0, certificate subject Google Inc., activity MainActivity; the iOS app's Info.plist is not public): mpreis on MainActivity (Expo app; exp+mpreis is Expo's dev-client scheme)."
+    },
+    {
+      "chain": "dm",
+      "country": "AT",
+      "name": "dm",
+      "aliases": [],
+      "web": "www.dm.at",
+      "apps": [
+        {
+          "name": "Mein dm",
+          "android": "de.dm.meindm.android",
+          "ios": "1186271926",
+          "universalLink": "https://www.dm.at/applink/",
+          "scheme": "dm"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1186271926&country=at",
+        "https://play.google.com/store/apps/details?id=de.dm.meindm.android&hl=en&gl=AT",
+        "https://app-site-association.cdn-apple.com/a/v1/www.dm.at",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.dm.at&relation=delegate_permission/common.handle_all_urls",
+        "https://www.dm.at/ (href dm://couponslist, rendered with iPhone 13 UA)"
+      ],
+      "note": "Same Mein dm app as DE; www.dm.at lists the same appID and package. No home path claimed. Universal link for the app (job 335): www.dm.at's AASA on Apple's CDN claims /applink/ for de.dm.meindm. Scheme dm for the app (job 335, iOS evidence): dm.at (rendered as iPhone) links dm://couponslist and an Adjust deep_link=dm://couponslist; the Android launcher StartActivity declares dm too."
+    },
+    {
+      "chain": "ikea",
+      "country": "AT",
+      "name": "IKEA",
+      "aliases": [],
+      "web": "www.ikea.com",
+      "apps": [
+        {
+          "name": "IKEA",
+          "android": "com.ingka.ikea.app",
+          "ios": "1452164827",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-22",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1452164827&country=at",
+        "https://play.google.com/store/apps/details?id=com.ingka.ikea.app&hl=en&gl=AT",
+        "https://app-site-association.cdn-apple.com/a/v1/www.ikea.com"
+      ],
+      "note": "The IKEA app (Inter IKEA Systems B.V., iOS bundle com.ingka.ikea.app), one app for every country; not the separate IKEA Home smart apps. No universal link: www.ikea.com's AASA claims only product, category, search and offer paths templated per country and language, no plain home path. No scheme: no evidence checked."
+    },
+    {
+      "chain": "migros",
+      "country": "CH",
+      "name": "Migros",
+      "aliases": [],
+      "web": "www.migros.ch",
+      "apps": [
+        {
+          "name": "Migros",
+          "android": "ch.migros.app",
+          "ios": "412845300",
+          "universalLink": "https://www.migros.ch/?universal_link=true",
+          "scheme": "migros"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=412845300&country=ch",
+        "https://play.google.com/store/apps/details?id=ch.migros.app&hl=en&gl=CH",
+        "https://app-site-association.cdn-apple.com/a/v1/www.migros.ch",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.migros.ch&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "iOS bundle ch.migros.m-go, Android ch.migros.app. The AASA claims any path with universal_link=true, so the site root with that flag opens the app. It also claims /list/* (shopping lists). Scheme migros for the app (job 335, Android manifest: apkpure v2026.46.0, certificate subject Migros-Genossenschafts-Bund, activity MainActivity; the iOS app's Info.plist is not public): migros on MainActivity with app hosts (account.app, coupon.app, ...); ch.migros.app.dtsdk is the Datatrans payment SDK."
+    },
+    {
+      "chain": "coop-ch",
+      "country": "CH",
+      "name": "Coop",
+      "aliases": [],
+      "web": "www.coop.ch",
+      "apps": [
+        {
+          "name": "Coop",
+          "android": "ch.coop.coopapp",
+          "ios": "1459076427",
+          "universalLink": "https://www.coop.ch/",
+          "scheme": "coopch"
+        },
+        {
+          "name": "Supercard",
+          "android": "ch.coop.supercard",
+          "ios": "397533053",
+          "universalLink": null,
+          "scheme": "ch.coop.supercard"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-19",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1459076427&country=ch",
+        "https://play.google.com/store/apps/details?id=ch.coop.coopapp&hl=en&gl=CH",
+        "https://app-site-association.cdn-apple.com/a/v1/www.coop.ch",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.coop.ch&relation=delegate_permission/common.handle_all_urls",
+        "https://itunes.apple.com/lookup?id=397533053&country=ch",
+        "https://play.google.com/store/apps/details?id=ch.coop.supercard"
+      ],
+      "note": "Coop Switzerland (Coop Genossenschaft), unrelated to Coop Italia. Second app: Supercard, Coop's loyalty card. passabene is not listed. Universal link for Coop (job 335): www.coop.ch's AASA on Apple's CDN claims / for ch.coop.coopapp. Scheme coopch for Coop (job 335, Android manifest: apkpure v1.19.0, certificate subject Google Inc., activity MainActivity; the iOS app's Info.plist is not public): Ambiguous: coopch and ch.coop.coopapp both on the launcher MainActivity; ch.coop.coopapp doubles as the AppAuth redirect, so coopch picked. Scheme ch.coop.supercard for Supercard (job 335, Android manifest: apkpure v6.13.1, certificate subject coop, activity MainActivity; the iOS app's Info.plist is not public): Only candidate ch.coop.supercard is on the launcher MainActivity but is also the AppAuth redirect scheme (reversed package id)."
+    },
+    {
+      "chain": "lidl",
+      "country": "CH",
+      "name": "Lidl",
+      "aliases": [],
+      "web": "www.lidl.ch",
+      "apps": [
+        {
+          "name": "Lidl Plus",
+          "android": "com.lidl.eci.lidlplus",
+          "ios": "1238611143",
+          "universalLink": "https://app.lidlplus.com/",
+          "scheme": "lidlplus"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1238611143&country=ch",
+        "https://play.google.com/store/apps/details?id=com.lidl.eci.lidlplus&hl=en&gl=CH",
+        "https://app-site-association.cdn-apple.com/a/v1/www.lidl.ch",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.lidl.ch&relation=delegate_permission/common.handle_all_urls",
+        "https://app-site-association.cdn-apple.com/a/v1/app.lidlplus.com"
+      ],
+      "note": "Same Lidl Plus app as DE. www.lidl.ch claims only /prm/* and has no asset links. Universal link for the app (job 335): app.lidlplus.com's AASA on Apple's CDN claims / for com.lidl.eci.lidl.plus. Scheme lidlplus for the app (job 335, Android manifest: apkpure v17.14.7, certificate subject Lidl E-Commerce International GmbH & Co. KG, activity StandardLauncher; the iOS app's Info.plist is not public): Ambiguous: lidlplus is on the launcher activities (StandardLauncher, MourningLauncher); lidlplus-app sits on AppLinkingActivity and com.lidlplus.app is the OAuth redirect; Lidl's web pages deep-link via https://lidlplus.com through Adjust, no scheme."
+    },
+    {
+      "chain": "aldi-sued",
+      "country": "CH",
+      "name": "ALDI SUISSE",
+      "aliases": [
+        "aldi"
+      ],
+      "web": "www.aldi-suisse.ch",
+      "apps": [
+        {
+          "name": "ALDI SUISSE",
+          "android": "de.apptiv.business.android.aldi_ch",
+          "ios": "396867163",
+          "universalLink": "https://www.aldi-suisse.ch/de/homescreen",
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=396867163&country=ch",
+        "https://play.google.com/store/apps/details?id=de.apptiv.business.android.aldi_ch&hl=en&gl=CH",
+        "https://app-site-association.cdn-apple.com/a/v1/www.aldi-suisse.ch",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.aldi-suisse.ch&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "ALDI SÜD group, own Swiss app (bundle com.aldisued.AldiSuisse). /de/, /fr/ and /it/homescreen are all claimed. No scheme for the app (job 335): Only aldi-ch, on AuthRedirectHandlerActivity with host callback: an OAuth redirect, not a launch scheme."
+    },
+    {
+      "chain": "denner",
+      "country": "CH",
+      "name": "Denner",
+      "aliases": [],
+      "web": "www.denner.ch",
+      "apps": [
+        {
+          "name": "Denner",
+          "android": "ch.denner",
+          "ios": "534175822",
+          "universalLink": "https://www.denner.ch/de/services/app/deeplink",
+          "scheme": "dennermobile"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=534175822&country=ch",
+        "https://play.google.com/store/apps/details?id=ch.denner&hl=en&gl=CH",
+        "https://app-site-association.cdn-apple.com/a/v1/www.denner.ch",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.denner.ch&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "Denner (Migros group) has its own app. Universal link for the app (job 335): www.denner.ch's AASA on Apple's CDN claims /de/services/app/deeplink for ch.denner.mobile.Denner. Scheme dennermobile for the app (job 335, Android manifest: apkpure v6.3.1, certificate subject Denner AG, activity MainActivity; the iOS app's Info.plist is not public): dennermobile on the launcher MainActivity (also used by the AppAuth redirect)."
+    },
+    {
+      "chain": "ikea",
+      "country": "CH",
+      "name": "IKEA",
+      "aliases": [],
+      "web": "www.ikea.com",
+      "apps": [
+        {
+          "name": "IKEA",
+          "android": "com.ingka.ikea.app",
+          "ios": "1452164827",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-22",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1452164827&country=ch",
+        "https://play.google.com/store/apps/details?id=com.ingka.ikea.app&hl=en&gl=CH",
+        "https://app-site-association.cdn-apple.com/a/v1/www.ikea.com"
+      ],
+      "note": "The IKEA app (Inter IKEA Systems B.V., iOS bundle com.ingka.ikea.app), one app for every country; not the separate IKEA Home smart apps. No universal link: www.ikea.com's AASA claims only product, category, search and offer paths templated per country and language, no plain home path. No scheme: no evidence checked."
+    },
+    {
+      "chain": "lidl",
+      "country": "FR",
+      "name": "Lidl",
+      "aliases": [],
+      "web": "www.lidl.fr",
+      "apps": [
+        {
+          "name": "Lidl Plus",
+          "android": "com.lidl.eci.lidlplus",
+          "ios": "1238611143",
+          "universalLink": "https://app.lidlplus.com/",
+          "scheme": "lidlplus"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1238611143&country=fr",
+        "https://play.google.com/store/apps/details?id=com.lidl.eci.lidlplus&hl=en&gl=FR",
+        "https://app-site-association.cdn-apple.com/a/v1/www.lidl.fr",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.lidl.fr&relation=delegate_permission/common.handle_all_urls",
+        "https://app-site-association.cdn-apple.com/a/v1/app.lidlplus.com"
+      ],
+      "note": "Same Lidl Plus app as DE. No home path claimed. Universal link for the app (job 335): app.lidlplus.com's AASA on Apple's CDN claims / for com.lidl.eci.lidl.plus. Scheme lidlplus for the app (job 335, Android manifest: apkpure v17.14.7, certificate subject Lidl E-Commerce International GmbH & Co. KG, activity StandardLauncher; the iOS app's Info.plist is not public): Ambiguous: lidlplus is on the launcher activities (StandardLauncher, MourningLauncher); lidlplus-app sits on AppLinkingActivity and com.lidlplus.app is the OAuth redirect; Lidl's web pages deep-link via https://lidlplus.com through Adjust, no scheme."
+    },
+    {
+      "chain": "carrefour",
+      "country": "FR",
+      "name": "Carrefour",
+      "aliases": [],
+      "web": "www.carrefour.fr",
+      "apps": [
+        {
+          "name": "Carrefour",
+          "android": "com.carrefour.fid.android",
+          "ios": "378305156",
+          "universalLink": "https://www.carrefour.fr/",
+          "scheme": "fr.carrefour"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=378305156&country=fr",
+        "https://play.google.com/store/apps/details?id=com.carrefour.fid.android&hl=en&gl=FR",
+        "https://app-site-association.cdn-apple.com/a/v1/www.carrefour.fr",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.carrefour.fr&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "Carrefour & sa carte Club (Carrefour Groupe). Carrefour PL, IT and ES each have their own app. The AASA claims \"/\" for this app. Scheme fr.carrefour for the app (job 335, Android manifest: apkpure v23.9.4, certificate subject Carrefour, activity BottomNavActivity; the iOS app's Info.plist is not public): fr.carrefour on BottomNavActivity; fr.carrefourconnect is the OAuth redirect."
+    },
+    {
+      "chain": "leclerc",
+      "country": "FR",
+      "name": "E.Leclerc",
+      "aliases": [
+        "leclerc"
+      ],
+      "web": "www.e.leclerc",
+      "apps": [
+        {
+          "name": "E.Leclerc",
+          "android": "com.infomil.bill",
+          "ios": "756693888",
+          "universalLink": null,
+          "scheme": null
+        },
+        {
+          "name": "Leclerc DRIVE",
+          "android": "com.infomil.leclercdrive",
+          "ios": "387709274",
+          "universalLink": null,
+          "scheme": "leclercdrive"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-19",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=756693888&country=fr",
+        "https://play.google.com/store/apps/details?id=com.infomil.bill&hl=en&gl=FR",
+        "https://app-site-association.cdn-apple.com/a/v1/www.e.leclerc",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.e.leclerc&relation=delegate_permission/common.handle_all_urls",
+        "https://itunes.apple.com/lookup?id=387709274&country=fr",
+        "https://play.google.com/store/apps/details?id=com.infomil.leclercdrive"
+      ],
+      "note": "Mon E.Leclerc (Infomil). Second app: Leclerc DRIVE. No universal link: no AASA on www.e.leclerc. No scheme for E.Leclerc (job 335): Current 11.0.2 manifest has only https app links; an old 4.5.6 build had leclercheyo, which is not evidence for today's app. Scheme leclercdrive for Leclerc DRIVE (job 335, Android manifest: apkpure v30.2.2, certificate subject Google Inc., activity MainActivity; the iOS app's Info.plist is not public): leclercdrive on the launcher MainActivity."
+    },
+    {
+      "chain": "intermarche",
+      "country": "FR",
+      "name": "Intermarché",
+      "aliases": [],
+      "web": "www.intermarche.com",
+      "apps": [
+        {
+          "name": "Intermarché",
+          "android": "fr.stime.mcommerce",
+          "ios": "605305737",
+          "universalLink": "https://www.intermarche.com/accueil",
+          "scheme": "monintermarche"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=605305737&country=fr",
+        "https://play.google.com/store/apps/details?id=fr.stime.mcommerce&hl=en&gl=FR",
+        "https://app-site-association.cdn-apple.com/a/v1/www.intermarche.com",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.intermarche.com&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "Les Mousquetaires (STIME). /accueil is the home page and is claimed. Scheme monintermarche for the app (job 335, Android manifest: apkpure v10.28.0, certificate subject Les Mousquetaires, activity LinkDispatcherActivity; the iOS app's Info.plist is not public): monintermarche on LinkDispatcherActivity; courbeiso is an address-autocomplete callback."
+    },
+    {
+      "chain": "auchan",
+      "country": "FR",
+      "name": "Auchan",
+      "aliases": [],
+      "web": "www.auchan.fr",
+      "apps": [
+        {
+          "name": "Auchan",
+          "android": "com.auchan.android",
+          "ios": "393068659",
+          "universalLink": "https://www.auchan.fr/",
+          "scheme": "myauchan"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=393068659&country=fr",
+        "https://play.google.com/store/apps/details?id=com.auchan.android&hl=en&gl=FR",
+        "https://app-site-association.cdn-apple.com/a/v1/www.auchan.fr",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.auchan.fr&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "Auchan France app; Auchan PL and Alcampo ES are different apps. The AASA claims \"*\" after a list of exclusions. Scheme myauchan for the app (job 335, Android manifest: apkpure:https://d.apkpure.net/b/XAPK/com.auchan.android?version=latest v14.58.1 signer CN = phoceis activity com.auchan.LaunchActivity; the iOS app's Info.plist is not public): myauchan on the launcher LaunchActivity with app hosts (also the OIDC redirect scheme)."
+    },
+    {
+      "chain": "aldi-nord",
+      "country": "FR",
+      "name": "ALDI",
+      "aliases": [],
+      "web": "www.aldi.fr",
+      "apps": [
+        {
+          "name": "ALDI",
+          "android": "fr.aldi.android",
+          "ios": "579350544",
+          "universalLink": "https://www.aldi.fr/app-only/dashboard.html",
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=579350544&country=fr",
+        "https://play.google.com/store/apps/details?id=fr.aldi.android&hl=en&gl=FR",
+        "https://app-site-association.cdn-apple.com/a/v1/www.aldi.fr",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.aldi.fr&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "ALDI France belongs to ALDI Nord (seller ALDI Einkauf), not ALDI SÜD. No scheme for the app (job 335): aldinord is declared by all four ALDI Nord country apps, so iOS could open another country's app; the universal link opens this one."
+    },
+    {
+      "chain": "monoprix",
+      "country": "FR",
+      "name": "Monoprix",
+      "aliases": [],
+      "web": "www.monoprix.fr",
+      "apps": [
+        {
+          "name": "Monoprix",
+          "android": "snapp.snappfid.monoprix",
+          "ios": "480953369",
+          "universalLink": null,
+          "scheme": "mmonoprix"
+        },
+        {
+          "name": "Monoprix.fr Courses",
+          "android": "fr.monoprix.ocommerce",
+          "ios": "1495370014",
+          "universalLink": null,
+          "scheme": "monoprix-atm"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-19",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=480953369&country=fr",
+        "https://play.google.com/store/apps/details?id=snapp.snappfid.monoprix&hl=en&gl=FR",
+        "https://app-site-association.cdn-apple.com/a/v1/www.monoprix.fr",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.monoprix.fr&relation=delegate_permission/common.handle_all_urls",
+        "https://itunes.apple.com/lookup?id=1495370014&country=fr",
+        "https://play.google.com/store/apps/details?id=fr.monoprix.ocommerce"
+      ],
+      "note": "M' Monoprix (loyalty). Second app: Monoprix.fr Courses. No universal link: Apple's CDN has no applinks for www.monoprix.fr and no asset links. Scheme mmonoprix for Monoprix (job 335, Android manifest: apkpure v5.8.4, certificate subject Snapp', activity MainActivity; the iOS app's Info.plist is not public): mmonoprix on the launcher MainActivity; reachfive is the identity SDK. Scheme monoprix-atm for Monoprix.fr Courses (job 335, Android manifest: apkpure vv0.484.1, certificate subject Google Inc., activity SplashScreenActivity; the iOS app's Info.plist is not public): monoprix-atm on the launcher SplashScreenActivity (Ocado platform)."
+    },
+    {
+      "chain": "super-u",
+      "country": "FR",
+      "name": "Super U",
+      "aliases": [
+        "hyper u",
+        "courses u"
+      ],
+      "web": "www.coursesu.com",
+      "apps": [
+        {
+          "name": "Courses U",
+          "android": "com.coursesu.app",
+          "ios": "557548411",
+          "universalLink": "https://www.coursesu.com/",
+          "scheme": "coursesu"
+        },
+        {
+          "name": "Mon Magasin U",
+          "android": "fr.magasinsu.app",
+          "ios": "479847099",
+          "universalLink": "https://www.magasins-u.com/redirection/",
+          "scheme": "magasinu"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-19",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=557548411&country=fr",
+        "https://play.google.com/store/apps/details?id=com.coursesu.app&hl=en&gl=FR",
+        "https://app-site-association.cdn-apple.com/a/v1/www.coursesu.com",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.coursesu.com&relation=delegate_permission/common.handle_all_urls",
+        "https://itunes.apple.com/lookup?id=479847099&country=fr",
+        "https://play.google.com/store/apps/details?id=fr.magasinsu.app",
+        "https://app-site-association.cdn-apple.com/a/v1/www.magasins-u.com"
+      ],
+      "note": "Courses U (shopping and lists, Coopérative U). Second app: the Mon Magasin U loyalty app, whose domain claims only /redirection/*. coursesu.com claims \"/*\". Scheme coursesu for Courses U (job 335, Android manifest: apkpure v26.15.0, certificate subject Systeme U Centrale Nationale, activity SplashActivity; the iOS app's Info.plist is not public): coursesu on the launcher SplashActivity; MainActivity's generic deeplink scheme skipped. Universal link for Mon Magasin U (job 335): www.magasins-u.com's AASA on Apple's CDN claims /redirection/ for com.systemeu.magasinsu. Scheme magasinu for Mon Magasin U (job 335, Android manifest: apkpure v5.42.1, certificate subject Snapp', activity MainActivity; the iOS app's Info.plist is not public): magasinu on the launcher MainActivity (old 4.7.5 build had magasinsu)."
+    },
+    {
+      "chain": "ikea",
+      "country": "FR",
+      "name": "IKEA",
+      "aliases": [],
+      "web": "www.ikea.com",
+      "apps": [
+        {
+          "name": "IKEA",
+          "android": "com.ingka.ikea.app",
+          "ios": "1452164827",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-22",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1452164827&country=fr",
+        "https://play.google.com/store/apps/details?id=com.ingka.ikea.app&hl=en&gl=FR",
+        "https://app-site-association.cdn-apple.com/a/v1/www.ikea.com"
+      ],
+      "note": "The IKEA app (Inter IKEA Systems B.V., iOS bundle com.ingka.ikea.app), one app for every country; not the separate IKEA Home smart apps. No universal link: www.ikea.com's AASA claims only product, category, search and offer paths templated per country and language, no plain home path. No scheme: no evidence checked."
+    },
+    {
+      "chain": "albert-heijn",
+      "country": "NL",
+      "name": "Albert Heijn",
+      "aliases": [],
+      "web": "www.ah.nl",
+      "apps": [
+        {
+          "name": "Albert Heijn",
+          "android": "com.icemobile.albertheijn",
+          "ios": "327535329",
+          "universalLink": "https://www.ah.nl/shop",
+          "scheme": "appie"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=327535329&country=nl",
+        "https://play.google.com/store/apps/details?id=com.icemobile.albertheijn&hl=en&gl=NL",
+        "https://app-site-association.cdn-apple.com/a/v1/www.ah.nl",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.ah.nl&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "Appie app. Universal link for the app (job 335): www.ah.nl's AASA on Apple's CDN claims /shop for nl.ah.Appie. Scheme appie for the app (job 335, Android manifest: apkpure v9.49.0, certificate subject IceMobile, activity StartActivity; the iOS app's Info.plist is not public): appie on StartActivity."
+    },
+    {
+      "chain": "jumbo",
+      "country": "NL",
+      "name": "Jumbo",
+      "aliases": [],
+      "web": "www.jumbo.com",
+      "apps": [
+        {
+          "name": "Jumbo",
+          "android": "com.icemobile.jumboclient",
+          "ios": "936150402",
+          "universalLink": "https://www.jumbo.com/lijstjes",
+          "scheme": "jumboapp"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=936150402&country=nl",
+        "https://play.google.com/store/apps/details?id=com.icemobile.jumboclient&hl=en&gl=NL",
+        "https://app-site-association.cdn-apple.com/a/v1/www.jumbo.com",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.jumbo.com&relation=delegate_permission/common.handle_all_urls",
+        "https://www.jumbo.com/ (iosDeepLink jumboapp://www.jumbo.com/lijstjes/...)"
+      ],
+      "note": "No home path in the AASA; /lijstjes* (lists) is claimed and opens the lists section. Scheme jumboapp for the app (job 335, iOS evidence): jumbo.com serves iosDeepLink values jumboapp://www.jumbo.com/...; the current Android build declares jumbo instead (older 5.4.1 had jumboapp)."
+    },
+    {
+      "chain": "lidl",
+      "country": "NL",
+      "name": "Lidl",
+      "aliases": [],
+      "web": "www.lidl.nl",
+      "apps": [
+        {
+          "name": "Lidl Plus",
+          "android": "com.lidl.eci.lidlplus",
+          "ios": "1238611143",
+          "universalLink": "https://app.lidlplus.com/",
+          "scheme": "lidlplus"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1238611143&country=nl",
+        "https://play.google.com/store/apps/details?id=com.lidl.eci.lidlplus&hl=en&gl=NL",
+        "https://app-site-association.cdn-apple.com/a/v1/www.lidl.nl",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.lidl.nl&relation=delegate_permission/common.handle_all_urls",
+        "https://app-site-association.cdn-apple.com/a/v1/app.lidlplus.com"
+      ],
+      "note": "Same Lidl Plus app as DE. No home path claimed. Universal link for the app (job 335): app.lidlplus.com's AASA on Apple's CDN claims / for com.lidl.eci.lidl.plus. Scheme lidlplus for the app (job 335, Android manifest: apkpure v17.14.7, certificate subject Lidl E-Commerce International GmbH & Co. KG, activity StandardLauncher; the iOS app's Info.plist is not public): Ambiguous: lidlplus is on the launcher activities (StandardLauncher, MourningLauncher); lidlplus-app sits on AppLinkingActivity and com.lidlplus.app is the OAuth redirect; Lidl's web pages deep-link via https://lidlplus.com through Adjust, no scheme."
+    },
+    {
+      "chain": "aldi-nord",
+      "country": "NL",
+      "name": "ALDI",
+      "aliases": [],
+      "web": "www.aldi.nl",
+      "apps": [
+        {
+          "name": "ALDI",
+          "android": "nl.aldi.android",
+          "ios": "587821440",
+          "universalLink": "https://www.aldi.nl/app-only/dashboard.html",
+          "scheme": null
+        },
+        {
+          "name": "ALDI voor jou",
+          "android": "com.aldinetherlands.aldivoorjou.android",
+          "ios": "1576343529",
+          "universalLink": null,
+          "scheme": "staffbase-aldinetherlands"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-19",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=587821440&country=nl",
+        "https://play.google.com/store/apps/details?id=nl.aldi.android&hl=en&gl=NL",
+        "https://app-site-association.cdn-apple.com/a/v1/www.aldi.nl",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.aldi.nl&relation=delegate_permission/common.handle_all_urls",
+        "https://itunes.apple.com/lookup?id=1576343529&country=nl",
+        "https://play.google.com/store/apps/details?id=com.aldinetherlands.aldivoorjou.android"
+      ],
+      "note": "ALDI Nederland, ALDI Nord group. Second app: ALDI voor jou (ALDI Business Services B.V.). No scheme for ALDI (job 335): aldinord is declared by all four ALDI Nord country apps, so iOS could open another country's app; the universal link opens this one. Scheme staffbase-aldinetherlands for ALDI voor jou (job 335, Android manifest: apkpure v2026.3.102321735, certificate subject Staffbase GmbH, activity MainActivity; the iOS app's Info.plist is not public): Ambiguous Staffbase employee app: staffbase-aldinetherlands and aldinetherlands-staffbase on MainActivity; first picked, generic staffbase avoided."
+    },
+    {
+      "chain": "plus-nl",
+      "country": "NL",
+      "name": "PLUS",
+      "aliases": [],
+      "web": "www.plus.nl",
+      "apps": [
+        {
+          "name": "PLUS",
+          "android": "com.mobgen.plus",
+          "ios": "1078649625",
+          "universalLink": "https://www.plus.nl/",
+          "scheme": "plusapp"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1078649625&country=nl",
+        "https://play.google.com/store/apps/details?id=com.mobgen.plus&hl=en&gl=NL",
+        "https://app-site-association.cdn-apple.com/a/v1/www.plus.nl",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.plus.nl&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "The AASA claims \"/\". Scheme plusapp for the app (job 335, Android manifest: apkpure:https://d.apkpure.net/b/XAPK/com.mobgen.plus?version=latest v12.6.0 signer CN = PLUS activity nl.plus.app.ui.MainActivity; the iOS app's Info.plist is not public): plusapp on the launcher MainActivity; nl.plus.app carries the auth host."
+    },
+    {
+      "chain": "dirk",
+      "country": "NL",
+      "name": "Dirk",
+      "aliases": [],
+      "web": "www.dirk.nl",
+      "apps": [
+        {
+          "name": "Dirk",
+          "android": "nl.dirk.app",
+          "ios": "6736762932",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=6736762932&country=nl",
+        "https://play.google.com/store/apps/details?id=nl.dirk.app&hl=en&gl=NL",
+        "https://app-site-association.cdn-apple.com/a/v1/www.dirk.nl",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.dirk.nl&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "Asset links list nl.dirk.app on www.dirk.nl, but its AASA on Apple's CDN declares only an App Clip (appclips), no applinks, so no universal link. No scheme for the app (job 335): Manifest has only https app links."
+    },
+    {
+      "chain": "kruidvat",
+      "country": "NL",
+      "name": "Kruidvat",
+      "aliases": [],
+      "web": "www.kruidvat.nl",
+      "apps": [
+        {
+          "name": "Kruidvat",
+          "android": "nl.kruidvat.voordeelkaart",
+          "ios": "531631058",
+          "universalLink": "https://www.kruidvat.nl/kruidvatapp",
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=531631058&country=nl",
+        "https://play.google.com/store/apps/details?id=nl.kruidvat.voordeelkaart&hl=en&gl=NL",
+        "https://app-site-association.cdn-apple.com/a/v1/www.kruidvat.nl",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.kruidvat.nl&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "No home path; /kruidvatapp is the app's own landing path and is claimed. Which screen it opens is unverified. No scheme for the app (job 335): Only SDK schemes (Adyen, OvoLogger, Insider login), no app scheme."
+    },
+    {
+      "chain": "ikea",
+      "country": "NL",
+      "name": "IKEA",
+      "aliases": [],
+      "web": "www.ikea.com",
+      "apps": [
+        {
+          "name": "IKEA",
+          "android": "com.ingka.ikea.app",
+          "ios": "1452164827",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-22",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1452164827&country=nl",
+        "https://play.google.com/store/apps/details?id=com.ingka.ikea.app&hl=en&gl=NL",
+        "https://app-site-association.cdn-apple.com/a/v1/www.ikea.com"
+      ],
+      "note": "The IKEA app (Inter IKEA Systems B.V., iOS bundle com.ingka.ikea.app), one app for every country; not the separate IKEA Home smart apps. No universal link: www.ikea.com's AASA claims only product, category, search and offer paths templated per country and language, no plain home path. No scheme: no evidence checked."
+    },
+    {
+      "chain": "lidl",
+      "country": "PL",
+      "name": "Lidl",
+      "aliases": [],
+      "web": "www.lidl.pl",
+      "apps": [
+        {
+          "name": "Lidl Plus",
+          "android": "com.lidl.eci.lidlplus",
+          "ios": "1238611143",
+          "universalLink": "https://app.lidlplus.com/",
+          "scheme": "lidlplus"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1238611143&country=pl",
+        "https://play.google.com/store/apps/details?id=com.lidl.eci.lidlplus&hl=en&gl=PL",
+        "https://app-site-association.cdn-apple.com/a/v1/www.lidl.pl",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.lidl.pl&relation=delegate_permission/common.handle_all_urls",
+        "https://app-site-association.cdn-apple.com/a/v1/app.lidlplus.com"
+      ],
+      "note": "Same Lidl Plus app as DE. No home path claimed. Universal link for the app (job 335): app.lidlplus.com's AASA on Apple's CDN claims / for com.lidl.eci.lidl.plus. Scheme lidlplus for the app (job 335, Android manifest: apkpure v17.14.7, certificate subject Lidl E-Commerce International GmbH & Co. KG, activity StandardLauncher; the iOS app's Info.plist is not public): Ambiguous: lidlplus is on the launcher activities (StandardLauncher, MourningLauncher); lidlplus-app sits on AppLinkingActivity and com.lidlplus.app is the OAuth redirect; Lidl's web pages deep-link via https://lidlplus.com through Adjust, no scheme."
+    },
+    {
+      "chain": "biedronka",
+      "country": "PL",
+      "name": "Biedronka",
+      "aliases": [],
+      "web": "www.biedronka.pl",
+      "apps": [
+        {
+          "name": "Biedronka",
+          "android": "pl.jmpolska.clos0.mojabiedronka",
+          "ios": "1586839342",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1586839342&country=pl",
+        "https://play.google.com/store/apps/details?id=pl.jmpolska.clos0.mojabiedronka&hl=en&gl=PL",
+        "https://app-site-association.cdn-apple.com/a/v1/www.biedronka.pl",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.biedronka.pl&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "Jeronimo Martins Polska. No universal link: no AASA on www.biedronka.pl. No scheme for the app (job 335): Only the generic scheme app (host cma20.biedronka.pl) on MainActivity; app:// is not a brand scheme and could open any app."
+    },
+    {
+      "chain": "zabka",
+      "country": "PL",
+      "name": "Żabka",
+      "aliases": [],
+      "web": "www.zabka.pl",
+      "apps": [
+        {
+          "name": "Żappka",
+          "android": "pl.zabka.apb2c",
+          "ios": "1444267322",
+          "universalLink": null,
+          "scheme": "pl.zabka.apb2c"
+        },
+        {
+          "name": "Żabka Jush",
+          "android": "pl.jush.app",
+          "ios": "1585639034",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-19",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1444267322&country=pl",
+        "https://play.google.com/store/apps/details?id=pl.zabka.apb2c&hl=en&gl=PL",
+        "https://app-site-association.cdn-apple.com/a/v1/www.zabka.pl",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.zabka.pl&relation=delegate_permission/common.handle_all_urls",
+        "https://www.zabka.pl/",
+        "https://itunes.apple.com/lookup?id=1585639034&country=pl",
+        "https://play.google.com/store/apps/details?id=pl.jush.app"
+      ],
+      "note": "Żappka; zabka.pl links pl.zabka.apb2c. Second app: Żabka Jush delivery. No universal link: no AASA on www.zabka.pl. Scheme pl.zabka.apb2c for Żappka (job 335, Android manifest: apkpure:https://d.apkpure.net/b/XAPK/pl.zabka.apb2c?version=latest v4.51.2 signer C = PL activity pl.zabka.app.deeplink.DeepLinkActivity; the iOS app's Info.plist is not public): pl.zabka.apb2c on the app's own DeepLinkActivity (reversed package id, not an SDK activity); iapsdk and nanosdk are in-app SDK screens. No scheme for Żabka Jush (job 335): Only https app links and SDK schemes."
+    },
+    {
+      "chain": "kaufland",
+      "country": "PL",
+      "name": "Kaufland",
+      "aliases": [],
+      "web": "www.kaufland.pl",
+      "apps": [
+        {
+          "name": "Kaufland",
+          "android": "com.kaufland.Kaufland",
+          "ios": "1087780386",
+          "universalLink": null,
+          "scheme": "com.kaufland.iosapp"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1087780386&country=pl",
+        "https://play.google.com/store/apps/details?id=com.kaufland.Kaufland&hl=en&gl=PL",
+        "https://app-site-association.cdn-apple.com/a/v1/www.kaufland.pl",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.kaufland.pl&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "Same Kaufland app as DE (www.kaufland.pl serves the same AASA and asset links). No plain home path claimed. Scheme com.kaufland.iosapp for the app (job 335): the iOS app's bundle id, which the Android app's AcceptInvitationActivity accepts as a scheme for invites from iPhones (apkpure, certificate subject Kaufland Informationssysteme); com.kaufland.corpapp on the Android launcher is not it."
+    },
+    {
+      "chain": "carrefour",
+      "country": "PL",
+      "name": "Carrefour",
+      "aliases": [],
+      "web": "www.carrefour.pl",
+      "apps": [
+        {
+          "name": "Carrefour",
+          "android": "pl.carrefour.carrefourmobile",
+          "ios": "820980454",
+          "universalLink": null,
+          "scheme": "carrefour"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=820980454&country=pl",
+        "https://play.google.com/store/apps/details?id=pl.carrefour.carrefourmobile&hl=en&gl=PL",
+        "https://app-site-association.cdn-apple.com/a/v1/www.carrefour.pl",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.carrefour.pl&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "Mój Carrefour (Carrefour Polska), not the French app. No universal link: no AASA on www.carrefour.pl. Scheme carrefour for the app (job 335, Android manifest: apkpure v4.0.36, certificate subject k2, activity MainActivity; the iOS app's Info.plist is not public): carrefour on the launcher MainActivity; Carrefour Italia declares the same scheme, so iOS may open either if both are installed."
+    },
+    {
+      "chain": "auchan",
+      "country": "PL",
+      "name": "Auchan",
+      "aliases": [],
+      "web": "www.auchan.pl",
+      "apps": [
+        {
+          "name": "Auchan Zakupy Online",
+          "android": "com.auchan.mobile.android",
+          "ios": "6752720718",
+          "universalLink": null,
+          "scheme": "auchan-pl-atm"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=6752720718&country=pl",
+        "https://play.google.com/store/apps/details?id=com.auchan.mobile.android&hl=en&gl=PL",
+        "https://app-site-association.cdn-apple.com/a/v1/www.auchan.pl",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.auchan.pl&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "Auchan Polska online shop app. Alternative: \"Auchan Retail Shopping\" (iOS 1450287430, the same iOS app is \"Club Alcampo\" in ES; likely Android com.auchan.smi). No universal link: Apple's CDN has no applinks for www.auchan.pl. Scheme auchan-pl-atm for the app (job 335, Android manifest: apkpure vv0.483.3, certificate subject Google Inc., activity SsoDeepLinkHandlerActivity; the iOS app's Info.plist is not public): auchan-pl-atm on the launcher SplashScreenActivity (Ocado platform)."
+    },
+    {
+      "chain": "dino",
+      "country": "PL",
+      "name": "Dino",
+      "aliases": [],
+      "web": "www.marketdino.pl",
+      "apps": [],
+      "status": "no-app",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/search?term=dino&country=pl&entity=software&limit=10",
+        "https://play.google.com/store/search?q=dino%20polska&c=apps&hl=en&gl=PL",
+        "https://www.marketdino.pl/"
+      ],
+      "note": "No Dino Polska app found: iTunes Search PL and Play search return none by Dino, marketdino.pl links no store, and www.marketdino.pl has no AASA or asset links (2026-11-18)."
+    },
+    {
+      "chain": "rossmann",
+      "country": "PL",
+      "name": "Rossmann",
+      "aliases": [],
+      "web": "www.rossmann.pl",
+      "apps": [
+        {
+          "name": "Rossmann PL",
+          "android": "pl.com.rossmann.centauros",
+          "ios": "791525539",
+          "universalLink": "https://www.rossmann.pl/",
+          "scheme": "ross"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=791525539&country=pl",
+        "https://play.google.com/store/apps/details?id=pl.com.rossmann.centauros&hl=en&gl=PL",
+        "https://app-site-association.cdn-apple.com/a/v1/www.rossmann.pl",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.rossmann.pl&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "Rossmann Poland's own app, not the German one. www.rossmann.pl claims \"/\" and lists the package in asset links. Scheme ross for the app (job 335, Android manifest: apkpure v5.115.0, certificate subject Rossmann SDP sp. z o. o., activity DeepLinkingActivity; the iOS app's Info.plist is not public): ross on DeepLinkingActivity."
+    },
+    {
+      "chain": "ikea",
+      "country": "PL",
+      "name": "IKEA",
+      "aliases": [],
+      "web": "www.ikea.com",
+      "apps": [
+        {
+          "name": "IKEA",
+          "android": "com.ingka.ikea.app",
+          "ios": "1452164827",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-22",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1452164827&country=pl",
+        "https://play.google.com/store/apps/details?id=com.ingka.ikea.app&hl=en&gl=PL",
+        "https://app-site-association.cdn-apple.com/a/v1/www.ikea.com"
+      ],
+      "note": "The IKEA app (Inter IKEA Systems B.V., iOS bundle com.ingka.ikea.app), one app for every country; not the separate IKEA Home smart apps. No universal link: www.ikea.com's AASA claims only product, category, search and offer paths templated per country and language, no plain home path. No scheme: no evidence checked."
+    },
+    {
+      "chain": "esselunga",
+      "country": "IT",
+      "name": "Esselunga",
+      "aliases": [],
+      "web": "www.esselunga.it",
+      "apps": [
+        {
+          "name": "Esselunga",
+          "android": "it.esselunga.mobile",
+          "ios": "472618543",
+          "universalLink": null,
+          "scheme": null
+        },
+        {
+          "name": "Esselunga OnLine",
+          "android": "it.esselunga.mobile.ecommerce",
+          "ios": "1276117735",
+          "universalLink": null,
+          "scheme": "esselungaecom"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-19",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=472618543&country=it",
+        "https://play.google.com/store/apps/details?id=it.esselunga.mobile&hl=en&gl=IT",
+        "https://app-site-association.cdn-apple.com/a/v1/www.esselunga.it",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.esselunga.it&relation=delegate_permission/common.handle_all_urls",
+        "https://www.esselunga.it/",
+        "https://itunes.apple.com/lookup?id=1276117735&country=it",
+        "https://play.google.com/store/apps/details?id=it.esselunga.mobile.ecommerce"
+      ],
+      "note": "esselunga.it links both this app and the second one, Esselunga OnLine. No universal link: no AASA on www.esselunga.it. No scheme for Esselunga (job 335): only an old 4.0.7 build declares esselungaist, the current one none. Scheme esselungaecom for Esselunga OnLine (job 335, Android manifest: apkpure v3.1.1, certificate subject Esselunga SpA, activity EcommerceSplashActivity; the iOS app's Info.plist is not public): esselungaecom on the launcher EcommerceSplashActivity."
+    },
+    {
+      "chain": "conad",
+      "country": "IT",
+      "name": "Conad",
+      "aliases": [],
+      "web": "www.conad.it",
+      "apps": [
+        {
+          "name": "HeyConad",
+          "android": "it.conad.mobileapp",
+          "ios": "1462756725",
+          "universalLink": "https://www.conad.it/app-internal/home_page",
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1462756725&country=it",
+        "https://play.google.com/store/apps/details?id=it.conad.mobileapp&hl=en&gl=IT",
+        "https://app-site-association.cdn-apple.com/a/v1/www.conad.it",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.conad.it&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "/app-internal/home_page is claimed and names the app home. No scheme for the app (job 335): No APK on apkpure, Aptoide or APKMirror and no scheme on conad.it, so no evidence."
+    },
+    {
+      "chain": "coop-it",
+      "country": "IT",
+      "name": "Coop",
+      "aliases": [],
+      "web": "www.e-coop.it",
+      "apps": [
+        {
+          "name": "Coop",
+          "android": "com.coopitalia.iCoopNew",
+          "ios": "1514101765",
+          "universalLink": null,
+          "scheme": "coopitalia"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1514101765&country=it",
+        "https://play.google.com/store/apps/details?id=com.coopitalia.iCoopNew&hl=en&gl=IT",
+        "https://app-site-association.cdn-apple.com/a/v1/www.e-coop.it",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.e-coop.it&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "Coop Italia, unrelated to Coop Switzerland. Regional cooperatives (Unicoop Firenze) have more apps. No universal link: no AASA on www.e-coop.it. Scheme coopitalia for the app (job 335, Android manifest: apkpure v3.16.0, certificate subject Coop, activity RootActivity; the iOS app's Info.plist is not public): coopitalia on the launcher RootActivity."
+    },
+    {
+      "chain": "lidl",
+      "country": "IT",
+      "name": "Lidl",
+      "aliases": [],
+      "web": "www.lidl.it",
+      "apps": [
+        {
+          "name": "Lidl Plus",
+          "android": "com.lidl.eci.lidlplus",
+          "ios": "1238611143",
+          "universalLink": "https://app.lidlplus.com/",
+          "scheme": "lidlplus"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1238611143&country=it",
+        "https://play.google.com/store/apps/details?id=com.lidl.eci.lidlplus&hl=en&gl=IT",
+        "https://app-site-association.cdn-apple.com/a/v1/www.lidl.it",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.lidl.it&relation=delegate_permission/common.handle_all_urls",
+        "https://app-site-association.cdn-apple.com/a/v1/app.lidlplus.com"
+      ],
+      "note": "Same Lidl Plus app as DE. www.lidl.it claims only /prm/* and has no asset links. Universal link for the app (job 335): app.lidlplus.com's AASA on Apple's CDN claims / for com.lidl.eci.lidl.plus. Scheme lidlplus for the app (job 335, Android manifest: apkpure v17.14.7, certificate subject Lidl E-Commerce International GmbH & Co. KG, activity StandardLauncher; the iOS app's Info.plist is not public): Ambiguous: lidlplus is on the launcher activities (StandardLauncher, MourningLauncher); lidlplus-app sits on AppLinkingActivity and com.lidlplus.app is the OAuth redirect; Lidl's web pages deep-link via https://lidlplus.com through Adjust, no scheme."
+    },
+    {
+      "chain": "carrefour",
+      "country": "IT",
+      "name": "Carrefour",
+      "aliases": [],
+      "web": "www.carrefour.it",
+      "apps": [
+        {
+          "name": "Carrefour Italia",
+          "android": "it.carrefour.mycarrefour",
+          "ios": "1496016087",
+          "universalLink": "https://www.carrefour.it/app-carrefour.html",
+          "scheme": "mycarrefour"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1496016087&country=it",
+        "https://play.google.com/store/apps/details?id=it.carrefour.mycarrefour&hl=en&gl=IT",
+        "https://app-site-association.cdn-apple.com/a/v1/www.carrefour.it",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.carrefour.it&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "Carrefour Italia (GS SpA), its own app. No home path; /app-carrefour.html is the app landing page and is claimed. Which screen it opens is unverified. Scheme mycarrefour for the app (job 335, Android manifest: apkpure v4.18.1-prod, certificate subject GS SPA, activity MainActivity; the iOS app's Info.plist is not public): Ambiguous: carrefour and mycarrefour both on the launcher MainActivity; mycarrefour picked because carrefour is also Carrefour PL's scheme."
+    },
+    {
+      "chain": "eurospin",
+      "country": "IT",
+      "name": "Eurospin",
+      "aliases": [],
+      "web": "www.eurospin.it",
+      "apps": [
+        {
+          "name": "Eurospin",
+          "android": "it.eurospin.mobileapp",
+          "ios": "1633038428",
+          "universalLink": null,
+          "scheme": "eurospin"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1633038428&country=it",
+        "https://play.google.com/store/apps/details?id=it.eurospin.mobileapp&hl=en&gl=IT",
+        "https://app-site-association.cdn-apple.com/a/v1/www.eurospin.it",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.eurospin.it&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "Eurospin Family. No universal link: the AASA Apple's CDN serves for www.eurospin.it is not valid JSON (trailing comma). Scheme eurospin for the app (job 335, Android manifest: apkpure v3.12.4, certificate subject Eurospin, activity MainActivity; the iOS app's Info.plist is not public): eurospin on the launcher MainActivity."
+    },
+    {
+      "chain": "aldi-sued",
+      "country": "IT",
+      "name": "ALDI",
+      "aliases": [],
+      "web": "www.aldi.it",
+      "apps": [
+        {
+          "name": "ALDI Italia",
+          "android": "de.apptiv.business.android.aldi_it",
+          "ios": "1259906862",
+          "universalLink": "https://www.aldi.it/homescreen",
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1259906862&country=it",
+        "https://play.google.com/store/apps/details?id=de.apptiv.business.android.aldi_it&hl=en&gl=IT",
+        "https://app-site-association.cdn-apple.com/a/v1/www.aldi.it",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.aldi.it&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "ALDI Italia is ALDI SÜD (bundle com.aldisued.AldiIT), its own app. No scheme for the app (job 335): Only aldi-it, on AuthRedirectHandlerActivity with host callback: an OAuth redirect, not a launch scheme."
+    },
+    {
+      "chain": "ikea",
+      "country": "IT",
+      "name": "IKEA",
+      "aliases": [],
+      "web": "www.ikea.com",
+      "apps": [
+        {
+          "name": "IKEA",
+          "android": "com.ingka.ikea.app",
+          "ios": "1452164827",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-22",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1452164827&country=it",
+        "https://play.google.com/store/apps/details?id=com.ingka.ikea.app&hl=en&gl=IT",
+        "https://app-site-association.cdn-apple.com/a/v1/www.ikea.com"
+      ],
+      "note": "The IKEA app (Inter IKEA Systems B.V., iOS bundle com.ingka.ikea.app), one app for every country; not the separate IKEA Home smart apps. No universal link: www.ikea.com's AASA claims only product, category, search and offer paths templated per country and language, no plain home path. No scheme: no evidence checked."
+    },
+    {
+      "chain": "mercadona",
+      "country": "ES",
+      "name": "Mercadona",
+      "aliases": [],
+      "web": "tienda.mercadona.es",
+      "apps": [
+        {
+          "name": "Mercadona",
+          "android": "es.mercadona.tienda",
+          "ios": "1368037685",
+          "universalLink": "https://tienda.mercadona.es/",
+          "scheme": "mercadona"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1368037685&country=es",
+        "https://play.google.com/store/apps/details?id=es.mercadona.tienda&hl=en&gl=ES",
+        "https://app-site-association.cdn-apple.com/a/v1/tienda.mercadona.es",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://tienda.mercadona.es&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "Mercadona has one app, the online shop. tienda.mercadona.es claims \"*\" minus legal pages. Scheme mercadona for the app (job 335, Android manifest: apkpure v553, certificate subject Google Inc., activity StartupActivity; the iOS app's Info.plist is not public): mercadona on the launcher StartupActivity."
+    },
+    {
+      "chain": "carrefour",
+      "country": "ES",
+      "name": "Carrefour",
+      "aliases": [],
+      "web": "www.carrefour.es",
+      "apps": [
+        {
+          "name": "Mi Carrefour",
+          "android": "com.munrodev.crfmobile",
+          "ios": "605788142",
+          "universalLink": "https://www.carrefour.es/supermercado/",
+          "scheme": "c4app"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=605788142&country=es",
+        "https://play.google.com/store/apps/details?id=com.munrodev.crfmobile&hl=en&gl=ES",
+        "https://app-site-association.cdn-apple.com/a/v1/www.carrefour.es",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.carrefour.es&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "Mi Carrefour (Centros Comerciales Carrefour), its own app; iOS bundle es.carrefour.crfmobile. Universal link for the app (job 335): www.carrefour.es's AASA on Apple's CDN claims /supermercado/ for es.carrefour.crfmobile. Scheme c4app for the app (job 335, Android manifest: apkpure v6.0.0, certificate subject Munro Comunicacion S.L., activity HostActivity; the iOS app's Info.plist is not public): c4app on HostActivity."
+    },
+    {
+      "chain": "lidl",
+      "country": "ES",
+      "name": "Lidl",
+      "aliases": [],
+      "web": "www.lidl.es",
+      "apps": [
+        {
+          "name": "Lidl Plus",
+          "android": "com.lidl.eci.lidlplus",
+          "ios": "1238611143",
+          "universalLink": "https://app.lidlplus.com/",
+          "scheme": "lidlplus"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1238611143&country=es",
+        "https://play.google.com/store/apps/details?id=com.lidl.eci.lidlplus&hl=en&gl=ES",
+        "https://app-site-association.cdn-apple.com/a/v1/www.lidl.es",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.lidl.es&relation=delegate_permission/common.handle_all_urls",
+        "https://app-site-association.cdn-apple.com/a/v1/app.lidlplus.com"
+      ],
+      "note": "Same Lidl Plus app as DE. No home path claimed. Universal link for the app (job 335): app.lidlplus.com's AASA on Apple's CDN claims / for com.lidl.eci.lidl.plus. Scheme lidlplus for the app (job 335, Android manifest: apkpure v17.14.7, certificate subject Lidl E-Commerce International GmbH & Co. KG, activity StandardLauncher; the iOS app's Info.plist is not public): Ambiguous: lidlplus is on the launcher activities (StandardLauncher, MourningLauncher); lidlplus-app sits on AppLinkingActivity and com.lidlplus.app is the OAuth redirect; Lidl's web pages deep-link via https://lidlplus.com through Adjust, no scheme."
+    },
+    {
+      "chain": "dia",
+      "country": "ES",
+      "name": "DIA",
+      "aliases": [],
+      "web": "www.dia.es",
+      "apps": [
+        {
+          "name": "Dia",
+          "android": "es.dia",
+          "ios": "660175630",
+          "universalLink": "https://www.dia.es/search",
+          "scheme": "oneappdiaes"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=660175630&country=es",
+        "https://play.google.com/store/apps/details?id=es.dia&hl=en&gl=ES",
+        "https://app-site-association.cdn-apple.com/a/v1/www.dia.es",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.dia.es&relation=delegate_permission/common.handle_all_urls",
+        "https://www.dia.es/ (appBanner.appDeepLink oneappdiaes://)"
+      ],
+      "note": "Universal link for the app (job 335): www.dia.es's AASA on Apple's CDN claims /search for es.mobile.dia. Scheme oneappdiaes for the app (job 335, iOS evidence): dia.es app-banner config sets appDeepLink oneappdiaes:// (separate androidCustomDeepLink Adjust link with deep_link=oneappdiaes://); no APK found."
+    },
+    {
+      "chain": "eroski",
+      "country": "ES",
+      "name": "Eroski",
+      "aliases": [],
+      "web": "www.eroski.es",
+      "apps": [
+        {
+          "name": "EROSKI",
+          "android": "com.tempos21.eroskiclub.pro",
+          "ios": "1071407778",
+          "universalLink": null,
+          "scheme": "eroski"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1071407778&country=es",
+        "https://play.google.com/store/apps/details?id=com.tempos21.eroskiclub.pro&hl=en&gl=ES",
+        "https://app-site-association.cdn-apple.com/a/v1/www.eroski.es",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.eroski.es&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "No universal link: no AASA on www.eroski.es. Scheme eroski for the app (job 335, Android manifest: apkpure v4.8.0, certificate subject Eroski, activity HomeActivity; the iOS app's Info.plist is not public): eroski on HomeActivity."
+    },
+    {
+      "chain": "auchan",
+      "country": "ES",
+      "name": "Alcampo",
+      "aliases": [
+        "auchan"
+      ],
+      "web": "www.compraonline.alcampo.es",
+      "apps": [
+        {
+          "name": "Alcampo",
+          "android": "com.osp.alcampo",
+          "ios": "1639513224",
+          "universalLink": "https://www.compraonline.alcampo.es/",
+          "scheme": "alcampo-atm"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-18",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1639513224&country=es",
+        "https://play.google.com/store/apps/details?id=com.osp.alcampo&hl=en&gl=ES",
+        "https://app-site-association.cdn-apple.com/a/v1/www.compraonline.alcampo.es",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.compraonline.alcampo.es&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "Alcampo is Auchan in Spain. Alcampo Supermercado Online; the pair is confirmed by AASA and asset links on www.compraonline.alcampo.es. Alternative: Club Alcampo loyalty (iOS 1450287430, same iOS app as \"Auchan Retail Shopping\" in PL). No home path claimed. Universal link for the app (job 335): www.compraonline.alcampo.es's AASA on Apple's CDN claims / for com.osp.alcampo. Scheme alcampo-atm for the app (job 335, Android manifest: apkpure vv0.485.0, certificate subject Google Inc., activity SsoDeepLinkHandlerActivity; the iOS app's Info.plist is not public): alcampo-atm on the launcher SplashScreenActivity (Ocado platform)."
+    },
+    {
+      "chain": "aldi-nord",
+      "country": "ES",
+      "name": "ALDI",
+      "aliases": [],
+      "web": "www.aldi.es",
+      "apps": [
+        {
+          "name": "ALDI",
+          "android": "es.aldi.android",
+          "ios": "669956906",
+          "universalLink": "https://www.aldi.es/app-only/dashboard.html",
+          "scheme": null
+        },
+        {
+          "name": "Con ALDI",
+          "android": "com.aldi.conaldi.android",
+          "ios": "1519446265",
+          "universalLink": null,
+          "scheme": "staffbase-conaldi"
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-19",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=669956906&country=es",
+        "https://play.google.com/store/apps/details?id=es.aldi.android&hl=en&gl=ES",
+        "https://app-site-association.cdn-apple.com/a/v1/www.aldi.es",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.aldi.es&relation=delegate_permission/common.handle_all_urls",
+        "https://itunes.apple.com/lookup?id=1519446265&country=es",
+        "https://play.google.com/store/apps/details?id=com.aldi.conaldi.android"
+      ],
+      "note": "ALDI Spain belongs to ALDI Nord (seller ALDI Einkauf), not ALDI SÜD. Second app: Con ALDI (ALDI Central de Compras). No scheme for ALDI (job 335): aldinord is declared by all four ALDI Nord country apps, so iOS could open another country's app; the universal link opens this one. Scheme staffbase-conaldi for Con ALDI (job 335, Android manifest: apkpure v2026.4.143461448, certificate subject mitarbeiterapp.de, activity MainActivity; the iOS app's Info.plist is not public): Ambiguous Staffbase employee app: staffbase, eyoemployeeapp, staffbase-conaldi, conaldi-staffbase all on MainActivity; the brand-specific staffbase-conaldi picked (generic staffbase would hit any Staffbase app)."
+    },
+    {
+      "chain": "ikea",
+      "country": "ES",
+      "name": "IKEA",
+      "aliases": [],
+      "web": "www.ikea.com",
+      "apps": [
+        {
+          "name": "IKEA",
+          "android": "com.ingka.ikea.app",
+          "ios": "1452164827",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-22",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1452164827&country=es",
+        "https://play.google.com/store/apps/details?id=com.ingka.ikea.app&hl=en&gl=ES",
+        "https://app-site-association.cdn-apple.com/a/v1/www.ikea.com"
+      ],
+      "note": "The IKEA app (Inter IKEA Systems B.V., iOS bundle com.ingka.ikea.app), one app for every country; not the separate IKEA Home smart apps. No universal link: www.ikea.com's AASA claims only product, category, search and offer paths templated per country and language, no plain home path. No scheme: no evidence checked."
+    },
+    {
+      "chain": "ikea",
+      "country": "BE",
+      "name": "IKEA",
+      "aliases": [],
+      "web": "www.ikea.com",
+      "apps": [
+        {
+          "name": "IKEA",
+          "android": "com.ingka.ikea.app",
+          "ios": "1452164827",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-22",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1452164827&country=be",
+        "https://play.google.com/store/apps/details?id=com.ingka.ikea.app&hl=en&gl=BE",
+        "https://app-site-association.cdn-apple.com/a/v1/www.ikea.com"
+      ],
+      "note": "The IKEA app (Inter IKEA Systems B.V., iOS bundle com.ingka.ikea.app), one app for every country; not the separate IKEA Home smart apps. No universal link: www.ikea.com's AASA claims only product, category, search and offer paths templated per country and language, no plain home path. No scheme: no evidence checked."
+    },
+    {
+      "chain": "ikea",
+      "country": "HR",
+      "name": "IKEA",
+      "aliases": [],
+      "web": "www.ikea.com",
+      "apps": [
+        {
+          "name": "IKEA",
+          "android": "com.ingka.ikea.app",
+          "ios": "1452164827",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-22",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1452164827&country=hr",
+        "https://play.google.com/store/apps/details?id=com.ingka.ikea.app&hl=en&gl=HR",
+        "https://app-site-association.cdn-apple.com/a/v1/www.ikea.com"
+      ],
+      "note": "The IKEA app (Inter IKEA Systems B.V., iOS bundle com.ingka.ikea.app), one app for every country; not the separate IKEA Home smart apps. No universal link: www.ikea.com's AASA claims only product, category, search and offer paths templated per country and language, no plain home path. No scheme: no evidence checked."
+    },
+    {
+      "chain": "ikea",
+      "country": "CZ",
+      "name": "IKEA",
+      "aliases": [],
+      "web": "www.ikea.com",
+      "apps": [
+        {
+          "name": "IKEA",
+          "android": "com.ingka.ikea.app",
+          "ios": "1452164827",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-22",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1452164827&country=cz",
+        "https://play.google.com/store/apps/details?id=com.ingka.ikea.app&hl=en&gl=CZ",
+        "https://app-site-association.cdn-apple.com/a/v1/www.ikea.com"
+      ],
+      "note": "The IKEA app (Inter IKEA Systems B.V., iOS bundle com.ingka.ikea.app), one app for every country; not the separate IKEA Home smart apps. No universal link: www.ikea.com's AASA claims only product, category, search and offer paths templated per country and language, no plain home path. No scheme: no evidence checked."
+    },
+    {
+      "chain": "ikea",
+      "country": "DK",
+      "name": "IKEA",
+      "aliases": [],
+      "web": "www.ikea.com",
+      "apps": [
+        {
+          "name": "IKEA",
+          "android": "com.ingka.ikea.app",
+          "ios": "1452164827",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-22",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1452164827&country=dk",
+        "https://play.google.com/store/apps/details?id=com.ingka.ikea.app&hl=en&gl=DK",
+        "https://app-site-association.cdn-apple.com/a/v1/www.ikea.com"
+      ],
+      "note": "The IKEA app (Inter IKEA Systems B.V., iOS bundle com.ingka.ikea.app), one app for every country; not the separate IKEA Home smart apps. No universal link: www.ikea.com's AASA claims only product, category, search and offer paths templated per country and language, no plain home path. No scheme: no evidence checked."
+    },
+    {
+      "chain": "ikea",
+      "country": "FI",
+      "name": "IKEA",
+      "aliases": [],
+      "web": "www.ikea.com",
+      "apps": [
+        {
+          "name": "IKEA",
+          "android": "com.ingka.ikea.app",
+          "ios": "1452164827",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-22",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1452164827&country=fi",
+        "https://play.google.com/store/apps/details?id=com.ingka.ikea.app&hl=en&gl=FI",
+        "https://app-site-association.cdn-apple.com/a/v1/www.ikea.com"
+      ],
+      "note": "The IKEA app (Inter IKEA Systems B.V., iOS bundle com.ingka.ikea.app), one app for every country; not the separate IKEA Home smart apps. No universal link: www.ikea.com's AASA claims only product, category, search and offer paths templated per country and language, no plain home path. No scheme: no evidence checked."
+    },
+    {
+      "chain": "ikea",
+      "country": "HU",
+      "name": "IKEA",
+      "aliases": [],
+      "web": "www.ikea.com",
+      "apps": [
+        {
+          "name": "IKEA",
+          "android": "com.ingka.ikea.app",
+          "ios": "1452164827",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-22",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1452164827&country=hu",
+        "https://play.google.com/store/apps/details?id=com.ingka.ikea.app&hl=en&gl=HU",
+        "https://app-site-association.cdn-apple.com/a/v1/www.ikea.com"
+      ],
+      "note": "The IKEA app (Inter IKEA Systems B.V., iOS bundle com.ingka.ikea.app), one app for every country; not the separate IKEA Home smart apps. No universal link: www.ikea.com's AASA claims only product, category, search and offer paths templated per country and language, no plain home path. No scheme: no evidence checked."
+    },
+    {
+      "chain": "ikea",
+      "country": "IE",
+      "name": "IKEA",
+      "aliases": [],
+      "web": "www.ikea.com",
+      "apps": [
+        {
+          "name": "IKEA",
+          "android": "com.ingka.ikea.app",
+          "ios": "1452164827",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-22",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1452164827&country=ie",
+        "https://play.google.com/store/apps/details?id=com.ingka.ikea.app&hl=en&gl=IE",
+        "https://app-site-association.cdn-apple.com/a/v1/www.ikea.com"
+      ],
+      "note": "The IKEA app (Inter IKEA Systems B.V., iOS bundle com.ingka.ikea.app), one app for every country; not the separate IKEA Home smart apps. No universal link: www.ikea.com's AASA claims only product, category, search and offer paths templated per country and language, no plain home path. No scheme: no evidence checked."
+    },
+    {
+      "chain": "ikea",
+      "country": "LU",
+      "name": "IKEA",
+      "aliases": [],
+      "web": "www.ikea.com",
+      "apps": [
+        {
+          "name": "IKEA",
+          "android": "com.ingka.ikea.app",
+          "ios": "1452164827",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-22",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1452164827&country=lu",
+        "https://play.google.com/store/apps/details?id=com.ingka.ikea.app&hl=en&gl=LU",
+        "https://app-site-association.cdn-apple.com/a/v1/www.ikea.com"
+      ],
+      "note": "The IKEA app (Inter IKEA Systems B.V., iOS bundle com.ingka.ikea.app), one app for every country; not the separate IKEA Home smart apps. No universal link: www.ikea.com's AASA claims only product, category, search and offer paths templated per country and language, no plain home path. No scheme: no evidence checked."
+    },
+    {
+      "chain": "ikea",
+      "country": "NO",
+      "name": "IKEA",
+      "aliases": [],
+      "web": "www.ikea.com",
+      "apps": [
+        {
+          "name": "IKEA",
+          "android": "com.ingka.ikea.app",
+          "ios": "1452164827",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-22",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1452164827&country=no",
+        "https://play.google.com/store/apps/details?id=com.ingka.ikea.app&hl=en&gl=NO",
+        "https://app-site-association.cdn-apple.com/a/v1/www.ikea.com"
+      ],
+      "note": "The IKEA app (Inter IKEA Systems B.V., iOS bundle com.ingka.ikea.app), one app for every country; not the separate IKEA Home smart apps. No universal link: www.ikea.com's AASA claims only product, category, search and offer paths templated per country and language, no plain home path. No scheme: no evidence checked."
+    },
+    {
+      "chain": "ikea",
+      "country": "PT",
+      "name": "IKEA",
+      "aliases": [],
+      "web": "www.ikea.com",
+      "apps": [
+        {
+          "name": "IKEA",
+          "android": "com.ingka.ikea.app",
+          "ios": "1452164827",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-22",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1452164827&country=pt",
+        "https://play.google.com/store/apps/details?id=com.ingka.ikea.app&hl=en&gl=PT",
+        "https://app-site-association.cdn-apple.com/a/v1/www.ikea.com"
+      ],
+      "note": "The IKEA app (Inter IKEA Systems B.V., iOS bundle com.ingka.ikea.app), one app for every country; not the separate IKEA Home smart apps. No universal link: www.ikea.com's AASA claims only product, category, search and offer paths templated per country and language, no plain home path. No scheme: no evidence checked."
+    },
+    {
+      "chain": "ikea",
+      "country": "RO",
+      "name": "IKEA",
+      "aliases": [],
+      "web": "www.ikea.com",
+      "apps": [
+        {
+          "name": "IKEA",
+          "android": "com.ingka.ikea.app",
+          "ios": "1452164827",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-22",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1452164827&country=ro",
+        "https://play.google.com/store/apps/details?id=com.ingka.ikea.app&hl=en&gl=RO",
+        "https://app-site-association.cdn-apple.com/a/v1/www.ikea.com"
+      ],
+      "note": "The IKEA app (Inter IKEA Systems B.V., iOS bundle com.ingka.ikea.app), one app for every country; not the separate IKEA Home smart apps. No universal link: www.ikea.com's AASA claims only product, category, search and offer paths templated per country and language, no plain home path. No scheme: no evidence checked."
+    },
+    {
+      "chain": "ikea",
+      "country": "SK",
+      "name": "IKEA",
+      "aliases": [],
+      "web": "www.ikea.com",
+      "apps": [
+        {
+          "name": "IKEA",
+          "android": "com.ingka.ikea.app",
+          "ios": "1452164827",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-22",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1452164827&country=sk",
+        "https://play.google.com/store/apps/details?id=com.ingka.ikea.app&hl=en&gl=SK",
+        "https://app-site-association.cdn-apple.com/a/v1/www.ikea.com"
+      ],
+      "note": "The IKEA app (Inter IKEA Systems B.V., iOS bundle com.ingka.ikea.app), one app for every country; not the separate IKEA Home smart apps. No universal link: www.ikea.com's AASA claims only product, category, search and offer paths templated per country and language, no plain home path. No scheme: no evidence checked."
+    },
+    {
+      "chain": "ikea",
+      "country": "SI",
+      "name": "IKEA",
+      "aliases": [],
+      "web": "www.ikea.com",
+      "apps": [
+        {
+          "name": "IKEA",
+          "android": "com.ingka.ikea.app",
+          "ios": "1452164827",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-22",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1452164827&country=si",
+        "https://play.google.com/store/apps/details?id=com.ingka.ikea.app&hl=en&gl=SI",
+        "https://app-site-association.cdn-apple.com/a/v1/www.ikea.com"
+      ],
+      "note": "The IKEA app (Inter IKEA Systems B.V., iOS bundle com.ingka.ikea.app), one app for every country; not the separate IKEA Home smart apps. No universal link: www.ikea.com's AASA claims only product, category, search and offer paths templated per country and language, no plain home path. No scheme: no evidence checked."
+    },
+    {
+      "chain": "ikea",
+      "country": "SE",
+      "name": "IKEA",
+      "aliases": [],
+      "web": "www.ikea.com",
+      "apps": [
+        {
+          "name": "IKEA",
+          "android": "com.ingka.ikea.app",
+          "ios": "1452164827",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-22",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1452164827&country=se",
+        "https://play.google.com/store/apps/details?id=com.ingka.ikea.app&hl=en&gl=SE",
+        "https://app-site-association.cdn-apple.com/a/v1/www.ikea.com"
+      ],
+      "note": "The IKEA app (Inter IKEA Systems B.V., iOS bundle com.ingka.ikea.app), one app for every country; not the separate IKEA Home smart apps. No universal link: www.ikea.com's AASA claims only product, category, search and offer paths templated per country and language, no plain home path. No scheme: no evidence checked."
+    },
+    {
+      "chain": "obi",
+      "country": "DE",
+      "name": "OBI",
+      "aliases": [],
+      "web": "www.obi.de",
+      "apps": [
+        {
+          "name": "heyOBI",
+          "android": "de.obi.app",
+          "ios": "1331431911",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1331431911&country=de",
+        "https://play.google.com/store/apps/details?id=de.obi.app&hl=en&gl=DE",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.obi.de&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "heyOBI, the OBI customer app (OBI GmbH & Co. Deutschland KG, iOS bundle de.obi.companion), one app for every country. Android package de.obi.app from the asset links of the country site. Not OBI PRO (business app) and not oneOBI (careers and company news). No universal link and no scheme: not evaluated (job 410)."
+    },
+    {
+      "chain": "obi",
+      "country": "AT",
+      "name": "OBI",
+      "aliases": [],
+      "web": "www.obi.at",
+      "apps": [
+        {
+          "name": "heyOBI",
+          "android": "de.obi.app",
+          "ios": "1331431911",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1331431911&country=at",
+        "https://play.google.com/store/apps/details?id=de.obi.app&hl=en&gl=AT",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.obi.at&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "heyOBI, the OBI customer app (OBI GmbH & Co. Deutschland KG, iOS bundle de.obi.companion), one app for every country. Android package de.obi.app from the asset links of the country site. Not OBI PRO (business app) and not oneOBI (careers and company news). No universal link and no scheme: not evaluated (job 410)."
+    },
+    {
+      "chain": "obi",
+      "country": "CH",
+      "name": "OBI",
+      "aliases": [],
+      "web": "www.obi.ch",
+      "apps": [
+        {
+          "name": "heyOBI",
+          "android": "de.obi.app",
+          "ios": "1331431911",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1331431911&country=ch",
+        "https://play.google.com/store/apps/details?id=de.obi.app&hl=en&gl=CH",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.obi.ch&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "heyOBI, the OBI customer app (OBI GmbH & Co. Deutschland KG, iOS bundle de.obi.companion), one app for every country. Android package de.obi.app from the asset links of the country site. Not OBI PRO (business app) and not oneOBI (careers and company news). No universal link and no scheme: not evaluated (job 410)."
+    },
+    {
+      "chain": "obi",
+      "country": "CZ",
+      "name": "OBI",
+      "aliases": [],
+      "web": "www.obi.cz",
+      "apps": [
+        {
+          "name": "heyOBI",
+          "android": "de.obi.app",
+          "ios": "1331431911",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1331431911&country=cz",
+        "https://play.google.com/store/apps/details?id=de.obi.app&hl=en&gl=CZ",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.obi.cz&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "heyOBI, the OBI customer app (OBI GmbH & Co. Deutschland KG, iOS bundle de.obi.companion), one app for every country. Android package de.obi.app from the asset links of the country site. Not OBI PRO (business app) and not oneOBI (careers and company news). No universal link and no scheme: not evaluated (job 410)."
+    },
+    {
+      "chain": "obi",
+      "country": "HU",
+      "name": "OBI",
+      "aliases": [],
+      "web": "www.obi.hu",
+      "apps": [
+        {
+          "name": "heyOBI",
+          "android": "de.obi.app",
+          "ios": "1331431911",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1331431911&country=hu",
+        "https://play.google.com/store/apps/details?id=de.obi.app&hl=en&gl=HU",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.obi.hu&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "heyOBI, the OBI customer app (OBI GmbH & Co. Deutschland KG, iOS bundle de.obi.companion), one app for every country. Android package de.obi.app from the asset links of the country site. Not OBI PRO (business app) and not oneOBI (careers and company news). No universal link and no scheme: not evaluated (job 410)."
+    },
+    {
+      "chain": "obi",
+      "country": "PL",
+      "name": "OBI",
+      "aliases": [],
+      "web": "www.obi.pl",
+      "apps": [
+        {
+          "name": "heyOBI",
+          "android": "de.obi.app",
+          "ios": "1331431911",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1331431911&country=pl",
+        "https://play.google.com/store/apps/details?id=de.obi.app&hl=en&gl=PL",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.obi.pl&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "heyOBI, the OBI customer app (OBI GmbH & Co. Deutschland KG, iOS bundle de.obi.companion), one app for every country. Android package de.obi.app from the asset links of the country site. Not OBI PRO (business app) and not oneOBI (careers and company news). No universal link and no scheme: not evaluated (job 410)."
+    },
+    {
+      "chain": "hornbach",
+      "country": "DE",
+      "name": "HORNBACH",
+      "aliases": [],
+      "web": "www.hornbach.de",
+      "apps": [
+        {
+          "name": "HORNBACH",
+          "android": "de.hornbach",
+          "ios": "948194412",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=948194412&country=de",
+        "https://play.google.com/store/apps/details?id=de.hornbach&hl=en&gl=DE",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.hornbach.de&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "The HORNBACH app (Hornbach Baumarkt AG), one app for every country; not SMART HOME by hornbach. Android package de.hornbach from the asset links of the country site. No universal link and no scheme: not evaluated (job 410)."
+    },
+    {
+      "chain": "hornbach",
+      "country": "AT",
+      "name": "HORNBACH",
+      "aliases": [],
+      "web": "www.hornbach.at",
+      "apps": [
+        {
+          "name": "HORNBACH",
+          "android": "de.hornbach",
+          "ios": "948194412",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=948194412&country=at",
+        "https://play.google.com/store/apps/details?id=de.hornbach&hl=en&gl=AT",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.hornbach.at&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "The HORNBACH app (Hornbach Baumarkt AG), one app for every country; not SMART HOME by hornbach. Android package de.hornbach from the asset links of the country site. No universal link and no scheme: not evaluated (job 410)."
+    },
+    {
+      "chain": "hornbach",
+      "country": "CH",
+      "name": "HORNBACH",
+      "aliases": [],
+      "web": "www.hornbach.ch",
+      "apps": [
+        {
+          "name": "HORNBACH",
+          "android": "de.hornbach",
+          "ios": "948194412",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=948194412&country=ch",
+        "https://play.google.com/store/apps/details?id=de.hornbach&hl=en&gl=CH",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.hornbach.ch&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "The HORNBACH app (Hornbach Baumarkt AG), one app for every country; not SMART HOME by hornbach. Android package de.hornbach from the asset links of the country site. No universal link and no scheme: not evaluated (job 410)."
+    },
+    {
+      "chain": "hornbach",
+      "country": "NL",
+      "name": "HORNBACH",
+      "aliases": [],
+      "web": "www.hornbach.nl",
+      "apps": [
+        {
+          "name": "HORNBACH",
+          "android": "de.hornbach",
+          "ios": "948194412",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=948194412&country=nl",
+        "https://play.google.com/store/apps/details?id=de.hornbach&hl=en&gl=NL",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.hornbach.nl&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "The HORNBACH app (Hornbach Baumarkt AG), one app for every country; not SMART HOME by hornbach. Android package de.hornbach from the asset links of the country site. No universal link and no scheme: not evaluated (job 410)."
+    },
+    {
+      "chain": "hornbach",
+      "country": "CZ",
+      "name": "HORNBACH",
+      "aliases": [],
+      "web": "www.hornbach.cz",
+      "apps": [
+        {
+          "name": "HORNBACH",
+          "android": "de.hornbach",
+          "ios": "948194412",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=948194412&country=cz",
+        "https://play.google.com/store/apps/details?id=de.hornbach&hl=en&gl=CZ",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.hornbach.cz&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "The HORNBACH app (Hornbach Baumarkt AG), one app for every country; not SMART HOME by hornbach. Android package de.hornbach from the asset links of the country site. No universal link and no scheme: not evaluated (job 410)."
+    },
+    {
+      "chain": "hornbach",
+      "country": "SK",
+      "name": "HORNBACH",
+      "aliases": [],
+      "web": "www.hornbach.sk",
+      "apps": [
+        {
+          "name": "HORNBACH",
+          "android": "de.hornbach",
+          "ios": "948194412",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=948194412&country=sk",
+        "https://play.google.com/store/apps/details?id=de.hornbach&hl=en&gl=SK",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.hornbach.sk&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "The HORNBACH app (Hornbach Baumarkt AG), one app for every country; not SMART HOME by hornbach. Android package de.hornbach from the asset links of the country site. No universal link and no scheme: not evaluated (job 410)."
+    },
+    {
+      "chain": "hornbach",
+      "country": "SE",
+      "name": "HORNBACH",
+      "aliases": [],
+      "web": "www.hornbach.se",
+      "apps": [
+        {
+          "name": "HORNBACH",
+          "android": "de.hornbach",
+          "ios": "948194412",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=948194412&country=se",
+        "https://play.google.com/store/apps/details?id=de.hornbach&hl=en&gl=SE",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.hornbach.se&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "The HORNBACH app (Hornbach Baumarkt AG), one app for every country; not SMART HOME by hornbach. Android package de.hornbach from the asset links of the country site. No universal link and no scheme: not evaluated (job 410)."
+    },
+    {
+      "chain": "hornbach",
+      "country": "LU",
+      "name": "HORNBACH",
+      "aliases": [],
+      "web": "www.hornbach.lu",
+      "apps": [
+        {
+          "name": "HORNBACH",
+          "android": "de.hornbach",
+          "ios": "948194412",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=948194412&country=lu",
+        "https://play.google.com/store/apps/details?id=de.hornbach&hl=en&gl=LU",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.hornbach.lu&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "The HORNBACH app (Hornbach Baumarkt AG), one app for every country; not SMART HOME by hornbach. Android package de.hornbach from the asset links of the country site. No universal link and no scheme: not evaluated (job 410)."
+    },
+    {
+      "chain": "hornbach",
+      "country": "RO",
+      "name": "HORNBACH",
+      "aliases": [],
+      "web": "www.hornbach.ro",
+      "apps": [
+        {
+          "name": "HORNBACH",
+          "android": "de.hornbach",
+          "ios": "948194412",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=948194412&country=ro",
+        "https://play.google.com/store/apps/details?id=de.hornbach&hl=en&gl=RO",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.hornbach.ro&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "The HORNBACH app (Hornbach Baumarkt AG), one app for every country; not SMART HOME by hornbach. Android package de.hornbach from the asset links of the country site. No universal link and no scheme: not evaluated (job 410)."
+    },
+    {
+      "chain": "bauhaus",
+      "country": "DE",
+      "name": "BAUHAUS",
+      "aliases": [],
+      "web": "www.bauhaus.info",
+      "apps": [
+        {
+          "name": "BAUHAUS",
+          "android": "info.bauhaus.bauhaus",
+          "ios": "1615566534",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1615566534&country=de",
+        "https://play.google.com/store/apps/details?id=info.bauhaus.bauhaus&hl=en&gl=DE",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.bauhaus.info&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "BAUHAUS App (BAUHAUS AG, iOS bundle info.bauhaus.capp), one app for every country where it is in the storefront. Android package info.bauhaus.bauhaus from the asset links of the country site. Other Bauhaus countries have no app in the storefront. No universal link and no scheme: not evaluated (job 410)."
+    },
+    {
+      "chain": "bauhaus",
+      "country": "AT",
+      "name": "BAUHAUS",
+      "aliases": [],
+      "web": "www.bauhaus.at",
+      "apps": [
+        {
+          "name": "BAUHAUS",
+          "android": "info.bauhaus.bauhaus",
+          "ios": "1615566534",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1615566534&country=at",
+        "https://play.google.com/store/apps/details?id=info.bauhaus.bauhaus&hl=en&gl=AT",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.bauhaus.at&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "BAUHAUS App (BAUHAUS AG, iOS bundle info.bauhaus.capp), one app for every country where it is in the storefront. Android package info.bauhaus.bauhaus from the asset links of the country site. Other Bauhaus countries have no app in the storefront. No universal link and no scheme: not evaluated (job 410)."
+    },
+    {
+      "chain": "bauhaus",
+      "country": "HR",
+      "name": "BAUHAUS",
+      "aliases": [],
+      "web": "www.bauhaus.hr",
+      "apps": [
+        {
+          "name": "BAUHAUS",
+          "android": "info.bauhaus.bauhaus",
+          "ios": "1615566534",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1615566534&country=hr",
+        "https://play.google.com/store/apps/details?id=info.bauhaus.bauhaus&hl=en&gl=HR",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.bauhaus.hr&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "BAUHAUS App (BAUHAUS AG, iOS bundle info.bauhaus.capp), one app for every country where it is in the storefront. Android package info.bauhaus.bauhaus from the asset links of the country site. Other Bauhaus countries have no app in the storefront. No universal link and no scheme: not evaluated (job 410)."
+    },
+    {
+      "chain": "bauhaus",
+      "country": "ES",
+      "name": "BAUHAUS",
+      "aliases": [],
+      "web": "www.bauhaus.es",
+      "apps": [
+        {
+          "name": "BAUHAUS",
+          "android": "info.bauhaus.bauhaus",
+          "ios": "1615566534",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1615566534&country=es",
+        "https://play.google.com/store/apps/details?id=info.bauhaus.bauhaus&hl=en&gl=ES",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.bauhaus.es&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "BAUHAUS App (BAUHAUS AG, iOS bundle info.bauhaus.capp), one app for every country where it is in the storefront. Android package info.bauhaus.bauhaus from the asset links of the country site. Other Bauhaus countries have no app in the storefront. No universal link and no scheme: not evaluated (job 410)."
+    },
+    {
+      "chain": "toom",
+      "country": "DE",
+      "name": "toom Baumarkt",
+      "aliases": [
+        "toom"
+      ],
+      "web": "www.toom.de",
+      "apps": [
+        {
+          "name": "toom",
+          "android": "de.toom.app",
+          "ios": "1518750532",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1518750532&country=de",
+        "https://play.google.com/store/apps/details?id=de.toom.app&hl=en&gl=DE",
+        "https://www.toom.de/"
+      ],
+      "note": "The toom app (toom Baumarkt GmbH, REWE Group); www.toom.de links the App Store and Play pages. The app is in many storefronts but toom has stores in Germany only. No universal link and no scheme: not evaluated (job 410)."
+    },
+    {
+      "chain": "hagebau",
+      "country": "DE",
+      "name": "hagebaumarkt",
+      "aliases": [
+        "hagebau"
+      ],
+      "web": "www.hagebau.de",
+      "apps": [
+        {
+          "name": "hagebau",
+          "android": "de.hagebau.shop",
+          "ios": "1156107220",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1156107220&country=de",
+        "https://play.google.com/store/apps/details?id=de.hagebau.shop&hl=en&gl=DE",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.hagebau.de&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "The hagebau app (hagebau connect GmbH & Co KG, iOS name \"Hagebau App\"); www.hagebau.de/app links the App Store page. Android package de.hagebau.shop from the asset links of the site. Separate local apps (hagebau Wallner, hugo) are not the chain app. No universal link and no scheme: not evaluated (job 410)."
+    },
+    {
+      "chain": "hagebau",
+      "country": "AT",
+      "name": "hagebaumarkt",
+      "aliases": [
+        "hagebau"
+      ],
+      "web": "www.hagebau.at",
+      "apps": [
+        {
+          "name": "hagebau",
+          "android": "de.hagebau.shop",
+          "ios": "1156107220",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1156107220&country=at",
+        "https://play.google.com/store/apps/details?id=de.hagebau.shop&hl=en&gl=AT",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.hagebau.at&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "The hagebau app (hagebau connect GmbH & Co KG, iOS name \"Hagebau App\"); www.hagebau.de/app links the App Store page. Android package de.hagebau.shop from the asset links of the site. Separate local apps (hagebau Wallner, hugo) are not the chain app. No universal link and no scheme: not evaluated (job 410)."
+    },
+    {
+      "chain": "globus-baumarkt",
+      "country": "DE",
+      "name": "Globus Baumarkt",
+      "aliases": [
+        "globus",
+        "globus bau"
+      ],
+      "web": "www.globus-baumarkt.de",
+      "apps": [
+        {
+          "name": "Globus Baumarkt",
+          "android": "de.fabrik19.globus",
+          "ios": "971250247",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=971250247&country=de",
+        "https://play.google.com/store/apps/details?id=de.fabrik19.globus&hl=en&gl=DE",
+        "https://www.globus-baumarkt.de/",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.globus-baumarkt.de&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "The Globus Baumarkt app (Globus Fachmaerkte GmbH & Co KG); www.globus-baumarkt.de links the App Store and Play pages, its asset links list de.fabrik19.globus. \"Globus Baumarkt\" and \"Globus Bau\" match this chain alone; plain \"Globus\" matches it and the grocery Globus equally (alias globus), so the household picks (job 410, review 0). Not Mein Globus (that app is the hypermarket). No universal link and no scheme: not evaluated (job 410)."
+    },
+    {
+      "chain": "sonderpreis-baumarkt",
+      "country": "DE",
+      "name": "Sonderpreis Baumarkt",
+      "aliases": [],
+      "web": "www.sonderpreis-baumarkt.de",
+      "apps": [
+        {
+          "name": "Macher-App",
+          "android": "com.fishbull.sonderpreisbaumarkt",
+          "ios": "1548677475",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1548677475&country=de",
+        "https://play.google.com/store/apps/details?id=com.fishbull.sonderpreisbaumarkt&hl=en&gl=DE",
+        "https://www.sonderpreis-baumarkt.de/macherwerkstatt/macher-app",
+        "https://de.wikipedia.org/api/rest_v1/page/summary/Sonderpreis_Baumarkt"
+      ],
+      "note": "The Macher-App of Sonderpreis Baumarkt (Fishbull Franz Fischer, 358 stores per Wikipedia); the chain page /macherwerkstatt/macher-app links both store pages. No universal link and no scheme: not evaluated (job 410)."
+    },
+    {
+      "chain": "hellweg",
+      "country": "DE",
+      "name": "HELLWEG",
+      "aliases": [],
+      "web": "www.hellweg.de",
+      "apps": [],
+      "status": "no-app",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/search?term=hellweg&country=de&entity=software&limit=10",
+        "https://www.hellweg.de/app",
+        "https://www.hellweg.de/"
+      ],
+      "note": "No HELLWEG app found: iTunes Search DE returns none by HELLWEG, www.hellweg.de links no store and has no asset links (2026-11-23)."
+    },
+    {
+      "chain": "b1-discount",
+      "country": "DE",
+      "name": "B1 Discount Baumarkt",
+      "aliases": [
+        "b1 discount"
+      ],
+      "web": "www.b1-discount.de",
+      "apps": [],
+      "status": "no-app",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/search?term=B1%20Discount%20Baumarkt&country=de&entity=software&limit=10",
+        "https://www.b1-discount.de/",
+        "https://de.wikipedia.org/api/rest_v1/page/summary/B1_Discount_Baumarkt"
+      ],
+      "note": "No B1 Discount app found: iTunes Search DE returns none and www.b1-discount.de links no store (2026-11-23). Part of toom Baumarkt, whose toom app is not the B1 app."
+    },
+    {
+      "chain": "globus",
+      "country": "DE",
+      "name": "Globus",
+      "aliases": [],
+      "web": "www.globus.de",
+      "apps": [
+        {
+          "name": "Mein Globus",
+          "android": "de.globus.meinglobus",
+          "ios": "1405626786",
+          "universalLink": null,
+          "scheme": null
+        }
+      ],
+      "status": "verified",
+      "verified": "2026-11-23",
+      "sources": [
+        "https://itunes.apple.com/lookup?id=1405626786&country=de",
+        "https://play.google.com/store/apps/details?id=de.globus.meinglobus&hl=en&gl=DE",
+        "https://www.globus.de/",
+        "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://www.globus.de&relation=delegate_permission/common.handle_all_urls"
+      ],
+      "note": "Mein Globus (Globus SB-Warenhaus Holding GmbH & Co. KG, iOS bundle de.globus.meinglobus), the grocery hypermarket app; www.globus.de links the Play page and its asset links list de.globus.meinglobus. Plain \"Globus\" is ambiguous with Globus Baumarkt, so a store named Globus asks which one. No universal link: the AASA claims only /mobile/payback/* paths. No scheme: not evaluated (job 410). Globus CZ has its own app (Můj Globus) and is not added."
+    }
+  ]
+}

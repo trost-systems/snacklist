@@ -2,12 +2,12 @@
 // with the stores picked, job 58, or without) or join one with an invite, invite the partner, manage invites.
 // Since job 168b creating one goes through the guided start's questions (guided-start.spec.ts).
 // The acceptance criteria on the web; the mobile parts are unit-tested (app/test/household,
-// app/test/app/router_test.dart, deep_links_config_test.dart) and on Peter's device checklist.
+// app/test/shell/router_test.dart, deep_links_config_test.dart) and on Peter's device checklist.
 import { expect, test, type Browser, type Page } from './fixtures';
 import process from 'node:process';
 import {
   addField, addItem, adminClient, answerConsent, apiAs, type Collector, confirmJoin, createHousehold, createInviteCode,
-  cutOff, eventNames, fakeCollector, firstOf, inviteCodeLabel, invitePreview, itemRow, joinWithCode, latestLinkFor, must, newEmail, openMore, password,
+  cutOff, eventNames, expectOnlyNoConsentFlags, fakeCollector, firstOf, inviteCodeLabel, invitePreview, itemRow, joinWithCode, latestLinkFor, must, newEmail, openMore, password,
   screenshot, shownInviteCodes, signUp, signUpWithHousehold, skipInvite, typeInto, viaFakeProvider, within,
   invitePath, openEmailSignIn, openJoinLink, signUpHere,
 } from './helpers';
@@ -228,7 +228,7 @@ test('AC12: declined, onboarding works the same and sends nothing', async ({ bro
   await page.goto(invitePath(code));
   await confirmJoin(page, 'Familie Trost');
   await page.waitForTimeout(6_000);
-  expect(collector.requests).toEqual([]);
+  expectOnlyNoConsentFlags(collector, 'declined onboarding');
 });
 
 test('AC6: an invite link survives sign-in when the location loses it (password)', async ({ page }) => {
@@ -318,7 +318,7 @@ test('AC8: a member revokes an invite under More; its link and code stop at once
   await signUpWithHousehold(page, email);
   const code = await createInviteCode(page);
   const kept = await createInviteCode(page);
-  await openMore(page, 'Partner einladen');
+  await openMore(page, 'Leute einladen');
   await expect(inviteCodeLabel(page, code)).toBeVisible();
   await page.getByRole('button', { name: `Einladung ${code} widerrufen` }).click();
   await expect(inviteCodeLabel(page, code), 'gone from the list').toHaveCount(0);
@@ -483,7 +483,7 @@ test('AC11: onboarding, the share text and errors in English', async ({ browser 
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: 'EDEKA', exact: true }), 'nothing picked').not.toBeChecked();
   await expect(page.getByRole('button', { name: 'Add your own store' })).toBeVisible();
-  await expect(page.getByText(/^We use shop names such as dm, Lidl or EDEKA only/)).toBeVisible();
+  await expect(page.getByText(/^We use shop names such as dm, Lidl or EDEKA only/), 'the shop-name note lives in the imprint only').toHaveCount(0);
   await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('button', { name: 'Invite someone', exact: true }).click();
@@ -501,10 +501,10 @@ for (const [lang, locale] of [['de', 'de-DE'], ['en', 'en-US']] as const) {
       const t = lang === 'de'
         ? { withEmail: 'Weiter mit E-Mail', email: 'E-Mail', password: 'Passwort', signUp: 'Registrieren', decline: 'Nicht erlauben', create: 'Haushalt erstellen',
           join: 'Einladung annehmen', skip: 'Überspringen', invite: 'Jemanden einladen', code: 'Einladungscode', next: 'Weiter', retry: 'Erneut versuchen',
-          later: 'Weiter zur Liste', more: 'Partner einladen', newInvite: 'Neue Einladung' }
+          later: 'Weiter zur Liste', more: 'Leute einladen', newInvite: 'Neue Einladung' }
         : { withEmail: 'Continue with email', email: 'Email', password: 'Password', signUp: 'Sign up', decline: "Don't allow", create: 'Create a household',
           join: 'Join with an invite', skip: 'Skip', invite: 'Invite someone', code: 'Invite code', next: 'Continue', retry: 'Try again',
-          later: 'Go to the list', more: 'Invite your partner', newInvite: 'New invite' };
+          later: 'Go to the list', more: 'Invite people', newInvite: 'New invite' };
       const shot = (page: Page, n: string, name: string) => screenshot(page, `job22-${lang}-${size}-${n}-${name}`);
       const page = await newPage(browser, { locale, viewport });
       await page.goto('/login');
@@ -590,7 +590,7 @@ test("a used invite disappears from More's invite list", async ({ browser }) => 
   const lea = await newPage(browser);
   await signUp(lea, newEmail('used-lea'), invitePath(code));
   await confirmJoin(lea);
-  await openMore(page, 'Partner einladen');
+  await openMore(page, 'Leute einladen');
   // Since job 169b W2 an empty list shows nothing: the open invite shows, the used one not.
   await expect(inviteCodeLabel(page, kept)).toBeVisible();
   await within(10_000, (timeout) => expect(inviteCodeLabel(page, code)).toHaveCount(0, { timeout }));

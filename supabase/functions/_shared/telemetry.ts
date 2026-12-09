@@ -54,8 +54,22 @@ export const mcpTools = [
   'add_items',
   'tick_items',
   'move_item',
+  'update_item',
+  'remove_items',
+  'untick_items',
+  'get_item',
+  'merge_items',
+  'place_item',
+  'set_store_order',
   'list_categories',
   'list_stores',
+  'list_recent',
+  'suggest_items',
+  'create_list',
+  'rename_list',
+  'add_store',
+  'rename_store',
+  'set_store_layout',
 ] as const;
 
 export type McpTool = typeof mcpTools[number];

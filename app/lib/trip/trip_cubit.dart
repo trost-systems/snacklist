@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/events.dart'
     show ShopAnswer, ShopMinutes;
-import 'package:family_groceries/app/device_cache.dart';
+import 'package:family_groceries/core/device_cache.dart';
 import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/trip/model.dart';
@@ -76,6 +76,26 @@ final class const Ended(
 /// question and no strip.
 final class const RunningElsewhere(final String householdId) extends TripState;
 
+/// What the user did with trip mode, for the store rating prompt (job
+/// 326).
+@immutable
+sealed class const TripActivity();
+
+/// „Kaufst du gerade ein?“ was answered (a dismissal is [AskAnswer.no]).
+final class const QuestionAnswered(final AskAnswer answer) extends TripActivity;
+
+/// The summary page of an end was left, or the auto-end card's ×; [bought]
+/// items were ticked on the trip. [complete]: the user's own Beenden, saved
+/// at the first go (no failed or refused save, not deleted), with every
+/// planned item bought.
+final class const SummaryLeft({
+  required final int bought,
+  required final bool complete,
+}) extends TripActivity;
+
+/// The save of the shown end failed or was refused.
+final class const SaveFailed() extends TripActivity;
+
 /// Trip mode (job 234) in one household for the signed-in user: the
 /// question after each own tick, the running trip with its long-running
 /// rule, and its end, saved to the server. The trip lives in
@@ -93,13 +113,20 @@ class TripCubit(
 
   /// The `grocery-log` flag: an end writes its Verlauf trips.
   required final bool Function() logs,
+
+  /// The `learned-order` flag (job 352): the question says under its
+  /// buttons that a „Nein“ keeps it away ([snooze]) and that this shop is
+  /// not detected, and [no] tells the server so.
+  final bool Function() quiet = _never,
   final DateTime Function() clock = DateTime.now,
   final Analytics? analytics,
 }) extends Cubit<TripState> {
   this : super(const NoTrip()) {
     _subscriptions = [
       _list.activity.listen((activity) {
-        if (activity case OwnItemTicked(:final item)) {
+        // A tick in the add sheet asks nothing: the question's sheet would
+        // take the add sheet's place while the user is adding (job 324).
+        if (activity case OwnItemTicked(:final item, inAddSheet: false)) {
           unawaited(_ticked(item));
         }
       }),
@@ -107,11 +134,28 @@ class TripCubit(
     ];
   }
 
+  /// After a no (or a dismissal) the question stays away this long, in any
+  /// store (job 357).
+  static const snooze = Duration(minutes: 60);
+
   /// How often the long-running rule runs while a trip runs.
   static const checkEvery = Duration(seconds: 30);
 
+  static bool _never() => false;
+
+  /// Whether the question tells that „Nein“ keeps it away (flag
+  /// `learned-order`).
+  bool get quietsAfterNo => quiet();
+
   late final List<StreamSubscription<Object?>> _subscriptions;
   Timer? _timer;
+  final _activity = StreamController<TripActivity>.broadcast();
+
+  /// The latest end of this cubit: its trip, whether every planned item
+  /// was bought (from the trip as it ended here; the server's answer has no
+  /// lines without Premium), and whether its save failed or it was
+  /// deleted since.
+  ({String id, bool allPlanned, bool spoilt})? _lastEnd;
 
   /// This household's ends whose save has not gone through, by trip id.
   final _unsaved = <String, FinishedTrip>{};
@@ -120,8 +164,14 @@ class TripCubit(
   /// The running trip's last end ("Weiter einkaufen"): its marks carry over.
   FinishedTrip? _previous;
 
+  /// Until when the question is snoozed; read from the device in [_ticked].
+  DateTime? _snoozedUntil;
+
   /// Device writes, one after the other.
   Future<void> _writes = Future.value();
+
+  /// What the user does with trip mode (broadcast).
+  Stream<TripActivity> get activity => _activity.stream;
 
   /// Restores the trip from the device, retries unsaved ends and runs the
   /// rule. Call once the cubit is created.
@@ -161,14 +211,23 @@ class TripCubit(
     )) {
       _track('shop_asked', {'answer': ShopAnswer.yes.wire});
       _begin(at, listId, snapshot, TripSource.ask, startItem: item.id);
+      _tell(const QuestionAnswered(AskAnswer.yes));
     }
   }
 
-  /// „Nein, nur abgehakt“, or the sheet dismissed: nothing is remembered.
+  /// „Nein, nur abgehakt“, or the sheet dismissed: the question stays away
+  /// for [snooze]; with `learned-order` the server also leaves this shop
+  /// out of trip detection.
   void no() {
-    if (state is Asking) {
+    if (state case Asking(:final item)) {
+      if (quiet()) {
+        _list.declineShop(item.id);
+      }
+      _snoozedUntil = _clock().add(snooze);
+      unawaited(_cache.snoozeTripPrompt(userId, _snoozedUntil!));
       _track('shop_asked', {'answer': ShopAnswer.no.wire});
       _set(const NoTrip());
+      _tell(const QuestionAnswered(AskAnswer.no));
     }
   }
 
@@ -178,6 +237,7 @@ class TripCubit(
       _track('shop_asked', {'answer': ShopAnswer.takeBack.wire});
       _list.readd(item.id);
       _set(const NoTrip());
+      _tell(const QuestionAnswered(AskAnswer.takeBack));
     }
   }
 
@@ -230,6 +290,7 @@ class TripCubit(
   Future<void> delete() async {
     if (state case Ended(:final trip)) {
       await _repo.delete(trip.id);
+      _spoil(trip.id);
       _unsaved.remove(trip.id);
       _persist();
     }
@@ -240,11 +301,13 @@ class TripCubit(
   void keepShopping() {
     if (state case Ended(:final trip, :final from)) {
       final now = _clock();
+      // An end of this device's trip always has its times.
+      final endedAt = trip.endedAt ?? now;
       _previous = trip;
       _run(
         from.withPauses([
-          ...closePauses(from.pauses, trip.endedAt),
-          TripPause(from: trip.endedAt, to: now),
+          ...closePauses(from.pauses, endedAt),
+          TripPause(from: endedAt, to: now),
         ], resumedAt: now),
       );
     }
@@ -252,8 +315,21 @@ class TripCubit(
 
   /// The summary page was left, or the card's ×.
   void dismissEnded() {
-    if (state is Ended) {
+    if (state case Ended(:final trip, :final auto, :final saved)) {
+      final end = _lastEnd;
       _set(const NoTrip());
+      _tell(
+        SummaryLeft(
+          bought: trip.bought,
+          complete:
+              !auto &&
+              saved &&
+              end != null &&
+              end.id == trip.id &&
+              end.allPlanned &&
+              !end.spoilt,
+        ),
+      );
     }
   }
 
@@ -313,6 +389,16 @@ class TripCubit(
     ]);
     await _sync();
     if (isClosed || state is! NoTrip && state is! Ended) {
+      return;
+    }
+    // The device's value covers a no in another household or before a
+    // restart; this cubit's own covers a write still on its way.
+    final until = [_snoozedUntil, await _cache.tripPromptSnoozedUntil(userId)]
+        .nonNulls
+        .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
+    if (isClosed ||
+        state is! NoTrip && state is! Ended ||
+        until != null && _clock().isBefore(until)) {
       return;
     }
     _set(Asking(item: before, at: at, listId: listId, snapshot: snapshot));
@@ -412,6 +498,13 @@ class TripCubit(
       previous: _previous,
     );
     _previous = null;
+    _lastEnd = (
+      id: finished.id,
+      allPlanned: (finished.lines ?? const <TripLine>[])
+          .where((l) => l.planned)
+          .every((l) => l.bought),
+      spoilt: false,
+    );
     _track('shop_ended', {
       'reason': end.name,
       'minutes': ShopMinutes.of(finished.active).wire,
@@ -469,6 +562,23 @@ class TripCubit(
     if (state case Ended(:final trip, :final from, :final auto, save: final was)
         when trip.id == id && was != save) {
       emit(Ended(answer ?? trip, from: from, auto: auto, save: save));
+      if (save == TripSave.failed || save == TripSave.refused) {
+        _spoil(id);
+        _tell(const SaveFailed());
+      }
+    }
+  }
+
+  /// The end of [id], if it is the latest, can no longer be complete.
+  void _spoil(String id) {
+    if (_lastEnd case final end? when end.id == id) {
+      _lastEnd = (id: id, allPlanned: end.allPlanned, spoilt: true);
+    }
+  }
+
+  void _tell(TripActivity activity) {
+    if (!_activity.isClosed) {
+      _activity.add(activity);
     }
   }
 
@@ -566,6 +676,7 @@ class TripCubit(
   @override
   Future<void> close() {
     _timer?.cancel();
+    unawaited(_activity.close());
     for (final s in _subscriptions) {
       unawaited(s.cancel());
     }

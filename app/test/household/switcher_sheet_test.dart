@@ -3,13 +3,12 @@ import 'dart:ui' show Tristate;
 
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/flags.dart';
-import 'package:family_groceries/app/device_cache.dart';
-import 'package:family_groceries/app/language.dart';
-import 'package:family_groceries/app/localizations.dart';
-import 'package:family_groceries/app/notices.dart';
-import 'package:family_groceries/app/router.dart';
-import 'package:family_groceries/app/shell.dart';
-import 'package:family_groceries/app/theme.dart';
+import 'package:family_groceries/core/device_cache.dart';
+import 'package:family_groceries/core/language.dart';
+import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/core/notices.dart';
+import 'package:family_groceries/core/theme.dart';
+import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/invite_share.dart';
 import 'package:family_groceries/household/switcher_sheet.dart';
@@ -20,6 +19,8 @@ import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/more/more_screen.dart';
 import 'package:family_groceries/purchases/premium_server.dart';
 import 'package:family_groceries/session/session_cubit.dart';
+import 'package:family_groceries/shell/router.dart';
+import 'package:family_groceries/shell/shell.dart';
 import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/semantics.dart';
@@ -50,15 +51,9 @@ const _home = Household(
   name: 'Zuhause',
   isDefault: true,
   memberCount: 3,
-  openCount: 9,
   role: HouseholdRole.owner,
 );
-const _club = Household(
-  id: 'club',
-  name: 'Sommerfest',
-  memberCount: 12,
-  openCount: 1,
-);
+const _club = Household(id: 'club', name: 'Sommerfest', memberCount: 12);
 
 const _weekly = HouseholdList(id: 'weekly', name: 'Wocheneinkauf', position: 0);
 const _drugstore = HouseholdList(id: 'dm', name: 'Drogerie', position: 1);
@@ -228,10 +223,10 @@ ListCubit _shownList(WidgetTester tester) =>
 /// The names of the switcher's rows of [prefix] (`switcher-list-`,
 /// `household-row-`), top to bottom.
 List<String> _rowTitles(WidgetTester tester, String prefix) {
-  final tiles = tester.widgetList<ListTile>(
+  final tiles = tester.widgetList<FocusRingTile>(
     find.byWidgetPredicate(
       (w) =>
-          w is ListTile &&
+          w is FocusRingTile &&
           w.key is ValueKey<String> &&
           (w.key! as ValueKey<String>).value.startsWith(prefix) &&
           !(w.key! as ValueKey<String>).value.endsWith('-new'),
@@ -239,7 +234,10 @@ List<String> _rowTitles(WidgetTester tester, String prefix) {
   );
   final rows = [
     for (final tile in tiles)
-      (tester.getTopLeft(find.byWidget(tile)).dy, (tile.title! as Text).data!),
+      (
+        tester.getTopLeft(find.byWidget(tile)).dy,
+        ((tile.child as ListTile).title! as Text).data!,
+      ),
   ]..sort((a, b) => a.$1.compareTo(b.$1));
   return [for (final r in rows) r.$2];
 }
@@ -282,12 +280,12 @@ Future<void> _openHouseholds(WidgetTester tester) async {
   await _back(tester);
 }
 
-/// What [text] shows, without its leading icon glyph.
+/// What [text] shows, without its leading icon placeholder.
 String _shown(Text text) =>
     (text.data ??
             text.textSpan?.toPlainText(includeSemanticsLabels: false) ??
             '')
-        .replaceFirst(RegExp(r'^[\u{E000}-\u{F8FF}]', unicode: true), '')
+        .replaceFirst(RegExp(r'^\uFFFC', unicode: true), '')
         .trim();
 
 /// [text] in the row for Siri, Alexa & KI.
@@ -336,7 +334,17 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('2 offen'), findsOneWidget, reason: 'open items now');
+    expect(
+      find.descendant(
+        of: find.ancestor(
+          of: _key('switcher-household-name'),
+          matching: find.byType(Row),
+        ),
+        matching: find.textContaining('offen'),
+      ),
+      findsNothing,
+      reason: 'no count of open items for the household (job 474)',
+    );
     expect(
       find.descendant(
         of: _key('switcher-invite'),
@@ -740,7 +748,11 @@ void main() {
       expect(_key('switcher-back').hitTestable(), findsOneWidget);
       // The group link's last action, below the fold on every phone.
       final renew = _key('invite-group-renew');
-      expect(renew.hitTestable(), findsNothing);
+      expect(
+        tester.getRect(renew).bottom,
+        greaterThan(size.height - insets.bottom),
+      );
+      final before = tester.getRect(renew).top;
       await tester.scrollUntilVisible(
         renew,
         200,
@@ -751,6 +763,11 @@ void main() {
       await tester.ensureVisible(renew);
       await tester.pumpAndSettle();
       expect(renew.hitTestable(), findsOneWidget);
+      expect(
+        before - tester.getRect(renew).top,
+        greaterThan(0),
+        reason: 'the sheet scrolled',
+      );
       expect(
         tester.getRect(renew).bottom,
         lessThanOrEqualTo(size.height - insets.bottom),
@@ -871,6 +888,163 @@ void main() {
     expect([for (final l in s.home.lists) l.name], hasLength(3));
   });
 
+  group('household controls moved from More (job 258)', () {
+    testWidgets('rename: an empty name is refused, a new one saved', (
+      tester,
+    ) async {
+      final s = await _pump(tester);
+      await _open(tester);
+      await tester.tap(_key('switcher-rename'));
+      await tester.pumpAndSettle();
+      await tester.enterText(_key('household-rename-field'), '   ');
+      await tester.tap(_key('household-rename-save'));
+      await tester.pumpAndSettle();
+      expect(_key('household-rename-dialog'), findsOneWidget);
+      expect(s.session.renames, isEmpty);
+      await tester.enterText(_key('household-rename-field'), 'Wohnung ');
+      await tester.tap(_key('household-rename-save'));
+      await tester.pumpAndSettle();
+      expect(s.session.renames, [('home', 'Wohnung')]);
+    });
+
+    testWidgets('leave: cancel leaves nothing, confirm leaves and closes the '
+        'sheet', (tester) async {
+      final s = await _pump(tester);
+      await _open(tester);
+      await tester.ensureVisible(_key('switcher-leave'));
+      await tester.tap(_key('switcher-leave'));
+      await tester.pumpAndSettle();
+      expect(_key('household-leave-dialog'), findsOneWidget);
+      await tester.tap(_key('household-leave-cancel'));
+      await tester.pumpAndSettle();
+      expect(s.session.leaves, isEmpty);
+      expect(_key('switcher-sheet'), findsOneWidget);
+
+      await tester.ensureVisible(_key('switcher-leave'));
+      await tester.tap(_key('switcher-leave'));
+      await tester.pumpAndSettle();
+      await tester.tap(_key('household-leave-confirm'));
+      await tester.pumpAndSettle();
+      expect(s.session.leaves, [('home', false)]);
+      expect(_key('switcher-sheet'), findsNothing);
+    });
+
+    testWidgets('leave closes the sheet also when the reload after it is '
+        'slow (the page fades out first)', (tester) async {
+      final s = await _pump(tester);
+      s.session.afterLeave = Completer<void>();
+      await _open(tester);
+      await tester.ensureVisible(_key('switcher-leave'));
+      await tester.tap(_key('switcher-leave'));
+      await tester.pumpAndSettle();
+      await tester.tap(_key('household-leave-confirm'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      s.session.afterLeave!.complete();
+      await tester.pumpAndSettle();
+      expect(s.session.leaves, [('home', false)]);
+      expect(_key('switcher-sheet'), findsNothing);
+    });
+
+    testWidgets('leave: a double tap opens one dialog', (tester) async {
+      await _pump(tester);
+      await _open(tester);
+      await tester.ensureVisible(_key('switcher-leave'));
+      await tester.tap(_key('switcher-leave'));
+      await tester.tap(_key('switcher-leave'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(_key('household-leave-dialog'), findsOneWidget);
+    });
+
+    testWidgets('join approval: owner sees the switch, a plain member '
+        'does not', (tester) async {
+      await _pump(tester);
+      await _open(tester);
+      await tester.ensureVisible(_key('join-approval-switch'));
+      expect(_key('join-approval-switch'), findsOneWidget);
+      await _back(tester);
+      await tester.tap(_key('household-row-club'));
+      await tester.pumpAndSettle();
+      expect(_key('join-approval-switch'), findsNothing);
+    });
+
+    for (final (locale, toggle, hint) in [
+      (
+        const Locale('de'),
+        'Beitritte bestätigen',
+        'Neue Leute warten, bis ein Admin sie aufnimmt.',
+      ),
+      (
+        const Locale('en'),
+        'Confirm new members',
+        'New people wait until an admin lets them in.',
+      ),
+    ]) {
+      testWidgets('join approval: the switch and its explainer are one stop '
+          '(job 474, $locale)', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await _pump(tester, locale: locale);
+        await _open(tester);
+        await tester.ensureVisible(_key('join-approval-switch'));
+        await tester.pumpAndSettle();
+        expect(
+          tester.getSemantics(_key('join-approval-switch')),
+          isSemantics(
+            label: '$toggle\n$hint',
+            hasToggledState: true,
+            hasTapAction: true,
+          ),
+        );
+        expect(
+          find.semantics.byPredicate(
+            (n) => n.label.contains(hint) && !n.label.contains(toggle),
+          ),
+          findsNothing,
+          reason: 'no stop of its own for the explainer',
+        );
+        semantics.dispose();
+      });
+    }
+
+    testWidgets('the household reads without a count of open items; its '
+        'lists keep theirs (job 474)', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pump(tester);
+      await _open(tester);
+      final labels = tester.semantics
+          .simulatedAccessibilityTraversal()
+          .map((n) => n.label)
+          .toList();
+      final name = labels.indexOf('Zuhause');
+      expect(name, isNot(-1), reason: '$labels');
+      expect(labels[name + 1], isNot(contains('offen')), reason: '$labels');
+      expect(
+        labels.where((l) => RegExp(r'\n(\d+ offen|nichts offen)$').hasMatch(l)),
+        isNotEmpty,
+        reason: 'each list still says its open items: $labels',
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('currency: shown with the prices flag, any member picks', (
+      tester,
+    ) async {
+      await _pump(tester, flags: const {pricesFlag});
+      await _open(tester);
+      await tester.ensureVisible(_key('household-currency'));
+      await tester.tap(_key('household-currency'));
+      await tester.pumpAndSettle();
+      expect(_key('currency-picker'), findsOneWidget);
+    });
+
+    testWidgets('currency: hidden without the prices flag', (tester) async {
+      await _pump(tester);
+      await _open(tester);
+      expect(_key('household-currency'), findsNothing);
+    });
+  });
+
   testWidgets('a long page scrolls inside the sheet', (tester) async {
     await _pump(
       tester,
@@ -939,14 +1113,35 @@ void main() {
             ),
           )
           .single;
-      expect(
-        line('Zuhause'),
-        '${String.fromCharCode(Icons.home_outlined.codePoint)} Zuhause',
+      expect(line('Zuhause'), '\uFFFC Zuhause');
+      expect(line('Wocheneinkauf'), '\uFFFC Wocheneinkauf');
+    });
+
+    testWidgets('each name line has its icon centred on the text at 130 % '
+        'text', (tester) async {
+      await _pump(
+        tester,
+        flags: voice,
+        homeLists: const [_weekly],
+        textScale: 1.3,
       );
-      expect(
-        line('Wocheneinkauf'),
-        '${String.fromCharCode(Icons.checklist.codePoint)} Wocheneinkauf',
-      );
+      await _openHouseholds(tester);
+      for (final name in ['Zuhause', 'Wocheneinkauf']) {
+        final line = find.descendant(
+          of: _key('household-default-row'),
+          matching: find.byWidgetPredicate(
+            (w) => w is Text && _shown(w) == name,
+          ),
+        );
+        final icon = find.descendant(of: line, matching: find.byType(Icon));
+        final box = tester.getRect(line);
+        final centre = tester.getCenter(icon).dy;
+        expect(
+          (centre - box.center.dy).abs(),
+          lessThan(2),
+          reason: '$name: icon centre $centre, line ${box.center.dy}',
+        );
+      }
     });
 
     testWidgets('in English the row reads "add to" and names household and '
@@ -1141,7 +1336,12 @@ void main() {
       await tester.tap(_key('household-default-row'));
       await tester.pumpAndSettle();
       bool selected(String key) =>
-          tester.getSemantics(_key(key)).flagsCollection.isSelected ==
+          tester
+              .getSemantics(
+                find.descendant(of: _key(key), matching: find.byType(ListTile)),
+              )
+              .flagsCollection
+              .isSelected ==
           Tristate.isTrue;
       expect(selected('voice-household-home'), isTrue);
       expect(selected('voice-household-club'), isFalse);
@@ -1218,7 +1418,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 30));
       // Mid-animation the row may be off its hit area: call its tap.
       tester
-          .widget<ListTile>(_key('household-default-row').first)
+          .widget<ListTile>(
+            find
+                .descendant(
+                  of: _key('household-default-row').first,
+                  matching: find.byType(ListTile),
+                )
+                .first,
+          )
           .onTap
           ?.call();
       await tester.pump(const Duration(milliseconds: 30));
@@ -1453,6 +1660,31 @@ void main() {
           await expectLater(screen, matchesGoldenFile('$shot-4-saved.png'));
         });
       }
+    }
+  });
+
+  group('screenshots (job 258)', () {
+    for (final locale in const [Locale('de'), Locale('en')]) {
+      final shot = 'goldens/switcher-household-${locale.languageCode}';
+      testWidgets('$shot: the household page with the moved controls', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          insets: (top: 47.0, bottom: 34.0),
+          locale: locale,
+          flags: const {pricesFlag},
+        );
+        await _open(tester);
+        final screen = find.byType(MaterialApp);
+        await expectLater(screen, matchesGoldenFile('$shot-top.png'));
+        await tester.dragFrom(
+          tester.getCenter(_key('switcher-household-name')),
+          const Offset(0, -2000),
+        );
+        await tester.pumpAndSettle();
+        await expectLater(screen, matchesGoldenFile('$shot-end.png'));
+      });
     }
   });
 
