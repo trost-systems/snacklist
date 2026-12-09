@@ -1,18 +1,3 @@
 {
-  "entries": [
-    {
-      "file": "app/fastlane/metadata/de-DE/description.txt",
-      "brand": "Siri",
-      "rule": "form",
-      "message": "names Siri only as „per Siri-Kurzbefehl“ or „mit Siri“ / \"with a Siri Shortcut\" or \"with Siri\" (BN-1 point 4): • Siri: mit einem Kurzbefehl, den du einmal einrichtest (Anleitung auf snacklist.app, bisher auf Deutsch)",
-      "reason": "listing copy approved before BN-1 uses the N-366 / Kurzbefehl wording; a Legal copy job moves it to BN-1 point 4"
-    },
-    {
-      "file": "app/fastlane/metadata/en-US/description.txt",
-      "brand": "Siri",
-      "rule": "form",
-      "message": "names Siri only as „per Siri-Kurzbefehl“ or „mit Siri“ / \"with a Siri Shortcut\" or \"with Siri\" (BN-1 point 4): • Siri: through a Shortcut you set up once (guide on snacklist.app, German only for now)",
-      "reason": "listing copy approved before BN-1 uses the N-366 / Kurzbefehl wording; a Legal copy job moves it to BN-1 point 4"
-    }
-  ]
+  "entries": []
 }

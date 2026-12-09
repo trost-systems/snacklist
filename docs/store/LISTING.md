@@ -185,8 +185,9 @@ Reason: `docs/PURCHASES.md` "Per-user Premium" (job 185) has the buyer hold Prem
    link in the text is a convenience. The English page paths are from `site/content/legal`; confirm they are live on release.
 6. Trademarks. Settled by Legal N-366 (22 Nov 2026): the notice wording, the skill's name and the Alexa bullet as above, all parked until
    Alexa is Live=yes; Legal re-checks the hashes before upload.
-7. Siri line. "Siri: mit einem Kurzbefehl, den du einmal einrichtest (Anleitung auf snacklist.app, bisher auf Deutsch)" matches the
-   Shortcut's state (German only, no setup-free Siri). Remove it if Legal wants Siri off the App Store text; the Play text has none.
+7. Siri line (1.0.2). The App Store description says "with Siri" and names "Add milk to Snacklist" and "What's on my Snacklist?" (German: „Füge Milch zu Snacklist hinzu“, „Was steht auf meiner Snacklist?“),
+   with the first-use Allow tap and iOS's possible Snacklist-or-Notes question. Legal (review 2026-12-03, #827): these natural phrases may be named only
+   in the metadata submitted with 1.0.2, so this text goes into App Store Connect with that submission and not before. The Play text has none.
 8. Voice claim. "Die Spracherkennung läuft auf dem Gerät" follows FEATURES-FOR-WRITERS "Dictation", which was read from code, not run on a
    real device ("Unverified"). Verify on an iPhone and an Android phone before upload.
 9. Age rating. The listing assumes 16+ in the consoles; no text names the age.
