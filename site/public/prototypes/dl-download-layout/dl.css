@@ -1,0 +1,647 @@
+/* Round DL: layout options for the yellow download card. Tokens, type and the card chrome
+   come from tokens.css, styles.css and landing.css. This file only adds the round. */
+
+html[data-scheme="light"] {
+  color-scheme: light;
+  --sticker: var(--hl-shadow-sticker);
+  --sticker-l: var(--hl-shadow-sticker-l);
+  --hl-color-brand: #1b3fae;
+  --hl-color-on-brand: #ffffff;
+  --hl-color-honey: #ffe24a;
+  --hl-color-on-honey: #0f1530;
+  --hl-color-honey-soft: #fff2a8;
+  --hl-color-accent: #1b3fae;
+  --hl-color-on-accent: #ffffff;
+  --hl-color-accent-soft: #e1e8ff;
+  --hl-color-surface: #f7f7f2;
+  --hl-color-surface-raised: #ffffff;
+  --hl-color-text: #0f1530;
+  --hl-color-text-muted: #4b536c;
+  --hl-color-border: #0f1530;
+  --hl-color-divider: #d3d8e6;
+  --hl-color-ink: #0f1530;
+  --hl-color-honey-edge: #d4b20f;
+  --hl-color-mint: #7fe3b8;
+  --hl-color-on-mint: #0f1530;
+  --hl-color-cobalt: #1b3fae;
+  --hl-color-on-cobalt: #ffffff;
+  --hl-color-on-accent-soft: #132f86;
+}
+
+html[data-scheme="dark"] {
+  color-scheme: dark;
+  --sticker: var(--hl-shadow-night);
+  --sticker-l: var(--hl-shadow-night-l);
+  --hl-color-brand: #9fb6ff;
+  --hl-color-on-brand: #0b1024;
+  --hl-color-honey: #ffe24a;
+  --hl-color-on-honey: #0b1024;
+  --hl-color-honey-soft: #35310f;
+  --hl-color-accent: #9fb6ff;
+  --hl-color-on-accent: #0b1024;
+  --hl-color-accent-soft: #1d2b66;
+  --hl-color-surface: #0b1024;
+  --hl-color-surface-raised: #151c3a;
+  --hl-color-text: #eff3ff;
+  --hl-color-text-muted: #b0b9d8;
+  --hl-color-border: #7f8cc4;
+  --hl-color-divider: #2f3a66;
+  --hl-color-ink: #03050f;
+  --hl-color-honey-edge: #b39b1a;
+  --hl-color-mint: #62c99d;
+  --hl-color-on-mint: #0b1024;
+  --hl-color-cobalt: #2448c0;
+  --hl-color-on-cobalt: #ffffff;
+  --hl-color-on-accent-soft: #e1e8ff;
+}
+
+@media (min-width: 720px) {
+  html[data-scheme="light"] .cta {
+    background-image: url("/hex/block-hex.svg");
+  }
+
+  html[data-scheme="dark"] .cta {
+    background-image: url("/hex/block-hex-dark.svg");
+  }
+}
+
+html[data-text="200"] {
+  font-size: 200%;
+}
+
+/* Author `display` beats the user-agent [hidden] rule, so panels would stay visible. */
+[hidden] {
+  display: none !important;
+}
+
+.dl-round main {
+  gap: var(--hl-space-6);
+  padding-bottom: var(--hl-space-8);
+}
+
+.dl-bar {
+  background: var(--hl-color-surface);
+  border-bottom: var(--hl-border-width) solid var(--hl-color-border);
+  padding-block: var(--hl-space-2);
+}
+
+.dl-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hl-space-2) var(--hl-space-4);
+}
+
+.dl-lead {
+  display: grid;
+  gap: var(--hl-space-3);
+  padding-top: var(--hl-space-5);
+}
+
+.dl-lead h1 {
+  margin: 0;
+  font-family: var(--hl-type-display-family);
+  font-size: clamp(2rem, 1.4rem + 2vw, 3rem);
+  font-weight: var(--hl-font-weight-heavy);
+  letter-spacing: -0.04em;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+.dl-private {
+  color: var(--hl-color-text-muted);
+}
+
+.dl-reco {
+  display: grid;
+  gap: var(--hl-space-3);
+  padding: var(--hl-space-5);
+}
+
+.dl-reco h2,
+.dl-option h2,
+.dl-tail h2 {
+  margin: 0;
+  font-family: var(--hl-type-headline-family);
+  font-size: var(--hl-type-title-size);
+  font-weight: var(--hl-font-weight-heavy);
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.dl-option {
+  display: grid;
+  gap: var(--hl-space-4);
+}
+
+.dl-intro {
+  display: grid;
+  gap: var(--hl-space-2);
+}
+
+.dl-code {
+  margin: 0;
+  font-size: var(--hl-type-caption-size);
+  font-weight: var(--hl-font-weight-bold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.dl-flag {
+  margin: 0;
+  color: var(--hl-color-text-muted);
+}
+
+.dl-tail {
+  display: grid;
+  gap: var(--hl-space-4);
+}
+
+.dl-questions {
+  display: grid;
+  gap: var(--hl-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dl-questions li {
+  display: grid;
+  gap: var(--hl-space-1);
+}
+
+.dl-default {
+  color: var(--hl-color-text-muted);
+}
+
+/* The yellow card. Badge math matches landing.css (visible Play badge equals --badge-h). */
+.dl-card {
+  --badge-h: 40px;
+  --play-vis: 168;
+  --play-pad: 0px;
+  justify-self: stretch;
+  width: 100%;
+}
+
+:lang(de) .dl-card {
+  --play-vis: 192;
+  --play-pad: calc(var(--badge-h) / 4);
+}
+
+.dl-card[data-badge="focus"] {
+  --badge-h: 56px;
+}
+
+.dl-card[data-badge="row"] {
+  --badge-h: 48px;
+}
+
+.dl-card .store-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: var(--hl-size-target);
+  height: calc(var(--badge-h) * 1.5);
+  color: inherit;
+}
+
+.dl-card .store-badge[data-store="ios"] {
+  padding-inline: calc(var(--badge-h) / 4);
+}
+
+.dl-card .store-badge[data-store="android"] {
+  padding-inline: var(--play-pad);
+}
+
+.dl-card .store-badge img {
+  display: block;
+  width: auto;
+  max-width: none;
+  height: var(--badge-h);
+}
+
+.dl-card .store-badge[data-store="android"] img {
+  height: calc(var(--badge-h) * 250 / var(--play-vis));
+}
+
+.dl-body {
+  display: grid;
+  gap: var(--hl-space-4);
+  justify-items: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+.dl-card :is(h3, p) {
+  max-width: 100%;
+}
+
+.dl-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hl-space-1);
+  max-width: 100%;
+  margin: 0;
+  padding: var(--hl-space-1);
+  border: var(--hl-border-width) solid var(--hl-color-ink);
+  border-radius: var(--hl-radius-full);
+}
+
+.dl-bar .dl-seg {
+  border-color: var(--hl-color-border);
+}
+
+.dl-seg button {
+  margin: 0;
+  min-height: var(--hl-size-target);
+  padding: var(--hl-space-2) var(--hl-space-4);
+  border: var(--hl-border-width) solid transparent;
+  border-radius: var(--hl-radius-full);
+  background: transparent;
+  appearance: none;
+  font: inherit;
+  font-weight: var(--hl-font-weight-bold);
+  cursor: pointer;
+}
+
+.dl-bar .dl-seg button {
+  color: var(--hl-color-text);
+}
+
+.dl-card .dl-seg button {
+  color: var(--hl-color-on-honey);
+}
+
+.dl-bar .dl-seg button[aria-pressed="true"] {
+  background: var(--hl-color-cobalt);
+  border-color: var(--hl-color-cobalt);
+  color: var(--hl-color-on-cobalt);
+}
+
+.dl-card .dl-seg button[aria-selected="true"] {
+  background: var(--hl-color-ink);
+  border-color: var(--hl-color-ink);
+  color: var(--hl-color-honey);
+}
+
+.dl-panel,
+.dl-col,
+.dl2-slot,
+.dl5-cell {
+  display: grid;
+  gap: var(--hl-space-3);
+  justify-items: start;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.dl-panel,
+.dl5-cell {
+  width: 100%;
+}
+
+.dl-card .dl-seg {
+  width: max-content;
+  max-width: 100%;
+  justify-self: start;
+}
+
+@media (min-width: 720px) {
+  .dl-option[data-id="dl1"] .dl-seg {
+    justify-self: center;
+  }
+}
+
+.dl-here,
+.dl-caption,
+.dl-qr figcaption,
+.dl5-note {
+  margin: 0;
+  max-width: min(24ch, 100%);
+}
+
+.dl-qr {
+  margin: 0;
+}
+
+.dl-qr img {
+  display: block;
+  width: 148px;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border: var(--hl-border-width) solid var(--hl-color-ink);
+  border-radius: var(--hl-radius-s);
+  background: #fff;
+}
+
+/* QR codes are for a desktop with a second screen. Phones keep the badge only,
+   except Today, which is the current card with its codes left in. */
+@media (max-width: 719px) {
+  .dl-option:not([data-id="today"]) .dl-qr {
+    display: none;
+  }
+}
+
+@media (min-width: 720px) {
+  .dl-here {
+    display: none;
+  }
+}
+
+/* Today: two columns on a desktop, stacked on a phone so the codes do not overflow. */
+.dl-today-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--hl-space-6);
+  justify-items: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+.dl-col {
+  justify-items: center;
+}
+
+.dl-caption,
+.dl-col .dl-qr figcaption {
+  text-align: center;
+}
+
+@media (min-width: 720px) {
+  .dl-today-grid {
+    grid-template-columns: repeat(2, minmax(0, max-content));
+    justify-content: space-between;
+    align-items: start;
+  }
+
+  .dl-col,
+  .dl-col + .dl-col {
+    justify-items: center;
+  }
+
+  .dl-col .dl-caption,
+  .dl-col .dl-qr figcaption,
+  .dl-col + .dl-col .dl-caption,
+  .dl-col + .dl-col .dl-qr figcaption {
+    text-align: center;
+  }
+}
+
+/* DL2: both badges in one row. The code stays hidden until hover, focus or the button. */
+.dl2-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hl-space-4) var(--hl-space-6);
+  width: 100%;
+  min-width: 0;
+}
+
+.dl2-slot {
+  justify-items: center;
+}
+
+.dl-qr-btn {
+  min-height: var(--hl-size-target);
+  padding: var(--hl-space-2) var(--hl-space-1);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--hl-font-weight-bold);
+  text-decoration: underline;
+  text-decoration-thickness: var(--hl-border-width);
+  text-underline-offset: 0.3em;
+  cursor: pointer;
+}
+
+@media (max-width: 719px) {
+  .dl-qr-btn {
+    display: none;
+  }
+
+  .dl-card[data-badge="row"] {
+    --badge-h: 40px;
+  }
+
+  .dl2-row {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: var(--hl-space-2);
+  }
+}
+
+@media (min-width: 720px) {
+  .dl2-qr {
+    display: none;
+  }
+
+  .dl2-slot:hover .dl2-qr,
+  .dl2-slot:focus-within .dl2-qr,
+  .dl2-slot.is-open .dl2-qr {
+    display: block;
+  }
+}
+
+/* DL3: the other store is a direct link on a phone, and a swap on a desktop. */
+.dl-other {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.dl-swap,
+.dl-other-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hl-size-target);
+  padding-inline: var(--hl-space-1);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--hl-font-weight-bold);
+  text-decoration: underline;
+  text-decoration-thickness: var(--hl-border-width);
+  text-underline-offset: 0.3em;
+  cursor: pointer;
+}
+
+@media (max-width: 719px) {
+  .dl-swap {
+    display: none;
+  }
+}
+
+@media (min-width: 720px) {
+  .dl-other-link {
+    display: none;
+  }
+}
+
+/* DL4: one row per platform. The code sits beside the badge only on a desktop. */
+.dl4-list {
+  display: grid;
+  gap: var(--hl-space-3);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dl4-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "icon name"
+    "badge badge";
+  gap: var(--hl-space-2) var(--hl-space-3);
+  align-items: center;
+  padding: var(--hl-space-3);
+  border: var(--hl-border-width) solid var(--hl-color-ink);
+  border-radius: var(--hl-radius-m);
+  background: var(--hl-color-surface-raised);
+  color: var(--hl-color-text);
+}
+
+.dl-icon {
+  grid-area: icon;
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+.dl4-name {
+  grid-area: name;
+  margin: 0;
+  font-family: var(--hl-type-title-family);
+  font-weight: var(--hl-font-weight-heavy);
+  letter-spacing: -0.03em;
+}
+
+.dl4-badge {
+  grid-area: badge;
+}
+
+.dl4-qr {
+  grid-area: qr;
+}
+
+.dl4-qr figcaption {
+  margin-top: var(--hl-space-2);
+  max-width: min(18ch, 100%);
+}
+
+@media (min-width: 720px) {
+  .dl4-list {
+    justify-items: start;
+  }
+
+  .dl4-row {
+    grid-template-columns: auto auto auto auto;
+    grid-template-areas: "icon name badge qr";
+    justify-content: start;
+    column-gap: var(--hl-space-4);
+    width: max-content;
+    max-width: 100%;
+  }
+
+  .dl4-qr figcaption {
+    text-align: center;
+  }
+}
+
+/* One badge and one code: centre them on a wide card so the lemon field is not a void on the right. */
+@media (min-width: 720px) {
+  .dl-option[data-id="dl1"] .dl-card,
+  .dl-option[data-id="dl3"] .dl-card {
+    justify-items: center;
+    text-align: center;
+  }
+
+  .dl-option[data-id="dl1"] .dl-panel,
+  .dl-option[data-id="dl3"] .dl-panel,
+  .dl-option[data-id="dl1"] .dl-body,
+  .dl-option[data-id="dl3"] .dl-body {
+    justify-items: center;
+  }
+
+  .dl-option[data-id="dl1"] .web-app,
+  .dl-option[data-id="dl3"] .web-app,
+  .dl-option[data-id="dl1"] .dl-other,
+  .dl-option[data-id="dl3"] .dl-other {
+    justify-self: center;
+  }
+}
+
+/* DL5: iPhone, Android and the browser as three equal cells. */
+.dl5-grid {
+  display: grid;
+  gap: var(--hl-space-3);
+  width: 100%;
+}
+
+.dl5-cell {
+  justify-items: center;
+  align-content: center;
+  padding: var(--hl-space-4);
+  border: var(--hl-border-width) solid var(--hl-color-ink);
+  border-radius: var(--hl-radius-m);
+  background: var(--hl-color-surface-raised);
+  color: var(--hl-color-text);
+  text-align: center;
+}
+
+.dl5-kicker {
+  margin: 0;
+  font-family: var(--hl-type-title-family);
+  font-weight: var(--hl-font-weight-heavy);
+  letter-spacing: -0.03em;
+}
+
+.dl5-cell .dl-qr figcaption,
+.dl5-note {
+  text-align: center;
+}
+
+.dl-card .dl5-cell a.link-strong {
+  color: var(--hl-color-accent);
+  justify-content: center;
+  text-align: center;
+}
+
+@media (min-width: 720px) {
+  .dl5-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.dl-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.dl-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--hl-type-label-size);
+}
+
+.dl-table caption {
+  padding-bottom: var(--hl-space-3);
+  text-align: start;
+  font-weight: var(--hl-font-weight-bold);
+}
+
+.dl-table th,
+.dl-table td {
+  padding: var(--hl-space-3);
+  border-bottom: var(--hl-border-width-thin) solid var(--hl-color-divider);
+  text-align: start;
+  vertical-align: top;
+}
+
+.dl-table th {
+  font-weight: var(--hl-font-weight-bold);
+}

@@ -1,6 +1,6 @@
 import process from 'node:process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import matter from 'gray-matter';
 import MarkdownIt from 'markdown-it';
@@ -950,7 +950,12 @@ export function build({
 
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
-  cpSync(publicDir, outDir, { recursive: true });
+  // Rounds under public/prototypes/ are draft comparisons, not site pages. Copied into dist,
+  // their HTML would be checked as a public page (one h1, hreflang, the footer tests).
+  cpSync(publicDir, outDir, {
+    recursive: true,
+    filter: (src) => !src.split(sep).includes('prototypes'),
+  });
   const write = (route, html) => {
     const file = join(outDir, routeFile(route));
     mkdirSync(dirname(file), { recursive: true });

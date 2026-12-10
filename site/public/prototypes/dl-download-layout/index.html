@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="de" data-scheme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>DL: Snacklist laden</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/tokens.css">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/landing.css">
+<link rel="stylesheet" href="/prototypes/dl-download-layout/dl.css">
+<script src="/prototypes/dl-download-layout/dl.js" defer></script>
+</head>
+<body class="landing dl-round">
+<a class="skip" href="#inhalt">Zum Inhalt</a>
+<div class="dl-bar">
+<div class="wrap dl-bar-row">
+<div class="dl-seg" role="group" data-label-de="Sprache" data-label-en="Language" aria-label="Sprache">
+<button type="button" data-set-lang="de" aria-pressed="true">DE</button>
+<button type="button" data-set-lang="en" aria-pressed="false">EN</button>
+</div>
+<div class="dl-seg" role="group" data-label-de="Darstellung" data-label-en="Appearance" aria-label="Darstellung">
+<button type="button" data-set-scheme="light" aria-pressed="true" data-de="Hell" data-en="Light">Hell</button>
+<button type="button" data-set-scheme="dark" aria-pressed="false" data-de="Dunkel" data-en="Dark">Dunkel</button>
+</div>
+<div class="dl-seg" role="group" data-label-de="Textgröße" data-label-en="Text size" aria-label="Textgröße">
+<button type="button" data-set-text="100" aria-pressed="true">100%</button>
+<button type="button" data-set-text="200" aria-pressed="false">200%</button>
+</div>
+</div>
+</div>
+<main id="inhalt">
+<header class="wrap dl-lead">
+<p class="dl-code">DL</p>
+<h1 data-de="Snacklist laden, fünf Anordnungen" data-en="Get Snacklist, five layouts">Snacklist laden, fünf Anordnungen</h1>
+<p class="lead" data-de="Die gelbe Karte von der Startseite, einmal je Idee. Der 16+-Satz fehlt überall, auch bei Heute." data-en="The yellow card from the landing page, once per idea. The 16+ line is left out everywhere, including Today.">Die gelbe Karte von der Startseite, einmal je Idee. Der 16+-Satz fehlt überall, auch bei Heute.</p>
+<p class="dl-private" data-de="Entwurf, nicht öffentlich. Diese Seite ist kein Teil von snacklist.app." data-en="Draft, not public. This page is not part of snacklist.app.">Entwurf, nicht öffentlich. Diese Seite ist kein Teil von snacklist.app.</p>
+</header>
+
+<div class="wrap">
+<div class="block block--mist dl-reco">
+<h2 data-de="Empfehlung: DL1, danach DL2" data-en="Recommendation: DL1, then DL2">Empfehlung: DL1, danach DL2</h2>
+<p data-de="DL1 lässt ein Badge und auf dem Desktop einen QR-Code übrig, und auf dem Handy keine Fläche, die niemand scannen kann. Der Schalter ist der eine zusätzliche Tipp zum anderen Store. DL2 ist die Alternative, wenn beide Stores ohne Umschalten sichtbar bleiben sollen: die Karte bleibt kurz, der QR-Code ist auf dem Desktop einen Tipp oder ein Draufzeigen entfernt." data-en="DL1 leaves one badge and, on a desktop, one QR code, and on a phone no block nobody can scan. The switch is the one extra tap to the other store. DL2 is the alternative when both stores should stay visible without a switch: the card stays short, and on a desktop the QR code is one tap or a hover away.">DL1 lässt ein Badge und auf dem Desktop einen QR-Code übrig, und auf dem Handy keine Fläche, die niemand scannen kann. Der Schalter ist der eine zusätzliche Tipp zum anderen Store. DL2 ist die Alternative, wenn beide Stores ohne Umschalten sichtbar bleiben sollen: die Karte bleibt kurz, der QR-Code ist auf dem Desktop einen Tipp oder ein Draufzeigen entfernt.</p>
+</div>
+</div>
+
+<section class="dl-option" id="today" data-id="today">
+<div class="wrap dl-intro">
+<p class="dl-code">Today</p>
+<h2 data-de="Heute, ohne den 16+-Satz" data-en="Today, without the 16+ line">Heute, ohne den 16+-Satz</h2>
+<p data-de="Zwei Spalten: links das App-Store-Badge mit iPhone-QR, rechts Google Play mit Android-QR. Darunter der Browser-Satz. Auf dem Handy stehen die Spalten untereinander, die QR-Codes bleiben." data-en="Two columns: the App Store badge with the iPhone QR code on the left, Google Play with the Android QR code on the right. The browser line sits below. On a phone the columns stack, and the QR codes stay.">Zwei Spalten: links das App-Store-Badge mit iPhone-QR, rechts Google Play mit Android-QR. Darunter der Browser-Satz. Auf dem Handy stehen die Spalten untereinander, die QR-Codes bleiben.</p>
+<p class="dl-flag" data-de="App-Store-Badge: eines in dieser Karte. Auf der echten Startseite steht dasselbe Badge noch einmal im Hero." data-en="App Store badge: one in this card. On the live landing page the same badge also sits in the hero.">App-Store-Badge: eines in dieser Karte. Auf der echten Startseite steht dasselbe Badge noch einmal im Hero.</p>
+</div>
+<div class="wrap">
+<div class="block block--honey cta dl-card">
+<h3 class="headline" data-de="Hol dir Snacklist" data-en="Get Snacklist">Hol dir Snacklist</h3>
+<p data-de="Für iPhone, Android und im Browser, ohne Werbung." data-en="For iPhone, Android and in your browser, no ads.">Für iPhone, Android und im Browser, ohne Werbung.</p>
+<div class="dl-body">
+<div class="dl-today-grid">
+<div class="dl-col">
+<a class="store-badge" data-store="ios" href="https://apps.apple.com/app/id6832756448"><img data-src-de="/media/badges/app-store-de.svg" data-src-en="/media/badges/app-store-en.svg" src="/media/badges/app-store-de.svg" data-alt-de="Laden im App Store" data-alt-en="Download on the App Store" alt="Laden im App Store" width="120" height="40"></a>
+<figure class="dl-qr"><img src="/prototypes/dl-download-layout/qr-ios.svg" width="148" height="148" data-alt-de="Mit der iPhone-Kamera scannen" data-alt-en="Scan with your iPhone camera" alt="Mit der iPhone-Kamera scannen"><figcaption class="dl-caption" data-de="Mit der iPhone-Kamera scannen" data-en="Scan with your iPhone camera">Mit der iPhone-Kamera scannen</figcaption></figure>
+</div>
+<div class="dl-col">
+<a class="store-badge" data-store="android" href="https://play.google.com/store/apps/details?id=com.snacklist.app"><img data-src-de="/media/badges/google-play-de.png" data-src-en="/media/badges/google-play-en.png" src="/media/badges/google-play-de.png" data-alt-de="Jetzt bei Google Play" data-alt-en="Get it on Google Play" alt="Jetzt bei Google Play" width="155" height="60"></a>
+<figure class="dl-qr"><img src="/prototypes/dl-download-layout/qr-android.svg" width="148" height="148" data-alt-de="Mit dem Android-Handy scannen" data-alt-en="Scan with your Android phone" alt="Mit dem Android-Handy scannen"><figcaption class="dl-caption" data-de="Mit dem Android-Handy scannen" data-en="Scan with your Android phone">Mit dem Android-Handy scannen</figcaption></figure>
+</div>
+</div>
+<p class="web-app"><span data-de="Lieber im Browser?" data-en="Rather use a browser?">Lieber im Browser?</span> <a class="link-strong" href="https://app.snacklist.app" data-de="Snacklist im Browser öffnen" data-en="Open Snacklist in your browser">Snacklist im Browser öffnen</a></p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="dl-option" id="dl1" data-id="dl1">
+<div class="wrap dl-intro">
+<p class="dl-code">DL1</p>
+<h2 data-de="Umschalter" data-en="Segmented toggle">Umschalter</h2>
+<p data-de="Ein Schalter zwischen iPhone und Android. Sichtbar sind ein Badge und, auf dem Desktop, ein QR-Code. Auf dem Handy ist dein System vorausgewählt, das andere bleibt erreichbar." data-en="A switch between iPhone and Android. One badge shows, and on a desktop one QR code. On a phone your own platform is preselected, and the other stays reachable.">Ein Schalter zwischen iPhone und Android. Sichtbar sind ein Badge und, auf dem Desktop, ein QR-Code. Auf dem Handy ist dein System vorausgewählt, das andere bleibt erreichbar.</p>
+<p class="dl-flag" data-de="App-Store-Badge: eines. Es ist nie zweimal in der Karte." data-en="App Store badge: one. It is never twice in the card.">App-Store-Badge: eines. Es ist nie zweimal in der Karte.</p>
+</div>
+<div class="wrap">
+<div class="block block--honey cta dl-card" data-badge="focus" data-switch data-platform="ios">
+<h3 class="headline" data-de="Hol dir Snacklist" data-en="Get Snacklist">Hol dir Snacklist</h3>
+<p data-de="Für iPhone, Android und im Browser, ohne Werbung." data-en="For iPhone, Android and in your browser, no ads.">Für iPhone, Android und im Browser, ohne Werbung.</p>
+<div class="dl-body">
+<div class="dl-seg" role="tablist" data-label-de="iPhone oder Android" data-label-en="iPhone or Android" aria-label="iPhone oder Android">
+<button type="button" role="tab" id="dl1-tab-ios" data-platform="ios" aria-controls="dl1-panel-ios" aria-selected="true">iPhone</button>
+<button type="button" role="tab" id="dl1-tab-android" data-platform="android" aria-controls="dl1-panel-android" aria-selected="false">Android</button>
+</div>
+<div class="dl-panel" id="dl1-panel-ios" role="tabpanel" data-panel data-platform="ios" aria-labelledby="dl1-tab-ios">
+<p class="dl-here" data-de="Für dein iPhone." data-en="For your iPhone.">Für dein iPhone.</p>
+<a class="store-badge" data-store="ios" href="https://apps.apple.com/app/id6832756448"><img data-src-de="/media/badges/app-store-de.svg" data-src-en="/media/badges/app-store-en.svg" src="/media/badges/app-store-de.svg" data-alt-de="Laden im App Store" data-alt-en="Download on the App Store" alt="Laden im App Store" width="120" height="40"></a>
+<figure class="dl-qr"><img src="/prototypes/dl-download-layout/qr-ios.svg" width="148" height="148" data-alt-de="Mit der iPhone-Kamera scannen" data-alt-en="Scan with your iPhone camera" alt="Mit der iPhone-Kamera scannen"><figcaption data-de="Mit der iPhone-Kamera scannen" data-en="Scan with your iPhone camera">Mit der iPhone-Kamera scannen</figcaption></figure>
+</div>
+<div class="dl-panel" id="dl1-panel-android" role="tabpanel" data-panel data-platform="android" aria-labelledby="dl1-tab-android" hidden>
+<p class="dl-here" data-de="Für dein Android-Handy." data-en="For your Android phone.">Für dein Android-Handy.</p>
+<a class="store-badge" data-store="android" href="https://play.google.com/store/apps/details?id=com.snacklist.app"><img data-src-de="/media/badges/google-play-de.png" data-src-en="/media/badges/google-play-en.png" src="/media/badges/google-play-de.png" data-alt-de="Jetzt bei Google Play" data-alt-en="Get it on Google Play" alt="Jetzt bei Google Play" width="155" height="60"></a>
+<figure class="dl-qr"><img src="/prototypes/dl-download-layout/qr-android.svg" width="148" height="148" data-alt-de="Mit dem Android-Handy scannen" data-alt-en="Scan with your Android phone" alt="Mit dem Android-Handy scannen"><figcaption data-de="Mit dem Android-Handy scannen" data-en="Scan with your Android phone">Mit dem Android-Handy scannen</figcaption></figure>
+</div>
+<p class="web-app"><span data-de="Lieber im Browser?" data-en="Rather use a browser?">Lieber im Browser?</span> <a class="link-strong" href="https://app.snacklist.app" data-de="Snacklist im Browser öffnen" data-en="Open Snacklist in your browser">Snacklist im Browser öffnen</a></p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="dl-option" id="dl2" data-id="dl2">
+<div class="wrap dl-intro">
+<p class="dl-code">DL2</p>
+<h2 data-de="Badge-Zeile, QR auf Abruf" data-en="Badge row, QR on demand">Badge-Zeile, QR auf Abruf</h2>
+<p data-de="Beide Badges in einer Zeile. Der QR-Code kommt auf dem Desktop beim Draufzeigen, beim Fokussieren oder über den Knopf „QR-Code“. Auf dem Handy gibt es keinen QR-Code." data-en="Both badges in one row. On a desktop the QR code appears on hover, on focus, or from the “QR code” button. A phone has no QR code.">Beide Badges in einer Zeile. Der QR-Code kommt auf dem Desktop beim Draufzeigen, beim Fokussieren oder über den Knopf „QR-Code“. Auf dem Handy gibt es keinen QR-Code.</p>
+<p class="dl-flag" data-de="App-Store-Badge: eines." data-en="App Store badge: one.">App-Store-Badge: eines.</p>
+</div>
+<div class="wrap">
+<div class="block block--honey cta dl-card" data-badge="row">
+<h3 class="headline" data-de="Hol dir Snacklist" data-en="Get Snacklist">Hol dir Snacklist</h3>
+<p data-de="Für iPhone, Android und im Browser, ohne Werbung." data-en="For iPhone, Android and in your browser, no ads.">Für iPhone, Android und im Browser, ohne Werbung.</p>
+<div class="dl-body">
+<div class="dl2-row">
+<div class="dl2-slot">
+<a class="store-badge" data-store="ios" href="https://apps.apple.com/app/id6832756448"><img data-src-de="/media/badges/app-store-de.svg" data-src-en="/media/badges/app-store-en.svg" src="/media/badges/app-store-de.svg" data-alt-de="Laden im App Store" data-alt-en="Download on the App Store" alt="Laden im App Store" width="120" height="40"></a>
+<button type="button" class="dl-qr-btn" aria-expanded="false" aria-controls="dl2-qr-ios" data-de="QR-Code" data-en="QR code">QR-Code</button>
+<figure class="dl-qr dl2-qr" id="dl2-qr-ios"><img src="/prototypes/dl-download-layout/qr-ios.svg" width="148" height="148" data-alt-de="Mit der iPhone-Kamera scannen" data-alt-en="Scan with your iPhone camera" alt="Mit der iPhone-Kamera scannen"><figcaption data-de="Mit der iPhone-Kamera scannen" data-en="Scan with your iPhone camera">Mit der iPhone-Kamera scannen</figcaption></figure>
+</div>
+<div class="dl2-slot">
+<a class="store-badge" data-store="android" href="https://play.google.com/store/apps/details?id=com.snacklist.app"><img data-src-de="/media/badges/google-play-de.png" data-src-en="/media/badges/google-play-en.png" src="/media/badges/google-play-de.png" data-alt-de="Jetzt bei Google Play" data-alt-en="Get it on Google Play" alt="Jetzt bei Google Play" width="155" height="60"></a>
+<button type="button" class="dl-qr-btn" aria-expanded="false" aria-controls="dl2-qr-android" data-de="QR-Code" data-en="QR code">QR-Code</button>
+<figure class="dl-qr dl2-qr" id="dl2-qr-android"><img src="/prototypes/dl-download-layout/qr-android.svg" width="148" height="148" data-alt-de="Mit dem Android-Handy scannen" data-alt-en="Scan with your Android phone" alt="Mit dem Android-Handy scannen"><figcaption data-de="Mit dem Android-Handy scannen" data-en="Scan with your Android phone">Mit dem Android-Handy scannen</figcaption></figure>
+</div>
+</div>
+<p class="web-app"><span data-de="Lieber im Browser?" data-en="Rather use a browser?">Lieber im Browser?</span> <a class="link-strong" href="https://app.snacklist.app" data-de="Snacklist im Browser öffnen" data-en="Open Snacklist in your browser">Snacklist im Browser öffnen</a></p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="dl-option" id="dl3" data-id="dl3">
+<div class="wrap dl-intro">
+<p class="dl-code">DL3</p>
+<h2 data-de="Nur dein Handy" data-en="Your phone only">Nur dein Handy</h2>
+<p data-de="Das Badge deines Systems, dazu ein kleiner Link zum anderen Store. Auf dem Handy führt der Link direkt dorthin. Auf dem Desktop ist iPhone vorausgewählt, und der Link wechselt Badge und QR-Code." data-en="The badge for your platform, plus a small link to the other store. On a phone that link goes straight there. On a desktop iPhone is preselected, and the link swaps the badge and the QR code.">Das Badge deines Systems, dazu ein kleiner Link zum anderen Store. Auf dem Handy führt der Link direkt dorthin. Auf dem Desktop ist iPhone vorausgewählt, und der Link wechselt Badge und QR-Code.</p>
+<p class="dl-flag" data-de="App-Store-Badge: eines. Das andere System ist auf dem Handy ein Textlink, kein zweites Badge." data-en="App Store badge: one. On a phone the other platform is a text link, not a second badge.">App-Store-Badge: eines. Das andere System ist auf dem Handy ein Textlink, kein zweites Badge.</p>
+</div>
+<div class="wrap">
+<div class="block block--honey cta dl-card" data-badge="focus" data-detect data-platform="ios">
+<h3 class="headline" data-de="Hol dir Snacklist" data-en="Get Snacklist">Hol dir Snacklist</h3>
+<p data-de="Für iPhone, Android und im Browser, ohne Werbung." data-en="For iPhone, Android and in your browser, no ads.">Für iPhone, Android und im Browser, ohne Werbung.</p>
+<div class="dl-body">
+<div class="dl-panel" data-panel data-platform="ios">
+<p class="dl-here" data-de="Für dein iPhone." data-en="For your iPhone.">Für dein iPhone.</p>
+<a class="store-badge" data-store="ios" href="https://apps.apple.com/app/id6832756448"><img data-src-de="/media/badges/app-store-de.svg" data-src-en="/media/badges/app-store-en.svg" src="/media/badges/app-store-de.svg" data-alt-de="Laden im App Store" data-alt-en="Download on the App Store" alt="Laden im App Store" width="120" height="40"></a>
+<figure class="dl-qr"><img src="/prototypes/dl-download-layout/qr-ios.svg" width="148" height="148" data-alt-de="Mit der iPhone-Kamera scannen" data-alt-en="Scan with your iPhone camera" alt="Mit der iPhone-Kamera scannen"><figcaption data-de="Mit der iPhone-Kamera scannen" data-en="Scan with your iPhone camera">Mit der iPhone-Kamera scannen</figcaption></figure>
+</div>
+<div class="dl-panel" data-panel data-platform="android" hidden>
+<p class="dl-here" data-de="Für dein Android-Handy." data-en="For your Android phone.">Für dein Android-Handy.</p>
+<a class="store-badge" data-store="android" href="https://play.google.com/store/apps/details?id=com.snacklist.app"><img data-src-de="/media/badges/google-play-de.png" data-src-en="/media/badges/google-play-en.png" src="/media/badges/google-play-de.png" data-alt-de="Jetzt bei Google Play" data-alt-en="Get it on Google Play" alt="Jetzt bei Google Play" width="155" height="60"></a>
+<figure class="dl-qr"><img src="/prototypes/dl-download-layout/qr-android.svg" width="148" height="148" data-alt-de="Mit dem Android-Handy scannen" data-alt-en="Scan with your Android phone" alt="Mit dem Android-Handy scannen"><figcaption data-de="Mit dem Android-Handy scannen" data-en="Scan with your Android phone">Mit dem Android-Handy scannen</figcaption></figure>
+</div>
+<p class="dl-other">
+<a class="dl-other-link" data-role="phone-link" href="https://play.google.com/store/apps/details?id=com.snacklist.app" data-de-ios="iPhone-App laden" data-en-ios="Get the iPhone app" data-de-android="Android-App laden" data-en-android="Get the Android app">Android-App laden</a>
+<button type="button" class="dl-swap" data-role="desktop-swap" data-de-ios="Fürs iPhone" data-en-ios="For iPhone" data-de-android="Für Android" data-en-android="For Android">Für Android</button>
+</p>
+<p class="web-app"><span data-de="Lieber im Browser?" data-en="Rather use a browser?">Lieber im Browser?</span> <a class="link-strong" href="https://app.snacklist.app" data-de="Snacklist im Browser öffnen" data-en="Open Snacklist in your browser">Snacklist im Browser öffnen</a></p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="dl-option" id="dl4" data-id="dl4">
+<div class="wrap dl-intro">
+<p class="dl-code">DL4</p>
+<h2 data-de="Zwei Zeilen" data-en="Stacked rows">Zwei Zeilen</h2>
+<p data-de="iPhone und Android untereinander: Name und Badge, auf dem Desktop der QR-Code daneben. Auf dem Handy fällt der QR-Code weg." data-en="iPhone and Android one under the other: name and badge, and on a desktop the QR code beside them. On a phone the QR code goes away.">iPhone und Android untereinander: Name und Badge, auf dem Desktop der QR-Code daneben. Auf dem Handy fällt der QR-Code weg.</p>
+<p class="dl-flag" data-de="App-Store-Badge: eines." data-en="App Store badge: one.">App-Store-Badge: eines.</p>
+</div>
+<div class="wrap">
+<div class="block block--honey cta dl-card">
+<h3 class="headline" data-de="Hol dir Snacklist" data-en="Get Snacklist">Hol dir Snacklist</h3>
+<p data-de="Für iPhone, Android und im Browser, ohne Werbung." data-en="For iPhone, Android and in your browser, no ads.">Für iPhone, Android und im Browser, ohne Werbung.</p>
+<div class="dl-body">
+<ul class="dl4-list">
+<li class="dl4-row">
+<svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/></svg>
+<p class="dl4-name">iPhone</p>
+<span class="dl4-badge"><a class="store-badge" data-store="ios" href="https://apps.apple.com/app/id6832756448"><img data-src-de="/media/badges/app-store-de.svg" data-src-en="/media/badges/app-store-en.svg" src="/media/badges/app-store-de.svg" data-alt-de="Laden im App Store" data-alt-en="Download on the App Store" alt="Laden im App Store" width="120" height="40"></a></span>
+<figure class="dl-qr dl4-qr"><img src="/prototypes/dl-download-layout/qr-ios.svg" width="148" height="148" data-alt-de="Mit der iPhone-Kamera scannen" data-alt-en="Scan with your iPhone camera" alt="Mit der iPhone-Kamera scannen"><figcaption data-de="Mit der iPhone-Kamera scannen" data-en="Scan with your iPhone camera">Mit der iPhone-Kamera scannen</figcaption></figure>
+</li>
+<li class="dl4-row">
+<svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/></svg>
+<p class="dl4-name">Android</p>
+<span class="dl4-badge"><a class="store-badge" data-store="android" href="https://play.google.com/store/apps/details?id=com.snacklist.app"><img data-src-de="/media/badges/google-play-de.png" data-src-en="/media/badges/google-play-en.png" src="/media/badges/google-play-de.png" data-alt-de="Jetzt bei Google Play" data-alt-en="Get it on Google Play" alt="Jetzt bei Google Play" width="155" height="60"></a></span>
+<figure class="dl-qr dl4-qr"><img src="/prototypes/dl-download-layout/qr-android.svg" width="148" height="148" data-alt-de="Mit dem Android-Handy scannen" data-alt-en="Scan with your Android phone" alt="Mit dem Android-Handy scannen"><figcaption data-de="Mit dem Android-Handy scannen" data-en="Scan with your Android phone">Mit dem Android-Handy scannen</figcaption></figure>
+</li>
+</ul>
+<p class="web-app"><span data-de="Lieber im Browser?" data-en="Rather use a browser?">Lieber im Browser?</span> <a class="link-strong" href="https://app.snacklist.app" data-de="Snacklist im Browser öffnen" data-en="Open Snacklist in your browser">Snacklist im Browser öffnen</a></p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="dl-option" id="dl5" data-id="dl5">
+<div class="wrap dl-intro">
+<p class="dl-code">DL5</p>
+<h2 data-de="Drei gleiche Wege" data-en="Three equal ways">Drei gleiche Wege</h2>
+<p data-de="iPhone, Android und der Browser als drei gleiche Flächen. Der Browser ist keine Fußnote mehr. QR-Codes nur auf dem Desktop, unter dem jeweiligen Badge." data-en="iPhone, Android and the browser as three equal cells. The browser is no longer a footnote. QR codes only on a desktop, under that store’s badge.">iPhone, Android und der Browser als drei gleiche Flächen. Der Browser ist keine Fußnote mehr. QR-Codes nur auf dem Desktop, unter dem jeweiligen Badge.</p>
+<p class="dl-flag" data-de="App-Store-Badge: eines." data-en="App Store badge: one.">App-Store-Badge: eines.</p>
+</div>
+<div class="wrap">
+<div class="block block--honey cta dl-card">
+<h3 class="headline" data-de="Hol dir Snacklist" data-en="Get Snacklist">Hol dir Snacklist</h3>
+<p data-de="Für iPhone, Android und im Browser, ohne Werbung." data-en="For iPhone, Android and in your browser, no ads.">Für iPhone, Android und im Browser, ohne Werbung.</p>
+<div class="dl-body">
+<div class="dl5-grid">
+<div class="dl5-cell">
+<p class="dl5-kicker">iPhone</p>
+<a class="store-badge" data-store="ios" href="https://apps.apple.com/app/id6832756448"><img data-src-de="/media/badges/app-store-de.svg" data-src-en="/media/badges/app-store-en.svg" src="/media/badges/app-store-de.svg" data-alt-de="Laden im App Store" data-alt-en="Download on the App Store" alt="Laden im App Store" width="120" height="40"></a>
+<figure class="dl-qr"><img src="/prototypes/dl-download-layout/qr-ios.svg" width="148" height="148" data-alt-de="Mit der iPhone-Kamera scannen" data-alt-en="Scan with your iPhone camera" alt="Mit der iPhone-Kamera scannen"><figcaption data-de="Mit der iPhone-Kamera scannen" data-en="Scan with your iPhone camera">Mit der iPhone-Kamera scannen</figcaption></figure>
+</div>
+<div class="dl5-cell">
+<p class="dl5-kicker">Android</p>
+<a class="store-badge" data-store="android" href="https://play.google.com/store/apps/details?id=com.snacklist.app"><img data-src-de="/media/badges/google-play-de.png" data-src-en="/media/badges/google-play-en.png" src="/media/badges/google-play-de.png" data-alt-de="Jetzt bei Google Play" data-alt-en="Get it on Google Play" alt="Jetzt bei Google Play" width="155" height="60"></a>
+<figure class="dl-qr"><img src="/prototypes/dl-download-layout/qr-android.svg" width="148" height="148" data-alt-de="Mit dem Android-Handy scannen" data-alt-en="Scan with your Android phone" alt="Mit dem Android-Handy scannen"><figcaption data-de="Mit dem Android-Handy scannen" data-en="Scan with your Android phone">Mit dem Android-Handy scannen</figcaption></figure>
+</div>
+<div class="dl5-cell">
+<p class="dl5-kicker">Browser</p>
+<a class="link-strong" href="https://app.snacklist.app" data-de="Snacklist im Browser öffnen" data-en="Open Snacklist in your browser">Snacklist im Browser öffnen</a>
+<p class="dl5-note" data-de="Nichts installieren." data-en="Nothing to install.">Nichts installieren.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="wrap dl-tail" id="masse">
+<h2 data-de="Maße" data-en="Measurements">Maße</h2>
+<div class="dl-table-wrap">
+<table class="dl-table" id="dl-measures">
+<caption data-de="Höhe der gelben Karte in CSS-Pixeln, Deutsch, hell, Text 100 %. Bei DL2 ist der QR-Code zu. Tipps zählen bis zum Store, der anfangs nicht gewählt ist." data-en="Height of the yellow card in CSS pixels, German, light, text 100%. DL2 is measured with the QR code closed. Taps count until the store that was not selected at the start.">Höhe der gelben Karte in CSS-Pixeln, Deutsch, hell, Text 100 %. Bei DL2 ist der QR-Code zu. Tipps zählen bis zum Store, der anfangs nicht gewählt ist.</caption>
+<thead>
+<tr>
+<th scope="col">Option</th>
+<th scope="col" data-de="Höhe 390×844" data-en="Height 390×844">Höhe 390×844</th>
+<th scope="col" data-de="Höhe 1440×900" data-en="Height 1440×900">Höhe 1440×900</th>
+<th scope="col" data-de="Tipps, Handy" data-en="Taps, phone">Tipps, Handy</th>
+<th scope="col" data-de="Tipps, Desktop" data-en="Taps, desktop">Tipps, Desktop</th>
+<th scope="col" data-de="QR auf dem Desktop" data-en="QR on desktop">QR auf dem Desktop</th>
+<th scope="col" data-de="Überlauf bei 200 %" data-en="Overflow at 200%">Überlauf bei 200 %</th>
+</tr>
+</thead>
+<tbody>
+<tr data-option="today">
+<th scope="row">Today</th>
+<td data-field="h390">821</td>
+<td data-field="h1440">538</td>
+<td data-field="taps390">1</td>
+<td data-field="taps1440">1</td>
+<td data-field="qr" data-code="yes" data-de="ja" data-en="yes">ja</td>
+<td data-field="overflow" data-code="no" data-de="nein" data-en="no">nein</td>
+</tr>
+<tr data-option="dl1">
+<th scope="row">DL1</th>
+<td data-field="h390">469</td>
+<td data-field="h1440">612</td>
+<td data-field="taps390">2</td>
+<td data-field="taps1440">2</td>
+<td data-field="qr" data-code="yes" data-de="ja" data-en="yes">ja</td>
+<td data-field="overflow" data-code="no" data-de="nein" data-en="no">nein</td>
+</tr>
+<tr data-option="dl2">
+<th scope="row">DL2</th>
+<td data-field="h390">330</td>
+<td data-field="h1440">397</td>
+<td data-field="taps390">1</td>
+<td data-field="taps1440">1</td>
+<td data-field="qr" data-code="hover" data-de="bei Hover oder Knopf" data-en="on hover or the button">bei Hover oder Knopf</td>
+<td data-field="overflow" data-code="no" data-de="nein" data-en="no">nein</td>
+</tr>
+<tr data-option="dl3">
+<th scope="row">DL3</th>
+<td data-field="h390">457</td>
+<td data-field="h1440">600</td>
+<td data-field="taps390">1</td>
+<td data-field="taps1440">2</td>
+<td data-field="qr" data-code="yes" data-de="ja" data-en="yes">ja</td>
+<td data-field="overflow" data-code="no" data-de="nein" data-en="no">nein</td>
+</tr>
+<tr data-option="dl4">
+<th scope="row">DL4</th>
+<td data-field="h390">530</td>
+<td data-field="h1440">751</td>
+<td data-field="taps390">1</td>
+<td data-field="taps1440">1</td>
+<td data-field="qr" data-code="yes" data-de="ja" data-en="yes">ja</td>
+<td data-field="overflow" data-code="no" data-de="nein" data-en="no">nein</td>
+</tr>
+<tr data-option="dl5">
+<th scope="row">DL5</th>
+<td data-field="h390">633</td>
+<td data-field="h1440">548</td>
+<td data-field="taps390">1</td>
+<td data-field="taps1440">1</td>
+<td data-field="qr" data-code="yes" data-de="ja" data-en="yes">ja</td>
+<td data-field="overflow" data-code="no" data-de="nein" data-en="no">nein</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section class="wrap dl-tail" id="fragen">
+<h2 data-de="Offene Fragen" data-en="Open questions">Offene Fragen</h2>
+<ol class="dl-questions">
+<li>
+<p><strong>DL-Q1.</strong> <span data-de="Was ist auf dem Desktop vorausgewählt, wo kein Handy erkannt wird?" data-en="What is preselected on a desktop, where no phone is detected?">Was ist auf dem Desktop vorausgewählt, wo kein Handy erkannt wird?</span></p>
+<p class="dl-default" data-de="Vorgabe: iPhone. Der App Store ist seit dem 10. Dezember 2026 neu, Android bleibt einen Tipp entfernt." data-en="Default: iPhone. The App Store listing is the new one since 10 December 2026, and Android stays one tap away.">Vorgabe: iPhone. Der App Store ist seit dem 10. Dezember 2026 neu, Android bleibt einen Tipp entfernt.</p>
+</li>
+<li>
+<p><strong>DL-Q2.</strong> <span data-de="Soll ein QR-Code auf dem Handy erreichbar bleiben, wenn jemand für eine andere Person lädt?" data-en="Should a QR code stay available on a phone, for someone getting the app for another person?">Soll ein QR-Code auf dem Handy erreichbar bleiben, wenn jemand für eine andere Person lädt?</span></p>
+<p class="dl-default" data-de="Vorgabe: nein. Unter 720 px kein QR-Code, außer in der Vergleichskarte Heute. Auf dem Desktop reichen Hover und der QR-Knopf." data-en="Default: no. No QR code below 720 px, except on the Today comparison card. On a desktop, hover and the QR button cover it.">Vorgabe: nein. Unter 720 px kein QR-Code, außer in der Vergleichskarte Heute. Auf dem Desktop reichen Hover und der QR-Knopf.</p>
+</li>
+<li>
+<p><strong>DL-Q3.</strong> <span data-de="Die Startseite zeigt Badges im Hero und noch einmal in der gelben Karte. Apple will ein App-Store-Badge pro Layout." data-en="The landing page shows badges in the hero and again in the yellow card. Apple wants one App Store badge per layout.">Die Startseite zeigt Badges im Hero und noch einmal in der gelben Karte. Apple will ein App-Store-Badge pro Layout.</span></p>
+<p class="dl-default" data-de="Vorgabe: das Badge nur in der gelben Karte. Im Hero ein Textlink „Snacklist laden“, der zu #app springt." data-en="Default: the badge only in the yellow card. In the hero, a text link “Get Snacklist” that jumps to #app.">Vorgabe: das Badge nur in der gelben Karte. Im Hero ein Textlink „Snacklist laden“, der zu #app springt.</p>
+</li>
+<li>
+<p><strong>DL-Q4.</strong> <span data-de="Bei DL3 ist der andere Store auf dem Handy ein Textlink, nicht das offizielle Badge." data-en="In DL3 the other store on a phone is a text link, not the official badge.">Bei DL3 ist der andere Store auf dem Handy ein Textlink, nicht das offizielle Badge.</span></p>
+<p class="dl-default" data-de="Vorgabe: der Link bleibt direkt. Ein zweites Badge würde die Eine-Badge-Regel auf dem Handy wieder öffnen." data-en="Default: keep the direct link. A second badge would reopen the one-badge rule on the phone.">Vorgabe: der Link bleibt direkt. Ein zweites Badge würde die Eine-Badge-Regel auf dem Handy wieder öffnen.</p>
+</li>
+<li>
+<p><strong>DL-Q5.</strong> <span data-de="Bleibt „Lieber im Browser?“ unter den Stores, oder wird der Browser gleichwertig?" data-en="Does “Rather use a browser?” stay under the stores, or does the browser become an equal choice?">Bleibt „Lieber im Browser?“ unter den Stores, oder wird der Browser gleichwertig?</span></p>
+<p class="dl-default" data-de="Vorgabe: die Zeile bleibt unter den Stores, wie auf der live Seite. DL5 ist die Ausnahme, falls der Browser gleichwertig werden soll." data-en="Default: the line stays under the stores, as on the live page. DL5 is the exception if the browser should be equal.">Vorgabe: die Zeile bleibt unter den Stores, wie auf der live Seite. DL5 ist die Ausnahme, falls der Browser gleichwertig werden soll.</p>
+</li>
+<li>
+<p><strong>DL-Q6.</strong> <span data-de="Heißen die Schalter „iPhone“ und „Android“ oder nach den Stores?" data-en="Are the switch labels “iPhone” and “Android”, or the store names?">Heißen die Schalter „iPhone“ und „Android“ oder nach den Stores?</span></p>
+<p class="dl-default" data-de="Vorgabe: „iPhone“ und „Android“. Den Store nennt das Badge." data-en="Default: “iPhone” and “Android”. The badge already names the store.">Vorgabe: „iPhone“ und „Android“. Den Store nennt das Badge.</p>
+</li>
+</ol>
+</section>
+</main>
+</body>
+</html>
