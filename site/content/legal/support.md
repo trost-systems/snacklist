@@ -4,13 +4,13 @@ description: "Hilfe zu Snacklist: so erreichst du uns, und Antworten auf häufig
 locale: de
 path: /support
 translation_key: support
-updated: 2026-11-26
+updated: 2026-12-10
 draft: false
 ---
 
 # Hilfe und Kontakt
 
-Snacklist ist eine gemeinsame Einkaufsliste für einen Haushalt. Was einer einträgt, sehen alle anderen im Haushalt sofort. Snacklist ordnet die Einträge nach deinen Läden, in der Reihenfolge deines Wegs durch den Laden. Es gibt Snacklist für Android und im Browser.
+Snacklist ist eine gemeinsame Einkaufsliste für einen Haushalt. Was einer einträgt, sehen alle anderen im Haushalt sofort. Snacklist ordnet die Einträge nach deinen Läden, in der Reihenfolge deines Wegs durch den Laden. Es gibt Snacklist für iPhone, Android und im Browser.
 
 ## So bekommst du Hilfe
 
@@ -28,7 +28,7 @@ Wenn du dich per E-Mail anmeldest, schicken wir dir einen Link an diese Adresse,
 
 ### Wie installiere ich Snacklist?
 
-Snacklist erscheint für das iPhone im App Store und für Android in Google Play. Sobald die App dort verfügbar ist, suchst du nach „Snacklist“ und lädst sie wie jede andere App. Updates kommen danach über den Store.
+Snacklist gibt es für das iPhone im App Store und für Android in Google Play. Such nach „Snacklist“ und lade sie wie jede andere App. Updates kommen über den Store.
 
 ### Wie lade ich jemanden ein?
 

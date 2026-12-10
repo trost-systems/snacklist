@@ -6,7 +6,7 @@ import matter from 'gray-matter';
 import MarkdownIt from 'markdown-it';
 import container from 'markdown-it-container';
 import { parse } from 'node-html-parser';
-import { CATEGORIES, RecordError, compareVersions, draftFileNames, isVersion, parseDraft, parseGates, parseRecord, publicReleases } from './releases.mjs';
+import { CATEGORIES, RecordError, compareVersions, draftFileNames, isVersion, parseDraft, parseGates, parseRecord, platformsOf, publicReleases } from './releases.mjs';
 import { CopyError, STAGES, STAGE_CTA, copyReader, readCopy, renderLanding } from './landing.mjs';
 import { HISTORY_ROUTES, HistoryCopyError, historyBody, t as historyText } from './history.mjs';
 import { ACTION_PAGES, actionPage, readConsent } from './waitlist.mjs';
@@ -57,7 +57,7 @@ export const LOCALES = {
         categories: { new: 'Neu', improved: 'Verbessert', fixed: 'Behoben' },
         neutral: 'Fehlerbehebungen und Verbesserungen.',
         draft: 'Entwurf, noch nicht im Store',
-        empty: 'Die erste Version von Snacklist ist bald in den Stores. Hier steht dann, was jede neue Version bringt.',
+        empty: 'Hier steht, was jede neue Version bringt.',
       },
     },
   },
@@ -98,7 +98,7 @@ export const LOCALES = {
         categories: { new: 'New', improved: 'Improved', fixed: 'Fixed' },
         neutral: 'Bug fixes and improvements.',
         draft: 'Draft, not in the stores yet',
-        empty: "Snacklist's first version is coming to the stores soon. This page will then list what each new version brings.",
+        empty: 'This page lists what each new version brings.',
       },
     },
   },
@@ -713,14 +713,24 @@ export function liveVersion(repoDir = REPO_DIR) {
   return { live: version, firstPublic: null, source: 'app/pubspec.yaml, no public release yet' };
 }
 
-// The changelog's releases, newest first: every public release of the record and, outside
-// production, the drafts in releases/changelog/ for versions the record doesn't have yet.
-// Every draft is checked in every build, so a broken one fails before it could go live.
+// A store has this release in public hands. `stores` is the record (which stores got the build).
+// The App Store listing is not public while config.json `appStorePublished` is false, so iPhone
+// stays "coming soon" until that flag is on, even when the record says app_store.
+function storeIsLive(stores, store, appStorePublished) {
+  if (!stores?.[store]) return false;
+  if (store === 'app_store' && appStorePublished !== true) return false;
+  return true;
+}
+
+// The changelog's releases, newest first: every public release of the record (so /history's
+// anchors keep working) and, outside production, drafts for versions the record doesn't have yet.
+// A draft has no store line: it is not live. The store line on a recorded release names the stores
+// that already have it. Every draft is checked in every build. pending.json and the store-text
+// overrides are not drafts and never shown (job 40).
 function changelogEntries(repoDir, production) {
   const releases = publicReleases(parseRecord(readRepoFile(repoDir, 'releases/releases.json')));
   const recorded = new Set(releases.map((r) => r.version));
   const dir = join(repoDir, 'releases/changelog');
-  // pending.json and the store-text overrides are not drafts and never shown (job 40).
   const drafts = draftFileNames(existsSync(dir) ? readdirSync(dir) : [])
     .map((f) => {
       const source = `releases/changelog/${f}`;
@@ -729,21 +739,60 @@ function changelogEntries(repoDir, production) {
       return draft;
     });
   return [
-    ...(production ? [] : drafts.filter((d) => !recorded.has(d.version)).map((d) => ({ version: d.version, date: null, changelog: d }))),
-    ...releases.map((r) => ({ version: r.version, date: r.date, changelog: r.changelog ?? null })),
+    ...(production ? [] : drafts.filter((d) => !recorded.has(d.version)).map((d) => ({ version: d.version, date: null, stores: null, changelog: d }))),
+    ...releases.map((r) => ({ version: r.version, date: r.date, stores: r.stores, changelog: r.changelog ?? null })),
   ].sort((a, b) => compareVersions(b.version, a.version));
 }
 
-function changelogBody(entries, locale) {
+// Play, the browser, then iPhone: the live ones first as a sentence, then each store the change
+// is built for but that is not live yet. A store left out of `platforms` is not named.
+const PLATFORM_ORDER = ['play', 'web', 'app_store'];
+const LIVE_NAME = {
+  de: { play: 'Android', web: 'im Browser', app_store: 'iPhone' },
+  en: { play: 'Android', web: 'in the browser', app_store: 'iPhone' },
+};
+const SOON_NAME = {
+  de: { play: 'Android: demnächst.', web: 'Im Browser: demnächst.', app_store: 'iPhone: demnächst.' },
+  en: { play: 'Android: coming soon.', web: 'In the browser: coming soon.', app_store: 'iPhone: coming soon.' },
+};
+
+export function platformLine(locale, stores, platforms, appStorePublished) {
+  const live = [];
+  const soon = [];
+  for (const store of PLATFORM_ORDER) {
+    if (!platforms.includes(store)) continue;
+    (storeIsLive(stores, store, appStorePublished) ? live : soon).push(store);
+  }
+  const cap = (name) => (name === 'iPhone' ? name : name.charAt(0).toUpperCase() + name.slice(1));
+  const names = live.map((store) => LIVE_NAME[locale][store]);
+  const and = locale === 'de' ? ' und ' : ' and ';
+  const liveSentence = names.length === 0 ? '' : names.length === 1 ? `${cap(names[0])}.` : names.length === 2 ? `${cap(names[0])}${and}${names[1]}.` : `${cap(names[0])}, ${names[1]}${and}${names[2]}.`;
+  return [liveSentence, ...soon.map((store) => SOON_NAME[locale][store])].filter(Boolean).join(' ');
+}
+
+function changelogBody(entries, locale, appStorePublished) {
   const ui = LOCALES[locale].ui.changelog;
-  const sections = entries.map(({ version, date, changelog }) => {
+  const sections = entries.map(({ version, date, stores, changelog }) => {
     const title = changelog?.title[locale] ?? '';
+    const lineFor = (item) => platformLine(locale, stores, platformsOf(changelog, item), appStorePublished);
+    const itemLines = changelog ? CATEGORIES.flatMap((c) => changelog.items[c].map(lineFor)) : [];
+    // One line for the release when every item shares it (and for a release with no items).
+    // Items built for different stores say so on the item, so a store one change will never
+    // reach is not marked coming soon on the others.
+    const shared = itemLines.length === 0 || itemLines.every((line) => line === itemLines[0]);
+    // A draft (no date) is not in the stores, so it gets no store line, on the section or on an item.
+    const showLine = date !== null;
+    const sectionLine = showLine && shared ? (itemLines[0] ?? platformLine(locale, stores, platformsOf(changelog), appStorePublished)) : '';
     const categories = CATEGORIES.filter((c) => changelog?.items[c].length > 0).map(
-      (c) => `<h3>${escapeHtml(ui.categories[c])}</h3>\n<ul>\n${changelog.items[c].map((item) => `<li>${escapeHtml(item[locale])}</li>`).join('\n')}\n</ul>\n`,
+      (c) =>
+        `<h3>${escapeHtml(ui.categories[c])}</h3>\n<ul>\n${changelog.items[c]
+          .map((item) => `<li>${escapeHtml(item[locale])}${showLine && !shared ? ` <span class="release-platforms">${escapeHtml(lineFor(item))}</span>` : ''}</li>`)
+          .join('\n')}\n</ul>\n`,
     );
     return [
       `<section id="v${version.replaceAll('.', '-')}">\n<h2>${escapeHtml(ui.version(version))}</h2>\n`,
       date === null ? banner(ui.draft) : `<p class="release-date"><time datetime="${date}">${formatDate(date, locale)}</time></p>\n`,
+      sectionLine === '' ? '' : `<p class="release-platforms">${escapeHtml(sectionLine)}</p>\n`,
       title.trim() === '' ? '' : `<p class="release-title">${escapeHtml(title)}</p>\n`,
       ...(categories.length > 0 ? categories : [`<p>${escapeHtml(ui.neutral)}</p>\n`]),
       '</section>\n',
@@ -822,7 +871,7 @@ function landingPages(contentDir, publicDir, config, stage) {
   return { pages, copy };
 }
 
-function changelogPages(repoDir, production) {
+function changelogPages(repoDir, production, appStorePublished) {
   const entries = changelogEntries(repoDir, production);
   return Object.keys(LOCALES).map((locale) => ({
     kind: 'changelog',
@@ -834,7 +883,7 @@ function changelogPages(repoDir, production) {
     title: LOCALES[locale].ui.changelog.title,
     description: LOCALES[locale].ui.changelog.description,
     notices: [],
-    body: changelogBody(entries, locale),
+    body: changelogBody(entries, locale, appStorePublished),
   }));
 }
 
@@ -855,7 +904,7 @@ export function build({
   const pages = Object.keys(KINDS)
     .flatMap((kind) => KINDS[kind].files(contentDir).map((entry) => loadPage(kind, entry, contentDir, versions, config.alexaPublished)))
     .filter((page) => !(versions.production && page.notices.length > 0))
-    .concat(changelogPages(repoDir, versions.production), historyPages(repoDir));
+    .concat(changelogPages(repoDir, versions.production, config.appStorePublished), historyPages(repoDir));
   const landing = landingPages(contentDir, publicDir, config, stage);
   pages.push(...landing.pages);
 

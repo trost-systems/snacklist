@@ -209,16 +209,15 @@ export function qrSvg(url, label) {
 // only its own store's card, a desktop both with their QR codes, without the script both badges.
 function getApp(locale, { text, el }, { qr, appStorePublished }) {
   const allCards = [
-    ['app-store', STORE_URLS.appStore, 'launch.app-store', 'launch.qr-app-store', `/media/badges/app-store-${locale}.svg`, 'width="120" height="40"', true],
-    ['play', STORE_URLS.googlePlay, 'launch.google-play', 'launch.qr-play', `/media/badges/google-play-${locale}.png`, 'width="155" height="60"', false],
+    ['app-store', STORE_URLS.appStore, 'launch.app-store', 'launch.qr-app-store', `/media/badges/app-store-${locale}.svg`, 'width="120" height="40"'],
+    ['play', STORE_URLS.googlePlay, 'launch.google-play', 'launch.qr-play', `/media/badges/google-play-${locale}.png`, 'width="155" height="60"'],
   ];
   const cards = allCards
     .filter(([key]) => key !== 'app-store' || appStorePublished)
-    .map(([key, url, badge, caption, src, size, hasDisclaimer]) => {
+    .map(([key, url, badge, caption, src, size]) => {
     const figure = qr ? `\n<figure class="store-qr">${qrSvg(url, text(caption))}${el('figcaption', caption)}</figure>` : '';
-    const disclaimer = hasDisclaimer ? `\n<p class="store-disclaimer" data-copy-id="launch.app-store-disclaimer">${escapeAttr(text('launch.app-store-disclaimer'))}</p>` : '';
     return `<li class="store-card store-card--${key}">
-<a class="store-badge" href="${escapeAttr(url)}" data-copy-id="${badge}"><img src="${src}" alt="${escapeAttr(text(badge))}" ${size}></a>${figure}${disclaimer}
+<a class="store-badge" href="${escapeAttr(url)}" data-copy-id="${badge}"><img src="${src}" alt="${escapeAttr(text(badge))}" ${size}></a>${figure}
 </li>`;
   });
   return `<ul class="store-cards">\n${cards.join('\n')}\n</ul>\n<p class="web-app">${el('span', 'launch.web-app-lead')} <a class="link-strong" href="${WEB_APP_URL}" data-copy-id="launch.web-app">${escapeAttr(text('launch.web-app'))}</a> ${el('span', 'launch.age-notice')}</p>`;

@@ -205,7 +205,16 @@ The build reads two sources from outside `site/` (`../releases/README.md` explai
 
 - `../releases/releases.json`: every public release, newest first, with version, date and its
   `changelog` (title, then the items under Neu / Verbessert / Behoben, New / Improved / Fixed).
-  A release without a changelog, or with no items, shows "Fehlerbehebungen und
+  Under the date the page names the stores that have it (Android, im Browser / in the browser,
+  iPhone) and marks a store the change is built for but that is not live yet:
+  „Android: demnächst.“, „Im Browser: demnächst.“, „iPhone: demnächst.“ /
+  "Android: coming soon.", "In the browser: coming soon.", "iPhone: coming soon.".
+  The App Store counts as live only while `config.json` `appStorePublished` is true. It is
+  true, so a release with `stores.app_store` lists iPhone as live. While the flag is false,
+  iPhone reads coming soon even when the record says the App Store has the build. A store
+  the changelog's optional `platforms` leaves out (the default is every store; an item can
+  narrow it) is not named. Items built for different stores carry the line
+  on the item. A release without a changelog, or with no items, shows "Fehlerbehebungen und
   Verbesserungen." / "Bug fixes and improvements.". PR numbers and commit shas are never shown.
 - `../releases/changelog/<version>.json`: drafts of the next release. Preview and local builds
   show each draft whose version the record doesn't have yet on top, with the banner "Entwurf,
@@ -216,7 +225,7 @@ The build reads two sources from outside `site/` (`../releases/README.md` explai
 Every build checks every draft, production included: an invalid draft, or a file whose name isn't
 its `version` plus `.json`, fails the build and names the file. `pending.json` and other files in that folder are
 ignored, and the folder may be missing. Each release has the anchor `#v1-4-0` for version 1.4.0.
-With nothing to show, the page says the first version is coming soon. Every page's footer links
+With nothing to show, the page says "Hier steht, was jede neue Version bringt." / "This page lists what each new version brings." Every page's footer links
 the changelog of its language.
 
 ## History

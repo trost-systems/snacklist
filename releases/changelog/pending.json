@@ -1,3 +1,166 @@
 {
-  "items": []
+  "items": [
+    {
+      "category": "new",
+      "de": "Hummlist Lifetime gilt für den ganzen Haushalt: Beim Beitreten siehst du, ob der Haushalt es schon hat, und eine Hilfe erklärt, wie du einen doppelten Kauf bei Apple oder Google zurückforderst.",
+      "en": "Hummlist Lifetime covers the whole household: when you join you see whether it already has it, and a help sheet explains how to ask Apple or Google to refund a second purchase.",
+      "flag": null,
+      "hold": "premium-launch",
+      "pr": 142,
+      "sha": "ec981fc0eac51fe88f8a204905cb57bd7e31a401"
+    },
+    {
+      "category": "new",
+      "de": "Hummlist Premium gibt es jetzt jährlich oder als Lifetime für den ganzen Haushalt; vor dem Kauf siehst du den Preis aus dem Store, und dein Jahresabo verwaltest du direkt in der App.",
+      "en": "Hummlist Premium now comes as a yearly plan or Lifetime for your whole household; you see the store's price before you buy and can manage your yearly plan right in the app.",
+      "flag": null,
+      "hold": "premium-launch",
+      "pr": 160,
+      "sha": "c911032d5be304d55c5962c8d1c2f9d13f44fe6d"
+    },
+    {
+      "category": "new",
+      "de": "Geschenktes Hummlist Premium zeigt die App jetzt an, mit Enddatum, wenn es eins hat.",
+      "en": "Gifted Hummlist Premium now shows in the app, with its end date when it has one.",
+      "flag": null,
+      "hold": "premium-launch",
+      "pr": 172,
+      "sha": "65adfbd451f3a6461af1e13e072a4148d73b97f0"
+    },
+    {
+      "category": "new",
+      "de": "Klappt die Abbuchung deines Jahresabos einmal nicht, bleibt Hummlist Premium aktiv, solange Apple oder Google es erneut versuchen.",
+      "en": "If a yearly payment fails, Hummlist Premium stays on while Apple or Google try again.",
+      "flag": null,
+      "hold": "premium-launch",
+      "pr": 187,
+      "sha": "f9a2fe87da175a4334dce5d057cdc48846817ba5"
+    },
+    {
+      "category": "new",
+      "de": "Der Zugang für KI-Assistenten gehört jetzt zu Snacklist Premium; mit Premium nutzt du ihn in jedem deiner Haushalte.",
+      "en": "Access for AI assistants is now part of Snacklist Premium; with Premium you use it in every household you are in.",
+      "flag": null,
+      "hold": "integration-lock",
+      "pr": 187,
+      "sha": "f9a2fe87da175a4334dce5d057cdc48846817ba5"
+    },
+    {
+      "category": "improved",
+      "de": "Löschst du dein Konto als letztes Mitglied eines Haushalts mit Hummlist Premium, warnt dich die App vorher, dass Premium endet und nicht automatisch erstattet wird.",
+      "en": "If you delete your account as the last member of a household with Hummlist Premium, the app now warns you first that Premium ends and isn't refunded automatically.",
+      "flag": null,
+      "hold": "premium-launch",
+      "pr": 191,
+      "sha": "5946a6654b2b95f92306d228b3cea2a2e2a80fc4"
+    },
+    {
+      "category": "new",
+      "de": "Die Seite „Hummlist Premium“ zeigt, dass ein Kauf für den ganzen Haushalt gilt, und stellt Jährlich und Lifetime nebeneinander.",
+      "en": "The Hummlist Premium page shows that one purchase covers the whole household and puts Yearly and Lifetime side by side.",
+      "flag": null,
+      "hold": "premium-launch",
+      "pr": 217,
+      "sha": "84e8da410f08cb53cf31a78f5c26a735d22df8ad"
+    },
+    {
+      "category": "fixed",
+      "de": "Wer als letztes Mitglied sein Konto löscht, wird gewarnt, dass Hummlist Premium des Haushalts damit endet.",
+      "en": "If you're the last member and delete your account, you're now warned that the household's Hummlist Premium ends with it.",
+      "flag": null,
+      "hold": "premium-launch",
+      "pr": 236,
+      "sha": "0bf5d45b8134b8793d043f9f618e1bf7e1edc4e4"
+    },
+    {
+      "category": "new",
+      "de": "Im neuen Verlauf trägst du deine Einkäufe ein und siehst sie nach Datum mit Kalender oder nach Laden, und nach dem Abhaken eines Ladens bietet die Liste das Eintragen an.",
+      "en": "The new History tab lets you log your shopping trips and browse them by date with a calendar or by store, and the list offers to log a trip once you've ticked off a store.",
+      "flag": "grocery-log",
+      "hold": null,
+      "pr": 394,
+      "sha": "e5d433165af14a4c7fb3d07770cc996d9f498455"
+    },
+    {
+      "category": "new",
+      "de": "Trag beim Einkaufen Preise direkt in der Liste ein und sieh die Summe für die ganze Liste und für jeden Laden.",
+      "en": "Enter prices right on the list while you shop and see the total for the whole list and for each store.",
+      "flag": "prices-and-trip-total",
+      "hold": null,
+      "pr": 393,
+      "sha": "a1f53b755acd80d26d11229e134eac68a8b27d89"
+    },
+    {
+      "category": "new",
+      "de": "Beim Abhaken fragt Snacklist, ob du gerade einkaufst: dann läuft eine Stoppuhr mit, und am Ende siehst du pro Laden, was geplant war, was dazukam und was du bezahlt hast.",
+      "en": "When you check off an item, Snacklist asks whether you are shopping now: a stopwatch then runs, and at the end you see per store what was planned, what came on top and what you paid.",
+      "flag": "trip-mode",
+      "hold": null,
+      "pr": 454,
+      "sha": "a0cd3c7311ecc824363564eef47932d8517ebbc3"
+    },
+    {
+      "category": "improved",
+      "de": "Was du in einer Apotheke kaufst, nimmt der Einkaufsmodus nicht in die Übersicht und den Verlauf auf; du kannst es weiter selbst eintragen.",
+      "en": "Trip mode leaves out what you buy at a pharmacy, both from the summary and from your history; you can still log it yourself.",
+      "flag": "trip-mode",
+      "hold": null,
+      "pr": 466,
+      "sha": "f740c63ec5ae18a5d1429b506c0407f44930e772"
+    },
+    {
+      "category": "fixed",
+      "de": "Die Einkaufssumme zählt Artikel mit Kilopreis, aber ohne Gewicht, jetzt als offen.",
+      "en": "The shopping total now counts items with a price per kg but no weight as open.",
+      "flag": "prices-and-trip-total",
+      "hold": null,
+      "pr": 511,
+      "sha": "60ca438ed1cc6f52360190ad3fbdade4cec452a3"
+    },
+    {
+      "category": "new",
+      "de": "Wer Snacklist schon in der Beta genutzt hat, bekommt Snacklist Premium als Dank dauerhaft kostenlos.",
+      "en": "Everyone who used Snacklist during the beta gets Snacklist Premium for good, free, as a thank-you.",
+      "flag": null,
+      "hold": "premium-launch",
+      "pr": 631,
+      "sha": "077a62630e7acf5caaf001524358f1dc50c0f9ce"
+    },
+    {
+      "category": "improved",
+      "de": "Die Einkaufssumme zeigt nur noch, was einen Preis hat: ohne Preise keine Summe, sonst nur Läden mit Preis und einmal, wie viele noch keinen haben.",
+      "en": "The shopping total now shows only what has a price: no total without prices, otherwise only stores with a price and, once, how many still have none.",
+      "flag": "total-priced-only",
+      "hold": null,
+      "pr": 607,
+      "sha": "b93cf8cc9aa88dea6cd61e2772687b7d518a31ab"
+    },
+    {
+      "category": "improved",
+      "de": "Wenn du dein Konto löschst und selbst Snacklist Premium hast, sagt dir die App jetzt, dass ein Jahresabo weiter abgerechnet wird, und bringt dich mit „Abo verwalten“ direkt zum Kündigen.",
+      "en": "If you delete your account while you have Snacklist Premium, the app now tells you that a yearly subscription keeps being billed and takes you straight to cancelling it with \"Manage subscription\".",
+      "flag": null,
+      "hold": "premium-launch",
+      "pr": 641,
+      "sha": "bbf9b8deba72eed9e89a3eb3710098401e00617f"
+    },
+    {
+      "category": "improved",
+      "de": "Die Premium-Seite nennt jetzt die Grenzen für KI-Assistenten und die API: bis zu 1.000 Anfragen pro Konto und Tag, 60 pro Minute.",
+      "en": "The Premium page now shows the limits for AI assistants and the API: up to 1,000 requests per account a day, 60 a minute.",
+      "flag": null,
+      "hold": "premium-launch",
+      "pr": 682,
+      "sha": "2c8c3579ea6d98d9d126b4550c801ecdb82086c3"
+    },
+    {
+      "category": "improved",
+      "de": "Kürzere Texte bei Benachrichtigungen, Konto und Zugängen, die jetzt „Integrationen & Zugänge“ heißen, mit getrennten Bereichen für KI-Assistenten und die API.",
+      "en": "Shorter texts in notifications, account and access, now called \"Integrations & Access\", with separate sections for AI assistants and the API.",
+      "flag": null,
+      "hold": "text-reduction-tx1",
+      "pr": 796,
+      "sha": "87c80432d1c2a485cf505ae9138ad7b167e0febf"
+    }
+  ]
 }

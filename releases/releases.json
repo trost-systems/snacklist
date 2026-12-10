@@ -31,5 +31,208 @@
       ]
     }
   ],
-  "releases": []
+  "releases": [
+    {
+      "version": "1.0.2",
+      "channel": "public",
+      "date": "2026-12-03",
+      "day": 42,
+      "build": 1658,
+      "sha": "6b28b90c4daa3761b1a654949853054ff7ca650c",
+      "previous_sha": null,
+      "stores": {
+        "app_store": true,
+        "play": true,
+        "web": true
+      },
+      "stats": {
+        "commits": 665,
+        "additions": 611122,
+        "deletions": 0,
+        "files_changed": 6454,
+        "contributors": [
+          {
+            "name": "petertrost-bot",
+            "github": "petertrost-bot",
+            "commits": 664,
+            "additions": 689217,
+            "deletions": 79289,
+            "bot": true
+          },
+          {
+            "name": "Peter Trost",
+            "github": "peter-trost",
+            "commits": 650,
+            "additions": 688605,
+            "deletions": 79210,
+            "bot": false
+          },
+          {
+            "name": "Claude",
+            "github": null,
+            "commits": 423,
+            "additions": 428296,
+            "deletions": 48210,
+            "bot": true
+          },
+          {
+            "name": "Peter Trost",
+            "github": null,
+            "commits": 12,
+            "additions": 5503,
+            "deletions": 323,
+            "bot": false
+          },
+          {
+            "name": "Cursor Agent",
+            "github": null,
+            "commits": 4,
+            "additions": 1463,
+            "deletions": 141,
+            "bot": false
+          }
+        ],
+        "automated_commits": 664,
+        "loc": {
+          "total": 347567,
+          "languages": [
+            {
+              "language": "Dart",
+              "files": 625,
+              "lines": 166232
+            },
+            {
+              "language": "TypeScript",
+              "files": 401,
+              "lines": 80346
+            },
+            {
+              "language": "SQL",
+              "files": 234,
+              "lines": 48731
+            },
+            {
+              "language": "JavaScript",
+              "files": 184,
+              "lines": 26395
+            },
+            {
+              "language": "Shell",
+              "files": 144,
+              "lines": 12473
+            },
+            {
+              "language": "CSS",
+              "files": 9,
+              "lines": 4636
+            },
+            {
+              "language": "Python",
+              "files": 28,
+              "lines": 3460
+            },
+            {
+              "language": "Swift",
+              "files": 18,
+              "lines": 2771
+            },
+            {
+              "language": "HTML",
+              "files": 18,
+              "lines": 887
+            },
+            {
+              "language": "Kotlin",
+              "files": 8,
+              "lines": 816
+            },
+            {
+              "language": "Ruby",
+              "files": 3,
+              "lines": 677
+            },
+            {
+              "language": "C/C++",
+              "files": 4,
+              "lines": 143
+            }
+          ]
+        }
+      },
+      "notes": {
+        "de": "",
+        "en": ""
+      },
+      "changelog": {
+        "title": {
+          "de": "Willkommen bei Snacklist",
+          "en": "Welcome to Snacklist"
+        },
+        "items": {
+          "new": [
+            {
+              "de": "Willkommen bei Snacklist, der gemeinsamen Einkaufsliste für deinen Haushalt.",
+              "en": "Welcome to Snacklist, your household's shared shopping list.",
+              "pr": null,
+              "sha": "6b28b90c4daa3761b1a654949853054ff7ca650c"
+            },
+            {
+              "de": "Eine Liste für alle bei dir zu Hause: Was jemand einträgt, sehen alle sofort. Einladen geht per Link oder Code.",
+              "en": "One list for everyone at home: what one of you adds, everyone sees right away. Invite others with a link or a code.",
+              "pr": null,
+              "sha": "6b28b90c4daa3761b1a654949853054ff7ca650c"
+            },
+            {
+              "de": "Nach Laden sortiert, und die Kategorien stehen in der Reihenfolge, in der du durch den Markt gehst.",
+              "en": "Sorted by store, with the categories in the order you walk through the shop.",
+              "pr": null,
+              "sha": "6b28b90c4daa3761b1a654949853054ff7ca650c"
+            },
+            {
+              "de": "Snacklist sortiert Artikel selbst in die passende Kategorie, auch mit Tippfehler.",
+              "en": "Snacklist files items into the right category by itself, even with typos.",
+              "pr": null,
+              "sha": "6b28b90c4daa3761b1a654949853054ff7ca650c"
+            },
+            {
+              "de": "Sag einfach „Milch, Eier und Brot“: Das Mikrofon in der App trägt alles auf einmal ein. Auf dem iPhone geht das auch mit einem Siri-Kurzbefehl.",
+              "en": "Just say \"milk, eggs and bread\": the mic in the app adds them all at once. On iPhone, a Siri Shortcut does it too.",
+              "pr": null,
+              "sha": "6b28b90c4daa3761b1a654949853054ff7ca650c"
+            },
+            {
+              "de": "Vorschläge zeigen, was du schon mal gekauft hast und was wieder fällig ist.",
+              "en": "Suggestions show what you've bought before and what's due again.",
+              "pr": null,
+              "sha": "6b28b90c4daa3761b1a654949853054ff7ca650c"
+            },
+            {
+              "de": "Claude, ChatGPT und andere KI-Assistenten können deine Liste lesen, ergänzen und abhaken.",
+              "en": "Claude, ChatGPT and other AI assistants can read your list, add to it and check items off.",
+              "pr": null,
+              "sha": "6b28b90c4daa3761b1a654949853054ff7ca650c"
+            },
+            {
+              "de": "Funktioniert auch offline: Deine Änderungen kommen an, sobald du wieder Netz hast.",
+              "en": "Works offline too: your changes go through as soon as you're back online.",
+              "pr": null,
+              "sha": "6b28b90c4daa3761b1a654949853054ff7ca650c"
+            }
+          ],
+          "improved": [],
+          "fixed": []
+        },
+        "store": {
+          "app_store": {
+            "de": "Willkommen bei Snacklist, der gemeinsamen Einkaufsliste für deinen Haushalt.\n\n• Eine Liste für alle bei dir zu Hause: Was jemand einträgt, sehen alle sofort. Einladen geht per Link oder Code.\n• Nach Laden sortiert, und die Kategorien stehen in der Reihenfolge, in der du durch den Markt gehst.\n• Snacklist sortiert Artikel selbst in die passende Kategorie, auch mit Tippfehler.\n• Sag einfach „Milch, Eier und Brot“: Das Mikrofon in der App trägt alles auf einmal ein. Auf dem iPhone geht das auch mit einem Siri-Kurzbefehl.\n• Vorschläge zeigen, was du schon mal gekauft hast und was wieder fällig ist.\n• Claude, ChatGPT und andere KI-Assistenten können deine Liste lesen, ergänzen und abhaken.\n\nFunktioniert auch offline: Deine Änderungen kommen an, sobald du wieder Netz hast.",
+            "en": "Welcome to Snacklist, your household's shared shopping list.\n\n• One list for everyone at home: what one of you adds, everyone sees right away. Invite others with a link or a code.\n• Sorted by store, with the categories in the order you walk through the shop.\n• Snacklist files items into the right category by itself, even with typos.\n• Just say \"milk, eggs and bread\": the mic in the app adds them all at once. On iPhone, a Siri Shortcut does it too.\n• Suggestions show what you've bought before and what's due again.\n• Claude, ChatGPT and other AI assistants can read your list, add to it and check items off.\n\nWorks offline too: your changes go through as soon as you're back online."
+          },
+          "play": {
+            "de": "Willkommen bei Snacklist, der gemeinsamen Einkaufsliste für deinen Haushalt.\n\n• Eine Liste für alle bei dir zu Hause, sofort auf allen Geräten\n• Nach Laden sortiert, in der Reihenfolge deines Wegs durch den Markt\n• Artikel landen von selbst in der richtigen Kategorie\n• Per Sprache: mehrere Artikel in einem Satz, auf dem iPhone auch mit Siri\n• Vorschläge für das, was wieder fällig ist\n• Auch mit KI-Assistenten wie Claude und ChatGPT",
+            "en": "Welcome to Snacklist, your household's shared shopping list.\n\n• One list for everyone at home, updated instantly on every device\n• Sorted by store, in the order you walk through the shop\n• Items file themselves into the right category\n• Add by voice: several items in one sentence, or with Siri on iPhone\n• Suggestions for what's due again\n• Works with AI assistants like Claude and ChatGPT"
+          }
+        }
+      }
+    }
+  ]
 }
