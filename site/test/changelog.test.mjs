@@ -55,9 +55,9 @@ const sections = (doc) =>
   }));
 const raw = (outDir, route) => readFileSync(join(outDir, `${route.slice(1)}.html`), 'utf8');
 
-// The fixture ships on every store, and config.appStorePublished is false, so iPhone is not live yet.
-const SOON_DE = 'Android und im Browser. iPhone: demnächst.';
-const SOON_EN = 'Android and in the browser. iPhone: coming soon.';
+// The fixture ships on every store, and config.appStorePublished is true, so iPhone is live too.
+const LIVE_DE = 'Android, im Browser und iPhone.';
+const LIVE_EN = 'Android, in the browser and iPhone.';
 const RELEASED_DE = [
   {
     id: 'v1-1-0',
@@ -70,9 +70,9 @@ const RELEASED_DE = [
       ['Verbessert', ['Schnellere Suche']],
       ['Behoben', ['Umlaute in Siri']],
     ],
-    text: [SOON_DE],
+    text: [LIVE_DE],
   },
-  { id: 'v1-0-0', heading: 'Version 1.0.0', banner: null, date: '1. November 2026', title: null, categories: [], text: [SOON_DE, 'Fehlerbehebungen und Verbesserungen.'] },
+  { id: 'v1-0-0', heading: 'Version 1.0.0', banner: null, date: '1. November 2026', title: null, categories: [], text: [LIVE_DE, 'Fehlerbehebungen und Verbesserungen.'] },
 ];
 const RELEASED_EN = [
   {
@@ -86,9 +86,9 @@ const RELEASED_EN = [
       ['Improved', ['Faster search']],
       ['Fixed', ['Umlauts in Siri']],
     ],
-    text: [SOON_EN],
+    text: [LIVE_EN],
   },
-  { id: 'v1-0-0', heading: 'Version 1.0.0', banner: null, date: 'November 1, 2026', title: null, categories: [], text: [SOON_EN, 'Bug fixes and improvements.'] },
+  { id: 'v1-0-0', heading: 'Version 1.0.0', banner: null, date: 'November 1, 2026', title: null, categories: [], text: [LIVE_EN, 'Bug fixes and improvements.'] },
 ];
 
 test('production with no public release shows the empty state in both languages', async () => {
@@ -129,12 +129,13 @@ test('a release is listed once one store has it, and names the stores that do no
   };
   const line = (stores, extra, config) => texts(stores, extra, config).map((t) => t[0]);
   assert.deepEqual(line({ app_store: false, play: true, web: false }), ['Android. In the browser: coming soon. iPhone: coming soon.']);
-  assert.deepEqual(line({ app_store: true, play: false, web: false }), ['Android: coming soon. In the browser: coming soon. iPhone: coming soon.']);
+  assert.deepEqual(line({ app_store: true, play: false, web: false }), ['iPhone. Android: coming soon. In the browser: coming soon.']);
   const all = ['app_store', 'play', 'web'];
   const stores = { 'app_store': true, play: true, web: true };
   assert.equal(platformLine('en', stores, all, true), 'Android, in the browser and iPhone.');
   assert.equal(platformLine('de', stores, all, true), 'Android, im Browser und iPhone.');
   assert.equal(platformLine('en', { app_store: true, play: false, web: false }, all, true), 'iPhone. Android: coming soon. In the browser: coming soon.');
+  assert.equal(platformLine('en', { app_store: true, play: false, web: false }, all, false), 'Android: coming soon. In the browser: coming soon. iPhone: coming soon.');
   assert.deepEqual(
     line({ app_store: false, play: true, web: true }, { changelog: changelog({ platforms: ['play', 'web'], items: { new: [item('x', 'y', 1, SHA('b'))] } }) }),
     ['Android and in the browser.'],

@@ -760,16 +760,6 @@
   text-align: center;
 }
 
-/* Plain text while the App Store listing is unpublished: no badge, no link, no logo. */
-.ios-soon {
-  margin: 0;
-}
-
-.hero-actions .ios-soon,
-.hero-actions .ios-soon + .web-app {
-  flex-basis: 100%;
-}
-
 /* The browser app, the second way in, under the badges. */
 .web-app {
   margin: var(--hl-space-2) 0 0;

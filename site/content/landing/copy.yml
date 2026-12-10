@@ -15,10 +15,10 @@ meta.description:
   source: "New: search and share description, built from the hero lead."
 
 footer.tagline:
-  de: "Snacklist ist eine Einkaufsliste für einen Haushalt. Für Android und im Browser."
-  en: "Snacklist is a shopping list for one household. For Android and in your browser."
+  de: "Snacklist ist eine Einkaufsliste für einen Haushalt. Für iPhone, Android und im Browser."
+  en: "Snacklist is a shopping list for one household. For iPhone, Android and in your browser."
   status: draft
-  source: "Job 82: no browser mention (Addendum 1)."
+  source: "10 Dec 2026: the iPhone app is in the App Store, so the line names iPhone next to Android and the browser."
 
 hero.badge:
   de: "Jetzt in der Beta"
@@ -310,20 +310,25 @@ launch.title:
   status: draft
   source: "Job 82 Addendum 8: heading of the launch stage's download block."
 launch.lead:
-  de: "Für Android und im Browser, ohne Werbung."
-  en: "For Android and in your browser, no ads."
+  de: "Für iPhone, Android und im Browser, ohne Werbung."
+  en: "For iPhone, Android and in your browser, no ads."
   status: draft
-  source: "Legal final copy, 5 Dec 2026."
-launch.ios-soon:
-  de: "iPhone: demnächst."
-  en: "iPhone: coming soon."
+  source: "Legal final copy, 5 Dec 2026, with iPhone added 10 Dec 2026 once 1.0.2 was on sale in the App Store."
+launch.qr-app-store:
+  de: "Mit der iPhone-Kamera scannen"
+  en: "Scan with your iPhone camera"
   status: draft
-  source: "Legal, 5 Dec 2026: plain text by the store badges while the App Store listing is unpublished. No link, badge, QR, logo or date. Hidden once appStorePublished is true."
+  source: "Job 370: caption and label of the App Store QR code (its listing URL); replaces launch.qr."
 launch.qr-play:
   de: "Mit dem Android-Handy scannen"
   en: "Scan with your Android phone"
   status: draft
   source: "Job 370: caption and label of the Google Play QR code (its listing URL); replaces launch.qr."
+launch.app-store:
+  de: "Laden im App Store"
+  en: "Download on the App Store"
+  status: draft
+  source: "Alt text = the words on Apple's badge (App Store Marketing Guidelines); job 370 adds the German badge, so each language has its own."
 launch.google-play:
   de: "Jetzt bei Google Play"
   en: "Get it on Google Play"

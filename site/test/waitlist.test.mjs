@@ -47,24 +47,18 @@ test('every call to action follows the stage: waitlist and beta lead to the form
       if (stage === 'launch') {
         assert.equal(doc.querySelectorAll('form').length, 0, 'no form at launch');
         for (const block of [doc.querySelector('.hero-actions'), target]) {
-          // Only Google Play badge shown (appStorePublished=false per Legal requirement)
-          assert.deepEqual(block.querySelectorAll('.store-badge img').map((img) => img.getAttribute('src')), [`/media/badges/google-play-${locale}.png`]);
-          assert.deepEqual(block.querySelectorAll('.store-badge').map((a) => a.getAttribute('href')), [STORE_URLS.googlePlay], 'the badges go straight to the listings');
+          assert.deepEqual(block.querySelectorAll('.store-badge img').map((img) => img.getAttribute('src')), [`/media/badges/app-store-${locale}.svg`, `/media/badges/google-play-${locale}.png`]);
+          assert.deepEqual(block.querySelectorAll('.store-badge').map((a) => a.getAttribute('href')), [STORE_URLS.appStore, STORE_URLS.googlePlay], 'the badges go straight to the listings');
         }
         for (const block of [doc.querySelector('.hero-actions'), target]) {
           const web = block.querySelector('.web-app a');
           assert.deepEqual([web.text, web.getAttribute('href')], [locale === 'de' ? 'Snacklist im Browser öffnen' : 'Open Snacklist in your browser', WEB_APP_URL], 'the web app under the badges');
         }
-        assert.equal(target.querySelectorAll('.store-qr svg').length, 1, 'only Google Play QR code (appStorePublished=false)');
+        assert.equal(target.querySelectorAll('.store-qr svg').length, 2, 'App Store and Google Play QR codes');
         assert.equal(doc.querySelector('.hero-actions .store-qr'), null, 'not in the hero');
-        assert.equal(doc.querySelector('[data-copy-id="launch.lead"]').text, locale === 'de' ? 'Für Android und im Browser, ohne Werbung.' : 'For Android and in your browser, no ads.');
-        for (const block of [doc.querySelector('.hero-actions'), target]) {
-          const note = block.querySelector('[data-copy-id="launch.ios-soon"]');
-          assert.equal(note.tagName, 'P');
-          assert.equal(note.querySelectorAll('*').length, 0, 'plain text: no link, badge or logo');
-          assert.equal(note.text, locale === 'de' ? 'iPhone: demnächst.' : 'iPhone: coming soon.');
-        }
-        assert.equal(doc.querySelectorAll('a[href*="apps.apple.com"]').length, 0, 'no App Store link');
+        assert.equal(doc.querySelector('[data-copy-id="launch.lead"]').text, locale === 'de' ? 'Für iPhone, Android und im Browser, ohne Werbung.' : 'For iPhone, Android and in your browser, no ads.');
+        assert.equal(doc.querySelector('[data-copy-id="launch.ios-soon"]'), null, 'no coming-soon line');
+        assert.equal(doc.querySelectorAll('a[href*="apps.apple.com"]').length, 2, 'App Store badge in the hero and the closing block');
         assert.match(doc.querySelector('.hero .chip').text, locale === 'de' ? /Jetzt verfügbar/ : /Available now/);
         assert.ok(doc.querySelector('script[src="/get-app.js"]'));
       } else {
@@ -72,7 +66,7 @@ test('every call to action follows the stage: waitlist and beta lead to the form
         assert.deepEqual([hero.text, hero.getAttribute('href')], [label, `#${anchor}`], `${stage} ${locale} hero`);
         assert.equal(target.querySelector('button[type="submit"] [data-when="idle"]').text, label, `${stage} ${locale} button`);
         assert.equal(doc.querySelectorAll('.store-badge').length, 0);
-        assert.equal(doc.querySelector('[data-copy-id="launch.ios-soon"]'), null, `${stage} keeps its own copy`);
+        assert.equal(doc.querySelector('[data-copy-id="launch.ios-soon"]'), null, `${stage} has no coming-soon line`);
       }
       const webApp = doc.querySelectorAll('header a').filter((a) => (a.getAttribute('href') ?? '').startsWith('https://app.snacklist.app'));
       if (stage === 'launch') {
@@ -281,8 +275,7 @@ test('the QR codes decode to the two store listings', () => {
   assert.equal(STORE_URLS.googlePlay, 'https://play.google.com/store/apps/details?id=com.snacklist.app');
   for (const locale of ['de', 'en']) {
     const svgs = launch.page(`/${locale}`).querySelectorAll('.store-qr svg');
-    // Only Google Play QR shown (appStorePublished=false per Legal requirement)
-    assert.deepEqual(svgs.map(decode), [STORE_URLS.googlePlay]);
+    assert.deepEqual(svgs.map(decode), [STORE_URLS.appStore, STORE_URLS.googlePlay]);
   }
 });
 

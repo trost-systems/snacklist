@@ -208,23 +208,19 @@ export function qrSvg(url, label) {
 // `qr`, a QR code of the same URL under it. public/get-app.js sets data-os on <html>: a phone sees
 // only its own store's card, a desktop both with their QR codes, without the script both badges.
 function getApp(locale, { text, el }, { qr, appStorePublished }) {
-  // Plain text, not a link or a badge. Kept in the copy set when the listing is published and the line is hidden.
-  const iosSoon = text('launch.ios-soon');
   const allCards = [
-    ['app-store', STORE_URLS.appStore, 'launch.app-store', 'launch.qr-app-store', `/media/badges/app-store-${locale}.svg`, 'width="120" height="40"', true],
-    ['play', STORE_URLS.googlePlay, 'launch.google-play', 'launch.qr-play', `/media/badges/google-play-${locale}.png`, 'width="155" height="60"', false],
+    ['app-store', STORE_URLS.appStore, 'launch.app-store', 'launch.qr-app-store', `/media/badges/app-store-${locale}.svg`, 'width="120" height="40"'],
+    ['play', STORE_URLS.googlePlay, 'launch.google-play', 'launch.qr-play', `/media/badges/google-play-${locale}.png`, 'width="155" height="60"'],
   ];
   const cards = allCards
     .filter(([key]) => key !== 'app-store' || appStorePublished)
-    .map(([key, url, badge, caption, src, size, hasDisclaimer]) => {
+    .map(([key, url, badge, caption, src, size]) => {
     const figure = qr ? `\n<figure class="store-qr">${qrSvg(url, text(caption))}${el('figcaption', caption)}</figure>` : '';
-    const disclaimer = hasDisclaimer ? `\n<p class="store-disclaimer" data-copy-id="launch.app-store-disclaimer">${escapeAttr(text('launch.app-store-disclaimer'))}</p>` : '';
     return `<li class="store-card store-card--${key}">
-<a class="store-badge" href="${escapeAttr(url)}" data-copy-id="${badge}"><img src="${src}" alt="${escapeAttr(text(badge))}" ${size}></a>${figure}${disclaimer}
+<a class="store-badge" href="${escapeAttr(url)}" data-copy-id="${badge}"><img src="${src}" alt="${escapeAttr(text(badge))}" ${size}></a>${figure}
 </li>`;
   });
-  const note = appStorePublished ? '' : `<p class="ios-soon" data-copy-id="launch.ios-soon">${escapeAttr(iosSoon)}</p>\n`;
-  return `<ul class="store-cards">\n${cards.join('\n')}\n</ul>\n${note}<p class="web-app">${el('span', 'launch.web-app-lead')} <a class="link-strong" href="${WEB_APP_URL}" data-copy-id="launch.web-app">${escapeAttr(text('launch.web-app'))}</a> ${el('span', 'launch.age-notice')}</p>`;
+  return `<ul class="store-cards">\n${cards.join('\n')}\n</ul>\n<p class="web-app">${el('span', 'launch.web-app-lead')} <a class="link-strong" href="${WEB_APP_URL}" data-copy-id="launch.web-app">${escapeAttr(text('launch.web-app'))}</a> ${el('span', 'launch.age-notice')}</p>`;
 }
 
 // The landing page as it was before the waitlist; only its calls to action follow the stage.

@@ -41,8 +41,8 @@
       "sha": "6b28b90c4daa3761b1a654949853054ff7ca650c",
       "previous_sha": null,
       "stores": {
-        "app_store": false,
-        "play": false,
+        "app_store": true,
+        "play": true,
         "web": true
       },
       "stats": {

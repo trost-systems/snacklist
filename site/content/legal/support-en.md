@@ -4,13 +4,13 @@ description: "Help with Snacklist: how to reach us, and answers to common questi
 locale: en
 path: /en/support
 translation_key: support
-updated: 2026-11-26
+updated: 2026-12-10
 draft: false
 ---
 
 # Help and contact
 
-Snacklist is a shared shopping list for one household. Whatever one person adds, everyone else in the household sees right away. Snacklist groups your items by store, in the order you walk through it. It runs on Android and in the browser.
+Snacklist is a shared shopping list for one household. Whatever one person adds, everyone else in the household sees right away. Snacklist groups your items by store, in the order you walk through it. It runs on iPhone, Android and in the browser.
 
 ## How to get help
 
@@ -28,7 +28,7 @@ If you sign in with email, we send a link to that address, and if you signed up 
 
 ### How do I install Snacklist?
 
-Snacklist comes to the App Store for iPhone and to Google Play for Android. Once the app is there, search for "Snacklist" and download it like any other app. Updates then arrive through the store.
+Snacklist is in the App Store for iPhone and on Google Play for Android. Search for "Snacklist" and download it like any other app. Updates arrive through the store.
 
 ### How do I invite someone?
 

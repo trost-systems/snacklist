@@ -84,9 +84,10 @@ recomputes `stats` of a recorded release from its `previous_sha` and `sha` with 
 Under the date it names the stores that have it and marks one the changes are built for but that
 does not have it yet as „demnächst“ / "coming soon". A release already on one store does not
 wait for the others. A store left out of `platforms` is not mentioned. The App
-Store counts as live only while the site's `config.json` has `appStorePublished: true`; until
-then iPhone reads „iPhone: demnächst.“ / "iPhone: coming soon." even when `stores.app_store` is
-true. `record.mjs` copies `platforms` from the draft onto the changelog. `draft` rebuilds the
+Store counts as live only while the site's `config.json` has `appStorePublished: true`.
+That flag is true, so a release with `stores.app_store` lists iPhone as live. While the flag
+is false, iPhone reads „iPhone: demnächst.“ / "iPhone: coming soon." even when `stores.app_store`
+is true. `record.mjs` copies `platforms` from the draft onto the changelog. `draft` rebuilds the
 file from the PR notes and drops a hand-added `platforms`, so set it again on the draft before
 recording.
 

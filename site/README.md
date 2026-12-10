@@ -209,9 +209,11 @@ The build reads two sources from outside `site/` (`../releases/README.md` explai
   iPhone) and marks a store the change is built for but that is not live yet:
   „Android: demnächst.“, „Im Browser: demnächst.“, „iPhone: demnächst.“ /
   "Android: coming soon.", "In the browser: coming soon.", "iPhone: coming soon.".
-  The App Store is not live while `config.json` `appStorePublished` is false, so iPhone reads
-  coming soon. A store the changelog's optional `platforms` leaves out (the default is every
-  store; an item can narrow it) is not named. Items built for different stores carry the line
+  The App Store counts as live only while `config.json` `appStorePublished` is true. It is
+  true, so a release with `stores.app_store` lists iPhone as live. While the flag is false,
+  iPhone reads coming soon even when the record says the App Store has the build. A store
+  the changelog's optional `platforms` leaves out (the default is every store; an item can
+  narrow it) is not named. Items built for different stores carry the line
   on the item. A release without a changelog, or with no items, shows "Fehlerbehebungen und
   Verbesserungen." / "Bug fixes and improvements.". PR numbers and commit shas are never shown.
 - `../releases/changelog/<version>.json`: drafts of the next release. Preview and local builds
