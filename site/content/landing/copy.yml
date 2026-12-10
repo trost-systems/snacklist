@@ -344,11 +344,6 @@ launch.web-app:
   en: "Open Snacklist in your browser"
   status: draft
   source: "Job 402: the launch stage's second way in, to the web app at app.snacklist.app (WEB_APP_URL)."
-launch.age-notice:
-  de: "Snacklist ist ab 16 Jahren."
-  en: "Snacklist is for people aged 16 and over."
-  status: draft
-  source: "Legal final copy, 5 Dec 2026: 16+ age notice next to web app link."
 waitlist.form.title:
   de: "Sei bei der Beta dabei"
   en: "Be part of the beta"

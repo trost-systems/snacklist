@@ -220,7 +220,7 @@ function getApp(locale, { text, el }, { qr, appStorePublished }) {
 <a class="store-badge" href="${escapeAttr(url)}" data-copy-id="${badge}"><img src="${src}" alt="${escapeAttr(text(badge))}" ${size}></a>${figure}
 </li>`;
   });
-  return `<ul class="store-cards">\n${cards.join('\n')}\n</ul>\n<p class="web-app">${el('span', 'launch.web-app-lead')} <a class="link-strong" href="${WEB_APP_URL}" data-copy-id="launch.web-app">${escapeAttr(text('launch.web-app'))}</a> ${el('span', 'launch.age-notice')}</p>`;
+  return `<ul class="store-cards">\n${cards.join('\n')}\n</ul>\n<p class="web-app">${el('span', 'launch.web-app-lead')} <a class="link-strong" href="${WEB_APP_URL}" data-copy-id="launch.web-app">${escapeAttr(text('launch.web-app'))}</a></p>`;
 }
 
 // The landing page as it was before the waitlist; only its calls to action follow the stage.
