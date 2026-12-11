@@ -37,6 +37,17 @@ create function pg_temp.sent_on(p_weekday int, p_offset int, p_time time) return
   where user_id = '00000000-0000-4000-8000-000000472a01'
     and shopping_weekday = p_weekday and offset_days = p_offset and local_time = p_time
 $$;
+-- The date set_shopping_day_reminder keeps for a day-before 19:00 Europe/Berlin reminder: the
+-- later of the date already stored and the last fire as of now(). shopping_reminder_last_fire
+-- only looks at today and yesterday in the zone, and only once 19:00 has passed, so a literal
+-- date matches on some weekdays and fails on the next Thursday evening and Friday.
+create function pg_temp.kept_sent(p_stored date, p_weekday integer) returns date
+language sql stable security definer set search_path = '' as $$
+  select greatest(
+    p_stored,
+    (select f.fire_on from public.shopping_reminder_last_fire(
+       p_weekday::smallint, -1::smallint, time '19:00', 'Europe/Berlin', now()) f))
+$$;
 
 insert into auth.users (id, email) values
   (:dora, 'dora472@fg.test'), (:fritz, 'fritz472@fg.test'), (:gina, 'gina472@fg.test'), (:hanno, 'hanno472@fg.test');
@@ -236,7 +247,9 @@ select lives_ok($$ select public.set_shopping_day_reminder(array[5, 1], 'Europe/
 select is((select string_agg(shopping_weekday || '/' || offset_days || '/' || local_time || '/' || time_zone || '/' || locale, ',' order by shopping_weekday) from public.shopping_reminders),
   '1/-1/19:00:00/Europe/Berlin/de,5/-1/19:00:00/Europe/Berlin/de', 'its reminders are now exactly one day-before 19:00 per weekday, custom ones gone');
 select is((select id from public.shopping_reminders where shopping_weekday = 5), (select id from kept), 'the one that stays keeps its id');
-select is((select last_sent_on from public.shopping_reminders where shopping_weekday = 5), date '2026-12-03', 'and its last_sent_on');
+select is((select last_sent_on from public.shopping_reminders where shopping_weekday = 5),
+  pg_temp.kept_sent(date '2026-12-03', 5),
+  'and its last_sent_on, the later of the December run and the last fire as of now()');
 select throws_ok($$ select public.set_shopping_day_reminder(array[8], 'Europe/Berlin', 'de') $$, '22023', 'invalid_weekdays', 'the old save keeps its checks');
 
 -- C3: the cap of 14 -----------------------------------------------------------------------------
@@ -262,7 +275,8 @@ select is((select array_agg(k order by k collate "C") from doc, jsonb_object_key
   'each reminder with every column');
 select is((select e from doc, jsonb_array_elements(d -> 'shopping_reminders') e where e ->> 'shopping_weekday' = '5'),
   (select jsonb_build_object('id', id, 'user_id', user_id, 'shopping_weekday', 5, 'offset_days', -1, 'local_time', '19:00:00',
-     'time_zone', 'Europe/Berlin', 'locale', 'de', 'last_sent_on', '2026-12-03', 'created_at', created_at, 'updated_at', updated_at)
+     'time_zone', 'Europe/Berlin', 'locale', 'de', 'last_sent_on', pg_temp.kept_sent(date '2026-12-03', 5),
+     'created_at', created_at, 'updated_at', updated_at)
    from public.shopping_reminders where shopping_weekday = 5),
   'with its values');
 select is((select jsonb_array_length(d -> 'shopping_reminders') from doc), 2, 'one object per reminder');
