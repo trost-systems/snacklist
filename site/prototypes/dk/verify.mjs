@@ -28,6 +28,14 @@ const IOS = 'https://apps.apple.com/app/id6832756448';
 const PLAY = 'https://play.google.com/store/apps/details?id=com.snacklist.app';
 const WEB = 'https://app.snacklist.app';
 const IDS = ['today', 'dk1', 'dk2', 'dk3', 'dk4', 'dk5'];
+const ALIGN = ['al1', 'al2'];
+const CHECK = [...IDS, ...ALIGN];
+const ALIGN_FIELDS = [
+  'frame1280', 'frame820',
+  'line1280de', 'line1280en', 'line820de', 'line820en',
+  'top1280', 'bot1280', 'top820', 'bot820',
+  'bgap1280', 'bgap820',
+];
 const WIDTHS = [
   { name: '1280', width: 1280, height: 900, qr: 1 },
   { name: '820', width: 820, height: 900, qr: 1 },
@@ -233,7 +241,80 @@ async function settle(page) {
   });
 }
 
-const measured = Object.fromEntries(IDS.map((id) => [id, { tap: Infinity, clear: Infinity }]));
+const measured = Object.fromEntries(CHECK.map((id) => [id, { tap: Infinity, clear: Infinity }]));
+const aligned = Object.fromEntries(ALIGN.map((id) => [id, {}]));
+
+async function readAlign(page) {
+  return page.evaluate(async () => {
+    const shown = (el) => {
+      for (let node = el; node; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+      }
+      return el.getBoundingClientRect().height > 1;
+    };
+    const artOf = async (img) => {
+      if (!img.complete) {
+        try { await img.decode(); } catch { /* the ratio check reports a broken image */ }
+      }
+      const w = img.naturalWidth || 0;
+      const h = img.naturalHeight || 0;
+      const br = img.getBoundingClientRect();
+      let minY = 0;
+      let maxY = h - 1;
+      if (w > 0 && h > 0) {
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, w, h);
+        const data = ctx.getImageData(0, 0, w, h).data;
+        minY = h;
+        maxY = -1;
+        for (let y = 0; y < h; y += 1) {
+          for (let x = 0; x < w; x += 1) {
+            if (data[(y * w + x) * 4 + 3] > 16) {
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+      }
+      const sy = h > 0 ? br.height / h : 1;
+      return { top: br.top + minY * sy, bottom: br.top + (maxY + 1) * sy };
+    };
+    const linesOf = (el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return [...range.getClientRects()].filter((rect) => rect.width > 1 && rect.height > 1).length;
+    };
+    const out = {};
+    for (const id of ['al1', 'al2']) {
+      const card = document.querySelector(`.dk-option[data-id="${id}"] .dk-card`);
+      const img = [...card.querySelectorAll('.store-qr img')].find(shown);
+      const links = [...card.querySelectorAll('a.store-badge')].filter(shown);
+      const cap = card.querySelector('.al-cap');
+      if (!img || links.length < 2 || !cap || !shown(cap)) {
+        out[id] = null;
+        continue;
+      }
+      const frame = img.getBoundingClientRect();
+      const arts = [];
+      for (const link of links) arts.push(await artOf(link.querySelector('img')));
+      const boxes = links.map((link) => link.getBoundingClientRect()).sort((a, b) => a.top - b.top);
+      out[id] = {
+        frame: `${Math.round(frame.width)}×${Math.round(frame.height)}`,
+        top: Math.round(frame.top - Math.min(...arts.map((art) => art.top))),
+        bot: Math.round(frame.bottom - Math.max(...arts.map((art) => art.bottom))),
+        gap: Math.round(boxes[1].top - boxes[0].bottom),
+        lines: linesOf(cap),
+        modules: img.clientWidth,
+        square: img.clientWidth === img.clientHeight,
+      };
+    }
+    return out;
+  });
+}
 
 const server = await startPreview({ dir: join(SITE, 'public'), port: 0 });
 const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
@@ -255,10 +336,40 @@ try {
     await page.goto(base, { waitUntil: 'networkidle' });
     await settle(page);
     const cards = await readCards(page);
+    if (viewport.qr === 1) {
+      const de = await readAlign(page);
+      await page.locator('[data-set-lang="en"]').click();
+      await settle(page);
+      const en = await readAlign(page);
+      await page.locator('[data-set-lang="de"]').click();
+      await settle(page);
+      for (const id of ALIGN) {
+        const german = de[id];
+        const english = en[id];
+        if (!german || !english) {
+          fail(`${id} at ${viewport.name}: alignment not measurable`);
+          continue;
+        }
+        if (german.modules % 33 !== 0 || !german.square) {
+          fail(`${id} at ${viewport.name}: QR content ${german.modules}px is not an integer module square`);
+        }
+        aligned[id][`frame${viewport.name}`] = german.frame;
+        aligned[id][`top${viewport.name}`] = german.top;
+        aligned[id][`bot${viewport.name}`] = german.bot;
+        aligned[id][`bgap${viewport.name}`] = german.gap;
+        aligned[id][`line${viewport.name}de`] = german.lines === 1 ? 'yes' : 'no';
+        aligned[id][`line${viewport.name}en`] = english.lines === 1 ? 'yes' : 'no';
+        if (german.lines !== 1) fail(`${id} at ${viewport.name}: DE caption is ${german.lines} lines`);
+        if (english.lines !== 1) fail(`${id} at ${viewport.name}: EN caption is ${english.lines} lines`);
+        if (id === 'al1' && (german.top !== 0 || german.bot !== 0)) {
+          fail(`${id} at ${viewport.name}: edge delta ${german.top}/${german.bot}, want 0/0`);
+        }
+      }
+    }
     await page.evaluate(() => document.documentElement.classList.add('dk-shot'));
     mkdirSync(SHOTS, { recursive: true });
     mkdirSync(ARTIFACTS, { recursive: true });
-    for (const id of IDS) {
+    for (const id of CHECK) {
       const file = `dk-${id}-${viewport.name}.png`;
       const option = page.locator(`.dk-option[data-id="${id}"]`);
       await option.screenshot({ path: join(SHOTS, file) });
@@ -331,8 +442,23 @@ try {
     if (cell(readFileSync(PAGE, 'utf8'), id, 'overflow')?.code !== 'no') fail(`${id} overflow cell is not no`);
   }
 
-  if (WRITE) writeCells(measured);
-  else {
+  function writeAlign() {
+    let html = readFileSync(PAGE, 'utf8');
+    for (const id of ALIGN) {
+      for (const field of ALIGN_FIELDS) {
+        const value = String(aligned[id][field]);
+        const pattern = new RegExp(`(<tr data-option="${id}">[\\s\\S]*?<td data-field="${field}">)[^<]*(</td>)`);
+        if (!pattern.test(html)) fail(`no cell ${id} ${field}`);
+        html = html.replace(pattern, `$1${value}$2`);
+      }
+    }
+    writeFileSync(PAGE, html);
+  }
+
+  if (WRITE) {
+    writeCells(measured);
+    writeAlign();
+  } else {
     const current = readFileSync(PAGE, 'utf8');
     for (const id of IDS) {
       for (const field of FIELDS) {
@@ -350,9 +476,21 @@ try {
         }
       }
     }
+    const currentAlign = readFileSync(PAGE, 'utf8');
+    for (const id of ALIGN) {
+      for (const field of ALIGN_FIELDS) {
+        const got = cell(currentAlign, id, field)?.text;
+        const want = String(aligned[id][field]);
+        if (field.startsWith('line') || field.startsWith('frame')) {
+          if (got !== want) fail(`${id} ${field} table ${got}, measured ${want}`);
+        } else if (Math.abs(Number(got) - Number(want)) > 0) {
+          fail(`${id} ${field} table ${got}, measured ${want}`);
+        }
+      }
+    }
   }
 
-  console.log(JSON.stringify(measured, null, 2));
+  console.log(JSON.stringify({ measured, aligned }, null, 2));
 } finally {
   await browser.close();
   await new Promise((resolve) => server.close(resolve));

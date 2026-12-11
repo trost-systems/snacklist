@@ -267,6 +267,59 @@ html.dk-shot .dk-bar {
   max-width: 100%;
 }
 
+/* AL1 and AL2: one QR frame for both. 33 is the SVG viewBox (25 modules plus the
+   quiet zone of 4). Six modules per cell keeps every module a whole pixel and
+   makes the frame wider than the caption at 100%. The border sits outside that
+   grid because the box is border-box. */
+.al1-card,
+.al2-card {
+  --badge-h: 56px;
+  --qr-n: 6;
+  --qr-frame: calc(33px * var(--qr-n) + 2 * var(--hl-border-width));
+}
+
+.al-get {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  width: max-content;
+  max-width: 100%;
+}
+
+.al-pair {
+  display: flex;
+  gap: var(--hl-space-6);
+  width: max-content;
+  max-width: 100%;
+}
+
+.al1-card .al-pair {
+  align-items: flex-start;
+}
+
+.al2-card .al-pair {
+  align-items: center;
+}
+
+/* The visible badge sits a quarter of its height inside the link. AL1 drops the
+   frame by that amount and opens the stack until the visible edges meet.
+   Below 720 the code is hidden, so the stack keeps the hero gap. */
+
+.al1-card .store-qr {
+  margin-top: calc(var(--badge-h) / 4);
+}
+
+.al-cap {
+  display: none;
+  width: var(--qr-frame);
+  margin: var(--hl-space-3) 0 0;
+  text-align: center;
+}
+
+.al1-card .al-cap {
+  margin-top: calc(var(--hl-space-3) - var(--badge-h) / 4);
+}
+
 .dk2-visual {
   display: none;
 }
@@ -405,6 +458,31 @@ html.dk-shot .dk-bar {
     height: 100%;
     object-fit: cover;
     object-position: center top;
+  }
+
+  .al-cap {
+    display: block;
+  }
+
+  .al1-card .store-qr,
+  .al2-card .store-qr {
+    display: block;
+    width: var(--qr-frame);
+    margin-right: 0;
+    margin-bottom: 0;
+    margin-left: 0;
+    justify-self: auto;
+  }
+
+  .dk-round .al1-card .store-qr img,
+  .dk-round .al2-card .store-qr img {
+    width: var(--qr-frame);
+    height: var(--qr-frame);
+    image-rendering: crisp-edges;
+  }
+
+  .al1-card .store-cards {
+    gap: calc(var(--qr-frame) - 2 * var(--badge-h) - 2 * (var(--badge-h) / 4));
   }
 
   .dk4-card .store-cards {
