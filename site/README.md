@@ -352,11 +352,11 @@ launch guard, so it never ships):
 | --- | --- | --- |
 | `waitlist` (now) | „Auf die Warteliste“ / "Join the waitlist", to `#warteliste` / `#waitlist` | the sign-up form |
 | `beta` | „Zur Beta anmelden“ / "Join the beta", same anchor | the sign-up form |
-| `launch` | „App laden“ / "Get the app", to `#app`; the hero shows the chip „Jetzt verfügbar“, the store badges and the web app link | each store's badge to its listing and, on desktops, a QR code of the listing URL under it; the web app link |
+| `launch` | „App laden“ / "Get the app", to `#app`; the hero shows the chip „Jetzt verfügbar“, the store badges and the web app link | both badges, and on a wide screen one QR code of snacklist.app/app beside them; a phone hides the QR; the web app link under the badges |
 
-In `launch` the QR codes are drawn at build time (`qrSvg` in `landing.mjs`, no service). `public/get-app.js`
-sets `data-os` on `<html>` from the user agent: a phone shows only its store's badge, a desktop both
-with their QR codes, no script both badges. `checks/get-app.mjs` proves it in Chromium. The waitlist
+In `launch` the QR code is drawn at build time (`qrSvg` in `landing.mjs`, no service): one code of
+snacklist.app/app beside the badges on a wide screen, hidden below 720 px. `checks/get-app.mjs` proves
+the badges and that code in Chromium. The waitlist
 form and script are not rendered; `/api/waitlist*` stays up for old mail links.
 
 On other pages the header button links the landing page's anchor (`/de#warteliste`). The rest of
@@ -382,15 +382,19 @@ is used. `launch` also needs the `X-Robots-Tag` header gone from `vercel.json` (
 - While the stage is `waitlist`, `llms.txt` also carries Legal's text for assistants
   (`content/llms-waitlist.md`, L-1): a sign-up is pending until the person confirms.
 
-### Launch: badges, QR code and /get
+### Launch: badges, one QR code and /app
 
-`config/stores.mjs` holds the App Store and Google Play URLs, TODOs until the listings are public;
-until then the badges link `/get`. `/get` is a function (`api/get.mjs`, rewritten in
-`vercel.json`): an iPhone or iPad goes to the App Store, Android to Google Play once its URL is set,
-everything else to `/de` or `/en` by `Accept-Language`, where the launch stage shows both badges.
-The badges in `public/media/badges/` are the official artwork (Apple's English badge only: the
-German one was not reachable from the build box). The QR code is drawn at build time (`qrcode`) as
-inline SVG.
+`config/stores.mjs` holds the App Store and Google Play URLs and `APP_LINK` (`https://snacklist.app/app`).
+The badges link the listings. On a wide screen the download block shows one QR code of `APP_LINK`
+beside them; below 720 px it hides. The code is drawn at build time (`qrSvg` in `landing.mjs`, package
+`qrcode`, error correction M) as inline SVG. The badges in `public/media/badges/` are the official artwork.
+
+`/app` is three temporary redirects in `vercel.json` (`permanent: false`, so 307). Each `has` value
+must match the whole `User-Agent`: iPhone, iPad or iPod to the App Store, then Android to Google Play,
+then every other browser to the web app (`WEB_APP_URL`). No function, cookie or script on that path.
+
+`/get` stays the older function (`api/get.mjs`, rewritten in `vercel.json`): an iPhone or iPad goes to
+the App Store, Android to Google Play, everything else to `/de` or `/en` by `Accept-Language`.
 
 ### The functions under /api
 

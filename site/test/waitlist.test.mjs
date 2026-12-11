@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { parse } from 'node-html-parser';
 import jsQR from 'jsqr';
 import { buildSite, htmlRoutes, legal, meta, serve, stageBuild, CONTENT_DIR, REPO_DIR, SITE_DIR } from './helpers.mjs';
-import { STORE_URLS, WEB_APP_URL } from '../config/stores.mjs';
+import { APP_LINK, STORE_URLS, WEB_APP_URL } from '../config/stores.mjs';
 
 const PROD = { VERCEL_ENV: 'production' };
 const ACTION_ROUTES = ['/de/warteliste/bestaetigen', '/de/warteliste/abmelden', '/en/waitlist/confirm', '/en/waitlist/unsubscribe'];
@@ -54,13 +54,14 @@ test('every call to action follows the stage: waitlist and beta lead to the form
           const web = block.querySelector('.web-app a');
           assert.deepEqual([web.text, web.getAttribute('href')], [locale === 'de' ? 'Snacklist im Browser öffnen' : 'Open Snacklist in your browser', WEB_APP_URL], 'the web app under the badges');
         }
-        assert.equal(target.querySelectorAll('.store-qr svg').length, 2, 'App Store and Google Play QR codes');
+        assert.equal(target.querySelectorAll('.store-qr svg').length, 1, 'one QR code for both stores');
+        assert.equal(target.querySelector('.store-qr figcaption').text, locale === 'de' ? 'Mit dem Handy scannen' : 'Scan with your phone');
         assert.equal(doc.querySelector('.hero-actions .store-qr'), null, 'not in the hero');
         assert.equal(doc.querySelector('[data-copy-id="launch.lead"]').text, locale === 'de' ? 'Für iPhone, Android und im Browser, ohne Werbung.' : 'For iPhone, Android and in your browser, no ads.');
         assert.equal(doc.querySelector('[data-copy-id="launch.ios-soon"]'), null, 'no coming-soon line');
         assert.equal(doc.querySelectorAll('a[href*="apps.apple.com"]').length, 2, 'App Store badge in the hero and the closing block');
         assert.match(doc.querySelector('.hero .chip').text, locale === 'de' ? /Jetzt verfügbar/ : /Available now/);
-        assert.ok(doc.querySelector('script[src="/get-app.js"]'));
+        assert.equal(doc.querySelector('script[src="/get-app.js"]'), null, 'no per-store script');
       } else {
         const hero = doc.querySelector('.hero-actions a.hex');
         assert.deepEqual([hero.text, hero.getAttribute('href')], [label, `#${anchor}`], `${stage} ${locale} hero`);
@@ -255,7 +256,7 @@ test('the site\'s CSP lets the form post to this origin and nothing else changed
   for (const route of ['/de', '/en/waitlist/confirm']) assert.equal(res[route].headers['content-security-policy'], csp, route);
 });
 
-test('the QR codes decode to the two store listings', () => {
+test('the QR code decodes to snacklist.app/app', () => {
   const decode = (svg) => {
     const size = Number(svg.getAttribute('viewBox').split(' ')[2]);
     const scale = 4;
@@ -275,7 +276,7 @@ test('the QR codes decode to the two store listings', () => {
   assert.equal(STORE_URLS.googlePlay, 'https://play.google.com/store/apps/details?id=com.snacklist.app');
   for (const locale of ['de', 'en']) {
     const svgs = launch.page(`/${locale}`).querySelectorAll('.store-qr svg');
-    assert.deepEqual(svgs.map(decode), [STORE_URLS.appStore, STORE_URLS.googlePlay]);
+    assert.deepEqual(svgs.map(decode), [APP_LINK]);
   }
 });
 
@@ -309,21 +310,6 @@ test('launch carries no waitlist form or script', () => {
     assert.equal(doc.querySelector('script[src="/waitlist.js"]'), null);
     assert.equal(doc.querySelector('.wl-card'), null);
   }
-});
-
-test('get-app.js tells iPhone, Android and desktop apart', () => {
-  const code = readFileSync(join(SITE_DIR, 'public/get-app.js'), 'utf8');
-  const os = (userAgent, maxTouchPoints = 0) => {
-    const documentElement = { dataset: {} };
-    new Function('navigator', 'document', code)({ userAgent, maxTouchPoints }, { documentElement });
-    return documentElement.dataset.os;
-  };
-  assert.equal(os('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1'), 'ios');
-  assert.equal(os('Mozilla/5.0 (iPad; CPU OS 17_6 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1'), 'ios');
-  assert.equal(os('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15', 5), 'ios', 'iPadOS in desktop mode');
-  assert.equal(os('Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36'), 'android');
-  assert.equal(os('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36'), 'desktop');
-  assert.equal(os('Mozilla/5.0 (X11; Linux x86_64) Gecko/20100101 Firefox/133.0'), 'desktop');
 });
 
 test('public/waitlist.js checks addresses with the edge function\'s rules', () => {

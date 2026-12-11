@@ -38,7 +38,7 @@ const TYPES = {
 export const matchesSource = (source, path) => new RegExp(`^${source}$`).test(path);
 
 // Like Vercel, a `has` value is a regex that must match the whole header value; no value means present.
-function matchesHas(req, has = []) {
+export function matchesHas(req, has = []) {
   return has.every((cond) => {
     // type "host" matches the Host header without its port (S3: the hummlist.com redirect).
     const value = cond.type === 'host' ? req.headers.host?.replace(/:\d+$/, '') : req.headers[cond.key.toLowerCase()];

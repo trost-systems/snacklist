@@ -117,7 +117,7 @@ test('the landing pages load /demo.js, /stores.js and /waitlist.js, the mail-lin
     const scripts = [...text.matchAll(/<script[^>]*>/gi)].map((m) => m[0]);
     const waitlist = '<script src="/waitlist.js" defer>';
     const want = ['de.html', 'en.html'].includes(file)
-      ? ['<script src="/demo.js" defer>', '<script type="module" src="/stores.js">', '<script src="/get-app.js" defer>']
+      ? ['<script src="/demo.js" defer>', '<script type="module" src="/stores.js">']
       : /^(de\/warteliste|en\/waitlist)\//.test(file)
         ? [waitlist]
         : ['inhalte-melden.html', 'en/report.html'].includes(file)
