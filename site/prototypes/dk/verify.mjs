@@ -9,6 +9,7 @@
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import pw from '/tmp/pw-dk/node_modules/playwright-core/index.js';
 import { startPreview } from '../../scripts/preview.mjs';
@@ -73,7 +74,20 @@ function writeCells(measured) {
   writeFileSync(PAGE, html);
 }
 
-async function readCards(page) {
+function writeAlign() {
+  let html = readFileSync(PAGE, 'utf8');
+  for (const id of ALIGN) {
+    for (const field of ALIGN_FIELDS) {
+      const value = String(aligned[id][field]);
+      const pattern = new RegExp(`(<tr data-option="${id}">[\\s\\S]*?<td data-field="${field}">)[^<]*(</td>)`);
+      if (!pattern.test(html)) fail(`no cell ${id} ${field}`);
+      html = html.replace(pattern, `$1${value}$2`);
+    }
+  }
+  writeFileSync(PAGE, html);
+}
+
+function readCards(page) {
   return page.evaluate(async () => {
     const shown = (el) => {
       for (let node = el; node; node = node.parentElement) {
@@ -202,7 +216,7 @@ async function readCards(page) {
   });
 }
 
-async function overflow(page) {
+function overflow(page) {
   return page.evaluate(() => {
     const shown = (el) => {
       for (let node = el; node; node = node.parentElement) {
@@ -244,7 +258,7 @@ async function settle(page) {
 const measured = Object.fromEntries(CHECK.map((id) => [id, { tap: Infinity, clear: Infinity }]));
 const aligned = Object.fromEntries(ALIGN.map((id) => [id, {}]));
 
-async function readAlign(page) {
+function readAlign(page) {
   return page.evaluate(async () => {
     const shown = (el) => {
       for (let node = el; node; node = node.parentElement) {
@@ -438,21 +452,7 @@ try {
   for (const id of IDS) {
     measured[id].tap = measured[id].tap === Infinity ? 0 : measured[id].tap;
     measured[id].clear = measured[id].clear === Infinity ? 0 : Number(measured[id].clear.toFixed(2));
-    const row = measured[id];
     if (cell(readFileSync(PAGE, 'utf8'), id, 'overflow')?.code !== 'no') fail(`${id} overflow cell is not no`);
-  }
-
-  function writeAlign() {
-    let html = readFileSync(PAGE, 'utf8');
-    for (const id of ALIGN) {
-      for (const field of ALIGN_FIELDS) {
-        const value = String(aligned[id][field]);
-        const pattern = new RegExp(`(<tr data-option="${id}">[\\s\\S]*?<td data-field="${field}">)[^<]*(</td>)`);
-        if (!pattern.test(html)) fail(`no cell ${id} ${field}`);
-        html = html.replace(pattern, `$1${value}$2`);
-      }
-    }
-    writeFileSync(PAGE, html);
   }
 
   if (WRITE) {
