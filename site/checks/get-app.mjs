@@ -1,8 +1,8 @@
 // Usage: node get-app.mjs [distDir] [--port 57660] [--shots dir]   (a launch-stage build)
-// The launch stage's store cards in Chromium with each device's user agent: a desktop sees both
-// badges and both QR codes, an iPhone only the App Store badge, an Android phone only Google
-// Play's, no phone a QR code, and every badge links straight to its listing. Also the web app link
-// in the nav and no waitlist form, in German and English.
+// The launch stage's store cards in Chromium: both badges on every device, linking straight to
+// their listings, and one QR code of snacklist.app/app in the download block on a wide screen.
+// A phone viewport hides that code. Also the web app link in the nav and no waitlist form, in
+// German and English.
 import process from 'node:process';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,9 +19,9 @@ if (shots) mkdirSync(shots, { recursive: true });
 const APP_STORE = 'https://apps.apple.com/app/id6832756448';
 const PLAY = 'https://play.google.com/store/apps/details?id=com.snacklist.app';
 const DEVICES = {
-  desktop: { ua: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', viewport: { width: 1440, height: 900 }, badges: [APP_STORE, PLAY], qr: 2 },
-  iphone: { ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1', viewport: { width: 390, height: 844 }, mobile: true, badges: [APP_STORE], qr: 0 },
-  android: { ua: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36', viewport: { width: 390, height: 844 }, mobile: true, badges: [PLAY], qr: 0 },
+  desktop: { ua: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', viewport: { width: 1440, height: 900 }, badges: [APP_STORE, PLAY], qr: 1 },
+  iphone: { ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1', viewport: { width: 390, height: 844 }, mobile: true, badges: [APP_STORE, PLAY], qr: 0 },
+  android: { ua: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36', viewport: { width: 390, height: 844 }, mobile: true, badges: [APP_STORE, PLAY], qr: 0 },
 };
 
 const { origin, close } = await serve(dist, port);

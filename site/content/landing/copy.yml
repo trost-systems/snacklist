@@ -314,16 +314,11 @@ launch.lead:
   en: "For iPhone, Android and in your browser, no ads."
   status: draft
   source: "Legal final copy, 5 Dec 2026, with iPhone added 10 Dec 2026 once 1.0.2 was on sale in the App Store."
-launch.qr-app-store:
-  de: "Mit der iPhone-Kamera scannen"
-  en: "Scan with your iPhone camera"
+launch.qr:
+  de: "Mit dem Handy scannen"
+  en: "Scan with your phone"
   status: draft
-  source: "Job 370: caption and label of the App Store QR code (its listing URL); replaces launch.qr."
-launch.qr-play:
-  de: "Mit dem Android-Handy scannen"
-  en: "Scan with your Android phone"
-  status: draft
-  source: "Job 370: caption and label of the Google Play QR code (its listing URL); replaces launch.qr."
+  source: "Peter 11 Dec 2026: caption and label of the one QR code (snacklist.app/app). Replaces launch.qr-app-store and launch.qr-play."
 launch.app-store:
   de: "Laden im App Store"
   en: "Download on the App Store"

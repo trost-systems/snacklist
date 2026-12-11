@@ -536,7 +536,6 @@ function renderPage(page, { config, groups, guidesByLocale, copy, stage }) {
     report && '<link rel="stylesheet" href="/report.css">',
     landing && '<script src="/demo.js" defer></script>',
     landing && '<script type="module" src="/stores.js"></script>',
-    landing && stage === 'launch' && '<script src="/get-app.js" defer></script>',
     form && '<script src="/waitlist.js" defer></script>',
     report && '<script type="module" src="/report.js"></script>',
     handOff && '<script src="/open-in-app.js" defer></script>',

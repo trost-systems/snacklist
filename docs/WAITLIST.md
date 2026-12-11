@@ -20,7 +20,10 @@ waitlist"):
 | --- | --- | --- |
 | `waitlist` (now) | „Auf die Warteliste“ / "Join the waitlist" | the sign-up form |
 | `beta` (built, off) | „Zur Beta anmelden“ / "Join the beta" | the sign-up form |
-| `launch` (built, off) | „App laden“ / "Get the app"; chip „Jetzt verfügbar“, store badges in the hero, „Web-App“ in the nav | each store's badge to its listing and, on desktops, a QR code per store |
+| `launch` (built, off) | „App laden“ / "Get the app"; chip „Jetzt verfügbar“, store badges in the hero, „Web-App“ in the nav | both badges, and on a wide screen one QR code of snacklist.app/app beside them |
+
+`/app` (three temporary redirects in `site/vercel.json`) sends an iPhone, iPad or iPod to the App Store,
+Android to Google Play, and every other browser to the web app. The download card's QR code is that URL.
 
 `/get` (`site/api/get.mjs`) sends an iPhone or iPad to the App Store and Android to Google Play once
 `site/config/stores.mjs` has their URLs, and everything else to the landing page.

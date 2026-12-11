@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import yaml from 'js-yaml';
 import MarkdownIt from 'markdown-it';
 import QRCode from 'qrcode';
-import { ALEXA_SKILL_URLS, STORE_URLS, WEB_APP_URL } from './config/stores.mjs';
+import { ALEXA_SKILL_URLS, APP_LINK, STORE_URLS, WEB_APP_URL } from './config/stores.mjs';
 import { signupForm } from './waitlist.mjs';
 
 const LOCALES = ['de', 'en'];
@@ -204,23 +204,28 @@ export function qrSvg(url, label) {
   return `<svg class="qr" viewBox="0 0 ${size} ${size}" role="img" aria-label="${escapeAttr(label)}" shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="#fff"/><path d="${path}" fill="#000"/></svg>`;
 }
 
-// The launch stage's way to the app: each store's official badge linking to its listing and, with
-// `qr`, a QR code of the same URL under it. public/get-app.js sets data-os on <html>: a phone sees
-// only its own store's card, a desktop both with their QR codes, without the script both badges.
+// The launch stage's way to the app: both stores' official badges, linking to their listings.
+// With `qr`, one QR code of APP_LINK sits beside them (the download card). A phone hides that
+// code in CSS: there is nothing to scan on your own screen. appStorePublished drops the App
+// Store badge; the copy id is still read so the build keeps the string.
 function getApp(locale, { text, el }, { qr, appStorePublished }) {
-  const allCards = [
-    ['app-store', STORE_URLS.appStore, 'launch.app-store', 'launch.qr-app-store', `/media/badges/app-store-${locale}.svg`, 'width="120" height="40"'],
-    ['play', STORE_URLS.googlePlay, 'launch.google-play', 'launch.qr-play', `/media/badges/google-play-${locale}.png`, 'width="155" height="60"'],
+  const specs = [
+    ['app-store', STORE_URLS.appStore, 'launch.app-store', `/media/badges/app-store-${locale}.svg`, 'width="120" height="40"', appStorePublished],
+    ['play', STORE_URLS.googlePlay, 'launch.google-play', `/media/badges/google-play-${locale}.png`, 'width="155" height="60"', true],
   ];
-  const cards = allCards
-    .filter(([key]) => key !== 'app-store' || appStorePublished)
-    .map(([key, url, badge, caption, src, size]) => {
-    const figure = qr ? `\n<figure class="store-qr">${qrSvg(url, text(caption))}${el('figcaption', caption)}</figure>` : '';
-    return `<li class="store-card store-card--${key}">
-<a class="store-badge" href="${escapeAttr(url)}" data-copy-id="${badge}"><img src="${src}" alt="${escapeAttr(text(badge))}" ${size}></a>${figure}
-</li>`;
+  const cards = specs.flatMap(([key, url, badge, src, size, show]) => {
+    const alt = text(badge);
+    if (!show) return [];
+    return [`<li class="store-card store-card--${key}">
+<a class="store-badge" href="${escapeAttr(url)}" data-copy-id="${badge}"><img src="${src}" alt="${escapeAttr(alt)}" ${size}></a>
+</li>`];
   });
-  return `<ul class="store-cards">\n${cards.join('\n')}\n</ul>\n<p class="web-app">${el('span', 'launch.web-app-lead')} <a class="link-strong" href="${WEB_APP_URL}" data-copy-id="launch.web-app">${escapeAttr(text('launch.web-app'))}</a></p>`;
+  const badges = `<ul class="store-cards">\n${cards.join('\n')}\n</ul>`;
+  const figure = qr
+    ? `<figure class="store-qr">${qrSvg(APP_LINK, text('launch.qr'))}${el('figcaption', 'launch.qr')}</figure>`
+    : (text('launch.qr'), '');
+  const offers = qr ? `<div class="get-app-row">\n${badges}\n${figure}\n</div>` : badges;
+  return `${offers}\n<p class="web-app">${el('span', 'launch.web-app-lead')} <a class="link-strong" href="${WEB_APP_URL}" data-copy-id="launch.web-app">${escapeAttr(text('launch.web-app'))}</a></p>`;
 }
 
 // The landing page as it was before the waitlist; only its calls to action follow the stage.
