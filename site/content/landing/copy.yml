@@ -51,10 +51,10 @@ hero.lead:
   status: draft
   source: "6b prototype hero; English new."
 hero.lead-launch:
-  de: "Sprich mit deinem KI-Assistenten über ein Rezept oder den Wochenplan, und er setzt die Zutaten auf eure gemeinsame Liste. Die Liste geht auch ohne Assistenten: Sie bleibt für alle live, ist nach euren Läden und der Laufreihenfolge jedes Ladens sortiert und zeigt keine Werbung."
-  en: "Talk to your AI assistant about a recipe or a week of dinners, and it puts the ingredients on your shared list. The list works just as well without an assistant: it stays live for everyone, is sorted by your stores and each store’s walking order, and has no ads."
+  de: "Sprich mit deinem KI-Assistenten über ein Rezept oder den Wochenplan, und er setzt die Zutaten auf eure gemeinsame Liste (mit Snacklist Premium). Die Liste geht auch ohne Assistenten: Sie bleibt für alle live, ist nach euren Läden und der Laufreihenfolge jedes Ladens sortiert und zeigt keine Werbung."
+  en: "Talk to your AI assistant about a recipe or a week of dinners, and it puts the ingredients on your shared list (with Snacklist Premium). The list works just as well without an assistant: it stays live for everyone, is sorted by your stores and each store’s walking order, and has no ads."
   status: draft
-  source: "Peter's approved launch copy: the launch stage's hero subhead, in place of hero.lead."
+  source: "Legal should-fix 2026-12-11 (§ 5a UWG, Premium disclosure)."
 hero.image:
   de: "Die Snacklist-App mit der Einkaufsliste von „Unser Haushalt“: oben Äpfel, Tomaten und die neue Hafermilch mit dem Hinweis „1 neu von Anna“, darunter Bäckerei und Supermarkt. Darüber das Etikett „Anna hat ‚Hafermilch‘ hinzugefügt“."
   en: "The Snacklist app with the shopping list of “Our Home”: at the top apples, tomatoes and the new oat milk with “1 new from Anna”, below them bakery and supermarket. Above it the label “Anna added ‘Oat milk’”."
