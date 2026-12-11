@@ -1,0 +1,488 @@
+/* Round DK: five layouts of the yellow download card. Colours, type, space and radii
+   come from tokens.css. Badge clear space and the 148px QR size come from landing.css.
+   This file only arranges the round. */
+
+html[data-text="200"] {
+  font-size: 200%;
+}
+
+/* An author display would beat the user-agent [hidden] rule. */
+[hidden] {
+  display: none !important;
+}
+
+.dk-round main {
+  gap: var(--hl-space-6);
+  padding-bottom: var(--hl-space-8);
+}
+
+.dk-round main > * {
+  min-width: 0;
+}
+
+html.dk-shot .dk-bar {
+  position: static;
+}
+
+.dk-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--hl-color-surface);
+  border-bottom: var(--hl-border-width) solid var(--hl-color-border);
+  padding-block: var(--hl-space-2);
+}
+
+.dk-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hl-space-2) var(--hl-space-4);
+}
+
+.dk-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hl-space-1);
+  padding: var(--hl-space-1);
+  border: var(--hl-border-width) solid var(--hl-color-border);
+  border-radius: var(--hl-radius-full);
+}
+
+.dk-seg button {
+  min-height: var(--hl-size-target);
+  min-width: var(--hl-size-target);
+  padding: var(--hl-space-2) var(--hl-space-3);
+  border: 0;
+  border-radius: var(--hl-radius-full);
+  background: transparent;
+  color: var(--hl-color-text);
+  font-family: inherit;
+  font-size: var(--hl-type-label-size);
+  font-weight: var(--hl-font-weight-bold);
+  line-height: var(--hl-type-label-line);
+  cursor: pointer;
+}
+
+.dk-seg button[aria-pressed="true"] {
+  background: var(--hl-color-honey);
+  color: var(--hl-color-on-honey);
+}
+
+.dk-lead,
+.dk-intro,
+.dk-tail,
+.dk-reco,
+.dk-questions li {
+  display: grid;
+  gap: var(--hl-space-3);
+  min-width: 0;
+}
+
+.dk-lead > *,
+.dk-intro > *,
+.dk-reco > *,
+.dk-tail > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dk-lead {
+  padding-top: var(--hl-space-5);
+}
+
+.dk-lead h1,
+.dk-reco h2,
+.dk-option h2,
+.dk-tail h2 {
+  margin: 0;
+  font-family: var(--hl-type-headline-family);
+  font-weight: var(--hl-font-weight-heavy);
+  letter-spacing: var(--hl-type-headline-tracking);
+  line-height: var(--hl-type-title-line);
+  max-width: 100%;
+  text-wrap: balance;
+}
+
+.dk-lead h1 {
+  font-family: var(--hl-type-display-family);
+  font-size: clamp(2rem, 1.4rem + 2vw, var(--hl-type-headline-l-size));
+  line-height: var(--hl-type-headline-line);
+}
+
+.dk-reco h2,
+.dk-option h2,
+.dk-tail h2 {
+  font-size: var(--hl-type-title-size);
+}
+
+.dk-reco,
+.dk-tail {
+  padding: var(--hl-space-5);
+}
+
+.dk-private,
+.dk-flag,
+.dk-default {
+  margin: 0;
+  color: var(--hl-color-text-muted);
+}
+
+.dk-code {
+  margin: 0;
+  font-size: var(--hl-type-caption-size);
+  font-weight: var(--hl-font-weight-bold);
+  letter-spacing: var(--hl-type-caption-tracking);
+  text-transform: uppercase;
+}
+
+.dk-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hl-space-2) var(--hl-space-4);
+}
+
+.dk-jump a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hl-size-target);
+}
+
+.dk-option {
+  display: grid;
+  gap: var(--hl-space-4);
+}
+
+.dk-intro {
+  gap: var(--hl-space-2);
+}
+
+.dk-card {
+  width: 100%;
+  justify-self: stretch;
+}
+
+/* The QR image follows the live SVG: 148px, ink contour, small radius. */
+.dk-round .store-qr img {
+  display: block;
+  width: 148px;
+  height: 148px;
+  max-width: none;
+  border: var(--hl-border-width) solid var(--hl-color-ink);
+  border-radius: var(--hl-radius-s);
+}
+
+.dk-head {
+  display: grid;
+  gap: var(--hl-space-2);
+}
+
+.dk-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hl-space-2) var(--hl-space-5);
+}
+
+.dk-card .web-app,
+.dk-card .dk-foot {
+  margin: 0;
+}
+
+/* New options keep the official artwork at its ratio. Today stays on landing.css. */
+.dk1-card .store-badge img,
+.dk2-card .store-badge img,
+.dk3-card .store-badge img,
+.dk4-card .store-badge img,
+.dk5-card .store-badge img {
+  max-width: none;
+}
+
+.dk1-card .store-card,
+.dk2-card .store-card,
+.dk3-card .store-card,
+.dk4-card .store-card,
+.dk5-card .store-card {
+  flex-shrink: 0;
+}
+
+.dk1-card .store-qr,
+.dk2-card .store-qr,
+.dk3-card .store-qr,
+.dk4-scan .store-qr,
+.dk5-card .store-qr {
+  justify-self: center;
+}
+
+.dk1-card .store-qr figcaption,
+.dk2-card .store-qr figcaption,
+.dk3-card .store-qr figcaption,
+.dk4-card .store-qr figcaption,
+.dk5-card .store-qr figcaption {
+  max-width: 148px;
+  text-align: center;
+}
+
+/* DK1: badges and the QR are one group. The card does not stretch them apart. */
+.dk1-card .store-cards {
+  --badge-h: 56px;
+  flex-direction: column;
+  align-items: flex-start;
+  width: max-content;
+  max-width: 100%;
+}
+
+.dk1-cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hl-space-5);
+  width: max-content;
+  max-width: 100%;
+}
+
+/* DK2: the get-group on the left, the hero picture cropped into the right column. */
+.dk2-copy {
+  display: grid;
+  gap: var(--hl-space-4);
+  align-content: center;
+  min-width: 0;
+}
+
+.dk2-get {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hl-space-5);
+  width: max-content;
+  max-width: 100%;
+}
+
+.dk2-card .store-cards {
+  --badge-h: 56px;
+  flex-direction: column;
+  align-items: flex-start;
+  width: max-content;
+  max-width: 100%;
+}
+
+.dk2-visual {
+  display: none;
+}
+
+/* DK3: one centered stack. The QR sits under the badges. */
+.dk3-card.cta {
+  justify-items: center;
+  text-align: center;
+}
+
+.dk3-stack {
+  display: grid;
+  justify-items: center;
+  gap: var(--hl-space-5);
+  width: min(100%, 40rem);
+}
+
+.dk3-card .store-cards {
+  --badge-h: 56px;
+  justify-content: center;
+}
+
+.dk3-card .dk-head,
+.dk3-card .dk-foot {
+  justify-content: center;
+}
+
+/* DK4: the QR panel is the hero from 720px. Below that the badges are. */
+.dk4-main {
+  display: grid;
+  gap: var(--hl-space-4);
+  align-content: center;
+  min-width: 0;
+}
+
+.dk4-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hl-space-6);
+  width: max-content;
+  max-width: 100%;
+}
+
+.dk4-card .store-cards {
+  --badge-h: 56px;
+  flex-direction: column;
+  align-items: flex-start;
+  width: max-content;
+  max-width: 100%;
+}
+
+.dk4-scan {
+  display: none;
+}
+
+/* DK5: a short band. The title is the smaller title, not the page headline. */
+.dk5-card.cta {
+  padding: var(--hl-space-4) var(--hl-space-5);
+}
+
+.dk5-row {
+  display: grid;
+  gap: var(--hl-space-4);
+  width: 100%;
+  min-width: 0;
+}
+
+.dk5-copy {
+  display: grid;
+  gap: var(--hl-space-2);
+  min-width: 0;
+}
+
+.dk5-get {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hl-space-5);
+  width: max-content;
+  max-width: 100%;
+}
+
+.dk5-card .store-cards {
+  --badge-h: 48px;
+  width: max-content;
+  max-width: 100%;
+}
+
+.dk5-row .dk-foot {
+  flex-basis: 100%;
+}
+
+@media (max-width: 719px) {
+  .dk3-card .store-cards,
+  .dk5-card .store-cards {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .dk3-card .store-cards {
+    align-items: center;
+  }
+}
+
+@media (min-width: 720px) {
+  .dk2-card.cta {
+    grid-template-columns: minmax(0, 1.2fr) minmax(16rem, 0.8fr);
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+    background: var(--blk);
+  }
+
+  .dk2-copy {
+    padding: var(--hl-space-7);
+  }
+
+  .dk2-visual {
+    display: block;
+    position: relative;
+    justify-self: stretch;
+    width: 100%;
+    min-width: 0;
+    background: var(--hl-color-cobalt);
+  }
+
+  .dk2-visual picture {
+    position: absolute;
+    inset: 0;
+  }
+
+  .dk2-visual img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center top;
+  }
+
+  .dk4-card .store-cards {
+    --badge-h: 40px;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .dk4-scan {
+    display: grid;
+    justify-items: center;
+    padding: var(--hl-space-5);
+    background: var(--hl-color-surface-raised);
+    color: var(--hl-color-text);
+    border: var(--hl-border-width) solid var(--hl-color-ink);
+    border-radius: var(--hl-radius-m);
+  }
+
+  .dk5-card.cta {
+    padding: var(--hl-space-5) var(--hl-space-6);
+    background: var(--blk);
+  }
+
+  .dk5-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--hl-space-4) var(--hl-space-6);
+  }
+
+  .dk5-copy {
+    flex: 1 1 16rem;
+  }
+}
+
+/* Below 1100px a side column crops the phone. The picture becomes a band under the copy. */
+@media (min-width: 720px) and (max-width: 1099px) {
+  .dk2-card.cta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dk2-copy {
+    padding-bottom: var(--hl-space-5);
+  }
+
+  .dk2-visual {
+    height: calc(var(--hl-space-9) * 4);
+  }
+}
+
+.dk-table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.dk-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--hl-type-label-size);
+  line-height: var(--hl-type-label-line);
+}
+
+.dk-table th,
+.dk-table td {
+  padding: var(--hl-space-2) var(--hl-space-3);
+  border-bottom: var(--hl-border-width-thin) solid var(--hl-color-divider);
+  text-align: left;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.dk-table th {
+  font-weight: var(--hl-font-weight-bold);
+}
+
+.dk-questions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

@@ -15,6 +15,7 @@ import * as getApp from '../api/get.mjs';
 import * as report from '../api/report.mjs';
 
 const SITE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
+const PUBLIC_DIR = join(SITE_DIR, 'public');
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -67,9 +68,15 @@ async function callFunction(module, req, res) {
 
 function fileFor(dir, path) {
   const candidates = path === '/' ? ['index.html'] : [path, `${path}.html`];
-  for (const candidate of candidates) {
-    const file = normalize(join(dir, candidate));
-    if (file.startsWith(dir) && existsSync(file) && statSync(file).isFile()) return file;
+  // A prototype round lives in public/prototypes/<name>/index.html and is left out of dist
+  // (build.mjs). The preview still serves it, including the directory index.
+  if (path.startsWith('/prototypes/')) candidates.push(`${path}/index.html`);
+  const roots = path.startsWith('/prototypes/') ? [dir, PUBLIC_DIR] : [dir];
+  for (const root of roots) {
+    for (const candidate of candidates) {
+      const file = normalize(join(root, candidate));
+      if (file.startsWith(root) && existsSync(file) && statSync(file).isFile()) return file;
+    }
   }
   return null;
 }
