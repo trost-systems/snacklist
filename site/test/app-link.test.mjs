@@ -118,6 +118,7 @@ test('the download card QR encodes the short URL, and appStorePublished still dr
     }
     assert.equal(decodeQr(doc.querySelector('#app .store-qr svg')), APP_LINK, `${locale} QR stays`);
   }
-  assert.ok(site.page('/de').querySelector('.assistant--alexa'), 'alexaPublished still shows the Alexa card');
-  assert.ok(off.page('/de').querySelector('.assistant--alexa'), 'hiding the App Store badge leaves the Alexa card');
+  assert.equal(site.page('/de').querySelector('.assistant--alexa'), null, 'alexaPublished is off on the launch landing');
+  const alexaOn = buildSite({ config: { alexaPublished: true, appStorePublished: false } });
+  assert.ok(alexaOn.page('/de').querySelector('.assistant--alexa'), 'hiding the App Store badge leaves the Alexa card');
 });

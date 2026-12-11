@@ -280,6 +280,9 @@ ${el('p', 'voice.alexa.body')}
 `
     : (['voice.alexa.title', 'voice.alexa.body', 'voice.alexa.store', 'voice.alexa.guide'].forEach(text), '');
   const badgeId = launch ? 'hero.badge-launch' : 'hero.badge';
+  const heroTitleId = launch ? 'hero.title-launch' : 'hero.title';
+  const heroLeadId = launch ? 'hero.lead-launch' : 'hero.lead';
+  const aiBodyId = launch ? 'voice.ai.body-launch' : 'voice.ai.body';
 
   const heroAction = launch
     ? getApp(locale, reader, { qr: false, appStorePublished: config.appStorePublished })
@@ -304,8 +307,8 @@ ${helpLink}
 <div class="wrap block block--cobalt hero-block">
 <div class="hero-copy">
 <p class="chip hx"><span class="dot hxp" aria-hidden="true">${icon('check')}</span><span data-copy-id="${badgeId}">${md(badgeId)}</span></p>
-${el('h1', 'hero.title', 'class="display" id="hero-title"')}
-${el('p', 'hero.lead', 'class="lead"')}
+${el('h1', heroTitleId, 'class="display" id="hero-title"')}
+${el('p', heroLeadId, 'class="lead"')}
 <div class="hero-actions">
 ${heroAction}
 </div>
@@ -361,7 +364,7 @@ ${demo('voice-add')}
 <article class="assistant assistant--ai" aria-labelledby="voice-ai">
 <div class="assistant-copy">
 ${el('h3', 'voice.ai.title', 'class="title" id="voice-ai"')}
-${el('p', 'voice.ai.body')}
+${el('p', aiBodyId)}
 </div>
 ${demo('mcp-chat')}
 </article>
