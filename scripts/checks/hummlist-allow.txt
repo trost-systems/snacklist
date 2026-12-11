@@ -66,6 +66,7 @@ site/vercel.json  # 1: hummlist.com and www host redirects
 site/scripts/preview.mjs  # 1: preview server's host-redirect handling
 site/test/preview.test.mjs  # 1: tests of the host redirects
 site/test/redirect.test.mjs  # 1: tests of the host redirects
+site/test/app-link.test.mjs  # 1: hummlist.com/app still redirects to snacklist.app before the device rules
 nexus/scripts/setup-vercel.sh  # 1, 10: keeps nexus.hummlist.com a 308 redirect; Vercel project hummlist-nexus
 nexus/README.md  # 1, 10: nexus.hummlist.com redirect; Vercel project hummlist-nexus
 .cursor/skills/verify-family-groceries/features/guides.md  # 1: hummlist.com redirects to snacklist.app
