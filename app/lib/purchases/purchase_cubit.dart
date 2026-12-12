@@ -104,6 +104,24 @@ class PurchaseCubit(
   /// The plan of the Buy under way; null for a restore.
   PremiumPlan? _buying;
 
+  /// This page visit reached the store with a purchase or a restore.
+  /// Closing the paywall after that is not a dismissal. Cleared when the
+  /// page opens idle, and when the account changes.
+  var _reachedStore = false;
+
+  /// True while a purchase is under way, or after one that reached the
+  /// store, so the paywall's close is not counted as a dismissal.
+  bool get suppressesPaywallDismiss =>
+      _reachedStore ||
+      switch (state.flow) {
+        FlowBuying() ||
+        FlowRestoring() ||
+        FlowAwaitingApproval() ||
+        FlowUnlocking() ||
+        FlowUnlockDelayed() => true,
+        _ => false,
+      };
+
   static RevenueCatUserId? _userOf(Session session) => switch (session) {
     InHousehold(:final userId) ||
     NeedsHousehold(:final userId) => RevenueCatUserId(userId),
@@ -130,6 +148,7 @@ class PurchaseCubit(
       return;
     }
     _user = user;
+    _reachedStore = false;
     _unlockTimeout?.cancel();
     emit(PurchaseState(noSale: _store.withoutStore));
   }
@@ -165,6 +184,7 @@ class PurchaseCubit(
     }
     switch (outcome) {
       case Bought():
+        _reachedStore = true;
         _unlocking();
       case Canceled():
         analytics?.track('purchase_failed', {'reason': 'cancelled'});
@@ -201,6 +221,7 @@ class PurchaseCubit(
     }
     switch (outcome) {
       case Restored():
+        _reachedStore = true;
         _unlocking();
       case NothingToRestore():
         _emit(flow: const FlowNothingRestored());
@@ -218,9 +239,11 @@ class PurchaseCubit(
           FlowFailed() ||
           FlowUsedElsewhere() ||
           FlowNothingRestored():
+        _reachedStore = false;
         _emit(flow: const FlowIdle());
-      case FlowIdle() ||
-          FlowBuying() ||
+      case FlowIdle():
+        _reachedStore = false;
+      case FlowBuying() ||
           FlowRestoring() ||
           FlowAwaitingApproval() ||
           FlowUnlocking() ||

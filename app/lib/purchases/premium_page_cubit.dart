@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/purchases/premium_server.dart';
+import 'package:family_groceries/purchases/purchase_cubit.dart';
 import 'package:family_groceries/purchases/purchase_repository.dart';
 import 'package:family_groceries/purchases/store_prices.dart';
 import 'package:flutter/foundation.dart' show immutable;
@@ -83,6 +84,9 @@ class PremiumPageCubit(
 
   /// paywall_viewed goes here once the page offers a plan with its price.
   final Analytics? analytics,
+
+  /// When set, a close after a purchase or during one is not a dismissal.
+  final PurchaseCubit? purchases,
   final PaywallEntry entry = PaywallEntry.more,
 }) extends Cubit<PremiumPage> {
   this : super(const PremiumPage()) {
@@ -172,7 +176,7 @@ class PremiumPageCubit(
 
   @override
   Future<void> close() async {
-    if (_viewedSent) {
+    if (_viewedSent && purchases?.suppressesPaywallDismiss != true) {
       analytics?.track('paywall_dismissed');
     }
     await _rows.cancel();

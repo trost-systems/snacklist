@@ -46,6 +46,13 @@ const revenue = {
   premium_source: oneOf('yearly', 'lifetime'),
 } satisfies Record<string, Rule>;
 
+/** product, store and price. Price is omitted when RevenueCat did not send one. */
+const purchaseLifecycle = {
+  product: oneOf('yearly', 'lifetime'),
+  store: oneOf('apple', 'google'),
+  price: amount,
+} satisfies Record<string, Rule>;
+
 /** The MCP server's tools (mcp/tools.ts), the only names mcp_tool_call may carry. */
 export const mcpTools = [
   'list_households',
@@ -82,6 +89,13 @@ export const serverEventCatalog: Record<string, Record<string, Rule>> = {
   'purchase_completed': revenue,
   'purchase_refunded': revenue,
   'purchase_restored': { product_id: revenue.product_id, app_store: revenue.app_store },
+  // The webhook's view of a purchase's life. distinct_id is the account id
+  // (Subject.userId); purchase_completed stays on the install id.
+  'trial_started': purchaseLifecycle,
+  'initial_purchase': purchaseLifecycle,
+  'purchase_renewed': purchaseLifecycle,
+  'purchase_cancelled': purchaseLifecycle,
+  'purchase_expired': purchaseLifecycle,
   // Job 31: an item added over Alexa, the app's item_added with source alexa; once per added
   // item, never for one already on the list. Never the name.
   'item_added': {
@@ -164,6 +178,11 @@ export interface Subject {
   householdId: string | null;
   /** The install is internal (app/lib/analytics/internal.dart); the deployment's flag also counts. */
   internal?: boolean;
+  /**
+   * When set, distinct_id is this account id (`auth.users.id`) instead of the
+   * install. Purchase lifecycle events only. The install id is still sent.
+   */
+  userId?: string;
 }
 
 export class Telemetry {
@@ -218,7 +237,7 @@ export class Telemetry {
     const id = crypto.randomUUID();
     const all = {
       ...properties,
-      'distinct_id': subject.installId,
+      'distinct_id': subject.userId ?? subject.installId,
       'install_id': subject.installId,
       'household_id': subject.householdId,
       'event_id': id,

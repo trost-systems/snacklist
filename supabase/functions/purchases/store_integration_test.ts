@@ -184,7 +184,7 @@ Deno.test({
             status: 'taken',
           },
         );
-        assertEquals(queued(), ['purchase_completed']);
+        assertEquals(queued(), ['purchase_completed', 'initial_purchase']);
         const completed = telemetry.queued[0].properties as Record<string, unknown>;
         assertEquals(completed.premium_source, 'lifetime');
         assertEquals(
@@ -205,7 +205,11 @@ Deno.test({
         assertEquals(await deliver('CANCELLATION', peter.householdId), { status: 'revoked' });
         assertEquals(await deliver('CANCELLATION', peter.householdId), { status: 'unchanged' });
         assertEquals(await unlocks(lea), []);
-        assertEquals(queued(), ['purchase_completed', 'purchase_refunded']);
+        assertEquals(queued(), [
+          'purchase_completed',
+          'initial_purchase',
+          'purchase_refunded',
+        ]);
         assertEquals(await deliver('REFUND_REVERSED', peter.householdId), {
           status: 'reinstated',
         });
@@ -706,14 +710,25 @@ Deno.test({
           0,
           'no household is unlocked',
         );
-        assertEquals(telemetry.queued.map((e) => e.event), ['purchase_completed']);
+        assertEquals(telemetry.queued.map((e) => e.event), [
+          'purchase_completed',
+          'initial_purchase',
+        ]);
         const completed = telemetry.queued[0]?.properties as Record<string, unknown>;
         assertEquals(completed.household_id, peter.householdId, "the buyer's household");
+        const started = telemetry.queued[1]?.properties as Record<string, unknown>;
+        assertEquals(started.distinct_id, peter.userId);
+        assertEquals(started.product, 'yearly');
+        assertEquals(started.store, 'apple');
 
         // Restore on a new device: RevenueCat reports the same transaction for the same user again.
         assertEquals(await deliver('RENEWAL', peter.userId), 'restored');
         assertEquals(await premium(peter), true);
-        assertEquals(telemetry.queued.length, 1, 'purchase_completed went out once');
+        assertEquals(
+          telemetry.queued.map((e) => e.event),
+          ['purchase_completed', 'initial_purchase', 'purchase_renewed'],
+          'purchase_completed went out once; the renewal is its own event',
+        );
 
         // Peter in a second household; the transaction reported under a household id never rebinds.
         const code = await asUser(max.userId, async (t) => {

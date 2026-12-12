@@ -188,6 +188,7 @@ property and `$lib: hummlist-app`; no query reads them.
 | `add_match_outcome` | job 324 (AM2): a tap on a match row or the + row next to them, or Enter (the + row; with only ticked matches, the first ticked one) did something | `outcome`: `merge` (the typed Menge folded into the open item), `tick` (the open item ticked off), `readd` (a ticked one back on the list), `separate` (the typed item added as a separate item next to the open one); never the text or the items |
 | `purchase_completed`, `purchase_refunded` | server only, after store verification (see Purchases) | `product_id` (`com.snacklist.app.yearly`, `com.snacklist.app.lifetime`; from Hummlist builds `com.hummlist.app.yearly`, `com.hummlist.app.lifetime`), `premium_source` (`yearly`, `lifetime`; job 49, absent on earlier events, which are all Lifetime), `price`, `currency`, `app_store` (`apple`, `google`), `country`, `net_amount` when known, `transaction_ref` |
 | `purchase_restored` | server only | `product_id`, `app_store` |
+| `trial_started`, `initial_purchase`, `purchase_renewed`, `purchase_cancelled`, `purchase_expired` | server only, the RevenueCat webhook, for an account whose current analytics consent (text version 2026-12-12) is yes. `distinct_id` is `auth.users.id`, the same id the app identifies with. `purchase_completed` and `purchase_refunded` stay on the install id | `product` (`yearly`, `lifetime`), `store` (`apple`, `google`), `price` when RevenueCat sent one |
 | `siri_add` | server only (job 51): a Siri add reached the `voice` function, signed in with the app's Siri credential or a Shortcut's PAT; once per request, after authentication, for a user whose newest consent answer is yes (the Alexa lookup) | `result` (`success`, `fail`), `reason` (`added`, `nothing_added`, `no_text`, `too_long`, `nothing_understood`, `server`; `no_household` is allowed but not sent yet; `premium_required` (job 50) is refused since job 184, Siri is free), `language` (`en`, `de`), `source` (`native`: the Siri credential, `shortcut`: a PAT), `count` (items understood, 0 to 30). Never a name or the text |
 | `siri_read` | server only (job 51): "What's on my Snacklist?" (`mode: read`) through the `voice` function, same rules as `siri_add` | `result`, `reason` (`read`, `server`; `no_household` allowed, not sent yet; `premium_required` refused since job 184), `language`, `source`, `count` (open items). Never a name |
 | `integration_blocked` | server only (job 50): a household without Snacklist Premium used MCP or the API (job 73) while the server's `integration_lock` switch is on and was refused; at most once an hour per household and integration (`integration_blocks`), for a caller whose newest consent answer is yes (the Alexa lookup). Off while the switch is off | `integration` (`mcp`, `api`; Alexa stays free since job 72 and Siri since job 184, so `alexa` and `siri` are refused) and the household id. Never what was said, a tool name or its arguments |
@@ -201,7 +202,7 @@ property and `$lib: hummlist-app`; no query reads them.
 | `scan_started` | job 195 (F3): a barcode scan began. Allowed, not sent: no scanner exists yet; it sends this only from its flagged code path | none; never the EAN |
 | `off_miss` | job 195 (F3): the Open Food Facts lookup for a scanned code found no product. Allowed, not sent yet (as `scan_started`) | none; never the EAN or a product name |
 | `paywall_viewed` | job 50: the Premium page showed a plan with its store price to a household that can buy it; once per visit. Never with the switch `premium_offer` or `REVENUECAT_PURCHASES` off (the page offers nothing then) | `entry_point` and `source`, the same value (`more`: More's row, `integrations`: the integration settings' Buy, `history`: the history's locked row of older trips, job 199, `trip`: a trip summary's Premium card, job 234). `platform` is the context property on every event |
-| `paywall_dismissed` | the Premium page closed after it had sent `paywall_viewed` | none |
+| `paywall_dismissed` | the Premium page closed after it had sent `paywall_viewed`, and not after a purchase or restore that reached the store, nor while a purchase is still in progress | none |
 | `purchase_started` | Buy was tapped, before the store's sheet | `product`: `yearly` or `lifetime` |
 | `purchase_failed` | the store sheet ended without a purchase | `reason`: `cancelled` (the person closed it) or `error` (anything else). No error code |
 | `assistant_connected` | an MCP token, an API key or an OAuth approve succeeded | none |
@@ -729,9 +730,9 @@ Definitions:
   - **Yearly** (`premium_source` `yearly`, or the yearly `product_id`) covers the Berlin weeks
     from the purchase's week through the week that contains the purchase + 379 days (365 days
     and 14 days' grace for a late renewal).
-- **The Yearly window is an approximation** (job 49). A renewal sends no event and there is no
-  expiry event (a new event would need a privacy-policy change), so the query cannot see whether
-  a subscription is still running. It errs both ways: a household that renews is undercounted
+- **The Yearly window is an approximation** (job 49). A renewal now sends `purchase_renewed`
+  and an expiry sends `purchase_expired` (2026-12-12). The window query still counts only
+  `purchase_completed`, so it cannot see whether a subscription is still running. It errs both ways: a household that renews is undercounted
   from week 380 days after its first purchase on, and a household that cancels within its first
   year (no refund) is overcounted until that year and the grace end. Before the first renewals
   are due (a year after launch) only the overcount applies. PostHog's free plan keeps a year of
@@ -753,6 +754,13 @@ that function, after RevenueCat confirmed the purchase:
 - **Who.** The app sends no install id or price. The function sends an event only for a buyer
   whose newest analytics answer in the app is yes (`analytics_consents`, job 31), under that
   install id, with the household the purchase unlocks. No answer or a no: no event.
+  The server counts only a yes under the current text version (2026-12-12).
+- **Lifecycle.** `trial_started`, `initial_purchase`, `purchase_renewed`,
+  `purchase_cancelled` and `purchase_expired` go out from the same webhook, for that
+  same current yes. `distinct_id` is `auth.users.id`. Each carries `product`
+  (`yearly` or `lifetime`), `store` (`apple` or `google`) and `price` when known.
+  RevenueCat's own PostHog integration is not used: it would send purchases without
+  this consent.
 - **Which.** `purchase_completed` once per store transaction, when both RevenueCat's webhook
   record and the buyer's claim from the app are in (whichever arrives second; without a claim the
   buyer is unknown and nothing is sent); `purchase_refunded` once, when RevenueCat reports the

@@ -1028,6 +1028,69 @@ void main() {
       await analytics.flush();
       expect(native.names.where((n) => n == 'app_opened').length, before + 2);
     });
+
+    test('setUser does not send another app_opened', () async {
+      addTearDown(debugStopAppOpens);
+      var now = DateTime.utc(2026, 12, 12, 8);
+      analytics
+        ..clock = (() => now)
+        ..setUser(customer);
+      await analytics.decide(granted: true);
+      listenForAppOpens(analytics);
+      await analytics.flush();
+      expect(native.names.where((n) => n == 'app_opened'), ['app_opened']);
+      now = now.add(const Duration(seconds: 6));
+      analytics.setUser(
+        const AnalyticsUser(
+          email: 'kunde@gmail.com',
+          householdId: '33333333-3333-4333-8333-333333333333',
+        ),
+      );
+      await analytics.flush();
+      expect(native.names.where((n) => n == 'app_opened'), ['app_opened']);
+      now = now.add(const Duration(seconds: 6));
+      analytics.appOpened();
+      await analytics.flush();
+      expect(native.names.where((n) => n == 'app_opened'), [
+        'app_opened',
+        'app_opened',
+      ]);
+    });
+
+    test('a later sign-in waits for its tester groups', () async {
+      const ada = AnalyticsUser(
+        userId: '11111111-1111-4111-8111-111111111111',
+        email: 'ada@gmail.com',
+        householdId: householdA,
+      );
+      const bob = AnalyticsUser(
+        userId: '22222222-2222-4222-8222-222222222222',
+        email: 'bob@gmail.com',
+        householdId: householdA,
+      );
+      final phone = await loadedAnalytics(store);
+      phone
+        ..holdFirstOpenForGroups()
+        ..setUser(ada);
+      await phone.decide(granted: true);
+      await phone.flush();
+      expect(native.names, isEmpty);
+      phone.groupsReady();
+      await phone.flush();
+      expect(native.names, ['first_open']);
+      phone
+        ..setUser(bob)
+        ..track('item_ticked');
+      await phone.flush();
+      expect(native.names, ['first_open']);
+      phone
+        ..setTesterGroups({'internal'})
+        ..groupsReady();
+      await phone.flush();
+      expect(native.names, ['first_open', 'item_ticked']);
+      expect(propsOf(native.events.last)['is_internal'], isTrue);
+      await phone.close();
+    });
   });
 
   test('checkContext refuses an unknown or malformed property', () {

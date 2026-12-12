@@ -10,22 +10,6 @@ alter table public.households
 comment on column public.households.play_test is
   'Sticky. True once a member signed in with a Play review address (letters, a dot, five digits, @gmail.com). Never cleared, never shown in the app. A real address can match; review the flag, do not delete events.';
 
--- A client who can update a household still cannot turn this back off.
-create function public.play_test_keep() returns trigger
-language plpgsql set search_path = '' as $$
-begin
-  if old.play_test then
-    new.play_test := true;
-  end if;
-  return new;
-end $$;
-
-create trigger households_play_test_keep
-  before update on public.households
-  for each row execute function public.play_test_keep();
-
-revoke execute on function public.play_test_keep() from public, anon, authenticated;
-
 -- Reads the caller's own address and marks their households. No argument, so the address
 -- cannot be sent. Does nothing for any other address, and never sets the flag back to false.
 create function public.note_play_test() returns void

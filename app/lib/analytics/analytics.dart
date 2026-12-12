@@ -231,13 +231,18 @@ class Analytics(
   /// the tester-group mark. Tests leave it true.
   var _groupsReady = true;
 
+  /// The app asked to hold `first_open` for tester groups. A later sign-in
+  /// holds again, so its first event is not sent before the groups are read.
+  var _waitForGroups = false;
+
+  /// The user id [groupsReady] last released. A different sign-in waits again.
+  String? _groupsHeldFor;
+
+  /// Clock for [appOpened]'s dedupe. Tests move it; production uses now.
+  DateTime Function() _clock = DateTime.now;
+
   /// The household's sticky Play-test mark, from `household_play_test`.
   var _householdPlayTest = false;
-
-  /// The process asked to count sessions ([listenForAppOpens]). `app_opened`
-  /// then goes out with the session, including the one that sends
-  /// `first_open`.
-  var _countSessions = false;
 
   /// Events captured while groups are still unread, sent after them.
   final _heldSends =
@@ -291,8 +296,10 @@ class Analytics(
   }
 
   /// The next `first_open` waits for [groupsReady], unless the install is
-  /// already internal from the build or the device.
+  /// already internal from the build or the device. Stays in force for
+  /// every later sign-in in this process.
   void holdFirstOpenForGroups() {
+    _waitForGroups = true;
     _groupsReady = false;
   }
 
@@ -302,6 +309,7 @@ class Analytics(
     if (_groupsReady || isClosed) {
       return;
     }
+    _groupsHeldFor = _user?.userId;
     _groupsReady = true;
     unawaited(
       _serially(() async {
@@ -418,6 +426,13 @@ class Analytics(
     _restored = null;
     if (user == null) {
       _recorded = null;
+      _groupsHeldFor = null;
+    } else if (_waitForGroups &&
+        user.userId != null &&
+        user.userId != _groupsHeldFor) {
+      // A second sign-in must not send before its own groups are read.
+      // The previous user's groupsReady left the gate open.
+      _groupsReady = false;
     }
     if (_testAccount) {
       _held = true;
@@ -492,10 +507,11 @@ class Analytics(
     await _openSession();
   }
 
-  /// Identifies the account, then sends `first_open` once and `app_opened`
-  /// for this session. Waits for tester groups unless the install is
-  /// already internal. A yes before sign-in has no user yet: it goes at
-  /// the sign-in.
+  /// Identifies the account, then sends `first_open` once. Waits for tester
+  /// groups unless the install is already internal. A yes before sign-in
+  /// has no user yet: it goes at the sign-in. `app_opened` is not sent
+  /// here: a household switch calls [setUser] again, and that must not
+  /// count as another session.
   Future<void> _openSession() async {
     if (!_live) {
       return;
@@ -505,11 +521,6 @@ class Analytics(
     }
     await _identify();
     await _emitFirstOpen();
-    // Only when the process asked to count sessions. Tests that never do
-    // stay on the events they assert; the app does, from the first sign-in.
-    if (_countSessions) {
-      appOpened();
-    }
   }
 
   /// The account id becomes the distinct id, with only the two yes/no
@@ -521,10 +532,11 @@ class Analytics(
       return;
     }
     try {
-      await posthog.identify(id, {
-        'is_internal': internalNow,
-        'play_test': playTestNow,
-      });
+      // A hung native identify must not hold the serial chain, or
+      // first_open and later events never leave.
+      await posthog
+          .identify(id, {'is_internal': internalNow, 'play_test': playTestNow})
+          .timeout(const Duration(seconds: 3));
     } on Object catch (e) {
       debugPrint('analytics: not identified: ${e.runtimeType}');
     }
@@ -541,11 +553,18 @@ class Analytics(
     await _store.saveFirstOpenSentFor(id);
   }
 
+  /// [appOpened]'s clock. Production leaves it on [DateTime.now].
+  @visibleForTesting
+  DateTime Function() get clock => _clock;
+
+  @visibleForTesting
+  set clock(DateTime Function() now) => _clock = now;
+
   /// `app_opened` for a foreground, including the session that sends
   /// `first_open`. A second call within five seconds sends nothing, so a
   /// cold start and the framework's first `onShow` count once.
   void appOpened({DateTime? at}) {
-    final now = at ?? DateTime.now();
+    final now = at ?? _clock();
     final last = _appOpenedAt;
     if (last != null && now.difference(last) < const Duration(seconds: 5)) {
       return;
@@ -557,8 +576,12 @@ class Analytics(
     track('app_opened');
   }
 
+  // The step runs in the root zone. A widget test's fake-async zone drops the
+  // microtask that resumes an awaited future scheduled from [setUser] (outside
+  // runAsync) once [flush] waits for this chain inside runAsync, so first_open
+  // never finished and the test hung. Production has only the root zone.
   Future<void> _serially(Future<void> Function() step) =>
-      _lifecycle = _lifecycle.then((_) => step());
+      _lifecycle = _lifecycle.then((_) => Zone.root.run(step));
 
   /// Sets the SDK up. A [fresh] yes gets a new install id: the SDK seeds a
   /// new one, or, if it kept an id from an earlier yes on this device,
@@ -878,11 +901,11 @@ class Analytics(
   /// since [track]; an error report keeps its context and the scrubbed
   /// `$exception_list` only, and comes only from [captureException].
   Map<String, Object>? _admit(String event, Map<String, Object> captured) {
-    if (event == r'$identify') {
-      return _personSet(captured[r'$set']);
-    }
     if (!_live) {
       return null;
+    }
+    if (event == r'$identify') {
+      return _personSet(captured[r'$set']);
     }
     // The SDK adds the last screen it was told of; a route can carry an
     // invite code.
@@ -1000,13 +1023,20 @@ AppLifecycleListener? _foregroundOpens;
 
 /// Counts a session at startup and each time the app comes to the
 /// foreground. The two that land together collapse in [Analytics.appOpened].
+/// Signing in or switching household does not count as another open.
 void listenForAppOpens(Analytics analytics) {
-  analytics
-    .._countSessions = true
-    ..appOpened();
+  analytics.appOpened();
   _foregroundOpens ??= AppLifecycleListener(
     onShow: () => analytics.appOpened(),
   );
+}
+
+/// Drops the process-wide foreground listener. Tests that call
+/// [listenForAppOpens] use this so a later test does not keep it.
+@visibleForTesting
+void debugStopAppOpens() {
+  _foregroundOpens?.dispose();
+  _foregroundOpens = null;
 }
 
 /// Where [Analytics.captureException] hands the scrubbed type and message

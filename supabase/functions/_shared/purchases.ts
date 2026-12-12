@@ -177,6 +177,19 @@ export async function recordPurchase(
 
 export type PurchaseEvent = 'purchase_completed' | 'purchase_refunded' | 'purchase_restored';
 
+/**
+ * The purchase's life, sent by the RevenueCat webhook only when the account's
+ * current analytics consent is yes. distinct_id is the account id.
+ */
+export type PurchaseLifecycleEvent =
+  | 'trial_started'
+  | 'initial_purchase'
+  | 'purchase_renewed'
+  | 'purchase_cancelled'
+  | 'purchase_expired';
+
+export type PurchaseAnalyticsEvent = PurchaseEvent | PurchaseLifecycleEvent;
+
 /** What a purchase event says about the money; price and currency may be unknown (Google). */
 export type Revenue = Omit<VerifiedTransaction, 'kind' | 'price' | 'currency'> & {
   price: number | null;

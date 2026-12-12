@@ -1,7 +1,7 @@
 // RevenueCat's webhook (https://www.revenuecat.com/docs/integrations/webhooks): its signature, and
 // its events as what they mean for an unlock. Unknown types and fields are ignored, so a
 // newer RevenueCat payload never fails.
-import type { AppStore } from '../_shared/purchases.ts';
+import type { AppStore, PurchaseLifecycleEvent } from '../_shared/purchases.ts';
 import { premiumEntitlement } from './promotional.ts';
 import {
   lifetimeProductId,
@@ -9,6 +9,7 @@ import {
   playBasePlanId,
   productOf,
   type Refund,
+  type Sale,
   type StoreEnvironment,
   type StorePurchase,
   type SubscriptionState,
@@ -32,11 +33,25 @@ export interface Lifecycle {
   state: SubscriptionState;
 }
 
+/** The analytics event a record stands for. A trial is not also an initial purchase. */
+export type RecordFunnel = 'trial_started' | 'initial_purchase' | 'purchase_renewed';
+
 export type Action =
   /** INITIAL_PURCHASE, NON_RENEWING_PURCHASE, RENEWAL: bind (H-56) and grant, or update. */
-  | { do: 'record'; purchase: StorePurchase }
-  /** A yearly plan's state changed; never creates a row or grants anything. */
-  | { do: 'lifecycle'; change: Lifecycle }
+  | { do: 'record'; purchase: StorePurchase; funnel: RecordFunnel }
+  /**
+   * A yearly plan's state changed; never creates a row or grants anything.
+   * [notify] is the analytics event, or null when the change is not one we
+   * report (a billing issue, an uncancellation, a pause, an extension).
+   */
+  | {
+    do: 'lifecycle';
+    change: Lifecycle;
+    notify: Extract<PurchaseLifecycleEvent, 'purchase_cancelled' | 'purchase_expired'> | null;
+    /** The App User ID when it is a uuid; the consent lookup decides if it is a user. */
+    appUserId: string | null;
+    sale: Sale;
+  }
   | { do: 'revoke'; refund: Refund }
   | { do: 'reinstate'; store: AppStore; transactionId: string }
   /**
@@ -208,9 +223,30 @@ function actionOf(type: string, f: Record<string, unknown>, now: Date): Action {
       },
     };
   }
+  const price = typeof f.price_in_purchased_currency === 'number' &&
+      f.price_in_purchased_currency >= 0 && f.price_in_purchased_currency < 1e8
+    ? Math.round(f.price_in_purchased_currency * 100) / 100
+    : null;
+  const code = (v: unknown, pattern: RegExp) => typeof v === 'string' && pattern.test(v) ? v : null;
+  const sale: Sale = {
+    store,
+    transactionId,
+    productId: product.id,
+    plan: product.plan,
+    environment,
+    price,
+    currency: code(f.currency, /^[A-Z]{3}$/),
+    country: code(f.country_code, /^[A-Z]{2}$/),
+    householdId: null,
+  };
   if (!recordTypes.has(type)) {
     // The one-time purchase has no lifecycle: nothing but a refund changes it.
     if (product.plan === 'lifetime') return { do: 'ignore' };
+    const notify = type === 'CANCELLATION'
+      ? 'purchase_cancelled' as const
+      : type === 'EXPIRATION'
+      ? 'purchase_expired' as const
+      : null;
     return {
       do: 'lifecycle',
       change: {
@@ -219,6 +255,9 @@ function actionOf(type: string, f: Record<string, unknown>, now: Date): Action {
         eventAt: fields.eventAt,
         state: lifecycleStates[type](fields),
       },
+      notify,
+      appUserId: appUserIdOf(f),
+      sale,
     };
   }
   // Family Sharing is off for both products (scripts/iap/product.ts); a shared copy is no sale.
@@ -228,13 +267,14 @@ function actionOf(type: string, f: Record<string, unknown>, now: Date): Action {
   if (!appUserId) return { do: 'ignore', refused: 'app_user_id' };
   // A yearly plan without its end is no state we could keep.
   if (product.plan === 'yearly' && !fields.expiresAt) return { do: 'ignore', refused: 'malformed' };
-  const price = typeof f.price_in_purchased_currency === 'number' &&
-      f.price_in_purchased_currency >= 0 && f.price_in_purchased_currency < 1e8
-    ? Math.round(f.price_in_purchased_currency * 100) / 100
-    : null;
-  const code = (v: unknown, pattern: RegExp) => typeof v === 'string' && pattern.test(v) ? v : null;
+  const funnel: RecordFunnel = type === 'RENEWAL'
+    ? 'purchase_renewed'
+    : type === 'INITIAL_PURCHASE' && f.period_type === 'TRIAL'
+    ? 'trial_started'
+    : 'initial_purchase';
   return {
     do: 'record',
+    funnel,
     purchase: {
       store,
       transactionId,
@@ -248,9 +288,9 @@ function actionOf(type: string, f: Record<string, unknown>, now: Date): Action {
       subscription: product.plan === 'yearly'
         ? { expiresAt: fields.expiresAt, autoRenew: true, billingIssue: false }
         : null,
-      price,
-      currency: code(f.currency, /^[A-Z]{3}$/),
-      country: code(f.country_code, /^[A-Z]{2}$/),
+      price: sale.price,
+      currency: sale.currency,
+      country: sale.country,
       appUserId,
     },
   };

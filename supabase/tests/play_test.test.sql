@@ -1,6 +1,6 @@
 -- Play review addresses set households.play_test, and it stays set.
 begin;
-select plan(8);
+select plan(9);
 
 create function pg_temp.login(uid uuid) returns void language plpgsql as $$
 begin
@@ -76,14 +76,20 @@ select is(
   'six digits are not a Play review address'
 );
 
--- The sticky trigger keeps a direct update from clearing the flag.
-reset role;
-update public.households set play_test = false where name = 'Review';
+-- Grants are column-wise (name, kind, currency). A member cannot write play_test.
+do $$ begin perform pg_temp.login('00000000-0000-0000-0000-0000000000b2'); end $$;
+select throws_ok(
+  $$ update public.households set play_test = false where name = 'Review' $$,
+  '42501',
+  null,
+  'a member cannot write play_test'
+);
 select is(
   (select play_test from public.households where name = 'Review'),
   true,
-  'the flag cannot be cleared'
+  'the flag stays set'
 );
+reset role;
 
 select is(
   public.household_play_test((select id from public.households where name = 'Review')),

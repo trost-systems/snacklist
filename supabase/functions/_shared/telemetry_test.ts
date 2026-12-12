@@ -261,6 +261,28 @@ Deno.test('premium_source (job 49): yearly or lifetime on purchase events only',
   );
 });
 
+Deno.test('a purchase lifecycle event is the account id, with product, store and price', () => {
+  const user = '11111111-1111-4111-8111-111111111111';
+  checkServerEvent('trial_started', {
+    product: 'yearly',
+    store: 'apple',
+    price: 0,
+    'distinct_id': user,
+    'install_id': INSTALL,
+    'household_id': null,
+    'is_internal': false,
+  });
+  assertThrows(
+    () => checkServerEvent('purchase_renewed', { product: 'monthly', store: 'apple' }),
+    RefusedEvent,
+  );
+  assertThrows(
+    () =>
+      checkServerEvent('initial_purchase', { product: 'yearly', store: 'apple', email: 'a@b.c' }),
+    RefusedEvent,
+  );
+});
+
 Deno.test('checkServerEvent names the property, never the value', () => {
   const e = assertThrows(
     () => checkServerEvent('purchase_completed', { country: 'Deutschland' }),
