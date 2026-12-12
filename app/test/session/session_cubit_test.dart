@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:fake_async/fake_async.dart';
+import 'package:family_groceries/analytics/install_signals.dart';
 import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/session/new_store.dart';
@@ -12,6 +13,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
     show Session;
 import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
 
+import '../analytics/fakes.dart';
 import 'fake_auth.dart';
 import 'fake_households.dart';
 
@@ -3332,6 +3334,61 @@ void main() {
         isTrue,
       );
     });
+  });
+
+  test('note_play_test is not called without a current yes', () async {
+    NativePostHog().install();
+    final analytics = await loadedAnalytics(MemoryAnalyticsStore());
+    analytics.readSignals = ({emulatorOf, flagsOf}) async =>
+        const InstallSignals();
+    final server = FakeHouseholds(auth)..member('peter', 'home', 'Zuhause');
+    final cubit = SessionCubit(server, cache, analytics: analytics);
+    addTearDown(() async {
+      await cubit.close();
+      await analytics.close();
+    });
+
+    await cubit.refresh();
+    await pumpEventQueue();
+    expect(cubit.state, isA<InHousehold>());
+    expect(
+      server.calls.where((c) => c.startsWith('rpc/note_play_test')),
+      isEmpty,
+    );
+    expect(
+      server.calls.where((c) => c.startsWith('rpc/household_play_test')),
+      isEmpty,
+    );
+
+    await analytics.decide(granted: false);
+    await analytics.flush();
+    await pumpEventQueue();
+    expect(
+      server.calls.where((c) => c.startsWith('rpc/note_play_test')),
+      isEmpty,
+      reason: 'a no does not ask',
+    );
+
+    await analytics.decide(granted: true);
+    await analytics.flush();
+    await pumpEventQueue();
+    expect(
+      server.calls.where((c) => c.startsWith('rpc/note_play_test')),
+      hasLength(1),
+      reason: 'a later yes notes the current household once',
+    );
+    expect(
+      server.calls.where((c) => c.startsWith('rpc/household_play_test')),
+      hasLength(1),
+    );
+
+    analytics.setTesterGroups({'beta-de'});
+    await pumpEventQueue();
+    expect(
+      server.calls.where((c) => c.startsWith('rpc/note_play_test')),
+      hasLength(1),
+      reason: 'the same household is not noted again',
+    );
   });
 }
 

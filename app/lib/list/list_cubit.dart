@@ -918,7 +918,11 @@ class ListCubit(
         separate: separate,
       ),
     );
-    _track('item_added', {'source': source.name, ..._actor()});
+    _track('item_added', {
+      'source': source.name,
+      'input_method': ?inputMethodFor(source),
+      ..._actor(),
+    });
     _tell(OwnItemAdded(source, withAmount: entry.quantity != null));
     return Added(item);
   }

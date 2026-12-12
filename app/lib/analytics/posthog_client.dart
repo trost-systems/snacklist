@@ -55,7 +55,9 @@ class PostHogClient({
     );
     final config = PostHogConfig(projectKey)
       ..host = host
-      ..personProfiles = PostHogPersonProfiles.never
+      // A person exists only after identify, and only for the two yes/no
+      // flags. Ordinary events still set $process_person_profile false.
+      ..personProfiles = PostHogPersonProfiles.identifiedOnly
       ..captureApplicationLifecycleEvents = false
       ..sendFeatureFlagEvent = false
       ..sessionReplay = false
@@ -79,15 +81,29 @@ class PostHogClient({
   }
 
   static PostHogEvent? _admitted(PostHogEvent event, Admit admit) {
-    final properties = admit(event.event, event.properties ?? const {});
+    final incoming = <String, Object>{...?event.properties};
+    if (event.event == r'$identify' && event.userProperties != null) {
+      incoming[r'$set'] = event.userProperties!;
+    }
+    final properties = admit(event.event, incoming);
     if (properties == null) {
       return null;
     }
+    final set = properties[r'$set'];
     return event
       ..properties = properties
-      ..userProperties = null
+      ..userProperties = switch (set) {
+        final Map<Object?, Object?> flags when event.event == r'$identify' =>
+          Map<String, Object>.from(flags),
+        _ => null,
+      }
       ..userPropertiesSetOnce = null;
   }
+
+  /// The account id becomes the distinct id. [properties] are the only
+  /// person properties: `is_internal` and `play_test`.
+  Future<void> identify(String userId, Map<String, Object> properties) =>
+      Posthog().identify(userId: userId, userProperties: properties);
 
   /// Drops the stored distinct id for a new one and returns it.
   Future<String> newDistinctId() async {

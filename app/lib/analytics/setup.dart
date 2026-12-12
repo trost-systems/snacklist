@@ -19,6 +19,8 @@ Future<Analytics> startAnalytics(
   if (key.isNotEmpty && !on) {
     debugPrint('analytics: off, the key or host $host is not accepted');
   }
+  // The device (emulator, TestFlight, Test Lab) is read later, only after
+  // a yes to the current consent text (Analytics.load / decide).
   final analytics = Analytics(
     on ? PostHogClient(host: host, projectKey: key) : null,
     store,

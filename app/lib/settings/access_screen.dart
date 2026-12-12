@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/core/legal_links.dart';
@@ -345,6 +346,7 @@ Future<void> _createToken(BuildContext context, {required bool unified}) async {
       ApiScopes.read => await cubit.createApi(name, scopes),
     };
     if (context.mounted) {
+      context.read<Analytics?>()?.track('assistant_connected');
       await showDialog<void>(
         context: context,
         barrierDismissible: false,
@@ -370,6 +372,7 @@ Future<void> _createApiKey(
   await _attempt(context, kind: AccessKind.api, unified: unified, () async {
     final token = await cubit.createApi(name, scopes);
     if (context.mounted) {
+      context.read<Analytics?>()?.track('assistant_connected');
       await showDialog<void>(
         context: context,
         barrierDismissible: false,

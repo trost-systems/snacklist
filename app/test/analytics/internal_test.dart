@@ -10,6 +10,9 @@ void main() {
     Set<String> households = const {},
     Set<String> domains = const {},
     String? tester,
+    bool emulator = false,
+    bool testFlight = false,
+    bool testLab = false,
   }) => isInternal(
     releaseBuild: release,
     testerGroups: groups,
@@ -18,6 +21,9 @@ void main() {
     internalHouseholds: households,
     internalEmailDomains: domains,
     testerHousehold: tester,
+    emulator: emulator,
+    testFlight: testFlight,
+    testLab: testLab,
   );
 
   test('a customer is not internal', () {
@@ -29,6 +35,22 @@ void main() {
 
   test('debug and profile builds are internal', () {
     expect(internal(release: false, email: 'anna@gmail.com'), isTrue);
+  });
+
+  test('an emulator, TestFlight or Firebase Test Lab is internal', () {
+    expect(internal(emulator: true, email: 'anna@gmail.com'), isTrue);
+    expect(internal(testFlight: true, email: 'anna@gmail.com'), isTrue);
+    expect(internal(testLab: true, email: 'anna@gmail.com'), isTrue);
+    expect(internal(email: 'anna@gmail.com'), isFalse);
+  });
+
+  test('Firebase Test Lab is the setting string true and nothing else', () {
+    expect(isFirebaseTestLab('true'), isTrue);
+    expect(isFirebaseTestLab('TRUE'), isFalse);
+    expect(isFirebaseTestLab('false'), isFalse);
+    expect(isFirebaseTestLab('1'), isFalse);
+    expect(isFirebaseTestLab(true), isFalse);
+    expect(isFirebaseTestLab(null), isFalse);
   });
 
   test('the tester group internal is internal; other groups are not', () {
@@ -97,28 +119,61 @@ void main() {
     );
   });
 
+  group('Play review addresses', () {
+    final matches = <String?>[
+      'johnsmith.12345@gmail.com',
+      'a.12345@gmail.com',
+      'ab.00000@gmail.com',
+      '  JohnSmith.12345@Gmail.COM ',
+    ];
+    final misses = <String?>[
+      'johnsmith.1234@gmail.com',
+      'johnsmith.123456@gmail.com',
+      'john.smith.12345@gmail.com',
+      'john-smith.12345@gmail.com',
+      'johnsmith12345@gmail.com',
+      'johnsmith.12345@googlemail.com',
+      'johnsmith.12345@gmail.com.example.de',
+      'anna.mueller@gmail.com',
+      'anna@gmail.com',
+      'johnsmith.12345@example.com',
+      null,
+    ];
+    // Named by index: no e-mail in the test output.
+    for (final (index, email) in matches.indexed) {
+      test('matches case $index', () {
+        expect(isPlayReviewEmail(email), isTrue);
+        expect(
+          isTestAccount(email: email, providers: const {'google'}),
+          isFalse,
+          reason: 'a Play review address still sends',
+        );
+        expect(
+          isInternal(
+            releaseBuild: true,
+            testerGroups: const {},
+            householdId: null,
+            email: email,
+            providers: const {'google'},
+          ),
+          isFalse,
+          reason: 'play_test, not is_internal',
+        );
+      });
+    }
+    for (final (index, email) in misses.indexed) {
+      test('misses case $index', () {
+        expect(isPlayReviewEmail(email), isFalse);
+      });
+    }
+  });
+
   group('test accounts (job 466)', () {
     const google = {'google'};
     final cases = <(String?, Set<String>, bool)>[
-      // Play pre-launch: Google only, <letters>.<five digits>@gmail.com.
-      ('johnsmith.12345@gmail.com', google, true),
-      ('ab.00000@gmail.com', google, true),
-      ('  JohnSmith.12345@Gmail.COM ', google, true),
-      ('a.12345@gmail.com', google, false),
-      ('johnsmith.1234@gmail.com', google, false),
-      ('johnsmith.123456@gmail.com', google, false),
-      ('john.smith.12345@gmail.com', google, false),
-      ('john-smith.12345@gmail.com', google, false),
-      ('johnsmith12345@gmail.com', google, false),
-      ('johnsmith.12345@googlemail.com', google, false),
-      ('johnsmith.12345@gmail.com.example.de', google, false),
-      ('anna.mueller@gmail.com', google, false),
-      // Same shape, but not Google only.
-      ('johnsmith.12345@gmail.com', {'email'}, false),
-      ('johnsmith.12345@gmail.com', {'google', 'email'}, false),
-      ('johnsmith.12345@gmail.com', {'google', 'apple'}, false),
-      ('johnsmith.12345@gmail.com', {}, false),
-      // Reserved test domains, whatever the provider.
+      // Reserved test domains, whatever the provider. Play review addresses
+      // are not test accounts.
+      ('johnsmith.12345@gmail.com', google, false),
       ('lea@fg-test.invalid', {'email'}, true),
       ('peter@fg.test', {}, true),
       ('e2e-1@example.test', {'email'}, true),
@@ -134,14 +189,14 @@ void main() {
       });
     }
 
-    test('a test account is internal, in any build', () {
+    test('a reserved-domain account is internal, in any build', () {
       expect(
         isInternal(
           releaseBuild: true,
           testerGroups: const {},
           householdId: null,
-          email: 'johnsmith.12345@gmail.com',
-          providers: google,
+          email: 'lea@fg-test.invalid',
+          providers: const {'email'},
         ),
         isTrue,
       );

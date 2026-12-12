@@ -91,6 +91,18 @@ export function productionDeps(
       return s && { installId: s.installId, householdId: s.householdId, internal: s.internal };
     },
     event: async (name, sale, subject) => {
+      if (
+        name === 'trial_started' || name === 'initial_purchase' ||
+        name === 'purchase_renewed' || name === 'purchase_cancelled' ||
+        name === 'purchase_expired'
+      ) {
+        telemetry.event(name, subject, {
+          product: sale.plan,
+          store: sale.store,
+          ...(sale.price === null ? {} : { price: sale.price }),
+        });
+        return;
+      }
       await sendPurchaseEvent(telemetry, name, {
         store: sale.store,
         productId: sale.productId,

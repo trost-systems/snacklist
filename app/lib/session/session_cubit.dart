@@ -282,6 +282,9 @@ class SessionCubit(
             'p_text_version': textVersion,
           },
         );
+    // A later yes notes the Play-test mark once; a household change does
+    // not, until that yes (Art. 6(1)(a)).
+    _analyticsWatch = analytics?.stream.listen((_) => _syncPlayTest(state));
     // Also replays a failed browser sign-in that supabase_flutter read from
     // the return URL before this cubit existed.
     _auth = _client.auth.onAuthStateChange.listen(
@@ -1039,11 +1042,13 @@ class SessionCubit(
       case {'status': 'joined', 'household_id': final String id}:
         joined = id;
         _trackIn(id, 'invite_accepted', {'method': method.name});
+        _trackIn(id, 'household_joined');
       case {'status': 'member', 'household_id': final String id}:
         joined = id;
         if (unanswered case (:final code, :final method)
             when code == normalized) {
           _trackIn(id, 'invite_accepted', {'method': method.name});
+          _trackIn(id, 'household_joined');
         }
       case {'status': 'requested', 'household_id': final String id}:
         // Not the household's member: the event keeps the user's own.
@@ -1174,7 +1179,60 @@ class SessionCubit(
       InHousehold(:final household) => _analyticsUser(household.id),
       SignedOut() || SessionLoading() => null,
     });
+    _syncPlayTest(change.nextState);
     _followRequests(change.nextState);
+  }
+
+  /// The household whose Play-test mark was last asked for.
+  String? _playNotedFor;
+
+  /// Hears a later yes, so the Play-test note runs once consent is current.
+  StreamSubscription<AnalyticsState>? _analyticsWatch;
+
+  /// Notes a Play review address on the caller's households and reads the
+  /// sticky mark. The address stays on the device: the server reads it
+  /// from the account. Nothing is asked until the current consent is yes;
+  /// a later yes runs this once for the household then shown. A failure is
+  /// retried on the next household change or the next yes.
+  void _syncPlayTest(Session next) {
+    if (isClosed) {
+      return;
+    }
+    final analytics = this.analytics;
+    if (analytics == null || !analytics.hasCurrentConsent) {
+      // Do not remember the household: the later yes must still ask.
+      _playNotedFor = null;
+      if (analytics != null) {
+        analytics.householdPlayTest = false;
+      }
+      return;
+    }
+    if (next is! InHousehold) {
+      _playNotedFor = null;
+      analytics.householdPlayTest = false;
+      return;
+    }
+    final id = next.household.id;
+    if (_playNotedFor == id) {
+      return;
+    }
+    _playNotedFor = id;
+    unawaited(() async {
+      try {
+        await _client.rpc<void>('note_play_test');
+        final flagged = await _client.rpc<Object?>(
+          'household_play_test',
+          params: {'household_id': id},
+        );
+        if (_playNotedFor == id) {
+          analytics.householdPlayTest = flagged == true;
+        }
+      } on Object {
+        if (_playNotedFor == id) {
+          _playNotedFor = null;
+        }
+      }
+    }());
   }
 
   AnalyticsUser _analyticsUser(String? householdId) =>
@@ -1233,6 +1291,7 @@ class SessionCubit(
   @override
   Future<void> close() async {
     _retry?.cancel();
+    await _analyticsWatch?.cancel();
     await _auth.cancel();
     await _requestWatch?.stop();
     _requestWatch = null;
@@ -1246,6 +1305,7 @@ class SessionCubit(
 /// (`app_metadata.providers`), which stay on the device.
 AnalyticsUser analyticsUserOf(User? user, {String? householdId}) =>
     AnalyticsUser(
+      userId: user?.id,
       email: user?.email,
       householdId: householdId,
       providers: switch (user?.appMetadata['providers']) {

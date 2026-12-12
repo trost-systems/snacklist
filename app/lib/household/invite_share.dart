@@ -344,8 +344,12 @@ void trackInviteSent(
   InviteChannel channel,
   InviteContext origin,
   InviteKind kind,
-) => analytics.track('invite_sent', {
-  'channel': channel.wire,
-  'context': origin.name,
-  'kind': kind.name,
-});
+) {
+  analytics
+    ..track('invite_sent', {
+      'channel': channel.wire,
+      'context': origin.name,
+      'kind': kind.name,
+    })
+    ..track('list_shared');
+}

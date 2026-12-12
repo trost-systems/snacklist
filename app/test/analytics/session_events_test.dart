@@ -60,7 +60,7 @@ void main() {
     await analytics.flush();
     return [
       for (final e in sink.events)
-        if (e['event'] != 'first_open') e,
+        if (e['event'] != 'first_open' && e['event'] != 'app_opened') e,
     ];
   }
 
@@ -134,6 +134,7 @@ void main() {
     expect(events.map((e) => e['event']), [
       'household_created',
       'invite_accepted',
+      'household_joined',
       'household_switched',
     ]);
     final switched = props(events.last);
@@ -190,15 +191,23 @@ void main() {
   test('a join by link sends invite_accepted, method link', () async {
     await cubit.join('ABCD2345', method: JoinMethod.link);
     final events = await sent();
-    expect(events.map((e) => e['event']), ['invite_accepted']);
-    expect(props(events.single)['method'], 'link');
-    expect(props(events.single)['household_id'], _other);
+    expect(events.map((e) => e['event']), [
+      'invite_accepted',
+      'household_joined',
+    ]);
+    expect(props(events.first)['method'], 'link');
+    expect(props(events.first)['household_id'], _other);
     expect(jsonEncode(events), isNot(contains('ABCD2345')));
   });
 
   test('a typed code is method code', () async {
     await cubit.join('ABCD2345');
-    expect(props((await sent()).single)['method'], 'code');
+    final events = await sent();
+    expect(events.map((e) => e['event']), [
+      'invite_accepted',
+      'household_joined',
+    ]);
+    expect(props(events.first)['method'], 'code');
   });
 
   test('joining beside a household is a join too', () async {
@@ -207,6 +216,7 @@ void main() {
     expect((await sent()).map((e) => e['event']), [
       'household_created',
       'invite_accepted',
+      'household_joined',
     ]);
   });
 
@@ -243,8 +253,11 @@ void main() {
       await cubit.join('ABCD2345', method: JoinMethod.link);
       await cubit.join('ABCD2345', method: JoinMethod.link);
       final events = await sent();
-      expect(events.map((e) => e['event']), ['invite_accepted']);
-      expect(props(events.single)['method'], 'link');
+      expect(events.map((e) => e['event']), [
+        'invite_accepted',
+        'household_joined',
+      ]);
+      expect(props(events.first)['method'], 'link');
     },
   );
 

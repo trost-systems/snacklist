@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 /// Whether events from this install, user and household are ours (Peter's
 /// family, test accounts, development builds) rather than a customer's.
 /// Every gate insight filters `is_internal = true` out (docs/ANALYTICS.md).
@@ -17,7 +15,11 @@ import 'package:flutter/foundation.dart';
 ///   `fg.test`, `fg-test.invalid`, the e2e `example.test`) and the
 ///   reserved `example.com/.net/.org`, plus any domain in
 ///   `ANALYTICS_INTERNAL_EMAIL_DOMAINS`;
-/// - a test account ([isTestAccount]).
+/// - a test account ([isTestAccount]);
+/// - an emulator or simulator ([emulator]), a TestFlight install
+///   ([testFlight]), or a Firebase Test Lab / Play pre-launch device
+///   ([testLab]). Play's internal track is not distinguishable from
+///   production. A Play review address is [isPlayReviewEmail], not this.
 ///
 /// To add a rule, add a parameter here and a case to
 /// test/analytics/internal_test.dart. The e-mail is read on the device and
@@ -31,37 +33,59 @@ bool isInternal({
   Set<String> internalHouseholds = const {},
   Set<String> internalEmailDomains = const {},
   String? testerHousehold,
+  bool emulator = false,
+  bool testFlight = false,
+  bool testLab = false,
 }) =>
     !releaseBuild ||
+    emulator ||
+    testFlight ||
+    testLab ||
     testerGroups.contains(internalTesterGroup) ||
     (householdId != null && internalHouseholds.contains(householdId)) ||
     (householdId != null && householdId == testerHousehold) ||
     (email != null && _testDomain(email, internalEmailDomains)) ||
     isTestAccount(email: email, providers: providers);
 
-/// Whether the signed-in account is a test account, whose installs send no
-/// analytics at all in a release build (job 466): Play's pre-launch robots
-/// and our fixtures, not people. Each rule is enough on its own:
-/// - an e-mail on a reserved test domain (`.test`, `.invalid`, `.example`,
-///   `.localhost`, `example.com/.net/.org`; not the
-///   `ANALYTICS_INTERNAL_EMAIL_DOMAINS`, which are people);
-/// - a Google-only account whose e-mail is the shape of Play's pre-launch
-///   test accounts, `<letters>.<five digits>@gmail.com`, the pattern the
-///   purge of Google test users (DEL-G1) matches.
+/// Whether the signed-in account is a fixture, whose installs send no
+/// analytics at all in a release build (job 466): an e-mail on a reserved
+/// test domain (`.test`, `.invalid`, `.example`, `.localhost`,
+/// `example.com/.net/.org`; not the `ANALYTICS_INTERNAL_EMAIL_DOMAINS`,
+/// which are people).
 ///
-/// [providers] are the account's sign-in providers (`app_metadata.providers`).
+/// A Play review address is not one of these. It still sends, marked
+/// [isPlayReviewEmail], so a filter can exclude it without deleting it.
+/// [providers] stay in the signature; they no longer select an address.
 /// The e-mail is read on the device and never sent.
-bool isTestAccount({required String? email, required Set<String> providers}) {
+bool isTestAccount({
+  required String? email,
+  // Play review addresses are [isPlayReviewEmail], for every provider.
+  // Callers still pass [providers]; the address no longer depends on them.
+  required Set<String> providers,
+}) {
   if (email == null) {
     return false;
   }
-  final address = email.trim().toLowerCase();
-  return _testDomain(address, const {}) ||
-      (setEquals(providers, const {'google'}) &&
-          _playTestAccount.hasMatch(address));
+  return _testDomain(email.trim().toLowerCase(), const {});
 }
 
-final _playTestAccount = RegExp(r'^[a-z]+[a-z]+\.[0-9]{5}@gmail\.com$');
+/// Google Play's test and review addresses: one or more letters, a dot,
+/// five digits, `@gmail.com`, compared case-insensitively after trimming.
+/// A real person can match. The address is never sent; the caller sets
+/// `play_test` and keeps the events.
+final playReviewEmail = RegExp(r'^[a-z]+\.[0-9]{5}@gmail\.com$');
+
+/// Whether [email] is a Play review address ([playReviewEmail]).
+bool isPlayReviewEmail(String? email) {
+  if (email == null) {
+    return false;
+  }
+  return playReviewEmail.hasMatch(email.trim().toLowerCase());
+}
+
+/// Android's `Settings.System` value `firebase.test.lab` is the string
+/// `true` on a Firebase Test Lab / Play pre-launch device, and nothing else.
+bool isFirebaseTestLab(Object? value) => value == 'true';
 
 /// The tester group whose members count as internal (docs/ANALYTICS.md,
 /// "Tester groups").

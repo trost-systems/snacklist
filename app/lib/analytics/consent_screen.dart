@@ -107,6 +107,12 @@ class const ConsentQuestion({super.key, final ValueChanged<bool>? onAnswer})
         const SizedBox(height: 16),
         Semantics(
           container: true,
+          // The paragraph's own semantics drop out of the web tree once the
+          // text is this long, so the approved words are the node's name.
+          // The link stays a child and is still a link.
+          label:
+              '${l10n.analyticsConsentBody} '
+              '${l10n.analyticsConsentPrivacyLink}.',
           child: Text.rich(
             TextSpan(
               children: [

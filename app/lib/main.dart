@@ -120,6 +120,9 @@ Future<void> _main(WidgetsBinding Function() binding) async {
     cache,
     user: restored == null ? null : analyticsUserOf(restored),
   );
+  // Before the session can emit: first_open waits for tester groups unless
+  // the build or the device is already internal. Sessions are counted too.
+  listenForAppOpens(analytics..holdFirstOpenForGroups());
   appLook = await startLook(analytics.flags, cache);
   keepLook(analytics.flags, cache);
   final reviewPrompt = _reviewPrompt = ReviewPrompt(
@@ -271,6 +274,7 @@ Future<void> _main(WidgetsBinding Function() binding) async {
         purchaseRepository(client),
         entitlements,
         session,
+        analytics: analytics,
       ),
       premium: SupabasePremiumServer(client),
       storePrices: storePriceReader(),

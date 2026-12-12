@@ -55,18 +55,25 @@ class TesterGroupsSync(
       return;
     }
     _user = user;
-    final read = ++_reads;
     if (user == null) {
       _analytics.setTesterGroups(const {});
       unawaited(_store.forgetTesterGroups());
       return;
     }
+    // first_open waits for this read, including when it fails.
+    _analytics.holdFirstOpenForGroups();
     unawaited(() async {
-      final kept = await _store.testerGroups(user);
-      if (read == _reads && kept != null) {
-        _analytics.setTesterGroups(kept);
+      try {
+        final kept = await _store.testerGroups(user);
+        if (_user == user && kept != null) {
+          _analytics.setTesterGroups(kept);
+        }
+        await refresh();
+      } finally {
+        if (_user == user) {
+          _analytics.groupsReady();
+        }
       }
-      await refresh();
     }());
   }
 

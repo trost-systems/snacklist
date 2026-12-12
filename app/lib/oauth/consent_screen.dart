@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/oauth/device_label.dart';
@@ -238,6 +239,9 @@ class _ConsentViewState() extends State<ConsentView> {
                 ),
               )
             : widget.api.deny(id));
+        if (approve && mounted) {
+          context.read<Analytics?>()?.track('assistant_connected');
+        }
         _show(_Left(request: request, approved: approve));
         await widget.navigate(redirect);
       });

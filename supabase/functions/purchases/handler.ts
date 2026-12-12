@@ -21,7 +21,7 @@
 import { AuthError } from '../_shared/auth.ts';
 import { ranOutOfTime, rowBusy } from '../_shared/db.ts';
 import { json, preflight } from '../_shared/http.ts';
-import type { AppStore, PurchaseEvent } from '../_shared/purchases.ts';
+import type { AppStore, PurchaseAnalyticsEvent } from '../_shared/purchases.ts';
 import type { Subject } from '../_shared/telemetry.ts';
 import { parseWebhook, sameSecret, signedBy, testEvent, type WebhookEvent } from './revenuecat.ts';
 import type { Lifecycle } from './revenuecat.ts';
@@ -80,7 +80,7 @@ export interface Deps {
   deleteDueCustomers: (() => Promise<DeletionOutcome>) | null;
   /** Whom analytics events for [userId] go to: null unless their latest answer in the app was yes. */
   subject(userId: string): Promise<Subject | null>;
-  event(name: PurchaseEvent, sale: Sale, subject: Subject): Promise<void>;
+  event(name: PurchaseAnalyticsEvent, sale: Sale, subject: Subject): Promise<void>;
   report(error: unknown): void;
   now(): Date;
 }
@@ -90,10 +90,12 @@ export const maxBodyBytes = 65_536;
 
 /** An analytics event due once the event's transaction committed. */
 interface Due {
-  name: PurchaseEvent;
+  name: PurchaseAnalyticsEvent;
   sale: Sale;
   userId: string;
   internal: boolean;
+  /** distinct_id is [userId]. Revenue events (completed, refunded) leave it off. */
+  identifyUser?: boolean;
 }
 
 /**
@@ -137,6 +139,7 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
         householdId: due.sale.householdId ?? subject.householdId,
         // A sandbox purchase is never revenue, nor one in a granted household: internal (docs/ANALYTICS.md).
         internal: subject.internal === true || due.sale.environment === 'Sandbox' || due.internal,
+        ...(due.identifyUser ? { userId: due.userId } : {}),
       });
     } catch (e) {
       // Analytics never fails a purchase.
@@ -168,6 +171,7 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
     }
     if (!done) return json({ status: 'duplicate' });
     await send(done.due);
+    await send(done.also);
     return json({ status: done.status });
   }
 
@@ -175,10 +179,10 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
     const { action } = e;
     return deps.once(
       e,
-      async (ledger): Promise<{ status: string; due: Due | null }> => {
+      async (ledger): Promise<{ status: string; due: Due | null; also: Due | null }> => {
         switch (action.do) {
           case 'ignore':
-            return { status: 'ignored', due: null };
+            return { status: 'ignored', due: null, also: null };
           case 'record': {
             const p = action.purchase;
             const r = await ledger.record(p);
@@ -186,15 +190,32 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
               log({ event: e.type, refused: r.outcome });
             }
             if (r.secondYearly) log({ event: e.type, flag: 'second_yearly' });
-            const due = r.sendCompleted && r.buyer
+            const sale = { ...p, householdId: r.householdId };
+            const buyer = r.buyer;
+            const due = r.sendCompleted && buyer
               ? {
                 name: 'purchase_completed' as const,
-                sale: { ...p, householdId: r.householdId },
-                userId: r.buyer,
+                sale,
+                userId: buyer,
                 internal: r.internal,
               }
               : null;
-            return { status: r.outcome, due };
+            // A renewal is a new period of a purchase already counted. A trial
+            // or the first purchase goes out once, with purchase_completed.
+            const sendFunnel = buyer !== null &&
+              (action.funnel === 'purchase_renewed'
+                ? r.outcome === 'granted' || r.outcome === 'restored'
+                : r.sendCompleted);
+            const also = sendFunnel && buyer
+              ? {
+                name: action.funnel,
+                sale,
+                userId: buyer,
+                internal: r.internal,
+                identifyUser: true,
+              }
+              : null;
+            return { status: r.outcome, due, also };
           }
           case 'lifecycle': {
             const outcome = await ledger.lifecycle(action.change);
@@ -205,7 +226,16 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
               throw new NotRecordedYet();
             }
             if (outcome !== 'updated') log({ event: e.type, lifecycle: outcome });
-            return { status: outcome, due: null };
+            const due = outcome === 'updated' && action.notify && action.appUserId
+              ? {
+                name: action.notify,
+                sale: { ...action.sale, householdId: null },
+                userId: action.appUserId,
+                internal: false,
+                identifyUser: true,
+              }
+              : null;
+            return { status: outcome, due, also: null };
           }
           case 'revoke': {
             const row = await ledger.revoke(action.refund);
@@ -217,7 +247,7 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
                 internal: row.internal,
               }
               : null;
-            return { status: row ? 'revoked' : 'unchanged', due };
+            return { status: row ? 'revoked' : 'unchanged', due, also: null };
           }
           case 'reinstate':
             return {
@@ -225,6 +255,7 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
                 ? 'reinstated'
                 : 'unchanged',
               due: null,
+              also: null,
             };
           case 'promotional': {
             // No purchases row and no analytics event: a grant is no sale.
@@ -232,7 +263,7 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
             if (outcome === 'no_household' || outcome === 'no_user') {
               log({ event: e.type, refused: outcome });
             }
-            return { status: outcome, due: null };
+            return { status: outcome, due: null, also: null };
           }
         }
       },
@@ -304,6 +335,13 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
         sale: c.completed,
         userId: who.userId,
         internal: c.completed.internal,
+      });
+      await send({
+        name: 'initial_purchase',
+        sale: c.completed,
+        userId: who.userId,
+        internal: c.completed.internal,
+        identifyUser: true,
       });
     }
     return json({ status: c.status });

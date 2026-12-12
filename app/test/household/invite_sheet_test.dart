@@ -85,8 +85,9 @@ void main() {
     expect(o.invites.created.single.kind, InviteKind.person);
     expect(o.sharer.shared, hasLength(1));
     final events = await sentEvents(tester, o);
+    expect(events.map((e) => e['event']), ['invite_sent', 'list_shared']);
     expect(
-      events.single['properties'],
+      events.first['properties'],
       allOf(
         containsPair('channel', 'share_sheet'),
         containsPair('context', 'household'),
@@ -188,8 +189,9 @@ void main() {
     await tapKey(tester, 'invite-group-copy-code');
     expect(o.sharer.copied, ['GRUP2345']);
     final events = await sentEvents(tester, o);
+    expect(events.map((e) => e['event']), ['invite_sent', 'list_shared']);
     expect(
-      events.single['properties'],
+      events.first['properties'],
       allOf(
         containsPair('channel', 'copy_code'),
         containsPair('context', 'household'),

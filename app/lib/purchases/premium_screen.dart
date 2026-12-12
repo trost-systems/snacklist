@@ -45,6 +45,7 @@ class const PremiumScreen({
         context.read<Entitlements>(),
         sells: purchases.state.noSale == null,
         analytics: context.read<Analytics?>(),
+        purchases: purchases,
         entry: entry,
       );
     },

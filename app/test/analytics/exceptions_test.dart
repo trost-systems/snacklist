@@ -177,6 +177,7 @@ void main() {
           'platform',
           'app_version',
           'is_internal',
+          'play_test',
           r'$geoip_disable',
           r'$process_person_profile',
         });

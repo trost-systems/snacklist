@@ -4,9 +4,11 @@ import 'package:family_groceries/analytics/consent_version.dart';
 import 'package:family_groceries/analytics/events.dart';
 import 'package:family_groceries/analytics/exceptions.dart';
 import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/analytics/install_signals.dart';
 import 'package:family_groceries/analytics/internal.dart';
 import 'package:family_groceries/analytics/posthog_client.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 
@@ -84,10 +86,14 @@ abstract interface class AnalyticsStore() {
 }
 
 /// Who is signed in, as analytics needs it. The e-mail and the sign-in
-/// [providers] (`app_metadata.providers`) only decide `is_internal` and
-/// whether this is a test account ([isTestAccount]); they are never sent.
+/// [providers] (`app_metadata.providers`) only decide `is_internal`,
+/// `play_test` and whether this is a test account ([isTestAccount]); they
+/// are never sent. [userId] is the account id (`auth.users.id`), the same
+/// id RevenueCat already uses, and becomes the PostHog distinct id after
+/// sign-in. It is not an e-mail.
 @immutable
 class const AnalyticsUser({
+  final String? userId,
   final String? email,
   final String? householdId,
   final Set<String> providers = const {},
@@ -136,6 +142,10 @@ class const AnalyticsConfig({
     [_, final build] => int.tryParse(build),
     _ => null,
   };
+}
+
+class _QueuedStep(final Future<void> Function() step) {
+  final done = Completer<void>();
 }
 
 /// Product analytics, error tracking and feature flags for PostHog EU, on
@@ -195,8 +205,20 @@ class Analytics(
   /// The targeting the newest shared flag request carried.
   Map<String, Object>? _sharedTargeting;
 
-  /// SDK set-ups and stops, one after the other.
-  Future<void> _lifecycle = Future.value();
+  /// SDK set-ups and stops, one after the other. The steps run in the zone
+  /// that is waiting (a widget test's fake-async zone, or runAsync), never
+  /// in [Zone.root]: a root-zone step finishes on a real timer the test zone
+  /// never flushes, and the test sits until its timeout.
+  final List<_QueuedStep> _queue = [];
+
+  var _pumping = false;
+
+  /// Bumps when [flush] takes the queue, so a microtask scheduled earlier
+  /// does not run the same steps again.
+  var _pumpTicket = 0;
+
+  /// Completes when the current drain finishes. Created in the waiter's zone.
+  final List<Completer<void>> _afterDrain = [];
 
   /// Set by the session: where this install's answer goes for the signed-in
   /// user.
@@ -211,6 +233,37 @@ class Analytics(
   /// The install id `first_open` went out for, claimed before the write so
   /// two quick yeses send one.
   String? _firstOpenFor;
+
+  /// False until the signed-in user's tester groups have been read once.
+  /// The app holds it before the session starts, so `first_open` can carry
+  /// the tester-group mark. Tests leave it true.
+  var _groupsReady = true;
+
+  /// The app asked to hold `first_open` for tester groups. A later sign-in
+  /// holds again, so its first event is not sent before the groups are read.
+  var _waitForGroups = false;
+
+  /// The user id [groupsReady] last released. A different sign-in waits again.
+  String? _groupsHeldFor;
+
+  /// Clock for [appOpened]'s dedupe. Tests move it; production uses now.
+  DateTime Function() _clock = DateTime.now;
+
+  /// The household's sticky Play-test mark, from `household_play_test`.
+  var _householdPlayTest = false;
+
+  /// Events captured while groups are still unread, sent after them.
+  final _heldSends =
+      <
+        Future<void> Function(
+          PostHogClient posthog,
+          Map<String, Object> context,
+        )
+      >[];
+
+  /// When `app_opened` last went out, so a cold start and the first
+  /// foreground collapse into one.
+  DateTime? _appOpenedAt;
 
   /// Whether this build can send at all.
   bool get enabled => _posthog != null;
@@ -227,7 +280,96 @@ class Analytics(
     internalHouseholds: _config.internalHouseholds,
     internalEmailDomains: _config.internalEmailDomains,
     testerHousehold: testerHousehold,
+    emulator: _signals.emulator,
+    testFlight: _signals.testFlight,
+    testLab: _signals.testLab,
   );
+
+  /// Play review: the signed-in address, the household's sticky mark, or a
+  /// Firebase Test Lab device. Separate from [internalNow]. The address is
+  /// never a property. The device mark is read only after a current yes.
+  bool get playTestNow =>
+      _signals.testLab || isPlayReviewEmail(_user?.email) || _householdPlayTest;
+
+  /// A yes to the current consent text. Device checks and the Play-test
+  /// note run only then.
+  bool get hasCurrentConsent =>
+      state.consent == true && _textVersion == consentTextVersion;
+
+  /// Emulator, TestFlight and Test Lab. False until a current yes, and
+  /// again after a no. Not read from the device before that.
+  var _signals = const InstallSignals();
+
+  /// The device marks. Production sets them from [readSignals] only after
+  /// a current yes; a no sets all three false.
+  InstallSignals get installSignals => _signals;
+  set installSignals(InstallSignals signals) {
+    if (signals.emulator == _signals.emulator &&
+        signals.testFlight == _signals.testFlight &&
+        signals.testLab == _signals.testLab) {
+      return;
+    }
+    if (isClosed) {
+      return;
+    }
+    _signals = signals;
+    _targetingChanged();
+  }
+
+  /// Reads the device. Tests replace it; production is [readInstallSignals].
+  /// Called only from [load] on a stored current yes and from [decide] on
+  /// a yes, and not at all while consent is no or not yet given.
+  @visibleForTesting
+  var readSignals = readInstallSignals;
+
+  Future<void> _applyInstallSignals() async {
+    final signals = await readSignals();
+    if (!hasCurrentConsent || isClosed) {
+      installSignals = const InstallSignals();
+      return;
+    }
+    installSignals = signals;
+  }
+
+  void _clearInstallSignals() {
+    installSignals = const InstallSignals();
+  }
+
+  /// The household's sticky Play-test mark. Setting it again after the
+  /// account is known updates the person and the events that follow.
+  bool get householdPlayTest => _householdPlayTest;
+  set householdPlayTest(bool value) {
+    if (_householdPlayTest == value || isClosed) {
+      return;
+    }
+    _householdPlayTest = value;
+    _registerContext();
+    unawaited(_serially(_identify));
+  }
+
+  /// The next `first_open` waits for [groupsReady], unless the install is
+  /// already internal from the build or the device. Stays in force for
+  /// every later sign-in in this process.
+  void holdFirstOpenForGroups() {
+    _waitForGroups = true;
+    _groupsReady = false;
+  }
+
+  /// The signed-in user's tester groups have been applied, or the read
+  /// failed. Sends what was waiting, `first_open` included.
+  void groupsReady() {
+    if (_groupsReady || isClosed) {
+      return;
+    }
+    _groupsHeldFor = _user?.userId;
+    _groupsReady = true;
+    unawaited(
+      _serially(() async {
+        await _openSession();
+        _flushHeld();
+      }),
+    );
+  }
 
   /// Whether More offers the install id and a test error: in a build that
   /// can send, a debug or profile build or a user in the tester group
@@ -239,9 +381,11 @@ class Analytics(
       (!_config.releaseBuild ||
           state.testerGroups.contains(internalTesterGroup));
 
-  /// The install id PostHog evaluates flags for, while the consent is yes:
-  /// a flag can target this one install (`distinct_id`, job 190), e.g.
-  /// Peter's TestFlight phone.
+  /// The install id, while the consent is yes, for the copy button under
+  /// More. After sign-in PostHog evaluates flags for the account id
+  /// (`identify`), the same id as RevenueCat, so a `distinct_id` condition
+  /// targets the account. This value stays the install id, also sent on
+  /// every event as `install_id`.
   String? get flagInstallId => state.consent == true ? _installId : null;
 
   /// Set by the household's entitlements: the household, if it has a
@@ -313,6 +457,13 @@ class Analytics(
         testerGroups: state.testerGroups,
       ),
     );
+    // The device is read only for a yes to the current text, after that
+    // yes is what [hasCurrentConsent] sees, and before the SDK starts.
+    if (consent == true) {
+      await _applyInstallSignals();
+    } else {
+      _clearInstallSignals();
+    }
     _held =
         _testAccount ||
         (consent == true && _installId == null && _restored == null);
@@ -334,6 +485,13 @@ class Analytics(
     _restored = null;
     if (user == null) {
       _recorded = null;
+      _groupsHeldFor = null;
+    } else if (_waitForGroups &&
+        user.userId != null &&
+        user.userId != _groupsHeldFor) {
+      // A second sign-in must not send before its own groups are read.
+      // The previous user's groupsReady left the gate open.
+      _groupsReady = false;
     }
     if (_testAccount) {
       _held = true;
@@ -345,14 +503,18 @@ class Analytics(
       unawaited(_loadSharedFlags());
     } else if (!wanted && _sdkWanted) {
       unawaited(
-        _serially(() => _start(fresh: false)).then((_) => _sendFirstOpen()),
+        _serially(() async {
+          await _start(fresh: false);
+          await _openSession();
+        }),
       );
     }
     _syncConsent();
     _targetingChanged();
     if (user != null) {
-      // Not queued behind the SDK's set-ups: once it runs, decide() sends.
-      unawaited(_sendFirstOpen());
+      // Queued behind the SDK's set-up, then behind the tester groups when
+      // those are still unread, so first_open is never the unmarked one.
+      unawaited(_serially(_openSession));
     }
   }
 
@@ -376,6 +538,8 @@ class Analytics(
     _textVersion = consentTextVersion;
     emit(_with(consent: granted));
     if (!granted) {
+      // A no does not read the device, and drops marks a yes had read.
+      _clearInstallSignals();
       // The server learns the no under the id it had (job 31) before it goes.
       _syncConsent(answered: true, installId: _installId);
       _installId = null;
@@ -392,8 +556,15 @@ class Analytics(
     // account; one while a test account is signed in does not.
     _held = _testAccount;
     // Queued before the first await, so an event tracked right after the
-    // yes waits for the start.
-    final starting = _serially(() => _start(fresh: true));
+    // yes waits for the start. The device is read inside that step, and
+    // only while the yes still stands, before the SDK starts.
+    final starting = _serially(() async {
+      if (!hasCurrentConsent) {
+        return;
+      }
+      await _applyInstallSignals();
+      await _start(fresh: true);
+    });
     await _store.saveConsent(granted: true, textVersion: consentTextVersion);
     await starting;
     final id = _installId;
@@ -401,12 +572,46 @@ class Analytics(
       return;
     }
     _syncConsent(answered: true);
-    await _sendFirstOpen();
+    await _openSession();
   }
 
-  /// `first_open`, once per install id. A yes before sign-in (job 168b's
-  /// guided start) has no user to send it with: it goes at the sign-in.
-  Future<void> _sendFirstOpen() async {
+  /// Identifies the account, then sends `first_open` once. Waits for tester
+  /// groups unless the install is already internal. A yes before sign-in
+  /// has no user yet: it goes at the sign-in. `app_opened` is not sent
+  /// here: a household switch calls [setUser] again, and that must not
+  /// count as another session.
+  Future<void> _openSession() async {
+    if (!_live) {
+      return;
+    }
+    if (!_groupsReady && !internalNow) {
+      return;
+    }
+    await _identify();
+    await _emitFirstOpen();
+  }
+
+  /// The account id becomes the distinct id, with only the two yes/no
+  /// person properties. Earlier events on the install id alias onto it.
+  Future<void> _identify() async {
+    final posthog = _posthog;
+    final id = _user?.userId;
+    if (posthog == null || !_live || id == null) {
+      return;
+    }
+    try {
+      // A hung native identify must not hold the serial chain, or
+      // first_open and later events never leave.
+      await posthog
+          .identify(id, {'is_internal': internalNow, 'play_test': playTestNow})
+          .timeout(const Duration(seconds: 3));
+    } on Object catch (e) {
+      debugPrint('analytics: not identified: ${e.runtimeType}');
+    }
+  }
+
+  /// `first_open`, once per install id.
+  Future<void> _emitFirstOpen() async {
     final id = _installId;
     if (id == null || _firstOpenFor == id || !_live) {
       return;
@@ -416,8 +621,82 @@ class Analytics(
     await _store.saveFirstOpenSentFor(id);
   }
 
-  Future<void> _serially(Future<void> Function() step) =>
-      _lifecycle = _lifecycle.then((_) => step());
+  /// [appOpened]'s clock. Production leaves it on [DateTime.now].
+  @visibleForTesting
+  DateTime Function() get clock => _clock;
+
+  @visibleForTesting
+  set clock(DateTime Function() now) => _clock = now;
+
+  /// `app_opened` for a foreground, including the session that sends
+  /// `first_open`. A second call within five seconds sends nothing, so a
+  /// cold start and the framework's first `onShow` count once.
+  void appOpened({DateTime? at}) {
+    final now = at ?? _clock();
+    final last = _appOpenedAt;
+    if (last != null && now.difference(last) < const Duration(seconds: 5)) {
+      return;
+    }
+    if (!_willSend) {
+      return;
+    }
+    _appOpenedAt = now;
+    track('app_opened');
+  }
+
+  /// Runs [step] after the steps already queued, in the zone that drains the
+  /// queue. Chaining with [Future.then] would resume in the zone that created
+  /// the previous future (often runAsync), which a later `await flush()` in
+  /// the test zone never flushes.
+  Future<void> _serially(Future<void> Function() step) {
+    final job = _QueuedStep(step);
+    _queue.add(job);
+    _schedulePump();
+    return job.done.future;
+  }
+
+  void _schedulePump() {
+    if (_pumping) {
+      return;
+    }
+    final ticket = ++_pumpTicket;
+    scheduleMicrotask(() {
+      if (ticket != _pumpTicket || _pumping) {
+        return;
+      }
+      unawaited(_pumpQueue());
+    });
+  }
+
+  Future<void> _pumpQueue() async {
+    if (_pumping) {
+      return;
+    }
+    _pumping = true;
+    try {
+      while (_queue.isNotEmpty) {
+        final job = _queue.removeAt(0);
+        try {
+          await job.step();
+          job.done.complete();
+        } on Object catch (error, stack) {
+          job.done.completeError(error, stack);
+        }
+      }
+    } finally {
+      _pumping = false;
+      final waiting = List<Completer<void>>.of(_afterDrain);
+      _afterDrain.clear();
+      for (final gate in waiting) {
+        if (!gate.isCompleted) {
+          gate.complete();
+        }
+      }
+      if (_queue.isNotEmpty) {
+        _schedulePump();
+      }
+    }
+  }
 
   /// Sets the SDK up. A [fresh] yes gets a new install id: the SDK seeds a
   /// new one, or, if it kept an id from an earlier yes on this device,
@@ -613,10 +892,24 @@ class Analytics(
   /// Hands an event to the SDK once it runs, so one captured while it starts
   /// (right after the yes, or at app start) is not lost, with the context of
   /// that moment; dropped if analytics is no longer live by then.
+  /// Events wait for the tester groups when the install is not already
+  /// internal, so the first of them is not sent unmarked.
+  bool get _holdEvents => !_groupsReady && !internalNow && _user != null;
+
+  void _flushHeld() {
+    final held = [..._heldSends];
+    _heldSends.clear();
+    held.forEach(_whenRunning);
+  }
+
   void _whenRunning(
     Future<void> Function(PostHogClient posthog, Map<String, Object> context)
     send,
   ) {
+    if (_holdEvents) {
+      _heldSends.add(send);
+      return;
+    }
     void now() {
       if (!_live) {
         return;
@@ -632,8 +925,16 @@ class Analytics(
 
     if (_live) {
       now();
+    } else if (_queue.isNotEmpty || _pumping) {
+      // Behind the set-up, in the same drain, so the event is not a
+      // [Future.then] parked in another zone.
+      unawaited(
+        _serially(() async {
+          now();
+        }),
+      );
     } else {
-      unawaited(_lifecycle.then((_) => now()));
+      scheduleMicrotask(now);
     }
   }
 
@@ -654,6 +955,7 @@ class Analytics(
             'platform': _config.platform,
             'app_version': _config.appVersion,
             'is_internal': internalNow,
+            'play_test': playTestNow,
             r'$geoip_disable': true,
           })
           .catchError((Object e) {
@@ -684,9 +986,21 @@ class Analytics(
     }
   }
 
-  /// Hands what the SDK holds to PostHog now.
+  /// Hands what the SDK holds to PostHog now. Drains the queue in this zone:
+  /// a widget test awaits it in the fake-async zone, and the guided start
+  /// awaits it inside runAsync. Either way the steps' timers and microtasks
+  /// are ones that waiter flushes.
   Future<void> flush() async {
-    await _lifecycle;
+    if (_pumping) {
+      final gate = Completer<void>();
+      _afterDrain.add(gate);
+      await gate.future;
+    }
+    if (_queue.isNotEmpty) {
+      // A microtask scheduled in the other zone has not run. Take the queue.
+      _pumpTicket++;
+      await _pumpQueue();
+    }
     if (_running) {
       await _posthog?.flush();
     }
@@ -709,6 +1023,7 @@ class Analytics(
       'platform': _config.platform,
       'app_version': _config.appVersion,
       'is_internal': internalNow,
+      'play_test': playTestNow,
       r'$geoip_disable': true,
       r'$process_person_profile': false,
       if (_config.householdGroups && household != null)
@@ -723,6 +1038,9 @@ class Analytics(
   Map<String, Object>? _admit(String event, Map<String, Object> captured) {
     if (!_live) {
       return null;
+    }
+    if (event == r'$identify') {
+      return _personSet(captured[r'$set']);
     }
     // The SDK adds the last screen it was told of; a route can carry an
     // invite code.
@@ -818,6 +1136,44 @@ class Analytics(
   }
 }
 
+/// `$identify` may leave with only the two yes/no person properties.
+/// Anything else in `$set`, an address included, is dropped. Null when
+/// either flag is missing: that identify is not sent.
+Map<String, Object>? _personSet(Object? set) {
+  if (set is! Map) {
+    return null;
+  }
+  final internal = set['is_internal'];
+  final play = set['play_test'];
+  if (internal is! bool || play is! bool) {
+    return null;
+  }
+  return {
+    r'$set': {'is_internal': internal, 'play_test': play},
+  };
+}
+
+/// `app_opened` when the app is shown, kept for the life of the process.
+AppLifecycleListener? _foregroundOpens;
+
+/// Counts a session at startup and each time the app comes to the
+/// foreground. The two that land together collapse in [Analytics.appOpened].
+/// Signing in or switching household does not count as another open.
+void listenForAppOpens(Analytics analytics) {
+  analytics.appOpened();
+  _foregroundOpens ??= AppLifecycleListener(
+    onShow: () => analytics.appOpened(),
+  );
+}
+
+/// Drops the process-wide foreground listener. Tests that call
+/// [listenForAppOpens] use this so a later test does not keep it.
+@visibleForTesting
+void debugStopAppOpens() {
+  _foregroundOpens?.dispose();
+  _foregroundOpens = null;
+}
+
 /// Where [Analytics.captureException] hands the scrubbed type and message
 /// to [Analytics._admit]; never sent.
 const _reportKey = 'snacklist_report';
@@ -832,6 +1188,7 @@ void checkContext(Map<String, Object?> context) {
     'platform' => value is String && platforms.contains(value),
     'app_version' => value is String && versionPattern.hasMatch(value),
     'is_internal' => value is bool,
+    'play_test' => value is bool,
     r'$geoip_disable' => value == true,
     r'$process_person_profile' => value == false,
     r'$groups' =>

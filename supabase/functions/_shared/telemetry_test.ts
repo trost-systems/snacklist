@@ -261,6 +261,28 @@ Deno.test('premium_source (job 49): yearly or lifetime on purchase events only',
   );
 });
 
+Deno.test('a purchase lifecycle event is the account id, with product, store and price', () => {
+  const user = '11111111-1111-4111-8111-111111111111';
+  checkServerEvent('trial_started', {
+    product: 'yearly',
+    store: 'apple',
+    price: 0,
+    'distinct_id': user,
+    'install_id': INSTALL,
+    'household_id': null,
+    'is_internal': false,
+  });
+  assertThrows(
+    () => checkServerEvent('purchase_renewed', { product: 'monthly', store: 'apple' }),
+    RefusedEvent,
+  );
+  assertThrows(
+    () =>
+      checkServerEvent('initial_purchase', { product: 'yearly', store: 'apple', email: 'a@b.c' }),
+    RefusedEvent,
+  );
+});
+
 Deno.test('checkServerEvent names the property, never the value', () => {
   const e = assertThrows(
     () => checkServerEvent('purchase_completed', { country: 'Deutschland' }),
@@ -278,8 +300,14 @@ Deno.test('item_added (job 31): source alexa, role and household size only', asy
   );
   const household = '7d1e4f0a-2b3c-4d5e-8f90-a1b2c3d4e5f6';
   const subject = { installId: INSTALL, householdId: household, internal: true };
-  const ok = { source: 'alexa', 'actor_role': 'member', 'household_size': 2 };
+  const ok = {
+    source: 'alexa',
+    'input_method': 'assistant',
+    'actor_role': 'member',
+    'household_size': 2,
+  };
   assert(t.event('item_added', subject, ok));
+  assertFalse(t.event('item_added', subject, { ...ok, 'input_method': 'typed' }));
   assertFalse(t.event('item_added', subject, { ...ok, source: 'typed' }));
   assertFalse(t.event('item_added', subject, { ...ok, household_size: 1.5 }));
   assertFalse(t.event('item_added', subject, { ...ok, household_size: 0 }));

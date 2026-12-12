@@ -556,8 +556,8 @@ void main() {
         findsOneWidget,
       );
       final events = await sentEvents(tester, o);
-      expect(events.map((e) => e['event']), ['invite_sent']);
-      final properties = events.single['properties']! as Map;
+      expect(events.map((e) => e['event']), ['invite_sent', 'list_shared']);
+      final properties = events.first['properties']! as Map;
       expect(properties['channel'], 'share_sheet');
       expect(properties['context'], 'onboarding');
       expect(jsonEncode(events), isNot(contains(code)));
@@ -581,9 +581,11 @@ void main() {
       expect(o.sharer.copied, [o.invites.created.single.code]);
       expect(find.text('Code kopiert'), findsOneWidget);
       final events = await sentEvents(tester, o);
-      expect(events.map((e) => (e['properties']! as Map)['channel']), [
+      final sent = events.where((e) => e['event'] == 'invite_sent');
+      expect(sent.map((e) => (e['properties']! as Map)['channel']), [
         'copy_code',
       ]);
+      expect(events.map((e) => e['event']), ['invite_sent', 'list_shared']);
     });
 
     testWidgets('offline says so; the retry makes the invite', (tester) async {
@@ -662,7 +664,8 @@ void main() {
       await tapKey(tester, 'invite-new');
       expect(o.invites.created, hasLength(1));
       final events = await sentEvents(tester, o);
-      expect((events.single['properties']! as Map)['context'], 'settings');
+      expect(events.map((e) => e['event']), ['invite_sent', 'list_shared']);
+      expect((events.first['properties']! as Map)['context'], 'settings');
     });
   });
 }

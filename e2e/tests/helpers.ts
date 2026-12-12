@@ -516,7 +516,14 @@ export async function answerConsent(page: Page, choice: ConsentChoice = 'decline
   // (no mouse wheel on a phone), then tap the answer.
   if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) {
     await expect(async () => {
-      if (!(await answer.isVisible())) await touchSwipeUp(page);
+      // isVisible is true for a button laid out below the fold. The consent
+      // text is longer than an iPhone screen, so keep swiping until the
+      // answer is actually on screen.
+      const box = await answer.boundingBox();
+      const viewport = page.viewportSize();
+      const inView = box !== null && viewport !== null &&
+        box.y >= 0 && box.y + box.height <= viewport.height + 1;
+      if (!inView) await touchSwipeUp(page);
       await expect(answer).toBeInViewport({ timeout: 500 });
     }).toPass();
     await answer.tap();

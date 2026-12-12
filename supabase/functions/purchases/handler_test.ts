@@ -3,7 +3,7 @@
 import { assert, assertEquals, assertRejects } from '@std/assert';
 import { AuthError } from '../_shared/auth.ts';
 import { OutOfTime } from '../_shared/db.ts';
-import type { PurchaseEvent } from '../_shared/purchases.ts';
+import type { PurchaseAnalyticsEvent } from '../_shared/purchases.ts';
 import type { Subject } from '../_shared/telemetry.ts';
 import { createHandler, type Deps, type Ledger, maxBodyBytes, routes } from './handler.ts';
 import type { Lifecycle } from './revenuecat.ts';
@@ -167,7 +167,7 @@ class Books implements Ledger {
 interface World {
   deps: Deps;
   books: Books;
-  sent: { name: PurchaseEvent; sale: Sale; subject: Subject }[];
+  sent: { name: PurchaseAnalyticsEvent; sale: Sale; subject: Subject }[];
   calls: string[];
   /** A request to [path]; GET without a body. */
   handle(path: string, body?: unknown, headers?: Record<string, string>): Promise<Response>;
@@ -568,11 +568,15 @@ Deno.test('a refund takes the unlock away once, with one purchase_refunded', asy
   const refund = { cancel_reason: 'CUSTOMER_SUPPORT', event_timestamp_ms: NOW.getTime() };
   await expect(await w.deliver(of('CANCELLATION', refund)), 200, { status: 'revoked' });
   await expect(await w.deliver(of('CANCELLATION', refund)), 200, { status: 'unchanged' });
-  assertEquals(w.sent.map((e) => e.name), ['purchase_completed', 'purchase_refunded']);
-  assertEquals(w.sent[1].sale.transactionId, '2000000812345678');
+  assertEquals(w.sent.map((e) => e.name), [
+    'purchase_completed',
+    'initial_purchase',
+    'purchase_refunded',
+  ]);
+  assertEquals(w.sent[2].sale.transactionId, '2000000812345678');
   await expect(await w.deliver(of('REFUND_REVERSED')), 200, { status: 'reinstated' });
   await expect(await w.deliver(of('REFUND_REVERSED')), 200, { status: 'unchanged' });
-  assertEquals(w.sent.length, 2);
+  assertEquals(w.sent.length, 3);
   // A refund of a product we don't sell is not ours.
   await expect(await w.deliver(of('CANCELLATION', { product_id: 'other.product' })), 200, {
     status: 'ignored',
@@ -638,7 +642,10 @@ Deno.test('the claim names the household the app bought for, not the one the use
     { status: 'recorded' },
   );
   assertEquals(asked, [OTHER]);
-  assertEquals(w.sent.map((e) => [e.name, e.sale.householdId]), [['purchase_completed', OTHER]]);
+  assertEquals(w.sent.map((e) => [e.name, e.sale.householdId]), [
+    ['purchase_completed', OTHER],
+    ['initial_purchase', OTHER],
+  ]);
 });
 
 Deno.test('the claim is rate limited', async () => {
@@ -697,11 +704,18 @@ Deno.test('purchase_completed goes out once: claim first, then the webhook', asy
   await expect(await w.deliver(purchase()), 200, { status: 'restored' });
   await expect(await claim('peter'), 200, { status: 'recorded' });
   await expect(await claim('lea', '2000000812345678'), 200, { status: 'taken' });
-  assertEquals(w.sent.map((e) => [e.name, e.sale.transactionId, e.subject]), [[
-    'purchase_completed',
-    '2000000812345678',
-    { installId: INSTALL, householdId: HOME, internal: true },
-  ]]);
+  assertEquals(w.sent.map((e) => [e.name, e.sale.transactionId, e.subject]), [
+    [
+      'purchase_completed',
+      '2000000812345678',
+      { installId: INSTALL, householdId: HOME, internal: true },
+    ],
+    [
+      'initial_purchase',
+      '2000000812345678',
+      { installId: INSTALL, householdId: HOME, internal: true, userId: PETER },
+    ],
+  ]);
   assertEquals([w.sent[0].sale.price, w.sent[0].sale.currency], [9.99, 'EUR']);
 });
 
@@ -716,7 +730,10 @@ Deno.test('purchase_completed goes out once: the webhook first, then the claim',
   await expect(await claim(), 200, { status: 'recorded' });
   await expect(await claim(), 200, { status: 'recorded' });
   await expect(await w.deliver(purchase()), 200, { status: 'restored' });
-  assertEquals(w.sent.map((e) => [e.name, e.sale.householdId]), [['purchase_completed', HOME]]);
+  assertEquals(w.sent.map((e) => [e.name, e.sale.householdId]), [
+    ['purchase_completed', HOME],
+    ['initial_purchase', HOME],
+  ]);
   assertEquals(w.calls, [LEA, LEA]);
 });
 
@@ -754,7 +771,9 @@ Deno.test("production purchases are revenue, unless a tester's", async () => {
   await w.deliver(of('CANCELLATION', { environment: 'PRODUCTION', ...tx }));
   assertEquals(w.sent.map((e) => [e.name, e.subject.internal]), [
     ['purchase_completed', false],
+    ['initial_purchase', false],
     ['purchase_completed', true],
+    ['initial_purchase', true],
     ['purchase_refunded', true],
   ]);
 });
@@ -770,7 +789,7 @@ Deno.test('the claim before the webhook makes the buyer a tester: internal', asy
     },
   );
   await w.deliver(purchase({ environment: 'PRODUCTION' }));
-  assertEquals(w.sent.map((e) => e.subject.internal), [true]);
+  assertEquals(w.sent.map((e) => e.subject.internal), [true, true]);
 });
 
 Deno.test('no event for a buyer without analytics consent', async () => {
@@ -804,7 +823,7 @@ Deno.test('analytics failing never fails the purchase', async () => {
     200,
     { status: 'recorded' },
   );
-  assertEquals(reported.length, 1);
+  assertEquals(reported.length, 2);
 });
 
 Deno.test('test events exist only inside a local stack', async () => {
@@ -1017,13 +1036,17 @@ Deno.test('a renewal is a record of the same transaction, never a second purchas
     householdId: HOME,
     transactionId: '2000000900000001',
   }, { authorization: 'Bearer peter' });
-  assertEquals(w.sent.map((e) => e.name), ['purchase_completed']);
+  assertEquals(w.sent.map((e) => e.name), ['purchase_completed', 'initial_purchase']);
   await expect(
     await w.deliver(yearly('RENEWAL', { transaction_id: '2000000900000003' })),
     200,
     { status: 'restored' },
   );
-  assertEquals(w.sent.map((e) => e.name), ['purchase_completed']);
+  assertEquals(w.sent.map((e) => e.name), [
+    'purchase_completed',
+    'initial_purchase',
+    'purchase_renewed',
+  ]);
   assertEquals(w.books.rows.size, 1);
 });
 
@@ -1053,7 +1076,15 @@ Deno.test('lifecycle events update the plan by transaction and log no reasons (H
   assertEquals(w.books.lifecycles.length, 6);
   assert(w.books.lifecycles.slice(0, 5).every((c) => c.state.autoRenew === false));
   assert(logs.every((l) => !/UNSUBSCRIBE|BILLING_ERROR|reason/.test(l)), logs.join('\n'));
-  assertEquals(w.sent, []);
+  assertEquals(w.sent.map((e) => e.name), [
+    'purchase_cancelled',
+    'purchase_cancelled',
+    'purchase_cancelled',
+    'purchase_cancelled',
+    'purchase_cancelled',
+    'purchase_expired',
+  ]);
+  assertEquals(w.sent[0]?.subject.userId, HOME);
 });
 
 Deno.test('a lifecycle event for an unknown transaction writes nothing and grants nothing', async () => {
@@ -1101,6 +1132,7 @@ Deno.test('a refund of the yearly plan (CUSTOMER_SUPPORT) revokes it with purcha
   );
   assertEquals(w.sent.map((e) => [e.name, e.sale.plan]), [
     ['purchase_completed', 'yearly'],
+    ['initial_purchase', 'yearly'],
     ['purchase_refunded', 'yearly'],
   ]);
 });

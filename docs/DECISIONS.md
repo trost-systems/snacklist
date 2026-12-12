@@ -4798,6 +4798,10 @@ Migration `20261031123504_household_bound_lifetime.sql`; docs/PURCHASES.md has t
     other household, refuses an id that is no household, and refuses a tombstoned transaction.
     The rejected alternative (App User ID = user id, the webhook maps to a household) makes the
     purchase follow the person, against Peter's rule.
+    Revised 2026-12-12: job 185 already moved the App User ID to `auth.users.id`.
+    Purchase analytics use that same id as the PostHog distinct id. Our webhook
+    sends them, and only when the account's current analytics consent (text
+    version 2026-12-12) is yes.
 22. **The SDK starts late and knows nothing but the household (ADDENDUM 5, C3).** Configured only
     when the Lifetime page is open and Supabase says the household has no Lifetime; never at app
     start. No customer attributes, no device or ad identifiers, no integrations, no Paywalls or
@@ -4806,6 +4810,12 @@ Migration `20261031123504_household_bound_lifetime.sql`; docs/PURCHASES.md has t
     `collectDeviceIdentifiers`, `enableAdServices…`, `logOut`). `purchases_flutter` ^11.0.0: the
     iOS app builds with Swift Package Manager (no Podfile), so the CocoaPods delay of 11.0.0 doesn't
     apply; Kotlin is 2.4 (11.0.0 needs 2.1).
+    Revised 2026-12-12: still no RevenueCat integrations. RevenueCat's PostHog
+    integration would send purchases even when the in-app analytics consent is
+    no, which the privacy policy forbids. Trial started, initial purchase,
+    renewal, cancellation and expiration go out from the existing `purchases`
+    webhook through `telemetry.ts`, only for a current yes, each with product
+    (yearly or lifetime), store and price.
 23. **The buyer comes from a claim through the function, not a plain RPC.** H-55 needs the buyer
     recorded and hidden from members; analytics needs `purchase_completed` under the buyer's
     consent, which only the function can send (PostHog, `analytics_consents`). So the app posts

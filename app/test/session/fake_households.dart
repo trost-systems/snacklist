@@ -204,6 +204,10 @@ class FakeHouseholds(final FakeAuth fakeAuth)
     switch ((method, path)) {
       case ('POST', 'rpc/record_analytics_consent'):
         return null;
+      case ('POST', 'rpc/note_play_test'):
+        return null;
+      case ('POST', 'rpc/household_play_test'):
+        return false;
       case ('POST', 'rpc/my_households'):
         return [
           for (final id in mine)

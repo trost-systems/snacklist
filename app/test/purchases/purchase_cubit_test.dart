@@ -1,12 +1,16 @@
 import 'dart:async';
 
 import 'package:fake_async/fake_async.dart';
+import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
+import 'package:family_groceries/purchases/premium_page_cubit.dart';
 import 'package:family_groceries/purchases/purchase_cubit.dart';
 import 'package:family_groceries/purchases/purchase_repository.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../analytics/fakes.dart'
+    show MemoryAnalyticsStore, NativePostHog, loadedAnalytics;
 import '../household/harness.dart' show TestSession;
 import 'fakes.dart';
 
@@ -533,4 +537,69 @@ void main() {
       },
     );
   });
+
+  test(
+    'paywall_dismissed skips a purchase and one still in progress',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final native = NativePostHog()..install();
+      final analytics = await loadedAnalytics(MemoryAnalyticsStore());
+      addTearDown(analytics.close);
+      analytics.setUser(const AnalyticsUser(email: 'kunde@gmail.com'));
+      await analytics.decide(granted: true);
+      await analytics.flush();
+
+      Future<PremiumPageCubit> page(TestPurchases p) async {
+        final cubit = PremiumPageCubit(
+          p.premium,
+          p.storePrices,
+          p.entitlements,
+          sells: true,
+          analytics: analytics,
+          purchases: p.purchases,
+        );
+        await pumpEventQueue();
+        return cubit;
+      }
+
+      int dismissed() =>
+          native.names.where((name) => name == 'paywall_dismissed').length;
+
+      final plain = await started();
+      plain.purchases.pageOpened();
+      await (await page(plain)).close();
+      await analytics.flush();
+      expect(native.names, contains('paywall_viewed'));
+      expect(dismissed(), 1);
+
+      final held = FakePurchaseRepository(bought: const Canceled())
+        ..hold = true;
+      final buying = await started(store: held);
+      buying.purchases.pageOpened();
+      final open = await page(buying);
+      final buy = buying.purchases.buy(PremiumPlan.yearly);
+      expect(buying.purchases.suppressesPaywallDismiss, isTrue);
+      await open.close();
+      await analytics.flush();
+      expect(dismissed(), 1);
+      held.held.single.complete(const Canceled());
+      await buy;
+      expect(buying.purchases.suppressesPaywallDismiss, isFalse);
+
+      final bought = await started(store: FakePurchaseRepository());
+      bought.purchases.pageOpened();
+      final visit = await page(bought);
+      await bought.purchases.buy(PremiumPlan.yearly);
+      expect(bought.purchases.suppressesPaywallDismiss, isTrue);
+      await visit.close();
+      await analytics.flush();
+      expect(dismissed(), 1);
+      bought.unlock();
+      await pumpEventQueue();
+      expect(bought.purchases.state.flow, isA<FlowIdle>());
+      expect(bought.purchases.suppressesPaywallDismiss, isTrue);
+      bought.purchases.pageOpened();
+      expect(bought.purchases.suppressesPaywallDismiss, isFalse);
+    },
+  );
 }

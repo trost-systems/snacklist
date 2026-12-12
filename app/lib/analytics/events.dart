@@ -30,6 +30,21 @@ enum AddSource() {
   scan,
 }
 
+/// How an item was added, when the app or a skill knows the channel.
+/// `voice` is in-app dictation; Siri stays the `siri_add` event. The home
+/// screen widget opens the list and does not add, and MCP sends
+/// `mcp_tool_call` rather than `item_added`, so those two values are
+/// allowed and not sent today.
+const inputMethods = {'typed', 'voice', 'widget', 'assistant'};
+
+/// The [inputMethods] value for an add the app made, or null when the
+/// source is not one of those channels.
+String? inputMethodFor(AddSource source) => switch (source) {
+  AddSource.typed => 'typed',
+  AddSource.spoken => 'voice',
+  AddSource.suggestion || AddSource.scan => null,
+};
+
 /// What a match row of the add sheet did, or its + row (job 324, flag
 /// `add-match-rows`).
 enum MatchOutcome() {
@@ -216,6 +231,9 @@ const retailerCountries = {
 /// so is a property not listed for it.
 final eventCatalog = <String, Map<String, PropertyRule>>{
   'first_open': const {},
+  // Each time the app is shown, including the session of first_open.
+  // A second one within a few seconds is not sent.
+  'app_opened': const {},
   // Job 22: whether it started with dm, Lidl and Edeka.
   // default_stores: builds before job 58; store_count: the stores picked
   // in onboarding; context (job 169b): onboarding or the switcher's
@@ -229,6 +247,8 @@ final eventCatalog = <String, Map<String, PropertyRule>>{
   // Nothing else: the household rides along as every event's household_id.
   'household_switched': const {},
   'invite_accepted': {'method': _namesOf(JoinMethod.values)},
+  // A new membership, counted once beside invite_accepted. No properties.
+  'household_joined': const {},
   // Job 22: an invite handed out (share sheet opened, link or code
   // copied). Never the code, the link or the household's name. Job 169b
   // W2: which kind of invite, and the invite sheet's places.
@@ -237,6 +257,8 @@ final eventCatalog = <String, Map<String, PropertyRule>>{
     'context': const OneOf({'onboarding', 'settings', 'switcher', 'household'}),
     'kind': const OneOf({'person', 'group'}),
   },
+  // An invite was handed out, counted once beside invite_sent.
+  'list_shared': const {},
   // Job 169b W2: an owner or admin removed a member. Nothing else: not who.
   'member_removed': const {},
   // Job 169b W3 M: an invite made a join request (the household confirms
@@ -246,6 +268,7 @@ final eventCatalog = <String, Map<String, PropertyRule>>{
   'join_request_decided': const {'approved': IsBool()},
   'item_added': {
     'source': _namesOf(AddSource.values),
+    'input_method': const OneOf(inputMethods),
     'actor_role': _roles,
     'household_size': _householdSize,
   },
@@ -290,7 +313,21 @@ final eventCatalog = <String, Map<String, PropertyRule>>{
   // locked row (job 199) or a trip summary's card (job 234). Never a price.
   'paywall_viewed': const {
     'entry_point': OneOf({'more', 'integrations', 'history', 'trip'}),
+    // The same value as entry_point, so a funnel can filter on source.
+    'source': OneOf({'more', 'integrations', 'history', 'trip'}),
   },
+  // The Premium page closed after it had shown a price.
+  'paywall_dismissed': const {},
+  // Buy was tapped, before the store's sheet. product is the plan's name.
+  'purchase_started': const {
+    'product': OneOf({'yearly', 'lifetime'}),
+  },
+  // The store sheet ended without a purchase. No error code, no product id.
+  'purchase_failed': const {
+    'reason': OneOf({'cancelled', 'error'}),
+  },
+  // An MCP token, an API key or an OAuth approve succeeded.
+  'assistant_connected': const {},
   // Job 155: the app asked the store for its rating prompt (the store may
   // not show it and never says). Nothing else: no gate, no counts.
   'review_prompt_requested': const {},
@@ -430,6 +467,7 @@ const contextKeys = {
   'platform',
   'app_version',
   'is_internal',
+  'play_test',
   r'$geoip_disable',
   r'$process_person_profile',
   r'$groups',
