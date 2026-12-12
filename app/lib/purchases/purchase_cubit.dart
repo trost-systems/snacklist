@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/purchases/purchase_repository.dart';
 import 'package:family_groceries/session/session_cubit.dart';
@@ -83,8 +84,9 @@ const unlockWait = Duration(seconds: 60);
 class PurchaseCubit(
   final PurchaseRepository _store,
   final Entitlements _entitlements,
-  final SessionCubit _session,
-) extends Cubit<PurchaseState> {
+  final SessionCubit _session, {
+  final Analytics? analytics,
+}) extends Cubit<PurchaseState> {
   this : super(PurchaseState(noSale: _store.withoutStore)) {
     _user = _userOf(_session.state);
     _sessions = _session.stream.listen(_onSession);
@@ -101,6 +103,24 @@ class PurchaseCubit(
 
   /// The plan of the Buy under way; null for a restore.
   PremiumPlan? _buying;
+
+  /// This page visit reached the store with a purchase or a restore.
+  /// Closing the paywall after that is not a dismissal. Cleared when the
+  /// page opens idle, and when the account changes.
+  var _reachedStore = false;
+
+  /// True while a purchase is under way, or after one that reached the
+  /// store, so the paywall's close is not counted as a dismissal.
+  bool get suppressesPaywallDismiss =>
+      _reachedStore ||
+      switch (state.flow) {
+        FlowBuying() ||
+        FlowRestoring() ||
+        FlowAwaitingApproval() ||
+        FlowUnlocking() ||
+        FlowUnlockDelayed() => true,
+        _ => false,
+      };
 
   static RevenueCatUserId? _userOf(Session session) => switch (session) {
     InHousehold(:final userId) ||
@@ -128,6 +148,7 @@ class PurchaseCubit(
       return;
     }
     _user = user;
+    _reachedStore = false;
     _unlockTimeout?.cancel();
     emit(PurchaseState(noSale: _store.withoutStore));
   }
@@ -154,6 +175,7 @@ class PurchaseCubit(
     }
     _plan = plan;
     _buying = plan;
+    analytics?.track('purchase_started', {'product': plan.name});
     _emit(flow: const FlowBuying());
     final outcome = await _store.buy(user, plan);
     if (isClosed || user != _user) {
@@ -162,14 +184,18 @@ class PurchaseCubit(
     }
     switch (outcome) {
       case Bought():
+        _reachedStore = true;
         _unlocking();
       case Canceled():
+        analytics?.track('purchase_failed', {'reason': 'cancelled'});
         _emit(flow: const FlowCanceled());
       case Pending():
         _emit(flow: const FlowAwaitingApproval());
       case ProductMissing():
+        analytics?.track('purchase_failed', {'reason': 'error'});
         _emit(flow: const FlowNotAvailable());
       case StoreProblem():
+        analytics?.track('purchase_failed', {'reason': 'error'});
         _failed(outcome);
     }
   }
@@ -195,6 +221,7 @@ class PurchaseCubit(
     }
     switch (outcome) {
       case Restored():
+        _reachedStore = true;
         _unlocking();
       case NothingToRestore():
         _emit(flow: const FlowNothingRestored());
@@ -212,9 +239,11 @@ class PurchaseCubit(
           FlowFailed() ||
           FlowUsedElsewhere() ||
           FlowNothingRestored():
+        _reachedStore = false;
         _emit(flow: const FlowIdle());
-      case FlowIdle() ||
-          FlowBuying() ||
+      case FlowIdle():
+        _reachedStore = false;
+      case FlowBuying() ||
           FlowRestoring() ||
           FlowAwaitingApproval() ||
           FlowUnlocking() ||

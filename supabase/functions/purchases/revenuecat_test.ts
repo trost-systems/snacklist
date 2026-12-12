@@ -58,6 +58,21 @@ Deno.test('INITIAL_PURCHASE and RENEWAL record the yearly plan with its period e
   }
 });
 
+Deno.test('a trial, a renewal and a cancel name their analytics events', () => {
+  const trial = action('INITIAL_PURCHASE', { period_type: 'TRIAL' });
+  assertEquals(trial.do === 'record' && trial.funnel, 'trial_started');
+  const bought = action('INITIAL_PURCHASE');
+  assertEquals(bought.do === 'record' && bought.funnel, 'initial_purchase');
+  const renewal = action('RENEWAL');
+  assertEquals(renewal.do === 'record' && renewal.funnel, 'purchase_renewed');
+  const cancel = action('CANCELLATION', { cancel_reason: 'UNSUBSCRIBE' });
+  assertEquals(cancel.do === 'lifecycle' && cancel.notify, 'purchase_cancelled');
+  const expired = action('EXPIRATION');
+  assertEquals(expired.do === 'lifecycle' && expired.notify, 'purchase_expired');
+  const billing = action('BILLING_ISSUE');
+  assertEquals(billing.do === 'lifecycle' && billing.notify, null);
+});
+
 Deno.test('a yearly purchase without its end is refused as malformed', () => {
   assertEquals(action('INITIAL_PURCHASE', { expiration_at_ms: null }), {
     do: 'ignore',

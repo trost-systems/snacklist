@@ -30,10 +30,12 @@ decisions in [DECISIONS.md](DECISIONS.md), "Job 19" and "Job 44"; open steps in
   environment: Vercel (`scripts/vercel.sh`), the release workflow (`release.yml` → fastlane,
   `--dart-define`), and Supabase function secrets for the edge functions. CI builds never have it:
   `no_posthog_in_ci` in `scripts/lib.sh` fails the e2e, web-prod and flutter gates otherwise.
-- **Free tier only.** No group analytics, cohorts, dashboards or add-ons were created. Person
-  profiles are off (`$process_person_profile: false`), so events stay personless and cheap.
+- **Free tier only.** No group analytics, cohorts, dashboards or add-ons were created. A person
+  exists only after identify, and only holds `is_internal` and `play_test`. Ordinary events set
+  `$process_person_profile: false`.
 - Project-side settings Peter set (IP anonymization, no autocapture, replay, surveys, heatmaps,
-  web vitals; exception autocapture; Europe/Berlin; EUR; test-account filter) are a second line.
+  web vitals; exception autocapture; Europe/Berlin; EUR; test-account filter, which must exclude
+  `is_internal` is true or `play_test` is true) are a second line.
   The app enforces its own rules regardless: it switches every SDK feature it does not use off
   in its own config, and on the web the browser never loads the project's remote config (the
   CSP allows `https://eu.i.posthog.com` only, not `eu-assets.i.posthog.com`). The native SDKs
@@ -144,11 +146,17 @@ Our guarantees sit on top of it (DECISIONS Job 44):
 
 ## Event catalog
 
-Every event carries `install_id` (a random UUID made at the yes, also the event's
-`distinct_id`; new on a reinstall or after switching off and on; never an e-mail or name, no
-`identify`), `household_id` (absent before joining), `platform` (`ios`, `android`, `web`),
-`app_version` (`0.1.0+1023`), `is_internal`, `$geoip_disable: true`,
-`$process_person_profile: false`. PostHog's `uuid` comes from the SDK, which sends it again on a
+Every event carries `install_id` (a random UUID made at the yes; new on a reinstall or after
+switching off and on), `household_id` (absent before joining), `platform` (`ios`, `android`,
+`web`), `app_version` (`0.1.0+1023`), `is_internal`, `play_test`, `$geoip_disable: true`,
+`$process_person_profile: false`. After sign-in the app calls `identify` with the account id
+(`auth.users.id`, the same id RevenueCat already uses, not an e-mail). That id is the PostHog
+distinct id from then on, so a purchase RevenueCat sends attaches to the same person. The person
+profile holds only `is_internal` and `play_test`. Ordinary events still set
+`$process_person_profile` false. On the web, posthog-js turns that flag true
+after identify (`person_profiles: identified_only`); the allow-list's
+`before_send` sets it false again, so an ordinary event does not write the
+person. `$identify` keeps it, and its `$set` is only the two flags. No e-mail or name is a property. PostHog's `uuid` comes from the SDK, which sends it again on a
 retry, so a retried batch is not counted twice. No `$ip`. With `ANALYTICS_HOUSEHOLD_GROUPS=true`
 (off; group analytics is paid) it also sends `$groups: {household: <id>}`. The SDK adds its own
 properties (next section). Until job 44 events also carried `event_id`, `distinct_id` as a
@@ -156,18 +164,21 @@ property and `$lib: hummlist-app`; no query reads them.
 
 | Event | When | Properties |
 | --- | --- | --- |
-| `first_open` | the first yes on an install | none |
+| `first_open` | the first yes on an install, after identify, and after tester groups when the install is not already internal | none |
+| `app_opened` | each time the app is shown, including that session; a second one within 5 seconds is not sent | none |
 | `household_created` | the server created the household; once, also when a retry finds the household a lost answer made (job 22) | `store_count` (0 to 50: how many stores were picked or typed in onboarding, job 58; never their names); `default_stores` from builds before job 58 (true: dm, Lidl and Edeka; false: Skip); `context` (job 169b: `onboarding`, or `switcher` for the switcher's "Neuer Haushalt"; missing from builds before it). A retry with the same request id answers the same household, which is counted once |
 | `household_switched` | job 169b: the user picked another of their households in the switcher sheet; not for the switch that follows a create or a join (those send `household_created` and `invite_accepted`) | none; the household switched to rides along as `household_id` |
 | `invite_accepted` | the server confirmed a new membership from an invite (`accept_invite` answered `joined`; not when the user was a member already, except as the answer to a try whose answer was lost) | `method`: `link` (the code came from `/join/<code>`, `?invite=` or the pending invite kept on the device, and was not edited), `code` (typed) or `paste` (job 169b W2: the start screens' "Einladung einfügen") |
+| `household_joined` | the same confirmation, counted once beside `invite_accepted` | none |
 | `invite_sent` | job 22: an invite was handed out: the share sheet opened, or its link or code was copied; once per tap | `channel` (`share_sheet`, `copy_link`, `copy_code`), `context` (`onboarding`: Step 3 after creating; `settings`: More, Einladungen; `switcher`: the invite sheet from a household's row in the switcher; `household`: the invite sheet from the household page; the last two job 169b W2), `kind` (`person`: one person, 7 days; `group`: the group link, up to 50 people, 30 days; job 169b W2). Never the code, the link or the household's name |
+| `list_shared` | the same hand-out, counted once beside `invite_sent` | none |
 | `member_removed` | job 169b W2: the owner or an admin removed a member from the household on the household page and the server confirmed it | none; never who was removed or their name |
 | `list_created` | job 169b K: the user added a list to the household (the tabs' "+" or the household page's "Neue Liste") and the server confirmed it | none; never the list's name |
 | `list_switched` | job 169b K: the user picked another list in the list tabs; not for the switch to a list they just created (that is `list_created`) | none; never the list's name or id |
 | `item_claimed` | job 169b L: the user said "Ich bringe das" on an item they had not claimed; once per claim, never for a changed amount, a retry or an undo | `actor_role`, `household_size`; never the item, the amount or who else brings it |
 | `join_requested` | job 169b W3 M: the user accepted an invite to a household that confirms joins (`accept_invite` answered `requested`); the request waits for an owner or admin | none; the user's own household rides along as `household_id`, never the one asked to join or its name |
 | `join_request_decided` | job 169b W3 M: an owner or admin let someone in or turned them away on the household page and the server confirmed it | `approved`: `true` or `false`; never who asked or their name |
-| `item_added` | the user added an item | `source`: `typed` (taken as typed), `spoken` (in-app dictation), `suggestion` (any other row of the add sheet, a due usual, a re-add from "Zuletzt verwendet" more than 10 minutes after the tick), `scan` (job 195, F3: added from a barcode scan; allowed, not sent until the scanner ships behind its flag), `alexa` (server only, job 31: added through the Alexa skill, sent by the `alexa` function); `actor_role` (`owner`, `admin` since job 169b, `member`; the `alexa` function reports an admin as `member`); `household_size` |
+| `item_added` | the user added an item | `source`: `typed` (taken as typed), `spoken` (in-app dictation), `suggestion` (any other row of the add sheet, a due usual, a re-add from "Zuletzt verwendet" more than 10 minutes after the tick), `scan` (job 195, F3: added from a barcode scan; allowed, not sent until the scanner ships behind its flag), `alexa` (server only, job 31: added through the Alexa skill, sent by the `alexa` function); `input_method` when known (`typed`, `voice` for in-app dictation, `assistant` for Alexa; `widget` and a bare MCP add are allowed and not sent: the widget opens the list, MCP sends `mcp_tool_call`, Siri stays `siri_add`); `actor_role` (`owner`, `admin` since job 169b, `member`; the `alexa` function reports an admin as `member`); `household_size` |
 | `item_ticked` | the user ticked an item off | `actor_role`, `household_size` |
 | `category_reordered` | a new category order reached the server | `scope`: `default` (route order) or `store` (a store's layout) |
 | `store_reordered` | a new store order reached the server | none |
@@ -180,6 +191,7 @@ property and `$lib: hummlist-app`; no query reads them.
 | `add_match_outcome` | job 324 (AM2): a tap on a match row or the + row next to them, or Enter (the + row; with only ticked matches, the first ticked one) did something | `outcome`: `merge` (the typed Menge folded into the open item), `tick` (the open item ticked off), `readd` (a ticked one back on the list), `separate` (the typed item added as a separate item next to the open one); never the text or the items |
 | `purchase_completed`, `purchase_refunded` | server only, after store verification (see Purchases) | `product_id` (`com.snacklist.app.yearly`, `com.snacklist.app.lifetime`; from Hummlist builds `com.hummlist.app.yearly`, `com.hummlist.app.lifetime`), `premium_source` (`yearly`, `lifetime`; job 49, absent on earlier events, which are all Lifetime), `price`, `currency`, `app_store` (`apple`, `google`), `country`, `net_amount` when known, `transaction_ref` |
 | `purchase_restored` | server only | `product_id`, `app_store` |
+| `trial_started`, `initial_purchase`, `purchase_renewed`, `purchase_cancelled`, `purchase_expired` | server only, the RevenueCat webhook, for an account whose current analytics consent (text version 2026-12-12) is yes. `distinct_id` is `auth.users.id`, the same id the app identifies with. `purchase_completed` and `purchase_refunded` stay on the install id | `product` (`yearly`, `lifetime`), `store` (`apple`, `google`), `price` when RevenueCat sent one |
 | `siri_add` | server only (job 51): a Siri add reached the `voice` function, signed in with the app's Siri credential or a Shortcut's PAT; once per request, after authentication, for a user whose newest consent answer is yes (the Alexa lookup) | `result` (`success`, `fail`), `reason` (`added`, `nothing_added`, `no_text`, `too_long`, `nothing_understood`, `server`; `no_household` is allowed but not sent yet; `premium_required` (job 50) is refused since job 184, Siri is free), `language` (`en`, `de`), `source` (`native`: the Siri credential, `shortcut`: a PAT), `count` (items understood, 0 to 30). Never a name or the text |
 | `siri_read` | server only (job 51): "What's on my Snacklist?" (`mode: read`) through the `voice` function, same rules as `siri_add` | `result`, `reason` (`read`, `server`; `no_household` allowed, not sent yet; `premium_required` refused since job 184), `language`, `source`, `count` (open items). Never a name |
 | `integration_blocked` | server only (job 50): a household without Snacklist Premium used MCP or the API (job 73) while the server's `integration_lock` switch is on and was refused; at most once an hour per household and integration (`integration_blocks`), for a caller whose newest consent answer is yes (the Alexa lookup). Off while the switch is off | `integration` (`mcp`, `api`; Alexa stays free since job 72 and Siri since job 184, so `alexa` and `siri` are refused) and the household id. Never what was said, a tool name or its arguments |
@@ -192,7 +204,11 @@ property and `$lib: hummlist-app`; no query reads them.
 | `trip_total_viewed` | job 195 (F2): the trip's total was shown. Sent since job 190, only from the `prices-and-trip-total` flagged code path: the first time the list's total bar (with `list-declutter` the total row, once the list builds it near the screen) shows a total with at least one price, once per list and app session (`ListCubit.totalViewed`) | `final` (`true`: the finished trip's total, `false`: the running total; job 190 sends only `false`). Never the amount |
 | `scan_started` | job 195 (F3): a barcode scan began. Allowed, not sent: no scanner exists yet; it sends this only from its flagged code path | none; never the EAN |
 | `off_miss` | job 195 (F3): the Open Food Facts lookup for a scanned code found no product. Allowed, not sent yet (as `scan_started`) | none; never the EAN or a product name |
-| `paywall_viewed` | job 50: the Premium page showed a plan with its store price to a household that can buy it; once per visit. Never with the switch `premium_offer` or `REVENUECAT_PURCHASES` off (the page offers nothing then) | `entry_point` (`more`: More's row, `integrations`: the integration settings' Buy, `history`: the history's locked row of older trips, job 199, `trip`: a trip summary's Premium card, job 234) |
+| `paywall_viewed` | job 50: the Premium page showed a plan with its store price to a household that can buy it; once per visit. Never with the switch `premium_offer` or `REVENUECAT_PURCHASES` off (the page offers nothing then) | `entry_point` and `source`, the same value (`more`: More's row, `integrations`: the integration settings' Buy, `history`: the history's locked row of older trips, job 199, `trip`: a trip summary's Premium card, job 234). `platform` is the context property on every event |
+| `paywall_dismissed` | the Premium page closed after it had sent `paywall_viewed`, and not after a purchase or restore that reached the store, nor while a purchase is still in progress | none |
+| `purchase_started` | Buy was tapped, before the store's sheet | `product`: `yearly` or `lifetime` |
+| `purchase_failed` | the store sheet ended without a purchase | `reason`: `cancelled` (the person closed it) or `error` (anything else). No error code |
+| `assistant_connected` | an MCP token, an API key or an OAuth approve succeeded | none |
 | `review_prompt_requested` | job 155: the app asked the store for its rating prompt (`ReviewPrompt.requestIfDue`) after a completed trip in a public store build, every gate passed (`app/lib/review/review_gates.dart`) and the store had a prompt; at most twice per version, three times a year. The store decides whether it shows and never says, so this counts requests, not prompts shown. iPhone release builds count as store builds, so TestFlight installs send it too, although Apple shows nothing there (their counters also start the 120-day cooldown, which carries over when a tester installs the App Store build); filter internal installs before reading it. More's "Snacklist bewerten" opens the store listing and sends nothing | none |
 | `hint_shown` | job 168b: a List tab hint showed, once per session that shows it (at most one per session; a hint shows at most three sessions) | `hint_id`: the catalogue id (`HintId` in `app/lib/tips/hints.dart`: `edit-long-press`, `quick-add-amounts`, `dictation`, `siri`, `store-order`, `add-store`, `invite-partner`, `second-household`, `own-household`, `ai-assistant`, `home-widget`). Never its text |
 | `hint_dismissed` | job 168b: the X on a hint (it never shows again) | `hint_id` |
@@ -288,6 +304,10 @@ True when any of these holds (`isInternal`, `app/lib/analytics/internal.dart`):
 
 - a debug or profile build, or a Vercel preview deployment (`ANALYTICS_INTERNAL_BUILD`, set by
   `scripts/vercel.sh` for every deployment but production);
+- an emulator or simulator (`device_info_plus`, already a dependency), a TestFlight install
+  (the App Store receipt's last path component is `sandboxReceipt`), or a Firebase Test Lab /
+  Play pre-launch device (`Settings.System` `firebase.test.lab` is the string `true`). Play's
+  internal track is not distinguishable from production. These are known before `first_open`;
 - the signed-in user is in the tester group `internal` (`public.tester_groups`, "Tester groups"
   below). There is no switch on the device: the long press on the version line that marked an
   install internal is gone since job 337, and the app deletes the mark older builds kept
@@ -299,17 +319,11 @@ True when any of these holds (`isInternal`, `app/lib/analytics/internal.dart`):
   `example.test`) or in `ANALYTICS_INTERNAL_EMAIL_DOMAINS`. The e-mail is read on the device only.
 - the user is a test account (below).
 
-### Test accounts send nothing
+### Reserved-domain accounts send nothing
 
-Play's pre-launch robots and our fixtures are not people, so a release build sends them no
-analytics at all (job 466, Peter t1322u: "maybe we can filter that on-device"). A test account
-(`isTestAccount`, `app/lib/analytics/internal.dart`) is either:
-
-- an e-mail on a reserved test domain (the list above, without `ANALYTICS_INTERNAL_EMAIL_DOMAINS`,
-  whose addresses are people and keep sending, marked internal); or
-- a Google-only account (`app_metadata.providers` is exactly `google`) whose e-mail, trimmed and
-  lower-cased, matches `^[a-z]+[a-z]+\.[0-9]{5}@gmail\.com$`: the shape of Play's pre-launch test
-  accounts, the same pattern the purge of Google test users (DEL-G1) matches.
+Our fixtures are not people, so a release build sends them no analytics at all (job 466). A test
+account (`isTestAccount`) is an e-mail on a reserved test domain (the list above, without
+`ANALYTICS_INTERNAL_EMAIL_DOMAINS`, whose addresses are people and keep sending, marked internal).
 
 While one is signed in to a release build, `Analytics` stops the SDK as a no would (no event, no
 error report, no native crash report, no flag request with the install id) and serves the shared
@@ -320,6 +334,27 @@ in stores the yes and starts nothing, and a stored yes without an install id (wh
 yes leaves) starts nothing at a signed-out start either. At a new start with a stored yes, `main.dart` hands the user the auth client restored to
 `Analytics.load` (`startAnalytics(user:)`), so a test account's install starts no SDK there either.
 The e-mail is read on the device only; no event or property says "test account".
+
+### Play review accounts and Test Lab (`play_test`)
+
+A Play review address, trimmed and lower-cased, matches `^[a-z]+\.[0-9]{5}@gmail\.com$`
+(one or more letters, a dot, five digits, `@gmail.com`). It is not `is_internal`. The app still
+sends, and sets the person property and the event property `play_test` true from the first event
+after sign-in. `identify` runs first, so earlier events on the install id alias onto that person.
+The address is never sent. A real person can match, so the flag is sticky and nothing is deleted.
+
+The same address, via `note_play_test()`, sets `households.play_test` and it is never cleared.
+Other members read it with `household_play_test` and their later events carry `play_test` too.
+Their earlier events are excluded once the PostHog filter is on the person property.
+
+A Firebase Test Lab device sets both `is_internal` and `play_test` before `first_open`.
+
+The PostHog test-account filter must exclude `is_internal` is `true` OR `play_test` is `true`
+(on the person, so events from before the property was set are excluded too). Peter configures
+that filter. RevenueCat's native PostHog integration is not used: it would send
+purchases without the in-app consent. The purchases webhook sends the lifecycle events
+under `auth.users.id` (the distinct id after identify), and only when the current
+consent is yes.
 
 On the server: a test account's answer is not recorded (`record_analytics_consent` is not called
 while one is signed in), so no server event (Alexa, MCP, voice, API) follows a yes given on a test
@@ -339,7 +374,9 @@ or when the install they are sent for was recorded internal with its consent ans
 Every gate query drops every event of an install or household that **ever** sent
 `is_internal = true` (`internal.sql`, AC10), so a phone marked internal late, or a tester in a
 household, leaves no trace. PostHog cohorts need person profiles, which the app does not create,
-so the filter is this pair of lists in each query rather than a saved cohort.
+The app now creates a person at identify, with only `is_internal` and `play_test`. The gate
+queries still filter on the event property. The dashboard test-account filter is the person
+properties, configured by Peter: exclude `is_internal` is true or `play_test` is true.
 
 ### Tester groups
 
@@ -490,11 +527,13 @@ Runtime toggles are PostHog feature flags, read in one place: `Analytics.flags.i
   `Environment.flagsOn`) turns flags on whatever PostHog serves, only in a build whose
   `POSTHOG_HOST` is not PostHog EU (local, fg, e2e and verify-snacklist builds); store and
   Vercel builds ignore it (`startAnalytics`, `Flags.forced`).
-- **One install only.** The distinct id is the install id, so a release condition "person
-  property `distinct_id` equals <id>" turns a flag on for one phone (job 190: Peter's TestFlight
-  review of `prices-and-trip-total`, NEEDS_PETER). An internal install shows its id under More
-  ("Installations-ID kopieren", `Analytics.flagInstallId`); the id leaves the device only when
-  the user copies it.
+- **One account after sign-in.** The distinct id starts as the install id and, once a
+  signed-in user has said yes, `identify` sets it to `auth.users.id` (the RevenueCat app user
+  id). A release condition "person property `distinct_id` equals <id>" then targets that account
+  on every install, not one phone (job 190 targeted the install id; that no longer matches).
+  An internal install still shows the install id under More ("Installations-ID kopieren",
+  `Analytics.flagInstallId`); the id leaves the device only when the user copies it. Flags are
+  read with the account id.
 - **Reading a flag sends nothing** (`sendFeatureFlagEvent` off, no `$feature_flag_called`).
   After a yes flags are read with `getAllFeatureFlags()` after the SDK starts and whenever it
   reports new ones.
@@ -695,9 +734,9 @@ Definitions:
   - **Yearly** (`premium_source` `yearly`, or the yearly `product_id`) covers the Berlin weeks
     from the purchase's week through the week that contains the purchase + 379 days (365 days
     and 14 days' grace for a late renewal).
-- **The Yearly window is an approximation** (job 49). A renewal sends no event and there is no
-  expiry event (a new event would need a privacy-policy change), so the query cannot see whether
-  a subscription is still running. It errs both ways: a household that renews is undercounted
+- **The Yearly window is an approximation** (job 49). A renewal now sends `purchase_renewed`
+  and an expiry sends `purchase_expired` (2026-12-12). The window query still counts only
+  `purchase_completed`, so it cannot see whether a subscription is still running. It errs both ways: a household that renews is undercounted
   from week 380 days after its first purchase on, and a household that cancels within its first
   year (no refund) is overcounted until that year and the grace end. Before the first renewals
   are due (a year after launch) only the overcount applies. PostHog's free plan keeps a year of
@@ -719,6 +758,13 @@ that function, after RevenueCat confirmed the purchase:
 - **Who.** The app sends no install id or price. The function sends an event only for a buyer
   whose newest analytics answer in the app is yes (`analytics_consents`, job 31), under that
   install id, with the household the purchase unlocks. No answer or a no: no event.
+  The server counts only a yes under the current text version (2026-12-12).
+- **Lifecycle.** `trial_started`, `initial_purchase`, `purchase_renewed`,
+  `purchase_cancelled` and `purchase_expired` go out from the same webhook, for that
+  same current yes. `distinct_id` is `auth.users.id`. Each carries `product`
+  (`yearly` or `lifetime`), `store` (`apple` or `google`) and `price` when known.
+  RevenueCat's own PostHog integration is not used: it would send purchases without
+  this consent.
 - **Which.** `purchase_completed` once per store transaction, when both RevenueCat's webhook
   record and the buyer's claim from the app are in (whichever arrives second; without a claim the
   buyer is unknown and nothing is sent); `purchase_refunded` once, when RevenueCat reports the
