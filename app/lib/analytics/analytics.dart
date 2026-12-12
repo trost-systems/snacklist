@@ -152,6 +152,10 @@ class const AnalyticsConfig({
   };
 }
 
+class _QueuedStep(final Future<void> Function() step) {
+  final done = Completer<void>();
+}
+
 /// Product analytics, error tracking and feature flags for PostHog EU, on
 /// the posthog_flutter SDK (docs/ANALYTICS.md).
 ///
@@ -209,8 +213,20 @@ class Analytics(
   /// The targeting the newest shared flag request carried.
   Map<String, Object>? _sharedTargeting;
 
-  /// SDK set-ups and stops, one after the other.
-  Future<void> _lifecycle = Future.value();
+  /// SDK set-ups and stops, one after the other. The steps run in the zone
+  /// that is waiting (a widget test's fake-async zone, or runAsync), never
+  /// in [Zone.root]: a root-zone step finishes on a real timer the test zone
+  /// never flushes, and the test sits until its timeout.
+  final List<_QueuedStep> _queue = [];
+
+  var _pumping = false;
+
+  /// Bumps when [flush] takes the queue, so a microtask scheduled earlier
+  /// does not run the same steps again.
+  var _pumpTicket = 0;
+
+  /// Completes when the current drain finishes. Created in the waiter's zone.
+  final List<Completer<void>> _afterDrain = [];
 
   /// Set by the session: where this install's answer goes for the signed-in
   /// user.
@@ -576,12 +592,59 @@ class Analytics(
     track('app_opened');
   }
 
-  // The step runs in the root zone. A widget test's fake-async zone drops the
-  // microtask that resumes an awaited future scheduled from [setUser] (outside
-  // runAsync) once [flush] waits for this chain inside runAsync, so first_open
-  // never finished and the test hung. Production has only the root zone.
-  Future<void> _serially(Future<void> Function() step) =>
-      _lifecycle = _lifecycle.then((_) => Zone.root.run(step));
+  /// Runs [step] after the steps already queued, in the zone that drains the
+  /// queue. Chaining with [Future.then] would resume in the zone that created
+  /// the previous future (often runAsync), which a later `await flush()` in
+  /// the test zone never flushes.
+  Future<void> _serially(Future<void> Function() step) {
+    final job = _QueuedStep(step);
+    _queue.add(job);
+    _schedulePump();
+    return job.done.future;
+  }
+
+  void _schedulePump() {
+    if (_pumping) {
+      return;
+    }
+    final ticket = ++_pumpTicket;
+    scheduleMicrotask(() {
+      if (ticket != _pumpTicket || _pumping) {
+        return;
+      }
+      unawaited(_pumpQueue());
+    });
+  }
+
+  Future<void> _pumpQueue() async {
+    if (_pumping) {
+      return;
+    }
+    _pumping = true;
+    try {
+      while (_queue.isNotEmpty) {
+        final job = _queue.removeAt(0);
+        try {
+          await job.step();
+          job.done.complete();
+        } on Object catch (error, stack) {
+          job.done.completeError(error, stack);
+        }
+      }
+    } finally {
+      _pumping = false;
+      final waiting = List<Completer<void>>.of(_afterDrain);
+      _afterDrain.clear();
+      for (final gate in waiting) {
+        if (!gate.isCompleted) {
+          gate.complete();
+        }
+      }
+      if (_queue.isNotEmpty) {
+        _schedulePump();
+      }
+    }
+  }
 
   /// Sets the SDK up. A [fresh] yes gets a new install id: the SDK seeds a
   /// new one, or, if it kept an id from an earlier yes on this device,
@@ -810,8 +873,16 @@ class Analytics(
 
     if (_live) {
       now();
+    } else if (_queue.isNotEmpty || _pumping) {
+      // Behind the set-up, in the same drain, so the event is not a
+      // [Future.then] parked in another zone.
+      unawaited(
+        _serially(() async {
+          now();
+        }),
+      );
     } else {
-      unawaited(_lifecycle.then((_) => now()));
+      scheduleMicrotask(now);
     }
   }
 
@@ -863,9 +934,21 @@ class Analytics(
     }
   }
 
-  /// Hands what the SDK holds to PostHog now.
+  /// Hands what the SDK holds to PostHog now. Drains the queue in this zone:
+  /// a widget test awaits it in the fake-async zone, and the guided start
+  /// awaits it inside runAsync. Either way the steps' timers and microtasks
+  /// are ones that waiter flushes.
   Future<void> flush() async {
-    await _lifecycle;
+    if (_pumping) {
+      final gate = Completer<void>();
+      _afterDrain.add(gate);
+      await gate.future;
+    }
+    if (_queue.isNotEmpty) {
+      // A microtask scheduled in the other zone has not run. Take the queue.
+      _pumpTicket++;
+      await _pumpQueue();
+    }
     if (_running) {
       await _posthog?.flush();
     }

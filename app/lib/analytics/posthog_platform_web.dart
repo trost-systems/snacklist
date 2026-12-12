@@ -90,6 +90,11 @@ JSObject? _keepAllowed(JSObject event) {
         properties.delete(key);
       }
     }
+    // posthog-js (person_profiles: identified_only) overwrites this with
+    // true once identify has run, after the app set it false. A true value
+    // lets the event write the person. The person holds only the two flags,
+    // and only $identify may write them.
+    properties[r'$process_person_profile'] = false.toJS;
   }
   event
     ..delete(r'$set'.toJS)

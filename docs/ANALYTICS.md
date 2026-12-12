@@ -153,7 +153,10 @@ switching off and on), `household_id` (absent before joining), `platform` (`ios`
 (`auth.users.id`, the same id RevenueCat already uses, not an e-mail). That id is the PostHog
 distinct id from then on, so a purchase RevenueCat sends attaches to the same person. The person
 profile holds only `is_internal` and `play_test`. Ordinary events still set
-`$process_person_profile` false. No e-mail or name is a property. PostHog's `uuid` comes from the SDK, which sends it again on a
+`$process_person_profile` false. On the web, posthog-js turns that flag true
+after identify (`person_profiles: identified_only`); the allow-list's
+`before_send` sets it false again, so an ordinary event does not write the
+person. `$identify` keeps it, and its `$set` is only the two flags. No e-mail or name is a property. PostHog's `uuid` comes from the SDK, which sends it again on a
 retry, so a retried batch is not counted twice. No `$ip`. With `ANALYTICS_HOUSEHOLD_GROUPS=true`
 (off; group analytics is paid) it also sends `$groups: {household: <id>}`. The SDK adds its own
 properties (next section). Until job 44 events also carried `event_id`, `distinct_id` as a
