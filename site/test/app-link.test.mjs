@@ -100,6 +100,34 @@ function decodeQr(svg) {
   return jsQR(pixels, width, width)?.data;
 }
 
+test('the download card groups the badges with a 33-module QR and the compact app picture, and the hero stays a row', () => {
+  const css = readFileSync(new URL('../public/landing.css', import.meta.url), 'utf8');
+  assert.match(css, /--qr-n: 6;/);
+  assert.match(css, /--qr-frame: calc\(33px \* var\(--qr-n\) \+ 2 \* var\(--hl-border-width\)\)/);
+  assert.match(css, /\.cta\.get-app \.get-app-pair \{[\s\S]*column-gap: var\(--hl-space-6\);/);
+  assert.match(css, /\.cta\.get-app \.store-qr figcaption \{[\s\S]*margin-top: var\(--hl-space-4\);/);
+  const site = buildSite();
+  for (const locale of ['de', 'en']) {
+    const doc = site.page(`/${locale}`);
+    const card = doc.getElementById('app');
+    const pair = card.querySelector('.get-app-pair');
+    assert.equal(pair.querySelectorAll('.store-badge').length, 2, `${locale} badges`);
+    assert.ok(pair.querySelector('.store-qr svg'), `${locale} QR sits with the badges`);
+    const foot = card.querySelector('.get-app-foot');
+    assert.equal(foot.querySelector('.web-app a').getAttribute('href'), WEB_APP_URL);
+    assert.equal(foot.querySelector('[data-copy-id="test.help"]').getAttribute('href'), locale === 'de' ? '/support' : '/en/support');
+    const svg = pair.querySelector('.store-qr svg');
+    assert.equal(svg.getAttribute('viewBox'), '0 0 33 33', '25 modules plus a quiet zone of 4');
+    const modules = [...svg.querySelector('path').getAttribute('d').matchAll(/M(\d+) (\d+)h1v1h-1z/g)];
+    assert.ok(modules.every(([, x, y]) => Number(x) >= 4 && Number(y) >= 4), 'the quiet zone stays');
+    assert.equal(card.querySelector('.get-app-visual img').getAttribute('src'), `/media/hero-${locale}-compact.webp`);
+    assert.equal(doc.querySelector('.hero-visual img').getAttribute('src'), `/media/hero-${locale}-wide.webp`);
+    assert.equal(doc.querySelector('.hero-actions .get-app-pair'), null);
+    assert.equal(doc.querySelector('.hero-actions .store-qr'), null);
+    assert.equal(doc.querySelector('.hero .get-app-visual'), null);
+  }
+});
+
 test('the download card QR encodes the short URL, and appStorePublished still drops only the App Store badge', () => {
   const site = buildSite();
   for (const locale of ['de', 'en']) {

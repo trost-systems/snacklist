@@ -204,10 +204,15 @@ export function qrSvg(url, label) {
   return `<svg class="qr" viewBox="0 0 ${size} ${size}" role="img" aria-label="${escapeAttr(label)}" shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="#fff"/><path d="${path}" fill="#000"/></svg>`;
 }
 
+function webAppLine({ el, text }) {
+  return `<p class="web-app">${el('span', 'launch.web-app-lead')} <a class="link-strong" href="${WEB_APP_URL}" data-copy-id="launch.web-app">${escapeAttr(text('launch.web-app'))}</a></p>`;
+}
+
 // The launch stage's way to the app: both stores' official badges, linking to their listings.
-// With `qr`, one QR code of APP_LINK sits beside them (the download card). A phone hides that
-// code in CSS: there is nothing to scan on your own screen. appStorePublished drops the App
-// Store badge; the copy id is still read so the build keeps the string.
+// With `qr`, the badges and one QR code of APP_LINK are one group (the download card). A phone
+// hides that code in CSS: there is nothing to scan on your own screen. The hero passes qr false
+// and keeps the badges in a row, with the browser line under them. appStorePublished drops the
+// App Store badge; the copy id is still read so the build keeps the string.
 function getApp(locale, { text, el }, { qr, appStorePublished }) {
   const specs = [
     ['app-store', STORE_URLS.appStore, 'launch.app-store', `/media/badges/app-store-${locale}.svg`, 'width="120" height="40"', appStorePublished],
@@ -221,11 +226,8 @@ function getApp(locale, { text, el }, { qr, appStorePublished }) {
 </li>`];
   });
   const badges = `<ul class="store-cards">\n${cards.join('\n')}\n</ul>`;
-  const figure = qr
-    ? `<figure class="store-qr">${qrSvg(APP_LINK, text('launch.qr'))}${el('figcaption', 'launch.qr')}</figure>`
-    : (text('launch.qr'), '');
-  const offers = qr ? `<div class="get-app-row">\n${badges}\n${figure}\n</div>` : badges;
-  return `${offers}\n<p class="web-app">${el('span', 'launch.web-app-lead')} <a class="link-strong" href="${WEB_APP_URL}" data-copy-id="launch.web-app">${escapeAttr(text('launch.web-app'))}</a></p>`;
+  if (!qr) return `${badges}\n${webAppLine({ el, text })}`;
+  return `<div class="get-app-pair">\n${badges}\n<figure class="store-qr">${qrSvg(APP_LINK, text('launch.qr'))}${el('figcaption', 'launch.qr')}</figure>\n</div>`;
 }
 
 // The landing page as it was before the waitlist; only its calls to action follow the stage.
@@ -284,17 +286,24 @@ ${el('p', 'voice.alexa.body')}
   const heroLeadId = launch ? 'hero.lead-launch' : 'hero.lead';
   const aiBodyId = launch ? 'voice.ai.body-launch' : 'voice.ai.body';
 
+  const heroMedia = mediaFor(publicDir, 'hero', locale, { shape: 'hero' });
   const heroAction = launch
     ? getApp(locale, reader, { qr: false, appStorePublished: config.appStorePublished })
     : `<a class="hex" href="#${anchor}"><span class="face" data-copy-id="${cta.id}">${md(cta.id)}</span></a>`;
   const closing = launch
     ? `<div class="wrap block block--honey cta get-app" id="${anchor}">
+<div class="get-app-copy">
 ${el('h2', 'launch.title', 'class="headline" id="test-title"')}
 ${el('p', 'launch.lead')}
 ${getApp(locale, reader, { qr: true, appStorePublished: config.appStorePublished })}
+<div class="get-app-foot">
+${webAppLine(reader)}
 <div class="cta-actions">
 ${helpLink}
 </div>
+</div>
+</div>
+<div class="get-app-visual">${picture({ posters: { wide: heroMedia.posters.compact, compact: heroMedia.posters.compact } }, text('hero.image'))}</div>
 </div>`
     : `<div class="wrap block block--honey cta">
 ${signupForm({ locale, reader, consent, anchor, ctaId: cta.id })}
@@ -313,7 +322,7 @@ ${el('p', heroLeadId, 'class="lead"')}
 ${heroAction}
 </div>
 </div>
-<div class="hero-visual" data-copy-id="hero.image">${picture(mediaFor(publicDir, 'hero', locale, { shape: 'hero' }), text('hero.image'), { eager: true })}</div>
+<div class="hero-visual" data-copy-id="hero.image">${picture(heroMedia, text('hero.image'), { eager: true })}</div>
 </div>
 </section>
 <section class="section features" id="features" aria-labelledby="features-title">
