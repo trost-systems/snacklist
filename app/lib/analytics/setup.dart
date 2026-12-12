@@ -1,6 +1,5 @@
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/events.dart';
-import 'package:family_groceries/analytics/install_signals.dart';
 import 'package:family_groceries/analytics/internal.dart';
 import 'package:family_groceries/analytics/posthog_client.dart';
 import 'package:family_groceries/core/environment.dart';
@@ -20,7 +19,8 @@ Future<Analytics> startAnalytics(
   if (key.isNotEmpty && !on) {
     debugPrint('analytics: off, the key or host $host is not accepted');
   }
-  final signals = await readInstallSignals();
+  // The device (emulator, TestFlight, Test Lab) is read later, only after
+  // a yes to the current consent text (Analytics.load / decide).
   final analytics = Analytics(
     on ? PostHogClient(host: host, projectKey: key) : null,
     store,
@@ -29,9 +29,6 @@ Future<Analytics> startAnalytics(
       releaseBuild: kReleaseMode && !Environment.analyticsInternalBuild,
       platform: platformName(web: kIsWeb, platform: defaultTargetPlatform),
       appVersion: await _appVersion(),
-      emulator: signals.emulator,
-      testFlight: signals.testFlight,
-      testLab: signals.testLab,
       internalHouseholds: csvSet(Environment.analyticsInternalHouseholds),
       internalEmailDomains: csvSet(Environment.analyticsInternalEmailDomains),
       householdGroups: Environment.analyticsHouseholdGroups,

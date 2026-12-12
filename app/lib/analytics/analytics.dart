@@ -4,6 +4,7 @@ import 'package:family_groceries/analytics/consent_version.dart';
 import 'package:family_groceries/analytics/events.dart';
 import 'package:family_groceries/analytics/exceptions.dart';
 import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/analytics/install_signals.dart';
 import 'package:family_groceries/analytics/internal.dart';
 import 'package:family_groceries/analytics/posthog_client.dart';
 import 'package:flutter/foundation.dart';
@@ -135,15 +136,6 @@ class const AnalyticsConfig({
   /// The shared flag request carries the flag targeting of an internal
   /// user or one in a tester group ([sharedFlagsCarryTesterGroups]).
   final bool sharedFlagsTargeting = sharedFlagsCarryTesterGroups,
-
-  /// This install is an emulator or simulator, known before the first event.
-  final bool emulator = false,
-
-  /// This install is TestFlight (a sandbox App Store receipt).
-  final bool testFlight = false,
-
-  /// This install is a Firebase Test Lab / Play pre-launch device.
-  final bool testLab = false,
 }) {
   /// The build number of [appVersion] (`1023`), null without one.
   int? get appBuild => switch (appVersion.split('+')) {
@@ -288,16 +280,60 @@ class Analytics(
     internalHouseholds: _config.internalHouseholds,
     internalEmailDomains: _config.internalEmailDomains,
     testerHousehold: testerHousehold,
-    emulator: _config.emulator,
-    testFlight: _config.testFlight,
-    testLab: _config.testLab,
+    emulator: _signals.emulator,
+    testFlight: _signals.testFlight,
+    testLab: _signals.testLab,
   );
 
   /// Play review: the signed-in address, the household's sticky mark, or a
   /// Firebase Test Lab device. Separate from [internalNow]. The address is
-  /// never a property.
+  /// never a property. The device mark is read only after a current yes.
   bool get playTestNow =>
-      _config.testLab || isPlayReviewEmail(_user?.email) || _householdPlayTest;
+      _signals.testLab || isPlayReviewEmail(_user?.email) || _householdPlayTest;
+
+  /// A yes to the current consent text. Device checks and the Play-test
+  /// note run only then.
+  bool get hasCurrentConsent =>
+      state.consent == true && _textVersion == consentTextVersion;
+
+  /// Emulator, TestFlight and Test Lab. False until a current yes, and
+  /// again after a no. Not read from the device before that.
+  var _signals = const InstallSignals();
+
+  /// The device marks. Production sets them from [readSignals] only after
+  /// a current yes; a no sets all three false.
+  InstallSignals get installSignals => _signals;
+  set installSignals(InstallSignals signals) {
+    if (signals.emulator == _signals.emulator &&
+        signals.testFlight == _signals.testFlight &&
+        signals.testLab == _signals.testLab) {
+      return;
+    }
+    if (isClosed) {
+      return;
+    }
+    _signals = signals;
+    _targetingChanged();
+  }
+
+  /// Reads the device. Tests replace it; production is [readInstallSignals].
+  /// Called only from [load] on a stored current yes and from [decide] on
+  /// a yes, and not at all while consent is no or not yet given.
+  @visibleForTesting
+  var readSignals = readInstallSignals;
+
+  Future<void> _applyInstallSignals() async {
+    final signals = await readSignals();
+    if (!hasCurrentConsent || isClosed) {
+      installSignals = const InstallSignals();
+      return;
+    }
+    installSignals = signals;
+  }
+
+  void _clearInstallSignals() {
+    installSignals = const InstallSignals();
+  }
 
   /// The household's sticky Play-test mark. Setting it again after the
   /// account is known updates the person and the events that follow.
@@ -421,6 +457,13 @@ class Analytics(
         testerGroups: state.testerGroups,
       ),
     );
+    // The device is read only for a yes to the current text, after that
+    // yes is what [hasCurrentConsent] sees, and before the SDK starts.
+    if (consent == true) {
+      await _applyInstallSignals();
+    } else {
+      _clearInstallSignals();
+    }
     _held =
         _testAccount ||
         (consent == true && _installId == null && _restored == null);
@@ -495,6 +538,8 @@ class Analytics(
     _textVersion = consentTextVersion;
     emit(_with(consent: granted));
     if (!granted) {
+      // A no does not read the device, and drops marks a yes had read.
+      _clearInstallSignals();
       // The server learns the no under the id it had (job 31) before it goes.
       _syncConsent(answered: true, installId: _installId);
       _installId = null;
@@ -511,8 +556,15 @@ class Analytics(
     // account; one while a test account is signed in does not.
     _held = _testAccount;
     // Queued before the first await, so an event tracked right after the
-    // yes waits for the start.
-    final starting = _serially(() => _start(fresh: true));
+    // yes waits for the start. The device is read inside that step, and
+    // only while the yes still stands, before the SDK starts.
+    final starting = _serially(() async {
+      if (!hasCurrentConsent) {
+        return;
+      }
+      await _applyInstallSignals();
+      await _start(fresh: true);
+    });
     await _store.saveConsent(granted: true, textVersion: consentTextVersion);
     await starting;
     final id = _installId;

@@ -3,8 +3,9 @@ import 'package:family_groceries/analytics/internal.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// What of this install is known before the first event: an emulator or
-/// simulator, a TestFlight build, or a Firebase Test Lab device.
+/// What of this install marks it internal or a Play test: an emulator or
+/// simulator, a TestFlight build, or a Firebase Test Lab device. Read only
+/// after a yes to the current consent text.
 @immutable
 class const InstallSignals({
   final bool emulator = false,
@@ -16,9 +17,10 @@ class const InstallSignals({
 /// `firebase.test.lab`; iOS reads whether the receipt is a sandbox receipt.
 const installChannel = MethodChannel('familygroceries/install');
 
-/// Reads [InstallSignals] once, at startup, before any event. A missing
-/// plugin or a web build is "none of these". [emulatorOf] and [flagsOf]
-/// stand in for the device and the channel in tests.
+/// Reads [InstallSignals]. A missing plugin or a web build is "none of
+/// these". [emulatorOf] and [flagsOf] stand in for the device and the
+/// channel in tests. Callers read only after a yes to the current consent
+/// text, never while consent is no or not yet given.
 Future<InstallSignals> readInstallSignals({
   Future<bool> Function()? emulatorOf,
   Future<Map<String, Object?>?> Function()? flagsOf,

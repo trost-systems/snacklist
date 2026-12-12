@@ -1,6 +1,7 @@
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/consent_version.dart';
 import 'package:family_groceries/analytics/events.dart';
+import 'package:family_groceries/analytics/install_signals.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:posthog_flutter/posthog_flutter.dart';
 
@@ -169,6 +170,84 @@ void main() {
       expect(lifecycle.lastOrNull, isNot('setup'));
       expect(native.names, isEmpty);
       expect(store.id, isNull);
+    });
+
+    test('the device is not read until a current yes', () async {
+      var emulatorReads = 0;
+      var flagReads = 0;
+      Future<InstallSignals> read({
+        Future<bool> Function()? emulatorOf,
+        Future<Map<String, Object?>?> Function()? flagsOf,
+      }) => readInstallSignals(
+        emulatorOf: () async {
+          emulatorReads++;
+          return true;
+        },
+        flagsOf: () async {
+          flagReads++;
+          return const {'testFlight': true, 'testLab': 'true'};
+        },
+      );
+
+      final fresh = Analytics(
+        testClient(),
+        MemoryAnalyticsStore(),
+        releaseConfig,
+      )..readSignals = read;
+      await fresh.load();
+      await fresh.flush();
+      expect(emulatorReads, 0, reason: 'no decision yet');
+      expect(flagReads, 0);
+      expect(fresh.internalNow, isFalse);
+      expect(fresh.playTestNow, isFalse);
+
+      await fresh.decide(granted: false);
+      await fresh.flush();
+      expect(emulatorReads, 0, reason: 'a no does not read');
+      expect(flagReads, 0);
+      expect(fresh.internalNow, isFalse);
+      expect(fresh.playTestNow, isFalse);
+
+      await fresh.decide(granted: true);
+      await fresh.flush();
+      expect(emulatorReads, 1);
+      expect(flagReads, 1);
+      expect(fresh.internalNow, isTrue);
+      expect(fresh.playTestNow, isTrue);
+
+      await fresh.decide(granted: false);
+      await fresh.flush();
+      expect(emulatorReads, 1, reason: 'withdrawal does not read again');
+      expect(flagReads, 1);
+      expect(fresh.internalNow, isFalse);
+      expect(fresh.playTestNow, isFalse);
+      await fresh.close();
+
+      final kept = MemoryAnalyticsStore()
+        ..decided = true
+        ..textVersion = consentTextVersion;
+      final stored = Analytics(testClient(), kept, releaseConfig)
+        ..readSignals = read;
+      await stored.load();
+      await stored.flush();
+      expect(emulatorReads, 2, reason: 'a stored current yes reads at load');
+      expect(flagReads, 2);
+      expect(stored.hasCurrentConsent, isTrue);
+      expect(stored.internalNow, isTrue);
+      await stored.close();
+
+      final older = MemoryAnalyticsStore()
+        ..decided = true
+        ..textVersion = '2026-10-30';
+      final outdated = Analytics(testClient(), older, releaseConfig)
+        ..readSignals = read;
+      await outdated.load();
+      await outdated.flush();
+      expect(emulatorReads, 2, reason: 'an outdated yes is not a yes');
+      expect(flagReads, 2);
+      expect(outdated.state.consent, isNull);
+      expect(outdated.internalNow, isFalse);
+      await outdated.close();
     });
 
     test('a build without a key never asks and never sends', () async {
@@ -962,10 +1041,12 @@ void main() {
           householdGroups: false,
           platform: 'android',
           appVersion: '0.1.0',
-          testLab: true,
         ),
       );
-      lab.setUser(customer);
+      lab
+        ..readSignals = (({emulatorOf, flagsOf}) async =>
+            const InstallSignals(testLab: true))
+        ..setUser(customer);
       await lab.decide(granted: true);
       await lab.flush();
       await lab.close();
@@ -982,10 +1063,11 @@ void main() {
           householdGroups: false,
           platform: 'android',
           appVersion: '0.1.0',
-          emulator: true,
         ),
       );
       device
+        ..readSignals = (({emulatorOf, flagsOf}) async =>
+            const InstallSignals(emulator: true))
         ..holdFirstOpenForGroups()
         ..setUser(customer);
       await device.decide(granted: true);

@@ -307,7 +307,9 @@ True when any of these holds (`isInternal`, `app/lib/analytics/internal.dart`):
 - an emulator or simulator (`device_info_plus`, already a dependency), a TestFlight install
   (the App Store receipt's last path component is `sandboxReceipt`), or a Firebase Test Lab /
   Play pre-launch device (`Settings.System` `firebase.test.lab` is the string `true`). Play's
-  internal track is not distinguishable from production. These are known before `first_open`;
+  internal track is not distinguishable from production. These three are read only after a yes
+  to the current consent text, and before `first_open`; a no or no decision leaves them false
+  and does not read the device;
 - the signed-in user is in the tester group `internal` (`public.tester_groups`, "Tester groups"
   below). There is no switch on the device: the long press on the version line that marked an
   install internal is gone since job 337, and the app deletes the mark older builds kept
@@ -343,11 +345,15 @@ sends, and sets the person property and the event property `play_test` true from
 after sign-in. `identify` runs first, so earlier events on the install id alias onto that person.
 The address is never sent. A real person can match, so the flag is sticky and nothing is deleted.
 
-The same address, via `note_play_test()`, sets `households.play_test` and it is never cleared.
-Other members read it with `household_play_test` and their later events carry `play_test` too.
+Only after a yes to the current consent text, `note_play_test()` sets `households.play_test`
+for that address. A later yes runs it once for the household then shown. Neither
+`note_play_test` nor `household_play_test` is called while consent is no or not yet given.
+The household mark is never cleared until the household is deleted. Other members who agreed
+read it with `household_play_test` and their later events carry `play_test` too.
 Their earlier events are excluded once the PostHog filter is on the person property.
 
-A Firebase Test Lab device sets both `is_internal` and `play_test` before `first_open`.
+A Firebase Test Lab device sets both `is_internal` and `play_test` before `first_open`, and
+only after that same yes.
 
 The PostHog test-account filter must exclude `is_internal` is `true` OR `play_test` is `true`
 (on the person, so events from before the property was set are excluded too). Peter configures
