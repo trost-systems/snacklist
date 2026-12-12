@@ -280,12 +280,12 @@ Deno.test('item_added (job 31): source alexa, role and household size only', asy
   const subject = { installId: INSTALL, householdId: household, internal: true };
   const ok = {
     source: 'alexa',
-    input_method: 'assistant',
+    'input_method': 'assistant',
     'actor_role': 'member',
     'household_size': 2,
   };
   assert(t.event('item_added', subject, ok));
-  assertFalse(t.event('item_added', subject, { ...ok, input_method: 'typed' }));
+  assertFalse(t.event('item_added', subject, { ...ok, 'input_method': 'typed' }));
   assertFalse(t.event('item_added', subject, { ...ok, source: 'typed' }));
   assertFalse(t.event('item_added', subject, { ...ok, household_size: 1.5 }));
   assertFalse(t.event('item_added', subject, { ...ok, household_size: 0 }));

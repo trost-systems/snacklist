@@ -522,11 +522,13 @@ Runtime toggles are PostHog feature flags, read in one place: `Analytics.flags.i
   `Environment.flagsOn`) turns flags on whatever PostHog serves, only in a build whose
   `POSTHOG_HOST` is not PostHog EU (local, fg, e2e and verify-snacklist builds); store and
   Vercel builds ignore it (`startAnalytics`, `Flags.forced`).
-- **One install only.** The distinct id is the install id, so a release condition "person
-  property `distinct_id` equals <id>" turns a flag on for one phone (job 190: Peter's TestFlight
-  review of `prices-and-trip-total`, NEEDS_PETER). An internal install shows its id under More
-  ("Installations-ID kopieren", `Analytics.flagInstallId`); the id leaves the device only when
-  the user copies it.
+- **One account after sign-in.** The distinct id starts as the install id and, once a
+  signed-in user has said yes, `identify` sets it to `auth.users.id` (the RevenueCat app user
+  id). A release condition "person property `distinct_id` equals <id>" then targets that account
+  on every install, not one phone (job 190 targeted the install id; that no longer matches).
+  An internal install still shows the install id under More ("Installations-ID kopieren",
+  `Analytics.flagInstallId`); the id leaves the device only when the user copies it. Flags are
+  read with the account id.
 - **Reading a flag sends nothing** (`sendFeatureFlagEvent` off, no `$feature_flag_called`).
   After a yes flags are read with `getAllFeatureFlags()` after the SDK starts and whenever it
   reports new ones.

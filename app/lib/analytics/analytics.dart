@@ -321,9 +321,11 @@ class Analytics(
       (!_config.releaseBuild ||
           state.testerGroups.contains(internalTesterGroup));
 
-  /// The install id PostHog evaluates flags for, while the consent is yes:
-  /// a flag can target this one install (`distinct_id`, job 190), e.g.
-  /// Peter's TestFlight phone.
+  /// The install id, while the consent is yes, for the copy button under
+  /// More. After sign-in PostHog evaluates flags for the account id
+  /// (`identify`), the same id as RevenueCat, so a `distinct_id` condition
+  /// targets the account. This value stays the install id, also sent on
+  /// every event as `install_id`.
   String? get flagInstallId => state.consent == true ? _installId : null;
 
   /// Set by the household's entitlements: the household, if it has a

@@ -23,7 +23,7 @@ export function countAdds(
       },
       {
         source: 'alexa',
-        input_method: 'assistant',
+        'input_method': 'assistant',
         actor_role: subject.role,
         household_size: subject.householdSize,
       },

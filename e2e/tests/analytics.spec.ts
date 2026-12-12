@@ -95,7 +95,7 @@ async function storedInstallId(page: Page): Promise<string | null> {
  * posthog-js adds about the browser. Never its URL, referrer, user agent, session or device id.
  */
 const allowedKeys = new Set([
-  'install_id', 'household_id', 'platform', 'app_version', 'is_internal', '$geoip_disable',
+  'install_id', 'household_id', 'platform', 'app_version', 'is_internal', 'play_test', '$geoip_disable',
   '$process_person_profile', '$groups', '$exception_list', '$exception_level',
   'token', 'distinct_id', '$lib', '$lib_version', '$os', '$os_version', '$browser', '$browser_version',
   '$browser_language', '$device_type', '$screen_height', '$screen_width', '$viewport_height',
@@ -104,13 +104,28 @@ const allowedKeys = new Set([
   'via', 'category', 'entry_point', 'screen', 'contact_ok',
   // The guided start's onboarding_completed and the hints' events (job 168b).
   'kind', 'kind_count', 'item_count', 'invited', 'hint_id', 'step', 'open_steps',
+  'input_method', 'product', 'reason',
 ]);
 
 function expectAllowedKeys(collector: Collector) {
   for (const e of collector.events) {
+    if (e.event === '$identify') {
+      expect(Object.keys(e.properties).sort(), '$identify properties').toEqual(['$set']);
+      expect(e.properties.$set).toEqual({
+        is_internal: expect.any(Boolean),
+        play_test: expect.any(Boolean),
+      });
+      continue;
+    }
     expect(Object.keys(e.properties).filter((k) => !allowedKeys.has(k)), `${e.event}: keys off the list`).toEqual([]);
     expect(Object.keys(e).sort(), `${e.event}: no $set`).toEqual(['event', 'properties', 'timestamp', 'uuid']);
   }
+}
+
+/** The signed-in account id, which is the PostHog distinct id after identify. */
+async function accountId(email: string): Promise<string> {
+  const { data: { user } } = await (await apiAs(email)).auth.getUser();
+  return must(user, 'signed-in user').id;
 }
 
 /** Whether posthog-js was fetched or runs in [page]: never before the yes. */
@@ -163,8 +178,11 @@ test('sign-in, then consent, then onboarding; declining sends nothing, ever', as
   // Job 33b (legal review H-03): who asks, what for, pseudonymous, and a link to the policy.
   await expect(page.getByRole('heading', { name: 'Darf Snacklist Nutzungsdaten erfassen?' })
     .or(page.getByText('Darf Snacklist Nutzungsdaten erfassen?'))).toBeVisible();
-  await expect.poll(() => page.locator('body').ariaSnapshot(), { message: 'the consent text as the review wrote it' })
-    .toMatch(/Snacklist \(Anbieter: Peter Trost\)[\s\S]*Listeninhalte, Namen und E-Mail-Adressen werden nie gesendet\./);
+  // The approved words are the paragraph's accessible name. A snapshot of the
+  // whole page drops that name once the text is long. The name and the
+  // painted text can both match, so the first hit is enough.
+  await expect(page.getByText('Snacklist (Anbieter: Peter Trost)').first()).toBeVisible();
+  await expect(page.getByText('Listeninhalte, Namen und E-Mail-Adressen werden nie gesendet.').first()).toBeVisible();
   const policy = page.getByRole('link', { name: 'Datenschutzerklärung', exact: true });
   await expect(policy).toHaveAttribute('href', 'https://snacklist.app/datenschutz');
   await expect.poll(() => page.locator('body').ariaSnapshot(), { message: 'approved wording: no draft mark' })
@@ -257,6 +275,7 @@ test('accepting sends first_open once, then one event per action, no list text; 
   const page = await context.newPage();
   const email = newEmail('consent-yes');
   await signUp(page, email, '/', { consent: 'accept' });
+  const userId = await accountId(email);
   await expect(page).toHaveURL(/\/welcome$/);
   // The router moves on at the answer; the id is written right after.
   await expect.poll(() => storedInstallId(page), { message: 'a yes stores an install id' }).toMatch(/^[0-9a-f-]{36}$/);
@@ -289,22 +308,30 @@ test('accepting sends first_open once, then one event per action, no list text; 
   expect(byName('item_added').map((e) => e.properties.source)).toEqual(['typed', 'typed']);
   expect(ticked.properties.actor_role).toBe('owner');
   expect(ticked.properties.household_size).toBe(1);
+  const identifies = collector.events.filter((e) => e.event === '$identify');
+  expect(identifies.length, 'the account is identified').toBeGreaterThan(0);
+  for (const e of identifies) {
+    expect(e.properties.$set).toEqual({ is_internal: true, play_test: false });
+  }
   for (const e of collector.events) {
+    if (e.event === '$identify') continue;
     expect(e.properties.install_id, 'every event carries the stored install id').toBe(installId);
     expect(e.uuid).toMatch(/^[0-9a-f-]{36}$/);
-    expect(e.properties.distinct_id).toBe(e.properties.install_id);
+    // After sign-in the distinct id is the account id, the same one RevenueCat uses.
+    expect(e.properties.distinct_id).toBe(userId);
     expect(e.properties.$process_person_profile).toBe(false);
     expect(e.properties.$geoip_disable).toBe(true);
     expect(e.properties.platform).toBe('web');
     // e2e accounts are on an internal mail domain (newEmail).
     expect(e.properties.is_internal).toBe(true);
+    expect(e.properties.play_test).toBe(false);
     expect('$ip' in e.properties).toBe(false);
   }
   expectAllowedKeys(collector);
   // A version condition needs app_build, which only an install with a yes sends (job 332).
-  await expect.poll(() => collector.flags, { message: 'the install asks for its flags with its version and build' })
+  await expect.poll(() => collector.flags, { message: 'the account asks for its flags with its version and build' })
     .toContainEqual(expect.objectContaining({
-      'distinct_id': installId,
+      'distinct_id': userId,
       'person_properties': expect.objectContaining({
         'is_internal': true,
         platform: 'web',
@@ -341,8 +368,8 @@ test('accepting sends first_open once, then one event per action, no list text; 
   await quietFor(page, collector, before);
   await expect.poll(() => collector.flags.at(-1), { message: 'off switches to the shared flags' })
     .toMatchObject({ 'distinct_id': 'no-consent' });
-  expect(collector.flags.slice(atOff.flags), 'no flag request with the install id after the off')
-    .not.toContainEqual(expect.objectContaining({ 'distinct_id': installId }));
+  expect(collector.flags.slice(atOff.flags), 'no flag request with the account id after the off')
+    .not.toContainEqual(expect.objectContaining({ 'distinct_id': userId }));
   expect(collector.leaks).toEqual([]);
   const log = await context.newPage();
   await showLog(log, 'Accepted; household, 3 adds, 3 ticks (one undone), reload; then switched off and ticked.\n' +
@@ -392,8 +419,9 @@ test('in English: the consent text links the English policy; the switch under Mo
   await typeInto(page.getByRole('textbox', { name: 'Password' }), password);
   await page.getByRole('button', { name: 'Sign up' }).click();
   await expect(page).toHaveURL(/\/analytics-consent$/);
-  await expect.poll(() => page.locator('body').ariaSnapshot(), { message: 'the English consent text as the review wrote it' })
-    .toMatch(/May Snacklist collect usage data\?[\s\S]*Snacklist \(run by Peter Trost\)[\s\S]*List contents, names and e-mail addresses are never sent\./);
+  await expect(page.getByText('May Snacklist collect usage data?').first()).toBeVisible();
+  await expect(page.getByText('Snacklist (run by Peter Trost)').first()).toBeVisible();
+  await expect(page.getByText('List contents, names and e-mail addresses are never sent.').first()).toBeVisible();
   await screenshot(page, 'analytics-07-consent-en');
   await context.route('https://snacklist.app/**', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<title>snacklist.app</title>' }));
@@ -574,7 +602,9 @@ for (const [label, outdate] of [
     const context = await browser.newContext();
     const collector = await fakeCollector(context);
     const page = await context.newPage();
-    await signUp(page, newEmail('consent-version'), '/', { consent: 'accept' });
+    const email = newEmail('consent-version');
+    await signUp(page, email, '/', { consent: 'accept' });
+    const userId = await accountId(email);
     await expect(page).toHaveURL(/\/welcome$/);
     await expect.poll(() => storedInstallId(page)).toMatch(/^[0-9a-f-]{36}$/);
     const installId = await storedInstallId(page) ?? '';
@@ -582,7 +612,7 @@ for (const [label, outdate] of [
     expect(stored?.raw, 'the yes is stored with the current version').toContain('2026-12-12');
     if (stored === null) throw new Error('no stored consent text version');
     await received(collector, ['first_open']);
-    await expect.poll(() => askedFlagsFor(collector, installId), { message: 'a current yes asks for the install\'s flags' })
+    await expect.poll(() => askedFlagsFor(collector, userId), { message: 'a current yes asks for the account\'s flags' })
       .toBe(true);
 
     // What an older build (or the older text) left: the yes stays, the version goes or ages.
@@ -611,8 +641,8 @@ for (const [label, outdate] of [
     await received(collector, ['first_open']);
     const newId = await storedInstallId(page) ?? '';
     expect(newId, 'a new install id').not.toBe(installId);
-    await expect.poll(() => askedFlagsFor(collector, newId),
-      { message: 'the new install\'s flags after the new yes' }).toBe(true);
+    await expect.poll(() => askedFlagsFor(collector, userId),
+      { message: 'the account\'s flags after the new yes' }).toBe(true);
     expect(collector.leaks).toEqual([]);
     await context.close();
   });
