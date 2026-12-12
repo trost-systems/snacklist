@@ -110,7 +110,12 @@ const allowedKeys = new Set([
 function expectAllowedKeys(collector: Collector) {
   for (const e of collector.events) {
     if (e.event === '$identify') {
-      expect(Object.keys(e.properties).sort(), '$identify properties').toEqual(['$set']);
+      // distinct_id, token and the SDK's browser keys stay; $set is only the two flags.
+      // $anon_distinct_id is the install id this account aliases.
+      expect(
+        Object.keys(e.properties).filter((k) => k !== '$set' && k !== '$anon_distinct_id' && !allowedKeys.has(k)),
+        '$identify keys',
+      ).toEqual([]);
       expect(e.properties.$set).toEqual({
         is_internal: expect.any(Boolean),
         play_test: expect.any(Boolean),
@@ -120,6 +125,19 @@ function expectAllowedKeys(collector: Collector) {
     expect(Object.keys(e.properties).filter((k) => !allowedKeys.has(k)), `${e.event}: keys off the list`).toEqual([]);
     expect(Object.keys(e).sort(), `${e.event}: no $set`).toEqual(['event', 'properties', 'timestamp', 'uuid']);
   }
+}
+
+/**
+ * The consent paragraph's accessible name. Flutter draws the words on the
+ * canvas, so getByText never sees them, and the page snapshot drops a label
+ * this long.
+ */
+async function expectConsentLabel(page: Page, pattern: RegExp) {
+  await expect.poll(async () => {
+    const labels = await page.evaluate(() =>
+      [...document.querySelectorAll('[aria-label]')].map((el) => el.getAttribute('aria-label') ?? ''));
+    return labels.some((label) => pattern.test(label));
+  }, { message: 'the approved consent text is the paragraph name' }).toBe(true);
 }
 
 /** The signed-in account id, which is the PostHog distinct id after identify. */
@@ -178,11 +196,10 @@ test('sign-in, then consent, then onboarding; declining sends nothing, ever', as
   // Job 33b (legal review H-03): who asks, what for, pseudonymous, and a link to the policy.
   await expect(page.getByRole('heading', { name: 'Darf Snacklist Nutzungsdaten erfassen?' })
     .or(page.getByText('Darf Snacklist Nutzungsdaten erfassen?'))).toBeVisible();
-  // The approved words are the paragraph's accessible name. A snapshot of the
-  // whole page drops that name once the text is long. The name and the
-  // painted text can both match, so the first hit is enough.
-  await expect(page.getByText('Snacklist (Anbieter: Peter Trost)').first()).toBeVisible();
-  await expect(page.getByText('Listeninhalte, Namen und E-Mail-Adressen werden nie gesendet.').first()).toBeVisible();
+  // The paragraph is one semantics label. Flutter paints it on the canvas, and a
+  // snapshot of the whole page drops a name this long.
+  await expectConsentLabel(page,
+    /Snacklist \(Anbieter: Peter Trost\)[\s\S]*Listeninhalte, Namen und E-Mail-Adressen werden nie gesendet\./);
   const policy = page.getByRole('link', { name: 'Datenschutzerklärung', exact: true });
   await expect(policy).toHaveAttribute('href', 'https://snacklist.app/datenschutz');
   await expect.poll(() => page.locator('body').ariaSnapshot(), { message: 'approved wording: no draft mark' })
@@ -420,8 +437,8 @@ test('in English: the consent text links the English policy; the switch under Mo
   await page.getByRole('button', { name: 'Sign up' }).click();
   await expect(page).toHaveURL(/\/analytics-consent$/);
   await expect(page.getByText('May Snacklist collect usage data?').first()).toBeVisible();
-  await expect(page.getByText('Snacklist (run by Peter Trost)').first()).toBeVisible();
-  await expect(page.getByText('List contents, names and e-mail addresses are never sent.').first()).toBeVisible();
+  await expectConsentLabel(page,
+    /Snacklist \(run by Peter Trost\)[\s\S]*List contents, names and e-mail addresses are never sent\./);
   await screenshot(page, 'analytics-07-consent-en');
   await context.route('https://snacklist.app/**', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<title>snacklist.app</title>' }));

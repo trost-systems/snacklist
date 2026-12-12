@@ -97,20 +97,26 @@ JSObject? _keepAllowed(JSObject event) {
   return event;
 }
 
+/// Keys an `$identify` may keep besides [webEventKeys]. `$anon_distinct_id`
+/// is the install id being aliased; `$set` is the person, checked apart.
+const _identifyKeys = {r'$anon_distinct_id', r'$set'};
+
 /// `$identify` leaves with `$set` holding only the two yes/no flags.
+///
+/// posthog-js puts `$set` on the event, not in `properties`, and sends that
+/// object. Reading only `properties.$set` dropped every identify.
 JSObject? _keepIdentify(JSObject event) {
   final properties = event['properties'];
   if (properties == null || !properties.isA<JSObject>()) {
     return null;
   }
   properties as JSObject;
-  final person = properties[r'$set'];
-  if (person == null || !person.isA<JSObject>()) {
+  final person = _asObject(properties[r'$set']) ?? _asObject(event[r'$set']);
+  if (person == null) {
     return null;
   }
-  final personSet = person as JSObject;
-  final internal = personSet['is_internal'].dartify();
-  final play = personSet['play_test'].dartify();
+  final internal = person['is_internal'].dartify();
+  final play = person['play_test'].dartify();
   if (internal is! bool || play is! bool) {
     return null;
   }
@@ -119,25 +125,23 @@ JSObject? _keepIdentify(JSObject event) {
     properties,
   );
   for (final key in keys.toDart) {
-    if ((key! as JSString).toDart != r'$set') {
+    final name = (key! as JSString).toDart;
+    if (!webEventKeys.contains(name) && !_identifyKeys.contains(name)) {
       properties.delete(key);
     }
   }
-  final setKeys = (globalContext['Object']! as JSObject).callMethod<JSArray>(
-    'keys'.toJS,
-    personSet,
-  );
-  for (final key in setKeys.toDart) {
-    final name = (key! as JSString).toDart;
-    if (name != 'is_internal' && name != 'play_test') {
-      personSet.delete(key);
-    }
-  }
-  event
-    ..delete(r'$set'.toJS)
-    ..delete(r'$set_once'.toJS);
+  final clean =
+      {'is_internal': internal, 'play_test': play}.jsify()! as JSObject;
+  properties[r'$set'] = clean;
+  // The request body is the event. The ingestion reads `$set` from it.
+  event[r'$set'] = clean;
+  event.delete(r'$set_once'.toJS);
+  properties.delete(r'$set_once'.toJS);
   return event;
 }
+
+JSObject? _asObject(JSAny? value) =>
+    value != null && value.isA<JSObject>() ? value as JSObject : null;
 
 /// posthog-js keeps nothing on the device (persistence `memory`).
 Future<void> forgetPostHogState(String projectKey) async {}

@@ -586,9 +586,7 @@ void main() {
       await buy;
       expect(buying.purchases.suppressesPaywallDismiss, isFalse);
 
-      final bought = await started(
-        store: FakePurchaseRepository(),
-      );
+      final bought = await started(store: FakePurchaseRepository());
       bought.purchases.pageOpened();
       final visit = await page(bought);
       await bought.purchases.buy(PremiumPlan.yearly);

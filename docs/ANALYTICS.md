@@ -348,9 +348,10 @@ A Firebase Test Lab device sets both `is_internal` and `play_test` before `first
 
 The PostHog test-account filter must exclude `is_internal` is `true` OR `play_test` is `true`
 (on the person, so events from before the property was set are excluded too). Peter configures
-that filter. RevenueCat needs no `$set` mapping: its app user id is already `auth.users.id`,
-which is the PostHog distinct id after identify. Trial, purchase, renewal, cancellation and
-expiry stay on RevenueCat's PostHog integration.
+that filter. RevenueCat's native PostHog integration is not used: it would send
+purchases without the in-app consent. The purchases webhook sends the lifecycle events
+under `auth.users.id` (the distinct id after identify), and only when the current
+consent is yes.
 
 On the server: a test account's answer is not recorded (`record_analytics_consent` is not called
 while one is signed in), so no server event (Alexa, MCP, voice, API) follows a yes given on a test

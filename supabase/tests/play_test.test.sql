@@ -90,6 +90,8 @@ select is(
   'the flag stays set'
 );
 reset role;
+-- reset role leaves the jwt set_config wrote, so the last member would still match.
+select set_config('request.jwt.claims', '', true);
 
 select is(
   public.household_play_test((select id from public.households where name = 'Review')),
