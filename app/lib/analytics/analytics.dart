@@ -7,6 +7,7 @@ import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/analytics/internal.dart';
 import 'package:family_groceries/analytics/posthog_client.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 
@@ -84,10 +85,14 @@ abstract interface class AnalyticsStore() {
 }
 
 /// Who is signed in, as analytics needs it. The e-mail and the sign-in
-/// [providers] (`app_metadata.providers`) only decide `is_internal` and
-/// whether this is a test account ([isTestAccount]); they are never sent.
+/// [providers] (`app_metadata.providers`) only decide `is_internal`,
+/// `play_test` and whether this is a test account ([isTestAccount]); they
+/// are never sent. [userId] is the account id (`auth.users.id`), the same
+/// id RevenueCat already uses, and becomes the PostHog distinct id after
+/// sign-in. It is not an e-mail.
 @immutable
 class const AnalyticsUser({
+  final String? userId,
   final String? email,
   final String? householdId,
   final Set<String> providers = const {},
@@ -130,6 +135,15 @@ class const AnalyticsConfig({
   /// The shared flag request carries the flag targeting of an internal
   /// user or one in a tester group ([sharedFlagsCarryTesterGroups]).
   final bool sharedFlagsTargeting = sharedFlagsCarryTesterGroups,
+
+  /// This install is an emulator or simulator, known before the first event.
+  final bool emulator = false,
+
+  /// This install is TestFlight (a sandbox App Store receipt).
+  final bool testFlight = false,
+
+  /// This install is a Firebase Test Lab / Play pre-launch device.
+  final bool testLab = false,
 }) {
   /// The build number of [appVersion] (`1023`), null without one.
   int? get appBuild => switch (appVersion.split('+')) {
@@ -212,6 +226,32 @@ class Analytics(
   /// two quick yeses send one.
   String? _firstOpenFor;
 
+  /// False until the signed-in user's tester groups have been read once.
+  /// The app holds it before the session starts, so `first_open` can carry
+  /// the tester-group mark. Tests leave it true.
+  var _groupsReady = true;
+
+  /// The household's sticky Play-test mark, from `household_play_test`.
+  var _householdPlayTest = false;
+
+  /// The process asked to count sessions ([listenForAppOpens]). `app_opened`
+  /// then goes out with the session, including the one that sends
+  /// `first_open`.
+  var _countSessions = false;
+
+  /// Events captured while groups are still unread, sent after them.
+  final _heldSends =
+      <
+        Future<void> Function(
+          PostHogClient posthog,
+          Map<String, Object> context,
+        )
+      >[];
+
+  /// When `app_opened` last went out, so a cold start and the first
+  /// foreground collapse into one.
+  DateTime? _appOpenedAt;
+
   /// Whether this build can send at all.
   bool get enabled => _posthog != null;
 
@@ -227,7 +267,49 @@ class Analytics(
     internalHouseholds: _config.internalHouseholds,
     internalEmailDomains: _config.internalEmailDomains,
     testerHousehold: testerHousehold,
+    emulator: _config.emulator,
+    testFlight: _config.testFlight,
+    testLab: _config.testLab,
   );
+
+  /// Play review: the signed-in address, the household's sticky mark, or a
+  /// Firebase Test Lab device. Separate from [internalNow]. The address is
+  /// never a property.
+  bool get playTestNow =>
+      _config.testLab || isPlayReviewEmail(_user?.email) || _householdPlayTest;
+
+  /// The household's sticky Play-test mark. Setting it again after the
+  /// account is known updates the person and the events that follow.
+  bool get householdPlayTest => _householdPlayTest;
+  set householdPlayTest(bool value) {
+    if (_householdPlayTest == value || isClosed) {
+      return;
+    }
+    _householdPlayTest = value;
+    _registerContext();
+    unawaited(_serially(_identify));
+  }
+
+  /// The next `first_open` waits for [groupsReady], unless the install is
+  /// already internal from the build or the device.
+  void holdFirstOpenForGroups() {
+    _groupsReady = false;
+  }
+
+  /// The signed-in user's tester groups have been applied, or the read
+  /// failed. Sends what was waiting, `first_open` included.
+  void groupsReady() {
+    if (_groupsReady || isClosed) {
+      return;
+    }
+    _groupsReady = true;
+    unawaited(
+      _serially(() async {
+        await _openSession();
+        _flushHeld();
+      }),
+    );
+  }
 
   /// Whether More offers the install id and a test error: in a build that
   /// can send, a debug or profile build or a user in the tester group
@@ -345,14 +427,18 @@ class Analytics(
       unawaited(_loadSharedFlags());
     } else if (!wanted && _sdkWanted) {
       unawaited(
-        _serially(() => _start(fresh: false)).then((_) => _sendFirstOpen()),
+        _serially(() async {
+          await _start(fresh: false);
+          await _openSession();
+        }),
       );
     }
     _syncConsent();
     _targetingChanged();
     if (user != null) {
-      // Not queued behind the SDK's set-ups: once it runs, decide() sends.
-      unawaited(_sendFirstOpen());
+      // Queued behind the SDK's set-up, then behind the tester groups when
+      // those are still unread, so first_open is never the unmarked one.
+      unawaited(_serially(_openSession));
     }
   }
 
@@ -401,12 +487,49 @@ class Analytics(
       return;
     }
     _syncConsent(answered: true);
-    await _sendFirstOpen();
+    await _openSession();
   }
 
-  /// `first_open`, once per install id. A yes before sign-in (job 168b's
-  /// guided start) has no user to send it with: it goes at the sign-in.
-  Future<void> _sendFirstOpen() async {
+  /// Identifies the account, then sends `first_open` once and `app_opened`
+  /// for this session. Waits for tester groups unless the install is
+  /// already internal. A yes before sign-in has no user yet: it goes at
+  /// the sign-in.
+  Future<void> _openSession() async {
+    if (!_live) {
+      return;
+    }
+    if (!_groupsReady && !internalNow) {
+      return;
+    }
+    await _identify();
+    await _emitFirstOpen();
+    // Only when the process asked to count sessions. Tests that never do
+    // stay on the events they assert; the app does, from the first sign-in.
+    if (_countSessions) {
+      appOpened();
+    }
+  }
+
+  /// The account id becomes the distinct id, with only the two yes/no
+  /// person properties. Earlier events on the install id alias onto it.
+  Future<void> _identify() async {
+    final posthog = _posthog;
+    final id = _user?.userId;
+    if (posthog == null || !_live || id == null) {
+      return;
+    }
+    try {
+      await posthog.identify(id, {
+        'is_internal': internalNow,
+        'play_test': playTestNow,
+      });
+    } on Object catch (e) {
+      debugPrint('analytics: not identified: ${e.runtimeType}');
+    }
+  }
+
+  /// `first_open`, once per install id.
+  Future<void> _emitFirstOpen() async {
     final id = _installId;
     if (id == null || _firstOpenFor == id || !_live) {
       return;
@@ -414,6 +537,22 @@ class Analytics(
     _firstOpenFor = id;
     track('first_open');
     await _store.saveFirstOpenSentFor(id);
+  }
+
+  /// `app_opened` for a foreground, including the session that sends
+  /// `first_open`. A second call within five seconds sends nothing, so a
+  /// cold start and the framework's first `onShow` count once.
+  void appOpened({DateTime? at}) {
+    final now = at ?? DateTime.now();
+    final last = _appOpenedAt;
+    if (last != null && now.difference(last) < const Duration(seconds: 5)) {
+      return;
+    }
+    if (!_willSend) {
+      return;
+    }
+    _appOpenedAt = now;
+    track('app_opened');
   }
 
   Future<void> _serially(Future<void> Function() step) =>
@@ -613,10 +752,24 @@ class Analytics(
   /// Hands an event to the SDK once it runs, so one captured while it starts
   /// (right after the yes, or at app start) is not lost, with the context of
   /// that moment; dropped if analytics is no longer live by then.
+  /// Events wait for the tester groups when the install is not already
+  /// internal, so the first of them is not sent unmarked.
+  bool get _holdEvents => !_groupsReady && !internalNow && _user != null;
+
+  void _flushHeld() {
+    final held = [..._heldSends];
+    _heldSends.clear();
+    held.forEach(_whenRunning);
+  }
+
   void _whenRunning(
     Future<void> Function(PostHogClient posthog, Map<String, Object> context)
     send,
   ) {
+    if (_holdEvents) {
+      _heldSends.add(send);
+      return;
+    }
     void now() {
       if (!_live) {
         return;
@@ -654,6 +807,7 @@ class Analytics(
             'platform': _config.platform,
             'app_version': _config.appVersion,
             'is_internal': internalNow,
+            'play_test': playTestNow,
             r'$geoip_disable': true,
           })
           .catchError((Object e) {
@@ -709,6 +863,7 @@ class Analytics(
       'platform': _config.platform,
       'app_version': _config.appVersion,
       'is_internal': internalNow,
+      'play_test': playTestNow,
       r'$geoip_disable': true,
       r'$process_person_profile': false,
       if (_config.householdGroups && household != null)
@@ -721,6 +876,9 @@ class Analytics(
   /// since [track]; an error report keeps its context and the scrubbed
   /// `$exception_list` only, and comes only from [captureException].
   Map<String, Object>? _admit(String event, Map<String, Object> captured) {
+    if (event == r'$identify') {
+      return _personSet(captured[r'$set']);
+    }
     if (!_live) {
       return null;
     }
@@ -818,6 +976,37 @@ class Analytics(
   }
 }
 
+/// `$identify` may leave with only the two yes/no person properties.
+/// Anything else in `$set`, an address included, is dropped. Null when
+/// either flag is missing: that identify is not sent.
+Map<String, Object>? _personSet(Object? set) {
+  if (set is! Map) {
+    return null;
+  }
+  final internal = set['is_internal'];
+  final play = set['play_test'];
+  if (internal is! bool || play is! bool) {
+    return null;
+  }
+  return {
+    r'$set': {'is_internal': internal, 'play_test': play},
+  };
+}
+
+/// `app_opened` when the app is shown, kept for the life of the process.
+AppLifecycleListener? _foregroundOpens;
+
+/// Counts a session at startup and each time the app comes to the
+/// foreground. The two that land together collapse in [Analytics.appOpened].
+void listenForAppOpens(Analytics analytics) {
+  analytics
+    .._countSessions = true
+    ..appOpened();
+  _foregroundOpens ??= AppLifecycleListener(
+    onShow: () => analytics.appOpened(),
+  );
+}
+
 /// Where [Analytics.captureException] hands the scrubbed type and message
 /// to [Analytics._admit]; never sent.
 const _reportKey = 'snacklist_report';
@@ -832,6 +1021,7 @@ void checkContext(Map<String, Object?> context) {
     'platform' => value is String && platforms.contains(value),
     'app_version' => value is String && versionPattern.hasMatch(value),
     'is_internal' => value is bool,
+    'play_test' => value is bool,
     r'$geoip_disable' => value == true,
     r'$process_person_profile' => value == false,
     r'$groups' =>

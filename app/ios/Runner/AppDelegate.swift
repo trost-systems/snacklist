@@ -60,6 +60,9 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SiriTip") {
       registrar.register(SiriTipFactory(), withId: SiriTipChannel.viewType)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "InstallFlags") {
+      InstallFlags.register(with: registrar)
+    }
   }
 }
 
@@ -161,5 +164,25 @@ final class StorePrices: NSObject, FlutterPlugin {
     } catch {
       return false
     }
+  }
+}
+
+/// lib/analytics/install_signals.dart: a TestFlight install has a sandbox
+/// receipt. Debug Xcode builds do too; those are already internal because
+/// they are not release builds.
+final class InstallFlags: NSObject, FlutterPlugin {
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(
+      name: "familygroceries/install", binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(InstallFlags(), channel: channel)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard call.method == "flags" else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    let testFlight = Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+    result(["testFlight": testFlight, "testLab": false])
   }
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/purchases/purchase_repository.dart';
 import 'package:family_groceries/session/session_cubit.dart';
@@ -83,8 +84,9 @@ const unlockWait = Duration(seconds: 60);
 class PurchaseCubit(
   final PurchaseRepository _store,
   final Entitlements _entitlements,
-  final SessionCubit _session,
-) extends Cubit<PurchaseState> {
+  final SessionCubit _session, {
+  final Analytics? analytics,
+}) extends Cubit<PurchaseState> {
   this : super(PurchaseState(noSale: _store.withoutStore)) {
     _user = _userOf(_session.state);
     _sessions = _session.stream.listen(_onSession);
@@ -154,6 +156,7 @@ class PurchaseCubit(
     }
     _plan = plan;
     _buying = plan;
+    analytics?.track('purchase_started', {'product': plan.name});
     _emit(flow: const FlowBuying());
     final outcome = await _store.buy(user, plan);
     if (isClosed || user != _user) {
@@ -164,12 +167,15 @@ class PurchaseCubit(
       case Bought():
         _unlocking();
       case Canceled():
+        analytics?.track('purchase_failed', {'reason': 'cancelled'});
         _emit(flow: const FlowCanceled());
       case Pending():
         _emit(flow: const FlowAwaitingApproval());
       case ProductMissing():
+        analytics?.track('purchase_failed', {'reason': 'error'});
         _emit(flow: const FlowNotAvailable());
       case StoreProblem():
+        analytics?.track('purchase_failed', {'reason': 'error'});
         _failed(outcome);
     }
   }

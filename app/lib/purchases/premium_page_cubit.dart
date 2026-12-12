@@ -141,7 +141,10 @@ class PremiumPageCubit(
       (plan) => _entitlements.canOffer(Entitlement.premium, plan),
     )) {
       _viewedSent = true;
-      analytics?.track('paywall_viewed', {'entry_point': entry.name});
+      analytics?.track('paywall_viewed', {
+        'entry_point': entry.name,
+        'source': entry.name,
+      });
     }
   }
 
@@ -169,6 +172,9 @@ class PremiumPageCubit(
 
   @override
   Future<void> close() async {
+    if (_viewedSent) {
+      analytics?.track('paywall_dismissed');
+    }
     await _rows.cancel();
     await super.close();
   }

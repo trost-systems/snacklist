@@ -1039,11 +1039,13 @@ class SessionCubit(
       case {'status': 'joined', 'household_id': final String id}:
         joined = id;
         _trackIn(id, 'invite_accepted', {'method': method.name});
+        _trackIn(id, 'household_joined');
       case {'status': 'member', 'household_id': final String id}:
         joined = id;
         if (unanswered case (:final code, :final method)
             when code == normalized) {
           _trackIn(id, 'invite_accepted', {'method': method.name});
+          _trackIn(id, 'household_joined');
         }
       case {'status': 'requested', 'household_id': final String id}:
         // Not the household's member: the event keeps the user's own.
@@ -1174,7 +1176,47 @@ class SessionCubit(
       InHousehold(:final household) => _analyticsUser(household.id),
       SignedOut() || SessionLoading() => null,
     });
+    _syncPlayTest(change.nextState);
     _followRequests(change.nextState);
+  }
+
+  /// The household whose Play-test mark was last asked for.
+  String? _playNotedFor;
+
+  /// Notes a Play review address on the caller's households and reads the
+  /// sticky mark. The address stays on the device: the server reads it
+  /// from the account. A failure is retried on the next household change.
+  void _syncPlayTest(Session next) {
+    final analytics = this.analytics;
+    if (analytics == null) {
+      return;
+    }
+    if (next is! InHousehold) {
+      _playNotedFor = null;
+      analytics.householdPlayTest = false;
+      return;
+    }
+    final id = next.household.id;
+    if (_playNotedFor == id) {
+      return;
+    }
+    _playNotedFor = id;
+    unawaited(() async {
+      try {
+        await _client.rpc<void>('note_play_test');
+        final flagged = await _client.rpc<Object?>(
+          'household_play_test',
+          params: {'household_id': id},
+        );
+        if (_playNotedFor == id) {
+          analytics.householdPlayTest = flagged == true;
+        }
+      } on Object {
+        if (_playNotedFor == id) {
+          _playNotedFor = null;
+        }
+      }
+    }());
   }
 
   AnalyticsUser _analyticsUser(String? householdId) =>
@@ -1246,6 +1288,7 @@ class SessionCubit(
 /// (`app_metadata.providers`), which stay on the device.
 AnalyticsUser analyticsUserOf(User? user, {String? householdId}) =>
     AnalyticsUser(
+      userId: user?.id,
       email: user?.email,
       householdId: householdId,
       providers: switch (user?.appMetadata['providers']) {

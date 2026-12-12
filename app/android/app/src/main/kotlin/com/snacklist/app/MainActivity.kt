@@ -3,6 +3,7 @@ package com.snacklist.app
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import android.os.Handler
 import android.os.Looper
 import android.speech.RecognitionSupport
@@ -53,6 +54,23 @@ class MainActivity : FlutterActivity() {
                     // Play has no in-app sheet: Dart opens Play's subscriptions page.
                     call.method == "manageSubscriptions" -> result.success(false)
                     else -> result.notImplemented()
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "familygroceries/install")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "flags") {
+                    // The raw setting. Dart treats only the string "true" as Test Lab.
+                    result.success(
+                        mapOf(
+                            "testLab" to Settings.System.getString(
+                                contentResolver,
+                                "firebase.test.lab",
+                            ),
+                            "testFlight" to false,
+                        ),
+                    )
+                } else {
+                    result.notImplemented()
                 }
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "familygroceries/store_app")

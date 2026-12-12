@@ -86,6 +86,8 @@ export const serverEventCatalog: Record<string, Record<string, Rule>> = {
   // item, never for one already on the list. Never the name.
   'item_added': {
     source: oneOf('alexa'),
+    // The skill's adds. MCP stays mcp_tool_call and does not send this.
+    input_method: oneOf('assistant'),
     actor_role: oneOf('owner', 'member'),
     household_size: intIn(1, 100),
   },

@@ -743,6 +743,7 @@ Deno.test('AC10: with consent, one item_added (source alexa) per new item, no na
   assertEquals(batch.map((e) => e.event), ['item_added', 'item_added']);
   const props = batch[0].properties as Record<string, unknown>;
   assertEquals(props.source, 'alexa');
+  assertEquals(props.input_method, 'assistant');
   assertEquals(props.distinct_id, INSTALL);
   assertEquals(props.actor_role, 'member');
   assertEquals(props.household_size, 2);

@@ -32,7 +32,7 @@ Future<void> loadPostHogJs({
       <String, Object?>{
             'api_host': host,
             'persistence': 'memory',
-            'person_profiles': 'never',
+            'person_profiles': 'identified_only',
             'autocapture': false,
             'capture_pageview': false,
             'capture_pageleave': false,
@@ -71,6 +71,9 @@ Future<void> loadPostHogJs({
 /// user agent among them, and `$set`.
 JSObject? _keepAllowed(JSObject event) {
   final name = event['event'].dartify();
+  if (name == r'$identify') {
+    return _keepIdentify(event);
+  }
   if (name is! String || !sentEventNames.contains(name)) {
     return null;
   }
@@ -86,6 +89,48 @@ JSObject? _keepAllowed(JSObject event) {
       if (!webEventKeys.contains(k)) {
         properties.delete(key);
       }
+    }
+  }
+  event
+    ..delete(r'$set'.toJS)
+    ..delete(r'$set_once'.toJS);
+  return event;
+}
+
+/// `$identify` leaves with `$set` holding only the two yes/no flags.
+JSObject? _keepIdentify(JSObject event) {
+  final properties = event['properties'];
+  if (properties == null || !properties.isA<JSObject>()) {
+    return null;
+  }
+  properties as JSObject;
+  final person = properties[r'$set'];
+  if (person == null || !person.isA<JSObject>()) {
+    return null;
+  }
+  final personSet = person as JSObject;
+  final internal = personSet['is_internal'].dartify();
+  final play = personSet['play_test'].dartify();
+  if (internal is! bool || play is! bool) {
+    return null;
+  }
+  final keys = (globalContext['Object']! as JSObject).callMethod<JSArray>(
+    'keys'.toJS,
+    properties,
+  );
+  for (final key in keys.toDart) {
+    if ((key! as JSString).toDart != r'$set') {
+      properties.delete(key);
+    }
+  }
+  final setKeys = (globalContext['Object']! as JSObject).callMethod<JSArray>(
+    'keys'.toJS,
+    personSet,
+  );
+  for (final key in setKeys.toDart) {
+    final name = (key! as JSString).toDart;
+    if (name != 'is_internal' && name != 'play_test') {
+      personSet.delete(key);
     }
   }
   event

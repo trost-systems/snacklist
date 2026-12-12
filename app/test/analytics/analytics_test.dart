@@ -53,12 +53,12 @@ void main() {
       expect(native.names, ['first_open']);
       expect(store.firstOpen, store.id);
 
-      // The next start of the same install sends none.
+      // The next start of the same install sends no second first_open.
       final again = await loadedAnalytics(store);
       again.setUser(customer);
       await again.decide(granted: true);
       await again.flush();
-      expect(native.names, ['first_open']);
+      expect(native.names.where((n) => n == 'first_open'), ['first_open']);
       expect(again.asksConsent, isFalse);
       await again.close();
     });
@@ -332,10 +332,10 @@ void main() {
       setup = native.setup;
     });
 
-    test('only the EU host or a stand-in, personless', () {
+    test('only the EU host or a stand-in, a person only after identify', () {
       expect(setup['apiKey'], 'phc_unit_test');
       expect(setup['host'], 'https://posthog.invalid');
-      expect(setup['personProfiles'], 'never');
+      expect(setup['personProfiles'], 'identifiedOnly');
     });
 
     test('nothing it would capture by itself', () {
@@ -377,6 +377,7 @@ void main() {
       'platform': 'web',
       'app_version': '0.1.0+7',
       'is_internal': false,
+      'play_test': false,
       r'$geoip_disable': true,
     });
     analytics
@@ -522,9 +523,11 @@ void main() {
         'platform',
         'app_version',
         'is_internal',
+        'play_test',
         r'$geoip_disable',
         r'$process_person_profile',
       });
+      expect(properties['play_test'], isFalse);
       expect(properties[r'$geoip_disable'], isTrue);
       expect(properties[r'$process_person_profile'], isFalse);
       expect(properties['install_id'], store.id);
@@ -647,7 +650,8 @@ void main() {
           providers: {'google'},
         ),
       );
-      expect(analytics.internalNow, isTrue);
+      expect(analytics.internalNow, isFalse);
+      expect(analytics.playTestNow, isTrue);
     });
 
     test('a listed household is internal', () async {
@@ -695,7 +699,7 @@ void main() {
     String sent() =>
         '${native.calls.map((c) => c.arguments)} ${sharedRequests()}';
 
-    for (final (kind, user) in [('play robot', robot), ('fixture', fixture)]) {
+    for (final (kind, user) in [('fixture', fixture)]) {
       test(
         '$kind signs in after a yes: the SDK stops, the answer stays',
         () async {
@@ -744,9 +748,9 @@ void main() {
         ..textVersion = consentTextVersion
         ..firstOpen = kept;
       final shared = FlagsServer();
-      final a = await loadedAnalytics(older, server: shared, user: robot);
+      final a = await loadedAnalytics(older, server: shared, user: fixture);
       a
-        ..setUser(robot)
+        ..setUser(fixture)
         ..track('item_ticked');
       await a.flush();
       await pumpEventQueue();
@@ -770,7 +774,7 @@ void main() {
 
     test('a test account signs out: the SDK stays off, at this start and '
         'the next one, until a real user signs in', () async {
-      analytics.setUser(robot);
+      analytics.setUser(fixture);
       await analytics.decide(granted: true);
       analytics.setUser(null);
       await analytics.flush();
@@ -795,7 +799,7 @@ void main() {
 
     test('a yes signed out after a test account starts the SDK', () async {
       analytics
-        ..setUser(robot)
+        ..setUser(fixture)
         ..setUser(null);
       await analytics.decide(granted: true);
       await analytics.flush();
@@ -812,7 +816,7 @@ void main() {
         required textVersion,
       }) async => recorded.add(consent);
       await analytics.decide(granted: true);
-      analytics.setUser(robot);
+      analytics.setUser(fixture);
       await analytics.decide(granted: false);
       await analytics.decide(granted: true);
       expect(recorded, isEmpty);
@@ -864,7 +868,7 @@ void main() {
 
     test('the next user who is no test account starts it again', () async {
       await analytics.decide(granted: true);
-      analytics.setUser(robot);
+      analytics.setUser(fixture);
       await analytics.flush();
       expect(native.methods.last, 'close');
       analytics.setUser(null);
@@ -894,6 +898,7 @@ void main() {
 
       expect(native.names, ['first_open', 'item_ticked']);
       expect(propsOf(native.events.last)['is_internal'], isFalse);
+      expect(propsOf(native.events.last)['play_test'], isTrue);
     });
 
     test('a debug or profile build still sends, marked internal', () async {
@@ -914,7 +919,114 @@ void main() {
 
       expect(native.names, ['first_open', 'item_ticked']);
       expect(propsOf(native.events.last)['is_internal'], isTrue);
+      expect(propsOf(native.events.last)['play_test'], isTrue);
       expect(sent(), isNot(contains('johnsmith')));
+    });
+  });
+
+  group('Play review and Test Lab are marked before the first event', () {
+    const account = '00000000-0000-4000-8000-000000000001';
+
+    test(
+      'a Play review address sends, with play_test and not is_internal',
+      () async {
+        analytics.setUser(
+          const AnalyticsUser(
+            userId: account,
+            email: 'johnsmith.12345@gmail.com',
+            householdId: householdA,
+            providers: {'google'},
+          ),
+        );
+        await analytics.decide(granted: true);
+        analytics.track('item_ticked');
+        await analytics.flush();
+
+        expect(native.names, ['first_open', 'item_ticked']);
+        for (final event in native.events) {
+          expect(propsOf(event)['play_test'], isTrue);
+          expect(propsOf(event)['is_internal'], isFalse);
+        }
+        expect(native.methods, contains('identify'));
+        final text = '${native.calls.map((c) => c.arguments)}';
+        expect(text, isNot(contains('johnsmith')));
+        expect(text, isNot(contains('@')));
+      },
+    );
+
+    test('Test Lab is internal and play_test on the first event', () async {
+      final lab = await loadedAnalytics(
+        store,
+        config: const AnalyticsConfig(
+          releaseBuild: true,
+          householdGroups: false,
+          platform: 'android',
+          appVersion: '0.1.0',
+          testLab: true,
+        ),
+      );
+      lab.setUser(customer);
+      await lab.decide(granted: true);
+      await lab.flush();
+      await lab.close();
+      expect(propsOf(native.events.first)['is_internal'], isTrue);
+      expect(propsOf(native.events.first)['play_test'], isTrue);
+      expect(native.names.first, 'first_open');
+    });
+
+    test('an emulator is internal before tester groups are read', () async {
+      final device = await loadedAnalytics(
+        store,
+        config: const AnalyticsConfig(
+          releaseBuild: true,
+          householdGroups: false,
+          platform: 'android',
+          appVersion: '0.1.0',
+          emulator: true,
+        ),
+      );
+      device
+        ..holdFirstOpenForGroups()
+        ..setUser(customer);
+      await device.decide(granted: true);
+      await device.flush();
+      expect(native.names, contains('first_open'));
+      expect(propsOf(native.events.first)['is_internal'], isTrue);
+      await device.close();
+    });
+
+    test('a release phone waits, then first_open is internal', () async {
+      final phone = await loadedAnalytics(store);
+      phone
+        ..holdFirstOpenForGroups()
+        ..setUser(customer);
+      await phone.decide(granted: true);
+      phone.track('item_ticked');
+      await phone.flush();
+      expect(native.names, isEmpty);
+      phone
+        ..setTesterGroups({'internal'})
+        ..groupsReady();
+      await phone.flush();
+      expect(native.names, ['first_open', 'item_ticked']);
+      for (final event in native.events) {
+        expect(propsOf(event)['is_internal'], isTrue);
+      }
+      await phone.close();
+    });
+
+    test('app_opened collapses two calls a few seconds apart', () async {
+      analytics.setUser(customer);
+      await analytics.decide(granted: true);
+      await analytics.flush();
+      final before = native.names.where((n) => n == 'app_opened').length;
+      final at = DateTime.utc(2026, 12, 12, 12);
+      analytics
+        ..appOpened(at: at)
+        ..appOpened(at: at.add(const Duration(seconds: 4)))
+        ..appOpened(at: at.add(const Duration(seconds: 5)));
+      await analytics.flush();
+      expect(native.names.where((n) => n == 'app_opened').length, before + 2);
     });
   });
 
