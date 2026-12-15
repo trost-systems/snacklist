@@ -21,3 +21,12 @@ export const ALEXA_SKILL_URLS = {
   de: 'https://www.amazon.de/dp/B0HRTTRGZ2',
   en: 'https://www.amazon.com/dp/B0HRTTRGZ2',
 };
+
+// Public listings. Kept out of content YAML: the brand gate matches these hosts.
+export const CHATGPT_LISTING_URL =
+  'https://chatgpt.com/plugins/plugin_asdk_app_6b05de6be3e88191a49cf9e14c9d2724';
+
+// Public directory page of the connector (signed out, 2026-12-15). The
+// in-app link reads the same value in app/lib/settings/chatgpt_listing.dart.
+// The landing page does not read this.
+export const CLAUDE_LISTING_URL = 'https://claude.ai/directory/snacklist';

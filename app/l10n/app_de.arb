@@ -4714,6 +4714,18 @@
   "@accessKeysMcpBody": {
     "description": "Job 397: access keys section, under the MCP server URL"
   },
+  "accessAssistantsBody": "Du kannst Snacklist in Claude oder ChatGPT nutzen, mit Snacklist Premium und je nach Claude- oder ChatGPT-Tarif und Land.",
+  "@accessAssistantsBody": {
+    "description": "Integrationen & Zugänge, the line under the AI-assistant help text. Hidden until both rows in docs/store/BRAND_LIVE.md are Live=yes."
+  },
+  "accessClaudeLink": "Claude",
+  "@accessClaudeLink": {
+    "description": "Button on that line. Hidden while the listing address is empty."
+  },
+  "accessChatGptLink": "ChatGPT",
+  "@accessChatGptLink": {
+    "description": "Button on that line."
+  },
   "accessKeysApiBody": "Für eigene Skripte und Automationen",
   "@accessKeysApiBody": {
     "description": "Job 397: access keys section, under the API URL (public-api flag on)"

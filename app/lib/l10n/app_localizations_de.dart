@@ -4026,6 +4026,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get accessKeysMcpBody => 'Für KI-Assistenten';
 
   @override
+  String get accessAssistantsBody =>
+      'Du kannst Snacklist in Claude oder ChatGPT nutzen, mit Snacklist Premium und je nach Claude- oder ChatGPT-Tarif und Land.';
+
+  @override
+  String get accessClaudeLink => 'Claude';
+
+  @override
+  String get accessChatGptLink => 'ChatGPT';
+
+  @override
   String get accessKeysApiBody => 'Für eigene Skripte und Automationen';
 
   @override

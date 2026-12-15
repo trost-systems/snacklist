@@ -33,6 +33,8 @@ const sameInBothLanguages = {
   'feedbackCounter': 'only numbers',
   'reportCounter': 'only numbers (job 281)',
   'siriHeader': 'product name',
+  'accessClaudeLink': 'the brand name Claude',
+  'accessChatGptLink': 'the brand name ChatGPT',
   'syncOffline': '"Offline" is German too (job 161)',
   'priceUnitKg': 'the unit symbol kg (job 190)',
   'reminderMinute': '"Minute" is English too (job 472 time chips)',

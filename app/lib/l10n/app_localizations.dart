@@ -6344,6 +6344,24 @@ abstract class AppLocalizations {
   /// **'Für KI-Assistenten'**
   String get accessKeysMcpBody;
 
+  /// Integrationen & Zugänge, the line under the AI-assistant help text. Hidden until both rows in docs/store/BRAND_LIVE.md are Live=yes.
+  ///
+  /// In de, this message translates to:
+  /// **'Du kannst Snacklist in Claude oder ChatGPT nutzen, mit Snacklist Premium und je nach Claude- oder ChatGPT-Tarif und Land.'**
+  String get accessAssistantsBody;
+
+  /// Button on that line. Hidden while the listing address is empty.
+  ///
+  /// In de, this message translates to:
+  /// **'Claude'**
+  String get accessClaudeLink;
+
+  /// Button on that line.
+  ///
+  /// In de, this message translates to:
+  /// **'ChatGPT'**
+  String get accessChatGptLink;
+
   /// Job 397: access keys section, under the API URL (public-api flag on)
   ///
   /// In de, this message translates to:

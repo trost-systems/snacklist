@@ -560,7 +560,8 @@
 }
 
 .assistant--siri,
-.assistant--alexa {
+.assistant--alexa,
+.assistant--chatgpt {
   padding-bottom: var(--hl-space-5);
 }
 

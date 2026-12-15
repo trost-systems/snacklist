@@ -220,7 +220,7 @@ was changed (`failedNow`); the failure's own text (a database message, say) neve
 client. Text arguments with U+0000, which Postgres cannot store, fail the input check like the
 API's.
 
-**Integration lock (job 50, off).** With the server switch `integration_lock` on, a user
+**Integration lock (job 50, on in production since 2026-11-24).** With the server switch `integration_lock` on, a user
 without Snacklist Premium (neither their own plan nor a grant of the household the call acts in;
 another member's plan does not count) can still discover the server, run OAuth, `initialize` and `tools/list`,
 but every `tools/call` answers HTTP 200 with a tool result `{isError: true}` and, since job 415,

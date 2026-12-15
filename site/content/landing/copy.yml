@@ -173,6 +173,21 @@ voice.ai.body-launch:
   en: "Optional. Tell your AI assistant about a recipe or a weekly plan. An assistant that supports MCP can put the ingredients on your shared list. The list itself works without an assistant. Connecting an assistant is part of Snacklist Premium."
   status: draft
   source: "Peter's approved launch copy: the launch stage's AI-assistants body, in place of voice.ai.body."
+voice.listing.title:
+  de: "In ChatGPT"
+  en: "In ChatGPT"
+  status: draft
+  source: "Legal Review 2026-12-15 addendum A, BN-1 point 3. The card next to the AI-assistant card, shown only while docs/store/BRAND_LIVE.md marks that row Live=yes."
+voice.listing.body:
+  de: "Du kannst Snacklist in ChatGPT nutzen. ChatGPT kann Sachen auf eure gemeinsame Liste setzen, sie abhaken und dir sagen, was noch fehlt. Dafür brauchst du Snacklist Premium. Ob das bei dir klappt, hängt von deinem ChatGPT-Tarif und deinem Land ab."
+  en: "You can use Snacklist in ChatGPT. It can add to your shared list, tick things off and tell you what's still missing. You need Snacklist Premium for this. Whether it works for you depends on your ChatGPT plan and your country."
+  status: draft
+  source: "Legal Review 2026-12-15 addendum A, BN-1 point 3. Shown only while docs/store/BRAND_LIVE.md marks that row Live=yes."
+voice.listing.link:
+  de: "Snacklist in ChatGPT öffnen"
+  en: "Open Snacklist in ChatGPT"
+  status: draft
+  source: "Legal Review 2026-12-15 addendum A, BN-1 point 3. The address is CHATGPT_LISTING_URL in site/config/stores.mjs, not in this file."
 voice.siri.title:
   de: "Mit Siri"
   en: "With Siri"

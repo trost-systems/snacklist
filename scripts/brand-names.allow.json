@@ -87,6 +87,84 @@
         "ChatGPT",
         "OpenAI"
       ]
+    },
+    {
+      "file": "site/content/landing/copy.yml",
+      "contains": "In ChatGPT",
+      "brands": ["ChatGPT"],
+      "reason": "Legal Review 2026-12-15 addendum A, BN-1 point 3; brand must be Live=yes"
+    },
+    {
+      "file": "site/content/landing/copy.yml",
+      "contains": "Du kannst Snacklist in ChatGPT nutzen",
+      "brands": ["ChatGPT"],
+      "reason": "Legal Review 2026-12-15 addendum A, BN-1 point 3; brand must be Live=yes"
+    },
+    {
+      "file": "site/content/landing/copy.yml",
+      "contains": "deinem ChatGPT-Tarif",
+      "brands": ["ChatGPT"],
+      "reason": "Legal Review 2026-12-15 addendum A, BN-1 point 3; brand must be Live=yes"
+    },
+    {
+      "file": "site/content/landing/copy.yml",
+      "contains": "You can use Snacklist in ChatGPT",
+      "brands": ["ChatGPT"],
+      "reason": "Legal Review 2026-12-15 addendum A, BN-1 point 3; brand must be Live=yes"
+    },
+    {
+      "file": "site/content/landing/copy.yml",
+      "contains": "your ChatGPT plan",
+      "brands": ["ChatGPT"],
+      "reason": "Legal Review 2026-12-15 addendum A, BN-1 point 3; brand must be Live=yes"
+    },
+    {
+      "file": "site/content/landing/copy.yml",
+      "contains": "Snacklist in ChatGPT öffnen",
+      "brands": ["ChatGPT"],
+      "reason": "Legal Review 2026-12-15 addendum A, BN-1 point 3; brand must be Live=yes"
+    },
+    {
+      "file": "site/content/landing/copy.yml",
+      "contains": "Open Snacklist in ChatGPT",
+      "brands": ["ChatGPT"],
+      "reason": "Legal Review 2026-12-15 addendum A, BN-1 point 3; brand must be Live=yes"
+    },
+    {
+      "file": "app/l10n/app_de.arb",
+      "key": "accessAssistantsBody",
+      "brands": ["Claude", "ChatGPT"],
+      "reason": "Legal Review 2026-12-15 addendum A, BN-1 point 3; brand must be Live=yes"
+    },
+    {
+      "file": "app/l10n/app_en.arb",
+      "key": "accessAssistantsBody",
+      "brands": ["Claude", "ChatGPT"],
+      "reason": "Legal Review 2026-12-15 addendum A, BN-1 point 3; brand must be Live=yes"
+    },
+    {
+      "file": "app/l10n/app_de.arb",
+      "key": "accessClaudeLink",
+      "brands": ["Claude"],
+      "reason": "Legal Review 2026-12-15 addendum A, BN-1 point 3; brand must be Live=yes"
+    },
+    {
+      "file": "app/l10n/app_en.arb",
+      "key": "accessClaudeLink",
+      "brands": ["Claude"],
+      "reason": "Legal Review 2026-12-15 addendum A, BN-1 point 3; brand must be Live=yes"
+    },
+    {
+      "file": "app/l10n/app_de.arb",
+      "key": "accessChatGptLink",
+      "brands": ["ChatGPT"],
+      "reason": "Legal Review 2026-12-15 addendum A, BN-1 point 3; brand must be Live=yes"
+    },
+    {
+      "file": "app/l10n/app_en.arb",
+      "key": "accessChatGptLink",
+      "brands": ["ChatGPT"],
+      "reason": "Legal Review 2026-12-15 addendum A, BN-1 point 3; brand must be Live=yes"
     }
   ]
 }

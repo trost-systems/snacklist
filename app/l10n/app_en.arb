@@ -3099,6 +3099,18 @@
   "settingsTrips": "Shopping trips",
   "detectTrips": "Detect trips from my ticks",
   "accessKeysMcpBody": "For AI assistants",
+  "accessAssistantsBody": "Use Snacklist in Claude or ChatGPT, with Snacklist Premium and depending on your Claude or ChatGPT plan and country.",
+  "@accessAssistantsBody": {
+    "description": "Integrationen & Zugänge, the line under the AI-assistant help text. Hidden until both rows in docs/store/BRAND_LIVE.md are Live=yes."
+  },
+  "accessClaudeLink": "Claude",
+  "@accessClaudeLink": {
+    "description": "Button on that line. Hidden while the listing address is empty."
+  },
+  "accessChatGptLink": "ChatGPT",
+  "@accessChatGptLink": {
+    "description": "Button on that line."
+  },
   "accessKeysApiBody": "For your own scripts and automations",
   "accessHousehold": "Keys for “{household}”",
   "@accessHousehold": {
