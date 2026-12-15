@@ -28,12 +28,18 @@ class const OnboardingPaywallPage({super.key}) extends StatelessWidget {
         }
       },
       child: Scaffold(
-        body: PremiumScreen(
-          entry: PaywallEntry.onboarding,
-          alreadySeen: () =>
-              userId == null ? Future.value(false) : seen.seen(userId),
-          onShown: () => userId == null ? Future.value() : seen.mark(userId),
-          onLeave: () => _leave(context),
+        // The More tab's Premium page sits under an app bar, which keeps
+        // the hero below the status bar and the notch. This route has no
+        // bar. The bottom inset stays with „Jetzt nicht“.
+        body: SafeArea(
+          bottom: false,
+          child: PremiumScreen(
+            entry: PaywallEntry.onboarding,
+            alreadySeen: () =>
+                userId == null ? Future.value(false) : seen.seen(userId),
+            onShown: () => userId == null ? Future.value() : seen.mark(userId),
+            onLeave: () => _leave(context),
+          ),
         ),
       ),
     );

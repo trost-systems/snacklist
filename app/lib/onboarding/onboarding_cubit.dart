@@ -310,13 +310,18 @@ class OnboardingCubit(
 
   /// Follows the session: a draft whose household exists belongs to that
   /// user and household only, so a sign-out, an account deletion or
-  /// another household drops it. A draft without a household stays: it
-  /// waits for a sign-in on this device, parked by a sign-out (job 486) so
-  /// that the start screen shows; signed in again, it goes on.
+  /// another household drops it. A sign-out also drops the Premium offer,
+  /// so the next account on this device does not get it. A draft without
+  /// a household stays: it waits for a sign-in on this device, parked by a
+  /// sign-out (job 486) so that the start screen shows; signed in again,
+  /// it goes on.
   void sessionChanged(Session session) {
     final draft = state;
     final signedOut = _signedIn && session is SignedOut;
     _signedIn = session is NeedsHousehold || session is InHousehold;
+    if (signedOut) {
+      paywallOfferDone();
+    }
     if (draft == null) {
       return;
     }

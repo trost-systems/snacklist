@@ -1117,6 +1117,36 @@ void main() {
       });
     }
 
+    testWidgets('a sign-out drops the offer, so the next account never '
+        'gets it', (tester) async {
+      final o = await finishSolo(tester);
+      expect(o.onboarding.offerPaywall, isTrue);
+      await o.session.signOut();
+      await tester.pumpAndSettle();
+      expect(o.onboarding.offerPaywall, isFalse);
+      o.session.emit(const InHousehold('lea', home, [home]));
+      await tester.pumpAndSettle();
+      expect(location(o), '/');
+      expect(key('onboarding-paywall-not-now'), findsNothing);
+    });
+
+    testWidgets('an invite joiner, through discard, never sees it', (
+      tester,
+    ) async {
+      final o = await pumpOnboarding(
+        tester,
+        location: '/',
+        session: const SignedOut(),
+        draft: answered(OnboardingStep.stores),
+      );
+      o.session.emit(const InHousehold('peter', home, [home]));
+      await tester.pumpAndSettle();
+      expect(o.onboarding.state, isNull);
+      expect(o.onboarding.offerPaywall, isFalse);
+      expect(location(o), '/');
+      expect(key('onboarding-paywall-not-now'), findsNothing);
+    });
+
     testWidgets('unknown premium waits and does not mark the account', (
       tester,
     ) async {
