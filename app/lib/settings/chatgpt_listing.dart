@@ -2,8 +2,8 @@
 ///
 /// The site build reads docs/store/BRAND_LIVE.md. This const is that file's
 /// ChatGPT Live cell for the app: `access_screen_test.dart` fails when the
-/// two differ. Off while the row says no.
-const chatgptBrandLive = false;
+/// two differ. On while the row says yes.
+const chatgptBrandLive = true;
 
 /// Whether that line names Claude. Same file, the Claude Live cell.
 const claudeBrandLive = false;

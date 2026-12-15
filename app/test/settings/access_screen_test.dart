@@ -259,6 +259,7 @@ void main() {
     expect(find.byKey(const ValueKey('access-listing')), findsNothing);
     await pumpAccess(
       tester,
+      showChatGpt: false,
       showClaude: true,
       claudeUrl: 'https://example.invalid/listing',
     );
