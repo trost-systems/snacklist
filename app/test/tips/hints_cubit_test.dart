@@ -261,6 +261,34 @@ void main() {
     expect(hints.isClosed, isFalse);
   });
 
+  test(
+    'opening the edit sheet takes the edit hint away, with nothing saved',
+    () async {
+      seed(6);
+      store.logs['peter'] = UsageLog(since: now).toJson();
+      final (list, hints) = await session();
+      expect(hints.state.hint?.id, HintId.editLongPress);
+      list.editOpened();
+      await pumpEventQueue();
+      expect(hints.state.hint, isNull);
+      expect(store.of('peter').saw(Signal.editOpened), isTrue);
+      expect(store.of('peter').saw(Signal.itemEdited), isFalse);
+      expect(store.of('peter').of(HintId.editLongPress).dismissed, isFalse);
+    },
+  );
+
+  test('opening the edit sheet does not do the first shop', () async {
+    cache.prefs = const ListPrefs();
+    final (list, hints) = await session();
+    list.addEntry(parseEntry('Brot'));
+    await pumpEventQueue();
+    expect(shopped(hints), isFalse);
+    list.editOpened();
+    await pumpEventQueue();
+    expect(shopped(hints), isFalse);
+    expect(store.of('peter').saw(Signal.editOpened), isTrue);
+  });
+
   test('using the feature takes its hint away at once', () async {
     seed(6);
     store.logs['peter'] = UsageLog(since: now).toJson();

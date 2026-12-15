@@ -111,7 +111,7 @@ class _ReviewPromptTriggerState() extends State<ReviewPromptTrigger> {
           // away): that moment is over.
           case OwnItemTicked():
             _parked = false;
-          case ItemEdited() || CategoriesReordered():
+          case ItemEdited() || CategoriesReordered() || EditOpened():
             break;
           case TripCompleted(:final ticked):
             unawaited(prompt.tripCompleted());
