@@ -273,19 +273,47 @@ Deno.test('the interaction models: required built-ins, one SearchQuery with carr
   }
 });
 
-Deno.test('the dialog models elicit the items with the prompt the handler speaks', () => {
+Deno.test('the dialog models elicit the items with the question an empty AddItemIntent asks', async () => {
+  const handler = createHandler({
+    verify: (_h: Headers, body: Uint8Array) =>
+      Promise.resolve(JSON.parse(new TextDecoder().decode(body))),
+    log: () => {},
+    report: () => {},
+  } as unknown as Deps);
   for (const locale of Object.keys(models)) {
+    const res = await handler(
+      new Request('http://local/alexa', {
+        method: 'POST',
+        body: JSON.stringify({
+          version: '1.0',
+          context: { System: { user: { accessToken: 't' } } },
+          request: {
+            type: 'IntentRequest',
+            locale,
+            timestamp: new Date().toISOString(),
+            intent: { name: 'AddItemIntent', slots: { items: { name: 'items', value: '' } } },
+          },
+        }),
+      }),
+    );
+    const response = (await res.json()).response;
+    const spoken = response.outputSpeech.text as string;
+    const dot = spoken.indexOf('. ');
+    const question = spoken.slice(dot + 2);
+    assert(dot > 0 && question.endsWith('?'), `${locale}: ${spoken}`);
+    assert(spoken.endsWith(question), locale);
+    assert(response.directives[0].type === 'Dialog.ElicitSlot', locale);
+    assert(response.reprompt.outputSpeech.text.startsWith(question), locale);
+    const launch = speechFor(locale).speech.launch;
+    assert(question !== launch, `${locale}: the slot question is not the launch speech`);
+    assert(launch.startsWith(`${question} `), locale);
     const model = models[locale].interactionModel;
     for (const name of ['AddItemIntent', 'AddToListIntent']) {
       const dialog = model.dialog.intents.find((i) => i.name === name)!;
       const slot = dialog.slots[0];
       assertEquals(slot.name, name === 'AddToListIntent' ? 'itemphrase' : 'items');
       const prompt = model.prompts.find((p) => p.id === slot.prompts.elicitation);
-      assertEquals(
-        prompt?.variations[0].value,
-        speechFor(locale).speech.launch,
-        `${locale} ${name}`,
-      );
+      assertEquals(prompt?.variations.map((v) => v.value), [question], `${locale} ${name}`);
     }
   }
 });
@@ -407,9 +435,11 @@ Deno.test('every intent of each model has its own answer in the handler', async 
           }),
         }),
       );
-      const text = (await res.json()).response.outputSpeech.text as string;
+      const response = (await res.json()).response;
+      const text = response.outputSpeech.text as string;
       if (intent.name === 'AMAZON.FallbackIntent') {
-        assertEquals(text, speech.notUnderstoodOnce, locale);
+        assertEquals(text, speech.launch, locale);
+        assertEquals(response.directives, undefined, locale);
       } else assert(text !== speech.notUnderstoodOnce, `${locale} ${intent.name} is not handled`);
     }
   }

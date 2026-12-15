@@ -32,7 +32,9 @@ test('Alexa in English: a linked add lands live and is read back in English', as
   const client = await registerAlexaClient();
   const token = (await linkAccount(await context.newPage(), client, baseURL!)).access_token;
 
-  expect(await speech({ type: 'LaunchRequest' }, token)).toBe('What should go on the list?');
+  expect(await speech({ type: 'LaunchRequest' }, token)).toBe(
+    'What should go on the list? Say for example: add milk and eggs.',
+  );
   expect(await speech(addIntent('two liters of milk and eggs'), token)).toBe(
     'I put 2 liters of milk and eggs on Snacklist.',
   );

@@ -184,6 +184,62 @@ const alexaUserOf = (envelope: Envelope) =>
 const word = (value: string | undefined) =>
   value ? value.replace(/[^\w.:-]/g, '_').slice(0, 64) : '-';
 
+/**
+ * Amazon schema and directive sentences with no user content. A SessionEndedRequest may log one
+ * of these and nothing else: the rest of `error.message` can repeat what someone said.
+ */
+const knownAmazonErrors = [
+  'The following directives are not supported: Dialog.ElicitSlot',
+] as const;
+
+/**
+ * What of Amazon's `error.message` may be logged. A cleaned message that equals a known sentence,
+ * or continues after it, returns that sentence alone. Anything else, including a message that
+ * still contains a quote, returns `other`. Never the free text.
+ */
+export function safeErrorMessage(message: string): string {
+  // Fresh regexes: a global one remembered from the last call would skip a later match.
+  const secrets = [
+    /eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
+    /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,
+    /(?:Bearer\s+)?Atz[ar]\|[A-Za-z0-9+/=._~-]{8,}/gi,
+    /amzn1\.[A-Za-z0-9._-]{12,}/g,
+    /[A-Za-z0-9_+/=-]{32,}/g,
+  ];
+  // Controls, including newlines, become spaces so a known sentence still matches on one line.
+  let text = '';
+  for (const ch of message) {
+    const code = ch.codePointAt(0) ?? 0;
+    text += code < 32 || code === 127 ? ' ' : ch;
+  }
+  for (const secret of secrets) text = text.replace(secret, '');
+  text = text.replace(/\s+/g, ' ').trim();
+  if (text.includes('"')) return 'other';
+  for (const known of knownAmazonErrors) {
+    if (text === known) return known;
+    const next = text.charAt(known.length);
+    if (text.startsWith(known) && (next === ' ' || next === '.' || next === ',' || next === ';')) {
+      return known;
+    }
+  }
+  return 'other';
+}
+
+/** `errmsg` only for a SessionEndedRequest that carries an error message. */
+const sessionErrorMessage = (request: Envelope['request'] | undefined): string | undefined => {
+  if (request?.type !== 'SessionEndedRequest' || !request.error) return undefined;
+  const message = request.error.message;
+  if (typeof message !== 'string' || message === '') return undefined;
+  return safeErrorMessage(message);
+};
+
+/** `errmsg="known sentence"` or `errmsg=other`. The known sentence has no quote. */
+const errmsgField = (errmsg: string | undefined) => {
+  if (errmsg === undefined) return '';
+  if (errmsg === 'other') return ' errmsg=other';
+  return ` errmsg="${errmsg}"`;
+};
+
 /** Facts about how the request went that Alexa's own logs don't show (job 170). */
 export interface RequestFacts {
   ms?: number;
@@ -193,9 +249,10 @@ export interface RequestFacts {
 
 /**
  * `alexa: <type> <intent|-> <locale|-> linked=<bool> -> <kind> [reason] rid=… slot=… confirm=… ended=…
- * error=… ms=…`, the only line a request logs (docs/ALEXA.md, "Request log"). `rid` is the end of
- * Alexa's request id, to find the request in the console's device log; `slot` counts the words
- * heard for the items, never the words. Tokens, user ids, slot values and addresses never go in.
+ * error=… ms=… [errmsg=…]`, the only line a request logs (docs/ALEXA.md, "Request log"). `rid`
+ * is the end of Alexa's request id, to find the request in the console's device log; `slot`
+ * counts the words heard for the items, never the words. Tokens, user ids, slot values and
+ * addresses never go in. `errmsg` is a known Amazon sentence or `other`, never the free text.
  */
 export function requestLine(
   envelope: Envelope | undefined,
@@ -214,11 +271,12 @@ export function requestLine(
     `error=${word(request?.error?.type)}`,
     `ms=${facts.ms ?? '-'}`,
   ];
+  const errmsg = sessionErrorMessage(request);
   return `alexa: ${word(request?.type)} ${word(request?.intent?.name)} ${
     word(request?.locale)
   } linked=${linked} -> ${kind}${facts.reason ? ` ${word(facts.reason)}` : ''} ${
     details.join(' ')
-  }`;
+  }${errmsgField(errmsg)}`;
 }
 
 export function createHandler(deps: Deps) {
@@ -256,9 +314,22 @@ export function createHandler(deps: Deps) {
 
   const isReply = (x: Linked | Reply): x is Reply => 'end' in x;
 
-  /** One more try at most, then "nicht verstanden"; never a guess (AC4). */
+  /**
+   * One more try at most, then "nicht verstanden"; never a guess (AC4). `Dialog.ElicitSlot` only
+   * when this request is already AddItemIntent or AddToListIntent. Any other intent would be
+   * rewritten to AddItemIntent, which is the launch failure of 2026-12-15.
+   */
   function notUnderstood(envelope: Envelope): Reply {
     const { speech } = speechFor(envelope.request.locale);
+    const name = envelope.request.intent?.name;
+    if (name !== 'AddItemIntent' && name !== 'AddToListIntent') {
+      return {
+        speech: speech.launch,
+        reprompt: speech.launchReprompt,
+        end: false,
+        kind: 'reprompt',
+      };
+    }
     return envelope.session?.attributes?.retry
       ? { speech: speech.notUnderstood, end: true, kind: 'not-understood' }
       : {
@@ -283,6 +354,7 @@ export function createHandler(deps: Deps) {
       if (!accessTokenOf(envelope)) {
         return { speech: speech.linkAccount, card: 'link', end: true, kind: 'link' };
       }
+      // Same intent: eliciting its own empty slot is allowed. A launch must not do this.
       return notUnderstood(envelope);
     }
     const linked = await linkedOrReply(envelope);
@@ -370,10 +442,13 @@ export function createHandler(deps: Deps) {
     const { speech } = speechFor(envelope.request.locale);
     const linked = await linkedOrReply(envelope);
     if (isReply(linked)) return linked;
+    // No Dialog directive. Amazon's Dialog reference allows a directive with updatedIntent from
+    // a LaunchRequest. Ours was rejected live on 2026-12-15 (INVALID_RESPONSE) with ElicitSlot,
+    // so launch and fallback stay directive-free. Speech and reprompt name a phrase the open
+    // session already maps to AddItemIntent.
     return {
       speech: speech.launch,
       reprompt: speech.launchReprompt,
-      elicit: true,
       end: false,
       kind: 'launch',
     };
@@ -394,8 +469,14 @@ export function createHandler(deps: Deps) {
       case 'AMAZON.NavigateHomeIntent':
         return { speech: speech.goodbye, end: true, kind: 'goodbye' };
       default:
-        // AMAZON.FallbackIntent and anything this model does not know.
-        return notUnderstood(envelope);
+        // AMAZON.FallbackIntent and anything this model does not know. Same speech as launch,
+        // and no directive: ElicitSlot here would switch the intent to AddItemIntent.
+        return {
+          speech: speech.launch,
+          reprompt: speech.launchReprompt,
+          end: false,
+          kind: 'reprompt',
+        };
     }
   }
 

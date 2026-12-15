@@ -1,0 +1,2 @@
+# Test JWT built in an intermediate commit; the current file joins the pieces at runtime.
+cc51f7cea4db4f0a6a9db3821d89c056114d981b:supabase/functions/alexa/handler_test.ts:jwt:1440

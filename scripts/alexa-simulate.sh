@@ -4,12 +4,13 @@
 # what she said, or that it never reached the skill. Text only: the simulator skips speech
 # recognition, so a misheard "Snacklist" cannot show up here (docs/ALEXA.md).
 #
-#   ALEXA_SKILL_ID=amzn1.ask.skill.… scripts/alexa-simulate.sh [locale …]   default: every locale
+#   scripts/alexa-simulate.sh [locale …]   default: every locale, the live Snacklist skill
+#   ALEXA_SKILL_ID=amzn1.ask.skill.… scripts/alexa-simulate.sh   another skill
 #
 # Needs the ASK CLI (v2) signed in to the developer account, with testing enabled for development.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-skill="${ALEXA_SKILL_ID:?set ALEXA_SKILL_ID (docs/ALEXA.md, Deploy)}"
+skill="${ALEXA_SKILL_ID:-amzn1.ask.skill.ad766331-e979-4a6e-95f1-30198b0a34cb}"
 declare -A utterances=(
   [de]='öffne snacklist|sag snacklist füge milch hinzu|sag snacklist ich brauche milch|sag snacklist setz milch drauf|frag snacklist was auf der liste steht'
   [en]="open snacklist|ask snacklist to add milk|tell snacklist we need milk|ask snacklist to put milk on the list|ask snacklist what's on the list"

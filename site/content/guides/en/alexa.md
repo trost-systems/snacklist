@@ -45,11 +45,11 @@ The Alexa app has shopping lists of its own. For your sentence to reach Snacklis
 - "Alexa, tell Snacklist we need milk."
 - "Alexa, ask Snacklist to put milk on the list."
 - "Alexa, ask Snacklist what's on the list."
-- "Alexa, open Snacklist." Then say what should go on the list.
+- "Alexa, open Snacklist." Then say, for example, "add milk and eggs".
 
 Without "ask Snacklist", "tell Snacklist" or "open Snacklist" the sentence doesn't reach the Snacklist skill; it goes to the lists in the Alexa app.
 
-The name is recognized best when you say it clearly as two syllables: "Snack-list". If the answer comes from the Alexa shopping list or the name isn't recognized, say "Alexa, open Snacklist" first and then what should go on the list.
+The name is recognized best when you say it clearly as two syllables: "Snack-list". If the answer comes from the Alexa shopping list or the name isn't recognized, say "Alexa, open Snacklist" first and then, for example, "add milk and eggs".
 
 ## How to talk to it
 

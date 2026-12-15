@@ -16,6 +16,7 @@ import {
   type ReplyKind,
   replyKinds,
   requestLine,
+  safeErrorMessage,
 } from './handler.ts';
 import { confirmation, readLimit, speech } from './speech.ts';
 import type { AnalyticsSubject } from './store.ts';
@@ -263,6 +264,10 @@ async function send(
 
 const said = (r: AlexaReply) => r.response.outputSpeech?.text;
 
+/** Launch, fallback and an unknown intent must not carry a Dialog directive. */
+const dialogDirectives = (reply: AlexaReply) =>
+  (reply.response.directives ?? []).filter((d) => d.type.startsWith('Dialog.'));
+
 function linkedWorld() {
   const world = new World();
   world.link('tok-peter', 'peter', HH_A);
@@ -410,17 +415,25 @@ Deno.test('AC4: nothing understood gets one re-prompt, then "nicht verstanden", 
     assertEquals(second.reply.response.shouldEndSession, true);
     assertEquals(second.reply.response.directives, undefined);
   }
-  // The fallback intent (Alexa matched nothing) follows the same rule.
-  const fallback = await send(
-    world.deps(),
-    envelope(intent('AMAZON.FallbackIntent'), { token: 'tok-peter' }),
-  );
-  assertEquals(said(fallback.reply), speech.notUnderstoodOnce);
-  const fallbackAgain = await send(
-    world.deps(),
-    envelope(intent('AMAZON.FallbackIntent'), { token: 'tok-peter', attributes: { retry: 1 } }),
-  );
-  assertEquals(said(fallbackAgain.reply), speech.notUnderstood);
+  assertEquals(world.rows, []);
+});
+
+Deno.test('FallbackIntent and an unknown intent speak the launch sentence, with no Dialog directive', async () => {
+  const world = linkedWorld();
+  for (const name of ['AMAZON.FallbackIntent', 'SomethingElseIntent']) {
+    const first = await send(world.deps(), envelope(intent(name), { token: 'tok-peter' }));
+    assertEquals(said(first.reply), speech.launch, name);
+    assertEquals(first.reply.response.reprompt?.outputSpeech.text, speech.launchReprompt, name);
+    assertEquals(first.reply.response.shouldEndSession, false, name);
+    assertEquals(dialogDirectives(first.reply), [], name);
+    const again = await send(
+      world.deps(),
+      envelope(intent(name), { token: 'tok-peter', attributes: { retry: 1 } }),
+    );
+    assertEquals(said(again.reply), speech.launch, name);
+    assertEquals(dialogDirectives(again.reply), [], name);
+    assertEquals(again.reply.response.shouldEndSession, false, name);
+  }
   assertEquals(world.rows, []);
 });
 
@@ -656,10 +669,14 @@ Deno.test('Launch asks what to add and keeps the session open for the answer', a
     world.deps(),
     envelope({ type: 'LaunchRequest' }, { token: 'tok-peter' }),
   );
-  assertEquals(said(reply), 'Was soll auf die Liste?');
+  assertEquals(said(reply), 'Was soll auf die Liste? Sag zum Beispiel: füge Milch und Eier hinzu.');
   assertEquals(reply.response.shouldEndSession, false);
-  assertEquals(reply.response.directives?.[0].updatedIntent?.name, 'AddItemIntent');
+  assertEquals(
+    reply.response.reprompt?.outputSpeech.text,
+    'Sag zum Beispiel: füge Milch und Eier hinzu.',
+  );
   assertEquals(reply.response.reprompt?.outputSpeech.text, speech.launchReprompt);
+  assertEquals(dialogDirectives(reply), []);
 });
 
 Deno.test('Help, Stop, Cancel, NavigateHome, SessionEnded and unknown requests', async () => {
@@ -686,7 +703,9 @@ Deno.test('Help, Stop, Cancel, NavigateHome, SessionEnded and unknown requests',
     world.deps(),
     envelope(intent('SomethingElseIntent'), { token: 'tok-peter' }),
   );
-  assertEquals(said(unknown.reply), speech.notUnderstoodOnce);
+  assertEquals(said(unknown.reply), speech.launch);
+  assertEquals(unknown.reply.response.reprompt?.outputSpeech.text, speech.launchReprompt);
+  assertEquals(dialogDirectives(unknown.reply), []);
   const get = await createHandler(world.deps())(new Request('http://local/alexa'));
   assertEquals(get.status, 405);
 });
@@ -909,13 +928,16 @@ Deno.test('English: launch, help, stop, read, re-prompt and unlinked answer in E
     (await send(world.deps(), english(request, ask))).reply;
 
   const launch = await reply({ type: 'LaunchRequest' });
-  assertEquals(said(launch), 'What should go on the list?');
+  assertEquals(
+    said(launch),
+    'What should go on the list? Say for example: add milk and eggs.',
+  );
   assertEquals(
     launch.response.reprompt?.outputSpeech.text,
-    'What should go on the list? Say for example: milk and eggs.',
+    'Say for example: add milk and eggs.',
   );
   assertEquals(launch.response.shouldEndSession, false);
-  assertEquals(launch.response.directives?.[0].type, 'Dialog.ElicitSlot');
+  assertEquals(dialogDirectives(launch), []);
 
   assertStringIncludes(said(await reply(intent('AMAZON.HelpIntent')))!, 'add milk and eggs');
   assertEquals(said(await reply(intent('AMAZON.StopIntent'))), 'Bye for now.');
@@ -925,25 +947,26 @@ Deno.test('English: launch, help, stop, read, re-prompt and unlinked answer in E
     said(await reply(intent('ReadListIntent'))),
     'There are 2 things on your Snacklist: milk and bread.',
   );
+  const fallback = await reply(intent('AMAZON.FallbackIntent'));
+  assertEquals(said(fallback), said(launch));
   assertEquals(
-    said(await reply(intent('AMAZON.FallbackIntent'))),
-    "I didn't understand that. What should go on the list?",
+    fallback.response.reprompt?.outputSpeech.text,
+    launch.response.reprompt?.outputSpeech.text,
   );
-  assertEquals(
-    said(
-      await reply(intent('AMAZON.FallbackIntent'), {
-        token: 'tok-peter',
-        attributes: { retry: 1 },
-      }),
-    ),
-    "Sorry, I didn't understand that. I didn't add anything to Snacklist.",
-  );
+  assertEquals(dialogDirectives(fallback), []);
+  const fallbackAgain = await reply(intent('AMAZON.FallbackIntent'), {
+    token: 'tok-peter',
+    attributes: { retry: 1 },
+  });
+  assertEquals(said(fallbackAgain), said(launch));
+  assertEquals(dialogDirectives(fallbackAgain), []);
   const unlinked = await reply({ type: 'LaunchRequest' }, {});
   assertEquals(
     said(unlinked),
     'Please link your Snacklist account in the Alexa app first. I sent you a card there.',
   );
   assertEquals(unlinked.response.card?.type, 'LinkAccount');
+  assertEquals(dialogDirectives(unlinked), []);
 });
 
 Deno.test('ReadListIntent: one item past the limit is read, not counted, in German and English', async () => {
@@ -1000,22 +1023,16 @@ Deno.test('de-DE LaunchRequest: the whole response is a valid Alexa answer that 
     version: '1.0',
     sessionAttributes: {},
     response: {
-      outputSpeech: { type: 'PlainText', text: 'Was soll auf die Liste?' },
+      outputSpeech: {
+        type: 'PlainText',
+        text: 'Was soll auf die Liste? Sag zum Beispiel: füge Milch und Eier hinzu.',
+      },
       reprompt: {
         outputSpeech: {
           type: 'PlainText',
-          text: 'Was soll auf die Liste? Sag zum Beispiel: Milch und Eier.',
+          text: 'Sag zum Beispiel: füge Milch und Eier hinzu.',
         },
       },
-      directives: [{
-        type: 'Dialog.ElicitSlot',
-        slotToElicit: 'items',
-        updatedIntent: {
-          name: 'AddItemIntent',
-          confirmationStatus: 'NONE',
-          slots: { items: { name: 'items', confirmationStatus: 'NONE' } },
-        },
-      }],
       shouldEndSession: false,
     },
   });
@@ -1430,8 +1447,70 @@ Deno.test('job 170: the line has the request id end, slot word count, dialog sta
   );
   assertMatch(
     world.full.at(-1) ?? '',
-    /^alexa: SessionEndedRequest - de-DE linked=false -> empty rid=1 slot=- confirm=- ended=ERROR error=INVALID_RESPONSE ms=\d+$/,
+    /^alexa: SessionEndedRequest - de-DE linked=false -> empty rid=1 slot=- confirm=- ended=ERROR error=INVALID_RESPONSE ms=\d+ errmsg=other$/,
   );
-  assertFalse(world.full.join('\n').includes('Milch'));
-  assertFalse(world.full.join('\n').includes('Gurken'));
+  const addLine = world.full[0] ?? '';
+  assertFalse(addLine.includes('Milch'));
+  assertFalse(addLine.includes('Gurken'));
+  const endedLine = world.full.at(-1) ?? '';
+  assertFalse(endedLine.includes('Milch'));
+  assertFalse(endedLine.includes('Gurken'));
+});
+
+Deno.test('SessionEndedRequest logs an allowlisted Amazon message, and anything else as other', () => {
+  const known = 'The following directives are not supported: Dialog.ElicitSlot';
+  assertEquals(safeErrorMessage(known), known);
+  assertEquals(safeErrorMessage(`${known}\n`), known);
+  assertEquals(safeErrorMessage(`${known} (slot items)`), known);
+  assertEquals(safeErrorMessage(`${known} Milch`), known);
+
+  // Built at runtime: a JWT literal in this file is a gitleaks finding (rule jwt).
+  const jwt = ['eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiIxMjM0NTY3ODkwIn0', 'signature'].join('.');
+  const amazon = 'Atza|IwEBIjabcdEFGH';
+  const blob = 'a'.repeat(32);
+  const raw = `${known}\nuser ${jwt} peter@example.com ${amazon} amzn1.ask.account.SECRETUSER ` +
+    `token ${blob} say "no"`;
+  assertEquals(safeErrorMessage(raw), 'other');
+  assertEquals(safeErrorMessage('Milch was here'), 'other');
+  assertEquals(safeErrorMessage('Wort '.repeat(60)), 'other');
+  assertEquals(safeErrorMessage('x'.repeat(40)), 'other');
+
+  const ended = (message: string, type = 'SessionEndedRequest') =>
+    requestLine({
+      version: '1.0',
+      request: {
+        type,
+        timestamp: '',
+        locale: 'de-DE',
+        reason: 'ERROR',
+        error: { type: 'INVALID_RESPONSE', message },
+      },
+    }, 'empty');
+
+  const logged = ended(known);
+  assertEquals(logged.split('\n').length, 1);
+  assertEquals(/errmsg="([^"]*)"/.exec(logged)?.[1], known);
+  assertFalse(logged.includes('Milch'));
+  const withName = ended(`${known} Milch`);
+  assertEquals(/errmsg="([^"]*)"/.exec(withName)?.[1], known);
+  assertFalse(withName.includes('Milch'));
+
+  const other = ended(raw);
+  assertEquals(other.split('\n').length, 1);
+  assert(other.endsWith(' errmsg=other'), other);
+  assertFalse(other.includes('"'));
+  assertFalse(other.includes(known));
+  assertFalse(other.includes(jwt));
+  assertFalse(other.includes('eyJ'));
+  assertFalse(other.includes('peter@example.com'));
+  assertFalse(other.includes(amazon));
+  assertFalse(other.includes('amzn1.ask.account'));
+  assertFalse(other.includes(blob));
+  assertFalse(other.includes('Milch'));
+
+  const secretOnly = ended(jwt);
+  assert(secretOnly.endsWith(' errmsg=other'), secretOnly);
+  assertFalse(secretOnly.includes('eyJ'));
+  assertFalse(ended('Zahnpasta', 'System.ExceptionEncountered').includes('errmsg'));
+  assertFalse(ended('Zahnpasta', 'System.ExceptionEncountered').includes('Zahnpasta'));
 });

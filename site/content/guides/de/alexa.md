@@ -53,11 +53,11 @@ Die Alexa-App hat eigene Einkaufslisten. Damit dein Satz bei Snacklist ankommt u
 - „Alexa, sag Snacklist, füge Milch hinzu.“
 - „Alexa, sag Snacklist, setz Milch drauf.“
 - „Alexa, frag Snacklist, was auf der Liste steht.“
-- „Alexa, öffne Snacklist.“ Danach sagst du, was auf die Liste soll.
+- „Alexa, öffne Snacklist.“ Sag danach zum Beispiel „füge Milch und Eier hinzu“.
 
 Fehlt „sag Snacklist“, „frag Snacklist“ oder „öffne Snacklist“, kommt der Satz nicht beim Snacklist-Skill an, sondern landet in den Listen der Alexa-App.
 
-Der Name wird am besten erkannt, wenn du ihn deutlich in zwei Silben sagst: „Snack-list“. Kommt die Antwort von der Einkaufsliste der Alexa-App oder lautet sie „Ich weiß nicht“, sag zuerst „Alexa, öffne Snacklist“ und dann, was auf die Liste soll.
+Der Name wird am besten erkannt, wenn du ihn deutlich in zwei Silben sagst: „Snack-list“. Kommt die Antwort von der Einkaufsliste der Alexa-App oder lautet sie „Ich weiß nicht“, sag zuerst „Alexa, öffne Snacklist“ und dann zum Beispiel „füge Milch und Eier hinzu“.
 
 ## So kannst du sprechen
 
@@ -75,7 +75,7 @@ Füllwörter wie „bitte“, „wir brauchen“ und „noch“ lässt Snacklist
 
 Was schon auf der Liste steht, kommt nicht doppelt dazu. Der Skill sagt dann zum Beispiel „Schon auf der Snacklist: Milch.“ Steht etwas Ähnliches schon drauf, etwa Möhren, wenn du Karotten sagst, kommt der neue Eintrag trotzdem dazu, und der Skill sagt „Ich habe Karotten auf die Snacklist gesetzt. Schon auf der Snacklist: Möhren.“
 
-Du kannst den Skill auch erst öffnen: „Alexa, öffne Snacklist“. Der Skill fragt „Was soll auf die Liste?“, und du sagst nur noch „Milch und Eier“.
+Du kannst den Skill auch erst öffnen: „Alexa, öffne Snacklist“. Der Skill fragt „Was soll auf die Liste? Sag zum Beispiel: füge Milch und Eier hinzu.“
 
 Hat der Skill nichts verstanden, fragt er einmal nach: „Das habe ich nicht verstanden. Was soll auf die Liste?“ Klappt es auch dann nicht, kommt die Antwort „Das habe ich leider nicht verstanden. Ich habe nichts auf die Snacklist gesetzt.“ Snacklist trägt nie etwas ein, das nur geraten ist. Alles, was du hinzufügst, sehen alle in eurem Haushalt sofort.
 

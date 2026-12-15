@@ -3,7 +3,11 @@
 // "Troubleshooting"). Raw log rows carry IPs, e-mails, names and tokens: they are parsed into the
 // types below from allow-listed fields only, and render() sees nothing else.
 import type { InvalidTokenDetail } from '../../supabase/functions/_shared/auth.ts';
-import { type ReplyKind, replyKinds } from '../../supabase/functions/alexa/handler.ts';
+import {
+  type ReplyKind,
+  replyKinds,
+  safeErrorMessage,
+} from '../../supabase/functions/alexa/handler.ts';
 
 export const projectRef = 'jdwqrallbpdbshrdhenk';
 const api = `https://api.supabase.com/v1/projects/${projectRef}`;
@@ -29,6 +33,8 @@ export interface RequestLine {
   reason?: string;
   /** Job 170's `rid=… slot=… confirm=… ended=… error=… ms=…`, as logged; absent on older lines. */
   details?: string;
+  /** A known Amazon error sentence, or `other`. Never Amazon's free text. */
+  errmsg?: string;
 }
 
 /** What the function logged for one call: its request line, a line we refuse to echo, or none. */
@@ -80,9 +86,10 @@ const word = '[\\w.:-]+';
 const requestGrammar = new RegExp(
   `^alexa: (${word}) (${word}) (${word}) linked=(true|false) -> (${
     replyKinds.join('|')
-  })(?: (${word}))?((?: [a-z]+=${word})*)$`,
+  })(?: (${word}))?((?: (?!errmsg=)[a-z]+=${word})*)(?: errmsg=(other|"([^"]{1,200})"))?$`,
 );
 // Job 170's details: the keys it logs, each value a short enum, count or id end.
+// errmsg is separate: `other`, or a quoted known sentence, which may contain spaces.
 const detail = /^(rid|slot|confirm|ended|error|ms)=(-|[A-Za-z0-9_]{1,32})$/;
 // Tighter than the grammar: a field that could hold a token or an address never gets printed.
 const fieldShapes = {
@@ -131,8 +138,11 @@ function linkHint(reason: string): string | undefined {
 export function parseRequestLine(message: string): RequestLine | null {
   const m = requestGrammar.exec(message.trimEnd());
   if (!m) return null;
-  const [, type, intent, locale, linked, kind, reason, trailer] = m;
+  const [, type, intent, locale, linked, kind, reason, trailer, errmsgToken, errmsgQuoted] = m;
+  const errmsg = errmsgQuoted ?? (errmsgToken === 'other' ? 'other' : undefined);
   const details = trailer?.trim();
+  // Anything other than a known sentence or `other` is not printed.
+  if (errmsg !== undefined && safeErrorMessage(errmsg) !== errmsg) return null;
   if (
     !fieldShapes.type.test(type) || !fieldShapes.intent.test(intent) ||
     !fieldShapes.locale.test(locale) ||
@@ -148,13 +158,20 @@ export function parseRequestLine(message: string): RequestLine | null {
     kind: kind as ReplyKind,
     reason,
     ...(details && { details }),
+    ...(errmsg !== undefined && { errmsg }),
   };
 }
+
+const errmsgSuffix = (errmsg: string | undefined) => {
+  if (errmsg === undefined) return '';
+  if (errmsg === 'other') return ' errmsg=other';
+  return ` errmsg="${errmsg}"`;
+};
 
 export const formatLine = (l: RequestLine) =>
   `alexa: ${l.type} ${l.intent} ${l.locale} linked=${l.linked} -> ${l.kind}${
     l.reason ? ` ${l.reason}` : ''
-  }${l.details ? ` ${l.details}` : ''}`;
+  }${l.details ? ` ${l.details}` : ''}${errmsgSuffix(l.errmsg)}`;
 
 const spokenTypes = new Set(['LaunchRequest', 'IntentRequest', 'SessionEndedRequest']);
 
@@ -343,9 +360,13 @@ export async function diagnose(
     const at = logTime(r.timestamp);
     return at !== null && at >= window.from && at < window.to;
   };
-  const rows = logRows(logsBody).filter(inWindow).sort((a, b) =>
-    logTime(a.timestamp)!.getTime() - logTime(b.timestamp)!.getTime()
-  );
+  // The query returns newest first, so a full 2000-row page still holds the latest
+  // account-linking rows. Display is oldest first: reverse that order, ties included.
+  const rows = logRows(logsBody).filter(inWindow).map((row, index) => ({ row, index })).sort(
+    (a, b) =>
+      logTime(b.row.timestamp)!.getTime() - logTime(a.row.timestamp)!.getTime() ||
+      b.index - a.index,
+  ).map((entry) => entry.row).reverse();
   return {
     calls: parseCalls(rows.filter((r) => r.source !== 'auth_logs')),
     oauth: await parseOAuth(rows.filter((r) => r.source === 'auth_logs'), links),
@@ -532,8 +553,9 @@ export function parseArgs(args: string[], now = new Date()): Options {
   return { window, fixture: values.fixture };
 }
 
-const logsSql =
-  `select timestamp, source, event_message, log_attributes['execution_id'] as execution_id, log_attributes['response.status_code'] as status, log_attributes['execution_time_ms'] as ms, log_attributes['request.method'] as method from logs where (source = 'function_logs' and event_message like 'alexa: %') or (source = 'function_edge_logs' and log_attributes['request.pathname'] = '/functions/v1/alexa') or (source = 'auth_logs' and event_message like '%/oauth/%') order by timestamp limit 2000`;
+/** Newest first, without the unsigned keep-warm lines (`refused missing_signature`). */
+export const logsSql =
+  `select timestamp, source, event_message, log_attributes['execution_id'] as execution_id, log_attributes['response.status_code'] as status, log_attributes['execution_time_ms'] as ms, log_attributes['request.method'] as method from logs where (source = 'function_logs' and event_message like 'alexa: %' and event_message not like '%missing_signature%') or (source = 'function_edge_logs' and log_attributes['request.pathname'] = '/functions/v1/alexa') or (source = 'auth_logs' and event_message like '%/oauth/%') order by timestamp desc limit 2000`;
 
 const dbSql = `select
   (select count(*) from public.alexa_links)::int as links,

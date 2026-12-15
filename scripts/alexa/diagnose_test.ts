@@ -1,5 +1,11 @@
-import { assert, assertEquals, assertStringIncludes } from '@std/assert';
-import { formatLine, parseRequestLine, render } from './diagnose.ts';
+import { assert, assertEquals, assertFalse, assertStringIncludes } from '@std/assert';
+import {
+  diagnose as diagnoseRows,
+  formatLine,
+  logsSql,
+  parseRequestLine,
+  render,
+} from './diagnose.ts';
 
 const here = new URL('.', import.meta.url).pathname;
 const fixture = `${here}fixtures/diagnose`;
@@ -187,4 +193,82 @@ Deno.test('job 170b: a rejected link prints its reason and the next step', () =>
   });
   assertStringIncludes(out, '  link invalid_token:expired: ');
   assertStringIncludes(out, 'refresh');
+});
+
+Deno.test('the logs query skips keep-warm lines and returns the newest rows first', () => {
+  assert(logsSql.includes("event_message not like '%missing_signature%'"));
+  assert(logsSql.includes('order by timestamp desc limit 2000'));
+  assertFalse(logsSql.includes('order by timestamp limit'));
+});
+
+Deno.test('newest-first log rows are shown oldest first', async () => {
+  const line = (timestamp: string, message: string) => ({
+    timestamp,
+    source: 'function_logs',
+    event_message: message,
+  });
+  const logs = {
+    result: [
+      line(
+        '2026-11-03T09:00:00.000000',
+        'alexa: IntentRequest AddItemIntent de-DE linked=true -> added rid=bbbbbbbbbbbb slot=1 confirm=NONE ended=- error=- ms=1',
+      ),
+      line(
+        '2026-11-03T08:00:00.000000',
+        'alexa: LaunchRequest - de-DE linked=true -> launch rid=aaaaaaaaaaaa slot=- confirm=- ended=- error=- ms=1',
+      ),
+    ],
+  };
+  const db = [{
+    links: 0,
+    live_sessions: 0,
+    live_refresh_tokens: 0,
+    last_seen: null,
+    alexa_client_ids: [],
+    linked_user_ids: [],
+  }];
+  const result = await diagnoseRows(
+    { from: new Date('2026-11-03T00:00:00Z'), to: new Date('2026-11-03T12:00:00Z') },
+    logs,
+    db,
+  );
+  const out = render(
+    { from: new Date('2026-11-03T00:00:00Z'), to: new Date('2026-11-03T12:00:00Z') },
+    result,
+  );
+  const launchAt = out.indexOf('-> launch');
+  const addedAt = out.indexOf('-> added');
+  assert(launchAt !== -1 && addedAt !== -1 && launchAt < addedAt, out);
+});
+
+Deno.test('a SessionEndedRequest errmsg is printed, and a secret in it is not', () => {
+  const msg = 'The following directives are not supported: Dialog.ElicitSlot';
+  const line =
+    `alexa: SessionEndedRequest - de-DE linked=true -> empty rid=0b7e3f2a9c1d slot=- confirm=- ended=ERROR error=INVALID_RESPONSE ms=3 errmsg="${msg}"`;
+  const parsed = parseRequestLine(line);
+  assert(parsed);
+  assertEquals(parsed.errmsg, msg);
+  assertEquals(formatLine(parsed), line);
+  const at = new Date('2026-12-15T18:16:58Z');
+  const out = render({ from: at, to: at }, {
+    calls: [{ at, method: 'POST', status: 200, logged: { kind: 'line', line: parsed } }],
+    oauth: [],
+    links: {
+      links: 1,
+      liveSessions: 1,
+      liveRefreshTokens: 1,
+      lastSeen: null,
+      alexaClientIds: ['c'],
+      linkedUserIds: [],
+    },
+  });
+  assertStringIncludes(out, `errmsg="${msg}"`);
+  assertEquals(parseRequestLine(line.replace(msg, 'see peter@example.com')), null);
+  assertEquals(parseRequestLine(line.replace(msg, 'x'.repeat(201))), null);
+  const other = line.replace(`errmsg="${msg}"`, 'errmsg=other');
+  const parsedOther = parseRequestLine(other);
+  assert(parsedOther);
+  assertEquals(parsedOther.errmsg, 'other');
+  assertEquals(formatLine(parsedOther), other);
+  assertEquals(parseRequestLine(line.replace(msg, 'Milch was here')), null);
 });
