@@ -33,7 +33,7 @@ export interface RequestLine {
   reason?: string;
   /** Job 170's `rid=… slot=… confirm=… ended=… error=… ms=…`, as logged; absent on older lines. */
   details?: string;
-  /** Amazon's error.message on a SessionEndedRequest, already clipped and stripped. */
+  /** A known Amazon error sentence, or `other`. Never Amazon's free text. */
   errmsg?: string;
 }
 
@@ -86,10 +86,10 @@ const word = '[\\w.:-]+';
 const requestGrammar = new RegExp(
   `^alexa: (${word}) (${word}) (${word}) linked=(true|false) -> (${
     replyKinds.join('|')
-  })(?: (${word}))?((?: [a-z]+=${word})*)(?: errmsg="([^"]{0,200})")?$`,
+  })(?: (${word}))?((?: (?!errmsg=)[a-z]+=${word})*)(?: errmsg=(other|"([^"]{1,200})"))?$`,
 );
 // Job 170's details: the keys it logs, each value a short enum, count or id end.
-// errmsg is separate: a quoted message, so it may contain spaces.
+// errmsg is separate: `other`, or a quoted known sentence, which may contain spaces.
 const detail = /^(rid|slot|confirm|ended|error|ms)=(-|[A-Za-z0-9_]{1,32})$/;
 // Tighter than the grammar: a field that could hold a token or an address never gets printed.
 const fieldShapes = {
@@ -138,9 +138,10 @@ function linkHint(reason: string): string | undefined {
 export function parseRequestLine(message: string): RequestLine | null {
   const m = requestGrammar.exec(message.trimEnd());
   if (!m) return null;
-  const [, type, intent, locale, linked, kind, reason, trailer, errmsg] = m;
+  const [, type, intent, locale, linked, kind, reason, trailer, errmsgToken, errmsgQuoted] = m;
+  const errmsg = errmsgQuoted ?? (errmsgToken === 'other' ? 'other' : undefined);
   const details = trailer?.trim();
-  // A message that still holds a secret, a newline or a quote is not printed.
+  // Anything other than a known sentence or `other` is not printed.
   if (errmsg !== undefined && safeErrorMessage(errmsg) !== errmsg) return null;
   if (
     !fieldShapes.type.test(type) || !fieldShapes.intent.test(intent) ||
@@ -161,10 +162,16 @@ export function parseRequestLine(message: string): RequestLine | null {
   };
 }
 
+const errmsgSuffix = (errmsg: string | undefined) => {
+  if (errmsg === undefined) return '';
+  if (errmsg === 'other') return ' errmsg=other';
+  return ` errmsg="${errmsg}"`;
+};
+
 export const formatLine = (l: RequestLine) =>
   `alexa: ${l.type} ${l.intent} ${l.locale} linked=${l.linked} -> ${l.kind}${
     l.reason ? ` ${l.reason}` : ''
-  }${l.details ? ` ${l.details}` : ''}${l.errmsg !== undefined ? ` errmsg="${l.errmsg}"` : ''}`;
+  }${l.details ? ` ${l.details}` : ''}${errmsgSuffix(l.errmsg)}`;
 
 const spokenTypes = new Set(['LaunchRequest', 'IntentRequest', 'SessionEndedRequest']);
 

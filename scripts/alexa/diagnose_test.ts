@@ -213,4 +213,10 @@ Deno.test('a SessionEndedRequest errmsg is printed, and a secret in it is not', 
   assertStringIncludes(out, `errmsg="${msg}"`);
   assertEquals(parseRequestLine(line.replace(msg, 'see peter@example.com')), null);
   assertEquals(parseRequestLine(line.replace(msg, 'x'.repeat(201))), null);
+  const other = line.replace(`errmsg="${msg}"`, 'errmsg=other');
+  const parsedOther = parseRequestLine(other);
+  assert(parsedOther);
+  assertEquals(parsedOther.errmsg, 'other');
+  assertEquals(formatLine(parsedOther), other);
+  assertEquals(parseRequestLine(line.replace(msg, 'Milch was here')), null);
 });

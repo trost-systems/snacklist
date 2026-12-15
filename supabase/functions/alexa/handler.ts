@@ -185,9 +185,17 @@ const word = (value: string | undefined) =>
   value ? value.replace(/[^\w.:-]/g, '_').slice(0, 64) : '-';
 
 /**
- * Amazon's `error.message` for the request line: one line, at most 200 characters, with tokens,
- * JWTs and e-mail addresses removed. Quotes become apostrophes so `errmsg="…"` stays one field.
- * The shapes are a JWT, an e-mail address, an LWA or Bearer token, an Amazon id, or a long blob.
+ * Amazon schema and directive sentences with no user content. A SessionEndedRequest may log one
+ * of these and nothing else: the rest of `error.message` can repeat what someone said.
+ */
+const knownAmazonErrors = [
+  'The following directives are not supported: Dialog.ElicitSlot',
+] as const;
+
+/**
+ * What of Amazon's `error.message` may be logged. A cleaned message that equals a known sentence,
+ * or continues after it, returns that sentence alone. Anything else, including a message that
+ * still contains a quote, returns `other`. Never the free text.
  */
 export function safeErrorMessage(message: string): string {
   // Fresh regexes: a global one remembered from the last call would skip a later match.
@@ -198,23 +206,38 @@ export function safeErrorMessage(message: string): string {
     /amzn1\.[A-Za-z0-9._-]{12,}/g,
     /[A-Za-z0-9_+/=-]{32,}/g,
   ];
-  // Controls, including newlines, become spaces so the field stays one line.
+  // Controls, including newlines, become spaces so a known sentence still matches on one line.
   let text = '';
   for (const ch of message) {
     const code = ch.codePointAt(0) ?? 0;
     text += code < 32 || code === 127 ? ' ' : ch;
   }
   for (const secret of secrets) text = text.replace(secret, '');
-  return text.replaceAll('"', "'").replace(/\s+/g, ' ').trim().slice(0, 200);
+  text = text.replace(/\s+/g, ' ').trim();
+  if (text.includes('"')) return 'other';
+  for (const known of knownAmazonErrors) {
+    if (text === known) return known;
+    const next = text.charAt(known.length);
+    if (text.startsWith(known) && (next === ' ' || next === '.' || next === ',' || next === ';')) {
+      return known;
+    }
+  }
+  return 'other';
 }
 
-/** `errmsg` only for a SessionEndedRequest that carries an error message worth keeping. */
+/** `errmsg` only for a SessionEndedRequest that carries an error message. */
 const sessionErrorMessage = (request: Envelope['request'] | undefined): string | undefined => {
   if (request?.type !== 'SessionEndedRequest' || !request.error) return undefined;
   const message = request.error.message;
   if (typeof message !== 'string' || message === '') return undefined;
-  const safe = safeErrorMessage(message);
-  return safe === '' ? undefined : safe;
+  return safeErrorMessage(message);
+};
+
+/** `errmsg="known sentence"` or `errmsg=other`. The known sentence has no quote. */
+const errmsgField = (errmsg: string | undefined) => {
+  if (errmsg === undefined) return '';
+  if (errmsg === 'other') return ' errmsg=other';
+  return ` errmsg="${errmsg}"`;
 };
 
 /** Facts about how the request went that Alexa's own logs don't show (job 170). */
@@ -226,11 +249,10 @@ export interface RequestFacts {
 
 /**
  * `alexa: <type> <intent|-> <locale|-> linked=<bool> -> <kind> [reason] rid=… slot=… confirm=… ended=…
- * error=… ms=… [errmsg="…"]`, the only line a request logs (docs/ALEXA.md, "Request log"). `rid`
+ * error=… ms=… [errmsg=…]`, the only line a request logs (docs/ALEXA.md, "Request log"). `rid`
  * is the end of Alexa's request id, to find the request in the console's device log; `slot`
  * counts the words heard for the items, never the words. Tokens, user ids, slot values and
- * addresses never go in. `errmsg` is the exception: Amazon's error message on a
- * SessionEndedRequest, passed through `safeErrorMessage`.
+ * addresses never go in. `errmsg` is a known Amazon sentence or `other`, never the free text.
  */
 export function requestLine(
   envelope: Envelope | undefined,
@@ -254,7 +276,7 @@ export function requestLine(
     word(request?.locale)
   } linked=${linked} -> ${kind}${facts.reason ? ` ${word(facts.reason)}` : ''} ${
     details.join(' ')
-  }${errmsg !== undefined ? ` errmsg="${errmsg}"` : ''}`;
+  }${errmsgField(errmsg)}`;
 }
 
 export function createHandler(deps: Deps) {

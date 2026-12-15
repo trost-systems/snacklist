@@ -1437,29 +1437,33 @@ Deno.test('job 170: the line has the request id end, slot word count, dialog sta
   );
   assertMatch(
     world.full.at(-1) ?? '',
-    /^alexa: SessionEndedRequest - de-DE linked=false -> empty rid=1 slot=- confirm=- ended=ERROR error=INVALID_RESPONSE ms=\d+ errmsg="Milch was here"$/,
+    /^alexa: SessionEndedRequest - de-DE linked=false -> empty rid=1 slot=- confirm=- ended=ERROR error=INVALID_RESPONSE ms=\d+ errmsg=other$/,
   );
   const addLine = world.full[0] ?? '';
   assertFalse(addLine.includes('Milch'));
   assertFalse(addLine.includes('Gurken'));
-  assertFalse((world.full.at(-1) ?? '').includes('Gurken'));
+  const endedLine = world.full.at(-1) ?? '';
+  assertFalse(endedLine.includes('Milch'));
+  assertFalse(endedLine.includes('Gurken'));
 });
 
-Deno.test('SessionEndedRequest logs errmsg clipped to 200 characters, with secrets stripped', () => {
+Deno.test('SessionEndedRequest logs an allowlisted Amazon message, and anything else as other', () => {
+  const known = 'The following directives are not supported: Dialog.ElicitSlot';
+  assertEquals(safeErrorMessage(known), known);
+  assertEquals(safeErrorMessage(`${known}\n`), known);
+  assertEquals(safeErrorMessage(`${known} (slot items)`), known);
+  assertEquals(safeErrorMessage(`${known} Milch`), known);
+
   // Built at runtime: a JWT literal in this file is a gitleaks finding (rule jwt).
   const jwt = ['eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiIxMjM0NTY3ODkwIn0', 'signature'].join('.');
   const amazon = 'Atza|IwEBIjabcdEFGH';
   const blob = 'a'.repeat(32);
-  const raw = 'The following directives are not supported: Dialog.ElicitSlot\n' +
-    `user ${jwt} peter@example.com ${amazon} amzn1.ask.account.SECRETUSER token ${blob} say "no"`;
-  assertEquals(
-    safeErrorMessage(raw),
-    "The following directives are not supported: Dialog.ElicitSlot user token say 'no'",
-  );
-  const words = 'Wort '.repeat(60).trim();
-  assert(words.length > 200);
-  assertEquals(safeErrorMessage(words), words.slice(0, 200));
-  assertEquals(safeErrorMessage('x'.repeat(40)), '', 'a long opaque blob is a token');
+  const raw = `${known}\nuser ${jwt} peter@example.com ${amazon} amzn1.ask.account.SECRETUSER ` +
+    `token ${blob} say "no"`;
+  assertEquals(safeErrorMessage(raw), 'other');
+  assertEquals(safeErrorMessage('Milch was here'), 'other');
+  assertEquals(safeErrorMessage('Wort '.repeat(60)), 'other');
+  assertEquals(safeErrorMessage('x'.repeat(40)), 'other');
 
   const ended = (message: string, type = 'SessionEndedRequest') =>
     requestLine({
@@ -1473,26 +1477,30 @@ Deno.test('SessionEndedRequest logs errmsg clipped to 200 characters, with secre
       },
     }, 'empty');
 
-  const logged = ended(raw);
+  const logged = ended(known);
   assertEquals(logged.split('\n').length, 1);
-  const quoted = /errmsg="([^"]*)"/.exec(logged);
-  assert(quoted);
-  assertEquals(quoted[1], safeErrorMessage(raw));
-  assertFalse(logged.includes(jwt));
-  assertFalse(logged.includes('peter@example.com'));
-  assertFalse(logged.includes(amazon));
-  assertFalse(logged.includes('amzn1.ask.account'));
-  assertFalse(logged.includes(blob));
+  assertEquals(/errmsg="([^"]*)"/.exec(logged)?.[1], known);
+  assertFalse(logged.includes('Milch'));
+  const withName = ended(`${known} Milch`);
+  assertEquals(/errmsg="([^"]*)"/.exec(withName)?.[1], known);
+  assertFalse(withName.includes('Milch'));
 
-  const long = ended(`${'Wort '.repeat(80)}\nmore`);
-  assertEquals(long.split('\n').length, 1);
-  const clipped = /errmsg="([^"]*)"/.exec(long);
-  assert(clipped);
-  assertEquals(clipped[1].length, 200);
-  assertEquals(clipped[1], safeErrorMessage(`${'Wort '.repeat(80)}\nmore`));
+  const other = ended(raw);
+  assertEquals(other.split('\n').length, 1);
+  assert(other.endsWith(' errmsg=other'), other);
+  assertFalse(other.includes('"'));
+  assertFalse(other.includes(known));
+  assertFalse(other.includes(jwt));
+  assertFalse(other.includes('eyJ'));
+  assertFalse(other.includes('peter@example.com'));
+  assertFalse(other.includes(amazon));
+  assertFalse(other.includes('amzn1.ask.account'));
+  assertFalse(other.includes(blob));
+  assertFalse(other.includes('Milch'));
 
-  assertFalse(ended(jwt).includes('errmsg'));
-  assertFalse(ended(jwt).includes('eyJ'));
+  const secretOnly = ended(jwt);
+  assert(secretOnly.endsWith(' errmsg=other'), secretOnly);
+  assertFalse(secretOnly.includes('eyJ'));
   assertFalse(ended('Zahnpasta', 'System.ExceptionEncountered').includes('errmsg'));
   assertFalse(ended('Zahnpasta', 'System.ExceptionEncountered').includes('Zahnpasta'));
 });

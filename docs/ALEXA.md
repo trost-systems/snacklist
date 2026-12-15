@@ -285,7 +285,7 @@ The function writes exactly one line per request to its log (`requestLine` in
 Snacklist:
 
 ```
-alexa: <request type> <intent name|-> <locale|-> linked=<true|false> -> <reply kind> [reason] rid=<id end> slot=<words|-> confirm=<status|-> ended=<reason|-> error=<type|-> ms=<n> [errmsg="<message>"]
+alexa: <request type> <intent name|-> <locale|-> linked=<true|false> -> <reply kind> [reason] rid=<id end> slot=<words|-> confirm=<status|-> ended=<reason|-> error=<type|-> ms=<n> [errmsg="<known message>"|errmsg=other]
 alexa: IntentRequest AddItemIntent de-DE linked=true -> added rid=3f2a9c1d0b7e slot=3 confirm=NONE ended=- error=- ms=812
 alexa: AlexaSkillEvent.SkillAccountLinked - - linked=true -> empty rid=8d0e11aa42c1 slot=- confirm=- ended=- error=- ms=640
 alexa: IntentRequest ReadListIntent de-DE linked=true -> link invalid_token:session_ended rid=c1d0b7e3f2a9 slot=- confirm=NONE ended=- error=- ms=31
@@ -301,11 +301,14 @@ Job 170 added the fields after the reply kind, for following a device test live
   words themselves never.
 - `confirm`: the intent's confirmation status (`NONE`, `CONFIRMED`, `DENIED`), the Q79 yes or no.
 - `ended`, `error` and `errmsg`: a `SessionEndedRequest`'s reason, Alexa's error type, and, when
-  that request carries an error, Amazon's `error.message` as `errmsg="…"`. The message is one
-  line, at most 200 characters, and anything shaped like a token, a JWT or an e-mail address is
-  removed. `ended=ERROR error=INVALID_RESPONSE` is Alexa refusing the previous answer ("Problem
-  mit der Antwort des Skills"); `errmsg` says which part. `ENDPOINT_TIMEOUT` is an answer later
-  than 8 s. `diagnose.sh` prints `errmsg` with the request line.
+  that request carries an error message, `errmsg`. The value is one fixed Amazon sentence from
+  the allowlist in `safeErrorMessage` (today: "The following directives are not supported:
+  Dialog.ElicitSlot"), written as `errmsg="…"`, or `errmsg=other` for anything else. A message
+  that still contains a quote after cleaning is `other`. Free text, item names and the rest of
+  Amazon's message are never logged. `ended=ERROR error=INVALID_RESPONSE` is Alexa refusing the
+  previous answer ("Problem mit der Antwort des Skills"). `ENDPOINT_TIMEOUT` is an answer later
+  than 8 s. `diagnose.sh` prints `errmsg` and drops a line whose value is not the allowlist or
+  `other`.
 - `ms`: how long the function took, verification included.
 
 - `linked` says whether Alexa sent an access token (for `SkillAccountLinked`, the one in the event
@@ -320,10 +323,10 @@ Job 170 added the fields after the reply kind, for following a device test live
   tracking) and `refused` (verification failed, with its reason, or not a POST; nothing from the
   body is trusted, so type, intent and locale are `-`).
 - Never in the line: tokens, Alexa, user, household or session ids, item names, utterances,
-  IP addresses. Each of those fields is cut to one word of `[A-Za-z0-9_.:-]`. `errmsg` is the
-  exception, and only after `safeErrorMessage` (`handler_test.ts` checks the clipping and the
-  stripping). `handler_test.ts` ("job 74") feeds tokens, ids and item names through every kind
-  and checks none appears.
+  list names, IP addresses. Each of those fields is cut to one word of `[A-Za-z0-9_.:-]`.
+  `errmsg` is a known sentence or `other`, never Amazon's free text (`handler_test.ts`).
+  `handler_test.ts` ("job 74") feeds tokens, ids and item names through every kind and checks
+  none appears.
 
 Read it in the dashboard (Edge Functions → alexa → Logs) or through the Management API, about the
 last 24 hours per query (`SUPABASE_ACCESS_TOKEN` from the ops env):
@@ -375,7 +378,7 @@ work, and the fault is in how Amazon routes that device's requests.
 | „Beim Verbinden mit dem angeforderten Skill ist ein Problem aufgetreten“ or „Bei der Antwort des angeforderten Skills ist ein Problem aufgetreten“ | No row | Amazon did not call the endpoint for this account or device. On 2026-11-02 and 2026-11-03 this was the case for every spoken request: linking worked, and no LaunchRequest ever arrived | Check the beta rules, then run smoke.sh. If smoke.sh passes, the endpoint is fine and the problem is on Amazon's side: the account, the device, Alexa+, or the marketplace |
 | the same | `-> refused <reason>` | The function refused the request. `wrong_skill` means the function's `ALEXA_SKILL_ID` secret is not this skill's id. `stale_timestamp` means a clock more than 150 s off. `cert_*` or `bad_signature` means the request was not signed by Amazon | `wrong_skill`: set the secret ([Deploy](#deploy), step 5). Otherwise check that the console's endpoint is the URL in the table at the top |
 | the same | `-> error`, a 5xx, or a row with no line | Our bug, or the function did not answer in time. Alexa gives up after about 8 s | The exception is in PostHog error tracking. The row's duration shows a timeout |
-| the same | `SessionEndedRequest` with `ended=ERROR` (often `error=INVALID_RESPONSE`) and `errmsg="…"` | Alexa refused the answer just before this one. `errmsg` is Amazon's message: one line, at most 200 characters, with tokens, JWTs and e-mail addresses removed | Read `errmsg` on that line. A launch answer must not carry a Dialog directive |
+| the same | `SessionEndedRequest` with `ended=ERROR` (often `error=INVALID_RESPONSE`) and `errmsg` | Alexa refused the answer just before this one. `errmsg` is a known Amazon sentence from the allowlist, or `other` when the message is anything else. It is never Amazon's free text | Read `errmsg`. `other` means the message was not a known schema or directive sentence. A launch answer must not carry a Dialog directive |
 | „Es ist ein unerwartetes Kommunikationsproblem aufgetreten“ | No row | Amazon's own failure before the skill was chosen. One possible cause is Alexa+ (Early Access) handling a beta skill; that is a guess, Amazon does not document it | Try once more, try the Alexa app on the phone, and check whether the Echo is on Alexa+. If it repeats with no row, it is Amazon's problem; note the time and the device |
 | the same | A row | Read its kind as above | |
 | „Bitte verknüpfe zuerst dein Snacklist-Konto …“ and a LinkAccount card in the Alexa app | `linked=false -> link` | Alexa sent no token. The Amazon account the Echo uses has the skill enabled but not linked. Often this is a different account from the one that linked | Link in the Alexa app of the Echo's account: Skills → Snacklist → Konto verknüpfen |
