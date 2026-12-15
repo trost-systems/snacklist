@@ -138,6 +138,7 @@ class HintsCubit(
             Signal.amountAdd,
         ].fold<UsageLog>(log, (log, signal) => log.record(signal)),
         ItemEdited() => log.record(Signal.itemEdited),
+        EditOpened() => log.note(Signal.editOpened),
         CategoriesReordered() => log.record(Signal.categoryReorder),
         TripCompleted() => log.record(Signal.shopDone),
         OwnItemTicked() => log.record(Signal.itemTicked),

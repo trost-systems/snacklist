@@ -126,6 +126,9 @@ class const Hint({
   /// The use that retires it for good; null where the app cannot see the
   /// use (then X, its action or three showings retire it).
   final Signal? retiredBy,
+
+  /// Further uses that retire it, besides [retiredBy].
+  final List<Signal> alsoRetiredBy = const [],
   final HintPlace place = HintPlace.card,
 
   /// Null shows it everywhere.
@@ -146,10 +149,10 @@ class const Hint({
       !(aboutCategories && categoriesHidden);
 
   /// The user did what it is about.
-  bool usedIn(UsageLog log) => switch (retiredBy) {
-    final signal? => log.saw(signal),
-    null => false,
-  };
+  bool usedIn(UsageLog log) {
+    final signal = retiredBy;
+    return (signal != null && log.saw(signal)) || alsoRetiredBy.any(log.saw);
+  }
 
   /// It never shows again: used, X, its action, or [maxShows] showings.
   bool doneIn(UsageLog log) {
@@ -193,7 +196,10 @@ final hints = <Hint>[
     title: (l10n) => l10n.tipEditTitle,
     body: (l10n) => l10n.tipEditBody,
     icon: Icons.edit_outlined,
-    retiredBy: Signal.itemEdited,
+    // Opening the sheet retires it. A saved edit still does: the add
+    // sheet's details, and a log from when only a save counted (168b.3).
+    retiredBy: Signal.editOpened,
+    alsoRetiredBy: const [Signal.itemEdited],
     when: (_, c, _) => c.items >= 5,
   ),
   Hint(

@@ -19416,3 +19416,19 @@ Legal, GDPR Art. 5(1)(c) and (e): a Firebase installation id must not outlive th
   Store builds cannot use, and adding one turns the App Shortcuts off for Siri.
 - **Version stays 1.0.0.** `docs/RELEASE.md` takes the version from `app/pubspec.yaml` and asks
   for no bump for TestFlight builds from main.
+
+## The edit tip retires when the sheet opens, 2026-12-15
+
+Peter: the tip „Artikel bearbeiten“ (`edit-long-press`) was ticked off only after a saved edit.
+Job 168b.3 had chosen that on purpose („retired by use means saved, not opened“). A hold that
+opened the sheet and was cancelled left the tip up. It now retires when the sheet opens.
+
+1. **One entry.** Every way in (a hold, a right click, the screen reader's edit) calls
+   `ShoppingListView._edit`, which tells `EditOpened` before the sheet. Cancelling does not
+   take it back. `Signal.editOpened` (`edit_opened`) is that fact on the device log.
+2. **A saved edit still retires it.** `Signal.itemEdited` stays the saved change: the add
+   sheet's details (job 276) and logs from before this change. The checklist step „Einmal
+   einkaufen“ stays a tick or a saved edit. Opening the sheet does not do that step.
+3. **No new analytics event.** Using the tip still sends nothing. `hint_shown`,
+   `hint_dismissed` and `checklist_step_done` keep their meanings. The signal stays on the
+   device.

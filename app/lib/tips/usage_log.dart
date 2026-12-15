@@ -18,8 +18,12 @@ enum Signal(final String wire) {
   /// The app's dictation added something.
   micUsed('mic_used'),
 
-  /// A change saved in an item's edit sheet, which a hold opens.
+  /// A change saved in an item's edit sheet, or in the add sheet's details.
   itemEdited('item_edited'),
+
+  /// The edit sheet opened: a hold, a right click, or the screen reader's
+  /// edit. Cancelling still counts. A saved change is [itemEdited].
+  editOpened('edit_opened'),
 
   /// A category order changed: the default one or a store's.
   categoryReorder('category_reorder'),

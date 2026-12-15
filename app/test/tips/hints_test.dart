@@ -243,11 +243,16 @@ void main() {
       );
     });
 
-    test('edit-long-press: 5 open items, until the first edit', () {
+    test('edit-long-press: 5 open items, until editing starts', () {
       final c = context(members: 2, items: 5);
       expect(pick(fresh(), c)?.id, HintId.editLongPress);
       expect(pick(fresh(), context(members: 2, items: 4)), isNull);
-      expect(pick(fresh().record(Signal.itemEdited), c), isNull);
+      expect(pick(fresh().note(Signal.editOpened), c), isNull);
+      expect(
+        pick(fresh().record(Signal.itemEdited), c),
+        isNull,
+        reason: 'a saved edit, including one from before, still retires it',
+      );
     });
 
     test('quick-add-amounts: 5 typed adds without an amount', () {

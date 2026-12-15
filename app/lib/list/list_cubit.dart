@@ -205,6 +205,10 @@ final class const OwnItemAdded(
 /// The user saved a change in an item's edit sheet.
 final class const ItemEdited() extends ListActivity;
 
+/// The edit sheet opened on an item. A hold, a right click or the screen
+/// reader's edit. Cancelling still counts. A saved change is [ItemEdited].
+final class const EditOpened() extends ListActivity;
+
 /// A category order the user changed reached the server
 /// (`category_reordered`).
 final class const CategoriesReordered() extends ListActivity;
@@ -1077,6 +1081,10 @@ class ListCubit(
 
   /// How long after a tick a re-add counts as its undo.
   static const undoWindow = Duration(minutes: 10);
+
+  /// The edit sheet opened on an item. The edit tip retires here, whether
+  /// the edit is saved or cancelled.
+  void editOpened() => _tell(const EditOpened());
 
   /// Writes only what [changes] holds; nothing when it holds nothing.
   /// A rename to an item that is open already merges into that item, as the

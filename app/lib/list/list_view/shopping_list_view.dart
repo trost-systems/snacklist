@@ -712,7 +712,9 @@ class _ShoppingListViewState()
 
   Future<void> _edit(Item item) async {
     widget.onInteract?.call();
-    final cubit = _cubit;
+    // Every way into the sheet (a hold, a right click, the screen reader's
+    // edit) comes through here. The tip is done as the sheet opens.
+    final cubit = _cubit..editOpened();
     final state = cubit.state;
     final claims = state.claims[item.id] ?? const <Claim>[];
     final flags = context.read<Flags?>();
