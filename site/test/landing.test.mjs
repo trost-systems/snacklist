@@ -123,11 +123,12 @@ test('the landing pages promise nothing that is not there: no prices, no Watch, 
   }
 });
 
-test('the listing card uses the approved wording and stays off while the brand row says no', () => {
-  assert.equal(chatgptListed(REAL_BRAND_LIVE), false, 'this PR leaves the row at no');
+test('the listing card uses the approved wording and follows the brand row', () => {
+  assert.equal(chatgptListed(REAL_BRAND_LIVE), true, 'the ChatGPT row is live');
   assert.equal(CLAUDE_LISTING_URL, 'https://claude.ai/directory/snacklist');
   for (const locale of ['de', 'en']) {
-    assert.equal(buildSite().page(`/${locale}`).querySelector('.assistant--chatgpt'), null, locale);
+    assert.equal(buildSite({ config: { chatgptLive: false } }).page(`/${locale}`).querySelector('.assistant--chatgpt'), null, locale);
+    assert.ok(buildSite().page(`/${locale}`).querySelector('.assistant--chatgpt'), locale);
   }
   const on = buildSite({ config: { chatgptLive: true } });
   const copy = {
