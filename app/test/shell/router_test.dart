@@ -360,6 +360,30 @@ void main() {
     });
   }
 
+  test('the onboarding paywall follows a household, and next goes first', () {
+    expect(
+      authRedirect(household, Uri.parse('/'), offerOnboardingPaywall: true),
+      onboardingPaywallPath,
+    );
+    expect(
+      authRedirect(
+        household,
+        Uri.parse(onboardingPaywallPath),
+        offerOnboardingPaywall: true,
+      ),
+      isNull,
+    );
+    expect(
+      authRedirect(
+        household,
+        Uri.parse('/?next=%2Foauth%2Fconsent'),
+        offerOnboardingPaywall: true,
+      ),
+      '/oauth/consent',
+    );
+    expect(authRedirect(household, Uri.parse('/')), isNull);
+  });
+
   // Job 462: the guides of snacklist.app open in the app; public, they
   // show as they are, before any gate.
   const guides = [

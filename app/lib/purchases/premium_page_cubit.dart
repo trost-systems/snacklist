@@ -30,13 +30,15 @@ final class const OfferPrices(final Map<PremiumPlan, StorePrice> prices)
 
 /// Where the Premium page was opened from: More's row, the integration
 /// settings' card (job 50, `?from=integrations`), the history's locked
-/// row (job 199, `?from=history`) or a trip summary's Premium card (job
-/// 234, `?from=trip`).
+/// row (job 199, `?from=history`), a trip summary's Premium card (job
+/// 234, `?from=trip`) or the end of the guided start (P8a,
+/// `onboarding`).
 enum PaywallEntry() {
   more,
   integrations,
   history,
-  trip;
+  trip,
+  onboarding;
 
   static PaywallEntry parse(String? from) =>
       values.where((v) => v.name == from).firstOrNull ?? more;
@@ -88,6 +90,10 @@ class PremiumPageCubit(
   /// When set, a close after a purchase or during one is not a dismissal.
   final PurchaseCubit? purchases,
   final PaywallEntry entry = PaywallEntry.more,
+
+  /// The onboarding route waits until it has decided to show the page.
+  /// Until [reveal], no `paywall_viewed`, so a skip is not a view.
+  final bool deferView = false,
 }) extends Cubit<PremiumPage> {
   this : super(const PremiumPage()) {
     _rows = _entitlements.stream.listen((_) {
@@ -132,13 +138,23 @@ class PremiumPageCubit(
   }
 
   var _viewedSent = false;
+  late var _viewReady = !deferView;
+
+  /// The onboarding route shows the page: `paywall_viewed` may go out.
+  void reveal() {
+    if (_viewReady) {
+      return;
+    }
+    _viewReady = true;
+    _viewed();
+  }
 
   /// Job 50 (Spec #4 AC7): paywall_viewed once per visit, as soon as the
   /// page shows a plan with its price to a household that can buy it
   /// (prices and the household's rows arrive in either order). Never a
   /// price or a product.
   void _viewed() {
-    if (_viewedSent || isClosed || state.offer is! OfferPrices) {
+    if (!_viewReady || _viewedSent || isClosed || state.offer is! OfferPrices) {
       return;
     }
     if (PremiumPlan.values.any(

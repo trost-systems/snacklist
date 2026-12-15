@@ -1,5 +1,8 @@
 import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/core/legal_links.dart';
+import 'package:family_groceries/purchases/entitlements.dart';
+import 'package:family_groceries/purchases/onboarding_paywall.dart';
+import 'package:family_groceries/purchases/premium_page_cubit.dart';
 import 'package:family_groceries/purchases/premium_server.dart';
 import 'package:family_groceries/purchases/purchase_cubit.dart';
 import 'package:family_groceries/purchases/purchase_repository.dart';
@@ -181,6 +184,15 @@ void main() {
         ),
         on ? findsOneWidget : findsNothing,
       );
+      if (on) {
+        final ai = tester.getTopLeft(
+          find.textContaining('KI-Assistenten, die MCP unterstützen'),
+        );
+        final api = tester.getTopLeft(
+          find.textContaining('Eigene Automationen mit der Snacklist API'),
+        );
+        expect(ai.dy, lessThan(api.dy));
+      }
     });
   }
 
@@ -1728,6 +1740,60 @@ void main() {
         findsOneWidget,
       );
       debugDefaultTargetPlatformOverride = null;
+    });
+  });
+
+  group('the onboarding offer', () {
+    const prices = OfferPrices({
+      PremiumPlan.yearly: StorePrice('24,99 €', 'EUR'),
+      PremiumPlan.lifetime: StorePrice('149,99 €', 'EUR'),
+    });
+
+    OnboardingPaywallChoice choose({
+      bool purchasesPossible = true,
+      bool seenReady = true,
+      bool seen = false,
+      Premium? ownPremium = const NoPremium(),
+      Offer? offer,
+    }) => onboardingPaywallChoice(
+      purchasesPossible: purchasesPossible,
+      seenReady: seenReady,
+      seen: seen,
+      ownPremium: ownPremium,
+      offer: offer ?? prices,
+    );
+
+    test('shows a free account once prices are known', () {
+      expect(choose(), OnboardingPaywallChoice.show);
+    });
+
+    test('waits while premium or the flag is unknown', () {
+      expect(choose(ownPremium: null), OnboardingPaywallChoice.wait);
+      expect(choose(seenReady: false), OnboardingPaywallChoice.wait);
+      expect(choose(offer: const OfferLoading()), OnboardingPaywallChoice.wait);
+    });
+
+    test('skips premium, testers, a seen flag, web and a closed offer', () {
+      expect(
+        choose(ownPremium: const ActivePremium(PremiumSource.yearly)),
+        OnboardingPaywallChoice.skip,
+      );
+      expect(
+        choose(
+          ownPremium: const ActivePremium(
+            PremiumSource.promotional,
+            free: FreeUnlock.tester,
+          ),
+        ),
+        OnboardingPaywallChoice.skip,
+      );
+      expect(choose(seen: true), OnboardingPaywallChoice.skip);
+      expect(choose(purchasesPossible: false), OnboardingPaywallChoice.skip);
+      expect(choose(offer: const OfferClosed()), OnboardingPaywallChoice.skip);
+      expect(
+        choose(offer: const OfferUnavailable()),
+        OnboardingPaywallChoice.skip,
+      );
     });
   });
 }

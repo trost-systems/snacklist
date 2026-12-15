@@ -5,13 +5,18 @@ import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/new_stores_picker.dart';
 import 'package:family_groceries/onboarding/draft.dart';
+import 'package:family_groceries/purchases/purchase_repository.dart';
+import 'package:family_groceries/purchases/store_prices.dart';
 import 'package:family_groceries/session/login_screen.dart';
 import 'package:family_groceries/session/new_store.dart';
+import 'package:family_groceries/session/onboarding_paywall_seen.dart';
 import 'package:family_groceries/session/session_cubit.dart';
+import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../household/harness.dart';
+import '../purchases/fakes.dart';
 
 String location(Onboarding o) =>
     o.router.routerDelegate.currentConfiguration.uri.toString();
@@ -617,6 +622,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(o.session.creates, [('Meine Liste', '')]);
       expect(o.onboarding.state, isNull);
+      expect(location(o), onboardingPaywallPath);
+      expect(key('onboarding-paywall-not-now').hitTestable(), findsOneWidget);
+      await tapKey(tester, 'onboarding-paywall-not-now');
       expect(location(o), '/');
     });
 
@@ -868,6 +876,9 @@ void main() {
         'onboarding_completed with counts only', (tester) async {
       final o = await atInvite(tester);
       await tapKey(tester, 'invite-later');
+      expect(location(o), onboardingPaywallPath);
+      expect(key('onboarding-paywall-not-now').hitTestable(), findsOneWidget);
+      await tapKey(tester, 'onboarding-paywall-not-now');
       expect(location(o), '/');
       expect(o.onboarding.state, isNull);
       final events = await sentEvents(tester, o);
@@ -929,6 +940,199 @@ void main() {
       expect(key('onboarding-store-Baumarkt'), findsNothing);
       await tapKey(tester, 'onboarding-store-Hardware store');
       expect(storeNames(o), ['Hardware store']);
+    });
+  });
+
+  group('the onboarding paywall', () {
+    const solo = OnboardingDraft(
+      step: OnboardingStep.account,
+      kinds: [HouseholdKind.solo],
+    );
+
+    Future<Onboarding> finishSolo(
+      WidgetTester tester, {
+      FakeEntitlementsSource? entitlements,
+      FakePremiumServer? premium,
+      FakeStorePrices? prices,
+      FakePurchaseRepository? purchaseStore,
+      OnboardingPaywallCache? paywallSeen,
+      Map<String, dynamic>? userMetadata,
+      bool consentAnswered = true,
+    }) async {
+      final o = await pumpOnboarding(
+        tester,
+        location: '/',
+        session: const SignedOut(),
+        draft: solo,
+        entitlements: entitlements,
+        premium: premium,
+        prices: prices,
+        purchaseStore: purchaseStore,
+        paywallSeen: paywallSeen,
+        userMetadata: userMetadata,
+        consentAnswered: consentAnswered,
+      );
+      o.session.emit(const NeedsHousehold('peter'));
+      await tester.pumpAndSettle();
+      return o;
+    }
+
+    testWidgets('„Jetzt nicht“ is on screen and the list keeps its items', (
+      tester,
+    ) async {
+      final o = await finishSolo(tester, userMetadata: {});
+      expect(location(o), onboardingPaywallPath);
+      expect(find.text('Snacklist Premium für dich'), findsOneWidget);
+      expect(
+        find.textContaining('KI-Assistenten, die MCP unterstützen'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(RegExp('ChatGPT|Claude|Gemini|Copilot|Siri|Alexa')),
+        findsNothing,
+      );
+      expect(key('onboarding-paywall-not-now').hitTestable(), findsOneWidget);
+      final events = await sentEvents(tester, o);
+      final viewed = events.where((e) => e['event'] == 'paywall_viewed');
+      expect(viewed, hasLength(1));
+      expect(
+        (viewed.single['properties']! as Map)['entry_point'],
+        'onboarding',
+      );
+      expect((viewed.single['properties']! as Map)['source'], 'onboarding');
+      await tapKey(tester, 'onboarding-paywall-not-now');
+      expect(location(o), '/');
+      expect(o.session.creates, isNotEmpty);
+      final after = await sentEvents(tester, o);
+      expect(
+        after.where((e) => e['event'] == 'paywall_dismissed'),
+        hasLength(1),
+      );
+      expect(o.auth.metadataUpdates, [
+        {onboardingPaywallSeenKey: true},
+      ]);
+      o.onboarding.finish(invited: false);
+      await tester.pumpAndSettle();
+      expect(location(o), '/');
+      expect(
+        (await sentEvents(
+          tester,
+          o,
+        )).where((e) => e['event'] == 'paywall_viewed'),
+        hasLength(1),
+      );
+    });
+
+    testWidgets('a second device with the flag set skips it', (tester) async {
+      final o = await finishSolo(
+        tester,
+        userMetadata: {onboardingPaywallSeenKey: true},
+      );
+      expect(location(o), '/');
+      expect(find.text('Snacklist Premium für dich'), findsNothing);
+      expect(
+        (await sentEvents(
+          tester,
+          o,
+        )).where((e) => e['event'] == 'paywall_viewed'),
+        isEmpty,
+      );
+    });
+
+    testWidgets('no usage-data yes: the offer can show, the events do not', (
+      tester,
+    ) async {
+      final o = await pumpOnboarding(
+        tester,
+        location: '/',
+        session: const SignedOut(),
+        draft: solo,
+        consentAnswered: false,
+        userMetadata: {},
+      );
+      await tester.runAsync(() => o.analytics.decide(granted: false));
+      o.session.emit(const NeedsHousehold('peter'));
+      await tester.pumpAndSettle();
+      expect(location(o), onboardingPaywallPath);
+      expect(await sentEvents(tester, o), isEmpty);
+      await tapKey(tester, 'onboarding-paywall-not-now');
+      expect(await sentEvents(tester, o), isEmpty);
+    });
+
+    testWidgets('someone who already finished never gets it', (tester) async {
+      final o = await pumpOnboarding(
+        tester,
+        location: '/',
+        session: const InHousehold('peter', home, [home]),
+      );
+      expect(location(o), '/');
+      expect(key('onboarding-paywall-not-now'), findsNothing);
+    });
+
+    for (final (name, rows) in [
+      (
+        'yearly',
+        FakeEntitlementsSource()
+          ..userRows['peter'] = [yearlyRow(from: DateTime.utc(2026, 12))],
+      ),
+      (
+        'tester',
+        FakeEntitlementsSource()..userRows['peter'] = [lifetimeGrantRow],
+      ),
+    ]) {
+      testWidgets('$name never sees it', (tester) async {
+        final seen = MemoryOnboardingPaywallCache();
+        final o = await finishSolo(
+          tester,
+          entitlements: rows,
+          paywallSeen: seen,
+        );
+        expect(location(o), '/');
+        expect(find.text('Snacklist Premium für dich'), findsNothing);
+        expect(seen.seen, isEmpty);
+      });
+    }
+
+    for (final (name, purchaseStore, premium, prices) in [
+      (
+        'the web',
+        FakePurchaseRepository(withoutStore: const PurchasesUnsupported()),
+        null,
+        null,
+      ),
+      ('the switch off', null, FakePremiumServer(offer: false), null),
+      ('no prices', null, null, FakeStorePrices(const PricesUnavailable())),
+    ]) {
+      testWidgets('$name skips it without remembering', (tester) async {
+        final seen = MemoryOnboardingPaywallCache();
+        final o = await finishSolo(
+          tester,
+          purchaseStore: purchaseStore,
+          premium: premium,
+          prices: prices,
+          paywallSeen: seen,
+        );
+        expect(location(o), '/');
+        expect(seen.seen, isEmpty);
+      });
+    }
+
+    testWidgets('unknown premium waits and does not mark the account', (
+      tester,
+    ) async {
+      final rows = FakeEntitlementsSource()..holdReads = true;
+      final seen = MemoryOnboardingPaywallCache();
+      final o = await finishSolo(
+        tester,
+        entitlements: rows,
+        userMetadata: {},
+        paywallSeen: seen,
+      );
+      expect(location(o), onboardingPaywallPath);
+      expect(key('onboarding-paywall-not-now').hitTestable(), findsOneWidget);
+      expect(find.text('Snacklist Premium für dich'), findsNothing);
+      expect(o.auth.metadataUpdates, isEmpty);
+      expect(seen.seen, isEmpty);
     });
   });
 }

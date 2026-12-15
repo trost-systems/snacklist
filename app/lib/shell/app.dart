@@ -40,6 +40,7 @@ import 'package:family_groceries/report/report_repository.dart';
 import 'package:family_groceries/review/review_prompt.dart';
 import 'package:family_groceries/review/store_review.dart';
 import 'package:family_groceries/session/mail_language.dart';
+import 'package:family_groceries/session/onboarding_paywall_seen.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/session/social_sign_in.dart';
 import 'package:family_groceries/session/your_name.dart';
@@ -360,6 +361,7 @@ class _AppState() extends State<App> {
     providers: [
       RepositoryProvider.value(value: widget.social),
       RepositoryProvider.value(value: widget.cache),
+      RepositoryProvider<OnboardingPaywallCache>.value(value: widget.cache),
       RepositoryProvider<HintStore>.value(value: widget.cache),
       RepositoryProvider.value(value: widget.hints),
       RepositoryProvider<OnboardingBackend>(

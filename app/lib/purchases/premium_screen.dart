@@ -10,6 +10,7 @@ import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
+import 'package:family_groceries/purchases/onboarding_paywall.dart';
 import 'package:family_groceries/purchases/premium_dialogs.dart';
 import 'package:family_groceries/purchases/premium_page_cubit.dart';
 import 'package:family_groceries/purchases/premium_server.dart';
@@ -34,6 +35,16 @@ class const PremiumScreen({
 
   /// Where it was opened from, for paywall_viewed.
   final PaywallEntry entry = PaywallEntry.more,
+
+  /// The guided start's offer: whether this account already saw it.
+  final Future<bool> Function()? alreadySeen,
+
+  /// Called once, when that offer is actually on screen.
+  final Future<void> Function()? onShown,
+
+  /// „Jetzt nicht“, the system back, or a skip. Null except for
+  /// [PaywallEntry.onboarding] on its own route.
+  final VoidCallback? onLeave,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocProvider(
@@ -47,9 +58,16 @@ class const PremiumScreen({
         analytics: context.read<Analytics?>(),
         purchases: purchases,
         entry: entry,
+        deferView: entry == PaywallEntry.onboarding && onLeave != null,
       );
     },
-    child: const _PremiumView(),
+    child: entry == PaywallEntry.onboarding && onLeave != null
+        ? _OnboardingOffer(
+            alreadySeen: alreadySeen ?? (() async => false),
+            onShown: onShown ?? (() async {}),
+            onLeave: onLeave!,
+          )
+        : const _PremiumView(),
   );
 }
 
@@ -827,6 +845,96 @@ class const _ManageOnWeb({required final String language})
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The guided start's offer: the Premium page only once it can be bought,
+/// with „Jetzt nicht“ pinned under the scroll from the first frame.
+class const _OnboardingOffer({
+  required final Future<bool> Function() alreadySeen,
+  required final Future<void> Function() onShown,
+  required final VoidCallback onLeave,
+}) extends StatefulWidget {
+  @override
+  State<_OnboardingOffer> createState() => _OnboardingOfferState();
+}
+
+class _OnboardingOfferState() extends State<_OnboardingOffer> {
+  var _seenReady = false;
+  var _seen = false;
+  var _marked = false;
+  var _left = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_readSeen());
+  }
+
+  Future<void> _readSeen() async {
+    final seen = await widget.alreadySeen();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _seen = seen;
+      _seenReady = true;
+    });
+  }
+
+  void _follow(OnboardingPaywallChoice choice) {
+    if (_left) {
+      return;
+    }
+    if (choice == OnboardingPaywallChoice.skip) {
+      _left = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          widget.onLeave();
+        }
+      });
+      return;
+    }
+    if (choice == OnboardingPaywallChoice.show && !_marked) {
+      _marked = true;
+      context.read<PremiumPageCubit>().reveal();
+      unawaited(widget.onShown());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final entitlements = context.watch<Entitlements>();
+    final offer = context.watch<PremiumPageCubit>().state.offer;
+    final noSale = context.watch<PurchaseCubit>().state.noSale;
+    final choice = onboardingPaywallChoice(
+      purchasesPossible: !kIsWeb && noSale == null,
+      seenReady: _seenReady,
+      seen: _seen,
+      ownPremium: entitlements.ownPremium,
+      offer: offer,
+    );
+    _follow(choice);
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      children: [
+        Expanded(
+          child: choice == OnboardingPaywallChoice.show
+              ? const _PremiumView()
+              : const SizedBox.shrink(),
+        ),
+        SafeArea(
+          top: false,
+          child: Center(
+            child: TextButton(
+              key: const ValueKey('onboarding-paywall-not-now'),
+              onPressed: widget.onLeave,
+              child: Text(l10n.yourNameNotNow),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

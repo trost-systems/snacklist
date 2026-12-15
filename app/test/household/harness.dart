@@ -23,16 +23,20 @@ import 'package:family_groceries/onboarding/onboarding_cubit.dart';
 import 'package:family_groceries/onboarding/start_screen.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/purchases/premium_server.dart';
+import 'package:family_groceries/purchases/purchase_cubit.dart';
 import 'package:family_groceries/purchases/store_prices.dart';
 import 'package:family_groceries/session/new_store.dart';
+import 'package:family_groceries/session/onboarding_paywall_seen.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/session/social_sign_in.dart';
 import 'package:family_groceries/settings/account_repository.dart';
+import 'package:family_groceries/shell/onboarding_paywall_page.dart';
 import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
 
 import '../analytics/fakes.dart';
 import '../purchases/fakes.dart';
@@ -325,6 +329,20 @@ class FakeInvites() implements InviteRepository {
   void accept(String id, String name) {
     acceptedNow[id] = name;
     onChange?.call();
+  }
+}
+
+/// The guided start's paywall, in memory.
+class MemoryOnboardingPaywallCache() implements OnboardingPaywallCache {
+  final seen = <String>{};
+
+  @override
+  Future<bool> onboardingPaywallSeen(String userId) async =>
+      seen.contains(userId);
+
+  @override
+  Future<void> saveOnboardingPaywallSeen(String userId) async {
+    seen.add(userId);
   }
 }
 
@@ -711,6 +729,8 @@ typedef Onboarding = ({
   OnboardingCubit onboarding,
   MemoryOnboardingStore onboardingStore,
   FakeOnboardingBackend backend,
+  OnboardingPaywallCache paywallSeen,
+  FakeAuth auth,
 });
 
 /// The onboarding routes as `buildRouter` has them, the list a stub, with
@@ -721,6 +741,9 @@ Future<Onboarding> pumpOnboarding(
   Session session = const NeedsHousehold('peter'),
   String? pendingCode,
   Locale locale = const Locale('de'),
+
+  /// The app's theme, for screenshots. The widget tests leave it unset.
+  ThemeData? theme,
   FakeSharer? sharer,
   FakeInvites? invites,
 
@@ -742,6 +765,19 @@ Future<Onboarding> pumpOnboarding(
 
   /// The guided start's server calls; a fresh fake by default.
   FakeOnboardingBackend? backend,
+
+  /// The store. [FakePurchaseRepository.withoutStore] set skips the offer
+  /// the way the web app does.
+  FakePurchaseRepository? purchaseStore,
+
+  /// The store's prices. Empty or unavailable skips the offer.
+  FakeStorePrices? prices,
+
+  /// Whether this account already saw the onboarding paywall.
+  OnboardingPaywallCache? paywallSeen,
+
+  /// The signed-in user's metadata, for the seen flag. Null: no auth user.
+  Map<String, dynamic>? userMetadata,
 
   /// The PostHog flags; all off by default.
   Flags? flags,
@@ -778,6 +814,24 @@ Future<Onboarding> pumpOnboarding(
     testSession,
   );
   addTearDown(rows.close);
+  final purchases = PurchaseCubit(
+    purchaseStore ?? FakePurchaseRepository(),
+    rows,
+    testSession,
+  );
+  addTearDown(purchases.close);
+  final seen = paywallSeen ?? MemoryOnboardingPaywallCache();
+  final auth = FakeAuth();
+  if (userMetadata != null) {
+    auth.user = User(
+      id: 'peter',
+      appMetadata: const {},
+      userMetadata: userMetadata,
+      aud: 'authenticated',
+      createdAt: '2026-12-15T00:00:00Z',
+    );
+  }
+  addTearDown(auth.close);
   final drafts = onboardingStore ?? MemoryOnboardingStore();
   final onboarding = draft != null
       ? OnboardingCubit(drafts, initial: draft, analytics: analytics)
@@ -789,13 +843,12 @@ Future<Onboarding> pumpOnboarding(
   final sessions = testSession.stream.listen(onboarding.sessionChanged);
   addTearDown(sessions.cancel);
   final onboardingBackend = backend ?? FakeOnboardingBackend();
-  final auth = FakeAuth();
-  addTearDown(auth.close);
   final router = GoRouter(
     initialLocation: location,
     refreshListenable: Listenable.merge([
       _SessionListenable(testSession),
       _SessionListenable(onboarding),
+      onboarding.paywallOfferListenable,
       _SessionListenable(analytics),
       ?askName,
     ]),
@@ -810,6 +863,7 @@ Future<Onboarding> pumpOnboarding(
         draft: onboarding.state,
         askConsent: analytics.asksConsent,
         askName: askName?.value ?? false,
+        offerOnboardingPaywall: onboarding.offerPaywall,
       );
     },
     routes: [
@@ -860,6 +914,10 @@ Future<Onboarding> pumpOnboarding(
         builder: (_, _) => const StartScreen(),
         routes: onboardingStepRoutes(),
       ),
+      GoRoute(
+        path: onboardingPaywallPath,
+        builder: (_, _) => const OnboardingPaywallPage(),
+      ),
       GoRoute(path: joinCodePath, builder: (_, _) => const JoinScreen()),
       GoRoute(
         path: '/join/:code',
@@ -879,8 +937,9 @@ Future<Onboarding> pumpOnboarding(
         ),
         RepositoryProvider<PremiumServer>.value(value: server),
         RepositoryProvider<StorePriceReader>.value(
-          value: FakeStorePrices(fakeStorePrices, manages: true),
+          value: prices ?? FakeStorePrices(fakeStorePrices, manages: true),
         ),
+        RepositoryProvider<OnboardingPaywallCache>.value(value: seen),
         RepositoryProvider<OnboardingBackend>.value(value: onboardingBackend),
         // The account step's sign-in panel; this build offers email only.
         RepositoryProvider.value(
@@ -897,9 +956,11 @@ Future<Onboarding> pumpOnboarding(
           BlocProvider.value(value: onboarding),
           BlocProvider.value(value: analytics),
           BlocProvider.value(value: rows),
+          BlocProvider.value(value: purchases),
           BlocProvider.value(value: flags ?? Flags()),
         ],
         child: MaterialApp.router(
+          theme: theme,
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: locale,
@@ -921,6 +982,8 @@ Future<Onboarding> pumpOnboarding(
     onboarding: onboarding,
     onboardingStore: drafts,
     backend: onboardingBackend,
+    paywallSeen: seen,
+    auth: auth,
   );
 }
 
