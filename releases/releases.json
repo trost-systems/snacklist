@@ -233,6 +233,138 @@
           }
         }
       }
+    },
+    {
+      "version": "1.0.3",
+      "channel": "public",
+      "date": "2026-12-15",
+      "day": 54,
+      "build": 1684,
+      "sha": "9db6e1d273e35c5b8a78bc6ae8eaa878c4a420b4",
+      "previous_sha": "6b28b90c4daa3761b1a654949853054ff7ca650c",
+      "stores": {
+        "app_store": true,
+        "play": true,
+        "web": true
+      },
+      "stats": {
+        "commits": 15,
+        "additions": 3531,
+        "deletions": 704,
+        "files_changed": 145,
+        "contributors": [
+          {
+            "name": "Peter Trost",
+            "github": null,
+            "commits": 10,
+            "additions": 3423,
+            "deletions": 630,
+            "bot": false
+          },
+          {
+            "name": "Cursor Agent",
+            "github": null,
+            "commits": 9,
+            "additions": 3382,
+            "deletions": 616,
+            "bot": false
+          },
+          {
+            "name": "Peter Trost",
+            "github": "peter-trost",
+            "commits": 8,
+            "additions": 2503,
+            "deletions": 453,
+            "bot": false
+          },
+          {
+            "name": "petertrost-bot",
+            "github": "petertrost-bot",
+            "commits": 6,
+            "additions": 464,
+            "deletions": 313,
+            "bot": true
+          },
+          {
+            "name": "dependabot[bot]",
+            "github": "dependabot[bot]",
+            "commits": 1,
+            "additions": 11,
+            "deletions": 11,
+            "bot": true
+          }
+        ],
+        "automated_commits": 7,
+        "loc": {
+          "total": 349722,
+          "languages": [
+            {
+              "language": "Dart",
+              "files": 628,
+              "lines": 167377
+            },
+            {
+              "language": "TypeScript",
+              "files": 401,
+              "lines": 80649
+            },
+            {
+              "language": "SQL",
+              "files": 236,
+              "lines": 48887
+            },
+            {
+              "language": "JavaScript",
+              "files": 184,
+              "lines": 26844
+            },
+            {
+              "language": "Shell",
+              "files": 144,
+              "lines": 12473
+            },
+            {
+              "language": "CSS",
+              "files": 9,
+              "lines": 4699
+            },
+            {
+              "language": "Python",
+              "files": 28,
+              "lines": 3460
+            },
+            {
+              "language": "Swift",
+              "files": 18,
+              "lines": 2792
+            },
+            {
+              "language": "HTML",
+              "files": 18,
+              "lines": 887
+            },
+            {
+              "language": "Kotlin",
+              "files": 8,
+              "lines": 834
+            },
+            {
+              "language": "Ruby",
+              "files": 3,
+              "lines": 677
+            },
+            {
+              "language": "C/C++",
+              "files": 4,
+              "lines": 143
+            }
+          ]
+        }
+      },
+      "notes": {
+        "de": "Fehlerbehebungen und Verbesserungen.",
+        "en": "Bug fixes and improvements."
+      }
     }
   ]
 }
