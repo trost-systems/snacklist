@@ -188,3 +188,29 @@ Deno.test('job 170b: a rejected link prints its reason and the next step', () =>
   assertStringIncludes(out, '  link invalid_token:expired: ');
   assertStringIncludes(out, 'refresh');
 });
+
+Deno.test('a SessionEndedRequest errmsg is printed, and a secret in it is not', () => {
+  const msg = 'The following directives are not supported: Dialog.ElicitSlot';
+  const line =
+    `alexa: SessionEndedRequest - de-DE linked=true -> empty rid=0b7e3f2a9c1d slot=- confirm=- ended=ERROR error=INVALID_RESPONSE ms=3 errmsg="${msg}"`;
+  const parsed = parseRequestLine(line);
+  assert(parsed);
+  assertEquals(parsed.errmsg, msg);
+  assertEquals(formatLine(parsed), line);
+  const at = new Date('2026-12-15T18:16:58Z');
+  const out = render({ from: at, to: at }, {
+    calls: [{ at, method: 'POST', status: 200, logged: { kind: 'line', line: parsed } }],
+    oauth: [],
+    links: {
+      links: 1,
+      liveSessions: 1,
+      liveRefreshTokens: 1,
+      lastSeen: null,
+      alexaClientIds: ['c'],
+      linkedUserIds: [],
+    },
+  });
+  assertStringIncludes(out, `errmsg="${msg}"`);
+  assertEquals(parseRequestLine(line.replace(msg, 'see peter@example.com')), null);
+  assertEquals(parseRequestLine(line.replace(msg, 'x'.repeat(201))), null);
+});

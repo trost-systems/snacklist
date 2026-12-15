@@ -140,7 +140,7 @@ function runner(s: Stack, a: Account, sign: (body: string) => Promise<string>) {
   }
 
   const run: Record<PathName, () => Promise<Sample>> = {
-    'alexa_launch': () => alexa({ type: 'LaunchRequest' }, /Dialog\.ElicitSlot/),
+    'alexa_launch': () => alexa({ type: 'LaunchRequest' }, /Was soll auf die Liste/),
     'alexa_add': async () => {
       const r = await alexa({
         type: 'IntentRequest',

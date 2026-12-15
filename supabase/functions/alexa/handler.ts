@@ -184,6 +184,39 @@ const alexaUserOf = (envelope: Envelope) =>
 const word = (value: string | undefined) =>
   value ? value.replace(/[^\w.:-]/g, '_').slice(0, 64) : '-';
 
+/**
+ * Amazon's `error.message` for the request line: one line, at most 200 characters, with tokens,
+ * JWTs and e-mail addresses removed. Quotes become apostrophes so `errmsg="…"` stays one field.
+ * The shapes are a JWT, an e-mail address, an LWA or Bearer token, an Amazon id, or a long blob.
+ */
+export function safeErrorMessage(message: string): string {
+  // Fresh regexes: a global one remembered from the last call would skip a later match.
+  const secrets = [
+    /eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
+    /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,
+    /(?:Bearer\s+)?Atz[ar]\|[A-Za-z0-9+/=._~-]{8,}/gi,
+    /amzn1\.[A-Za-z0-9._-]{12,}/g,
+    /[A-Za-z0-9_+/=-]{32,}/g,
+  ];
+  // Controls, including newlines, become spaces so the field stays one line.
+  let text = '';
+  for (const ch of message) {
+    const code = ch.codePointAt(0) ?? 0;
+    text += code < 32 || code === 127 ? ' ' : ch;
+  }
+  for (const secret of secrets) text = text.replace(secret, '');
+  return text.replaceAll('"', "'").replace(/\s+/g, ' ').trim().slice(0, 200);
+}
+
+/** `errmsg` only for a SessionEndedRequest that carries an error message worth keeping. */
+const sessionErrorMessage = (request: Envelope['request'] | undefined): string | undefined => {
+  if (request?.type !== 'SessionEndedRequest' || !request.error) return undefined;
+  const message = request.error.message;
+  if (typeof message !== 'string' || message === '') return undefined;
+  const safe = safeErrorMessage(message);
+  return safe === '' ? undefined : safe;
+};
+
 /** Facts about how the request went that Alexa's own logs don't show (job 170). */
 export interface RequestFacts {
   ms?: number;
@@ -193,9 +226,11 @@ export interface RequestFacts {
 
 /**
  * `alexa: <type> <intent|-> <locale|-> linked=<bool> -> <kind> [reason] rid=… slot=… confirm=… ended=…
- * error=… ms=…`, the only line a request logs (docs/ALEXA.md, "Request log"). `rid` is the end of
- * Alexa's request id, to find the request in the console's device log; `slot` counts the words
- * heard for the items, never the words. Tokens, user ids, slot values and addresses never go in.
+ * error=… ms=… [errmsg="…"]`, the only line a request logs (docs/ALEXA.md, "Request log"). `rid`
+ * is the end of Alexa's request id, to find the request in the console's device log; `slot`
+ * counts the words heard for the items, never the words. Tokens, user ids, slot values and
+ * addresses never go in. `errmsg` is the exception: Amazon's error message on a
+ * SessionEndedRequest, passed through `safeErrorMessage`.
  */
 export function requestLine(
   envelope: Envelope | undefined,
@@ -214,11 +249,12 @@ export function requestLine(
     `error=${word(request?.error?.type)}`,
     `ms=${facts.ms ?? '-'}`,
   ];
+  const errmsg = sessionErrorMessage(request);
   return `alexa: ${word(request?.type)} ${word(request?.intent?.name)} ${
     word(request?.locale)
   } linked=${linked} -> ${kind}${facts.reason ? ` ${word(facts.reason)}` : ''} ${
     details.join(' ')
-  }`;
+  }${errmsg !== undefined ? ` errmsg="${errmsg}"` : ''}`;
 }
 
 export function createHandler(deps: Deps) {
@@ -283,6 +319,7 @@ export function createHandler(deps: Deps) {
       if (!accessTokenOf(envelope)) {
         return { speech: speech.linkAccount, card: 'link', end: true, kind: 'link' };
       }
+      // Same intent: eliciting its own empty slot is allowed. A launch must not do this.
       return notUnderstood(envelope);
     }
     const linked = await linkedOrReply(envelope);
@@ -370,10 +407,12 @@ export function createHandler(deps: Deps) {
     const { speech } = speechFor(envelope.request.locale);
     const linked = await linkedOrReply(envelope);
     if (isReply(linked)) return linked;
+    // No Dialog directive. ElicitSlot from a LaunchRequest switches to AddItemIntent, and Alexa
+    // refuses that ("The following directives are not supported: Dialog.ElicitSlot"). The
+    // reprompt names a phrase the open session already maps to AddItemIntent.
     return {
       speech: speech.launch,
       reprompt: speech.launchReprompt,
-      elicit: true,
       end: false,
       kind: 'launch',
     };

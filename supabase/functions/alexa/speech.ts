@@ -38,7 +38,8 @@ export const example = 'Sag zum Beispiel: Milch und Eier.';
 
 export const speech = {
   launch: askForItems,
-  launchReprompt: `${askForItems} ${example}`,
+  // A phrase AddItemIntent already has, so the open session can hear it without a slot elicit.
+  launchReprompt: 'Sag zum Beispiel: füge Milch und Eier hinzu.',
   help:
     'Mit Snacklist setzt du Sachen auf eure Einkaufsliste. Sag zum Beispiel: füg Milch und Eier hinzu. ' +
     'Oder frag: was steht auf der Liste? Was möchtest du?',

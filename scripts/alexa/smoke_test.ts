@@ -12,19 +12,27 @@ set -euo pipefail
 for arg in "$@"; do [[ $arg == file:* ]] && body="\${arg#file:}"; done
 n=$(ls "$CAPTURE" | wc -l); cp "$body" "$CAPTURE/$n.json"
 linked=false; grep -q accessToken "$body" && linked=true
+req_type=$(jq -r '.request.type' "$body")
+req_intent=$(jq -r '.request.intent.name // ""' "$body")
+directives='[]'
 case $FAKE_MODE in
-  good) if $linked; then card=null; text='Was soll auf die Liste?'; end=false
-        else card='{"type":"LinkAccount"}'; text='Bitte verknüpfe zuerst dein Snacklist-Konto.'; end=true; fi
-        status=SUCCESSFUL ;;
+  good|directive)
+    if $linked && [[ $req_type == IntentRequest && $req_intent == AddItemIntent ]]; then
+      card=null; text='Ich habe Milch auf die Snacklist gesetzt.'; end=true
+    elif $linked; then
+      card=null; text='Was soll auf die Liste?'; end=false
+      if [[ $FAKE_MODE == directive ]]; then directives='[{"type":"Dialog.ElicitSlot","slotToElicit":"items"}]'; fi
+    else card='{"type":"LinkAccount"}'; text='Bitte verknüpfe zuerst dein Snacklist-Konto.'; end=true; fi
+    status=SUCCESSFUL ;;
   apology) card=null; text='Das hat leider nicht geklappt.'; end=true; status=SUCCESSFUL ;;
   failed) echo '{"status":"FAILED","result":{"error":{"message":"An error occurred while invoking the skill endpoint."}}}'; exit 0 ;;
   crash) echo "ask: request failed for $(cat "$body")" >&2; exit 1 ;;
 esac
-jq -n --rawfile req "$body" --arg text "$text" --argjson card "$card" --argjson end "$end" --arg status "$status" '
+jq -n --rawfile req "$body" --arg text "$text" --argjson card "$card" --argjson end "$end" --arg status "$status" --argjson directives "$directives" '
   {status: $status, result: {skillExecutionInfo: {
     invocationRequest: {endpoint: "https://example.invalid/functions/v1/alexa", body: ($req | fromjson)},
     invocationResponse: {body: {version: "1.0", response: ({outputSpeech: {type: "PlainText", text: $text},
-      shouldEndSession: $end} + (if $card == null then {} else {card: $card} end))}},
+      shouldEndSession: $end, directives: $directives} + (if $card == null then {} else {card: $card} end))}},
     metrics: {skillExecutionTimeInMilliseconds: 312}}}}'
 `;
 
@@ -39,7 +47,7 @@ interface Run {
 async function smoke(
   args: string[],
   env: Record<string, string> = {},
-  mode?: 'good' | 'apology' | 'failed' | 'crash',
+  mode?: 'good' | 'directive' | 'apology' | 'failed' | 'crash',
 ): Promise<Run> {
   const dir = await Deno.makeTempDir();
   try {
@@ -72,14 +80,19 @@ const bodiesOf = (stdout: string) =>
 Deno.test('--dry-run prints both bodies and ask lines, without ask or a skill id', async () => {
   const r = await smoke(['--dry-run'], { ALEXA_SMOKE_TOKEN: token });
   assertEquals(r.code, 0, r.stderr);
-  const [unlinked, linked] = bodiesOf(r.stdout);
+  const [unlinked, linked, add] = bodiesOf(r.stdout);
   assertEquals(unlinked.request.type, 'LaunchRequest');
   assertEquals(unlinked.request.locale, 'de-DE');
   assertEquals(unlinked.context.System.user.userId, 'amzn1.ask.account.SNACKLIST-SMOKE');
   assertEquals(unlinked.context.System.user.accessToken, undefined, 'unlinked has no token');
   assertEquals(linked.context.System.user.accessToken, '<ALEXA_SMOKE_TOKEN>');
   assertEquals(linked.session.user.accessToken, '<ALEXA_SMOKE_TOKEN>');
+  assertEquals(add.request.type, 'IntentRequest');
+  assertEquals(add.request.intent.name, 'AddItemIntent');
+  assertEquals(add.request.intent.slots.items.value, 'Milch');
+  assertEquals(add.context.System.user.accessToken, '<ALEXA_SMOKE_TOKEN>');
   assert(unlinked.request.requestId !== linked.request.requestId, 'fresh request ids');
+  assert(linked.request.requestId !== add.request.requestId, 'the add has its own request id');
   assert(
     Math.abs(Date.parse(unlinked.request.timestamp) - Date.now()) < 60_000,
     'a fresh timestamp',
@@ -87,7 +100,7 @@ Deno.test('--dry-run prints both bodies and ask lines, without ask or a skill id
   assertEquals(
     r.stdout.match(/^ask smapi invoke-skill-end-point --skill-id \S+ --stage development/gm)
       ?.length,
-    2,
+    3,
   );
   assert(!r.stdout.includes(token), 'the real token is never printed');
 });
@@ -144,12 +157,25 @@ Deno.test('a good answer passes; the token goes to ask but never to the output',
   assertStringIncludes(r.stdout, 'PASS unlinked: "Bitte verknüpfe zuerst dein Snacklist-Konto."');
   assertStringIncludes(r.stdout, 'LinkAccount, 312 ms at Amazon');
   assertStringIncludes(r.stdout, 'PASS linked: "Was soll auf die Liste?"');
+  assertStringIncludes(r.stdout, 'PASS add: "Ich habe Milch auf die Snacklist gesetzt."');
   assertStringIncludes(r.stdout, 'scripts/alexa/diagnose.sh --last 15m');
-  assertEquals(r.sent.length, 2);
+  assertStringIncludes(r.stdout, 'IntentRequest AddItemIntent');
+  assertEquals(r.sent.length, 3);
   assertStringIncludes(r.sent[1], token, 'the linked body carries the token');
   assert(!r.sent[0].includes('accessToken'), 'the unlinked body has none');
   assertEquals(JSON.parse(r.sent[0]).session.application.applicationId, testSkillId);
+  assertEquals(JSON.parse(r.sent[2]).request.intent.name, 'AddItemIntent');
+  assertStringIncludes(r.sent[2], token, 'the add body carries the token');
   assert(!(r.stdout + r.stderr).includes(token), 'the token is never printed');
+});
+
+Deno.test('a launch answer that carries a Dialog directive fails', async () => {
+  const r = await smoke([], { ALEXA_SKILL_ID: testSkillId, ALEXA_SMOKE_TOKEN: token }, 'directive');
+  assertEquals(r.code, 1);
+  assertStringIncludes(r.stdout, 'FAIL linked: launch answer carries a Dialog directive');
+  assertStringIncludes(r.stdout, 'Dialog.ElicitSlot');
+  assertStringIncludes(r.stdout, 'PASS add:');
+  assert(!(r.stdout + r.stderr).includes(token));
 });
 
 Deno.test('without ALEXA_SMOKE_TOKEN the linked run is skipped, unlinked still runs', async () => {

@@ -16,6 +16,7 @@ import {
   type ReplyKind,
   replyKinds,
   requestLine,
+  safeErrorMessage,
 } from './handler.ts';
 import { confirmation, readLimit, speech } from './speech.ts';
 import type { AnalyticsSubject } from './store.ts';
@@ -262,6 +263,10 @@ async function send(
 }
 
 const said = (r: AlexaReply) => r.response.outputSpeech?.text;
+
+/** A LaunchRequest must not carry Dialog.ElicitSlot or any other Dialog directive. */
+const dialogDirectives = (reply: AlexaReply) =>
+  (reply.response.directives ?? []).filter((d) => d.type.startsWith('Dialog.'));
 
 function linkedWorld() {
   const world = new World();
@@ -658,8 +663,8 @@ Deno.test('Launch asks what to add and keeps the session open for the answer', a
   );
   assertEquals(said(reply), 'Was soll auf die Liste?');
   assertEquals(reply.response.shouldEndSession, false);
-  assertEquals(reply.response.directives?.[0].updatedIntent?.name, 'AddItemIntent');
   assertEquals(reply.response.reprompt?.outputSpeech.text, speech.launchReprompt);
+  assertEquals(dialogDirectives(reply), []);
 });
 
 Deno.test('Help, Stop, Cancel, NavigateHome, SessionEnded and unknown requests', async () => {
@@ -912,10 +917,10 @@ Deno.test('English: launch, help, stop, read, re-prompt and unlinked answer in E
   assertEquals(said(launch), 'What should go on the list?');
   assertEquals(
     launch.response.reprompt?.outputSpeech.text,
-    'What should go on the list? Say for example: milk and eggs.',
+    'Say for example: add milk and eggs.',
   );
   assertEquals(launch.response.shouldEndSession, false);
-  assertEquals(launch.response.directives?.[0].type, 'Dialog.ElicitSlot');
+  assertEquals(dialogDirectives(launch), []);
 
   assertStringIncludes(said(await reply(intent('AMAZON.HelpIntent')))!, 'add milk and eggs');
   assertEquals(said(await reply(intent('AMAZON.StopIntent'))), 'Bye for now.');
@@ -944,6 +949,7 @@ Deno.test('English: launch, help, stop, read, re-prompt and unlinked answer in E
     'Please link your Snacklist account in the Alexa app first. I sent you a card there.',
   );
   assertEquals(unlinked.response.card?.type, 'LinkAccount');
+  assertEquals(dialogDirectives(unlinked), []);
 });
 
 Deno.test('ReadListIntent: one item past the limit is read, not counted, in German and English', async () => {
@@ -1004,18 +1010,9 @@ Deno.test('de-DE LaunchRequest: the whole response is a valid Alexa answer that 
       reprompt: {
         outputSpeech: {
           type: 'PlainText',
-          text: 'Was soll auf die Liste? Sag zum Beispiel: Milch und Eier.',
+          text: 'Sag zum Beispiel: füge Milch und Eier hinzu.',
         },
       },
-      directives: [{
-        type: 'Dialog.ElicitSlot',
-        slotToElicit: 'items',
-        updatedIntent: {
-          name: 'AddItemIntent',
-          confirmationStatus: 'NONE',
-          slots: { items: { name: 'items', confirmationStatus: 'NONE' } },
-        },
-      }],
       shouldEndSession: false,
     },
   });
@@ -1430,8 +1427,62 @@ Deno.test('job 170: the line has the request id end, slot word count, dialog sta
   );
   assertMatch(
     world.full.at(-1) ?? '',
-    /^alexa: SessionEndedRequest - de-DE linked=false -> empty rid=1 slot=- confirm=- ended=ERROR error=INVALID_RESPONSE ms=\d+$/,
+    /^alexa: SessionEndedRequest - de-DE linked=false -> empty rid=1 slot=- confirm=- ended=ERROR error=INVALID_RESPONSE ms=\d+ errmsg="Milch was here"$/,
   );
-  assertFalse(world.full.join('\n').includes('Milch'));
-  assertFalse(world.full.join('\n').includes('Gurken'));
+  const addLine = world.full[0] ?? '';
+  assertFalse(addLine.includes('Milch'));
+  assertFalse(addLine.includes('Gurken'));
+  assertFalse((world.full.at(-1) ?? '').includes('Gurken'));
+});
+
+Deno.test('SessionEndedRequest logs errmsg clipped to 200 characters, with secrets stripped', () => {
+  const jwt =
+    'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U';
+  const amazon = 'Atza|IwEBIjabcdEFGH';
+  const blob = 'a'.repeat(32);
+  const raw = 'The following directives are not supported: Dialog.ElicitSlot\n' +
+    `user ${jwt} peter@example.com ${amazon} amzn1.ask.account.SECRETUSER token ${blob} say "no"`;
+  assertEquals(
+    safeErrorMessage(raw),
+    "The following directives are not supported: Dialog.ElicitSlot user token say 'no'",
+  );
+  const words = 'Wort '.repeat(60).trim();
+  assert(words.length > 200);
+  assertEquals(safeErrorMessage(words), words.slice(0, 200));
+  assertEquals(safeErrorMessage('x'.repeat(40)), '', 'a long opaque blob is a token');
+
+  const ended = (message: string, type = 'SessionEndedRequest') =>
+    requestLine({
+      version: '1.0',
+      request: {
+        type,
+        timestamp: '',
+        locale: 'de-DE',
+        reason: 'ERROR',
+        error: { type: 'INVALID_RESPONSE', message },
+      },
+    }, 'empty');
+
+  const logged = ended(raw);
+  assertEquals(logged.split('\n').length, 1);
+  const quoted = /errmsg="([^"]*)"/.exec(logged);
+  assert(quoted);
+  assertEquals(quoted[1], safeErrorMessage(raw));
+  assertFalse(logged.includes(jwt));
+  assertFalse(logged.includes('peter@example.com'));
+  assertFalse(logged.includes(amazon));
+  assertFalse(logged.includes('amzn1.ask.account'));
+  assertFalse(logged.includes(blob));
+
+  const long = ended(`${'Wort '.repeat(80)}\nmore`);
+  assertEquals(long.split('\n').length, 1);
+  const clipped = /errmsg="([^"]*)"/.exec(long);
+  assert(clipped);
+  assertEquals(clipped[1].length, 200);
+  assertEquals(clipped[1], safeErrorMessage(`${'Wort '.repeat(80)}\nmore`));
+
+  assertFalse(ended(jwt).includes('errmsg'));
+  assertFalse(ended(jwt).includes('eyJ'));
+  assertFalse(ended('Zahnpasta', 'System.ExceptionEncountered').includes('errmsg'));
+  assertFalse(ended('Zahnpasta', 'System.ExceptionEncountered').includes('Zahnpasta'));
 });

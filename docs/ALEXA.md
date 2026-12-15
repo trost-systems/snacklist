@@ -91,7 +91,7 @@ Invocation: "Alexa, sag snacklist, …", "Alexa, frag snacklist, …", "Alexa, �
 | `AddItemIntent` (slot `items`, `AMAZON.SearchQuery`) | füg {items} hinzu · setz {items} auf die Liste · schreib {items} auf · wir brauchen {items} · trag {items} ein | added: "Ich habe Milch und Eier auf die Snacklist gesetzt." · open already, with other spellings of new items (job 32b, added anyway; job 68): "Schon auf der Snacklist: Milch und Möhren." |
 | `AddToListIntent` (slots `itemphrase`, custom type `ITEM_PHRASE`, and `list`, custom type `LIST_NAME`; job 207) | füge {itemphrase} zur {list} Liste hinzu · füge {itemphrase} auf die {list} Liste hinzu · füge {itemphrase} zu {list} hinzu · setz/pack/schreib {itemphrase} auf die {list} Liste · en: add {itemphrase} to the {list} list · add {itemphrase} to {list} · add {itemphrase} onto the {list} list | "Ich habe Luftballons auf die Liste Geburtstag gesetzt." · "Schon auf der Liste Geburtstag: Kerzen." The seeded list is "die Einkaufsliste" / "the shopping list". See [Named lists](#named-lists) |
 | `ReadListIntent` | was auf der Liste steht · was steht auf der Liste · lies die Liste vor · was brauchen wir | "Auf der Snacklist stehen 3 Sachen: Äpfel, 2 Liter Milch und Eier." in the app's aisle order; at most 10, then "und 5 weitere."; empty: "Die Snacklist ist leer." |
-| LaunchRequest | "Alexa, öffne snacklist" | "Was soll auf die Liste?" and waits for the answer (`Dialog.ElicitSlot`, so "Milch" alone works) |
+| LaunchRequest | "Alexa, öffne snacklist" | "Was soll auf die Liste?" and waits (`shouldEndSession` false). The reprompt is "Sag zum Beispiel: füge Milch und Eier hinzu." (en: "Say for example: add milk and eggs."), a phrase the open session already maps to AddItemIntent. No Dialog directive: `Dialog.ElicitSlot` from a launch switches intent, which Alexa refuses. An IntentRequest with an empty `items` slot still elicits that slot, so "Milch" alone works there |
 | `AMAZON.HelpIntent` | "Hilfe" | what the skill does, with the two examples; the session stays open |
 | `AMAZON.StopIntent`, `CancelIntent`, `NavigateHomeIntent` | "Stopp", "Abbrechen" | "Bis bald." |
 | `AMAZON.FallbackIntent`, nothing understood | "äh", "bitte" | once: "Das habe ich nicht verstanden. Was soll auf die Liste?" (re-prompt); the second time: "Das habe ich leider nicht verstanden. Ich habe nichts auf die Snacklist gesetzt." Never a guess. |
@@ -285,11 +285,11 @@ The function writes exactly one line per request to its log (`requestLine` in
 Snacklist:
 
 ```
-alexa: <request type> <intent name|-> <locale|-> linked=<true|false> -> <reply kind> [reason] rid=<id end> slot=<words|-> confirm=<status|-> ended=<reason|-> error=<type|-> ms=<n>
+alexa: <request type> <intent name|-> <locale|-> linked=<true|false> -> <reply kind> [reason] rid=<id end> slot=<words|-> confirm=<status|-> ended=<reason|-> error=<type|-> ms=<n> [errmsg="<message>"]
 alexa: IntentRequest AddItemIntent de-DE linked=true -> added rid=3f2a9c1d0b7e slot=3 confirm=NONE ended=- error=- ms=812
 alexa: AlexaSkillEvent.SkillAccountLinked - - linked=true -> empty rid=8d0e11aa42c1 slot=- confirm=- ended=- error=- ms=640
 alexa: IntentRequest ReadListIntent de-DE linked=true -> link invalid_token:session_ended rid=c1d0b7e3f2a9 slot=- confirm=NONE ended=- error=- ms=31
-alexa: SessionEndedRequest - de-DE linked=true -> empty rid=0b7e3f2a9c1d slot=- confirm=- ended=ERROR error=INVALID_RESPONSE ms=3
+alexa: SessionEndedRequest - de-DE linked=true -> empty rid=0b7e3f2a9c1d slot=- confirm=- ended=ERROR error=INVALID_RESPONSE ms=3 errmsg="The following directives are not supported: Dialog.ElicitSlot"
 alexa: - - - linked=false -> refused bad_signature rid=- slot=- confirm=- ended=- error=- ms=41
 ```
 
@@ -300,9 +300,12 @@ Job 170 added the fields after the reply kind, for following a device test live
 - `slot`: how many words Alexa heard for the items (`-` when the intent has no items slot). The
   words themselves never.
 - `confirm`: the intent's confirmation status (`NONE`, `CONFIRMED`, `DENIED`), the Q79 yes or no.
-- `ended` and `error`: a `SessionEndedRequest`'s reason and Alexa's error type. `ended=ERROR
-  error=INVALID_RESPONSE` is Alexa refusing the previous answer ("Problem mit der Antwort des
-  Skills"); `ENDPOINT_TIMEOUT` is an answer later than 8 s.
+- `ended`, `error` and `errmsg`: a `SessionEndedRequest`'s reason, Alexa's error type, and, when
+  that request carries an error, Amazon's `error.message` as `errmsg="…"`. The message is one
+  line, at most 200 characters, and anything shaped like a token, a JWT or an e-mail address is
+  removed. `ended=ERROR error=INVALID_RESPONSE` is Alexa refusing the previous answer ("Problem
+  mit der Antwort des Skills"); `errmsg` says which part. `ENDPOINT_TIMEOUT` is an answer later
+  than 8 s. `diagnose.sh` prints `errmsg` with the request line.
 - `ms`: how long the function took, verification included.
 
 - `linked` says whether Alexa sent an access token (for `SkillAccountLinked`, the one in the event
@@ -317,8 +320,10 @@ Job 170 added the fields after the reply kind, for following a device test live
   tracking) and `refused` (verification failed, with its reason, or not a POST; nothing from the
   body is trusted, so type, intent and locale are `-`).
 - Never in the line: tokens, Alexa, user, household or session ids, item names, utterances,
-  Alexa's error message, IP addresses. Each field is cut to one word of `[A-Za-z0-9_.:-]`. `handler_test.ts` ("job 74")
-  feeds tokens, ids and item names through every kind and checks none appears.
+  IP addresses. Each of those fields is cut to one word of `[A-Za-z0-9_.:-]`. `errmsg` is the
+  exception, and only after `safeErrorMessage` (`handler_test.ts` checks the clipping and the
+  stripping). `handler_test.ts` ("job 74") feeds tokens, ids and item names through every kind
+  and checks none appears.
 
 Read it in the dashboard (Edge Functions → alexa → Logs) or through the Management API, about the
 last 24 hours per query (`SUPABASE_ACCESS_TOKEN` from the ops env):
@@ -357,10 +362,11 @@ last use. It prints no tokens, e-mail addresses, names or IP addresses. Ids appe
 To check the path from Amazon to the function without an Echo, run
 `ALEXA_SKILL_ID=… scripts/alexa/smoke.sh` where the ASK CLI is signed in (the box). Amazon
 signs a de-DE LaunchRequest and sends it to the endpoint. Unlinked, it must come back with the
-LinkAccount card. Linked (`ALEXA_SMOKE_TOKEN`, an access token of a test account), it must come
-back with the launch prompt. `--dry-run` prints the requests without calling Amazon. If the
-smoke test passes but the Echo still fails, the endpoint and its verification work, and the
-fault is in how Amazon routes that device's requests.
+LinkAccount card. Linked (`ALEXA_SMOKE_TOKEN`, an access token of a test account), the launch
+must come back with the launch prompt and no Dialog directive, and an AddItemIntent ("Milch")
+must come back with speech and no link card. `--dry-run` prints the requests without calling
+Amazon. If the smoke test passes but the Echo still fails, the endpoint and its verification
+work, and the fault is in how Amazon routes that device's requests.
 
 | What Alexa says or shows | Reached Snacklist? (diagnose.sh) | Likely cause | Fix |
 | --- | --- | --- | --- |
@@ -369,6 +375,7 @@ fault is in how Amazon routes that device's requests.
 | „Beim Verbinden mit dem angeforderten Skill ist ein Problem aufgetreten“ or „Bei der Antwort des angeforderten Skills ist ein Problem aufgetreten“ | No row | Amazon did not call the endpoint for this account or device. On 2026-11-02 and 2026-11-03 this was the case for every spoken request: linking worked, and no LaunchRequest ever arrived | Check the beta rules, then run smoke.sh. If smoke.sh passes, the endpoint is fine and the problem is on Amazon's side: the account, the device, Alexa+, or the marketplace |
 | the same | `-> refused <reason>` | The function refused the request. `wrong_skill` means the function's `ALEXA_SKILL_ID` secret is not this skill's id. `stale_timestamp` means a clock more than 150 s off. `cert_*` or `bad_signature` means the request was not signed by Amazon | `wrong_skill`: set the secret ([Deploy](#deploy), step 5). Otherwise check that the console's endpoint is the URL in the table at the top |
 | the same | `-> error`, a 5xx, or a row with no line | Our bug, or the function did not answer in time. Alexa gives up after about 8 s | The exception is in PostHog error tracking. The row's duration shows a timeout |
+| the same | `SessionEndedRequest` with `ended=ERROR` (often `error=INVALID_RESPONSE`) and `errmsg="…"` | Alexa refused the answer just before this one. `errmsg` is Amazon's message: one line, at most 200 characters, with tokens, JWTs and e-mail addresses removed | Read `errmsg` on that line. A launch answer must not carry a Dialog directive |
 | „Es ist ein unerwartetes Kommunikationsproblem aufgetreten“ | No row | Amazon's own failure before the skill was chosen. One possible cause is Alexa+ (Early Access) handling a beta skill; that is a guess, Amazon does not document it | Try once more, try the Alexa app on the phone, and check whether the Echo is on Alexa+. If it repeats with no row, it is Amazon's problem; note the time and the device |
 | the same | A row | Read its kind as above | |
 | „Bitte verknüpfe zuerst dein Snacklist-Konto …“ and a LinkAccount card in the Alexa app | `linked=false -> link` | Alexa sent no token. The Amazon account the Echo uses has the skill enabled but not linked. Often this is a different account from the one that linked | Link in the Alexa app of the Echo's account: Skills → Snacklist → Konto verknüpfen |
@@ -502,8 +509,9 @@ wraps `ask smapi invoke-skill-end-point -s <skill id> --endpoint-region Default
 --skill-request-body file:<request.json>`, which makes Amazon sign a request and send it to the
 function: an unlinked LaunchRequest or AddItemIntent answers "Bitte verknüpfe
 zuerst dein Snacklist-Konto …" with a LinkAccount card, and the function logs
-`alexa: LaunchRequest - de-DE linked=false -> link` ([Request log](#request-log)). A refused one
-logs `alexa: - - - linked=false -> refused <reason>` and answers 400.
+`alexa: LaunchRequest - de-DE linked=false -> link` ([Request log](#request-log)). With
+`ALEXA_SMOKE_TOKEN` the linked launch must have no Dialog directive, and an AddItemIntent
+follows. A refused one logs `alexa: - - - linked=false -> refused <reason>` and answers 400.
 
 ## Beta and certification (pre-launch history; the skill is live since 2026-11-16)
 

@@ -3,7 +3,11 @@
 // "Troubleshooting"). Raw log rows carry IPs, e-mails, names and tokens: they are parsed into the
 // types below from allow-listed fields only, and render() sees nothing else.
 import type { InvalidTokenDetail } from '../../supabase/functions/_shared/auth.ts';
-import { type ReplyKind, replyKinds } from '../../supabase/functions/alexa/handler.ts';
+import {
+  type ReplyKind,
+  replyKinds,
+  safeErrorMessage,
+} from '../../supabase/functions/alexa/handler.ts';
 
 export const projectRef = 'jdwqrallbpdbshrdhenk';
 const api = `https://api.supabase.com/v1/projects/${projectRef}`;
@@ -29,6 +33,8 @@ export interface RequestLine {
   reason?: string;
   /** Job 170's `rid=… slot=… confirm=… ended=… error=… ms=…`, as logged; absent on older lines. */
   details?: string;
+  /** Amazon's error.message on a SessionEndedRequest, already clipped and stripped. */
+  errmsg?: string;
 }
 
 /** What the function logged for one call: its request line, a line we refuse to echo, or none. */
@@ -80,9 +86,10 @@ const word = '[\\w.:-]+';
 const requestGrammar = new RegExp(
   `^alexa: (${word}) (${word}) (${word}) linked=(true|false) -> (${
     replyKinds.join('|')
-  })(?: (${word}))?((?: [a-z]+=${word})*)$`,
+  })(?: (${word}))?((?: [a-z]+=${word})*)(?: errmsg="([^"]{0,200})")?$`,
 );
 // Job 170's details: the keys it logs, each value a short enum, count or id end.
+// errmsg is separate: a quoted message, so it may contain spaces.
 const detail = /^(rid|slot|confirm|ended|error|ms)=(-|[A-Za-z0-9_]{1,32})$/;
 // Tighter than the grammar: a field that could hold a token or an address never gets printed.
 const fieldShapes = {
@@ -131,8 +138,10 @@ function linkHint(reason: string): string | undefined {
 export function parseRequestLine(message: string): RequestLine | null {
   const m = requestGrammar.exec(message.trimEnd());
   if (!m) return null;
-  const [, type, intent, locale, linked, kind, reason, trailer] = m;
+  const [, type, intent, locale, linked, kind, reason, trailer, errmsg] = m;
   const details = trailer?.trim();
+  // A message that still holds a secret, a newline or a quote is not printed.
+  if (errmsg !== undefined && safeErrorMessage(errmsg) !== errmsg) return null;
   if (
     !fieldShapes.type.test(type) || !fieldShapes.intent.test(intent) ||
     !fieldShapes.locale.test(locale) ||
@@ -148,13 +157,14 @@ export function parseRequestLine(message: string): RequestLine | null {
     kind: kind as ReplyKind,
     reason,
     ...(details && { details }),
+    ...(errmsg !== undefined && { errmsg }),
   };
 }
 
 export const formatLine = (l: RequestLine) =>
   `alexa: ${l.type} ${l.intent} ${l.locale} linked=${l.linked} -> ${l.kind}${
     l.reason ? ` ${l.reason}` : ''
-  }${l.details ? ` ${l.details}` : ''}`;
+  }${l.details ? ` ${l.details}` : ''}${l.errmsg !== undefined ? ` errmsg="${l.errmsg}"` : ''}`;
 
 const spokenTypes = new Set(['LaunchRequest', 'IntentRequest', 'SessionEndedRequest']);
 
