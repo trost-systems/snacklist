@@ -192,6 +192,7 @@ Deno.test('the apology, a FAILED status or a crashing ask fail (exit 1)', async 
   assertEquals(apology.code, 1);
   assertStringIncludes(apology.stdout, 'FAIL unlinked: no LinkAccount card');
   assertStringIncludes(apology.stdout, 'FAIL linked: shouldEndSession is true');
+  assertStringIncludes(apology.stdout, 'FAIL add: not an added answer');
   const failed = await smoke([], env, 'failed');
   assertEquals(failed.code, 1);
   assertStringIncludes(failed.stdout, 'FAIL unlinked: status FAILED: An error occurred');

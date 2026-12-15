@@ -408,8 +408,8 @@ export function createHandler(deps: Deps) {
     const linked = await linkedOrReply(envelope);
     if (isReply(linked)) return linked;
     // No Dialog directive. ElicitSlot from a LaunchRequest switches to AddItemIntent, and Alexa
-    // refuses that ("The following directives are not supported: Dialog.ElicitSlot"). The
-    // reprompt names a phrase the open session already maps to AddItemIntent.
+    // refuses that ("The following directives are not supported: Dialog.ElicitSlot"). Speech and
+    // reprompt name a phrase the open session already maps to AddItemIntent.
     return {
       speech: speech.launch,
       reprompt: speech.launchReprompt,

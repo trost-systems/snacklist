@@ -36,11 +36,12 @@ export function enumerateEnglish(parts: readonly string[]): string {
 
 const askForItems = 'What should go on the list?';
 const example = 'Say for example: milk and eggs.';
+// A phrase AddItemIntent already has. Bare item names are not enough once the skill is open.
+const launchExample = 'Say for example: add milk and eggs.';
 
 export const speechEnglish = {
-  launch: askForItems,
-  // A phrase AddItemIntent already has, so the open session can hear it without a slot elicit.
-  launchReprompt: 'Say for example: add milk and eggs.',
+  launch: `${askForItems} ${launchExample}`,
+  launchReprompt: launchExample,
   help: "With Snacklist you add things to your household's shopping list. " +
     "Say for example: add milk and eggs. Or ask: what's on the list? What would you like?",
   helpReprompt: `${askForItems} Or ask: what's on the list?`,

@@ -35,11 +35,12 @@ export function enumerate(parts: readonly string[]): string {
 
 export const askForItems = 'Was soll auf die Liste?';
 export const example = 'Sag zum Beispiel: Milch und Eier.';
+// A phrase AddItemIntent already has. Bare item names are not enough once the skill is open.
+const launchExample = 'Sag zum Beispiel: füge Milch und Eier hinzu.';
 
 export const speech = {
-  launch: askForItems,
-  // A phrase AddItemIntent already has, so the open session can hear it without a slot elicit.
-  launchReprompt: 'Sag zum Beispiel: füge Milch und Eier hinzu.',
+  launch: `${askForItems} ${launchExample}`,
+  launchReprompt: launchExample,
   help:
     'Mit Snacklist setzt du Sachen auf eure Einkaufsliste. Sag zum Beispiel: füg Milch und Eier hinzu. ' +
     'Oder frag: was steht auf der Liste? Was möchtest du?',

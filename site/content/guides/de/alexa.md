@@ -75,7 +75,7 @@ Füllwörter wie „bitte“, „wir brauchen“ und „noch“ lässt Snacklist
 
 Was schon auf der Liste steht, kommt nicht doppelt dazu. Der Skill sagt dann zum Beispiel „Schon auf der Snacklist: Milch.“ Steht etwas Ähnliches schon drauf, etwa Möhren, wenn du Karotten sagst, kommt der neue Eintrag trotzdem dazu, und der Skill sagt „Ich habe Karotten auf die Snacklist gesetzt. Schon auf der Snacklist: Möhren.“
 
-Du kannst den Skill auch erst öffnen: „Alexa, öffne Snacklist“. Der Skill fragt „Was soll auf die Liste?“. Sag zum Beispiel: „füge Milch und Eier hinzu“.
+Du kannst den Skill auch erst öffnen: „Alexa, öffne Snacklist“. Der Skill fragt „Was soll auf die Liste? Sag zum Beispiel: füge Milch und Eier hinzu.“
 
 Hat der Skill nichts verstanden, fragt er einmal nach: „Das habe ich nicht verstanden. Was soll auf die Liste?“ Klappt es auch dann nicht, kommt die Antwort „Das habe ich leider nicht verstanden. Ich habe nichts auf die Snacklist gesetzt.“ Snacklist trägt nie etwas ein, das nur geraten ist. Alles, was du hinzufügst, sehen alle in eurem Haushalt sofort.
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Has Amazon sign a de-DE LaunchRequest and POST it to the skill's endpoint (the hosted `alexa`
 # function) through `ask smapi invoke-skill-end-point`, unlinked and, with ALEXA_SMOKE_TOKEN,
-# linked (the launch, which must carry no Dialog directive, then an AddItemIntent). Checks the
+# linked (the launch, which must carry no Dialog directive, then an AddItemIntent whose
+# answer is an add: "Ich habe … gesetzt." or "Schon auf der …"). Checks the
 # answers (docs/ALEXA.md, Troubleshooting).
 #   scripts/alexa/smoke.sh [--dry-run]
 # ALEXA_SKILL_ID (from the ops env if unset), ALEXA_SMOKE_TOKEN (an OAuth access token of the test
@@ -12,7 +13,7 @@ dry_run=0
 for arg in "$@"; do
   case $arg in
     --dry-run) dry_run=1 ;;
-    -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
     *) echo "unknown argument $arg (usage: scripts/alexa/smoke.sh [--dry-run])" >&2; exit 2 ;;
   esac
 done
@@ -120,6 +121,10 @@ run() { # <variant>
     problem="launch answer carries a Dialog directive ($directives)"
   elif [[ $variant == add && $card == LinkAccount ]]; then
     problem='LinkAccount card: the token is not a live link'
+  elif [[ $variant == add && $end != true ]]; then
+    problem="shouldEndSession is $end, not an added answer"
+  elif [[ $variant == add && $speech != 'Ich habe '* && $speech != 'Schon auf der '* ]]; then
+    problem='not an added answer'
   fi
   [[ -n $token ]] && speech="${speech//"$token"/$placeholder}" problem="${problem//"$token"/$placeholder}"
   if [[ -n $problem ]]; then
