@@ -19,7 +19,7 @@ The List tab has one slot at the top of the list (job 168b, H2 trigger hints; be
   | id | DE title | Shows when | Retired by | Where | Platforms |
   | --- | --- | --- | --- | --- | --- |
   | `invite-partner` | „Gemeinsam einkaufen“ + „Einladen“ | the user owns a household (not solo) with one member, 3 open items, a day after their first start | a second member | card | all |
-  | `edit-long-press` | „Artikel bearbeiten“ | 5 open items | an edit saved | card | all |
+  | `edit-long-press` | „Artikel bearbeiten“ | 5 open items | the edit sheet opened (a hold, a right click or the screen reader's edit), saved or cancelled; a saved edit still does it | card | all |
   | `quick-add-amounts` | „Menge gleich mittippen“ | 5 typed adds without an amount | an add with an amount | card | all |
   | `store-order` | „Sortiert wie dein Laden“ | one of the user's own ticks emptied the list once (a trip-mode end does not count), the household has a store | a category reorder | under „Anpassen“ | none for users: only with `hide-categories` off (`hint-hide-categories`) |
   | `add-store` | „Noch ein Laden?“ | 3 active days, no store | a store in the household | under „Anpassen“ | all |
