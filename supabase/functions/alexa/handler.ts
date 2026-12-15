@@ -314,9 +314,22 @@ export function createHandler(deps: Deps) {
 
   const isReply = (x: Linked | Reply): x is Reply => 'end' in x;
 
-  /** One more try at most, then "nicht verstanden"; never a guess (AC4). */
+  /**
+   * One more try at most, then "nicht verstanden"; never a guess (AC4). `Dialog.ElicitSlot` only
+   * when this request is already AddItemIntent or AddToListIntent. Any other intent would be
+   * rewritten to AddItemIntent, which is the launch failure of 2026-12-15.
+   */
   function notUnderstood(envelope: Envelope): Reply {
     const { speech } = speechFor(envelope.request.locale);
+    const name = envelope.request.intent?.name;
+    if (name !== 'AddItemIntent' && name !== 'AddToListIntent') {
+      return {
+        speech: speech.launch,
+        reprompt: speech.launchReprompt,
+        end: false,
+        kind: 'reprompt',
+      };
+    }
     return envelope.session?.attributes?.retry
       ? { speech: speech.notUnderstood, end: true, kind: 'not-understood' }
       : {
@@ -429,9 +442,10 @@ export function createHandler(deps: Deps) {
     const { speech } = speechFor(envelope.request.locale);
     const linked = await linkedOrReply(envelope);
     if (isReply(linked)) return linked;
-    // No Dialog directive. ElicitSlot from a LaunchRequest switches to AddItemIntent, and Alexa
-    // refuses that ("The following directives are not supported: Dialog.ElicitSlot"). Speech and
-    // reprompt name a phrase the open session already maps to AddItemIntent.
+    // No Dialog directive. Amazon's Dialog reference allows a directive with updatedIntent from
+    // a LaunchRequest. Ours was rejected live on 2026-12-15 (INVALID_RESPONSE) with ElicitSlot,
+    // so launch and fallback stay directive-free. Speech and reprompt name a phrase the open
+    // session already maps to AddItemIntent.
     return {
       speech: speech.launch,
       reprompt: speech.launchReprompt,
@@ -455,8 +469,14 @@ export function createHandler(deps: Deps) {
       case 'AMAZON.NavigateHomeIntent':
         return { speech: speech.goodbye, end: true, kind: 'goodbye' };
       default:
-        // AMAZON.FallbackIntent and anything this model does not know.
-        return notUnderstood(envelope);
+        // AMAZON.FallbackIntent and anything this model does not know. Same speech as launch,
+        // and no directive: ElicitSlot here would switch the intent to AddItemIntent.
+        return {
+          speech: speech.launch,
+          reprompt: speech.launchReprompt,
+          end: false,
+          kind: 'reprompt',
+        };
     }
   }
 

@@ -264,7 +264,7 @@ async function send(
 
 const said = (r: AlexaReply) => r.response.outputSpeech?.text;
 
-/** A LaunchRequest must not carry Dialog.ElicitSlot or any other Dialog directive. */
+/** Launch, fallback and an unknown intent must not carry a Dialog directive. */
 const dialogDirectives = (reply: AlexaReply) =>
   (reply.response.directives ?? []).filter((d) => d.type.startsWith('Dialog.'));
 
@@ -415,17 +415,25 @@ Deno.test('AC4: nothing understood gets one re-prompt, then "nicht verstanden", 
     assertEquals(second.reply.response.shouldEndSession, true);
     assertEquals(second.reply.response.directives, undefined);
   }
-  // The fallback intent (Alexa matched nothing) follows the same rule.
-  const fallback = await send(
-    world.deps(),
-    envelope(intent('AMAZON.FallbackIntent'), { token: 'tok-peter' }),
-  );
-  assertEquals(said(fallback.reply), speech.notUnderstoodOnce);
-  const fallbackAgain = await send(
-    world.deps(),
-    envelope(intent('AMAZON.FallbackIntent'), { token: 'tok-peter', attributes: { retry: 1 } }),
-  );
-  assertEquals(said(fallbackAgain.reply), speech.notUnderstood);
+  assertEquals(world.rows, []);
+});
+
+Deno.test('FallbackIntent and an unknown intent speak the launch sentence, with no Dialog directive', async () => {
+  const world = linkedWorld();
+  for (const name of ['AMAZON.FallbackIntent', 'SomethingElseIntent']) {
+    const first = await send(world.deps(), envelope(intent(name), { token: 'tok-peter' }));
+    assertEquals(said(first.reply), speech.launch, name);
+    assertEquals(first.reply.response.reprompt?.outputSpeech.text, speech.launchReprompt, name);
+    assertEquals(first.reply.response.shouldEndSession, false, name);
+    assertEquals(dialogDirectives(first.reply), [], name);
+    const again = await send(
+      world.deps(),
+      envelope(intent(name), { token: 'tok-peter', attributes: { retry: 1 } }),
+    );
+    assertEquals(said(again.reply), speech.launch, name);
+    assertEquals(dialogDirectives(again.reply), [], name);
+    assertEquals(again.reply.response.shouldEndSession, false, name);
+  }
   assertEquals(world.rows, []);
 });
 
@@ -695,7 +703,9 @@ Deno.test('Help, Stop, Cancel, NavigateHome, SessionEnded and unknown requests',
     world.deps(),
     envelope(intent('SomethingElseIntent'), { token: 'tok-peter' }),
   );
-  assertEquals(said(unknown.reply), speech.notUnderstoodOnce);
+  assertEquals(said(unknown.reply), speech.launch);
+  assertEquals(unknown.reply.response.reprompt?.outputSpeech.text, speech.launchReprompt);
+  assertEquals(dialogDirectives(unknown.reply), []);
   const get = await createHandler(world.deps())(new Request('http://local/alexa'));
   assertEquals(get.status, 405);
 });
@@ -937,19 +947,19 @@ Deno.test('English: launch, help, stop, read, re-prompt and unlinked answer in E
     said(await reply(intent('ReadListIntent'))),
     'There are 2 things on your Snacklist: milk and bread.',
   );
+  const fallback = await reply(intent('AMAZON.FallbackIntent'));
+  assertEquals(said(fallback), said(launch));
   assertEquals(
-    said(await reply(intent('AMAZON.FallbackIntent'))),
-    "I didn't understand that. What should go on the list?",
+    fallback.response.reprompt?.outputSpeech.text,
+    launch.response.reprompt?.outputSpeech.text,
   );
-  assertEquals(
-    said(
-      await reply(intent('AMAZON.FallbackIntent'), {
-        token: 'tok-peter',
-        attributes: { retry: 1 },
-      }),
-    ),
-    "Sorry, I didn't understand that. I didn't add anything to Snacklist.",
-  );
+  assertEquals(dialogDirectives(fallback), []);
+  const fallbackAgain = await reply(intent('AMAZON.FallbackIntent'), {
+    token: 'tok-peter',
+    attributes: { retry: 1 },
+  });
+  assertEquals(said(fallbackAgain), said(launch));
+  assertEquals(dialogDirectives(fallbackAgain), []);
   const unlinked = await reply({ type: 'LaunchRequest' }, {});
   assertEquals(
     said(unlinked),

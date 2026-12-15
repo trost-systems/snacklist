@@ -435,9 +435,11 @@ Deno.test('every intent of each model has its own answer in the handler', async 
           }),
         }),
       );
-      const text = (await res.json()).response.outputSpeech.text as string;
+      const response = (await res.json()).response;
+      const text = response.outputSpeech.text as string;
       if (intent.name === 'AMAZON.FallbackIntent') {
-        assertEquals(text, speech.notUnderstoodOnce, locale);
+        assertEquals(text, speech.launch, locale);
+        assertEquals(response.directives, undefined, locale);
       } else assert(text !== speech.notUnderstoodOnce, `${locale} ${intent.name} is not handled`);
     }
   }
