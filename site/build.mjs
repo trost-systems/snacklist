@@ -12,6 +12,7 @@ import { HISTORY_ROUTES, HistoryCopyError, historyBody, t as historyText } from 
 import { ACTION_PAGES, actionPage, readConsent } from './waitlist.mjs';
 import { insertReportForm, reportForm, reportFormProblem } from './report.mjs';
 import { AgentError, MARKS, agentHead, checkAgentSite, readPublicApi, readStage, readVercel, stageOverride, writeAgentFiles } from './agent.mjs';
+import { chatgptLive } from './config/brand-live.mjs';
 import { ALEXA_SKILL_URLS, WEB_APP_URL } from './config/stores.mjs';
 import { writeGuideData } from './guide-data.mjs';
 
@@ -904,7 +905,10 @@ export function build({
     .flatMap((kind) => KINDS[kind].files(contentDir).map((entry) => loadPage(kind, entry, contentDir, versions, config.alexaPublished)))
     .filter((page) => !(versions.production && page.notices.length > 0))
     .concat(changelogPages(repoDir, versions.production, config.appStorePublished), historyPages(repoDir));
-  const landing = landingPages(contentDir, publicDir, config, stage);
+  const landing = landingPages(contentDir, publicDir, {
+    ...config,
+    chatgptLive: typeof config.chatgptLive === 'boolean' ? config.chatgptLive : chatgptLive(repoDir),
+  }, stage);
   pages.push(...landing.pages);
 
   const byRoute = new Map([['/', { file: '(root page)' }], ['/404', { file: '(404 page)' }]]);

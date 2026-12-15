@@ -305,9 +305,11 @@ test('a visible page linking to a guide production leaves out fails production, 
 
 test('the real release record is valid and the validator rejects bad ones', () => {
   const recorded = parseRecord(REAL_RECORD).releases;
-  assert.equal(recorded.length, 1);
+  assert.equal(recorded.length, 2);
   assert.equal(recorded[0].version, '1.0.2');
   assert.deepEqual(recorded[0].stores, { app_store: true, play: true, web: true });
+  assert.equal(recorded[1].version, '1.0.3');
+  assert.deepEqual(recorded[1].stores, { app_store: true, play: true, web: true });
   assert.equal(parseRecord(record(['1.0.0', '1.4.0'])).releases.length, 2, 'the fixture records are valid');
   const rejects = (patch, message) => assert.throws(() => parseRecord(record(['1.0.0', '1.4.0'], patch)), (e) => e instanceof RecordError && message.test(e.message));
   rejects((d) => ({ ...d, extra: 1 }), /\$\.extra: unknown field/);

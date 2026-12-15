@@ -23,6 +23,7 @@ export function flagsWithPublicApi(rollout) {
   return JSON.stringify(data);
 }
 export const REAL_OPENAPI = readFileSync(join(REPO_DIR, 'docs/api/openapi.yaml'), 'utf8');
+export const REAL_BRAND_LIVE = readFileSync(join(REPO_DIR, 'docs/store/BRAND_LIVE.md'), 'utf8');
 
 const temps = [];
 after(() => temps.forEach((d) => rmSync(d, { recursive: true, force: true })));
@@ -35,10 +36,10 @@ export function tempDir() {
 
 // The files the build reads from outside site/: the real ones unless given, null for missing.
 // `drafts` maps a file name in releases/changelog/ to its text (today's repo has none).
-export function repoDir({ record = REAL_RECORD, pubspec = REAL_PUBSPEC, flags = flagsWithPublicApi('off'), openapi = REAL_OPENAPI, drafts = {} } = {}) {
+export function repoDir({ record = REAL_RECORD, pubspec = REAL_PUBSPEC, flags = flagsWithPublicApi('off'), openapi = REAL_OPENAPI, brandLive = REAL_BRAND_LIVE, drafts = {} } = {}) {
   const dir = tempDir();
   const draftFiles = Object.entries(drafts).map(([name, text]) => [`releases/changelog/${name}`, text]);
-  const files = [['releases/releases.json', record], ['app/pubspec.yaml', pubspec], ['releases/flags.json', flags], ['docs/api/openapi.yaml', openapi], ...draftFiles];
+  const files = [['releases/releases.json', record], ['app/pubspec.yaml', pubspec], ['releases/flags.json', flags], ['docs/api/openapi.yaml', openapi], ['docs/store/BRAND_LIVE.md', brandLive], ...draftFiles];
   for (const [rel, text] of files) {
     if (text === null) continue;
     mkdirSync(dirname(join(dir, rel)), { recursive: true });

@@ -18,6 +18,7 @@ import 'package:family_groceries/purchases/purchase_cubit.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/settings/access_cubit.dart';
 import 'package:family_groceries/settings/access_repository.dart';
+import 'package:family_groceries/settings/chatgpt_listing.dart';
 import 'package:family_groceries/settings/integration_lock.dart';
 import 'package:family_groceries/shell/router.dart';
 import 'package:family_groceries/siri/siri_channel.dart';
@@ -41,6 +42,18 @@ class const AccessScreen({
 
   /// Overrides the platform's Siri channel (iOS only), for tests.
   final SiriChannel? siri,
+
+  /// Forces the assistants line in tests. Null follows [chatgptBrandLive].
+  /// The line shows only when this and [showClaude] are both true.
+  final bool? showChatGpt,
+
+  /// Forces the Claude half of that line in tests. Null follows
+  /// [claudeBrandLive].
+  final bool? showClaude,
+
+  /// Forces the Claude listing address in tests. Null follows
+  /// [claudeListingUrl], which is empty until a public listing exists.
+  final String? claudeUrl,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -71,7 +84,12 @@ class const AccessScreen({
         unawaited(context.read<IntegrationLockCubit?>()?.refresh());
         return cubit;
       },
-      child: _Access(onIphone: siri != null),
+      child: _Access(
+        onIphone: siri != null,
+        showChatGpt: showChatGpt,
+        showClaude: showClaude,
+        claudeUrl: claudeUrl,
+      ),
     );
   }
 }
@@ -89,7 +107,12 @@ final _apiDocs = Uri.parse(
   'https://github.com/trost-systems/family-groceries/blob/main/docs/API.md',
 );
 
-class const _Access({required final bool onIphone}) extends StatelessWidget {
+class const _Access({
+  required final bool onIphone,
+  required final bool? showChatGpt,
+  required final bool? showClaude,
+  required final String? claudeUrl,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -169,6 +192,9 @@ class const _Access({required final bool onIphone}) extends StatelessWidget {
               household: household,
               paused: paused,
               unified: unified,
+              showChatGpt: showChatGpt ?? chatgptBrandLive,
+              showClaude: showClaude ?? claudeBrandLive,
+              claudeUrl: claudeUrl ?? claudeListingUrl,
             ),
             if (apiOffered || apiKeys.isNotEmpty)
               ..._apiSection(
@@ -561,6 +587,9 @@ List<Widget> _mcpSection(
   required String? household,
   required bool paused,
   required bool unified,
+  required bool showChatGpt,
+  required bool showClaude,
+  required String claudeUrl,
 }) {
   final l10n = AppLocalizations.of(context);
   return [
@@ -579,6 +608,42 @@ List<Widget> _mcpSection(
         onPressed: () => _copy(context, Environment.mcpUrl),
       ),
     ),
+    // The sentence names both brands, and there is no one-brand sentence,
+    // so the line shows only when both rows are live. The Claude button
+    // also stays hidden while its address is empty.
+    if (showChatGpt && showClaude)
+      Padding(
+        key: const ValueKey('access-listing'),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.accessAssistantsBody),
+            Wrap(
+              spacing: HlSpace.s2,
+              children: [
+                if (claudeUrl.isNotEmpty)
+                  LegalLink(
+                    url: Uri.parse(claudeUrl),
+                    builder: (context, open) => TextButton(
+                      key: const ValueKey('access-claude'),
+                      onPressed: open,
+                      child: Text(l10n.accessClaudeLink),
+                    ),
+                  ),
+                LegalLink(
+                  url: Uri.parse(chatgptListingUrl),
+                  builder: (context, open) => TextButton(
+                    key: const ValueKey('access-chatgpt'),
+                    onPressed: open,
+                    child: Text(l10n.accessChatGptLink),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     ..._Access._section(
       context,
       switch (tokens) {

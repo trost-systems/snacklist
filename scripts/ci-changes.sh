@@ -62,9 +62,11 @@ if grep -qx 'releases/flags.json' <<<"$files" && site_holds_only "$1" "$2"; then
 fi
 
 # What the Flutter tests read outside app/ (job 309): parity tables and sources shared with the
-# server, the release runbook and consent texts, the guides, the site's app-association files (job 462).
+# server, the release runbook and consent texts, the guides, the site's app-association files (job 462),
+# and docs/store/BRAND_LIVE.md, which gates the in-app assistants line. The site build reads that
+# file too; the site job runs on every change, so this mapping turns on app.
 # Documentation or not, it is the app's.
-app_reads='^supabase/(classifier/|tests/[^/]*\.(tsv|json)$|functions/_shared/(consent_version|http)\.ts$)|^docs/(RELEASE\.md$|consent/)|^site/content/guides/|^site/public/\.well-known/'
+app_reads='^supabase/(classifier/|tests/[^/]*\.(tsv|json)$|functions/_shared/(consent_version|http)\.ts$)|^docs/(RELEASE\.md$|consent/|store/BRAND_LIVE\.md$)|^site/content/guides/|^site/public/\.well-known/'
 # Documentation the nexus tests read (the hill-climb docs on main).
 gate_reads='^docs/hillclimb/'
 # Documentation: docs/ and Markdown, except the verify skill's files, which its CLI reads.

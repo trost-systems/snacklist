@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import yaml from 'js-yaml';
 import MarkdownIt from 'markdown-it';
 import QRCode from 'qrcode';
-import { ALEXA_SKILL_URLS, APP_LINK, STORE_URLS, WEB_APP_URL } from './config/stores.mjs';
+import { ALEXA_SKILL_URLS, APP_LINK, CHATGPT_LISTING_URL, STORE_URLS, WEB_APP_URL } from './config/stores.mjs';
 import { signupForm } from './waitlist.mjs';
 
 const LOCALES = ['de', 'en'];
@@ -281,6 +281,19 @@ ${el('p', 'voice.alexa.body')}
 </article>
 `
     : (['voice.alexa.title', 'voice.alexa.body', 'voice.alexa.store', 'voice.alexa.guide'].forEach(text), '');
+  // Same card as Alexa. Shown only while BRAND_LIVE.md marks ChatGPT Live=yes
+  // (build.mjs reads the file). The address stays in config/stores.mjs.
+  const listingIds = ['voice.listing.title', 'voice.listing.body', 'voice.listing.link'];
+  const listing = config.chatgptLive
+    ? `<article class="assistant assistant--chatgpt" aria-labelledby="voice-chatgpt">
+<div class="assistant-head">
+${el('h3', 'voice.listing.title', 'class="title" id="voice-chatgpt"')}
+</div>
+${el('p', 'voice.listing.body')}
+<p class="assistant-links"><a href="${escapeAttr(CHATGPT_LISTING_URL)}" data-copy-id="voice.listing.link">${md('voice.listing.link')}</a></p>
+</article>
+`
+    : (listingIds.forEach(text), '');
   const badgeId = launch ? 'hero.badge-launch' : 'hero.badge';
   const heroTitleId = launch ? 'hero.title-launch' : 'hero.title';
   const heroLeadId = launch ? 'hero.lead-launch' : 'hero.lead';
@@ -377,7 +390,7 @@ ${el('p', aiBodyId)}
 </div>
 ${demo('mcp-chat')}
 </article>
-<article class="assistant assistant--siri" aria-labelledby="voice-siri">
+${listing}<article class="assistant assistant--siri" aria-labelledby="voice-siri">
 <div class="assistant-head">
 ${el('h3', 'voice.siri.title', 'class="title" id="voice-siri"')}
 </div>

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
@@ -7,11 +8,13 @@ import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/settings/access_repository.dart';
 import 'package:family_groceries/settings/access_screen.dart';
+import 'package:family_groceries/settings/chatgpt_listing.dart';
 import 'package:family_groceries/siri/siri_channel.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/link.dart';
 
 import '../household/harness.dart' show TestSession;
 import '../siri/fake_siri_channel.dart';
@@ -120,14 +123,24 @@ void main() {
     /// False while a read is held open: its spinner never settles.
     bool settle = true,
     SessionCubit? session,
+    bool? showChatGpt,
+    bool? showClaude,
+    String? claudeUrl,
+    Size size = const Size(800, 1400),
   }) async {
     // Tall enough for every section without scrolling.
-    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     repo = FakeAccessRepository();
     seed?.call(repo);
-    final Widget screen = AccessScreen(repositories: (_) => repo, siri: siri);
+    final Widget screen = AccessScreen(
+      repositories: (_) => repo,
+      siri: siri,
+      showChatGpt: showChatGpt,
+      showClaude: showClaude,
+      claudeUrl: claudeUrl,
+    );
     final app = MaterialApp(
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -160,14 +173,121 @@ void main() {
 
   const secret = 'fgp_secretsecretsecretsecretsecretsecret1234';
 
+  bool rowLive(String brand) {
+    final text = File('../docs/store/BRAND_LIVE.md').readAsStringSync();
+    final row = text
+        .split('\n')
+        .firstWhere((line) => line.startsWith('| $brand |'));
+    final live = row.split('|')[2].trim();
+    expect(live, anyOf('yes', 'no'));
+    return live == 'yes';
+  }
+
+  test('brand consts match the rows in BRAND_LIVE.md', () {
+    expect(chatgptBrandLive, rowLive('ChatGPT'));
+    expect(claudeBrandLive, rowLive('Claude'));
+    expect(claudeListingUrl, 'https://claude.ai/directory/snacklist');
+  });
+
   testWidgets('shows the MCP endpoint and empty sections', (tester) async {
     await pumpAccess(tester);
     expect(find.text('MCP-SERVER'), findsOneWidget);
+    expect(find.textContaining('ChatGPT'), findsNothing);
+    expect(find.text('Claude'), findsNothing);
+    expect(find.byKey(const ValueKey('access-listing')), findsNothing);
     // Tests build for the production project, whose MCP URL is the proxy.
     expect(find.text('https://mcp.snacklist.app'), findsOneWidget);
     expect(find.text('Für KI-Assistenten'), findsOneWidget);
     expect(find.text('Kein aktiver Zugriffsschlüssel.'), findsOneWidget);
     expect(find.text('Noch keine App verbunden.'), findsOneWidget);
+  });
+
+  testWidgets('the assistants line sits under the help text', (tester) async {
+    const de =
+        'Du kannst Snacklist in Claude oder ChatGPT nutzen, '
+        'mit Snacklist Premium und je nach Claude- oder '
+        'ChatGPT-Tarif und Land.';
+    const en =
+        'Use Snacklist in Claude or ChatGPT, with Snacklist '
+        'Premium and depending on your Claude or ChatGPT '
+        'plan and country.';
+    for (final (language, body) in [('de', de), ('en', en)]) {
+      await pumpAccess(
+        tester,
+        language: language,
+        showChatGpt: true,
+        showClaude: true,
+        size: const Size(390, 900),
+      );
+      final help = find.text(
+        language == 'de' ? 'Für KI-Assistenten' : 'For AI assistants',
+      );
+      expect(help, findsOneWidget);
+      final line = find.byKey(const ValueKey('access-listing'));
+      expect(line, findsOneWidget);
+      expect(
+        tester.getTopLeft(line).dy,
+        greaterThan(tester.getTopLeft(help).dy),
+      );
+      expect(
+        find.descendant(of: line, matching: find.text(body)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: line, matching: find.text('Claude')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: line, matching: find.text('ChatGPT')),
+        findsOneWidget,
+      );
+      final links = tester.widgetList<Link>(
+        find.descendant(of: line, matching: find.byType(Link)),
+      );
+      expect(links.map((link) => link.uri.toString()).toList(), [
+        claudeListingUrl,
+        chatgptListingUrl,
+      ]);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('one live row shows nothing; an address shows Claude', (
+    tester,
+  ) async {
+    await pumpAccess(tester, showChatGpt: true);
+    expect(find.byKey(const ValueKey('access-listing')), findsNothing);
+    await pumpAccess(
+      tester,
+      showClaude: true,
+      claudeUrl: 'https://example.invalid/listing',
+    );
+    expect(find.byKey(const ValueKey('access-listing')), findsNothing);
+    await pumpAccess(
+      tester,
+      showChatGpt: true,
+      showClaude: true,
+      claudeUrl: 'https://example.invalid/listing',
+      size: const Size(390, 900),
+    );
+    final line = find.byKey(const ValueKey('access-listing'));
+    expect(line, findsOneWidget);
+    final links = tester.widgetList<Link>(
+      find.descendant(of: line, matching: find.byType(Link)),
+    );
+    expect(links.map((link) => link.uri.toString()).toList(), [
+      'https://example.invalid/listing',
+      chatgptListingUrl,
+    ]);
+    await pumpAccess(
+      tester,
+      showChatGpt: true,
+      showClaude: true,
+      claudeUrl: '',
+    );
+    expect(find.byKey(const ValueKey('access-claude')), findsNothing);
+    expect(find.byKey(const ValueKey('access-chatgpt')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('job 500: the long hints are gone', (tester) async {

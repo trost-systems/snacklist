@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildSite, publicWith, alternates, meta, serve, stageBuild, SITE_DIR, CONTENT_DIR } from './helpers.mjs';
+import { buildSite, publicWith, alternates, meta, serve, stageBuild, SITE_DIR, CONTENT_DIR, REAL_BRAND_LIVE } from './helpers.mjs';
+import { chatgptListed } from '../config/brand-live.mjs';
+import { CHATGPT_LISTING_URL, CLAUDE_LISTING_URL } from '../config/stores.mjs';
 import { parseCopy } from '../landing.mjs';
 import { checkHtml } from '../build.mjs';
 import { copyNeeded, readVideoCopy } from '../scripts/copy-needed.mjs';
@@ -65,7 +67,12 @@ test('every copy id is on a landing page of some stage or a mail-link page with 
     const alexaHidden = JSON.parse(readFileSync(join(SITE_DIR, 'config.json'), 'utf8')).alexaPublished
       ? []
       : ['voice.alexa.title', 'voice.alexa.body', 'voice.alexa.store', 'voice.alexa.guide'];
-    const unseen = [...COPY.keys()].filter((id) => !seen.has(id) && !elsewhere.some((e) => (typeof e === 'string' ? e === id : e.test(id))) && !alexaHidden.includes(id));
+    // Omitted while docs/store/BRAND_LIVE.md marks ChatGPT Live=no. The test repo
+    // carries that file, so a yes row makes these ids required in the DOM.
+    const listingHidden = chatgptListed(REAL_BRAND_LIVE)
+      ? []
+      : ['voice.listing.title', 'voice.listing.body', 'voice.listing.link'];
+    const unseen = [...COPY.keys()].filter((id) => !seen.has(id) && !elsewhere.some((e) => (typeof e === 'string' ? e === id : e.test(id))) && !alexaHidden.includes(id) && !listingHidden.includes(id));
     assert.deepEqual(unseen, [], locale);
     for (const doc of docs) {
       for (const el of doc.querySelectorAll('main [data-copy-id]')) {
@@ -103,6 +110,9 @@ test('the landing pages promise nothing that is not there: no prices, no Watch, 
   const { page } = buildSite({ env: PROD });
   for (const locale of ['de', 'en']) {
     const body = page(`/${locale}`).querySelector('body');
+    const listing = body.querySelector('.assistant--chatgpt');
+    assert.equal(listing !== null, chatgptListed(REAL_BRAND_LIVE), locale);
+    if (listing) listing.remove();
     const text = body.text;
     assert.doesNotMatch(text.replaceAll('Snacklist Premium', ''), /€|\$|\bpreis|\bprice|premium|lifetime|abo\b|subscription|kostenlos|\bfree\b/i, locale);
     assert.doesNotMatch(text, /apple watch|chatgpt|openai|gemini/i, locale);
@@ -110,6 +120,39 @@ test('the landing pages promise nothing that is not there: no prices, no Watch, 
     assert.doesNotMatch(body.text, /alexa/i, locale);
     assert.doesNotMatch(text, /\bhumm\b(?!list)|biene|\bbee\b/i, locale);
     assert.doesNotMatch(text, /\[PETER/, locale);
+  }
+});
+
+test('the listing card uses the approved wording and stays off while the brand row says no', () => {
+  assert.equal(chatgptListed(REAL_BRAND_LIVE), false, 'this PR leaves the row at no');
+  assert.equal(CLAUDE_LISTING_URL, 'https://claude.ai/directory/snacklist');
+  for (const locale of ['de', 'en']) {
+    assert.equal(buildSite().page(`/${locale}`).querySelector('.assistant--chatgpt'), null, locale);
+  }
+  const on = buildSite({ config: { chatgptLive: true } });
+  const copy = {
+    de: {
+      title: 'In ChatGPT',
+      body: 'Du kannst Snacklist in ChatGPT nutzen. ChatGPT kann Sachen auf eure gemeinsame Liste setzen, sie abhaken und dir sagen, was noch fehlt. Dafür brauchst du Snacklist Premium. Ob das bei dir klappt, hängt von deinem ChatGPT-Tarif und deinem Land ab.',
+      link: 'Snacklist in ChatGPT öffnen',
+    },
+    en: {
+      title: 'In ChatGPT',
+      body: "You can use Snacklist in ChatGPT. It can add to your shared list, tick things off and tell you what's still missing. You need Snacklist Premium for this. Whether it works for you depends on your ChatGPT plan and your country.",
+      link: 'Open Snacklist in ChatGPT',
+    },
+  };
+  for (const locale of ['de', 'en']) {
+    const doc = on.page(`/${locale}`);
+    const card = doc.querySelector('.assistant--chatgpt');
+    assert.equal(card.querySelector('[data-copy-id="voice.listing.title"]').text, copy[locale].title, locale);
+    assert.equal(card.querySelector('[data-copy-id="voice.listing.body"]').text, copy[locale].body, locale);
+    const link = card.querySelector('[data-copy-id="voice.listing.link"]');
+    assert.equal(link.text, copy[locale].link, locale);
+    assert.equal(link.getAttribute('href'), CHATGPT_LISTING_URL, locale);
+    assert.doesNotMatch(card.text, /claude/i, locale);
+    const grid = doc.querySelector('.voice-grid').toString();
+    assert.ok(grid.indexOf('assistant--ai') < grid.indexOf('assistant--chatgpt'), `${locale}: the card follows the AI-assistant card`);
   }
 });
 

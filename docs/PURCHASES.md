@@ -631,10 +631,10 @@ premium:
 
 Job 50 (Spec #4; DECISIONS "Job 50"). MCP / AI assistants and the API (job 73) are part of
 Snacklist Premium; the list, sync, categories, the app, the web app, Siri (job 184) and Alexa
-(job 72) stay free. One switch, off until Peter says go; it is what job 328's brief calls
+(job 72) stay free. The switch is on in production since 2026-11-24 (Peter TL-A); it is what job 328's brief calls
 `premium-gate-integrations`:
 
-- **Server:** `app_switches.integration_lock` (seeded off). Off, every integration works as it did
+- **Server:** `app_switches.integration_lock` (seeded off, on in production since 2026-11-24). Off, every integration works as it did
   before job 50, for every household. On, the mcp function (tool calls) and the api function
   refuse a caller without premium, as `public.integration_gate(household, integration, user)`
   decides: only `user_has_premium` of the caller since job 419 (a household's plan or grant
