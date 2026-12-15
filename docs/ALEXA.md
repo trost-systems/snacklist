@@ -13,8 +13,8 @@ since 2026-11-16. The beta passages below describe the pre-launch setup and stay
 | | |
 | --- | --- |
 | Skill name, invocation name | `Snacklist`, `snacklist` in all six locales (S4 rename; `skill_package_test.ts` fails on any Hummlist left in the package except the old host `app.hummlist.com` in the account-linking domains) |
-| Skill ids | Hummlist `amzn1.ask.skill.fee316d1-e9c1-44a4-a06e-955fbda63a1b` (job 31b, development only), Snacklist `amzn1.ask.skill.ad766331-e979-4a6e-95f1-30198b0a34cb` (job 174; live since 2026-11-16, plus a development stage for changes). The hosted `ALEXA_SKILL_ID` lists both |
-| Endpoint (and skill events) | `https://jdwqrallbpdbshrdhenk.supabase.co/functions/v1/alexa?forceFunctionRegion=eu-central-1` (`sslCertificateType: Wildcard`). The query parameter pins the function to Frankfurt, next to the database ([Regional Invocations](https://supabase.com/docs/guides/functions/regional-invocation)). The live Snacklist skill still has the unpinned URL until a certification submission copies the development manifest; see [Keep-warm](#keep-warm) |
+| Skill ids | Snacklist `amzn1.ask.skill.ad766331-e979-4a6e-95f1-30198b0a34cb` (job 174; live since 2026-11-16, plus a development stage). `scripts/alexa/smoke.sh` and `scripts/alexa-simulate.sh` use it when `ALEXA_SKILL_ID` is unset. The old Hummlist skill `amzn1.ask.skill.fee316d1-e9c1-44a4-a06e-955fbda63a1b` (job 31b, development only) stays in the hosted `ALEXA_SKILL_ID` list |
+| Endpoint (and skill events) | `https://jdwqrallbpdbshrdhenk.supabase.co/functions/v1/alexa?forceFunctionRegion=eu-central-1` (`sslCertificateType: Wildcard`). The live Snacklist manifest uses this URL, so the function runs in Frankfurt, next to the database ([Regional Invocations](https://supabase.com/docs/guides/functions/regional-invocation)). Both event subscriptions are on: `SKILL_ACCOUNT_LINKED` and `SKILL_DISABLED` (`alexa/skill-package/skill.json`) |
 | Function | [`supabase/functions/alexa/`](../supabase/functions/alexa/) |
 | Replies | The quoted replies below are the Snacklist wording of the speech PR #353 (deployed 2026-11-10) |
 | Skill package | [`alexa/skill-package/`](../alexa/skill-package/) (`skill.json`, `interactionModels/custom/de-DE.json` and the five identical `en-*.json`, icons from `design/app-icon/build.mjs`), [`alexa/ask-resources.json`](../alexa/ask-resources.json) |
@@ -49,12 +49,11 @@ The job is named `alexa-keep-warm`. Off: `select public.alexa_keep_warm_set(fals
 be https (plain http only for localhost, 127.0.0.1 or kong) and end with
 `/functions/v1/alexa?forceFunctionRegion=eu-central-1`.
 
-This does not update the live Snacklist skill. Amazon does not allow editing a live manifest;
-store users keep the unpinned endpoint until Snacklist Ops / Peter submit the development skill
-for certification and the new version is published
+The live Snacklist manifest already uses this pinned URL, and both event subscriptions
+(`SKILL_ACCOUNT_LINKED` and `SKILL_DISABLED`) are on. A later manifest change still goes through
+the development stage and a certification submission: Amazon does not allow editing a live
+manifest in place
 ([Revise and update your skill after certification](https://developer.amazon.com/en-US/docs/alexa/devconsole/test-and-submit-your-skill.html#revise-and-update-your-skill-after-certification)).
-Do not submit that from this change alone. The developer account's development enablement, and
-the Hummlist development skill, already use the pinned URL.
 
 ## How a request flows
 
@@ -91,10 +90,11 @@ Invocation: "Alexa, sag snacklist, …", "Alexa, frag snacklist, …", "Alexa, �
 | `AddItemIntent` (slot `items`, `AMAZON.SearchQuery`) | füg {items} hinzu · setz {items} auf die Liste · schreib {items} auf · wir brauchen {items} · trag {items} ein | added: "Ich habe Milch und Eier auf die Snacklist gesetzt." · open already, with other spellings of new items (job 32b, added anyway; job 68): "Schon auf der Snacklist: Milch und Möhren." |
 | `AddToListIntent` (slots `itemphrase`, custom type `ITEM_PHRASE`, and `list`, custom type `LIST_NAME`; job 207) | füge {itemphrase} zur {list} Liste hinzu · füge {itemphrase} auf die {list} Liste hinzu · füge {itemphrase} zu {list} hinzu · setz/pack/schreib {itemphrase} auf die {list} Liste · en: add {itemphrase} to the {list} list · add {itemphrase} to {list} · add {itemphrase} onto the {list} list | "Ich habe Luftballons auf die Liste Geburtstag gesetzt." · "Schon auf der Liste Geburtstag: Kerzen." The seeded list is "die Einkaufsliste" / "the shopping list". See [Named lists](#named-lists) |
 | `ReadListIntent` | was auf der Liste steht · was steht auf der Liste · lies die Liste vor · was brauchen wir | "Auf der Snacklist stehen 3 Sachen: Äpfel, 2 Liter Milch und Eier." in the app's aisle order; at most 10, then "und 5 weitere."; empty: "Die Snacklist ist leer." |
-| LaunchRequest | "Alexa, öffne snacklist" | "Was soll auf die Liste? Sag zum Beispiel: füge Milch und Eier hinzu." and waits (`shouldEndSession` false). The reprompt repeats that example (en: "What should go on the list? Say for example: add milk and eggs.", reprompt "Say for example: add milk and eggs."). The example is a phrase the open session already maps to AddItemIntent. No Dialog directive: `Dialog.ElicitSlot` from a launch switches intent, which Alexa refuses. An IntentRequest with an empty `items` slot still elicits that slot, so "Milch" alone works there |
+| LaunchRequest | "Alexa, öffne snacklist" | "Was soll auf die Liste? Sag zum Beispiel: füge Milch und Eier hinzu." and waits (`shouldEndSession` false). The reprompt repeats that example (en: "What should go on the list? Say for example: add milk and eggs.", reprompt "Say for example: add milk and eggs."). The example is a phrase the open session already maps to AddItemIntent. No Dialog directive. A launch reply with `Dialog.ElicitSlot` was rejected live on 2026-12-15 (`INVALID_RESPONSE`), so launch stays directive-free. An empty slot on `AddItemIntent` or `AddToListIntent` still elicits that slot, so "Milch" alone works there |
 | `AMAZON.HelpIntent` | "Hilfe" | what the skill does, with the two examples; the session stays open |
 | `AMAZON.StopIntent`, `CancelIntent`, `NavigateHomeIntent` | "Stopp", "Abbrechen" | "Bis bald." |
-| `AMAZON.FallbackIntent`, nothing understood | "äh", "bitte" | once: "Das habe ich nicht verstanden. Was soll auf die Liste?" (re-prompt); the second time: "Das habe ich leider nicht verstanden. Ich habe nichts auf die Snacklist gesetzt." Never a guess. |
+| `AMAZON.FallbackIntent`, an unknown intent | Alexa matched nothing | the same launch sentence and reprompt, no Dialog directive. `Dialog.ElicitSlot` here would switch the intent to `AddItemIntent`, the failure of 2026-12-15 |
+| nothing understood inside `AddItemIntent` or `AddToListIntent` | "äh", "bitte", an empty slot | once: "Das habe ich nicht verstanden. Was soll auf die Liste?" with `Dialog.ElicitSlot` on that same intent; the second time: "Das habe ich leider nicht verstanden. Ich habe nichts auf die Snacklist gesetzt." Never a guess |
 
 Other answers, all German, all ending the session: not linked or link revoked ("Bitte verknüpfe
 zuerst dein Snacklist-Konto in der Alexa-App. …" with a LinkAccount card), no household ("Du bist
@@ -354,7 +354,9 @@ scripts/alexa/diagnose.sh --from '2026-11-03 07:00' --to '2026-11-03 12:00'   # 
 ```
 
 It reads the production logs and the database without writing anything (`SUPABASE_ACCESS_TOKEN`
-from the ops env). It prints three sections. **Requests** has one row per call to the `alexa`
+from the ops env). The logs query drops keep-warm lines (`refused missing_signature`) and takes
+the newest 2000 rows, then prints them oldest first, so a busy day does not push account-linking
+rows off the page. It prints three sections. **Requests** has one row per call to the `alexa`
 function, with status, duration and the request line. A call that crashed before it could log
 shows as a row without a line. **Account linking** has the Amazon Alexa client's OAuth steps:
 authorize, the consent page, consent, and the token exchanges and refreshes, each with its status
@@ -363,7 +365,8 @@ last use. It prints no tokens, e-mail addresses, names or IP addresses. Ids appe
 8-character hash, so rows of the same flow can be matched.
 
 To check the path from Amazon to the function without an Echo, run
-`ALEXA_SKILL_ID=… scripts/alexa/smoke.sh` where the ASK CLI is signed in (the box). Amazon
+`scripts/alexa/smoke.sh` (it defaults to the live Snacklist skill; set `ALEXA_SKILL_ID` for
+another) where the ASK CLI is signed in (the box). Amazon
 signs a de-DE LaunchRequest and sends it to the endpoint. Unlinked, it must come back with the
 LinkAccount card. Linked (`ALEXA_SMOKE_TOKEN`, an access token of a test account), the launch
 must come back with the launch prompt and no Dialog directive, and an AddItemIntent ("Milch")
@@ -450,8 +453,9 @@ Job 174 (2026-11-10) added a second skill, "Snacklist", with the id
 2026-11-16, see the status above), with the invocation „snacklist“ in all six locales, the same endpoint and the same account linking. Its
 beta test ran with Lea and Max until the public launch. The hosted `ALEXA_SKILL_ID` is
 `amzn1.ask.skill.fee316d1-e9c1-44a4-a06e-955fbda63a1b,amzn1.ask.skill.ad766331-e979-4a6e-95f1-30198b0a34cb`,
-so the function takes requests from both skills. The scripts take one id in `ALEXA_SKILL_ID`; pass
-the skill you mean. Since S4, `alexa/skill-package/` holds Snacklist's name, invocation and
+so the function takes requests from both skills. `scripts/alexa/smoke.sh` and
+`scripts/alexa-simulate.sh` default to the Snacklist skill
+`amzn1.ask.skill.ad766331-e979-4a6e-95f1-30198b0a34cb`; set `ALEXA_SKILL_ID` for another. Since S4, `alexa/skill-package/` holds Snacklist's name, invocation and
 snacklist.app privacy URLs: deploy it to the Snacklist skill only. Deploying it to the Hummlist
 skill would rename that one to Snacklist too.
 

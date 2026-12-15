@@ -97,11 +97,14 @@ Deno.test('--dry-run prints both bodies and ask lines, without ask or a skill id
     Math.abs(Date.parse(unlinked.request.timestamp) - Date.now()) < 60_000,
     'a fresh timestamp',
   );
+  const snacklist = 'amzn1.ask.skill.ad766331-e979-4a6e-95f1-30198b0a34cb';
+  assertEquals(unlinked.session.application.applicationId, snacklist);
   assertEquals(
     r.stdout.match(/^ask smapi invoke-skill-end-point --skill-id \S+ --stage development/gm)
       ?.length,
     3,
   );
+  assert(r.stdout.includes(`--skill-id ${snacklist} `));
   assert(!r.stdout.includes(token), 'the real token is never printed');
 });
 
@@ -202,12 +205,12 @@ Deno.test('the apology, a FAILED status or a crashing ask fail (exit 1)', async 
   assert(!(crash.stdout + crash.stderr).includes(token), 'ask echoing the token is masked');
 });
 
-Deno.test('no ask or no skill id stops before any call (exit 2)', async () => {
+Deno.test('no ask stops before any call; the skill id defaults to Snacklist', async () => {
   const noAsk = await smoke([], { ALEXA_SKILL_ID: testSkillId });
   assertEquals(noAsk.code, 2);
   assertStringIncludes(noAsk.stderr, "'ask' not found");
-  const noSkill = await smoke([], {}, 'good');
-  assertEquals(noSkill.code, 2);
-  assertStringIncludes(noSkill.stderr, 'ALEXA_SKILL_ID is not set');
-  assertEquals(noSkill.sent.length, 0);
+  const snacklist = 'amzn1.ask.skill.ad766331-e979-4a6e-95f1-30198b0a34cb';
+  const r = await smoke([], { ALEXA_SMOKE_TOKEN: token }, 'good');
+  assertEquals(r.code, 0, r.stdout + r.stderr);
+  assertEquals(JSON.parse(r.sent[0]).session.application.applicationId, snacklist);
 });

@@ -360,9 +360,13 @@ export async function diagnose(
     const at = logTime(r.timestamp);
     return at !== null && at >= window.from && at < window.to;
   };
-  const rows = logRows(logsBody).filter(inWindow).sort((a, b) =>
-    logTime(a.timestamp)!.getTime() - logTime(b.timestamp)!.getTime()
-  );
+  // The query returns newest first, so a full 2000-row page still holds the latest
+  // account-linking rows. Display is oldest first: reverse that order, ties included.
+  const rows = logRows(logsBody).filter(inWindow).map((row, index) => ({ row, index })).sort(
+    (a, b) =>
+      logTime(b.row.timestamp)!.getTime() - logTime(a.row.timestamp)!.getTime() ||
+      b.index - a.index,
+  ).map((entry) => entry.row).reverse();
   return {
     calls: parseCalls(rows.filter((r) => r.source !== 'auth_logs')),
     oauth: await parseOAuth(rows.filter((r) => r.source === 'auth_logs'), links),
@@ -549,8 +553,9 @@ export function parseArgs(args: string[], now = new Date()): Options {
   return { window, fixture: values.fixture };
 }
 
-const logsSql =
-  `select timestamp, source, event_message, log_attributes['execution_id'] as execution_id, log_attributes['response.status_code'] as status, log_attributes['execution_time_ms'] as ms, log_attributes['request.method'] as method from logs where (source = 'function_logs' and event_message like 'alexa: %') or (source = 'function_edge_logs' and log_attributes['request.pathname'] = '/functions/v1/alexa') or (source = 'auth_logs' and event_message like '%/oauth/%') order by timestamp limit 2000`;
+/** Newest first, without the unsigned keep-warm lines (`refused missing_signature`). */
+export const logsSql =
+  `select timestamp, source, event_message, log_attributes['execution_id'] as execution_id, log_attributes['response.status_code'] as status, log_attributes['execution_time_ms'] as ms, log_attributes['request.method'] as method from logs where (source = 'function_logs' and event_message like 'alexa: %' and event_message not like '%missing_signature%') or (source = 'function_edge_logs' and log_attributes['request.pathname'] = '/functions/v1/alexa') or (source = 'auth_logs' and event_message like '%/oauth/%') order by timestamp desc limit 2000`;
 
 const dbSql = `select
   (select count(*) from public.alexa_links)::int as links,

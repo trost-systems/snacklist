@@ -5,8 +5,8 @@
 # answer is an add: "Ich habe … gesetzt." or "Schon auf der …"). Checks the
 # answers (docs/ALEXA.md, Troubleshooting).
 #   scripts/alexa/smoke.sh [--dry-run]
-# ALEXA_SKILL_ID (from the ops env if unset), ALEXA_SMOKE_TOKEN (an OAuth access token of the test
-# household's account; without it only the unlinked request runs), ASK (the ask binary).
+# ALEXA_SKILL_ID defaults to the live Snacklist skill (the ops env overrides it when unset).
+# ALEXA_SMOKE_TOKEN (without it only the unlinked request runs), ASK (the ask binary).
 set -euo pipefail
 dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 dry_run=0
@@ -25,13 +25,11 @@ if [[ -z ${ALEXA_SKILL_ID:-} && -f $ops_env ]]; then
   set +a
 fi
 ask="${ASK:-ask}"
-skill="${ALEXA_SKILL_ID:-}"
+# The live Snacklist skill. ALEXA_SKILL_ID, or the ops env, overrides it.
+skill="${ALEXA_SKILL_ID:-amzn1.ask.skill.ad766331-e979-4a6e-95f1-30198b0a34cb}"
 token="${ALEXA_SMOKE_TOKEN:-}"
 placeholder='<ALEXA_SMOKE_TOKEN>'
-if ((dry_run)); then
-  skill="${skill:-amzn1.ask.skill.00000000-0000-0000-0000-000000000000}"
-else
-  [[ -n $skill ]] || { echo "ALEXA_SKILL_ID is not set (nor in $ops_env)" >&2; exit 2; }
+if ((dry_run == 0)); then
   command -v "$ask" >/dev/null ||
     { echo "'$ask' not found: install ask-cli v2 and sign in (ask configure), or set ASK" >&2; exit 2; }
 fi
