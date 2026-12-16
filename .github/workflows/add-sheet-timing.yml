@@ -54,6 +54,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Runner
         run: nproc && grep -m1 'model name' /proc/cpuinfo && free -m
+      - name: Point Gradle at the Maven Central mirror
+        run: scripts/ci/gradle-maven-mirror.sh
       - working-directory: app
         run: |
           flutter build apk --profile --target-platform android-x64 --dart-define=ADD_SHEET_TIMING=true \

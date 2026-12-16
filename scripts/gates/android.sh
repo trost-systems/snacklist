@@ -4,6 +4,9 @@
 set -euo pipefail
 source "$(dirname "$0")/../lib.sh"
 require_ci_flutter
+# Issue 867: Maven Central answers GitHub runners with 429. The init script sends those
+# requests to Google's mirror first, including a Flutter plugin's own buildscript.
+"$REPO_ROOT/scripts/ci/gradle-maven-mirror.sh"
 cd "$REPO_ROOT/app"
 # Maven Central sometimes fails the first metadata fetch; Gradle then disables the
 # repo for that daemon ("Could not resolve com.posthog:posthog-android"). A second
