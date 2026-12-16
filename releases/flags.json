@@ -110,7 +110,7 @@
     },
     "push-household-add": {
       "rollout": "full",
-      "note": "the Mitteilungen switch under Benachrichtigungen & Erinnerungen (a push when another household member adds an item, \"Lea hat Milch hinzugefügt\"; off for each person until they switch it on) shows only while the PostHog flag push-household-add is on (job 377); also needs the server switch push_household_add (docs/PUSH.md, \"Household add\"); full since 2026-11-29 (Peter E4-A), going straight to 100% (Legal C3 / MUST 6); sending stays off until Legal's enable GO and Ops turns the server switch on"
+      "note": "the Mitteilungen switch under Benachrichtigungen & Erinnerungen (a push when another household member adds an item, \"Lea hat Milch hinzugefügt\"; off for each person until they switch it on) shows only while the PostHog flag push-household-add is on (job 377); also needs the server switch push_household_add (docs/PUSH.md, \"Household add\"); full since 2026-11-29 (Peter E4-A, #805), going straight to 100% (Legal C3 / MUST 6); the server switch push_household_add is on in production"
     },
     "push-shopping-day": {
       "rollout": "full",
