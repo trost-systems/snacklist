@@ -4,7 +4,7 @@ description: "Datenschutzerklärung von Snacklist: welche Daten die App und die 
 locale: de
 path: /datenschutz
 translation_key: privacy
-updated: 2026-12-12
+updated: 2026-12-16
 ---
 
 # Datenschutzerklärung
