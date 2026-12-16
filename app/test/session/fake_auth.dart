@@ -69,7 +69,18 @@ class FakeAuth() extends Fake implements GoTrueClient {
     UserAttributes attributes, {
     String? emailRedirectTo,
   }) async {
-    metadataUpdates.add(attributes.data! as Map<String, Object?>);
+    final data = attributes.data! as Map<String, Object?>;
+    metadataUpdates.add(data);
+    final current = user;
+    if (current != null) {
+      user = User(
+        id: current.id,
+        appMetadata: current.appMetadata,
+        userMetadata: {...?current.userMetadata, ...data},
+        aud: current.aud,
+        createdAt: current.createdAt,
+      );
+    }
     return UserResponse.fromJson({});
   }
 }

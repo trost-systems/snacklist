@@ -312,9 +312,15 @@ final eventCatalog = <String, Map<String, PropertyRule>>{
   // once per visit, from More, the integration settings, the history's
   // locked row (job 199) or a trip summary's card (job 234). Never a price.
   'paywall_viewed': const {
-    'entry_point': OneOf({'more', 'integrations', 'history', 'trip'}),
+    'entry_point': OneOf({
+      'more',
+      'integrations',
+      'history',
+      'trip',
+      'onboarding',
+    }),
     // The same value as entry_point, so a funnel can filter on source.
-    'source': OneOf({'more', 'integrations', 'history', 'trip'}),
+    'source': OneOf({'more', 'integrations', 'history', 'trip', 'onboarding'}),
   },
   // The Premium page closed after it had shown a price.
   'paywall_dismissed': const {},

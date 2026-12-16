@@ -33,9 +33,11 @@ import 'package:family_groceries/session/login_screen.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/session/your_name.dart';
 import 'package:family_groceries/session/your_name_screen.dart';
+import 'package:family_groceries/shell/onboarding_paywall_page.dart';
 import 'package:family_groceries/shell/shell.dart';
 import 'package:family_groceries/trip/summary_page.dart';
 import 'package:family_groceries/trip/trip_repository.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -155,6 +157,9 @@ const householdPath = '/more/household';
 /// `lifetime` from before job 49, so links and analytics keep their name.
 const premiumPath = '/more/lifetime';
 
+/// The guided start's one Premium offer, outside the More tab (P8a).
+const onboardingPaywallPath = '/onboarding/premium';
+
 /// More's Tipps: every hint of the List tab, to read again (job 168b).
 const tipsPath = '/more/tips';
 
@@ -215,6 +220,7 @@ String _screenNameOfPath(Uri location) => switch (location.path) {
   invitesPath => 'invites',
   householdPath => 'household',
   premiumPath => 'lifetime',
+  onboardingPaywallPath => 'onboarding_paywall',
   appSettingsPath => 'settings',
   languagePath => 'language',
   notificationsPath => 'notifications',
@@ -343,6 +349,7 @@ String? authRedirect(
   bool justSignedOut = false,
   OnboardingDraft? draft,
   bool askName = false,
+  bool offerOnboardingPaywall = false,
 }) {
   // Job 462: the guides are public; their page leads to `/` on close. Any
   // other path below a locale's guides (a `.md` twin, a deeper path) shows
@@ -455,6 +462,12 @@ String? authRedirect(
       carry(onboardingPath(OnboardingStep.setup)),
     InHousehold() when next != null => next,
     InHousehold() when invite != null => joinPath(invite),
+    // After the invite step (or „Nur ich“). A pending `next` (an MCP
+    // authorization) goes first; this offer follows it. Not on the web.
+    InHousehold()
+        when offerOnboardingPaywall && uri.path == onboardingPaywallPath =>
+      null,
+    InHousehold() when offerOnboardingPaywall => onboardingPaywallPath,
     InHousehold()
         when uri.path == invitePartnerPath ||
             uri.path == newHouseholdPath ||
@@ -543,6 +556,7 @@ class RedirectMemory() {
     String? pendingInvite,
     OnboardingDraft? draft,
     bool askName = false,
+    bool offerOnboardingPaywall = false,
   }) {
     // Job 486: the location the sign-out happened at stays one until the
     // redirect moved away; read again, it is no link to sign in for.
@@ -571,6 +585,7 @@ class RedirectMemory() {
       justSignedOut: justSignedOut,
       draft: draft,
       askName: askName,
+      offerOnboardingPaywall: offerOnboardingPaywall,
     );
     // Signed in, the link is in the location now (or was the location).
     // The code entry is reached without a household: kept, it would come
@@ -758,6 +773,10 @@ List<RouteBase> appRoutes({
     routes: onboardingStepRoutes(),
   ),
   GoRoute(
+    path: onboardingPaywallPath,
+    builder: (_, _) => const OnboardingPaywallPage(),
+  ),
+  GoRoute(
     path: consentPath,
     builder: (_, state) => ConsentScreen(
       authorizationId: state.uri.queryParameters['authorization_id'],
@@ -804,6 +823,7 @@ GoRouter buildRouter(
       _StreamListenable(session.stream),
       _StreamListenable(analytics.stream),
       _StreamListenable(onboarding.stream),
+      onboarding.paywallOfferListenable,
       // Only when the answer changes: a run at the old location right after
       // a sign-out (the name and flags change then too) would carry it as a
       // link to the next sign-in.
@@ -827,6 +847,7 @@ GoRouter buildRouter(
         pendingInvite: pendingInvite.code,
         draft: onboarding.state,
         askName: askName(),
+        offerOnboardingPaywall: onboarding.offerPaywall && !kIsWeb,
       );
       // Only once in the household: a sign-in or consent on the way would
       // fire it early.

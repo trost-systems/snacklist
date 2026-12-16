@@ -11,6 +11,7 @@ import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/onboarding/onboarding_cubit.dart';
 import 'package:family_groceries/push/push_registration.dart';
 import 'package:family_groceries/review/review_counters.dart';
+import 'package:family_groceries/session/onboarding_paywall_seen.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/session/your_name.dart';
 import 'package:family_groceries/tips/usage_log.dart';
@@ -32,6 +33,7 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
         CatalogStore,
         ReviewStore,
         OnboardingStore,
+        OnboardingPaywallCache,
         NamePostponements,
         PushStore,
         PendingOffStore {
@@ -116,6 +118,9 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
   /// The household kinds a user picked after the first one (job 168b), a
   /// JSON list per user, for when a user can have several households.
   static const _laterKindsPrefix = 'onboarding.later.';
+
+  /// The guided start's paywall, per user, when the account write failed.
+  static const _paywallSeenPrefix = 'onboarding.paywall_seen.';
 
   /// The household removals each user was told about on this device (Legal
   /// N-114), a JSON list of keys. Not under [forget]'s prefixes: signing in
@@ -574,6 +579,14 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
           jsonEncode([for (final k in kinds) k.name]),
         ),
       );
+
+  @override
+  Future<bool> onboardingPaywallSeen(String userId) async =>
+      await _readString('$_paywallSeenPrefix$userId') == '1';
+
+  @override
+  Future<void> saveOnboardingPaywallSeen(String userId) =>
+      _write(() => _prefs.setString('$_paywallSeenPrefix$userId', '1'));
 
   Future<String?> _readString(String key) async {
     try {

@@ -115,6 +115,29 @@ class OnboardingCubit(
   /// sign-out, not a start signed out, parks the draft.
   var _signedIn = false;
 
+  /// Set by [finish] until the onboarding paywall is left or skipped.
+  /// Not saved: a restart does not offer it again.
+  var _offerPaywall = false;
+
+  /// Whether [finish] just ended the guided start and the paywall has
+  /// not been left or skipped yet.
+  bool get offerPaywall => _offerPaywall;
+
+  /// Fires when [paywallOfferDone] clears the offer, so the router can
+  /// leave the paywall. [finish] itself notifies through the cubit's
+  /// state, after the draft is gone.
+  final paywallOfferListenable = _PaywallOffer();
+
+  /// The paywall was shown and left, or skipped. Does nothing the second
+  /// time.
+  void paywallOfferDone() {
+    if (!_offerPaywall) {
+      return;
+    }
+    _offerPaywall = false;
+    paywallOfferListenable.notify();
+  }
+
   /// „Los geht's“ (signed out) or „Haushalt erstellen“ (signed in, no
   /// household): a new draft at the first step, the usage-data question when
   /// this install has not answered it yet. A draft under way is kept, and
@@ -264,7 +287,9 @@ class OnboardingCubit(
     emit(draft.copyWith(step: OnboardingStep.invite));
   }
 
-  /// The invite step is left: the guided start is done.
+  /// The invite step is left, or „Nur ich“ had no one to invite: the
+  /// guided start is done, and the Premium offer may follow. [discard]
+  /// does not offer it (a sign-in to an existing household, a join).
   void finish({required bool invited}) {
     if (state case final draft?) {
       analytics?.track('onboarding_completed', {
@@ -275,18 +300,30 @@ class OnboardingCubit(
         'invited': invited,
       });
     }
+    final quiet = state == null;
+    _offerPaywall = true;
     discard();
+    if (quiet) {
+      paywallOfferListenable.notify();
+    }
   }
 
   /// Follows the session: a draft whose household exists belongs to that
   /// user and household only, so a sign-out, an account deletion or
-  /// another household drops it. A draft without a household stays: it
-  /// waits for a sign-in on this device, parked by a sign-out (job 486) so
-  /// that the start screen shows; signed in again, it goes on.
+  /// another household drops it. A sign-out also drops the Premium offer,
+  /// so the next account on this device does not get it. It does not
+  /// notify: the session refresh already reruns the redirect, and a
+  /// second run at the page they left would keep that page as a link
+  /// (job 486). A draft without a household stays: it waits for a sign-in
+  /// on this device, parked by a sign-out (job 486) so that the start
+  /// screen shows; signed in again, it goes on.
   void sessionChanged(Session session) {
     final draft = state;
     final signedOut = _signedIn && session is SignedOut;
     _signedIn = session is NeedsHousehold || session is InHousehold;
+    if (signedOut) {
+      _offerPaywall = false;
+    }
     if (draft == null) {
       return;
     }
@@ -320,4 +357,15 @@ class OnboardingCubit(
 
   /// Waits for the saves so far; for tests.
   Future<void> get saved => _saving;
+
+  @override
+  Future<void> close() {
+    paywallOfferListenable.dispose();
+    return super.close();
+  }
+}
+
+/// Notifies the router when the onboarding paywall offer is cleared.
+class _PaywallOffer() extends ChangeNotifier {
+  void notify() => notifyListeners();
 }

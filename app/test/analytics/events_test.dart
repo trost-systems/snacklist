@@ -130,6 +130,7 @@ void main() {
     ('paywall_viewed', {'entry_point': 'integrations'}),
     ('paywall_viewed', {'entry_point': 'history'}),
     ('paywall_viewed', {'entry_point': 'trip'}),
+    ('paywall_viewed', {'entry_point': 'onboarding', 'source': 'onboarding'}),
     (
       'feedback_submitted',
       {

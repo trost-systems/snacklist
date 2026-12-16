@@ -33,6 +33,7 @@ const screenNames = {
   'onboarding_account',
   'onboarding_setup',
   'onboarding_invite',
+  'onboarding_paywall',
   'new_household',
   'analytics_consent',
   'your_name',
