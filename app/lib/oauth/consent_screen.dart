@@ -355,15 +355,15 @@ class _ConsentViewState() extends State<ConsentView> {
         await widget.navigate(redirect);
       });
 
-  /// One retry after a rejected access token. A dead refresh token goes to
-  /// sign-in ([loginPath] keeps this consent URL as `next`) instead of
-  /// [_Failed]. [_Halted] means that navigation already happened.
+  /// One retry after a rejected access token. A dead refresh token, or a
+  /// retried call that still needs a sign-in, goes through [goToSignIn]
+  /// (this consent URL is `next`) instead of [_Failed]. [_Halted] means
+  /// that path already ran.
   Future<T> _attempt<T>(Future<T> Function() call) async {
     try {
       return await call();
     } on ConsentSignInRequired {
-      _goToSignIn();
-      throw const _Halted();
+      _signIn();
     } on AuthException catch (e) {
       if (!_tokenRejected(e)) {
         rethrow;
@@ -375,12 +375,20 @@ class _ConsentViewState() extends State<ConsentView> {
         } on AuthRetryableFetchException {
           rethrow;
         } on Object {
-          _goToSignIn();
-          throw const _Halted();
+          _signIn();
         }
       }
-      return await call();
+      try {
+        return await call();
+      } on ConsentSignInRequired {
+        _signIn();
+      }
     }
+  }
+
+  Never _signIn() {
+    _goToSignIn();
+    throw const _Halted();
   }
 
   void _goToSignIn() {
@@ -391,10 +399,13 @@ class _ConsentViewState() extends State<ConsentView> {
       _show(const _Failed());
       return;
     }
-    final here = GoRouterState.of(context).uri.toString();
-    context.go(
-      Uri(path: loginPath, queryParameters: {'next': here}).toString(),
-    );
+    // Still in the household means the refresh already removed the session
+    // and the cubit has not caught up. The sign-in would bounce back to
+    // this page. The sign-out that follows keeps this consent URL.
+    if (context.read<SessionCubit?>()?.state is InHousehold) {
+      return;
+    }
+    goToSignIn(context);
   }
 
   Future<void> _guard(Future<void> Function() action) async {

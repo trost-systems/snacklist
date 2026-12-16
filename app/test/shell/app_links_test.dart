@@ -154,6 +154,33 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets(
+    'a dead refresh on the consent page returns there after the next sign-in',
+    (tester) async {
+      const consent = '/oauth/consent?authorization_id=auth-1';
+      await pumpRouter(tester, household);
+      await tester.pumpAndSettle();
+      router.go(consent);
+      await tester.pump();
+      // The refresh removed the session. The cubit follows with SignedOut.
+      sessions.add(const SignedOut());
+      await tester.pumpAndSettle();
+      final atStart = Uri.parse(location());
+      expect(atStart.path, '/start');
+      expect(atStart.queryParameters['next'], consent);
+      await tester.tap(find.byKey(const ValueKey('start-log-in')));
+      await tester.pumpAndSettle();
+      final atLogin = Uri.parse(location());
+      expect(atLogin.path, '/login');
+      expect(atLogin.queryParameters['next'], consent);
+      sessions.add(household);
+      await tester.pump();
+      await tester.pump();
+      expect(location(), consent);
+      await unmount(tester);
+    },
+  );
+
   testWidgets('a sign-out in More goes to the plain start screen', (
     tester,
   ) async {

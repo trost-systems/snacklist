@@ -388,6 +388,51 @@ void main() {
     expect(flaky.getDetailsCalls, 1);
   });
 
+  testWidgets(
+    'a retried call that still needs a sign-in opens the sign-in page',
+    (tester) async {
+      final flaky = FlakyConsentApi(details: request)
+        ..getDetailsErrors.addAll([badJwt, const ConsentSignInRequired()]);
+      final router = GoRouter(
+        initialLocation: '/oauth/consent?authorization_id=auth-1',
+        routes: [
+          GoRoute(
+            path: '/oauth/consent',
+            builder: (_, _) => ConsentView(
+              authorizationId: 'auth-1',
+              household: const Household(id: 'h', name: 'Trost'),
+              api: flaky,
+              refreshSession: () async {},
+              navigate: (_) async {},
+            ),
+          ),
+          GoRoute(
+            path: loginPath,
+            builder: (_, _) => const Text('the sign-in page'),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        MaterialApp.router(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('de'),
+          routerConfig: router,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('the sign-in page'), findsOneWidget);
+      expect(
+        router.routeInformationProvider.value.uri.queryParameters['next'],
+        contains('/oauth/consent'),
+      );
+      expect(find.byKey(const ValueKey('consent-back-to-list')), findsNothing);
+      expect(flaky.getDetailsCalls, 2);
+    },
+  );
+
   test('an expired session is refreshed before the consent call', () async {
     final now = DateTime.now();
     final order = <String>[];
