@@ -208,7 +208,7 @@ void main() {
     expect(emailField(), findsOneWidget);
     expect(find.widgetWithText(LabeledField, 'Passwort'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Anmelden'), findsOneWidget);
-    expect(find.text('Registrieren'), findsOneWidget);
+    expect(find.text('Registrieren'), findsNothing);
     expect(find.text('Anmeldelink per E-Mail senden'), findsOneWidget);
     expect(fieldFocused(), isFalse);
     expect(tester.testTextInput.isVisible, isFalse);
@@ -490,9 +490,11 @@ void main() {
         'login', (tester) async {
       await pumpLogin(tester, client: server);
       await fillIn(tester);
+      expect(find.text('Registrieren'), findsNothing);
       await tester.tap(find.widgetWithText(FilledButton, 'Anmelden'));
       await tester.pump();
       expect(auth.passwordSignIns, ['a@b.c']);
+      expect(auth.signUps, isEmpty);
       await signedIn(tester);
       expect(finishes(tester), [
         true,
@@ -546,7 +548,7 @@ void main() {
       expect(find.widgetWithText(OutlinedButton, 'Anmelden'), findsOneWidget);
     });
 
-    testWidgets('Konto erstellen opens the email form with sign-up first', (
+    testWidgets('Konto erstellen opens the email form with only sign-up', (
       tester,
     ) async {
       await pumpLogin(tester, invite: 'ABCD2345', flags: jh2());
@@ -554,16 +556,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(sheet(), findsNothing);
       expect(find.byKey(const ValueKey('login-email')), findsOneWidget);
-      final signUp = find.widgetWithText(FilledButton, 'Registrieren');
-      final signIn = find.widgetWithText(OutlinedButton, 'Anmelden');
-      expect(signUp, findsOneWidget);
-      expect(signIn, findsOneWidget);
-      expect(
-        tester.getTopLeft(signUp).dy,
-        lessThan(tester.getTopLeft(signIn).dy),
-      );
+      expect(find.widgetWithText(FilledButton, 'Registrieren'), findsOneWidget);
+      expect(find.text('Anmelden'), findsNothing);
+      expect(find.text('Anmeldelink per E-Mail senden'), findsOneWidget);
       expect(google(), findsOneWidget);
       expect(apple(), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('login-email')),
+        'neu@example.com',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('login-password')),
+        'secret-123',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Registrieren'));
+      await tester.pump();
+      expect(auth.signUps, ['neu@example.com']);
+      expect(auth.passwordSignIns, isEmpty);
       // Once per visit.
       await tester.pumpAndSettle();
       expect(sheet(), findsNothing);

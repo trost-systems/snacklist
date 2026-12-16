@@ -15,6 +15,7 @@ class FakeAuth() extends Fake implements GoTrueClient {
   final metadataUpdates = <Map<String, Object?>>[];
   final signOutScopes = <SignOutScope>[];
   final passwordSignIns = <String>[];
+  final signUps = <String>[];
   Exception? passwordError;
   Exception? idTokenError;
   User? user;
@@ -53,6 +54,20 @@ class FakeAuth() extends Fake implements GoTrueClient {
     if (passwordError case final error?) {
       throw error;
     }
+    return AuthResponse();
+  }
+
+  @override
+  Future<AuthResponse> signUp({
+    required String password,
+    String? email,
+    String? phone,
+    String? emailRedirectTo,
+    Map<String, dynamic>? data,
+    String? captchaToken,
+    OtpChannel channel = OtpChannel.sms,
+  }) async {
+    signUps.add(email ?? '');
     return AuthResponse();
   }
 

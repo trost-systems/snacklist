@@ -13,7 +13,7 @@ The app asks for the name the household sees. Right after sign-in and the usage-
 
 ## How to get to it (user POV)
 
-- A new account: „Registrieren“ on the sign-in (or the guided start's account step), the usage-data question, then the step.
+- A new account: „Registrieren“ on the guided start's account step (or an invite's „Konto erstellen“), the usage-data question, then the step. The login screen has no „Registrieren“.
 - An invite link: „Im Browser beitreten“, „Konto erstellen“ in the sheet, sign up, the usage-data question, the step, then the household's list.
 - An existing member with an e-mail-prefix name: the next sign-in or app start.
 - Tab „Mehr“ › „Konto“ › „Dein Name“.
@@ -22,7 +22,7 @@ The app asks for the name the household sees. Right after sign-in and the usage-
 
 Preconditions: a plain `launch.sh` (on the Hetzner runner also `FLUTTER_DIR=~/flutter-3.50.0`), `demo-familie`. `drive.sh display-name [--lang en] [--dark]` runs `journeys/display-name.mjs`:
 
-- **E-mail sign-up.** `/login`, „Registrieren“, decline the question → `/your-name`; the field (`getByRole('textbox', { name: /^Dein Name/ })`) is empty, „Weiter“ is disabled, no „Jetzt nicht“. Type „  Lea   🌻 “, „Weiter“ → `/welcome`; the profile holds „Lea 🌻“ with `display_name_chosen_at` set.
+- **E-mail sign-up.** The guided start's account step, „Registrieren“, decline the question → `/your-name`; the field (`getByRole('textbox', { name: /^Dein Name/ })`) is empty, „Weiter“ is disabled, no „Jetzt nicht“. Type „  Lea   🌻 “, „Weiter“ → `/welcome`; the profile holds „Lea 🌻“ with `display_name_chosen_at` set. The login screen has no „Registrieren“.
 - **Wrong account.** Another new sign-up taps „Abmelden“ on the step → `/start`; its profile is still its e-mail prefix, not chosen.
 - **Prefilled.** A user signed up through supabase-js with `options.data.full_name` (what Google puts there) signs in → the field holds the name, „Ja, das bin ich“ → `/welcome`, chosen. Then `raw_user_meta_data` gets another `full_name` in SQL: the name stays.
 - **Joiner.** Mia's `create_invite` (`p_kind: 'person'`), `/join/<code>`, „Im Browser beitreten“, the sheet „Du bist in einen Haushalt eingeladen“, sign up → `/your-name?invite=<code>`; type „Jo Brandt“, „Weiter“ → the household's list with no „Haushalt beitreten“ tap; Mia's `household_members_of` lists „Jo Brandt“ (driven 2026-11-19 on af0287cf).

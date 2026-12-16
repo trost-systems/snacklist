@@ -9,7 +9,7 @@ import {
   addField, addItem, adminClient, answerConsent, apiAs, type Collector, confirmJoin, createHousehold, createInviteCode,
   cutOff, eventNames, expectOnlyNoConsentFlags, fakeCollector, firstOf, inviteCodeLabel, invitePreview, itemRow, joinWithCode, latestLinkFor, must, newEmail, openMore, password,
   screenshot, shownInviteCodes, signUp, signUpWithHousehold, skipInvite, typeInto, viaFakeProvider, within,
-  invitePath, openEmailSignIn, openJoinLink, signUpHere,
+  invitePath, openEmailSignIn, openJoinLink, signUpHere, ensurePasswordAccount,
 } from './helpers';
 
 /** Waits until [collector] got exactly [names] among the events named there, in order. */
@@ -238,10 +238,12 @@ test('AC6: an invite link survives sign-in when the location loses it (password)
   // The location drops the invite (as the apps' sign-in callback does): the device kept it.
   await page.goto('/');
   await expect(page).toHaveURL(new RegExp(`/login\\?invite=${code}$`));
+  const email = newEmail('ac6-pw');
+  await ensurePasswordAccount(email);
   await openEmailSignIn(page);
-  await typeInto(page.getByRole('textbox', { name: 'E-Mail' }), newEmail('ac6-pw'));
+  await typeInto(page.getByRole('textbox', { name: 'E-Mail' }), email);
   await typeInto(page.getByRole('textbox', { name: 'Passwort' }), password);
-  await page.getByRole('button', { name: 'Registrieren' }).click();
+  await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
   await answerConsent(page);
   await expect(page).toHaveURL(new RegExp(`/join/${code}$`));
   await confirmJoin(page, 'Familie Trost');
@@ -464,11 +466,13 @@ test('two people racing for one code: exactly one joins', async () => {
 
 test('AC11: onboarding, the share text and errors in English', async ({ browser }) => {
   const page = await newPage(browser, { locale: 'en-US', permissions: ['clipboard-read', 'clipboard-write'] });
+  const email = newEmail('english');
+  await ensurePasswordAccount(email);
   await page.goto('/login');
   await openEmailSignIn(page, { button: 'Continue with email', field: 'Email' });
-  await typeInto(page.getByRole('textbox', { name: 'Email' }), newEmail('english'));
+  await typeInto(page.getByRole('textbox', { name: 'Email' }), email);
   await typeInto(page.getByRole('textbox', { name: 'Password' }), password);
-  await page.getByRole('button', { name: 'Sign up' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByRole('button', { name: "Don't allow", exact: true }).click();
   await expect(page.getByRole('button', { name: /^Create a household/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Join with an invite/ })).toBeVisible();
@@ -499,19 +503,21 @@ for (const [lang, locale] of [['de', 'de-DE'], ['en', 'en-US']] as const) {
     test(`screenshots ${lang} ${size}`, async ({ browser }) => {
       test.skip(!process.env.SCREENSHOT_DIR, 'only when screenshots are asked for');
       const t = lang === 'de'
-        ? { withEmail: 'Weiter mit E-Mail', email: 'E-Mail', password: 'Passwort', signUp: 'Registrieren', decline: 'Nicht erlauben', create: 'Haushalt erstellen',
+        ? { withEmail: 'Weiter mit E-Mail', email: 'E-Mail', password: 'Passwort', signIn: 'Anmelden', decline: 'Nicht erlauben', create: 'Haushalt erstellen',
           join: 'Einladung annehmen', skip: 'Überspringen', invite: 'Jemanden einladen', code: 'Einladungscode', next: 'Weiter', retry: 'Erneut versuchen',
           later: 'Weiter zur Liste', more: 'Leute einladen', newInvite: 'Neue Einladung' }
-        : { withEmail: 'Continue with email', email: 'Email', password: 'Password', signUp: 'Sign up', decline: "Don't allow", create: 'Create a household',
+        : { withEmail: 'Continue with email', email: 'Email', password: 'Password', signIn: 'Sign in', decline: "Don't allow", create: 'Create a household',
           join: 'Join with an invite', skip: 'Skip', invite: 'Invite someone', code: 'Invite code', next: 'Continue', retry: 'Try again',
           later: 'Go to the list', more: 'Invite people', newInvite: 'New invite' };
       const shot = (page: Page, n: string, name: string) => screenshot(page, `job22-${lang}-${size}-${n}-${name}`);
       const page = await newPage(browser, { locale, viewport });
+      const owner = newEmail(`shots-${lang}`);
+      await ensurePasswordAccount(owner);
       await page.goto('/login');
       await openEmailSignIn(page, { button: t.withEmail, field: t.email });
-      await typeInto(page.getByRole('textbox', { name: t.email }), newEmail(`shots-${lang}`));
+      await typeInto(page.getByRole('textbox', { name: t.email }), owner);
       await typeInto(page.getByRole('textbox', { name: t.password }), password);
-      await page.getByRole('button', { name: t.signUp }).click();
+      await page.getByRole('button', { name: t.signIn, exact: true }).click();
       await expect(page).toHaveURL(/\/analytics-consent$/);
       await shot(page, '01', 'consent');
       await page.getByRole('button', { name: t.decline }).click();
@@ -549,11 +555,12 @@ for (const [lang, locale] of [['de', 'de-DE'], ['en', 'en-US']] as const) {
       const { code } = await householdWithInvite(`shots-${lang}-${size}`);
       const joiner = await newPage(browser, { locale, viewport });
       const joinerEmail = newEmail(`shots-join-${lang}`);
+      await ensurePasswordAccount(joinerEmail);
       await joiner.goto(invitePath(code));
       await openEmailSignIn(joiner, { button: t.withEmail, field: t.email });
       await typeInto(joiner.getByRole('textbox', { name: t.email }), joinerEmail);
       await typeInto(joiner.getByRole('textbox', { name: t.password }), password);
-      await joiner.getByRole('button', { name: t.signUp }).click();
+      await joiner.getByRole('button', { name: t.signIn, exact: true }).click();
       await joiner.getByRole('button', { name: t.decline }).click();
       await expect(joiner.getByText('Familie Trost').first()).toBeVisible();
       await shot(joiner, '08', 'join-household-name');

@@ -11,6 +11,7 @@ import 'package:family_groceries/session/login_screen.dart';
 import 'package:family_groceries/session/new_store.dart';
 import 'package:family_groceries/session/onboarding_paywall_seen.dart';
 import 'package:family_groceries/session/session_cubit.dart';
+import 'package:family_groceries/session/social_sign_in.dart';
 import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -122,13 +123,48 @@ void main() {
       await tapKey(tester, 'onboarding-next');
       expect(location(o), '/start/account');
       expect(find.text('Konto erstellen'), findsOneWidget);
-      expect(find.text('Registrieren'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Registrieren'), findsOneWidget);
+      expect(find.text('Anmelden'), findsNothing);
       expect(o.session.creates, isEmpty);
       expect(o.backend.items, isEmpty);
       expect(o.onboarding.state?.items.map((i) => i.text), [
         'Milch',
         '2 Gurken',
       ]);
+    });
+
+    testWidgets('the account step offers only Registrieren, and it signs up', (
+      tester,
+    ) async {
+      final o = await pumpOnboarding(
+        tester,
+        location: '/start/account',
+        session: const SignedOut(),
+        draft: answered(OnboardingStep.account),
+        flows: const {
+          SocialProvider.google: SignInFlow.native,
+          SocialProvider.apple: SignInFlow.native,
+        },
+      );
+      expect(find.bySemanticsLabel('Mit Google anmelden'), findsOneWidget);
+      expect(find.bySemanticsLabel('Mit Apple anmelden'), findsOneWidget);
+      expect(find.text('Anmeldelink per E-Mail senden'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Registrieren'), findsOneWidget);
+      expect(find.text('Anmelden'), findsNothing);
+      await tester.enterText(
+        find.byKey(const ValueKey('login-email')),
+        'neu@example.com',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('login-password')),
+        'secret-123',
+      );
+      final signUp = find.widgetWithText(FilledButton, 'Registrieren');
+      await tester.ensureVisible(signUp);
+      await tester.tap(signUp);
+      await tester.pump();
+      expect(o.auth.signUps, ['neu@example.com']);
+      expect(o.auth.passwordSignIns, isEmpty);
     });
   });
 
