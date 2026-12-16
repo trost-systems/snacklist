@@ -19,7 +19,7 @@ import {
   safeErrorMessage,
 } from './handler.ts';
 import { confirmation, readLimit, speech } from './speech.ts';
-import type { AnalyticsSubject } from './store.ts';
+import { alexaUserHash, type AnalyticsSubject } from './store.ts';
 import { makeTestCa, testCertUrl, testSkillId } from './test_ca.ts';
 import { type Envelope, VerificationError, verifyRequest } from './verify.ts';
 
@@ -1302,8 +1302,8 @@ Deno.test('job 170b: a rejected link logs why, never the token', async () => {
   assertFalse(world.full.join('\n').includes('SECRET'), 'the log names the token');
 });
 
-Deno.test('job 74: odd request fields cannot put free text or a second line into the log', () => {
-  const line = requestLine(
+Deno.test('job 74: odd request fields cannot put free text or a second line into the log', async () => {
+  const line = await requestLine(
     {
       version: '1.0',
       request: {
@@ -1316,8 +1316,9 @@ Deno.test('job 74: odd request fields cannot put free text or a second line into
     'help',
   );
   assertEquals(line.split('\n').length, 1);
-  assertEquals(line.split(' ').length, 13);
+  assertEquals(line.split(' ').length, 15);
   assertFalse(line.includes('Milch hinzu'));
+  assert(line.includes(' app=- user=-'), line);
 });
 
 const confirmed = (status: 'CONFIRMED' | 'DENIED', items: string) => ({
@@ -1435,7 +1436,7 @@ Deno.test('job 170: the line has the request id end, slot word count, dialog sta
   );
   assertMatch(
     world.full.at(-1) ?? '',
-    /^alexa: IntentRequest AddItemIntent de-DE linked=true -> added rid=123456789abc slot=4 confirm=NONE ended=- error=- ms=\d+$/,
+    /^alexa: IntentRequest AddItemIntent de-DE linked=true -> added rid=123456789abc slot=4 confirm=NONE ended=- error=- ms=\d+ app=e2e0 user=[0-9a-f]{8}$/,
   );
   await send(
     world.deps(),
@@ -1447,7 +1448,7 @@ Deno.test('job 170: the line has the request id end, slot word count, dialog sta
   );
   assertMatch(
     world.full.at(-1) ?? '',
-    /^alexa: SessionEndedRequest - de-DE linked=false -> empty rid=1 slot=- confirm=- ended=ERROR error=INVALID_RESPONSE ms=\d+ errmsg=other$/,
+    /^alexa: SessionEndedRequest - de-DE linked=false -> empty rid=1 slot=- confirm=- ended=ERROR error=INVALID_RESPONSE ms=\d+ app=e2e0 user=[0-9a-f]{8} errmsg=other$/,
   );
   const addLine = world.full[0] ?? '';
   assertFalse(addLine.includes('Milch'));
@@ -1457,7 +1458,7 @@ Deno.test('job 170: the line has the request id end, slot word count, dialog sta
   assertFalse(endedLine.includes('Gurken'));
 });
 
-Deno.test('SessionEndedRequest logs an allowlisted Amazon message, and anything else as other', () => {
+Deno.test('SessionEndedRequest logs an allowlisted Amazon message, and anything else as other', async () => {
   const known = 'The following directives are not supported: Dialog.ElicitSlot';
   assertEquals(safeErrorMessage(known), known);
   assertEquals(safeErrorMessage(`${known}\n`), known);
@@ -1487,15 +1488,15 @@ Deno.test('SessionEndedRequest logs an allowlisted Amazon message, and anything 
       },
     }, 'empty');
 
-  const logged = ended(known);
+  const logged = await ended(known);
   assertEquals(logged.split('\n').length, 1);
   assertEquals(/errmsg="([^"]*)"/.exec(logged)?.[1], known);
   assertFalse(logged.includes('Milch'));
-  const withName = ended(`${known} Milch`);
+  const withName = await ended(`${known} Milch`);
   assertEquals(/errmsg="([^"]*)"/.exec(withName)?.[1], known);
   assertFalse(withName.includes('Milch'));
 
-  const other = ended(raw);
+  const other = await ended(raw);
   assertEquals(other.split('\n').length, 1);
   assert(other.endsWith(' errmsg=other'), other);
   assertFalse(other.includes('"'));
@@ -1508,9 +1509,22 @@ Deno.test('SessionEndedRequest logs an allowlisted Amazon message, and anything 
   assertFalse(other.includes(blob));
   assertFalse(other.includes('Milch'));
 
-  const secretOnly = ended(jwt);
+  const secretOnly = await ended(jwt);
   assert(secretOnly.endsWith(' errmsg=other'), secretOnly);
   assertFalse(secretOnly.includes('eyJ'));
-  assertFalse(ended('Zahnpasta', 'System.ExceptionEncountered').includes('errmsg'));
-  assertFalse(ended('Zahnpasta', 'System.ExceptionEncountered').includes('Zahnpasta'));
+  const exception = await ended('Zahnpasta', 'System.ExceptionEncountered');
+  assertFalse(exception.includes('errmsg'));
+  assertFalse(exception.includes('Zahnpasta'));
+});
+
+Deno.test('the request line names the skill and a hashed user, not the ids', async () => {
+  const userId = 'amzn1.ask.account.PETER';
+  const world = new World();
+  await send(world.deps(), envelope({ type: 'LaunchRequest' }, { user: userId }));
+  const line = world.full.at(-1) ?? '';
+  const hash = (await alexaUserHash(userId)).slice(0, 8);
+  assert(line.includes(` app=${testSkillId.slice(-4)} user=${hash}`), line);
+  assertFalse(line.includes(userId));
+  assertFalse(line.includes(testSkillId));
+  assertFalse(line.includes('amzn1'));
 });

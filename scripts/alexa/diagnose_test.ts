@@ -5,6 +5,7 @@ import {
   logsSql,
   parseRequestLine,
   render,
+  snacklistSkillId,
 } from './diagnose.ts';
 
 const here = new URL('.', import.meta.url).pathname;
@@ -198,6 +199,7 @@ Deno.test('job 170b: a rejected link prints its reason and the next step', () =>
 Deno.test('the logs query skips keep-warm lines and returns the newest rows first', () => {
   assert(logsSql.includes("event_message not like '%missing_signature%'"));
   assert(logsSql.includes('order by timestamp desc limit 2000'));
+  assert(logsSql.includes("log_attributes['request_id'] as request_id"));
   assertFalse(logsSql.includes('order by timestamp limit'));
 });
 
@@ -271,4 +273,101 @@ Deno.test('a SessionEndedRequest errmsg is printed, and a secret in it is not', 
   assertEquals(parsedOther.errmsg, 'other');
   assertEquals(formatLine(parsedOther), other);
   assertEquals(parseRequestLine(line.replace(msg, 'Milch was here')), null);
+});
+
+const emptyLinks = {
+  links: 0,
+  liveSessions: 0,
+  liveRefreshTokens: 0,
+  lastSeen: null,
+  alexaClientIds: [] as string[],
+  linkedUserIds: [] as string[],
+};
+
+Deno.test('a keep-warm edge is not paired with a skill event on the same execution', async () => {
+  const execution = '7660aaaa-1111-4222-8333-444455556666';
+  const hummlist =
+    'alexa: AlexaSkillEvent.SkillDisabled - - linked=false -> empty rid=aaaaaaaaaaaa slot=- confirm=- ended=- error=- ms=4 app=3a1b user=0123abcd';
+  const logs = {
+    result: [
+      {
+        timestamp: '2026-12-16T07:00:10.000000',
+        source: 'function_edge_logs',
+        event_message: 'POST | 400 | https://example.supabase.co/functions/v1/alexa',
+        execution_id: execution,
+        request_id: 'req-warm',
+        status: '400',
+        ms: '2',
+        method: 'POST',
+      },
+      {
+        timestamp: '2026-12-16T07:00:20.000000',
+        source: 'function_edge_logs',
+        event_message: 'POST | 200 | https://example.supabase.co/functions/v1/alexa',
+        execution_id: execution,
+        request_id: 'req-skill',
+        status: '200',
+        ms: '20',
+        method: 'POST',
+      },
+      {
+        timestamp: '2026-12-16T07:00:20.100000',
+        source: 'function_logs',
+        event_message: hummlist,
+        execution_id: execution,
+        request_id: 'req-skill',
+        status: '',
+        ms: '',
+        method: '',
+      },
+    ],
+  };
+  const db = [{
+    links: 0,
+    live_sessions: 0,
+    live_refresh_tokens: 0,
+    last_seen: null,
+    alexa_client_ids: [],
+    linked_user_ids: [],
+  }];
+  const window = {
+    from: new Date('2026-12-16T06:00:00Z'),
+    to: new Date('2026-12-16T08:00:00Z'),
+  };
+  const out = render(window, await diagnoseRows(window, logs, db));
+  for (const line of out.split('\n')) {
+    if (line.includes(' 400')) assertFalse(line.includes('SkillDisabled'), line);
+    if (line.includes('SkillDisabled')) assertFalse(line.includes(' 400'), line);
+  }
+  assertStringIncludes(out, 'no request line');
+  assertStringIncludes(out, 'SkillDisabled');
+  assertStringIncludes(
+    out,
+    'request from the retired Hummlist skill: end its beta and delete it',
+  );
+});
+
+Deno.test('the Snacklist skill is not flagged, and app= user= round-trip', () => {
+  const app = snacklistSkillId.slice(-4);
+  const line =
+    `alexa: IntentRequest ReadListIntent de-DE linked=true -> read rid=bbbbbbbbbbbb slot=- confirm=NONE ended=- error=- ms=8 app=${app} user=89abcdef`;
+  const parsed = parseRequestLine(line);
+  assert(parsed);
+  assertEquals(formatLine(parsed), line);
+  const at = new Date('2026-12-16T07:00:00Z');
+  const out = render({ from: at, to: at }, {
+    calls: [{ at, method: 'POST', status: 200, logged: { kind: 'line', line: parsed } }],
+    oauth: [],
+    links: emptyLinks,
+  });
+  assertFalse(out.includes('retired Hummlist'));
+  const missing = parseRequestLine(line.replace(`app=${app}`, 'app=-'));
+  assert(missing);
+  assert(missing.details?.includes('app=-'));
+  const unmarked = render({ from: at, to: at }, {
+    calls: [{ at, method: 'POST', status: 200, logged: { kind: 'line', line: missing } }],
+    oauth: [],
+    links: emptyLinks,
+  });
+  assertFalse(unmarked.includes('retired Hummlist'));
 });

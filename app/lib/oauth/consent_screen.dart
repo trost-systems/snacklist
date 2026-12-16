@@ -11,7 +11,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' as auth show Session;
+import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
 import 'package:url_launcher/url_launcher.dart';
 
 /// What the authorization server asks the user to approve.
@@ -33,6 +34,54 @@ final class const NeedsConsent({
   final bool listsStores = false,
 }) extends ConsentRequest;
 
+/// How long before expiry a consent call refreshes. [auth.Session.isExpired]
+/// already includes gotrue's own margin (30 s); this covers a restored web
+/// session whose access token is older than an hour while supabase_flutter's
+/// background refresh is still in flight.
+const consentRefreshMargin = Duration(seconds: 60);
+
+/// The browser sign-in cannot be refreshed (the refresh token is dead).
+/// The consent page sends the user to sign in and back, instead of the
+/// expired-request page.
+final class const ConsentSignInRequired() implements Exception;
+
+/// A missing session, one [auth.Session.isExpired] already rejects, or one
+/// that expires within [consentRefreshMargin].
+@visibleForTesting
+bool consentSessionStale(auth.Session? session, DateTime now) {
+  if (session == null || session.isExpired) {
+    return true;
+  }
+  final expiresAt = session.expiresAt;
+  if (expiresAt == null) {
+    return false;
+  }
+  final expiry = DateTime.fromMillisecondsSinceEpoch(expiresAt * 1000);
+  return !expiry.isAfter(now.add(consentRefreshMargin));
+}
+
+/// `_fresh`: refreshes [session] when [consentSessionStale] says so, then
+/// runs [call]. A refresh that is not a transient network error becomes
+/// [ConsentSignInRequired], and [call] does not run.
+@visibleForTesting
+Future<T> freshConsentSession<T>({
+  required auth.Session? session,
+  required DateTime now,
+  required Future<void> Function() refresh,
+  required Future<T> Function() call,
+}) async {
+  if (consentSessionStale(session, now)) {
+    try {
+      await refresh();
+    } on AuthRetryableFetchException {
+      rethrow;
+    } on Object {
+      throw const ConsentSignInRequired();
+    }
+  }
+  return await call();
+}
+
 /// Supabase Auth's OAuth server, as the consent screen needs it. Approve and
 /// deny return where to send the browser next.
 abstract interface class ConsentApi() {
@@ -48,11 +97,43 @@ abstract interface class ConsentApi() {
   Future<Uri> deny(String authorizationId);
 }
 
-class SupabaseConsentApi(final SupabaseClient _client) implements ConsentApi {
+class SupabaseConsentApi(
+  final SupabaseClient _client, {
+
+  /// Clock for the expiry window. Tests pass a fixed one; production uses
+  /// [DateTime.now]. [auth.Session.isExpired] keeps gotrue's own clock.
+  final DateTime Function()? now,
+
+  /// Defaults to `auth.refreshSession`. Tests record or fail it.
+  final Future<void> Function()? refreshSession,
+
+  /// Defaults to the client's current session.
+  final auth.Session? Function()? session,
+}) implements ConsentApi {
   GoTrueOAuthApi get _oauth => _client.auth.oauth;
 
+  auth.Session? _current() => (session ?? () => _client.auth.currentSession)();
+
+  DateTime _clock() => (now ?? DateTime.now)();
+
+  Future<void> _refresh() async {
+    final refresh = refreshSession;
+    if (refresh != null) {
+      await refresh();
+    } else {
+      await _client.auth.refreshSession();
+    }
+  }
+
+  Future<T> _fresh<T>(Future<T> Function() call) => freshConsentSession(
+    session: _current(),
+    now: _clock(),
+    refresh: _refresh,
+    call: call,
+  );
+
   @override
-  Future<ConsentRequest> getDetails(String authorizationId) async {
+  Future<ConsentRequest> getDetails(String authorizationId) => _fresh(() async {
     final (listsStores, details) = await (
       _listsStores(),
       _oauth.getAuthorizationDetails(authorizationId),
@@ -75,7 +156,7 @@ class SupabaseConsentApi(final SupabaseClient _client) implements ConsentApi {
           scopes: (scope ?? '').split(' ').where((s) => s.isNotEmpty).toList(),
         ),
     };
-  }
+  });
 
   /// False when the switch cannot be read: the page then promises less.
   Future<bool> _listsStores() async {
@@ -92,7 +173,7 @@ class SupabaseConsentApi(final SupabaseClient _client) implements ConsentApi {
     String authorizationId, {
     required String clientId,
     required String device,
-  }) async {
+  }) => _fresh(() async {
     final redirect = _redirect(
       await _oauth.approveAuthorization(authorizationId),
     );
@@ -106,11 +187,12 @@ class SupabaseConsentApi(final SupabaseClient _client) implements ConsentApi {
       debugPrint('oauth consent: no device label: $e');
     }
     return redirect;
-  }
+  });
 
   @override
-  Future<Uri> deny(String authorizationId) async =>
-      _redirect(await _oauth.denyAuthorization(authorizationId));
+  Future<Uri> deny(String authorizationId) => _fresh(
+    () async => _redirect(await _oauth.denyAuthorization(authorizationId)),
+  );
 
   static Uri _redirect(OAuthConsentResponse response) => switch (response) {
     OAuthConsentResponse(:final String redirectUrl) => Uri.parse(redirectUrl),
@@ -145,13 +227,17 @@ class const ConsentScreen({
     if (session is! InHousehold) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+    final client = Supabase.instance.client;
     return ConsentView(
       authorizationId: authorizationId,
       // MCP over OAuth acts in the default household (job 169b), not the
       // one this device shows.
       household: session.defaultHousehold,
       several: session.households.length > 1,
-      api: api ?? SupabaseConsentApi(Supabase.instance.client),
+      api: api ?? SupabaseConsentApi(client),
+      refreshSession: () async {
+        await client.auth.refreshSession();
+      },
       navigate: navigate ?? _openHere,
     );
   }
@@ -168,6 +254,10 @@ class const ConsentView({
   required final ConsentApi api,
   required final Future<void> Function(Uri url) navigate,
 
+  /// Refreshes the browser sign-in once after a rejected access token.
+  /// A failure sends the user to sign in. Tests omit it to retry only.
+  final Future<void> Function()? refreshSession,
+
   /// The user has several households: the line says it is the default.
   final bool several = false,
   super.key,
@@ -181,6 +271,23 @@ sealed class const _Phase();
 final class const _Loading() extends _Phase;
 
 final class const _Failed() extends _Phase;
+
+/// The consent call stopped because the user is on the way to sign in.
+final class const _Halted() implements Exception;
+
+/// A rejected access token: `bad_jwt`, or a 401/403 that says the token expired.
+bool _tokenRejected(AuthException error) {
+  if (error.code == 'bad_jwt') {
+    return true;
+  }
+  final status = error.statusCode;
+  if (status != '401' && status != '403') {
+    return false;
+  }
+  final message = error.message.toLowerCase();
+  return message.contains('token is expired') ||
+      message.contains('token has invalid claims');
+}
 
 final class const _Asking(final NeedsConsent request) extends _Phase;
 
@@ -207,7 +314,7 @@ class _ConsentViewState() extends State<ConsentView> {
     } else {
       unawaited(
         _guard(() async {
-          switch (await widget.api.getDetails(id)) {
+          switch (await _attempt(() => widget.api.getDetails(id))) {
             case AlreadyApproved(:final redirect):
               _show(const _Left(request: null, approved: true));
               await widget.navigate(redirect);
@@ -229,16 +336,18 @@ class _ConsentViewState() extends State<ConsentView> {
       _guard(() async {
         _show(_Deciding(request));
         final id = widget.authorizationId!;
-        final redirect = await (approve
-            ? widget.api.approve(
-                id,
-                clientId: request.clientId,
-                device: deviceLabel(
-                  platform: defaultTargetPlatform,
-                  userAgent: browserUserAgent(),
-                ),
-              )
-            : widget.api.deny(id));
+        final redirect = await _attempt(
+          () => approve
+              ? widget.api.approve(
+                  id,
+                  clientId: request.clientId,
+                  device: deviceLabel(
+                    platform: defaultTargetPlatform,
+                    userAgent: browserUserAgent(),
+                  ),
+                )
+              : widget.api.deny(id),
+        );
         if (approve && mounted) {
           context.read<Analytics?>()?.track('assistant_connected');
         }
@@ -246,9 +355,64 @@ class _ConsentViewState() extends State<ConsentView> {
         await widget.navigate(redirect);
       });
 
+  /// One retry after a rejected access token. A dead refresh token, or a
+  /// retried call that still needs a sign-in, goes through [goToSignIn]
+  /// (this consent URL is `next`) instead of [_Failed]. [_Halted] means
+  /// that path already ran.
+  Future<T> _attempt<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } on ConsentSignInRequired {
+      _signIn();
+    } on AuthException catch (e) {
+      if (!_tokenRejected(e)) {
+        rethrow;
+      }
+      final refresh = widget.refreshSession;
+      if (refresh != null) {
+        try {
+          await refresh();
+        } on AuthRetryableFetchException {
+          rethrow;
+        } on Object {
+          _signIn();
+        }
+      }
+      try {
+        return await call();
+      } on ConsentSignInRequired {
+        _signIn();
+      }
+    }
+  }
+
+  Never _signIn() {
+    _goToSignIn();
+    throw const _Halted();
+  }
+
+  void _goToSignIn() {
+    if (!mounted) {
+      return;
+    }
+    if (GoRouter.maybeOf(context) == null) {
+      _show(const _Failed());
+      return;
+    }
+    // Still in the household means the refresh already removed the session
+    // and the cubit has not caught up. The sign-in would bounce back to
+    // this page. The sign-out that follows keeps this consent URL.
+    if (context.read<SessionCubit?>()?.state is InHousehold) {
+      return;
+    }
+    goToSignIn(context);
+  }
+
   Future<void> _guard(Future<void> Function() action) async {
     try {
       await action();
+    } on _Halted {
+      // Sign-in is already the next page.
     } on AuthException catch (e) {
       debugPrint('oauth consent: ${e.message}');
       _show(const _Failed());

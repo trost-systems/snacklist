@@ -90,7 +90,19 @@ const requestGrammar = new RegExp(
 );
 // Job 170's details: the keys it logs, each value a short enum, count or id end.
 // errmsg is separate: `other`, or a quoted known sentence, which may contain spaces.
-const detail = /^(rid|slot|confirm|ended|error|ms)=(-|[A-Za-z0-9_]{1,32})$/;
+const detail = /^(rid|slot|confirm|ended|error|ms|app|user)=(-|[A-Za-z0-9_]{1,32})$/;
+
+/** The live Snacklist skill. Any other `app=` is a different skill on the same endpoint. */
+export const snacklistSkillId = 'amzn1.ask.skill.ad766331-e979-4a6e-95f1-30198b0a34cb';
+const snacklistApp = snacklistSkillId.slice(-4);
+
+/** The logged `app=` value, or none when the line has no skill id (`-` or an older line). */
+function loggedApp(line: RequestLine): string | undefined {
+  const field = line.details?.split(' ').find((part) => part.startsWith('app='));
+  const value = field?.slice('app='.length);
+  if (!value || value === '-') return undefined;
+  return value;
+}
 // Tighter than the grammar: a field that could hold a token or an address never gets printed.
 const fieldShapes = {
   type: /^(-|[A-Za-z.]{1,64})$/,
@@ -232,9 +244,14 @@ export function parseLinks(body: unknown): Links {
   };
 }
 
-/** Pairs each edge row (status, duration) with the line its execution logged, in time order. */
+/**
+ * Pairs each edge row (status, duration) with the line its request logged, in time order.
+ * A warm isolate reuses one execution_id for the next request, so the keep-warm probe (HTTP 400,
+ * its function line already dropped) would otherwise be zipped onto a real skill event. The
+ * request id is one HTTP request. Rows from before that column fall back to the execution id.
+ */
 function parseCalls(rows: Raw[]): Call[] {
-  const byExecution = new Map<string, { edges: Raw[]; lines: Raw[] }>();
+  const byRequest = new Map<string, { edges: Raw[]; lines: Raw[] }>();
   const calls: Call[] = [];
   const toCall = (edge: Raw | undefined, line: Raw | undefined): Call | null => {
     const times = [edge, line].map((r) => r && logTime(r.timestamp)).filter((t) => t != null);
@@ -253,18 +270,20 @@ function parseCalls(rows: Raw[]): Call[] {
     };
   };
   for (const row of rows) {
-    const id = str(row.execution_id);
+    const requestId = str(row.request_id);
+    const executionId = str(row.execution_id);
+    const id = requestId ? `request:${requestId}` : executionId ? `execution:${executionId}` : '';
     const edge = row.source === 'function_edge_logs';
     if (!id) {
       const call = edge ? toCall(row, undefined) : toCall(undefined, row);
       if (call) calls.push(call);
       continue;
     }
-    const group = byExecution.get(id) ?? { edges: [], lines: [] };
+    const group = byRequest.get(id) ?? { edges: [], lines: [] };
     (edge ? group.edges : group.lines).push(row);
-    byExecution.set(id, group);
+    byRequest.set(id, group);
   }
-  for (const { edges, lines } of byExecution.values()) {
+  for (const { edges, lines } of byRequest.values()) {
     for (let i = 0; i < Math.max(edges.length, lines.length); i++) {
       const call = toCall(edges[i], lines[i]);
       if (call) calls.push(call);
@@ -460,6 +479,14 @@ export function render(window: Window, d: Diagnosis): string {
         'request in this window (docs/ALEXA.md, Troubleshooting).',
     );
   }
+  if (
+    lines.some((l) => {
+      const app = loggedApp(l);
+      return app !== undefined && app !== snacklistApp;
+    })
+  ) {
+    out.push('  request from the retired Hummlist skill: end its beta and delete it');
+  }
   if (lines.some((l) => l.kind === 'refused')) {
     out.push(
       '  refused: the request failed verification (wrong_skill: the ALEXA_SKILL_ID secret; ' +
@@ -555,7 +582,7 @@ export function parseArgs(args: string[], now = new Date()): Options {
 
 /** Newest first, without the unsigned keep-warm lines (`refused missing_signature`). */
 export const logsSql =
-  `select timestamp, source, event_message, log_attributes['execution_id'] as execution_id, log_attributes['response.status_code'] as status, log_attributes['execution_time_ms'] as ms, log_attributes['request.method'] as method from logs where (source = 'function_logs' and event_message like 'alexa: %' and event_message not like '%missing_signature%') or (source = 'function_edge_logs' and log_attributes['request.pathname'] = '/functions/v1/alexa') or (source = 'auth_logs' and event_message like '%/oauth/%') order by timestamp desc limit 2000`;
+  `select timestamp, source, event_message, log_attributes['execution_id'] as execution_id, log_attributes['request_id'] as request_id, log_attributes['response.status_code'] as status, log_attributes['execution_time_ms'] as ms, log_attributes['request.method'] as method from logs where (source = 'function_logs' and event_message like 'alexa: %' and event_message not like '%missing_signature%') or (source = 'function_edge_logs' and log_attributes['request.pathname'] = '/functions/v1/alexa') or (source = 'auth_logs' and event_message like '%/oauth/%') order by timestamp desc limit 2000`;
 
 const dbSql = `select
   (select count(*) from public.alexa_links)::int as links,

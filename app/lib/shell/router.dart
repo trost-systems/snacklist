@@ -315,8 +315,9 @@ const _beforeHousehold = {welcomePath, joinCodePath, joinWaitingPath};
 /// location loses it: the mobile apps' sign-in callback, an app kill). The
 /// `next` query parameter carries an OAuth consent URL or an app link's
 /// location (job 66, [appLinks]), [pendingNext] the link when the location
-/// lost it. [justSignedOut]: the user signed out here, which carries no
-/// link to the next sign-in.
+/// lost it. [justSignedOut]: the user signed out here. An app link is not
+/// carried to the next sign-in (job 486). A consent URL is, on the start
+/// screen, so signing in again returns to it.
 ///
 /// Signed out (job 168b): the guided start ([startPath]), and with a [draft]
 /// its step (the screens move on by changing the draft, never by going to a
@@ -409,8 +410,11 @@ String? authRedirect(
     SignedOut(:final deleted)
         when invite != null || (deleted != null && !guided) =>
       carry(loginPath),
-    // Job 486: a sign-out (also a forced one) opens the start screen.
-    SignedOut() when justSignedOut => startPath,
+    // Job 486: a sign-out (also a forced one) opens the start screen and
+    // drops an app link. A consent URL stays: the sign-in expired on that
+    // page, and signing in again returns to it.
+    SignedOut() when justSignedOut =>
+      consent == null ? startPath : carry(startPath),
     SignedOut() when uri.path == loginPath || (next != null && !guided) =>
       carry(loginPath),
     SignedOut() when pending != null => carry(
@@ -495,15 +499,23 @@ void goToStart(BuildContext context) =>
     context.go(_keepingNext(context, startPath));
 
 /// [path] with the link or MCP authorization (`next`, vetted by the router)
-/// the sign-in or the guided start is on the way to.
-String _keepingNext(BuildContext context, String path) =>
-    switch (GoRouterState.of(context).uri.queryParameters['next']) {
-      final next? => Uri(
-        path: path,
-        queryParameters: {'next': next},
-      ).toString(),
-      null => path,
-    };
+/// the sign-in or the guided start is on the way to. The consent page
+/// itself is that authorization: the sign-in returns to it.
+String _keepingNext(BuildContext context, String path) {
+  final uri = GoRouterState.of(context).uri;
+  final next =
+      uri.queryParameters['next'] ??
+      (uri.path == consentPath ? _pathAndQuery(uri) : null);
+  return switch (next) {
+    final next? => Uri(path: path, queryParameters: {'next': next}).toString(),
+    null => path,
+  };
+}
+
+/// Path and query only. A location with a scheme would not pass the
+/// router's check of `next`.
+String _pathAndQuery(Uri uri) =>
+    Uri(path: uri.path, query: uri.hasQuery ? uri.query : null).toString();
 
 /// Where an old `/settings` link goes now: Konto for `?section=account`,
 /// Zugänge otherwise.

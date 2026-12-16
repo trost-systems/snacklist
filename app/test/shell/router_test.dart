@@ -545,6 +545,29 @@ void main() {
     );
   });
 
+  test('a sign-out on the consent page keeps it for the next sign-in', () {
+    const page = '/oauth/consent?authorization_id=auth-1';
+    const carried =
+        '/start?next=%2Foauth%2Fconsent%3Fauthorization_id%3Dauth-1';
+    expect(
+      authRedirect(const SignedOut(), Uri.parse(page), justSignedOut: true),
+      carried,
+    );
+    expect(authRedirect(const SignedOut(), Uri.parse(carried)), isNull);
+    expect(authRedirect(household, Uri.parse(carried)), page);
+  });
+
+  test('a deliberate sign-out still goes to the start screen with no next', () {
+    final memory = RedirectMemory();
+    expect(memory.redirect(household, Uri.parse('/more/account')), isNull);
+    expect(
+      memory.redirect(const SignedOut(), Uri.parse('/more/account')),
+      '/start',
+    );
+    expect(memory.redirect(const SignedOut(), Uri.parse('/start')), isNull);
+    expect(memory.redirect(household, Uri.parse('/start')), '/');
+  });
+
   test('a sign-out keeps an invite and an account deletion its notice on '
       'the sign-in', () {
     expect(
@@ -635,6 +658,20 @@ void main() {
         memory.redirect(const NeedsHousehold('u'), Uri.parse('/')),
         '/welcome?next=%2Fmore%2Finvites',
       );
+    });
+
+    test('a sign-out on the consent page returns there after the next '
+        'sign-in', () {
+      final memory = RedirectMemory();
+      const page = '/oauth/consent?authorization_id=auth-1';
+      expect(memory.redirect(household, Uri.parse(page)), isNull);
+      final start = memory.redirect(const SignedOut(), Uri.parse(page));
+      expect(
+        start,
+        '/start?next=%2Foauth%2Fconsent%3Fauthorization_id%3Dauth-1',
+      );
+      expect(memory.redirect(const SignedOut(), Uri.parse(start!)), isNull);
+      expect(memory.redirect(household, Uri.parse(start)), page);
     });
 
     test('a sign-out at a link forgets it and carries none', () {

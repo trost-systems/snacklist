@@ -285,12 +285,12 @@ The function writes exactly one line per request to its log (`requestLine` in
 Snacklist:
 
 ```
-alexa: <request type> <intent name|-> <locale|-> linked=<true|false> -> <reply kind> [reason] rid=<id end> slot=<words|-> confirm=<status|-> ended=<reason|-> error=<type|-> ms=<n> [errmsg="<known message>"|errmsg=other]
-alexa: IntentRequest AddItemIntent de-DE linked=true -> added rid=3f2a9c1d0b7e slot=3 confirm=NONE ended=- error=- ms=812
-alexa: AlexaSkillEvent.SkillAccountLinked - - linked=true -> empty rid=8d0e11aa42c1 slot=- confirm=- ended=- error=- ms=640
-alexa: IntentRequest ReadListIntent de-DE linked=true -> link invalid_token:session_ended rid=c1d0b7e3f2a9 slot=- confirm=NONE ended=- error=- ms=31
-alexa: SessionEndedRequest - de-DE linked=true -> empty rid=0b7e3f2a9c1d slot=- confirm=- ended=ERROR error=INVALID_RESPONSE ms=3 errmsg="The following directives are not supported: Dialog.ElicitSlot"
-alexa: - - - linked=false -> refused bad_signature rid=- slot=- confirm=- ended=- error=- ms=41
+alexa: <request type> <intent name|-> <locale|-> linked=<true|false> -> <reply kind> [reason] rid=<id end> slot=<words|-> confirm=<status|-> ended=<reason|-> error=<type|-> ms=<n> app=<skill end> user=<hash prefix> [errmsg="<known message>"|errmsg=other]
+alexa: IntentRequest AddItemIntent de-DE linked=true -> added rid=3f2a9c1d0b7e slot=3 confirm=NONE ended=- error=- ms=812 app=34cb user=9f3a1c02
+alexa: AlexaSkillEvent.SkillAccountLinked - - linked=true -> empty rid=8d0e11aa42c1 slot=- confirm=- ended=- error=- ms=640 app=34cb user=9f3a1c02
+alexa: IntentRequest ReadListIntent de-DE linked=true -> link invalid_token:session_ended rid=c1d0b7e3f2a9 slot=- confirm=NONE ended=- error=- ms=31 app=34cb user=9f3a1c02
+alexa: SessionEndedRequest - de-DE linked=true -> empty rid=0b7e3f2a9c1d slot=- confirm=- ended=ERROR error=INVALID_RESPONSE ms=3 app=34cb user=9f3a1c02 errmsg="The following directives are not supported: Dialog.ElicitSlot"
+alexa: - - - linked=false -> refused bad_signature rid=- slot=- confirm=- ended=- error=- ms=41 app=- user=-
 ```
 
 Job 170 added the fields after the reply kind, for following a device test live
@@ -310,6 +310,10 @@ Job 170 added the fields after the reply kind, for following a device test live
   than 8 s. `diagnose.sh` prints `errmsg` and drops a line whose value is not the allowlist or
   `other`.
 - `ms`: how long the function took, verification included.
+- `app`: the last 4 characters of the skill id (`34cb` is the Snacklist skill). Not the full id.
+  `diagnose.sh` flags any other value: a request from a skill that is not Snacklist.
+- `user`: the first 8 characters of the sha256 of Alexa's user id, the same hash `alexa_links`
+  stores. Not the Alexa user id. `-` when the request names no user.
 
 - `linked` says whether Alexa sent an access token (for `SkillAccountLinked`, the one in the event
   body). `linked=true -> link <reason>` means Snacklist rejected the token, and the reason says
@@ -322,8 +326,9 @@ Job 170 added the fields after the reply kind, for following a device test live
   events, which want no speech), `error` (the apology or a 500; the exception is in PostHog error
   tracking) and `refused` (verification failed, with its reason, or not a POST; nothing from the
   body is trusted, so type, intent and locale are `-`).
-- Never in the line: tokens, Alexa, user, household or session ids, item names, utterances,
-  list names, IP addresses. Each of those fields is cut to one word of `[A-Za-z0-9_.:-]`.
+- Never in the line: tokens, the full Alexa user id or skill id, household or session ids, item
+  names, utterances, list names, IP addresses. `app` and `user` are the short prefixes above.
+  Each of those fields is cut to one word of `[A-Za-z0-9_.:-]`.
   `errmsg` is a known sentence or `other`, never Amazon's free text (`handler_test.ts`).
   `handler_test.ts` ("job 74") feeds tokens, ids and item names through every kind and checks
   none appears.
@@ -358,7 +363,10 @@ from the ops env). The logs query drops keep-warm lines (`refused missing_signat
 the newest 2000 rows, then prints them oldest first, so a busy day does not push account-linking
 rows off the page. It prints three sections. **Requests** has one row per call to the `alexa`
 function, with status, duration and the request line. A call that crashed before it could log
-shows as a row without a line. **Account linking** has the Amazon Alexa client's OAuth steps:
+shows as a row without a line. An edge row is paired with the function line of the same
+`request_id` (the execution id only when a row has none), so the once-a-minute keep-warm probe
+is not attached to the next skill event on a warm isolate. A line whose `app` is not the
+Snacklist skill's last 4 characters is flagged. **Account linking** has the Amazon Alexa client's OAuth steps:
 authorize, the consent page, consent, and the token exchanges and refreshes, each with its status
 and error code. **alexa_links now** has the links, live sessions, live refresh tokens and the
 last use. It prints no tokens, e-mail addresses, names or IP addresses. Ids appear only as an
