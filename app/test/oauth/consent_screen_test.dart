@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/oauth/consent_screen.dart';
-import 'package:family_groceries/session/session_cubit.dart';
+import 'package:family_groceries/session/session_cubit.dart' hide Session;
+import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -288,4 +290,246 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('the list'), findsOneWidget);
   });
+
+  testWidgets('a rejected token is refreshed once and the consent page shows', (
+    tester,
+  ) async {
+    final flaky = FlakyConsentApi(details: request)
+      ..getDetailsErrors.add(badJwt);
+    final order = <String>[];
+    await tester.pumpWidget(
+      _consentApp(
+        ConsentView(
+          authorizationId: 'auth-1',
+          household: const Household(id: 'h', name: 'Trost'),
+          api: flaky,
+          refreshSession: () async => order.add('refresh'),
+          navigate: (_) async {},
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Zugriff erlauben?'), findsOneWidget);
+    expect(find.text('Claude'), findsOneWidget);
+    expect(find.byKey(const ValueKey('consent-back-to-list')), findsNothing);
+    expect(flaky.getDetailsCalls, 2);
+    expect(order, ['refresh']);
+  });
+
+  testWidgets('a rejected approval is refreshed once and then followed', (
+    tester,
+  ) async {
+    final flaky = FlakyConsentApi(details: request)..approveErrors.add(badJwt);
+    final visited = <Uri>[];
+    var refreshed = 0;
+    await tester.pumpWidget(
+      _consentApp(
+        ConsentView(
+          authorizationId: 'auth-1',
+          household: const Household(id: 'h', name: 'Trost'),
+          api: flaky,
+          refreshSession: () async => refreshed++,
+          navigate: (url) async => visited.add(url),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    await tapButton(tester, 'Erlauben');
+    expect(flaky.approveCalls, 2);
+    expect(refreshed, 1);
+    expect(visited, [Uri.parse('https://client.example/cb?code=granted')]);
+    expect(find.byKey(const ValueKey('consent-back-to-list')), findsNothing);
+  });
+
+  testWidgets('a refresh that cannot be saved opens the sign-in page', (
+    tester,
+  ) async {
+    final flaky = FlakyConsentApi(details: request)
+      ..getDetailsErrors.add(badJwt);
+    final router = GoRouter(
+      initialLocation: '/oauth/consent?authorization_id=auth-1',
+      routes: [
+        GoRoute(
+          path: '/oauth/consent',
+          builder: (_, _) => ConsentView(
+            authorizationId: 'auth-1',
+            household: const Household(id: 'h', name: 'Trost'),
+            api: flaky,
+            refreshSession: () async => throw Exception('dead refresh token'),
+            navigate: (_) async {},
+          ),
+        ),
+        GoRoute(
+          path: loginPath,
+          builder: (_, _) => const Text('the sign-in page'),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MaterialApp.router(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('de'),
+        routerConfig: router,
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('the sign-in page'), findsOneWidget);
+    expect(router.routeInformationProvider.value.uri.path, loginPath);
+    expect(
+      router.routeInformationProvider.value.uri.queryParameters['next'],
+      contains('/oauth/consent'),
+    );
+    expect(find.byKey(const ValueKey('consent-back-to-list')), findsNothing);
+    expect(flaky.getDetailsCalls, 1);
+  });
+
+  test('an expired session is refreshed before the consent call', () async {
+    final now = DateTime.now();
+    final order = <String>[];
+    await freshConsentSession<void>(
+      session: _sessionAt(now.subtract(const Duration(hours: 1))),
+      now: now,
+      refresh: () async => order.add('refresh'),
+      call: () async => order.add('call'),
+    );
+    expect(order, ['refresh', 'call']);
+  });
+
+  test(
+    'a session inside the refresh window is refreshed, a fresh one is not',
+    () async {
+      final now = DateTime.now();
+      final order = <String>[];
+      Future<void> run(Session? session) => freshConsentSession<void>(
+        session: session,
+        now: now,
+        refresh: () async => order.add('refresh'),
+        call: () async => order.add('call'),
+      );
+
+      await run(_sessionAt(now.add(const Duration(seconds: 45))));
+      expect(order, [
+        'refresh',
+        'call',
+      ], reason: 'inside 60 s, past gotrue 30 s margin');
+
+      order.clear();
+      await run(_sessionAt(now.add(const Duration(seconds: 90))));
+      expect(order, ['call']);
+
+      order.clear();
+      await run(_sessionAt(now.add(const Duration(hours: 2))));
+      expect(order, ['call']);
+
+      order.clear();
+      await run(null);
+      expect(order, ['refresh', 'call']);
+    },
+  );
+
+  test('a dead refresh does not call the consent API', () async {
+    final now = DateTime.now();
+    var called = false;
+    await expectLater(
+      freshConsentSession<void>(
+        session: _sessionAt(now.subtract(const Duration(hours: 1))),
+        now: now,
+        refresh: () async => throw Exception('dead refresh token'),
+        call: () async => called = true,
+      ),
+      throwsA(isA<ConsentSignInRequired>()),
+    );
+    expect(called, isFalse);
+  });
+
+  test(
+    'a transient refresh failure is not treated as a dead sign-in',
+    () async {
+      final now = DateTime.now();
+      await expectLater(
+        freshConsentSession<void>(
+          session: null,
+          now: now,
+          refresh: () async =>
+              throw AuthRetryableFetchException(message: 'offline'),
+          call: () async => fail('called'),
+        ),
+        throwsA(isA<AuthRetryableFetchException>()),
+      );
+    },
+  );
 }
+
+class FlakyConsentApi({required final ConsentRequest details})
+    implements ConsentApi {
+  final getDetailsErrors = <Exception>[];
+  final approveErrors = <Exception>[];
+  var getDetailsCalls = 0;
+  var approveCalls = 0;
+
+  @override
+  Future<ConsentRequest> getDetails(String authorizationId) async {
+    getDetailsCalls++;
+    if (getDetailsErrors.isNotEmpty) {
+      throw getDetailsErrors.removeAt(0);
+    }
+    return details;
+  }
+
+  @override
+  Future<Uri> approve(
+    String authorizationId, {
+    required String clientId,
+    required String device,
+  }) async {
+    approveCalls++;
+    if (approveErrors.isNotEmpty) {
+      throw approveErrors.removeAt(0);
+    }
+    return Uri.parse('https://client.example/cb?code=granted');
+  }
+
+  @override
+  Future<Uri> deny(String authorizationId) async =>
+      Uri.parse('https://client.example/cb?error=access_denied');
+}
+
+Widget _consentApp(Widget home) => MaterialApp(
+  localizationsDelegates: appLocalizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  locale: const Locale('de'),
+  home: home,
+);
+
+const badJwt = AuthException(
+  'token has invalid claims: token is expired',
+  statusCode: '403',
+  code: 'bad_jwt',
+);
+
+/// An unsigned token whose `exp` gotrue reads. Built here so the source has
+/// no JWT literal.
+String _unsignedJwt(int expSeconds) {
+  String part(Object value) =>
+      base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
+  final header = part({'alg': 'none'});
+  final payload = part({'exp': expSeconds, 'sub': 'user-1'});
+  return '$header.$payload.x';
+}
+
+Session _sessionAt(DateTime expiry) => Session(
+  accessToken: _unsignedJwt(expiry.millisecondsSinceEpoch ~/ 1000),
+  tokenType: 'bearer',
+  user: const User(
+    id: 'user-1',
+    appMetadata: {},
+    userMetadata: {},
+    aud: 'authenticated',
+    createdAt: '2026-01-01T00:00:00Z',
+  ),
+);

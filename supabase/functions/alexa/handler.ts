@@ -16,8 +16,9 @@ import type { Added } from '../voice/handler.ts';
 import { maxTextLength } from '../voice/handler.ts';
 import { maxItems, type ParsedItem } from '../voice/parse.ts';
 import { clip, speech, type Spoken } from './speech.ts';
+import { alexaUserHash } from './store.ts';
 import { speechFor } from './voices.ts';
-import { type Envelope, VerificationError } from './verify.ts';
+import { applicationIdOf, type Envelope, VerificationError } from './verify.ts';
 
 /** The account behind a linked Alexa user. */
 export interface Linked {
@@ -249,20 +250,25 @@ export interface RequestFacts {
 
 /**
  * `alexa: <type> <intent|-> <locale|-> linked=<bool> -> <kind> [reason] rid=… slot=… confirm=… ended=…
- * error=… ms=… [errmsg=…]`, the only line a request logs (docs/ALEXA.md, "Request log"). `rid`
- * is the end of Alexa's request id, to find the request in the console's device log; `slot`
- * counts the words heard for the items, never the words. Tokens, user ids, slot values and
- * addresses never go in. `errmsg` is a known Amazon sentence or `other`, never the free text.
+ * error=… ms=… app=… user=… [errmsg=…]`, the only line a request logs (docs/ALEXA.md, "Request log").
+ * `rid` is the end of Alexa's request id, to find the request in the console's device log; `slot`
+ * counts the words heard for the items, never the words. `app` is the last 4 characters of the
+ * skill id and `user` the first 8 of [alexaUserHash], so a second skill cannot hide in the log.
+ * Tokens, the full user id, slot values and addresses never go in. `errmsg` is a known Amazon
+ * sentence or `other`, never the free text.
  */
-export function requestLine(
+export async function requestLine(
   envelope: Envelope | undefined,
   kind: ReplyKind,
   facts: RequestFacts = {},
-): string {
+): Promise<string> {
   const request = envelope?.request;
   const linked = Boolean(envelope && (accessTokenOf(envelope) ?? request?.body?.accessToken));
   const slot = itemsSlotOf(request?.intent);
   const words = slot?.value?.trim() ? slot.value.trim().split(/\s+/).length : 0;
+  const applicationId = envelope ? applicationIdOf(envelope) : undefined;
+  const alexaUser = envelope ? alexaUserOf(envelope) : undefined;
+  const user = alexaUser ? (await alexaUserHash(alexaUser)).slice(0, 8) : undefined;
   const details = [
     `rid=${word(request?.requestId?.split('.').at(-1)?.slice(-12))}`,
     `slot=${slot ? words : '-'}`,
@@ -270,6 +276,8 @@ export function requestLine(
     `ended=${word(request?.reason)}`,
     `error=${word(request?.error?.type)}`,
     `ms=${facts.ms ?? '-'}`,
+    `app=${word(applicationId?.slice(-4))}`,
+    `user=${word(user)}`,
   ];
   const errmsg = sessionErrorMessage(request);
   return `alexa: ${word(request?.type)} ${word(request?.intent?.name)} ${
@@ -532,7 +540,7 @@ export function createHandler(deps: Deps) {
     const started = performance.now();
     const ms = () => Math.round(performance.now() - started);
     if (req.method !== 'POST') {
-      deps.log(requestLine(undefined, 'refused', { ms: ms() }));
+      deps.log(await requestLine(undefined, 'refused', { ms: ms() }));
       return json({ error: 'method' }, { status: 405 });
     }
     const body = new Uint8Array(await req.arrayBuffer());
@@ -541,10 +549,10 @@ export function createHandler(deps: Deps) {
       envelope = await deps.verify(req.headers, body);
     } catch (e) {
       if (!(e instanceof VerificationError)) {
-        deps.log(requestLine(undefined, 'error', { ms: ms() }));
+        deps.log(await requestLine(undefined, 'error', { ms: ms() }));
         throw e;
       }
-      deps.log(requestLine(undefined, 'refused', { ms: ms(), reason: e.reason }));
+      deps.log(await requestLine(undefined, 'refused', { ms: ms(), reason: e.reason }));
       return json({ error: e.reason }, { status: 400 });
     }
     let kind: ReplyKind = 'error';
@@ -555,7 +563,9 @@ export function createHandler(deps: Deps) {
       reason = why;
       return response;
     } finally {
-      deps.log(requestLine(envelope, kind, reason ? { ms: ms(), reason } : { ms: ms() }));
+      deps.log(
+        await requestLine(envelope, kind, reason ? { ms: ms(), reason } : { ms: ms() }),
+      );
     }
   };
 }
