@@ -12,15 +12,14 @@ const unifiedKeysFlag = 'unified-keys';
 
 /// The flag that offers the shopping-day reminder (job 378, P2): Mitteilungen'
 /// weekdays, and the server push at 19:00 local the evening before. Needs push
-/// in the build (docs/PUSH.md) and stays off until Legal's GO.
+/// in the build (docs/PUSH.md) and is full since 2026-11-29 (Peter E4-A).
 const shoppingDayFlag = 'push-shopping-day';
 
 /// The flag that offers shopping reminders SR1 (job 472): on More's
 /// Benachrichtigungen & Erinnerungen a list of reminders, each a shopping
 /// day, the day before or on the day, and a time, instead of
 /// [shoppingDayFlag]'s weekday chips. Sending still needs the server switch
-/// `push_shopping_day`; stays off until Legal has seen the policy text of
-/// the hold `shopping-reminders` live.
+/// `push_shopping_day`. Full since 2026-11-29 (Peter E4-A).
 const shoppingRemindersFlag = 'push-shopping-reminders';
 
 /// The flag that shows the Verlauf tab, the grocery log (job 199).

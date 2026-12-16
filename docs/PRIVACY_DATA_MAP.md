@@ -187,7 +187,7 @@ Sending still waits for Legal's ENABLE GO, then the server switches and the Post
 Shopping reminders (job 472, SR1): their policy paragraphs (several reminders, a time, the day
 before or on the day; datenschutz §5, §8, §14 and the Art. 21 pointer, privacy.md the same) sit
 behind the hold `shopping-reminders` (`::: once`), unreleased; the current weekday/19:00 text is
-in `::: until shopping-reminders`. The flag `push-shopping-reminders` stays off until Legal has
+in `::: until shopping-reminders`. The flag `push-shopping-reminders` is full since 2026-11-29 (Peter E4-A); before that it stayed off until Legal had
 seen the new text live; until then the app only writes day-before 19:00 rows, which the live
 text describes.
 

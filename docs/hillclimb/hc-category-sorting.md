@@ -5,7 +5,7 @@ Started 2026-11-26 11:53:47 CET (`1795690427`). Usage gate at start: weekly 0.85
 Scope: the order of the enabled list (flag `hide-categories` full): one section per store in the
 household's order, then the section without a store; inside a section the items in the store's
 category walk order, each category's items by `sort_key`, items still being classified first,
-items of unknown categories last. Learned order (flag `learned-order`, off), trips and Verlauf are
+items of unknown categories last. Learned order (flag `learned-order`, full since 2026-11-29, Peter E4-A), trips and Verlauf are
 out of scope.
 
 ## Frozen metric
