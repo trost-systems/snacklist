@@ -112,20 +112,34 @@ stack_migrations_diff() {
 # `supabase start` fails now and then on a runner while docker programs a container's published
 # port ("failed to set up container networking: driver failed programming external connectivity",
 # issue 517: no test ran, the rerun passed). That error is the docker daemon's, not the stack's:
-# stop what half started and start again, twice at most. Any other failure stops the run.
+# stop what half started and start again, twice at most.
+# A set SUPABASE_INTERNAL_IMAGE_REGISTRY disables the CLI's own registry fallback (CLI 2.121.0).
+# public.ecr.aws hosts every tag this stack pulls, but parallel db and e2e jobs get
+# "toomanyrequests: Rate exceeded" from it. One retry then pulls the same tags from ghcr.io
+# (ghcr.io/supabase/<name>). Any other failure stops the run.
 supabase_start_retrying() {
-  local attempt out rc
+  local attempt out rc rate_fallback=0
   out="$(mktemp)"
   for attempt in 1 2 3; do
     rc=0
     supabase start >"$out" 2>&1 || rc=$?
     cat "$out"
     if (( rc == 0 )); then rm -f "$out"; return 0; fi
-    if (( attempt == 3 )) || ! grep -q 'driver failed programming external connectivity\|failed to set up container networking' "$out"; then
-      rm -f "$out"; return "$rc"
+    if (( attempt < 3 )) && grep -q 'driver failed programming external connectivity\|failed to set up container networking' "$out"; then
+      log "supabase start hit a docker networking error; stopping the half-started stack and starting again (attempt $((attempt + 1)) of 3)"
+      supabase stop --no-backup || true
+      continue
     fi
-    log "supabase start hit a docker networking error; stopping the half-started stack and starting again (attempt $((attempt + 1)) of 3)"
-    supabase stop --no-backup || true
+    if (( rate_fallback == 0 && attempt < 3 )) && grep -q 'toomanyrequests' "$out" \
+      && [[ ${SUPABASE_INTERNAL_IMAGE_REGISTRY:-} == public.ecr.aws ]]; then
+      log "ECR rate-limited the image pull; stopping the half-started stack and pulling from ghcr.io"
+      rate_fallback=1
+      export SUPABASE_INTERNAL_IMAGE_REGISTRY=ghcr.io
+      supabase stop --no-backup || true
+      continue
+    fi
+    rm -f "$out"
+    return "$rc"
   done
 }
 

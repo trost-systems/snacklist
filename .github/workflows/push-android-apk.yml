@@ -40,6 +40,8 @@ jobs:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: false
+      - name: Point Gradle at the Maven Central mirror
+        run: ../scripts/ci/gradle-maven-mirror.sh
       - name: Build the debug APK
         env:
           FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}

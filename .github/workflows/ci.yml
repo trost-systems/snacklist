@@ -37,10 +37,15 @@ env:
   NPM_CONFIG_FETCH_RETRIES: 5
   NPM_CONFIG_FETCH_RETRY_MINTIMEOUT: 10000
   NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT: 60000
-  # Where the CLI pulls the Supabase images. public.ecr.aws (its default) answered runners
-  # "toomanyrequests" (job 11), and so did ghcr.io for hours on 2026-10-27, also with a token
-  # login; Docker Hub pulled every image (DECISIONS job 15b).
-  SUPABASE_INTERNAL_IMAGE_REGISTRY: docker.io
+  # Where the CLI pulls the Supabase images. docker.io keeps the upstream names
+  # (supabase/postgres, library/kong, axllent/mailpit, postgrest/postgrest, …), so every pull
+  # is anonymous on Docker Hub. From 2026-12-16 those fail with toomanyrequests ("too many
+  # failed login attempts"). public.ecr.aws rewrites each to public.ecr.aws/supabase/<name>
+  # (CLI 2.121.0). A set value does not fall back, and parallel db and e2e pulls get
+  # "toomanyrequests: Rate exceeded" from that mirror (run 49905192399). supabase_start_retrying
+  # then pulls the same tags from ghcr.io once. DECISIONS job 15b had set docker.io after
+  # ghcr.io and the then-default ECR path rate-limited runners.
+  SUPABASE_INTERNAL_IMAGE_REGISTRY: public.ecr.aws
 
 jobs:
   # Which gates this change needs (scripts/ci-changes.sh lists the paths): docs-only changes

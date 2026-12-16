@@ -1,0 +1,64 @@
+// Gradle init script for CI (Gradle 9.3.1, the wrapper in app/android).
+//
+// mavenCentral() is https://repo.maven.apache.org/maven2/, and GitHub runners get HTTP 429 from
+// it (issue 867: the Kotlin plugin marker while configuring :firebase_app_installations, whose
+// own buildscript { repositories { mavenCentral() } } the app's settings cannot see).
+//
+// beforeSettings rewrites pluginManagement and dependencyResolutionManagement as the repositories
+// are added, so the plugins {} block never asks Maven Central first. projectsLoaded registers the
+// same rewrite on every project before any build script runs, which covers allprojects and a
+// Flutter plugin's buildscript. Google's mirror is asked first; Maven Central stays as the next
+// repository when the mirror does not have the module.
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def central = 'https://repo.maven.apache.org/maven2/'
+def fallbackName = 'MavenCentralFallback'
+def hooked = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap())
+
+def isCentral = { url ->
+    def text = url.toString()
+    text == 'https://repo.maven.apache.org/maven2' || text.startsWith(central)
+}
+
+def point = { handler ->
+    if (!hooked.add(handler)) {
+        return
+    }
+    handler.all { repo ->
+        if (!(repo instanceof MavenArtifactRepository)) {
+            return
+        }
+        if (repo.name == fallbackName) {
+            return
+        }
+        def url = repo.url
+        if (url == null || !isCentral(url)) {
+            return
+        }
+        repo.setUrl(mirror)
+        if (handler.findByName(fallbackName) == null) {
+            handler.maven { maven ->
+                maven.name = fallbackName
+                maven.url = central
+            }
+        }
+    }
+}
+
+gradle.beforeSettings { settings ->
+    point(settings.pluginManagement.repositories)
+    point(settings.dependencyResolutionManagement.repositories)
+}
+
+gradle.projectsLoaded {
+    rootProject.allprojects { project ->
+        point(project.buildscript.repositories)
+        point(project.repositories)
+    }
+}
+
+// A project included after projectsLoaded (a composite build) still gets the rewrite before its
+// build script adds mavenCentral().
+gradle.beforeProject { project ->
+    point(project.buildscript.repositories)
+    point(project.repositories)
+}
