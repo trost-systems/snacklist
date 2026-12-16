@@ -1,4 +1,4 @@
-// Feature learned-order (flag `learned-order`, off for users; job 352), on demo-familie, launched
+// Feature learned-order (flag `learned-order`, full for everyone since 2026-11-29, Peter E4-A; job 352), on demo-familie, launched
 // with VH_DEFINES="FLAGS_ON=learned-order,trip-mode,grocery-log". Puts the 15 seeded items and
 // Joghurt, Käse and Tomaten (18) at Lidl in a learned household, then as Mia: the list in walk order
 // without category dividers, the edit sheet's „Neben …“ chip and its options (17 others: the filter

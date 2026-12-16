@@ -32,7 +32,7 @@ More entries in order (groups top to bottom; rows: DE label, EN label; no hints;
 7. „Abmelden“ / "Sign out", alone, plain like the other rows (job 137: not red).
 8. Version line „Version {version}“ (same in EN), version plus build number in brackets when there is a build number.
 
-Einstellungen in order (theme has the same line): on the web DARSTELLUNG („Darstellung“: „System“, „Hell“, „Dunkel“) and SPRACHE („Sprache“); on iPhone and Android then FEEDBACK („Schütteln für Feedback“). One section is built but off for users and sits between SPRACHE and FEEDBACK when its flag is on: „Einkäufe“ (`learned-order`). The notification switches and „Einkaufstag-Erinnerung“ moved to More's own page in job 463, now „Benachrichtigungen & Erinnerungen“.
+Einstellungen in order (theme has the same line): on the web DARSTELLUNG („Darstellung“: „System“, „Hell“, „Dunkel“) and SPRACHE („Sprache“); on iPhone and Android then FEEDBACK („Schütteln für Feedback“). One section sits between SPRACHE and FEEDBACK, shown to users since 2026-11-29 (`learned-order`, full, Peter E4-A): „Einkäufe“. The notification switches and „Einkaufstag-Erinnerung“ moved to More's own page in job 463, now „Benachrichtigungen & Erinnerungen“.
 
 The Nutzungsdaten page: only the switch „Nutzungsdaten und Fehlerberichte senden“ / "Send usage data and error reports" (its line below: „Gilt für dieses Gerät. Ausschalten löscht die Kennung auf diesem Gerät.“). Switching it on opens the consent question in a sheet first; only „Erlauben“ turns it on (privacy-consent `change-later`, Legal N-298, job 317). Switching it off is one tap.
 

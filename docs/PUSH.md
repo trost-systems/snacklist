@@ -440,7 +440,7 @@ nothing real goes in the repo):
 ## Household add (job 377, P1)
 
 When another member adds an item, the members who switched the alert on get
-a push (flag `push-household-add`, off until Legal's GO). The app side is
+a push (flag `push-household-add`, full since 2026-11-29, Peter E4-A). The app side is
 the switch on More's Benachrichtigungen & Erinnerungen page (job 463)
 (`app/lib/push/household_add_settings.dart`); the decisions are in the
 database (`supabase/migrations/20261122232004_push_household_add.sql`,
