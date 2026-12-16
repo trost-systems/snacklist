@@ -29,6 +29,10 @@ class const AccessState({
   /// Job 420: the server serves the list and store tools, so a connected
   /// app's list says it may use them.
   final bool listsStores = false,
+
+  /// PR857-S1: the server names Claude on this page. Null until a read
+  /// returns, and still null when the read fails, so the screen stays off.
+  final bool? claudeListing,
 });
 
 class AccessCubit(
@@ -45,7 +49,35 @@ class AccessCubit(
     _loadSiri(),
     _loadUnified(),
     _loadListsStores(),
+    _loadClaude(),
   ]);
+
+  /// Keeps every field the caller does not set. A later section must not
+  /// drop the Claude read that already landed.
+  void _emit({
+    Section<List<AccessToken>>? tokens,
+    Section<List<ConnectedApp>>? apps,
+    String? siriHere,
+    bool? unified,
+    bool setUnified = false,
+    bool listsStores = false,
+    bool? claudeListing,
+    bool setClaude = false,
+  }) {
+    if (isClosed) {
+      return;
+    }
+    emit(
+      AccessState(
+        tokens: tokens ?? state.tokens,
+        apps: apps ?? state.apps,
+        siriHere: siriHere ?? state.siriHere,
+        unified: setUnified ? unified : state.unified,
+        listsStores: listsStores || state.listsStores,
+        claudeListing: setClaude ? claudeListing : state.claudeListing,
+      ),
+    );
+  }
 
   /// Throws [AccessError], e.g. `too_many_tokens`.
   Future<NewToken> create(String name) async {
@@ -72,33 +104,11 @@ class AccessCubit(
   }
 
   Future<void> _loadTokens() async {
-    final tokens = await _section(_repo.fetchTokens);
-    if (!isClosed) {
-      emit(
-        AccessState(
-          tokens: tokens,
-          apps: state.apps,
-          siriHere: state.siriHere,
-          unified: state.unified,
-          listsStores: state.listsStores,
-        ),
-      );
-    }
+    _emit(tokens: await _section(_repo.fetchTokens));
   }
 
   Future<void> _loadApps() async {
-    final apps = await _section(_repo.fetchApps);
-    if (!isClosed) {
-      emit(
-        AccessState(
-          tokens: state.tokens,
-          apps: apps,
-          siriHere: state.siriHere,
-          unified: state.unified,
-          listsStores: state.listsStores,
-        ),
-      );
-    }
+    _emit(apps: await _section(_repo.fetchApps));
   }
 
   Future<void> _loadSiri() async {
@@ -109,46 +119,26 @@ class AccessCubit(
       // No channel or no keychain: every Siri row is another iPhone's.
       return;
     }
-    if (!isClosed && id != null) {
-      emit(
-        AccessState(
-          tokens: state.tokens,
-          apps: state.apps,
-          siriHere: id,
-          unified: state.unified,
-          listsStores: state.listsStores,
-        ),
-      );
+    if (id != null) {
+      _emit(siriHere: id);
     }
   }
 
   Future<void> _loadUnified() async {
-    final unified = await _repo.unifiedKeys();
-    if (!isClosed) {
-      emit(
-        AccessState(
-          tokens: state.tokens,
-          apps: state.apps,
-          siriHere: state.siriHere,
-          unified: unified,
-          listsStores: state.listsStores,
-        ),
-      );
-    }
+    _emit(unified: await _repo.unifiedKeys(), setUnified: true);
   }
 
   Future<void> _loadListsStores() async {
-    final listsStores = await _repo.listsStores();
-    if (!isClosed && listsStores) {
-      emit(
-        AccessState(
-          tokens: state.tokens,
-          apps: state.apps,
-          siriHere: state.siriHere,
-          unified: state.unified,
-          listsStores: true,
-        ),
-      );
+    if (await _repo.listsStores()) {
+      _emit(listsStores: true);
+    }
+  }
+
+  Future<void> _loadClaude() async {
+    final on = await _repo.claudeListing();
+    // Null is a failed read: leave it null so the screen stays off.
+    if (on != null) {
+      _emit(claudeListing: on, setClaude: true);
     }
   }
 

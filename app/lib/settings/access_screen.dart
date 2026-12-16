@@ -47,8 +47,9 @@ class const AccessScreen({
   /// The line shows only when this and [showClaude] are both true.
   final bool? showChatGpt,
 
-  /// Forces the Claude half of that line in tests. Null follows
-  /// [claudeBrandLive].
+  /// Forces the Claude half of that line in tests. Null follows the server
+  /// switch `claude_listing` once it has been read, and [claudeBrandLive]
+  /// (off) until then and when the read fails.
   final bool? showClaude,
 
   /// Forces the Claude listing address in tests. Null follows
@@ -193,7 +194,7 @@ class const _Access({
               paused: paused,
               unified: unified,
               showChatGpt: showChatGpt ?? chatgptBrandLive,
-              showClaude: showClaude ?? claudeBrandLive,
+              showClaude: showClaude ?? state.claudeListing ?? claudeBrandLive,
               claudeUrl: claudeUrl ?? claudeListingUrl,
             ),
             if (apiOffered || apiKeys.isNotEmpty)

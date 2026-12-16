@@ -104,6 +104,21 @@ class FakeAccessRepository() implements AccessRepository {
 
   @override
   Future<bool> listsStores() async => listsStoresOn;
+
+  /// The server switch `app_switches.claude_listing` (PR857-S1).
+  /// Null: the read failed. The screen then stays off.
+  bool? claudeOn = false;
+
+  /// When set, [claudeListing] answers only once it completes.
+  Completer<bool?>? claudeAnswer;
+
+  @override
+  Future<bool?> claudeListing() {
+    if (claudeAnswer case final answer?) {
+      return answer.future;
+    }
+    return Future.value(claudeOn);
+  }
 }
 
 const apiSecret = 'fgp_apikeyapikeyapikeyapikeyapikeyapike9876';
@@ -185,8 +200,125 @@ void main() {
 
   test('brand consts match the rows in BRAND_LIVE.md', () {
     expect(chatgptBrandLive, rowLive('ChatGPT'));
-    expect(claudeBrandLive, rowLive('Claude'));
+    // The unread default for Claude. It must not be on while the row says
+    // no: that is the build showing Claude on its own. The server switch
+    // can still be on; the migration seed cannot, which the next test pins.
+    // Leave the const false when the row later says yes, so a failed read
+    // stays off.
+    expect(
+      claudeBrandLive && !rowLive('Claude'),
+      isFalse,
+      reason: 'the unread default would show Claude while BRAND_LIVE says no',
+    );
+    expect(claudeBrandLive, isFalse, reason: 'a failed read stays off');
     expect(claudeListingUrl, 'https://claude.ai/directory/snacklist');
+  });
+
+  test('claude_listing is seeded off while BRAND_LIVE says no', () {
+    final sql = File(
+      '../supabase/migrations/20261216120000_claude_listing_switch.sql',
+    ).readAsStringSync();
+    expect(
+      RegExp(r"\('claude_listing',\s*true\)").hasMatch(sql),
+      isFalse,
+      reason: 'the migration must not ship the switch on',
+    );
+    if (!rowLive('Claude')) {
+      expect(claudeBrandLive, isFalse);
+    }
+  });
+
+  // A second pumpAccess keeps the cubit from the first (same household
+  // key), so each of these is its own test.
+  testWidgets('the Claude line is off when the server says off', (
+    tester,
+  ) async {
+    await pumpAccess(tester, seed: (r) => r.claudeOn = false);
+    expect(find.byKey(const ValueKey('access-listing')), findsNothing);
+    expect(find.byKey(const ValueKey('access-claude')), findsNothing);
+  });
+
+  testWidgets('the Claude line is on when the server says on', (tester) async {
+    await pumpAccess(
+      tester,
+      seed: (r) => r.claudeOn = true,
+      size: const Size(390, 900),
+    );
+    expect(find.byKey(const ValueKey('access-listing')), findsOneWidget);
+    expect(find.byKey(const ValueKey('access-claude')), findsOneWidget);
+    expect(find.byKey(const ValueKey('access-chatgpt')), findsOneWidget);
+
+    await pumpAccess(
+      tester,
+      language: 'en',
+      seed: (r) => r.claudeOn = true,
+      size: const Size(390, 900),
+    );
+    expect(
+      find.text(
+        'Use Snacklist in Claude or ChatGPT, with Snacklist '
+        'Premium and depending on your Claude or ChatGPT '
+        'plan and country.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('ChatGPT forced off hides the line even if Claude is on', (
+    tester,
+  ) async {
+    await pumpAccess(
+      tester,
+      showChatGpt: false,
+      seed: (r) => r.claudeOn = true,
+    );
+    expect(find.byKey(const ValueKey('access-listing')), findsNothing);
+  });
+
+  testWidgets('an unreadable Claude switch stays off, with no spinner', (
+    tester,
+  ) async {
+    await pumpAccess(tester, seed: (r) => r.claudeOn = null);
+    expect(find.byKey(const ValueKey('access-listing')), findsNothing);
+    expect(find.text('Claude'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('the Claude line stays off while the read is open', (
+    tester,
+  ) async {
+    final answer = Completer<bool?>();
+    await pumpAccess(
+      tester,
+      seed: (r) => r.claudeAnswer = answer,
+      settle: false,
+      size: const Size(390, 900),
+    );
+    expect(find.byKey(const ValueKey('access-listing')), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    answer.complete(null);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('access-listing')),
+      findsNothing,
+      reason: 'a failed read stays off',
+    );
+  });
+
+  testWidgets('the Claude line appears once a held read says on', (
+    tester,
+  ) async {
+    final answer = Completer<bool?>();
+    await pumpAccess(
+      tester,
+      seed: (r) => r.claudeAnswer = answer,
+      settle: false,
+      size: const Size(390, 900),
+    );
+    expect(find.byKey(const ValueKey('access-listing')), findsNothing);
+    answer.complete(true);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('access-listing')), findsOneWidget);
   });
 
   testWidgets('shows the MCP endpoint and empty sections', (tester) async {

@@ -3,9 +3,21 @@
 /// The site build reads docs/store/BRAND_LIVE.md. This const is that file's
 /// ChatGPT Live cell for the app: `access_screen_test.dart` fails when the
 /// two differ. On while the row says yes.
+///
+/// Left as a build constant. The Claude line moved to
+/// `app_switches.claude_listing` because an unreadable read must stay off.
+/// ChatGPT's unreadable default is on, so the same switch could not pull it
+/// while the page cannot read the server (docs/store/BRAND_LIVE.md).
 const chatgptBrandLive = true;
 
-/// Whether that line names Claude. Same file, the Claude Live cell.
+/// What Mehr › Integrationen & Zugänge does with Claude when
+/// `claude_listing()` cannot be read (offline, error, the read still open).
+///
+/// Fail closed: false. `access_screen_test.dart` fails if this is true while
+/// docs/store/BRAND_LIVE.md marks Claude Live no. It is not the on switch.
+/// A successful read of `app_switches.claude_listing` decides the line, and
+/// that row stays off until the flip steps in that file. Leave this false
+/// when the row later says yes, so a failed read still hides the line.
 const claudeBrandLive = false;
 
 /// Public listing. A constant here, never an ARB value: the brand gate
