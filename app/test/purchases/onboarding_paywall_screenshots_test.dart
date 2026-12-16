@@ -8,6 +8,7 @@ import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/onboarding/draft.dart';
 import 'package:family_groceries/session/session_cubit.dart';
+import 'package:family_groceries/shell/router.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -85,4 +86,41 @@ void main() {
       );
     });
   }
+
+  testWidgets('onboarding-after-open-more', skip: _dir == null, (tester) async {
+    final o = await pumpOnboarding(
+      tester,
+      location: 'com.snacklist.app://open/more',
+      session: const InHousehold('peter', home, [home]),
+      theme: appTheme(Brightness.light),
+      draft: const OnboardingDraft(
+        step: OnboardingStep.invite,
+        userId: 'peter',
+        householdId: 'home',
+        kinds: [HouseholdKind.family],
+        name: 'Familie Trost',
+      ),
+    );
+    expect(
+      o.router.routerDelegate.currentConfiguration.uri.path,
+      '/start/invite',
+    );
+    expect(find.text('MORE'), findsNothing);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(Uri.file('$_dir/onboarding-after-open-more.png')),
+    );
+    final later = find.byKey(const ValueKey('invite-later'));
+    await tester.ensureVisible(later);
+    await tester.tap(later);
+    await tester.pumpAndSettle();
+    expect(
+      o.router.routerDelegate.currentConfiguration.uri.path,
+      onboardingPaywallPath,
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile(Uri.file('$_dir/onboarding-paywall-after-later.png')),
+    );
+  });
 }

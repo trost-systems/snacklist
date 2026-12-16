@@ -35,12 +35,16 @@ test('a signed-out link survives onboarding for a new account', async ({ page })
   await signUp(page, newEmail('link-onboarding'), '/more/settings');
   await expect(page).toHaveURL(/\/welcome\?next=(%2F|\/)more(%2F|\/)settings$/);
   await page.getByRole('button', { name: /^Haushalt erstellen/ }).click();
-  // Job 168b: the guided start's questions, then the link instead of the invite step.
+  // The guided start, including the invite step, finishes before the link
+  // opens. The web build has no Premium page, so „Später“ opens it.
   await page.getByRole('button', { name: 'Überspringen', exact: true }).click();
   await page.getByRole('button', { name: 'Weiter', exact: true }).click();
   await page.getByRole('button', { name: 'Überspringen', exact: true }).click();
   await page.getByRole('button', { name: 'Weiter', exact: true }).click();
+  await expect(page).toHaveURL(/\/start\/invite\?next=(%2F|\/)more(%2F|\/)settings$/);
+  await page.getByRole('button', { name: 'Später', exact: true }).click();
   await expect(page).toHaveURL(/\/more\/settings$/);
+  await expect(page.getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
 });
 
 test('/add opens the list with the add sheet; /list and unknown paths open the list', async ({ page }) => {
