@@ -25,3 +25,51 @@ Native Siri is a feature of the app with no page of its own, so its row needs no
 | Alexa | no | - | never | - | - | Only ever „Snacklist-Skill für Amazon Alexa“ / "Snacklist skill for Amazon Alexa". |
 | Claude | no | - | never | - | - | Off every marketing surface until Anthropic's written OK for the exact wording. Guides, support and in-app setup need no OK. |
 | ChatGPT | yes | https://chatgpt.com/plugins/plugin_asdk_app_6b05de6be3e88191a49cf9e14c9d2724 | 2026-12-15 | Day-of check 2026-12-15, ChatGPT Free plan, Germany, Snacklist Premium test user; Snacklist Ops proof /workspace/snacklist/chatgpt-bn1/rerun-01..20; Legal Review check at head ac1e037c in /workspace/legal/reviews/2026-12-15-snacklist-pr857.md, site/content/landing/copy.yml sha256 2c7d1316bbaf15a1861a1d852ac0b2e038f81c831d2c0586ac8cfb536834fb2c | site/content/landing/copy.yml (landing card only) | Always with the plan and country qualifier („je nach ChatGPT-Tarif und Land“). |
+
+## The in-app Claude line
+
+Mehr › Integrationen & Zugänge can name Claude and ChatGPT together in one line. The sentence names both, so the line is on screen only when both halves are on. This section is the switch for the Claude half. The landing page is not this switch: Claude stays off every marketing surface until Anthropic's written OK.
+
+Three values, and what the app does with them:
+
+| | What it is | Claude today |
+| --- | --- | --- |
+| This file, Claude row, Live | The legal record (BN-1 point 1). | `no` |
+| `app_switches.claude_listing` | The server switch. Seeded off in `supabase/migrations/20261216120000_claude_listing_switch.sql`. Only the service role writes it. Signed-in clients read the boolean through `claude_listing()`. The table itself stays closed. | `false` |
+| `claudeBrandLive` in `app/lib/settings/chatgpt_listing.dart` | The value the app uses when that read fails, is still open, or the device is offline. Not the on switch. | `false` |
+
+The app shows the line when the read returns true and ChatGPT's build constant `chatgptBrandLive` is true. `chatgptBrandLive` still has to match this file's ChatGPT row (`access_screen_test.dart`). It is not on the server switch: an unreadable ChatGPT switch would have to default on, and a pull would not hold while the page cannot read the server. Pulling ChatGPT still means a build that sets `chatgptBrandLive` to false, in the same change as this row's Live cell.
+
+While this row says Live `no`, `access_screen_test.dart` fails if `claudeBrandLive` is true, and it fails if the migration seeds `claude_listing` on. A database that was flipped by hand can still show the line; do not flip it until this row says yes. Leave `claudeBrandLive` false after that too, so a failed read keeps hiding the line.
+
+The page reads the switch each time it is opened. No store release. A device that cannot read it keeps the line hidden. PostHog flags are not this switch: without an analytics yes they are one shared evaluation, and the read is a request to the analytics host. This one is a Postgres boolean, the same path as `unified_keys` and `mcp_lists_stores`, and it adds no tracking.
+
+### Turn the line on
+
+Do this only after BN-1 point 1 holds for the in-app line: Ops ran the end-to-end check and saved dated proof, Engineering Lead confirmed in writing, and Legal Review recorded a hash-bound brand check for the exact text. The in-app line is setup, so it needs no written OK from Anthropic. The landing page, store texts, release notes, social and email still do.
+
+1. Set this file's Claude row to Live `yes` with the URL, the date, the proof and the texts that name Claude. Do not set `claudeBrandLive` to true.
+2. On production (project `jdwqrallbpdbshrdhenk`), as the service role, in the dashboard's SQL editor or through the Management API:
+
+```sql
+update public.app_switches
+set enabled = true, changed_at = now()
+where key = 'claude_listing';
+```
+
+3. Open Mehr › Integrationen & Zugänge. The line is there after the read, in German and English, with the Claude and ChatGPT links. No app release.
+
+### Pull the line
+
+BN-1 point 7: a failed check sets Live to `no` the same day, and the brand leaves the line within one working day.
+
+1. Set this file's Claude row back to Live `no`.
+2. As the service role:
+
+```sql
+update public.app_switches
+set enabled = false, changed_at = now()
+where key = 'claude_listing';
+```
+
+3. The line is gone the next time the page is opened, on every build that contains this switch. Builds from before it already keep Claude off. No app release. A device that cannot read the switch stays off.

@@ -114,6 +114,10 @@ abstract interface class AccessRepository() {
   /// the MCP server serves the list and store tools. False when it cannot be
   /// read.
   Future<bool> listsStores();
+
+  /// PR857-S1: `app_switches.claude_listing`. True only when the server says
+  /// so. Null when the read fails: the screen then stays off.
+  Future<bool?> claudeListing();
 }
 
 /// [household]: the one new tokens and API keys are bound to, the
@@ -239,6 +243,16 @@ class SupabaseAccessRepository(
     } on Object catch (e) {
       debugPrint('mcp_lists_stores: $e');
       return false;
+    }
+  }
+
+  @override
+  Future<bool?> claudeListing() async {
+    try {
+      return await _client.rpc<bool>('claude_listing');
+    } on Object catch (e) {
+      debugPrint('claude_listing: $e');
+      return null;
     }
   }
 
