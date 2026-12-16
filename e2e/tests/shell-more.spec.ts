@@ -4,6 +4,7 @@ import { openStores, storeRow } from './catalog';
 import {
   addField, addItem, addSheet, boxOf, itemRow, newEmail, password, screenshot, signUpWithHousehold, typeInto, inviteCodeLabel, wheelTo,
   openEmailSignIn,
+  ensurePasswordAccount,
   onboardingChip,
   openHouseholds,
   expectSignedOutStart,
@@ -262,9 +263,11 @@ test.describe('with an English browser', () => {
     await expectNoGerman(page, 'login', german);
     await openEmailSignIn(page, { button: 'Continue with email', field: 'Email' });
     await expectNoGerman(page, 'login email form', german);
-    await typeInto(page.getByRole('textbox', { name: 'Email' }), newEmail('english'));
+    const email = newEmail('english');
+    await ensurePasswordAccount(email);
+    await typeInto(page.getByRole('textbox', { name: 'Email' }), email);
     await typeInto(page.getByRole('textbox', { name: 'Password' }), password);
-    await page.getByRole('button', { name: 'Sign up' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     // Job 19: the analytics consent comes first, in English too.
     await expect(page.getByRole('button', { name: 'Allow', exact: true })).toBeVisible();
     await expectNoGerman(page, 'analytics consent', german);

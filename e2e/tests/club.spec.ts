@@ -5,7 +5,7 @@
 import { type Browser, expect, type Locator, type Page, test } from './fixtures';
 import {
   addField, addItem, adminClient, apiAs, confirmJoin, createHousehold, editSheet, firstOf, householdChip, invitePath, itemRow,
-  must, newEmail, openEdit, openEmailSignIn, openMore, openTab, password, saveEdit, screenshot, signUp, signUpWithHousehold, skipInvite, tick,
+  must, newEmail, openEdit, openEmailSignIn, ensurePasswordAccount, openMore, openTab, password, saveEdit, screenshot, signUp, signUpWithHousehold, skipInvite, tick,
   typeInto, wheelTo,
 } from './helpers';
 import { call, connectWithToken } from './mcp-helpers';
@@ -361,11 +361,12 @@ test('EN, dark: the list tabs', async ({ browser }) => {
   const page = await newPage(browser, { locale: 'en-US', colorScheme: 'dark' });
   const email = newEmail('club-en');
   // Signed out, `/` is the guided start (job 168b): the sign-in first, then its steps from Welcome.
+  await ensurePasswordAccount(email);
   await page.goto('/login');
   await openEmailSignIn(page, { button: 'Continue with email', field: 'Email' });
   await typeInto(page.getByRole('textbox', { name: 'Email' }), email);
   await typeInto(page.getByRole('textbox', { name: 'Password' }), password);
-  await page.getByRole('button', { name: 'Sign up' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByRole('button', { name: "Don't allow", exact: true }).click();
   await createHousehold(page, { name: 'Green Club', lang: 'en' });
   await page.getByRole('button', { name: 'Later', exact: true }).click();

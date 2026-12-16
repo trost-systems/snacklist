@@ -782,6 +782,9 @@ Future<Onboarding> pumpOnboarding(
   /// The PostHog flags; all off by default.
   Flags? flags,
 
+  /// Providers the account step offers. Empty: the email form is open.
+  Map<SocialProvider, SignInFlow> flows = const {},
+
   /// Whether the router asks „Wie sollen wir dich nennen?“ (`/your-name`,
   /// a stub here); set it false to say the name was given.
   ValueNotifier<bool>? askName,
@@ -944,11 +947,7 @@ Future<Onboarding> pumpOnboarding(
         RepositoryProvider<OnboardingBackend>.value(value: onboardingBackend),
         // The account step's sign-in panel; this build offers email only.
         RepositoryProvider.value(
-          value: SocialSignIn(
-            auth,
-            flows: const {},
-            native: FakeNativeSignIn(),
-          ),
+          value: SocialSignIn(auth, flows: flows, native: FakeNativeSignIn()),
         ),
       ],
       child: MultiBlocProvider(

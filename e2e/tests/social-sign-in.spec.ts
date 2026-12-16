@@ -42,7 +42,7 @@ test('the login screen offers Google and Apple first and email behind one button
   await expect(page.getByRole('textbox', { name: 'E-Mail' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Passwort' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Anmelden', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Registrieren' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Registrieren' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Anmeldelink per E-Mail senden' })).toBeVisible();
   expect(await fieldFocused(), 'opening the email form focuses no field').toBe(false);
   await screenshot(page, '01-login-all-methods');

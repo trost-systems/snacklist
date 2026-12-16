@@ -558,8 +558,9 @@ class _NeedStepState() extends State<_NeedStep> {
 }
 
 /// The account, as late as it can be: the household must exist with a real
-/// user before anyone can be invited. Every sign-in method of the sign-in
-/// screen; once signed in the router sets the household up.
+/// user before anyone can be invited. The sign-in screen's providers and
+/// the email link, and for email and password only sign-up; once signed in
+/// the router sets the household up.
 class const _AccountStep() extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -568,6 +569,7 @@ class const _AccountStep() extends StatelessWidget {
       body: Center(
         child: SignInPanel(
           key: const ValueKey('onboarding-account'),
+          intent: SignInIntent.create,
           // Back at the root, where the router finds the draft (a web
           // sign-in reloads the page, the apps return through their
           // callback), with the link or MCP authorization the guided start

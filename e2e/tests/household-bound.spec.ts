@@ -1,6 +1,6 @@
 import { type Browser, expect, type Page, test } from './fixtures';
 import {
-  adminClient, apiAs, createHousehold, householdChip, newEmail, nextFrames, openEmailSignIn, openMore, openPremium, openTab, password,
+  adminClient, apiAs, createHousehold, householdChip, newEmail, nextFrames, openEmailSignIn, ensurePasswordAccount, openMore, openPremium, openTab, password,
   screenshot, signUp, signUpWithHousehold, skipInvite, switchHousehold, typeInto,
   invitePath,
 } from './helpers';
@@ -208,11 +208,12 @@ test.describe('in English', () => {
   test('the web copy, and the refund help once bought twice', async ({ page }) => {
     const email = newEmail('iap43-en');
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/login');
-    await openEmailSignIn(page, { button: 'Continue with email', field: 'Email' });
-    await typeInto(page.getByRole('textbox', { name: 'Email' }), email);
-    await typeInto(page.getByRole('textbox', { name: 'Password' }), password);
-    await page.getByRole('button', { name: 'Sign up' }).click();
+  await ensurePasswordAccount(email);
+  await page.goto('/login');
+  await openEmailSignIn(page, { button: 'Continue with email', field: 'Email' });
+  await typeInto(page.getByRole('textbox', { name: 'Email' }), email);
+  await typeInto(page.getByRole('textbox', { name: 'Password' }), password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.getByRole('button', { name: "Don't allow", exact: true }).click();
     await createHousehold(page, { lang: 'en' });
     // The invite step stays until it is left.

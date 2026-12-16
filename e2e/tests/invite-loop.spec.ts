@@ -7,7 +7,7 @@
 import { type Browser, expect, type Locator, type Page, test } from './fixtures';
 import {
   addField, adminClient, anonClient, answerConsent, apiAs, confirmJoin, createHousehold, firstOf, householdChip, invitePath, itemRow,
-  must, newEmail, openEmailSignIn, openHouseholds, openJoinLink, openMore, openTab, password, screenshot, signUp, signUpHere,
+  must, newEmail, openEmailSignIn, ensurePasswordAccount, openHouseholds, openJoinLink, openMore, openTab, password, screenshot, signUp, signUpHere,
   skipInvite, typeInto,
 } from './helpers';
 
@@ -379,11 +379,12 @@ test('EN, dark: the owner\'s invite sheet with a group link and who joined', asy
   const peter = await newPage(browser, { locale: 'en-US', colorScheme: 'dark' });
   const peterEmail = newEmail('loop-en');
   // Signed out, `/` is the guided start (job 168b): the sign-in first, then its steps from Welcome.
+  await ensurePasswordAccount(peterEmail);
   await peter.goto('/login');
   await openEmailSignIn(peter, { button: 'Continue with email', field: 'Email' });
   await typeInto(peter.getByRole('textbox', { name: 'Email' }), peterEmail);
   await typeInto(peter.getByRole('textbox', { name: 'Password' }), password);
-  await peter.getByRole('button', { name: 'Sign up' }).click();
+  await peter.getByRole('button', { name: 'Sign in', exact: true }).click();
   await peter.getByRole('button', { name: "Don't allow", exact: true }).click();
   await createHousehold(peter, { name: 'Green Club', lang: 'en' });
   await peter.getByRole('button', { name: 'Later', exact: true }).click();

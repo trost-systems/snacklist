@@ -12,6 +12,7 @@ import {
   signUpWithHousehold,
   typeInto,
   openEmailSignIn,
+  ensurePasswordAccount,
   createHousehold,
 } from './helpers';
 import { buy, claim, householdOf, rcEvent, report } from './iap';
@@ -164,11 +165,12 @@ test.describe('in English', () => {
   test('the page shows the hero, nothing to buy, and Unlocked', async ({ page }) => {
     const email = newEmail('iap-en');
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/login');
-    await openEmailSignIn(page, { button: 'Continue with email', field: 'Email' });
-    await typeInto(page.getByRole('textbox', { name: 'Email' }), email);
-    await typeInto(page.getByRole('textbox', { name: 'Password' }), password);
-    await page.getByRole('button', { name: 'Sign up' }).click();
+  await ensurePasswordAccount(email);
+  await page.goto('/login');
+  await openEmailSignIn(page, { button: 'Continue with email', field: 'Email' });
+  await typeInto(page.getByRole('textbox', { name: 'Email' }), email);
+  await typeInto(page.getByRole('textbox', { name: 'Password' }), password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.getByRole('button', { name: "Don't allow", exact: true }).click();
     await createHousehold(page, { lang: 'en' });
     // The invite step stays until it is left.

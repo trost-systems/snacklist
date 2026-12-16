@@ -27,6 +27,7 @@ import {
   tick,
   typeInto, createHousehold, skipInvite, confirmJoin,
   openEmailSignIn,
+  ensurePasswordAccount,
   invitePath,
   expectSignedOutStart,
   haveAccount,
@@ -187,10 +188,12 @@ test('sign-in, then consent, then onboarding; declining sends nothing, ever', as
   await page.goto('/login');
   await expect(page.getByRole('button', { name: 'Weiter mit E-Mail' })).toBeVisible();
   expect(await storedInstallId(page), 'no install id at the login').toBeNull();
+  const email = newEmail('consent-no');
+  await ensurePasswordAccount(email);
   await openEmailSignIn(page);
-  await typeInto(page.getByRole('textbox', { name: 'E-Mail' }), newEmail('consent-no'));
+  await typeInto(page.getByRole('textbox', { name: 'E-Mail' }), email);
   await typeInto(page.getByRole('textbox', { name: 'Passwort' }), password);
-  await page.getByRole('button', { name: 'Registrieren' }).click();
+  await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
 
   await expect(page).toHaveURL(/\/analytics-consent$/);
   // Job 33b (legal review H-03): who asks, what for, pseudonymous, and a link to the policy.
@@ -430,11 +433,13 @@ test('in English: the consent text links the English policy; the switch under Mo
   const context = await browser.newContext({ locale: 'en-US' });
   const collector = await fakeCollector(context);
   const page = await context.newPage();
+  const email = newEmail('consent-en');
+  await ensurePasswordAccount(email);
   await page.goto('/login');
   await openEmailSignIn(page, { button: 'Continue with email', field: 'Email' });
-  await typeInto(page.getByRole('textbox', { name: 'Email' }), newEmail('consent-en'));
+  await typeInto(page.getByRole('textbox', { name: 'Email' }), email);
   await typeInto(page.getByRole('textbox', { name: 'Password' }), password);
-  await page.getByRole('button', { name: 'Sign up' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/analytics-consent$/);
   await expect(page.getByText('May Snacklist collect usage data?').first()).toBeVisible();
   await expectConsentLabel(page,
@@ -489,10 +494,12 @@ test('an invite link survives sign-in and consent, ends on joining, and counts a
   const page = await context.newPage();
   await page.goto(invitePath(code));
   await expect(page).toHaveURL(new RegExp(`/login\\?invite=${code}$`));
+  const email = newEmail('consent-member');
+  await ensurePasswordAccount(email);
   await openEmailSignIn(page);
-  await typeInto(page.getByRole('textbox', { name: 'E-Mail' }), newEmail('consent-member'));
+  await typeInto(page.getByRole('textbox', { name: 'E-Mail' }), email);
   await typeInto(page.getByRole('textbox', { name: 'Passwort' }), password);
-  await page.getByRole('button', { name: 'Registrieren' }).click();
+  await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/analytics-consent\\?invite=${code}$`));
   await answerConsent(page, 'accept');
   // Job 22: the invite skips Step 1 and opens the join screen with the household's name.

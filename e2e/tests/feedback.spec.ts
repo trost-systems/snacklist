@@ -16,6 +16,7 @@ import {
   signUpWithHousehold,
   typeInto, createHousehold, skipInvite,
   openEmailSignIn,
+  ensurePasswordAccount,
 } from './helpers';
 
 // Job 21: in-app feedback (docs/FEEDBACK.md). More -> "Feedback senden" -> a note with the app's
@@ -278,11 +279,12 @@ test.describe('in English', () => {
     const context = await browser.newContext({ viewport: phone, locale: 'en-US' });
     const page = await context.newPage();
     const email = newEmail('feedback-en');
+    await ensurePasswordAccount(email, 'test-password-123');
     await page.goto('/login');
     await openEmailSignIn(page, { button: 'Continue with email', field: 'Email' });
     await typeInto(page.getByRole('textbox', { name: 'Email' }), email);
     await typeInto(page.getByRole('textbox', { name: 'Password' }), 'test-password-123');
-    await page.getByRole('button', { name: 'Sign up' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.getByRole('button', { name: "Don't allow", exact: true }).click();
     await createHousehold(page, { lang: 'en' });
     await page.getByRole('button', { name: 'Later', exact: true }).click();

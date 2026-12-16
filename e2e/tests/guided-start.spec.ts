@@ -221,6 +221,10 @@ test('signing in to an account with a household puts the draft items on its list
   await addNeed(page, 'Kaffee');
   await page.getByRole('button', { name: 'Weiter mit 2 Artikeln', exact: true }).click();
   await expect(page).toHaveURL(/\/start\/account$/);
+  // The account step offers only „Registrieren“. An existing account signs in
+  // from the leave dialog, which keeps the draft.
+  await leave(page, 'Stattdessen anmelden');
+  await expect(page).toHaveURL(/\/login$/);
   await openEmailSignIn(page);
   await typeInto(page.getByRole('textbox', { name: 'E-Mail' }), email);
   await typeInto(page.getByRole('textbox', { name: 'Passwort' }), password);

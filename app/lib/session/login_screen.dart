@@ -164,8 +164,9 @@ class _LoginScreenState() extends State<LoginScreen> {
   }
 }
 
-/// What the user wants from the sign-in: an account they have (today's
-/// sign-in) or a new one (job 271: the email form open, sign-up first).
+/// What the user wants from the sign-in: an account they have (only
+/// „Anmelden“) or a new one (job 271: the email form open, only
+/// „Registrieren“).
 enum SignInIntent() {
   signIn,
   create,
@@ -234,7 +235,8 @@ class const SignInPanel({
   /// Shown below the methods, inside the scrolling form.
   final Widget? footer,
 
-  /// [SignInIntent.create]: the email form open, sign-up the first button.
+  /// [SignInIntent.create]: the email form open, and only sign-up.
+  /// [SignInIntent.signIn]: only sign-in. The other action is not offered.
   final SignInIntent intent = SignInIntent.signIn,
   super.key,
 }) extends StatefulWidget {
@@ -490,23 +492,25 @@ class _SignInPanelState() extends State<SignInPanel> {
                       autofillHints: const [AutofillHints.password],
                       errorBuilder: (_, error) => FieldError(error),
                       validator: _passwordProblem,
-                      onFieldSubmitted: (_) => unawaited(_signIn()),
+                      onFieldSubmitted: (_) => unawaited(
+                        widget.intent == SignInIntent.create
+                            ? _signUp(mailData)
+                            : _signIn(),
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 24),
-                ...switch (widget.intent) {
-                  SignInIntent.signIn => [
-                    FilledButton(onPressed: signIn, child: Text(l10n.signIn)),
-                    const SizedBox(height: 8),
-                    OutlinedButton(onPressed: signUp, child: Text(l10n.signUp)),
-                  ],
-                  SignInIntent.create => [
-                    FilledButton(onPressed: signUp, child: Text(l10n.signUp)),
-                    const SizedBox(height: 8),
-                    OutlinedButton(onPressed: signIn, child: Text(l10n.signIn)),
-                  ],
-                },
+                FilledButton(
+                  onPressed: widget.intent == SignInIntent.create
+                      ? signUp
+                      : signIn,
+                  child: Text(
+                    widget.intent == SignInIntent.create
+                        ? l10n.signUp
+                        : l10n.signIn,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 TextButton(
                   onPressed: _busy

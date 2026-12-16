@@ -440,6 +440,9 @@ export async function haveAccount(page: Page): Promise<void> {
  * sign-in on an install (job 19): declined unless [consent] says otherwise. Ends on onboarding
  * (or its join form for an invite, [invitePath]). [path] `/` opens the sign-in itself: signed out,
  * `/` is the guided start's first screen (job 168b), which asks before the account.
+ *
+ * The sign-in screen offers only „Anmelden“, so the account is registered here and the page signs
+ * in. „Registrieren“ is the guided start's account step and an invite's „Konto erstellen“.
  */
 export async function signUp(
   page: Page,
@@ -451,16 +454,29 @@ export async function signUp(
   await signUpHere(page, email, options);
 }
 
+/**
+ * A password account, so a later „Anmelden“ on the sign-in screen can sign it in. Idempotent:
+ * an address that already exists is left as it is.
+ */
+export async function ensurePasswordAccount(
+  email: string,
+  accountPassword = password,
+): Promise<void> {
+  const { error } = await anonClient().auth.signUp({ email, password: accountPassword });
+  if (error && error.code !== 'user_already_exists') throw error;
+}
+
 /** [signUp] on the sign-in screen the page shows already (after [openJoinLink], say). */
 export async function signUpHere(
   page: Page,
   email: string,
   { consent = 'decline' }: { consent?: ConsentChoice } = {},
 ): Promise<void> {
+  await ensurePasswordAccount(email);
   await openEmailSignIn(page);
   await typeInto(page.getByRole('textbox', { name: 'E-Mail' }), email);
   await typeInto(page.getByRole('textbox', { name: 'Passwort' }), password);
-  await page.getByRole('button', { name: 'Registrieren' }).click();
+  await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
   await answerConsent(page, consent);
 }
 

@@ -6,7 +6,7 @@ import { type Browser, expect, type Page, test } from './fixtures';
 import process from 'node:process';
 import {
   addItem, adminClient, apiAs, confirmJoin, createHousehold, createInviteCode, firstOf, householdChip, householdRow,
-  invitePreview, itemRow, must, newEmail, openEmailSignIn, openHouseholds, openMore, password, screenshot,
+  invitePreview, itemRow, must, newEmail, openEmailSignIn, ensurePasswordAccount, openHouseholds, openMore, password, screenshot,
   signUp, signUpWithHousehold, skipInvite, switchHousehold, typeInto,
   invitePath,
 } from './helpers';
@@ -196,21 +196,22 @@ for (const [lang, scheme] of [['de', 'light'], ['en', 'dark']] as const) {
     test.skip(!process.env.SCREENSHOT_DIR, 'only when screenshots are asked for');
     const de = lang === 'de';
     const t = de
-      ? { withEmail: 'Weiter mit E-Mail', email: 'E-Mail', password: 'Passwort', signUp: 'Registrieren', decline: 'Nicht erlauben', later: 'Später',
+      ? { withEmail: 'Weiter mit E-Mail', email: 'E-Mail', password: 'Passwort', signIn: 'Anmelden', decline: 'Nicht erlauben', later: 'Später',
         first: 'Unser Haushalt', holiday: 'Ferienhaus', family: 'Familie Trost', title: 'Deine Haushalte',
         newHousehold: 'Neuer Haushalt', more: 'Mehr', items: ['Milch', 'Brot', 'Äpfel'], holidayItems: ['Brennholz'] }
-      : { withEmail: 'Continue with email', email: 'Email', password: 'Password', signUp: 'Sign up', decline: "Don't allow", later: 'Later',
+      : { withEmail: 'Continue with email', email: 'Email', password: 'Password', signIn: 'Sign in', decline: "Don't allow", later: 'Later',
         first: 'Our household', holiday: 'Holiday home', family: 'The Trosts', title: 'Your households',
         newHousehold: 'New household', more: 'More', items: ['Milk', 'Bread', 'Apples'], holidayItems: ['Firewood'] };
     const shot = (page: Page, name: string) => screenshot(page, `169b-${lang}-${scheme}-${name}`);
     const page = await newPage(browser, { locale: de ? 'de-DE' : 'en-US', colorScheme: scheme, viewport: phone });
     const email = newEmail(`hh-shots-${lang}`);
     // Signed out, `/` is the guided start (job 168b): the sign-in first, then its steps from Willkommen.
-    await page.goto('/login');
-    await openEmailSignIn(page, { button: t.withEmail, field: t.email });
-    await typeInto(page.getByRole('textbox', { name: t.email }), email);
-    await typeInto(page.getByRole('textbox', { name: t.password }), password);
-    await page.getByRole('button', { name: t.signUp }).click();
+      await ensurePasswordAccount(email);
+      await page.goto('/login');
+      await openEmailSignIn(page, { button: t.withEmail, field: t.email });
+      await typeInto(page.getByRole('textbox', { name: t.email }), email);
+      await typeInto(page.getByRole('textbox', { name: t.password }), password);
+      await page.getByRole('button', { name: t.signIn, exact: true }).click();
     await page.getByRole('button', { name: t.decline, exact: true }).click();
     await createHousehold(page, { lang });
     await page.getByRole('button', { name: t.later, exact: true }).click();
