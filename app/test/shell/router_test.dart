@@ -381,6 +381,46 @@ void main() {
       ),
       '/oauth/consent',
     );
+    // The consent opens first; the next hop, once it is done, is the page.
+    final memory = RedirectMemory();
+    expect(
+      memory.redirect(
+        household,
+        Uri.parse('/?next=%2Foauth%2Fconsent'),
+        offerOnboardingPaywall: true,
+      ),
+      '/oauth/consent',
+    );
+    expect(
+      memory.redirect(household, Uri.parse('/'), offerOnboardingPaywall: true),
+      onboardingPaywallPath,
+    );
+    // A shell continuation does not skip the page.
+    expect(
+      authRedirect(household, Uri.parse('/more'), offerOnboardingPaywall: true),
+      onboardingPaywallPath,
+    );
+    expect(
+      authRedirect(
+        household,
+        Uri.parse('/?next=%2Fmore'),
+        offerOnboardingPaywall: true,
+      ),
+      '$onboardingPaywallPath?next=%2Fmore',
+    );
+    expect(
+      authRedirect(
+        household,
+        Uri.parse('$onboardingPaywallPath?next=%2Fmore'),
+        offerOnboardingPaywall: true,
+      ),
+      isNull,
+    );
+    // „Jetzt nicht“: the link that waited then opens.
+    expect(
+      authRedirect(household, Uri.parse('$onboardingPaywallPath?next=%2Fmore')),
+      '/more',
+    );
     expect(authRedirect(household, Uri.parse('/')), isNull);
   });
 
@@ -816,9 +856,10 @@ void main() {
     (household, '/', stores, false, '/start/setup'),
     (household, '/', created, false, '/start/invite'),
     (household, '/start/invite', created, false, null),
-    // A link the setup went on to stays; the list brings the step back.
-    (household, '/more/settings', created, false, null),
-    (household, '/edit', created, false, null),
+    // An unfinished invite step is the whole app: More, Anpassen and a
+    // deep link resume it. The shell opens only after it is left.
+    (household, '/more/settings', created, false, '/start/invite'),
+    (household, '/edit', created, false, '/start/invite'),
     (
       household,
       '/',
@@ -854,8 +895,7 @@ void main() {
     });
   }
 
-  test('a link the setup went on to stays; the list brings the invite step '
-      'back', () {
+  test('an unfinished invite step ignores a shell link', () {
     final memory = RedirectMemory();
     expect(
       memory.redirect(
@@ -863,16 +903,89 @@ void main() {
         Uri.parse('/start/invite?next=%2Fmore%2Fsettings'),
         draft: created,
       ),
-      '/more/settings',
+      isNull,
     );
     expect(
       memory.redirect(household, Uri.parse('/more/settings'), draft: created),
-      isNull,
+      '/start/invite',
     );
     expect(
       memory.redirect(household, Uri.parse('/'), draft: created),
       '/start/invite',
     );
+  });
+
+  // Peter's iOS repro: the email confirmation (and the same callback for a
+  // magic link or Google/Apple coming back) and „Open in the app“ must not
+  // open the shell while the guided start is unfinished.
+  const callback = 'com.snacklist.app://login-callback?code=abc';
+  const openMore = 'com.snacklist.app://open/more';
+  const accountDraft = OnboardingDraft(step: OnboardingStep.account);
+
+  test('a confirmation link with a draft resumes the guided start', () {
+    final memory = RedirectMemory();
+    expect(
+      memory.redirect(
+        const SignedOut(),
+        Uri.parse('/start/account'),
+        draft: accountDraft,
+      ),
+      isNull,
+    );
+    // The link arrives while that step is open (the app was backgrounded).
+    expect(
+      memory.redirect(
+        const SignedOut(),
+        Uri.parse(callback),
+        draft: accountDraft,
+      ),
+      '/start/account',
+    );
+    expect(
+      memory.redirect(
+        const NeedsHousehold('u'),
+        Uri.parse(callback),
+        draft: accountDraft,
+        askName: true,
+      ),
+      '/your-name',
+    );
+    expect(
+      memory.redirect(
+        const NeedsHousehold('u'),
+        Uri.parse(openMore),
+        draft: accountDraft,
+      ),
+      '/start/setup',
+    );
+    expect(
+      memory.redirect(household, Uri.parse(callback), draft: created),
+      '/start/invite',
+    );
+    expect(
+      memory.redirect(household, Uri.parse(openMore), draft: created),
+      '/start/invite',
+    );
+  });
+
+  test('a cold start on the confirmation link resumes the draft', () {
+    final memory = RedirectMemory();
+    expect(
+      memory.redirect(const SignedOut(), Uri.parse(callback), draft: stores),
+      '/start/stores',
+    );
+    expect(
+      memory.redirect(
+        const NeedsHousehold('u'),
+        Uri.parse(callback),
+        draft: accountDraft,
+        askName: true,
+      ),
+      '/your-name',
+    );
+    // An account that already has a household: the list, no guided start.
+    expect(memory.redirect(household, Uri.parse(callback)), '/');
+    expect(memory.redirect(household, Uri.parse(openMore)), isNull);
   });
 
   test('every guided start step has its screen name', () {

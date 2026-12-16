@@ -1165,4 +1165,91 @@ void main() {
       expect(seen.seen, isEmpty);
     });
   });
+
+  group('a deep link cannot leave an unfinished guided start', () {
+    const callback = 'com.snacklist.app://login-callback?code=abc';
+
+    testWidgets('the confirmation link while the account step is open '
+        'resumes the name step', (tester) async {
+      final askName = ValueNotifier(false);
+      addTearDown(askName.dispose);
+      final o = await pumpOnboarding(
+        tester,
+        location: '/start/account',
+        session: const SignedOut(),
+        draft: answered(OnboardingStep.account),
+        askName: askName,
+      );
+      expect(location(o), '/start/account');
+      o.router.go(callback);
+      await tester.pumpAndSettle();
+      expect(location(o), '/start/account');
+      expect(find.text('LIST'), findsNothing);
+      expect(find.text('MORE'), findsNothing);
+      askName.value = true;
+      o.session.emit(const NeedsHousehold('peter'));
+      await tester.pumpAndSettle();
+      expect(location(o), yourNamePath);
+      expect(find.text('YOUR NAME'), findsOneWidget);
+    });
+
+    testWidgets('a cold start on More resumes the name step', (tester) async {
+      final askName = ValueNotifier(true);
+      addTearDown(askName.dispose);
+      final o = await pumpOnboarding(
+        tester,
+        location: '/more',
+        draft: answered(OnboardingStep.account),
+        askName: askName,
+      );
+      expect(location(o), yourNamePath);
+      expect(find.text('MORE'), findsNothing);
+      expect(find.text('YOUR NAME'), findsOneWidget);
+    });
+
+    testWidgets('a cold start on the confirmation link resumes the guided '
+        'start', (tester) async {
+      final askName = ValueNotifier(false);
+      addTearDown(askName.dispose);
+      final o = await pumpOnboarding(
+        tester,
+        location: callback,
+        draft: answered(OnboardingStep.account),
+        askName: askName,
+      );
+      expect(location(o), startsWith('/start/'));
+      expect(find.text('LIST'), findsNothing);
+      expect(find.text('MORE'), findsNothing);
+    });
+
+    testWidgets('an existing account from the confirmation link opens the '
+        'list, with no paywall', (tester) async {
+      final o = await pumpOnboarding(
+        tester,
+        location: callback,
+        session: const InHousehold('peter', home, [home]),
+      );
+      expect(location(o), '/');
+      expect(find.text('LIST'), findsOneWidget);
+      expect(o.onboarding.offerPaywall, isFalse);
+      expect(key('onboarding-paywall-not-now'), findsNothing);
+    });
+
+    testWidgets('Later after the More hand-off still opens the paywall', (
+      tester,
+    ) async {
+      final o = await pumpOnboarding(
+        tester,
+        location: 'com.snacklist.app://open/more',
+        session: const InHousehold('peter', home, [home]),
+        draft: answered(OnboardingStep.invite)
+            .copyWith(userId: 'peter', householdId: 'home'),
+      );
+      expect(location(o), '/start/invite');
+      expect(find.text('MORE'), findsNothing);
+      await tapKey(tester, 'invite-later');
+      expect(location(o), onboardingPaywallPath);
+      expect(key('onboarding-paywall-not-now').hitTestable(), findsOneWidget);
+    });
+  });
 }

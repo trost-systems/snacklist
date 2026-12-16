@@ -868,6 +868,7 @@ Future<Onboarding> pumpOnboarding(
     },
     routes: [
       GoRoute(path: listPath, builder: (_, _) => const Text('LIST')),
+      GoRoute(path: morePath, builder: (_, _) => const Text('MORE')),
       GoRoute(
         path: loginPath,
         builder: (_, state) => Scaffold(
