@@ -308,6 +308,9 @@ test('the real release record is valid and the validator rejects bad ones', () =
   assert.equal(recorded.length, 2);
   assert.equal(recorded[0].version, '1.0.2');
   assert.deepEqual(recorded[0].stores, { app_store: true, play: true, web: true });
+  // Legal, 2026-12-10 (#841): 1.0.2 went live in both stores on 4 December, not on the 3rd, the day it was submitted.
+  assert.equal(recorded[0].date, '2026-12-04');
+  assert.equal(recorded[0].day, 43);
   assert.equal(recorded[1].version, '1.0.3');
   assert.deepEqual(recorded[1].stores, { app_store: true, play: true, web: true });
   assert.equal(parseRecord(record(['1.0.0', '1.4.0'])).releases.length, 2, 'the fixture records are valid');
