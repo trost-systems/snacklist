@@ -336,11 +336,16 @@ const _beforeHousehold = {welcomePath, joinCodePath, joinWaitingPath};
 /// Without a household: a [draft] past its last question is set up
 /// ([OnboardingStep.setup]) and one before it resumed; otherwise
 /// [welcomePath], or [joinWaitingPath] instead while a join request waits,
-/// or the join screen at once for an invite. In one: the list and its
-/// Anpassen pages, the More tab, the join screen for an invite, creating
-/// one more ([newHouseholdPath]) and its invite step ([invitePartnerPath]),
-/// and the draft's invite step until it is left. A draft not set up yet is
-/// set up in the household the user is in (its items go on that list).
+/// or the join screen at once for an invite. While a draft is unfinished,
+/// or the guided start still owes its Premium page, the only places are
+/// those steps, the name and consent questions, an invite link, and the
+/// sign-in the user picked. A shell path (the list, More, a deep link, the
+/// email-confirmation callback, „Open in the app“) resumes the next step
+/// instead, and the Premium page comes before any shell continuation. After
+/// the draft is left: the list and its Anpassen pages, the More tab, the
+/// join screen for an invite, creating one more ([newHouseholdPath]) and its
+/// invite step ([invitePartnerPath]). A draft not set up yet is set up in
+/// the household the user is in (its items go on that list).
 String? authRedirect(
   Session session,
   Uri uri, {
@@ -370,18 +375,6 @@ String? authRedirect(
           uri.queryParameters['next'],
           (next) => next.path == consentPath,
         );
-  // Signed in, a link location is the screen itself, never a `next`.
-  final link = justSignedOut || invite != null
-      ? null
-      : _vetted(uri.queryParameters['next'], _continues) ??
-            (session is InHousehold ? null : _linkHere(uri)) ??
-            pendingNext;
-  final next = consent ?? link;
-  String carry(String path) => next != null
-      ? Uri(path: path, queryParameters: {'next': next}).toString()
-      : invite != null && inviteIn(Uri(path: path)) == null
-      ? '$path?invite=$invite'
-      : path;
   // A draft whose household exists is the invite step of that household
   // only; the cubit drops it for any other session.
   final pending = switch ((draft, session)) {
@@ -393,6 +386,32 @@ String? authRedirect(
       d,
     _ => null,
   };
+  // Signed in, a link location is the screen itself, never a `next`.
+  // While a draft is unfinished the location is not one either: the
+  // confirmation callback and „Open in the app“ resume the step, they do
+  // not become a shell to sign in for. A `next` already chosen still rides
+  // the steps and opens after them.
+  final link = justSignedOut || invite != null
+      ? null
+      : _vetted(uri.queryParameters['next'], _continues) ??
+            (session is InHousehold || pending != null
+                ? null
+                : _linkHere(uri)) ??
+            pendingNext;
+  // The guided start, and the Premium page it still owes, are the whole
+  // app until they are left. A shell `next` waits; it does not open the
+  // tabs in the middle and it does not beat that page.
+  final owePaywall = offerOnboardingPaywall && session is InHousehold;
+  final next = consent ?? link;
+  final shellNextWaits =
+      (pending != null || owePaywall) &&
+      next != null &&
+      _opensShell(Uri.parse(next));
+  String carry(String path) => next != null
+      ? Uri(path: path, queryParameters: {'next': next}).toString()
+      : invite != null && inviteIn(Uri(path: path)) == null
+      ? '$path?invite=$invite'
+      : path;
   // Where the draft resumes: the usage question only while it is open.
   OnboardingStep resumeAt(OnboardingDraft d, {required bool signedIn}) =>
       switch (d.step) {
@@ -415,7 +434,11 @@ String? authRedirect(
     // page, and signing in again returns to it.
     SignedOut() when justSignedOut =>
       consent == null ? startPath : carry(startPath),
-    SignedOut() when uri.path == loginPath || (next != null && !guided) =>
+    // A draft under way resumes; a shell `next` rides on it instead of
+    // opening the sign-in.
+    SignedOut()
+        when uri.path == loginPath ||
+            (next != null && !guided && pending == null) =>
       carry(loginPath),
     SignedOut() when pending != null => carry(
       onboardingPath(resumeAt(pending, signedIn: false)),
@@ -464,25 +487,29 @@ String? authRedirect(
         when pending != null &&
             (!pending.created || pending.step != OnboardingStep.invite) =>
       carry(onboardingPath(OnboardingStep.setup)),
-    InHousehold() when next != null => next,
+    InHousehold() when next != null && !shellNextWaits => next,
     InHousehold() when invite != null => joinPath(invite),
     // After the invite step (or „Nur ich“). A pending `next` (an MCP
     // authorization) goes first; this offer follows it. Not on the web.
     InHousehold()
         when offerOnboardingPaywall && uri.path == onboardingPaywallPath =>
       null,
-    InHousehold() when offerOnboardingPaywall => onboardingPaywallPath,
+    InHousehold() when offerOnboardingPaywall => carry(onboardingPaywallPath),
     InHousehold()
-        when uri.path == invitePartnerPath ||
-            uri.path == newHouseholdPath ||
-            uri.path == joinCodePath ||
-            inMoreTab(uri) ||
-            inListTab(uri) ||
-            inTripSummary(uri) ||
-            uri.path == historyPath =>
+        when pending == null &&
+            (uri.path == invitePartnerPath ||
+                uri.path == newHouseholdPath ||
+                uri.path == joinCodePath ||
+                inMoreTab(uri) ||
+                inListTab(uri) ||
+                inTripSummary(uri) ||
+                uri.path == historyPath) =>
       uri.toString(),
-    // Where the list would open: a link (`next`) went first and stays.
-    InHousehold() when pending != null => onboardingPath(OnboardingStep.invite),
+    // Where the list would open. A shell `next` rides on the address and
+    // opens once this step and the Premium page are left.
+    InHousehold() when pending != null => carry(
+      onboardingPath(OnboardingStep.invite),
+    ),
     InHousehold() => listPath,
   };
   return target == null || target == uri.toString() ? null : target;
@@ -543,6 +570,20 @@ bool _continues(Uri location) =>
         location.path == historyPath ||
         inTripSummary(location) ||
         location.path == joinCodePath);
+
+/// A location that opens the tabbed shell. An unfinished guided start, and
+/// the Premium page it still owes, ignore these; a join link is not one,
+/// so accepting an invite still leaves the draft.
+bool _opensShell(Uri location) =>
+    location.path == listPath ||
+    location.path == listLinkPath ||
+    listLinkOf(location) != null ||
+    inMoreTab(location) ||
+    inListTab(location) ||
+    inTripSummary(location) ||
+    location.path == historyPath ||
+    location.path == newHouseholdPath ||
+    location.path == invitePartnerPath;
 
 /// [uri] itself as a `next`, without the platform's scheme and host, if it
 /// is a link sign-in continues to.
