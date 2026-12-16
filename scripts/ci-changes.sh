@@ -8,8 +8,9 @@
 #             the server or the e2e suite (supabase/, alexa/, e2e/); on for the server files,
 #             docs and guides the Flutter tests read (ci-changes-test.sh finds those in app/)
 #   native    android, ios and ios-storekit; only when the native projects or pubspec, these
-#             gates, their iOS build (scripts/ios/build-for-testing.sh) or the checks the ios gate runs on the
-#             built app change. They compile the
+#             gates, their iOS build (scripts/ios/build-for-testing.sh), the checks the ios gate runs on the
+#             built app, or the Android gate's Maven Central mirror (scripts/ci/gradle-maven-mirror.sh and
+#             scripts/ci/maven-central-mirror.init.gradle) change. They compile the
 #             app's Swift and Kotlin and the plugin registrant from pubspec, and android runs
 #             the Kotlin's JVM unit tests; the Dart in app/lib
 #             is compiled by the flutter, web-prod and e2e gates already.
@@ -84,7 +85,7 @@ if [[ -n $code ]]; then
   grep -qvE "$off_app|$stack_only" <<<"$code" && stack=true app=true
   grep -qE "$app_reads" <<<"$code" && app=true
 fi
-grep -qE '^app/(ios|android)/|^app/pubspec\.(yaml|lock)$|^scripts/gates/(android|ios|ios-storekit)\.sh$|^scripts/ios/build-for-testing\.sh$|^scripts/(siri-vocabulary|app-shortcuts-bundle)\.py$' <<<"$files" && native=true
+grep -qE '^app/(ios|android)/|^app/pubspec\.(yaml|lock)$|^scripts/gates/(android|ios|ios-storekit)\.sh$|^scripts/ios/build-for-testing\.sh$|^scripts/(siri-vocabulary|app-shortcuts-bundle)\.py$|^scripts/ci/gradle-maven-mirror\.sh$|^scripts/ci/maven-central-mirror\.init\.gradle$' <<<"$files" && native=true
 grep -qE '^app/(fastlane/|Gemfile)|^scripts/gates/fastlane\.sh$|^\.github/workflows/play-listing\.yml$' <<<"$files" && fastlane=true
 grep -qE '^(emails/|supabase/templates/|supabase/config\.toml$|design/tokens/|site/public/email/|scripts/gates/emails\.sh$)' <<<"$files" && emails=true
 printf 'heavy=%s\nstack=%s\napp=%s\nnative=%s\nfastlane=%s\nemails=%s\n' "$heavy" "$stack" "$app" "$native" "$fastlane" "$emails"

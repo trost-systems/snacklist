@@ -192,9 +192,14 @@ and commit it when the shards' Playwright times drift apart
 Each shard starts the Supabase stack in the background before installing
 Flutter and Playwright; the gate's `supabase_up` (`scripts/lib.sh`) waits on
 the same per-project lock and reuses the stack. CI pulls the Supabase images
-from Docker Hub (`SUPABASE_INTERNAL_IMAGE_REGISTRY: docker.io`): the default
-registry rate-limits runners and cost about 14 s of retries per run, and
-ghcr.io refused every runner pull for hours on 2026-10-27.
+from Amazon ECR Public (`SUPABASE_INTERNAL_IMAGE_REGISTRY: public.ecr.aws`).
+CLI 2.121.0 rewrites each image to `public.ecr.aws/supabase/<name>` and, while
+that variable is set, does not fall back itself. `docker.io` (DECISIONS
+job 15b) kept the upstream names; from 2026-12-16 anonymous pulls of those
+names fail with `toomanyrequests`. Parallel jobs also get `toomanyrequests:
+Rate exceeded` from ECR. `supabase_start_retrying` then stops the half-started
+stack and pulls the same tags from `ghcr.io` once. Left unset, the CLI tries
+ECR, then ghcr.io, then Docker Hub, which is why the pin stays set.
 
 The e2e gate takes the box-wide lock `/tmp/fg-e2e.lock`, held from stack start
 through Playwright. A second run prints the last holder that recorded itself
@@ -259,8 +264,9 @@ The `changes` job (`scripts/ci-changes.sh`) reads the PR's changed files:
   RLS and the edge functions run together (DECISIONS, job 309).
 - `android`, `ios` and `ios-storekit` run when `app/ios/`, `app/android/`
   or `app/pubspec.*` changed, or their own gate scripts, their iOS build
-  (`scripts/ios/build-for-testing.sh`), or the two checks the ios gate runs on the built app (`scripts/siri-vocabulary.py`,
-  `scripts/app-shortcuts-bundle.py`). They compile the app's Swift and Kotlin
+  (`scripts/ios/build-for-testing.sh`), the two checks the ios gate runs on the built app (`scripts/siri-vocabulary.py`,
+  `scripts/app-shortcuts-bundle.py`), or the Android gate's Maven Central mirror
+  (`scripts/ci/gradle-maven-mirror.sh`, `scripts/ci/maven-central-mirror.init.gradle`). They compile the app's Swift and Kotlin
   and the plugin registrant generated from pubspec. A Dart change in
   `app/lib/` is compiled by the flutter, web-prod and e2e gates already.
 - `fastlane` runs when `app/fastlane/`, `app/Gemfile*` or its gate script
@@ -718,10 +724,19 @@ tools and retries what is still downloaded.
   instead of 22 s on Linux, `bundle install` 42 s and 30 s instead of a
   restore of about 5 s). What the missing pub cache adds to the later steps
   was not measured.
-- Not covered: the Supabase CLI's Docker images, the biggest download left,
-  which `supabase start` pulls in db and e2e without a retry of ours. They
-  come from Docker Hub (`SUPABASE_INTERNAL_IMAGE_REGISTRY`, DECISIONS job
-  15b).
+- The Supabase CLI's Docker images, the biggest download left, which
+  `supabase start` pulls in db and e2e. They come from Amazon ECR Public
+  (`SUPABASE_INTERNAL_IMAGE_REGISTRY: public.ecr.aws`). A rate limit there
+  (`toomanyrequests: Rate exceeded`) is retried once from ghcr.io by
+  `supabase_start_retrying`. DECISIONS job 15b had pointed that pin at Docker
+  Hub; anonymous pulls there now fail with `toomanyrequests`.
+- Android Gradle (the `android` gate, the Play build, the push APK and the
+  add-sheet timing build) installs `scripts/ci/maven-central-mirror.init.gradle`
+  into `~/.gradle/init.d`. `mavenCentral()` is Maven Central, which answers
+  runners with HTTP 429 (issue 867, the Kotlin plugin while configuring a
+  Flutter plugin). The init script asks Google's Maven Central mirror first
+  and leaves Maven Central as the next repository, including a plugin's own
+  `buildscript` repositories.
 
 ## Runner images
 
