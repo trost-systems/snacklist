@@ -351,6 +351,8 @@ jobs:
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEY_PROPERTIES: ${{ secrets.ANDROID_KEY_PROPERTIES }}
+      - name: Point Gradle at the Maven Central mirror
+        run: ../scripts/ci/gradle-maven-mirror.sh
       - run: bundle exec fastlane android build
         env:
           POSTHOG_PROJECT_API_KEY: ${{ secrets.POSTHOG_PROJECT_API_KEY }}
