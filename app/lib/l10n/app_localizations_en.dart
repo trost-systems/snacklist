@@ -1818,7 +1818,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get refundHelpReason =>
-      'As the reason you can write: “I bought Snacklist Lifetime more than once.”';
+      'As the reason, briefly say why you want your money back, for example: “I paid for Snacklist Premium twice.”';
 
   @override
   String get refundHelpAppleLink => 'Ask Apple';

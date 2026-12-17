@@ -65,7 +65,7 @@ Im Speicher deines Browsers (Local Storage) bzw. auf deinem Gerät legt Snacklis
 - deine Entscheidung zu Nutzungsdaten (Abschnitt 9),
 - welche Funktionen eingeschaltet sind,
 - deine Antworten bei der Einrichtung, solange du noch kein Konto hast (mit wem du einkaufst, Haushaltsname, Läden und die ersten Einträge), damit die Einrichtung nach einem Neustart weitergeht; mit der Registrierung werden daraus dein Haushalt und deine Liste, und die Kopie auf dem Gerät wird gelöscht. Wählst du „Fortschritt verwerfen“, löschen wir sie ebenfalls,
-- welche Tipps du gesehen oder ausgeblendet hast und wie oft du einzelne Funktionen genutzt hast, damit Tipps nur kommen, wenn sie helfen; diese Angaben verlassen das Gerät nicht,
+- welche Tipps du gesehen oder ausgeblendet hast und wie oft du einzelne Funktionen genutzt hast, damit Tipps nur kommen, wenn sie helfen; diese Angaben verlassen das Gerät nicht.
 
 Diese Einträge sind unbedingt erforderlich, damit die App funktioniert, die du nutzen willst (§ 25 Abs. 2 Nr. 2 TDDDG). Zusätzlich zählt die App auf iPhone und Android auf dem Gerät, wie lange und wie oft du sie genutzt hast (erster Start, Tage mit Nutzung, abgeschlossene Einkäufe, hinzugefügte Einträge sowie Zeitpunkte früherer Bewertungsbitten und des letzten Fehlers), damit sie dich nur selten und zu einem passenden Zeitpunkt bittet, sie im Store zu bewerten. Das sind reine Zähler ohne Namen, Artikel oder Kennungen; sie verlassen das Gerät nicht. Ein Service Worker speichert die App-Dateien zwischen. Eine zufällige Installationskennung wird nur gespeichert, wenn du Nutzungsdaten erlaubst (Abschnitt 9).
 
@@ -74,7 +74,7 @@ Diese Einträge sind unbedingt erforderlich, damit die App funktioniert, die du 
 Für ein Konto verarbeiten wir deine E-Mail-Adresse, ein Passwort (nur verschlüsselt gespeichert) oder deine Anmeldung über Google oder Apple sowie einen Anzeigenamen. Wenn du dich mit Google oder Apple anmeldest, erhalten wir von dort deine Konto-Kennung, deine E-Mail-Adresse (bei Apple ggf. eine Weiterleitungsadresse) und, falls übermittelt, deinen Namen; Google bzw. Apple erfahren dabei, dass du dich bei Snacklist anmeldest. Für Anmeldelinks und Bestätigungen senden wir dir E-Mails über unseren Dienstleister Supabase, der sie über unseren Dienstleister Resend verschickt (Abschnitt 12).
 Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (Erfüllung des Nutzungsvertrags).
 
-Sobald Snacklist Premium verkauft wird, zeigt dir die App auf iPhone und Android am Ende der Einrichtung einmal die Seite von Snacklist Premium. Damit sie nicht noch einmal erscheint, speichern wir zu deinem Konto ein Ja oder Nein („Seite wurde gezeigt“) bei unserem Dienstleister Supabase (Abschnitt 12) und, falls das nicht klappt, eine Kopie auf deinem Gerät. Beides löschen wir mit deinem Konto bzw. mit den Daten der App.
+Die App zeigt dir auf iPhone und Android am Ende der Einrichtung einmal die Seite von Snacklist Premium. Damit sie nicht noch einmal erscheint, speichern wir zu deinem Konto ein Ja oder Nein („Seite wurde gezeigt“) bei unserem Dienstleister Supabase (Abschnitt 12) und, falls das nicht klappt, eine Kopie auf deinem Gerät. Beides löschen wir mit deinem Konto bzw. mit den Daten der App.
 Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (unser Interesse, dir unser Angebot nur einmal zu zeigen und nicht bei jeder Anmeldung wieder).
 
 ## 5. Einkaufsliste und Haushalt

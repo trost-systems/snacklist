@@ -71,7 +71,7 @@ If you buy the one-time purchase while your yearly plan runs, the plan keeps run
 
 ### What happens when my Premium ends? {#premium-ends}
 
-If your yearly plan ends or your purchase is refunded, we don't delete anything. Your households, lists, prices, shopping trips and the full history stay stored. The history in the app shows only the trips of the last 4 weeks again. Connections with AI assistants and access keys stay stored. You keep using everything that is free as before.
+If your yearly plan ends or your purchase is refunded, we don't delete anything. Your households, lists, prices, shopping trips and the full history stay stored. The history in the app goes back to showing only the last 4 weeks of trips. Connections with AI assistants and access keys stay stored; AI assistants and the Snacklist API work with them again once you have Premium again. Siri and Alexa stay free. You keep using everything that is free as before.
 
 ### Can I get a refund for Snacklist Premium?
 

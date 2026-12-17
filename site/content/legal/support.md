@@ -71,7 +71,7 @@ Kaufst du den Einmalkauf, während dein Jahresabo läuft, läuft das Abo weiter,
 
 ### Was passiert, wenn mein Premium endet? {#premium-endet}
 
-Endet dein Jahresabo oder wird dein Kauf erstattet, löschen wir nichts. Deine Haushalte, Listen, Preise, Einkäufe und der ganze Verlauf bleiben gespeichert. Die App zeigt im Verlauf wieder nur die Einkäufe der letzten 4 Wochen. Verbindungen mit KI-Assistenten und Zugriffsschlüssel bleiben gespeichert. Alles, was kostenlos ist, nutzt du weiter wie bisher.
+Endet dein Jahresabo oder wird dein Kauf erstattet, löschen wir nichts. Deine Haushalte, Listen, Preise, Einkäufe und der ganze Verlauf bleiben gespeichert. Die App zeigt im Verlauf wieder nur die Einkäufe der letzten 4 Wochen. Verbindungen mit KI-Assistenten und Zugriffsschlüssel bleiben gespeichert; KI-Assistenten und die Snacklist-API funktionieren damit wieder, sobald du Premium erneut hast. Siri und Alexa bleiben kostenlos. Alles, was kostenlos ist, nutzt du weiter wie bisher.
 
 ### Kann ich Snacklist Premium zurückgeben?
 

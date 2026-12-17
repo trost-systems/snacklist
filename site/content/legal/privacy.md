@@ -55,7 +55,7 @@ Snacklist stores the following in your browser's local storage or on your device
 For an account we process your e-mail address, a password (stored only in hashed form) or your Google or Apple sign-in, and a display name. If you sign in with Google or Apple, we receive your account ID, your e-mail address (with Apple possibly a relay address) and, if provided, your name; Google or Apple learn that you sign in to Snacklist. Sign-in links and confirmations are e-mailed via our service provider Supabase, which sends them through our service provider Resend (section 12).
 Legal basis: Art. 6(1)(b) GDPR (performance of the user agreement).
 
-Once Snacklist Premium is on sale, the iPhone and Android app shows you the Snacklist Premium page once at the end of setup. So that it does not appear again, we store a yes or no ("page was shown") with your account at our service provider Supabase (section 12) and, if that does not work, a copy on your device. We delete both with your account or with the app's data.
+The iPhone and Android app shows you the Snacklist Premium page once at the end of setup. So that it does not appear again, we store a yes or no ("page was shown") with your account at our service provider Supabase (section 12) and, if that does not work, a copy on your device. We delete both with your account or with the app's data.
 Legal basis: Art. 6(1)(f) GDPR (our interest in showing you our offer only once, not at every sign-in).
 
 ## 5. Shopping list and household

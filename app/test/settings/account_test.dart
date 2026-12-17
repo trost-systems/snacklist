@@ -606,7 +606,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.textContaining('Ich habe Snacklist Lifetime mehr als einmal'),
+        find.textContaining('Ich habe für Snacklist Premium doppelt bezahlt'),
         findsOneWidget,
       );
       for (final old in [

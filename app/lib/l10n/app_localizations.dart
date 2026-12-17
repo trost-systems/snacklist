@@ -2999,7 +2999,7 @@ abstract class AppLocalizations {
   /// No description provided for @refundHelpReason.
   ///
   /// In de, this message translates to:
-  /// **'Als Grund kannst du schreiben: „Ich habe Snacklist Lifetime mehr als einmal gekauft.“'**
+  /// **'Schreib als Grund kurz, warum du dein Geld zurückmöchtest, zum Beispiel: „Ich habe für Snacklist Premium doppelt bezahlt.“'**
   String get refundHelpReason;
 
   /// No description provided for @refundHelpAppleLink.

@@ -564,9 +564,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.textContaining(
-        'Ich habe Snacklist Lifetime mehr als einmal gekauft',
-      ),
+      find.textContaining('Ich habe für Snacklist Premium doppelt bezahlt'),
       findsOneWidget,
     );
     expect(key('refund-apple'), findsOneWidget);
