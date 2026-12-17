@@ -81,8 +81,11 @@ fi
 # What the Flutter tests read outside app/ (job 309): parity tables and sources shared with the
 # server, the release runbook and consent texts, the guides, the site's app-association files (job 462),
 # docs/store/BRAND_LIVE.md, which gates the in-app assistants line, and the Claude listing
-# migration, which access_screen_test.dart reads so a seed of claude_listing on fails while that
-# row says Live no (PR857-S1). The site build reads BRAND_LIVE.md too; the site job runs on every
+# migration. access_screen_test.dart starts from that file and reads every migration in the
+# same directory, so the last statement that sets claude_listing cannot turn the switch on
+# (PR869-O1). This file is the one that turns app on; a later migration alone still runs the
+# db gate, whose claude_listing test also requires the seed to stay off. The site build reads
+# BRAND_LIVE.md too; the site job runs on every
 # change, so this mapping turns on app. Documentation or not, it is the app's. The migration is
 # under supabase/, so it keeps stack on as well.
 app_reads='^supabase/(classifier/|tests/[^/]*\.(tsv|json)$|migrations/20261216120000_claude_listing_switch\.sql$|functions/_shared/(consent_version|http)\.ts$)|^docs/(RELEASE\.md$|consent/|store/BRAND_LIVE\.md$)|^site/content/guides/|^site/public/\.well-known/'
