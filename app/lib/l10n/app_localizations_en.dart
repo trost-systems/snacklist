@@ -13,6 +13,80 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'Snacklist';
 
   @override
+  String get arcade => 'Arcade';
+
+  @override
+  String get arcadeIntro => 'Pick a game. A win checks off your item.';
+
+  @override
+  String get arcadeChoose => 'Choose the item you’re putting in your basket.';
+
+  @override
+  String get arcadeEmpty => 'All checked off!';
+
+  @override
+  String get arcadeList => 'Back to list';
+
+  @override
+  String get arcadeMiss => 'So close! Give it another try.';
+
+  @override
+  String get arcadeSling => 'Berry Sling';
+
+  @override
+  String get arcadeSlingGuide =>
+      'Pull the berry down and left. Release when the dots cross the ring.';
+
+  @override
+  String get arcadeLoop => 'Banana Loop';
+
+  @override
+  String get arcadeLoopGuide =>
+      'Drag right from the banana. Aim the loop through the ring, then release.';
+
+  @override
+  String get arcadeMagnets => 'Fridge Magnets';
+
+  @override
+  String get arcadeMagnetsGuide =>
+      'Drag a magnet into the basket. Tapping only selects it.';
+
+  @override
+  String get arcadeHook => 'Hook & Reel';
+
+  @override
+  String get arcadeHookGuide =>
+      'Tap the water when the hook is above your item.';
+
+  @override
+  String get arcadeSlice => 'Sticker Slice';
+
+  @override
+  String get arcadeSliceGuide => 'Swipe through the middle of the sticker.';
+
+  @override
+  String get arcadePour => 'Perfect Pour';
+
+  @override
+  String get arcadePourGuide =>
+      'Hold the cup to fill it. Release in the green zone.';
+
+  @override
+  String arcadeRemaining(int count) {
+    return '$count left';
+  }
+
+  @override
+  String arcadeSelect(String name) {
+    return 'Select to play: $name';
+  }
+
+  @override
+  String arcadeCheck(String name) {
+    return 'Check off $name';
+  }
+
+  @override
   String get addFieldHint => 'What do you need?';
 
   @override

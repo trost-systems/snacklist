@@ -81,11 +81,18 @@ class const HouseholdChip({
                     // Desktop's compact density would shrink it under 48 px.
                     style: OutlinedButton.styleFrom(
                       visualDensity: VisualDensity.standard,
+                      // Leave room for the name beside both list actions.
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: HlSpace.s3,
+                      ),
                     ),
                     iconAlignment: IconAlignment.end,
                     icon: const Icon(Icons.expand_more, size: 18),
                     label: Text(
                       session.household.name,
+                      style: maxWidth < 160
+                          ? const TextStyle(fontSize: 12)
+                          : null,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),

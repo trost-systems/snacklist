@@ -19,6 +19,7 @@ import 'package:family_groceries/list/add_sheet/add_sheet.dart';
 import 'package:family_groceries/list/add_sheet/add_sheet_cubit.dart';
 import 'package:family_groceries/list/add_sheet/match_rows.dart';
 import 'package:family_groceries/list/add_sheet/suggestion.dart';
+import 'package:family_groceries/list/arcade/arcade.dart';
 import 'package:family_groceries/list/catalog/catalog_index.dart';
 import 'package:family_groceries/list/catalog/catalog_loader.dart';
 import 'package:family_groceries/list/dictation.dart';
@@ -1047,6 +1048,8 @@ class const _Header({
   /// The bar's height: the tab pill's.
   static const height = 52.0;
 
+  static const _arcadeSpace = HlSize.target + HlSpace.s2;
+
   /// Room above the bar, below the top safe area.
   static const _gap = HlSpace.s2;
 
@@ -1131,7 +1134,7 @@ class const _Header({
             if (declutter)
               ListSwitcherButton(
                 maxWidth: HouseholdChip.widest(
-                  row,
+                  row - _arcadeSpace,
                   anpassen: anpassenWidth.value,
                   trouble: state.trouble != null,
                 ),
@@ -1140,7 +1143,7 @@ class const _Header({
             else
               HouseholdChip(
                 maxWidth: HouseholdChip.widest(
-                  row,
+                  row - _arcadeSpace,
                   anpassen: anpassenWidth.value,
                   trouble: state.trouble != null,
                 ),
@@ -1158,6 +1161,33 @@ class const _Header({
               ),
             ),
             const SizedBox(width: HlSpace.s2),
+            Semantics(
+              container: true,
+              hitTestBehavior: SemanticsHitTestBehavior.opaque,
+              child: Tooltip(
+                message: l10n.arcade,
+                excludeFromSemantics: true,
+                child: OutlinedButton(
+                  key: const ValueKey('list-arcade'),
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.standard,
+                    padding: EdgeInsets.zero,
+                    fixedSize: const Size.square(HlSize.target),
+                    minimumSize: const Size.square(HlSize.target),
+                  ),
+                  onPressed: () => unawaited(openArcade(context)),
+                  child: Icon(
+                    Icons.sports_esports_outlined,
+                    semanticLabel: l10n.arcade,
+                    size: 23,
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? SnacklistColors.dark.honey
+                        : SnacklistColors.light.accent,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: HlSpace.s2),
             // On the web the rows under the button keep their
             // tappable semantics elements, which take a browser
             // click before the framework sees it; the opaque node
@@ -1170,7 +1200,11 @@ class const _Header({
               child: MeasuredWidth(
                 onWidth: (width) => anpassenWidth.value = width,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 160),
+                  // Keep both actions in the sync pill's 160 px reservation
+                  // even online, so neither moves if the connection drops.
+                  constraints: const BoxConstraints(
+                    maxWidth: 160 - _arcadeSpace,
+                  ),
                   child: OutlinedButton(
                     key: const ValueKey('list-edit'),
                     // Desktop's compact density would shrink it
