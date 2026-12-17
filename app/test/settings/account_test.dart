@@ -602,11 +602,11 @@ void main() {
       await tapKey(tester, 'account-delete-refund-help');
       expect(find.byKey(const ValueKey('refund-help')), findsOneWidget);
       expect(
-        find.textContaining('Snacklist Lifetime gehört zu deinem Konto.'),
+        find.textContaining('Snacklist Premium gehört zu deinem Konto.'),
         findsOneWidget,
       );
       expect(
-        find.textContaining('Ich habe Snacklist Lifetime mehr als einmal'),
+        find.textContaining('Ich habe für Snacklist Premium doppelt bezahlt'),
         findsOneWidget,
       );
       for (final old in [

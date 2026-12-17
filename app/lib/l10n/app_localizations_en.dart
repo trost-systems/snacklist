@@ -1806,19 +1806,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get refundHelpBody =>
-      'Snacklist Lifetime belongs to your account. Only Apple refunds App Store purchases. For Google Play, ask Google within 48 hours of buying; after that, email us at support@snacklist.app and we\'ll look at your request. Your statutory rights are not affected.';
+      'Snacklist Premium belongs to your account. Only Apple refunds App Store purchases. For Google Play, ask Google within 48 hours of buying; after that, email us at support@snacklist.app and we\'ll look at your request. Your statutory rights are not affected.';
 
   @override
   String get refundHelpApple =>
-      'iPhone: open reportaproblem.apple.com, sign in with your Apple Account, choose “Request a refund”, then Snacklist Lifetime.';
+      'iPhone: open reportaproblem.apple.com, sign in with your Apple Account, choose “Request a refund”, then Snacklist Premium.';
 
   @override
   String get refundHelpGoogle =>
-      'Android, within 48 hours: open Google Play, tap your profile picture, then “Payments & subscriptions”, “Budget & order history”, choose Snacklist Lifetime and “Report a problem”. After that, email us with the order number (it starts with “GPA.”) or your Google account\'s email address.';
+      'Android, within 48 hours: open Google Play, tap your profile picture, then “Payments & subscriptions”, “Budget & order history”, choose Snacklist Premium and “Report a problem”. After that, email us with the order number (it starts with “GPA.”) or your Google account\'s email address.';
 
   @override
   String get refundHelpReason =>
-      'As the reason you can write: “I bought Snacklist Lifetime more than once.”';
+      'As the reason, briefly say why you want your money back, for example: “I paid for Snacklist Premium twice.”';
 
   @override
   String get refundHelpAppleLink => 'Ask Apple';

@@ -4,7 +4,7 @@ description: "Privacy policy of Snacklist: which data the app and the website pr
 locale: en
 path: /en/privacy
 translation_key: privacy
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # Privacy policy
@@ -48,12 +48,15 @@ The waitlist and the beta are for people aged 16 and over.
 ## 3. Web app app.snacklist.app
 
 The web app is also delivered by Vercel as static files (see section 2).
-Snacklist stores the following in your browser's local storage or on your device: your sign-in session; a copy of your lists and your list settings, so the app starts quickly and works offline; on iPhone and Android, a copy of your list so Home Screen widgets can show it, even if you have not set up a widget: the names, quantities and stores of your first six open items and the number of all open items, in storage on the device shared by the app and the widget; if you sign out, the app replaces it; which of your households you last opened on this device; an invite you opened, until you join (section 5); your language; your choice about usage data (section 9); which features are switched on; your answers during setup while you have no account yet (who you shop with, the household name, stores and your first items), so setup continues after a restart, until signing up turns them into your household and list and the copy on the device is deleted (if you choose "Discard progress", it is deleted too); and which tips you have seen or hidden and how often you used certain features, so tips only come when they help (this never leaves the device). These are strictly necessary for the app you asked to use (§ 25(2) no. 2 TDDDG). A service worker caches the app files. A random installation ID is stored only if you allow usage data (section 9).
+Snacklist stores the following in your browser's local storage or on your device: your sign-in session; a copy of your lists and your list settings, so the app starts quickly and works offline; on iPhone and Android, a copy of your list so Home Screen widgets can show it, even if you have not set up a widget: the names, quantities and stores of your first six open items and the number of all open items, in storage on the device shared by the app and the widget; if you sign out, the app replaces it; which of your households you last opened on this device; an invite you opened, until you join (section 5); your language; your choice about usage data (section 9); which features are switched on; your answers during setup while you have no account yet (who you shop with, the household name, stores and your first items), so setup continues after a restart, until signing up turns them into your household and list and the copy on the device is deleted (if you choose "Discard progress", it is deleted too); and which tips you have seen or hidden and how often you used certain features, so tips only come when they help (this never leaves the device). These are strictly necessary for the app you asked to use (§ 25(2) no. 2 TDDDG). In addition, the iPhone and Android app counts on the device how long and how often you have used it (first launch, days of use, finished trips, items added, and the times of earlier rating requests and of the last error), so it asks you to rate it in the store only rarely and at a suitable moment. These are plain counters without names, items or IDs, and they never leave the device. A service worker caches the app files. A random installation ID is stored only if you allow usage data (section 9).
 
 ## 4. Account and sign-in
 
 For an account we process your e-mail address, a password (stored only in hashed form) or your Google or Apple sign-in, and a display name. If you sign in with Google or Apple, we receive your account ID, your e-mail address (with Apple possibly a relay address) and, if provided, your name; Google or Apple learn that you sign in to Snacklist. Sign-in links and confirmations are e-mailed via our service provider Supabase, which sends them through our service provider Resend (section 12).
 Legal basis: Art. 6(1)(b) GDPR (performance of the user agreement).
+
+The iPhone and Android app shows you the Snacklist Premium page once at the end of setup. So that it does not appear again, we store a yes or no ("page was shown") with your account at our service provider Supabase (section 12) and, if that does not work, a copy on your device. We delete both with your account or with the app's data.
+Legal basis: Art. 6(1)(f) GDPR (our interest in showing you our offer only once, not at every sign-in).
 
 ## 5. Shopping list and household
 
@@ -203,6 +206,8 @@ When you ask Alexa to add something to your list or read it out, Amazon records 
 
 For this we store a hash (SHA-256) of your Alexa ID, which sign-in session belongs to it and when you last used the skill, so that we can end the connection when you disable the skill. We also count how many items you added in the current minute (at most 30). We delete these per-minute counters once the minute has passed, at the latest in the next daily cleanup. We delete the hash, the sign-in session and the time of last use as soon as the connection ends: when you disable the skill in the Alexa app, link it again, choose "Disconnect Amazon Alexa" under More › Access, sign out everywhere, or delete your account. If you don't use the skill for 12 months and Alexa also does not refresh the token in that time, we end the connection and delete this data as well. If you only unlink in the Alexa app, Amazon deletes the tokens; the entry under More › Access stays until you remove it or it has gone unused for 12 months.
 
+For each request from Alexa, our server function writes one log line. It holds technical details of the request, such as its kind, the function called, the language, whether a link was present and the result, plus the last 4 characters of the skill's ID and the first 8 characters of the hash of your Alexa ID. This lets us see requests of the same Alexa user together in the log and find errors. The line holds no tokens, not the Alexa ID itself and no item or list names. Legal basis: Art. 6(1)(f) GDPR (our legitimate interest in a secure and stable operation). These logs are deleted after at most 1 day (section 14).
+
 Amazon processes your voice recordings, their transcript and our replies as an independent controller under Amazon's Alexa Terms of Use and privacy notice. For Alexa on amazon.de, your contract partner is Amazon Media EU S.à r.l., 38 avenue John F. Kennedy, L-1855 Luxembourg. The skill is also offered in English and via amazon.com; who the contract partner is there depends on the Amazon store you use. How long Amazon keeps voice recordings and how you delete them is set in the Alexa app; we have no influence on this.
 Legal basis: Art. 6(1)(b) GDPR.
 
@@ -309,7 +314,7 @@ We delete tokens for notifications immediately with your account, otherwise as d
 
 You have the right of access (Art. 15 GDPR), rectification (Art. 16), erasure (Art. 17), restriction of processing (Art. 18), data portability (Art. 20), and to withdraw any consent with effect for the future (Art. 7(3)). Write to [support@snacklist.app](mailto:support@snacklist.app).
 
-**Right to object (Art. 21 GDPR):** Where we process data on the basis of legitimate interests (Art. 6(1)(f) GDPR), you may object at any time on grounds relating to your particular situation.
+**Right to object (Art. 21 GDPR):** Where we process data on the basis of legitimate interests (Art. 6(1)(f) GDPR), you may object at any time on grounds relating to your particular situation. On request we will explain how we weighed our interest against yours for such processing (contact: section 10).
 
 You can also complain to a data protection supervisory authority (Art. 77 GDPR), for example the one responsible for us: Der Landesbeauftragte für den Datenschutz und die Informationsfreiheit Baden-Württemberg, Heilbronner Straße 35, 70191 Stuttgart, Germany (postal address: Postfach 10 29 32, 70025 Stuttgart).
 
