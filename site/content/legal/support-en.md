@@ -4,7 +4,7 @@ description: "Help with Snacklist: how to reach us, and answers to common questi
 locale: en
 path: /en/support
 translation_key: support
-updated: 2026-12-10
+updated: 2026-12-17
 draft: false
 ---
 
@@ -46,9 +46,7 @@ Tap **More**, then **Account** and **Export my data**. You get everything stored
 
 Tap **More**, then **Account** and **Delete account**, and confirm by typing DELETE. Your account, your profile, your access keys and connected apps are deleted right away. If others stay in the household, they keep the list; your items stay there without your name. If you are the last member, the whole household is deleted. If you have Snacklist Premium, it ends with your account.
 
-::: once premium-launch
 Apple or Google keep billing a yearly subscription: cancel it first in the App Store or on Google Play. Whether you can get your money back is under "Can I get a refund for Snacklist Premium?".
-:::
 
 Deleted data stays in our encrypted backups for up to 90 more days, then it is gone there too.
 
@@ -58,11 +56,24 @@ Without the app: write to [support@snacklist.app](mailto:support@snacklist.app).
 
 Snacklist Premium belongs to your account and applies in every household you are a member of. If you leave a household, you keep Premium. If you leave it as its last member, the household is deleted, but your Premium stays.
 
-::: once premium-launch
 For refunds, see "Can I get a refund for Snacklist Premium?".
-:::
 
-### Can I get a refund for Snacklist Premium? {once=premium-launch}
+### How do I cancel the yearly plan? {#cancel-plan}
+
+You take out the Snacklist Premium yearly plan with Apple or Google, and you can only cancel it there. Only the person who took it out can cancel it; Snacklist can't do it for you. In the app, the way is under **More** › **Snacklist Premium** › **Manage or cancel subscription**.
+
+- **iPhone:** open [Subscriptions in your Apple Account](https://apps.apple.com/account/subscriptions), choose Snacklist, "Cancel Subscription" ([Apple's guide](https://support.apple.com/en-us/118428)).
+- **Android:** open [Subscriptions on Google Play](https://play.google.com/store/account/subscriptions), choose Snacklist, "Cancel subscription" ([Google's guide](https://support.google.com/googleplay/answer/7018481?hl=en)).
+
+If you cancel at least 24 hours before the end of the paid year, the plan doesn't renew, and Premium stays until the end of that year. Then Premium ends; your list and everything else stay (see "What happens when my Premium ends?"). If you live in Germany, you can also cancel early with immediate effect and get the rest refunded pro rata: with Apple at any time through Apple Support, with Google after the first year through "Cancel immediately", where offered (details: [Apple](https://www.apple.com/legal/internet-services/itunes/de/terms.html), [Google](https://support.google.com/googleplay/answer/15576180?hl=en)). Deleting the app, leaving a household or deleting your Snacklist account does not cancel the plan.
+
+If you buy the one-time purchase while your yearly plan runs, the plan keeps running until you cancel it; the rest of the plan year is not refunded automatically. How to get money back for it is under "Can I get a refund for Snacklist Premium?".
+
+### What happens when my Premium ends? {#premium-ends}
+
+If your yearly plan ends or your purchase is refunded, we don't delete anything. Your households, lists, prices, shopping trips and the full history stay stored. The history in the app shows only the trips of the last 4 weeks again. Connections with AI assistants and access keys stay stored. You keep using everything that is free as before.
+
+### Can I get a refund for Snacklist Premium?
 
 You buy Snacklist Premium from Apple or Google, not from us. So:
 

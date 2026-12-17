@@ -268,33 +268,102 @@ test('job 397: the privacy text follows unified-keys, the guides follow unified-
   assert.match(main(all, '/en/guides/claude'), /Create key/);
 });
 
-test('the help pages answer refund questions only once premium-launch is released, and keep the leave-household answer (Legal 456 F6)', () => {
+test('the help pages answer refund and yearly-plan questions while premium-launch stays unreleased (PS-4)', () => {
+  assert.equal(JSON.parse(REAL_FLAGS).holds['premium-launch'].released, false);
   const launch = (released) => {
     const data = JSON.parse(REAL_FLAGS);
     data.holds['premium-launch'].released = released;
     return JSON.stringify(data);
   };
   const pages = [
-    ['/support', 'support.html', 'Kann ich Snacklist Premium zurückgeben?', 'Was passiert mit Snacklist Premium, wenn ich einen Haushalt verlasse?', /reportaproblem\.apple\.com|Zu Erstattungen siehe|Jahresabo/],
-    ['/en/support', 'en/support.html', 'Can I get a refund for Snacklist Premium?', 'What happens to Snacklist Premium if I leave a household?', /reportaproblem\.apple\.com|For refunds, see|yearly subscription/],
+    [
+      '/support',
+      'support.html',
+      'Kann ich Snacklist Premium zurückgeben?',
+      'Was passiert mit Snacklist Premium, wenn ich einen Haushalt verlasse?',
+      ['Wie kündige ich das Jahresabo?', 'Was passiert, wenn mein Premium endet?'],
+      /reportaproblem\.apple\.com/,
+      /Zu Erstattungen siehe/,
+      /Ein Jahresabo rechnen/,
+    ],
+    [
+      '/en/support',
+      'en/support.html',
+      'Can I get a refund for Snacklist Premium?',
+      'What happens to Snacklist Premium if I leave a household?',
+      ['How do I cancel the yearly plan?', 'What happens when my Premium ends?'],
+      /reportaproblem\.apple\.com/,
+      /For refunds, see/,
+      /keep billing a yearly subscription/,
+    ],
   ];
   const questions = (site, route) => site.page(route).querySelectorAll('main h3').map((h) => h.text.trim());
   const faqLd = (site, route) =>
     site.page(route).querySelectorAll('script[type="application/ld+json"]').map((s) => JSON.parse(s.innerHTML)).find((d) => d['@type'] === 'FAQPage').mainEntity.map((q) => q.name);
   const held = buildSite({ env: PROD, repo: { flags: launch(false) } });
   const live = buildSite({ env: PROD, repo: { flags: launch(true) } });
-  for (const [route, file, refund, leave, refundText] of pages) {
-    assert.ok(questions(held, route).includes(leave), `${route} keeps the leave-household question`);
-    assert.ok(!questions(held, route).includes(refund), `${route} has no refund question while premium-launch is held`);
-    assert.ok(!faqLd(held, route).includes(refund), `${route} JSON-LD has no refund question while premium-launch is held`);
-    assert.deepEqual(faqLd(held, route), questions(held, route));
-    assert.ok(!siteText(held.outDir).some(([, text]) => text.includes(refund)), `no file mentions "${refund}" while premium-launch is held`);
-    assert.doesNotMatch(held.page(route).querySelector('main').innerHTML, refundText);
-    assert.ok(questions(live, route).includes(refund), `${route} answers the refund question once premium-launch is released`);
-    assert.deepEqual(faqLd(live, route), questions(live, route));
-    assert.match(live.page(route).querySelector('main').innerHTML, refundText);
-    assert.ok(siteText(live.outDir).some(([f, text]) => f === file && text.includes(refund)));
+  for (const [route, file, refund, leave, plan, refundText, pointer, billing] of pages) {
+    for (const site of [held, live]) {
+      const asked = questions(site, route);
+      assert.ok(asked.includes(leave), `${route} keeps the leave-household question`);
+      assert.ok(asked.includes(refund), `${route} answers the refund question while premium-launch is ${site === held ? 'held' : 'released'}`);
+      for (const heading of plan) assert.ok(asked.includes(heading), `${route} answers "${heading}"`);
+      assert.deepEqual(faqLd(site, route), asked);
+      const html = site.page(route).querySelector('main').innerHTML;
+      assert.match(html, refundText);
+      assert.match(html, pointer);
+      assert.match(html, billing);
+      assert.ok(siteText(site.outDir).some(([f, text]) => f === file && text.includes(refund)));
+    }
   }
+});
+
+test('the privacy policies state the same new facts in both languages (SW-4, SW-5, PR863-S1, PR866-S1)', () => {
+  const repo = new URL('../../', import.meta.url);
+  const de = readFileSync(new URL('site/content/legal/datenschutz.md', repo), 'utf8');
+  const en = readFileSync(new URL('site/content/legal/privacy.md', repo), 'utf8');
+  const pairs = [
+    [
+      'Auf Anfrage erklären wir dir, wie wir bei einer solchen Verarbeitung unser Interesse und deine Interessen gegeneinander abgewogen haben (Kontakt: Abschnitt 10).',
+      'On request we will explain how we weighed our interest against yours for such processing (contact: section 10).',
+    ],
+    [
+      'Zusätzlich zählt die App auf iPhone und Android auf dem Gerät, wie lange und wie oft du sie genutzt hast',
+      'In addition, the iPhone and Android app counts on the device how long and how often you have used it',
+    ],
+    [
+      'Das sind reine Zähler ohne Namen, Artikel oder Kennungen; sie verlassen das Gerät nicht.',
+      'These are plain counters without names, items or IDs, and they never leave the device.',
+    ],
+    [
+      'speichern wir zu deinem Konto ein Ja oder Nein („Seite wurde gezeigt“)',
+      'we store a yes or no ("page was shown") with your account',
+    ],
+    [
+      'Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (unser Interesse, dir unser Angebot nur einmal zu zeigen und nicht bei jeder Anmeldung wieder).',
+      'Legal basis: Art. 6(1)(f) GDPR (our interest in showing you our offer only once, not at every sign-in).',
+    ],
+    [
+      'Zu jeder Anfrage von Alexa schreibt unsere Server-Funktion eine Protokollzeile.',
+      'For each request from Alexa, our server function writes one log line.',
+    ],
+    [
+      'die ersten 8 Zeichen des Hashs deiner Alexa-Kennung',
+      'the first 8 characters of the hash of your Alexa ID',
+    ],
+    [
+      'Diese Protokolle werden nach höchstens 1 Tag gelöscht (Abschnitt 14).',
+      'These logs are deleted after at most 1 day (section 14).',
+    ],
+  ];
+  for (const [german, english] of pairs) {
+    assert.equal(de.split(german).length - 1, 1, german);
+    assert.equal(en.split(english).length - 1, 1, english);
+  }
+  const map = readFileSync(new URL('docs/PRIVACY_DATA_MAP.md', repo), 'utf8');
+  assert.match(map, /Show that page once per account \(P8a\) \| \(f\) \|/);
+  assert.match(map, /the first 8 characters of the SHA-256 of Alexa's user id \(`user`\), the same hash `alexa_links` stores/);
+  assert.doesNotMatch(map, /stored SHA-256 of Alexa's user id/);
 });
 
 // Job 477: a legal page's "Stand:" / "Last updated:" line is written from `updated:`.

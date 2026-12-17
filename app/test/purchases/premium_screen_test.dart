@@ -543,7 +543,7 @@ void main() {
     expect(find.text('Kauf zurückfordern'), findsOneWidget);
     expect(
       find.text(
-        'Snacklist Lifetime gehört zu deinem Konto. Käufe im App Store '
+        'Snacklist Premium gehört zu deinem Konto. Käufe im App Store '
         'erstattet nur Apple. Bei Google Play '
         'beantragst du die Erstattung in den ersten 48 Stunden bei Google; '
         'danach schreib uns an support@snacklist.app, wir prüfen jede Anfrage '
@@ -557,7 +557,7 @@ void main() {
       find.text(
         'Android, in den ersten 48 Stunden: Öffne Google Play, tippe auf dein '
         'Profilbild, dann „Zahlungen und Abos“, „Budget und '
-        'Bestellverlauf“, wähle Snacklist Lifetime und „Problem melden“. '
+        'Bestellverlauf“, wähle Snacklist Premium und „Problem melden“. '
         'Danach schreib uns mit der Bestellnummer (beginnt mit „GPA.“) oder '
         'der E-Mail-Adresse deines Google-Kontos.',
       ),
@@ -622,7 +622,7 @@ void main() {
     expect(find.text('Request a refund'), findsOneWidget);
     expect(
       find.text(
-        'Snacklist Lifetime belongs to your account. '
+        'Snacklist Premium belongs to your account. '
         'Only Apple refunds App Store purchases. For Google Play, ask Google '
         'within 48 hours of buying; after that, email us at '
         "support@snacklist.app and we'll look at your request. Your statutory "
@@ -634,7 +634,7 @@ void main() {
       find.text(
         'Android, within 48 hours: open Google Play, tap your profile picture, '
         'then “Payments & subscriptions”, “Budget & order history”, choose '
-        'Snacklist Lifetime and “Report a problem”. After that, email us with '
+        'Snacklist Premium and “Report a problem”. After that, email us with '
         "the order number (it starts with “GPA.”) or your Google account's "
         'email address.',
       ),

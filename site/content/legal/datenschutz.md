@@ -4,7 +4,7 @@ description: "Datenschutzerklärung von Snacklist: welche Daten die App und die 
 locale: de
 path: /datenschutz
 translation_key: privacy
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # Datenschutzerklärung
@@ -65,14 +65,17 @@ Im Speicher deines Browsers (Local Storage) bzw. auf deinem Gerät legt Snacklis
 - deine Entscheidung zu Nutzungsdaten (Abschnitt 9),
 - welche Funktionen eingeschaltet sind,
 - deine Antworten bei der Einrichtung, solange du noch kein Konto hast (mit wem du einkaufst, Haushaltsname, Läden und die ersten Einträge), damit die Einrichtung nach einem Neustart weitergeht; mit der Registrierung werden daraus dein Haushalt und deine Liste, und die Kopie auf dem Gerät wird gelöscht. Wählst du „Fortschritt verwerfen“, löschen wir sie ebenfalls,
-- welche Tipps du gesehen oder ausgeblendet hast und wie oft du einzelne Funktionen genutzt hast, damit Tipps nur kommen, wenn sie helfen; diese Angaben verlassen das Gerät nicht.
+- welche Tipps du gesehen oder ausgeblendet hast und wie oft du einzelne Funktionen genutzt hast, damit Tipps nur kommen, wenn sie helfen; diese Angaben verlassen das Gerät nicht,
 
-Diese Einträge sind unbedingt erforderlich, damit die App funktioniert, die du nutzen willst (§ 25 Abs. 2 Nr. 2 TDDDG). Ein Service Worker speichert die App-Dateien zwischen. Eine zufällige Installationskennung wird nur gespeichert, wenn du Nutzungsdaten erlaubst (Abschnitt 9).
+Diese Einträge sind unbedingt erforderlich, damit die App funktioniert, die du nutzen willst (§ 25 Abs. 2 Nr. 2 TDDDG). Zusätzlich zählt die App auf iPhone und Android auf dem Gerät, wie lange und wie oft du sie genutzt hast (erster Start, Tage mit Nutzung, abgeschlossene Einkäufe, hinzugefügte Einträge sowie Zeitpunkte früherer Bewertungsbitten und des letzten Fehlers), damit sie dich nur selten und zu einem passenden Zeitpunkt bittet, sie im Store zu bewerten. Das sind reine Zähler ohne Namen, Artikel oder Kennungen; sie verlassen das Gerät nicht. Ein Service Worker speichert die App-Dateien zwischen. Eine zufällige Installationskennung wird nur gespeichert, wenn du Nutzungsdaten erlaubst (Abschnitt 9).
 
 ## 4. Konto und Anmeldung
 
 Für ein Konto verarbeiten wir deine E-Mail-Adresse, ein Passwort (nur verschlüsselt gespeichert) oder deine Anmeldung über Google oder Apple sowie einen Anzeigenamen. Wenn du dich mit Google oder Apple anmeldest, erhalten wir von dort deine Konto-Kennung, deine E-Mail-Adresse (bei Apple ggf. eine Weiterleitungsadresse) und, falls übermittelt, deinen Namen; Google bzw. Apple erfahren dabei, dass du dich bei Snacklist anmeldest. Für Anmeldelinks und Bestätigungen senden wir dir E-Mails über unseren Dienstleister Supabase, der sie über unseren Dienstleister Resend verschickt (Abschnitt 12).
 Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (Erfüllung des Nutzungsvertrags).
+
+Sobald Snacklist Premium verkauft wird, zeigt dir die App auf iPhone und Android am Ende der Einrichtung einmal die Seite von Snacklist Premium. Damit sie nicht noch einmal erscheint, speichern wir zu deinem Konto ein Ja oder Nein („Seite wurde gezeigt“) bei unserem Dienstleister Supabase (Abschnitt 12) und, falls das nicht klappt, eine Kopie auf deinem Gerät. Beides löschen wir mit deinem Konto bzw. mit den Daten der App.
+Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (unser Interesse, dir unser Angebot nur einmal zu zeigen und nicht bei jeder Anmeldung wieder).
 
 ## 5. Einkaufsliste und Haushalt
 
@@ -222,6 +225,8 @@ Wenn du Alexa bittest, etwas auf deine Liste zu setzen oder sie vorzulesen, nimm
 
 Wir speichern dazu einen Hash (SHA-256) deiner Alexa-Kennung, welche Anmeldesitzung zu ihr gehört und wann du den Skill zuletzt genutzt hast, damit wir die Verbindung beenden können, wenn du den Skill deaktivierst. Außerdem zählen wir, wie viele Artikel du in der laufenden Minute hinzugefügt hast (höchstens 30). Diese Minutenzähler löschen wir, sobald die Minute vorbei ist, spätestens beim nächsten täglichen Aufräumen. Hash, Anmeldesitzung und Zeitpunkt der letzten Nutzung löschen wir, sobald die Verbindung endet: wenn du den Skill in der Alexa-App deaktivierst, ihn neu verknüpfst, unter Mehr › Zugänge „Amazon Alexa trennen" wählst, dich überall abmeldest oder dein Konto löschst. Nutzt du den Skill 12 Monate lang nicht und erneuert Alexa in dieser Zeit auch das Token nicht, beenden wir die Verbindung und löschen diese Angaben ebenfalls. Trennst du die Verknüpfung nur in der Alexa-App, löscht Amazon die Tokens; der Eintrag unter Mehr › Zugänge bleibt, bis du ihn entfernst oder er 12 Monate lang ungenutzt war.
 
+Zu jeder Anfrage von Alexa schreibt unsere Server-Funktion eine Protokollzeile. Sie enthält technische Angaben zur Anfrage, etwa ihre Art, die aufgerufene Funktion, die Sprache, ob eine Verknüpfung bestand und das Ergebnis, dazu die letzten 4 Zeichen der Kennung des Skills und die ersten 8 Zeichen des Hashs deiner Alexa-Kennung. Damit können wir Anfragen desselben Alexa-Nutzers im Protokoll zusammen sehen und Fehler finden. Die Zeile enthält keine Tokens, nicht die Alexa-Kennung selbst und keine Artikel- oder Listennamen. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (unser berechtigtes Interesse an einem sicheren und stabilen Betrieb). Diese Protokolle werden nach höchstens 1 Tag gelöscht (Abschnitt 14).
+
 Amazon verarbeitet deine Sprachaufnahmen, ihre Abschrift und unsere Antworten als eigenständig Verantwortlicher nach den Alexa-Nutzungsbedingungen und der Datenschutzerklärung von Amazon. Vertragspartner für Alexa auf amazon.de ist die Amazon Media EU S.à r.l., 38 avenue John F. Kennedy, L-1855 Luxemburg. Der Skill ist auch auf Englisch und über amazon.com erreichbar; wer dort Vertragspartner ist, richtet sich nach dem Amazon-Shop, den du nutzt. Wie lange Amazon Sprachaufnahmen aufbewahrt und wie du sie löschst, stellst du in der Alexa-App ein; darauf haben wir keinen Einfluss.
 Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.
 
@@ -328,7 +333,7 @@ Tokens für Mitteilungen löschen wir mit deinem Konto sofort, sonst wie in Absc
 
 Du hast das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) und auf Widerruf erteilter Einwilligungen mit Wirkung für die Zukunft (Art. 7 Abs. 3). Schreib dafür an [support@snacklist.app](mailto:support@snacklist.app).
 
-**Widerspruchsrecht (Art. 21 DSGVO):** Soweit wir Daten auf Grundlage berechtigter Interessen (Art. 6 Abs. 1 lit. f DSGVO) verarbeiten, kannst du aus Gründen, die sich aus deiner besonderen Situation ergeben, jederzeit widersprechen.
+**Widerspruchsrecht (Art. 21 DSGVO):** Soweit wir Daten auf Grundlage berechtigter Interessen (Art. 6 Abs. 1 lit. f DSGVO) verarbeiten, kannst du aus Gründen, die sich aus deiner besonderen Situation ergeben, jederzeit widersprechen. Auf Anfrage erklären wir dir, wie wir bei einer solchen Verarbeitung unser Interesse und deine Interessen gegeneinander abgewogen haben (Kontakt: Abschnitt 10).
 
 Du kannst dich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren (Art. 77 DSGVO), zum Beispiel bei der für uns zuständigen Behörde:
 Der Landesbeauftragte für den Datenschutz und die Informationsfreiheit Baden-Württemberg, Heilbronner Straße 35, 70191 Stuttgart (Postanschrift: Postfach 10 29 32, 70025 Stuttgart).
