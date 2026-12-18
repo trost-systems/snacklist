@@ -1,3 +1,4 @@
+import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/core/legal_links.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
@@ -9,6 +10,7 @@ import 'package:family_groceries/purchases/purchase_repository.dart';
 import 'package:family_groceries/purchases/store_prices.dart';
 import 'package:family_groceries/shell/router.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -84,21 +86,16 @@ void main() {
       'nothing (H-67)', (tester) async {
     final more = await openLifetime(tester);
     expect(key('lifetime-screen'), findsOneWidget);
-    expect(find.text('Snacklist Premium für dich'), findsOneWidget);
     expect(
-      find.text(
-        'Snacklist Premium gilt für dich, in jedem Haushalt, in dem du '
-        'Mitglied bist.',
-      ),
+      find.bySemanticsLabel('Vom KI-Chat bis zum Einkaufswagen'),
       findsOneWidget,
     );
     expect(
-      find.text(
-        'KI-Assistenten, die MCP unterstützen, mit eurer Liste verbinden '
-        '(bis zu 1.000 Anfragen pro Konto und Tag, 60 pro Minute)',
-      ),
+      find.textContaining('Verbinde deinen KI-Assistenten'),
       findsOneWidget,
     );
+    expect(find.text('KI-Assistent nicht enthalten.'), findsOneWidget);
+    expect(find.textContaining(RegExp('Anfragen|MCP|API')), findsNothing);
     expect(
       find.textContaining(RegExp('ChatGPT|Claude|Gemini|Copilot')),
       findsNothing,
@@ -143,19 +140,10 @@ void main() {
     );
     expect(key('premium-terms-yearly'), findsOneWidget);
     expect(key('premium-terms-lifetime'), findsNothing);
-    expect(
-      find.text(
-        'Premium gilt dann für dein Konto, in jedem Haushalt, in dem du '
-        'Mitglied bist.',
-      ),
-      findsOneWidget,
-    );
-    expect(key('premium-household'), findsOneWidget);
-
     await pickLifetime(tester);
     expect(key('premium-buy-yearly'), findsNothing);
     expect(enabled(tester, 'premium-buy-lifetime'), isTrue);
-    expect(find.text('Lifetime kaufen'), findsOneWidget);
+    expect(find.text('Lifetime kaufen · 149,99 €'), findsOneWidget);
     expect(find.text('Einmal zahlen, kein Abo.'), findsOneWidget);
     expect(key('premium-terms-yearly'), findsNothing);
     expect(
@@ -174,60 +162,73 @@ void main() {
   });
 
   for (final on in [false, true]) {
-    testWidgets('the API benefit only while the public-api flag is on '
-        '(${on ? 'on' : 'off'})', (tester) async {
+    testWidgets('the API is secondary in the help dialog, public-api $on', (
+      tester,
+    ) async {
       await openLifetime(tester, flags: {if (on) 'public-api'});
+      expect(key('premium-api'), findsNothing);
+      await tester.tap(key('premium-help'));
+      await tester.pumpAndSettle();
+      expect(key('premium-household'), findsOneWidget);
       expect(
-        find.text(
-          'Eigene Automationen mit der Snacklist API '
-          '(bis zu 1.000 Anfragen pro Konto und Tag, 60 pro Minute)',
-        ),
-        on ? findsOneWidget : findsNothing,
+        find.textContaining('Premium gilt für dein Konto'),
+        findsOneWidget,
       );
+      expect(key('premium-api'), on ? findsOneWidget : findsNothing);
+      final example = find.textContaining('Mit der Snacklist API');
+      expect(example, findsNothing);
       if (on) {
-        final ai = tester.getTopLeft(
-          find.textContaining('KI-Assistenten, die MCP unterstützen'),
-        );
-        final api = tester.getTopLeft(
-          find.textContaining('Eigene Automationen mit der Snacklist API'),
-        );
-        expect(ai.dy, lessThan(api.dy));
+        await tester.tap(key('premium-api'));
+        await tester.pumpAndSettle();
+        expect(example, findsOneWidget);
       }
     });
   }
 
-  testWidgets('the hero in English', (tester) async {
-    await openLifetime(tester, language: AppLanguage.en, flags: {'public-api'});
-    expect(find.text('Snacklist Premium for you'), findsOneWidget);
-    expect(
-      find.text(
-        'Snacklist Premium applies to you, in every household you are a '
-        'member of.',
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.text(
-        'Connect AI assistants that support MCP to your list '
-        '(up to 1,000 requests per account a day, 60 a minute)',
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.text(
-        'Your own automations with the Snacklist API '
-        '(up to 1,000 requests per account a day, 60 a minute)',
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.text(
-        'Premium then applies to your account, in every household you are '
-        'a member of.',
-      ),
-      findsOneWidget,
-    );
-  });
+  testWidgets(
+    'English explains whose assistant it is and copies the connection question',
+    (tester) async {
+      final more = await openLifetime(tester, language: AppLanguage.en);
+      expect(find.text('From AI chat to shopping cart'), findsOneWidget);
+      expect(
+        find.textContaining('Connect your own AI assistant'),
+        findsOneWidget,
+      );
+      expect(find.text('AI assistant not included.'), findsOneWidget);
+      expect(find.textContaining(RegExp('requests|MCP|API')), findsNothing);
+      await tester.tap(key('premium-help'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('To see if your AI assistant can connect'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Premium applies to your account'),
+        findsOneWidget,
+      );
+      final prompt = tester
+          .widget<SelectableText>(find.byType(SelectableText))
+          .data!;
+      expect(prompt, contains(Environment.mcpUrl));
+      expect(prompt, contains('directory'));
+      expect(prompt, isNot(contains(RegExp('ChatGPT|Claude|peter'))));
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied =
+                (call.arguments as Map<Object?, Object?>)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      await tester.tap(key('premium-copy'));
+      await tester.pumpAndSettle();
+      expect(copied, prompt);
+      expect(more.purchases.repository.calls, isEmpty);
+    },
+  );
 
   testWidgets('buy, unlocking, unlocked for the household', (tester) async {
     final store = FakePurchaseRepository()..hold = true;
@@ -361,7 +362,10 @@ void main() {
   void expectBetaHero() {
     expect(key('premium-hero-body'), findsOneWidget);
     expect(key('premium-hero-title'), findsNothing);
-    expect(find.text('Snacklist Premium für dich'), findsNothing);
+    expect(
+      find.bySemanticsLabel('Vom KI-Chat bis zum Einkaufswagen'),
+      findsNothing,
+    );
   }
 
   void expectNothingForSale() {
@@ -715,11 +719,11 @@ void main() {
   testWidgets('English', (tester) async {
     final store = FakePurchaseRepository()..hold = true;
     await openLifetime(tester, language: AppLanguage.en, store: store);
-    expect(find.text('Subscribe yearly'), findsOneWidget);
-    expect(find.text('Buy Lifetime'), findsNothing);
-    expect(find.text('Restore purchase'), findsOneWidget);
+    expect(find.text('Subscribe yearly · 24,99 €'), findsOneWidget);
+    expect(find.text('Buy Lifetime · 149,99 €'), findsNothing);
+    expect(find.text('Restore'), findsOneWidget);
     await pickLifetime(tester);
-    expect(find.text('Buy Lifetime'), findsOneWidget);
+    expect(find.text('Buy Lifetime · 149,99 €'), findsOneWidget);
     await tester.tap(key('premium-buy-lifetime'));
     store.held.single.complete(const Bought());
     await tester.pump();
@@ -897,6 +901,12 @@ void main() {
       );
 
       expect(
+        find.textContaining('mindestens 24 Stunden vor Ablauf'),
+        findsOneWidget,
+      );
+      await tester.tap(key('premium-details'));
+      await tester.pumpAndSettle();
+      expect(
         find.textContaining('mindestens 24 Stunden vor Ende der Laufzeit'),
         findsOneWidget,
       );
@@ -907,6 +917,8 @@ void main() {
         ),
         findsOneWidget,
       );
+      await tester.tap(find.text('Schließen'));
+      await tester.pumpAndSettle();
       expect(find.textContaining('kann abweichen'), findsNothing);
       await pickLifetime(tester);
       expect(find.text('Einmal zahlen, kein Abo.'), findsOneWidget);
@@ -914,7 +926,10 @@ void main() {
         tester.widget<LegalLink>(key('premium-privacy')).url,
         Uri.parse('https://snacklist.app/datenschutz'),
       );
-      expect(find.text('Nutzungsbedingungen'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.text('AGB')).semanticsLabel,
+        'Nutzungsbedingungen',
+      );
     });
 
     for (final (currency, yearly, lifetime) in [
@@ -936,6 +951,12 @@ void main() {
         expect(priceOf(tester, PremiumPlan.yearly), '$yearly per year');
         expect(priceOf(tester, PremiumPlan.lifetime), '$lifetime one-time');
         expect(find.textContaining('VAT'), findsNothing);
+        expect(
+          find.textContaining('at least 24 hours before the end of the term'),
+          findsOneWidget,
+        );
+        await tester.tap(key('premium-details'));
+        await tester.pumpAndSettle();
         expect(
           find.textContaining('at least 24 hours before the end of the period'),
           findsOneWidget,
@@ -1439,7 +1460,10 @@ void main() {
         tester,
         entitlements: FakeEntitlementsSource()..offline = true,
       );
-      expect(find.text('Snacklist Premium für dich'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Vom KI-Chat bis zum Einkaufswagen'),
+        findsOneWidget,
+      );
       expect(key('premium-card-yearly'), findsNothing);
       expect(key('premium-card-lifetime'), findsNothing);
       expect(key('premium-price-yearly'), findsNothing);
@@ -1566,7 +1590,7 @@ void main() {
             'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/',
           ),
         );
-        expect(find.text(apple), findsOneWidget);
+        expect(tester.widget<Text>(find.text('EULA')).semanticsLabel, apple);
         final terms = tester.getTopLeft(key('premium-terms'));
         final eula = tester.getTopLeft(key('premium-apple-eula'));
         expect(
@@ -1731,10 +1755,7 @@ void main() {
       await openLifetime(tester, premium: FakePremiumServer(offer: false));
       expect(find.text(siri), findsNothing);
       expect(
-        find.text(
-          'KI-Assistenten, die MCP unterstützen, mit eurer Liste verbinden '
-          '(bis zu 1.000 Anfragen pro Konto und Tag, 60 pro Minute)',
-        ),
+        find.textContaining('Verbinde deinen KI-Assistenten'),
         findsOneWidget,
       );
       debugDefaultTargetPlatformOverride = null;

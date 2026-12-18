@@ -29,10 +29,10 @@ const lifetimeRow = (page: Page) => page.getByRole('button', { name: /^Snacklist
 const webNote = (page: Page) => page.getByText(/^Snacklist Premium kaufst du in der iPhone- oder Android-App\./);
 /** The status tile: its title says which Premium the household has (job 49). */
 const unlocked = (page: Page) => page.getByText(/^Snacklist Premium (Lifetime|aktiv|über)/);
-/** Job 87: PW-P4's hero body, on every state of the page, the web's included. */
+/** The account line on the web, where purchases are unavailable. */
 const hero = (page: Page) => page.getByText('Snacklist Premium gilt für dich, in jedem Haushalt, in dem du Mitglied bist.');
 /** Its buying slogan, only while sales are on (Legal Review N-68): never on the e2e stack. */
-const slogan = (page: Page) => page.getByText('Snacklist Premium für dich', { exact: true });
+const slogan = (page: Page) => page.getByText('Vom KI-Chat bis zum Einkaufswagen', { exact: true });
 
 test('the web shows the unlock live for both partners, sells nothing, and a refund locks again', async ({ browser }) => {
   const peterEmail = newEmail('iap-peter');
@@ -178,7 +178,7 @@ test.describe('in English', () => {
     await expect(page.getByRole('textbox', { name: 'What do you need?' })).toBeVisible();
     await page.goto('/more/lifetime');
     await expect(page.getByText('Snacklist Premium applies to you, in every household you are a member of.')).toBeVisible();
-    await expect(page.getByText('Snacklist Premium for you', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('From AI chat to shopping cart', { exact: true })).toHaveCount(0);
     await expect(page.getByText(/^You can buy Snacklist Premium in the iPhone or Android app\./),
       'nothing about buying before sales start').toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Restore purchase' })).toHaveCount(0);

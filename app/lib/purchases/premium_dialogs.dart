@@ -1,11 +1,15 @@
 import 'dart:async';
 
+import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/core/legal_links.dart';
+import 'package:family_groceries/core/notices.dart';
+import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/purchases/premium_server.dart';
 import 'package:family_groceries/purchases/store_prices.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -174,4 +178,77 @@ Future<bool> confirmBillingContinues(
     ),
   );
   return goOn ?? false;
+}
+
+Future<void> showYearlyDetails(BuildContext context, String price) {
+  final l10n = AppLocalizations.of(context);
+  return _details(
+    context,
+    l10n.premiumBuyYearly(price),
+    Text(l10n.premiumYearlyTerms),
+  );
+}
+
+Future<void> _details(BuildContext context, String title, Widget body) =>
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
+        title: Text(title),
+        content: body,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(AppLocalizations.of(context).close),
+          ),
+        ],
+      ),
+    );
+
+/// Only a public endpoint goes into the clipboard, never a token or list.
+Future<void> showPremiumHelp(BuildContext context, {required bool api}) {
+  final l10n = AppLocalizations.of(context);
+  final prompt = l10n.premiumPrompt(Environment.mcpUrl);
+  return _details(
+    context,
+    l10n.premiumCheckTitle,
+    Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(l10n.premiumCheckBody),
+        const SizedBox(height: 12),
+        SelectableText(prompt),
+        const SizedBox(height: 12),
+        FilledButton(
+          key: const ValueKey('premium-copy'),
+          onPressed: () async {
+            final notices = Notices.of(context);
+            try {
+              await Clipboard.setData(ClipboardData(text: prompt));
+              notices.showSnackBar(SnackBar(content: Text(l10n.premiumCopied)));
+            } on PlatformException {
+              notices.showSnackBar(
+                SnackBar(content: Text(l10n.premiumCopyFailed)),
+              );
+            }
+          },
+          child: Text(l10n.premiumCopy, textAlign: TextAlign.center),
+        ),
+        const SizedBox(height: 16),
+        Text(l10n.premiumWho, style: Theme.of(context).textTheme.titleMedium),
+        Text(l10n.premiumHousehold, key: const ValueKey('premium-household')),
+        if (api)
+          FocusRingTile(
+            child: ExpansionTile(
+              key: const ValueKey('premium-api'),
+              tilePadding: EdgeInsets.zero,
+              title: Text(l10n.premiumMore),
+              children: [Text(l10n.premiumBenefitApi)],
+            ),
+          ),
+      ],
+    ),
+  );
 }

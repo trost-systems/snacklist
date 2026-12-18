@@ -1874,7 +1874,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get premiumTitle => 'Snacklist Premium';
 
   @override
-  String get premiumHeroTitle => 'Snacklist Premium for you';
+  String get premiumHeroTitle => 'From AI chat to shopping cart';
 
   @override
   String get premiumHeroBody =>
@@ -1882,11 +1882,100 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get premiumBenefitAi =>
-      'Connect AI assistants that support MCP to your list (up to 1,000 requests per account a day, 60 a minute)';
+      'Connect your own AI assistant to Snacklist. Add recipe ingredients to your shared list and adjust quantities right in the chat.';
 
   @override
   String get premiumBenefitApi =>
-      'Your own automations with the Snacklist API (up to 1,000 requests per account a day, 60 a minute)';
+      'You can also build your own automations to read and update your lists. For example, use the Snacklist API to set up a script that adds milk every Monday.';
+
+  @override
+  String get premiumRequires => 'AI assistant not included.';
+
+  @override
+  String get premiumLearn => 'Learn more';
+
+  @override
+  String get premiumCheckTitle => 'Can I connect my AI assistant?';
+
+  @override
+  String get premiumCheckBody =>
+      'To see if your AI assistant can connect to Snacklist, copy this message and send it to your assistant:';
+
+  @override
+  String premiumPrompt(String url) {
+    return 'Can you read and update my shopping list in Snacklist? Look for Snacklist in your app directory first. If it’s missing, check whether you can use $url as an MCP server. How do I connect you? Tell me what you can’t verify about my plan.';
+  }
+
+  @override
+  String get premiumCopy => 'Copy message';
+
+  @override
+  String get premiumCopied => 'Copied! Paste it into your AI chat and send it.';
+
+  @override
+  String get premiumCopyFailed => 'Select the message and copy it manually.';
+
+  @override
+  String get premiumWho => 'Who gets Premium?';
+
+  @override
+  String get premiumMore => 'More Premium features';
+
+  @override
+  String get premiumDemoChat => 'Your AI chat';
+
+  @override
+  String get premiumDemoRecipe => 'Pizza Margherita';
+
+  @override
+  String get premiumDemoDough => 'Pizza dough';
+
+  @override
+  String get premiumDemoTomatoes => 'Tomatoes';
+
+  @override
+  String get premiumDemoCheese => 'Mozzarella';
+
+  @override
+  String get premiumDemoIngredients => 'Pizza dough, tomatoes and mozzarella';
+
+  @override
+  String get premiumDemoRequest => 'Add the ingredients to our shopping list.';
+
+  @override
+  String get premiumDemoDone => 'Done.';
+
+  @override
+  String get premiumDemoTrip => 'At the store';
+
+  @override
+  String get premiumDemoPlay => 'Play example';
+
+  @override
+  String get premiumDemoPause => 'Pause example';
+
+  @override
+  String get premiumDemoDescription =>
+      'You ask your AI assistant to add the pizza ingredients to your list. Pizza dough, tomatoes and mozzarella appear in Snacklist. Your assistant replies “Done.” At the store you check off all three items.';
+
+  @override
+  String get premiumShortTerms => 'Terms of Use';
+
+  @override
+  String get premiumShortEula => 'EULA';
+
+  @override
+  String get premiumShortPrivacy => 'Privacy';
+
+  @override
+  String get premiumShortRestore => 'Restore';
+
+  @override
+  String get premiumDetails => 'Details';
+
+  @override
+  String get premiumRenewal =>
+      'Renews yearly unless you cancel at least 24 hours before the end of the term.';
 
   @override
   String premiumStatusRenews(DateTime date) {
@@ -1964,13 +2053,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get premiumHousehold =>
-      'Premium then applies to your account, in every household you are a member of.';
+      'Premium applies to your account in all your households. Everyone else can keep using the list for free.';
 
   @override
-  String get premiumBuyYearly => 'Subscribe yearly';
+  String premiumBuyYearly(String price) {
+    return 'Subscribe yearly · $price';
+  }
 
   @override
-  String get premiumBuyLifetime => 'Buy Lifetime';
+  String premiumBuyLifetime(String price) {
+    return 'Buy Lifetime · $price';
+  }
 
   @override
   String get premiumUnavailable =>
