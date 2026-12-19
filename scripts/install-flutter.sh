@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs the Flutter that CI uses (FLUTTER_VERSION in ci.yml) as ~/flutter-<version>, where
+# Installs the Flutter that CI uses (.fvmrc) as ~/flutter-<version>, where
 # scripts/lib.sh looks for it first. A ~/flutter of another version stays as it is: other
 # checkouts on the box may need it. Linux only, no root. Does nothing when the gates already find
 # CI's version; two runs at once take turns. Ends 0 only when the gates will find that version.

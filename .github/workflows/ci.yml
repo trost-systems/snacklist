@@ -27,7 +27,6 @@ permissions:
   contents: read
 
 env:
-  FLUTTER_VERSION: 3.50.0
   SUPABASE_CLI_VERSION: 2.121.0
   GITLEAKS_VERSION: 8.30.1
   ACTIONLINT_VERSION: 1.7.12
@@ -216,10 +215,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          flutter-version-file: .fvmrc
           cache: true
       - run: scripts/gates/flutter.sh
 
@@ -230,10 +229,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          flutter-version-file: .fvmrc
           cache: true
       - run: scripts/gates/web-prod.sh
 
@@ -258,7 +257,6 @@ jobs:
       - uses: ./.github/actions/e2e-setup
         with:
           supabase-cli-version: ${{ env.SUPABASE_CLI_VERSION }}
-          flutter-version: ${{ env.FLUTTER_VERSION }}
           ffmpeg: ${{ matrix.shard == 1 }}
       - run: scripts/gates/e2e.sh --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         env:
@@ -309,10 +307,10 @@ jobs:
             /usr/local/lib/android/sdk/ndk/28.2.13676358
             /usr/local/lib/android/sdk/cmake/3.22.1
           key: android-ndk-28.2.13676358-cmake-3.22.1-${{ runner.os }}
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          flutter-version-file: .fvmrc
           cache: true
       - run: scripts/gates/android.sh
 
@@ -324,10 +322,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/xcode
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          flutter-version-file: .fvmrc
           cache: true
           # The post step hashes '**/pubspec.lock' again after the build; over the iOS build's
           # files that ran past hashFiles' 120 s and failed the job (#703). The gate runs pub get.
@@ -346,10 +344,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/xcode
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          flutter-version-file: .fvmrc
           cache: true
           # The post step hashes '**/pubspec.lock' again after the build; over the iOS build's
           # files that ran past hashFiles' 120 s and failed the job (#703). The gate runs pub get.

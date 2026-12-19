@@ -40,7 +40,6 @@ permissions:
 
 # Same values as ci.yml (scripts/check-gates.sh).
 env:
-  FLUTTER_VERSION: 3.50.0
   SUPABASE_CLI_VERSION: 2.121.0
   SUPABASE_INTERNAL_IMAGE_REGISTRY: public.ecr.aws
   # npm retries a failed fetch twice by default; npm ci and supabase/setup-cli (an npm install) hit 5xx.
@@ -104,7 +103,6 @@ jobs:
       - uses: ./.github/actions/e2e-setup
         with:
           supabase-cli-version: ${{ env.SUPABASE_CLI_VERSION }}
-          flutter-version: ${{ env.FLUTTER_VERSION }}
           ffmpeg: ${{ matrix.shard == 1 && needs.plan.outputs.sync == 'true' }}
       # The spec splits into words like a shell would (quotes group), without running anything.
       # A shard of a spec may hold no test, so a sharded spec run passes an empty shard; the

@@ -17,6 +17,11 @@ scripts/verify.sh             # every CI gate (scripts/gates/), incl. Playwright
 scripts/fg help               # the verification CLI: drive the app, seed test accounts, multi-client sync
 ```
 
+The root [`.fvmrc`](.fvmrc) pins the stable Flutter SDK. With FVM installed,
+run `fvm install` from the root and `fvm flutter` commands in `app/`. The
+generated `.fvm/` directory stays local. See [CI](docs/CI.md#the-local-loop)
+for SDK selection in the shell scripts.
+
 Local mail (magic links) lands in Mailpit at http://127.0.0.1:54324.
 `scripts/dev.sh --stop` stops the local stack.
 

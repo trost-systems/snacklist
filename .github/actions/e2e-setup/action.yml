@@ -1,14 +1,11 @@
 # Everything the e2e gate needs before it runs, shared by ci.yml's e2e job and the on-demand
-# e2e.yml (job 27). The caller passes the pinned versions from its env and sets
+# e2e.yml (job 27). Flutter reads .fvmrc. The caller passes the Supabase CLI version and sets
 # SUPABASE_INTERNAL_IMAGE_REGISTRY; scripts/check-gates.sh keeps the two workflows' pins equal.
 name: e2e gate setup
 description: Supabase stack (started in the background), Flutter, Node and Playwright, Deno, ffmpeg
 inputs:
   supabase-cli-version:
     description: Supabase CLI version
-    required: true
-  flutter-version:
-    description: Flutter version
     required: true
   ffmpeg:
     description: Install ffmpeg, which the fg sync smoke test needs ('true' or 'false')
@@ -30,10 +27,10 @@ runs:
       shell: bash
       run: |
         (source scripts/lib.sh && supabase_up) >/tmp/supabase-start.log 2>&1 &
-    - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+    - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
       with:
         channel: stable
-        flutter-version: ${{ inputs.flutter-version }}
+        flutter-version-file: .fvmrc
         cache: true
     - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
       with:

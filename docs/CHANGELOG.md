@@ -81,7 +81,7 @@ are ignored.
   - **No section, and nothing users could notice changes:** it adds
     `## Changelog` + `none` to the description (`gh pr edit`) and continues.
     Users notice the app build, by the Release run's own rule
-    (`scripts/release/plan.sh ships-app`: `app/` or
+    (`scripts/release/plan.sh ships-app`: `app/`, `.fvmrc` or
     `.github/workflows/release.yml`). They also notice the backend, which
     goes live from `main` without an app release: `supabase/` (functions,
     migrations, the classifier) and `alexa/`. Docs, CI, scripts, the site,

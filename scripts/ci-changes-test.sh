@@ -113,7 +113,8 @@ done < <(cd "$REPO_ROOT" && git grep -n -E "['\"]\.\./[^'\"]*['\"]" -- 'app/*tes
   | while read -r test; do grep -oE "['\"]\.\./[^'\"]*['\"]" "$REPO_ROOT/$test" | sed "s|^|$test\t|"; done)
 
 # The CI definition runs everything.
-for path in .github/workflows/ci.yml .github/actions/deno/action.yml scripts/ci-changes.sh scripts/lib.sh scripts/e2e-summary.sh; do
+for path in .fvmrc scripts/flutter-version.sh .github/workflows/ci.yml .github/actions/deno/action.yml \
+  scripts/ci-changes.sh scripts/lib.sh scripts/e2e-summary.sh; do
   expect "$everything" "$path"
   expect "$everything" docs/CI.md "$path"
 done

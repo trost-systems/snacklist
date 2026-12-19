@@ -75,12 +75,26 @@ for wf in .github/workflows/*.yml; do
   done < <(sed -n '/^jobs:/,$s/^  \([a-zA-Z0-9_-]*\):$/\1/p' "$wf")
 done
 
+# Every Flutter setup, including the one shared by e2e and store screenshots, must read
+# the checkout's pin. Without a version input the action installs the latest stable SDK.
+for wf in .github/workflows/*.y*ml .github/actions/*/action.y*ml; do
+  if ! awk '
+    /^ *- / { if (pending) bad = 1 }
+    /^ *(- )?uses: subosito\/flutter-action@/ { pending = 1 }
+    /^ +flutter-version-file: \.fvmrc$/ { pending = 0 }
+    /^ +(FLUTTER_VERSION|flutter-version):/ { bad = 1 }
+    END { exit bad || pending }
+  ' "$wf"; then
+    problems+=("$wf: use flutter-version-file: .fvmrc for each Flutter setup")
+  fi
+done
+
 # Job 27: e2e.yml runs ci.yml's e2e and db jobs on demand. Both workflows pin the same versions,
 # and each of the two jobs uses the same actions (the shared ones in .github/actions/), passes
 # them the same versions and inputs (by name) and runs its gate script.
 E2E=.github/workflows/e2e.yml
 pin() { sed -n "/^env:/,/^[a-z]/s/^  $2: *\(.*\)$/\1/p" "$1"; }
-for key in FLUTTER_VERSION SUPABASE_CLI_VERSION SUPABASE_INTERNAL_IMAGE_REGISTRY; do
+for key in SUPABASE_CLI_VERSION SUPABASE_INTERNAL_IMAGE_REGISTRY; do
   [[ -n "$(pin "$CI" "$key")" && "$(pin "$CI" "$key")" == "$(pin "$E2E" "$key")" ]] \
     || problems+=("$E2E env $key is '$(pin "$E2E" "$key")', ci.yml's is '$(pin "$CI" "$key")'")
 done

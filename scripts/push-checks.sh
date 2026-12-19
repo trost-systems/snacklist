@@ -29,7 +29,7 @@ touches '^\.github/' && checks+=(actionlint)
 [[ -n "$(changed_shell_scripts)" ]] && checks+=(shellcheck)
 touches '\.(ts|mts|cts|tsx|js|mjs|cjs)$|(^|/)(deno|package(-lock)?|tsconfig[^/]*)\.json$|(^|/)deno\.lock$|^\.dvmrc$' && checks+=(typescript-pack)
 touches '^e2e/' && checks+=(e2e-tsc)
-touches '^app/' && checks+=(flutter)
+touches '^app/|^\.fvmrc$|^scripts/flutter-version\.sh$' && checks+=(flutter)
 
 if [[ $list == 1 ]]; then
   printf '%s\n' "${checks[@]}"
