@@ -43,10 +43,11 @@ expect 1 release 0123456789abcdef0123456789abcdef01234567 "release builds when t
 expect 1 release "$before_app" "release builds when app/ changed"
 expect 0 release "$before_test" "release skips when only app/test changed"
 expect 0 release "$before_docs" "release skips a docs-only push"
-for path in vercel.json scripts/vercel.sh scripts/join-config.sh scripts/vercel-ignore.sh; do
+for path in .fvmrc scripts/flutter-version.sh vercel.json scripts/vercel.sh scripts/join-config.sh scripts/vercel-ignore.sh; do
   base="$(git -C "$tmp/clone" rev-parse HEAD)"
   echo "# $path" >>"$tmp/clone/$path"
-  git -C "$tmp/clone" add -A
+  # The copied ignore script must not count as a second change in the first case.
+  git -C "$tmp/clone" add -- "$path"
   git -C "$tmp/clone" -c user.name=t -c user.email=t@t commit -q -m "$path"
   expect 1 release "$base" "release builds when $path changed"
 done

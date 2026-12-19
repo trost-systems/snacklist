@@ -39,6 +39,9 @@ def point = { handler ->
             handler.maven { maven ->
                 maven.name = fallbackName
                 maven.url = central
+                // posthog_flutter requests a version range. Gradle queries every repository
+                // for its metadata, so a 429 here fails the build even when the mirror has it.
+                maven.content { excludeModule('com.posthog', 'posthog-android') }
             }
         }
     }

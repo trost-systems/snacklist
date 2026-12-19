@@ -64,7 +64,7 @@ dispatch) with `version`, `sha` (the released `main` commit), `build` and
 redeploys snacklist.app, whose guides then show what the new version has
 ([`DEPLOY.md`](DEPLOY.md), "Guides site"). It starts no store upload: a push
 with the workflow's token starts no other workflow, and `plan.sh` counts only
-`app/` and `release.yml` as app changes. A dispatch defaults to
+`app/`, `.fvmrc` and `release.yml` as app changes. A dispatch defaults to
 `dry_run: true`, which prints the entry and changes nothing.
 
 ### Changelog and store texts (job 39)
@@ -168,6 +168,10 @@ counts). An automatic run takes the first green commit: newer commits whose
 CI still runs ship with their own run, red ones never ship. A dispatch takes
 the tip only.
 
+Both store jobs read the selected commit's root `.fvmrc`. If that commit
+predates the file, they read it from the workflow commit instead. Both
+jobs keep the Flutter and pub caches off.
+
 Whether it ships: the first rule that matches wins.
 
 | Facts | Result |
@@ -178,7 +182,7 @@ Whether it ships: the first rule that matches wins.
 | `upload` is off | Build, sign and validate (dry run). |
 | `force` is on | Ship. |
 | No earlier upload run | Ship. |
-| A newer green commit than the last upload, and something under `app/` or `release.yml` changed since it | Ship. |
+| A newer green commit than the last upload, and `app/`, `.fvmrc` or `release.yml` changed since it | Ship. |
 | TestFlight has no installable build (all expired) | Ship (again). |
 | The last upload run is 60 or more days old | Ship (again), before TestFlight's 90-day expiry. |
 | A newer green commit, but only docs, CI, scripts or the backend changed | Skip: the testers already have this app. |

@@ -454,7 +454,7 @@ label 4 px, overshoots on release and settles (one frame with reduced
 motion).
 
 **Open it.** It is not on snacklist.app. GitHub Actions → "Widgetbook" (runs on
-every push to `main` that touches `app/`, or "Run workflow" on any branch) →
+every push to `main` that touches `app/` or `.fvmrc`, or "Run workflow" on any branch) →
 the run's artifact `widgetbook`. Unzip it, run
 `python3 -m http.server -d widgetbook 8080` and open http://127.0.0.1:8080.
 Locally: `scripts/widgetbook.sh` builds it into `app/widgetbook/build/web`

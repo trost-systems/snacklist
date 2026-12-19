@@ -12,7 +12,7 @@
 set -euo pipefail
 
 # What ships when only these paths are unchanged is the same app, so a run skips it.
-app_paths=(app .github/workflows/release.yml)
+app_paths=(app .fvmrc .github/workflows/release.yml)
 # How far back from main's tip a run looks for the newest green commit.
 max_candidates=30
 
@@ -129,7 +129,7 @@ decide() {
       elif ($f | days_since($f.last_upload.created_at)) >= 60 then
         {ship: true, reason: "the last upload is \($f | days_since($f.last_upload.created_at)) days old (TestFlight expires builds after 90), so \($p.target | short) ships again"}
       elif $p.target != $last then
-        {ship: false, current: true, reason: "nothing under \("app/ or release.yml") changed since the last upload (\($last | short) -> \($p.target | short)), so the testers already have this app (\(.last_upload.url))\($note)"}
+        {ship: false, current: true, reason: "no changes to app/, .fvmrc or release.yml since the last upload (\($last | short) -> \($p.target | short)), so the testers already have this app (\(.last_upload.url))\($note)"}
       elif (.candidates | length) > 0 then
         {ship: false, current: true, reason: "no green commit on main is newer than the last upload (\($last | short), \(.last_upload.url))\($note)"}
       else

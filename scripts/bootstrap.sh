@@ -108,10 +108,11 @@ if [[ -n "$on_path" && "$on_path" != "$deno_bin" ]]; then
 fi
 "$deno_bin" --version | head -1
 
-log "flutter (stable)"
+flutter_version="$("$REPO_ROOT/scripts/flutter-version.sh")"
+log "flutter $flutter_version (stable)"
 if [[ ! -x "$FLUTTER_DIR/bin/flutter" ]]; then
   archive="$(curl -fsSL https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json \
-    | jq -r '.current_release.stable as $h | .releases[] | select(.hash==$h) | .archive')"
+    | jq -er --arg v "$flutter_version" 'first(.releases[] | select(.version == $v and .channel == "stable")) | .archive')"
   curl -fsSL "https://storage.googleapis.com/flutter_infra_release/releases/$archive" | tar -xJ -C "$(dirname "$FLUTTER_DIR")"
 fi
 git config --global --add safe.directory "$FLUTTER_DIR" 2>/dev/null || true

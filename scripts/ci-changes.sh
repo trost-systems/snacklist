@@ -19,7 +19,7 @@
 #             supabase/config.toml, the design tokens, the mail assets in site/public/email/
 #             or its gate
 # Without a range (the nightly run, a manual run) and when the CI definition itself changes
-# (this script, ci.yml, the composite actions it uses, lib.sh, the e2e summary), everything
+# (this script, ci.yml, .fvmrc, the composite actions, lib.sh, the SDK reader, the e2e summary), everything
 # runs. A gate's own script is code: it runs the heavy gates, and its own gate where that has a
 # switch (job 221: of 136 merged PRs, 10 ran android and ios only for another gate's script).
 # The on-demand e2e (e2e.yml, scripts/ci-e2e.sh, job 27) is not part of ci.yml:
@@ -37,7 +37,7 @@ all() { printf 'heavy=true\nstack=true\napp=true\nnative=true\nfastlane=true\nem
 # core.quotePath=false: git would quote a non-ASCII name ("app/ios/\303\244.swift"), which no rule matches.
 files="$(git -c core.quotePath=false diff --name-only --no-renames "$1" "$2")"
 [[ -n $files ]] || all
-grep -qE '^(\.github/workflows/ci\.yml|\.github/actions/|scripts/ci-changes\.sh|scripts/lib\.sh|scripts/e2e-summary\.sh)' <<<"$files" && all
+grep -qE '^(\.fvmrc$|scripts/flutter-version\.sh$|\.github/workflows/ci\.yml|\.github/actions/|scripts/ci-changes\.sh|scripts/lib\.sh|scripts/e2e-summary\.sh)' <<<"$files" && all
 # The holds of releases/flags.json read outside site/ and the lint job: the Fastfile's NATIVE_SIRI_LIVE
 # define and the store metadata check. ci-changes-test.sh fails when another file starts reading one.
 APP_HOLDS='native-siri integration-lock'

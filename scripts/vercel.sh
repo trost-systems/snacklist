@@ -9,7 +9,6 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-FLUTTER_VERSION="$(sed -n 's/^  FLUTTER_VERSION: *//p' .github/workflows/ci.yml)"
 FLUTTER_ROOT="$PWD/node_modules/.flutter"
 export PUB_CACHE="$PWD/node_modules/.pub-cache"
 export PATH="$FLUTTER_ROOT/bin:$PATH"
@@ -19,20 +18,20 @@ fail() { echo "vercel.sh: $*" >&2; exit 1; }
 trap 'echo "vercel.sh: failed (exit $?) at line $LINENO: $BASH_COMMAND" >&2' ERR
 
 install() {
-  [[ -n $FLUTTER_VERSION ]] || fail "no FLUTTER_VERSION in .github/workflows/ci.yml"
-  # shellcheck source=/dev/null
-  echo "vercel.sh: Flutter $FLUTTER_VERSION, uid $(id -u), $(. /etc/os-release && echo "$PRETTY_NAME")"
-  local missing=() tool
-  for tool in git curl unzip xz which tar find; do
+  local missing=() tool version
+  for tool in git curl unzip xz which tar find jq; do
     command -v "$tool" >/dev/null || missing+=("${tool/#find/findutils}")
   done
   if ((${#missing[@]})); then dnf install -y -q "${missing[@]}"; fi
+  version="$(scripts/flutter-version.sh)"
+  # shellcheck source=/dev/null
+  echo "vercel.sh: Flutter $version, uid $(id -u), $(. /etc/os-release && echo "$PRETTY_NAME")"
   # The restored cache belongs to another uid; Flutter reads its version from git.
   git config --global --add safe.directory '*'
 
-  if [[ "$(git -C "$FLUTTER_ROOT" describe --tags --exact-match 2>/dev/null)" != "$FLUTTER_VERSION" ]]; then
+  if [[ "$(git -C "$FLUTTER_ROOT" describe --tags --exact-match 2>/dev/null)" != "$version" ]]; then
     rm -rf "$FLUTTER_ROOT"
-    git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$FLUTTER_ROOT"
+    git clone --quiet --depth 1 --branch "$version" https://github.com/flutter/flutter.git "$FLUTTER_ROOT"
   fi
   flutter --disable-analytics >/dev/null
   flutter precache --web --no-android --no-ios --no-linux --no-macos --no-windows --no-fuchsia

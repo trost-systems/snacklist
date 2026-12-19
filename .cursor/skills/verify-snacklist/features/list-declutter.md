@@ -24,7 +24,7 @@ What users see (flag `list-declutter`, rolled out in full): the list screen has 
 
 ## How to get to it (user POV)
 
-- A plain `helpers/launch.sh` build (on the Hetzner runner with `FLUTTER_DIR=~/flutter-3.50.0`).
+- A plain `helpers/launch.sh` build.
 - Tab „Liste“ → the switcher top left → the shown household's page; „‹ Haushalte“ → all households; the members row → „Mitglieder“. On screen the back row is an arrow and the page's name; its accessible name is „Zurück: <Seite>“ / "Back: <page>" (`getByRole('button', { name: /^Zurück: / })`; „Zurück: Haushalte“, „Zurück: Familie Brandt“, „Zurück: Mitglieder“, „Zurück: Siri, Alexa & KI“, driven 2026-11-15 on c3ea4261). The ✕ is „Schließen“.
 
 ## Driving it with Playwright

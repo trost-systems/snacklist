@@ -18,11 +18,12 @@ unnoticed: the mutant SURVIVED. One that fails, fails to compile or hangs (TIMEO
       Runs each row (as `run` prints them) against the test files, in the same copies. Use it to
       show that new tests kill the mutants that survived.
 
-Flutter is FLUTTER_DIR's, else ~/flutter-<CI's FLUTTER_VERSION> when it exists, else the one on
+Flutter is FLUTTER_DIR's, else ~/flutter-<version from .fvmrc> when it exists, else the one on
 PATH, as scripts/lib.sh picks it. A mutant that runs longer than MUTATE_TIMEOUT seconds (default 300) is TIMEOUT: a hang, or a test
 set too slow for the limit. tool/mutate/hotpaths.tsv is the spec of job 448 (docs/done/448.md).
 """
 import concurrent.futures
+import json
 import os
 import re
 import shutil
@@ -49,12 +50,11 @@ OPS = [
 def flutter_bin() -> Path | None:
     if dir := os.environ.get("FLUTTER_DIR"):
         return Path(dir) / "bin"
-    ci = (REPO / ".github/workflows/ci.yml").read_text()
-    if pin := re.search(r"^ *FLUTTER_VERSION: *(\S+)", ci, re.M):
-        beside = Path.home() / f"flutter-{pin[1]}" / "bin"
-        if beside.is_dir():
-            return beside
-    return None
+    version = json.loads((REPO / ".fvmrc").read_text()).get("flutter")
+    if not isinstance(version, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+        sys.exit("Expected an exact Flutter version in .fvmrc")
+    beside = Path.home() / f"flutter-{version}" / "bin"
+    return beside if beside.is_dir() else None
 
 
 ENV = dict(os.environ)

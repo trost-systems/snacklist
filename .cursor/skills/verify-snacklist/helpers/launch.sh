@@ -32,12 +32,7 @@ stamp="$(vh_build_stamp)" build=0
 if [[ $build == 1 ]]; then
   # An older SDK still builds, but rewrites app/pubspec.lock (so doctor never sees a matching
   # build) and serves an app users don't get.
-  want="$(vh_flutter_version)"
-  have="$(vh_flutter_have)"
-  if [[ $have != "$want" ]]; then
-    echo "flutter on PATH is $have, CI builds with $want (.github/workflows/ci.yml); set FLUTTER_DIR to a Flutter $want SDK (scripts/lib.sh puts its bin first on PATH)" >&2
-    exit 1
-  fi
+  require_ci_flutter
 fi
 
 started_stack=false

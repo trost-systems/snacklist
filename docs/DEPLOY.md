@@ -80,10 +80,10 @@ the deployment on any other exit code.
   frozen. Check a merged change locally (`scripts/vercel-local.sh`) or on
   `app.snacklist.app` after its Release run.
 - `release` skips only when `git diff` proves that `app/` (tests excluded),
-  `vercel.json`, `scripts/vercel.sh`, `scripts/vercel-ignore.sh` and
-  `scripts/join-config.sh` are unchanged since `VERCEL_GIT_PREVIOUS_SHA`, the
-  last production deployment's commit. A docs-only release push keeps the
-  current production build.
+  `.fvmrc`, `scripts/flutter-version.sh`, `vercel.json`, `scripts/vercel.sh`,
+  `scripts/vercel-ignore.sh` and `scripts/join-config.sh` are unchanged
+  since `VERCEL_GIT_PREVIOUS_SHA`, the last production deployment's commit.
+  A docs-only release push keeps the current production build.
 - When that commit is empty or missing, `release` builds. Vercel clones 10
   commits deep, so a release push 10 or more commits past the last
   production build has no previous commit in the clone. The old dashboard

@@ -98,7 +98,7 @@ facts '.candidates[0].app_changed = false'
 out="$(decide)"
 expect_eq "only docs or CI changed since the last upload: skips" "$(field ship "$out")" false
 expect_eq "only docs changed: the testers are current" "$(field current "$out")" true
-expect_match "only docs changed: says so" "$(field reason "$out")" '^nothing under app/ or release.yml changed'
+expect_match "only docs changed: says so" "$(field reason "$out")" '^no changes to app/, \.fvmrc or release\.yml'
 
 facts '.candidates[0].app_changed = false | .testflight.installable = false'
 expect_eq "only docs changed but TestFlight expired: ships" "$(field ship "$(decide)")" true
@@ -272,6 +272,13 @@ expect_eq "gather: a release record commit is no app change" "$(jq -c '[.candida
 "$here/plan.sh" decide <(echo "$gathered") >"$tmp/out"
 expect_eq "gather + decide: a release record commit skips, the testers are current" \
   "$(field ship "$(cat "$tmp/out")"),$(field current "$(cat "$tmp/out")")" "false,true"
+
+# A Flutter upgrade alone changes both store builds.
+pin="$(hcommit "Change Flutter" .fvmrc)"
+ci_fixture "$pin" '{"workflow_runs": [{"status": "completed", "conclusion": "success"}]}'
+gathered="$(gather MAIN_SHA="$pin" TRIGGER_SHA="$pin")"
+expect_eq "gather: a Flutter upgrade changes the app" "$(jq -r '.candidates[0].app_changed' <<<"$gathered")" true
+expect_eq "ships-app: a Flutter upgrade changes the app" "$("$here/plan.sh" ships-app <<<".fvmrc")" true
 
 # Runs from before job 30 named the job "Uploaded" and shipped their head_sha.
 fixture "$r/actions/runs/40/jobs?per_page=100" <<'JSON'

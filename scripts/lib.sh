@@ -3,17 +3,17 @@
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # The Flutter that CI builds and tests with.
-ci_flutter_version() { sed -n 's/^ *FLUTTER_VERSION: *//p' "$REPO_ROOT/.github/workflows/ci.yml" 2>/dev/null | head -1; }
+ci_flutter_version() { "$REPO_ROOT/scripts/flutter-version.sh"; }
 
 # FLUTTER_DIR when set, else an SDK of CI's version next to the default one (~/flutter-<version>,
 # where a box keeps it while ~/flutter is older), else ~/flutter.
 flutter_dir() {
-  local beside
-  beside="$HOME/flutter-$(ci_flutter_version)"
+  local sdk_version
   if [[ -n ${FLUTTER_DIR:-} ]]; then
     echo "$FLUTTER_DIR"
-  elif [[ -x $beside/bin/flutter ]]; then
-    echo "$beside"
+  # Non-Flutter scripts also source lib.sh, including in fixtures with no SDK pin.
+  elif sdk_version="$(ci_flutter_version 2>/dev/null)" && [[ -x $HOME/flutter-$sdk_version/bin/flutter ]]; then
+    echo "$HOME/flutter-$sdk_version"
   else
     echo "$HOME/flutter"
   fi
@@ -31,10 +31,10 @@ flutter_version_of() {
 # 2026-11-13 Flutter 3.47.8 changed 4 packages and found a lint error that 3.50.0 does not.
 require_ci_flutter() {
   local want have
-  want="$(ci_flutter_version)"
+  want="$(ci_flutter_version)" || return 1
   have="$(flutter_version_of flutter)"
   [[ $have == "$want" ]] && return 0
-  echo "$(basename -- "$0" .sh): flutter on PATH is ${have:-missing} ($(command -v flutter || echo none)), CI uses $want (.github/workflows/ci.yml): run scripts/install-flutter.sh (it adds ~/flutter-$want) or set FLUTTER_DIR to an SDK of that version" >&2
+  echo "$(basename -- "$0" .sh): flutter on PATH is ${have:-missing} ($(command -v flutter || echo none)), CI uses $want (.fvmrc): run scripts/install-flutter.sh (it adds ~/flutter-$want) or set FLUTTER_DIR to an SDK of that version" >&2
   return 1
 }
 if command -v ruby >/dev/null; then PATH="$(ruby -e 'print Gem.user_dir')/bin:$PATH"; fi

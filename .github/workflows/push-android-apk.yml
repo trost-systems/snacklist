@@ -14,9 +14,6 @@ on:
 permissions:
   contents: read
 
-env:
-  FLUTTER_VERSION: 3.50.0
-
 jobs:
   apk:
     runs-on: ubuntu-24.04
@@ -35,10 +32,10 @@ jobs:
           distribution: temurin
           java-version: '17'
       # No Actions cache in a job that names an environment (job 220).
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          flutter-version-file: .fvmrc
           cache: false
       - name: Point Gradle at the Maven Central mirror
         run: ../scripts/ci/gradle-maven-mirror.sh

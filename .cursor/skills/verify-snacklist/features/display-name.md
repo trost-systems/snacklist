@@ -20,7 +20,7 @@ The app asks for the name the household sees. Right after sign-in and the usage-
 
 ## Driving it with Playwright
 
-Preconditions: a plain `launch.sh` (on the Hetzner runner also `FLUTTER_DIR=~/flutter-3.50.0`), `demo-familie`. `drive.sh display-name [--lang en] [--dark]` runs `journeys/display-name.mjs`:
+Preconditions: a plain `launch.sh`, `demo-familie`. `drive.sh display-name [--lang en] [--dark]` runs `journeys/display-name.mjs`:
 
 - **E-mail sign-up.** The guided start's account step, „Registrieren“, decline the question → `/your-name`; the field (`getByRole('textbox', { name: /^Dein Name/ })`) is empty, „Weiter“ is disabled, no „Jetzt nicht“. Type „  Lea   🌻 “, „Weiter“ → `/welcome`; the profile holds „Lea 🌻“ with `display_name_chosen_at` set. The login screen has no „Registrieren“.
 - **Wrong account.** Another new sign-up taps „Abmelden“ on the step → `/start`; its profile is still its e-mail prefix, not chosen.

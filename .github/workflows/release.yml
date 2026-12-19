@@ -60,7 +60,6 @@ defaults:
     shell: bash
 
 env:
-  FLUTTER_VERSION: 3.50.0
   # Build number = offset + run number, the same on both stores. When the schedule started,
   # TestFlight's highest was 1002 and Play's first, hand-uploaded bundle was 1003 (docs/RELEASE.md);
   # raise the offset if a store ever holds a higher one.
@@ -249,12 +248,18 @@ jobs:
       # default Xcode, also a 27.x.
       - if: hashFiles('.github/actions/xcode/action.yml') != ''
         uses: ./.github/actions/xcode
+      # For a re-ship from before .fvmrc, use the pin from this workflow's commit.
+      - if: hashFiles('.fvmrc') == ''
+        working-directory: .
+        run: |
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git show "$GITHUB_SHA:.fvmrc" > .fvmrc
       # No Actions cache in a job with the signing secrets: any run on main can write an entry
       # that this job would unpack and run (job 220).
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          flutter-version-file: .fvmrc
           cache: false
       - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
         with:
@@ -327,12 +332,18 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      # For a re-ship from before .fvmrc, use the pin from this workflow's commit.
+      - if: hashFiles('.fvmrc') == ''
+        working-directory: .
+        run: |
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git show "$GITHUB_SHA:.fvmrc" > .fvmrc
       # No Actions cache in a job with the signing secrets: any run on main can write an entry
       # that this job would unpack and run (job 220).
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          flutter-version-file: .fvmrc
           cache: false
       - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
         with:

@@ -15,9 +15,6 @@ on:
 permissions:
   contents: read
 
-env:
-  FLUTTER_VERSION: 3.50.0
-
 jobs:
   emulator:
     runs-on: ubuntu-24.04
@@ -40,10 +37,10 @@ jobs:
             /usr/local/lib/android/sdk/ndk/28.2.13676358
             /usr/local/lib/android/sdk/cmake/3.22.1
           key: android-ndk-28.2.13676358-cmake-3.22.1-${{ runner.os }}
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          flutter-version-file: .fvmrc
           cache: true
       # The runner's /dev/kvm is root-only; the emulator needs it.
       - name: Enable KVM

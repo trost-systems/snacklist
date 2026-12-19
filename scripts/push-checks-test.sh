@@ -58,6 +58,8 @@ expect "lint.sh typescript-pack" supabase/functions/deno.json
 expect "lint.sh typescript-pack" emails/tsconfig.json
 expect "lint.sh typescript-pack" supabase/functions/deno.lock
 expect "lint.sh typescript-pack" .dvmrc
+expect "lint.sh flutter" .fvmrc
+expect "lint.sh shellcheck flutter" scripts/flutter-version.sh
 expect "lint.sh flutter" app/lib/main.dart
 expect "lint.sh flutter" app/l10n/app_de.arb
 expect "lint.sh actionlint shellcheck flutter" .github/workflows/ci.yml scripts/push-pr.sh app/pubspec.yaml

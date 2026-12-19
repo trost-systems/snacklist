@@ -2708,3 +2708,9 @@ test/design/hint_card_golden_test.dart`), and ask for FL4 on #798's new head. Le
 table now (its keys do not overlap #796's), but the GO must name the rebased head. Changelog: none (copy
 only). Legal may want to keep „damit deine Stimme auf dem Gerät bleibt“ (dictation) or „Keine
 Listeneinträge.“ (feedback) as transparency lines; Peter's rule puts them in the privacy policy.
+
+## Job 453 follow-up on upgrading Flutter
+
+Once a stable release includes flutter#192724, change only the `flutter` field in the root
+`.fvmrc`. This replaces the per-workflow upgrade instructions above. CI and both store builds
+read the same file. Keep the verification and close-out steps in [job 453](done/453.md#next-step).

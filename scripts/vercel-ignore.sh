@@ -15,7 +15,8 @@ if [[ -z $prev ]] || ! git cat-file -e "$prev^{commit}" 2>/dev/null; then
   echo "vercel-ignore: build, previous commit '${prev}' is not in the clone"
   exit 1
 fi
-if git diff --quiet "$prev" HEAD -- app ':!app/test' vercel.json scripts/vercel.sh scripts/vercel-ignore.sh scripts/join-config.sh; then
+if git diff --quiet "$prev" HEAD -- app ':!app/test' .fvmrc scripts/flutter-version.sh \
+  vercel.json scripts/vercel.sh scripts/vercel-ignore.sh scripts/join-config.sh; then
   echo "vercel-ignore: skip, the app is unchanged since $prev"
   exit 0
 fi

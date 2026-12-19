@@ -57,9 +57,10 @@ native gates; now 12 and 15 (`docs/done/309.md`).
 | `ios` | Simulator build (the app's Swift); the built app holds the app icon (light, dark, tinted, the Icon Composer stacks) and the launch screen's assets; RunnerTests but the StoreKit tests; macOS only | no |
 | `ios-storekit` | The same build; RunnerTests' StoreKit tests on an iOS 26.2 simulator (job 304), downloaded while it builds (job 306); macOS only | no |
 
-`.github/workflows/widgetbook.yml` is not a gate: on pushes to `main` that touch
-`app/` and by hand it builds the Widgetbook for the web (`scripts/widgetbook.sh`)
-and uploads it as the artifact `widgetbook` (docs/DESIGN.md, "Widgetbook").
+The separate [Widgetbook workflow](../.github/workflows/widgetbook.yml)
+builds the web catalogue (`scripts/widgetbook.sh`) and uploads the `widgetbook`
+artifact on manual runs and on pushes to `main` that touch `app/` or `.fvmrc`
+(docs/DESIGN.md, "Widgetbook").
 
 ```bash
 scripts/verify.sh                          # every local gate, e2e last
@@ -128,16 +129,21 @@ runs `verify.sh` on each recipe's example and counter-example.
 
 A local run uses CI's toolchain or says what is missing:
 
-- **Flutter.** `scripts/lib.sh` puts `FLUTTER_DIR` first on `PATH`, else
-  `~/flutter-<CI's version>` when that exists, else `~/flutter`. Every gate
-  that runs Flutter then checks the version against `FLUTTER_VERSION` in
-  `ci.yml` and stops on another one (`require_ci_flutter`), naming
-  `scripts/install-flutter.sh`: on Linux it downloads CI's version to
-  `~/flutter-<version>` and leaves `~/flutter` alone. Another SDK still
-  runs the app, but its gate is not the one CI runs: Flutter 3.47.8 on this
-  tree resolved 4 other packages into `app/pubspec.lock` and reported a lint
-  error that 3.50.0 does not (measured 2026-11-13). `scripts/fg` and
-  `scripts/bootstrap.sh` still use `~/flutter`.
+- **Flutter.** To upgrade, change only the `flutter` field in the root
+  [`.fvmrc`](../.fvmrc) to an exact stable release (`x.y.z`). All Flutter
+  workflows pass `flutter-version-file: .fvmrc` to `subosito/flutter-action`.
+  [The pinned action](https://github.com/subosito/flutter-action/blob/1a449444c387b1966244ae4d4f8c696479add0b2/setup.sh#L101-L113)
+  reads that field with `jq`. FVM is optional. Keep its generated `.fvm/` local.
+  The shell scripts use `scripts/flutter-version.sh` (also needs `jq`).
+  `scripts/lib.sh` uses `FLUTTER_DIR` when set. Otherwise it looks for
+  `~/flutter-<version>` and falls back to `~/flutter`. With FVM you can
+  set `FLUTTER_DIR` to the SDK directory reported by
+  `fvm flutter --version --machine | jq -r .flutterRoot`.
+  Each Flutter gate calls `require_ci_flutter` before resolving packages,
+  since another SDK can rewrite the lockfile or report different lints.
+  On Linux, `scripts/install-flutter.sh` installs the pin alongside an older
+  `~/flutter`. Bootstrap uses the pin for fresh installs and leaves existing
+  SDKs alone. `scripts/fg` still defaults to `~/flutter`.
 - **Migrations.** The lint gate's schema check compares the branch with
   `origin/main`, which every fetch in any worktree moves. A migration that
   main gained after the branch left it is not reported as deleted, unless
@@ -273,9 +279,9 @@ The `changes` job (`scripts/ci-changes.sh`) reads the PR's changed files:
   changed.
 - `emails` runs when `emails/`, `supabase/templates/`, `supabase/config.toml`,
   `design/tokens/`, `site/public/email/` or its gate script changed.
-- A change to `ci.yml`, `.github/actions/`, `scripts/ci-changes.sh`,
-  `scripts/lib.sh` or `scripts/e2e-summary.sh` runs everything, and so does
-  the nightly run on `main` or a manual run. A push to `main` mostly runs
+- A change to `ci.yml`, `.github/actions/`, `.fvmrc`, `scripts/flutter-version.sh`,
+  `scripts/ci-changes.sh`, `scripts/lib.sh` or `scripts/e2e-summary.sh` runs
+  everything, as does a nightly or manual run. A push to `main` mostly runs
   nothing ([Main and the nightly run](#main-and-the-nightly-run-job-308)).
 - A gate's own script (`scripts/gates/<gate>.sh`) is code: it runs the heavy,
   stack and app gates and its own job, but `android`, `ios` and `ios-storekit` only when it is theirs.
@@ -435,10 +441,10 @@ written when the socket closes. The database logs errors and the migrations'
 DDL statements, not each query. Read them before a rerun: the rerun's stack
 is another one.
 
-The pins (`FLUTTER_VERSION`, `SUPABASE_CLI_VERSION`,
-`SUPABASE_INTERNAL_IMAGE_REGISTRY`) are written in both workflows, because a
-composite action can't read a workflow's `env`. `scripts/check-gates.sh` fails
-when the pins differ, when the two `e2e` or `db` jobs use different actions,
+Both workflows set `SUPABASE_CLI_VERSION` and `SUPABASE_INTERNAL_IMAGE_REGISTRY`.
+The shared e2e setup reads Flutter's version from `.fvmrc` after checkout.
+`scripts/check-gates.sh` checks that Flutter setups use that file. It also fails
+when the Supabase pins differ, when the two `e2e` or `db` jobs use different actions,
 versions or action inputs, or when e2e.yml's job no longer runs its gate script. The
 gate's `FG_SYNC_SMOKE=1|0` overrides its sync smoke rule (`sync_smoke`).
 
@@ -585,7 +591,7 @@ and then names the ones that failed. push-pr.sh pushes nothing when one fails.
 | `shellcheck` | a script the lint gate checks changed | shellcheck on the changed ones (`shell_scripts` in `lib.sh`) |
 | `typescript-pack` | a TS or JS file, a `deno.json`, `deno.lock`, `package.json`, `package-lock.json`, `tsconfig*.json` or `.dvmrc` changed | `tool/lint/ts/strict.ts` |
 | `e2e-tsc` | `e2e/` changed | `tsc` over the e2e project |
-| `flutter` | `app/` changed | `scripts/gates/flutter.sh --no-tests`: lockfiles, l10n, format, analyze, for the app and the Widgetbook |
+| `flutter` | `app/`, `.fvmrc` or `scripts/flutter-version.sh` changed | `scripts/gates/flutter.sh --no-tests`: lockfiles, l10n, format, analyze, for the app and the Widgetbook |
 
 Format, analyze and `tsc` read every file in their directory, CI only the
 committed ones. So `typescript-pack`, `e2e-tsc` and `flutter` first fail on
@@ -736,7 +742,10 @@ tools and retries what is still downloaded.
   runners with HTTP 429 (issue 867, the Kotlin plugin while configuring a
   Flutter plugin). The init script asks Google's Maven Central mirror first
   and leaves Maven Central as the next repository, including a plugin's own
-  `buildscript` repositories.
+  `buildscript` repositories. The fallback excludes `com.posthog:posthog-android`.
+  The Flutter plugin requests a version range, so Gradle would query both
+  repositories for available versions and fail on a 429 even after the
+  mirror returned the list.
 
 ## Runner images
 

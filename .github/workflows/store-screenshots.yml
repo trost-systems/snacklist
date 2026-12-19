@@ -29,7 +29,6 @@ permissions:
 
 # Same values as ci.yml.
 env:
-  FLUTTER_VERSION: 3.50.0
   SUPABASE_CLI_VERSION: 2.121.0
   SUPABASE_INTERNAL_IMAGE_REGISTRY: public.ecr.aws
 
@@ -42,7 +41,6 @@ jobs:
       - uses: ./.github/actions/e2e-setup
         with:
           supabase-cli-version: ${{ env.SUPABASE_CLI_VERSION }}
-          flutter-version: ${{ env.FLUTTER_VERSION }}
           ffmpeg: 'true'
       - run: scripts/store-screenshots.sh --locale "$LOCALE" --store "$STORE" ${PREMIUM_LABEL:+--premium-label}
         env:

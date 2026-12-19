@@ -29,7 +29,7 @@ Off for everyone since 2026-11-22, Peter's accounts and internal installs includ
 
 Preconditions:
 
-- `VH_DEFINES="FLAGS_ON=grocery-log,prices-and-trip-total,trip-mode" helpers/launch.sh` (a plain launch has no Verlauf tab, so the journey fails there; export the same `VH_DEFINES` for `doctor.sh` and `drive.sh`; on the Hetzner runner also `FLUTTER_DIR=~/flutter-3.50.0`, the SDK main builds with), on `demo-familie`. Mia is Free.
+- `VH_DEFINES="FLAGS_ON=grocery-log,prices-and-trip-total,trip-mode" helpers/launch.sh` (a plain launch has no Verlauf tab, so the journey fails there; export the same `VH_DEFINES` for `doctor.sh` and `drive.sh`), on `demo-familie`. Mia is Free.
 - `drive.sh grocery-log [--lang en] [--dark]` runs everything below (`journeys/grocery-log.mjs`), `drive.sh grocery-log --compact` the 358 × 760 checks. It adds the stores Lidl and Rewe if missing and saves eleven trips through `save_trip` with fixed ids (a rerun saves the same ones): yesterday at Lidl, three on one day (Lidl twice, Rewe once), five on a day 8 days ago (under „Letzte Woche“ or, early in the week, a month heading), one 20 days ago, one 40 days ago. It deletes the household's other visible trips first and puts Butter, Nudeln and Reis back on the list under Lidl.
 - Second view: `apiAs(inst, mia).rpc('trip_history', { p_household, p_today: 'YYYY-MM-DD' })` returns `{ trips, premium, since, locked }`; trips' `items` are `{ name, quantity, canonical_key }`, and a trip written by trip mode carries its `session_id`.
 
@@ -47,7 +47,7 @@ Preconditions:
 ## Gotchas
 
 - A plain launch, like `VH_FLAGS_FULL=0` (what the e2e specs see), builds the flag-off screen: no Verlauf tab. `VH_DEFINES` and the `VH_FLAGS_*` are part of the build stamp, so `doctor.sh` and `drive.sh` need the same ones exported, or they report the build as stale.
-- On the Hetzner runner `env.sh` sources `env.hz`, which puts `~/flutter` (3.47.8) first; export `FLUTTER_DIR=~/flutter-3.50.0` or the build uses the old SDK and rewrites `app/pubspec.lock`.
+- After loading the Hetzner runner's environment, `env.sh` puts the SDK selected by `scripts/lib.sh` first. The version must match `.fvmrc`.
 - The Free window counts in the device's local days: `p_today` comes from the browser (Europe/Berlin in `openApp`), clamped by the server to its date ± 1. Seeds near midnight can land a day off.
 - The window opens with the household's Premium (household-bound Lifetime, promotional or tester grant) or the member's own (job 185), as the integrations do: Noah does not see Mia's older trips through her own plan, but does through a household grant.
 - Locked days are text nodes, not buttons: find them with `getByText`, not `getByRole`.

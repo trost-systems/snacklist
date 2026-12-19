@@ -12,7 +12,34 @@ failures=0
 fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 
 want="$(ci_flutter_version)"
-[[ $want =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "ci.yml's FLUTTER_VERSION reads as '$want'"
+[[ $want == "$(jq -er .flutter "$REPO_ROOT/.fvmrc")" ]] || fail "the gates disagree with .fvmrc"
+
+# A pin change must work without ci.yml, even from a subdirectory. A broken or missing
+# pin must fail even if the SDK is missing too (two empty versions must never match).
+mkdir -p "$tmp/repo/scripts" "$tmp/home"
+cp "$REPO_ROOT"/scripts/{lib,flutter-version,install-flutter}.sh "$tmp/repo/scripts/"
+fixture() {
+  (cd "$tmp/repo/scripts" && env -i HOME="$tmp/home" PATH=/usr/bin:/bin FLUTTER_RELEASES="file://$tmp/releases" "$@")
+}
+pin="$tmp/repo/.fvmrc"
+echo '{"flavors":{"dev":"1.0.0"}, "flutter":"9.8.7"}' >"$pin"
+[[ "$(fixture bash -c 'source ./lib.sh && ci_flutter_version')" == 9.8.7 ]] || fail "changed .fvmrc ignored"
+for invalid in missing '' '{' '{}' '{"flutter":null}' '{"flutter":"stable"}' '{"flutter":"3.1.x"}' \
+  '{"flutter":"3.0.0"} {"flutter":"4.0.0"}'; do
+  rm -f "$pin"
+  [[ $invalid == missing ]] || echo "$invalid" >"$pin"
+  if fixture ./flutter-version.sh >"$tmp/error" 2>&1; then
+    fail "version reader accepted .fvmrc: $invalid"
+  fi
+  if fixture bash -c 'source ./lib.sh && require_ci_flutter' >"$tmp/error" 2>&1; then
+    fail "require_ci_flutter accepted .fvmrc: $invalid"
+  fi
+  grep -qF '.fvmrc' "$tmp/error" || fail "bad pin not diagnosed: $(cat "$tmp/error")"
+  if fixture ./install-flutter.sh >"$tmp/error" 2>&1; then
+    fail "install-flutter.sh accepted .fvmrc: $invalid"
+  fi
+done
+
 # sdk <dir> <version>: a Flutter that only knows its version.
 sdk() {
   mkdir -p "$1/bin"
@@ -24,7 +51,6 @@ sdk() {
 in_home() {
   env -i HOME="$tmp/home" PATH=/usr/bin:/bin ${1:+FLUTTER_DIR="$1"} bash -c "set -euo pipefail; source '$REPO_ROOT/scripts/lib.sh'; $2" gate 2>&1
 }
-mkdir -p "$tmp/home"
 
 [[ "$(in_home "" flutter_dir)" == "$tmp/home/flutter" ]] || fail "no SDK installed: $(in_home "" flutter_dir)"
 out="$(in_home "" require_ci_flutter)" && fail "no flutter on PATH passes"
@@ -32,7 +58,7 @@ grep -q "flutter on PATH is missing (none), CI uses $want" <<<"$out" || fail "no
 
 sdk "$tmp/home/flutter" 3.0.0
 out="$(in_home "" require_ci_flutter)" && fail "Flutter 3.0.0 passes as $want"
-grep -q "^gate: flutter on PATH is 3.0.0 ($tmp/home/flutter/bin/flutter), CI uses $want (.github/workflows/ci.yml): run scripts/install-flutter.sh (it adds ~/flutter-$want) or set FLUTTER_DIR to an SDK of that version$" <<<"$out" \
+grep -qxF "gate: flutter on PATH is 3.0.0 ($tmp/home/flutter/bin/flutter), CI uses $want (.fvmrc): run scripts/install-flutter.sh (it adds ~/flutter-$want) or set FLUTTER_DIR to an SDK of that version" <<<"$out" \
   || fail "the wrong version says: $out"
 
 sdk "$tmp/home/flutter" "$want-0.1.pre"

@@ -56,19 +56,11 @@ JSON
 # The source the web build comes from: app/'s tree at HEAD plus any uncommitted change under app/,
 # and the Flutter version CI builds with (launch.sh refuses any other).
 vh_build_stamp() {
-  { git -C "$REPO_ROOT" rev-parse HEAD:app; git -C "$REPO_ROOT" diff HEAD -- app; vh_defines; vh_flutter_version; } | sha256sum | cut -c1-16
+  { git -C "$REPO_ROOT" rev-parse HEAD:app; git -C "$REPO_ROOT" diff HEAD -- app; vh_defines; ci_flutter_version; } | sha256sum | cut -c1-16
 }
 
 vh_full_flags() {
   node -e 'const f=require(process.argv[1]).flags;const full=Object.keys(f).filter(k=>f[k].rollout==="full");const off=process.argv[2].split(",").map(s=>s.trim()).filter(Boolean);const bad=off.filter(k=>!full.includes(k));if(bad.length){console.error(`VH_FLAGS_OFF: not a full-rollout flag in releases/flags.json: ${bad.join(", ")}`);process.exit(1)}console.log(full.filter(k=>!off.includes(k)).join(","))' "$REPO_ROOT/releases/flags.json" "${VH_FLAGS_OFF:-}"
-}
-
-vh_flutter_version() { sed -n 's/^ *FLUTTER_VERSION: *//p' "$REPO_ROOT/.github/workflows/ci.yml" | head -1; }
-
-# The Flutter on PATH, or "unknown" when there is none or it prints no version.
-vh_flutter_have() {
-  { flutter --version --machine 2>/dev/null || true; } |
-    node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s.slice(s.indexOf("{"))).frameworkVersion)}catch{console.log("unknown")}})'
 }
 
 vh_json() { node -e 'const s=require(process.argv[1]);console.log(process.argv[2].split(".").reduce((o,k)=>o?.[k],s)??"")' "$VH_INSTANCE" "$1"; }
