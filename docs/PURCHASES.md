@@ -542,28 +542,46 @@ Migrations `20261030190000_purchases.sql`, `20261031123504_household_bound_lifet
 
 ### Testers
 
-Testers get Snacklist Premium the same way as App and Play Review: a RevenueCat promotional grant
-of the premium entitlement to their **household's** customer (App User ID = household id),
-until 2100-01-01 ("Free premium: RevenueCat promotional grants" above; Peter, Nov 1: "use
-revenuecat to handle tester's premium grants instead of the custom code"). The household then has
-one promotional row like any other grant: it stays when the tester leaves, survives an archive,
-never moves to another household, and ends when it is revoked in RevenueCat. RevenueCat knows
-households, not people: a tester who starts a second household needs a second grant, and nothing
-about the tester (user id, e-mail, name) goes to RevenueCat or into a list of ours.
+For a tester, reviewer or friend, use **Actions → Grant Snacklist Premium → Run workflow**
+on `main` ([workflow](../.github/workflows/revenuecat-grant.yml)). Anyone with repository
+write access can run it. The `ops` environment restricts it to the main branch.
+
+1. Copy the account's UUID from Supabase Authentication → Users into `user_id`. Check the
+   intended account carefully. The repository is public. The job keeps the ID out of its
+   logs, but dispatch inputs are not secrets. Never enter an email or a key.
+2. Leave `apply` unchecked to preview. The job checks for a live Auth account and reads its
+   promotional Premium at RevenueCat and in Supabase. It rejects a household ID.
+3. Start a **new run** with the same UUID and `apply` checked to grant until 2100-01-01.
+   This creates a missing RevenueCat customer, syncs the grant through the purchases function
+   and verifies the account's promotional row. A retry repairs a missing row without granting
+   twice. Re-running a preview only previews again.
+
+**Setup.** In Settings → Environments → `ops`, add `REVENUECAT_SECRET_KEY` as an environment
+secret. Use a dedicated Snacklist [RevenueCat V2 key](https://www.revenuecat.com/docs/api-v2).
+Set [Customers Configuration](https://www.revenuecat.com/docs/api-v2/customer) to **Read & write**
+to create customers and grant Premium. Set
+[Subscriptions Configuration](https://www.revenuecat.com/docs/api-v2/customer/resources) to
+**Read** to check existing grants. Leave all other permissions off.
+The workflow uses project `9cb4a72e`,
+the repository variable `SUPABASE_PROJECT_REF` and two existing `ops` secrets,
+`SUPABASE_ACCESS_TOKEN` for account checks and `REVENUECAT_DELETIONS_SECRET` for reconciliation.
+The latter must match the purchases function and is shared with the daily deletion job.
+
+The account grant follows the user across households and enables MCP and the API (job 419).
+The app displays it as a beta thank-you. Legacy household grants stay with the household
+and do not open MCP or the API. To grant from a local shell with the credentials available:
 
 ```
 deno run --allow-env --allow-net scripts/iap/promotional.ts grant --user <user id> [--apply]
 ```
 
-Since job 419 MCP and the API need the account's own Premium, so testers and reviewers get a
-grant per user (`--user`). `--household` is the legacy form: it no longer opens MCP or the API.
-
-Dry run unless `--apply`; a household that already has a grant to 2100 or without end is left
+The CLI defaults to a dry run. An account that already has a grant to 2100 or without end is left
 alone, so a rerun changes nothing. `--apply` calls API v2 `grant_entitlement` (entitlement
 `entl654efcfce4`, `expires_at` 2100-01-01; a customer RevenueCat doesn't know yet is created
 first), then asks the purchases function to store the grant (`reconcile`, so the app shows it
 without waiting for the webhook). Needs `REVENUECAT_SECRET_KEY` (v2, with
-`customer_information:customers:read_write`), `REVENUECAT_PROJECT_ID` and
+`customer_information:customers:read_write` and `customer_information:subscriptions:read`),
+`REVENUECAT_PROJECT_ID` and
 `REVENUECAT_DELETIONS_SECRET`. The dashboard's Customer → Entitlements → Grant does the same by
 hand. To end a tester's premium, revoke the grant in RevenueCat; the webhook deletes the row.
 
@@ -720,7 +738,7 @@ setup"). Without
 | `REVENUECAT_WEBHOOK_AUTH` | The `Authorization` header value set in RevenueCat's webhook integration |
 | `REVENUECAT_WEBHOOK_HMAC_SECRET` | Optional: RevenueCat's webhook signing secret; when set, the signature is required |
 | `REVENUECAT_TOMBSTONE_HMAC_KEY` | The one key for the tombstone HMACs; never rotate it while tombstones count |
-| `REVENUECAT_SECRET_KEY` | A v2 secret key (`customer_information:customers:read_write`, which includes reading subscriptions) for deleting customers and reading promotional grants; never in the app. Unset: promotional events answer 503 (RevenueCat retries) and the reconcile route 503 |
+| `REVENUECAT_SECRET_KEY` | A v2 secret key with `customer_information:customers:read_write` for customer deletion and `customer_information:subscriptions:read` for reading promotional grants. Keep it out of the app. Unset: promotional events answer 503 (RevenueCat retries) and the reconcile route 503 |
 | `REVENUECAT_PROJECT_ID` | The RevenueCat project (`9cb4a72e`, one for Hummlist and Snacklist) |
 | `REVENUECAT_DELETIONS_SECRET` | What the daily deletion workflow and `scripts/iap/promotional.ts reconcile --apply` send as `x-deletions-secret`; also a repository secret of the same name (NEEDS_LEAD "Job 47"). Unset: the deletion and reconcile routes refuse every call |
 
