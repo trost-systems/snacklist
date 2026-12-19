@@ -12,8 +12,9 @@
 //   ... promotional.ts grant --user <uuid> [--apply]
 // (--user: an account id, what MCP and the API need; --household: the same flag for an old household grant)
 //
-// Dry run by default. Needs REVENUECAT_SECRET_KEY and REVENUECAT_PROJECT_ID (API v2; read, and for
-// grant --apply customer_information:customers:read_write), and for --apply
+// Dry run by default. Needs REVENUECAT_SECRET_KEY and REVENUECAT_PROJECT_ID (API v2,
+// customer_information:subscriptions:read and for grant --apply also
+// customer_information:customers:read_write), and for --apply
 // REVENUECAT_DELETIONS_SECRET (the function's Ops secret, sent as x-deletions-secret) and
 // SUPABASE_PROJECT_REF (default: the hosted project) or PURCHASES_URL (the local stack's
 // http://127.0.0.1:54321/functions/v1/purchases). Prints no key, secret or token.

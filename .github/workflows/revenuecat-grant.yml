@@ -1,0 +1,55 @@
+name: Grant Snacklist Premium
+run-name: ${{ inputs.apply && 'Grant' || 'Preview' }} Lifetime Premium by @${{ github.actor }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      user_id:
+        description: Supabase Auth user UUID (never an email or household ID)
+        type: string
+        required: true
+      apply:
+        description: Grant Premium through 2100-01-01 (leave unchecked to preview)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: revenuecat-grant
+  cancel-in-progress: false
+
+jobs:
+  grant:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment:
+      name: ops
+      deployment: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/deno
+        with:
+          deno-version-file: .dvmrc
+          cache: false
+      - name: Check account and promotional Premium
+        env:
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REVENUECAT_PROJECT_ID: '9cb4a72e'
+          REVENUECAT_SECRET_KEY: ${{ secrets.REVENUECAT_SECRET_KEY }}
+          REVENUECAT_DELETIONS_SECRET: ${{ inputs.apply && secrets.REVENUECAT_DELETIONS_SECRET || '' }}
+          APPLY: ${{ inputs.apply }}
+        run: |
+          # Step env and expanded run scripts are public. Read the UUID from the event instead.
+          user_id="$(jq -er '.inputs.user_id' "$GITHUB_EVENT_PATH")"
+          args=()
+          if [[ "$APPLY" == true ]]; then args+=(--apply); fi
+          deno run --frozen \
+            --allow-env=SUPABASE_PROJECT_REF,SUPABASE_ACCESS_TOKEN,REVENUECAT_PROJECT_ID,REVENUECAT_SECRET_KEY,REVENUECAT_DELETIONS_SECRET \
+            --allow-net=api.supabase.com,api.revenuecat.com,jdwqrallbpdbshrdhenk.supabase.co \
+            scripts/iap/grant-premium.ts "$user_id" "${args[@]}"

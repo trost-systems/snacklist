@@ -4,7 +4,7 @@
 // or a user id since job 185):
 // store "promotional", gives_access while it runs, ends_at its end. We read
 // GET /v2/projects/{project}/customers/{app user id}/subscriptions (permission
-// customer_information:customers:read) and keep only what decides premium: whether a promotional
+// customer_information:subscriptions:read) and keep only what decides premium: whether a promotional
 // subscription with the premium entitlement gives access now, and until when.
 import { type Fetch, type RevenueCatKey, revenueCatTimeoutMs, within } from './deletions.ts';
 
