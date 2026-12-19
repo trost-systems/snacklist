@@ -241,7 +241,9 @@ The `changes` job (`scripts/ci-changes.sh`) reads the PR's changed files:
   `supabase/classifier/`, two shared sources in `supabase/functions/_shared/`,
   `docs/RELEASE.md`, `docs/consent/`, the guides in `site/content/guides/`,
   and `supabase/migrations/20261216120000_claude_listing_switch.sql` (the
-  access-screen test reads that seed). These turn `app` on (and `heavy`),
+  access-screen test starts from that seed and reads every migration beside
+  it, so the last statement that sets `claude_listing` cannot turn the switch
+  on). These turn `app` on (and `heavy`),
   not `stack`, except the migration, which stays under `supabase/` and so
   keeps `stack` on too. `scripts/ci-changes-test.sh`
   finds every `'../...'` path literal in the Flutter tests and fails when one
