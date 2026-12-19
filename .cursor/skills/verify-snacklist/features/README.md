@@ -68,6 +68,7 @@ The list
 - [quick-add](./quick-add.md): the add bar and add sheet, suggestions made on the device at each key and their sources, quantities, tap or Enter to add, the compact sheet's chip row after an add (amount, store, details; no note, no undo), the last two adds behind the open sheet, duplicates.
 - [usuals](./usuals.md): „Wieder fällig“ suggestions for items the household buys regularly.
 - [dictation](./dictation.md): the microphone in the add bar (iOS and Android apps only).
+- [arcade](./arcade.md) covers the six games reached from the List header, synced wins and Undo.
 - [tick-and-undo](./tick-and-undo.md): a tap ticks an item off, the question „Kaufst du gerade ein?“ after it („Zurücknehmen“; with trip-mode only), „Zuletzt verwendet“ and putting items back, which actions have an undo.
 - [edit-item](./edit-item.md): the edit sheet (name, brand, details, quantity, store, category, list, „Ich bringe das“), merging a rename onto an open item; no delete (ticking removes).
 - [tips](./tips.md): the „Erste Schritte“ checklist at the top of the List tab, then at most one hint per app start (card or callout) chosen by what the user has done, and Mehr → „Tipps“.

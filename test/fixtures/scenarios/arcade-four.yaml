@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=../scenario.schema.json
+name: arcade-four
+summary: Four groceries for a complete Arcade round with another shopper watching
+goodFor:
+  - playing a game until the last open item is checked off
+  - checking Undo and Recently used on both devices
+users:
+  - { handle: mia, name: Mia Brandt, locale: en }
+  - { handle: noah, name: Noah Brandt, locale: en }
+households:
+  - name: Brandt family
+    members: [mia, noah]
+    items:
+      - { name: Bananas, quantity: "6", by: mia }
+      - { name: Apples, quantity: "1 kg", by: noah }
+      - { name: Bread, by: noah }
+      - { name: Milk, quantity: "2", by: mia }

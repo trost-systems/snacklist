@@ -1,6 +1,48 @@
 {
   "@@locale": "de",
   "appTitle": "Snacklist",
+  "arcade": "Arkade",
+  "arcadeIntro": "Wähle ein Spiel. Ein Treffer hakt deinen Artikel ab.",
+  "arcadeChoose": "Wähle den Artikel, den du gerade einpackst.",
+  "arcadeEmpty": "Alles abgehakt!",
+  "arcadeList": "Zur Liste",
+  "arcadeMiss": "Knapp daneben. Versuch es noch mal!",
+  "arcadeSling": "Beerenschleuder",
+  "arcadeSlingGuide": "Zieh die Beere nach links unten. Lass los, wenn die Punkte den Ring kreuzen.",
+  "arcadeLoop": "Bananenwurf",
+  "arcadeLoopGuide": "Zieh die Banane nach rechts. Lass los, wenn der Bogen durch den Ring geht.",
+  "arcadeMagnets": "Kühlschrankmagnete",
+  "arcadeMagnetsGuide": "Zieh einen Magneten in den Korb. Antippen wählt ihn nur aus.",
+  "arcadeHook": "Angelspaß",
+  "arcadeHookGuide": "Tipp aufs Wasser, wenn der Haken über dem Artikel ist.",
+  "arcadeSlice": "Sticker-Schnitt",
+  "arcadeSliceGuide": "Wisch durch die Mitte des Stickers.",
+  "arcadePour": "Gut eingeschenkt",
+  "arcadePourGuide": "Halte den Becher gedrückt. Lass im grünen Bereich los.",
+  "arcadeRemaining": "{count} offen",
+  "@arcadeRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "arcadeSelect": "Zum Spielen auswählen: {name}",
+  "@arcadeSelect": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "arcadeCheck": "Abhaken: {name}",
+  "@arcadeCheck": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "addFieldHint": "Was brauchst du?",
   "addButton": "Hinzufügen",
   "emptyList": "Die Liste ist leer. Tippe unten ein, was fehlt.",
