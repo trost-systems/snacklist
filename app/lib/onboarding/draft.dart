@@ -82,6 +82,9 @@ class const OnboardingDraft({
   /// A sign-out left it (job 486): signed out, the start screen shows
   /// instead of its step until „Los geht's“ takes it up again.
   final bool parked = false,
+
+  /// Set before sign-in. A flag change must not send private items to a group.
+  final bool privateList = false,
 }) {
   /// The first household's kind: the first one picked.
   HouseholdKind? get kind => kinds.firstOrNull;
@@ -113,6 +116,7 @@ class const OnboardingDraft({
     String? ownHouseholdFor,
     String? requestId,
     bool? parked,
+    bool? privateList,
   }) => OnboardingDraft(
     step: step ?? this.step,
     kinds: kinds ?? this.kinds,
@@ -125,6 +129,7 @@ class const OnboardingDraft({
     ownHouseholdFor: ownHouseholdFor ?? this.ownHouseholdFor,
     requestId: requestId ?? this.requestId,
     parked: parked ?? this.parked,
+    privateList: privateList ?? this.privateList,
   );
 
   Map<String, Object?> toJson() => {
@@ -141,6 +146,7 @@ class const OnboardingDraft({
     'own_household_for': ownHouseholdFor,
     'request_id': requestId,
     'parked': parked,
+    if (privateList) 'private_list': true,
   };
 
   /// The draft in [json], or null when it is not one (a newer build's, a
@@ -180,6 +186,7 @@ class const OnboardingDraft({
             _ => null,
           },
           parked: json['parked'] == true,
+          privateList: json['private_list'] == true,
         );
       }
     }
@@ -199,7 +206,8 @@ class const OnboardingDraft({
       other.householdId == householdId &&
       other.ownHouseholdFor == ownHouseholdFor &&
       other.requestId == requestId &&
-      other.parked == parked;
+      other.parked == parked &&
+      other.privateList == privateList;
 
   @override
   int get hashCode => Object.hash(
@@ -214,5 +222,6 @@ class const OnboardingDraft({
     ownHouseholdFor,
     requestId,
     parked,
+    privateList,
   );
 }

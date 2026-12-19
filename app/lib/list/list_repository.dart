@@ -150,7 +150,17 @@ abstract interface class ListRepository() {
   void renewRealtime();
 }
 
-typedef SpokenSplit = ({List<ParsedEntry> entries, bool truncated});
+/// An explicitly named list. The id can differ from its storage scope.
+typedef SpokenDestination = ({String scope, String id});
+
+/// Keep a refused or unresolved destination out of the open list's queue.
+final class const SpokenListUnavailable() implements Exception;
+
+typedef SpokenSplit = ({
+  List<ParsedEntry> entries,
+  bool truncated,
+  SpokenDestination? destination,
+});
 
 /// The server refused a write (constraint, policy); retrying will not help.
 final class const RejectedOp(
@@ -823,10 +833,29 @@ class SupabaseListRepository(
           'lang': language.code,
         },
       );
-      final items = switch (response.data) {
-        {'items': final List<Object?> items} => items,
-        _ => const <Object?>[],
-      };
+      final SpokenDestination? destination;
+      final List<Object?> items;
+      switch (response.data) {
+        case {'outcome': 'needs_list'}:
+          throw const SpokenListUnavailable();
+        case {
+          'destination': {
+            'scope': final String scope,
+            'id': final String id,
+            'items': final List<Object?> directed,
+          },
+        }:
+          destination = (scope: scope, id: id);
+          items = directed;
+        case {'destination': _}:
+          throw const SpokenListUnavailable();
+        case {'items': final List<Object?> plain}:
+          destination = null;
+          items = plain;
+        default:
+          destination = null;
+          items = const [];
+      }
       final entries = [
         for (final item in items)
           if (item case {
@@ -847,6 +876,7 @@ class SupabaseListRepository(
       ];
       return (
         entries: entries,
+        destination: destination,
         truncated: switch (response.data) {
           {'truncated': true} => true,
           _ => false,
@@ -854,7 +884,11 @@ class SupabaseListRepository(
       );
     } on FunctionException catch (e) {
       if (e.status == 422) {
-        return (entries: const <ParsedEntry>[], truncated: false);
+        return (
+          entries: const <ParsedEntry>[],
+          truncated: false,
+          destination: null,
+        );
       }
       if (e.status >= 500) {
         throw ServerTrouble('${e.status}');

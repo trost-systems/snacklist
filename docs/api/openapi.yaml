@@ -390,7 +390,8 @@ paths:
       description: >-
         A new list after the others, like in the app (public.create_list). Names need not be
         unique. A household has at most 50 lists (409 too_many_lists). Send an Idempotency-Key to
-        retry without making a second list. Requires the write scope.
+        retry without making a second list. Requires the write scope. Keys for an independently
+        shared list cannot create other lists (403 list_permission_denied).
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -422,7 +423,8 @@ paths:
         household's lists are numbered 0, 1, 2... again), like in the app. A member who never
         picked a default list in the app has the first one as default, so moving another list
         first changes where their adds without list go. Another household's list, or none, is
-        404 list_not_found. Requires the write scope.
+        404 list_not_found. Requires the write scope. Only an owner or admin may rename an
+        independently shared list (403 list_permission_denied).
       requestBody:
         required: true
         content:
@@ -990,6 +992,7 @@ components:
                 - invalid_token
                 - premium_required
                 - insufficient_scope
+                - list_permission_denied
                 - not_found
                 - item_not_found
                 - method_not_allowed
@@ -1108,7 +1111,9 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/PremiumRequiredError' }
     Forbidden:
-      description: insufficient_scope (details.required names the scope).
+      description: >-
+        insufficient_scope (details.required names the scope) or list_permission_denied when a
+        list-scoped key cannot perform this change.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -58,6 +59,81 @@ bool chipSelected(WidgetTester tester, String k) =>
     tester.widget<FilterChip>(key(k)).selected;
 
 void main() {
+  group('independent lists', () {
+    testWidgets(
+      'a private list asks for its own title, without a household kind',
+      (tester) async {
+        final flags = Flags(forced: const {independentListsFlag});
+        addTearDown(flags.close);
+        final o = await pumpOnboarding(
+          tester,
+          location: '/',
+          session: const SignedOut(),
+          flags: flags,
+        );
+        await tapKey(tester, 'start-go');
+        expect(find.text('Deine erste Liste'), findsOneWidget);
+        expect(key('onboarding-join-existing'), findsOneWidget);
+        await tapKey(tester, 'onboarding-private-list');
+        final title = tester.widget<TextField>(key('household-name'));
+        expect(title.controller?.text, 'Einkaufsliste');
+        expect(title.maxLength, 60);
+        await typeAndSubmit(tester, 'household-name', 'Geschenke');
+        expect(o.onboarding.state?.name, 'Geschenke');
+        expect(o.onboarding.state?.privateList, isTrue);
+        expect(o.onboarding.state?.kinds, isEmpty);
+        expect(location(o), '/start/stores');
+      },
+    );
+
+    testWidgets(
+      'a private draft never lands in the shared list after sign in',
+      (tester) async {
+        const shared = Household(id: 'shared', name: 'Hütte', listId: 'trip');
+        final o = await pumpOnboarding(
+          tester,
+          location: '/',
+          session: const SignedOut(),
+          draft: const OnboardingDraft(
+            step: OnboardingStep.account,
+            name: 'Geschenke',
+            items: [DraftItem(id: 'gift', text: 'Parfüm')],
+          ),
+        );
+        o.session.emit(const InHousehold('peter', shared, [shared]));
+        await tester.pumpAndSettle();
+        expect(o.session.creates, [('Geschenke', '')]);
+        expect(o.backend.items.keys, ['new-1']);
+        expect(o.onboarding.state, isNull);
+      },
+    );
+  });
+  testWidgets(
+    'a saved private draft cannot fall back to a legacy group on a flag change',
+    (tester) async {
+      const draft = OnboardingDraft(
+        step: OnboardingStep.account,
+        privateList: true,
+        items: [DraftItem(id: 'gift', text: 'Überraschung')],
+      );
+      final saved = OnboardingDraft.fromJson(
+        jsonDecode(jsonEncode(draft.toJson())),
+      );
+      expect(saved, draft);
+      final o = await pumpOnboarding(
+        tester,
+        location: '/',
+        session: const SignedOut(),
+        draft: saved,
+      );
+      o.session.emit(const InHousehold('peter', home, [home]));
+      await tester.pumpAndSettle();
+      expect(key('onboarding-setup-problem'), findsOneWidget);
+      expect(o.backend.items, isEmpty);
+      expect(o.session.creates, isEmpty);
+      expect(o.onboarding.state?.items, draft.items);
+    },
+  );
   group('signed out', () {
     testWidgets("the first screen offers Los geht's, the sign-in and "
         'pasting an invite', (tester) async {

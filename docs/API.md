@@ -20,6 +20,17 @@ reaches both.
   `supabase/tests/public_api_switch.test.sql`). See [Switched off](#switched-off).
 - App: More → Zugänge → "API", shown only while the PostHog flag `public-api` is on.
 
+## Independent lists during rollout
+
+[Independently shared lists](INDEPENDENT_LISTS.md) keep v1's published paths.
+A key minted while an independent list is open can use that one list,
+within its read and write scopes. A later change of voice default or a
+new invitation does not expand it. Leaving revokes access. An attempt to
+create a sibling list or rename a list as a regular member gets
+`403 list_permission_denied`. Create and share a new
+list in the app, then issue a separate key there. A legacy group with
+active keys and multiple lists requires individual review before conversion.
+
 ## Switched off
 
 The API runs only on a server where `app_switches.public_api` is on. The migrations add it off,
@@ -465,6 +476,7 @@ optional.
 | 401 | `invalid_token` | Unknown, revoked or not an API key |
 | 402 | `premium_required` | The key's holder needs Snacklist Premium for the API (integration lock on); `details: {integration: "api", unlock: "app"}` |
 | 403 | `insufficient_scope` | The key lacks the scope (`details.required`) |
+| 403 | `list_permission_denied` | An independent list key cannot create another list. Renaming requires an owner or admin. |
 | 404 | `not_found` | No such endpoint |
 | 404 | `item_not_found` | No such item in this household (or not open, for `PATCH` and `place`) |
 | 404 | `list_not_found`, `store_not_found` | The list or store in the path is not one of this household's |

@@ -127,6 +127,29 @@ job 336, 60 concurrent calls with one token were all served (job 331 F5).
 
 ## Tools
 
+### Independent lists during rollout
+
+Start with `list_lists` and pass the approved list ID. An unqualified action
+requires an approved, marked default. If a name is missing or ambiguous,
+ask the shopper to choose. Never retry against another destination.
+`suggest_items`, category and store tools accept `list` too. A household
+argument remains available for compatibility. It cannot grant access,
+create a sibling in a sealed list or override a mismatched list reference.
+The old household rules below apply to unconverted groups.
+
+The native consent page offers one list. Reconnecting and choosing a
+different list replaces the grant. An existing broad approval keeps its
+effective list set at conversion. A new list or changed default never
+extends that set. Access requires an active matching consent and live
+membership. Leaving erases the grant even if the person later rejoins.
+During partial conversion only previously approved groups stay connected.
+If the browser closes before a new choice reaches the server, no list
+is granted. Disconnect the client and start again to choose a list.
+An API or MCP key is fixed to its original partition. See the
+[rollout and recovery guide](INDEPENDENT_LISTS.md).
+
+### Compatibility mode
+
 A user can be in several households (job 169b). Without the optional
 `household` argument every list tool acts in the default household: for an
 OAuth connection the one the user picked in the app as "Standard für Siri,

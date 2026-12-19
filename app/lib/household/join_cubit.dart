@@ -33,6 +33,7 @@ enum JoinPhase() {
 @immutable
 class const JoinState({
   final JoinPhase phase = JoinPhase.entering,
+  final bool independent = false,
 
   /// The name of the household the code leads to, once previewed.
   final String? household,
@@ -49,11 +50,13 @@ class const JoinState({
   /// Like [household], [lifetime] goes unless it is passed again.
   JoinState copyWith({
     JoinPhase? phase,
+    bool? independent,
     String? household,
     JoinLifetime lifetime = const JoinLifetime(),
     HouseholdProblem? problem,
   }) => JoinState(
     phase: phase ?? this.phase,
+    independent: independent ?? (household != null && this.independent),
     household: household,
     lifetime: lifetime,
     problem: problem,
@@ -99,7 +102,8 @@ class JoinCubit(
     final withoutAsking =
         (flags?.isOn(joinHouseholdJh2Flag) ?? false) ||
         (flags?.isOn(joinerDirectListFlag) ?? false);
-    if (_linkJoined ||
+    if (state.independent ||
+        _linkJoined ||
         link == null ||
         !withoutAsking ||
         state.phase != JoinPhase.previewed ||
@@ -138,12 +142,13 @@ class JoinCubit(
     emit(state.copyWith(phase: JoinPhase.checking));
     try {
       switch (await _invites.preview(normalized)) {
-        case InviteOpen(:final name, :final lifetime):
+        case InviteOpen(:final name, :final lifetime, :final independent):
           _checked = normalized;
           emit(
             state.copyWith(
               phase: JoinPhase.previewed,
               household: name,
+              independent: independent,
               lifetime: lifetime,
             ),
           );
@@ -200,6 +205,7 @@ class JoinCubit(
       Joined() => state.copyWith(phase: JoinPhase.joined, household: household),
       JoinRequested(:final householdId) => JoinState(
         phase: JoinPhase.requested,
+        independent: state.independent,
         household: household,
         requested: householdId,
       ),

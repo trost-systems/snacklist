@@ -40,6 +40,10 @@ class const ListSwitcherButton({
       return MeasuredWidth(onWidth: onWidth, child: const SizedBox.shrink());
     }
     final household = session.household.name;
+    final visible = session.household.pickerLabel(l10n, session.households);
+    final title = visible == session.household.label(l10n)
+        ? list ?? visible
+        : visible;
     Text line(String text, TextStyle style) =>
         Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
     return MeasuredWidth(
@@ -62,8 +66,10 @@ class const ListSwitcherButton({
             onPressed: () =>
                 unawaited(listParts(context).openSwitcher(context)),
             child: Semantics(
-              label: [?list, household].join(' · '),
-              hint: l10n.listSwitch,
+              label: session.independent
+                  ? title
+                  : [?list, household].join(' · '),
+              hint: session.independent ? l10n.flatSwitch : l10n.listSwitch,
               child: ExcludeSemantics(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -74,18 +80,19 @@ class const ListSwitcherButton({
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          line(
-                            household,
-                            TextStyle(
-                              fontSize: 11.5,
-                              height: 1.15,
-                              fontWeight: FontWeight.w600,
-                              color: t.textMuted,
-                            ),
-                          ),
-                          if (list != null)
+                          if (!session.independent)
                             line(
-                              list,
+                              household,
+                              TextStyle(
+                                fontSize: 11.5,
+                                height: 1.15,
+                                fontWeight: FontWeight.w600,
+                                color: t.textMuted,
+                              ),
+                            ),
+                          if (list != null || session.independent)
+                            line(
+                              title,
                               TextStyle(
                                 fontFamily: HlFont.display,
                                 fontSize: 15,

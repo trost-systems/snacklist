@@ -886,6 +886,7 @@ class FakeRepository() implements ListRepository {
   /// When set, [splitSpoken] answers once it completes: the server is
   /// still splitting.
   Completer<void>? spokenGate;
+  SpokenDestination? spokenDestination;
 
   /// The language of each [splitSpoken] call, in order.
   final spokenLanguages = <SpokenLanguage>[];
@@ -911,7 +912,11 @@ class FakeRepository() implements ListRepository {
             null => ParsedEntry(name: name, quantity: quantity),
           },
     ];
-    return (entries: entries.take(30).toList(), truncated: entries.length > 30);
+    return (
+      entries: entries.take(30).toList(),
+      truncated: entries.length > 30,
+      destination: spokenDestination,
+    );
   }
 
   @override

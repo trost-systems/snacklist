@@ -3,7 +3,7 @@ import { expect, type Page, test } from './fixtures';
 import { outline, sectionHeadings, sectionItems, setStore, storeOf } from './catalog';
 import {
   apiAs, boxOf, chainStores, createInviteCode, editSheet, firstOf, itemRow, joinWithCode, must, newEmail, reveal, screenshot, signUp,
-  signUpWithHousehold, storeDivider, putBack, tick,
+  settledBox, signUpWithHousehold, storeDivider, putBack, tick,
 } from './helpers';
 
 type Seed = { name: string; store?: string; category: string; brand?: string; properties?: string; quantity?: string; key: number };
@@ -120,7 +120,8 @@ test('nothing on the list drags: a hold on a row edits, a hold or right click on
   await page.getByRole('button', { name: 'Erste Schritte ausblenden' }).click();
   const before = await outline(page);
 
-  const g = await boxOf(itemRow(page, 'Gurke'));
+  // The rows move up while the first-steps card collapses. Aim after that animation.
+  const g = await settledBox(itemRow(page, 'Gurke'));
   await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
   await page.mouse.down();
   await page.waitForTimeout(700);

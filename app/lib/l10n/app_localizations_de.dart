@@ -4163,4 +4163,227 @@ class AppLocalizationsDe extends AppLocalizations {
   String reminderLimit(int count) {
     return 'Das sind $count Erinnerungen, mehr geht nicht. Lösch eine, um eine neue anzulegen.';
   }
+
+  @override
+  String get flatSwitch => 'Liste wechseln';
+
+  @override
+  String get flatPrivate => 'Nur du';
+
+  @override
+  String flatPeople(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Personen',
+      one: 'Eine Person',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get flatDefault => 'Standard für Spracheingaben';
+
+  @override
+  String get flatPin => 'Als Standardliste festlegen';
+
+  @override
+  String get flatPinHint =>
+      'Für Sprachbefehle ohne Listennamen und deine Einkaufserinnerungen.';
+
+  @override
+  String get flatPaused =>
+      'Nenne beim Sprachbefehl die Liste oder wähle eine Standardliste. Bis dahin pausieren deine Einkaufserinnerungen.';
+
+  @override
+  String flatListInfo(String name) {
+    return '$name verwalten';
+  }
+
+  @override
+  String get flatStart =>
+      'Erstelle deine erste Liste oder tritt mit einem Einladungscode bei.';
+
+  @override
+  String get flatCreateHint => 'Nur du siehst die Liste, bis du sie teilst.';
+
+  @override
+  String get flatNameError => 'Wähle einen Namen mit 1 bis 60 Zeichen.';
+
+  @override
+  String get flatHint => 'Zum Beispiel Baumarkt oder Geburtstag';
+
+  @override
+  String get flatLeave => 'Liste verlassen';
+
+  @override
+  String get flatDelete => 'Liste löschen';
+
+  @override
+  String flatLast(String name) {
+    return 'Du bist die letzte Person auf „$name“. Wenn du die Liste löschst, gehen alle Artikel, der Verlauf und die gelernte Reihenfolge endgültig verloren.';
+  }
+
+  @override
+  String flatOwnerLeave(String name) {
+    return 'Die anderen behalten „$name“. Eine andere Person übernimmt die Liste. Du brauchst eine neue Einladung, um zurückzukommen.';
+  }
+
+  @override
+  String get flatShare => 'Liste teilen';
+
+  @override
+  String flatWarning(String name) {
+    return 'Wer „$name“ beitritt, kann Artikel sehen und ändern. Ihr teilt auch den bisherigen Verlauf, häufige Käufe, Mengen, die Reihenfolge im Laden und alle Fotos dieser Liste. Andere Listen bleiben privat.';
+  }
+
+  @override
+  String get flatPreview =>
+      'Wer den Link oder Code hat, sieht vor dem Beitritt deinen Namen, den Listennamen und einige Zahlen zur Liste. Teile die Einladung nur mit der gewünschten Person.';
+
+  @override
+  String flatShareText(String name, String link, String code) {
+    return 'Mach mit auf meiner Einkaufsliste „$name“.\n$link\nEinladungscode $code';
+  }
+
+  @override
+  String get flatPartners => 'Ihr teilt schon eine Liste';
+
+  @override
+  String flatConfirmInvite(String person, String name) {
+    return '$person zu „$name“ einladen?';
+  }
+
+  @override
+  String get flatOffers => 'Einladungen';
+
+  @override
+  String flatFrom(String name) {
+    return 'Einladung von $name';
+  }
+
+  @override
+  String get flatJoin => 'Liste beitreten';
+
+  @override
+  String get flatJoinPreview => 'Du bist zu dieser Liste eingeladen';
+
+  @override
+  String get flatJoinHint =>
+      'Nur diese Liste wird geteilt. Du behältst deine eigenen Listen.';
+
+  @override
+  String flatRemove(String person, String name) {
+    return '$person verliert den Zugriff auf „$name“. Andere gemeinsame Listen bleiben unverändert.';
+  }
+
+  @override
+  String flatConsent(String name) {
+    return 'Nur die Liste „$name“ wird für diese Verbindung freigegeben. Neue Listen bleiben privat.';
+  }
+
+  @override
+  String flatArrived(String name, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count offene Artikel',
+      one: 'ein offener Artikel',
+      zero: 'keine offenen Artikel',
+    );
+    return '$name · $_temp0';
+  }
+
+  @override
+  String flatAgentDetails(String listsStores, String client) {
+    String _temp0 = intl.Intl.selectLogic(listsStores, {
+      'on': ' Die App kann Läden und ihre Reihenfolge bearbeiten und Listen mit den nötigen Rechten umbenennen.',
+      'other': '',
+    });
+    return 'Artikel lesen, hinzufügen, ändern, abhaken und löschen. Auch häufige Käufe, Mengen und die Reihenfolge im Laden sind sichtbar.$_temp0 $client und sein Anbieter erhalten die freigegebenen Inhalte.';
+  }
+
+  @override
+  String get flatAgentEmpty =>
+      'Keine Liste freigegeben. Verbinde die App erneut, um eine Liste auszuwählen.';
+
+  @override
+  String get flatFirst => 'Deine erste Liste';
+
+  @override
+  String get flatNameTitle => 'Wie soll deine Liste heißen?';
+
+  @override
+  String get flatWelcome =>
+      'Halte fest, was du brauchst. Teile jede Liste nur mit den Menschen, mit denen du dafür einkaufst.';
+
+  @override
+  String flatInvitePerson(String name) {
+    return '$name einladen';
+  }
+
+  @override
+  String flatCancelOffer(String name) {
+    return 'Einladung für $name zurückziehen';
+  }
+
+  @override
+  String get flatLimit =>
+      'Du hast schon 20 Listen. Verlasse eine, bevor du eine neue erstellst oder einer weiteren beitrittst.';
+
+  @override
+  String get flatLegacyEnds =>
+      'Die frühere Freischaltung dieser Liste endet ebenfalls. Dein eigenes Premium bleibt bestehen.';
+
+  @override
+  String get flatDraftUnavailable =>
+      'Private Listen sind für dieses Konto gerade nicht verfügbar. Dein Entwurf bleibt auf diesem Gerät. Versuche es später erneut oder verwirf den Entwurf über Schließen.';
+
+  @override
+  String get flatChooseList => 'Liste auswählen';
+
+  @override
+  String flatShareCodeOnly(String name, String code) {
+    return 'Mach mit auf meiner Einkaufsliste „$name“.\nEinladungscode $code';
+  }
+
+  @override
+  String flatAccountOthers(String name) {
+    return 'Die anderen behalten die Liste „$name“. Deine Einträge bleiben dort ohne deinen Namen.';
+  }
+
+  @override
+  String flatAccountKept(String name, String names) {
+    return 'Die Liste „$name“ bleibt für $names erhalten. Deine Einträge bleiben dort ohne deinen Namen.';
+  }
+
+  @override
+  String flatAccountDeleted(String name) {
+    return 'Nur du nutzt „$name“. Die Liste wird mit Verlauf, Kategorien und Läden gelöscht.';
+  }
+
+  @override
+  String flatRemoved(String name) {
+    return 'Du wurdest aus der Liste „$name“ entfernt. Alte Einladungen gelten für dich 30 Tage lang nicht. In dieser Zeit kannst du nur mit einer neuen Einladung vom Eigentümer oder einem Admin beitreten.';
+  }
+
+  @override
+  String flatDictationTarget(String list) {
+    return 'Auf „$list“';
+  }
+
+  @override
+  String get flatDictationUnavailable =>
+      'Nichts hinzugefügt. Öffne die gewünschte Liste und versuche es noch einmal.';
+
+  @override
+  String get flatCodeHelp =>
+      'Gib alle 8 Zeichen aus deiner Einladung ein, um zu sehen, was geteilt wird.';
+
+  @override
+  String get flatNoGrantTitle => 'Keine Liste verfügbar';
+
+  @override
+  String get flatNoGrant =>
+      'Du kannst nur eine einzeln geteilte oder private Liste verbinden. Im Moment steht dir keine solche Liste zur Verfügung.';
 }

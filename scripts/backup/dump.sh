@@ -23,9 +23,14 @@ trap 'rm -f "$out"' ERR
 # not cover --exclude-table-data, so drill.sh proves each excluded table comes back empty.
 # content_report_app_senders: user id and time of app reports, kept a day at most, so never in a
 # 90-day backup (Legal N-284).
+# Restored users must reconnect OAuth clients. Auth's consents are outside
+# the dump. A seven-day direct invite must never reappear after a restore.
 pg_dump --data-only --quote-all-identifiers --strict-names \
   --table='public.*' --table=auth.users --table=auth.identities \
   --exclude-table-data=public.content_report_app_senders \
+  --exclude-table-data=public.agent_list_grants \
+  --exclude-table-data=public.agent_list_limits \
+  --exclude-table-data=public.list_offers \
   | age --encrypt --recipient "$recipient" --output "$out"
 
 min_bytes=16384

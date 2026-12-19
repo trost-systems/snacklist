@@ -1,5 +1,9 @@
 # Account: data export and deletion
 
+> **Independent lists pilot, off by default.** Before you delete your account, the dialog names each list other members keep and each list deleted because you are its only member. In your data export, `list_access` contains your list memberships, voice defaults, refresh time, outstanding invitations and connected apps’ list permissions. An invitation omits the other shopper’s account ID.
+>
+> **Last verified for the pilot.** 19 December 2026, code version 74f0b85f, account dialog and database export tests. The existing experience is described below.
+
 Every signed-in user can export their data as a JSON file and delete their account. Both are on the Konto page (Mehr → Konto), which also shows the user's name and the signed-in email address. Deleting asks first what happens to the household, and only deletes after the user types LÖSCHEN (German app) or DELETE (English app) and taps „Endgültig löschen“. A shared household stays for the other members with the leaving user's items, now without their name; a household whose last member deletes goes with everything in it, and so does every household the user archived. Single pieces of data (an item, an access key, a connected app, usage data) can be removed without deleting the account; the public page app.snacklist.app/konto-loeschen.html explains this.
 
 ## Sub-features

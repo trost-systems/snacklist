@@ -96,10 +96,19 @@ String inviteShareText(
   String code,
   Household household,
 ) => switch (inviteLink(code)) {
+  final link? when household.sharesOneList => l10n.flatShareText(
+    household.inviteTitle(l10n),
+    link,
+    code,
+  ),
   final link? => l10n.inviteShareKind(
     household.kind?.name ?? 'other',
     household.name,
     link,
+    code,
+  ),
+  null when household.sharesOneList => l10n.flatShareCodeOnly(
+    household.inviteTitle(l10n),
     code,
   ),
   null => l10n.inviteShareTextCodeOnly(code),
@@ -204,7 +213,7 @@ class const InviteCard({
                 style: theme.textTheme.bodySmall,
               ),
             ),
-            if (qr && joinedBy == null) ...[
+            if ((qr || household.sharesOneList) && joinedBy == null) ...[
               const SizedBox(height: 16),
               // Without APP_URL (a local build) the code stands in.
               Center(

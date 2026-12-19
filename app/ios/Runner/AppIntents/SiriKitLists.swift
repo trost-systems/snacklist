@@ -8,9 +8,8 @@ import Intents
 /// (`IntentHandler`), which iOS calls when the app is not in front. The in-app path runs only in
 /// an app that supports multiple scenes: until Info.plist said so, Siri never got here
 /// (job 503). The titles go to `voice` like AddItemsIntent's dictation, with the target list's name
-/// when Siri heard one (job 207): the server matches it against the default household's lists like
-/// Alexa's list slot; "Einkaufsliste" or "Snacklist" mean the default list, an unknown name adds
-/// there too.
+/// when Siri heard one (job 207). Independent lists require a unique match. A request to choose
+/// a list is a failure here so the phone never claims an item was added or reads an empty list.
 ///
 /// Every failure, signed out and no household included, answers `.failure`: Siri says its own
 /// localized "couldn't do that" and stays in its sheet. `.failureRequiringAppLaunch` made iOS open
@@ -54,7 +53,7 @@ final class AddTasksHandler: NSObject, INAddTasksIntentHandling {
       let response = INAddTasksIntentResponse(code: .success, userActivity: nil)
       response.addedTasks = titles.map(task)
       return response
-    case .read, .lockedHousehold, .failed:
+    case .read, .needsList, .lockedHousehold, .failed:
       return INAddTasksIntentResponse(code: .failure, userActivity: nil)
     }
   }
@@ -103,7 +102,7 @@ final class SearchTasksHandler: NSObject, INSearchForNotebookItemsIntentHandling
           createdDateComponents: nil, modifiedDateComponents: nil, identifier: nil)
       ]
       return response
-    case .added, .nothingAdded, .confirm, .lockedHousehold, .failed:
+    case .added, .nothingAdded, .confirm, .needsList, .lockedHousehold, .failed:
       return INSearchForNotebookItemsIntentResponse(code: .failure, userActivity: nil)
     }
   }

@@ -1,5 +1,9 @@
 # Links into the app (app.snacklist.app, app.hummlist.com, snacklist.app guides)
 
+> **Independent lists pilot, off by default.** An invite for one list previews its name and asks you to join. „Liste beitreten“ / “Join list” adds only that list. Your other lists stay with you. Never promise that a forwarded link can only be used by the intended person.
+>
+> **Last verified for the pilot.** 19 December 2026, code version 74f0b85f, join screens, local web flow and invite RPC tests. The existing experience is described below.
+
 A link to `https://app.snacklist.app/<path>` or `https://app.hummlist.com/<path>` opens that screen of Snacklist: in the installed iPhone or Android app when there is one, otherwise in the web app, with the same result. The paths are the list (`/list`), the add sheet (`/add`), one store's section (`/stores/<store id>`), the More tab (`/more`) and its pages (`/more/invites`, `/more/settings` and the others), invites (`/join/<code>`) and, since job 462, the code entry (`/join`), Liste → Anpassen (`/edit`, `/edit/<store id|none>`), Verlauf (`/history`, `/history/trip/<id>`), a trip's summary (`/trip/<id>`) and one more household (`/households/new`, `/households/new/invite`). Any other path opens the list. Signed out, the link waits through sign-in. An account without a household carries it through the name step and „Willkommen bei Snacklist“; once the guided start is under way it does not open the tabs (feature onboarding). After that, and for an account that already has a household, it opens its screen. On snacklist.app only the guides are claimed (`/de/anleitungen`, `/de/anleitungen/<slug>`, `/en/guides`, `/en/guides/<slug>`): the app shows them in its own guide page. The one table of claimed paths is `app/lib/core/deep_links.dart` (`appLinks`, per host group); `docs/DEEP_LINKS.md` explains it.
 
 ## Sub-features

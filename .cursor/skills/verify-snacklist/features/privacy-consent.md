@@ -1,5 +1,9 @@
 # Analytics consent
 
+> **Web consent.** The web app sends allowed events individually. When you turn usage data off, the app has no batch waiting to send later.
+>
+> **Last verified.** 19 December 2026, code version 75bcb783, browser consent and opt-out test.
+
 Builds that carry an analytics key (the web app, TestFlight and Play builds) ask once per install: as the first step of the guided start (after „Los geht's“ on the start screen, before the account), or, for someone who signs in without it, right after the first sign-in and before onboarding or the list: „Darf Snacklist Nutzungsdaten erfassen?“ / "May Snacklist collect usage data?" Two equal buttons answer it. A no sends no usage data and stores no analytics ID on the device; a yes sends pseudonymous usage data and error reports to PostHog (EU servers). The answer can be changed any time under More → Nutzungsdaten.
 
 ## Sub-features

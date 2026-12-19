@@ -90,7 +90,12 @@ function voice(m: Member, telemetry: Telemetry) {
 }
 
 function alexa(m: Member, telemetry: Telemetry) {
-  const linked: Linked = { userId: m.userId, householdId: m.householdId, sessionId: m.install };
+  const linked: Linked = {
+    userId: m.userId,
+    householdId: m.householdId,
+    clientId: 'alexa',
+    sessionId: m.install,
+  };
   const handle = alexaHandler({
     ...productionDeps(
       telemetry,

@@ -136,7 +136,8 @@ async function tour(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await expect(copied).toHaveCount(0);
   await page.getByRole('button', { name: 'Zurück' }).click();
 
-  await page.getByRole('button', { name: 'Konto', exact: true }).click();
+  // More can keep its scroll position from the previous screen.
+  await openMore(page, 'Konto');
   await expect(page.getByRole('button', { name: 'Konto löschen', exact: true })).toBeVisible();
   await shot('11', 'account');
   await page.getByRole('button', { name: 'Zurück' }).click();
@@ -182,7 +183,7 @@ test('Dunkel switches every screen at once and survives a reload; System follows
 
   await pickTheme(page, 'dark');
   await page.getByRole('button', { name: 'Zurück' }).click();
-  await page.getByRole('button', { name: /^Abmelden/ }).click();
+  await openMore(page, 'Abmelden');
   await expectSignedOutStart(page);
   await expectTheme(page, 'dark', 'the pick outlives the session');
   await screenshot(page, 'theme-dark-12-start');

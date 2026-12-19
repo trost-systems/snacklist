@@ -212,8 +212,9 @@ class OnboardingCubit(
   /// Makes the draft the user's household: creates it with the name and
   /// stores (signed in without one), sets its kind and adds the items. A
   /// user who turns out to be in a household already (they signed in to an
-  /// existing account, or joined one) gets the items there and no invite
-  /// step. Every part can run again after a failure or an app kill: the
+  /// existing account, or joined one) keeps the legacy behaviour. In list
+  /// mode an unsaved draft with items always gets its own private list.
+  /// Every part can run again after a failure or an app kill: the
   /// server answers a second create with the household there is, and the
   /// items keep their ids. Throws [HouseholdError].
   Future<void> setUp(
@@ -225,15 +226,34 @@ class OnboardingCubit(
     if (draft == null) {
       return;
     }
+    final listMode = switch (session.state) {
+      NeedsHousehold(:final independent) ||
+      InHousehold(:final independent) => independent,
+      _ => false,
+    };
+    if (draft.privateList && !listMode) {
+      throw const HouseholdError(HouseholdProblem.privateListUnavailable);
+    }
     final create = switch (session.state) {
       NeedsHousehold() => true,
+      InHousehold(independent: true, :final userId) =>
+        draft.ownFor(userId) || (!draft.created && draft.items.isNotEmpty),
       // A join request approved during the questions: still its own.
       InHousehold(:final userId) => draft.ownFor(userId),
       _ => false,
     };
-    if (create && !draft.beforeSignIn) {
+    if (create &&
+        (!draft.beforeSignIn || (listMode && session.state is InHousehold))) {
+      if (listMode && !draft.privateList) {
+        draft = draft.copyWith(privateList: true);
+        emit(draft);
+      }
+      if (draft.requestId == null) {
+        draft = draft.copyWith(requestId: const Uuid().v4());
+        emit(draft);
+      }
       final name = draft.name?.trim();
-      await session.createHousehold(
+      final id = await session.createHousehold(
         name == null || name.isEmpty ? defaultName : name,
         stores: draft.stores,
         // With the create, not after it: the server turns join approval on
@@ -241,8 +261,8 @@ class OnboardingCubit(
         kind: draft.kind?.name,
         requestId: draft.requestId,
       );
-      if (session.state case InHousehold(:final userId, :final household)) {
-        draft = draft.copyWith(userId: userId, householdId: household.id);
+      if (session.state case InHousehold(:final userId)) {
+        draft = draft.copyWith(userId: userId, householdId: id);
         emit(draft);
       }
     }
@@ -250,10 +270,27 @@ class OnboardingCubit(
     if (current is! InHousehold) {
       return;
     }
-    final household = current.household;
+    if (draft.privateList && !current.independent) {
+      throw const HouseholdError(HouseholdProblem.privateListUnavailable);
+    }
+    // A concurrent switch or revocation must never retarget the draft.
+    if (current.independent && !draft.created) {
+      if (draft.items.isEmpty) {
+        discard();
+        return;
+      }
+      throw const HouseholdError(HouseholdProblem.other);
+    }
+    final destination = draft.householdId;
+    final household = current.independent
+        ? current.households.where((h) => h.id == destination).firstOrNull
+        : current.household;
+    if (household == null) {
+      throw const HouseholdError(HouseholdProblem.other);
+    }
     final ours = draft.householdId == household.id;
     // A household made before the kind went with the create (job 168c).
-    if (ours && household.kind == null) {
+    if (ours && !current.independent && household.kind == null) {
       if (draft.kind case final kind?) {
         try {
           await backend.setKind(household.id, kind);
@@ -273,6 +310,11 @@ class OnboardingCubit(
     }
     if (!ours) {
       discard();
+      return;
+    }
+    if (current.independent) {
+      emit(draft);
+      finish(invited: false);
       return;
     }
     if (draft.laterKinds.isNotEmpty) {

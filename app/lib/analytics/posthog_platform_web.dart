@@ -51,6 +51,9 @@ Future<void> loadPostHogJs({
             'save_referrer': false,
             'save_campaign_params': false,
             'disable_compression': true,
+            // The web SDK's close() does nothing. A queued category event
+            // could otherwise be sent seconds after consent was withdrawn.
+            'request_batching': false,
             // Only a signed-in user's yes loads posthog-js, so no crawler
             // gets here; the filter would drop real users with an unusual
             // browser.

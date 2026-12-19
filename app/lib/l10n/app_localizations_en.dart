@@ -4139,4 +4139,227 @@ class AppLocalizationsEn extends AppLocalizations {
   String reminderLimit(int count) {
     return 'That\'s $count reminders, the most you can have. Delete one to add another.';
   }
+
+  @override
+  String get flatSwitch => 'Switch list';
+
+  @override
+  String get flatPrivate => 'Only you';
+
+  @override
+  String flatPeople(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count people',
+      one: '1 person',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get flatDefault => 'Voice default';
+
+  @override
+  String get flatPin => 'Set as default list';
+
+  @override
+  String get flatPinHint =>
+      'For voice commands without a list name and for your shopping reminders.';
+
+  @override
+  String get flatPaused =>
+      'Say the list name each time or choose a default list. Shopping reminders pause until you choose one.';
+
+  @override
+  String flatListInfo(String name) {
+    return 'Manage $name';
+  }
+
+  @override
+  String get flatStart =>
+      'Create your first list or join one with an invite code.';
+
+  @override
+  String get flatCreateHint => 'Only you can see your list until you share it.';
+
+  @override
+  String get flatNameError => 'Choose a name with 1 to 60 characters.';
+
+  @override
+  String get flatHint => 'For example, Hardware or Birthday';
+
+  @override
+  String get flatLeave => 'Leave list';
+
+  @override
+  String get flatDelete => 'Delete list';
+
+  @override
+  String flatLast(String name) {
+    return 'You’re the last person on “$name”. Deleting this list permanently removes its items, shopping history and learned order.';
+  }
+
+  @override
+  String flatOwnerLeave(String name) {
+    return 'The others keep “$name”. Another member will take over as owner. You’ll need a new invite to come back.';
+  }
+
+  @override
+  String get flatShare => 'Share list';
+
+  @override
+  String flatWarning(String name) {
+    return 'Anyone who joins “$name” can see and edit items. You’ll also share this list’s past purchases, usual items, quantities, store order and any photos on it. Your other lists stay private.';
+  }
+
+  @override
+  String get flatPreview =>
+      'Anyone with the code or link can see your name, the list name and some counts before joining. Only share it with the person you want to invite.';
+
+  @override
+  String flatShareText(String name, String link, String code) {
+    return 'Join me on my shopping list “$name”.\n$link\nInvite code $code';
+  }
+
+  @override
+  String get flatPartners => 'You already share a list';
+
+  @override
+  String flatConfirmInvite(String person, String name) {
+    return 'Invite $person to “$name”?';
+  }
+
+  @override
+  String get flatOffers => 'Invites';
+
+  @override
+  String flatFrom(String name) {
+    return 'Invited by $name';
+  }
+
+  @override
+  String get flatJoin => 'Join list';
+
+  @override
+  String get flatJoinPreview => 'You’re invited to this list';
+
+  @override
+  String get flatJoinHint =>
+      'Only this list is shared. You keep your own lists.';
+
+  @override
+  String flatRemove(String person, String name) {
+    return '$person will lose access to “$name”. Other lists you share stay as they are.';
+  }
+
+  @override
+  String flatConsent(String name) {
+    return 'This connection can use only “$name”. New lists stay private.';
+  }
+
+  @override
+  String flatArrived(String name, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count open items',
+      one: '1 open item',
+      zero: 'no open items',
+    );
+    return '$name · $_temp0';
+  }
+
+  @override
+  String flatAgentDetails(String listsStores, String client) {
+    String _temp0 = intl.Intl.selectLogic(listsStores, {
+      'on': ' The app can edit stores and their layout and rename lists where you have permission.',
+      'other': '',
+    });
+    return 'Read, add, edit, check off and remove items. Frequent purchases, quantities and store order are visible too.$_temp0 $client and its provider receive the shared contents.';
+  }
+
+  @override
+  String get flatAgentEmpty =>
+      'No lists shared. Reconnect the app to choose a list.';
+
+  @override
+  String get flatFirst => 'Your first list';
+
+  @override
+  String get flatNameTitle => 'What would you like to call your list?';
+
+  @override
+  String get flatWelcome =>
+      'Write down what you need. Share each list with the people you shop with.';
+
+  @override
+  String flatInvitePerson(String name) {
+    return 'Invite $name';
+  }
+
+  @override
+  String flatCancelOffer(String name) {
+    return 'Withdraw invite for $name';
+  }
+
+  @override
+  String get flatLimit =>
+      'You already have 20 lists. Leave one before creating or joining another.';
+
+  @override
+  String get flatLegacyEnds =>
+      'The earlier unlock for this list also ends. Your own Premium access stays with you.';
+
+  @override
+  String get flatDraftUnavailable =>
+      'Private lists aren’t available for this account right now. Your draft stays on this device. Try again later, or use Close to discard it.';
+
+  @override
+  String get flatChooseList => 'Choose a list';
+
+  @override
+  String flatShareCodeOnly(String name, String code) {
+    return 'Join me on my shopping list “$name”.\nInvite code $code';
+  }
+
+  @override
+  String flatAccountOthers(String name) {
+    return 'The other members keep “$name”. Your items stay there without your name.';
+  }
+
+  @override
+  String flatAccountKept(String name, String names) {
+    return '$names will keep the list “$name”. Your items stay there without your name.';
+  }
+
+  @override
+  String flatAccountDeleted(String name) {
+    return 'You’re the only person on “$name”. The list will be deleted along with its history, categories and stores.';
+  }
+
+  @override
+  String flatRemoved(String name) {
+    return 'You were removed from the list “$name”. For 30 days you can only rejoin with a new invitation from the owner or an admin.';
+  }
+
+  @override
+  String flatDictationTarget(String list) {
+    return 'On “$list”';
+  }
+
+  @override
+  String get flatDictationUnavailable =>
+      'Nothing added. Open the list you meant and try again.';
+
+  @override
+  String get flatCodeHelp =>
+      'Enter all 8 characters from your invite to see what’s shared.';
+
+  @override
+  String get flatNoGrantTitle => 'No list available';
+
+  @override
+  String get flatNoGrant =>
+      'This connection needs a private or individually shared list. You don’t have one available right now.';
 }

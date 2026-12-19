@@ -10,6 +10,7 @@ import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/invite_share.dart';
 import 'package:family_groceries/household/invites_cubit.dart';
+import 'package:family_groceries/household/list_contacts.dart';
 import 'package:family_groceries/household/onboarding_page.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/session/session_cubit.dart';
@@ -75,7 +76,7 @@ class const InviteSheet({
             ),
             const SizedBox(height: HlSpace.s1),
             Text(
-              household.name,
+              household.inviteTitle(l10n),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodyMedium?.copyWith(color: t.textMuted),
@@ -173,9 +174,27 @@ class const InvitePanel({
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: HlSpace.s3),
-        const InviteJoinPageHint(),
-        PersonInviteSection(household: household, origin: origin),
-        if (household.role.manages) ...[
+        if (household.sharesOneList) ...[
+          Text(
+            l10n.flatWarning(household.inviteTitle(l10n)),
+            key: const ValueKey('list-sharing-warning'),
+          ),
+          const SizedBox(height: HlSpace.s2),
+          if (household.role.manages) ...[
+            Text(
+              l10n.flatPreview,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            if (household.independent) ListContacts(list: household),
+          ],
+        ] else
+          const InviteJoinPageHint(),
+        if (!household.sharesOneList || household.role.manages)
+          PersonInviteSection(household: household, origin: origin),
+        if (household.role.manages &&
+            (!household.sharesOneList ||
+                context.watch<InvitesCubit>().state.group
+                    is GroupLinkActive)) ...[
           GroupLinkSection(household: household, origin: origin),
           const InviteJoinsList(),
         ],
@@ -217,7 +236,9 @@ class const PersonInviteSection({
             key: const ValueKey('invite-new'),
             icon: const Icon(Icons.person_add_outlined),
             label: Text(l10n.newInvite),
-            onPressed: state.busy
+            // Let the first read finish so creating a code cannot replace
+            // an older, still-live invitation with an incomplete snapshot.
+            onPressed: state.busy || state.invites == null
                 ? null
                 : () => unawaited(_create(context, household, origin)),
           ),
@@ -329,7 +350,7 @@ class const GroupLinkSection({
               spacing: HlSpace.s2,
               runSpacing: HlSpace.s2,
               children: [
-                renew(confirm: true),
+                if (!household.sharesOneList) renew(confirm: true),
                 TextButton.icon(
                   key: const ValueKey('invite-group-revoke'),
                   style: withFocusRing(

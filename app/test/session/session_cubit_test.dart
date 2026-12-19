@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:fake_async/fake_async.dart';
+import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/analytics/install_signals.dart';
 import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/household/invite_repository.dart';
@@ -57,6 +58,131 @@ void main() {
   });
 
   tearDown(() => auth.close());
+
+  group('independent lists', () {
+    late FakeHouseholds server;
+    late SessionCubit cubit;
+    late void Function(bool) toggle;
+    final watches = <String, void Function()>{};
+    InHousehold current() => cubit.state as InHousehold;
+
+    setUp(() async {
+      NativePostHog().install();
+      final flags = FlagsServer()..served = {independentListsFlag: true};
+      final analytics = await loadedAnalytics(
+        MemoryAnalyticsStore(),
+        server: flags,
+      );
+      analytics.readSignals = ({emulatorOf, flagsOf}) async =>
+          const InstallSignals();
+      toggle = (on) {
+        flags.served = {independentListsFlag: on};
+        analytics.flags.replace(flags.served);
+      };
+      toggle(true);
+      server = FakeHouseholds(auth)
+        ..member('peter', 'home', 'Home')
+        ..member('peter', 'club', 'Trip')
+        ..listIds = {'home': 'a', 'club': 'b'};
+      cubit = SessionCubit(
+        server,
+        cache,
+        analytics: analytics,
+        watchListAccess: (user, onChange) {
+          watches[user] = onChange;
+          return () async => watches.remove(user);
+        },
+      );
+      addTearDown(() async {
+        await cubit.close();
+        await analytics.close();
+      });
+    });
+
+    test('an old server and live flag changes work', () async {
+      server.missing.add('my_shopping_lists');
+      await cubit.refresh();
+      expect(current().independent, isFalse);
+      server.missing.clear();
+      final ids = server.listIds;
+      server.listIds = null;
+      await cubit.refresh();
+      expect(current().independent, isFalse);
+      expect(watches, isEmpty);
+      server.listIds = ids;
+      await cubit.refresh();
+      expect(current().household.name, 'List Home');
+      expect(watches.keys, ['peter']);
+      toggle(false);
+      await pumpEventQueue();
+      expect(current().independent, isFalse);
+      expect(watches.keys, ['peter']);
+      expect(current().household.sharingName, 'List Home');
+      toggle(true);
+      await pumpEventQueue();
+      expect(current().independent, isTrue);
+    });
+
+    test(
+      'rollback keeps the removal signal and pauses a promoted default',
+      () async {
+        await cubit.refresh();
+        toggle(false);
+        await pumpEventQueue();
+        server
+          ..leftElsewhere('peter', 'home')
+          ..paused.add('club');
+        watches['peter']!();
+        await pumpEventQueue();
+        expect(current().independent, isFalse);
+        final cached = cache.households['peter']!.households.single;
+        final restored = Household.fromJson(cached.toJson())!;
+        expect(restored.sharesOneList, isTrue);
+        expect(restored.sharingName, 'List Trip');
+        expect(restored.captureDefault, isFalse);
+        expect(restored.id, 'club');
+        toggle(true);
+        await pumpEventQueue();
+        expect(current().household.listId, 'b');
+        expect(current().household.captureDefault, isFalse);
+      },
+    );
+
+    test('a pin uses the list id and reverts on refusal', () async {
+      await cubit.refresh();
+      final trip = current().households.last;
+      server.missing.add('set_capture_list');
+      final refused = cubit.pinCapture(trip);
+      expect(current().defaultHousehold.listId, 'b');
+      await expectLater(refused, throwsA(isA<HouseholdError>()));
+      expect(current().defaultHousehold.listId, 'a');
+      server.missing.clear();
+      await cubit.pinCapture(trip);
+      expect(server.defaults['peter'], 'club');
+      expect(current().household.listId, 'a');
+      expect(current().defaultHousehold.listId, 'b');
+    });
+
+    test(
+      'a realtime loss replaces the cached picker and pauses implicit capture',
+      () async {
+        await cubit.refresh();
+        server
+          ..leftElsewhere('peter', 'home')
+          ..paused.add('club');
+        watches['peter']!();
+        await pumpEventQueue();
+        expect(current().households.single.listId, 'b');
+        expect(current().household.captureDefault, isFalse);
+        final cached = cache.households['peter']!.households.single;
+        final roundTrip = Household.fromJson(cached.toJson());
+        expect(roundTrip?.listId, 'b');
+        expect(roundTrip?.capturePaused, isTrue);
+        await cubit.pinCapture(current().household);
+        expect(current().household.captureDefault, isTrue);
+      },
+    );
+  });
 
   group('offline', () {
     late SessionCubit cubit;

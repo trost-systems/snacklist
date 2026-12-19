@@ -328,4 +328,22 @@ values ('00000000-0000-4000-8000-0000000b0281', now());
 insert into public.shopping_day_reminders (user_id, weekdays, time_zone, locale)
 select id, array[4]::smallint[], 'Europe/Berlin', 'de' from auth.users where email = 'lea@backup.test';
 
+-- The adopted list and its exact grants must survive. OAuth consents are
+-- session state outside the dump. A pending invite is short lived too.
+insert into auth.oauth_clients(id,registration_type,redirect_uris,grant_types,client_name,client_type,token_endpoint_auth_method)
+values ('00000000-0000-0000-0000-00000000abcd','dynamic','https://example.com/cb','authorization_code','List agent','public','none');
+insert into auth.oauth_consents(id,user_id,client_id,scopes)
+select gen_random_uuid(),id,'00000000-0000-0000-0000-00000000abcd','openid'
+from auth.users where email='carl@backup.test';
+select public.adopt_shopping_lists((select id from fx where key='other'));
+insert into public.household_members(household_id,user_id,role)
+select (select id from fx where key='other'),id,'member' from auth.users where email='peter@backup.test';
+insert into fx(key,id) select 'contact',id from auth.users where email='peter@backup.test';
+update public.app_switches set enabled=true where key='independent_lists';
+select pg_temp.login('carl@backup.test');
+select public.invite_shopping_contact(public.create_independent_list(gen_random_uuid(),'Picknick'),
+  (select id from fx where key='contact'));
+reset role;
+update public.app_switches set enabled=false where key='independent_lists';
+
 commit;

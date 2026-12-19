@@ -1,5 +1,10 @@
 {
   "flags": {
+    "independent-lists": {
+      "rollout": "off",
+      "tester_group": "independent-lists",
+      "note": "Flat shopping lists with their own members and learning. Requires app_switches.independent_lists and complete membership conversion for the account. See docs/INDEPENDENT_LISTS.md."
+    },
     "public-api": {
       "rollout": "full",
       "note": "the Snacklist API keys under Mehr > Zugänge show only while the PostHog flag public-api is on (job 73); on at 100 % for everyone since 2026-11-21 14:08 CET (flag id 373927, app_switches.public_api on) after job 336 (#590) and a green production smoke"

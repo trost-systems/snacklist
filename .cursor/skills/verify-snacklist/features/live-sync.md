@@ -1,5 +1,9 @@
 # Live sync between household members
 
+> **Independent lists pilot, off by default.** Only members get changes to this list. Removing someone from one list leaves other shared lists alone. The app checks access again when a device reconnects. These checks stay active when a newer build shows the old picker.
+>
+> **Last verified for the pilot.** 19 December 2026, code version 74f0b85f, web test with two signed-in shoppers and an offline removal. The existing experience is described below.
+
 Members of one household see each other's changes without reloading: an item one adds appears on the other's list, a tick makes it vanish, edits and moves show in the new place, a delete removes it. Partner adds the user has not looked at yet are tinted and the bar above the list says „1 neu von Noah Brandt“ (the partner's display name) until each item has been more than half on screen for 3 seconds. Offline or while syncing fails, the sync indicator (job 161) shows a card under the bar that folds into a pill right of the switcher (the button top left naming the list and household, [list-declutter](./list-declutter.md)); nothing shows while online, also while changes are being sent.
 
 ## Sub-features

@@ -401,6 +401,12 @@ function asApiError(e: unknown, deps: Deps): ApiError {
   if (e instanceof ApiError) return e;
   if (e instanceof ToolError) {
     switch (e.reason) {
+      case 'list_permission_denied':
+        return new ApiError(
+          403,
+          'list_permission_denied',
+          'This key cannot make that list change. Manage lists and sharing in Snacklist.',
+        );
       case 'anchor_in_other_store':
         return new ApiError(
           422,

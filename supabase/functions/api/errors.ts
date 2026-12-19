@@ -10,6 +10,7 @@ export type ErrorCode =
   | 'invalid_token'
   | 'premium_required'
   | 'insufficient_scope'
+  | 'list_permission_denied'
   | 'not_found'
   | 'item_not_found'
   | 'method_not_allowed'

@@ -34,11 +34,19 @@ class const CreateHouseholdScreen({
 }
 
 class _CreateHouseholdScreenState() extends State<CreateHouseholdScreen> {
+  bool get _independent => switch (context.read<SessionCubit>().state) {
+    NeedsHousehold(:final independent) ||
+    InHousehold(:final independent) => independent,
+    _ => false,
+  };
+
   /// Onboarding prefills the usual first name; a further household starts
   /// empty, since "Unser Haushalt" is most likely taken by the first.
   late final _name = TextEditingController(
     text: widget.from == HouseholdOrigin.switcher
         ? ''
+        : _independent
+        ? AppLocalizations.of(context).listMain
         : AppLocalizations.of(context).householdNameDefault,
   );
 
@@ -64,7 +72,7 @@ class _CreateHouseholdScreenState() extends State<CreateHouseholdScreen> {
       return;
     }
     final name = _name.text.trim();
-    if (!validHouseholdName(name)) {
+    if (!validHouseholdName(name) || (_independent && name.runes.length > 60)) {
       setState(() => _invalidName = true);
       // The error shows only under the field (Peter E1). From the button
       // below the store choices the field is scrolled away and, in the lazy
@@ -83,6 +91,7 @@ class _CreateHouseholdScreenState() extends State<CreateHouseholdScreen> {
       _picker.currentState?.addTyped();
     }
     final session = context.read<SessionCubit>();
+    final independent = _independent;
     setState(() {
       _busy = true;
       _invalidName = false;
@@ -95,7 +104,9 @@ class _CreateHouseholdScreenState() extends State<CreateHouseholdScreen> {
         from: widget.from,
       );
       // Onboarding's router moves on by itself once there is a household.
-      if (widget.from == HouseholdOrigin.switcher && mounted) {
+      if (mounted && independent) {
+        leaveStep(context);
+      } else if (mounted && widget.from == HouseholdOrigin.switcher) {
         context.go(invitePartnerPath);
       }
     } on HouseholdError catch (e) {
@@ -114,20 +125,29 @@ class _CreateHouseholdScreenState() extends State<CreateHouseholdScreen> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final problem = _problem;
-    final nameError = _invalidName ? l10n.householdNameInvalid : null;
+    final independent = _independent;
+    final nameError = _invalidName
+        ? (independent ? l10n.flatNameError : l10n.householdNameInvalid)
+        : null;
     final linked = context.select<Flags?, bool>(
       (f) => f?.isOn(openStoreAppFlag) ?? false,
     );
     return OnboardingPage(
-      title: widget.from == HouseholdOrigin.switcher
+      title: independent
+          ? l10n.listNew
+          : widget.from == HouseholdOrigin.switcher
           ? l10n.newHousehold
           : l10n.createHousehold,
       listKey: const ValueKey('create-household-screen'),
       controller: _scroll,
       onBack: _busy ? null : () => leaveStep(context),
       children: [
+        if (independent) ...[
+          Text(l10n.flatCreateHint),
+          const SizedBox(height: 12),
+        ],
         LabeledField(
-          label: l10n.householdName,
+          label: independent ? l10n.listNameLabel : l10n.householdName,
           field: Semantics(
             hint: nameError ?? '',
             child: TextField(
@@ -137,12 +157,14 @@ class _CreateHouseholdScreenState() extends State<CreateHouseholdScreen> {
               focusNode: _nameFocus,
               autofocus: widget.from == HouseholdOrigin.switcher,
               enabled: !_busy,
-              maxLength: maxHouseholdName,
+              maxLength: independent ? 60 : maxHouseholdName,
               inputFormatters: const [HouseholdNameLimit()],
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
                 error: nameError == null ? null : FieldError(nameError),
-                hintText: widget.from == HouseholdOrigin.switcher
+                hintText: independent
+                    ? l10n.flatHint
+                    : widget.from == HouseholdOrigin.switcher
                     ? l10n.householdNameHintFurther
                     : null,
               ),
@@ -172,7 +194,7 @@ class _CreateHouseholdScreenState() extends State<CreateHouseholdScreen> {
         ),
         if (problem != null)
           ProblemText(
-            householdProblemText(l10n, problem),
+            householdProblemText(l10n, problem, independent: independent),
             key: const ValueKey('create-problem'),
           ),
         const SizedBox(height: 24),
@@ -184,7 +206,7 @@ class _CreateHouseholdScreenState() extends State<CreateHouseholdScreen> {
                   dimension: 20,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : Text(l10n.createHousehold),
+              : Text(independent ? l10n.create : l10n.createHousehold),
         ),
         const SizedBox(height: 8),
         TextButton(

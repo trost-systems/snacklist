@@ -6,6 +6,7 @@ import { checkServerEvent, Telemetry } from '../_shared/telemetry.ts';
 import { copy, failureCodes } from './copy.ts';
 import { type Added, type Caller, createHandler, type Deps, type VoiceEvent } from './handler.ts';
 import type { ParsedItem } from './parse.ts';
+import { CapturePaused } from './read.ts';
 
 const tokens: Record<string, Via> = { fgp_siri: 'siri', fgp_pat: 'pat', jwt_session: 'session' };
 
@@ -542,4 +543,16 @@ Deno.test('Q79: no question without ask (Shortcut, older apps): nothing added, a
     [...native.body.items, ...shortcut.body.items].some((i: object) => 'held' in i),
     'held stays on the server: the answer keeps its shape',
   );
+});
+
+Deno.test('a paused read needs a choice, not a successful empty read', async () => {
+  const { handle } = fakeDeps({ readItems: () => Promise.reject(new CapturePaused()) });
+  const { status, body } = await answer(handle, post({ mode: 'read', lang: 'en' }));
+  assertEquals(status, 200);
+  assertEquals(body, {
+    outcome: 'needs_list',
+    speech: 'Choose your default list in Snacklist first.',
+    items: [],
+    total: 0,
+  });
 });

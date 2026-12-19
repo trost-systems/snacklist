@@ -1761,3 +1761,44 @@ test("job 419: one day of 1000 for MCP and the API together; the 1001st has each
     const wait = await productionDeps.takeCall(mine.userId, 1);
     assert(wait !== null && wait > 1, 'MCP tool call 1001 waits for the next UTC day');
   }));
+
+test('adoption pins an old API key to the shared list and preserves the manager boundary', () =>
+  withMembers(async (sql, [owner, guest]) => {
+    await sql`insert into public.household_members (household_id, user_id, role)
+      values (${owner.householdId}, ${guest.userId}, 'member')`;
+    const cabin = await mint(sql, guest, ['read', 'write'], owner.householdId);
+    const gifts = await mint(sql, guest, ['read', 'write'], guest.householdId);
+    await sql`select public.adopt_shopping_lists(${owner.householdId})`;
+    await sql`select public.adopt_shopping_lists(${guest.householdId})`;
+    const [shared] = (await (await api(cabin.token, 'GET', '/lists')).json()).data as List[];
+    const [other] = (await (await api(gifts.token, 'GET', '/lists')).json()).data as List[];
+    assertExists(shared);
+    assertExists(other);
+    const add = await api(cabin.token, 'POST', '/items', {
+      body: { items: [{ name: 'Grillkohle' }] },
+    });
+    assertEquals((await add.json()).data.added[0].listId, shared.id);
+    const hidden = await api(cabin.token, 'POST', '/items', {
+      body: { list: other.id, items: [{ name: 'Überraschung' }] },
+    });
+    assertEquals(hidden.status, 422);
+    assertEquals((await hidden.json()).error.code, 'list_not_found');
+    const create = await api(cabin.token, 'POST', '/lists', { body: { name: 'New' } });
+    const rename = await api(cabin.token, 'PATCH', `/lists/${shared.id}`, {
+      body: { name: 'Renamed' },
+    });
+    for (const result of [create, rename]) {
+      assertEquals(result.status, 403);
+      assertEquals((await result.json()).error.code, 'list_permission_denied');
+    }
+    await asUser(
+      owner.userId,
+      (tx) => tx`select public.remove_member(${owner.householdId},${guest.userId})`,
+    );
+    const removed = await api(cabin.token, 'GET', '/items');
+    assertEquals(removed.status, 401);
+    await removed.body?.cancel();
+    const own = await api(gifts.token, 'GET', '/items');
+    assertEquals(own.status, 200);
+    assertEquals((await own.json()).data, []);
+  }));

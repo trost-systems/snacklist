@@ -17,6 +17,7 @@ class FakeConsentApi({required final ConsentRequest details})
 
   /// The client and device label each approval recorded.
   final devices = <String>[];
+  final listGrants = <String?>[];
   Exception? failure;
 
   /// When set, approve answers only once it completes.
@@ -35,9 +36,11 @@ class FakeConsentApi({required final ConsentRequest details})
     String authorizationId, {
     required String clientId,
     required String device,
+    String? listId,
   }) async {
     decisions.add('approve $authorizationId');
     devices.add('$clientId $device');
+    listGrants.add(listId);
     await hold?.future;
     return Uri.parse('https://client.example/cb?code=granted');
   }
@@ -67,8 +70,19 @@ void main() {
     String? id = 'auth-1',
     Exception? failure,
     String language = 'de',
+    List<Household> lists = const [],
   }) async {
-    api = FakeConsentApi(details: details)..failure = failure;
+    api = FakeConsentApi(
+      details: lists.isEmpty
+          ? details
+          : NeedsConsent(
+              clientId: request.clientId,
+              clientName: request.clientName,
+              scopes: request.scopes,
+              listsStores: true,
+              lists: lists,
+            ),
+    )..failure = failure;
     visited = [];
     await tester.pumpWidget(
       MaterialApp(
@@ -77,6 +91,7 @@ void main() {
         locale: Locale(language),
         home: ConsentView(
           authorizationId: id,
+          // Simulate consent in a browser with the old picker.
           household: const Household(id: 'h', name: 'Trost'),
           api: api,
           navigate: (url) async => visited.add(url),
@@ -97,6 +112,81 @@ void main() {
     await tester.tap(button);
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+    'independent lists grant only the target chosen, never a fallback',
+    (tester) async {
+      await pumpConsent(
+        tester,
+        lists: const [
+          Household(
+            id: 'first',
+            name: 'Geschenke',
+            listId: 'private',
+            isDefault: true,
+            capturePaused: true,
+          ),
+          Household(id: 'second', name: 'Hütte', listId: 'trip'),
+        ],
+      );
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Erlauben'))
+            .onPressed,
+        isNull,
+      );
+      expect(find.textContaining('Claude und sein Anbieter'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('agent-list')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hütte').last);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Nur die Liste „Hütte“'), findsOneWidget);
+      await tapButton(tester, 'Erlauben');
+      expect(api.listGrants, ['trip']);
+      expect(visited.single.queryParameters['code'], 'granted');
+    },
+  );
+
+  testWidgets('no eligible list cannot revert to broad household consent', (
+    tester,
+  ) async {
+    await pumpConsent(
+      tester,
+      details: const NeedsConsent(
+        clientId: 'trip-agent',
+        clientName: 'Planner',
+        scopes: ['openid'],
+        requiresList: true,
+      ),
+    );
+    expect(find.text('Keine Liste verfügbar'), findsOneWidget);
+    expect(find.text('Erlauben'), findsNothing);
+    expect(find.text('Zurück zur Liste'), findsOneWidget);
+    expect(visited, isEmpty);
+  });
+
+  testWidgets('same-name lists stay distinct when granting access', (
+    tester,
+  ) async {
+    await pumpConsent(
+      tester,
+      lists: const [
+        Household(id: 'a', name: 'Einkauf', listId: 'private', isDefault: true),
+        Household(id: 'b', name: 'Einkauf', listId: 'shared', memberCount: 2),
+      ],
+    );
+    await tester.tap(find.byKey(const ValueKey('agent-list')));
+    await tester.pumpAndSettle();
+    expect(find.text('Einkauf · Nur du'), findsWidgets);
+    await tester.tap(find.text('Einkauf · 2 Personen').last);
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Nur die Liste „Einkauf · 2 Personen“'),
+      findsOneWidget,
+    );
+    await tapButton(tester, 'Erlauben');
+    expect(api.listGrants, ['shared']);
+  });
 
   testWidgets('shows the client, account, household and scopes', (
     tester,
@@ -531,6 +621,7 @@ class FlakyConsentApi({required final ConsentRequest details})
     String authorizationId, {
     required String clientId,
     required String device,
+    String? listId,
   }) async {
     approveCalls++;
     if (approveErrors.isNotEmpty) {

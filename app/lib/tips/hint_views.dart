@@ -232,12 +232,12 @@ void openHintAction(BuildContext context, HintAction action) =>
 /// Einladungen without it. More has no sheet, so a tap there goes to the
 /// List tab, whose hint opens it.
 void openInvite(BuildContext context) {
+  final session = context.read<SessionCubit?>()?.state;
   final declutter = context.read<Flags?>()?.isOn(listDeclutterFlag) ?? false;
-  if (!declutter) {
+  if (!declutter && !(session is InHousehold && session.independent)) {
     context.go(invitesPath);
     return;
   }
-  final session = context.read<SessionCubit>().state;
   if (session is InHousehold && context.read<ListHolds?>() != null) {
     unawaited(
       showSwitcherSheet(context, initial: InvitePage(session.household.id)),
