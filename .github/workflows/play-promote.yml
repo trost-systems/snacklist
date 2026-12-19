@@ -22,7 +22,7 @@ on:
         default: true
 
 concurrency:
-  group: play-promote
+  group: play-edits
   cancel-in-progress: false
 
 permissions:
@@ -30,6 +30,7 @@ permissions:
 
 jobs:
   promote:
+    if: github.repository_id == '1429864759' && github.ref == 'refs/heads/main' && (github.actor_id == '17020705' && github.triggering_actor == github.actor)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     # The service account trusts only the release environment's OIDC token.

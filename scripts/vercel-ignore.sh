@@ -7,7 +7,13 @@ set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 
 case "${VERCEL_GIT_COMMIT_REF:-}" in
-  release | "") ;;
+  release)
+    if [[ ${VERCEL_ENV:-} == production ]]; then
+      echo "vercel-ignore: verify the approved release archive, even for a re-ship"
+      exit 1
+    fi
+    ;;
+  "") ;;
   *) echo "vercel-ignore: skip, only release builds"; exit 0 ;;
 esac
 prev="${VERCEL_GIT_PREVIOUS_SHA:-}"

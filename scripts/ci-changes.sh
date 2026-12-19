@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Which CI gates a change needs, as key=value lines for $GITHUB_OUTPUT:
-#   heavy     the deno job (functions, nexus, fg-cli); false only when every file is documentation
-#   stack     db and e2e, the gates on the local Supabase stack: off when every file is
+#   heavy     Deno (functions, nexus, fg-cli). Narrow exceptions are listed below.
+#   stack     e2e, the gates on the local Supabase stack: off when every file is
 #             documentation or off the app (the public site, the ops dashboard, marketing,
 #             research, the MCP proxy's Vercel project, the hotspot and hill-climb tools)
+#   db        same as stack, plus database-test-only changes
 #   app       flutter and web-prod, which build and test app/: off, in addition, when the rest is
 #             the server or the e2e suite (supabase/, alexa/, e2e/); on for the server files,
 #             docs and guides the Flutter tests read (ci-changes-test.sh finds those in app/)
@@ -12,7 +13,8 @@
 #             built app, or the Android gate's Maven Central mirror (scripts/ci/gradle-maven-mirror.sh and
 #             scripts/ci/maven-central-mirror.init.gradle) change. They compile the
 #             app's Swift and Kotlin and the plugin registrant from pubspec, and android runs
-#             the Kotlin's JVM unit tests; the Dart in app/lib
+#             the Kotlin's JVM unit tests plus the update recovery flow. The probe,
+#             update gate and emulator scripts also select native. Other Dart in app/lib
 #             is compiled by the flutter, web-prod and e2e gates already.
 #   fastlane  only when app/fastlane/, app/Gemfile*, its gate or play-listing.yml changes
 #   emails    only when the mails' sources or outputs change: emails/, supabase/templates/,
@@ -31,13 +33,13 @@
 # Usage: scripts/ci-changes.sh [<base> <head>]
 set -euo pipefail
 
-all() { printf 'heavy=true\nstack=true\napp=true\nnative=true\nfastlane=true\nemails=true\n'; exit 0; }
+all() { printf 'heavy=true\nstack=true\napp=true\nnative=true\nfastlane=true\nemails=true\ndb=true\n'; exit 0; }
 [[ $# == 2 ]] || all
 # --no-renames: a file moved out of app/ios/ is a change there, and git would name only where it went.
 # core.quotePath=false: git would quote a non-ASCII name ("app/ios/\303\244.swift"), which no rule matches.
 files="$(git -c core.quotePath=false diff --name-only --no-renames "$1" "$2")"
 [[ -n $files ]] || all
-grep -qE '^(\.fvmrc$|scripts/flutter-version\.sh$|\.github/workflows/ci\.yml|\.github/actions/|scripts/ci-changes\.sh|scripts/lib\.sh|scripts/e2e-summary\.sh)' <<<"$files" && all
+grep -qE '^(\.fvmrc$|scripts/flutter-version\.sh$|\.github/workflows/ci\.yml|\.github/actions/|scripts/ci-changes\.sh|scripts/ci/impact\.|scripts/lib\.sh|scripts/e2e-summary\.sh)' <<<"$files" && all
 # The holds of releases/flags.json read outside site/ and the lint job: the Fastfile's NATIVE_SIRI_LIVE
 # define and the store metadata check. ci-changes-test.sh fails when another file starts reading one.
 APP_HOLDS='native-siri integration-lock'
@@ -85,7 +87,26 @@ if [[ -n $code ]]; then
   grep -qvE "$off_app|$stack_only" <<<"$code" && stack=true app=true
   grep -qE "$app_reads" <<<"$code" && app=true
 fi
-grep -qE '^app/(ios|android)/|^app/pubspec\.(yaml|lock)$|^scripts/gates/(android|ios|ios-storekit)\.sh$|^scripts/ios/build-for-testing\.sh$|^scripts/(siri-vocabulary|app-shortcuts-bundle)\.py$|^scripts/ci/gradle-maven-mirror\.sh$|^scripts/ci/maven-central-mirror\.init\.gradle$' <<<"$files" && native=true
+grep -qE '^app/(ios|android)/|^app/pubspec\.(yaml|lock)$|^scripts/gates/(android|ios|ios-storekit)\.sh$|^scripts/ios/build-for-testing\.sh$|^scripts/(siri-vocabulary|app-shortcuts-bundle)\.py$|^scripts/release/(android-emulator\.sh|android-smoke\.py|ios-simulator\.sh|ios-smoke\.(rb|swift)|qualify-mac\.sh)$|^app/test_driver/update_gate_probe\.dart$|^app/lib/(more/store_updates|shell/update_gate)\.dart$|^scripts/ci/gradle-maven-mirror\.sh$|^scripts/ci/maven-central-mirror\.init\.gradle$' <<<"$files" && native=true
 grep -qE '^app/(fastlane/|Gemfile)|^scripts/gates/fastlane\.sh$|^\.github/workflows/play-listing\.yml$' <<<"$files" && fastlane=true
 grep -qE '^(emails/|supabase/templates/|supabase/config\.toml$|design/tokens/|site/public/email/|scripts/gates/emails\.sh$)' <<<"$files" && emails=true
-printf 'heavy=%s\nstack=%s\napp=%s\nnative=%s\nfastlane=%s\nemails=%s\n' "$heavy" "$stack" "$app" "$native" "$fastlane" "$emails"
+# Only narrow a complete, known set of paths. A mixed diff keeps the union of the original
+# gates, and --no-renames above keeps a deletion from hiding a move out of production code.
+db=$stack
+if [[ -n $code && $site_holds == false ]] && ! grep -qvE '^(supabase/tests/[[:alnum:]_./-]+\.test\.sql|app/test/[^[:cntrl:]]+|app/fastlane/metadata/[[:alnum:]_./-]+\.txt|scripts/store-brands\.baseline\.json)$' <<<"$code"; then
+  stack=false db=false app=false heavy=false
+  grep -q '^supabase/tests/' <<<"$code" && db=true
+  grep -q '^app/test/' <<<"$code" && app=true
+fi
+# A name match is not enough for editorial changes. Compare complete blobs
+# at immutable commits. Flutter still regenerates and checks the ARB output.
+if [[ $stack == true && $native == false && $site_holds == false ]] &&
+  grep -qE '^app/(lib/|l10n/)' <<<"$files"; then
+  reason=$(node "$(dirname "$0")/ci/impact.mjs" "$1" "$2" || printf 'full')
+  case $reason in
+    copy|documentation|local-rename)
+      echo "ci-changes: $reason only, retaining the Flutter and production web gates" >&2
+      stack=false db=false heavy=false app=true ;;
+  esac
+fi
+printf 'heavy=%s\nstack=%s\napp=%s\nnative=%s\nfastlane=%s\nemails=%s\ndb=%s\n' "$heavy" "$stack" "$app" "$native" "$fastlane" "$emails" "$db"

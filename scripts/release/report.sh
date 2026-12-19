@@ -42,17 +42,7 @@ outcome() {
       failure | cancelled) stores+=("the Android job stopped, so Play internal may not have this build") ;;
     esac
   fi
-  if [[ ${UPLOADED:-} != success ]]; then
-    web="The web app (app.snacklist.app) stays on the last store release."
-  elif [[ ${WEB:-} == success ]]; then
-    web="The web app (app.snacklist.app) moves to this commit."
-  elif [[ ${WEB:-} == cancelled ]]; then
-    # A cancel can land after the push, so this run cannot tell.
-    web="The web app (app.snacklist.app) may not have moved to this commit"
-    web+=" (check the release branch, docs/DEPLOY.md, section Web app)."
-  else
-    web="The web app (app.snacklist.app) was not moved to this commit (release branch, docs/DEPLOY.md, section Web app)."
-  fi
+  web="The public web app stays on the last verified store release."
   if [[ ${#stores[@]} -eq 0 ]]; then
     echo "Nothing new reached TestFlight or the Play internal track from this run. $web"
   else
@@ -80,7 +70,7 @@ apply() {
   action="$(decide)"
   sha="${SHA:-$GITHUB_SHA}"
   run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-  open="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 500 --json number,title \
+  open="$(gh issue list --repo "$GITHUB_REPOSITORY" --author 'github-actions[bot]' --state open --limit 500 --json number,title \
     --jq "map(select(.title == \"$title\")) | .[].number")"
   case "$action" in
     open)

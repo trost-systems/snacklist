@@ -384,7 +384,7 @@ class _MoreListState() extends State<_MoreList> {
             bottom: HlSpace.s5 + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
-            _UpdateSlot(widget.updates),
+            _UpdateSlot(context.read<AppUpdates?>() ?? widget.updates),
             for (final all in _Item.groups)
               if (all.where(shown).toList() case final items
                   when items.isNotEmpty)

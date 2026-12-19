@@ -81,6 +81,12 @@ case " $* " in
     else
       ${display[@]+"${display[@]}"} npx playwright test "$@"
     fi
+    # Measure after this shard's browsers stop. No performance work on PRs
+    # or the main delivery path. The second shard has no integration lock.
+    if [[ ${GITHUB_EVENT_NAME:-} == schedule && $# -eq 1 && $1 == --shard=2/* ]]; then
+      log "playwright: signed-in list performance in Chromium"
+      FG_E2E_LIST_BUDGET=1 npx playwright test tests/perf.spec.ts --project=chromium --workers=1
+    fi
     if [[ $# -eq 0 || "$*" == --shard=1/* ]]; then
       log "playwright: integration-lock.spec.ts alone"
       FG_E2E_INTEGRATION_LOCK=1 npx playwright test tests/integration-lock.spec.ts

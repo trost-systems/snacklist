@@ -69,7 +69,7 @@ export function compose({ fmt, lang, events, p }) {
   const toTime = (ms) => ms / 1000 - p.a;
   const dots = touches({ id: 'tap', events, client: 'mia', toStage: ph.at, toTime, from: 0, to: p.duration });
   const ids = ['voice-add.say', 'voice-add.tick', 'voice-add.say'];
-  const cues = p.cues.map((c, i) => (fmt === 'wide' ? { ...c, html: esc(tBreak(ids[i], lang)).replace('\n', '<br>') } : c));
+  const cues = p.cues.map((c, i) => (fmt === 'wide' ? { ...c, html: esc(tBreak(ids[i], lang)).replaceAll('\n', '<br>') } : c));
   const caps = captions({ id: 'cap', cues, slot: L.caption, align: L.align });
 
   // What Mia says, as a speech caption: the words come as the recognizer reports them.

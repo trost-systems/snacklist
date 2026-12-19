@@ -71,7 +71,7 @@ jobs:
           ENABLE: ${{ steps.enable.outcome }}
         run: |
           body="Run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID failed. Database read through health: $HEALTH. Feedback screenshot sweep: $SWEEP. Re-enabling the schedule: $ENABLE. docs/DEPLOY.md, section Keepalive, says what to do."
-          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 500 --json number,title \
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --author 'github-actions[bot]' --state open --limit 500 --json number,title \
             --jq 'map(select(.title == env.ISSUE_TITLE))[0].number // empty')
           if [ -n "$open" ]; then
             gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "$body"
@@ -80,7 +80,7 @@ jobs:
           fi
       - name: Close the failure issue
         run: |
-          for n in $(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 500 --json number,title \
+          for n in $(gh issue list --repo "$GITHUB_REPOSITORY" --author 'github-actions[bot]' --state open --limit 500 --json number,title \
             --jq '.[] | select(.title == env.ISSUE_TITLE) | .number'); do
             gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "Run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID is green again."
           done

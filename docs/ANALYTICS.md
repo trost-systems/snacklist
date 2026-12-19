@@ -427,6 +427,15 @@ call (`docs/NEEDS_PETER.md`, job 195); unlike `internal.sql` it drops only the e
 
 ## Error tracking
 
+The protected publication job reads the last 24 hours of unhandled iOS,
+Android and web exceptions in EU PostHog. It sends Release Guard only the
+issue UUID, version and build, platform, aggregate counts, last occurrence,
+a restricted Dart filename and line number and an allowlisted error type.
+It sends no installation IDs, error messages or raw stacks. The service
+matches known builds. Tester reports can hold a release, including a test
+error sent from More. Only distinct non-internal users count toward repair
+eligibility. See [the operating procedure](RELEASE_AUTOMATION.md#error-signals-and-the-mac-worker).
+
 - **App, Dart:** `reportUncaughtErrors` hooks `FlutterError.onError` (still presented as before)
   and `PlatformDispatcher.instance.onError`, and `main` runs in a zone; all three hand uncaught
   errors to `Analytics.captureException`, under the same rules as events (consent, signed in,
@@ -452,10 +461,14 @@ call (`docs/NEEDS_PETER.md`, job 195); unlike `internal.sql` it drops only the e
   locations only; a device path keeps its file name.
 - **Readable traces.** iOS and Android release builds are not obfuscated (no `--obfuscate`, no
   `--split-debug-info`), so Dart frames name their functions and files. On the web, Safari and
-  other non-Chromium browsers run `main.dart.js`: with `POSTHOG_PERSONAL_API_KEY` and
-  `POSTHOG_PROJECT_ID` in the Vercel project, `scripts/vercel.sh` builds with `--source-maps`, runs
-  `posthog-cli sourcemap process` (chunk ids into `main.dart.js`, the map uploaded, then deleted
-  from the deployment), and posthog_flutter sends each frame's `chunk_id`, so PostHog maps it
+  other non-Chromium browsers run `main.dart.js`. The release build generates
+  maps and runs `scripts/release/sourcemaps.sh inject` before the browser tests.
+  The pinned CLI tags the files offline. The archive, including source maps,
+  is visible to repository readers. The workflow scans the files for secrets
+  before upload. With `POSTHOG_PERSONAL_API_KEY` and
+  `POSTHOG_PROJECT_ID` in the Vercel project, the installer uploads those maps,
+  strips them from the deployment and verifies that the served files still
+  match the tested assets. The SDK sends frame `chunk_id` values for mapping
   back to Dart. Chromium runs the wasm build (job 28): its frames name Dart functions but carry
   no lines, and PostHog has no wasm symbolication.
 - **Gaps** (job 44), what the SDKs do not cover or what we cannot shape:

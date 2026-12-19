@@ -20,6 +20,7 @@ shellcheck "${shell_files[@]}"
 deno run --allow-all tool/lint/ts/strict.ts
 scripts/check-gates.sh
 scripts/ci-changes-test.sh
+node --test scripts/ci/impact.test.mjs
 scripts/ci-main-reuse-test.sh
 scripts/landing-test.sh
 scripts/hold-flip-draft-test.sh
@@ -32,10 +33,12 @@ scripts/flutter-sdk-test.sh
 scripts/vercel-ignore-test.sh
 scripts/ci/download-test.sh
 scripts/ci/stack-logs-test.sh
+scripts/iap/price-alert-test.sh
 scripts/release/test.sh
+(cd ops/release-guard && npm ci --ignore-scripts --no-audit --no-fund && npm test)
 # Node 22 before 22.18 strips the types of e2e/tests/deadline.ts only with the flag; later
 # versions take the flag too.
-node --experimental-strip-types --test e2e/deadline.test.mjs
+node --experimental-strip-types --test e2e/deadline.test.mjs e2e/list-performance.test.mjs
 node --test e2e/shards.test.mjs
 node --test e2e/budget.test.mjs
 # Job 309: the e2e suite's size against e2e/budget.json (docs/CI.md, The e2e budget).

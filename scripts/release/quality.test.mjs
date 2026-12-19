@@ -1,0 +1,268 @@
+import { test } from 'node:test';
+import { strict as assert } from 'node:assert';
+import { advisorGate, advisors, dependabotAlerts, dependencyGate, launchPricing, securityGate } from './quality.mjs';
+import { edgeDigest, liveInventory, requireReceipt } from './edge-inventory.mjs';
+import { budgets, checkTransfer } from './performance.mjs';
+import { legacyEvidence } from './production.mjs';
+import { productionJoinConfig, validDescriptor, publicDigest, smoke, startupDigest } from './web.mjs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const now = Date.parse('2026-12-19T13:00:00Z');
+const sha = 'a'.repeat(40);
+const time = new Date(now - 3600000).toISOString();
+const evidence = {
+  analyses: ['actions', 'javascript-typescript', 'python', 'ruby'].map(language => ({
+    tool: { name: 'CodeQL' }, category: '/language:' + language, 'created_at': time, 'commit_sha': sha,
+  })),
+  issues: [], alerts: [], dependabot: [], backend: sha,
+  nightly: { 'workflow_id': 393139098, conclusion: 'success', 'created_at': time },
+  deploy: { 'workflow_id': 393205042, conclusion: 'success', 'head_sha': sha },
+};
+test('missing, old or unrelated analyses, backend and nightly results block release', () => {
+  securityGate(evidence, now);
+  for (const change of [{ analyses: evidence.analyses.slice(1) }, { backend: 'other' },
+    { deploy: { ...evidence.deploy, conclusion: 'failure' } },
+    { nightly: { ...evidence.nightly, 'workflow_id': 55 } },
+    { nightly: { ...evidence.nightly, conclusion: 'skipped' } }]) {
+    assert.throws(() => securityGate({ ...evidence, ...change }, now));
+  }
+  assert.throws(() => securityGate(evidence, now + 37 * 3600000));
+  for (const path of ['scripts/guard.py', 'app/fastlane/Fastfile', 'app/fastlane/a.rb',
+    'scripts/ci/b.mjs', 'site/logic.ts', '.github/workflows/release.yml']) {
+    assert.throws(() => securityGate(evidence, now, () => [path]));
+  }
+  securityGate(evidence, now, () => ['app/lib/hello.dart']);
+});
+test('Dependabot uses cursor pages and never follows a link with the workflow credential', async () => {
+  const pages = [];
+  const first = () => Response.json([{ number: 7 }], {
+    headers: { link: '<https://other.invalid/example?after=abc%2F123%3D&state=closed>; rel="next"' },
+  });
+  const result = await dependabotAlerts(path => {
+    pages.push(path);
+    return pages.length === 1 ? first() : Response.json([{ number: 8 }]);
+  });
+  assert.deepEqual(result, [{ number: 7 }, { number: 8 }]);
+  assert.deepEqual(pages, ['dependabot/alerts?state=open&per_page=100',
+    'dependabot/alerts?state=open&per_page=100&after=abc%2F123%3D']);
+  await assert.rejects(dependabotAlerts(first), /cursor/);
+  await assert.rejects(dependabotAlerts(() => Response.json({})), /unavailable/);
+  await assert.rejects(dependabotAlerts(() => Response.json([], {
+    headers: { link: '<https://api.github.com/alerts?page=2>; rel="next"' },
+  })), /cursor/);
+});
+
+test('the hosted dependency inventory also gates publication, independently of OSV', () => {
+  const advisory = severity => ({ 'security_advisory': { severity } });
+  securityGate({ ...evidence, dependabot: [advisory('low'), advisory('medium')] }, now);
+  for (const dependabot of [undefined, {}, [advisory('high')], [advisory('critical')], [{}], [advisory('unknown')]]) {
+    assert.throws(() => securityGate({ ...evidence, dependabot }, now), /Dependabot/);
+  }
+});
+test('release blockers, high or critical findings stop publication, including unscored dependency groups', () => {
+  for (const name of ['severity:high', 'severity:critical', 'P0', 'P1', 'release:blocker']) {
+    assert.throws(() => securityGate({ ...evidence, issues: [{ labels: [{ name }] }] }, now));
+  }
+  for (const severity of ['high', 'critical']) {
+    const alerts = [{ rule: { 'security_severity_level': severity } }];
+    assert.throws(() => securityGate({ ...evidence, alerts }, now));
+  }
+  const packages = severity => ({ results: ['Gemfile.lock', 'package-lock.json', 'pubspec.lock'].map(path => ({
+    source: { path }, packages: [{ groups: [{ 'max_severity': severity }] }],
+  })) });
+  assert.equal(dependencyGate(packages('6.9')), 3);
+  assert.throws(() => dependencyGate(packages('5.9'), ['other/package-lock.json']));
+  for (const severity of ['7.0', '9.9', '', null, 'unknown']) assert.throws(() => dependencyGate(packages(severity)));
+  assert.throws(() => dependencyGate({ results: [] }));
+});
+
+test('both browser paths have hard limits and a missing measurement fails', () => {
+  checkTransfer(budgets);
+  for (const asset of Object.keys(budgets)) {
+    assert.throws(() => checkTransfer({ ...budgets, [asset]: budgets[asset] + 1 }));
+    assert.throws(() => checkTransfer({ ...budgets, [asset]: undefined }));
+  }
+});
+test('the 1.0.4 bridge requires both stores on build 1701', () => {
+  const apple = { live: '1.0.4', 'live_build': 1701 };
+  assert(legacyEvidence(apple, apple));
+  assert(!legacyEvidence(apple, { 'live_build': 1700 }));
+  assert(!legacyEvidence({ ...apple, live: '1.0.5' }, apple));
+});
+test('never consume a web archive for a different build or non-GitHub origin', () => {
+  const d = { version: '1.2.3', sha, build: 1723, web: 'b'.repeat(64), startup: 'd'.repeat(64), archive: 'c'.repeat(64),
+    download: 'https://results.blob.core.windows.net/signed-artifact' };
+  assert(validDescriptor(d, sha));
+  for (const patch of [{ sha: 'b'.repeat(40) }, { build: 0 }, { archive: undefined }, { startup: undefined },
+    { download: 'http://example.com' }, { download: 'https://app.githubusercontent.com.fake.example/' }]) {
+    assert(!validDescriptor({ ...d, ...patch }, sha));
+  }
+});
+
+test('every served byte and path is bound before testing and survives map deletion', () => {
+  const out = mkdtempSync(join(tmpdir(), 'public-assets-'));
+  const asset = name => join(out, name);
+  try {
+    assert.throws(() => publicDigest(out));
+    mkdirSync(asset('join'));
+    writeFileSync(asset('join/config.js'), 'startup');
+    const before = publicDigest(out);
+    writeFileSync(asset('join/config.js.map'), 'debug only');
+    writeFileSync(asset('release.json'), '{}');
+    assert.equal(publicDigest(out), before);
+    rmSync(asset('join/config.js.map'));
+    assert.equal(publicDigest(out), before);
+    writeFileSync(asset('join/config.js'), 'different');
+    assert.notEqual(publicDigest(out), before);
+    rmSync(asset('join/config.js'));
+    writeFileSync(asset('config.js'), 'startup');
+    assert.notEqual(publicDigest(out), before);
+    symlinkSync(asset('config.js'), asset('join/config.js'));
+    assert.throws(() => publicDigest(out));
+  } finally { rmSync(out, { recursive: true, force: true }); }
+});
+
+test('the public join page names only the exact production project and a publishable key', () => {
+  const origin = 'https://jdwqrallbpdbshrdhenk.supabase.co';
+  const lines = "export const supabaseUrl = '" + origin + "';\nexport const publishableKey = 'sb_publishable_fixture';";
+  assert(productionJoinConfig('// public config\n' + lines));
+  assert(!productionJoinConfig(lines.replace(origin, origin + '.example.org')));
+  assert(!productionJoinConfig(lines.replace('publishable', 'secret')));
+  assert(!productionJoinConfig(lines + '\nextra()'));
+});
+
+test('Supabase error-level or incomplete production assessments stop release without logging details', async () => {
+  const warning = { level: 'WARN', name: 'auth_rls_initplan' };
+  const clean = { lints: [] };
+  assert.equal(advisorGate(clean, 'performance'), 0);
+  assert.equal(advisorGate({ lints: [warning, { ...warning, level: 'INFO' }] }, 'performance'), 1);
+  for (const entry of [null, {}, { ...warning, level: 'CRITICAL' }, { ...warning, level: 'ERROR' },
+    { ...warning, name: 'advisor_check_unavailable' }]) {
+    assert.throws(() => advisorGate({ lints: [entry] }, 'security'), /Supabase security/);
+  }
+  const env = { SUPABASE_PROJECT_REF: 'jdwqrallbpdbshrdhenk', SUPABASE_ACCESS_TOKEN: 'fixture' };
+  const calls = [];
+  const query = (url, opts) => {
+    assert.equal(opts.redirect, 'error');
+    assert.equal(opts.method, 'GET');
+    assert.equal(opts.headers.Authorization, 'Bearer fixture');
+    assert(url.startsWith('https://api.supabase.com/v1/projects/jdwqrallbpdbshrdhenk/advisors/'));
+    calls.push(url.split('/').at(-1));
+    return Response.json(clean);
+  };
+  await assert.rejects(advisors({ ...env, SUPABASE_PROJECT_REF: 'other' }, query), /protected/);
+  assert.deepEqual(await advisors(env, query), [0, 0]);
+  assert.deepEqual(calls, ['security', 'performance']);
+  for (const status of [200, 403, 429]) {
+    await assert.rejects(advisors(env, () => new Response('private text', { status })),
+      e => e.message.includes('Supabase') && !e.message.includes('private text'));
+  }
+});
+
+test('the origin must serve the approved JS, Wasm, link files and configuration even when its version is correct', async () => {
+  const version = '1.2.3';
+  const build = 1723;
+  const bytes = name => new TextEncoder().encode(name === 'index.html' ? '<script src="flutter_bootstrap.js"></script>' :
+    name === 'version.json' ? JSON.stringify({ version, 'build_number': String(build) }) : name);
+  const startup = startupDigest(bytes);
+  const origin = (stale, manifest = startup, mistyped = null) => url => {
+    assert.equal(new URL(url).origin, 'https://app.snacklist.app');
+    const name = new URL(url).pathname.slice(1) || 'index.html';
+    if (name === 'release.json') return Response.json({ sha, version, build, startup: manifest });
+    const type = name.endsWith('.html') ? 'text/html; charset=utf-8' :
+      name.endsWith('.wasm') ? 'application/wasm' :
+      name.endsWith('.js') ? 'application/javascript' : name.endsWith('.mjs') ? 'text/javascript' : 'application/json';
+    return new Response(name === stale ? bytes('old') : bytes(name), {
+      headers: { 'Content-Type': mistyped === name ? 'text/plain' : type },
+    });
+  };
+  await smoke(sha, version, build, startup, origin());
+  await assert.rejects(smoke(sha, version, build, startup, origin(null, 'f'.repeat(64))), /pending/);
+  for (const stale of ['index.html', 'flutter_bootstrap.js', 'main.dart.js', 'main.dart.mjs', 'main.dart.wasm',
+    'join/config.js', '.well-known/assetlinks.json']) {
+    await assert.rejects(smoke(sha, version, build, startup, origin(stale)), /stale or mixed/);
+    await assert.rejects(smoke(sha, version, build, startup, origin(null, startup, stale)), /response type/);
+  }
+});
+
+const active = {
+  slug: 'health', id: 'one', version: 3, status: 'ACTIVE',
+  'ezbr_sha256': 'd'.repeat(64), 'verify_jwt': false,
+};
+
+test('a rollback or out-of-band edit invalidates even a successful deployment receipt', () => {
+  const second = { ...active, slug: 'api', id: 'two' };
+  const names = ['api', 'health'];
+  const live = edgeDigest([active, second], names);
+  assert.equal(edgeDigest([second, active], names), live);
+  const proof = { name: 'Verified functions ' + live, 'head_sha': sha, conclusion: 'success' };
+  requireReceipt(sha, live, [proof]);
+  for (const jobs of [[], [{ ...proof, 'head_sha': 'b'.repeat(40) }], [{ ...proof, conclusion: 'skipped' }]]) {
+    assert.throws(() => requireReceipt(sha, live, jobs), /smoke-tested/);
+  }
+  assert.throws(() => requireReceipt(sha, undefined, [proof]), /smoke-tested/);
+  for (const fields of [{ version: 2 }, { 'verify_jwt': true }, { id: 'three' }, { 'ezbr_sha256': 'e'.repeat(64) }]) {
+    const changed = edgeDigest([{ ...active, ...fields }, second], names);
+    assert.throws(() => requireReceipt(sha, changed, [proof]), /smoke-tested/);
+  }
+  for (const invalid of [[], [second], [second, second], [null, second], [active, second, active],
+    [{ ...active, status: 'REMOVED' }, second], [{ ...active, 'ezbr_sha256': null }, second]]) {
+    assert.throws(() => edgeDigest(invalid, names), /Production function/);
+  }
+});
+
+test('both sides of the smoke test require the fixed project and the same complete inventory', async () => {
+  const env = { SUPABASE_PROJECT_REF: 'jdwqrallbpdbshrdhenk', SUPABASE_ACCESS_TOKEN: 'test' };
+  const names = ['health'];
+  const read = (url, options) => {
+    assert.equal(url, 'https://api.supabase.com/v1/projects/jdwqrallbpdbshrdhenk/functions');
+    assert.equal(options.redirect, 'error');
+    return Response.json([active]);
+  };
+  const digest = await liveInventory(env, read, names);
+  assert.equal(await liveInventory({ ...env, EXPECTED_EDGE: digest }, read, names), digest);
+  for (const expected of ['', 'a'.repeat(64)]) {
+    await assert.rejects(liveInventory({ ...env, EXPECTED_EDGE: expected }, read, names), /changed/);
+  }
+  await assert.rejects(liveInventory({ ...env, SUPABASE_PROJECT_REF: 'different' }, read, names), /protected/);
+  await assert.rejects(liveInventory(env, () => new Response('private', { status: 401 }), names), /unavailable \(401\)$/);
+  await assert.rejects(liveInventory(env, () => new Response('private'), names), /Invalid production inventory$/);
+});
+
+test('only enabling purchases needs fresh evidence from the current protected price policy', async () => {
+  const never = () => { throw new Error('No price API dependency on ordinary builds'); };
+  await launchPricing('false', now, never, never);
+  await assert.rejects(launchPricing(undefined, now, never, never), /Missing purchase/);
+  const run = { 'workflow_id': 403382823, path: '.github/workflows/price-drift.yml',
+    repository: { id: 1429864759 }, 'head_repository': { id: 1429864759 }, 'head_branch': 'main',
+    event: 'schedule', status: 'completed', conclusion: 'success', 'created_at': time,
+    'head_sha': sha, id: 700, 'run_attempt': 2 };
+  const job = { name: 'drift', 'head_sha': sha, conclusion: 'success',
+    steps: [{ name: "Compare the stores' prices with product.ts", conclusion: 'success' }] };
+  const check = (diff = {}, change = {}, paths = []) => launchPricing('true', now, head => {
+    assert.equal(head, sha);
+    return paths;
+  }, path => {
+    if (path === 'actions/workflows/403382823/runs?branch=main&per_page=1') return { 'workflow_runs': [{ ...run, ...diff }] };
+    assert.equal(path, 'actions/runs/700/attempts/2/jobs?per_page=100');
+    return { jobs: [{ ...job, ...change }] };
+  });
+  await check();
+  await check({ event: 'workflow_dispatch', actor: { id: 17020705 } }, {}, ['app/lib/hello.dart']);
+  for (const diff of [{ conclusion: 'failure' }, { status: 'in_progress' }, { 'head_branch': 'test' },
+    { 'workflow_id': 800 }, { 'head_repository': { id: 2 } }, { event: 'pull_request' },
+    { event: 'workflow_dispatch', actor: { id: 341616691 } }, { 'created_at': 'invalid' },
+    { 'created_at': new Date(now - 37 * 3600000).toISOString() }]) {
+    await assert.rejects(check(diff), /recent green/);
+  }
+  for (const path of ['scripts/iap/price_drift.ts', 'scripts/iap/product.ts', 'scripts/iap/deno.lock',
+    '.github/workflows/price-drift.yml']) {
+    await assert.rejects(check({}, {}, [path]), /policy changed/);
+  }
+  for (const change of [{ conclusion: 'skipped' }, { 'head_sha': 'f'.repeat(40) }, { steps: [] },
+    { steps: [{ ...job.steps[0], conclusion: 'skipped' }] }]) {
+    await assert.rejects(check({}, change), /comparison did not pass/);
+  }
+});

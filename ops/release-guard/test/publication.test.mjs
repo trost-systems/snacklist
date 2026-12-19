@@ -1,0 +1,212 @@
+import { test } from 'node:test';
+import { strict as assert } from 'node:assert';
+import { advance, gateFor, nextStep, offer, planWork, releaseDecision, validateManifest } from '../lib/publication.mjs';
+import { blocked, clearBlocked, markDispatch, nextDispatch, reviewSignal } from '../lib/attention.mjs';
+import { tickAuth } from '../api/tick.js';
+import { validateRecord } from '../lib/record.mjs';
+import { owner, repoId } from '../lib/github.mjs';
+
+const from = 'a'.repeat(40);
+const sha = 'b'.repeat(40);
+const checksum = '1'.repeat(64);
+const build = { sha, purchases: false, version: '1.0.5', build: 1800, ipa: checksum, startup: checksum, web: checksum, aab: checksum,
+  artifact: '6789', run: '23456', attempt: '1' };
+const run = { id: 23456, 'workflow_id': 393725273, path: '.github/workflows/release.yml',
+  repository: { id: repoId }, 'head_repository': { id: repoId }, 'head_branch': 'main', event: 'workflow_run',
+  conclusion: 'success', status: 'completed', 'run_attempt': 1 };
+const archive = { id: 6789, expired: false, name: 'web-1', digest: 'sha256:' + checksum };
+const evidence = { from, commits: [sha], notes: checksum, store: {
+  app_store: { de: 'Korrektur.', en: 'Fixed offline sync.' }, play: { de: 'Korrektur.', en: 'Fixed sync.' } } };
+const state = () => ({ firstRelease: 42, requests: { 3: { previous: 'approved', merged: sha } },
+  releases: {}, incidents: {}, last: { sha: from, build: 1701 } });
+const clock = 1765539000000;
+const input = (row, apple, play) => ({ identity: row.identity, quality: true, notes: row.notes, apple, play });
+
+test('a successful Release job, exact attempt, repository and matching web artifact are mandatory', () => {
+  assert.deepEqual(validateManifest(build, run, archive), { ...build, archive: checksum });
+  for (const changes of [{ 'workflow_id': 123 }, { 'run_attempt': 2 }, { 'head_branch': 'test' },
+    { 'head_repository': { id: 998 } }, { event: 'pull_request' }, { conclusion: 'cancelled' }]) {
+    assert.throws(() => validateManifest(build, { ...run, ...changes }, archive));
+  }
+  for (const changes of [{ expired: true }, { name: 'web-2' }, { digest: 'bad' }, { id: 321 }]) {
+    assert.throws(() => validateManifest(build, run, { ...archive, ...changes }));
+  }
+  for (const changes of [{ purchases: 'true' }, { purchases: undefined }, { version: 'foo' }, { sha: 'main' }, { build: -1 }, { ipa: '' }, { aab: null }, { startup: undefined }]) {
+    assert.throws(() => validateManifest({ ...build, ...changes }, run, archive));
+  }
+});
+
+test('owner decisions bind exact scope, store notes, revision and build with no approval on read', () => {
+  const s = state();
+  delete s.firstRelease;
+  const row = offer(s, build, evidence, clock);
+  assert.equal(row.status, 'pending');
+  assert.throws(() => advance(s, input(row, 'draft', 'absent'), clock));
+  const decision = { identity: row.identity, action: 'acknowledge' };
+  releaseDecision(s, decision, clock);
+  assert.equal(row.status, 'pending');
+  assert.throws(() => releaseDecision(s, { ...decision, identity: 'old', action: 'approve' }, clock));
+  releaseDecision(s, { ...decision, action: 'approve' }, clock);
+  assert.equal(row.approvedBy, owner);
+  assert.throws(() => offer(s, build, { ...evidence, notes: '0'.repeat(64) }, clock));
+  assert.throws(() => advance(s, { ...input(row, 'draft', 'absent'), quality: false }, clock));
+  assert.throws(() => advance(s, { ...input(row, 'draft', 'absent'), notes: 'other' }, clock));
+  assert.equal(advance(s, input(row, 'draft', 'absent'), clock).step, 'submit-apple');
+});
+
+test('the first publication, unknown commits, sensitive paths and changed history require signoff', () => {
+  assert.deepEqual(gateFor(state(), build, evidence), []);
+  for (const changes of [{ exception: true }, { commits: [from, sha] }, { from: sha }]) {
+    assert.equal(gateFor(state(), build, { ...evidence, ...changes }).length, 1);
+  }
+  assert.throws(() => gateFor(state(), build, { ...evidence, commits: [from] }));
+  assert.throws(() => offer(state(), { ...build, build: 1701 }, evidence, clock));
+});
+
+test('review → full Play rollout → manual Apple release → staged web → record, with stale API reads', () => {
+  const s = state();
+  const row = offer(s, build, evidence, clock);
+  assert.equal(row.status, 'authorized');
+  let now = clock;
+  for (const [a, p, expected] of [['draft', 'absent', 'submit-apple'], ['draft', 'absent', 'wait'],
+    ['review', 'absent', 'wait'], ['ready', 'absent', 'submit-play'], ['ready', 'absent', 'wait'],
+    ['ready', 'review', 'wait'], ['ready', 'live', 'release-apple'], ['ready', 'live', 'wait'],
+    ['processing', 'live', 'wait'], ['live', 'live', 'web']]) {
+    now += 240000;
+    assert.equal(advance(s, input(row, a, p), now).step, expected);
+    if (expected !== 'web') assert.equal(s.web, undefined);
+  }
+  assert.equal(s.web, build.run);
+  assert(row.reviewMs > 0);
+  row.phase = 'record';
+  assert.equal(advance(s, input(row, 'live', 'live'), now).step, 'record');
+  assert.equal(advance(s, input(row, 'draft', 'absent'), now).step, 'blocked');
+  assert.equal(row.status, 'pending');
+});
+
+test('a missing acknowledgement, managed publishing, partial rollout or rejection pauses instead of replaying', () => {
+  const s = state();
+  const row = offer(s, build, evidence, clock);
+  const grant = input(row, 'draft', 'absent');
+  advance(s, grant, clock);
+  assert.equal(advance(s, grant, clock + 31 * 60000).step, 'blocked');
+  assert.throws(() => advance(s, grant, clock + 32 * 60000));
+  assert.equal(nextStep('ready', 'managed'), 'managed');
+  for (const [a, p] of [['live', 'absent'], ['unknown', 'review'], ['blocked', 'live'], ['ready', 'blocked']]) {
+    assert.equal(nextStep(a, p), 'blocked');
+  }
+});
+test('new candidates only replace work which has not been submitted', () => {
+  const s = state();
+  const row = offer(s, build, evidence, clock);
+  const newer = { ...build, run: '23457', build: 1801 };
+  advance(s, input(row, 'draft', 'absent'), clock);
+  assert.equal(offer(s, newer, evidence, clock).run, build.run);
+  assert.equal(s.queued.build, 1801);
+  assert.equal(s.active, build.run);
+});
+test('the public record may only append the exact tested version and retire its own drafts', () => {
+  const base = { releases: [{ version: '1.0.4', sha: from }] };
+  const row = { ...build, from, store: evidence.store };
+  const entry = { sha, version: '1.0.5', build: 1800, channel: 'public', 'previous_sha': from,
+    changelog: { store: row.store }, stores: { web: true, 'app_store': true, play: true } };
+  const files = { 'releases/releases.json': JSON.stringify({ releases: [...base.releases, entry] }) };
+  assert.equal(validateRecord(row, base, files).length, 1);
+  assert.throws(() => validateRecord({ ...row, build: 1801 }, base, files));
+  assert.throws(() => validateRecord({ ...row, store: { ...row.store, play: { de: 'Edited', en: 'Edited' } } }, base, files));
+  assert.throws(() => validateRecord({ ...row, from: sha }, base, files));
+  assert.throws(() => validateRecord(row, base, { ...files, 'releases/changelog/2.0.0.json': null }));
+  assert.throws(() => validateRecord(row, base, { ...files, '.github/workflows/release.yml': 'oops' }));
+});
+test('tick only starts real work, throttles retries and records failure without a new grant', () => {
+  const secret = 'x'.repeat(40);
+  assert(tickAuth('Bearer ' + secret, secret));
+  assert(!tickAuth('Bearer other', secret));
+  assert(!tickAuth('Bearer undefined', undefined));
+  const s = state();
+  assert(!nextDispatch(s, clock));
+  s.queued = build;
+  assert(nextDispatch(s, clock));
+  markDispatch(s, build.run, clock);
+  assert(!nextDispatch(s, clock + 1000));
+  assert(nextDispatch(s, clock + 120000));
+  s.queued = { ...build, attemptedAt: clock - 30 * 60000, observed: { apple: 'review', play: 'absent' } };
+  assert(!nextDispatch(s, clock + 120000));
+  assert(nextDispatch(s, clock + 240000));
+  blocked(s, build.run, '50233', clock);
+  const row = s.incidents['blocked-' + build.run];
+  blocked(s, build.run, '50234', clock);
+  assert.equal(row.job, '50233');
+  assert(!nextDispatch(s, clock + 600000));
+  assert.throws(() => reviewSignal(s, { identity: row.identity, action: 'approve' }, clock));
+  assert.equal(row.status, 'pending');
+  clearBlocked(s, build.run);
+  assert(nextDispatch(s, clock + 600000));
+});
+
+test('all four owner-visible notes are mandatory and immutable', () => {
+  const s = state();
+  const row = offer(s, build, evidence, clock);
+  assert.deepEqual(row.store, evidence.store);
+  assert.throws(() => offer(s, build, { ...evidence, store: {} }, clock));
+  assert.throws(() => offer(state(), build, { ...evidence, store: { play: { en: 'text' } } }, clock));
+});
+
+test('an acknowledged retry preserves the advanced phase even after Play has gone live', () => {
+  const s = state();
+  const row = offer(s, build, evidence, clock);
+  const grant = input(row, 'ready', 'live');
+  assert.equal(advance(s, grant, clock).step, 'release-apple');
+  const later = clock + 31 * 60000;
+  assert.equal(advance(s, grant, later).step, 'blocked');
+  assert.equal(row.phase, 'release-apple');
+  releaseDecision(s, { action: 'approve', identity: row.identity }, later + 1);
+  assert.equal(advance(s, grant, later + 2).step, 'release-apple');
+  assert.equal(advance(s, grant, later + 3).step, 'wait');
+  assert.equal(advance(s, input(row, 'ready', 'absent'), later + 4).step, 'blocked');
+});
+
+test('stopping an unsubmitted release retires it, a submitted build stays paused and recoverable', () => {
+  const s = state();
+  delete s.firstRelease;
+  const row = offer(s, build, evidence, clock);
+  const decision = { identity: row.identity, action: 'reject' };
+  releaseDecision(s, decision, clock);
+  assert.equal(s.active, undefined);
+  assert.equal(row.status, 'rejected');
+  const next = state();
+  const live = offer(next, build, evidence, clock);
+  advance(next, input(live, 'draft', 'absent'), clock);
+  advance(next, input(live, 'blocked', 'absent'), clock + 1);
+  releaseDecision(next, decision, clock + 2);
+  assert.equal(live.status, 'pending');
+  assert.equal(live.pausedAt, clock + 2);
+  assert.throws(() => advance(next, input(live, 'ready', 'absent'), clock + 3));
+  releaseDecision(next, { identity: live.identity, action: 'approve' }, clock + 4);
+  assert.equal(live.pausedAt, undefined);
+  assert.equal(advance(next, input(live, 'ready', 'absent'), clock + 5).step, 'submit-play');
+});
+
+test('enabling purchases needs a fresh launch check and an explicit decision before the first submission', () => {
+  const s = state();
+  const paid = { ...build, purchases: true };
+  s.queued = build;
+  assert.equal(planWork(s).launchPrices, false);
+  s.queued = paid;
+  assert.equal(planWork(s).launchPrices, true);
+  const proposed = offer(s, paid, evidence, clock);
+  delete s.queued;
+  assert.equal(proposed.status, 'pending');
+  assert.match(proposed.attention.join(' '), /Enable purchase support/);
+  assert.throws(() => offer(s, build, evidence, clock));
+  releaseDecision(s, { action: 'approve', identity: proposed.identity }, clock + 1);
+  assert.equal(planWork(s).launchPrices, true);
+  advance(s, input(proposed, 'draft', 'absent'), clock + 2);
+  assert.equal(planWork(s).launchPrices, false);
+  const previouslyPaid = state();
+  previouslyPaid.last.purchases = true;
+  previouslyPaid.queued = paid;
+  assert.equal(planWork(previouslyPaid).launchPrices, false);
+  assert.deepEqual(gateFor(previouslyPaid, paid, evidence), []);
+  assert.match(gateFor(previouslyPaid, build, evidence).join(' '), /Disable purchase support/);
+});

@@ -239,14 +239,16 @@ class PlayListingTest < Minitest::Test
   end
 
   def test_supply_commit_sets_changes_not_sent_for_review_for_that_commit_only
-    require "supply"
-    Supply.config = FastlaneCore::Configuration.create(Supply::Options.available_options, { package_name: "app" })
     client = Object.new
-    seen = nil
-    client.define_singleton_method(:commit_current_edit!) { seen = Supply.config[:changes_not_sent_for_review] }
+    seen = []
+    client.define_singleton_method(:client) { self }
+    client.define_singleton_method(:current_package_name) { "app" }
+    client.define_singleton_method(:current_edit) { Struct.new(:id).new("edit") }
+    client.define_singleton_method(:commit_edit) { |_package, _edit, **options| seen << options }
     client.extend(PlayListing::SupplyCommit).commit_not_sent_for_review!
-    assert seen
-    refute Supply.config[:changes_not_sent_for_review]
+    client.commit_current_edit!
+    assert_equal [{ changes_in_review_behavior: "ERROR_IF_IN_REVIEW", changes_not_sent_for_review: true },
+                  { changes_in_review_behavior: "ERROR_IF_IN_REVIEW" }], seen
   end
 
   def test_validate_runs_any_day_and_never_commits

@@ -995,13 +995,19 @@ export async function createInviteCode(page: Page): Promise<string> {
   await expect(page).toHaveURL(/\/more\/invites$/);
   // Since job 169b W2 the page has no empty text: the button shows once the invites are read.
   await expect(page.getByRole('button', { name: 'Neue Einladung' })).toBeEnabled();
-  const before = await shownInviteCodes(page);
-  await page.getByRole('button', { name: 'Neue Einladung' }).click();
-  let created: string | undefined;
-  await expect.poll(async () => (created = (await shownInviteCodes(page)).find((c) => !before.includes(c))))
-    .toBeTruthy();
+  // The button can render a frame before the existing cards. Bind the assertion to this
+  // request so a previously issued invite cannot pass as the new one during that frame.
+  const [created] = await Promise.all([
+    page.waitForResponse((response) =>
+      response.request().method() === 'POST' && response.url() === `${supabaseUrl}/rest/v1/rpc/create_invite`),
+    page.getByRole('button', { name: 'Neue Einladung' }).click(),
+  ]);
+  expect(created.ok()).toBe(true);
+  const { code }: { code: string } = await created.json();
+  expect(`Code ${code}`).toMatch(inviteCode);
+  await expect(inviteCodeLabel(page, code)).toBeVisible();
   await openTab(page, 'Liste');
-  return must(created, 'new invite code');
+  return code;
 }
 
 export async function screenshot(page: Page, name: string): Promise<void> {

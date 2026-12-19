@@ -223,9 +223,10 @@ export const realShell: Shell = {
     }
   },
   async spawn(cmd: string[], opts: SpawnOptions) {
-    // setsid detaches the process from the CLI's session; it outlives this command.
-    const child = new Deno.Command('setsid', {
-      args: ['sh', '-c', 'exec "$@" >>"$FG_LOG" 2>&1 </dev/null', 'sh', ...cmd],
+    // Use Deno's own session handling. macOS does not ship setsid.
+    const child = new Deno.Command('sh', {
+      detached: true,
+      args: ['-c', 'exec "$@" >>"$FG_LOG" 2>&1 </dev/null', 'sh', ...cmd],
       ...(opts.cwd === undefined ? {} : { cwd: opts.cwd }),
       env: { ...opts.env, FG_LOG: opts.log },
       stdin: 'null',

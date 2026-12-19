@@ -1,0 +1,421 @@
+# Operating Snacklist releases
+
+Start in the [private release inbox](https://snacklist-release-guard.vercel.app/).
+Only the GitHub account with ID 17020705 can make decisions. Every push to
+`main` still goes through a pull request. Never send anyone a signing key,
+an installation token, an approval link with a token, or a store credential.
+
+## Normal work
+
+1. For a task Peter initiates, reserve a new branch in **Start a trusted
+   session** before the first push. Select **My Mac** for Peter's account or
+   **Remote agent** for `petertrost-bot`. Give the worker that branch. One
+   reservation covers one PR on the selected account for 48 hours.
+2. Use the normal draft, changelog and `scripts/push-pr.sh` process. The
+   GitHub event for opening or updating the PR must identify the session
+   actor and match the actual head, base, title and description. Marking a
+   draft ready starts CI without granting a new revision. Release Guard
+   checks both sides of renames and rechecks the actual CI workflow before
+   requesting a rebase merge. Branch protection still applies. Under
+   **Start a trusted session**, choose **Revoke** before opening the PR or
+   **Stop automatic merge** while CI runs. That revision then requires
+   explicit review. A merge already accepted by GitHub cannot be recalled.
+3. For an outside contribution, user report or any work that imports
+   untrusted instructions, **leave the session unreserved**. Review the
+   diff and origin in the inbox. The same applies to a bot working on
+   feedback, even if it writes the entire patch itself. Use a separate
+   branch if the origin of the work changes. A bot name, label, comment,
+   title, commit trailer or passing workflow alone never authorizes release.
+4. Unknown changes, credentials, signing, release policy, data access,
+   purchases and other sensitive areas require owner review. The exact
+   allowlist lives in `ops/release-guard/lib/policy.mjs`. The automatic path
+   is limited to one commit, 50 files and 2,000 added plus deleted lines.
+   A changed revision needs a fresh decision. PR decisions expire after
+   72 hours. Use `do-not-merge` to hold a PR.
+5. The first publication, missing commit approvals, sensitive release
+   ranges and unexpected store conditions require a separate release
+   decision. Read the build log, range and English and German wording for
+   each store. Approving a PR alone cannot override a release stop.
+
+## Alerts
+
+On the iPhone, open the inbox in Safari, use **Share → Add to Home Screen**,
+then open it from the Home Screen, sign in and choose **Enable notifications**.
+On the Mac, with the local worker installed, run
+`scripts/release/install-mac-worker.sh --alerts` once. Allow notifications
+from **Snacklist Releases**. The app lives in `~/Applications`, has no
+GitHub credential and receives only an unseen count and a deduplication
+timestamp. It opens the inbox when clicked. The worker checks for new
+alerts on each poll, including when Codex needs a fresh login.
+`--status` reports the macOS permission state.
+
+For browser push on the Mac, sign in to the inbox and enable notifications
+there. A Mac browser registration suppresses the native fallback. An iPhone
+registration leaves it enabled. Check the pairing notification on each Web
+Push device. Subscription data is encrypted at rest. The guard keeps a flag
+for Mac browser registrations to prevent duplicates. Use the device control
+to remove an old subscription.
+
+Release approvals have a separate notification on the Mac and iPhone.
+Pull requests cannot replace it. The notification identifies a release
+without showing the public PR title or other untrusted text on your lock
+screen. Opening a push or the inbox changes no decision. **Mark seen** stops
+reminders for that revision. The guard batches unseen requests, sends a
+generic push, mentions Peter in a private GitHub commit comment after
+15 minutes and makes one further push attempt after two hours. Check the
+GitHub email settings for mentions. A successful send cannot prove delivery
+or that someone saw it. An unanswered request waits indefinitely.
+
+## Build and publication
+
+- `ci.yml` verifies the PR and can reuse its result for a matching merge.
+  `release.yml` selects a green ancestor of its own protected main revision.
+  It reads the live stores and the ledger once and allocates one marketing
+  version and build code. The iOS, Android and web jobs run in parallel.
+- The Android builder has no Google identity. It signs once without holding
+  the Play edit lock. Only the upload job enters the lock. It downloads
+  that run's artifact by ID, checks the digest and upload certificate again
+  and compares the SHA-256 receipt returned by Play before committing the edit.
+- A single-platform build, a validation-only run or an automatic renewal of
+  aging TestFlight builds with no app changes cannot qualify. Both
+  internal uploads and the verified web archive must succeed in the same
+  attempt. The manifest binds the SHA, version, build, run, attempt,
+  individual SHA-256 digests and GitHub artifact ID. The guard re-reads the
+  Actions run, jobs, CI and artifact from GitHub. Archives expire in 90 days.
+  The web gate scans generated files and source maps for secrets, including
+  printable strings extracted from compiled Wasm in single-byte and UTF-16
+  encodings. The build job has no personal analytics key.
+  [GitHub readers can download artifacts](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-workflow-runs/downloading-workflow-artifacts).
+  Keep all client build inputs public. Vercel removes source maps before
+  serving the app. Production promotion authenticates with `VERCEL_OIDC_TOKEN`.
+  Check the
+  [Vercel OIDC claims](https://vercel.com/docs/oidc/reference) if moving the
+  app, renaming the project or changing team slug. Preview and development
+  identities cannot access the download through the guard.
+- `production.yml` has no input for a target, approval or operation. A
+  successful Release run wakes it. Approving a release requests a fresh
+  check immediately. A private Vercel cron shares the same reservation to
+  avoid starting duplicate runs if they coincide. It checks active
+  releases every two minutes. It backs off to four minutes for a long
+  review or an idle repository. The guard checks for missed PR events
+  and requests a fresh observation once the previous run ends. Failed
+  checks back off to 15 minutes. A newer candidate may replace one awaiting
+  initial review. Once committed to a store, the active one finishes first.
+- Every run rechecks the protected workflow's identity, candidate, deployed
+  Supabase revision, read-only smoke tests, security findings, open blockers,
+  last full CI and recent crash report. It reads both stores before each
+  write. A job can perform one store transition. Never resubmit the same
+  write blindly when an API times out.
+
+| Evidence | Next permitted action |
+| --- | --- |
+| Both stores match the ledger and the new version is still editable | Select the exact valid TestFlight build, verify both localizations and submit it for **manual release** |
+| Apple is reviewing | Wait |
+| Apple has approved and is holding the build | Promote the exact internal AAB after matching its digest, with a full Play rollout |
+| Play is reviewing | Wait |
+| Play requires managed publication | Stop and notify Peter. Inspect Publishing overview and publish the reviewed changes there if appropriate |
+| Play reports the single, complete, published production build | Release the approved Apple build |
+| Both stores report the exact public build | Fast-forward `release`. Vercel verifies the artifact archive, bundle and version before assigning production |
+| The public origin reports the candidate SHA, version and build and serves the approved startup files | Propose the public ledger through its own protected PR and confirm the merged record |
+| Partial rollout, rejected build, another submission, missing data or drift | Hold and show the discrepancy. Never cancel an unrelated review |
+
+Vercel verifies the SHA-256 digest of every served file together, excluding
+the metadata that contains the digest. After promotion the workflow downloads
+the public entry page, bootstrap script, JavaScript and Wasm bundles, module,
+version, join configuration and both app-link files. It checks their combined
+digest against the original build manifest and verifies each response type.
+A stale or mixed deployment blocks the public record even if the metadata already shows the new version.
+
+Apple and Google have separate review and regional propagation times.
+This ordering minimizes the time between public versions while preserving
+a stop before the second submission. Users may still have different versions.
+Keep features behind compatible server and client gates through propagation.
+The Play binary comes from the internal track unchanged, including its
+rating-prompt setting.
+
+## Price monitoring
+
+The [daily store check](PURCHASES.md#monitoring-store-prices) enforces the approved
+EUR and US targets. Sampled local prices may move with the store. A
+different converted amount is informational. A missing required product,
+an unexpected currency or an invalid paid price still fails that check.
+The same failure set produces one issue notification until it changes.
+The monitor has no store write step and never grants release authority.
+
+The planner freezes `REVENUECAT_PURCHASES` once for both mobile jobs.
+The signed-in store comparison in the latest `price-drift.yml` run on main
+must have succeeded in the past 36 hours under the current price policy
+before a public build enables purchases. This is [paid-launch step 2.4](PAYWALL_RELEASE.md).
+Use an owner dispatch on main to refresh the check. Release Guard requires
+a separate owner decision when the setting changes. An ordinary fix that
+keeps the previous setting has no pricing dependency. The check stops
+before submission. It cannot interrupt an ongoing rollout between stores.
+The server switch and the launch checklist remain separate controls.
+
+## Quality and timing
+
+Use `release:blocker`, `severity:high`, `severity:critical`, `P0` or `P1`
+on issues. Closing or relabeling one is an operational decision. Release
+requires successful full CI within 36 hours, applicable CodeQL analyses
+within eight days, no open high or critical code findings, and no high,
+critical or unscored dependencies in either GitHub Dependabot or OSV.
+Only the production reconciliation job requests GitHub's
+[read-only Dependabot permission](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions).
+The pinned version of actionlint predates this scope. The repository lint
+checks that the job has exactly read access to both sets of alerts.
+Deno lockfiles
+are audited separately. An absent provider result stops promotion. Compressed
+web entry points have independent budgets in `scripts/release/performance.mjs`.
+Chromium loads the staged bundle without a server or external requests.
+For JS and Wasm separately, three cold contexts must reach both sign-in
+buttons without an uncaught error. Median limits are six seconds for first
+frame and ten seconds for sign-in.
+
+The second nightly browser shard also signs into a 200-item test list.
+For each of Chromium's JS and Wasm builds it checks the median of three
+reloads (six seconds maximum) and two separate scroll passes. Each pass
+needs at least 30 frame intervals, a mean up to 60 ms, a 95th percentile
+up to 120 ms and no pause over 1.5 s. These conservative limits catch
+large regressions on shared runners. They cannot establish low-memory
+behavior or the frame rate of a particular phone. See [CI.md](CI.md) for
+the local command and reports.
+
+A successful deployment run still appears green after a function rollback.
+The ops job reads the live [Supabase function inventory](https://supabase.com/docs/reference/api/v1-list-all-functions).
+Each publication run compares its digest with the receipt on the exact
+deployment attempt that passed the smoke test. Missing functions, changed
+authentication settings and older or replaced bundles stop publication.
+See [backend recovery](DEPLOY.md#roll-back-edge-functions) to restore it.
+
+Before promotion the protected ops job also checks both Supabase
+[security](https://supabase.com/docs/reference/api/v1-get-security-advisors)
+and [performance](https://supabase.com/docs/reference/api/v1-get-performance-advisors)
+reports. Errors, unavailable checks and unknown responses block the release.
+Warnings stay visible as counts in Actions. Check details in the dashboard.
+On 19 December 2026 no critical issues were reported. The warnings need
+review during the move to list sharing.
+
+- Review grants on [public](https://supabase.com/docs/guides/database/database-linter?lint=0028_anon_security_definer_function_executable)
+  and [signed-in](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable)
+  definer functions. Preserve intentional invite previews and test membership
+  checks inside each function before changing any grants.
+- Pin the [function search path](https://supabase.com/docs/guides/database/database-linter?lint=0011_function_search_path_mutable)
+  for `detect_due_trips_each` after testing its callers. Review the three feedback
+  [RLS policies](https://supabase.com/docs/guides/database/database-linter?lint=0003_auth_rls_initplan)
+  for per-row auth lookups.
+- [Leaked password protection](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection)
+  was disabled. Reassess it before introducing password login in production.
+
+The private inbox tracks the active build and the last live build. The
+30-minute clock starts at the main CI event. It stops once both stores
+are live and the production origin independently confirms the exact build.
+The public record PR has its own completion timestamp. Only intervals of
+up to eight minutes following a store review observation are subtracted.
+A missing worker, a slow poll or processing after approval counts toward
+the target. Timings are estimates based on provider observations.
+Queue delays, signing, processing, owner decisions, network outages and
+store propagation can exceed the target. Investigate long steps in Actions.
+Never skip the safety checks to meet the time target. Zero observed crashes
+is conditional on user consent, coverage and reporting delay.
+
+Run `scripts/release/qualify-mac.sh all` from reviewed source on an Apple
+silicon Mac with the pinned Flutter SDK, Xcode, iOS 26.2 and a current
+simulator runtime, Bundler, JDK 17, Android SDK tools and the API 34 Google APIs
+arm64-v8a image. Use `ios` or `android` for one platform. The script creates
+disposable devices, saves screenshots and test results under the printed
+temporary path and removes the devices. It never registers the laptop as
+a GitHub runner. Both platforms launch the debug probe with a loopback
+backend and no hosted account. A simulated pause after 90 days must take the
+same running app from a required update through retry to sign-in. Native
+changes and the full nightly suite repeat this on a hosted API 34 x86_64
+emulator and an iPhone simulator. The iOS test reuses Runner's compiled
+dependencies, denies Siri on that simulator before launch and builds its UI
+test project in the evidence directory. No paid device farm is required.
+
+## When to revisit faster delivery
+
+Keep full store builds as the only mobile publication path for now. As of
+19 December 2026 [Shorebird Hobby](https://shorebird.dev/pricing/) includes
+5,000 patch installs each month and signed patches. Keyless CI sign-in
+requires a paid plan. Its [Flutter asset support](https://docs.shorebird.dev/code-push/assets/)
+requires a new base release with Flutter 3.50.2 or newer. This repo pins
+3.50.0. Revisit after a tested SDK upgrade if review time repeatedly delays
+urgent Dart fixes. Require sign-off on the new signing path, verified patch
+rollback, crash attribution by patch and a matching staged web build before
+a pilot. Keep store delivery available if the free quota runs out.
+
+CI understands `merge_group`. The authorization check still approves one PR
+against the current main revision. Keep direct protected rebase merges until
+queue contention warrants a separate check that verifies every member of
+a group against its approved revision. Recheck a stacked branch when its
+base changes to main.
+
+## List migration and supported builds
+
+The migration to independent shared lists is a separate rollout. Keep
+household clients working while those builds remain supported. An access
+policy change always needs review, even during a session with a grant.
+
+1. Expand the schema first. Backfill each list with deterministic membership,
+   owner and grandfathered access. Verify old and new clients can read the
+   same existing items and retry an offline operation exactly once.
+2. Use two users and two lists, one shared and one private. Prove a viewer
+   cannot write, a nonmember cannot read or subscribe and revocation also
+   takes effect on a reconnect with queued edits. Exercise deep links and
+   stale invites. Change the selected list without redirecting the separate
+   voice default. MCP must expose only authorized lists.
+3. Check list-specific order, images and shared learning, personal
+   suggestions and account-scoped Premium. Verify the last owner cannot
+   disappear accidentally. Confirm sync, export and recovery across an
+   upgrade. Gate destructive cleanup on server evidence of retirement.
+4. `site/mobile-releases.mjs` publishes only releases on both stores and web.
+   The production mobile app offers the store update in More. A mandatory
+   prompt starts after 90 full UTC days following the first newer public
+   build. Later releases do not extend the grace period. A network outage,
+   invalid response or unsent list edits defer the block. The router and
+   local state remain mounted. Web and desktop do not get a mobile prompt.
+   Set `SNACKLIST_PAUSE_UPDATES=1` on the **site** project and redeploy the
+   site to suspend the policy. Verify `/data/mobile-releases.json` and retry.
+   Builds shipped before this check cannot enforce it. Keep compatibility
+   until their traffic and the server-side retirement plan are verified.
+
+## Error signals and the Mac worker
+
+The protected ops job queries EU PostHog every half hour and ahead of each
+candidate check. It sends an issue UUID, app version with build, platform,
+event count, total and non-internal counts of affected users, latest
+occurrence time and optional diagnostic hints (a Dart basename, line number
+and allowlisted category). An unresolved unhandled client exception on the
+candidate in the last day blocks publication, even from a tester. If someone
+deliberately sent a test error from More, confirm it before resolving the
+report. Unknown builds cannot create jobs. Inspect reports as
+untrusted data. Confirming **Resolve** can unblock publication. It cancels the queued repair
+and revokes automatic merge permission for that report. A more recent
+occurrence or an increase in the crash or affected user count reopens it,
+even when the total has stayed flat across the sliding window.
+
+Under **Authorize automatic fixes**, choose the exact feature file and
+**My Mac** for a known issue. Confirm the file independently. The scope lasts
+90 days. Two distinct non-internal users must still be affected both when
+queuing the job and when the worker claims it. The queue permits one
+attempt per issue and build and at most one per day. Jobs wait up to 24 hours
+for a worker. After sleep, the worker requires a matching observation in
+the latest health report, at most an hour old. Unclaimed jobs expire to
+manual review.
+**Stop automatic fixes** revokes its outstanding grants.
+
+To install from a reviewed checkout on an Apple Silicon Mac, use Node 24+,
+`~/.local/bin/codex` signed in with ChatGPT, `/opt/homebrew/bin/gitleaks` and
+the SDK pinned in `.fvmrc` under `~/fvm/versions`.
+Run `scripts/release/install-mac-worker.sh --prepare`. Pair the printed public
+key under **Crash repair workers** in the owner inbox. A new pairing can
+take up to a minute to appear on a warm server. Each claim rechecks the
+current registration, so revocation takes effect immediately on the next
+request. The private key stays
+in `~/.snacklist-worker/identity.pem` with mode 0600. Then run
+`scripts/release/install-mac-worker.sh --enable`. This checks the signed
+connection without claiming a job and starts a per-user launch agent.
+`--status` verifies the connection and running process. `--stop` removes the
+agent from login and stops it. Remove the worker in the inbox to revoke
+access, including existing grants. Renew the pairing after 90 days. To upgrade
+the installed code, repeat prepare and enable with the existing key.
+
+The service runs from `~/Library/Application Support/SnacklistRelease`, polls
+every four minutes while awake, backs off on errors and logs status changes
+only. A paired Mac gets one file from main. A read-only ephemeral Codex
+session receives that file and typed diagnostic hints. No issue UUID, report
+text, message, email or credentials go into the prompt. Shell, web search,
+hooks, plugins and apps stay disabled. This uses the owner's existing Codex
+allowance. The worker has no GitHub token, store key or access to approve
+jobs. The installed service never runs the proposed code on the Mac.
+
+A proposal edits one unique source fragment and adds a standalone regression
+test. The worker uses the pinned Dart formatter on standard input, checks
+that changes stay in scope and scans for secrets. The App rechecks scope and the base SHA,
+constructs both paths and opens the PR. A change to the author, base, head
+or PR text invalidates the grant. Hosted CI must see the test fail against
+the base and pass on the repair. A failed repair or record PR sends one
+alert per revision until recovery. Ordinary reviews and publication checks
+still apply. A decline, failed validation or a 30-minute claim timeout returns
+the issue to manual review. A human can always submit a separately reviewed
+repair.
+
+## GitHub protection checks
+
+The independent guard reads [effective branch rules](https://docs.github.com/en/rest/repos/rules#get-rules-for-a-branch),
+[environments](https://docs.github.com/en/rest/deployments/environments#get-an-environment)
+and [deployment branch policies](https://docs.github.com/en/rest/deployments/branch-policies#list-deployment-branch-policies)
+before approving a merge or advancing publication. A missing or unreadable
+policy stops the operation. The periodic check reports a changed policy once
+in the inbox. Marking it seen cannot resume work. Restore the settings, then
+confirm `/api/health` is ready.
+
+- Keep `main` as the default. Require a PR, strict `ci-ok` from GitHub Actions
+  (15368) and `Snacklist release authorization` from the GitHub App (6298472).
+- Both `main` and `release` prohibit deletion and force pushes. Require `ci-ok`
+  from GitHub Actions on `release` and restrict updates there.
+- The `ops` and `release` environments must each allow only the branch
+  `main` and disable administrator bypass. Recreating an environment changes
+  its ID and needs a reviewed guard update.
+- Use an administrator account to verify the bypass lists separately.
+  The guard checks the effective rules with read access. Only the GitHub
+  App may bypass the `release` branch update restriction. Keep the CI,
+  PR and history protections free of bypasses. Keep the development bot
+  below administrator and require workflow approval for all external contributors.
+- Before a private state write, the guard checks the repository ID,
+  private visibility and default branch. Restore access before retrying.
+  Never create a public copy of the state to troubleshoot it.
+
+## Commissioning and recovery
+
+The Play publisher uses the immutable `release` environment subject as its
+only federation binding. The Google provider condition is tracked in
+`scripts/release/play-identity.cel`. Verify an exact match on project
+`family-groceries-ci`, pool `github`, provider `family-groceries` before
+enabling publication and whenever a workflow moves. It requires the protected
+main ref and GitHub-hosted jobs. Only the listed four workflows, events and
+numeric identities can exchange a token. A manual privileged workflow can
+be rerun only by its original operator. Verify changes with a read-only
+`play-listing.yml` preflight on main.
+
+The standalone Vercel project `snacklist-release-guard` has no Git deployment
+hook. From a reviewed checkout, link `ops/release-guard` to that project
+and use `scripts/release/deploy-guard.sh --deploy`. The script checks the team
+and project IDs, installs the locked packages, audits and tests, then deploys
+the guard only. Keep the GitHub App installation limited to the public project
+and the private state repository. The latter must stay private with Actions
+disabled. Changes use the previous blob SHA for concurrency. Private Git
+history retains the audit trail after older closed entries are compacted.
+
+- `GUARD_MODE=gate` runs the PR checks, decisions and qualification while
+  public store and web writes stay disabled. `ship` additionally permits
+  an approved release to advance. Redeploy after changing mode. The first
+  public release through the guard requires Peter's explicit approval.
+- `ship` still runs the first candidate through a read-only preflight.
+  The protected workflow must bring recent build-specific crash coverage,
+  a successful quality check, the exact TestFlight build and AAB digest,
+  both live builds and a new unsubmitted candidate. The historical ledger
+  gap can be backfilled only if Apple and Play confirm 1.0.4 build 1701.
+  Verify the App check on a current PR and pair alerts. Peter must approve
+  that first candidate separately. Automatic publication remains locked
+  until the first public record has actually landed. Retire the repository
+  Supabase token after the first successful deploy using the `ops` token.
+- Use **Pause release** in the inbox to stop future grants for that build.
+  Newer candidates queue behind it. Check both store consoles before using
+  **Resume release**. A grant already issued can still finish.
+- To freeze all public releases, select `gate` and redeploy. Cancel any already-running
+  write job and check provider state. A store submission can continue
+  independently. For a missing acknowledgement, inspect both providers
+  before approving a retry. The original phase and identity are preserved.
+- For a failed preflight, fix the provider or push a reviewed correction.
+  `gh workflow run production.yml --ref main` asks for a fresh observation.
+  It grants no permission. A stale manifest requires a new green build.
+- For web recovery use Vercel Instant Rollback on `family-groceries`, verify
+  the production domain, then undo the rollback once a corrected candidate
+  is ready. Never force-push `release`. Keep additive migrations in place,
+  roll functions back using [DEPLOY.md](DEPLOY.md), disable affected feature
+  flags where safe and ship a new mobile build for store regressions.
+- A missing inbox, invalid OIDC identity or unavailable private repository
+  must leave the required check in place. Restore the service and its
+  installation. Check `/api/health` and verify a current check from GitHub
+  App ID 6298472. Never substitute a status with the same name.

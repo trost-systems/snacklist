@@ -85,7 +85,12 @@ read -r code secs < <(STOP_DELAY=8 stop_when 'running 2 steps in 2 clients' --sc
 [[ $code -eq 143 ]] || fail "SIGTERM in the browser run: exit $code, not 143"
 grep -q "SIGTERM: tearing down run" "$out.log" || { cat "$out.log" >&2; fail "no teardown after SIGTERM"; }
 [[ "$(runs)" == "$before" ]] || fail "the run was not torn down after SIGTERM"
-if ss -ltn | grep -q ":$port "; then fail "the web server on :$port is still listening"; fi
+# Prove the same loopback address is actually available on macOS and Linux.
+node -e '
+  const server = require("node:net").createServer();
+  server.on("error", () => { process.exitCode = 1; });
+  server.listen(Number(process.argv[1]), "127.0.0.1", () => server.close());
+' "$port" || fail "the web server on :$port is still listening"
 if pgrep -f "e2e/sync/engine.mjs" >/dev/null; then fail "the sync driver is still running"; fi
 [[ $secs -le 15 ]] || fail "SIGTERM in the browser run took ${secs}s to exit"
 echo "sync-smoke: SIGTERM in the browser run PASS (exit 143 after ${secs}s, run torn down, :$port free, no driver)"

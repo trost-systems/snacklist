@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { RecordError, STORE_LIMITS, parseDraft, parseRecord } from '../../site/releases.mjs';
-import { NoteError, checkGates, gateOf, parseNote, parseOverride, sanitize, storeText, storeTexts } from './changelog.mjs';
+import { NoteError, checkGates, gateOf, parseCommitNote, parseNote, parseOverride, sanitize, storeText, storeTexts } from './changelog.mjs';
 
 const cli = fileURLToPath(new URL('changelog.mjs', import.meta.url));
 const recordCli = fileURLToPath(new URL('record.mjs', import.meta.url));
@@ -837,4 +837,14 @@ describe('rewords.json', () => {
     rewords([reword(), reword()]);
     assert.match(run('drafts').stderr, /rewords item 2 of [0-9a-f]{7} a second time/);
   });
+});
+
+
+test('only identical squashed notes can be recovered from history', () => {
+  const item = '## Changelog\nfixed\nde: Ein Fehler.\nen: A fix.\n';
+  const repeated = item + '\n---\n' + item;
+  assert.throws(() => parseNote(repeated), /several/);
+  assert.deepEqual(parseCommitNote(repeated), parseNote(item));
+  assert.equal(parseCommitNote('## Changelog\nnone\n## Changelog\nnone'), 'none');
+  assert.throws(() => parseCommitNote(item + '## Changelog\nnone'), /different/);
 });

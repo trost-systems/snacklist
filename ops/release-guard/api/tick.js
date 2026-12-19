@@ -1,0 +1,53 @@
+import process from 'node:process';
+import { Buffer } from 'node:buffer';
+import { timingSafeEqual } from 'node:crypto';
+import { restrict } from '../lib/http.mjs';
+import { change, github, readState, Refusal } from '../lib/github.mjs';
+import { expireRepairs, overdue } from '../lib/worker.mjs';
+import { enabled, refresh } from '../lib/pulls.mjs';
+import { notify } from '../lib/notify.mjs';
+import { protection, protectionIncident } from '../lib/protection.mjs';
+import { dispatchWork } from '../lib/dispatch.mjs';
+
+export function tickAuth(header, key) {
+  const given = Buffer.from(header || '');
+  const expected = Buffer.from('Bearer ' + key);
+  return Boolean(key && key.length >= 32 && given.length === expected.length && timingSafeEqual(given, expected));
+}
+export const GET = restrict(async request => {
+  if (!tickAuth(request.headers.get('authorization'), process.env.CRON_SECRET)) {
+    throw new Refusal(401, 'Unauthorized');
+  }
+  if (!enabled()) return { ready: false };
+  const { data } = await readState(await github('state'));
+  // Idle repositories only need the usual four-minute maintenance pass.
+  if (!data.queued && !data.active && Math.floor(Date.now() / 120000) % 2) return { ready: true };
+  // Catch missed webhook deliveries. Bound fan-out and refresh oldest first.
+  const read = await github('inspect');
+  const area = await protection(read);
+  if (area || data.incidents.protection?.status === 'pending') {
+    await change('Review GitHub release protections', s => protectionIncident(s, area, Date.now()));
+    if (area) {
+      await notify();
+      return { ready: false };
+    }
+  }
+  const open = await read('/pulls?state=open&base=main&per_page=100');
+  const stale = open.filter(p => {
+    const row = data.requests[p.number];
+    return !p.draft && (!row || !row.noticeKey || row.head !== p.head.sha || row.base !== p.base.sha ||
+      (['approved', 'authorized'].includes(row.status) && (row.checked || 0) < Date.now() - 600000));
+  });
+  stale.sort((a, b) => (data.requests[a.number]?.checked || 0) - (data.requests[b.number]?.checked || 0));
+  const closed = Object.values(data.requests).filter(r => r.status !== 'closed' &&
+    open.length < 100 && !open.some(p => p.number === r.number && !p.draft));
+  for (const p of [...closed, ...stale].slice(0, 5)) {
+    try { await refresh(p.number, null, false); } catch { console.warn('Pending review refresh failed'); }
+  }
+  if (Object.values(data.jobs || {}).some(j => overdue(j, Date.now()))) {
+    await change('Return overdue repairs to manual review', s => expireRepairs(s, Date.now()));
+  }
+  await notify();
+  await dispatchWork(data);
+  return { ready: true };
+}, ['GET']);
