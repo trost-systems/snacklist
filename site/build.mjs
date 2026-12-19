@@ -6,6 +6,7 @@ import matter from 'gray-matter';
 import MarkdownIt from 'markdown-it';
 import container from 'markdown-it-container';
 import { parse } from 'node-html-parser';
+import { mobileReleases } from './mobile-releases.mjs';
 import { CATEGORIES, RecordError, compareVersions, draftFileNames, isVersion, parseDraft, parseGates, parseRecord, platformsOf, publicReleases } from './releases.mjs';
 import { CopyError, STAGES, STAGE_CTA, copyReader, readCopy, renderLanding } from './landing.mjs';
 import { HISTORY_ROUTES, HistoryCopyError, historyBody, t as historyText } from './history.mjs';
@@ -954,6 +955,10 @@ export function build({
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
   cpSync(publicDir, outDir, { recursive: true });
+  const policy = mobileReleases(parseRecord(readRepoFile(repoDir, 'releases/releases.json')),
+    env.SNACKLIST_PAUSE_UPDATES === '1');
+  mkdirSync(join(outDir, 'data'), { recursive: true });
+  writeFileSync(join(outDir, 'data/mobile-releases.json'), JSON.stringify(policy));
   const write = (route, html) => {
     const file = join(outDir, routeFile(route));
     mkdirSync(dirname(file), { recursive: true });

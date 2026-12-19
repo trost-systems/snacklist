@@ -8,8 +8,9 @@ keeps the free project from pausing. Nightly backups and restores are in
 
 ## Deploy
 
-Every push to `main` that touches `supabase/**`,
-`scripts/smoke-remote.sh`, `scripts/mcp-smoke.sh` or the workflow file runs **Supabase deploy**
+Every push to `main` that touches deployment files in `supabase/**`,
+`scripts/smoke-remote.sh`, `scripts/mcp-smoke.sh`, `scripts/release/edge-inventory.mjs`
+or the workflow file runs **Supabase deploy**
 (`.github/workflows/supabase-deploy.yml`):
 
 1. Migrations, through the Management API (`supabase/deploy/migrate.ts`).
@@ -19,106 +20,57 @@ Every push to `main` that touches `supabase/**`,
    checked by `supabase/deploy/config_test.ts`, and `verify_jwt`).
 3. Smoke test, `scripts/smoke-remote.sh` (see below). The step retries
    for about half a minute while the new version rolls out, then fails the run.
+   On pushes, the deployment checks the
+   [function inventory](https://supabase.com/docs/reference/api/v1-list-all-functions)
+   before and after the probes. The same set of active functions must answer
+   both times with identical IDs, versions, bundle hashes and `verify_jwt`
+   settings. The `Verified functions` job records a digest only.
 
-The workflow runs from `main` only. A dispatch on another branch fails
-before it deploys anything.
+The `ops` environment limits the workflow to `main`. Only Peter can request
+a manual deploy or rollback. Checks, database tests and function test files
+alone skip deployment. The site gate and production preflight use the same
+exclusions. The workflow downloads a specific CLI with a pinned digest.
 
 The guides site waits for this workflow: a site build of a push that ran it
 goes live only after the run has passed all three steps (see "Guides site"
 below). The workflow itself waits for nothing.
 
-## Web app: preview from main, production with the store release
+## Web app
 
-The Vercel project `peter-trost/family-groceries` builds the Flutter web app
-(`vercel.json`, `scripts/vercel.sh`) only for the `release` branch, and only
-when the push changes the app (see "Build skips" below). Since job
-web-release-align (2026-10-29), production moves only with a store
-upload, so the web app never runs ahead of TestFlight and Play. Since job 30
-(2026-10-30) every green merge goes to the internal testers by itself, and
-when that Release run's `Uploaded` job succeeds it also moves
-production (public; [`RELEASE.md`](RELEASE.md)):
+The Git-linked Vercel project `peter-trost/family-groceries` accepts
+production web from `release`. The guard checks both live stores before
+moving the branch. [Operating Snacklist releases](RELEASE_AUTOMATION.md)
+has the sequence and recovery steps.
 
-| URL | Serves | Who can open it |
+| Address | Deployment | Access |
 | --- | --- | --- |
 | `https://preview.app.hummlist.com` (no `preview.app.snacklist.app` yet: that domain is not set up in Vercel) | frozen: the last build of `main` from before 2026-11-09, since `main` no longer builds (a branch domain on `main`) | Vercel Authentication: members of the Vercel team only, or a share link |
 | `https://app.snacklist.app` and `https://app.hummlist.com` (alias `family-groceries-pied.vercel.app`) | the newest build of the `release` branch, Vercel's production branch | everyone |
 | `https://family-groceries-git-<branch>-peter-trost.vercel.app` | frozen: no branch builds since 2026-11-09 | Vercel Authentication |
 
-How production moves:
-
-1. A Release run (automatic after CI on `main`, the Monday schedule, or a
-   dispatch via `gh workflow run release.yml`) ships green `main` to
-   TestFlight and/or Play internal. Its `Uploaded <sha>` job succeeds.
-2. Its `Web production` job then pushes that commit to the `release` branch
-   with the workflow's own token. If `release` already contains the commit (a
-   rerun of an older Release run), the job changes nothing; otherwise the
-   plain push only fast-forwards, so production never moves back from here.
-   No branch protection or ruleset may cover `release`: one that blocks
-   pushes without a PR, or from `github-actions`, fails this job after a
-   store already got the build. None does; check both kinds with
-   `gh api repos/trost-systems/family-groceries/rules/branches/release`
-   (rulesets, must print `[]`) and
-   `gh api repos/trost-systems/family-groceries/branches/release --jq .protected`
-   (classic protection, must print `false`).
-3. If the push changes the app, Vercel builds `release` as a production deployment and assigns
-   both production domains to it (a few minutes). No Vercel token is stored in
-   GitHub. The production branch is a project setting (Settings,
-   Environments, Production, Branch Tracking; API
-   `PATCH /v9/projects/{id}/branch`, read back as `link.productionBranch`),
-   and auto-assignment of production domains must stay on.
-
 ### Build skips
 
-Each Flutter build costs Build CPU Minutes, so since 2026-11-09 only
-`release` builds, and only when the app changed. `vercel.json`'s
-`ignoreCommand` runs `scripts/vercel-ignore.sh` before the build (it
-overrides the project's Ignored Build Step setting, which still holds the
-old one-liner). Vercel skips the build on exit 0, builds on exit 1, and fails
-the deployment on any other exit code.
+`scripts/vercel-ignore.sh` skips other Git branches. A production release
+always consumes the approved archive, even if the source change is small.
+`scripts/vercel.sh` accepts only the production branch, downloads the exact
+artifact through the guard, verifies the archive and version, uploads
+source maps when configured and removes the maps before serving the app.
+The staging job injects chunk IDs before the startup test. The installer
+checks the digest of every served asset again after removing the maps.
+Use Vercel's team OIDC issuer for the production app. The guard checks the
+short-lived build identity against the project ID, team ID, audience and
+production environment before issuing the download URL. Never forward the
+token to artifact storage. No Vercel token is needed in GitHub.
 
-- `main` and every other branch skip, so the preview and branch URLs stay
-  frozen. Check a merged change locally (`scripts/vercel-local.sh`) or on
-  `app.snacklist.app` after its Release run.
-- `release` skips only when `git diff` proves that `app/` (tests excluded),
-  `.fvmrc`, `scripts/flutter-version.sh`, `vercel.json`, `scripts/vercel.sh`,
-  `scripts/vercel-ignore.sh` and `scripts/join-config.sh` are unchanged
-  since `VERCEL_GIT_PREVIOUS_SHA`, the last production deployment's commit.
-  A docs-only release push keeps the current production build.
-- When that commit is empty or missing, `release` builds. Vercel clones 10
-  commits deep, so a release push 10 or more commits past the last
-  production build has no previous commit in the clone. The old dashboard
-  one-liner then let `git diff` exit 128, and the three production pushes of
-  2026-11-10 ended in ERROR before the build (job 180).
-- `scripts/vercel-ignore-test.sh` (lint gate) checks these cases in a
-  10-commit clone.
-- Vercel reads `vercel.json` from the deployed commit. A commit older than
-  job 180 still runs the dashboard's one-liner, so ship such a commit by hand
-  only when it is at most 9 commits past the last production build.
-- To build previews again, change the `case` in `scripts/vercel-ignore.sh`.
+Keep automatic domain assignment enabled on the app project and Git fork
+protection on. Only the guard installation may update `release`. It cannot
+force-push, delete it or waive `ci-ok`. After deployment, verify
+`/release.json`, `/version.json`, the two `.well-known` associations and
+the bootstrap. A failed origin check prevents the release record.
 
-`hummlist-site` has its own `ignoreCommand` in `site/vercel.json` (see
-"Guides site" below); the old dashboard step, `case "$VERCEL_GIT_COMMIT_REF" in main|"") exit 1;; *) exit 0;; esac`,
-is overridden and its branch rule kept, so PRs get no site preview. The other projects keep their step in the dashboard. `hummlist-mcp` runs
-`git diff --quiet HEAD^ HEAD -- . || exit 1`, which exits 1 on any git error.
-`hummlist-nexus` has no git connection.
-
-A dry run (`upload=false`) or a skipped run leaves `release`, and so
-production, where it is. A failed `Web production` job fails the
-Release run (the automatic failure issue covers it; a dispatch's starter
-watches it).
-
-Ship the web app by hand (only a commit that is already in a store release):
-
-```bash
-git push origin <sha>:refs/heads/release
-```
-
-Roll the web app back: Vercel dashboard, project
-`peter-trost/family-groceries`, Deployments, the earlier production
-deployment, **Instant Rollback**. Vercel then stops assigning new production builds to the production domains until
-someone selects **Undo Rollback** (or promotes a deployment), so do that once
-the fix has shipped. Pushing an older commit to `release` needs `--force`
-and rebuilds; Instant Rollback is faster.
+Use Instant Rollback on the last known good Vercel deployment for an
+emergency. Verify the app origin and undo the rollback once a corrected
+candidate is ready. Do not rewind the Git branch.
 
 Sign-in on the preview: Google and Apple go through the Supabase redirect
 flow ([`AUTH.md`](AUTH.md)), so the only setting is the hosted redirect
@@ -271,7 +223,7 @@ SMOKE_PUBLIC_API=1 scripts/smoke-remote.sh               # production, once the 
 Or from a shell:
 
 ```bash
-gh workflow run supabase-deploy.yml -R trost-systems/family-groceries --ref main -f ref=<sha>
+gh workflow run supabase-deploy.yml -R trost-systems/snacklist --ref main -f ref=<sha>
 ```
 
 The run checks out that commit, deploys its edge functions and runs that
@@ -297,9 +249,14 @@ Once Snacklist Premium is on sale, do not roll `purchases` back past job
 every App User ID as a household: a purchase from a new build (a user id)
 gets `no_household`, answers 200, and RevenueCat never sends it again.
 
-The next push to `main` that touches `supabase/**` deploys `main` again.
-So land the fix on `main`, or the rollback lasts only until the next
-deploy.
+Public release checks compare the live function inventory to the last
+applicable push deployment. A manual rollback or a console change will
+stop publication even if the basic probes still pass. Pause any active
+release first. Land a correction that triggers a fresh deployment on
+`main`. If the current code was already correct, rerun **all jobs** of its
+most recent applicable `Supabase deploy` push and confirm the digest and
+smoke test. A manual dispatch does not issue this receipt. Only resume
+publication after checking the restored backend.
 
 ## Roll back the database: fix forward
 

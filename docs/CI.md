@@ -1,9 +1,35 @@
 # CI
 
-`.github/workflows/ci.yml` runs on every PR, on every push to `main`, every
-night on `main` and on demand (`gh workflow run ci.yml --ref <branch>`). `ci-ok` is the one check a
-merge waits for (`scripts/merge-pr.sh`). For only the e2e and db gates on a
-branch, with a spec filter, use `scripts/ci-e2e.sh` (On-demand e2e, below).
+`.github/workflows/ci.yml` runs for ready PRs, merge groups, main pushes,
+nightly on main and on dispatch. Main requires `ci-ok` from GitHub Actions
+and `Snacklist release authorization` from the independent GitHub App.
+See [Operating Snacklist releases](RELEASE_AUTOMATION.md) for trusted
+sessions, review and automatic merges. For a selected browser spec use
+`scripts/ci-e2e.sh` (On-demand e2e, below).
+
+The change selector separates database tests, Fastlane metadata and app
+tests from browser E2E. `scripts/ci/impact.mjs` narrows a limited set of
+plain hint text, comment edits and single local variable renames. A rename
+must be the only change in one eligible feature file, start with a local
+`final` at the top of a block, use a fresh name and leave every expression
+unchanged. Flutter tests and both production web builds still run.
+A Dart reverse-import report explains potential impact without discarding
+tests based solely on the graph.
+Missing history, unsafe edits and unknown combinations keep broad coverage.
+Merge groups compare their complete base-to-head range. The nightly run
+covers the full stack and both native projects. A reused main result
+must match the PR's actual workflow, event, successful conclusion and SHA.
+
+On changes that need Flutter but skip both browser and native jobs, the
+four free browser slots run `checks` (localizations, formatting, analysis
+and Widgetbook) and three groups of Flutter app tests. Every group uses the
+same pinned SDK and enforced lockfile. `scripts/ci/flutter-batch.sh` selects
+every third whole test file in Git order. `scripts/flutter-sdk-test.sh`
+checks that the combined inventory matches a separate walk of `app/test`
+exactly once. `scripts/check-gates.sh` rejects a partial matrix.
+The usual local and nightly gates keep one combined run. To reproduce
+a failing job, use `FG_FLUTTER_PART=tests-2 scripts/verify.sh --only flutter`
+with the job's value (`checks` or `tests-1` through `tests-3`).
 
 ## Gates
 
@@ -21,7 +47,8 @@ still holds a runner for its setup, so the small gates share jobs:
 | `lint` | `gitleaks`, `changelog` (pull requests only, not Dependabot), `lint` | always, but a reused `main` push (job 308) |
 | `deno` | `functions`, `nexus`, `fg-cli` | `heavy` |
 | `site` | `site`, `site-agent` | always, but a reused `main` push |
-| `db`, `e2e` (4 shards) | their own | `stack` |
+| `db` | database | `db` |
+| `e2e` (4 shards) | browser and sync | `stack` |
 | `flutter`, `web-prod` | their own | `app` |
 | `emails`, `fastlane`, `android`, `ios`, `ios-storekit` | their own | their own switch |
 
@@ -204,8 +231,13 @@ that variable is set, does not fall back itself. `docker.io` (DECISIONS
 job 15b) kept the upstream names; from 2026-12-16 anonymous pulls of those
 names fail with `toomanyrequests`. Parallel jobs also get `toomanyrequests:
 Rate exceeded` from ECR. `supabase_start_retrying` then stops the half-started
-stack and pulls the same tags from `ghcr.io` once. Left unset, the CLI tries
-ECR, then ghcr.io, then Docker Hub, which is why the pin stays set.
+stack and pulls the same tags from `ghcr.io` once. The database gate keeps
+that registry after it releases the startup lock. The CLI pulls `pg_prove`
+separately when `supabase test db` starts. If ECR first reports a rate
+limit on that pull, the gate switches to GHCR once without resetting the
+database. A failed pgTAP assertion or an unavailable second registry fails
+the job. Left unset, the CLI tries ECR, then ghcr.io, then Docker Hub,
+which is why the pin stays set.
 
 The e2e gate takes the box-wide lock `/tmp/fg-e2e.lock`, held from stack start
 through Playwright. A second run prints the last holder that recorded itself
@@ -273,8 +305,15 @@ The `changes` job (`scripts/ci-changes.sh`) reads the PR's changed files:
   (`scripts/ios/build-for-testing.sh`), the two checks the ios gate runs on the built app (`scripts/siri-vocabulary.py`,
   `scripts/app-shortcuts-bundle.py`), or the Android gate's Maven Central mirror
   (`scripts/ci/gradle-maven-mirror.sh`, `scripts/ci/maven-central-mirror.init.gradle`). They compile the app's Swift and Kotlin
-  and the plugin registrant generated from pubspec. A Dart change in
-  `app/lib/` is compiled by the flutter, web-prod and e2e gates already.
+  and the plugin registrant generated from pubspec. Changes to the update gate,
+  update policy, test entry point, device scripts or Mac qualification
+  script also run native checks. The Android job boots a disposable API 34 x86_64
+  emulator on the ordinary [GitHub-hosted Linux runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
+  It must see the required update, recover on retry and reach sign-in in one
+  process with no crash. After RunnerTests, the iOS job uses the same debug
+  probe and a separate XCUITest project to check all three screens on its
+  booted simulator. Run `scripts/release/qualify-mac.sh all` for both on
+  Apple Silicon. Other Dart changes run the Flutter and web gates.
 - `fastlane` runs when `app/fastlane/`, `app/Gemfile*` or its gate script
   changed.
 - `emails` runs when `emails/`, `supabase/templates/`, `supabase/config.toml`,
@@ -464,7 +503,16 @@ focus) and `webkit` (the timings). The web build is `--wasm`, so Chromium runs
 the wasm app; `tests/wasm-boot.spec.ts` also boots the JS fallback. WebKit
 runs on GitHub Actions only: it does not start on the Mac runner.
 
-The timings (`tests/perf.spec.ts`, 4-5 min) run only when named:
+The second nightly shard runs `tests/perf.spec.ts` separately in Chromium
+after its other browsers stop. It checks JS and Wasm on a 200-item list,
+with separate reports ending in `-performance`. A failure blocks the
+nightly result that production requires. Reproduce the same checks with
+
+```bash
+FG_E2E_LIST_BUDGET=1 scripts/verify.sh --only e2e -- tests/perf.spec.ts --project=chromium --workers=1
+```
+
+For optional cross-browser comparisons (4–5 minutes) run
 
 ```bash
 scripts/ci-e2e.sh --no-db --spec tests/perf.spec.ts
@@ -477,24 +525,23 @@ intervals while scrolling a 200-item list (DECISIONS job 28, 7).
 ## Landing a PR: one CI run
 
 1. Push the branch once (`git push -u origin HEAD`), then `gh pr create --draft`.
-   On a PR opened as a draft, the `pull_request` run of its first push skips
-   every job, `ci-ok` included (each job's `if:` in `ci.yml`). Opened ready,
-   that run starts and is cancelled seconds later by step 2's push: 62 of the
-   138 PR runs cancelled in the week to 18 November were such first runs
-   (job 307). Pushes to a draft after it was opened run CI as usual.
+   Draft pushes skip the gates. The first `ready_for_review` event starts
+   CI on the final commit, even if the draft was never pushed again.
+   Draft events get separate concurrency groups so they cannot cancel
+   the ready run. When both events arrive in one second, Release Guard
+   picks the highest `run_number` for the workflow on that commit. It
+   checks that run's jobs and never falls back to an older passing run.
 2. From then on, push with `scripts/push-pr.sh`. It rebases the branch onto
    `origin/main` and squashes it into the one commit `main` takes: subject
    `<PR title> (#n)`, the noreply author, the trailers. Then it runs
    `scripts/push-checks.sh` (below) and, when they pass, pushes with
-   `--force-with-lease` and marks a draft PR ready for review. Marking ready
-   starts no run: `ready_for_review` is not among the workflow's
-   `pull_request` types, and the pushed commit's run is already going. A
-   draft marked ready by hand without a push therefore has no `ci-ok` on its
-   head, only the skipped one of the opening run. merge-pr.sh stops at once on
-   a skipped `ci-ok` and says so: make a new commit (`git commit --amend
-   --no-edit`) and push it with push-pr.sh. It refuses `main`.
-3. `scripts/merge-pr.sh --wait <n>` waits for `ci-ok` on that commit and
-   rebase-merges it. No second squash, no second push, no second CI run.
+   `--force-with-lease` and marks a draft PR ready. Subsequent pushes to a
+   ready PR start fresh checks. A superseded or skipped result grants no
+   authorization.
+3. Release Guard can merge the approved revision after CI passes. A change
+   to the revision or base needs a new review. When landing an authorized
+   PR manually, `scripts/merge-pr.sh --wait <n>` waits for `ci-ok` and requests
+   a rebase merge. GitHub enforces the separate App check on every merge.
    `--dry-run` runs every check and stops before the merge. `--wait` gives
    up after `MERGE_WAIT_MINUTES` (default 30) and exits 1, so a stuck run
    can't hold the merge lock. The value is a whole number of minutes, such as
@@ -505,7 +552,7 @@ intervals while scrolling a 200-item list (DECISIONS job 28, 7).
    (green first attempts, 7 to 13 November; job 219's baseline). A land that
    gives up starts again with a new turn at the merge lock and, when main
    moved meanwhile, a new push and a new CI run. The ios job runs when a PR
-   changes the native projects, the pubspec, `scripts/gates/android.sh`,
+   changes the native projects, update gate, device tests, pubspec, `scripts/gates/android.sh`,
    `ios.sh` or `ios-storekit.sh`, `scripts/ios/build-for-testing.sh`, the ios gate's two Python checks, `scripts/lib.sh` or the CI
    definition (the list is `scripts/ci-changes.sh`): land those with
    `MERGE_WAIT_MINUTES=70`. Since job 306 the ios-storekit gate downloads the
@@ -522,7 +569,11 @@ Legal text behind a hold goes live only when a later PR releases the hold.
 was opened only on 25 November. Nobody owned it for two days. Now the merge
 opens the flip itself.
 
-After every merge, `scripts/merge-pr.sh` starts
+After a Release Guard merge affecting `site/content/legal/*.md`, run
+`scripts/hold-flip-draft.sh <merged-PR-number>` from a reviewed checkout to
+prepare any follow-up drafts. Legal approval stays separate from publication.
+
+After every local merge, `scripts/merge-pr.sh` starts
 `scripts/hold-flip-draft.sh <n>` in the background (`run_detached` in
 `lib.sh`) and returns. The child keeps none of the caller's files open, so
 the merge lock is free at once. The output goes to
@@ -558,7 +609,7 @@ such hold without an open PR on `hold-flip/<hold>`, it:
    Legal's live check.
 3. Appends the enable-checklist line for the hold to `docs/NEEDS_LEAD.md`,
    once per hold, and pushes with `PUSH_PR_KEEP_DRAFT=1 scripts/push-pr.sh`.
-   The draft stays a draft, and CI runs on its head.
+   CI starts when the draft is marked ready after review.
 
 A rerun finds the open PR. It only finishes what an earlier run left undone,
 and comments once on the open PR when a later merge changed the hold's text

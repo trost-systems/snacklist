@@ -46,10 +46,8 @@ status are in [`PRODUCT_FEATURE_MAP.md`](PRODUCT_FEATURE_MAP.md).
   the paywall and the terms do not name it yet (job 187).
 - **Prices: yearly EUR 24.99 and Lifetime EUR 149.99**, both at the paid
   launch, no monthly or weekly plan (`yearly-plan`, `lifetime-plan`, 20:42).
-  Approved, not in the stores yet: they still charge EUR 9.99 / EUR 29.99.
-  `expectedPrices` holds the approved euro amounts and accepts the
-  superseded ones with a note until then (job 184, step 2.3). Ops sets the stores, other currencies
-  included, without a further yes from Peter; engineering does not touch the
+  The US amounts are $24.99 and $149.99. The [daily monitor](PURCHASES.md#monitoring-store-prices)
+  checks fixed prices and product availability. Ops manages the
   stores (`store-prices-ops`). Paywall and store copy read the price from
   StoreKit / Play Billing and never hardcode an amount. Superseded:
   EUR 9.99 / EUR 39.99 (11 Nov morning).
@@ -138,23 +136,24 @@ hold 46 days, **no free trial or introductory offer**). The one-time product
 plan itself. An offer added later would not be charged without an app
 change, which keeps the shown price the charged price (Legal Review A2-5).
 
-2.3 **Ops**: the prices. Peter approved EUR 24.99 a year and EUR 149.99
-Lifetime (11 Nov 2026); Ops sets the other currencies accordingly without a
-further yes (`store-prices-ops` in the map). Not set yet: the stores still
-charge the superseded amounts. `expectedPrices` in `scripts/iap/product.ts`
-holds the approved euro amounts (job 184), and the drift check in 2.4
-accepts the superseded EUR 9.99 / 29.99 with a note until Ops moves the
-stores; a PR then deletes the superseded amounts. US $9.99 / $29.99, UK
-£8.99 / £24.99 and CH CHF 10 / CHF 30 are today's store prices, recorded
-anew once Ops sets them. Brazil, Mexico and India get yearly only.
-EUR 9.99 / 29.99 / 39.99 are historical.
+2.3 **Ops** checks the shared EUR and US prices and confirms the local
+currency and plan availability in the sampled markets. The approved
+yearly and Lifetime amounts are €24.99 and €149.99 for the listed euro
+storefronts and $24.99 and $149.99 in the US. Keep Brazil, Mexico and
+India yearly only. The UK and Swiss prices may move with the stores.
+Investigate Google Play Lifetime separately if its configured buy option
+is missing, inactive or unavailable. Never change a store price to match
+an automatically converted amount seen in a log.
 
-2.4 **Lead**: the price drift check. Set the repository secrets `ASC_KEY_ID`,
-`ASC_ISSUER_ID`, `ASC_KEY_P8` and `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`. Then
-run `deno run --allow-env --allow-net --allow-read scripts/iap/price_drift.ts`
-once on the box, fill in the printed BR, MX and IN yearly amounts in
-`expectedPrices` in a PR, and confirm that `price-drift.yml` is green
-(NEEDS_LEAD "Job 49", steps 5 and 6). This is the launch gate for prices.
+2.4 **Lead** verifies both stores in `price-drift.yml` on `main`. Use the
+`ops` environment for `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` and
+`GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`. The daily job runs the
+[monitor](PURCHASES.md#monitoring-store-prices) with both stores required.
+After a policy change or a correction in a store, Peter can request a fresh
+check with `gh workflow run price-drift.yml --ref main`. A build that enables
+purchases for public distribution needs a successful run under the current
+price policy within 36 hours, plus Peter's release decision. A test build
+alone cannot enable sales.
 
 ## 3. RevenueCat and the server (Ops, Lead)
 

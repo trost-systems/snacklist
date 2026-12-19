@@ -40,7 +40,7 @@ permissions:
 jobs:
   certificates:
     if: >-
-      github.ref == 'refs/heads/main'
+      github.ref == 'refs/heads/main' && github.repository_id == '1429864759' && (github.actor_id == '17020705' && github.triggering_actor == github.actor)
       && ((inputs.lane == 'certificates' && inputs.confirm == 'create')
           || (inputs.lane == 'renew_profile' && inputs.confirm == 'renew')
           || inputs.lane == 'profiles')

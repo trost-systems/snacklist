@@ -1760,6 +1760,18 @@ abstract class AppLocalizations {
   /// **'Aktualisieren'**
   String get updateStoreAction;
 
+  /// No description provided for @updateRequiredTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte aktualisiere Snacklist'**
+  String get updateRequiredTitle;
+
+  /// No description provided for @updateRequiredBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Version wird nicht mehr unterstützt. Hol dir das Update im Store, um deine Listen weiter zu nutzen.'**
+  String get updateRequiredBody;
+
   /// More: tooltip of the update card close button
   ///
   /// In de, this message translates to:

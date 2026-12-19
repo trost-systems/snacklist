@@ -350,6 +350,32 @@ export function check(repoDir: string): string[] {
       continue;
     }
     if (!isRecord(doc)) continue;
+    // GitHub added vulnerability-alerts after actionlint 1.7.12. Its config
+    // filters just the unknown-scope diagnostic in this workflow. Check the
+    // parsed permissions here, including missing or misplaced scope keys.
+    if (file === '.github/workflows/production.yml') {
+      const jobs = isRecord(doc['jobs']) ? doc['jobs'] : {};
+      const job = jobs['reconcile'];
+      const scopes = isRecord(job) ? job['permissions'] : undefined;
+      if (
+        !isRecord(scopes) || scopes['vulnerability-alerts'] !== 'read' ||
+        scopes['security-events'] !== 'read'
+      ) {
+        problems.push(file + ': reconcile needs read-only Dependabot and code scanning permissions.');
+      }
+      for (const [id, body] of [['', doc], ...Object.entries(jobs)]) {
+        if (id === 'reconcile' || !isRecord(body)) continue;
+        const permissions = body['permissions'];
+        if (
+          permissions === 'read-all' || permissions === 'write-all' ||
+          (isRecord(permissions) && 'vulnerability-alerts' in permissions)
+        ) {
+          problems.push(
+            file + ': only reconcile may request vulnerability-alerts.',
+          );
+        }
+      }
+    }
     docs.push([file, doc]);
     const runs = doc['runs'];
     if (isRecord(runs) && Array.isArray(runs['steps'])) {

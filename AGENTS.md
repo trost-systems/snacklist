@@ -23,16 +23,11 @@ reasons are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
   posthog_flutter SDK in `posthog_client.dart`, feature flags in
   `flags.dart`), the functions' `supabase/functions/_shared/telemetry.ts`
   (`docs/ANALYTICS.md`).
-- `app/fastlane/`, `.github/workflows/release.yml`: TestFlight and Play
-  internal releases after every green CI on `main` (and by hand), signing
-  from secrets (`docs/RELEASE.md`).
-- `vercel.json`, `scripts/vercel.sh`: Vercel builds the web app only for
-  `release`, and only when the app changed (`scripts/vercel-ignore.sh`, the
-  `ignoreCommand`; `scripts/vercel-local.sh` runs the same build in Vercel's
-  base image). `main` no longer builds, so the preview is frozen; production
-  (`app.snacklist.app`; `app.hummlist.com` serves it too until R1, for old links) moves when a `release.yml`
-  run uploads to a store and pushes the `release` branch (`docs/DEPLOY.md`,
-  section "Web app").
+- `app/fastlane/`, `.github/workflows/release.yml` and `production.yml`
+  build a matched TestFlight, Play internal and staged web candidate.
+  `ops/release-guard/` checks owner authorization and the live stores
+  before moving `release`. `scripts/vercel.sh` installs the verified web
+  artifact on `app.snacklist.app`. See `docs/RELEASE_AUTOMATION.md`.
   `supabase-deploy.yml` deploys migrations (`supabase/deploy/`, Management
   API) and edge functions (`--use-api`) from main, then runs
   `scripts/smoke-remote.sh`; its `ref` input rolls functions back.
@@ -50,8 +45,8 @@ reasons are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
   Production hides content tagged `since:` a version above the live one:
   the newest public release in `releases/releases.json` (the public release
   record, `releases/README.md`), else `app/pubspec.yaml`.
-  `public-release-record.yml` (`scripts/release/record.mjs`) appends a
-  release there and pushes it to main, which redeploys the site.
+  Production uses `scripts/release/record.mjs` in a temporary copy and
+  opens a protected ledger PR after verifying both stores and web.
   `/de/changelog` and `/en/changelog` list the public releases' changelogs
   (job 39, `docs/CHANGELOG.md`): `scripts/release/changelog.mjs` collects
   them from the PRs' `## Changelog` notes into `releases/changelog/<v>.json`
@@ -177,10 +172,14 @@ reasons are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
   template). push-pr.sh adds `none` for PRs that change neither the app nor
   `supabase/` or `alexa/`, and stops the others without one; the
   `changelog` gate checks the structure.
-- `main` takes one commit per PR with `ci-ok` green. To land a PR:
+- `main` requires `ci-ok` and `Snacklist release authorization`. Reserve a
+  session only for work Peter initiated directly. External contributions
+  and feedback require owner review. The guard can merge an approved SHA
+  as soon as CI passes. After an automatic merge changing `site/content/legal/*.md`,
+  run `scripts/hold-flip-draft.sh <merged-PR-number>` for the legal follow-up.
+  For a manual landing of an authorized PR:
   1. Push the branch once (`git push -u origin HEAD`) and `gh pr create --draft`.
-     A PR opened as a draft runs no CI; without `--draft` its first run is
-     cancelled seconds later by step 2's push.
+     Draft pushes skip CI. Marking the PR ready starts it on the final commit.
   2. From then on push only with `scripts/push-pr.sh`, fix rounds included.
      It rebases onto `origin/main`, runs `scripts/push-checks.sh` (`lint.sh`,
      and format, l10n and analyze where the app changed: under a minute) and
@@ -193,7 +192,7 @@ reasons are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
      background when the PR changed legal text behind an unreleased hold (`scripts/hold-flip-draft.sh`,
      `docs/CI.md` "Hold flips after a merge").
      It gives up after 30 minutes. A run with the ios job can take longer:
-     land a PR that changes the native projects, the pubspec, `scripts/gates/android.sh`,
+     land a PR that changes the native projects, mobile update gate or its device tests, the pubspec, `scripts/gates/android.sh`,
      `ios.sh` or `ios-storekit.sh`, `scripts/ios/build-for-testing.sh`, the ios gate's two Python checks, `scripts/lib.sh` or the CI definition
      (the list is `scripts/ci-changes.sh`) with `MERGE_WAIT_MINUTES=70` (the ios-storekit job
      downloads a simulator runtime, up to 60 minutes).
@@ -237,6 +236,7 @@ its reason, and the secrets or actions it covers, in `scripts/workflow-hardening
 | `no-in-app-purchase` | Importing `package:in_app_purchase*` anywhere in `app/` | Its StoreKit observer and Play purchases listener would run next to RevenueCat's; prices come from the channel (job 49) |
 | `in-app-review-only-in-store-review` | Importing `package:in_app_review` anywhere in `app/` but `app/lib/review/store_review.dart` | One file holds the store's rating prompt and listing (`StoreReview`, job 155) |
 | `request-review-only-in-review-prompt` | A `.requestReview` call or tear-off in `app/lib` outside `app/lib/review/` | The prompt comes only after `ReviewPrompt`'s gates, never from a button (Apple refuses that); a button opens the listing |
+| `no-discarded-widget-exception` | A bare `tester.takeException();` statement in `app/test` | It clears a pending failure. Assert the expected exception or let Flutter fail the test. |
 | `no-wall-time-wait-in-tests` | `Future.delayed` in `app/test` | It races the timers it waits for: after a stall the test resumes mid-reload (DECISIONS 18.17). Use `elapse()` or `fakeAsync` |
 | `snackbars-through-notices` | `ScaffoldMessenger.of`/`maybeOf` in `app/lib` outside `app/lib/core/notices.dart` | A page's messenger shows under an open dialog's or sheet's barrier (job 116). Use `Notices.of(context)` |
 | `localizations-through-app-list` | `AppLocalizations.localizationsDelegates` in `app/` outside the generated `lib/l10n/` | gen-l10n still lists the in-framework Material delegate; material_ui widgets then find no MaterialLocalizations (job 201). Use `appLocalizationsDelegates` |

@@ -20,6 +20,7 @@ import 'package:family_groceries/household/pending_invite.dart';
 import 'package:family_groceries/list/catalog/catalog_loader.dart';
 import 'package:family_groceries/list/item_icons_remote.dart';
 import 'package:family_groceries/list/list_view/item_icon.dart';
+import 'package:family_groceries/more/store_updates.dart';
 import 'package:family_groceries/onboarding/onboarding_cubit.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/purchases/premium_server.dart';
@@ -64,18 +65,27 @@ Future<void> main() => bootstrap(WidgetsFlutterBinding.ensureInitialized);
 /// Starts the app with [binding], which `test_driver/main_marionette.dart`
 /// swaps for its own. The binding is initialized in the same zone as
 /// `runApp`; Flutter asserts that ("Zone mismatch").
-Future<void> bootstrap(WidgetsBinding Function() binding) async {
+Future<void> bootstrap(
+  WidgetsBinding Function() binding, {
+  StoreOfferReader? updateProbe,
+}) async {
   // Errors no one caught go to error tracking (job 19): those in this zone
   // here, the framework's through FlutterError.onError, the rest through
   // the platform dispatcher. Analytics sends nothing without consent.
-  await runZonedGuarded(() => _main(binding), (error, stack) {
-    _analytics?.captureException(error, stack);
-    unawaited(_reviewPrompt?.errorSeen());
-    Zone.root.print('Uncaught: $error\n$stack');
-  });
+  await runZonedGuarded(
+    () => _main(binding, kReleaseMode ? null : updateProbe),
+    (error, stack) {
+      _analytics?.captureException(error, stack);
+      unawaited(_reviewPrompt?.errorSeen());
+      Zone.root.print('Uncaught: $error\n$stack');
+    },
+  );
 }
 
-Future<void> _main(WidgetsBinding Function() binding) async {
+Future<void> _main(
+  WidgetsBinding Function() binding,
+  StoreOfferReader? updateProbe,
+) async {
   // Path URLs (/join/CODE, later /oauth/consent) instead of #-fragments.
   usePathUrlStrategy();
   binding();
@@ -309,6 +319,14 @@ Future<void> _main(WidgetsBinding Function() binding) async {
       householdAdd: householdAdd,
       shoppingDay: shoppingDay,
       shoppingReminders: shoppingReminders,
+      updates:
+          (kReleaseMode || updateProbe != null) &&
+              storeListingShown(web: kIsWeb, platform: defaultTargetPlatform)
+          ? StoreUpdates(
+              hasPending: cache.hasPendingListWrites,
+              read: updateProbe ?? readStoreOffer,
+            )
+          : null,
       network: networkWatchFor(web: kIsWeb, platform: defaultTargetPlatform),
     ),
   );

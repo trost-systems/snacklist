@@ -383,8 +383,13 @@ Deno.test({
         );
         p = await premium(peter.householdId);
         assertEquals([p.has, days(p.expires_at)], [true, 14]);
-        // Without a grace period it ends with the period.
-        assertEquals(await deliver('BILLING_ISSUE', { expiresInDays: 0 }), 'updated');
+        // Without grace, keep Premium until expiry and then remove it.
+        // Set the period boundary on each side of now. GitHub runners and
+        // Docker on a Mac do not share Postgres' exact millisecond.
+        const minute = 1 / (24 * 60);
+        assertEquals(await deliver('BILLING_ISSUE', { expiresInDays: minute }), 'updated');
+        assertEquals((await premium(peter.householdId)).has, true);
+        assertEquals(await deliver('BILLING_ISSUE', { expiresInDays: -minute }), 'updated');
         assertEquals((await premium(peter.householdId)).has, false);
         // A late RENEWAL (account hold recovered) brings it back.
         assertEquals(await deliver('RENEWAL', { expiresInDays: 365 }), 'restored');

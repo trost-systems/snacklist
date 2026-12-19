@@ -1,0 +1,28 @@
+id: no-discarded-widget-exception
+valid:
+  - |
+    void check() {
+      expect(tester.takeException(), isNull);
+    }
+  - |
+    void check() {
+      final caught = tester.takeException();
+      expect(caught, isA<StateError>());
+    }
+  - |
+    void check() {
+      tester.takeSnapshot();
+    }
+invalid:
+  - |
+    void check() {
+      tester.takeException();
+    }
+  - |
+    void main() {
+      testWidgets('invite', (driver) async {
+        await driver.pump();
+        driver
+          .takeException();
+      });
+    }

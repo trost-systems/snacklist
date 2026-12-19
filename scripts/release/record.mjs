@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Adds a public release to releases/releases.json (releases/README.md), with its stats from git.
-// Run by .github/workflows/public-release-record.yml; plain node, no packages. The reviewed
+// Run by the protected production reconciler; plain node, no packages. The reviewed
 // changelog draft releases/changelog/<version>.json, if there is one, goes into the entry as
 // `changelog`, and the draft file is deleted (job 39). Its override <version>.override.md goes
 // too, and releases/changelog/pending.json keeps the items still held back (job 40).

@@ -35,6 +35,26 @@ export async function heldByAncestor(path: string): Promise<boolean> {
   } catch {
     return false;
   }
+  // macOS has no /proc tree. Query this file on this process chain only.
+  // Never infer ownership just because some other worktree has the lock.
+  if (Deno.build.os === 'darwin') {
+    const seen = new Set<number>();
+    for (let pid = Deno.pid; pid > 1 && !seen.has(pid);) {
+      seen.add(pid);
+      const handle = await new Deno.Command('/usr/sbin/lsof', {
+        args: ['-nP', '-a', '-p', String(pid), '-Ff', target],
+        stderr: 'null',
+      }).output();
+      if (handle.success && /^f[0-9]+$/m.test(new TextDecoder().decode(handle.stdout))) return true;
+      const parent = await new Deno.Command('/bin/ps', {
+        args: ['-p', String(pid), '-o', 'ppid='],
+        stderr: 'null',
+      }).output();
+      if (!parent.success) break;
+      pid = Number(new TextDecoder().decode(parent.stdout).trim());
+    }
+    return false;
+  }
   for (let pid = Deno.pid; pid > 1;) {
     try {
       for await (const fd of Deno.readDir(`/proc/${pid}/fd`)) {

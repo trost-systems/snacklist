@@ -1,0 +1,18 @@
+# WidgetTester.takeException clears Flutter's pending failure. Calling it
+# only for its side effect can turn a broken screen into a green test.
+id: no-discarded-widget-exception
+language: dart
+severity: error
+files:
+  - app/test/**
+rule:
+  kind: expression_statement
+  has:
+    kind: call_expression
+    has:
+      field: function
+      kind: member_expression
+      has:
+        field: property
+        regex: '^takeException$'
+message: 'Check the exception with expect or let Flutter report the failure. A bare takeException() discards the error.'

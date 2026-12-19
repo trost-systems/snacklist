@@ -3,13 +3,18 @@ import 'dart:async';
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/device_cache.dart';
+import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/notices.dart';
+import 'package:family_groceries/feedback/feedback_inbox.dart';
 import 'package:family_groceries/household/pending_invite.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/list_link.dart';
 import 'package:family_groceries/onboarding/onboarding_cubit.dart';
+import 'package:family_groceries/purchases/premium_server.dart';
+import 'package:family_groceries/session/login_screen.dart';
 import 'package:family_groceries/session/session_cubit.dart';
+import 'package:family_groceries/session/social_sign_in.dart';
 import 'package:family_groceries/session/your_name.dart';
 import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -21,12 +26,18 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
 
+import '../feedback/fakes.dart';
 import '../household/harness.dart' show TestSession;
+import '../more/more_harness.dart' show fakeSupabase;
+import '../purchases/fakes.dart';
+import 'fake_auth.dart';
 import 'fake_your_name.dart';
 
 /// Job 297: the real router sends a new user to the name step only while
 /// the flag `display-name` is on, and goes on once the name is saved.
 void main() {
+  setUpAll(fakeSupabase);
+
   late GoRouter router;
   late FakeNameRepository server;
   late Flags flags;
@@ -59,11 +70,21 @@ void main() {
     addTearDown(names.close);
     final onboarding = OnboardingCubit(cache);
     addTearDown(onboarding.close);
+    final links = ListLinks();
+    addTearDown(links.dispose);
+    final login = FakeAuth();
+    addTearDown(login.close);
+    final language = LanguageCubit(cache, AppLanguage.en);
+    addTearDown(language.close);
+    final purchases = TestPurchases(session: session);
+    addTearDown(purchases.close);
+    final inbox = FeedbackInbox(FakeFeedbackRepository());
+    addTearDown(inbox.close);
     router = buildRouter(
       session,
       analytics,
       PendingInvite(cache),
-      ListLinks(),
+      links,
       Popups(),
       onboarding,
       names,
@@ -71,12 +92,27 @@ void main() {
     addTearDown(router.dispose);
     auth.add(signedInAs('lea'));
     await tester.pumpWidget(
-      RepositoryProvider.value(
-        value: cache,
+      MultiRepositoryProvider(
+        providers: [
+          RepositoryProvider.value(value: cache),
+          RepositoryProvider.value(value: links),
+          RepositoryProvider<PremiumServer>.value(value: purchases.premium),
+          RepositoryProvider.value(
+            value: SocialSignIn(
+              login,
+              flows: const {},
+              native: FakeNativeSignIn(),
+            ),
+          ),
+        ],
         child: MultiBlocProvider(
           providers: [
             BlocProvider<SessionCubit>.value(value: session),
             BlocProvider.value(value: analytics),
+            BlocProvider.value(value: language),
+            BlocProvider.value(value: inbox),
+            BlocProvider.value(value: purchases.entitlements),
+            BlocProvider.value(value: purchases.purchases),
             BlocProvider.value(value: analytics.flags),
             BlocProvider.value(value: onboarding),
             BlocProvider.value(value: names),
@@ -141,8 +177,7 @@ void main() {
       );
       router.go(morePath);
       await tester.pumpAndSettle();
-      // More and the sign-in need providers this harness leaves out.
-      tester.takeException();
+      expect(find.byKey(const ValueKey('more-screen')), findsOneWidget);
       expect(location(), morePath);
       const out = AuthState(AuthChangeEvent.signedOut, null);
       if (nameFirst) {
@@ -162,6 +197,10 @@ void main() {
       expect(find.byKey(const ValueKey('legal-privacy')), findsOneWidget);
       // Back has nothing to return to: the stack starts over.
       expect(router.canPop(), isFalse);
+      // The list was mounted. Advance the test clock past the Realtime
+      // disconnect and socket timers after leaving it, as in app_links_test.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(minutes: 1));
     });
   }
 
@@ -183,7 +222,7 @@ void main() {
     expect(location(), '$yourNamePath?invite=ABCD2345');
     await tester.tap(find.byKey(const ValueKey('your-name-sign-out')));
     await tester.pumpAndSettle();
-    tester.takeException();
     expect(location(), '$loginPath?invite=ABCD2345');
+    expect(find.byType(LoginScreen), findsOneWidget);
   });
 }

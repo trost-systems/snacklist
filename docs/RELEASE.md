@@ -1,120 +1,49 @@
 # Releases
 
-Every green merge to `main` reaches the internal testers with no human step
-(Peter, 2026-10-29: "internal testing / test flight should be pushed on every
-merge to main"). The Release workflow (`.github/workflows/release.yml`) starts
-when CI (`ci.yml`) finishes green on a push to `main` and ships the newest
-green `main` commit:
+Read [Operating Snacklist releases](RELEASE_AUTOMATION.md) for authorization,
+automatic promotion, pause and recovery. This page covers the individual
+lanes, credentials, signing and tester builds.
 
-- iOS to TestFlight, internal group "Familie" only. No external groups, no
-  Beta App Review, no App Store submission.
-- Android to the Play internal testing track.
-
-The public web app moves with these runs once a store upload succeeds:
-`https://app.snacklist.app` and `https://app.hummlist.com` follow the same commit (via the
-`release` branch).
-`main` itself is also on `https://preview.app.hummlist.com`
-([`DEPLOY.md`](DEPLOY.md), section "Web app").
-
-Both platforms get the same build number in a run. The one-time store setup
-that needs a browser is in [`NEEDS_LEAD.md`](NEEDS_LEAD.md); decisions are in
-[`DECISIONS.md`](DECISIONS.md), sections "Job 23" and "Job 30".
+After a green push to `main`, **Release** builds one iOS, Android and web
+candidate when there is a change to ship. TestFlight group Familie and the
+Play internal track receive the signed apps. Web is staged. Uploading one
+or both binaries does not change public web.
 
 ## Public releases
 
-There is no public release path yet: no Play production track, no App Store
-review, no external TestFlight group, and the Paid Applications agreement
-stays unaccepted. Nothing in this workflow promotes a build beyond the
-internal testers. A public release will be a separate, later step with a
-manual gate: a build that the internal testers have had, after a full
-end-to-end pass on it, weekly or more often once that is quick and reliable.
-It needs its own job and Peter's go.
+**Production** (`.github/workflows/production.yml`) rechecks store status
+and the exact build against the independent approval service. It submits
+Apple for manual release, waits for approval, promotes the same Play
+bundle and waits for full publication. Then it releases Apple. Only when
+both stores report the candidate publicly available may Release Guard
+fast-forward `release` for the [web deployment](DEPLOY.md#web-app).
+The record goes through a protected PR after the production origin
+confirms the SHA, version and build.
 
-Update, 26 Nov 2026: Ops put build 1541 (1.0.0) on Play production by hand in
-Play Console; it is approved and held by managed publishing until the
-1 December launch (Peter MP1). No workflow touches production. The staged
-Play listing goes out with that publish, see [Store listing upload](#store-listing-upload).
-
-The reliability beta from 2026-11-15 (job 183) is not a public release.
-Beta testers get the same internal builds: TestFlight group "Familie" and
-the Play internal track, uploaded after every green `main` as above. Work
-keeps merging during the beta (no freeze); unfinished features stay behind
-flags.
-
-The store rating prompt (job 155, `app/lib/review/`) fits this:
-
-- iOS: no define. Every iPhone release build may ask, and StoreKit never
-  shows the prompt in TestFlight, so the testers' build is the one App Store
-  review gets, unchanged.
-- Android: a Play internal install can show the prompt, so only a build with
-  `--dart-define=STORE_RELEASE=true` asks. The production AAB is the commit
-  the testers had, built once more with that define (and a new version
-  code); the internal-track builds never pass it. Promoting the internal AAB
-  unchanged also works: then the Android app never asks.
-
-What is public is recorded in [`releases/releases.json`](../releases/README.md),
-empty until the first public release. The public release step, once it exists,
-must end like this: after both stores have accepted the build, it calls the
-**Public release record** workflow
-(`.github/workflows/public-release-record.yml`, `workflow_call` or a
-dispatch) with `version`, `sha` (the released `main` commit), `build` and
-`dry_run: false`. The workflow computes the release's day and git stats
-(`scripts/release/record.mjs`), commits the entry to `main` as
-`Release <version>: public release record` and pushes it. That push
-redeploys snacklist.app, whose guides then show what the new version has
-([`DEPLOY.md`](DEPLOY.md), "Guides site"). It starts no store upload: a push
-with the workflow's token starts no other workflow, and `plan.sh` counts only
-`app/`, `.fvmrc` and `release.yml` as app changes. A dispatch defaults to
-`dry_run: true`, which prints the entry and changes nothing.
+The internal and public binaries are identical. StoreKit suppresses the
+rating prompt on TestFlight. The Android promotion keeps the internal
+build's rating-prompt setting, so a build without `STORE_RELEASE=true`
+does not request a rating on Play.
 
 ### Changelog and store texts (job 39)
 
-Each public release has a user-facing changelog, collected from the
-`## Changelog` notes in the PRs ([`CHANGELOG.md`](CHANGELOG.md)). The order:
+`scripts/release/production.mjs` collects the PR notes for this exact
+range in a temporary copy of `releases/`. It validates existing drafts and
+overrides against their source and previous SHA and honors the flags and
+held items in [CHANGELOG.md](CHANGELOG.md). A wording change invalidates
+the candidate's note evidence. Both locales must fit the applicable
+store limits. The inbox shows English and German for both stores.
 
-1. **Cut.** Choose the version and the `main` commit, then run
-   `node scripts/release/changelog.mjs draft --version X --sha S`. It writes
-   `releases/changelog/X.json` with the items since the previous public
-   release and the "What's new" texts: App Store up to 4000 (counted as UTF-8
-   bytes), Google Play up to 500 Unicode characters, in German and English.
-   Commit the draft in a PR.
-   The dry run (`--dry-run`) also lists the items held back by a flag or a
-   hold, and the items of `releases/changelog/pending.json` whose gate is
-   open now (job 40, [`CHANGELOG.md`](CHANGELOG.md), "Gated items").
-2. **Review.** Peter reviews and edits the wording in that PR. He fills in the
-   headline (`title`) and approves the release; a public release needs his yes
-   anyway. He also checks:
-   - **Held items** (the draft's `held`): is each one still not out for
-     everyone? If a flag reached 100 % or a hold is over (Alexa certified),
-     the same PR sets it in `releases/flags.json` and redrafts with `--force`.
-   - **The override**, if the version has one
-     (`releases/changelog/X.override.md`, the 1.0 launch text): he approves
-     it by deleting its `status: draft` line. Until then `record.mjs add`
-     refuses to record the version.
-   After any edit, run
-   `node scripts/release/changelog.mjs store --version X`. Preview builds of
-   the site show the draft on the changelog page with the banner
-   "Entwurf, noch nicht im Store". Production does not show it.
-3. **Submit.** The store submission uses the draft's `store.app_store` and
-   `store.play` texts as "What's new". That step does not exist yet: no
-   metadata upload, no review submission.
-4. **Publish.** After both stores accept the build, the public release step
-   runs the Public release record workflow (above). `record.mjs` puts the
-   draft into the new entry as `changelog` and deletes the draft file (and
-   the override) in the same commit. In that commit it also writes the
-   still-held items to `releases/changelog/pending.json`. That push to `main` redeploys snacklist.app, so the changelog
-   page shows the version and names the stores that do not have it yet. It does not wait until every store has the build.
-
-Without a draft, the release is recorded without a changelog: the workflow
-warns, and the page shows "Fehlerbehebungen und Verbesserungen.". TestFlight's
-"What to Test" is written from the same notes, per upload, for the internal
-testers ([What to Test](#what-to-test)).
+After the web check, `scripts/release/record.mjs` appends the public record,
+retires the corresponding draft and carries forward any pending items.
+Merging that record updates the guides site and the mobile update ledger.
+Internal tester notes still come from [What to Test](#what-to-test).
 
 ## Store release checklist
 
 ### Before submitting a public build
 
-- [ ] Peter's go for the public release (see [Public releases](#public-releases)).
+- [ ] Verify the candidate and any outstanding decisions in the release inbox.
 - [ ] App Privacy (Apple) and Data safety (Play) cover every data type the build sends; Snacklist Ops confirms.
 
 ### Before launch day: Play listing preflight
@@ -155,7 +84,7 @@ Three events start a run:
 | --- | --- | --- |
 | `workflow_run` | CI finished on `main` | The newest green `main` commit. Only a green CI run on a push to this repository starts the plan; after a red one (or a fork's PR from a branch named `main`, or a dispatched CI run) every job is skipped and nothing ships. |
 | `schedule` | Mondays 03:00 UTC | The same as `workflow_run`. A catch-up: it ships nothing when the testers have the newest green `main`, but re-ships before TestFlight's 90-day expiry or after Apple expired the builds, and picks up a commit whose `workflow_run` event never came. |
-| `workflow_dispatch` | By hand | The `main` commit it was started on, which must be green ([Run it by hand](#run-it-by-hand)). Like the automatic runs, a successful upload also moves the production web app. |
+| `workflow_dispatch` | By hand | The `main` commit it was started on, which must be green ([Run it by hand](#run-it-by-hand)). A complete pair qualifies for a separate production check. |
 
 The `plan` job gathers facts (`scripts/release/plan.sh gather`) and decides
 (`plan.sh decide`, a pure function with fixture tests in
@@ -178,15 +107,21 @@ Whether it ships: the first rule that matches wins.
 | --- | --- |
 | Dispatch: the newest `ci.yml` push run on the commit has not finished, or did not conclude `success` | Skip with a notice. `force` does not override this: only green `main` ships. |
 | Automatic: no green commit since the last upload, and no upload ever | Skip. |
-| The build number is not above TestFlight's highest build | Fail, naming `BUILD_NUMBER_OFFSET`. |
+| The run number would reuse a code | Allocate above the store and ledger maxima before signing. |
 | `upload` is off | Build, sign and validate (dry run). |
 | `force` is on | Ship. |
 | No earlier upload run | Ship. |
-| A newer green commit than the last upload, and `app/`, `.fvmrc` or `release.yml` changed since it | Ship. |
-| TestFlight has no installable build (all expired) | Ship (again). |
-| The last upload run is 60 or more days old | Ship (again), before TestFlight's 90-day expiry. |
+| A newer green commit than the last upload, and mobile build inputs, web packaging, Vercel routing, `.fvmrc` or `release.yml` changed since it | Ship. |
+| TestFlight has no installable build (all expired) | Refresh both internal tracks only. |
+| The last upload run is 60 or more days old | Refresh both internal tracks before TestFlight expires. |
 | A newer green commit, but only docs, CI, scripts or the backend changed | Skip: the testers already have this app. |
 | Otherwise | Skip with the notice "main is unchanged since the last upload". |
+
+Test files, debug entry points in `app/test_driver/`, Widgetbook, Fastlane
+tests and store listing copy do not count as mobile build inputs. If only
+the expiration rules apply, the `Uploaded` job records a successful internal
+refresh. It skips web packaging and creates no public candidate. An actual
+app change takes precedence over expiration.
 
 The last two skips set the plan output `current`, which closes the failure
 issue. When the commit that started the run is older than the last upload
@@ -222,7 +157,7 @@ line `Release plan (workflow_run): platform=both upload=true force=false
 main=<sha> trigger=<sha>` (or `(schedule)`, `(workflow_dispatch)`) shows it.
 
 ```bash
-gh workflow run release.yml                       # main's tip, if green and not shipped yet; upload also moves the web app
+gh workflow run release.yml                       # green main if there is a new candidate
 gh workflow run release.yml -f force=true         # ship even if the testers already have it
 gh workflow run release.yml -f upload=false       # build, sign and validate only
 gh workflow run release.yml -f platform=android   # one platform
@@ -235,10 +170,9 @@ gh workflow run release.yml -f platform=android   # one platform
 | `force` | `false` | Ship even if the testers already have this app (main unchanged, or only non-app files changed). |
 | `simulate_failure` | `false` | Fail the plan job on purpose, to test the failure issue. |
 
-A dispatch that finds `main` unchanged skips, so it does not move
-the production web app either; to publish the web app of a commit the testers
-already have, use `force=true` (a new store build of the same commit) or the
-manual push in [`DEPLOY.md`](DEPLOY.md), section "Web app".
+A manual run requires Peter's account on main. A validation-only or
+single-platform run cannot move public web. A forced rebuild creates a
+fresh identity and must pass all checks again.
 
 The `release` environment allows deployments from `main` only, so a run on
 another branch fails at its first job. `workflow_run` and scheduled runs
@@ -248,16 +182,16 @@ always run on `main`.
 
 An automatic run (`workflow_run` or `schedule`) that fails opens the issue
 "Internal release failed" with the run link, the commit, the failing job
-(`plan`, `ios`, `android`) and what reached TestFlight and Play internal
+(`plan`, `ios`, `android-build`, `android`, `web`) and what reached TestFlight and Play internal
 ("may not" where a stopped job cannot tell). While it is open, every further
 failed run comments on it instead of opening another, so a broken pipeline
 during a day of merges is one issue with one comment per run. The next run
 that uploads, or that finds the testers on the newest green `main`
 (`current`), closes it. Dry runs never touch it. A failed dispatch does not
-open the issue, since whoever started it watches the run; `simulate_failure`
-does (and its body also says whether the production web app moved). Until job 30
-the issue was "Weekly release failed" (#53, closed). Watch the repository's
-issues (Watch, Custom, Issues) to get these.
+open the issue, since whoever started it watches the run. A simulated
+failure does open one. The report can comment on and close only issues
+opened by GitHub Actions. The private release inbox reports failures during
+public promotion and links to the affected run.
 
 A red CI on `main` starts no release and opens no issue here: CI itself is
 the signal, and the next green commit ships.
@@ -267,16 +201,17 @@ What to do, by failing job:
 - `plan`, "CI concluded failure" (dispatch only): fix `main`; the merge that
   fixes it ships by itself once its CI is green.
 - `plan`, "Profile ... is INVALID": see [Capabilities](#capabilities).
-- `plan`, "Build number ... is not above": a build was uploaded outside this
-  workflow. Raise `BUILD_NUMBER_OFFSET` in `release.yml` so that
-  `offset + run number` is above it.
-- `ios`, upload: an Apple outage gets one retry, after the lane has looked
-  for the build in App Store Connect for 10 minutes (a first attempt may have
-  arrived after all). Check
-  <https://developer.apple.com/system-status/> and rerun the failed jobs, but
-  only of the newest Release run: a rerun keeps its run number and its
-  commit, so rerunning an older run after a newer one shipped would upload an
-  older build. For an older run, let the next merge (or a dispatch) ship.
+- If the build inventory is missing, verify both APIs and the release
+  ledger. The allocator advances past reserved trains and used codes.
+- A closed Apple train fails immediately. For a transient Apple upload
+  error, the lane looks for an accepted upload before retrying once.
+  Check [Apple system status](https://developer.apple.com/system-status/).
+  Start a fresh run on green main for recovery when a store already accepted
+  one binary. The manifest requires both store jobs and web to succeed
+  together in the same attempt. An isolated failed-job rerun cannot
+  assemble a public candidate from artifacts in different attempts.
+- A failed web stage leaves the release branch unchanged. Fix the bundle,
+  startup or performance check, then build all platforms again.
 - `ios`, "Wait for TestFlight processing": `INVALID` or `FAILED` means Apple
   rejected the binary; Apple's email to the account holder says why. A build
   still processing after 45 minutes usually turns `VALID` later; check
@@ -288,12 +223,9 @@ What to do, by failing job:
 - `android`, upload: Play's error names the cause. "Only releases with status
   draft may be created on draft app" means `PLAY_RELEASE_STATUS` must be
   `draft` until the app leaves draft (`NEEDS_LEAD.md`, L3).
-- `web` (`Web production`, after `Uploaded`), push rejected: `release` holds a commit that is
-  not an ancestor of this one (someone force-pushed it), or a branch rule
-  blocks the push (there must be none on `release`). The issue says which
-  stores got the build; check what `release` holds, then `git push --force
-  origin <sha>:refs/heads/release` once you are sure, or let the next release
-  move it.
+- `web` checks the release identity and both Flutter outputs. A failed
+  artifact or a refused fast-forward leaves production unchanged. Inspect the
+  store observations, approved SHA and GitHub rules. Never force-push.
 
 ### TestFlight builds expired
 
@@ -381,8 +313,8 @@ library, and save it as a draft without rolling it out.
 It never uploads a bundle, never touches production and creates only a draft,
 which the commit neither sends for review nor rolls out. The commit sets
 `changesNotSentForReview`; when Play answers "Changes are sent for review
-automatically", supply commits again without it, as release.yml's uploads
-always do. Alpha's other
+automatically", the lane commits again without it. Both calls specify
+`ERROR_IF_IN_REVIEW` to preserve an existing review. Alpha's other
 releases stay, so its testers keep their build until someone rolls the draft
 out in Play Console; an older draft is replaced. The release notes are copied
 from a release that already carries the versionCode (internal first), else the
@@ -510,6 +442,9 @@ Run lanes from `app/` with `bundle exec fastlane <platform> <lane>`.
 | --- | --- |
 | `ios certificates` | Creates or renews the distribution certificate and profiles in the match repo. Run by the manual Certificates workflow only; the team keeps its three distribution certificates, so don't run it. |
 | `ios preflight` | Fails if either App Store profile (the app's, the widget's) is not `ACTIVE`, naming the ones that are not; writes TestFlight's highest build number and whether any build is installable to `TESTFLIGHT_JSON`. The plan job runs it. |
+| `ios publication` | Checks the live build, selected binary and localized notes. A matching grant permits submission for manual release or the release of the reviewed build. |
+| `android snapshot` | Reads version codes from four tracks without creating an edit. |
+| `android publication` | Checks the production track and the internal bundle before promotion. An exact build grant permits one validated Play edit. |
 | `ios beta` | Installs the certificate and the profiles from match (read-only), signs `Runner`, `HomeWidget` and `SnacklistIntents` manually, each with its own profile, runs `flutter build ipa`. `RELEASE_UPLOAD=true` uploads to TestFlight (internal only, one retry), otherwise `altool --validate-app` validates the IPA. |
 | `ios wait_processing` | Sets What to Test (de-DE and en-US) as soon as the build shows up (a refusal only warns), then polls until it is `VALID` (at most `WAIT_MINUTES`, 45). Fails on `INVALID`, `FAILED`, an expired build or two API errors in a row. |
 | `ios renew_profile` | Regenerates the App Store profiles (every identifier in the `Matchfile`, the app, the widget and the SiriKit extension) with the existing certificate `GN85KDC962` and pushes them to the match repo ([Capabilities](#capabilities)). |
@@ -606,7 +541,7 @@ deployments from `main` only). Values marked "variable" may also be secrets.
 | `ANDROID_KEYSTORE_BASE64` | secret | Android | The upload keystore, base64-encoded. |
 | `ANDROID_KEY_PROPERTIES` | secret | Android | The `key.properties` file (format below). |
 | `PLAY_RELEASE_STATUS` | variable | Android | Unset: Play is not set up, no upload. `draft`: upload as a draft release (until the app leaves draft). `completed`: upload and roll out to internal testers. |
-| `REVENUECAT_PURCHASES` | variable | both | Unset: no purchase screen ("bald verfügbar"). `true` at the paywall go-live ([`PAYWALL_RELEASE.md`](PAYWALL_RELEASE.md)). |
+| `REVENUECAT_PURCHASES` | variable | both | One shared setting for both apps, off by default. Enabling purchases for public delivery requires the current price check and owner approval ([`PAYWALL_RELEASE.md`](PAYWALL_RELEASE.md)). |
 | `REVENUECAT_APPLE_API_KEY` | secret | iOS | RevenueCat's public App Store SDK key (`appl_…`). Without it the build sells nothing. |
 | `REVENUECAT_GOOGLE_API_KEY` | secret | Android | RevenueCat's public Play SDK key (`goog_…`). Without it the build sells nothing. |
 
@@ -622,31 +557,20 @@ sign-in client IDs and `APP_URL`.
 
 ## Build numbers and versions
 
-The build number is `BUILD_NUMBER_OFFSET + GITHUB_RUN_NUMBER` (offset 1010).
-Every run, dry runs and skips included, takes a new run number, so the
-number only grows on both stores, and iOS and Android get the same one in a
-run. The run number counts all runs of the workflow, whatever started them
-(`workflow_run`, `schedule`, `workflow_dispatch`), and a newer run never
-ships an older commit, so build numbers and commits rise together. A run
-cancelled while pending still uses up its number; gaps are fine. A rerun
-keeps its number (see Failures, `ios`). When the schedule started, TestFlight's highest was 1002
-(Release run 2, offset 1000 then) and Play's first bundle, built on the box
-for the Lead's first manual upload, had version code 1003. The offset went
-to 1010 so that the next run (3) builds 1013, above both. The plan job fails
-a run whose number is not above TestFlight's highest; Play rejects a version
-code it already has, and the offset is the fix for both.
+The plan runs `scripts/release/allocation.mjs` once. It takes the highest
+of `BUILD_NUMBER_OFFSET + GITHUB_RUN_NUMBER` and the next free code above
+TestFlight, the four Play tracks and the ledger. Gaps are expected. Reruns
+read the inventories again. A new marketing version must be at least the
+version in the selected commit's `app/pubspec.yaml`, above the last public
+record and above every reserved Apple train. A valid or processing
+unexpired TestFlight upload reserves its version even before submission.
+An editable draft with no such upload can still use its own version.
+A superseded candidate can leave a gap between public versions.
+Closed trains fail immediately without consuming upload retries.
 
-The version name comes from the one `version` line in `app/pubspec.yaml`
-(`MAJOR.MINOR.PATCH+BUILD`). The lanes pass `--build-number`, so the
-`+BUILD` is ignored and a bump leaves it as it is. Change that line alone,
-for example from `1.0.0+1` to `1.0.1+1`. The Widgetbook lock repeats the
-version on its path dependency; the flutter gate copies this line into that
-field for the lock check and restores the file, so a bump does not edit the
-lock. The next run uploads the new name
-with the next build number. TestFlight groups builds by version; Play shows
-the version name. A version bump never resets the build number. iOS takes
-the name as `FLUTTER_BUILD_NAME` (`CFBundleShortVersionString`, and the
-widget's `MARKETING_VERSION`); Android takes it as `flutter.versionName`.
+All three builds receive the same `--build-name` and `--build-number`.
+This leaves the checked-in pubspec and Widgetbook path lock stable.
+Raise the pubspec version explicitly for a feature or major release.
 
 ## Android signing
 
@@ -695,14 +619,15 @@ project `family-groceries-ci`, Android Publisher API enabled) has no key and
 no project roles. Only jobs in this repo's `release` environment can act as
 it: its `roles/iam.workloadIdentityUser` binding names the subject
 `repo:trost-systems@267752722/snacklist@1429864759:environment:release`
-on the workload identity pool `github`, provider `family-groceries` (the provider keeps
-its id). Since the repo rename on 2026-11-12 the binding and the provider's attribute
-condition must name `snacklist`; until Peter changes them the Play upload fails
-(`NEEDS_PETER.md`, "Job 201").
+on the workload identity pool `github`, provider `family-groceries`.
+The [provider condition](../scripts/release/play-identity.cel) and binding
+must match Snacklist's immutable owner and repo IDs.
+Keep the GitHub environment restricted to `main`. Verify both the trust policy
+and the actual Android Publisher access with the Play listing preflight.
 `google-github-actions/auth` exchanges the job's GitHub OIDC token and writes
 an `external_account` credentials file, which fastlane's supply reads as
-`json_key`. Play Console grants the account access to Hummlist
-(`NEEDS_LEAD.md`, L4); Snacklist needs the same grant.
+`json_key`. The Play listing preflight confirmed the account can read
+Snacklist's published release on 2026-12-19.
 
 ## iOS signing
 

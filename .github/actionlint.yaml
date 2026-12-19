@@ -3,3 +3,10 @@
 self-hosted-runner:
   labels:
     - xcode-27
+# GitHub added the read-only Dependabot permission after actionlint 1.7.12.
+# workflow-hardening.ts checks the exact job and value independently.
+# Remove this one diagnostic filter when the pinned parser supports it.
+paths:
+  ".github/workflows/production.yml":
+    ignore:
+      - '^unknown permission scope "vulnerability-alerts"[.] all available permission scopes are '

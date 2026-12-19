@@ -19,6 +19,7 @@ permissions:
 
 jobs:
   backup:
+    if: github.ref == 'refs/heads/main' && github.repository_id == '1429864759' && (github.event_name != 'workflow_dispatch' || (github.actor_id == '17020705' && github.triggering_actor == github.actor))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     # The environment is where this job's secrets can be limited to main; a scheduled run is no
@@ -78,7 +79,7 @@ jobs:
           UPLOAD: ${{ steps.upload.outcome }}
         run: |
           body="Run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID failed, so there is no backup from tonight. Password secret: $SECRET. pg_dump and age: $TOOLS. Dump and encrypt: $DUMP. Upload: $UPLOAD. docs/BACKUP.md, section Failures, says what to do."
-          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 500 --json number,title \
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --author 'github-actions[bot]' --state open --limit 500 --json number,title \
             --jq 'map(select(.title == env.ISSUE_TITLE))[0].number // empty')
           if [ -n "$open" ]; then
             gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "$body"
@@ -87,7 +88,7 @@ jobs:
           fi
       - name: Close the failure issue
         run: |
-          for n in $(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 500 --json number,title \
+          for n in $(gh issue list --repo "$GITHUB_REPOSITORY" --author 'github-actions[bot]' --state open --limit 500 --json number,title \
             --jq '.[] | select(.title == env.ISSUE_TITLE) | .number'); do
             gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "Run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID backed up the database again."
           done

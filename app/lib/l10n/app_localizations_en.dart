@@ -1086,6 +1086,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateStoreAction => 'Update';
 
   @override
+  String get updateRequiredTitle => 'Update Snacklist';
+
+  @override
+  String get updateRequiredBody =>
+      'This version is no longer supported. Get the update from the store to keep using your lists.';
+
+  @override
   String get updateLater => 'Later';
 
   @override

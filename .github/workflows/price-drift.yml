@@ -1,9 +1,7 @@
-# Checks daily that the App Store and Google Play still charge what scripts/iap/product.ts
-# expectedPrices says for Snacklist Premium yearly and Lifetime (job 49): read-only API calls by
-# scripts/iap/price_drift.ts. A drift (or a store API error) fails the run and opens or updates an
-# issue. It needs the repository secrets ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the .p8's text)
-# and GOOGLE_PLAY_SERVICE_ACCOUNT_JSON (NEEDS_LEAD "Job 49"); until they are set the run says
-# SKIPPED and fails with exit 2, without an issue.
+# Checks the approved fixed prices, product availability and currency daily.
+# Only changed failures update the tracking issue. The ops environment
+# supplies ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 and GOOGLE_PLAY_SERVICE_ACCOUNT_JSON.
+# Missing setup exits 2 and leaves any existing incident open.
 name: Store price drift
 
 on:
@@ -21,6 +19,7 @@ permissions:
 
 jobs:
   drift:
+    if: github.ref == 'refs/heads/main' && github.repository_id == '1429864759' && (github.event_name == 'schedule' || (github.actor_id == '17020705' && github.triggering_actor == github.actor))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     # The environment is where this job's secrets can be limited to main; a scheduled run is no
@@ -28,11 +27,10 @@ jobs:
     environment:
       name: ops
       deployment: false
-    env:
-      GH_TOKEN: ${{ github.token }}
-      ISSUE_TITLE: 'Store prices drifted from scripts/iap/product.ts'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/deno
         with:
           deno-version-file: .dvmrc
@@ -46,36 +44,34 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
+          umask 077
+          unset ASC_KEY_PATH
           if [ -n "$ASC_KEY_P8" ]; then
-            umask 077
             printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc.p8"
             export ASC_KEY_PATH="$RUNNER_TEMP/asc.p8"
           else
-            echo "SKIPPED: repository secret ASC_KEY_P8 missing (NEEDS_LEAD Job 49)"
+            echo "SKIPPED: ops secret ASC_KEY_P8 missing (NEEDS_LEAD Job 49)"
           fi
           unset ASC_KEY_P8
+          trap 'rm -f "$RUNNER_TEMP/asc.p8"' EXIT
           code=0
-          deno run --frozen --allow-env --allow-read --allow-net scripts/iap/price_drift.ts --require || code=$?
-          rm -f "$RUNNER_TEMP/asc.p8"
+          deno run --frozen --no-prompt \
+            --allow-env=ASC_KEY_ID,ASC_ISSUER_ID,ASC_KEY_PATH,GOOGLE_PLAY_SERVICE_ACCOUNT_JSON \
+            --allow-read="$RUNNER_TEMP/asc.p8" \
+            --allow-net=api.appstoreconnect.apple.com,androidpublisher.googleapis.com,oauth2.googleapis.com,www.googleapis.com \
+            scripts/iap/price_drift.ts --require >"$RUNNER_TEMP/price-check.log" || code=$?
+          cat "$RUNNER_TEMP/price-check.log"
           echo "code=$code" >> "$GITHUB_OUTPUT"
           if [ "$code" = 2 ]; then
             echo "::error::Store secrets missing: the prices were not checked (NEEDS_LEAD Job 49)."
           fi
           exit "$code"
       - name: Report the drift in an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
         if: failure() && steps.drift.outputs.code == '1'
-        run: |
-          body="Run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID found store prices that differ from expectedPrices in scripts/iap/product.ts, or could not read them (the FAIL lines in its log). Fix the price in the store, or change expectedPrices if the new price is intended."
-          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 500 --json number,title \
-            --jq 'map(select(.title == env.ISSUE_TITLE))[0].number // empty')
-          if [ -n "$open" ]; then
-            gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "$body"
-          else
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$ISSUE_TITLE" --body "$body"
-          fi
+        run: scripts/iap/price-alert.sh report "$RUNNER_TEMP/price-check.log"
       - name: Close the drift issue
-        run: |
-          for n in $(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 500 --json number,title \
-            --jq '.[] | select(.title == env.ISSUE_TITLE) | .number'); do
-            gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "Run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID found no drift."
-          done
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/iap/price-alert.sh close

@@ -69,7 +69,7 @@ test('every call to action follows the stage: waitlist and beta lead to the form
         assert.equal(doc.querySelectorAll('.store-badge').length, 0);
         assert.equal(doc.querySelector('[data-copy-id="launch.ios-soon"]'), null, `${stage} has no coming-soon line`);
       }
-      const webApp = doc.querySelectorAll('header a').filter((a) => (a.getAttribute('href') ?? '').startsWith('https://app.snacklist.app'));
+      const webApp = doc.querySelectorAll('header a').filter((a) => new URL(a.getAttribute('href') ?? '', 'https://snacklist.app').origin === 'https://app.snacklist.app');
       if (stage === 'launch') {
         assert.deepEqual(webApp.map((a) => [a.text, a.getAttribute('href')]), [[locale === 'de' ? 'Web-App' : 'Web app', 'https://app.snacklist.app']], `${stage} ${locale} nav`);
         assert.ok(doc.querySelector('header .nav').querySelectorAll('a').some((a) => a === webApp[0]), 'in the top nav');

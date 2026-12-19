@@ -73,7 +73,7 @@ const NEAR_HEADING = /^[ \t]*#{1,6}[ \t]*\**changelog\b/i;
 const unquoted = (message) =>
   message
     .replace(/\r/g, '')
-    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?^ {0,3}\1[`~]*[ \t]*$/gm, '');
 
 // The `## Changelog` section of a PR description or commit message: null when there is none,
@@ -283,7 +283,7 @@ export function parseOverride(text, source) {
   let status = null;
   let current = null;
   const sections = {};
-  for (const line of text.replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, '').split('\n')) {
+  for (const line of text.replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, ' ').split('\n')) {
     const h2 = /^##[ \t]+(.*?)[ \t]*$/.exec(line);
     if (h2) {
       const lang = h2[1].toLowerCase();
@@ -477,6 +477,18 @@ export function internalReason({ subject, message, paths }, note) {
   return null;
 }
 
+// A GitHub squash can repeat the same PR template once per fix-up. Keep
+// the incoming PR gate strict and recover identical notes in history only.
+// A disagreement, including a mix of 'none' and visible items, still stops.
+export function parseCommitNote(message) {
+  const lines = unquoted(message).split('\n');
+  const starts = lines.flatMap((line, i) => HEADING.test(line) ? [i] : []);
+  if (starts.length < 2) return parseNote(message);
+  const notes = starts.map((start, i) => parseNote(lines.slice(i ? start : 0, starts[i + 1]).join('\n')));
+  if (notes.every(note => JSON.stringify(note) === JSON.stringify(notes[0]))) return notes[0];
+  throw new NoteError('several different changelog sections in this commit');
+}
+
 // The items of the notes of main's commits in previous..sha (from the root without previous),
 // oldest first, each with its category, flag or hold, PR and commit. Commits without a section
 // (before job 39, release records, Dependabot) and `none` give no items; nor do internal commits,
@@ -491,7 +503,7 @@ export function collect({ previous, sha, skip = [], rewords = loadRewords(change
     if (skip.some((s) => hash.startsWith(s))) continue;
     let note;
     try {
-      note = parseNote(message);
+      note = parseCommitNote(message);
     } catch (error) {
       if (!(error instanceof NoteError)) throw error;
       problems.push(`${hash.slice(0, 7)} "${subject}": ${error.message}`);
@@ -540,7 +552,7 @@ export function testerNotes({ lang, previous, sha }) {
   for (const commit of commits(...(known ? [`${known}..${sha}`] : ['-n', '20', sha]))) {
     let note;
     try {
-      note = parseNote(commit.message);
+      note = parseCommitNote(commit.message);
     } catch (error) {
       if (!(error instanceof NoteError)) throw error;
       note = null;
@@ -611,10 +623,11 @@ function draftCommand(argv) {
   const previous = opts['previous-sha'] !== undefined ? commitOf(opts['previous-sha'], '--previous-sha') : (newest?.sha ?? null);
   if (previous && !isAncestor(previous, sha)) refuse(`${previous} (${opts['previous-sha'] ? '--previous-sha' : `release ${newest.version}`}) is not an ancestor of ${sha}`);
 
-  const root = repoRoot();
-  const dir = changelogDir();
-  const gates = loadGates(resolve(root, 'releases/flags.json'));
-  const collected = collect({ previous, sha, skip: opts.skip });
+  // A reconciliation may have added a historical entry in a temporary
+  // ledger. Its holds, pending entries and overrides must move together.
+  const dir = resolve(recordFile, '../changelog');
+  const gates = loadGates(resolve(recordFile, '../flags.json'));
+  const collected = collect({ previous, sha, skip: opts.skip, rewords: loadRewords(dir).items });
   const { items, held, released, matched } = plan(collected.items, loadPending(dir).items, gates);
   for (const { hash, subject, reason } of collected.excluded) {
     console.error(`WARNING: left out the items of ${hash.slice(0, 7)} "${subject}": it ${reason}. If users do see it, add its items to the draft by hand.`);

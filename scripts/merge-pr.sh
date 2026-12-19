@@ -128,9 +128,9 @@ if [[ $wait == 1 ]]; then
     state="$(ci_ok)"
   done
 fi
-# Skipped only in the run of a draft's opening push (ci.yml, job 307): no gate ran on this commit.
+# A push to a draft skips the gates. The ready event starts its own run.
 if [[ $state == skipping ]]; then
-  echo "ci-ok was skipped on $head: no CI ran on it (the run of a PR opened as a draft). Make a new commit (git commit --amend --no-edit), push it with scripts/push-pr.sh, then rerun" >&2
+  echo "ci-ok was skipped on $head: no CI ran on it in that run. Mark the draft ready, then check the ready_for_review run before merging" >&2
   exit 1
 fi
 if [[ $state != pass ]]; then
@@ -138,7 +138,7 @@ if [[ $state != pass ]]; then
   exit 1
 fi
 if [[ $dry_run == 1 ]]; then
-  log "dry run: #$PR is $head, one compliant commit on top of main with ci-ok green; would merge it now"
+  log "dry run: #$PR is $head, one compliant commit on top of main with ci-ok green; GitHub also requires release authorization"
   exit 0
 fi
 gh pr merge "$PR" --rebase --match-head-commit "$head"

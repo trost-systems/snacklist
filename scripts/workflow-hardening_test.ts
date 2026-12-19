@@ -15,6 +15,38 @@ function repo(files: Record<string, string>, entries?: unknown[]): string {
   return dir;
 }
 
+Deno.test('production grants Dependabot read only to the publication check', () => {
+  const file = '.github/workflows/production.yml';
+  const base = [
+    'permissions: {}',
+    'jobs:',
+    '  reconcile:',
+    '    permissions:',
+    '      security-events: read',
+    '      vulnerability-alerts: read',
+    '  health:',
+    '    permissions: {}',
+  ].join('\n');
+  const validate = (contents: string): string[] => {
+    const dir = repo({ [file]: contents });
+    try {
+      return check(dir);
+    } finally {
+      Deno.removeSync(dir, { recursive: true });
+    }
+  };
+  assertEquals(validate(base), []);
+  for (const invalid of [
+    base.replace('vulnerability-alerts: read', 'vulnerability-alerts: write'),
+    base.replace('vulnerability-alerts: read', ''),
+    base.replace('security-events: read', ''),
+    base.replace('permissions: {}', 'permissions: read-all'),
+    base.replace('    permissions: {}', '    permissions: {vulnerability-alerts: read}'),
+  ]) {
+    assert(validate(invalid).length > 0);
+  }
+});
+
 // The shapes the repo's workflows use: the run's own token in a job's env, a step id named
 // `secrets`, a `vars.X || secrets.X` fallback, a secret as an action's input, local actions.
 const clean = `

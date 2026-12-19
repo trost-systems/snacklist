@@ -28,6 +28,7 @@ permissions:
 
 jobs:
   e2e:
+    if: github.ref == 'refs/heads/main' && github.repository_id == '1429864759' && (github.actor_id == '17020705' && github.triggering_actor == github.actor)
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     environment:

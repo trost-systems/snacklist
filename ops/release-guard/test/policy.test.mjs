@@ -1,0 +1,261 @@
+import { Buffer } from 'node:buffer';
+import { test } from 'node:test';
+import { strict as assert } from 'node:assert';
+import { createHmac } from 'node:crypto';
+import { bot, owner, change, repo, repoId, signedBody } from '../lib/github.mjs';
+import { workflowClaims } from '../lib/http.mjs';
+import { ciAlert } from '../lib/attention.mjs';
+import { snapshot, observe, decide, freshGrant, validCi, liveSessions, revokeSession } from '../lib/policy.mjs';
+import { nextNotice, notices, subscription } from '../lib/notify.mjs';
+import { checkBody, green } from '../lib/pulls.mjs';
+
+const now = Date.parse('2026-12-19T00:00:00Z');
+const branch = 'agent/tidy-list';
+const pull = {
+  user: { id: bot }, number: 123, head: { repo: { id: repoId }, ref: branch, sha: 'a'.repeat(40) },
+  base: { ref: 'main', repo: { id: repoId }, sha: 'b'.repeat(40) }, body: '## Changelog',
+  title: 'Tidy list', commits: 1, 'changed_files': 1, state: 'open', 'created_at': new Date(now).toISOString(),
+  additions: 20, deletions: 1,
+};
+const low = [{ filename: 'app/lib/list/list.dart' }];
+const snap = snapshot(pull, low);
+const grant = freshGrant({ id: 'one', branch, author: bot, origin: 'owner-session', now: now - 1000 });
+const state = () => ({ schema: 1, requests: {}, grants: { one: { ...grant } } });
+
+test('only signed exact webhook bytes pass', () => {
+  const raw = Buffer.from('{"id":123}');
+  const signature = 'sha256=' + createHmac('sha256', 'fixture').update(raw).digest('hex');
+  assert(signedBody(raw, signature, 'fixture'));
+  assert(!signedBody(Buffer.from('{"id":124}'), signature, 'fixture'));
+  for (const bad of ['', undefined, 'sha1=123', signature + 'a']) assert(!signedBody(raw, bad, 'fixture'));
+});
+
+test('one pre-authorized origin, pull, scope and expiration', () => {
+  const s = state();
+  assert.equal(observe(s, snap, now).status, 'pending');
+  assert.equal(observe(s, snap, now, owner).status, 'pending');
+  const result = observe(s, snap, now, bot);
+  assert.equal(checkBody(result, false).conclusion, 'action_required');
+  assert.equal(observe(s, snap, now + 1).status, 'authorized');
+  const changed = snapshot({ ...pull, head: { ...pull.head, sha: 'd'.repeat(40) } }, low);
+  assert.equal(observe(s, changed, now + 2).status, 'pending');
+  assert.equal(result.status, 'authorized');
+  assert.equal(checkBody(result).conclusion, 'success');
+  assert.equal(observe(s, { ...snap, number: 124 }, now).status, 'pending');
+  assert.equal(observe(state(), snap, now + 49 * 3600000).status, 'pending');
+  assert.equal(observe(state(), { ...snap, created: now - 2000 }, now).status, 'pending');
+  assert.equal(observe(state(), { ...snap, author: owner }, now).status, 'pending');
+  assert.equal(observe(state(), { ...snap, source: 89 }, now).status, 'pending');
+  assert.equal(observe(state(), { ...snap, hold: true }, now).status, 'held');
+  assert.equal(observe({ requests: {}, grants: {} }, snap, now).status, 'pending');
+});
+test('the owner can stop a session after a PR starts CI, until the merge receipt', () => {
+  for (const needsReview of [false, true]) {
+    const s = state();
+    const item = needsReview ? snapshot(pull, [{ filename: 'app/lib/session/account.dart' }]) : snap;
+    const seen = observe(s, item, now, bot);
+    if (needsReview) decide(s, item, 'approve', seen.identity, now);
+    assert.equal(liveSessions(s, now)[0].pull, 123);
+    const landed = structuredClone(s);
+    landed.requests[123].merged = 'f'.repeat(40);
+    assert.throws(() => revokeSession(landed, 'one', now + 1));
+    assert.deepEqual(revokeSession(s, 'one', now + 1), { revoked: true, pull: 123 });
+    assert.equal(liveSessions(s, now + 1).length, 0);
+    const pending = observe(s, item, now + 2, bot);
+    assert.equal(pending.status, 'pending');
+    assert.equal(pending.approvedBy, undefined);
+    assert.equal(nextNotice(pending, now + 3), null);
+    const next = snapshot({ ...pull, head: { ...pull.head, sha: 'd'.repeat(40) } }, low);
+    assert.equal(nextNotice(observe(s, next, now + 3, bot), now + 3), 'push');
+  }
+});
+test('rename, unknown paths and risky changes always require a separate decision', () => {
+  for (const path of ['.github/workflows/CI.yml', 'app/lib/list/auth.dart', 'ops/release-guard/api/guard.js',
+    'app/ios/Runner/AppDelegate.swift', 'app/pubspec.yaml', 'supabase/migrations/drop.sql', 'newroot/docs',
+    'app/lib/trip/premium_card.dart', 'app/lib/list/list_members.dart', 'app/lib/list/shared_access.dart',
+    'app/lib/more/store_updates.dart', 'app/lib/settings/account_screen.dart']) {
+    const row = observe(state(), snapshot(pull, [{ ...low[0], 'previous_filename': path }]), now, bot);
+    assert.equal(observe(state(), snapshot(pull, [{ filename: path }]), now, bot).status, 'pending', path);
+    assert.equal(checkBody(row).conclusion, 'action_required', path);
+  }
+  assert.throws(() => snapshot(pull, []));
+});
+test('reading an alert, changing head/base/notes and rejections never become approvals', () => {
+  const s = state();
+  s.grants = {};
+  const identity = observe(s, snap, now).identity;
+  assert.equal(decide(s, snap, 'acknowledge', identity, now).status, 'pending');
+  for (const p of [{ ...pull, title: 'new title' }, { ...pull, body: 'replaced' },
+    { ...pull, head: { ...pull.head, sha: 'c'.repeat(40) } }, { ...pull, base: { ...pull.base, sha: 'd'.repeat(40) } }]) {
+    assert.throws(() => decide(s, snapshot(p, low), 'approve', identity, now));
+  }
+  assert.equal(decide(s, snap, 'approve', identity, now).status, 'approved');
+  assert.throws(() => decide(s, snap, 'approve', identity, now));
+  assert.equal(observe(s, snap, now + 1).status, 'approved');
+  const next = snapshot({ ...pull, body: 'new' }, low);
+  assert.equal(observe(s, next, now).status, 'pending');
+  assert.equal(decide(s, next, 'reject', next.identity, now).status, 'rejected');
+  assert.equal(observe(s, next, now).status, 'rejected');
+});
+test('only the App can propose an incident repair even with a test in its own feature', () => {
+  const s = state();
+  s.grants.one = { ...grant, origin: 'incident', feature: 'list' };
+  assert.equal(observe(s, snap, now).status, 'pending');
+  const fixed = snapshot({ ...pull, 'changed_files': 2 }, [...low, { filename: 'app/test/list/fix_test.dart' }]);
+  assert.equal(observe(s, fixed, now, bot).status, 'pending');
+  assert.equal(observe(s, { ...fixed, additions: 500 }, now).status, 'pending');
+});
+test('private device subscription rejects arbitrary outbound URLs', () => {
+  const sub = { endpoint: 'https://web.push.apple.com/Q', keys: { auth: Buffer.alloc(16).toString('base64url'),
+    p256dh: Buffer.alloc(65).toString('base64url') } };
+  assert.deepEqual(subscription(sub), sub);
+  for (const endpoint of ['http://web.push.apple.com/', 'https://127.0.0.1/x', 'https://web.push.apple.com.attacker.test',
+    'https://user@web.push.apple.com/foo', 'https://web.push.apple.com:4000/foo']) {
+    assert.throws(() => subscription({ ...sub, endpoint }));
+  }
+});
+test('alerts deduplicate, remind twice and stop on acknowledgement', () => {
+  const row = { firstSeen: now, status: 'pending' };
+  assert.equal(nextNotice(row, now), 'push');
+  row.pushed = now;
+  assert.equal(nextNotice(row, now + 14 * 60000), null);
+  assert.equal(nextNotice(row, now + 15 * 60000), 'fallback');
+  row.fallback = now;
+  assert.equal(nextNotice(row, now + 7200000), 'reminder');
+  row.seen = now;
+  assert.equal(nextNotice(row, now + 7200000), null);
+});
+test('CI must be a successful run of the right workflow with real jobs on the approved head', async () => {
+  const run = { 'run_number': 1, 'workflow_id': 393139098, path: '.github/workflows/ci.yml', status: 'completed',
+    event: 'pull_request', repository: { id: repoId }, id: 1, 'head_sha': snap.head, conclusion: 'success' };
+  assert(validCi(run, snap.head));
+  for (const fake of [{ 'workflow_id': 2 }, { event: 'push' }, { 'head_sha': snap.base }, { repository: { id: 1 } }]) {
+    assert(!validCi({ ...run, ...fake }, snap.head));
+  }
+  const jobs = ['changes', 'lint', 'ci-ok'].map(name => ({ name, conclusion: 'success', 'head_sha': snap.head }));
+  const read = path => path.includes('/jobs') ? { jobs } : { 'workflow_runs': [run] };
+  assert(await green(read, snap.head));
+  jobs[0].conclusion = 'skipped';
+  assert(!await green(read, snap.head));
+});
+test('the last draft push and ready event can arrive in the same second in either API order', async () => {
+  const draft = { id: 21, 'run_number': 3873, 'workflow_id': 393139098, path: '.github/workflows/ci.yml',
+    event: 'pull_request', repository: { id: repoId }, 'head_sha': snap.head, 'created_at': '2026-12-19T18:21:36Z',
+    status: 'completed', conclusion: 'cancelled' };
+  const ready = { ...draft, id: 22, 'run_number': 3874, conclusion: 'success' };
+  const jobs = ['changes', 'lint', 'ci-ok'].map(name => ({ name, conclusion: 'success', 'head_sha': snap.head }));
+  const read = runs => path => {
+    if (!path.includes('/jobs')) return { 'workflow_runs': runs, 'total_count': runs.length };
+    assert.equal(path, '/actions/runs/22/jobs?filter=latest&per_page=100');
+    return { jobs };
+  };
+  assert(await green(read([draft, ready]), snap.head));
+  assert(await green(read([ready, draft]), snap.head));
+  // An older passing result must never authorize a newer attempt.
+  for (const change of [{ status: 'in_progress' }, { conclusion: 'cancelled' }, { conclusion: 'failure' },
+    { 'run_number': undefined }, { 'run_number': 3874 }, { 'head_sha': snap.base }]) {
+    const next = { ...ready, id: 23, 'run_number': 3875, ...change };
+    assert(!await green(read([ready, next]), snap.head));
+  }
+  assert(!await green(() => ({ 'workflow_runs': [ready], 'total_count': 2 }), snap.head));
+});
+test('a job from a fork, unprotected reference, wrong workflow or runner cannot promote', () => {
+  const p = { repository: repo, 'repository_id': String(repoId), 'repository_owner_id': '267752722',
+    'workflow_ref': repo + '/.github/workflows/production.yml@refs/heads/main', ref: 'refs/heads/main',
+    environment: 'release', sub: 'repo:trost-systems@267752722/snacklist@1429864759:environment:release', 'runner_environment': 'github-hosted',
+    'ref_protected': 'true', sha: snap.head, 'workflow_sha': snap.head, 'run_id': '567', 'event_name': 'workflow_run' };
+  assert(workflowClaims(p, 'production.yml', 'release'));
+  for (const change of [{ 'repository_id': '1' }, { 'ref_protected': 'false' }, { ref: 'refs/tags/main' },
+    { 'workflow_ref': 'other' }, { 'runner_environment': 'self-hosted' }, { 'event_name': 'pull_request_target' },
+    { environment: 'ops' }, { 'workflow_sha': snap.base }, { 'job_workflow_ref': 'untrusted' }]) {
+    assert.throws(() => workflowClaims({ ...p, ...change }, 'production.yml', 'release'));
+  }
+});
+test('two concurrent approvals cannot overwrite each other', async () => {
+  let round = 0;
+  let final;
+  const client = (_path, method, body) => {
+    if (!method) return { encoding: 'base64', content: Buffer.from(JSON.stringify({ schema: 1, count: round })).toString('base64') };
+    if (!round++) throw Object.assign(new Error('race'), { status: 409 });
+    final = JSON.parse(Buffer.from(body.content, 'base64'));
+  };
+  await change('fixture', s => s.count++, client);
+  assert.equal(final.count, 2);
+});
+
+test('plain translated copy can use a session, generated code alone and sensitive terms require review', () => {
+  const gen = { filename: 'app/lib/l10n/app_localizations_en.dart' };
+  const arb = { filename: 'app/l10n/app_en.arb', patch: '+"tipSortBody": "Your list is sorted."' };
+  function evaluate(files) {
+    return observe(state(), snapshot({ ...pull, changed_files: files.length }, files), now, bot).status;
+  }
+  assert.equal(evaluate([arb, gen]), 'authorized');
+  assert.equal(evaluate([gen]), 'pending');
+  assert.equal(evaluate([{ ...arb, patch: undefined }, gen]), 'pending');
+  assert.equal(evaluate([{ ...arb, patch: '-"price": "test"' }, gen]), 'pending');
+  assert.equal(evaluate([{ filename: 'app/lib/list/list_repository.dart' }]), 'pending');
+  assert.equal(evaluate([{ filename: 'app/lib/list/list_cache.dart' }]), 'pending');
+});
+
+test('only a real red automated run alerts, once per revision until recovery or close', async () => {
+  const item = { ...snap, status: 'authorized', source: 'incident' };
+  const state = { requests: { [item.number]: item }, incidents: {} };
+  const run = { 'run_number': 1, 'workflow_id': 393139098, path: '.github/workflows/ci.yml', status: 'completed',
+    event: 'pull_request', repository: { id: repoId }, id: 7, 'head_sha': snap.head, conclusion: 'failure' };
+  const read = () => ({ 'workflow_runs': [run] });
+  const failed = id => ciAlert(state, item, id, now);
+  run.event = 'push';
+  assert(!await green(read, snap.head, failed));
+  assert.deepEqual(state.incidents, {});
+  run.event = 'pull_request';
+  assert(!await green(read, snap.head, failed));
+  const alert = Object.values(state.incidents)[0];
+  assert.equal(alert.check, 'incident');
+  assert.equal(alert.job, '7');
+  assert.equal(alert.status, 'pending');
+  assert.equal(failed(8), false);
+  assert.equal(alert.job, '7');
+  assert.equal(ciAlert(state, { ...item, source: 'external' }, 9, now), false);
+  ciAlert(state, item, null, now + 1);
+  assert.equal(alert.status, 'resolved');
+  assert(failed(10));
+  ciAlert(state, { ...item, open: false }, null, now + 2);
+  assert.equal(Object.values(state.incidents)[0].status, 'resolved');
+});
+
+test('a PR burst cannot replace a publication alert or echo its title on the lock screen', () => {
+  const actions = [
+    { type: 'push', title: 'untrusted' }, { type: 'reminder' },
+    { type: 'push', publication: true }, { type: 'fallback', publication: true },
+  ];
+  const batch = notices(actions);
+  assert.deepEqual(batch.map(n => n.tag), ['snacklist-review', 'snacklist-publication']);
+  assert.match(batch[0].body, /^2 /);
+  assert.match(batch[1].title, /release approval/);
+  assert(!JSON.stringify(batch).includes('untrusted'));
+  assert.deepEqual(notices([{ type: 'fallback', publication: true }]), []);
+});
+
+test('base-only churn does not repage a waiting PR or carry an earlier approval to the new base', () => {
+  const s = state();
+  const first = observe(s, snap, now);
+  first.pushed = now;
+  const newer = snapshot({ ...pull, base: { ...pull.base, sha: 'c'.repeat(40) } }, low);
+  const moved = observe(s, newer, now + 5);
+  assert.notEqual(moved.identity, first.identity);
+  assert.equal(nextNotice(moved, now + 5), null);
+  assert.throws(() => decide(s, newer, 'approve', first.identity, now + 6));
+  decide(s, newer, 'acknowledge', newer.identity, now + 6);
+  decide(s, newer, 'approve', newer.identity, now + 7);
+  for (const [row, at] of [[snap, now + 8], [newer, now + 73 * 3600000]]) {
+    const recheck = observe(structuredClone(s), row, at);
+    assert.equal(recheck.status, 'pending');
+    assert.equal(recheck.approvedAt, undefined);
+    assert.equal(recheck.firstSeen, at);
+    assert.equal(nextNotice(recheck, at), 'push');
+  }
+  const changed = snapshot({ ...pull, title: 'Revised proposal' }, low);
+  const pending = state();
+  observe(pending, snap, now).pushed = now;
+  assert.equal(nextNotice(observe(pending, changed, now + 1), now + 2), 'push');
+});

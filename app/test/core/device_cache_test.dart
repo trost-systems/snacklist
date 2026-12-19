@@ -35,6 +35,19 @@ void main() {
     cache = DeviceCache(SharedPreferencesAsync());
   });
 
+  test('an update waits for pending edits in every cached list', () async {
+    expect(await cache.hasPendingListWrites(), isFalse);
+    await cache.remember('peter', households: [home, work], shown: home.id);
+    await cache.list('peter', 'work').save(snapshot);
+    expect(await cache.hasPendingListWrites(), isTrue);
+    expect((await cache.list('peter', 'work').load())?.pending, isNotEmpty);
+  });
+
+  test('an unreadable outbox cannot force an upgrade', () async {
+    await SharedPreferencesAsync().setString('list.user.other', 'incomplete');
+    expect(await cache.hasPendingListWrites(), isTrue);
+  });
+
   test('a list is kept per user and household', () async {
     await cache.remember('peter', households: [home], shown: home.id);
     await cache.list('peter', 'home').save(snapshot);

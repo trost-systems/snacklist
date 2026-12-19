@@ -64,7 +64,7 @@ export const product = lifetime;
 
 export type Plan = 'yearly' | 'lifetime';
 
-/** What a storefront should charge for a plan: an amount, sold at a price not yet known, or not sold. */
+/** What a storefront should charge for a plan: a fixed amount, a store-managed price, or not sold. */
 export type ExpectedPrice = string | null | 'not sold';
 
 export interface Storefront {
@@ -73,22 +73,16 @@ export interface Storefront {
   currency: string;
   yearly: ExpectedPrice;
   lifetime: ExpectedPrice;
-  /**
-   * The amounts the store charged before the approved ones above, while Ops has not moved the
-   * store yet: a store still at exactly these is a note, not drift. Delete once the store moved.
-   */
-  superseded?: Readonly<Record<Plan, string>>;
 }
 
-/** Approved by Peter (SP1, t788u, 11 Nov 2026); the stores still sell the launch prices. */
+/** One approved euro price for the selected storefronts (SP1). */
 const euro = (apple: string): Storefront => ({
   apple,
   currency: 'EUR',
-  yearly: '24.99',
-  lifetime: '149.99',
-  superseded: { yearly: '9.99', lifetime: '29.99' },
+  yearly: yearly.basePrice.amount,
+  lifetime: lifetime.basePrice.amount,
 });
-/** Sold, at whatever the store set: record what the store reports on the first run. */
+/** Only availability and currency are prescribed in these markets. */
 const yearlyOnly = (apple: string, currency: string): Storefront => ({
   apple,
   currency,
@@ -97,9 +91,9 @@ const yearlyOnly = (apple: string, currency: string): Storefront => ({
 });
 
 /**
- * The prices price_drift.ts expects the stores to charge, keyed by ISO 3166-1 alpha-2. Drift-check
- * constants only, not a display source: the app shows the store's own price string. USD, GBP and
- * CHF are what the stores charge today; Ops sets new amounts there and a PR records them after.
+ * Selected storefronts only. Numeric prices are commercial decisions. Null means the
+ * store sets the local price. Never turn observed conversions into new price targets.
+ * The app displays the store price independently of these checks.
  */
 export const expectedPrices: Readonly<Record<string, Storefront>> = {
   AT: euro('AUT'),
@@ -122,9 +116,9 @@ export const expectedPrices: Readonly<Record<string, Storefront>> = {
   PT: euro('PRT'),
   SI: euro('SVN'),
   SK: euro('SVK'),
-  US: { apple: 'USA', currency: 'USD', yearly: '9.99', lifetime: '29.99' },
-  GB: { apple: 'GBR', currency: 'GBP', yearly: '8.99', lifetime: '24.99' },
-  CH: { apple: 'CHE', currency: 'CHF', yearly: '10', lifetime: '30' },
+  US: { apple: 'USA', currency: 'USD', yearly: '24.99', lifetime: '149.99' },
+  GB: { apple: 'GBR', currency: 'GBP', yearly: null, lifetime: null },
+  CH: { apple: 'CHE', currency: 'CHF', yearly: null, lifetime: null },
   BR: yearlyOnly('BRA', 'BRL'),
   MX: yearlyOnly('MEX', 'MXN'),
   IN: yearlyOnly('IND', 'INR'),

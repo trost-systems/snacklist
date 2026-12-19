@@ -10,7 +10,7 @@ if stack_running; then
 else
   supabase_up
 fi
-supabase test db
+supabase_test_db
 # Job 21: Peter's Monday feedback queries, exactly as docs/FEEDBACK.md has it, on fake notes.
 scripts/feedback-monday.sh
 supabase/classifier/sweep.sh
