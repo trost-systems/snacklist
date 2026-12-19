@@ -1,6 +1,6 @@
 // Run: deno test --config supabase/functions/deno.json --allow-read scripts/retailers_test.ts
 import { assertEquals, assertThrows } from '@std/assert';
-import { blockOf, COVERAGE, coverageFile, DART, dartFile, dataBlock, newestWithBlock, parseRegistry, readMigrations, readRegistry, type Registry } from './retailers.ts';
+import { blockOf, COVERAGE, coverageFile, DART, dartFile, dataBlock, newestWithBlock, parseRegistry, readMigrations, readRegistry, type Registry, unavailableOnPlay } from './retailers.ts';
 
 const lidl = {
   chain: 'lidl',
@@ -111,4 +111,12 @@ Deno.test('names that match more than one chain in a country are the known ones'
   const shared = [...chains].filter(([, c]) => c.size > 1).map(([at, c]) => `${at} ${[...c].sort().join('+')}`).sort();
   // Each of these asks "which one?" (chainQuestionWhich): add a name here only on purpose (job 410).
   assertEquals(shared, ['DE:aldi aldi-nord+aldi-sued', 'DE:globus globus+globus-baumarkt']);
+});
+
+Deno.test('Play availability reads visible text and ignores script data and HTML comments', () => {
+  const warning = 'This app is not available in your country';
+  assertEquals(unavailableOnPlay('<main>' + warning + '</main>'), true);
+  assertEquals(unavailableOnPlay('<script id="data">' + warning + '</script>'), false);
+  assertEquals(unavailableOnPlay('<script>data</SCRIPT class=x><div>' + warning + '</div>'), true);
+  assertEquals(unavailableOnPlay('<!-- ' + warning + ' --><template>' + warning + '</template>'), false);
 });

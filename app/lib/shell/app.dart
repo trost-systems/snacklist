@@ -29,6 +29,8 @@ import 'package:family_groceries/list/catalog/catalog_loader.dart';
 import 'package:family_groceries/list/list_link.dart';
 import 'package:family_groceries/list/list_view/item_icon.dart';
 import 'package:family_groceries/list/store_app.dart';
+import 'package:family_groceries/more/app_update.dart';
+import 'package:family_groceries/more/store_updates.dart';
 import 'package:family_groceries/onboarding/onboarding_cubit.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/purchases/premium_server.dart';
@@ -51,6 +53,7 @@ import 'package:family_groceries/settings/shopping_reminders.dart';
 import 'package:family_groceries/shell/push_taps.dart';
 import 'package:family_groceries/shell/router.dart';
 import 'package:family_groceries/shell/safe_back_dispatcher.dart';
+import 'package:family_groceries/shell/update_gate.dart';
 import 'package:family_groceries/tips/hint_host.dart';
 import 'package:family_groceries/tips/usage_log.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -161,6 +164,7 @@ class const App({
   /// The OS's network, which the list follows; null where it is not
   /// watched.
   final NetworkWatch? network,
+  final StoreUpdates? updates,
 
   /// The item icon table, which `main` updates from the remote one; the
   /// bundled table by default.
@@ -359,6 +363,8 @@ class _AppState() extends State<App> {
   @override
   Widget build(BuildContext context) => MultiRepositoryProvider(
     providers: [
+      if (widget.updates case final updates?)
+        RepositoryProvider<AppUpdates>.value(value: updates),
       RepositoryProvider.value(value: widget.social),
       RepositoryProvider.value(value: widget.cache),
       RepositoryProvider<OnboardingPaywallCache>.value(value: widget.cache),
@@ -440,7 +446,7 @@ class _AppState() extends State<App> {
             setDocumentLanguage(Localizations.localeOf(context).languageCode);
             // What a feedback screenshot shows: the app, popups included.
             // Tab scrolls a control into view above as well as below.
-            return _capture.wrap(
+            final app = _capture.wrap(
               FocusTraversalGroup(
                 policy: ReadingOrderTraversalPolicy(
                   requestFocusCallback: revealFocus,
@@ -465,6 +471,14 @@ class _AppState() extends State<App> {
                 ),
               ),
             );
+            final updates = widget.updates;
+            return updates == null
+                ? app
+                : UpdateGate(
+                    updates: updates,
+                    network: widget.network,
+                    child: app,
+                  );
           },
         ),
       ),

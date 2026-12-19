@@ -3,13 +3,14 @@ import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { fakeOidcPort, webPort as port, stack } from './stack';
 
-// Job 28: the timings in tests/perf.spec.ts take 4-5 minutes, so they run only when named:
+// The nightly shard names tests/perf.spec.ts for Chromium. Run all browser timings with
 // `npx playwright test tests/perf.spec.ts`, or `scripts/ci-e2e.sh --spec tests/perf.spec.ts`.
 // The arguments only: a checkout whose path names perf ran them too (job 309).
 const timingsAsked = process.argv.slice(2).some((arg) => /perf/.test(arg));
 // Job 33c: the e2e build's stand-in PostHog host, for the production CSP serve.mjs sends.
 // Job 50: the run of integration-lock.spec.ts alone (scripts/gates/e2e.sh).
 const lockRun = process.env.FG_E2E_INTEGRATION_LOCK === '1';
+const reportSuffix = lockRun ? '-integration-lock' : process.env.FG_E2E_LIST_BUDGET === '1' ? '-performance' : '';
 const posthogHost = JSON.parse(readFileSync(new URL('../app/config/e2e.json', import.meta.url), 'utf8')).POSTHOG_HOST;
 
 export default defineConfig({
@@ -23,12 +24,12 @@ export default defineConfig({
   // One retry, which fixtures.ts lets run only after a host stall (VM pause) cut the attempt.
   retries: 1,
   // The JSON report is what the job summary and scripts/ci-e2e.sh read (scripts/e2e-summary.sh).
-  // The integration-lock run (below) writes its own, so the suite's stay what CI summarizes.
+  // Each separate run retains its own report, including integration lock and performance.
   reporter: process.env.CI
     ? [
       ['list'],
-      ['html', { open: 'never', outputFolder: `playwright-report${lockRun ? '-integration-lock' : ''}` }],
-      ['json', { outputFile: `playwright-results${lockRun ? '-integration-lock' : ''}.json` }],
+      ['html', { open: 'never', outputFolder: `playwright-report${reportSuffix}` }],
+      ['json', { outputFile: `playwright-results${reportSuffix}.json` }],
     ]
     : 'list',
   use: {

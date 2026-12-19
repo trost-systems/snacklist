@@ -36,6 +36,7 @@ expect() {
   shift
   got="$(changed "$@")"
   on="$(tr ' ' '\n' <<<"$got" | sed -n 's/=true$//p' | tr '\n' ' ' | sed 's/ $//')"
+  if [[ " $want " == *" stack "* && " $want " != *" db "* ]]; then want="$want db"; fi
   [[ ${on:-none} == "$want" ]] || fail "$* turns on '${on:-none}', want '$want' ($got)"
 }
 # The same for a script a gate runs: these switches at least.
@@ -47,12 +48,19 @@ expect_at_least() {
     [[ " $got " == *" $switch=true "* ]] || fail "$* does not turn on '$switch' ($got)"
   done
 }
-everything="heavy stack app native fastlane emails"
-all_on="heavy=true stack=true app=true native=true fastlane=true emails=true "
+everything="heavy stack app native fastlane emails db"
+all_on="heavy=true stack=true app=true native=true fastlane=true emails=true db=true "
 
 [[ "$("$REPO_ROOT/scripts/ci-changes.sh" | tr '\n' ' ')" == "$all_on" ]] || fail "without a range everything runs"
 [[ "$("$REPO_ROOT/scripts/ci-changes.sh" "$base" "$base" | tr '\n' ' ')" == "$all_on" ]] || fail "an empty range runs everything"
 
+expect db supabase/tests/shopping_reminders.test.sql
+expect app app/test/list/view_test.dart
+expect "app db" app/test/list/view_test.dart supabase/tests/rls.test.sql
+expect "heavy stack" supabase/tests/rls.test.sql supabase/migrations/20260101_role.sql
+expect "heavy stack app" app/test/list/views.dart app/lib/list/view.dart
+expect fastlane app/fastlane/metadata/de-DE/description.txt scripts/store-brands.baseline.json docs/store/LISTING.md
+expect "heavy stack app fastlane" app/fastlane/metadata/check.mjs
 expect none docs/CI.md
 expect none README.md site/content/guide.md .github/pull_request_template.md
 expect none .github/workflows/e2e.yml scripts/ci-e2e.sh
@@ -84,6 +92,10 @@ expect heavy docs/hillclimb/hc-tests.md
 expect "heavy stack app native" "app/ios/Runner/Ä.swift"
 expect "heavy stack app native" app/ios/Runner/AppDelegate.swift
 expect "heavy stack app native" app/android/app/build.gradle.kts
+for proof in scripts/release/{android-emulator.sh,android-smoke.py,ios-simulator.sh,ios-smoke.rb,ios-smoke.swift,qualify-mac.sh} \
+  app/test_driver/update_gate_probe.dart app/lib/{more/store_updates,shell/update_gate}.dart; do
+  expect "heavy stack app native" "$proof"
+done
 expect "heavy stack app native" app/pubspec.yaml
 expect "heavy stack app native" app/pubspec.lock
 expect "heavy stack app native" scripts/siri-vocabulary.py
@@ -114,7 +126,7 @@ done < <(cd "$REPO_ROOT" && git grep -n -E "['\"]\.\./[^'\"]*['\"]" -- 'app/*tes
 
 # The CI definition runs everything.
 for path in .fvmrc scripts/flutter-version.sh .github/workflows/ci.yml .github/actions/deno/action.yml \
-  scripts/ci-changes.sh scripts/lib.sh scripts/e2e-summary.sh; do
+  scripts/ci-changes.sh scripts/ci/impact.mjs scripts/lib.sh scripts/e2e-summary.sh; do
   expect "$everything" "$path"
   expect "$everything" docs/CI.md "$path"
 done
@@ -122,9 +134,15 @@ done
 # The lines of a job in ci.yml that decide whether it runs for a change, or could: every line
 # that says `needs` (the key, since a job that needs a skipped job is skipped, and the context),
 # a YAML merge, and an `if:` whose condition is an alias or sits on the lines after it. A comment
-# does not end the job.
+# does not end the job. The Flutter matrix chooses how to partition a
+# selected gate. check-gates.sh separately checks its exact expression.
 asks_of() {
-  awk -v job="  $1:" '$0 == job { on = 1; next } on && /^ {0,2}[^ #]/ { exit } on' "$ci" \
+  awk -v job="  $1:" '
+    $0 == job { on = 1; next }
+    on && /^ {0,2}[^ #]/ { exit }
+    on && job == "  flutter:" && /^        part: / { next }
+    on
+  ' "$ci" \
     | grep -vE '^ *#' | grep -iE 'needs|<<:|^ *(- )?if:[[:space:]]*([|>*&].*)?$' || true
 }
 ci="$REPO_ROOT/.github/workflows/ci.yml"
@@ -177,7 +195,7 @@ done
 job_switches="lint reuse
 site reuse
 deno heavy
-db stack
+db db
 e2e stack
 flutter app
 web-prod app
@@ -217,6 +235,7 @@ expect_flags() {
   git -c user.name=t -c user.email=t@t commit -q -m change
   got="$("$REPO_ROOT/scripts/ci-changes.sh" "$from" HEAD | tr '\n' ' ' | sed 's/ $//')"
   on="$(tr ' ' '\n' <<<"$got" | sed -n 's/=true$//p' | tr '\n' ' ' | sed 's/ $//')"
+  if [[ " $want " == *" stack "* && " $want " != *" db "* ]]; then want="$want db"; fi
   [[ ${on:-none} == "$want" ]] || fail "flags.json edit '$edit' with ${*:-no other file} turns on '${on:-none}', want '$want' ($got)"
 }
 flip='json.holds["push-notifications"].released = !json.holds["push-notifications"].released'
@@ -276,7 +295,7 @@ before="$(git rev-parse HEAD)"
 git mv app/ios/Runner/Notes.swift docs/notes.md
 git -c user.name=t -c user.email=t@t commit -q -m moved
 got="$("$REPO_ROOT/scripts/ci-changes.sh" "$before" HEAD | tr '\n' ' ')"
-[[ $got == "heavy=true stack=true app=true native=true fastlane=false emails=false " ]] || fail "a file moved from app/ios/ to docs/ gives '$got'"
+[[ $got == "heavy=true stack=true app=true native=true fastlane=false emails=false db=true " ]] || fail "a file moved from app/ios/ to docs/ gives '$got'"
 
 ((failures == 0)) || { echo "ci-changes-test: $failures failed" >&2; exit 1; }
 log "ci-changes.sh asks for the gates each path needs: all cases pass"

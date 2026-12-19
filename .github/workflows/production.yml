@@ -1,0 +1,182 @@
+# Only an authenticated main run can reconcile the Guard's queue. No
+# revision, build number, store operation or approval can be dispatched.
+name: Production
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+    branches: [main]
+  repository_dispatch:
+    types: [snacklist-reconcile]
+  workflow_dispatch:
+  schedule:
+    - cron: "13,43 * * * *"
+
+permissions: {}
+
+jobs:
+  health:
+    outputs:
+      digest: ${{ steps.functions.outputs.digest }}
+    if: >-
+      github.repository_id == '1429864759' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.workflow_id == 393725273 &&
+        github.event.workflow_run.head_repository.id == 1429864759 &&
+        github.event.workflow_run.conclusion == 'success') ||
+       (github.event_name == 'repository_dispatch' && github.actor_id == '371076044') ||
+       (github.event_name == 'workflow_dispatch' && (github.actor_id == '17020705' && github.triggering_actor == github.actor)))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: ops
+      deployment: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Send only typed error counts to Release Guard
+        env:
+          RELEASE_RUN: ${{ github.event.workflow_run.id }}
+          POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
+        run: node scripts/release/health.mjs
+      - name: Require complete Supabase security and performance assessments
+        if: github.event_name != 'schedule'
+        env:
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: node scripts/release/quality.mjs advisors
+      - name: Read the current production function inventory
+        id: functions
+        if: github.event_name != 'schedule'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: node scripts/release/edge-inventory.mjs
+  reconcile:
+    needs: health
+    if: >-
+      !cancelled() && github.repository_id == '1429864759' && github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_run' && github.event.workflow_run.workflow_id == 393725273 &&
+        github.event.workflow_run.head_repository.id == 1429864759 &&
+        github.event.workflow_run.conclusion == 'success') ||
+       (github.event_name == 'repository_dispatch' && github.actor_id == '371076044') ||
+       (github.event_name == 'workflow_dispatch' && (github.actor_id == '17020705' && github.triggering_actor == github.actor)))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    concurrency:
+      group: play-edits
+      cancel-in-progress: false
+    environment:
+      name: release
+      deployment: false
+    permissions:
+      contents: read
+      actions: read
+      issues: read
+      security-events: read
+      vulnerability-alerts: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - id: plan
+        env:
+          RELEASE_RUN: ${{ github.event.workflow_run.id }}
+        run: node scripts/release/production.mjs plan
+      - name: Fail closed if health monitoring is unavailable
+        if: steps.plan.outputs.active == 'true' && needs.health.result != 'success'
+        run: exit 1
+      - name: Require healthy main, current tests and no high or critical findings
+        if: steps.plan.outputs.active == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIVE_EDGE: ${{ needs.health.outputs.digest }}
+          LAUNCH_PRICES: ${{ steps.plan.outputs.launch_prices }}
+        run: node scripts/release/quality.mjs github
+      - uses: ./.github/actions/deno
+        if: steps.plan.outputs.active == 'true'
+        with:
+          deno-version-file: .dvmrc
+          cache: 'false'
+      - name: Audit locked dependencies
+        if: steps.plan.outputs.active == 'true'
+        run: scripts/release/security.sh
+      - name: Verify the deployed backend
+        if: steps.plan.outputs.active == 'true'
+        env:
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: scripts/smoke-remote.sh
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+        if: steps.plan.outputs.active == 'true'
+        with:
+          working-directory: app
+      - name: Install locked publication tools
+        if: steps.plan.outputs.active == 'true'
+        working-directory: app
+        run: |
+          bundle config set --local deployment true
+          bundle install --jobs 4
+      - name: Read App Store Connect
+        if: steps.plan.outputs.active == 'true'
+        working-directory: app
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+          CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
+          STORE_RESULT: ${{ runner.temp }}/apple.json
+        run: bundle exec fastlane ios publication
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        if: steps.plan.outputs.active == 'true'
+        with:
+          workload_identity_provider: projects/1023711338330/locations/global/workloadIdentityPools/github/providers/family-groceries
+          service_account: play-release@family-groceries-ci.iam.gserviceaccount.com
+      - name: Read Play production and verify the bundle digest
+        if: steps.plan.outputs.active == 'true'
+        working-directory: app
+        env:
+          CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
+          STORE_RESULT: ${{ runner.temp }}/play.json
+        run: bundle exec fastlane android publication
+      - id: qualify
+        if: steps.plan.outputs.active == 'true'
+        env:
+          QUALITY: passed
+        run: node scripts/release/production.mjs qualify
+      - name: Submit for manual release or publish the reviewed Apple build
+        if: steps.qualify.outputs.operation == 'submit-apple' || steps.qualify.outputs.operation == 'release-apple'
+        working-directory: app
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+          CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
+          STORE_RESULT: ${{ runner.temp }}/apple-action.json
+          PUBLICATION_GRANT: ${{ steps.qualify.outputs.grant }}
+          STORE_ACTION: ${{ steps.qualify.outputs.operation == 'submit-apple' && 'submit' || 'release' }}
+        run: bundle exec fastlane ios publication
+      - name: Submit the approved Play bundle
+        if: steps.qualify.outputs.operation == 'submit-play'
+        working-directory: app
+        env:
+          CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
+          STORE_RESULT: ${{ runner.temp }}/play-action.json
+          PUBLICATION_GRANT: ${{ steps.qualify.outputs.grant }}
+          STORE_ACTION: submit
+        run: bundle exec fastlane android publication
+      - name: Verify web and propose the public record
+        if: steps.qualify.outputs.operation == 'web' || steps.qualify.outputs.operation == 'record'
+        run: node scripts/release/production.mjs finish
+      - name: Report a blocked release without exposing provider output
+        if: failure() && steps.plan.outputs.active == 'true'
+        run: node scripts/release/production.mjs blocked

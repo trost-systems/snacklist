@@ -26,7 +26,8 @@ for r in json.load(sys.stdin)["runtimes"]:
         name = next((n for n in ("iPhone 17 Pro", "iPhone 16 Pro", "iPhone 16") if n in iphones), list(iphones)[-1])
         print(r["identifier"], iphones[name]); break' "$storekit_ios"
 }
-storekit_download=/tmp/snacklist-storekit-runtime.log
+outdir="${SNACKLIST_IOS_RESULTS:-/tmp}"
+storekit_download="$outdir/snacklist-storekit-runtime.log"
 if [[ -z $(storekit_runtime) ]]; then
   # One more try: a broken download should not fail the gate.
   { xcodebuild -downloadPlatform iOS -buildVersion "$storekit_ios" ||
@@ -67,10 +68,11 @@ storekit_create() {
   xcrun simctl bootstatus "$storekit_udid" -b || true
 }
 storekit_create
+trap 'xcrun simctl delete "$storekit_udid" >/dev/null 2>&1 || true' EXIT
 
 log "phase storekit_tests"
-storekit_result=/tmp/snacklist-storekit-tests.xcresult
-storekit_log=/tmp/snacklist-storekit-tests.log
+storekit_result="$outdir/snacklist-storekit-tests.xcresult"
+storekit_log="$outdir/snacklist-storekit-tests.log"
 # Minutes after this first boot of the runtime, an xcodebuild started on the loaded runner can see
 # no simulator at all, while simctl lists this one. The default search gave up after about a
 # minute ("Unable to find a device", 6 of 40 runs); xcodebuild picks the simulator up once its
@@ -102,8 +104,8 @@ if storekit_destination_missed; then
   exit 1
 fi
 [[ -d $storekit_result ]] || exit "${status:-1}"
-xcrun xcresulttool get test-results tests --path "$storekit_result" >/tmp/snacklist-storekit-tests.json
-python3 - "$storekit_ios" <<'PY'
+xcrun xcresulttool get test-results tests --path "$storekit_result" >"$outdir/snacklist-storekit-tests.json"
+python3 - "$storekit_ios" "$outdir/snacklist-storekit-tests.json" <<'PY'
 import json, sys
 cases = []
 def walk(node):
@@ -111,7 +113,7 @@ def walk(node):
         cases.append(node)
     for child in node.get("children", []):
         walk(child)
-for node in json.load(open("/tmp/snacklist-storekit-tests.json"))["testNodes"]:
+for node in json.load(open(sys.argv[2]))["testNodes"]:
     walk(node)
 for case in cases:
     why = "; ".join(c.get("name", "") for c in case.get("children", [])) if case.get("result") != "Passed" else ""

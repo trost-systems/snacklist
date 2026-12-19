@@ -1,0 +1,297 @@
+import { requireProtection } from './protection.mjs';
+import process from 'node:process';
+import { Buffer } from 'node:buffer';
+import { createHash } from 'node:crypto';
+import { unzipSync } from 'fflate';
+import { github, change, repoId, owner, Refusal, readState } from './github.mjs';
+import { observeStores } from './progress.mjs';
+import { sha } from './policy.mjs';
+
+const insist = (ok, message) => { if (!ok) throw new Refusal(409, message); };
+const hex = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+const id = value => typeof value === 'string' && /^[1-9]\d{0,16}$/.test(value);
+const checksum = bytes => createHash('sha256').update(bytes).digest('hex');
+const digest = value => checksum(JSON.stringify(value));
+export const liveMode = () => process.env.GUARD_MODE === 'ship';
+export function validateManifest(c, run, artifact) {
+  insist(String(run.id) === c.run && run.workflow_id === 393725273 && run.path === '.github/workflows/release.yml' &&
+    run.repository?.id === repoId && run.head_repository?.id === repoId && run.head_branch === 'main' &&
+    ['workflow_run', 'workflow_dispatch', 'schedule'].includes(run.event) && run.conclusion === 'success' &&
+    run.status === 'completed' && String(run.run_attempt) === c.attempt, 'Untrusted release run');
+  insist(typeof c.purchases === 'boolean' && sha(c.sha) && id(c.attempt) && id(c.run) && id(c.artifact) && Number.isSafeInteger(c.build) &&
+    c.build > 0 && c.build <= 2100000000 && /^\d+\.\d+\.\d+$/.test(c.version) &&
+    [c.ipa, c.aab, c.web, c.startup].every(hex), 'Incomplete build identity');
+  insist(artifact && !artifact.expired && artifact.name === 'web-' + c.attempt && String(artifact.id) === c.artifact &&
+    /^sha256:[a-f0-9]{64}$/.test(artifact.digest || ''), 'No corresponding web artifact');
+  return {
+    sha: c.sha, version: c.version, build: c.build, purchases: c.purchases, ipa: c.ipa, aab: c.aab, web: c.web, startup: c.startup, artifact: c.artifact,
+    run: c.run, attempt: c.attempt, archive: artifact.digest.slice(7),
+  };
+}
+export async function candidate(runId, read) {
+  insist(id(runId), 'Missing release run');
+  read ||= await github('inspect');
+  const root = '/actions/runs/' + runId;
+  const [run, artifacts, jobs] = await Promise.all([read(root), read(root + '/artifacts?per_page=100'),
+    read(root + '/jobs?filter=latest&per_page=100')]);
+  const archive = artifacts.artifacts.find(a => a.name === 'candidate-' + run.run_attempt);
+  if (!archive) return null; // A CI-only change or single-platform tester build.
+  insist(!archive.expired && archive.size_in_bytes <= 16384, 'Invalid manifest archive');
+  const response = await fetch(await read.artifact(String(archive.id)), {
+    redirect: 'error', signal: AbortSignal.timeout(10000),
+  });
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  insist(response.ok && bytes.length <= 16384 && 'sha256:' + checksum(bytes) === archive.digest, 'Artifact checksum mismatch');
+  const entries = unzipSync(bytes, { filter: f => f.name === 'candidate.json' && f.originalSize <= 4096 });
+  const c = JSON.parse(Buffer.from(entries['candidate.json']).toString('utf8'));
+  const verified = validateManifest(c, run, artifacts.artifacts.find(a => String(a.id) === c.artifact));
+  for (const name of ['plan', 'ios', 'android-build', 'android', 'web', 'Uploaded ' + c.sha]) {
+    insist(jobs.jobs.some(j => j.name === name && j.conclusion === 'success'), 'A release job did not succeed');
+  }
+  insist(sha(run.head_sha), 'Missing release workflow revision');
+  const bound = await read('/compare/' + c.sha + '...' + run.head_sha);
+  insist(['ahead', 'identical'].includes(bound.status), 'Release SHA is newer than its build workflow');
+  const main = await read('/commits/main');
+  const compare = await read('/compare/' + c.sha + '...' + main.sha);
+  insist(['ahead', 'identical'].includes(compare.status), 'Release SHA is outside main');
+  const ci = await read('/actions/workflows/393139098/runs?event=push&branch=main&head_sha=' + c.sha + '&per_page=1');
+  const last = ci.workflow_runs[0];
+  insist(last?.conclusion === 'success' && last.head_sha === c.sha && last.head_repository?.id === repoId &&
+    last.workflow_id === 393139098, 'Missing trusted CI');
+  const started = Date.parse(last.created_at);
+  insist(Number.isSafeInteger(started), 'Unknown CI start time');
+  return { ...verified, started };
+}
+
+// The old public ledger ends at 1.0.3. Never infer the next baseline from
+// internal uploads. Both provider reads must independently match this release.
+const bridge = { sha: 'b946f978ca7eac4d389c3318515b0d26a15a2d28', version: '1.0.4', build: 1701 };
+export function verifyObservation(data, c, input, initial) {
+  const prior = data.last || bridge;
+  const { apple, play } = input.snapshot || {};
+  insist(input.quality === true && apple && play && c.build > prior.build, 'Missing release preflight');
+  if (initial) {
+    insist(input.evidence?.from === prior.sha && apple.state === 'draft' && play.state === 'absent',
+      'The first observation must be an unsubmitted build on the known baseline');
+  } else {
+    insist(c.from === prior.sha && input.apple === apple.state && input.play === play.state,
+      'Store results changed during observation');
+    if (['blocked', 'managed'].includes(nextStep(input.apple, input.play))) return;
+  }
+  // An edit can expose the pending Play version during review. It can only
+  // result in waiting. Every write requires unambiguous production builds.
+  const ios = apple.state === 'live' ? c : prior;
+  const android = play.state === 'live' ? c : prior;
+  insist(apple.live === ios.version && apple.live_build === ios.build &&
+    (play.state === 'review' || play.live_build === android.build), 'Store build differs from the verified release');
+}
+
+export function gateFor(data, c, evidence) {
+  insist(sha(evidence.from) && hex(evidence.notes) && Array.isArray(evidence.commits) &&
+    evidence.commits.length > 0 && evidence.commits.at(-1) === c.sha && evidence.commits.every(sha),
+  'Missing release range or store notes');
+  for (const store of ['app_store', 'play']) {
+    for (const language of ['de', 'en']) {
+      const text = evidence.store?.[store]?.[language];
+      insist(typeof text === 'string' && text.trim() && Array.from(text).length <= (store === 'play' ? 500 : 4000),
+        'Incomplete bilingual release notes');
+    }
+  }
+  const known = new Set(Object.values(data.requests).filter(row =>
+    ['authorized', 'approved'].includes(row.previous)).map(row => row.merged));
+  const unknown = evidence.commits.filter(commit => !known.has(commit)).length;
+  const reasons = [];
+  if (!data.firstRelease) reasons.push('First publication through Release Guard');
+  if (Boolean(data.last?.purchases) !== Boolean(c.purchases)) {
+    reasons.push(c.purchases ? 'Enable purchase support in both mobile apps' : 'Disable purchase support in both mobile apps');
+  }
+  if (unknown) reasons.push(unknown + ' commits without a matching approval record');
+  if (evidence.exception) reasons.push('Pricing, privacy, access, migration or release policy changes');
+  if (data.last?.sha && evidence.from !== data.last.sha) reasons.push('Previous public record changed');
+  return reasons;
+}
+
+export function offer(data, c, evidence, now) {
+  if (data.last && c.build <= data.last.build) throw new Refusal(409, 'Stale release');
+  const existing = data.releases[c.run];
+  if (existing) {
+    insist(existing.notes === evidence.notes && existing.purchases === c.purchases &&
+      existing.sha === c.sha && existing.attempt === c.attempt &&
+      existing.from === evidence.from && digest(existing.store) === digest(evidence.store), 'Candidate or notes changed after qualification');
+    return existing;
+  }
+  const attention = gateFor(data, c, evidence);
+  const identity = digest({ ...c, from: evidence.from, notes: evidence.notes });
+  const row = { ...c, identity, from: evidence.from, notes: evidence.notes, firstSeen: now, attention,
+    status: attention.length ? 'pending' : 'authorized', phase: 'qualified', store: evidence.store };
+  if (data.active) {
+    const current = data.releases[data.active];
+    if (c.build <= current.build) throw new Refusal(409, 'A newer build is already in flight');
+    if (current.phase !== 'qualified' || current.status === 'approved' || current.pausedAt) {
+      if (!data.queued || data.queued.build < c.build) data.queued = c;
+      return current;
+    }
+    current.status = 'superseded';
+  }
+  data.active = c.run;
+  data.releases[c.run] = row;
+  return row;
+}
+export function releaseDecision(state, body, now) {
+  const item = state.releases[state.active];
+  insist(item && item.identity === body.identity, 'Review the current candidate');
+  if (body.action === 'pause') {
+    insist(['approved', 'authorized'].includes(item.status) && !['record', 'complete'].includes(item.phase),
+      'No active release to pause');
+    item.pausedAt = now;
+    item.seen = now;
+    item.status = 'pending';
+    item.attention = ['Further publication needs your confirmation'];
+    return { status: item.status };
+  }
+  insist(item.status === 'pending', 'Review the current candidate');
+  if (body.action === 'acknowledge') item.seen = now;
+  else if (body.action === 'reject') {
+    if (item.phase === 'qualified') {
+      item.status = 'rejected';
+      delete state.active;
+    } else {
+      // A store may already be processing the update. Keep the candidate
+      // visible and paused until the owner explicitly resumes this identity.
+      item.seen = now;
+      item.pausedAt = now;
+    }
+  } else if (body.action === 'approve') {
+    if (item.retryRequired) {
+      item.retryAllowed = item.phase;
+      delete item.retryRequired;
+    }
+    delete item.pausedAt;
+    // A real owner decision ends the old polling interval. The cron can
+    // take over immediately if the request to start a new check fails.
+    if (state.dispatched?.run === item.run) delete state.dispatched;
+    item.approvedAt = now;
+    item.approvedBy = owner;
+    item.status = 'approved';
+  } else throw new Refusal(400, 'Unknown choice');
+  return { status: item.status };
+}
+
+// Apple's manual release provides a reversible boundary. Submit Play only
+// after Apple has accepted this build. Never release Apple ahead of Play.
+export function nextStep(apple, play) {
+  if (apple === 'blocked' || play === 'blocked') return 'blocked';
+  if (play === 'managed') return 'managed';
+  if (apple === 'draft' && play === 'absent') return 'submit-apple';
+  if (apple === 'review' && play === 'absent') return 'wait';
+  if (apple === 'ready' && play === 'absent') return 'submit-play';
+  if (apple === 'ready' && play === 'review') return 'wait';
+  if (apple === 'ready' && play === 'live') return 'release-apple';
+  if (apple === 'processing' && play === 'live') return 'wait';
+  if (apple === 'live' && play === 'live') return 'web';
+  return 'blocked';
+}
+
+export function advance(data, input, now) {
+  const row = data.releases[data.active];
+  insist(row && row.identity === input.identity && row.notes === input.notes &&
+    ['approved', 'authorized'].includes(row.status), 'Approval required');
+  insist(input.quality === true, 'Quality gate blocked the release');
+  const step = nextStep(input.apple, input.play);
+  if (step !== 'blocked' && !row.verifiedWebAt) observeStores(row, input, now);
+  const allowed = {
+    qualified: ['submit-apple', 'wait', 'submit-play', 'release-apple', 'web'],
+    'submit-apple': ['submit-apple', 'wait', 'submit-play', 'release-apple', 'web'],
+    'submit-play': ['submit-play', 'wait', 'release-apple', 'web'],
+    'release-apple': ['release-apple', 'wait', 'web'], web: ['web'], record: ['web'],
+  };
+  if (!allowed[row.phase]?.includes(step)) {
+    row.status = 'pending';
+    row.attention = [step === 'managed' ? 'Play Console requires manual publication' :
+      'Unexpected store state. Check both stores before resuming.'];
+    delete row.pushed;
+    delete row.seen;
+    delete row.fallback;
+    delete row.reminded;
+    row.firstSeen = now;
+    return { step: 'blocked' };
+  }
+  // An API may acknowledge an edit before a read shows it. Never replay a
+  // write just because the next snapshot is stale.
+  if (step === row.phase && row.retryAllowed !== step && !['web', 'record'].includes(step)) {
+    if (now - row.attemptedAt < 30 * 60000) return { step: 'wait' };
+    row.status = 'pending';
+    row.attention = ['The last store write was not confirmed. Inspect it before retrying.'];
+    delete row.pushed;
+    delete row.seen;
+    delete row.fallback;
+    delete row.reminded;
+    row.firstSeen = now;
+    row.retryRequired = true;
+    return { step: 'blocked' };
+  }
+  if (step === 'wait') return { step };
+  if (step === 'web' && row.phase === 'record') return { step: 'record', identity: row.identity };
+  if (step !== row.phase || row.retryAllowed === step) {
+    delete row.retryAllowed;
+    row.phase = step;
+    row.attemptedAt = now;
+  }
+  if (step === 'web') data.web = row.run;
+  return { step, identity: row.identity };
+}
+
+export async function pushWeb(row) {
+  insist(liveMode(), 'Publication is disabled');
+  const read = await github('inspect');
+  const ref = await read('/git/ref/heads/release');
+  if (ref.object.sha === row.sha) return;
+  const write = await github('publish');
+  await write('/git/refs/heads/release', 'PATCH', { sha: row.sha, force: false });
+}
+export async function webDescriptor(request) {
+  const source = new URL(request.url).searchParams.get('sha');
+  if (!liveMode() || !sha(source)) throw new Refusal(404, 'Unknown deployment');
+  const { data } = await readState(await github('state'));
+  const row = data.releases[data.web];
+  if (!row || source !== row.sha || !['web', 'record', 'complete'].includes(row.phase) ||
+      !['authorized', 'approved', 'complete'].includes(row.status) || row.pausedAt) {
+    throw new Refusal(404, 'Unknown deployment');
+  }
+  const read = await github('inspect');
+  await requireProtection(read);
+  return { version: row.version, build: row.build, sha: row.sha,
+    archive: row.archive, web: row.web, startup: row.startup, download: await read.artifact(row.artifact) };
+}
+
+export async function queue(runId) {
+  const c = await candidate(runId);
+  if (!c) return null;
+  return change('Queue qualified store builds', s => {
+    const previous = s.releases[s.active];
+    if (s.last?.build >= c.build || previous?.build >= c.build || s.releases[c.run]) return null;
+    if (!s.queued || s.queued.build < c.build) s.queued = c;
+    return c.run;
+  });
+}
+export async function work() {
+  const { data } = await readState(await github('state'));
+  return planWork(data);
+}
+
+// The paid-launch check applies while enabling purchases and up to the
+// first store submission. A later pricing incident must not hold back a
+// crash fix or strand an approved release partway between the two stores.
+export function planWork(data) {
+  const c = currentWork(data);
+  if (!c) return null;
+  const launchPrices = c.purchases === true && data.last?.purchases !== true &&
+    (!c.phase || c.phase === 'qualified' || c.retryAllowed === 'submit-apple');
+  return { ...c, launchPrices };
+}
+export function currentWork(data) {
+  const row = data.releases[data.active];
+  if (data.queued && (!row || (row.phase === 'qualified' && row.status !== 'approved' && !row.pausedAt))) return data.queued;
+  if (row && ['approved', 'authorized'].includes(row.status)) return row;
+  return null;
+}

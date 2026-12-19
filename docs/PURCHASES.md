@@ -742,23 +742,6 @@ setup"). Without
 | `REVENUECAT_PROJECT_ID` | The RevenueCat project (`9cb4a72e`, one for Hummlist and Snacklist) |
 | `REVENUECAT_DELETIONS_SECRET` | What the daily deletion workflow and `scripts/iap/promotional.ts reconcile --apply` send as `x-deletions-secret`; also a repository secret of the same name (NEEDS_LEAD "Job 47"). Unset: the deletion and reconcile routes refuse every call |
 
-Expected prices (the drift check's constants, `expectedPrices` in `scripts/iap/product.ts`; never
-shown in the app, which shows only what the store returns; `store-prices-ops` in
-[`PRODUCT_FEATURE_MAP.md`](PRODUCT_FEATURE_MAP.md)):
-
-| Storefront | Yearly | Lifetime |
-| --- | --- | --- |
-| Euro storefronts (EUR) | €24.99 | €149.99 |
-| United States (USD) | $9.99 | $29.99 |
-| United Kingdom (GBP) | £8.99 | £24.99 |
-| Switzerland (CHF) | CHF 10 | CHF 30 |
-| Brazil, Mexico, India | as the store sets it (recorded on the first run) | not sold |
-
-The euro amounts are the approved ones (Peter, 11 Nov 2026). Ops moves the stores to them; until
-then the drift check accepts the superseded €9.99 / €29.99 with a note. The USD, GBP, CHF, BR, MX
-and IN figures are what the stores charge today: Ops sets new amounts there and a PR records them
-after. €9.99 / €29.99 (and the €39.99 Lifetime once planned) are historical.
-
 App build defines (public SDK keys, from the build environment, never committed):
 `REVENUECAT_APPLE_API_KEY` (`appl_…`), `REVENUECAT_GOOGLE_API_KEY` (`goog_…`), and
 `REVENUECAT_PURCHASES=true` to show the purchase screen (off by default; turn it on only for
@@ -819,12 +802,43 @@ Scripted where the APIs allow it, never submitted for review:
   subscription group, Play base plan) and the expected prices; `product_test.ts` pins the
   StoreKit file and the function's product map to it. `apple_product.ts` and `google_product.ts`
   create Lifetime only; Ops creates the subscription.
-- `scripts/iap/price_drift.ts` (daily `.github/workflows/price-drift.yml`): reads both stores'
-  current prices and fails on drift from the expected prices, or Lifetime in BR/MX/IN; "SKIPPED:
-  … missing" without its secrets (NEEDS_LEAD "Job 49").
+- `scripts/iap/price_drift.ts` runs daily in `.github/workflows/price-drift.yml`.
+  Missing store credentials leave that store unchecked and the run unsuccessful.
 - RevenueCat (account, apps, In-App Purchase key, Play service account, products with the Play
   product NON-CONSUMABLE, the `lifetime` entitlement, restore behavior, the webhook):
   NEEDS_LEAD "Job 43 – RevenueCat setup".
+
+### Monitoring store prices
+
+The daily monitor checks the product decisions in
+[the feature map](PRODUCT_FEATURE_MAP.md) using `expectedPrices` in
+`scripts/iap/product.ts`. Keep exact amounts only where a price was
+explicitly approved. The paywall always displays the store price.
+
+| Market covered by the monitor | Yearly | Lifetime |
+| --- | --- | --- |
+| Listed euro storefronts, shared EUR price | €24.99 | €149.99 |
+| United States | $24.99 | $149.99 |
+| United Kingdom and Switzerland | Available in GBP or CHF respectively | Available in GBP or CHF respectively |
+| Brazil, Mexico and India | Available in BRL, MXN or INR respectively | Unavailable by policy |
+
+Peter confirmed the euro amounts on 11 November 2026 and the US amounts on
+19 December 2026. A return to the superseded launch prices would now be
+drift. UK and Swiss prices can change without a PR. For store-managed prices
+in the sample above, differing amounts appear in the log for review.
+Wrong currencies or missing offers still fail the check. A missing Google
+Play Lifetime option needs investigation independently of the annual price.
+
+For other markets, such as Poland or Pakistan, each returned paid offer must
+have a positive price and a three-letter currency code. The monitor lists
+those markets without assuming which plans must be sold or what the converted
+price should be. Adding a country to distribution needs no price table update.
+
+The monitor reads store data only. It never writes prices. The GitHub issue
+gets a comment when the failures change and closes when they clear.
+Repeated identical failures remain visible in Actions. A green check is
+required before a public build enables purchases. Owner approval and
+the server switch still apply. See [paid-launch step 2.4](PAYWALL_RELEASE.md).
 
 ## The refund help
 

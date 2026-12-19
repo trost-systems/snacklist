@@ -30,7 +30,7 @@
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     },
     {
-      "source": "/(index\\.html|flutter_service_worker\\.js|flutter_bootstrap\\.js|version\\.json|manifest\\.json)",
+      "source": "/(index\\.html|flutter_service_worker\\.js|flutter_bootstrap\\.js|version\\.json|release\\.json|manifest\\.json)",
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     },
     {

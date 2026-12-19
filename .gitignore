@@ -28,8 +28,12 @@ e2e/test-results/
 e2e/shard-tests.txt
 e2e/stack-logs/
 e2e/playwright-report/
+e2e/playwright-report-integration-lock/
+e2e/playwright-report-performance/
 e2e/screenshots/
 e2e/playwright-results.json
+e2e/playwright-results-integration-lock.json
+e2e/playwright-results-performance.json
 supabase/.temp/
 supabase/.branches/
 coverage/

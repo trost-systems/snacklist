@@ -1,0 +1,44 @@
+id: no-discarded-widget-exception
+snapshots:
+  "void check() {\n  tester.takeException();\n}\n":
+    labels:
+    - source: tester.takeException();
+      style: primary
+      start: 17
+      end: 40
+    - source: takeException
+      style: secondary
+      start: 24
+      end: 37
+    - source: tester.takeException
+      style: secondary
+      start: 17
+      end: 37
+    - source: tester.takeException()
+      style: secondary
+      start: 17
+      end: 39
+  "void main() {\n  testWidgets('invite', (driver) async {\n    await driver.pump();\n    driver\n      .takeException();\n  });\n}\n":
+    labels:
+    - source: |-
+        driver
+              .takeException();
+      style: primary
+      start: 84
+      end: 114
+    - source: takeException
+      style: secondary
+      start: 98
+      end: 111
+    - source: |-
+        driver
+              .takeException
+      style: secondary
+      start: 84
+      end: 111
+    - source: |-
+        driver
+              .takeException()
+      style: secondary
+      start: 84
+      end: 113

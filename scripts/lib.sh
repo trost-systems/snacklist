@@ -106,6 +106,10 @@ stack_migrations_diff() {
   sed -n 's/^< \(.*\)/\1 is applied and has no file/p; s/^> \(.*\)/\1 is not applied/p' <<<"$differ"
 }
 
+# Change directories for just the CLI call. The registry selected by the
+# calling shell must survive the startup lock for test db and later resets.
+supabase_at_root() (cd "$REPO_ROOT" && supabase "$@")
+
 # Starts the local Supabase stack if it is not running and exports its URLs and publishable key,
 # so the e2e tests and the web build talk to this checkout's stack whatever its port block.
 # The lock lets CI start the stack in the background early (ci.yml) while this waits for it.
@@ -122,12 +126,12 @@ supabase_start_retrying() {
   out="$(mktemp)"
   for attempt in 1 2 3; do
     rc=0
-    supabase start >"$out" 2>&1 || rc=$?
+    supabase_at_root start >"$out" 2>&1 || rc=$?
     cat "$out"
     if (( rc == 0 )); then rm -f "$out"; return 0; fi
     if (( attempt < 3 )) && grep -q 'driver failed programming external connectivity\|failed to set up container networking' "$out"; then
       log "supabase start hit a docker networking error; stopping the half-started stack and starting again (attempt $((attempt + 1)) of 3)"
-      supabase stop --no-backup || true
+      supabase_at_root stop --no-backup || true
       continue
     fi
     if (( rate_fallback == 0 && attempt < 3 )) && grep -q 'toomanyrequests' "$out" \
@@ -135,7 +139,7 @@ supabase_start_retrying() {
       log "ECR rate-limited the image pull; stopping the half-started stack and pulling from ghcr.io"
       rate_fallback=1
       export SUPABASE_INTERNAL_IMAGE_REGISTRY=ghcr.io
-      supabase stop --no-backup || true
+      supabase_at_root stop --no-backup || true
       continue
     fi
     rm -f "$out"
@@ -149,14 +153,17 @@ supabase_up() {
   "$REPO_ROOT/scripts/alexa-test-ca.sh" >/dev/null
   # Job 43: the purchases function's fake RevenueCat secrets, also in supabase/functions/.env.
   "$REPO_ROOT/scripts/iap-local-env.sh" >/dev/null
-  (
-    cd "$REPO_ROOT" && flock 7
-    stack_running && exit 0
-    # `supabase start` leaves a database started alone (`supabase db start`) as it is and
-    # starts nothing else, so stop it first. Only this checkout's project is stopped.
-    if docker ps -q --filter "name=^supabase_db_$(project_id)$" | grep -q .; then supabase stop --no-backup; fi
-    supabase_start_retrying
-  ) 7>"/tmp/fg-supabase-start-$(project_id).lock"
+  {
+    flock 7 || return 1
+    if ! stack_running; then
+      # `supabase start` leaves a database started alone (`supabase db start`) as it is and
+      # starts nothing else, so stop it first. Only this checkout's project is stopped.
+      if docker ps -q --filter "name=^supabase_db_$(project_id)$" | grep -q .; then
+        supabase_at_root stop --no-backup || return 1
+      fi
+      supabase_start_retrying || return "$?"
+    fi
+  } 7>"/tmp/fg-supabase-start-$(project_id).lock" || return 1
   local env
   env="$(cd "$REPO_ROOT" && supabase status -o env 2>/dev/null)"
   SUPABASE_URL="$(sed -n 's/^API_URL="\(.*\)"$/\1/p' <<<"$env")"
@@ -167,6 +174,26 @@ supabase_up() {
     return 1
   fi
   export SUPABASE_URL SUPABASE_PUBLISHABLE_KEY MAILPIT_URL
+}
+
+# The CLI pulls pg_prove only when test db starts. ECR may first hit its
+# quota here. Retry only its pre-test image pull failure, never a TAP failure.
+supabase_test_db() {
+  local err rc=0
+  if [[ ${SUPABASE_INTERNAL_IMAGE_REGISTRY:-} == public.ecr.aws ]]; then
+    err="$(mktemp)" || return 1
+    # Pin the diagnostic format. Agent sessions default to JSON on stdout.
+    supabase_at_root test db --output-format text 2>"$err" || rc=$?
+    cat "$err" >&2
+    if (( rc == 0 )) || ! grep -qE '^failed to pull docker image from all registries: public\.ecr\.aws/supabase/pg_prove:[^ ]+ attempt [0-9]+: .*toomanyrequests:' "$err"; then
+      rm -f "$err"
+      return "$rc"
+    fi
+    rm -f "$err"
+    log "ECR rate-limited pg_prove before the tests ran. Pulling it from ghcr.io."
+    export SUPABASE_INTERNAL_IMAGE_REGISTRY=ghcr.io
+  fi
+  supabase_at_root test db
 }
 
 # Job 19: no CI build ever gets a real PostHog project key. CI builds have analytics off (web-prod,

@@ -1062,6 +1062,8 @@
   "@updateStoreAction": {
     "description": "More: update card button, opens the store"
   },
+  "updateRequiredTitle": "Bitte aktualisiere Snacklist",
+  "updateRequiredBody": "Diese Version wird nicht mehr unterstützt. Hol dir das Update im Store, um deine Listen weiter zu nutzen.",
   "updateLater": "Später",
   "@updateLater": {
     "description": "More: tooltip of the update card close button"

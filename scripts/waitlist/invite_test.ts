@@ -169,7 +169,9 @@ Deno.test('--confirm mails each allowed row once, records it and exports the lis
     ios.mail.text.includes('TestFlight') && ios.mail.from.includes('Peter · Snacklist'),
   );
   assert(
-    android.mail.text.includes('play.google.com') &&
+    android.mail.text.split(/\s+/).includes(
+      'https://play.google.com/apps/testing/com.snacklist.app',
+    ) &&
       android.mail.from.includes('Peter · Snacklist'),
   );
   assertEquals(android.mail.headers?.['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');

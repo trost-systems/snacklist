@@ -3,7 +3,7 @@
 // 200 {"deleted": true, "household": "kept" | "deleted" | "none",
 //      "apple": "revoked" | "not_linked" | "manual"}
 // Errors are {"error", "message"}.
-import { AuthError } from '../_shared/auth.ts';
+import { AuthError, type AuthFailure } from '../_shared/auth.ts';
 import type { HouseholdFate } from '../_shared/db.ts';
 import { json, preflight } from '../_shared/http.ts';
 import type { AppleRevocation } from './apple.ts';
@@ -52,15 +52,21 @@ async function bestEffort(work: () => Promise<unknown>, ms: number): Promise<voi
   }
 }
 
-const fail = (error: keyof typeof failures | AuthError) => {
-  if (error instanceof AuthError) {
-    return json({ error: error.reason, message: error.message }, {
-      status: error.status,
-      headers: error.status === 401 ? { 'www-authenticate': 'Bearer' } : {},
-    });
-  }
-  const [status, message] = failures[error];
-  return json({ error, message }, { status });
+// Only fixed API responses cross this boundary. Provider messages may
+// contain token details or internal verification errors.
+const authFailures = {
+  missing_token: [401, 'Authorization: Bearer <token> fehlt.'],
+  invalid_token: [401, 'Token ungültig.'],
+  no_household: [403, 'Dieses Konto gehört zu keinem Haushalt.'],
+  session_required: [403, 'Nur in der App angemeldet möglich, nicht mit einem Zugang.'],
+} as const satisfies Record<Exclude<AuthFailure, 'user_deleted'>, readonly [number, string]>;
+
+const fail = (error: keyof typeof failures | keyof typeof authFailures) => {
+  const [status, message] = { ...failures, ...authFailures }[error];
+  return json({ error, message }, {
+    status,
+    headers: status === 401 ? { 'www-authenticate': 'Bearer' } : {},
+  });
 };
 
 /** The optional Apple code, or null for a body that is not the documented shape. */
@@ -101,7 +107,7 @@ export function createHandler(
       if (e instanceof AuthError && e.reason === 'user_deleted') {
         return json({ deleted: true, household: 'none', apple: 'manual' } satisfies Deleted);
       }
-      if (e instanceof AuthError) return fail(e);
+      if (e instanceof AuthError && e.reason !== 'user_deleted') return fail(e.reason);
       console.error('account: authenticate failed', e);
       deps.report?.(e);
       return fail('server');

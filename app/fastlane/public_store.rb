@@ -1,0 +1,204 @@
+# frozen_string_literal: true
+
+require_relative "store_release"
+
+# No build, upload, automatic selection of the latest build, or cancellation
+# of a submission here. A fresh read before each action makes a retry safe
+# when the first API call succeeded but the runner lost its response.
+module PublicStore
+  module_function
+
+  APPLE_LIVE = %w[READY_FOR_DISTRIBUTION READY_FOR_SALE].freeze
+  REVIEW = %w[WAITING_FOR_REVIEW IN_REVIEW ACCEPTED].freeze
+  RELEASING = %w[PENDING_APPLE_RELEASE PROCESSING_FOR_DISTRIBUTION PROCESSING_FOR_APP_STORE].freeze
+  DRAFT = %w[PREPARE_FOR_SUBMISSION READY_FOR_REVIEW].freeze
+  LOCALES = { "de-DE" => "de", "en-US" => "en" }.freeze
+
+  def inputs
+    candidate = JSON.parse(File.read(ENV.fetch("CANDIDATE_FILE")))
+    action = ENV.fetch("STORE_ACTION", "inspect")
+    version = candidate.fetch("version")
+    build = candidate.fetch("build")
+    raise "Invalid version" unless version.match?(/\A[0-9]+\.[0-9]+\.[0-9]+\z/)
+    raise "Invalid build" unless build.is_a?(Integer) && build.between?(1, 2_100_000_000)
+    unless action == "inspect"
+      raise "Publication has no matching grant" unless ENV.fetch("PUBLICATION_GRANT") == candidate.fetch("identity")
+      raise "Invalid grant" unless candidate.fetch("identity").match?(/\A[0-9a-f]{64}\z/)
+    end
+    { version: version, build: build, action: action, notes: candidate["store"], digest: candidate["aab"] }
+  end
+
+  def text(notes, store, lang)
+    note = notes.fetch(store).fetch(lang)
+    limit = store == "play" ? 500 : 4000
+    raise "Missing or oversized #{store} #{lang} notes" unless note.is_a?(String) && note.strip.length.between?(1, limit)
+
+    note.strip
+  end
+
+  # Compare exactly what the owner saw. A separate console edit after a
+  # review submission must pause the remaining stores and web deployment.
+  def verified_notes?(notes, store, rows)
+    return false unless notes && rows.length == LOCALES.size
+
+    actual = rows.to_h { |row| yield(row) }
+    actual == LOCALES.transform_values { |lang| text(notes, store, lang) }
+  end
+
+  def apple_state(v)
+    v.app_version_state || v.app_store_state
+  end
+
+  def apple(app, build:, version:, action:, notes:, digest: nil)
+    raise "Unknown Apple operation" unless %w[inspect submit release].include?(action)
+
+    versions = app.get_app_store_versions(filter: { platform: "IOS" }, includes: nil)
+    live = versions.select { |v| APPLE_LIVE.include?(apple_state(v)) }.max_by { |v| Gem::Version.new(v.version_string) }
+    raise "App Store has no verifiable public version" unless live
+
+    v = versions.find { |row| row.version_string == version }
+    state = v ? apple_state(v) : "ABSENT"
+    selected = v&.get_build
+    installed = (v == live ? selected : live.get_build)
+    raise "App Store live build is unknown" unless installed
+    current = { live: live.version_string, live_build: Integer(installed.version.to_s, 10) }
+    return current.merge(state: "blocked", reason: "another-build") if selected && selected.version.to_s != build.to_s
+    return current.merge(state: "blocked", reason: "superseded") if Gem::Version.new(live.version_string) > Gem::Version.new(version)
+    if state != "ABSENT" && !DRAFT.include?(state)
+      return current.merge(state: "blocked", reason: "missing-build") unless selected
+      unless verified_notes?(notes, "app_store", v.get_app_store_version_localizations) { |l| [l.locale, l.whats_new] }
+        return current.merge(state: "blocked", reason: "changed-release-notes")
+      end
+      return current.merge(state: "live") if APPLE_LIVE.include?(state) && v == live
+      return current.merge(state: "processing") if RELEASING.include?(state)
+      return current.merge(state: "blocked", reason: "automatic-release") unless v.release_type == "MANUAL"
+      return current.merge(state: "review") if REVIEW.include?(state)
+      return current.merge(state: "blocked", reason: state) unless state == "PENDING_DEVELOPER_RELEASE"
+
+      if action == "release"
+        v.create_app_store_version_release_request
+        return current.merge(state: "processing")
+      end
+      return current.merge(state: "ready")
+    end
+
+    return current.merge(state: "blocked", reason: "busy") if app.get_in_progress_review_submission(platform: "IOS")
+    other = versions.any? { |x| x != v && (DRAFT + REVIEW + RELEASING + ["PENDING_DEVELOPER_RELEASE"]).include?(apple_state(x)) }
+    return current.merge(state: "blocked", reason: "another-version") if other
+    if action == "inspect"
+      # Validate even before the initial approval request. The owner should
+      # never be asked to approve a missing or unprocessed TestFlight build.
+      apple_build(app, version, build)
+      return current.merge(state: "draft")
+    end
+    raise "Apple has not approved this build" if action != "submit"
+
+    submit_apple(app, v, version, build, notes)
+    current.merge(state: "review")
+  end
+
+  def review_items(submission)
+    Spaceship::ConnectAPI::ReviewSubmissionItem.all(review_submission_id: submission.id, includes: "appStoreVersion")
+  end
+
+  def apple_build(app, version, build)
+    builds = Spaceship::ConnectAPI::Build.all(app_id: app.id, version: version, build_number: build.to_s, platform: "IOS")
+    target = builds.first
+    unless builds.length == 1 && target.app_version == version && target.version.to_s == build.to_s &&
+           target.processing_state == "VALID" && !target.expired
+      raise "Missing, expired, ambiguous or invalid TestFlight build"
+    end
+    target
+  end
+
+  def submit_apple(app, version_row, version, build, notes)
+    texts = LOCALES.transform_values { |lang| text(notes, "app_store", lang) }
+    target = apple_build(app, version, build)
+    submission = app.get_ready_review_submission(platform: "IOS")
+    existing = submission ? review_items(submission) : []
+    if existing.any? && !(existing.length == 1 && version_row && existing.first.app_store_version&.id == version_row.id)
+      raise "Another item is staged for review"
+    end
+    unless version_row
+      # Never use ensure_version! here. It can rename an unrelated editable version.
+      Spaceship::ConnectAPI.post_app_store_version(app_id: app.id, attributes: {
+        platform: "IOS", versionString: version, releaseType: "MANUAL"
+      })
+      version_row = app.get_app_store_versions(filter: { platform: "IOS" }, includes: nil).find { |v| v.version_string == version }
+    end
+    raise "Version missing or no longer editable" unless version_row && DRAFT.include?(apple_state(version_row))
+    selected = version_row.get_build
+    raise "Refusing to replace another build" if selected && selected.id != target.id
+    if existing.empty?
+      version_row.update(attributes: { releaseType: "MANUAL" }) unless version_row.release_type == "MANUAL"
+      locales = version_row.get_app_store_version_localizations
+      raise "Localizations need review" unless locales.map(&:locale).sort == texts.keys.sort
+
+      locales.each { |l| l.update(attributes: { whatsNew: texts.fetch(l.locale) }) }
+      version_row.select_build(build_id: target.id) unless selected
+    end
+    verified = app.get_app_store_versions(filter: { platform: "IOS" }, includes: nil).find { |v| v.id == version_row.id }
+    unless verified && verified.release_type == "MANUAL" && verified.get_build&.id == target.id &&
+           verified_notes?(notes, "app_store", verified.get_app_store_version_localizations) { |l| [l.locale, l.whats_new] }
+      raise "Apple metadata or selected build changed"
+    end
+    submission ||= app.create_review_submission(platform: "IOS")
+    submission.add_app_store_version_to_review_items(app_store_version_id: verified.id) if existing.empty?
+    items = review_items(submission)
+    raise "Submission scope changed" unless items.length == 1 && items.first.app_store_version&.id == verified.id
+
+    submission.submit_for_review
+  end
+
+  def play(client, releases:, build:, version:, action:, notes:, digest: nil)
+    raise "Unknown Play operation" unless %w[inspect submit].include?(action)
+    production = client.tracks("production").first
+    rows = Array(production&.releases)
+    candidate = releases.select { |r| r.version_codes.include?(build.to_s) }
+    full = rows.select { |r| r.status == "completed" }
+    published = releases.select { |r| r.state == "PUBLISHED" }.flat_map(&:version_codes)
+    live = full.flat_map { |r| Array(r.version_codes).map(&:to_s) }.intersection(published)
+    current = { live_build: live.map { |n| Integer(n, 10) }.max }
+    if candidate.any?
+      return current.merge(state: "blocked", reason: "ambiguous-release") unless candidate.length == 1
+
+      case candidate.first.state
+      when "IN_REVIEW" then return current.merge(state: "review")
+      when "APPROVED_NOT_PUBLISHED" then return current.merge(state: "managed")
+      when "PUBLISHED"
+        if live == [build.to_s] && rows.length == 1 && candidate.first.version_codes == [build.to_s] &&
+           Array(rows.first.version_codes).map(&:to_s) == [build.to_s]
+          unless verified_notes?(notes, "play", Array(rows.first.release_notes)) { |l| [l.language, l.text] }
+            return current.merge(state: "blocked", reason: "changed-release-notes")
+          end
+          return current.merge(state: "live")
+        end
+        return current.merge(state: "blocked", reason: "partial-or-halted")
+      else return current.merge(state: "blocked", reason: candidate.first.state)
+      end
+    end
+    unless live.length == 1 && current[:live_build] < build && rows.length == 1 &&
+           releases.all? { |r| r.state == "PUBLISHED" }
+      return current.merge(state: "blocked", reason: "busy-or-superseded")
+    end
+    # Verify the internal AAB before showing a release in the inbox and
+    # repeat the check inside the same edit used for the Play promotion.
+    bundles = client.client.list_edit_bundles(client.current_package_name, client.current_edit.id).bundles
+    match = Array(bundles).select { |b| b.version_code.to_s == build.to_s }
+    unless match.length == 1 && digest.to_s.match?(/\A[0-9a-f]{64}\z/) && match.first.sha256.to_s.downcase == digest
+      raise "Play bundle digest or build does not match the candidate"
+    end
+    return current.merge(state: "absent") unless action == "submit"
+
+    api = Google::Apis::AndroidpublisherV3
+    texts = LOCALES.map { |locale, lang| api::LocalizedText.new(language: locale, text: text(notes, "play", lang)) }
+    target = api::TrackRelease.new(name: "#{version} (#{build})", status: "completed", version_codes: [build], release_notes: texts)
+    client.update_track("production", api::Track.new(track: "production", releases: [target]))
+    client.validate_current_edit!
+    StoreRelease.commit(client)
+    committed = true
+    current.merge(state: "review")
+  ensure
+    client.abort_current_edit unless committed
+  end
+end

@@ -1,3 +1,5 @@
+import process from 'node:process';
+import { requireListBudget } from './list-performance';
 import { chromium, expect, test, type Browser, type Page } from './fixtures';
 import { newEmail, storeDivider } from './helpers';
 import { engineOf, householdWithItems, signIn, wasmAllowList, watchBuild, type Build, type Engine } from './web-build';
@@ -82,7 +84,7 @@ async function scrollPass(page: Page): Promise<Frames> {
     };
     requestAnimationFrame(tick);
   });
-  const visibleRows = () => page.evaluate(() => [...document.querySelectorAll('flt-semantics[role="button"]')]
+  const visibleRows = () => page.evaluate(() => [...document.querySelectorAll('flt-semantics[role="checkbox"]')]
     .map((e) => e.getAttribute('aria-label') ?? e.textContent).filter(Boolean).join('|'));
   const before = await visibleRows();
   for (const dy of [100, -100]) {
@@ -173,9 +175,10 @@ test('boot and scroll timings, wasm against JS', { tag: '@perf' }, async ({ brow
   const email = newEmail('perf');
   await householdWithItems(email, ITEMS);
   const engine = engineOf(browserName);
+  const budget = process.env.FG_E2E_LIST_BUDGET === '1';
   const variants: Variant[] = [
     { build: 'wasm' },
-    ...(engine === 'blink' ? [{ build: 'wasm', isolated: true, optional: true } as const] : []),
+    ...(!budget && engine === 'blink' ? [{ build: 'wasm', isolated: true, optional: true } as const] : []),
     { build: 'js', allow: { [engine]: false } },
   ];
   const results = [];
@@ -183,6 +186,7 @@ test('boot and scroll timings, wasm against JS', { tag: '@perf' }, async ({ brow
     try {
       const result = { browser: browserName, ...await measure(browser, testInfo.project.use.baseURL, email, variant) };
       console.log(`PERF ${JSON.stringify(result)}`);
+      if (budget) requireListBudget(result);
       results.push(result);
     } catch (error) {
       if (!variant.optional) throw error;

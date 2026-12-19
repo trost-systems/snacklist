@@ -31,10 +31,21 @@ read -r head_tree head_parents head_parent <<<"$head_commit"
 
 # The newest ci-ok of this workflow on the head: a red rerun after a green one does not count.
 ci_ok="$(gh api "repos/$GITHUB_REPOSITORY/commits/$head/check-runs?check_name=ci-ok&filter=all&per_page=100" \
-  --jq '[.check_runs[] | select(.app.slug == "github-actions" and .status == "completed")]
-        | sort_by(.completed_at) | last | if . then "\(.conclusion) \(.html_url)" else "none" end' 2>&1)" \
+  --jq '[.check_runs[] | select(.app.slug == "github-actions")]
+        | sort_by(.started_at // .completed_at) | last | if . then "\(.conclusion) \(.html_url)" else "none" end' 2>&1)" \
   || no "reading ci-ok on $head failed: $ci_ok"
 [[ $ci_ok == success\ * ]] || no "ci-ok on PR #$number's head $head is ${ci_ok:-none}"
+
+# Other workflows can also call a job ci-ok. Resolve the actual run to the expected PR
+# workflow on the tested head, even when the status came from the GitHub Actions app.
+url="${ci_ok#success }"
+[[ $url == "https://github.com/$GITHUB_REPOSITORY/actions/runs/"* ]] || no "unexpected check origin"
+id="${url#*/actions/runs/}"
+id="${id%%/*}"
+[[ $id =~ ^[0-9]+$ ]] || no "unrecognized check URL"
+run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" \
+  --jq '[.path, .event, .head_sha, .status, .conclusion] | join(" ")')" || no "run lookup failed"
+[[ $run == ".github/workflows/ci.yml pull_request $head completed success" ]] || no "different or unfinished workflow"
 
 echo "reuse=true"
 echo "ci-main-reuse: PR #$number's head $head has main's tree and parent, and its ci-ok passed: ${ci_ok#success }" >&2

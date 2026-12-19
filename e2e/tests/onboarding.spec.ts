@@ -3,7 +3,7 @@
 // Since job 168b creating one goes through the guided start's questions (guided-start.spec.ts).
 // The acceptance criteria on the web; the mobile parts are unit-tested (app/test/household,
 // app/test/shell/router_test.dart, deep_links_config_test.dart) and on Peter's device checklist.
-import { expect, test, type Browser, type Page } from './fixtures';
+import { expect, test, type Browser, type Page, type Request as BrowserRequest } from './fixtures';
 import process from 'node:process';
 import {
   addField, addItem, adminClient, answerConsent, apiAs, type Collector, confirmJoin, createHousehold, createInviteCode,
@@ -415,17 +415,30 @@ test('AC10: offline, create and join say so, keep what was typed and work on ret
   await expect(lea.getByText('Familie Trost')).toBeVisible();
   // Offline again at the join itself, and a lost answer on the retry.
   const joinCut = await cutOff(lea);
-  await lea.getByRole('button', { name: 'Haushalt beitreten', exact: true }).click();
+  const join = lea.getByRole('button', { name: 'Haushalt beitreten', exact: true });
+  await Promise.all([
+    lea.waitForEvent('requestfailed', (request) =>
+      request.method() === 'POST' && new URL(request.url()).pathname === '/rest/v1/rpc/accept_invite'),
+    join.click(),
+  ]);
   await expect(problem(lea, offline)).toBeVisible();
   await joinCut.restore();
-  let dropped = false;
+  let dropped: BrowserRequest | undefined;
+  let joined = false;
   await lea.route('**/rest/v1/rpc/accept_invite', async (route) => {
     if (dropped) return route.continue();
-    dropped = true;
-    await route.fetch();
+    dropped = route.request();
+    const response = await route.fetch();
+    joined = response.ok() && (await response.json()).status === 'joined';
     await route.abort('connectionreset');
   });
-  await lea.getByRole('button', { name: 'Haushalt beitreten', exact: true }).click();
+  // The earlier offline message and its request can outlive the click. Only this
+  // exact request loses a successful reply after the server commits membership.
+  await Promise.all([
+    lea.waitForEvent('requestfailed', (request) => request === dropped),
+    join.click(),
+  ]);
+  expect(joined, 'the server joined the user before the reply was lost').toBe(true);
   await expect(problem(lea, offline)).toBeVisible();
   expect(await membersOf(household), 'the server took the first').toHaveLength(2);
   await confirmJoin(lea, 'Familie Trost');

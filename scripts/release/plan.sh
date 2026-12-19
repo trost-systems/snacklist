@@ -12,7 +12,10 @@
 set -euo pipefail
 
 # What ships when only these paths are unchanged is the same app, so a run skips it.
-app_paths=(app .fvmrc .github/workflows/release.yml)
+app_paths=(app .fvmrc .github/workflows/release.yml vercel.json scripts/vercel.sh scripts/vercel-ignore.sh
+  scripts/join-config.sh scripts/release/web-build.sh scripts/release/web.mjs scripts/release/sourcemaps.sh scripts/release/scan-web.sh)
+# Tests and storefront copy do not enter either mobile binary. Keep ships_app in sync.
+non_binary=(app/test app/test_driver app/widgetbook app/fastlane/metadata app/fastlane/test)
 # How far back from main's tip a run looks for the newest green commit.
 max_candidates=30
 
@@ -40,13 +43,16 @@ last_upload() {
 
 # The newest push-triggered CI run on a commit (a green rerun beats the red first attempt).
 ci_run() {
-  gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$1&event=push&per_page=20" \
+  gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&head_sha=$1&event=push&per_page=20" \
     --jq '.workflow_runs | sort_by(.created_at) | last | if . then {status, conclusion, url: .html_url} else null end'
 }
 
 # Did anything that goes into the store builds change between the two commits?
 app_changed() {
-  if [[ -n $1 ]] && git cat-file -e "$1^{commit}" 2>/dev/null && git diff --quiet "$1" "$2" -- "${app_paths[@]}"; then
+  local -a paths=("${app_paths[@]}")
+  local path
+  for path in "${non_binary[@]}"; do paths+=(":(exclude)$path"); done
+  if [[ -n $1 ]] && git cat-file -e "$1^{commit}" 2>/dev/null && git diff --no-ext-diff --quiet "$1" "$2" -- "${paths[@]}" >/dev/null; then
     echo false
   else
     echo true
@@ -117,26 +123,24 @@ decide() {
     | ($p.note // "") as $note
     | if $p.stop then $p.stop
       elif $p.target == null then {ship: false, blocked: false, reason: "no green commit on main to ship yet\($note)"}
-      elif .testflight != null and .build_number <= .testflight.max_build then
-        {error: "Build number \(.build_number) is not above TestFlight'"'"'s highest build \(.testflight.max_build); raise BUILD_NUMBER_OFFSET in release.yml (docs/RELEASE.md)"}
       elif .upload | not then {ship: true, reason: "dry run: build, sign and validate \($p.target | short) without uploading"}
       elif .force then {ship: true, reason: "forced (\($p.target | short))"}
       elif $last == null then {ship: true, reason: "no earlier upload run (\($p.target | short))\($note)"}
       elif $p.target != $last and $p.changed then
         {ship: true, reason: "main moved since the last upload (\($last | short) -> \($p.target | short))\($note)"}
       elif .testflight != null and (.testflight.installable | not) then
-        {ship: true, reason: "TestFlight has no installable build (expired), so \($p.target | short) ships again"}
+        {ship: true, refresh: true, reason: "TestFlight has no installable build (expired), so \($p.target | short) ships again"}
       elif ($f | days_since($f.last_upload.created_at)) >= 60 then
-        {ship: true, reason: "the last upload is \($f | days_since($f.last_upload.created_at)) days old (TestFlight expires builds after 90), so \($p.target | short) ships again"}
+        {ship: true, refresh: true, reason: "the last upload is \($f | days_since($f.last_upload.created_at)) days old (TestFlight expires builds after 90), so \($p.target | short) ships again"}
       elif $p.target != $last then
-        {ship: false, current: true, reason: "no changes to app/, .fvmrc or release.yml since the last upload (\($last | short) -> \($p.target | short)), so the testers already have this app (\(.last_upload.url))\($note)"}
+        {ship: false, current: true, reason: "no changes to mobile or web inputs since the last upload (\($last | short) -> \($p.target | short)), so the testers already have this app (\(.last_upload.url))\($note)"}
       elif (.candidates | length) > 0 then
         {ship: false, current: true, reason: "no green commit on main is newer than the last upload (\($last | short), \(.last_upload.url))\($note)"}
       else
         {ship: false, current: true, reason: "main is unchanged since the last upload (\($last | short), \(.last_upload.url))\($note)"}
       end
     | if .error then "error=\(.error)"
-      else "ship=\(.ship)\nblocked=\(.blocked // false)\ncurrent=\(.current // false)\nreason=\(.reason)\nsha=\($p.target // "")\nprevious_sha=\($last // "")" end
+      else "ship=\(.ship)\nrefresh=\(.refresh // false)\nblocked=\(.blocked // false)\ncurrent=\(.current // false)\nreason=\(.reason)\nsha=\($p.target // "")\nprevious_sha=\($last // "")" end
   ' "$1" | {
     out="$(cat)"
     if [[ $out == error=* ]]; then
@@ -150,6 +154,9 @@ decide() {
 ships_app() {
   local path app
   while IFS= read -r path; do
+    for app in "${non_binary[@]}"; do
+      if [[ $path == "$app" || $path == "$app"/* ]]; then continue 2; fi
+    done
     for app in "${app_paths[@]}"; do
       if [[ $path == "$app" || $path == "$app"/* ]]; then
         echo true

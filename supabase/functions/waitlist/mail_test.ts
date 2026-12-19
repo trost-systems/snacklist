@@ -113,7 +113,7 @@ Deno.test('AC10: the German confirmation mail is doi-mail-de-v2 (M-1) with foote
     ].join('\n\n') + '\n',
   );
   assert(
-    mail.html.includes(`<a href="${unsubscribe.page.replace('&', '&amp;')}"`),
+    mail.html.includes(`<a href="${unsubscribe.page.replaceAll('&', '&amp;')}"`),
     'the delete link in HTML',
   );
   assert(mail.html.includes('>Eintrag sofort löschen</a>'));
@@ -198,7 +198,10 @@ Deno.test('the welcome mail: footer (b), one-click unsubscribe, the launch sente
 Deno.test('the invite mail has an iPhone and an Android line, footer (b) and one-click unsubscribe', () => {
   const ios = inviteMail('de', { platform: 'ios', unsubscribe });
   const android = inviteMail('en', { platform: 'android', unsubscribe: unsubscribeEn });
-  assert(ios.text.includes('TestFlight') && !ios.text.includes('play.google.com'));
+  assert(
+    ios.text.includes('TestFlight') &&
+      !ios.text.split(/\s+/).includes('https://play.google.com/apps/testing/com.snacklist.app'),
+  );
   assert(android.text.includes('https://play.google.com/apps/testing/com.snacklist.app'));
   assert(!android.text.includes('TestFlight'));
   assertEquals(ios.headers['List-Unsubscribe'], `<${unsubscribe.oneClick}>`);

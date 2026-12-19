@@ -4,12 +4,13 @@
 // Usage: node e2e/serve.mjs <dir> <port> [--csp <supabase-url> <posthog-host>]
 // --csp sends vercel.json's Content-Security-Policy with the production Supabase and PostHog
 // origins swapped for the given ones (job 33c: the e2e suite runs under the production CSP).
-import { createReadStream, readFileSync, statSync } from 'node:fs';
+import { createReadStream, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, join, normalize } from 'node:path';
+import { extname, join } from 'node:path';
 import process from 'node:process';
 
-const [root, port = '3000', flag, supabaseUrl, posthogHost] = process.argv.slice(2);
+const [dir, port = '3000', flag, supabaseUrl, posthogHost] = process.argv.slice(2);
+const root = realpathSync(dir);
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript',
@@ -60,32 +61,40 @@ function decodePath(urlPath) {
   }
 }
 
-function resolve(decodedPath) {
-  const path = normalize(join(root, decodedPath));
-  if (!path.startsWith(normalize(root))) return null;
-  try {
-    const stat = statSync(path);
-    if (stat.isFile()) return path;
-    // Vercel serves a folder's index.html for the folder's path (`/join` is the join page's).
-    if (stat.isDirectory() && statSync(join(path, 'index.html')).isFile()) return join(path, 'index.html');
-  } catch {
-    return null;
+// Index the immutable build once. Requests select a known entry. Symlinks and
+// non-file entries are outside the build and never enter the manifest.
+const files = new Map();
+function indexBuild(folder, url) {
+  for (const entry of readdirSync(folder, { withFileTypes: true })) {
+    const name = url + '/' + entry.name;
+    const file = join(folder, entry.name);
+    if (entry.isDirectory()) indexBuild(file, name);
+    if (!entry.isFile()) continue;
+    files.set(name, file);
+    if (entry.name === 'index.html') files.set(url || '/', file);
   }
-  return null;
 }
+indexBuild(root, '');
 
 createServer((req, res) => {
   const [urlPath, query] = req.url.split(/\?(.*)/s);
   const headers = { 'cache-control': 'no-store', ...(csp && { 'content-security-policy': csp }) };
+  if (!urlPath.startsWith('/') || urlPath.startsWith('//') || urlPath.includes('\\')) {
+    res.writeHead(400, headers).end();
+    return;
+  }
   if (vercel.trailingSlash === false && urlPath.length > 1 && urlPath.endsWith('/')) {
-    res.writeHead(308, { ...headers, location: urlPath.replace(/\/+$/, '') + (query ? `?${query}` : '') }).end();
+    const location = new URL('http://127.0.0.1:' + port);
+    location.pathname = urlPath.replace(/\/+$/, '');
+    location.search = query || '';
+    res.writeHead(308, { ...headers, location: location.href }).end();
     return;
   }
   // A path that is not valid percent-encoding names no file: a route still gets its rewrite,
   // anything else a 400.
   const decoded = decodePath(urlPath);
   const destination = rewrite(urlPath);
-  const file = (decoded === null ? null : resolve(decoded)) ?? (destination ? resolve(destination) : null);
+  const file = files.get(decoded) ?? files.get(destination);
   if (!file) {
     res.writeHead(decoded === null ? 400 : 404, headers).end();
     return;

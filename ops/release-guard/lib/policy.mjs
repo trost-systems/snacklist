@@ -1,0 +1,191 @@
+import { createHash } from 'node:crypto';
+import { unsafePath } from './repair.mjs';
+import { bot, owner, repoId, Refusal } from './github.mjs';
+
+export const sha = value => /^[a-f0-9]{40}$/.test(value || '');
+export const validNumber = value => Number.isSafeInteger(value) && value > 0;
+export const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const ordinary = /^(?:app\/(?:lib\/(?:list|trip|tips|design|more|review|settings|guides|log)\/[\w/-]+\.dart|lib\/l10n\/app_localizations(?:_(?:de|en))?\.dart|test\/[\w./-]+\.dart|l10n\/app_(?:de|en)\.arb)|docs\/[\w/-]+\.md|site\/content\/(?:guides|landing)\/[\w./-]+\.(?:md|yml)|e2e\/tests\/[\w/-]+\.spec\.ts|\.cursor\/skills\/verify-(?:snacklist|family-groceries)\/features\/[\w-]+\.md)$/;
+export function isOrdinary(path) {
+  return ordinary.test(path) && !unsafePath.test(path) && !path.includes('..');
+}
+
+export function snapshot(pull, files) {
+  if (pull.base.repo.id !== repoId || pull.base.ref !== 'main' || !validNumber(pull.number) ||
+      !sha(pull.head.sha) || !sha(pull.base.sha) || files.length !== pull.changed_files || !files.length ||
+      files.length > 3000) throw new Refusal(409, 'Incomplete pull request');
+  const paths = [...new Set(files.flatMap(f => [f.filename, f.previous_filename].filter(Boolean)))].sort();
+  const copy = paths.some(path => /^app\/l10n\/app_(de|en)\.arb$/.test(path));
+  const sensitiveCopy = files.some(f => /^app\/l10n\//.test(f.filename) && (!f.patch ||
+    f.patch.split('\n').some(line => /^[+-]/.test(line) &&
+      /(?:consent|privacy|membership|price|purchase|subscription|accessToken|paywall|billing|legal|security|invitation|invite|permission|share|termsOf|premium|household|entitlement|revok|account|updateRequired)/i.test(line))));
+  const disallowed = path => !isOrdinary(path) ||
+    (path.startsWith('app/lib/l10n/') && !copy) || (path.startsWith('app/l10n/') && sensitiveCopy);
+  const raw = {
+    number: pull.number, head: pull.head.sha, base: pull.base.sha, branch: pull.head.ref,
+    source: pull.head.repo?.id || 0, author: pull.user.id, commits: pull.commits,
+    title: pull.title, description: digest(pull.body || ''), paths,
+  };
+  return {
+    ...raw, identity: digest(raw), titleDigest: digest(raw.title), title: raw.title.slice(0, 180), paths: paths.slice(0, 30),
+    // Use this key only to group reminders. A changed base always invalidates
+    // an approval, even with no visible changes in a still-unreviewed PR.
+    noticeKey: digest({ ...raw, base: undefined, additions: pull.additions,
+      deletions: pull.deletions, risky: paths.filter(disallowed) }),
+    risky: paths.filter(disallowed).slice(0, 8),
+    files: paths.length, additions: pull.additions, deletions: pull.deletions,
+    created: Date.parse(pull.created_at), open: pull.state === 'open' && !pull.draft,
+    draft: pull.state === 'open' && pull.draft === true,
+    hold: pull.labels?.some(l => l.name === 'do-not-merge') || false,
+  };
+}
+
+export function trustedSource(s, grant, now) {
+  if (s.source !== repoId || ![owner, bot].includes(s.author)) return 'external';
+  if (!grant || grant.branch !== s.branch || grant.author !== s.author ||
+      !['owner-session', 'incident', 'release-record'].includes(grant.origin) ||
+      !Number.isFinite(s.created) || grant.issued > s.created || grant.expires <= now || grant.revoked ||
+      grant.pull && grant.pull !== s.number) return 'unverified';
+  return grant.origin;
+}
+export function assess(s, grant, previous, now) {
+  const source = trustedSource(s, grant, now);
+  const attention = [];
+  if (!s.open) return { status: 'closed', source };
+  if (s.hold) return { status: 'held', source };
+  if (source === 'external') attention.push('External contribution');
+  if (source === 'unverified') attention.push('No independent session authorization');
+  if (s.risky.length) attention.push('Sensitive or unclassified files');
+  if (s.commits !== 1 || s.files > 50 || s.additions + s.deletions > 2000) attention.push('Large or stacked change');
+  if (source === 'incident' && (s.files > 10 || s.additions + s.deletions > 250 ||
+      grant.target && !s.paths.includes('app/lib/' + grant.target) ||
+      !s.paths.some(p => p.startsWith('app/test/') && p.endsWith('_test.dart')) ||
+      !s.paths.every(p => p.startsWith('app/lib/' + grant.feature + '/') ||
+        p.startsWith('app/test/' + grant.feature + '/')))) attention.push('Outside the incident scope');
+  if (previous?.identity === s.identity) {
+    if (previous.status === 'rejected') return { status: 'rejected', source, attention };
+    if (previous.status === 'approved' && previous.approvedBy === owner &&
+        previous.approvedAt + 72 * 3600000 > now) return { status: 'approved', source, attention };
+  }
+  return { status: attention.length ? 'pending' : 'authorized', source, attention };
+}
+
+// Only an opened or synchronized revision can identify the session actor.
+// A label change, a title edit or marking a draft ready supplies no such proof.
+export function revisionSender(s, delivery) {
+  const p = delivery?.pull_request;
+  if (!p || !['opened', 'synchronize'].includes(delivery.action) ||
+      p.number !== s.number || p.user?.id !== s.author || p.head?.repo?.id !== s.source ||
+      p.head?.ref !== s.branch || p.head.sha !== s.head || p.base?.sha !== s.base ||
+      p.base.ref !== 'main' || p.base.repo?.id !== repoId ||
+      typeof p.title !== 'string' || digest(p.title) !== s.titleDigest ||
+      digest(p.body || '') !== s.description) return undefined;
+  return delivery.sender?.id;
+}
+
+const grantFor = (state, s) => Object.values(state.grants).find(g => g.branch === s.branch && !g.revoked);
+export function rememberRevision(state, s, now, sender) {
+  const grant = grantFor(state, s);
+  if ((s.open || s.draft) && s.author === sender && trustedSource(s, grant, now) === 'owner-session') {
+    grant.revision = s.identity;
+    grant.pull = s.number;
+  }
+  return grant;
+}
+
+export function observe(state, s, now, sender) {
+  const previous = state.requests[s.number];
+  const grant = rememberRevision(state, s, now, sender);
+  const policy = assess(s, grant?.origin === 'owner-session' && grant.revision === s.identity ? grant : undefined, previous, now);
+  if (grant?.origin === 'incident' && grant.worker && s.author === 371076044 && s.source === repoId &&
+      grant.publishedHead === s.head && grant.publishedBase === s.base &&
+      grant.publishedTitle === s.title && grant.publishedDescription === s.description && s.open && !s.hold && !grant.revoked) {
+    const scope = assess({ ...s, author: grant.author }, grant, previous, now);
+    if (scope.source === 'incident') Object.assign(policy, scope);
+  }
+  const record = state.releases?.[state.active];
+  if (record?.phase === 'record' && record.recordHead === s.head && record.recordBase === s.base &&
+      s.branch === 'release-record/' + record.build && s.author === 371076044 && s.source === repoId &&
+      s.open && !s.hold) {
+    Object.assign(policy, { status: 'authorized', source: 'release-record', attention: [] });
+  }
+  const same = previous?.identity === s.identity && previous.status !== 'closed';
+  if (grant && policy.source === grant.origin && s.open) grant.pull = s.number;
+  const pending = policy.status === 'pending';
+  const keepNotice = pending && previous?.status === 'pending' &&
+    (same || s.noticeKey && previous.noticeKey === s.noticeKey);
+  const item = {
+    ...(same && !pending ? previous : {}), ...s, ...policy, checked: now,
+    firstSeen: keepNotice || same && !pending ? previous.firstSeen : now,
+  };
+  if (keepNotice) {
+    for (const key of ['seen', 'pushed', 'fallback', 'reminded']) {
+      if (previous[key]) item[key] = previous[key];
+    }
+    if (same && previous.lease) item.lease = previous.lease;
+  }
+  if (policy.status === 'closed') {
+    // The closed webhook can arrive before GitHub returns the merge receipt.
+    // Preserve the approved identity only when the base alone moved on close.
+    const unchanged = previous?.head === s.head && previous.noticeKey && previous.noticeKey === s.noticeKey;
+    state.requests[s.number] = { number: s.number, head: s.head, status: 'closed',
+      identity: unchanged ? previous.identity : s.identity, noticeKey: s.noticeKey,
+      previous: previous?.previous || previous?.status || 'closed', approvedBy: previous?.approvedBy,
+      merged: previous?.merged };
+  } else state.requests[s.number] = item;
+  return item;
+}
+
+export function liveSessions(state, now) {
+  return Object.values(state.grants).filter(g => g.origin === 'owner-session' && !g.revoked && g.expires > now &&
+    (!g.pull || !state.requests[g.pull]?.merged));
+}
+
+export function revokeSession(state, id, now) {
+  const grant = liveSessions(state, now).find(g => g.id === id);
+  if (!grant) throw new Refusal(409, 'Session closed or already merged');
+  grant.revoked = true;
+  const item = state.requests[grant.pull];
+  if (item && ['approved', 'authorized'].includes(item.status)) {
+    // The operator who stopped the session has already seen this revision.
+    // Future revisions still need their own alert and explicit decision.
+    Object.assign(item, { status: 'pending', source: 'unverified', firstSeen: now, seen: now,
+      attention: ['Session revoked'] });
+    delete item.approvedAt;
+    delete item.approvedBy;
+  }
+  return { revoked: true, pull: grant.pull };
+}
+
+export function decide(state, fresh, decision, identity, now) {
+  const row = state.requests[fresh.number];
+  if (!row || row.status !== 'pending' || !fresh.open || fresh.hold ||
+      row.identity !== identity || identity !== fresh.identity) {
+    throw new Refusal(409, 'The change or decision has moved. Refresh and review the current revision.');
+  }
+  if (decision === 'acknowledge') row.seen = now;
+  else if (decision === 'approve') {
+    row.status = 'approved';
+    row.approvedBy = owner;
+    row.approvedAt = now;
+  } else if (decision === 'reject') row.status = 'rejected';
+  else throw new Refusal(400, 'Unknown decision');
+  return row;
+}
+
+export function matchingCi(run, head) {
+  return run.repository?.id === repoId && run.workflow_id === 393139098 && run.path === '.github/workflows/ci.yml' &&
+    run.head_sha === head && run.event === 'pull_request' && run.status === 'completed';
+}
+export function validCi(run, head) {
+  return matchingCi(run, head) && run.conclusion === 'success';
+}
+
+export function freshGrant({ id, branch, author, origin, now, feature }) {
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,40}\/[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/.test(branch) ||
+      ![owner, bot].includes(author) || !['owner-session', 'incident'].includes(origin) ||
+      origin === 'incident' && !/^(?:list|trip|tips|guides|log|review|design)$/.test(feature || '')) {
+    throw new Refusal(400, 'Invalid session or feature scope');
+  }
+  return { id, branch, author, origin, feature, issued: now, expires: now + 48 * 3600000 };
+}

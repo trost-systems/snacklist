@@ -113,6 +113,16 @@ for job in db e2e; do
   job_block "$E2E" "$job" | grep -q "scripts/gates/$job.sh" || problems+=("$E2E job '$job' does not run scripts/gates/$job.sh")
 done
 
+# A partial Flutter matrix could silently omit tests. Pin the four roles
+# and make their selection visible in the gate rather than the workflow.
+[[ $(job_block "$CI" flutter | grep -c '^        part: ' || true) == 1 ]] || problems+=("ci.yml: expected exactly one Flutter matrix")
+while IFS= read -r line; do
+  job_block "$CI" flutter | grep -qxF -- "$line" || problems+=("ci.yml job 'flutter' must keep all test groups: $line")
+done <<'FLUTTER'
+        part: ${{ fromJSON(needs.changes.outputs.stack == 'false' && needs.changes.outputs.native == 'false' && '["checks","tests-1","tests-2","tests-3"]' || '["full"]') }}
+          FG_FLUTTER_PART: ${{ matrix.part }}
+FLUTTER
+
 # Job 221: ci.yml's e2e job gives Playwright the matrix's own size, since a count written beside
 # the list could fall behind it and leave tests unrun. The shard list is the matrix's only key (a
 # second one would multiply job-total), and the on-demand full suite runs in as many shards.

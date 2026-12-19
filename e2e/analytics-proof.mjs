@@ -44,10 +44,14 @@ await context.route(`${SB}/**`, (route) => {
 });
 await context.routeWebSocket(/fake-supabase\.invalid/, (ws) => ws.close());
 const page = await context.newPage();
-page.on('request', (r) => { if (r.url().includes('posthog.com')) sent.push({ method: r.method(), url: r.url(), body: r.postData() }); });
+const isPostHog = request => {
+  const { protocol, hostname } = new URL(request.url());
+  return protocol === 'https:' && (hostname === 'posthog.com' || hostname.endsWith('.posthog.com'));
+};
+page.on('request', (r) => { if (isPostHog(r)) sent.push({ method: r.method(), url: r.url(), body: r.postData() }); });
 const answers = [];
-page.on('response', async (r) => { if (r.url().includes('posthog.com')) answers.push({ url: r.url(), status: r.status(), body: await r.text().catch(() => '') }); });
-page.on('requestfailed', (r) => { if (r.url().includes('posthog.com')) answers.push({ url: r.url(), failed: r.failure()?.errorText }); });
+page.on('response', async (r) => { if (isPostHog(r)) answers.push({ url: r.url(), status: r.status(), body: await r.text().catch(() => '') }); });
+page.on('requestfailed', (r) => { if (isPostHog(r)) answers.push({ url: r.url(), failed: r.failure()?.errorText }); });
 // The sign-in itself: signed out, `/` is the guided start's first screen (job 168b).
 await page.goto(`${app}/login`);
 // Builds with Google or Apple keep the email form behind „Weiter mit E-Mail“.

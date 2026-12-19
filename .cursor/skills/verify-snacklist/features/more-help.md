@@ -7,7 +7,8 @@ The app has two tabs for users, „Liste“ and „Mehr“ (EN "List", "More"), 
 - `tabs` the tabs (two for users, three with `grocery-log`) and the wide-screen rail.
 - `more-list` every More entry in order (below).
 - `more-large-text` at large text sizes More's and Einstellungen's rows keep the full size and a word too long for its line breaks at a syllable with a drawn hyphen („Benachrichti-“ / „gungen“, „Datenschutzer-“ / „klärung“, „Nutzungsbedin-“ / „gungen“) instead of shrinking (job 472b, #745; seen live 2026-11-28 on 15145842 at 200 % browser text, vmaint-20261128).
-- `more-update-card` (key `more-update-card`) a lemon card on top of the list when an update is ready („Update bereit“ / „Neue Version da“ with „Neu starten“ / „Aktualisieren“ and a close button „Später“). No build checks for updates yet, so it never shows (job 85 stub); do not write copy about it.
+- `more-update-card` (key `more-update-card`) sits above the entries in production iOS and Android when a newer public store version exists. „Neue Version da“ / “New version available” opens the store via „Aktualisieren“ / “Update”. „Später“ / “Later” hides the card. The browser has no update card.
+- `update-required` prompts on launch or resume after 90 full days following the first newer public release. The app defers while offline or while any list still has unsent edits. „Bitte aktualisiere Snacklist“ / “Update Snacklist” offers the matching store and a retry. The list and session stay mounted.
 - `more-wide` from 840 px More shows the entry list (360 px) on the left and the opened page beside it; „Integrationen & Zugänge“ is shown first by default.
 - `help-link` „Hilfe & Kontakt“ opens the help page on snacklist.app (new tab).
 - `more-usage-data` „Nutzungsdaten“ / "Usage data" (row key `more-usage-data`, only where the build can send analytics) opens the Nutzungsdaten page (`more-usage-data-page`, `/more/usage-data`, title „Nutzungsdaten“ / "Usage data"): only the switch (`analytics-switch`), no policy link.
@@ -65,6 +66,18 @@ Preconditions:
 - **Wide layout.** `page.setViewportSize({width:1366,height:1024})`, click `getByRole('tab',{name:'Mehr',exact:true})`. Observable: the entries and Integrationen & Zugänge's first section heading (`getByText('MCP-Server',{exact:true})`, with the switch `unified_keys` on or off since job 500; „Zugriffsschlüssel“ on the users' build before) side by side; „Zurück“ buttons absent; clicking the button „Konto“ (exact) shows Konto alone (URL `/more/account`). At 820 px the tab pill returns.
 - **Scripted.** `helpers/drive.sh more-help [--lang en]` on a plain launch: More's rows top to bottom against the order above (a Premium row allowed), no Apple EULA row on the web, „Hilfe & Kontakt“, „Impressum“, „Datenschutzerklärung“ and „Nutzungsbedingungen“ each opening its snacklist.app page in a new tab (stubbed, so only the URL counts) while the app stays on `/more`, and the version line from `app/pubspec.yaml`. Any row not in that order (an unknown row) fails it.
 - Specs to run: `scripts/verify.sh --only e2e -- tests/shell-more.spec.ts`, `tests/help.spec.ts`, `tests/legal.spec.ts`.
+
+## Verifying a phone update
+
+Run `scripts/release/qualify-mac.sh all` on a trusted Mac. The isolated
+debug probe opens the update screen and taps retry after a simulated pause.
+Expect the welcome page and then sign-in in the same process. Check the
+saved screenshots. `app/test/more/store_updates_test.dart` covers the day
+boundary, malformed data, pending edits and recovery. No real store purchase
+or account is needed.
+
+**Last verified.** 19 December 2026 on dc92bf76, Android API 34 emulator,
+iOS 26.5 simulator and Flutter tests. No production update has been forced.
 
 ## Gotchas
 

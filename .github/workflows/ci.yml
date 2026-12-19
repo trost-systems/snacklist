@@ -1,4 +1,4 @@
-# Every gate a PR must pass. ci-ok is the single required check.
+# Every gate a PR must pass. ci-ok aggregates CI. Release authorization is a separate App check.
 # Structure (concurrency, SHA-pinned actions, ci-ok gate) follows trost-systems/emotely.
 # Each job installs tools and runs scripts/gates/<gate>.sh, the scripts scripts/verify.sh runs
 # locally too: one gate per job, or several small ones in one job, since each job holds one of the
@@ -8,6 +8,9 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+    types: [checks_requested]
   push:
     branches: [main]
   # Job 308: every gate on main once a night, android, ios and ios-storekit included. A push to
@@ -17,10 +20,12 @@ on:
     - cron: '17 1 * * *'
   workflow_dispatch:
 
-# A PR's newer push cancels its older run. Main's runs never cancel each other: a push run is per
+# Only ready PRs share a group. A draft push can arrive in the same second as
+# ready_for_review and must never cancel that run or report cancelled checks.
+# Main's runs never cancel each other: a push run is per
 # commit, a nightly or manual run per run, so a manual run cannot end a nightly one (job 308).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.event_name == 'pull_request' && !github.event.pull_request.draft && github.ref || github.run_id }}
   cancel-in-progress: true
 
 permissions:
@@ -57,17 +62,19 @@ jobs:
   # draft, the run of the first push no longer starts only to be cancelled (62 runs a week).
   # changes and ci-ok carry this condition; the other jobs need changes.
   changes:
-    if: github.event.action != 'opened' || !github.event.pull_request.draft
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read
       checks: read
+      actions: read
     outputs:
       reuse: ${{ steps.filter.outputs.reuse }}
       heavy: ${{ steps.filter.outputs.heavy }}
       stack: ${{ steps.filter.outputs.stack }}
+      db: ${{ steps.filter.outputs.db }}
       app: ${{ steps.filter.outputs.app }}
       native: ${{ steps.filter.outputs.native }}
       fastlane: ${{ steps.filter.outputs.fastlane }}
@@ -81,15 +88,26 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
         run: |
           case "${{ github.event_name }}" in
             pull_request) scripts/ci-changes.sh HEAD^1 HEAD | tee -a "$GITHUB_OUTPUT" ;;
+            merge_group)
+              # A group can contain multiple commits. Compare the entire queue candidate to
+              # the actual main base. A shallow checkout can lack that object.
+              if [[ "$GROUP_BASE" =~ ^[0-9a-f]{40}$ ]] &&
+                { git cat-file -e "$GROUP_BASE^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$GROUP_BASE"; }; then
+                scripts/ci-changes.sh "$GROUP_BASE" HEAD | tee -a "$GITHUB_OUTPUT"
+              else
+                scripts/ci-changes.sh | tee -a "$GITHUB_OUTPUT"
+              fi
+              ;;
             push)
               reuse="$(scripts/ci-main-reuse.sh HEAD)"
               echo "$reuse" | tee -a "$GITHUB_OUTPUT"
               # A push of several commits (not merge-pr.sh's one) has no range here: all gates.
               if [ "$reuse" = reuse=true ]; then
-                printf 'heavy=false\nstack=false\napp=false\nnative=false\nfastlane=false\nemails=false\n' | tee -a "$GITHUB_OUTPUT"
+                printf 'heavy=false\nstack=false\napp=false\nnative=false\nfastlane=false\nemails=false\ndb=false\n' | tee -a "$GITHUB_OUTPUT"
               elif [ "$BEFORE" = "$(git rev-parse HEAD^1)" ]; then
                 scripts/ci-changes.sh HEAD^1 HEAD | tee -a "$GITHUB_OUTPUT"
               else
@@ -141,7 +159,7 @@ jobs:
 
   db:
     needs: changes
-    if: needs.changes.outputs.stack == 'true'
+    if: needs.changes.outputs.db == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -211,16 +229,28 @@ jobs:
   flutter:
     needs: changes
     if: needs.changes.outputs.app == 'true'
+    # Reuse the runner capacity freed by the four skipped browser jobs.
+    # Split by files only when Flutter is on the critical path.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.changes.outputs.stack == 'false' && needs.changes.outputs.native == 'false' && '["checks","tests-1","tests-2","tests-3"]' || '["full"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
           flutter-version-file: .fvmrc
           cache: true
       - run: scripts/gates/flutter.sh
+        env:
+          FG_FLUTTER_PART: ${{ matrix.part }}
+          INCIDENT_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.id == 371076044 && startsWith(github.head_ref, 'incident/') && github.event.pull_request.base.sha || '' }}
 
   web-prod:
     needs: changes
@@ -330,6 +360,10 @@ jobs:
           # The post step hashes '**/pubspec.lock' again after the build; over the iOS build's
           # files that ran past hashFiles' 120 s and failed the job (#703). The gate runs pub get.
           pub-cache: false
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+        with:
+          working-directory: app
+          bundler-cache: true
       - run: scripts/gates/ios.sh
 
   # Job 304: the StoreKit tests on their iOS 26.2 simulator, beside the ios job instead of after
@@ -380,7 +414,7 @@ jobs:
 
   ci-ok:
     needs: [changes, lint, db, deno, site, emails, flutter, web-prod, e2e, fastlane, android, ios, ios-storekit]
-    if: ${{ !cancelled() && (github.event.action != 'opened' || !github.event.pull_request.draft) }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
@@ -404,7 +438,7 @@ jobs:
     steps:
       - run: |
           run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 500 --json number,title \
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --author 'github-actions[bot]' --state open --limit 500 --json number,title \
             --jq 'map(select(.title == env.ISSUE_TITLE))[0].number // empty')
           if [ "$RESULT" = success ]; then
             [ -z "$open" ] || gh issue close "$open" --repo "$GITHUB_REPOSITORY" --comment "Nightly run $run is green again."

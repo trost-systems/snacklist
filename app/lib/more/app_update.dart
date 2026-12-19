@@ -16,8 +16,7 @@ abstract interface class AppUpdates() {
   Future<void> apply(AppUpdate update);
 }
 
-/// The app has no update check yet (no code push, no store lookup), so the
-/// card never shows (job 85).
+/// Web, desktop and builds without a store use no update card.
 final class const NoAppUpdates() implements AppUpdates {
   @override
   Future<AppUpdate?> available() async => null;

@@ -205,12 +205,12 @@ async function verifyJwt(
     });
     const { sub, role, session_id } = payload;
     if (typeof sub !== 'string' || typeof session_id !== 'string' || role !== 'authenticated') {
-      throw new AuthError('invalid_token', 'Token ungültig: not a user token', 'claims');
+      throw new AuthError('invalid_token', 'Token ungültig.', 'claims');
     }
     return { ...payload, sub, session_id };
   } catch (e) {
     if (e instanceof AuthError) throw e;
-    throw new AuthError('invalid_token', `Token ungültig: ${(e as Error).message}`, detailOf(e));
+    throw new AuthError('invalid_token', 'Token ungültig.', detailOf(e));
   }
 }
 

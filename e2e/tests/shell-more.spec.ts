@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, type Locator, test, type Page } from './fixtures';
 import { openStores, storeRow } from './catalog';
 import {
-  addField, addItem, addSheet, boxOf, itemRow, newEmail, password, screenshot, signUpWithHousehold, typeInto, inviteCodeLabel, wheelTo,
+  addField, addedNote, addItem, addSheet, boxOf, itemRow, newEmail, password, screenshot, signUpWithHousehold, typeInto, inviteCodeLabel, wheelTo,
   openEmailSignIn,
   ensurePasswordAccount,
   onboardingChip,
@@ -74,6 +74,7 @@ test('More opens every entry; Nutzungsdaten is a page; the legal rows sit on Mor
   await page.getByRole('button', { name: 'Zurück' }).click();
   await expect(page).toHaveURL(/\/more$/);
 
+  await wheelTo(page, page.getByRole('button', { name: 'Konto', exact: true }));
   await page.getByRole('button', { name: 'Konto', exact: true }).click();
   await expect(page).toHaveURL(/\/more\/account$/);
   await expect(page.getByRole('heading', { name: 'Konto' })).toBeVisible();
@@ -305,7 +306,11 @@ test.describe('with an English browser', () => {
     await expectNoGerman(page, 'add sheet', german);
     await screenshot(page, 'en-01-add-sheet');
     await page.keyboard.press('Enter');
+    // Escape cancels an Enter still waiting for the first suggestion.
+    await expect(addedNote(page, /^✓ Added: Milch\b/), 'English add confirmation').toBeVisible();
+    await expect(field).toBeFocused();
     await page.keyboard.press('Escape');
+    await expect(addSheet(page)).toHaveCount(0);
     await expect(itemRow(page, 'Milch')).toBeVisible();
     await expectNoGerman(page, 'list', german);
     await screenshot(page, 'en-02-list');

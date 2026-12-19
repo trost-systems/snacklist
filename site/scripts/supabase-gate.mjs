@@ -8,7 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 // Mirrors on.push.paths of .github/workflows/supabase-deploy.yml (a test keeps them equal).
-export const DEPLOY_PATHS = ['supabase/**', 'scripts/smoke-remote.sh', 'scripts/mcp-smoke.sh', '.github/workflows/supabase-deploy.yml'];
+export const DEPLOY_PATHS = ['supabase/**', '!supabase/tests/**', '!supabase/checks/**', '!supabase/functions/**/*_test.ts', 'scripts/smoke-remote.sh', 'scripts/mcp-smoke.sh', 'scripts/release/edge-inventory.mjs', '.github/workflows/supabase-deploy.yml'];
 
 const SKIP_MARKERS = ['[skip ci]', '[ci skip]', '[no ci]', '[skip actions]', '[actions skip]'];
 const SKIP_TRAILER = /^skip-checks: *true$/m;
@@ -20,11 +20,23 @@ const LIMIT_MS = 25 * 60_000;
 const FETCH_TIMEOUT_MS = 15_000;
 const EXIT = { skip: 0, build: 1, fail: 2 };
 
-// touchesDeploy understands only `dir/**` and exact paths; a test rejects any other pattern.
-export const supportedPattern = (p) => !/[*?[\]{}!]/.test(p.endsWith('/**') ? p.slice(0, -3) : p);
+// Match the ordered includes/excludes used by the backend workflow.
+const testFiles = 'supabase/functions/**/*_test.ts';
+export function supportedPattern(pattern) {
+  const p = pattern.startsWith('!') ? pattern.slice(1) : pattern;
+  return p === testFiles || !/[*?[\]{}!]/.test(p.endsWith('/**') ? p.slice(0, -3) : p);
+}
 
 export function touchesDeploy(file) {
-  return DEPLOY_PATHS.some((p) => (p.endsWith('/**') ? file.startsWith(p.slice(0, -2)) : file === p));
+  let include = false;
+  for (const pattern of DEPLOY_PATHS) {
+    const negative = pattern.startsWith('!');
+    const p = negative ? pattern.slice(1) : pattern;
+    const matches = p === testFiles ? /^supabase\/functions\/.*_test\.ts$/.test(file)
+      : p.endsWith('/**') ? file.startsWith(p.slice(0, -2)) : file === p;
+    if (matches) include = !negative;
+  }
+  return include;
 }
 
 // git(args) returns stdout and throws on a non-zero exit. remote is the repository's fetch URL.
