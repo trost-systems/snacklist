@@ -1,0 +1,4 @@
+interface:
+  display_name: "Snacklist Royal Errand"
+  short_description: "Write, animate and review Snacklist tapestry films"
+  default_prompt: "Use $snacklist-royal-errand to review this short story and its Snacklist phone sequence before animation."
