@@ -1958,22 +1958,48 @@
   "@premiumTitle": {
     "description": "More: the Premium page and its row; the product name, the same in every language"
   },
-  "premiumHeroTitle": "Snacklist Premium für dich",
-  "@premiumHeroTitle": {
-    "description": "Premium page (PW-P4, job 87): the hero's title. Legal N-348 (job 383): Premium is per account; the title must never promise sharing"
-  },
+  "premiumHeroTitle": "Vom KI-Chat bis zum Einkaufswagen",
   "premiumHeroBody": "Snacklist Premium gilt für dich, in jedem Haushalt, in dem du Mitglied bist.",
   "@premiumHeroBody": {
-    "description": "Premium page (PW-P4, job 87): under the hero title; Premium is per account (Legal Review N-345)"
+    "description": "Premium page when purchases are unavailable, including the web; Premium is per account (Legal Review N-345)"
   },
-  "premiumBenefitAi": "KI-Assistenten, die MCP unterstützen, mit eurer Liste verbinden (bis zu 1.000 Anfragen pro Konto und Tag, 60 pro Minute)",
-  "@premiumBenefitAi": {
-    "description": "FINAL (Legal Review N-67, 2026-11-04; Peter 2026-10-31: no assistant brand named): Premium page, benefit line, AI assistants over MCP"
+  "premiumBenefitAi": "Verbinde deinen KI-Assistenten mit Snacklist. Lass ihn Zutaten auf eure Einkaufsliste setzen und Mengen im Chat ändern.",
+  "premiumBenefitApi": "Auch eigene Automationen können eure Listen lesen und bearbeiten. Mit der Snacklist API kannst du zum Beispiel ein eigenes Skript einrichten, das jeden Montag Milch auf die Liste setzt.",
+  "premiumRequires": "KI-Assistent nicht enthalten.",
+  "premiumLearn": "Mehr erfahren",
+  "premiumCheckTitle": "Passt mein KI-Assistent?",
+  "premiumCheckBody": "Kopiere diese Nachricht und schick sie deinem KI-Assistenten. So findest du heraus, ob er sich mit Snacklist verbinden lässt.",
+  "premiumPrompt": "Kannst du meine Einkaufsliste in Snacklist lesen und bearbeiten? Such zuerst nach Snacklist in deinem App-Verzeichnis. Falls du dort nichts findest, prüfe, ob du {url} als MCP-Server nutzen kannst. Wie verbinde ich dich? Sag mir auch, was du für meinen Tarif nicht prüfen kannst.",
+  "@premiumPrompt": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
   },
-  "premiumBenefitApi": "Eigene Automationen mit der Snacklist API (bis zu 1.000 Anfragen pro Konto und Tag, 60 pro Minute)",
-  "@premiumBenefitApi": {
-    "description": "Premium page (PW-P4, job 87): benefit line, the public API; only while the public-api flag is on"
-  },
+  "premiumCopy": "Nachricht kopieren",
+  "premiumCopied": "Kopiert! Jetzt im KI-Chat einfügen und senden.",
+  "premiumCopyFailed": "Markiere die Nachricht und kopiere sie von Hand.",
+  "premiumWho": "Für wen gilt Premium?",
+  "premiumMore": "Weitere Premium-Funktionen",
+  "premiumDemoChat": "Dein KI-Chat",
+  "premiumDemoRecipe": "Pizza Margherita",
+  "premiumDemoDough": "Pizzateig",
+  "premiumDemoTomatoes": "Tomaten",
+  "premiumDemoCheese": "Mozzarella",
+  "premiumDemoIngredients": "Pizzateig, Tomaten und Mozzarella",
+  "premiumDemoRequest": "Setz die Zutaten auf unsere Einkaufsliste.",
+  "premiumDemoDone": "Erledigt.",
+  "premiumDemoTrip": "Im Laden",
+  "premiumDemoPlay": "Beispiel abspielen",
+  "premiumDemoPause": "Beispiel pausieren",
+  "premiumDemoDescription": "Du bittest deinen KI-Assistenten, die Zutaten für Pizza auf die Liste zu setzen. Pizzateig, Tomaten und Mozzarella erscheinen in Snacklist. Dein Assistent antwortet „Erledigt.“ Im Laden hakst du die drei Zutaten ab.",
+  "premiumShortTerms": "AGB",
+  "premiumShortEula": "EULA",
+  "premiumShortPrivacy": "Datenschutz",
+  "premiumShortRestore": "Wiederherstellen",
+  "premiumDetails": "Details",
+  "premiumRenewal": "Verlängert sich jährlich, wenn du nicht mindestens 24 Stunden vor Ablauf kündigst.",
   "premiumStatusRenews": "Snacklist Premium aktiv (jährlich, verlängert sich am {date})",
   "@premiumStatusRenews": {
     "placeholders": {
@@ -2061,19 +2087,27 @@
   },
   "premiumYearlyTerms": "Snacklist Premium jährlich, Laufzeit 1 Jahr. Das Abo verlängert sich automatisch um ein Jahr, wenn du es nicht mindestens 24 Stunden vor Ende der Laufzeit kündigst. Bezahlt wird über dein Apple- bzw. Google-Konto, bei der Bestätigung des Kaufs und bei jeder Verlängerung. Verwalten und kündigen kannst du das Abo in den Abo-Einstellungen des App Store bzw. von Google Play.",
   "@premiumYearlyTerms": {
-    "description": "PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: the subscription disclosures next to the yearly card and its Buy button (App Store Review Guidelines 3.1.2, Google Play)"
+    "description": "PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: the full subscription disclosures in Details for the yearly plan (App Store Review Guidelines 3.1.2, Google Play)"
   },
-  "premiumHousehold": "Premium gilt dann für dein Konto, in jedem Haushalt, in dem du Mitglied bist.",
+  "premiumHousehold": "Premium gilt für dein Konto in allen deinen Haushalten. Andere können die Liste weiterhin kostenlos nutzen.",
   "@premiumHousehold": {
-    "description": "Legal N-350 (job 383): shown above the buy button, before purchase; Premium belongs to the buyer's account"
+    "description": "Premium details before purchase: Premium belongs to the buyer’s account"
   },
-  "premiumBuyYearly": "Jährlich abschließen",
+  "premiumBuyYearly": "Jährlich abschließen · {price}",
   "@premiumBuyYearly": {
-    "description": "PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: buy the yearly plan; RevenueCat starts only on this tap (H-67)"
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
   },
-  "premiumBuyLifetime": "Lifetime kaufen",
+  "premiumBuyLifetime": "Lifetime kaufen · {price}",
   "@premiumBuyLifetime": {
-    "description": "PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: buy Lifetime; RevenueCat starts only on this tap (H-67)"
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
   },
   "premiumUnavailable": "Snacklist Premium ist gerade nicht verfügbar.",
   "@premiumUnavailable": {
