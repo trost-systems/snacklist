@@ -22,7 +22,7 @@ function fakeDeps(
       }
       if (auth === 'Bearer gone') return Promise.reject(new AuthError('user_deleted', 'gone'));
       if (!auth) return Promise.reject(new AuthError('missing_token', 'missing'));
-      return Promise.reject(new AuthError('invalid_token', 'invalid'));
+      return Promise.reject(new AuthError('invalid_token', 'private provider diagnostic'));
     },
     appleSubject: () => Promise.resolve(null),
     revokeApple: (grant) => {
@@ -73,6 +73,9 @@ Deno.test('a missing or invalid token is 401 and deletes nothing', async () => {
     const res = await handle(call({ token }));
     assertEquals(res.status, 401);
     assertEquals(res.headers.get('www-authenticate'), 'Bearer');
+    if (token) {
+      assertEquals(await res.json(), { error: 'invalid_token', message: 'Token ungültig.' });
+    }
     assertEquals(deleted, []);
   }
 });

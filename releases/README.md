@@ -5,22 +5,19 @@ that says what the public has, so the site and a later history page read it inst
 stores or git (Vercel clones shallow). The format is checked by `parseRecord` in
 `site/releases.mjs`; the site tests and `scripts/release/record.mjs` both use it.
 
-A row is a release the public already has on at least one store. TestFlight internal and Play internal are not public releases
-(`docs/RELEASE.md`, "Public releases").
+New entries require both production stores and the public web origin to
+agree. Historical entries retain their original per-store flags. TestFlight
+and Play internal alone never qualify.
 
 ## Who writes it
 
-Nobody edits `releases` by hand. After the stores accept a public build, the public release step
-runs the **Public release record** workflow (`.github/workflows/public-release-record.yml`) with
-the version, the commit and the build number. The workflow runs
-
-```bash
-node scripts/release/record.mjs add --version 1.0.0 --sha <commit> --build 1100
-```
-
-and pushes the change to `main` as `Release 1.0.0: public release record`. That push makes
-Vercel rebuild snacklist.app with the new live version (`site/README.md`, "Live version"). Add
-`--dry-run` to see the entry without writing it.
+The [production workflow](../docs/RELEASE_AUTOMATION.md) stages changes in
+a temporary copy using `scripts/release/record.mjs`. Release Guard verifies
+the deployed identity, checks the file allowlist, and opens a protected
+`release-record/<build>` PR. It confirms the entry on main before retiring
+the active candidate. The guides site reads this record on deployment.
+Use `node scripts/release/record.mjs add --version X --sha S --build B --dry-run`
+to inspect a proposed entry without writing it.
 
 ## Fields
 

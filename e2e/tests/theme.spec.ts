@@ -3,7 +3,7 @@ import { openStores, storeRow } from './catalog';
 import {
   apiAs, closeSheet, editSheet, enterItem, firstOf, itemRow, must, newEmail, openEdit, openMore, openTab, screenshot,
   signUpWithHousehold, storeDivider, inviteCodeLabel,
-  expectSignedOutStart,
+  expectSignedOutStart, wheelTo,
 } from './helpers';
 
 // Job 29e: Einstellungen (More) holds the theme, kept on the device, and the language list. Every
@@ -125,7 +125,7 @@ async function tour(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await openTab(page, 'Mehr');
   await expect(page).toHaveURL(/\/more$/);
 
-  await page.getByRole('button', { name: /^Integrationen & Zugänge/ }).click();
+  await openMore(page, 'Integrationen & Zugänge');
   await expect(page.getByText('MCP-Server', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Kopieren' }).first().click();
   // The snackbar's text, not the screen-reader announcement of it.
@@ -136,7 +136,11 @@ async function tour(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await expect(copied).toHaveCount(0);
   await page.getByRole('button', { name: 'Zurück' }).click();
 
-  await page.getByRole('button', { name: 'Konto', exact: true }).click();
+  // Flutter scrolls the canvas, so the browser cannot scroll an offscreen semantics
+  // node into view on its own. More can retain a different offset on either theme.
+  const account = page.getByRole('button', { name: 'Konto', exact: true });
+  await wheelTo(page, account);
+  await account.click();
   await expect(page.getByRole('button', { name: 'Konto löschen', exact: true })).toBeVisible();
   await shot('11', 'account');
   await page.getByRole('button', { name: 'Zurück' }).click();
@@ -182,7 +186,7 @@ test('Dunkel switches every screen at once and survives a reload; System follows
 
   await pickTheme(page, 'dark');
   await page.getByRole('button', { name: 'Zurück' }).click();
-  await page.getByRole('button', { name: /^Abmelden/ }).click();
+  await openMore(page, 'Abmelden');
   await expectSignedOutStart(page);
   await expectTheme(page, 'dark', 'the pick outlives the session');
   await screenshot(page, 'theme-dark-12-start');

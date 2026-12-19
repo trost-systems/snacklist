@@ -150,6 +150,32 @@ for gate in "$REPO_ROOT"/scripts/gates/*.sh; do
   [[ -n $check && $check -lt $first ]] || fail "$(basename "$gate") runs Flutter on line $first without require_ci_flutter before it"
 done
 
+# Prove the split from the same directory as the gate. The filesystem
+# walk provides an independent inventory, including nested test files.
+(
+  cd "$REPO_ROOT/app"
+  for part in 1 2 3; do
+    ../scripts/ci/flutter-batch.sh "$part" > "$tmp/batch-$part"
+    [[ -s "$tmp/batch-$part" ]]
+  done
+  if ../scripts/ci/flutter-batch.sh 4 > /dev/null; then exit 1; fi
+  python3 - "$tmp" <<'GROUPS_TEST'
+from pathlib import Path
+import os, sys
+
+expected = sorted(os.fsencode(p) for p in Path("test").rglob("*_test.dart"))
+found = []
+for number in range(1, 4):
+    names = (Path(sys.argv[1]) / f"batch-{number}").read_bytes().split(bytes([0]))
+    if names.pop() or not names or not all(names):
+        sys.exit("invalid Flutter test group")
+    found.extend(names)
+if sorted(found) != expected:
+    sys.exit("the Flutter batches must cover each app test file exactly once")
+print(f"flutter-batch: {len(expected)} test files covered exactly once")
+GROUPS_TEST
+)
+
 if [[ $failures -gt 0 ]]; then
   echo "flutter-sdk-test: $failures failed" >&2
   exit 1

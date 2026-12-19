@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import yaml from 'js-yaml';
-import { DEPLOY_PATHS, decide, main, planFromGit, supportedPattern } from '../scripts/supabase-gate.mjs';
+import { DEPLOY_PATHS, decide, main, planFromGit, supportedPattern, touchesDeploy } from '../scripts/supabase-gate.mjs';
 import { REPO_DIR, SITE_DIR, tempDir } from './helpers.mjs';
 
 const LIMITS = { graceMs: 90_000, limitMs: 25 * 60_000 };
@@ -60,6 +60,15 @@ test('DEPLOY_PATHS equals the on.push.paths of supabase-deploy.yml', () => {
   assert.deepEqual(DEPLOY_PATHS, workflow.on.push.paths);
   for (const p of DEPLOY_PATHS) assert.ok(supportedPattern(p), `touchesDeploy cannot match ${p}; teach it the pattern`);
   assert.ok(!supportedPattern('scripts/*.sh') && !supportedPattern('supabase/**/x.sql'));
+});
+
+test('SQL tests and Edge Function tests do not hold the site or deploy production', () => {
+  for (const file of ['tests/rls.test.sql', 'checks/schema_check.ts', 'functions/foo_test.ts', 'functions/foo/a_test.ts']) {
+    assert.equal(touchesDeploy('supabase/' + file), false);
+  }
+  for (const file of ['functions/foo/index.ts', 'functions/deno.lock', 'migrations/20261201000000.sql']) {
+    assert.equal(touchesDeploy('supabase/' + file), true);
+  }
 });
 
 test('vercel.json runs the gate as its ignoreCommand', () => {

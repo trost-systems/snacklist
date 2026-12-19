@@ -35,6 +35,8 @@ require "json"
 require "plist"
 require "shellwords"
 require_relative "play_listing"
+require_relative "store_release"
+require_relative "public_store"
 
 APP_ID = "com.snacklist.app"
 # The Home Screen widget extension (docs/HOME_WIDGETS.md) and the SiriKit Lists extension
@@ -56,6 +58,14 @@ end
 # RELEASE_UPLOAD=false builds, signs and validates without publishing.
 def upload?
   ENV.fetch("RELEASE_UPLOAD", "false") == "true"
+end
+
+def release_version
+  version = ENV.fetch("RELEASE_VERSION", "")
+  return [] if version.empty?
+
+  UI.user_error!("Invalid RELEASE_VERSION") unless version.match?(/\A[0-9]+\.[0-9]+\.[0-9]+\z/)
+  ["--build-name=#{version}"]
 end
 
 def flutter(*args)
@@ -111,6 +121,14 @@ platform :ios do
     Spaceship::ConnectAPI::App.find(APP_ID) || UI.user_error!("no App Store Connect app for #{APP_ID}")
   end
 
+  desc "Inspect, submit for manual release, or release one exact App Store version"
+  lane :publication do
+    asc_api_key
+    options = PublicStore.inputs
+    result = PublicStore.apple(asc_app, **options)
+    File.write(ENV.fetch("STORE_RESULT"), JSON.generate(result))
+  end
+
   desc "Create or renew the App Store certificate and profile in the match repo"
   lane :certificates do
     match(readonly: false, api_key: asc_api_key)
@@ -134,6 +152,7 @@ platform :ios do
     end
     builds = Spaceship::ConnectAPI::Build.all(app_id: asc_app.id, sort: "-uploadedDate", limit: 50)
     state = {
+      versions: StoreRelease.versions(asc_app, builds),
       max_build: builds.map { |b| b.version.to_i }.max || 0,
       installable: builds.any? { |b| b.processing_state == "VALID" && !b.expired }
     }
@@ -228,7 +247,7 @@ platform :ios do
       "manageAppVersionAndBuildNumber" => false
     }.to_plist)
 
-    flutter("build", "ipa", "--release", "--build-number=#{build_number}",
+    flutter("build", "ipa", "--release", "--build-number=#{build_number}", *release_version,
             "--dart-define-from-file=config/auth.json", *analytics_defines,
             "--export-options-plist=#{export_options}")
 
@@ -241,6 +260,9 @@ platform :ios do
     # TestFlight devices get push only from a build signed with aps-environment production (job 468).
     sh("python3", File.join(APP_DIR, "../scripts/ios-push-entitlements.py"), ipa)
     upload? ? upload_ipa(api_key, ipa) : validate_ipa(ipa)
+    if ENV["GITHUB_OUTPUT"]
+      File.open(ENV.fetch("GITHUB_OUTPUT"), "a") { |f| f.puts("ipa_sha256=#{Digest::SHA256.file(ipa).hexdigest}") }
+    end
   end
 
   # Internal testers only: no external distribution, no Beta App Review. The
@@ -261,7 +283,7 @@ platform :ios do
         skip_waiting_for_build_processing: true
       )
     rescue StandardError => e
-      raise if attempts > 1
+      raise if attempts > 1 || StoreRelease.permanent_upload_error?(e.message)
       # An Apple outage gets one more try. If the first attempt reached ASC
       # after all, a second upload of the same number would be rejected, so
       # look for the build for 10 minutes first.
@@ -363,7 +385,7 @@ end
 platform :android do
   desc "Build the release App Bundle (signed with android/key.properties)"
   lane :build do
-    flutter("build", "appbundle", "--release", "--build-number=#{build_number}",
+    flutter("build", "appbundle", "--release", "--build-number=#{build_number}", *release_version,
             "--dart-define-from-file=config/auth.json", *analytics_defines)
   end
 
@@ -396,19 +418,27 @@ platform :android do
 
   desc "Upload the AAB to the Play internal track (RELEASE_UPLOAD=true) or validate it"
   lane :internal do
-    upload_to_play_store(
-      package_name: APP_ID,
-      json_key: play_json_key,
-      track: "internal",
-      # Play accepts only draft releases until the app has been published once.
-      release_status: ENV.fetch("PLAY_RELEASE_STATUS"),
-      aab: AAB,
-      validate_only: !upload?,
-      skip_upload_metadata: true,
-      skip_upload_changelogs: true,
-      skip_upload_images: true,
-      skip_upload_screenshots: true
-    )
+    StoreRelease.upload_internal(play_client, path: AAB, build: build_number,
+                                 status: ENV.fetch("PLAY_RELEASE_STATUS"), upload: upload?)
+  end
+
+  desc "Check a full production rollout or promote one verified Play bundle"
+  lane :publication do
+    options = PublicStore.inputs
+    releases = production_releases
+    result = PublicStore.play(play_client, releases: releases, **options)
+    File.write(ENV.fetch("STORE_RESULT"), JSON.generate(result))
+  end
+
+  desc "Read the Play inventory without opening an edit"
+  lane :snapshot do
+    require "supply"
+    Supply.config = FastlaneCore::Configuration.create(Supply::Options.available_options,
+                                                       { json_key: play_json_key, package_name: APP_ID })
+    service = Supply::Client.make_from_config(params: Supply.config).client
+    snapshot = StoreRelease.play_snapshot(service, APP_ID)
+    File.write(ENV.fetch("PLAY_JSON"), JSON.generate(snapshot))
+    UI.message("Play tracks: #{snapshot}")
   end
 
   def play_client(**options)
@@ -437,7 +467,7 @@ platform :android do
   # rolls the draft out in Play Console; an older draft there is replaced. The release notes are
   # those of a release that already carries the version code (internal first), else none. The
   # commit asks Play not to send changes for review; when Play answers that this app's changes are
-  # sent for review automatically, supply's rescue commits without that flag. The edit holds only
+  # sent for review automatically, the guarded commit retries without that flag. The edit holds only
   # a draft, which this commit neither sends for review nor rolls out. Afterwards a second edit
   # reads the track back and is deleted.
   desc "Set an uploaded versionCode as the draft release of a closed testing track"
@@ -469,7 +499,13 @@ platform :android do
     begin
       client.update_track(track_name, track)
       if ENV.fetch("PROMOTE_COMMIT", "false") == "true"
-        client.commit_current_edit!
+        begin
+          StoreRelease.commit(client, defer: true)
+        rescue Google::Apis::ClientError => e
+          raise unless e.message.include?("changesNotSentForReview must not be set")
+
+          StoreRelease.commit(client)
+        end
         UI.success("Committed: #{track_name} has versionCode #{version_code} as its draft release")
       else
         client.validate_current_edit!

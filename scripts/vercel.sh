@@ -11,13 +11,24 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 FLUTTER_ROOT="$PWD/node_modules/.flutter"
 export PUB_CACHE="$PWD/node_modules/.pub-cache"
-export PATH="$FLUTTER_ROOT/bin:$PATH"
+if [[ ${VERCEL_ENV:-} != production ]]; then export PATH="$FLUTTER_ROOT/bin:$PATH"; fi
 export CI=true
 
 fail() { echo "vercel.sh: $*" >&2; exit 1; }
 trap 'echo "vercel.sh: failed (exit $?) at line $LINENO: $BASH_COMMAND" >&2' ERR
 
+# Only release commits have a production manifest. A privileged Vercel job
+# must never rebuild an unapproved branch or restore its Flutter cache.
+production_archive() { [[ ${VERCEL_ENV:-} == production && ${VERCEL_GIT_COMMIT_REF:-} == release ]]; }
+
 install() {
+  if [[ ${VERCEL_ENV:-} == production ]] && ! production_archive; then fail "production requires the release branch"; fi
+  if production_archive; then
+    command -v unzip >/dev/null || dnf install -y -q unzip
+    command -v tar >/dev/null || dnf install -y -q tar
+    command -v find >/dev/null || dnf install -y -q findutils
+    return
+  fi
   local missing=() tool version
   for tool in git curl unzip xz which tar find jq; do
     command -v "$tool" >/dev/null || missing+=("${tool/#find/findutils}")
@@ -40,6 +51,10 @@ install() {
 }
 
 build() {
+  if production_archive; then
+    node scripts/release/web.mjs install
+    return
+  fi
   [[ -n ${SUPABASE_URL:-} ]] || fail "set SUPABASE_URL (https://<ref>.supabase.co) in the Vercel project"
   [[ $SUPABASE_URL == https://*.supabase.co ]] || fail "SUPABASE_URL must be https://<ref>.supabase.co"
   [[ ${SUPABASE_PUBLISHABLE_KEY:-} == sb_publishable_* ]] \
@@ -67,17 +82,17 @@ build() {
     --dart-define-from-file=config/auth.json ${analytics[@]+"${analytics[@]}"} \
     ${maps[@]+"${maps[@]}"}
   ../scripts/join-config.sh build/web
-  if ((${#maps[@]})); then
-    # Chunk ids into main.dart.js, the map to PostHog, then the map deleted so it is not served.
-    # A failed upload does not stop the deploy: the traces just stay minified.
-    if ! POSTHOG_CLI_API_KEY="$POSTHOG_PERSONAL_API_KEY" POSTHOG_CLI_PROJECT_ID="$POSTHOG_PROJECT_ID" \
-      npx --yes @posthog/cli@0.19.0 --host https://eu.posthog.com sourcemap process \
-      --directory build/web --release-name snacklist-web \
-      --release-version "${VERCEL_GIT_COMMIT_SHA:-local}" --delete-after; then
+  if ((${#maps[@]})); then publish_maps; fi
+}
+
+publish_maps() {
+  if [[ -n ${POSTHOG_PERSONAL_API_KEY:-} && -n ${POSTHOG_PROJECT_ID:-} ]]; then
+    # Local non-production builds still need both injection and upload.
+    if ! ../scripts/release/sourcemaps.sh process build/web; then
       echo "vercel.sh: source map upload to PostHog failed; web stack traces stay minified" >&2
     fi
-    rm -f build/web/*.map
   fi
+  find build/web -type f -name '*.map' -delete
 }
 
 case "${1:-}" in

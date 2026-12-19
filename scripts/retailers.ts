@@ -4,13 +4,15 @@
 // (app/lib/analytics/events.dart) names exactly its chains and countries, and that the app's copy
 // (app/lib/list/retailer_registry.g.dart, the onboarding chips before sign-in, job 321) is current.
 // Usage:
-//   deno run --allow-read scripts/retailers.ts --check
-//   deno run --allow-read --allow-write scripts/retailers.ts --dart
+//   deno run --config scripts/deno.json --allow-read scripts/retailers.ts --check
+//   deno run --config scripts/deno.json --allow-read --allow-write scripts/retailers.ts --dart
 //     the app's copy written again
-//   deno run --allow-read --allow-write scripts/retailers.ts --migration [migration.sql]
+//   deno run --config scripts/deno.json --allow-read --allow-write scripts/retailers.ts --migration [migration.sql]
 //     a new timestamped migration, or the block replaced in a migration that is not on main yet
-//   deno run --allow-read --allow-net scripts/retailers.ts --verify [--only DE,AT]
+//   deno run --config scripts/deno.json --allow-read --allow-net scripts/retailers.ts --verify [--only DE,AT]
 //     every app against the stores and the retailers' association files (online, not in CI)
+
+import { type DefaultTreeAdapterTypes, parse } from 'parse5';
 
 export const REGISTRY = 'supabase/retailers/retailers.json';
 export const MIGRATIONS = 'supabase/migrations';
@@ -225,7 +227,7 @@ export function coverageFile(registry: Registry): string {
   const apps = registry.entries.flatMap((e) => e.apps.map((a) => ({ e, a })));
   const unique = new Map(apps.map(({ a }) => [a.android, a]));
   const direct = [...unique.values()].filter((a) => a.universalLink !== null || a.scheme !== null).length;
-  const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ');
+  const cell = (s: string) => s.replace(/[\\|]/g, '\\$&').replace(/[\r\n]/g, ' ');
   return [
     '# How the iPhone app opens each chain app',
     '',
@@ -315,7 +317,7 @@ async function check(): Promise<number> {
   const registry = await readRegistry();
   const newest = newestWithBlock(await readMigrations());
   const want = await dataBlock(registry);
-  const fix = 'run "deno run --allow-read --allow-write scripts/retailers.ts --migration" ' +
+  const fix = 'run "deno run --config scripts/deno.json --allow-read --allow-write scripts/retailers.ts --migration" ' +
     '(a new migration; one already on main is never edited)';
   if (newest === undefined) {
     console.error(`retailers: no migration in ${MIGRATIONS} has a ${BEGIN} block: ${fix}`);
@@ -345,14 +347,14 @@ async function check(): Promise<number> {
   const dart = await Deno.readTextFile(DART).catch(() => '');
   if (dart !== dartFile(registry)) {
     console.error(
-      `retailers: ${DART} differs from ${REGISTRY}: run "deno run --allow-read --allow-write scripts/retailers.ts --dart"`,
+      `retailers: ${DART} differs from ${REGISTRY}: run "deno run --config scripts/deno.json --allow-read --allow-write scripts/retailers.ts --dart"`,
     );
     return 1;
   }
   const coverage = await Deno.readTextFile(COVERAGE).catch(() => '');
   if (coverage !== coverageFile(registry)) {
     console.error(
-      `retailers: ${COVERAGE} differs from ${REGISTRY}: run "deno run --allow-read --allow-write scripts/retailers.ts --coverage"`,
+      `retailers: ${COVERAGE} differs from ${REGISTRY}: run "deno run --config scripts/deno.json --allow-read --allow-write scripts/retailers.ts --coverage"`,
     );
     return 1;
   }
@@ -445,8 +447,23 @@ function appDetails(details: Detail[], bundleId: string): Detail[] {
   });
 }
 
-const decode = (s: string) => s.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"');
+const decode = (s: string) => s.replace(/&(?:amp|#39|quot);/g, (entity) => entity === '&amp;' ? '&' : entity === '&#39;' ? "'" : '"');
 const has = (title: string, name: string) => title.toLowerCase().includes(name.toLowerCase());
+
+// Reviews and other apps' descriptions sit in script data and can
+// quote this phrase too. Read text nodes with HTML parsing rules.
+export function unavailableOnPlay(html: string): boolean {
+  const pending: DefaultTreeAdapterTypes.Node[] = [parse(html)];
+  while (pending.length) {
+    const node = pending.pop();
+    if (!node || ['script', 'style', 'template', 'noscript'].includes(node.nodeName)) continue;
+    if ('value' in node && /(isn['’]t|not) available in your country/i.test(node.value)) return true;
+    if ('childNodes' in node) {
+      for (const child of node.childNodes) pending.push(child);
+    }
+  }
+  return false;
+}
 
 async function verify(only: Set<string> | undefined): Promise<number> {
   const entries = (await readRegistry()).entries.filter((e) => only === undefined || only.has(e.country));
@@ -501,8 +518,7 @@ async function verify(only: Set<string> | undefined): Promise<number> {
     else if (p.status !== 200) todo.push(`play: blocked (HTTP ${p.status})`);
     else {
       const title = decode(p.body.match(/<title[^>]*>([^<]*)<\/title>/)?.[1] ?? '').replace(/ - Apps on Google Play$/, '');
-      // Reviews and other apps' descriptions sit in <script> data and quote this phrase too.
-      const gone = /(isn['’]t|not) available in your country/i.test(p.body.replace(/<script[\s\S]*?<\/script>/g, ''));
+      const gone = unavailableOnPlay(p.body);
       if (!has(title, a.name)) fails.push(`play title "${title}" lacks "${a.name}"`);
       if (gone) fails.push(`play says not available in ${e.country}`);
       lines.push(`play "${title}" ${gone ? 'unavailable' : 'listed (country availability unverified)'}`);

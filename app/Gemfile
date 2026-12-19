@@ -3,6 +3,8 @@ source "https://rubygems.org"
 # Release tooling: signing (match), TestFlight upload (pilot) and Play upload
 # (supply), driven by fastlane/Fastfile and .github/workflows/release.yml.
 gem "fastlane", "2.241.2"
-# `flutter build ipa` may run `pod install`. Under `bundle exec` only gems in
-# this file load, so CocoaPods has to be one of them.
-gem "cocoapods", "1.17.0"
+# All iOS plugins resolve with Swift Package Manager (pubspec.yaml). Keep
+# the lane tests explicit instead of relying on a CocoaPods dependency.
+gem "minitest", "5.27.0"
+# Build the isolated iOS recovery UI test project.
+gem "xcodeproj", "1.28.1"

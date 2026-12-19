@@ -69,9 +69,8 @@ if [[ -n "$(landing_problem HEAD "$subject")" || "$(git log -1 --format=%B "$squ
   log "squashed $branch into $(git rev-parse --short HEAD): $subject"
 fi
 
-# Opened as a draft (step 1 in docs/CI.md), the PR ran no CI on its first push (ci.yml): the run
-# on the commit pushed here is its first. Marked ready only after that push, so that
-# ready_for_review, which starts no run, follows it.
+# Draft pushes skip CI. The ready_for_review event starts the gates on
+# the final commit even if the remote already has it.
 ready_pr() {
   [[ ${PUSH_PR_KEEP_DRAFT:-} != 1 ]] || return 0
   [[ "$(gh pr view "$pr" --json isDraft -q .isDraft)" == true ]] || return 0

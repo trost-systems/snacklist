@@ -456,7 +456,7 @@ export const CHECKS = [
       const sitemap = `${site.siteUrl}/sitemap.xml`;
       const noindex = site.pages.filter((p) => p.file !== '404.html' && (p.noindex || site.headerNoindex(p.route)));
       return [
-        ...(new RegExp(`^Sitemap:\\s*${sitemap.replace(/[.]/g, '\\.')}\\s*$`, 'mi').test(text) ? [] : [at('robots.txt', `needs the line "Sitemap: ${sitemap}"`)]),
+        ...(text.split(/\r?\n/).some(line => /^Sitemap:/i.test(line) && line.slice(8).trim() === sitemap) ? [] : [at('robots.txt', 'needs the line "Sitemap: ' + sitemap + '"')]),
         // A crawler must be allowed to fetch a page to see its noindex.
         ...robotsGroups(text).flatMap((group) =>
           noindex

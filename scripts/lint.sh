@@ -79,7 +79,7 @@ deno run --allow-read scripts/store-brands.ts
 deno test -q --config scripts/deno.json --allow-read --allow-write scripts/store-brands_test.ts
 log "retailer registry"
 # Job 313: supabase/retailers/retailers.json is valid and the newest retailers migration holds its rows.
-deno run --allow-read scripts/retailers.ts --check
+deno run --config scripts/deno.json --frozen --allow-read scripts/retailers.ts --check
 deno test -q --config scripts/deno.json --allow-read scripts/retailers_test.ts
 log "mcp.snacklist.app routes"
 deno test -q --config scripts/deno.json --allow-read scripts/mcp-proxy-routes_test.ts

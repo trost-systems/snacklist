@@ -98,16 +98,22 @@ xcrun simctl boot "$udid" 2>/dev/null || true
 xcrun simctl bootstatus "$udid" -b
 
 log "phase tests"
-result=/tmp/snacklist-runner-tests.xcresult
+outdir="${SNACKLIST_IOS_RESULTS:-/tmp}"
+result="$outdir/snacklist-runner-tests.xcresult"
 rm -rf "$result"
 xcodebuild test-without-building -workspace ios/Runner.xcworkspace -scheme Runner \
   -destination "id=$udid" -derivedDataPath "$derived" -skip-testing:RunnerTests/LifetimeStoreKitTests -parallel-testing-enabled NO \
   -resultBundlePath "$result" || status=$?
 [[ -d $result ]] || exit "${status:-1}"
-xcrun xcresulttool get test-results summary --path "$result" | tee /tmp/snacklist-runner-tests.json
+xcrun xcresulttool get test-results summary --path "$result" | tee "$outdir/snacklist-runner-tests.json"
 python3 -c '
 import json, sys
-s = json.load(open("/tmp/snacklist-runner-tests.json"))
+s = json.load(open(sys.argv[1]))
 print("passed %s, failed %s, skipped %s" % (s.get("passedTests"), s.get("failedTests"), s.get("skippedTests")))
-sys.exit(0 if s.get("result") == "Passed" and s.get("passedTests", 0) > 0 else 1)'
+sys.exit(0 if s.get("result") == "Passed" and s.get("passedTests", 0) > 0 else 1)' "$outdir/snacklist-runner-tests.json"
 [[ -z ${status:-} ]] || exit "$status"
+
+if [[ ${GITHUB_ACTIONS:-} == true || -n ${SNACKLIST_IOS_RESULTS:-} ]]; then
+  log "phase recovery"
+  "$REPO_ROOT/scripts/release/ios-simulator.sh" "$udid" "$derived" "$outdir"
+fi

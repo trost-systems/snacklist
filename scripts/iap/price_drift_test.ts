@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertStringIncludes } from 'jsr:@std/assert@^1';
 import { encodeBase64 } from 'jsr:@std/encoding@^1/base64';
-import { compare, type Io, run } from './price_drift.ts';
+import { compare, googleOffers, type Io, run } from './price_drift.ts';
 import { expectedPrices, lifetime, type Plan, yearly } from './product.ts';
 
 type Prices = Record<Plan, Map<string, [currency: string, amount: string]>>;
@@ -8,13 +8,6 @@ interface World {
   apple: Prices;
   google: Prices;
 }
-
-/** What the stores charge for a storefront whose yearly amount isn't recorded yet. */
-const unrecorded: Record<string, [string, string]> = {
-  BR: ['BRL', '49.9'],
-  MX: ['MXN', '179'],
-  IN: ['INR', '799'],
-};
 
 /** Both stores selling exactly what expectedPrices says, plus Apple selling yearly in Japan. */
 function matching(): World {
@@ -24,7 +17,7 @@ function matching(): World {
       for (const plan of ['yearly', 'lifetime'] as const) {
         const e = s[plan];
         if (e === 'not sold') continue;
-        p[plan].set(region, e === null ? unrecorded[region] : [s.currency, e]);
+        p[plan].set(region, [s.currency, e ?? (plan === 'yearly' ? '25' : '149')]);
       }
     }
     return p;
@@ -208,6 +201,7 @@ function fakeStores(world: World, seen: string[]) {
     const method = init?.method ?? 'GET';
     const key = method === 'GET' ? url.pathname + url.search : `${method} ${url}`;
     if (method === 'GET') {
+      assertEquals(init?.redirect, 'error');
       const auth = new Headers(init?.headers).get('authorization') ?? '';
       seen.push(auth);
       assert(auth.startsWith('Bearer '), `${key} sent no bearer token`);
@@ -235,16 +229,12 @@ async function check(world: World, env: Record<string, string> = secrets, args: 
 
 const fails = (out: string) => out.split('\n').filter((l) => l.startsWith('FAIL: '));
 
-Deno.test('every expected price on both stores passes, with notes for the unrecorded ones', async () => {
+Deno.test('selected storefronts pass without asking for more local price constants', async () => {
   const { code, out, lines } = await check(matching(), secrets, ['--require']);
   assertEquals(fails(out), []);
   assertEquals(code, 0);
-  for (const region of ['BR', 'MX', 'IN']) {
-    for (const store of ['App Store', 'Google Play']) {
-      const [currency, amount] = unrecorded[region];
-      assertStringIncludes(out, `note: yearly ${region} (${store}): ${amount} ${currency}`);
-    }
-  }
+  assert(!out.includes('record what the store reports'));
+  assert(!out.includes('store-managed prices differ'));
   assertStringIncludes(
     out,
     'note: info: yearly (App Store) also sold in 1 storefronts not listed: JPN',
@@ -256,40 +246,71 @@ Deno.test('every expected price on both stores passes, with notes for the unreco
   assertEquals(lines.at(-1), 'no drift');
 });
 
-Deno.test('drift in yearly DE, lifetime GB and CH fails naming plan, storefront and prices', async () => {
+Deno.test('local conversions in GB and CH can move and differ without creating a pricing incident', async () => {
+  const world = matching();
+  world.google.yearly.set('GB', ['GBP', '21.99']);
+  world.apple.yearly.set('GB', ['GBP', '22.99']);
+  world.apple.lifetime.set('CH', ['CHF', '158.00']);
+  world.google.lifetime.set('CH', ['CHF', '158']);
+  world.apple.yearly.set('POL', ['PLN', '119.99']);
+  world.google.yearly.set('PK', ['PKR', '3700']);
+  const { code, out } = await check(world, secrets, ['--require']);
+  assertEquals(code, 0);
+  assertStringIncludes(
+    out,
+    'note: yearly GB: store-managed prices differ (App Store 22.99 GBP, Google Play 21.99 GBP)',
+  );
+  assert(!out.includes('lifetime CH: store-managed prices differ'));
+  assertStringIncludes(out, 'POL');
+  assertStringIncludes(out, 'PK');
+});
+
+Deno.test('a missing plan, a wrong local currency and fixed amount drift remain separate failures', async () => {
   const world = matching();
   world.apple.yearly.set('DE', ['EUR', '10.99']);
-  world.google.lifetime.set('GB', ['GBP', '26.99']);
-  world.apple.lifetime.set('CH', ['CHF', '31']);
+  world.google.lifetime.set('GB', ['USD', '129.99']);
   world.google.lifetime.delete('CH');
   const { code, out } = await check(world);
   assertEquals(code, 1);
   assertEquals(fails(out), [
     'FAIL: yearly DE (App Store): expected 24.99 EUR, found 10.99 EUR',
-    'FAIL: lifetime CH (App Store): expected 30 CHF, found 31 CHF',
-    'FAIL: lifetime GB (Google Play): expected 24.99 GBP, found 26.99 GBP',
-    'FAIL: lifetime CH (Google Play): expected 30 CHF, found not sold',
+    'FAIL: lifetime GB (Google Play): expected sold (GBP), found 129.99 USD',
+    'FAIL: lifetime CH (Google Play): expected sold (CHF), found not sold',
   ]);
 });
 
-Deno.test('a euro store still at the superseded launch price is a note until Ops moves it', async () => {
+Deno.test('paid plans need a valid positive price in any market, even with no target', () => {
+  const price = { plan: 'yearly' as const, storefront: 'PL', currency: 'PLN', amount: '29.99' };
+  const offers = { 'Google Play': [price] };
+  assertEquals(compare({}, offers).failures, []);
+  for (
+    const bad of [{ amount: '0' }, { amount: '-1' }, { amount: 'none' }, { amount: '1e8' }, {
+      currency: '',
+    }, { storefront: 'PL\n::warning::' }]
+  ) {
+    const { failures } = compare({}, { 'Google Play': [{ ...price, ...bad }] });
+    assertEquals(failures.length, 1);
+    assert(!failures.join('').includes('::warning::'));
+  }
+  assertStringIncludes(
+    compare({}, { 'Google Play': [price, price] }).failures.join(''),
+    'ambiguous',
+  );
+});
+
+Deno.test('the previous launch prices no longer qualify as approved euro amounts', async () => {
   const world = matching();
   world.apple.yearly.set('DE', ['EUR', '9.99']);
   world.google.lifetime.set('AT', ['EUR', '29.99']);
   const { code, out } = await check(world, secrets, ['--require']);
-  assertEquals(fails(out), []);
-  assertEquals(code, 0);
-  assertStringIncludes(
-    out,
-    'note: yearly DE (App Store): still at superseded 9.99 EUR; Ops moves it to 24.99 EUR',
-  );
-  assertStringIncludes(
-    out,
-    'note: lifetime AT (Google Play): still at superseded 29.99 EUR; Ops moves it to 149.99 EUR',
-  );
+  assertEquals(code, 1);
+  assertEquals(fails(out), [
+    'FAIL: yearly DE (App Store): expected 24.99 EUR, found 9.99 EUR',
+    'FAIL: lifetime AT (Google Play): expected 149.99 EUR, found 29.99 EUR',
+  ]);
 });
 
-Deno.test('a euro store at the approved price is clean, at a third price drift', () => {
+Deno.test('the shared euro amount is enforced in a selected euro storefront', () => {
   const offer = (amount: string) => ({
     'App Store': [
       { plan: 'yearly' as const, storefront: 'FR', currency: 'EUR', amount },
@@ -306,24 +327,28 @@ Deno.test('a euro store at the approved price is clean, at a third price drift',
   assertEquals(compare(fr, offer('19.99')).notes, []);
 });
 
-Deno.test('a superseded amount is a note only where the storefront records one', () => {
-  const { failures, notes } = compare(expectedPrices, {
-    'Google Play': [{ plan: 'yearly', storefront: 'US', currency: 'USD', amount: '24.99' }],
-  });
-  assertEquals(notes, []);
-  assertStringIncludes(
-    failures.join('\n'),
-    'yearly US (Google Play): expected 9.99 USD, found 24.99 USD',
-  );
+Deno.test('the US has the owner-approved fixed dollar amounts on both platforms', async () => {
+  const market = expectedPrices.US;
+  assert(market);
+  assertEquals([market.yearly, market.lifetime], ['24.99', '149.99']);
+  const world = matching();
+  world.google.yearly.set('US', ['USD', '29.99']);
+  world.apple.lifetime.set('US', ['USD', '29.99']);
+  const { code, out } = await check(world);
+  assertEquals(code, 1);
+  assertEquals(fails(out), [
+    'FAIL: lifetime US (App Store): expected 149.99 USD, found 29.99 USD',
+    'FAIL: yearly US (Google Play): expected 24.99 USD, found 29.99 USD',
+  ]);
 });
 
 Deno.test('a price in the wrong currency is drift', () => {
   const { failures } = compare(expectedPrices, {
-    'Google Play': [{ plan: 'yearly', storefront: 'US', currency: 'EUR', amount: '9.99' }],
+    'Google Play': [{ plan: 'yearly', storefront: 'US', currency: 'EUR', amount: '24.99' }],
   });
   assertStringIncludes(
     failures.join('\n'),
-    'yearly US (Google Play): expected 9.99 USD, found 9.99 EUR',
+    'yearly US (Google Play): expected 24.99 USD, found 24.99 EUR',
   );
 });
 
@@ -409,5 +434,31 @@ Deno.test('no key, token or Authorization header in the output', async () => {
       assert(!out.includes(secret), `output contains a secret: ${secret.slice(0, 6)}...`);
     }
     assert(!/authorization|bearer/i.test(out), 'output names an Authorization header');
+  }
+});
+
+Deno.test('Google lifetime diagnostics distinguish missing, unexpected, inactive and unavailable offers without exposing provider text', async () => {
+  for (
+    const [once, reason] of [
+      [null, 'not found'],
+      [{
+        purchaseOptions: [{
+          purchaseOptionId: 'private-test',
+          state: 'ACTIVE',
+          buyOption: { legacyCompatible: true },
+        }],
+      }, 'compatible buy options: 1'],
+      [{ purchaseOptions: [{ purchaseOptionId: 'buy', state: 'private-test' }] }, 'inactive'],
+      [
+        { purchaseOptions: [{ purchaseOptionId: 'buy', state: 'ACTIVE' }] },
+        'without any available',
+      ],
+    ] as const
+  ) {
+    const lines: string[] = [];
+    const offers = await googleOffers(() => Promise.resolve(once), (line) => lines.push(line));
+    assertEquals(offers, []);
+    assertStringIncludes(lines.join(' '), reason);
+    assert(!lines.join(' ').includes('private-test'));
   }
 });

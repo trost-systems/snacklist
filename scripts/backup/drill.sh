@@ -57,7 +57,12 @@ fi
 max_event="$(sql -c 'select max(id) from public.item_events')"
 
 log "dump with a throwaway key"
-age-keygen -o "$work/key.txt" 2>/dev/null
+# The production recipient and CI drill use the 62-character age1 format.
+# age 1.4 changed its default. Keep the throwaway drill on that same wire
+# format without changing the validator or the production recipient.
+fixture_args=()
+if [[ "$(age-keygen -help 2>&1 || true)" == *-pq=false* ]]; then fixture_args=(-pq=false); fi
+age-keygen "${fixture_args[@]}" -o "$work/key.txt" 2>/dev/null
 age-keygen -y "$work/key.txt" >"$work/recipient.txt"
 scripts/backup/dump.sh "$work/recipient.txt" "$work/backup.sql.age"
 [[ "$(head -c 21 "$work/backup.sql.age")" == "age-encryption.org/v1" ]] || fail "no age header"

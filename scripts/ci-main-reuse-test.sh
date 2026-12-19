@@ -25,6 +25,7 @@ cat >"$tmp/bin/gh" <<STUB
 # gh api <path> --jq <filter>: the case's fixture for exactly that path through jq, else an error.
 [[ \$1 == api && \$3 == --jq ]] || { echo "unexpected gh call: \$*" >&2; exit 2; }
 case \$2 in
+  repos/o/r/actions/runs/42) kind=source ;;
   repos/o/r/commits/$main/pulls) kind=pulls ;;
   repos/o/r/commits/$head) kind=commit ;;
   'repos/o/r/commits/$head/check-runs?check_name=ci-ok&filter=all&per_page=100') kind=checks ;;
@@ -43,17 +44,19 @@ reuse() {
   [[ $3 == - ]] || echo "$3" >"$FIXTURES/pulls"
   [[ $4 == - ]] || echo "$4" >"$FIXTURES/commit"
   [[ $5 == - ]] || echo "$5" >"$FIXTURES/checks"
+  echo "{\"path\":\".github/workflows/${6:-ci}.yml\",\"event\":\"pull_request\",\"head_sha\":\"$head\",\"status\":\"completed\",\"conclusion\":\"success\"}" >"$FIXTURES/source"
   got="$(PATH="$tmp/bin:$PATH" GITHUB_REPOSITORY=o/r "$REPO_ROOT/scripts/ci-main-reuse.sh" "$main" 2>"$FIXTURES/err")" \
     || fail "$name: exit $?"
   [[ $got == "reuse=$want" ]] || fail "$name: '$got', want reuse=$want ($(cat "$FIXTURES/err"))"
 }
 pulls="[{\"number\": 1, \"merged_at\": \"2026-11-18T10:00:00Z\", \"base\": {\"ref\": \"main\"}, \"head\": {\"sha\": \"$head\"}}]"
 same="{\"commit\": {\"tree\": {\"sha\": \"$tree\"}}, \"parents\": [{\"sha\": \"$base\"}]}"
-run() { echo "{\"app\": {\"slug\": \"${3:-github-actions}\"}, \"status\": \"completed\", \"conclusion\": \"$1\", \"completed_at\": \"$2\", \"html_url\": \"https://ci/$1\"}"; }
+run() { echo "{\"app\": {\"slug\": \"${3:-github-actions}\"}, \"status\": \"completed\", \"conclusion\": \"$1\", \"completed_at\": \"$2\", \"html_url\": \"https://github.com/o/r/actions/runs/42/job/15\"}"; }
 checks() { local IFS=,; echo "{\"check_runs\": [$*]}"; }
 green="$(checks "$(run success 2026-11-18T09:00:00Z)")"
 
 reuse true same-tree-parent-green "$pulls" "$same" "$green"
+reuse false unrelated-ci-ok "$pulls" "$same" "$green" another
 reuse true green-rerun-after-red "$pulls" "$same" "$(checks "$(run failure 2026-11-18T08:00:00Z)" "$(run success 2026-11-18T09:00:00Z)")"
 reuse false red-rerun-after-green "$pulls" "$same" "$(checks "$(run success 2026-11-18T08:00:00Z)" "$(run failure 2026-11-18T09:00:00Z)")"
 reuse false no-ci-ok "$pulls" "$same" "$(checks)"

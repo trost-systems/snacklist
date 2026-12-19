@@ -3,7 +3,7 @@ import { expect, type Page, test } from './fixtures';
 import { outline, sectionHeadings, sectionItems, setStore, storeOf } from './catalog';
 import {
   apiAs, boxOf, chainStores, createInviteCode, editSheet, firstOf, itemRow, joinWithCode, must, newEmail, reveal, screenshot, signUp,
-  signUpWithHousehold, storeDivider, putBack, tick,
+  signUpWithHousehold, storeDivider, putBack, tick, settledBox,
 } from './helpers';
 
 type Seed = { name: string; store?: string; category: string; brand?: string; properties?: string; quantity?: string; key: number };
@@ -117,10 +117,13 @@ test('nothing on the list drags: a hold on a row edits, a hold or right click on
   const email = newEmail('walk-hold');
   await signUpWithHousehold(page, email, { stores: chainStores });
   await seed(page, email, lidl);
-  await page.getByRole('button', { name: 'Erste Schritte ausblenden' }).click();
+  const hideSetup = page.getByRole('button', { name: 'Erste Schritte ausblenden' });
+  await hideSetup.click();
+  await expect(hideSetup).toHaveCount(0);
+  // Dismissing setup moves every row. Use the settled position for the
+  // raw pointer event so the hold lands on the row we intend to exercise.
+  const g = await settledBox(itemRow(page, 'Gurke'));
   const before = await outline(page);
-
-  const g = await boxOf(itemRow(page, 'Gurke'));
   await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
   await page.mouse.down();
   await page.waitForTimeout(700);

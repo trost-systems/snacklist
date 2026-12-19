@@ -48,6 +48,28 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
   );
 
   static const _householdPrefix = 'household.';
+
+  /// A store update may wait. A pending edit must stay available, including
+  /// edits in another list or account. Never erase a cache to pass this check.
+  Future<bool> hasPendingListWrites() async {
+    try {
+      final keys = await _prefs.getKeys();
+      for (final key in keys.where((key) => key.startsWith(_listPrefix))) {
+        final raw = await _prefs.getString(key);
+        if (raw == null) {
+          return true;
+        }
+        final json = jsonDecode(raw) as Map<String, Object?>;
+        if (ListSnapshot.fromJson(json).pending.isNotEmpty) {
+          return true;
+        }
+      }
+      return false;
+    } on Object {
+      return true;
+    }
+  }
+
   static const _listPrefix = 'list.';
   static const _seenPrefix = 'seen.';
   static const _prefsPrefix = 'listprefs.';

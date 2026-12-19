@@ -1,9 +1,6 @@
-// Checks that the App Store and Google Play still charge what product.ts expectedPrices says, for
-// Snacklist Premium yearly and Lifetime in every listed storefront (job 49). Read-only: it only
-// GETs. Fails (exit 1) on a price that drifted, a storefront that stopped selling a plan, or
-// Lifetime on sale where it must not be; prints the yearly prices of storefronts whose amount is
-// not recorded yet, storefronts still at a superseded amount, and the storefronts sold in but not
-// listed.
+// Read-only monitor of Premium yearly and Lifetime. Check fixed prices only where agreed.
+// Other selected markets have availability and currency checks. Differences between stores
+// there are informational. No target prices are inferred from newly discovered markets.
 //
 //   ASC_KEY_ID=<key id> ASC_ISSUER_ID=<issuer> ASC_KEY_PATH=<AuthKey .p8> \
 //   GOOGLE_PLAY_SERVICE_ACCOUNT_JSON="$(cat <key file>)" \
@@ -47,22 +44,43 @@ const plans: readonly Plan[] = ['yearly', 'lifetime'];
 const shown = (e: ExpectedPrice, currency: string) =>
   e === 'not sold' ? e : e === null ? `sold (${currency})` : `${e} ${currency}`;
 
-/** Compares the offers of each checked store with the expected prices. */
+// Apply the same sanity check to all paid base offers, including new markets.
+// Never trust a currency, amount or country identifier as a log line.
+const priced = (o: Offer) =>
+  typeof o.amount === 'string' && /^\d+(?:\.\d{1,9})?$/.test(o.amount) &&
+  Number.isFinite(Number(o.amount)) && Number(o.amount) > 0 &&
+  typeof o.currency === 'string' && /^[A-Z]{3}$/.test(o.currency);
+
+/** Compare explicit prices and availability. Store conversion differences are notes only. */
 export function compare(
   expected: Readonly<Record<string, Storefront>>,
   found: Partial<Record<Store, Offer[]>>,
 ): Result {
   const failures: string[] = [];
   const notes: string[] = [];
+  const local = new Map<string, { store: Store; amount: string }>();
   for (const [store, offers] of Object.entries(found) as [Store, Offer[]][]) {
     for (const plan of plans) {
-      const byStorefront = new Map(
-        offers.filter((o) => o.plan === plan).map((o) => [o.storefront, o]),
-      );
+      const byStorefront = new Map<string, Offer | null>();
+      for (const offer of offers) {
+        if (offer.plan !== plan) continue;
+        if (typeof offer.storefront !== 'string' || !/^[A-Z]{2,3}$/.test(offer.storefront)) {
+          failures.push(`${plan} (${store}): invalid storefront`);
+        } else if (byStorefront.has(offer.storefront)) {
+          byStorefront.set(offer.storefront, null);
+          failures.push(`${plan} ${offer.storefront} (${store}): ambiguous price`);
+        } else if (!priced(offer)) {
+          byStorefront.set(offer.storefront, null);
+          failures.push(`${plan} ${offer.storefront} (${store}): invalid paid price or currency`);
+        } else {
+          byStorefront.set(offer.storefront, offer);
+        }
+      }
       for (const [storefront, want] of Object.entries(expected)) {
         const e = want[plan];
         const offer = byStorefront.get(storefront);
         byStorefront.delete(storefront);
+        if (offer === null) continue; // Already reported as invalid or ambiguous.
         const what = `${plan} ${storefront} (${store})`;
         const got = offer ? `${offer.amount} ${offer.currency}` : 'not sold';
         if (e === 'not sold') {
@@ -70,19 +88,20 @@ export function compare(
         } else if (!offer || offer.currency !== want.currency) {
           failures.push(`${what}: expected ${shown(e, want.currency)}, found ${got}`);
         } else if (e === null) {
-          notes.push(`${what}: ${got} (record what the store reports in expectedPrices)`);
-        } else if (Number(offer.amount) !== Number(e)) {
-          if (Number(offer.amount) === Number(want.superseded?.[plan])) {
+          const key = `${plan} ${storefront}`;
+          const other = local.get(key);
+          if (other && Number(offer.amount) !== Number(other.amount)) {
             notes.push(
-              `${what}: still at superseded ${got}; Ops moves it to ${e} ${want.currency}`,
+              `${key}: store-managed prices differ (${other.store} ${other.amount} ${want.currency}, ${store} ${got})`,
             );
-          } else {
-            failures.push(`${what}: expected ${e} ${want.currency}, found ${got}`);
           }
+          local.set(key, { store, amount: offer.amount });
+        } else if (Number(offer.amount) !== Number(e)) {
+          failures.push(`${what}: expected ${e} ${want.currency}, found ${got}`);
         }
       }
-      if (byStorefront.size) {
-        const rest = [...byStorefront.keys()].sort();
+      const rest = [...byStorefront.keys()].filter((code) => byStorefront.get(code)).sort();
+      if (rest.length) {
         notes.push(
           `info: ${plan} (${store}) also sold in ${rest.length} storefronts not listed: ${
             rest.join(' ')
@@ -253,7 +272,10 @@ const amountOf = (m: Money) =>
   `${m.units ?? '0'}.${String(m.nanos ?? 0).padStart(9, '0')}`.replace(/\.?0+$/, '');
 
 /** Both plans as Google Play sells them: the yearly base plan and Lifetime's buy option. */
-export async function googleOffers(get: (path: string) => Promise<Json | null>): Promise<Offer[]> {
+export async function googleOffers(
+  get: (path: string) => Promise<Json | null>,
+  diagnostic?: (line: string) => void,
+): Promise<Offer[]> {
   const offers: Offer[] = [];
   const app = `/applications/${packageName}`;
   const sub = await get(`${app}/subscriptions/${yearly.id}`) as {
@@ -278,6 +300,7 @@ export async function googleOffers(get: (path: string) => Promise<Json | null>):
   const once = await get(`${app}/oneTimeProducts/${lifetime.id}`) as {
     purchaseOptions?: {
       purchaseOptionId: string;
+      buyOption?: { legacyCompatible?: boolean };
       state?: string;
       regionalPricingAndAvailabilityConfigs?: {
         regionCode: string;
@@ -287,6 +310,22 @@ export async function googleOffers(get: (path: string) => Promise<Json | null>):
     }[];
   } | null;
   const option = once?.purchaseOptions?.find((o) => o.purchaseOptionId === purchaseOptionId);
+  // A missing SKU, an unexpected option and geographical restrictions
+  // require different fixes. No provider text or product dump in the log.
+  const options = once?.purchaseOptions ?? [];
+  const active = options.filter((o) => o.state === 'ACTIVE');
+  const compatible = active.filter((o) => o.buyOption?.legacyCompatible === true);
+  if (!once) diagnostic?.('Google Play Lifetime product was not found (404).');
+  else if (!option) {
+    diagnostic?.(
+      'Google Play Lifetime has no configured buy option. Active options: ' + active.length +
+        ', compatible buy options: ' + compatible.length + '.',
+    );
+  } else if (option.state !== 'ACTIVE') {
+    diagnostic?.('Google Play Lifetime buy option is inactive.');
+  } else if (option.buyOption?.legacyCompatible === false) {
+    diagnostic?.('Google Play Lifetime buy option does not support older clients.');
+  }
   if (option?.state === 'ACTIVE') {
     for (const c of option.regionalPricingAndAvailabilityConfigs ?? []) {
       if (c.availability !== 'AVAILABLE' || !c.price) continue;
@@ -297,6 +336,9 @@ export async function googleOffers(get: (path: string) => Promise<Json | null>):
         amount: amountOf(c.price),
       });
     }
+  }
+  if (option?.state === 'ACTIVE' && !offers.some((o) => o.plan === 'lifetime')) {
+    diagnostic?.('Google Play Lifetime is active without any available, priced regions.');
   }
   return offers;
 }
@@ -317,7 +359,14 @@ const googleEnv = 'GOOGLE_PLAY_SERVICE_ACCOUNT_JSON';
 function getter(io: Io, base: string, token: () => Promise<string>) {
   return async (path: string) => {
     const url = path.startsWith('https://') ? path : `${base}${path}`;
-    const res = await io.fetch(url, { headers: { authorization: `Bearer ${await token()}` } });
+    const target = new URL(url);
+    if (target.origin !== new URL(base).origin || target.username || target.password) {
+      throw new Error('Untrusted store pagination link');
+    }
+    const res = await io.fetch(url, {
+      redirect: 'error',
+      headers: { authorization: `Bearer ${await token()}` },
+    });
     if (res.status === 404) {
       await res.body?.cancel();
       return null;
@@ -357,6 +406,7 @@ async function google(io: Io): Promise<Offer[]> {
       'https://androidpublisher.googleapis.com/androidpublisher/v3',
       () => Promise.resolve(accessToken),
     ),
+    (line) => io.log(line),
   );
 }
 

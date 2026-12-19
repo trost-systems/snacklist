@@ -1,11 +1,5 @@
-# Ships every green commit on main to the internal testers: iOS to TestFlight (internal group
-# only), Android to the Play internal track. It starts when CI succeeds on a push to main and
-# ships the newest green main commit; docs/RELEASE.md describes the run, the lanes are in
-# app/fastlane/Fastfile, the decisions in scripts/release/. When a run actually uploads to a
-# store, its Web production job also moves app.snacklist.app (the `release` branch). There is no
-# public store release here (no production track, no App Store review). A platform whose secrets
-# are missing is skipped with a notice; a failed automatic run opens or comments on the
-# "Internal release failed" issue.
+# Internal distribution only. A matching pair of uploads produces a candidate manifest.
+# Production web promotion is independent of the internal testing tracks.
 name: Release
 
 on:
@@ -60,9 +54,7 @@ defaults:
     shell: bash
 
 env:
-  # Build number = offset + run number, the same on both stores. When the schedule started,
-  # TestFlight's highest was 1002 and Play's first, hand-uploaded bundle was 1003 (docs/RELEASE.md);
-  # raise the offset if a store ever holds a higher one.
+  # Lower bound. The allocator also checks both store inventories.
   BUILD_NUMBER_OFFSET: 1010
   # SHA-256 of the upload certificate in ANDROID_KEYSTORE_BASE64 (docs/RELEASE.md).
   UPLOAD_CERT_SHA256: 2C:9B:48:6D:AF:1B:94:AB:3F:92:38:49:CC:0F:C3:42:EF:09:64:2C:32:40:74:97:69:25:61:74:0C:BA:84:F5
@@ -74,17 +66,23 @@ jobs:
   # `release` too (main only).
   plan:
     if: >-
-      github.event_name != 'workflow_run'
-      || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
-          && github.event.workflow_run.head_repository.full_name == github.repository)
+      github.ref == 'refs/heads/main' && github.repository_id == '1429864759'
+      && (github.event_name != 'workflow_dispatch' || (github.actor_id == '17020705' && github.triggering_actor == github.actor))
+      && (github.event_name != 'workflow_run'
+          || (github.event.workflow_run.workflow_id == 393139098
+              && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+              && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: release
     permissions:
       contents: read
       actions: read
+      id-token: write
     outputs:
       ship: ${{ steps.decide.outputs.ship }}
+      purchases: ${{ steps.inputs.outputs.purchases }}
+      refresh: ${{ steps.decide.outputs.refresh }}
       blocked: ${{ steps.decide.outputs.blocked }}
       reason: ${{ steps.decide.outputs.reason }}
       current: ${{ steps.decide.outputs.current }}
@@ -93,13 +91,15 @@ jobs:
       upload: ${{ steps.inputs.outputs.upload }}
       ios: ${{ steps.secrets.outputs.ios }}
       android: ${{ steps.secrets.outputs.android }}
-      build_number: ${{ steps.inputs.outputs.build_number }}
+      build_number: ${{ steps.allocate.outputs.build_number }}
+      version: ${{ steps.allocate.outputs.version }}
       notes_de: ${{ steps.notes.outputs.de }}
       notes_en: ${{ steps.notes.outputs.en }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
@@ -109,13 +109,17 @@ jobs:
       - id: inputs
         env:
           PLATFORM: ${{ inputs.platform || 'both' }}
+          PURCHASES: ${{ vars.REVENUECAT_PURCHASES || 'false' }}
           UPLOAD: ${{ inputs.upload }}
           FORCE: ${{ inputs.force }}
           TRIGGER_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           upload="${UPLOAD:-true}" force="${FORCE:-false}"
+          # Resolve the switch once for both platforms and the manifest.
+          [[ $PURCHASES == true || $PURCHASES == false ]]
           {
             echo "platform=$PLATFORM"
+            echo "purchases=$PURCHASES"
             echo "upload=$upload"
             echo "force=$force"
             echo "build_number=$((BUILD_NUMBER_OFFSET + GITHUB_RUN_NUMBER))"
@@ -163,11 +167,11 @@ jobs:
       # No Actions cache in a job with the signing secrets: any run on main can write an entry
       # that this job would unpack and run (job 220).
       - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
-        if: steps.secrets.outputs.ios == 'true'
+        if: steps.secrets.outputs.ios == 'true' || steps.secrets.outputs.android == 'true'
         with:
           working-directory: app
       - name: Install the gems from the lockfile
-        if: steps.secrets.outputs.ios == 'true'
+        if: steps.secrets.outputs.ios == 'true' || steps.secrets.outputs.android == 'true'
         working-directory: app
         run: |
           bundle config set --local deployment true
@@ -181,9 +185,8 @@ jobs:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
         run: bundle exec fastlane ios preflight
-      # A dispatch ships the commit it was started on. Any other run starts from main as it is
-      # now, which may be past the commit whose CI started it (github.sha is main's tip when the
-      # run was created).
+      # Never plan with a workflow or dependency graph older than the target.
+      # A later green main push gets its own run and can supersede pending work.
       - name: Gather the facts
         env:
           GH_TOKEN: ${{ github.token }}
@@ -194,12 +197,7 @@ jobs:
           BUILD_NUMBER: ${{ steps.inputs.outputs.build_number }}
           TESTFLIGHT_JSON: ${{ runner.temp }}/testflight.json
         run: |
-          main="$GITHUB_SHA"
-          if [ "$EVENT" != workflow_dispatch ]; then
-            git fetch -q origin main
-            main="$(git rev-parse origin/main)"
-          fi
-          MAIN_SHA="$main" scripts/release/plan.sh gather | tee "$RUNNER_TEMP/facts.json"
+          MAIN_SHA="$GITHUB_SHA" scripts/release/plan.sh gather | tee "$RUNNER_TEMP/facts.json"
       - id: decide
         run: |
           if ! scripts/release/plan.sh decide "$RUNNER_TEMP/facts.json" > "$RUNNER_TEMP/decision"; then
@@ -208,12 +206,45 @@ jobs:
           fi
           tee -a "$GITHUB_OUTPUT" < "$RUNNER_TEMP/decision"
           reason="$(sed -n 's/^reason=//p' "$RUNNER_TEMP/decision")"
-          if grep -qx ship=true "$RUNNER_TEMP/decision"; then
-            echo "::notice::Shipping build $((BUILD_NUMBER_OFFSET + GITHUB_RUN_NUMBER)): $reason"
+          if grep -qx refresh=true "$RUNNER_TEMP/decision"; then
+            echo "::notice::Refreshing internal builds only. $reason"
+          elif grep -qx ship=true "$RUNNER_TEMP/decision"; then
+            echo "::notice::Preparing a candidate. $reason"
           else
             echo "::notice::Release skipped: $reason"
           fi
           echo "$reason" >> "$GITHUB_STEP_SUMMARY"
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        if: steps.decide.outputs.ship == 'true' && steps.secrets.outputs.android == 'true'
+        with:
+          workload_identity_provider: ${{ env.PLAY_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ env.PLAY_SERVICE_ACCOUNT }}
+      - name: Read Play without opening an edit
+        if: steps.decide.outputs.ship == 'true' && steps.secrets.outputs.android == 'true'
+        working-directory: app
+        env:
+          PLAY_JSON: ${{ runner.temp }}/play.json
+        run: bundle exec fastlane android snapshot
+      - id: allocate
+        if: steps.decide.outputs.ship == 'true'
+        env:
+          IOS: ${{ steps.secrets.outputs.ios }}
+          ANDROID: ${{ steps.secrets.outputs.android }}
+          PLATFORM: ${{ steps.inputs.outputs.platform }}
+          SHA: ${{ steps.decide.outputs.sha }}
+          BUILD_NUMBER: ${{ steps.inputs.outputs.build_number }}
+          PLAY_JSON: ${{ runner.temp }}/play.json
+          TESTFLIGHT_JSON: ${{ runner.temp }}/testflight.json
+        run: |
+          if [[ "$PLATFORM" == both && ( "$IOS" != true || "$ANDROID" != true ) ]]; then
+            echo "::error::Both stores requested. Restore missing signing credentials before building."
+            exit 1
+          fi
+          git merge-base --is-ancestor "$SHA" "$GITHUB_SHA"
+          for required in .fvmrc scripts/release/web-build.sh scripts/release/scan-web.sh app/fastlane/store_release.rb; do
+            git cat-file -e "$SHA:$required" || { echo "::error::This revision predates guarded releases."; exit 1; }
+          done
+          node scripts/release/allocation.mjs | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
       - id: notes
         if: steps.decide.outputs.ship == 'true'
         env:
@@ -224,7 +255,7 @@ jobs:
           for lang in de en; do
             { echo "$lang<<$eof"; node scripts/release/changelog.mjs notes --lang "$lang" --previous-sha "$PREVIOUS" --sha "$SHA"; echo "$eof"; } >>"$GITHUB_OUTPUT"
           done
-          node scripts/release/changelog.mjs notes --lang de --previous-sha "$PREVIOUS" --sha "$SHA"
+          echo "Prepared localized tester notes."
 
   ios:
     needs: plan
@@ -233,27 +264,25 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 100
     environment: release
+    outputs:
+      digest: ${{ steps.ipa.outputs.ipa_sha256 }}
     defaults:
       run:
         shell: bash
         working-directory: app
     env:
       BUILD_NUMBER: ${{ needs.plan.outputs.build_number }}
+      RELEASE_VERSION: ${{ needs.plan.outputs.version }}
       RELEASE_UPLOAD: ${{ needs.plan.outputs.upload }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
       # A re-ship of a commit from before job 306 has no such action; it builds with the image's
       # default Xcode, also a 27.x.
       - if: hashFiles('.github/actions/xcode/action.yml') != ''
         uses: ./.github/actions/xcode
-      # For a re-ship from before .fvmrc, use the pin from this workflow's commit.
-      - if: hashFiles('.fvmrc') == ''
-        working-directory: .
-        run: |
-          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
-          git show "$GITHUB_SHA:.fvmrc" > .fvmrc
       # No Actions cache in a job with the signing secrets: any run on main can write an entry
       # that this job would unpack and run (job 220).
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
@@ -273,7 +302,12 @@ jobs:
         with:
           ssh-private-key: ${{ secrets.MATCH_DEPLOY_KEY }}
       # The signing secrets go to the fastlane steps only, not to the third-party actions.
-      - run: bundle exec fastlane ios beta
+      - id: ipa
+        run: |
+          if [[ $REVENUECAT_PURCHASES == true ]]; then
+            : "${REVENUECAT_APPLE_API_KEY:?missing purchase configuration}"
+          fi
+          bundle exec fastlane ios beta
         env:
           # Analytics (job 19, docs/ANALYTICS.md): empty until Peter sets them, which keeps it off.
           POSTHOG_PROJECT_API_KEY: ${{ secrets.POSTHOG_PROJECT_API_KEY }}
@@ -281,7 +315,7 @@ jobs:
           ANALYTICS_INTERNAL_HOUSEHOLDS: ${{ vars.ANALYTICS_INTERNAL_HOUSEHOLDS }}
           # Snacklist Premium (job 67, docs/PAYWALL_RELEASE.md): empty until the go-live, which
           # keeps the purchase screen off.
-          REVENUECAT_PURCHASES: ${{ vars.REVENUECAT_PURCHASES }}
+          REVENUECAT_PURCHASES: ${{ needs.plan.outputs.purchases }}
           REVENUECAT_APPLE_API_KEY: ${{ secrets.REVENUECAT_APPLE_API_KEY }}
           # Push (docs/PUSH.md): Firebase's client config; unset, the build has no push.
           FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
@@ -305,7 +339,9 @@ jobs:
           WAIT_MINUTES: '45'
         run: bundle exec fastlane ios wait_processing
 
-  android:
+  # Building has no Play identity or edit. A slow Gradle build must not
+  # hold the lock needed to reconcile an already approved public release.
+  android-build:
     needs: plan
     if: needs.plan.outputs.ship == 'true' && needs.plan.outputs.android == 'true'
     runs-on: ubuntu-24.04
@@ -313,31 +349,26 @@ jobs:
     environment: release
     permissions:
       contents: read
-      id-token: write
     defaults:
       run:
         shell: bash
         working-directory: app
     outputs:
-      uploaded: ${{ steps.upload.outputs.uploaded }}
+      artifact: ${{ steps.archive.outputs.artifact-id }}
+      digest: ${{ steps.bundle.outputs.digest }}
     env:
       BUILD_NUMBER: ${{ needs.plan.outputs.build_number }}
+      RELEASE_VERSION: ${{ needs.plan.outputs.version }}
       RELEASE_UPLOAD: ${{ needs.plan.outputs.upload }}
-      PLAY_RELEASE_STATUS: ${{ vars.PLAY_RELEASE_STATUS }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
-      # For a re-ship from before .fvmrc, use the pin from this workflow's commit.
-      - if: hashFiles('.fvmrc') == ''
-        working-directory: .
-        run: |
-          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
-          git show "$GITHUB_SHA:.fvmrc" > .fvmrc
       # No Actions cache in a job with the signing secrets: any run on main can write an entry
       # that this job would unpack and run (job 220).
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
@@ -364,12 +395,16 @@ jobs:
           ANDROID_KEY_PROPERTIES: ${{ secrets.ANDROID_KEY_PROPERTIES }}
       - name: Point Gradle at the Maven Central mirror
         run: ../scripts/ci/gradle-maven-mirror.sh
-      - run: bundle exec fastlane android build
+      - run: |
+          if [[ $REVENUECAT_PURCHASES == true ]]; then
+            : "${REVENUECAT_GOOGLE_API_KEY:?missing purchase configuration}"
+          fi
+          bundle exec fastlane android build
         env:
           POSTHOG_PROJECT_API_KEY: ${{ secrets.POSTHOG_PROJECT_API_KEY }}
           POSTHOG_HOST: ${{ vars.POSTHOG_HOST }}
           ANALYTICS_INTERNAL_HOUSEHOLDS: ${{ vars.ANALYTICS_INTERNAL_HOUSEHOLDS }}
-          REVENUECAT_PURCHASES: ${{ vars.REVENUECAT_PURCHASES }}
+          REVENUECAT_PURCHASES: ${{ needs.plan.outputs.purchases }}
           REVENUECAT_GOOGLE_API_KEY: ${{ secrets.REVENUECAT_GOOGLE_API_KEY }}
           # Push (docs/PUSH.md): Firebase's client config; unset, the build has no push.
           FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
@@ -379,14 +414,75 @@ jobs:
       - name: Remove the upload keystore
         if: always()
         run: rm -f android/upload-keystore.jks android/key.properties
-      - run: ../scripts/release/check-aab.sh build/app/outputs/bundle/release/app-release.aab "$UPLOAD_CERT_SHA256"
+      - id: bundle
+        run: |
+          aab=build/app/outputs/bundle/release/app-release.aab
+          ../scripts/release/check-aab.sh "$aab" "$UPLOAD_CERT_SHA256"
+          echo "digest=$(sha256sum "$aab" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       # For the first upload by hand (Play creates the app from it) and for inspection.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: archive
         with:
-          name: snacklist-${{ env.BUILD_NUMBER }}-aab
+          name: snacklist-${{ env.BUILD_NUMBER }}-aab-${{ github.run_attempt }}
           path: app/build/app/outputs/bundle/release/app-release.aab
+          compression-level: 0
           retention-days: 7
           if-no-files-found: error
+
+  android:
+    concurrency:
+      group: play-edits
+      cancel-in-progress: false
+    needs: [plan, android-build]
+    if: needs.plan.outputs.ship == 'true' && needs.plan.outputs.android == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    outputs:
+      uploaded: ${{ steps.upload.outputs.uploaded }}
+      digest: ${{ needs.android-build.outputs.digest }}
+    env:
+      BUILD_NUMBER: ${{ needs.plan.outputs.build_number }}
+      RELEASE_VERSION: ${{ needs.plan.outputs.version }}
+      RELEASE_UPLOAD: ${{ needs.plan.outputs.upload }}
+      PLAY_RELEASE_STATUS: ${{ vars.PLAY_RELEASE_STATUS }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - name: Require this run's signed bundle
+        env:
+          ARTIFACT: ${{ needs.android-build.outputs.artifact }}
+        run: '[[ $ARTIFACT =~ ^[1-9][0-9]*$ ]]'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.android-build.outputs.artifact }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: app/build/app/outputs/bundle/release
+      - name: Verify the AAB digest and upload certificate before obtaining a Play token
+        env:
+          EXPECTED: ${{ needs.android-build.outputs.digest }}
+        run: |
+          aab=build/app/outputs/bundle/release/app-release.aab
+          [[ $EXPECTED =~ ^[0-9a-f]{64}$ && -f $aab && ! -L $aab ]]
+          echo "$EXPECTED  $aab" | sha256sum --check
+          ../scripts/release/check-aab.sh "$aab" "$UPLOAD_CERT_SHA256"
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+        with:
+          working-directory: app
+      - name: Install the gems from the lockfile
+        run: |
+          bundle config set --local deployment true
+          bundle install --jobs 4
       # Keyless: GitHub's OIDC token for the release environment is exchanged for the service
       # account, which only Play Console grants anything to.
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
@@ -413,15 +509,74 @@ jobs:
           bundle exec fastlane android internal
           if [ "$RELEASE_UPLOAD" = true ]; then echo "uploaded=true" >> "$GITHUB_OUTPUT"; fi
 
+  web:
+    needs: plan
+    if: >-
+      needs.plan.outputs.ship == 'true' && needs.plan.outputs.refresh == 'false'
+      && needs.plan.outputs.ios == 'true' && needs.plan.outputs.android == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    environment:
+      name: release
+      deployment: false
+    permissions:
+      contents: read
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+      artifact: ${{ steps.archive.outputs.artifact-id }}
+      startup: ${{ steps.build.outputs.startup }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version-file: .fvmrc
+          cache: false
+      - id: build
+        env:
+          CANDIDATE_SHA: ${{ needs.plan.outputs.sha }}
+          RELEASE_VERSION: ${{ needs.plan.outputs.version }}
+          BUILD_NUMBER: ${{ needs.plan.outputs.build_number }}
+          POSTHOG_PROJECT_API_KEY: ${{ secrets.POSTHOG_PROJECT_API_KEY }}
+          POSTHOG_HOST: ${{ vars.POSTHOG_HOST }}
+          ANALYTICS_INTERNAL_HOUSEHOLDS: ${{ vars.ANALYTICS_INTERNAL_HOUSEHOLDS }}
+        run: scripts/release/web-build.sh
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check generated web files and source maps for secrets
+        run: scripts/release/scan-web.sh app/build/web
+      - name: Check startup and sign-in on both staged browser engines
+        working-directory: e2e
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --only-shell chromium
+          node release-smoke.mjs ../app/build/web
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: archive
+        if: needs.plan.outputs.upload == 'true'
+        with:
+          name: web-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/web.tar.gz
+          retention-days: 90
+          compression-level: 0
+          if-no-files-found: error
+
   # The plan job finds the last upload by this job's name, which carries the shipped commit; it
   # runs only after a real upload.
   uploaded:
     name: Uploaded ${{ needs.plan.outputs.sha }}
-    needs: [plan, ios, android]
+    needs: [plan, ios, android-build, android, web]
     if: >-
       !cancelled() && needs.plan.outputs.ship == 'true' && needs.plan.outputs.upload == 'true'
       && !contains(needs.*.result, 'failure')
-      && (needs.ios.result == 'success' || needs.android.outputs.uploaded == 'true')
+      && needs.ios.result == 'success' && needs.android.outputs.uploaded == 'true'
+      && ((needs.plan.outputs.refresh == 'false' && needs.web.result == 'success')
+          || (needs.plan.outputs.refresh == 'true' && needs.web.result == 'skipped'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
@@ -434,44 +589,38 @@ jobs:
         run: |
           echo "Build $BUILD_NUMBER of $SHA: TestFlight $IOS, Play internal $ANDROID." | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # The web app ships with every real store upload: app.snacklist.app is public and is Vercel's
-  # production, whose branch is `release` (docs/DEPLOY.md, section "Web app"). When `Uploaded`
-  # succeeds (automatic per-merge, schedule, or dispatch), this job moves `release` to this run's
-  # commit so Vercel builds it and assigns app.snacklist.app. That keeps the public web app on the
-  # same commit the internal testers just got, never ahead of TestFlight/Play. A rerun of an older
-  # run is a no-op, and the plain push only fast-forwards, so production never moves back from
-  # here. Pushes to `main` still build previews only (preview.app.snacklist.app, behind Vercel
-  # Authentication). No branch protection or ruleset may block github-actions from pushing `release`.
-  web:
-    name: Web production
-    needs: [plan, uploaded]
-    if: ${{ !cancelled() && needs.uploaded.result == 'success' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-      - name: Fast-forward the release branch
+      # Refreshes reset the TestFlight clock only. Keep the Uploaded marker
+      # so the weekly job sees it, but never offer an unchanged public build.
+      - name: Record a candidate only after both uploads
+        if: needs.plan.outputs.refresh == 'false'
         env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          BUILD: ${{ needs.plan.outputs.build_number }}
           SHA: ${{ needs.plan.outputs.sha }}
+          PURCHASES: ${{ needs.plan.outputs.purchases }}
+          IPA: ${{ needs.ios.outputs.digest }}
+          AAB: ${{ needs.android.outputs.digest }}
+          WEB: ${{ needs.web.outputs.digest }}
+          STARTUP: ${{ needs.web.outputs.startup }}
+          ARTIFACT: ${{ needs.web.outputs.artifact }}
         run: |
-          before="$(git rev-parse -q --verify origin/release || echo none)"
-          # Already there, or release is already past this commit (a rerun of an older run).
-          if [ "$before" != none ] && git merge-base --is-ancestor "$SHA" "$before"; then
-            echo "release (${before:0:7}) already contains ${SHA:0:7}; production unchanged." \
-              | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          git push origin "$SHA:refs/heads/release"
-          echo "release: ${before:0:7} -> ${SHA:0:7}. Vercel builds it for app.snacklist.app." \
-            | tee -a "$GITHUB_STEP_SUMMARY"
+          [[ $IPA =~ ^[0-9a-f]{64}$ && $AAB =~ ^[0-9a-f]{64}$ && $WEB =~ ^[0-9a-f]{64}$ ]]
+          [[ $ARTIFACT =~ ^[1-9][0-9]*$ && $STARTUP =~ ^[0-9a-f]{64}$ ]]
+          jq -n --arg version "$VERSION" --argjson build "$BUILD" --arg sha "$SHA" --argjson purchases "$PURCHASES" \
+            --arg ipa "$IPA" --arg aab "$AAB" --arg run "$GITHUB_RUN_ID" \
+            --arg web "$WEB" --arg startup "$STARTUP" --arg artifact "$ARTIFACT" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            '{version:$version,build:$build,sha:$sha,purchases:$purchases,ipa:$ipa,aab:$aab,web:$web,startup:$startup,artifact:$artifact,run:$run,attempt:$attempt}' > candidate.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.plan.outputs.refresh == 'false'
+        with:
+          name: candidate-${{ github.run_attempt }}
+          path: candidate.json
+          retention-days: 90
+          if-no-files-found: error
 
   # Not after a red or foreign CI run (plan skipped by its `if`): there is nothing to report.
   report:
-    needs: [plan, ios, android, uploaded, web]
+    needs: [plan, ios, android-build, android, web, uploaded]
     if: always() && needs.plan.result != 'skipped'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -491,7 +640,7 @@ jobs:
           SHA: ${{ needs.plan.outputs.sha }}
           PLAN: ${{ needs.plan.result }}
           IOS: ${{ needs.ios.result }}
-          ANDROID: ${{ needs.android.result }}
+          ANDROID: ${{ needs.android-build.result != 'success' && needs.android-build.result || needs.android.result }}
           ANDROID_UPLOADED: ${{ needs.android.outputs.uploaded }}
           UPLOADED: ${{ needs.uploaded.result }}
           WEB: ${{ needs.web.result }}

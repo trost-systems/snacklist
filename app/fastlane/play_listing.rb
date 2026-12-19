@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "digest"
+require_relative "store_release"
 require "net/http"
 require "time"
 require "uri"
@@ -239,11 +240,12 @@ module PlayListing
   # Extends supply's Supply::Client, built with rescue_changes_not_sent_for_review: false, so the
   # lane, not supply, decides what a commit without review means.
   module SupplyCommit
+    def commit_current_edit!
+      StoreRelease.commit(self)
+    end
+
     def commit_not_sent_for_review!
-      Supply.config.set(:changes_not_sent_for_review, true)
-      commit_current_edit!
-    ensure
-      Supply.config.set(:changes_not_sent_for_review, false)
+      StoreRelease.commit(self, defer: true)
     end
   end
 
@@ -253,7 +255,9 @@ module PlayListing
     return nil unless match
 
     entities = { "amp" => "&", "lt" => "<", "gt" => ">", "quot" => '"', "apos" => "'", "nbsp" => " " }
-    match[1].gsub(%r{<br\s*/?>}i, "\n").gsub(/<[^>]+>/, "")
+    # Extract text nodes once, retaining the line breaks from Play. Decoded
+    # characters are literal comparison text and are never parsed as HTML.
+    match[1].split(/(<[^>]+>)/).map { |token| token.start_with?("<") ? (token.match?(%r{\A<br\s*/?>\z}i) ? "\n" : "") : token }.join
             .gsub(/&(#x\h+|#\d+|\w+);/i) do
               code = Regexp.last_match(1)
               if code.start_with?("#x", "#X") then [code[2..].hex].pack("U")

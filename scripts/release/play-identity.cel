@@ -1,0 +1,24 @@
+assertion.repository == 'trost-systems/snacklist' &&
+assertion.repository_owner_id == '267752722' &&
+assertion.repository_id == '1429864759' &&
+assertion.ref == 'refs/heads/main' &&
+string(assertion.ref_protected) == 'true' &&
+assertion.runner_environment == 'github-hosted' &&
+assertion.environment == 'release' &&
+assertion.workflow_ref in [
+  'trost-systems/snacklist/.github/workflows/release.yml@refs/heads/main',
+  'trost-systems/snacklist/.github/workflows/production.yml@refs/heads/main',
+  'trost-systems/snacklist/.github/workflows/play-listing.yml@refs/heads/main',
+  'trost-systems/snacklist/.github/workflows/play-promote.yml@refs/heads/main'
+] &&
+(
+  (assertion.event_name == 'workflow_dispatch' && assertion.actor_id == '17020705') ||
+  (assertion.event_name == 'workflow_run' && assertion.workflow_ref in [
+    'trost-systems/snacklist/.github/workflows/release.yml@refs/heads/main',
+    'trost-systems/snacklist/.github/workflows/production.yml@refs/heads/main'
+  ]) ||
+  (assertion.event_name == 'schedule' &&
+    assertion.workflow_ref == 'trost-systems/snacklist/.github/workflows/release.yml@refs/heads/main') ||
+  (assertion.event_name == 'repository_dispatch' && assertion.actor_id == '371076044' &&
+    assertion.workflow_ref == 'trost-systems/snacklist/.github/workflows/production.yml@refs/heads/main')
+)

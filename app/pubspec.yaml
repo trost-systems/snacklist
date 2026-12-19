@@ -32,6 +32,7 @@ dependencies:
   google_sign_in_platform_interface: ^3.1.0
   home_widget: ^0.10.0
   http: ^1.6.0
+  http_parser: ^4.1.2
   in_app_review: ^2.0.12
   intl: ^0.20.3
   material_ui: ^1.11.1
@@ -69,6 +70,8 @@ dev_dependencies:
   url_launcher_platform_interface: ^2.3.2
 
 flutter:
+  config:
+    enable-swift-package-manager: true
   uses-material-design: true
   generate: true
   assets:

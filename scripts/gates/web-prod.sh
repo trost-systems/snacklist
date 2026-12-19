@@ -13,6 +13,7 @@ flutter build web --release --no-web-resources-cdn --wasm --output build/web-pro
 # the browser runs it (WasmGC, allow list) and main.dart.js everywhere else. Every web build
 # (Vercel, e2e, fg sync) builds it this way.
 out=build/web-prod
+node "$REPO_ROOT/scripts/release/performance.mjs" "$out"
 for file in main.dart.wasm main.dart.mjs main.dart.js; do
   [[ -s $out/$file ]] || { echo "web-prod: $out/$file is missing; build with --wasm" >&2; exit 1; }
 done

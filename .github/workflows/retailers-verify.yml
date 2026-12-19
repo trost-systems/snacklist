@@ -34,12 +34,12 @@ jobs:
           cache: false
       - name: Verify every app and link
         id: verify
-        run: deno run --allow-read --allow-net scripts/retailers.ts --verify
+        run: deno run --config scripts/deno.json --frozen --allow-read --allow-net scripts/retailers.ts --verify
       - name: Report in an issue
         if: failure() && steps.verify.outcome == 'failure'
         run: |
           body="Run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID found apps or links in supabase/retailers/retailers.json that no longer resolve (the FAIL lines in its log). Fix the entry in a PR (scripts/retailers.ts --migration writes the data migration) or remove it."
-          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 500 --json number,title \
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --author 'github-actions[bot]' --state open --limit 500 --json number,title \
             --jq 'map(select(.title == env.ISSUE_TITLE))[0].number // empty')
           if [ -n "$open" ]; then
             gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "$body"
@@ -48,7 +48,7 @@ jobs:
           fi
       - name: Close the issue
         run: |
-          for n in $(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 500 --json number,title \
+          for n in $(gh issue list --repo "$GITHUB_REPOSITORY" --author 'github-actions[bot]' --state open --limit 500 --json number,title \
             --jq '.[] | select(.title == env.ISSUE_TITLE) | .number'); do
             gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "Run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID found every app and link resolving."
           done

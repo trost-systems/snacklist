@@ -61,6 +61,7 @@ expect_stop() {
   [[ $got == "$want" ]] || fail "e2e.sh $* stopped late or early"$'\n'"--- expected"$'\n'"$want"$'\n'"--- got"$'\n'"$got"
 }
 
+unset GITHUB_EVENT_NAME
 expect_calls $'flutter build\n'"npx playwright test tests/purchases.spec.ts --workers=1" -- tests/purchases.spec.ts --workers=1
 expect_calls $'flutter build\n'"npx playwright test tests/purchases.spec.ts" tests/purchases.spec.ts
 # Job 50: integration-lock.spec.ts runs alone after the suite: on full runs and when named.
@@ -70,6 +71,8 @@ expect_calls $'flutter build\nnpx playwright test\n'"$lock"$'\nsync smoke'
 # Job 304: a shard alone runs its part of the split by time; with a spec, Playwright's own --shard.
 expect_calls $'flutter build\nnode shards.mjs list 1/2 shard-tests.txt\nnpx playwright test --test-list shard-tests.txt\n'"$lock"$'\nsync smoke' --shard=1/2
 expect_calls $'flutter build\nnode shards.mjs list 2/2 shard-tests.txt\nnpx playwright test --test-list shard-tests.txt' --shard=2/2
+GITHUB_EVENT_NAME=schedule expect_calls $'flutter build\nnode shards.mjs list 2/2 shard-tests.txt\nnpx playwright test --test-list shard-tests.txt\nnpx playwright test tests/perf.spec.ts --project=chromium --workers=1' --shard=2/2
+GITHUB_EVENT_NAME=pull_request expect_calls $'flutter build\nnode shards.mjs list 2/2 shard-tests.txt\nnpx playwright test --test-list shard-tests.txt' --shard=2/2
 expect_calls $'flutter build\nnode shards.mjs list 3/4 shard-tests.txt\nnpx playwright test --test-list shard-tests.txt' -- --shard=3/4
 expect_calls $'flutter build\n'"npx playwright test tests/list.spec.ts --shard=2/2" tests/list.spec.ts --shard=2/2
 # A suite that a test list cannot name test by test (exit 3) runs Playwright's --shard; any other

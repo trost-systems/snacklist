@@ -994,6 +994,8 @@
     }
   },
   "updateStoreAction": "Update",
+  "updateRequiredTitle": "Update Snacklist",
+  "updateRequiredBody": "This version is no longer supported. Get the update from the store to keep using your lists.",
   "updateLater": "Later",
   "appVersion": "Version {version}",
   "@appVersion": {

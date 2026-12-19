@@ -1,0 +1,205 @@
+# frozen_string_literal: true
+
+require "minitest/autorun"
+require "minitest/mock"
+require "spaceship"
+require "google/apis/androidpublisher_v3"
+require_relative "../public_store"
+
+class PublicStoreTest < Minitest::Test
+  Release = Struct.new(:state, :version_codes)
+  Track = Struct.new(:releases)
+  Row = Struct.new(:status, :version_codes, :release_notes)
+  Build = Struct.new(:version)
+  Version = Struct.new(:version_string, :app_version_state, :release_type, :build, :requests, :texts) do
+    def get_app_store_version_localizations = texts
+    def get_build = build
+    def create_app_store_version_release_request = self.requests += 1
+  end
+  Apple = Struct.new(:versions) do
+    def id = "app"
+    def get_app_store_versions(**) = versions
+    def get_in_progress_review_submission(**) = nil
+  end
+
+  class GoogleClient
+    attr_reader :calls
+    attr_accessor :rows, :sha
+
+    def initialize
+      @calls = []
+      @rows = [Row.new("completed", ["1701"])]
+      @sha = "a" * 64
+    end
+
+    def tracks(track)
+      raise "Not production" unless track == "production"
+
+      [Track.new(rows)]
+    end
+
+    def client = self
+    def current_package_name = "test"
+    def current_edit = Struct.new(:id).new("edit")
+
+    def list_edit_bundles(*)
+      bundle = Struct.new(:version_code, :sha256).new(1702, sha)
+      Struct.new(:bundles).new([bundle])
+    end
+
+    def update_track(track, object)
+      release = object.releases.first
+      calls << [track, release.status, release.version_codes, release.release_notes.map(&:language)]
+    end
+
+    def commit_edit(_package, _id, **options) = calls << options
+    def validate_current_edit! = calls << :validate
+    def abort_current_edit = calls << :abort
+  end
+
+  def setup
+    @version = Version.new("1.0.5", "PENDING_DEVELOPER_RELEASE", "MANUAL", Build.new("1702"), 0)
+    @live = Version.new("1.0.4", "READY_FOR_DISTRIBUTION", "MANUAL", Build.new("1701"), 0)
+    @version.texts = [LocalText.new("en-US", "A fix"), LocalText.new("de-DE", "Ein Fix")]
+    @client = GoogleClient.new
+  end
+
+  def apple(action = "inspect")
+    PublicStore.apple(Apple.new([@version, @live]), version: "1.0.5", build: 1702, action: action,
+                     notes: { "app_store" => { "de" => "Ein Fix", "en" => "A fix" } })
+  end
+
+  def play(state = nil, action = "inspect")
+    releases = [Release.new("PUBLISHED", ["1701"])]
+    releases << Release.new(state, ["1702"]) if state
+    notes = { "play" => { "de" => "Ein Fix", "en" => "A fix" } }
+    PublicStore.play(@client, releases: releases, action: action, build: 1702, version: "1.0.5", notes: notes, digest: "a" * 64)
+  end
+
+  LocalText = Struct.new(:locale, :whats_new) do
+    def update(attributes:) = self.whats_new = attributes.fetch(:whatsNew)
+  end
+  DraftVersion = Struct.new(:id, :version_string, :app_version_state, :release_type, :build, :locales) do
+    def get_build = build
+    def get_app_store_version_localizations = locales
+    def select_build(build_id:) = self.build = Struct.new(:id).new(build_id)
+    def update(attributes:) = self.release_type = attributes.fetch(:releaseType)
+  end
+  Review = Struct.new(:id, :submitted, :version_id) do
+    def add_app_store_version_to_review_items(app_store_version_id:) = self.version_id = app_store_version_id
+    def submit_for_review = self.submitted = true
+  end
+  ReviewApp = Struct.new(:id, :version, :submission) do
+    def get_ready_review_submission(platform:) = nil
+    def create_review_submission(platform:) = submission
+    def get_app_store_versions(**) = [version]
+  end
+
+  def test_submit_selects_one_exact_processed_build_manual_release_and_verified_bilingual_text
+    texts = { "app_store" => { "en" => "Fixed offline edits.", "de" => "Offline wieder da." } }
+    locales = [LocalText.new("en-US"), LocalText.new("de-DE")]
+    v = DraftVersion.new("v5", "1.0.5", "PREPARE_FOR_SUBMISSION", "AFTER_APPROVAL", nil, locales)
+    review = Review.new("new")
+    app = ReviewApp.new("app", v, review)
+    target = Struct.new(:id, :version, :app_version, :processing_state, :expired)
+                   .new("b8", "1702", "1.0.5", "VALID", false)
+    item = Struct.new(:app_store_version).new(v)
+    Spaceship::ConnectAPI::Build.stub(:all, [target]) do
+      Spaceship::ConnectAPI::ReviewSubmissionItem.stub(:all, [item]) do
+        PublicStore.submit_apple(app, v, "1.0.5", 1702, texts)
+      end
+    end
+    assert review.submitted
+    assert_equal "v5", review.version_id
+    assert_equal "b8", v.get_build.id
+    assert_equal "MANUAL", v.release_type
+    assert_equal ["Fixed offline edits.", "Offline wieder da."], locales.map(&:whats_new)
+    target.expired = true
+    Spaceship::ConnectAPI::Build.stub(:all, [target]) do
+      assert_raises(RuntimeError) { PublicStore.submit_apple(app, v, "1.0.5", 1702, texts) }
+    end
+  end
+
+  def test_declines_to_qualify_an_expired_build_or_replaced_internal_bundle
+    @version.app_version_state = "PREPARE_FOR_SUBMISSION"
+    target = Struct.new(:id, :version, :app_version, :processing_state, :expired)
+                   .new("b8", "1702", "1.0.5", "VALID", false)
+    Spaceship::ConnectAPI::Build.stub(:all, [target]) do
+      assert_equal "draft", apple[:state]
+      target.expired = true
+      assert_raises(RuntimeError) { apple }
+    end
+    @client.sha = "b" * 64
+    assert_raises(RuntimeError) { play }
+    assert_equal [:abort], @client.calls
+  end
+
+  def test_inspection_is_read_only
+    assert_equal "ready", apple[:state]
+    assert_equal 0, @version.requests
+    assert_equal "absent", play[:state]
+    assert_equal [:abort], @client.calls
+  end
+
+  def test_release_applies_only_to_an_approved_manual_exact_build
+    assert_equal "processing", apple("release")[:state]
+    assert_equal 1, @version.requests
+    @version.app_version_state = "PROCESSING_FOR_DISTRIBUTION"
+    assert_equal "processing", apple("release")[:state]
+    @version.app_version_state = "READY_FOR_DISTRIBUTION"
+    assert_equal "live", apple("release")[:state]
+    @version.build = Build.new("1703")
+    assert_equal "blocked", apple("release")[:state]
+    assert_equal 1, @version.requests
+  end
+
+  def test_review_and_rejection_are_not_replaced
+    @version.app_version_state = "IN_REVIEW"
+    assert_equal "review", apple("submit")[:state]
+    @version.app_version_state = "REJECTED"
+    assert_equal "blocked", apple("submit")[:state]
+    @version.app_version_state = "PENDING_DEVELOPER_RELEASE"
+    @version.release_type = "AFTER_APPROVAL"
+    assert_equal "blocked", apple("release")[:state]
+    assert_equal 0, @version.requests
+    assert_equal "managed", play("APPROVED_NOT_PUBLISHED", "submit")[:state]
+    assert_equal "review", play("IN_REVIEW", "submit")[:state]
+    assert_equal "blocked", play("NOT_APPROVED", "submit")[:state]
+    assert_equal [:abort, :abort, :abort], @client.calls
+  end
+
+  def test_published_including_halted_or_partial_does_not_count
+    %w[halted inProgress draft].each do |status|
+      @client.rows = [Row.new(status, ["1702"])]
+      assert_equal "blocked", play("PUBLISHED")[:state]
+    end
+    texts = [Struct.new(:language, :text).new("de-DE", "Ein Fix"), Struct.new(:language, :text).new("en-US", "A fix")]
+    @client.rows = [Row.new("completed", ["1702"], texts)]
+    assert_equal "live", play("PUBLISHED")[:state]
+    @client.rows.first.version_codes << "1699"
+    assert_equal "blocked", play("PUBLISHED")[:state]
+    @client.rows.first.version_codes.pop
+    texts.first.text = "Edited in console"
+    assert_equal "blocked", play("PUBLISHED")[:state]
+    texts.clear
+    assert_equal "blocked", play("PUBLISHED")[:state]
+  end
+
+  def test_a_later_metadata_change_stops_apple_release_and_verification
+    @version.texts.first.whats_new = "Changed copy."
+    assert_equal "blocked", apple("release")[:state]
+    assert_equal 0, @version.requests
+    @version.app_version_state = "READY_FOR_DISTRIBUTION"
+    assert_equal "blocked", apple[:state]
+  end
+
+  def test_promotion_reuses_the_bundle_with_its_hash_and_review_interlock
+    assert_equal "review", play(nil, "submit")[:state]
+    assert_equal [["production", "completed", [1702], %w[de-DE en-US]], :validate,
+                  { changes_in_review_behavior: "ERROR_IF_IN_REVIEW" }], @client.calls
+    @client.calls.clear
+    @client.sha = "b" * 64
+    assert_raises(RuntimeError) { play(nil, "submit") }
+    assert_equal [:abort], @client.calls
+  end
+end

@@ -4,6 +4,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import MarkdownIt from 'markdown-it';
+import { parse } from 'node-html-parser';
 import { AXE_PATH } from './lib.mjs';
 
 export const CAPTCHA = /recaptcha|hcaptcha|turnstile|challenges\.cloudflare\.com|friendlycaptcha|captcha/i;
@@ -12,8 +13,6 @@ export const CAPTCHA = /recaptcha|hcaptcha|turnstile|challenges\.cloudflare\.com
 export const PENDING = { de: /bestätig/i, en: /confirm/i };
 
 const md = new MarkdownIt({ html: false });
-const decode = (s) =>
-  s.replace(/&(amp|lt|gt|quot|#39);/g, (_, e) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[e]);
 
 // Legal's newest consent text per locale, content/legal/consent/waitlist-<locale>-v<n>.md, as the
 // text a reader sees (links become their text). null until the waitlist is on main (job 82).
@@ -26,7 +25,7 @@ export function readConsent(contentDir) {
     const [file] = files.filter((f) => pattern.test(f)).sort((a, b) => Number(pattern.exec(b)[1]) - Number(pattern.exec(a)[1]));
     if (!file) return null;
     const markdown = readFileSync(join(dir, file), 'utf8').trim();
-    return { version: file.slice(0, -3), text: decode(md.renderInline(markdown).replace(/<[^>]+>/g, '')) };
+    return { version: file.slice(0, -3), text: parse(md.renderInline(markdown)).text };
   };
   const found = Object.fromEntries(Object.keys(PENDING).map((locale) => [locale, newest(locale)]));
   return Object.values(found).some(Boolean) ? found : null;
