@@ -94,7 +94,12 @@ async function alexa(
   text: string | null,
   status = 'NONE',
 ): Promise<AlexaReply | null> {
-  const linked: Linked = { userId: h.userId, householdId: h.householdId, sessionId: 's' };
+  const linked: Linked = {
+    userId: h.userId,
+    householdId: h.householdId,
+    clientId: 'alexa',
+    sessionId: 's',
+  };
   const handle = alexaHandler({
     verify: (_headers, raw) =>
       Promise.resolve(JSON.parse(new TextDecoder().decode(raw)) as Envelope),

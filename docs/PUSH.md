@@ -225,7 +225,8 @@ the flag-off screen of SR1; where it names the table, read the view.
   `set_shopping_day_reminder(p_weekdays, p_time_zone, p_locale)` only (no
   weekday deletes the row). The list and household it names are the
   person's default household and its default list (else its first list),
-  read at send time.
+  read at send time. During the independent lists pilot, losing that
+  default pauses reminders until the person chooses another list.
 - **Time zone and DST.** The app sends the device's IANA zone
   (`flutter_timezone`) with each save. One pg_cron job
   (`shopping-day-reminder`, every 10 minutes, UTC) calls
@@ -332,7 +333,9 @@ policy text of the hold `shopping-reminders` live. Nothing under
   `offset_days`; its instant is `(fire date + local_time) at time zone
   time_zone`. `shopping_day_due` lists a reminder from that instant for 30
   minutes, once per fire date (`last_sent_on < fire date`), with a push
-  token and a default household. Comparing instants keeps DST right: a time
+  token and a default household. For independent lists the default must
+  be a confirmed destination. An automatic display choice after a removal
+  keeps the schedule but sends nothing. Comparing instants keeps DST right: a time
   in the spring gap fires at the shifted instant, one in the autumn overlap
   once. A late-evening reminder catches up after midnight (fire date =
   yesterday). A day-before reminder after midnight (Saturday's shop, the

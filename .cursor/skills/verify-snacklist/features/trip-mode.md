@@ -1,5 +1,9 @@
 # Trip mode
 
+> **Independent lists pilot, off by default.** A saved trip stays with the list where it happened. The server refuses an old upload if its list moved during migration. The existing switch for Trip mode still applies.
+>
+> **Last verified for the pilot.** 19 December 2026, code version 98c82a5a, database and picker tests. The existing experience is described below.
+
 Off for everyone since 2026-11-22, Peter's accounts and internal installs included (flag `trip-mode`, Peter HP2, job 401; before that rolled out in full, with prices and Verlauf). With the flag on, ticking an item off asks „Kaufst du gerade ein?“ / "Are you shopping right now?". „Ja, Einkauf starten“ starts a trip: a dark strip above the add field shows a stopwatch, whether the trip runs, a pause button and „Beenden“. A trip can also be started by hand under Mehr. Beenden opens „Geplant und gekauft“ / "Planned and bought", a summary of the trip with one section per store: what was on the list at the start (bought or „nicht gekauft“), what came in since (with who added it), and what was paid against the planned prices. A trip that sees no tick for 45 minutes pauses itself; after 4 hours it ends itself at the last tick. The end writes one Verlauf trip per store, and those trips open the same summary. Without Snacklist Premium (not on sale yet, so every Free household) the summary shows only the head and a locked card. The running trip lives on the device; the ended trip is saved for the household.
 
 ## Sub-features

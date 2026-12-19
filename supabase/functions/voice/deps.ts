@@ -17,12 +17,16 @@ export function productionDeps(
     authenticate: resolve,
     isMember: (auth, household) => isMember(auth.userId, household),
     lists: (auth) =>
-      asUser(auth.userId, async (tx) => (await householdLists(tx, auth.householdId)).catalog),
+      asUser(
+        auth.userId,
+        async (tx) => (await householdLists(tx, auth.householdId, auth.via !== 'pat')).catalog,
+      ),
     addItems: (auth, items, options) =>
       asUser(auth.userId, (tx) => addItems(tx, auth.householdId, items, options)),
     splitItems: (auth, items) =>
       asUser(auth.userId, (tx) => splitItems(tx, auth.householdId, items)),
-    readItems: (auth) => asUser(auth.userId, (tx) => itemsToSay(tx, auth.householdId)),
+    readItems: (auth) =>
+      asUser(auth.userId, (tx) => itemsToSay(tx, auth.householdId, auth.via !== 'pat')),
     // The event is looked up and sent after the answer (_shared/after_response.ts). A failure is
     // logged as the handler logs one, never reported to error tracking.
     track: async (auth, { event, ...properties }) => {

@@ -278,7 +278,7 @@ class _ListScopeState() extends State<ListScope> implements ListHolds {
 /// household's list leaves Siri the names it learnt from the default.
 bool teachesSiri(Session session, String householdId) => switch (session) {
   InHousehold(:final households) => households.any(
-    (h) => h.id == householdId && h.isDefault,
+    (h) => h.id == householdId && h.captureDefault,
   ),
   _ => false,
 };
@@ -299,6 +299,7 @@ class _ScopeState() extends State<_Scope> {
   late final StreamSubscription<Rejected> _rejections;
   final _notices = RejectionNotices();
   SiriSuggestions? _siri;
+  StreamSubscription<Session>? _siriTargets;
   StreamSubscription<ListState>? _homeWidgets;
 
   /// Trip mode (job 234): asks after own ticks, runs the user's trip.
@@ -321,12 +322,21 @@ class _ScopeState() extends State<_Scope> {
     _holds = context.read<ListHolds>()..hold(widget.householdId);
     final cubit = context.read<ListCubit>();
     if (siriChannelFor(web: kIsWeb, platform: defaultTargetPlatform)
-        case final siri?
-        when teachesSiri(
-          context.read<SessionCubit>().state,
-          widget.householdId,
-        )) {
-      _siri = SiriSuggestions(siri, cubit);
+        case final siri?) {
+      // Pinning a voice target need not switch the visible list. Stop a
+      // pending suggestion write as soon as its list loses the pin.
+      void followTarget(Session session) {
+        if (teachesSiri(session, widget.householdId)) {
+          _siri ??= SiriSuggestions(siri, cubit);
+        } else {
+          unawaited(_siri?.close());
+          _siri = null;
+        }
+      }
+
+      final sessions = context.read<SessionCubit>();
+      followTarget(sessions.state);
+      _siriTargets = sessions.stream.listen(followTarget);
     }
     _homeWidgets = context.read<HomeWidgetSync?>()?.followList(
       widget.householdId,
@@ -391,6 +401,7 @@ class _ScopeState() extends State<_Scope> {
   void dispose() {
     _lifecycle.dispose();
     unawaited(_rejections.cancel());
+    unawaited(_siriTargets?.cancel());
     unawaited(_siri?.close());
     unawaited(_homeWidgets?.cancel());
     unawaited(_flags?.cancel());

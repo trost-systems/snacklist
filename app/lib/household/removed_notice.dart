@@ -85,6 +85,11 @@ class _RemovedNoticesState() extends State<RemovedNotices> {
       _ => null,
     };
     final l10n = AppLocalizations.of(context);
+    final lists = switch (session.state) {
+      InHousehold(:final independent) ||
+      NeedsHousehold(:final independent) => independent,
+      _ => false,
+    };
     // Another user's, from before a sign-out, are not this one's to see.
     final told = [
       for (final lost in _held)
@@ -102,7 +107,11 @@ class _RemovedNoticesState() extends State<RemovedNotices> {
             : SnackBar(
                 key: const ValueKey('household-removed'),
                 duration: RemovedNotices.duration,
-                content: Text(l10n.householdRemovedNotice(lost.name)),
+                content: Text(
+                  lists
+                      ? l10n.flatRemoved(lost.name)
+                      : l10n.householdRemovedNotice(lost.name),
+                ),
               ),
       );
     }

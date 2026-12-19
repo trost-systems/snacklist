@@ -1,6 +1,10 @@
 import 'package:family_groceries/analytics/posthog_client.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+/// Shows the flat picker once the server has converted every membership.
+/// Access checks and revocations never depend on this client flag.
+const independentListsFlag = 'independent-lists';
+
 /// The flag that offers the public REST API: its keys under Zugänge (job
 /// 73) and its line on the Premium page (job 87).
 const publicApiFlag = 'public-api';

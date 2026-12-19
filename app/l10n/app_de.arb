@@ -4908,5 +4908,333 @@
         "type": "int"
       }
     }
+  },
+  "flatSwitch": "Liste wechseln",
+  "@flatSwitch": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatPrivate": "Nur du",
+  "@flatPrivate": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatPeople": "{count, plural, =1{Eine Person} other{{count} Personen}}",
+  "@flatPeople": {
+    "description": "Independently shared shopping lists",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "flatDefault": "Standard für Spracheingaben",
+  "@flatDefault": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatPin": "Als Standardliste festlegen",
+  "@flatPin": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatPinHint": "Für Sprachbefehle ohne Listennamen und deine Einkaufserinnerungen.",
+  "@flatPinHint": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatPaused": "Nenne beim Sprachbefehl die Liste oder wähle eine Standardliste. Bis dahin pausieren deine Einkaufserinnerungen.",
+  "@flatPaused": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatListInfo": "{name} verwalten",
+  "@flatListInfo": {
+    "description": "Independently shared shopping lists",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatStart": "Erstelle deine erste Liste oder tritt mit einem Einladungscode bei.",
+  "@flatStart": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatCreateHint": "Nur du siehst die Liste, bis du sie teilst.",
+  "@flatCreateHint": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatNameError": "Wähle einen Namen mit 1 bis 60 Zeichen.",
+  "@flatNameError": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatHint": "Zum Beispiel Baumarkt oder Geburtstag",
+  "@flatHint": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatLeave": "Liste verlassen",
+  "@flatLeave": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatDelete": "Liste löschen",
+  "@flatDelete": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatLast": "Du bist die letzte Person auf „{name}“. Wenn du die Liste löschst, gehen alle Artikel, der Verlauf und die gelernte Reihenfolge endgültig verloren.",
+  "@flatLast": {
+    "description": "Independently shared shopping lists",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatOwnerLeave": "Die anderen behalten „{name}“. Eine andere Person übernimmt die Liste. Du brauchst eine neue Einladung, um zurückzukommen.",
+  "@flatOwnerLeave": {
+    "description": "Independently shared shopping lists",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatShare": "Liste teilen",
+  "@flatShare": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatWarning": "Wer „{name}“ beitritt, kann Artikel sehen und ändern. Ihr teilt auch den bisherigen Verlauf, häufige Käufe, Mengen, die Reihenfolge im Laden und alle Fotos dieser Liste. Andere Listen bleiben privat.",
+  "@flatWarning": {
+    "description": "Independently shared shopping lists",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatPreview": "Wer den Link oder Code hat, sieht vor dem Beitritt deinen Namen, den Listennamen und einige Zahlen zur Liste. Teile die Einladung nur mit der gewünschten Person.",
+  "@flatPreview": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatShareText": "Mach mit auf meiner Einkaufsliste „{name}“.\n{link}\nEinladungscode {code}",
+  "@flatShareText": {
+    "description": "Independently shared shopping lists",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "link": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "flatPartners": "Ihr teilt schon eine Liste",
+  "@flatPartners": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatConfirmInvite": "{person} zu „{name}“ einladen?",
+  "@flatConfirmInvite": {
+    "description": "Independently shared shopping lists",
+    "placeholders": {
+      "person": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatOffers": "Einladungen",
+  "@flatOffers": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatFrom": "Einladung von {name}",
+  "@flatFrom": {
+    "description": "Independently shared shopping lists",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatJoin": "Liste beitreten",
+  "@flatJoin": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatJoinPreview": "Du bist zu dieser Liste eingeladen",
+  "@flatJoinPreview": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatJoinHint": "Nur diese Liste wird geteilt. Du behältst deine eigenen Listen.",
+  "@flatJoinHint": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatRemove": "{person} verliert den Zugriff auf „{name}“. Andere gemeinsame Listen bleiben unverändert.",
+  "@flatRemove": {
+    "description": "Independently shared shopping lists",
+    "placeholders": {
+      "person": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatConsent": "Nur die Liste „{name}“ wird für diese Verbindung freigegeben. Neue Listen bleiben privat.",
+  "@flatConsent": {
+    "description": "Independently shared shopping lists",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatArrived": "{name} · {count, plural, =0{keine offenen Artikel} =1{ein offener Artikel} other{{count} offene Artikel}}",
+  "@flatArrived": {
+    "description": "Independently shared shopping lists",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "flatAgentDetails": "Artikel lesen, hinzufügen, ändern, abhaken und löschen. Auch häufige Käufe, Mengen und die Reihenfolge im Laden sind sichtbar.{listsStores, select, on{ Die App kann Läden und ihre Reihenfolge bearbeiten und Listen mit den nötigen Rechten umbenennen.} other{}} {client} und sein Anbieter erhalten die freigegebenen Inhalte.",
+  "@flatAgentDetails": {
+    "description": "Independently shared shopping lists",
+    "placeholders": {
+      "listsStores": {
+        "type": "String"
+      },
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "flatAgentEmpty": "Keine Liste freigegeben. Verbinde die App erneut, um eine Liste auszuwählen.",
+  "@flatAgentEmpty": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatFirst": "Deine erste Liste",
+  "@flatFirst": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatNameTitle": "Wie soll deine Liste heißen?",
+  "@flatNameTitle": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatWelcome": "Halte fest, was du brauchst. Teile jede Liste nur mit den Menschen, mit denen du dafür einkaufst.",
+  "@flatWelcome": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatInvitePerson": "{name} einladen",
+  "@flatInvitePerson": {
+    "description": "Screen-reader label for the chosen shopping partner",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatCancelOffer": "Einladung für {name} zurückziehen",
+  "@flatCancelOffer": {
+    "description": "Screen-reader label for withdrawing a list offer",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatLimit": "Du hast schon 20 Listen. Verlasse eine, bevor du eine neue erstellst oder einer weiteren beitrittst.",
+  "@flatLimit": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatLegacyEnds": "Die frühere Freischaltung dieser Liste endet ebenfalls. Dein eigenes Premium bleibt bestehen.",
+  "@flatLegacyEnds": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatDraftUnavailable": "Private Listen sind für dieses Konto gerade nicht verfügbar. Dein Entwurf bleibt auf diesem Gerät. Versuche es später erneut oder verwirf den Entwurf über Schließen.",
+  "@flatDraftUnavailable": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatChooseList": "Liste auswählen",
+  "@flatChooseList": {
+    "description": "Connected apps must have explicit access to one list"
+  },
+  "flatShareCodeOnly": "Mach mit auf meiner Einkaufsliste „{name}“.\nEinladungscode {code}",
+  "@flatShareCodeOnly": {
+    "description": "Single-list invite shared by a build without a base URL.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "flatAccountOthers": "Die anderen behalten die Liste „{name}“. Deine Einträge bleiben dort ohne deinen Namen.",
+  "@flatAccountOthers": {
+    "description": "Independently shared shopping lists",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatAccountKept": "Die Liste „{name}“ bleibt für {names} erhalten. Deine Einträge bleiben dort ohne deinen Namen.",
+  "@flatAccountKept": {
+    "description": "Independently shared shopping lists",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "flatAccountDeleted": "Nur du nutzt „{name}“. Die Liste wird mit Verlauf, Kategorien und Läden gelöscht.",
+  "@flatAccountDeleted": {
+    "description": "Independently shared shopping lists",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatRemoved": "Du wurdest aus der Liste „{name}“ entfernt. Alte Einladungen gelten für dich 30 Tage lang nicht. In dieser Zeit kannst du nur mit einer neuen Einladung vom Eigentümer oder einem Admin beitreten.",
+  "@flatRemoved": {
+    "description": "Independently shared shopping lists",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatDictationTarget": "Auf „{list}“",
+  "@flatDictationTarget": {
+    "description": "Shown before the summary of items added to a named list",
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "flatDictationUnavailable": "Nichts hinzugefügt. Öffne die gewünschte Liste und versuche es noch einmal.",
+  "@flatDictationUnavailable": {
+    "description": "When the list named during dictation is missing or ambiguous"
+  },
+  "flatCodeHelp": "Gib alle 8 Zeichen aus deiner Einladung ein, um zu sehen, was geteilt wird.",
+  "@flatCodeHelp": {
+    "description": "Help for a shopping list invite before previewing it"
+  },
+  "flatNoGrantTitle": "Keine Liste verfügbar",
+  "@flatNoGrantTitle": {
+    "description": "Independently shared shopping lists"
+  },
+  "flatNoGrant": "Du kannst nur eine einzeln geteilte oder private Liste verbinden. Im Moment steht dir keine solche Liste zur Verfügung.",
+  "@flatNoGrant": {
+    "description": "Independently shared shopping lists"
   }
 }

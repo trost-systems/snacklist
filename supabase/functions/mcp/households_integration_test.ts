@@ -290,3 +290,128 @@ test('list_lists names the lists; "list" picks one, the default list (none chose
       'the error names the lists',
     );
   }));
+
+test('individual lists: a new private default is invisible to an existing agent', () =>
+  withPeter(async ({ peter, ids }) => {
+    const sql = postgres(databaseUrl(), { max: 1, prepare: false, onnotice: () => {} });
+    const clientId = crypto.randomUUID();
+    const first = ids.Zuhause ?? '';
+    const second = ids.Sommerfest ?? '';
+    try {
+      await sql`insert into auth.oauth_clients(id,registration_type,redirect_uris,grant_types,client_name,client_type,token_endpoint_auth_method)
+        values (${clientId},'dynamic','https://example.com/cb','authorization_code','List agent','public','none')`;
+      await sql`update public.lists set name='Groceries' where household_id=${first}`;
+      await sql`update public.lists set name='Gifts' where household_id=${second}`;
+      await sql`select public.adopt_shopping_lists(${second})`;
+      await sql`insert into auth.oauth_consents(id,user_id,client_id,scopes) values
+        (gen_random_uuid(),${peter},${clientId},'openid')`;
+      const auth: Auth = {
+        via: 'oauth',
+        clientId,
+        sessionId: crypto.randomUUID(),
+        userId: peter,
+        householdId: second,
+      };
+      // Approval has reached Auth but the shopper's choice has not reached
+      // Snacklist yet. Neither the old group nor a later migration grants it.
+      assertEquals(text(await call(auth, open, 'list_lists')), []);
+      await sql`select public.adopt_shopping_lists(${first})`;
+      assertEquals(text(await call(auth, open, 'list_lists')), []);
+      await sql.begin(async (tx) => {
+        await tx`select set_config('request.jwt.claims', ${
+          JSON.stringify({
+            sub: peter,
+            role: 'authenticated',
+            session_id: crypto.randomUUID(),
+          })
+        },true)`;
+        await tx`select public.grant_agent_list(${clientId},public.first_list(${first}))`;
+      });
+      await sql`select public.make_default_household(${peter},${second})`;
+      const listed = await call(auth, open, 'list_lists');
+      const [row] = text(listed) as { id: string; name: string; default: boolean }[];
+      assert(row);
+      assertEquals(text(listed), [{ id: row.id, name: 'Groceries', default: false }]);
+      assertEquals((await call(auth, open, 'list_items')).isError, true);
+      assertEquals(
+        (await call(auth, open, 'add_items', { items: [{ name: 'Gift' }] })).isError,
+        true,
+      );
+      assertEquals((await call(auth, open, 'list_items', { list: 'Gifts' })).isError, true);
+      assertEquals((await call(auth, open, 'list_items', { household: second })).isError, true);
+      for (const tool of ['list_stores', 'list_categories', 'suggest_items']) {
+        assertEquals((await call(auth, open, tool, { list: 'Groceries' })).isError, undefined);
+        assertEquals((await call(auth, open, tool, { list: 'Gifts' })).isError, true);
+        assertEquals(
+          (await call(auth, open, tool, { household: first, list: 'Gifts' })).isError,
+          true,
+        );
+      }
+      assertEquals(items(await call(auth, open, 'list_items', { list: 'Groceries' })), ['Milch']);
+      assertEquals(
+        (await call(auth, open, 'add_items', { list: row.id, items: [{ name: 'Kaffee' }] }))
+          .isError,
+        undefined,
+      );
+      assertEquals(items(await call(auth, open, 'list_items', { list: 'Groceries' })).sort(), [
+        'Kaffee',
+        'Milch',
+      ]);
+      await sql`update auth.oauth_consents set revoked_at=now() where client_id=${clientId}`;
+      assertEquals(text(await call(auth, open, 'list_lists')), []);
+      assertEquals((await call(auth, open, 'list_items', { list: row.id })).isError, true);
+    } finally {
+      await sql`delete from auth.oauth_clients where id=${clientId}`;
+      await sql.end();
+    }
+  }));
+
+test('a connection partway through adoption can disambiguate both sides by list ID', () =>
+  withPeter(async ({ peter, ids }) => {
+    const sql = postgres(databaseUrl(), { max: 1, prepare: false, onnotice: () => {} });
+    const clientId = crypto.randomUUID();
+    try {
+      await sql`insert into auth.oauth_clients(id,registration_type,redirect_uris,grant_types,client_name,client_type,token_endpoint_auth_method)
+        values (${clientId},'dynamic','https://example.com/cb','authorization_code','List agent','public','none')`;
+      await sql`insert into auth.oauth_consents(id,user_id,client_id,scopes)
+        values (gen_random_uuid(),${peter},${clientId},'openid')`;
+      await sql`select public.adopt_shopping_lists(${ids.Sommerfest ?? ''})`;
+      const auth = {
+        ...oauth(peter, ids.Zuhause ?? ''),
+        via: 'oauth' as const,
+        clientId,
+        sessionId: crypto.randomUUID(),
+      };
+      const rows = text(await call(auth, open, 'list_lists')) as {
+        id: string;
+        name: string;
+        default: boolean;
+      }[];
+      assertEquals(rows.length, 2);
+      const old = rows.find((r) => r.default);
+      const shared = rows.find((r) => !r.default);
+      assert(shared && old);
+      assertEquals(shared.name, old.name);
+      assertEquals(
+        (await call(auth, open, 'add_items', { list: old.name, items: [{ name: 'Gift' }] }))
+          .isError,
+        true,
+      );
+      assertEquals(items(await call(auth, open, 'list_items', { list: shared.id })), ['Bratwurst']);
+      assertEquals(items(await call(auth, open, 'list_items', { list: old.id })), ['Milch']);
+      // Leave the only approved independent list and pin an invitation.
+      // The old approved list is still discoverable. Nothing becomes the default.
+      const invitation = ids['Bei Lea'] ?? '';
+      await sql`select public.adopt_shopping_lists(${invitation})`;
+      await sql`insert into public.household_members(household_id,user_id) values(${invitation},${peter})`;
+      await sql`select public.make_default_household(${peter},${invitation})`;
+      await sql`select public.leave_household_as(${peter},${ids.Sommerfest ?? ''},false)`;
+      const changed = { ...auth, householdId: invitation };
+      assertEquals(text(await call(changed, open, 'list_lists')), [{ ...old, default: false }]);
+      assertEquals((await call(changed, open, 'list_items')).isError, true);
+      assertEquals(items(await call(changed, open, 'list_items', { list: old.id })), ['Milch']);
+    } finally {
+      await sql`delete from auth.oauth_clients where id=${clientId}`;
+      await sql.end();
+    }
+  }));

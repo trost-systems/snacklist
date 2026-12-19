@@ -162,6 +162,39 @@ class _WhoStepState() extends State<_WhoStep> {
     final t = SnacklistColors.of(theme.brightness);
     final draft = _draft(context);
     final onboarding = context.read<OnboardingCubit>();
+    final independent = context.select<Flags?, bool>(
+      (flags) => flags?.isOn(independentListsFlag) ?? false,
+    );
+    if (independent) {
+      // Preserve the draft step across old installs and flag changes.
+      return OnboardingStepPage(
+        step: OnboardingStep.who,
+        title: l10n.flatFirst,
+        footer: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HlSpace.s2,
+          children: [
+            FilledButton(
+              key: const ValueKey('onboarding-private-list'),
+              onPressed: () => onboarding.update(
+                (d) => d.copyWith(step: OnboardingStep.name, privateList: true),
+              ),
+              child: Text(l10n.listNew),
+            ),
+            OutlinedButton(
+              key: const ValueKey('onboarding-join-existing'),
+              onPressed: () => onboarding.at(OnboardingStep.join),
+              child: Text(l10n.joinWithCode),
+            ),
+          ],
+        ),
+        children: [
+          Text(l10n.flatStart),
+          const SizedBox(height: HlSpace.s4),
+          Text(l10n.flatCreateHint),
+        ],
+      );
+    }
     return OnboardingStepPage(
       step: OnboardingStep.who,
       title: l10n.whoTitle,
@@ -237,6 +270,8 @@ class const _NameStep() extends StatefulWidget {
 }
 
 class _NameStepState() extends State<_NameStep> {
+  late final _independent =
+      context.read<Flags?>()?.isOn(independentListsFlag) ?? false;
   late final TextEditingController _name;
 
   @override
@@ -250,7 +285,12 @@ class _NameStepState() extends State<_NameStep> {
         text: switch (context.read<OnboardingCubit>().state) {
           final draft? =>
             draft.name ??
-                suggestedHouseholdName(AppLocalizations.of(context), draft),
+                (_independent
+                    ? AppLocalizations.of(context).listMain
+                    : suggestedHouseholdName(
+                        AppLocalizations.of(context),
+                        draft,
+                      )),
           null => '',
         },
       );
@@ -271,13 +311,19 @@ class _NameStepState() extends State<_NameStep> {
   String? _kept(String text) => switch (context.read<OnboardingCubit>().state) {
     final draft?
         when text.trim() ==
-            suggestedHouseholdName(AppLocalizations.of(context), draft) =>
+            (_independent
+                ? AppLocalizations.of(context).listMain
+                : suggestedHouseholdName(
+                    AppLocalizations.of(context),
+                    draft,
+                  )) =>
       null,
     _ => text,
   };
 
   void _next() {
-    if (!validHouseholdName(_name.text)) {
+    if (!validHouseholdName(_name.text) ||
+        (_independent && _name.text.trim().runes.length > 60)) {
       setState(() => _invalid = true);
       return;
     }
@@ -294,15 +340,16 @@ class _NameStepState() extends State<_NameStep> {
     final l10n = AppLocalizations.of(context);
     return OnboardingStepPage(
       step: OnboardingStep.name,
-      title: l10n.nameTitle,
+      title: _independent ? l10n.flatNameTitle : l10n.nameTitle,
       footer: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: HlSpace.s2,
         children: [
           _NextAndSkip(nextLabel: l10n.onboardingNext, onNext: _next),
-          if (context.select<Flags?, bool>(
-            (f) => f?.isOn(joinHouseholdJh2Flag) ?? false,
-          ))
+          if (!_independent &&
+              context.select<Flags?, bool>(
+                (f) => f?.isOn(joinHouseholdJh2Flag) ?? false,
+              ))
             OutlinedButton(
               key: const ValueKey('onboarding-join-existing'),
               // The name typed so far stays in the draft for the way back.
@@ -316,20 +363,30 @@ class _NameStepState() extends State<_NameStep> {
         Text(l10n.nameBody),
         const SizedBox(height: HlSpace.s4),
         LabeledField(
-          label: l10n.householdName,
+          label: _independent ? l10n.listNameLabel : l10n.householdName,
           // The error as the field's hint too: on the web a merged label
           // would read it into the name (job 154b's pattern).
           field: Semantics(
-            hint: _invalid ? l10n.householdNameInvalid : '',
+            hint: _invalid
+                ? (_independent
+                      ? l10n.flatNameError
+                      : l10n.householdNameInvalid)
+                : '',
             child: TextField(
               autofillHints: null,
               key: const ValueKey('household-name'),
               controller: _name,
-              maxLength: maxHouseholdName,
+              maxLength: _independent ? 60 : maxHouseholdName,
               inputFormatters: const [HouseholdNameLimit()],
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
-                error: _invalid ? FieldError(l10n.householdNameInvalid) : null,
+                error: _invalid
+                    ? FieldError(
+                        _independent
+                            ? l10n.flatNameError
+                            : l10n.householdNameInvalid,
+                      )
+                    : null,
               ),
               onChanged: (text) {
                 if (_invalid) {
@@ -633,10 +690,11 @@ class _SetupStepState() extends State<_SetupStep> {
       await onboarding.setUp(
         context.read<SessionCubit>(),
         context.read<OnboardingBackend>(),
-        defaultName: suggestedHouseholdName(
-          AppLocalizations.of(context),
-          draft,
-        ),
+        defaultName: switch (context.read<SessionCubit>().state) {
+          NeedsHousehold(independent: true) || InHousehold(independent: true) =>
+            AppLocalizations.of(context).listMain,
+          _ => suggestedHouseholdName(AppLocalizations.of(context), draft),
+        },
       );
     } on HouseholdError catch (e) {
       if (mounted) {

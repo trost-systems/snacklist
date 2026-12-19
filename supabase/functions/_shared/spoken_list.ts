@@ -175,8 +175,21 @@ export function matchList(options: readonly ListOption[], said: string, exactOnl
 export const namesList = (target: Target | undefined): target is Target =>
   target !== undefined && (target.kind !== 'default' || target.several);
 
+// The seeded list is stored in German but shown in the shopper's language.
+// Include it in the same comparison as a user-created "Shopping list", so
+// a collision asks for clarification instead of choosing one audience.
+function directName(options: readonly ListOption[], said: string, lang: SpokenLang): Match | null {
+  const name = fold(said);
+  const [first, ...others] = options.filter((o) =>
+    fold(o.name) === name ||
+    (lang === 'en' && name === 'shoppinglist' && o.seedKey === 'main' && o.name === 'Einkaufsliste')
+  );
+  if (!first) return null;
+  return others.length ? { kind: 'ambiguous' } : { kind: 'found', list: first };
+}
+
 /** Where a voice add goes: the list the wish names, else the caller's default list. */
-export function targetOf(catalog: ListCatalog, wish: ListWish): Target {
+export function targetOf(catalog: ListCatalog, wish: ListWish, lang: SpokenLang = 'de'): Target {
   const fallback = catalog.defaultList;
   const several = catalog.lists.length > 1;
   const standard: Target = { kind: 'default', list: fallback, several };
@@ -189,10 +202,12 @@ export function targetOf(catalog: ListCatalog, wish: ListWish): Target {
     // An id is no spoken name: the default list's (a yes to Q79 resends it) is spoken as before.
     return list.id === fallback.id ? standard : { kind: 'named', list };
   }
-  const match = matchList(catalog.lists, wish.said);
+  const match = catalog.independent
+    ? directName(catalog.lists, wish.said, lang) ?? matchList(catalog.lists, wish.said, true)
+    : matchList(catalog.lists, wish.said);
   switch (match.kind) {
     case 'none':
-      return standard;
+      return catalog.independent ? { kind: 'unknown', list: fallback, said: wish.said } : standard;
     case 'found':
       // The only list, named ("auf die Einkaufsliste"): spoken as it always was.
       return several ? { kind: 'named', list: match.list } : standard;
@@ -250,6 +265,7 @@ export function takeListPhrase(
   text: string,
   lang: SpokenLang,
   options: readonly ListOption[],
+  independent = false,
 ): { text: string; said: string | null } {
   const { marked, bare, trailing } = phrasing[lang];
   const unchanged = { text, said: null };
@@ -263,12 +279,22 @@ export function takeListPhrase(
   const last = tokens.length - 1;
   const spoken = (from: number, to: number) => {
     const name = tokens.slice(from, to).map((t) => t.replace(/[.!?,;:]+$/, ''));
+    if (independent && directName(options, name.join(' '), lang)) return name;
     while (name.length && leadingWords.has((name[0] ?? '').toLowerCase())) name.shift();
     return name;
   };
 
-  /** The nearest preposition of [preps] before index [end], with up to maxNameWords between. */
+  /** Legacy dictation accepted a short phrase without item separators.
+   * For independent lists, handle the whole destination after the first
+   * marker. A longer name or two destinations must not turn into an item
+   * that silently goes to a different audience. */
   const prepositionBefore = (end: number, preps: Set<string>) => {
+    if (independent) {
+      for (let i = 1; i < end; i++) {
+        if (preps.has(word(i))) return i;
+      }
+      return -1;
+    }
     for (let i = end - 1; i >= 0 && end - i <= maxNameWords + 1; i--) {
       if (preps.has(word(i))) return i;
       if (separators.has(word(i)) || ends(i)) return -1;
@@ -277,8 +303,15 @@ export function takeListPhrase(
   };
   const taken = (at: number, said: string) => ({
     text: tokens.slice(0, at).join(' '),
-    said: matchList(options, said).kind === 'none' ? null : said,
+    said: independent && said ? said : matchList(options, said).kind === 'none' ? null : said,
   });
+
+  // Preserve a literal list name including an article or trailing "List".
+  if (independent) {
+    const at = prepositionBefore(tokens.length, marked);
+    const literal = at >= 0 ? spoken(at + 1, tokens.length).join(' ') : '';
+    if (literal && directName(options, literal, lang)) return taken(at, literal);
+  }
 
   // "zur Geburtstag Liste", "auf die Liste", "to the birthday list".
   if (isMarker(word(last))) {
@@ -301,6 +334,47 @@ export function takeListPhrase(
   if (at < 0) return unchanged;
   const name = spoken(at + 1, tokens.length);
   const said = (isMarker(name[0] ?? '') ? name.slice(1) : name).join(' ');
-  if (!said || matchList(options, said, true).kind !== 'found') return unchanged;
+  // In separate audiences "to Gifts" can be a revoked or misspelled list.
+  // Never send the whole phrase (and private item) to the default.
+  if (!said || (!independent && matchList(options, said, true).kind !== 'found')) return unchanged;
   return { text: tokens.slice(0, at).join(' '), said };
+}
+
+/** Legacy lists shared the same audience. Independent ones require an exact,
+ * accessible destination or an existing pinned default. */
+export function unresolvedTarget(
+  catalog: ListCatalog,
+  wish: ListWish,
+  target: Target,
+  lang: SpokenLang,
+  spoken?: string | null,
+): string | null {
+  if (catalog.capturePaused && wish.by === 'none') return pickDefault(lang);
+  if (!catalog.independent) return null;
+  if (target.kind === 'named' || target.kind === 'default') {
+    // Assistants can supply both a structured slot and a destination
+    // inside the dictation. Never choose between different audiences.
+    if (!spoken) return null;
+    const heard = targetOf(catalog, wishOf(spoken), lang);
+    if ((heard.kind === 'named' || heard.kind === 'default') && heard.list.id === target.list.id) {
+      return null;
+    }
+    return lang === 'de'
+      ? 'Ich bin nicht sicher, welche Liste du meinst. Ich habe nichts hinzugefügt.'
+      : 'I’m unsure which list you mean. Nothing added.';
+  }
+  if (target.kind === 'ambiguous') {
+    return lang === 'de'
+      ? 'Mehrere Listen heißen so. Ich habe nichts hinzugefügt. Wähle die Liste in Snacklist.'
+      : 'Several lists have that name. Nothing added. Choose the list in Snacklist.';
+  }
+  return lang === 'de'
+    ? 'Ich finde diese Liste nicht. Ich habe nichts hinzugefügt. Wie heißt die Liste?'
+    : 'I can’t find that list. Nothing added. What’s the list called?';
+}
+
+export function pickDefault(lang: SpokenLang): string {
+  return lang === 'de'
+    ? 'Wähle zuerst in Snacklist deine Standardliste.'
+    : 'Choose your default list in Snacklist first.';
 }

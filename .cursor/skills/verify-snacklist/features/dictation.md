@@ -1,5 +1,9 @@
 # Dictation
 
+> **Independent lists pilot, off by default.** The microphone adds to the open list unless you name a different one. “Add lipstick to Gifts” sends the item to Gifts and identifies that list in the confirmation. The phone keeps your current list open. A missing or ambiguous destination adds nothing.
+>
+> **Last verified for the pilot.** 19 December 2026, code version 31ae44c6, dictation parsing, device queue and reconnect tests. The existing experience is described below.
+
 In the iOS and Android apps a microphone button sits at the right end of the add bar. Tapping it starts listening, in the app's language (German or English), on the device only (the audio never leaves the phone). The words appear in the field while the user speaks. When the speaker pauses, Snacklist sends the text to its sentence splitter, which turns "Milch, zwei Gurken und Klopapier" (or, in English, "milk, two bananas and bread") into separate items, adds them, and shows a short message at the bottom. On the web and on desktop there is no microphone button.
 
 ## Sub-features

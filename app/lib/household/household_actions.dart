@@ -32,9 +32,14 @@ Future<void> renameHousehold(
   final session = context.read<SessionCubit>();
   final name = await showDialog<String>(
     context: context,
-    builder: (_) => _RenameDialog(household.name),
+    builder: (_) => _RenameDialog(
+      household.label(AppLocalizations.of(context)),
+      independent: household.independent,
+    ),
   );
-  if (name != null && name.trim() != household.name && context.mounted) {
+  if (name != null &&
+      context.mounted &&
+      name.trim() != household.label(AppLocalizations.of(context))) {
     await run(() => session.rename(household.id, name));
   }
 }
@@ -73,10 +78,12 @@ Future<bool> leaveHousehold(
   final choice = await showDialog<_Leave>(
     context: context,
     builder: (_) => _LeaveDialog(
-      household: household.name,
+      household: household.label(AppLocalizations.of(context)),
+      independent: household.independent,
+      owner: household.role == HouseholdRole.owner,
       alone: alone,
       unlocked: unlocked,
-      archiveOffered: archiveOffered,
+      archiveOffered: archiveOffered && !household.independent,
       accountLifetime: accountLifetime,
     ),
   );
@@ -92,7 +99,12 @@ Future<bool> leaveHousehold(
   }
   final router = GoRouter.of(context);
   final left = await run(
-    () => session.leave(household.id, archive: choice == _Leave.archive),
+    () => session.leave(
+      household.id,
+      archive: choice == _Leave.archive,
+      confirmedList: household.independent ? household : null,
+      confirmedLast: alone,
+    ),
   );
   if (left) {
     router.go(listPath);
@@ -101,7 +113,8 @@ Future<bool> leaveHousehold(
 }
 
 /// The new name, or null when cancelled.
-class const _RenameDialog(final String name) extends StatefulWidget {
+class const _RenameDialog(final String name, {required final bool independent})
+    extends StatefulWidget {
   @override
   State<_RenameDialog> createState() => _RenameDialogState();
 }
@@ -117,7 +130,8 @@ class _RenameDialogState() extends State<_RenameDialog> {
   }
 
   void _save() {
-    if (!validHouseholdName(_name.text)) {
+    if (!validHouseholdName(_name.text) ||
+        (widget.independent && _name.text.trim().runes.length > 60)) {
       setState(() => _invalid = true);
       return;
     }
@@ -129,17 +143,23 @@ class _RenameDialogState() extends State<_RenameDialog> {
     final l10n = AppLocalizations.of(context);
     return AlertDialog(
       key: const ValueKey('household-rename-dialog'),
-      title: Text(l10n.householdRenameTitle),
+      title: Text(
+        widget.independent ? l10n.listRenameTitle : l10n.householdRenameTitle,
+      ),
       content: TextField(
         autofillHints: null,
         key: const ValueKey('household-rename-field'),
         controller: _name,
         autofocus: true,
-        maxLength: maxHouseholdName,
+        maxLength: widget.independent ? 60 : maxHouseholdName,
         inputFormatters: const [HouseholdNameLimit()],
         textCapitalization: TextCapitalization.sentences,
         decoration: InputDecoration(
-          errorText: _invalid ? l10n.householdNameInvalid : null,
+          errorText: _invalid
+              ? (widget.independent
+                    ? l10n.flatNameError
+                    : l10n.householdNameInvalid)
+              : null,
         ),
         onSubmitted: (_) => _save(),
       ),
@@ -164,6 +184,8 @@ class _RenameDialogState() extends State<_RenameDialog> {
 class const _LeaveDialog({
   required final String household,
   required final bool alone,
+  required final bool independent,
+  required final bool owner,
   required final bool unlocked,
   required final bool archiveOffered,
 
@@ -177,13 +199,24 @@ class const _LeaveDialog({
     void answer(_Leave? choice) => Navigator.of(context).pop(choice);
     return AlertDialog(
       key: const ValueKey('household-leave-dialog'),
-      title: Text(l10n.leaveTitle(household)),
+      title: Text(
+        independent
+            ? (alone ? l10n.listDeleteTitle(household) : l10n.flatLeave)
+            : l10n.leaveTitle(household),
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (independent && alone && unlocked)
+              Text(l10n.flatLast(household)),
             Text(switch ((alone, unlocked)) {
+              (false, _) when independent && owner => l10n.flatOwnerLeave(
+                household,
+              ),
+              (true, false) when independent => l10n.flatLast(household),
+              (true, true) when independent => l10n.flatLegacyEnds,
               (false, _) => l10n.leaveShared,
               (true, false) => l10n.leaveLast,
               (true, true) when archiveOffered => l10n.leaveArchiveOffer(
@@ -221,7 +254,11 @@ class const _LeaveDialog({
             key: const ValueKey('household-leave-confirm'),
             style: dangerButtonStyle(context),
             onPressed: () => answer(_Leave.leave),
-            child: Text(l10n.leaveHousehold),
+            child: Text(
+              independent
+                  ? (alone ? l10n.flatDelete : l10n.flatLeave)
+                  : l10n.leaveHousehold,
+            ),
           ),
       ],
     );

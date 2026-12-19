@@ -74,6 +74,47 @@ Future<void> _scrollTo(WidgetTester tester, String key) =>
     scrollTo(tester, _key(key));
 
 void main() {
+  testWidgets('the compatibility picker still warns about the shared list', (
+    tester,
+  ) async {
+    const home = Household(
+      id: 'home',
+      name: 'Zuhause',
+      isDefault: true,
+      role: HouseholdRole.owner,
+      sharingName: 'Hütte',
+    );
+    final o = await _openSheet(tester, home);
+    expect(_key('list-sharing-warning'), findsOneWidget);
+    expect(find.textContaining('„Hütte“'), findsWidgets);
+    expect(_key('invite-group'), findsNothing);
+    await tapKey(tester, 'invite-new');
+    expect(o.sharer.shared.single, contains('Hütte'));
+    expect(o.sharer.shared.single, isNot(contains('Zuhause')));
+  });
+
+  testWidgets('new invitations wait for the first batch of open codes', (
+    tester,
+  ) async {
+    final invites = FakeInvites();
+    final home = _home();
+    await pumpOnboarding(
+      tester,
+      location: householdPath,
+      session: InHousehold('peter', home, [home]),
+      invites: invites,
+    );
+    final slow = invites.slowLoads = Completer<void>();
+    await tester.tap(_key('household-invite'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final button = _key('invite-new');
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    slow.complete();
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+  });
+
   testWidgets('a member gets the person invite only', (tester) async {
     final o = await _openSheet(tester, _home());
     expect(find.text('Leute einladen'), findsWidgets);

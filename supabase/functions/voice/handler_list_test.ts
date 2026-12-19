@@ -196,3 +196,61 @@ Deno.test('Q79 on the default list: the yes with its id names it like the questi
   });
   assertEquals(again.speech, 'Hinzugefügt: Butter.', 'one list: as before');
 });
+
+Deno.test('independent lists: exact spoken destinations only, never write to the wrong audience', async () => {
+  const gifts = { ...party, name: 'Gifts', scope: 'private' };
+  const groceries = { ...main, name: 'Groceries', scope: 'shopping' };
+  const { send, adds } = world({
+    independent: true,
+    lists: [groceries, gifts, alltag, party2, { ...geburtstag, name: 'Party' }],
+    defaultList: alltag,
+  });
+  await send({ text: 'Add milk to Groceries', lang: 'en' });
+  await send({ text: 'Add lipstick to Gifts', lang: 'en' });
+  for (
+    const tryIt of [
+      { text: 'lipstick to Gift' },
+      { text: 'lipstick to Gifts', list: groceries.id },
+      { text: 'lipstick to Deleted', list: groceries.name },
+      { text: 'milk to Party' },
+      { text: 'lipstick to Old and deleted birthday gifts' },
+      { text: 'lipstick to Gifts and milk to Groceries' },
+      {
+        text: 'lipstick',
+        list: 'Deleted',
+      },
+      { text: 'milk', list: '11111111-2222-4333-8444-555555555555' },
+    ]
+  ) {
+    const body = await send({ ...tryIt, lang: 'en' });
+    assertEquals(body.outcome, 'needs_list');
+    assertEquals(body.list, undefined);
+  }
+  assertEquals(adds.map((a) => [a.list, a.items[0]?.name.toLowerCase()]), [[groceries.id, 'milk'], [
+    gifts.id,
+    'lipstick',
+  ]]);
+  const long = { ...main, name: 'My long list of gifts and cards' };
+  const names = world({ independent: true, lists: [long, gifts, alltag], defaultList: alltag });
+  await names.send({ text: 'Add paper to My long list of gifts and cards', lang: 'en' });
+  assertEquals(names.adds.map((a) => a.list), [long.id]);
+  const paused = world({ ...peters, independent: true, capturePaused: true });
+  await paused.send({ text: 'Milch', lang: 'de' });
+  assertEquals(paused.adds, []);
+  await paused.send({ text: 'Milch', list: geburtstag.id });
+  assertEquals(paused.adds.map((a) => a.list), [geburtstag.id]);
+});
+
+Deno.test('the spoken English title of a seeded shopping list is a destination, including collisions', async () => {
+  const single = world({ ...peters, independent: true });
+  await single.send({ text: 'Add milk to the shopping list', lang: 'en' });
+  assertEquals(single.adds.map((a) => a.list), [main.id]);
+  const duplicate = world({
+    independent: true,
+    lists: [main, alltag, { ...party, name: 'Shopping list' }],
+    defaultList: alltag,
+  });
+  const result = await duplicate.send({ text: 'Add milk to Shopping list', lang: 'en' });
+  assertEquals(result.outcome, 'needs_list');
+  assertEquals(duplicate.adds, []);
+});

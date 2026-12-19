@@ -342,6 +342,15 @@ class _ListArrivalState() extends State<_ListArrival> {
       return;
     }
     final l10n = AppLocalizations.of(context);
+    if (session.independent) {
+      ScreenReader.of(context).announce(
+        l10n.flatArrived(
+          session.household.label(l10n),
+          list.items.values.where((i) => i.status == ItemStatus.active).length,
+        ),
+      );
+      return;
+    }
     ScreenReader.of(context).announce(
       l10n.listTabArrived(
         list.items.values.where((i) => i.status == ItemStatus.active).length,

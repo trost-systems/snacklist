@@ -425,7 +425,12 @@ test('AC10: offline, create and join say so, keep what was typed and work on ret
     await route.fetch();
     await route.abort('connectionreset');
   });
+  // The previous offline message can still be on screen on the frame
+  // after the tap. Wait for this retry's committed but lost response.
+  const lostAnswer = lea.waitForEvent('requestfailed', (request) =>
+    dropped && request.url().endsWith('/rest/v1/rpc/accept_invite'));
   await lea.getByRole('button', { name: 'Haushalt beitreten', exact: true }).click();
+  await lostAnswer;
   await expect(problem(lea, offline)).toBeVisible();
   expect(await membersOf(household), 'the server took the first').toHaveLength(2);
   await confirmJoin(lea, 'Familie Trost');

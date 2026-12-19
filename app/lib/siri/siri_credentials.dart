@@ -81,6 +81,7 @@ class SiriCredentials(
   /// The session whose credential the keychain holds, once confirmed.
   ({String userId, String sessionId})? _settled;
   var _supported = true;
+  ({String userId, String? listId})? _suggestionSource;
   Future<void> _work = Future.value();
 
   /// Follows [session] from its current state on.
@@ -123,10 +124,24 @@ class SiriCredentials(
     try {
       switch (session) {
         case InHousehold(:final userId):
+          // A phone can restart on a different list or lose its default
+          // while suspended. Keep the credential for explicitly named adds.
+          // Only the pinned list may repopulate the phone's suggested names.
+          if (session.tracksListAccess || _suggestionSource != null) {
+            final chosen = session.households
+                .where((h) => h.captureDefault)
+                .firstOrNull;
+            final source = (userId: userId, listId: chosen?.id);
+            if (source != _suggestionSource) {
+              await _channel.suggestions(const []);
+              _suggestionSource = session.tracksListAccess ? source : null;
+            }
+          }
           await _ensure(userId);
         case SignedOut() || NeedsHousehold():
           // The server side ends with the session or the membership.
           _settled = null;
+          _suggestionSource = null;
           await _channel.clear();
           await _channel.suggestions(const []);
         case SessionLoading():

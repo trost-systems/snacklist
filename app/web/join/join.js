@@ -17,6 +17,7 @@ const texts = {
     title: 'Einladung · Snacklist',
     openApp: 'In der App öffnen',
     loading: 'Einladung wird geladen …',
+    onlyList: 'Nur diese Liste wird geteilt. Du behältst deine eigenen Listen.',
     invitedBy: (inviter, household) => `${inviter} lädt dich zu „${household}“ ein`,
     invited: (household) => `Du bist zu „${household}“ eingeladen`,
     members: (n) => (n === 1 ? '1 Mitglied' : `${n} Mitglieder`),
@@ -41,6 +42,7 @@ const texts = {
     title: 'Invite · Snacklist',
     openApp: 'Open in the app',
     loading: 'Loading the invite…',
+    onlyList: 'Only this list is shared. You keep your own lists.',
     invitedBy: (inviter, household) => `${inviter} invites you to “${household}”`,
     invited: (household) => `You’re invited to “${household}”`,
     members: (n) => (n === 1 ? '1 member' : `${n} members`),
@@ -87,7 +89,7 @@ function parsePreview(body) {
       const openItems = count(row.open_items);
       if (typeof row.household !== 'string' || members === null || openItems === null) return { status: 'error' };
       const inviter = typeof row.inviter === 'string' && row.inviter.trim() ? row.inviter.trim() : null;
-      return { status: 'ok', household: row.household, inviter, members, openItems, premium: row.premium === true };
+      return { status: 'ok', household: row.household, inviter, members, openItems, premium: row.premium === true, independent: row.independent === true };
     }
     case 'invalid':
     case 'full':
@@ -131,7 +133,7 @@ function render(t, code, preview) {
     ? [preview.inviter ? t.invitedBy(preview.inviter, preview.household) : t.invited(preview.household), null]
     : t[preview.status];
   show('title', title);
-  show('body', body);
+  show('body', ok && preview.independent ? t.onlyList : body);
   show('facts', ok ? `${t.members(preview.members)} · ${t.openItems(preview.openItems)}` : null);
 
   const join = byId('join');

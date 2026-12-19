@@ -149,6 +149,7 @@ class _SwitcherHouseholdState() extends State<SwitcherHousehold> {
           userId: widget.userId,
           household: widget.household,
           invite: _invite,
+          leave: _leave,
         ),
         InvitePage() => InviteSheet(
           key: const ValueKey('switcher-invite-page'),
@@ -403,6 +404,7 @@ enum _ListAction() {
 /// ([MemberTiles]), "Leute einladen", and the open person invites, each
 /// withdrawn with "Widerrufen".
 class const _MembersView({
+  required final Future<void> Function() leave,
   required final String userId,
   required final Household household,
   required final VoidCallback invite,
@@ -441,7 +443,50 @@ class _MembersViewState() extends State<_MembersView> {
       shrinkWrap: true,
       padding: const EdgeInsets.only(bottom: HlSpace.s3),
       children: [
-        HouseholdSheetTitle(l10n.householdMembersTitle),
+        HouseholdSheetTitle(
+          household.independent
+              ? household.label(l10n)
+              : l10n.householdMembersTitle,
+        ),
+        if (household.independent) ...[
+          FocusRingTile(
+            key: const ValueKey('pin-list'),
+            child: ListTile(
+              leading: sheetHex(
+                context,
+                Icons.record_voice_over_outlined,
+                t.accentSoft,
+              ),
+              title: Text(
+                household.captureDefault ? l10n.flatDefault : l10n.flatPin,
+              ),
+              subtitle: Text(l10n.flatPinHint),
+              trailing: household.captureDefault
+                  ? const Icon(Icons.check)
+                  : null,
+              onTap: _busy || household.captureDefault
+                  ? null
+                  : () {
+                      final session = context.read<SessionCubit>();
+                      unawaited(_run(() => session.pinCapture(household)));
+                    },
+            ),
+          ),
+          if (household.role.manages)
+            FocusRingTile(
+              key: const ValueKey('switcher-rename'),
+              child: ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: Text(l10n.listRenameTitle),
+                onTap: _busy
+                    ? null
+                    : () => unawaited(
+                        renameHousehold(context, household, run: _run),
+                      ),
+              ),
+            ),
+          const Divider(),
+        ],
         FutureBuilder(
           future: _members,
           builder: (context, snapshot) => switch (snapshot) {
@@ -465,19 +510,22 @@ class _MembersViewState() extends State<_MembersView> {
             ),
           },
         ),
-        FocusRingTile(
-          key: const ValueKey('switcher-members-invite'),
-          child: ListTile(
-            leading: sheetHex(
-              context,
-              Icons.person_add_outlined,
-              t.surfaceSunken,
+        if (!household.independent || household.role.manages)
+          FocusRingTile(
+            key: const ValueKey('switcher-members-invite'),
+            child: ListTile(
+              leading: sheetHex(
+                context,
+                Icons.person_add_outlined,
+                t.surfaceSunken,
+              ),
+              title: Text(
+                household.independent ? l10n.flatShare : l10n.inviteSheetTitle,
+              ),
+              trailing: Icon(Icons.chevron_right, color: t.textMuted),
+              onTap: widget.invite,
             ),
-            title: Text(l10n.inviteSheetTitle),
-            trailing: Icon(Icons.chevron_right, color: t.textMuted),
-            onTap: widget.invite,
           ),
-        ),
         if (invites.state.people case final people when people.isNotEmpty) ...[
           HlSectionLabel(l10n.switcherOpenInvitesTitle),
           for (final invite in people)
@@ -510,6 +558,27 @@ class _MembersViewState() extends State<_MembersView> {
                 ),
               ),
             ),
+        ],
+        if (household.independent) ...[
+          const CurrencySection(),
+          if (household.role.manages) JoinApprovalSection(household: household),
+          const Divider(),
+          FocusRingTile(
+            key: const ValueKey('switcher-leave'),
+            child: ListTile(
+              leading: Icon(
+                household.memberCount == 1
+                    ? Icons.delete_outline
+                    : Icons.logout,
+              ),
+              iconColor: theme.colorScheme.error,
+              textColor: theme.colorScheme.error,
+              title: Text(
+                household.memberCount == 1 ? l10n.flatDelete : l10n.flatLeave,
+              ),
+              onTap: _busy ? null : () => unawaited(widget.leave()),
+            ),
+          ),
         ],
         if (invites.state.problem case final problem?)
           Padding(

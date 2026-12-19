@@ -7,6 +7,9 @@ test('two members of one household see each other\'s changes live', async ({ bro
 
   await signUpWithHousehold(peter, newEmail('peter'));
   await addItem(peter, 'Milch');
+  // The checklist shrinks as soon as the first partner's add identifies
+  // them. Keep it out of the way of the later right-click on Bananen.
+  await peter.getByRole('button', { name: 'Erste Schritte ausblenden', exact: true }).click();
   const code = await createInviteCode(peter);
 
   const leaEmail = newEmail('lea');

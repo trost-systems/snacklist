@@ -216,6 +216,24 @@ Deno.test('tables: a household table needs RLS, a member policy and a cross-hous
   assertMatch(nth(found, 2), /add a cross-household case for public\.foo/);
 });
 
+Deno.test('tables: list-only grants need RLS and a cross-list pgTAP test', () => {
+  const sql = 'create table public.foo(id uuid primary key,list_id uuid);';
+  const findings = messages(checkTables(withMigration(sql), repoTests));
+  assertEquals(findings.length, 2);
+  assertMatch(nth(findings, 1), /add a cross-list case for public\.foo/);
+  const two = new Map([...repoTests, [
+    'lists.test.sql',
+    `
+    select public.create_independent_list(gen_random_uuid(),'A');
+    select public.create_independent_list(gen_random_uuid(),'B');
+    select throws_ok($$ select * from public.foo $$,'42501');`,
+  ]]);
+  assertEquals(
+    checkTables(withMigration(sql + 'alter table public.foo enable row level security;'), two),
+    [],
+  );
+});
+
 const complete = `
 create table public.foo (id uuid primary key, household_id uuid not null references public.households);
 alter table public.foo enable row level security;
@@ -516,6 +534,7 @@ Deno.test('membership reads: a household, the default or an ignore with a reason
       '20990101000000_a.sql',
       `
       select m.household_id from public.household_members m where m.user_id = p_user and m.is_default;
+      select m.role from public.household_members m where m.user_id = p_user and m.list_id = p_list;
       delete from public.household_members m where m.user_id = p_user and m.household_id = p_h;
       select m.household_id from household_members m where m.user_id = u order by m.joined_at limit 1;
       -- schema-ignore membership-read -- counts every membership of the user on purpose

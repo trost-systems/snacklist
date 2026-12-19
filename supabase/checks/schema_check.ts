@@ -70,6 +70,7 @@ type Table = {
    * the one whose statement a finding is about, and the newest place a fix can follow. */
   file: string;
   household: boolean;
+  list: boolean;
   rls: boolean;
   /** Policy name -> whether it calls is_household_member(household_id). */
   policies: Map<string, boolean>;
@@ -113,6 +114,7 @@ const DROP_POLICY = new RegExp(
 const ALTER_POLICY = new RegExp(String.raw`^alter\s+policy\s+(${PART})\s+on\s+([\s\S]*)$`);
 const MEMBER_CHECK =
   /\bis_household_member\s*\(\s*(?:(?:\w+|"[^"]+")\s*\.\s*)?"?household_id"?\s*\)/;
+const LIST_COLUMN = /[(,]\s*"?list_id"?\s+\w/;
 const HOUSEHOLD_COLUMN = /[(,]\s*"?household_id"?\s+\w/;
 /** `like public.items` copies the columns (household_id included) but not RLS or policies. */
 const LIKE = /[(,]\s*like\s+/g;
@@ -127,6 +129,9 @@ export function checkTables(tree: Migrations, tests: ReadonlyMap<string, string>
       apply(tables, file, statement);
     }
   }
+  const crossList = [...tests.values()].filter((test) =>
+    (test.match(/\bcreate_independent_list\s*\(/g) ?? []).length >= 2
+  );
   const crossHousehold = [...tests.values()].filter((sql) =>
     (sql.match(/\bcreate_household\s*\(/g) ?? []).length >= 2
   );
@@ -138,6 +143,17 @@ export function checkTables(tree: Migrations, tests: ReadonlyMap<string, string>
         file: table.file,
         message: `${qualified} does not enable row level security: add ` +
           `"alter table ${qualified} enable row level security;" and its policies`,
+      });
+    }
+    // List-only tables (including deny-all tables accessed through RPCs)
+    // need isolation coverage of their own. Existing dual-key tables keep
+    // the household checks below while the compatibility key is present.
+    if (table.list && !table.household && !crossList.some((test) => mentions(test, name))) {
+      findings.push({
+        file: table.file,
+        message:
+          `${qualified} has list_id but no pgTAP test with two independent lists touches it: ` +
+          `add a cross-list case for ${qualified} to ${TESTS}/independent_lists.test.sql`,
       });
     }
     if (!table.household) continue;
@@ -191,6 +207,8 @@ function apply(tables: Map<string, Table>, file: string, statement: string) {
     );
     tables.set(created.name, {
       file,
+      list: LIST_COLUMN.test(created.rest) ||
+        copies.some((source) => source !== undefined && tables.get(source)?.list === true),
       household: HOUSEHOLD_COLUMN.test(created.rest) ||
         copies.some((source) => source !== undefined && tables.get(source)?.household === true),
       rls: false,
@@ -215,6 +233,14 @@ function apply(tables: Map<string, Table>, file: string, statement: string) {
     if (/\brename\s+(?:column\s+)?"?household_id"?\s+to\s/.test(action)) table.household = false;
     if (/\brename\s+(?:column\s+)?\S+\s+to\s+"?household_id"?$/.test(action)) {
       table.household = true;
+    }
+    if (/\brename\s+(?:column\s+)?"?list_id"?\s+to\s/.test(action)) table.list = false;
+    if (/\brename\s+(?:column\s+)?\S+\s+to\s+"?list_id"?$/.test(action)) table.list = true;
+    if (/\badd\s+(?:column\s+)?(?:if\s+not\s+exists\s+)?"?list_id"?\s/.test(action)) {
+      table.list = true;
+    }
+    if (/\bdrop\s+(?:column\s+)?(?:if\s+exists\s+)?"?list_id"?(?:\s|,|$)/.test(action)) {
+      table.list = false;
     }
     if (/\benable\s+row\s+level\s+security\b/.test(action)) table.rls = true;
     if (/\bdisable\s+row\s+level\s+security\b/.test(action)) table.rls = false;
@@ -402,7 +428,10 @@ export function checkMembershipReads(base: Migrations, tree: Migrations): Findin
       const end = sql.indexOf(';', match.index);
       const read = sql.slice(match.index, end === -1 ? undefined : end).split(/\$\$/)[0] ?? '';
       if (
-        !/\buser_id\s*=/i.test(read) || /\bhousehold_id\b|\bis_default\b|\border\s+by\b/i.test(read)
+        !/\buser_id\s*=/i.test(read) ||
+        /\bhousehold_id\b|\bis_default\b|\border\s+by\b/i.test(read) ||
+        // members_one_grant is unique per (list_id, user_id). NULL matches no list.
+        /\blist_id\s*=\s*p_list\b/i.test(read)
       ) {
         continue;
       }
@@ -414,7 +443,7 @@ export function checkMembershipReads(base: Migrations, tree: Migrations): Findin
       findings.push({
         file: `${file}:${line}`,
         message: 'reads household_members by user without naming a household: a user can be in ' +
-          'several, so filter on household_id (the one the caller acts in) or is_default ' +
+          'several, so filter on list_id = p_list, household_id or is_default ' +
           '(public.default_household_of), or write "-- schema-ignore membership-read -- <why>" ' +
           'on the line above',
       });

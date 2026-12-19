@@ -25,6 +25,30 @@ interest.
 
 ## Household data
 
+The [independent list pilot](INDEPENDENT_LISTS.md) partitions this data
+by list. A membership carries the list ID and a paused-capture bit.
+Suggestions use the existing add actor on that list only. No separate
+personal shopping profile is stored. `list_access_changes` stores a
+random ID, the user ID and a refresh timestamp until account deletion.
+The row also marks that an account has used individual list permissions.
+This prevents a stale voice target or an unfinished approval from reverting
+to broad household access.
+An offer in `list_offers` holds sender, recipient, list ID and expiry,
+is actionable for seven days and is purged on resolution or expiry.
+The recipient sees only the list title and chosen inviter name before
+acceptance. OAuth boundaries and grants in `agent_list_limits` and
+`agent_list_grants` are tied to the Auth consent and its grant time.
+A prior approval records the IDs of remaining authorized groups only
+until conversion, membership loss or a new selection replaces it.
+Permissions become invalid on revocation and are deleted with the consent. A grant is
+also deleted on membership loss or list deletion. Pending offers and
+OAuth permissions are excluded from backups. The removal and join-request
+records keep the name that was visible at the time, for the same lifetime
+as the notice. Later renames stay private. The account export includes the
+shopper’s list memberships, voice defaults, refresh time, live connected-app
+permissions and outstanding offers. It omits the other party’s identifier
+from offers. No product images are stored by this change.
+
 | Data | Where | Purpose | Basis | Kept | Processor / region | Deletion | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Household name, kind (who it is for, if given), members, role, joined date, which of a user's households is their default (job 169b: a user can be in several) | `households`, `household_members` | Sharing a list; the default is where Siri, Alexa and AI assistants act | (b) | While the household exists | Supabase EU | Leaving or the last member's deletion deletes the household; otherwise the membership goes, from every household on account deletion | `20261022150000_foundation.sql`, `..._account_deletion.sql`, `20261108125048_households_multi.sql` |

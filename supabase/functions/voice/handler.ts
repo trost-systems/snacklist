@@ -12,20 +12,23 @@
 // in their credential's household.
 // Job 207: an add goes to the list `list` names (an id or a spoken name) or the text ends with
 // ("Luftballons zur Geburtstag Liste"), else to the caller's default list there; an unknown or
-// ambiguous name adds to the default list and says so. Every add answer names the list in `list`.
+// ambiguous target on independent lists never writes. Successful adds return the list used.
 import { AuthError, type Scope, type Via } from '../_shared/auth.ts';
 import { corsHeaders, json, preflight } from '../_shared/http.ts';
 import type { ListCatalog } from '../_shared/list.ts';
 import {
   namesList,
+  pickDefault,
   takeListPhrase,
   type Target,
   targetOf,
+  unresolvedTarget,
   wishOf,
 } from '../_shared/spoken_list.ts';
 import { scrubMessage } from '../_shared/telemetry.ts';
 import { copy, type FailureCode, type Lang, readLimit } from './copy.ts';
 import { maxItems, type ParsedItem, parseSentence } from './parse.ts';
+import { CapturePaused } from './read.ts';
 import { parseEnglish } from './parse_en.ts';
 
 export interface Caller {
@@ -113,7 +116,7 @@ const statuses: Record<FailureCode, number> = {
 export type Outcome = 'added' | 'nothing_added' | 'parsed' | 'read' | FailureCode;
 
 /** A reply's outcome; `confirm` only for a client that said it can ask (`ask`). */
-type ReplyOutcome = Outcome | 'confirm';
+type ReplyOutcome = Outcome | 'confirm' | 'needs_list';
 
 /** A server event for a Siri add or read (docs/ANALYTICS.md); never a name or text. */
 export type VoiceEvent = {
@@ -398,6 +401,15 @@ export function createHandler<C extends Caller>(deps: Deps<C>) {
         const speech = say.listing(items.slice(0, readLimit).map(say.spoken), items.length);
         return send(200, { outcome: 'read', speech, items, total: items.length });
       } catch (e) {
+        if (e instanceof CapturePaused) {
+          // SiriKit treats a successful read of [] as an empty list.
+          return send(200, {
+            outcome: 'needs_list',
+            speech: pickDefault(body.lang),
+            items: [],
+            total: 0,
+          });
+        }
         console.error('voice: reading the list failed', errorShape(e));
         deps.report?.(e);
         await track('siri_read', 'server', 0);
@@ -426,17 +438,25 @@ export function createHandler<C extends Caller>(deps: Deps<C>) {
     if (!text) return refuse('no_text');
     if (text.length > maxTextLength) return refuse('too_long');
     let catalog: ListCatalog | null = null;
-    if (adding) {
+    // The in-app mic parses a sentence before queueing device operations.
+    // Only look up its lists for a possible destination. A plain dictation
+    // always belongs on the open list, even if voice capture is paused.
+    const directed = caller.via === 'session' &&
+      (body.list?.trim() || takeListPhrase(text, body.lang, [], true).said);
+    if (adding || directed) {
       try {
-        catalog = await deps.lists(caller);
+        const choices = await deps.lists(caller);
+        if (adding || choices.independent) catalog = choices;
       } catch (e) {
         console.error('voice: reading the lists failed', errorShape(e));
         deps.report?.(e);
         return refuse('server');
       }
     }
-    // The list phrase leaves the text whenever it is there; the `list` field wins over it.
-    const phrase = catalog ? takeListPhrase(text, body.lang, catalog.lists) : { text, said: null };
+    // Strip the phrase, then check it against an explicit list field.
+    const phrase = catalog
+      ? takeListPhrase(text, body.lang, catalog.lists, catalog.independent)
+      : { text, said: null };
     const heard = parsers[body.lang](phrase.text, maxItems + 1);
     if (!heard.length) return refuse('nothing_understood');
     const items = heard.slice(0, maxItems);
@@ -444,7 +464,7 @@ export function createHandler<C extends Caller>(deps: Deps<C>) {
     const cut = truncated ? ` ${say.tooMany}` : '';
 
     // Without the lists this is mode parse: the app adds the items itself.
-    if (!catalog) {
+    if (!catalog || (!adding && !phrase.said && !body.list?.trim())) {
       facts.count = items.length;
       return send(200, {
         outcome: 'parsed',
@@ -454,8 +474,41 @@ export function createHandler<C extends Caller>(deps: Deps<C>) {
       });
     }
 
-    const target = targetOf(catalog, wishOf(body.list?.trim() ? body.list : phrase.said));
+    const wish = wishOf(body.list?.trim() ? body.list : phrase.said);
+    const target = targetOf(catalog, wish, body.lang);
     facts.target = target.kind;
+    const clarification = unresolvedTarget(
+      catalog,
+      wish,
+      target,
+      body.lang,
+      body.list?.trim() ? phrase.said : null,
+    );
+    if (clarification) {
+      return send(200, {
+        outcome: 'needs_list',
+        speech: clarification,
+        items: [],
+        truncated: false,
+      });
+    }
+    if (target.list.scope) caller = { ...caller, householdId: target.list.scope };
+    if (!adding) {
+      // Only a compatible client can enqueue on a different list. Older
+      // clients always enqueue "items" on the open list, so leave it empty.
+      facts.count = items.length;
+      return send(200, {
+        outcome: 'parsed',
+        speech: say.parsed(items.map(say.spoken)) + cut,
+        items: [],
+        truncated,
+        destination: {
+          scope: caller.householdId,
+          id: target.list.id,
+          items: body.split ? await splitOrHeard(items) : items,
+        },
+      });
+    }
     try {
       const list = target.list.id;
       const added = await deps.addItems(caller, items, { addVariants: body.confirmed, list });

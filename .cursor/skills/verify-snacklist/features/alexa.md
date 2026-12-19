@@ -1,5 +1,9 @@
 # Alexa skill (live)
 
+> **Independent lists pilot, off by default.** The skill can use only the list you shared with it. Changing the voice default does not give the skill access to a private list. If the destination is unavailable or ambiguous, nothing is added.
+>
+> **Last verified for the pilot.** 19 December 2026, code version 74f0b85f, Alexa handler and store integration tests, without a live skill change. The existing experience is described below.
+
 A household member can say „Alexa, sag Snacklist, füg Milch und Eier hinzu“ and the items land on the household's list, sorted into categories like typed ones, visible to every member within seconds; Alexa reads back what it added. „Alexa, frag Snacklist, was auf der Liste steht“ reads the open items. The skill speaks German (de-DE) and English (en-US, en-GB, en-AU, en-CA, en-IN; the Alexa device's language picks one), passed Amazon certification and has been live worldwide in the Alexa Skill Store since 2026-11-16 (the alexa-certification hold is released). A user enables the skill in the Alexa app and links the account. Alexa adds to and reads the default list of the user's default household (both picked in the switcher sheet's row „Siri, Alexa & KI nutzen:“, list-declutter `ld-voice`; without a pick, the household's first list). Nothing needs Premium today.
 
 ## Sub-features

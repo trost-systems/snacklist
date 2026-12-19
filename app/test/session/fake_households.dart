@@ -30,6 +30,11 @@ class FakeHouseholds(final FakeAuth fakeAuth)
   final memberships = <String, List<String>>{};
   final defaults = <String, String>{};
 
+  /// Null while the server is using the legacy picker. Each converted
+  /// membership carries a list ID distinct from its compatibility key.
+  Map<String, String>? listIds;
+  final paused = <String>{};
+
   /// Invite code to the household it leads to.
   final invites = <String, String>{};
 
@@ -208,12 +213,24 @@ class FakeHouseholds(final FakeAuth fakeAuth)
         return null;
       case ('POST', 'rpc/household_play_test'):
         return false;
+      case ('POST', 'rpc/my_shopping_lists') when listIds == null:
+        return null;
+      case ('POST', 'rpc/my_shopping_lists'):
       case ('POST', 'rpc/my_households'):
         return [
           for (final id in mine)
             {
               'id': id,
               'name': households[id]!.name,
+              if (path == 'rpc/my_shopping_lists') ...{
+                'list_id': listIds?[id],
+                'list_name': 'List ${households[id]!.name}',
+                'capture_paused': paused.contains(id),
+              } else if (body['p_list_signals'] == true) ...{
+                if (listIds?[id] != null)
+                  'sharing_name': 'List ${households[id]!.name}',
+                'capture_paused': paused.contains(id),
+              },
               'kind': kinds[id],
               'role': households[id]!.members.first == _user
                   ? 'owner'
@@ -248,6 +265,16 @@ class FakeHouseholds(final FakeAuth fakeAuth)
         mine
           ..removeWhere(ids.contains)
           ..insertAll(0, ids);
+        return null;
+      case ('POST', 'rpc/set_capture_list'):
+        final target = mine
+            .where((id) => listIds?[id] == body['p_list'])
+            .firstOrNull;
+        if (target == null) {
+          throw const _Refused('not_member');
+        }
+        defaults[_user] = target;
+        paused.clear();
         return null;
       case ('POST', 'rpc/set_default_household'):
         defaults[_user] = household();

@@ -322,6 +322,120 @@ void main() {
     await loadAppFonts();
   });
 
+  group('independent lists', () {
+    const groceries = Household(
+      id: 'home',
+      name: 'Wocheneinkauf',
+      listId: 'weekly',
+      role: HouseholdRole.owner,
+      isDefault: true,
+    );
+    const trip = Household(
+      id: 'club',
+      name: 'Hütte',
+      listId: 'drinks',
+      memberCount: 2,
+    );
+    Future<_Shell> flat(WidgetTester tester) => _pump(
+      tester,
+      size: const Size(358, 812),
+      households: [groceries, trip],
+      homeLists: [_weekly],
+    );
+
+    testWidgets('one tap changes the visible list and leaves capture alone', (
+      tester,
+    ) async {
+      final app = await flat(tester);
+      await _open(tester);
+      expect(find.text('Listen'), findsOneWidget);
+      expect(find.text('Neue Liste'), findsOneWidget);
+      expect(find.text('Neuer Haushalt'), findsNothing);
+      expect(find.textContaining('Nur du'), findsOneWidget);
+      expect(
+        find.textContaining('Standard für Spracheingaben'),
+        findsOneWidget,
+      );
+      await tester.tap(_key('household-row-club'));
+      await tester.pumpAndSettle();
+      expect(_key('switcher-sheet'), findsNothing);
+      final shown = app.session.state as InHousehold;
+      expect(shown.household.listId, trip.listId);
+      expect(shown.defaultHousehold.listId, groceries.listId);
+      expect(app.session.defaults, isEmpty);
+    });
+
+    testWidgets('a member chooses a voice target but cannot rename or share', (
+      tester,
+    ) async {
+      final app = await flat(tester);
+      await _open(tester);
+      await tester.tap(_key('manage-list-drinks'));
+      await tester.pumpAndSettle();
+      expect(_key('switcher-members-invite'), findsNothing);
+      expect(_key('switcher-rename'), findsNothing);
+      expect(find.text('Liste verlassen'), findsOneWidget);
+      expect(find.textContaining('Einkaufserinnerungen'), findsOneWidget);
+      await tester.tap(_key('pin-list'));
+      await tester.pumpAndSettle();
+      expect(app.session.defaults, ['club']);
+      expect(find.text('Standard für Spracheingaben'), findsOneWidget);
+    });
+
+    testWidgets('a direct offer needs confirmation and a unique chosen name', (
+      tester,
+    ) async {
+      final app = await flat(tester);
+      app.session.partners.addAll([
+        (user: 'lea', name: 'Lea', offer: null),
+        (user: 'a', name: 'Max', offer: null),
+        (user: 'b', name: 'max', offer: null),
+        (user: 'unnamed', name: null, offer: null),
+      ]);
+      await _open(tester);
+      await tester.tap(_key('manage-list-weekly'));
+      await tester.pumpAndSettle();
+      expect(find.text('Liste löschen'), findsOneWidget);
+      await tester.tap(_key('switcher-members-invite'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('häufige Käufe'), findsOneWidget);
+      expect(_key('list-contact-unnamed'), findsNothing);
+      expect(_key('list-contact-a'), findsNothing);
+      expect(_key('list-contact-b'), findsNothing);
+      final lea = find.descendant(
+        of: _key('list-contact-lea'),
+        matching: find.byType(OutlinedButton),
+      );
+      await tester.ensureVisible(lea);
+      await tester.tap(lea);
+      await tester.pumpAndSettle();
+      expect(app.session.offered, isEmpty);
+      expect(find.text('Lea zu „Wocheneinkauf“ einladen?'), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Einladen'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(app.session.offered, [('weekly', 'lea')]);
+    });
+
+    testWidgets('the recipient decides before the new list is opened', (
+      tester,
+    ) async {
+      final app = await flat(tester);
+      app.session.offers.add((id: 'offer', name: 'Picknick', inviter: 'Lea'));
+      await _open(tester);
+      expect(find.text('Einladung von Lea'), findsOneWidget);
+      expect(app.session.answered, isEmpty);
+      await tester.tap(find.text('Liste beitreten'));
+      await tester.pumpAndSettle();
+      expect(app.session.answered, [('offer', true)]);
+      expect(_key('switcher-sheet'), findsNothing);
+    });
+  });
+
   testWidgets('opens on the shown household: its name with Einladen, the '
       'members row, its lists with the shown one checked', (tester) async {
     await _pump(tester);

@@ -81,6 +81,51 @@ void main() {
     await credentials.idle;
   }
 
+  test(
+    'a new or lost list pin forgets old names but keeps named capture',
+    () async {
+      const mine = Household(
+        id: 'a',
+        name: 'Gifts',
+        listId: 'private',
+        isDefault: true,
+      );
+      const trip = Household(id: 'b', name: 'Cabin', listId: 'cabin');
+      await go(const InHousehold('u1', mine, [mine, trip]));
+      await go(const InHousehold('u1', trip, [mine, trip]));
+      expect(channel.sentNames, [<String>[]]);
+      final shared = trip.copyWith(isDefault: true);
+      await go(
+        InHousehold('u1', mine, [mine.copyWith(isDefault: false), shared]),
+      );
+      expect(channel.sentNames, hasLength(2));
+      final paused = mine.copyWith(capturePaused: true);
+      await go(InHousehold('u1', paused, [paused]));
+      expect(channel.sentNames, hasLength(3));
+      expect(channel.sentNames.last, isEmpty);
+      expect(channel.clears, 0);
+      expect(server.creates, [null]);
+    },
+  );
+
+  test(
+    'a phone with the previous picker clears names on a paused list',
+    () async {
+      const home = Household(
+        id: 'legacy',
+        name: 'Home',
+        sharingName: 'Groceries',
+        isDefault: true,
+      );
+      await go(const InHousehold('u1', home, [home]));
+      expect(channel.sentNames, [<String>[]]);
+      final paused = home.copyWith(capturePaused: true);
+      await go(InHousehold('u1', paused, [paused]));
+      expect(channel.sentNames, [<String>[], <String>[]]);
+      expect(channel.clears, 0);
+    },
+  );
+
   test('signing in to a household creates and stores a credential', () async {
     await go(const InHousehold('u1', household, [household]));
 
