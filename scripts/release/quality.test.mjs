@@ -2,12 +2,38 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { advisorGate, advisors, dependabotAlerts, dependencyGate, launchPricing, securityGate } from './quality.mjs';
 import { edgeDigest, liveInventory, requireReceipt } from './edge-inventory.mjs';
+import { healthRows } from './health.mjs';
 import { budgets, checkTransfer } from './performance.mjs';
 import { legacyEvidence } from './production.mjs';
 import { productionJoinConfig, validDescriptor, publicDigest, smoke, startupDigest } from './web.mjs';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+test('release health uses only the dedicated query key for the EU project', async () => {
+  const flags = { POSTHOG_PERSONAL_API_KEY: 'flag-writer' };
+  for (const key of [undefined, '', ' ']) {
+    await assert.rejects(healthRows({ ...flags, POSTHOG_QUERY_API_KEY: key }, () => assert.fail('unexpected request')),
+      /POSTHOG_QUERY_API_KEY/);
+  }
+  const rows = await healthRows({ ...flags, POSTHOG_QUERY_API_KEY: 'reader' }, (url, options) => {
+    assert.equal(url, 'https://eu.posthog.com/api/projects/319492/query/');
+    assert.equal(options.headers.Authorization, 'Bearer reader');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.method, 'POST');
+    assert.equal(JSON.parse(options.body).query.kind, 'HogQLQuery');
+    return Response.json({ results: [] });
+  });
+  assert.deepEqual(rows, []);
+});
+test('a denied, incomplete or truncated query cannot report a crash-free day', async () => {
+  const env = { POSTHOG_QUERY_API_KEY: 'reader' };
+  await assert.rejects(healthRows(env, () => new Response('private details', { status: 403 })),
+    { message: 'Release health query unavailable (403)' });
+  for (const body of [{}, { error: 'failed', results: [] }, { results: Array(51).fill([]) }]) {
+    await assert.rejects(healthRows(env, () => Response.json(body)), /needs investigation/);
+  }
+});
 
 const now = Date.parse('2026-12-19T13:00:00Z');
 const sha = 'a'.repeat(40);

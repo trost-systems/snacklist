@@ -708,6 +708,7 @@ anew, so an edit made in PostHog since the run started is not overwritten.
 | `ANALYTICS_HOUSEHOLD_GROUPS` | app define | `true` sends `$groups`; off until Peter buys group analytics |
 | `ANALYTICS_INTERNAL` | function secret | `true` marks server events internal |
 | `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID` | Vercel env (production) | source-map upload; error-tracking write scope, Einkauf only |
+| `POSTHOG_QUERY_API_KEY` | GitHub environment `ops` | release health checks, only `query:read` on EU project 319492 |
 
 ## The insights (AC4-AC10)
 

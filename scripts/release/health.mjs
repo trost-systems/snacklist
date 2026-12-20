@@ -1,4 +1,5 @@
 import process from 'node:process';
+import { pathToFileURL } from 'node:url';
 import { guard } from './production.mjs';
 
 // The query is constant. Do not fetch error messages, stack traces,
@@ -21,14 +22,24 @@ FROM (
   )
 )
 GROUP BY issue, version, platform ORDER BY total DESC LIMIT 51`;
-const response = await fetch('https://eu.posthog.com/api/projects/319492/query/', {
-  method: 'POST', redirect: 'error', signal: AbortSignal.timeout(60000),
-  headers: { Authorization: 'Bearer ' + process.env.POSTHOG_PERSONAL_API_KEY, 'Content-Type': 'application/json' },
-  body: JSON.stringify({ query: { kind: 'HogQLQuery', query }, refresh: 'force_blocking' }),
-});
-if (!response.ok) throw new Error('Release health query unavailable (' + response.status + ')');
-const { results, error } = await response.json();
-if (error || !Array.isArray(results) || results.length > 50) throw new Error('Release health needs investigation');
-const { received } = await guard({ rows: results, run: process.env.RELEASE_RUN }, 'signals');
-if (!received) throw new Error('Health report not accepted');
-console.log('Release health checked.');
+
+export async function healthRows(env, request = fetch) {
+  const key = env.POSTHOG_QUERY_API_KEY?.trim();
+  if (!key) throw new Error('Set POSTHOG_QUERY_API_KEY in ops with Query Read for project 319492');
+  const response = await request('https://eu.posthog.com/api/projects/319492/query/', {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(60000),
+    headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query: { kind: 'HogQLQuery', query }, refresh: 'force_blocking' }),
+  });
+  if (!response.ok) throw new Error('Release health query unavailable (' + response.status + ')');
+  const { results, error } = await response.json();
+  if (error || !Array.isArray(results) || results.length > 50) throw new Error('Release health needs investigation');
+  return results;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const rows = await healthRows(process.env);
+  const { received } = await guard({ rows, run: process.env.RELEASE_RUN }, 'signals');
+  if (!received) throw new Error('Health report not accepted');
+  console.log('Release health checked.');
+}
