@@ -16,6 +16,38 @@ const inventory = {
 test('Apple closed 1.0.4 and the public record still says 1.0.3', () => {
   assert.deepEqual(allocate(inventory), { version: '1.0.5', build: 1706 });
 });
+test('App Store 1.0 and TestFlight 1.0.0 coexist in the history of 1.0.4', () => {
+  const snapshot = structuredClone(inventory);
+  snapshot.apple.versions.push(
+    { version: '1.0', state: 'READY_FOR_DISTRIBUTION' },
+    { version: '1.0.0', state: 'TESTFLIGHT' },
+  );
+  snapshot.apple.max_build = 1704;
+  snapshot.play.internal[0].builds = [1712];
+  assert.deepEqual(allocate(snapshot), { version: '1.0.5', build: 1713 });
+});
+test('a two-part Apple version participates in numeric ordering and reservation', () => {
+  const snapshot = structuredClone(inventory);
+  snapshot.requested = '2.9.9';
+  const row = { version: '2.10', state: 'READY_FOR_DISTRIBUTION' };
+  snapshot.apple.versions.push(row);
+  assert.equal(allocate(snapshot).version, '2.10.1');
+  row.state = 'PREPARE_FOR_SUBMISSION';
+  assert.equal(allocate(snapshot).version, '2.10.0');
+  snapshot.apple.versions.push({ version: '2.10.0', state: 'TESTFLIGHT' });
+  assert.equal(allocate(snapshot).version, '2.10.1');
+});
+test('only Apple can omit the patch number and malformed history still blocks release', () => {
+  assert.throws(() => allocate({ ...inventory, requested: '1.2' }), /Invalid marketing version/);
+  const last = { ...inventory.last, version: '1.2' };
+  assert.throws(() => allocate({ ...inventory, last }), /Invalid marketing version/);
+  for (const version of ['1', '01.0', '1.00', '1.', '1.0.0.1', '1.0-beta', '1.0\nbuild=5',
+    null, 1, ['1.0'], '9007199254740992.0']) {
+    const snapshot = structuredClone(inventory);
+    snapshot.apple.versions.push({ version, state: 'READY_FOR_DISTRIBUTION' });
+    assert.throws(() => allocate(snapshot), /Invalid marketing version|Version overflow/);
+  }
+});
 test('maxima across stores, tracks, numeric version components and the ledger', () => {
   const snapshot = structuredClone(inventory);
   snapshot.play.alpha.push({ state: 'DRAFT', builds: [1754, 1790] });

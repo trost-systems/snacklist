@@ -28,8 +28,11 @@ export function allocate({ requested, firstBuild, apple, play, last }) {
     builds.push(apple.max_build);
     if (!Array.isArray(apple.versions)) throw new Error('Missing App Store versions');
     for (const { version, state } of apple.versions) {
+      // The App Store calls our first release 1.0 and TestFlight calls it 1.0.0.
+      // Keep the pubspec and ledger on strict three-part versions.
+      const normalized = typeof version === 'string' && /^\d+\.\d+$/.test(version) ? version + '.0' : version;
       // A draft becomes reserved too as soon as TestFlight has its own row for that version.
-      versions.push(state === 'PREPARE_FOR_SUBMISSION' ? triple(version) : next(version));
+      versions.push(state === 'PREPARE_FOR_SUBMISSION' ? triple(normalized) : next(normalized));
     }
   }
   if (play) {

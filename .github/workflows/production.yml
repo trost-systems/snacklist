@@ -41,7 +41,7 @@ jobs:
       - name: Send only typed error counts to Release Guard
         env:
           RELEASE_RUN: ${{ github.event.workflow_run.id }}
-          POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
+          POSTHOG_QUERY_API_KEY: ${{ secrets.POSTHOG_QUERY_API_KEY }}
         run: node scripts/release/health.mjs
       - name: Require complete Supabase security and performance assessments
         if: github.event_name != 'schedule'

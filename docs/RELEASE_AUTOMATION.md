@@ -295,6 +295,14 @@ policy change always needs review, even during a session with a grant.
 
 ## Error signals and the Mac worker
 
+Store a dedicated PostHog personal API key as `POSTHOG_QUERY_API_KEY` in
+the GitHub `ops` environment. Limit it to EU project 319492 and
+[Query Read](https://posthog.com/docs/api/queries) (`query:read`). Keep
+the feature flag writer and source map uploader separate. A missing key
+or a denied query blocks publication. To verify a rotation, run
+`production.yml` on main and check the health job. This also processes
+any approved release waiting in the queue.
+
 The protected ops job queries EU PostHog every half hour and ahead of each
 candidate check. It sends an issue UUID, app version with build, platform,
 event count, total and non-internal counts of affected users, latest
