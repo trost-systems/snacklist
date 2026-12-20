@@ -6,6 +6,21 @@ cd "$(dirname "$0")"
 [[ $1 =~ ^[0-9]+$ ]] || exit 2
 export PGPASSWORD=postgres
 db=(psql -X -q -h 127.0.0.1 -p "$1" -U postgres -d postgres -v ON_ERROR_STOP=1)
+# Run the deployed query itself. Faults only exist inside a rolled-back
+# transaction on this disposable local stack, before any accounts are seeded.
+check_list_catalog() {
+  local result
+  result="$("${db[@]}" -At -c "begin; $1" -f ../../supabase/deploy/list-readiness.sql -c rollback)"
+  [[ $result == "$2" ]] || { echo "Unexpected list catalog result: $result (wanted $2)" >&2; exit 1; }
+}
+check_list_catalog 'set transaction read only' 't|t|t'
+check_list_catalog "delete from supabase_migrations.schema_migrations where version='20261219090300'" 'f|t|t'
+check_list_catalog 'alter role authenticator reset pgrst.db_pre_request' 't|f|t'
+check_list_catalog "alter role authenticator in database postgres set pgrst.db_pre_request='other.hook'" 't|f|t'
+check_list_catalog 'alter function public.my_households(boolean) rename to other_picker' 't|t|f'
+check_list_catalog 'revoke execute on function public.my_shopping_lists() from authenticated' 't|t|f'
+check_list_catalog 'grant execute on function public.adopt_shopping_lists(uuid) to authenticated' 't|t|f'
+check_list_catalog 'set transaction read only' 't|t|t'
 "${db[@]}" -f test.sql
 
 shopper="$("${db[@]}" -Atc 'select gen_random_uuid()')"

@@ -1,5 +1,12 @@
-import { assertEquals, assertStringIncludes, assertThrows } from '@std/assert';
-import { applyQuery, type Migration, parseMigration, pending, readMigrations } from './migrate.ts';
+import { assertEquals, assertRejects, assertStringIncludes, assertThrows } from '@std/assert';
+import {
+  applyQuery,
+  type Migration,
+  parseMigration,
+  pending,
+  readMigrations,
+  verifyListSchema,
+} from './migrate.ts';
 
 const m = (version: string, name = 'x'): Migration => ({
   version,
@@ -57,4 +64,31 @@ Deno.test('file names that are not <version>_<name>.sql are refused', () => {
 Deno.test('every file in supabase/migrations parses', async () => {
   const all = await readMigrations(new URL('../migrations/', import.meta.url));
   assertEquals(all.length > 0, true);
+});
+
+const ready = { migrations: true, hook: true, rpcs: true };
+
+Deno.test('list readiness needs a single complete row of positive booleans', async () => {
+  await verifyListSchema(() => Promise.resolve([ready]));
+  for (
+    const rows of [
+      [],
+      [ready, ready],
+      [null],
+      [{ ...ready, migrations: 'true' }],
+      [{ ...ready, hook: false }],
+      [{ ...ready, rpcs: null }],
+      [{ migrations: true, hook: true }],
+    ]
+  ) {
+    await assertRejects(() => verifyListSchema(() => Promise.resolve(rows)));
+  }
+});
+
+Deno.test('list readiness does not print the provider error in public logs', async () => {
+  const error = await assertRejects(
+    () => verifyListSchema(() => Promise.reject(new Error('private response body'))),
+    Error,
+  );
+  assertEquals(error.message, 'List schema check unavailable');
 });
