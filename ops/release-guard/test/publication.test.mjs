@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
+import process from 'node:process';
 import { advance, gateFor, nextStep, offer, planWork, recoverRelease, releaseDecision, validateManifest } from '../lib/publication.mjs';
 import { blocked, clearBlocked, markDispatch, nextDispatch, reviewSignal } from '../lib/attention.mjs';
 import { tickAuth } from '../api/tick.js';
@@ -104,6 +105,56 @@ test('review → full Play rollout → manual Apple release → staged web → r
   assert.equal(advance(s, input(row, 'live', 'live'), now).step, 'record');
   assert.equal(advance(s, input(row, 'draft', 'absent'), now).step, 'blocked');
   assert.equal(row.status, 'pending');
+});
+
+test('only a fresh private observation on the owner-approved candidate can overlap reviews', t => {
+  const s = state();
+  delete s.firstRelease;
+  const row = offer(s, build, evidence, clock);
+  releaseDecision(s, { action: 'approve', identity: row.identity }, clock);
+  const check = input(row, 'review', 'absent');
+  const proof = row.identity + ':' + clock;
+  t.after(() => { delete process.env.MANAGED_PLAY_REVIEW; });
+  process.env.MANAGED_PLAY_REVIEW = proof;
+  assert.equal(advance(s, check, clock).step, 'wait');
+  assert.equal(advance(s, input(row, 'draft', 'absent'), clock).step, 'submit-apple');
+  for (const invalid of ['', 'true', 'a'.repeat(64) + ':' + clock, proof + '0',
+    row.identity + ':' + (clock + 1), row.identity + ':' + (clock - 30 * 60000)]) {
+    process.env.MANAGED_PLAY_REVIEW = invalid;
+    assert.equal(advance(s, { ...check, parallel: true, managed: proof }, clock).step, 'wait');
+  }
+  process.env.MANAGED_PLAY_REVIEW = proof;
+  row.approvedBy++;
+  assert.equal(advance(s, check, clock).step, 'wait');
+  row.approvedBy = owner;
+  row.status = 'authorized';
+  assert.equal(advance(s, check, clock).step, 'wait');
+  row.status = 'approved';
+  assert.equal(advance(s, check, clock).step, 'submit-play');
+  assert.equal(advance(s, check, clock + 1).step, 'wait');
+  delete process.env.MANAGED_PLAY_REVIEW;
+  assert.equal(advance(s, input(row, 'review', 'review'), clock + 2).step, 'wait');
+  assert.equal(advance(s, input(row, 'review', 'managed'), clock + 3).step, 'wait');
+  assert.equal(advance(s, input(row, 'ready', 'managed'), clock + 4).step, 'blocked');
+  assert.equal(row.status, 'pending');
+  assert.match(row.attention[0], /Both stores approved/);
+  assert.equal(s.web, undefined);
+  assert.throws(() => advance(s, input(row, 'ready', 'live'), clock + 5));
+  releaseDecision(s, { action: 'approve', identity: row.identity }, clock + 6);
+  assert.equal(advance(s, input(row, 'ready', 'live'), clock + 7).step, 'release-apple');
+  assert.equal(advance(s, input(row, 'live', 'live'), clock + 8).step, 'web');
+});
+
+test('an unexpected Play review, early publication or rejection never releases Apple or web', () => {
+  for (const [apple, play] of [['review', 'review'], ['review', 'managed'], ['ready', 'managed'],
+    ['review', 'live'], ['blocked', 'managed'], ['ready', 'blocked'], ['draft', 'managed']]) {
+    const s = state();
+    const row = offer(s, build, evidence, clock);
+    advance(s, input(row, 'draft', 'absent'), clock);
+    assert.equal(advance(s, input(row, apple, play), clock + 1).step, 'blocked');
+    assert.equal(row.status, 'pending');
+    assert.equal(s.web, undefined);
+  }
 });
 
 test('a missing acknowledgement, managed publishing, partial rollout or rejection pauses instead of replaying', () => {

@@ -227,15 +227,28 @@ test('signed main job → owner review → exact store pair → one web move →
   assert.equal((await descriptor({ environment: 'preview' })).status, 403);
   assert.equal((await descriptor({ 'project_id': 'other' })).status, 403);
   assert.equal((await descriptor()).status, 404);
-  for (const [apple, play, step] of [['review', 'absent', 'wait'], ['ready', 'absent', 'submit-play'],
-    ['ready', 'review', 'wait'], ['ready', 'live', 'release-apple'], ['processing', 'live', 'wait'],
+  t.after(() => { delete process.env.MANAGED_PLAY_REVIEW; });
+  process.env.MANAGED_PLAY_REVIEW = identity + ':' + Date.now();
+  const wrongBase = probe('review', 'absent');
+  wrongBase.snapshot.play.live_build = 1700;
+  ++attempt;
+  await send(wrongBase, 409);
+  for (const [apple, play, step] of [['review', 'absent', 'submit-play'], ['review', 'review', 'wait'],
+    ['review', 'managed', 'wait'], ['ready', 'live', 'release-apple'], ['processing', 'live', 'wait'],
     ['live', 'live', 'web'], ['live', 'live', 'web']]) {
     ++attempt;
     const current = (await send({ action: 'plan' })).candidate;
     assert.equal(current.identity, identity);
     assert.deepEqual(current.store, evidence.store);
     assert.equal((await send(offer)).ready, true);
-    assert.equal((await send(probe(apple, play))).step, step);
+    const reading = probe(apple, play);
+    if (play === 'managed') {
+      reading.snapshot.play.live_build = 1700;
+      await send(reading, 409);
+      reading.snapshot.play.live_build = null;
+    }
+    assert.equal((await send(reading)).step, step);
+    if (step === 'submit-play') delete process.env.MANAGED_PLAY_REVIEW;
   }
   assert.deepEqual(publishes, [sha]);
   assert.equal((await descriptor({ 'owner_id': 'other' })).status, 403);
