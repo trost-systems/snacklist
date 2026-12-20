@@ -80,6 +80,11 @@ void main() {
         expect(theme.brightness, brightness);
       });
 
+      test('dialogs and sheets keep their own background dimming', () {
+        expect(theme.dialogTheme.barrierColor, Colors.black54);
+        expect(theme.bottomSheetTheme.modalBarrierColor, sheetBarrier);
+      });
+
       // Text on the surfaces the app puts it on: screens, sheets and
       // dialogs (surfaceContainer*), snackbars (inverseSurface), filled
       // buttons, chips and the selected add-sheet suggestion.

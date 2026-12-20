@@ -150,8 +150,9 @@ secrets: they are client config that ships in the app):
 `fastlane ios beta`, the Android pair and the shared two to `fastlane
 android build`, and the Fastfile's `PUSH_DEFINES` passes each one that is
 set. Only `firebase_push.dart` imports Firebase (`firebase_core`,
-`firebase_messaging`, `firebase_app_installations` 0.5.2, the same BoM;
-lint rule `firebase-only-in-firebase-push`).
+`firebase_messaging`, `firebase_app_installations` 0.5.3, all from
+[Flutter BoM 5.3.0](https://firebase.google.com/support/release-notes/flutter)).
+The `firebase-only-in-firebase-push` lint enforces this boundary.
 
 - **Opt-in.** The OS permission prompt appears only from
   `PushRegistration.optIn()`, which a settings toggle calls (P1 and P2 add
