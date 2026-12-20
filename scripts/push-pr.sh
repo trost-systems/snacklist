@@ -90,11 +90,38 @@ if [[ -n "$(landing_problem HEAD "$subject" "$parent")" || "$(git log -1 --forma
   log "squashed $branch into $(git rev-parse --short HEAD): $subject"
 fi
 
-# Draft pushes skip CI. The ready_for_review event starts the gates on
-# the final commit even if the remote already has it.
+# GitHub assigns run numbers asynchronously. If ready_for_review gets a
+# number first, the later skipped draft run can block the real gates.
+# Confirm registration only. The guard still requires the latest run to pass.
+draft_registered() {
+  local head=$1 pause page
+  for pause in 0 1 2 4 8; do
+    if ((pause)); then sleep "$pause" || return 1; fi
+    page="$(gh api "repos/{owner}/{repo}/actions/workflows/393139098/runs?event=pull_request&head_sha=$head&per_page=100")" || return 1
+    if jq -e --arg head "$head" --arg branch "$branch" --argjson pr "$pr" '
+      any(.workflow_runs[];
+        .repository.id == 1429864759 and .workflow_id == 393139098 and .event == "pull_request" and
+        .head_branch == $branch and .head_sha == $head and (.run_number | type == "number" and . > 0) and
+        any(.pull_requests[]?; .number == $pr))' <<<"$page" >/dev/null; then
+      return 0
+    fi
+  done
+  return 1
+}
+
 ready_pr() {
   [[ ${PUSH_PR_KEEP_DRAFT:-} != 1 ]] || return 0
   [[ "$(gh pr view "$pr" --json isDraft -q .isDraft)" == true ]] || return 0
+  local head
+  head="$(git rev-parse HEAD)"
+  if ! draft_registered "$head"; then
+    echo "No CI registration for #$pr at $head. Leaving it in draft. Check Actions and rerun scripts/push-pr.sh." >&2
+    return 1
+  fi
+  if [[ "$(gh pr view "$pr" --json headRefOid -q .headRefOid)" != "$head" ]]; then
+    echo "The head of #$pr changed before review. Inspect the new revision first." >&2
+    return 1
+  fi
   gh pr ready "$pr" >/dev/null
   log "marked #$pr ready for review"
 }

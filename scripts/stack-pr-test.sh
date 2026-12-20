@@ -31,10 +31,16 @@ case "$1 $2" in
       *number,title,state*) if [[ "$3" == offline ]]; then echo "12 Offline"; else echo "11 Grants"; fi ;;
       *--json\ body*) printf 'Independent layer\n\n## Changelog\nnone\n' ;;
       *isDraft*) echo true ;;
+      *headRefOid*) remote "$(git branch --show-current)" ;;
       *labels*) exit 0 ;;
       *) exit 2 ;;
     esac ;;
   'pr ready') echo "$3" >>"$FAKE_STACK/ready" ;;
+  'api repos/'*/actions/workflows/393139098/runs\?*)
+    branch="$(git branch --show-current)"
+    jq -nc --arg sha "$(remote "$branch")" --arg branch "$branch" '
+      {workflow_runs:[{run_number:18,workflow_id:393139098,event:"pull_request",repository:{id:1429864759},
+        head_branch:$branch,head_sha:$sha,pull_requests:[{number:(if $branch == "offline" then 12 else 11 end)}]}]}' ;;
   'stack view')
     jq -nc --arg name "$(git branch --show-current)" \
       '{currentBranch:$name,trunk:"main",branches:[{name:"grants",pr:{number:11}},{name:"offline",pr:{number:12}}]}' ;;

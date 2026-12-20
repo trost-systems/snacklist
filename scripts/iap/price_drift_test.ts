@@ -1,6 +1,7 @@
 import { assert, assertEquals, assertStringIncludes } from 'jsr:@std/assert@^1';
 import { encodeBase64 } from 'jsr:@std/encoding@^1/base64';
 import { compare, googleOffers, type Io, run } from './price_drift.ts';
+import { packageName } from './google_product.ts';
 import { expectedPrices, lifetime, type Plan, yearly } from './product.ts';
 
 type Prices = Record<Plan, Map<string, [currency: string, amount: string]>>;
@@ -178,9 +179,13 @@ function fakeStores(world: World, seen: string[]) {
     '/androidpublisher/v3/applications/com.snacklist.app/oneTimeProducts/com.snacklist.app.lifetime':
       () =>
         json({
+          packageName,
+          productId: lifetime.id,
           purchaseOptions: [{
-            purchaseOptionId: 'buy',
+            // Play Console need not use the setup script's option id.
+            purchaseOptionId: 'existing-option',
             state: 'ACTIVE',
+            buyOption: { legacyCompatible: true },
             regionalPricingAndAvailabilityConfigs: [
               ...[...world.google.lifetime].map(([regionCode, price]) => ({
                 regionCode,
@@ -437,22 +442,66 @@ Deno.test('no key, token or Authorization header in the output', async () => {
   }
 });
 
-Deno.test('Google lifetime diagnostics distinguish missing, unexpected, inactive and unavailable offers without exposing provider text', async () => {
+const playBuy = {
+  purchaseOptionId: 'existing-option',
+  state: 'ACTIVE',
+  buyOption: { legacyCompatible: true },
+  regionalPricingAndAvailabilityConfigs: [{
+    regionCode: 'US',
+    availability: 'AVAILABLE',
+    price: { currencyCode: 'USD', units: '149', nanos: 990000000 },
+  }],
+};
+const playLifetime = { packageName, productId: lifetime.id, purchaseOptions: [playBuy] };
+
+Deno.test('Play Lifetime follows the single active compatible buy option seen by Android', async () => {
+  for (const purchaseOptionId of ['buy', 'existing-option']) {
+    const product = {
+      ...playLifetime,
+      purchaseOptions: [
+        { ...playBuy, purchaseOptionId: 'old', state: 'INACTIVE' },
+        { ...playBuy, purchaseOptionId },
+      ],
+    };
+    const offers = await googleOffers(() => Promise.resolve(product));
+    assertEquals(offers, [{
+      plan: 'lifetime',
+      storefront: 'US',
+      currency: 'USD',
+      amount: '149.99',
+    }]);
+  }
+});
+
+Deno.test('Google lifetime rejects a wrong SKU, ambiguous, incompatible or unavailable options without logging provider text', async () => {
+  const named = { ...playBuy, purchaseOptionId: 'buy' };
   for (
     const [once, reason] of [
       [null, 'not found'],
-      [{
-        purchaseOptions: [{
-          purchaseOptionId: 'private-test',
-          state: 'ACTIVE',
-          buyOption: { legacyCompatible: true },
-        }],
-      }, 'compatible buy options: 1'],
-      [{ purchaseOptions: [{ purchaseOptionId: 'buy', state: 'private-test' }] }, 'inactive'],
+      [{ ...playLifetime, packageName: 'private-test' }, 'identity'],
+      [{ ...playLifetime, productId: 'private-test' }, 'identity'],
+      [{ purchaseOptions: [playBuy] }, 'identity'],
+      [{ ...playLifetime, purchaseOptions: [] }, 'no active'],
+      [{ ...playLifetime, purchaseOptions: [{ ...named, state: 'INACTIVE' }] }, 'no active'],
+      [{ ...playLifetime, purchaseOptions: [named, playBuy] }, 'multiple active'],
+      [{ ...playLifetime, purchaseOptions: [playBuy, named] }, 'multiple active'],
+      [{ ...playLifetime, purchaseOptions: [{ ...named, buyOption: {} }] }, 'compatible'],
       [
-        { purchaseOptions: [{ purchaseOptionId: 'buy', state: 'ACTIVE' }] },
-        'without any available',
+        {
+          ...playLifetime,
+          purchaseOptions: [{ ...named, buyOption: { legacyCompatible: false } }],
+        },
+        'compatible',
       ],
+      [
+        { ...playLifetime, purchaseOptions: [{ ...named, buyOption: undefined, rentOption: {} }] },
+        'compatible',
+      ],
+      [{ ...playLifetime, purchaseOptions: [{ ...named, purchaseOptionId: '' }] }, 'identity'],
+      [{
+        ...playLifetime,
+        purchaseOptions: [{ ...named, regionalPricingAndAvailabilityConfigs: [] }],
+      }, 'without any available'],
     ] as const
   ) {
     const lines: string[] = [];

@@ -72,6 +72,16 @@ expect "heavy stack app" docs/CI.md scripts/fg
 expect heavy site/build.mjs
 expect heavy nexus/web/main.ts marketing/videos/README.txt research/x.json mcp-proxy/vercel.json
 expect heavy tool/hotspots/history.py tool/hillclimb/hc-tests/measure.sh docs/CI.md
+# These are standalone checks. Keep lint and the Deno job and take the
+# union with the gates for any app, server, or unknown file in the PR.
+expect heavy .github/workflows/price-drift.yml scripts/iap/price_drift.ts scripts/iap/price_drift_test.ts
+expect heavy scripts/iap/price-alert.sh scripts/iap/price-alert-test.sh docs/RELEASE_AUTOMATION.md
+expect heavy scripts/release/quality.mjs scripts/release/quality.test.mjs docs/PURCHASES.md
+expect 'heavy stack app' scripts/iap/price_drift.ts app/lib/list/model.dart
+expect 'heavy stack' scripts/iap/price_drift.ts supabase/migrations/20260101_role.sql
+expect 'heavy stack app' scripts/iap/price_drift.ts scripts/iap/product.ts
+expect 'heavy stack app' scripts/iap/price_drift.ts scripts/iap/price_drift_other.ts
+expect 'heavy stack app' scripts/release/quality.mjs .github/workflows/production.yml
 # The server and the e2e suite run db and e2e, not flutter and web-prod.
 expect "heavy stack" supabase/migrations/20261114000000_x.sql
 expect "heavy stack" docs/CI.md supabase/migrations/20261114000000_x.sql
@@ -113,12 +123,15 @@ expect "heavy stack app native emails" app/ios/Podfile emails/package.json
 # Every file outside app/ that a Flutter test reads (a '../' path literal in single or double
 # quotes, resolved from its package) turns the app switch on; a $variable stands for any file in
 # its directory. A path built otherwise (a variable root, join()) is not seen: write it as one literal.
+resolve_path=realpath
+# macOS ships a realpath without -m or --relative-to. Homebrew provides grealpath.
+if [[ $OSTYPE == darwin* ]] && command -v grealpath >/dev/null; then resolve_path=grealpath; fi
 while IFS=$'\t' read -r test literal; do
   package="$(dirname "$test")"
   while [[ ! -f $REPO_ROOT/$package/pubspec.yaml ]]; do package="$(dirname "$package")"; done
   literal="${literal//[\'\"]/}"
   [[ $literal == *'$'* ]] && literal="${literal%%\$*}x"
-  path="$(realpath -m --relative-to="$REPO_ROOT" "$REPO_ROOT/$package/$literal")"
+  path="$("$resolve_path" -m --relative-to="$REPO_ROOT" "$REPO_ROOT/$package/$literal")"
   [[ $path == app/* ]] || expect_at_least app "$path"
 done < <(cd "$REPO_ROOT" && git grep -n -E "['\"]\.\./[^'\"]*['\"]" -- 'app/*test/*.dart' 'app/*/test/*.dart' \
   | grep -vE '^[^:]+:[0-9]+:\s*(import|export|part) ' | sed -E "s/^([^:]+):[0-9]+:.*/\1/" | sort -u \

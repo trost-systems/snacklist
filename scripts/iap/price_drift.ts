@@ -9,12 +9,7 @@
 // A store whose secrets are missing is skipped (exit 0); --require makes that exit 2, so the
 // scheduled run (.github/workflows/price-drift.yml) shows missing setup. Never prints a key or token.
 import { ascTokens } from './apple_product.ts';
-import {
-  packageName,
-  playAccessToken,
-  purchaseOptionId,
-  type ServiceAccount,
-} from './google_product.ts';
+import { packageName, playAccessToken, type ServiceAccount } from './google_product.ts';
 import {
   type ExpectedPrice,
   expectedPrices,
@@ -298,6 +293,8 @@ export async function googleOffers(
     }
   }
   const once = await get(`${app}/oneTimeProducts/${lifetime.id}`) as {
+    packageName?: string;
+    productId?: string;
     purchaseOptions?: {
       purchaseOptionId: string;
       buyOption?: { legacyCompatible?: boolean };
@@ -309,24 +306,28 @@ export async function googleOffers(
       }[];
     }[];
   } | null;
-  const option = once?.purchaseOptions?.find((o) => o.purchaseOptionId === purchaseOptionId);
-  // A missing SKU, an unexpected option and geographical restrictions
-  // require different fixes. No provider text or product dump in the log.
-  const options = once?.purchaseOptions ?? [];
-  const active = options.filter((o) => o.state === 'ACTIVE');
-  const compatible = active.filter((o) => o.buyOption?.legacyCompatible === true);
-  if (!once) diagnostic?.('Google Play Lifetime product was not found (404).');
-  else if (!option) {
-    diagnostic?.(
-      'Google Play Lifetime has no configured buy option. Active options: ' + active.length +
-        ', compatible buy options: ' + compatible.length + '.',
-    );
-  } else if (option.state !== 'ACTIVE') {
-    diagnostic?.('Google Play Lifetime buy option is inactive.');
-  } else if (option.buyOption?.legacyCompatible === false) {
-    diagnostic?.('Google Play Lifetime buy option does not support older clients.');
-  }
-  if (option?.state === 'ACTIVE') {
+  // MainActivity uses oneTimePurchaseOfferDetails, which returns the backwards-compatible
+  // buy option. Only the creation script chooses the id "buy". A Console-created option
+  // can have any valid id. Never pick an arbitrary price from multiple active options.
+  const active = once?.purchaseOptions?.filter((o) => o.state === 'ACTIVE') ?? [];
+  const [option] = active;
+  if (!once) {
+    diagnostic?.('Google Play Lifetime product was not found (404).');
+  } else if (once.packageName !== packageName || once.productId !== lifetime.id) {
+    diagnostic?.('Google Play Lifetime product identity is missing or incorrect.');
+  } else if (!option) {
+    diagnostic?.('Google Play Lifetime has no active purchase option.');
+  } else if (active.length !== 1) {
+    diagnostic?.('Google Play Lifetime has multiple active purchase options. Review the catalog.');
+  } else if (
+    typeof option.purchaseOptionId !== 'string' ||
+    !/^[a-z0-9][a-z0-9-]{0,62}$/.test(option.purchaseOptionId)
+  ) {
+    diagnostic?.('Google Play Lifetime purchase option identity is missing or invalid.');
+  } else if (option.buyOption?.legacyCompatible !== true) {
+    diagnostic?.('Google Play Lifetime requires a backwards-compatible buy option.');
+  } else {
+    const before = offers.length;
     for (const c of option.regionalPricingAndAvailabilityConfigs ?? []) {
       if (c.availability !== 'AVAILABLE' || !c.price) continue;
       offers.push({
@@ -336,9 +337,9 @@ export async function googleOffers(
         amount: amountOf(c.price),
       });
     }
-  }
-  if (option?.state === 'ACTIVE' && !offers.some((o) => o.plan === 'lifetime')) {
-    diagnostic?.('Google Play Lifetime is active without any available, priced regions.');
+    if (offers.length === before) {
+      diagnostic?.('Google Play Lifetime is active without any available, priced regions.');
+    }
   }
   return offers;
 }

@@ -1,7 +1,7 @@
 import process from 'node:process';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { buildSite, guide, legal, alternates, hrefs, htmlRoutes, meta, record, serve, tempDir, flagsWithPublicApi, REAL_PUBSPEC, REAL_RECORD, SITE_DIR } from './helpers.mjs';
@@ -42,7 +42,9 @@ test('the live version is the newest public release, else app/pubspec.yaml', () 
 });
 
 test('the CLI logs the live version and reports a bad record as a build failure', () => {
-  const root = tempDir();
+  // Node resolves the module URL through symlinks. Use the same path for
+  // argv[1] when macOS supplies a /var or /tmp alias for a physical directory.
+  const root = realpathSync(tempDir());
   const site = join(root, 'site');
   mkdirSync(site);
   for (const f of ['build.mjs', 'releases.mjs', 'mobile-releases.mjs', 'landing.mjs', 'waitlist.mjs', 'report.mjs', 'agent.mjs', 'history.mjs', 'guide-data.mjs', 'api', 'config.json', 'vercel.json', 'package.json', 'config', 'scripts', 'public', 'content']) cpSync(join(SITE_DIR, f), join(site, f), { recursive: true });

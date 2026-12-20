@@ -266,6 +266,11 @@ The `changes` job (`scripts/ci-changes.sh`) reads the PR's changed files:
   paths off the app: `site/`, `nexus/`, `marketing/`, `research/`,
   `mcp-proxy/`, `tool/hotspots/` and `tool/hillclimb/` (job 309). A PR that
   only changes those runs `lint`, `deno` and `site`.
+  The same three jobs cover changes confined to the price monitor
+  (`price-drift.yml`, `price_drift.ts`, `price-alert.sh`), release
+  `quality.mjs` and their tests. These jobs run the monitor fixtures,
+  release tests and workflow checks. A product definition, app change
+  or migration in the same diff still selects its own gates.
 - `app` (`flutter` and `web-prod`): as `stack`, and off as well when the rest
   is `supabase/`, `alexa/` or `e2e/`. A migration, a function or an e2e spec
   runs db and e2e, not the Flutter build and tests. The exception is what the
@@ -581,7 +586,11 @@ or a synchronous merge of an upper PR.
    Draft pushes skip the gates. The first `ready_for_review` event starts
    CI on the final commit, even if the draft was never pushed again.
    Draft events get separate concurrency groups so they cannot cancel
-   the ready run. When both events arrive in one second, Release Guard
+   the ready run. Before marking a draft ready, `push-pr.sh` checks that
+   GitHub has assigned a CI run number to this PR, branch and commit.
+   Otherwise the skipped draft event could arrive last. If registration
+   is missing after 15 seconds of backoff, the PR stays in draft. Check
+   Actions and rerun the script on the same head. Release Guard always
    picks the highest `run_number` for the workflow on that commit. It
    checks that run's jobs and never falls back to an older passing run.
 2. From then on, push with `scripts/push-pr.sh`. It rebases the branch onto
