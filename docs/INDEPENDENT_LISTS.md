@@ -91,6 +91,20 @@ See [MCP](MCP.md), [API](API.md) and [backups](BACKUP.md).
    use an old link, add, sync and read. Verify a native session and an
    OAuth connection separately. Take a fresh backup and confirm a restore.
 2. Inventory the complete set of memberships for each pilot shopper.
+   Use a private operator connection with the UUID array in `SCOPES`.
+
+   ```sh
+   psql -X -v scope_ids="$SCOPES" -f scripts/lists/inventory.sql
+   ```
+
+   Omit `scope_ids` for totals across the database. Both forms use a single
+   read-only snapshot and print counts. An explicit empty, unknown or
+   repeated ID fails. An outside legacy membership means that shopper
+   will still need the old picker after the batch. A consent can cover
+   several lists, so compare list grants separately from consent counts.
+   Review missing owners, broken partitions and ambiguous history before
+   proceeding. A clean inventory alone cannot prove readiness.
+
    Recheck list IDs, owners, pending offers, invites, default destinations,
    remaining offline clients, personal keys, OAuth grants, trips, purchases
    and old promotional unlocks. Keep names and IDs out of logs and Git.
@@ -100,19 +114,30 @@ See [MCP](MCP.md), [API](API.md) and [backups](BACKUP.md).
    Check manual trip logs separately. Hold ambiguous groups for a decision.
 3. Rehearse the exact selected batch using a privileged psql connection
    through the normal operator environment. The commands below assume
-   connection settings are already provided privately. Supply an array of
-   reviewed UUIDs and the number of grants reported by the rehearsal.
+   connection settings are already provided privately. Review the counts
+   and save the rehearsal's grant count and manifest in the private change
+   record. Use that same pair for the approved run. Never generate a new
+   manifest automatically at apply time.
 
    ```sh
    psql -X -v scope_ids="$SCOPES" -f scripts/lists/adopt.sql
-   psql -X -v scope_ids="$SCOPES" -v expected_grants="$GRANTS" -v apply=true -f scripts/lists/adopt.sql
+   psql -X -v scope_ids="$SCOPES" -v expected_grants="$GRANTS" \
+     -v expected_manifest="$MANIFEST" -v apply=true -f scripts/lists/adopt.sql
    ```
 
-   A rehearsal rolls the transaction back. The script compares both directions
-   of the effective member, role and capture grants, plus exact agent grants.
-   A mismatch aborts the transaction. Rehearse again if the batch changes.
-   A second adoption of an already sealed partition is a no-op. A previously
-   split child now has its own ID and is counted separately on a fresh inventory.
+   A rehearsal rolls back. The manifest fingerprints the exact scopes,
+   retained lists, members, roles, defaults, pauses, live invitations,
+   pending joins, offers, keys, approvals and entitlement bindings. It
+   includes each affected shopper's other memberships because adoption
+   freezes existing OAuth access on the first independent membership.
+   Changes to names or groceries do not invalidate the review. The
+   converter still checks the current history and split conditions.
+
+   A mismatch stops the run before conversion. Re-inventory and review
+   again. Each transaction also compares the actual member, role, capture
+   and agent grants in both directions after conversion. For a retry,
+   start with a fresh inventory including every new partition. A sealed
+   partition is a no-op. A split child keeps its list ID as its new scope.
 
 4. Adopt one pilot first. The populated list retains its catalog, order,
    existing links, item IDs and any legacy entitlement. Only a genuinely
@@ -181,6 +206,28 @@ review login, including add, tick, sync, Premium and reconnecting a key.
 - Check release builds on iOS and Android for universal links, native
   speech, personal themes, suspended-device reconnect and legacy
   reviewer accounts before opening the rollout.
+
+### Before retiring household support
+
+Record evidence for each step in the private rollout record. Keep the
+compatibility path if a check fails or the evidence is missing.
+
+1. Run the whole-database inventory. Reconcile all grants, pauses, pending
+   joins, live links, approvals and purchases against the batch records.
+   Resolve any archived groups and manual trip history. Require zero legacy
+   groups, missing owners or lists, broken partitions and ambiguous histories.
+2. Verify public availability on both stores and web. Check server traffic
+   for legacy RPCs, old write formats, refusals and reconnects, including
+   callers without analytics consent. Record the observed window and any
+   gaps. A build predating the [update prompt](RELEASE_AUTOMATION.md#list-migration-and-supported-builds)
+   can keep working past 90 days. Traffic alone cannot rule out an offline
+   device with unsent work.
+3. Keep a safe way to drain or recover old queues, including a device that
+   upgrades after a long absence. Verify old links, fixed keys, OAuth and
+   voice input still resolve only their approved lists. Test a restore and
+   a return to the compatible picker with current data.
+4. Require a separate reviewed retirement decision. The inventory, adoption
+   script and rollout switches never authorize removal.
 
 Once clients, queue formats and all integrations can address list IDs,
 move the remaining catalog, memory, history, alerts and entitlement
