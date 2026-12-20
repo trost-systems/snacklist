@@ -12,6 +12,7 @@ class PublicStoreTest < Minitest::Test
   Row = Struct.new(:status, :version_codes, :release_notes)
   Build = Struct.new(:version)
   Version = Struct.new(:version_string, :app_version_state, :release_type, :build, :requests, :texts) do
+    def id = "v5"
     def get_app_store_version_localizations = texts
     def get_build = build
     def create_app_store_version_release_request = self.requests += 1
@@ -95,6 +96,40 @@ class PublicStoreTest < Minitest::Test
     def get_app_store_versions(**) = [version]
   end
 
+  def with_draft_response(body, status: 200, &block)
+    lookup = lambda do |app_store_version_id:|
+      assert_equal "v5", app_store_version_id
+      Spaceship::ConnectAPI::Response.new(status: status, body: body)
+    end
+    Spaceship::ConnectAPI.stub(:get_build, lookup, &block)
+  end
+
+  def test_inspection_accepts_an_explicitly_empty_draft_but_blocks_a_different_build
+    @version.app_version_state = "PREPARE_FOR_SUBMISSION"
+    with_draft_response({ "data" => nil }) do
+      PublicStore.stub(:apple_build, :valid) { assert_equal "draft", apple[:state] }
+    end
+    data = { "type" => "builds", "id" => "b9", "attributes" => { "version" => "1703" } }
+    with_draft_response({ "data" => data }) do
+      assert_equal "another-build", apple[:reason]
+    end
+    assert_equal 0, @version.requests
+  end
+
+  def test_unknown_draft_responses_do_not_authorize_selection
+    @version.app_version_state = "PREPARE_FOR_SUBMISSION"
+    [nil, {}, { "data" => [] }, { "data" => nil, "errors" => [{}] },
+     { "data" => { "type" => "builds", "id" => "b8" } }].each do |body|
+      with_draft_response(body) { assert_raises(RuntimeError) { PublicStore.selected_build(@version) } }
+    end
+    with_draft_response({ "data" => nil }, status: 503) do
+      assert_raises(RuntimeError) { PublicStore.selected_build(@version) }
+    end
+    @version.app_version_state = "IN_REVIEW"
+    @version.build = nil
+    assert_equal "missing-build", apple[:reason]
+  end
+
   def test_submit_selects_one_exact_processed_build_manual_release_and_verified_bilingual_text
     texts = { "app_store" => { "en" => "Fixed offline edits.", "de" => "Offline wieder da." } }
     locales = [LocalText.new("en-US"), LocalText.new("de-DE")]
@@ -105,8 +140,21 @@ class PublicStoreTest < Minitest::Test
                    .new("b8", "1702", "1.0.5", "VALID", false)
     item = Struct.new(:app_store_version).new(v)
     Spaceship::ConnectAPI::Build.stub(:all, [target]) do
+      # On retry even an equal build number must not replace another build ID.
+      other = { "type" => "builds", "id" => "b9", "attributes" => { "version" => "1702" } }
+      with_draft_response({ "data" => other }) do
+        error = assert_raises(RuntimeError) { PublicStore.submit_apple(app, v, "1.0.5", 1702, texts) }
+        assert_equal "Refusing to replace another build", error.message
+        assert_nil v.build
+        assert_nil review.submitted
+        assert_equal [nil, nil], locales.map(&:whats_new)
+      end
       Spaceship::ConnectAPI::ReviewSubmissionItem.stub(:all, [item]) do
-        PublicStore.submit_apple(app, v, "1.0.5", 1702, texts)
+        with_draft_response({ "data" => nil }) do
+          Spaceship::ConnectAPI.stub(:post_app_store_version, nil) do
+            PublicStore.submit_apple(app, nil, "1.0.5", 1702, texts)
+          end
+        end
       end
     end
     assert review.submitted
@@ -124,10 +172,13 @@ class PublicStoreTest < Minitest::Test
     @version.app_version_state = "PREPARE_FOR_SUBMISSION"
     target = Struct.new(:id, :version, :app_version, :processing_state, :expired)
                    .new("b8", "1702", "1.0.5", "VALID", false)
-    Spaceship::ConnectAPI::Build.stub(:all, [target]) do
-      assert_equal "draft", apple[:state]
-      target.expired = true
-      assert_raises(RuntimeError) { apple }
+    data = { "type" => "builds", "id" => "b8", "attributes" => { "version" => "1702" } }
+    with_draft_response({ "data" => data }) do
+      Spaceship::ConnectAPI::Build.stub(:all, [target]) do
+        assert_equal "draft", apple[:state]
+        target.expired = true
+        assert_raises(RuntimeError) { apple }
+      end
     end
     @client.sha = "b" * 64
     assert_raises(RuntimeError) { play }
