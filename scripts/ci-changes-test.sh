@@ -82,6 +82,21 @@ expect 'heavy stack' scripts/iap/price_drift.ts supabase/migrations/20260101_rol
 expect 'heavy stack app' scripts/iap/price_drift.ts scripts/iap/product.ts
 expect 'heavy stack app' scripts/iap/price_drift.ts scripts/iap/price_drift_other.ts
 expect 'heavy stack app' scripts/release/quality.mjs .github/workflows/production.yml
+# Release inbox and Mac helper changes keep the guard and landing tests in lint.
+expect heavy ops/release-guard/{api/inbox.js,lib/http.mjs,lib/notify.mjs,lib/progress.mjs,lib/pulls.mjs,lib/worker.mjs}
+expect heavy ops/release-guard/public/{inbox.js,inbox.css,index.html,manifest.webmanifest,review-link.js,sw.js}
+expect heavy scripts/release/{repair-worker.mjs,MacAlerts.swift,after-merge.sh,after-merge.mjs,install-mac-worker.sh}
+expect heavy ops/release-guard/{api/worker.js,test/after-merge.test.mjs,test/ui.mjs,test/github-settings.mjs} docs/RELEASE_AUTOMATION.md
+expect 'heavy stack app' ops/release-guard/lib/worker.mjs ops/release-guard/lib/policy.mjs
+expect 'heavy stack app' ops/release-guard/lib/repair.mjs
+expect 'heavy stack app' ops/release-guard/api/publication.js
+expect 'heavy stack app' ops/release-guard/lib/extra.mjs
+expect 'heavy stack app' ops/release-guard/public/unknown.js
+expect 'heavy stack app' ops/release-guard/test/unknown.mjs
+expect 'heavy stack app' scripts/release/after-merge.sh.bak
+expect 'heavy stack app' ops/release-guard/public/inbox.js scripts/release/deploy-guard.sh
+expect 'heavy stack app' ops/release-guard/test/worker.test.mjs app/lib/list/model.dart
+expect 'heavy stack' ops/release-guard/public/inbox.css supabase/migrations/20260101_role.sql
 # The server and the e2e suite run db and e2e, not flutter and web-prod.
 expect "heavy stack" supabase/migrations/20261114000000_x.sql
 expect "heavy stack" docs/CI.md supabase/migrations/20261114000000_x.sql

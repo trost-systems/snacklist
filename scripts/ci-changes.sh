@@ -82,7 +82,14 @@ code="$( (grep -vE '^docs/' <<<"$files" | grep -vE '^[^.].*\.md$|^\.github/.*\.m
 # only under lint and Deno. Keep product definitions and deploy code on
 # the full path. In particular app tests read scripts/iap/apple_product.ts.
 checks_only='^(\.github/workflows/price-drift\.yml|scripts/iap/(price_drift(_test)?\.ts|price-alert(-test)?\.sh)|scripts/release/quality(\.test)?\.mjs)$'
-off_app="^(site|nexus|marketing|research|mcp-proxy|docs)/|^tool/(hotspots|hillclimb)/|$checks_only"
+# Lint always runs the guard and landing tests. Keep release policy,
+# deployment and repair.mjs (read by the Flutter gate) on the full path.
+inbox_api='api/(inbox|worker)\.js|lib/(http|notify|progress|pulls|worker)\.mjs'
+inbox_ui='public/(inbox\.(js|css)|index\.html|manifest\.webmanifest|review-link\.js|sw\.js)'
+guard_tests='test/(ui|github-settings|[a-z-]+\.test)\.mjs'
+mac_worker='MacAlerts\.swift|(repair-worker|after-merge)\.mjs|(after-merge|install-mac-worker)\.sh'
+guard_tools="^(ops/release-guard/($inbox_api|$inbox_ui|$guard_tests)|scripts/release/($mac_worker))$"
+off_app="^(site|nexus|marketing|research|mcp-proxy|docs)/|^tool/(hotspots|hillclimb)/|$checks_only|$guard_tools"
 stack_only='^(supabase|alexa|e2e)/'
 heavy=$site_holds stack=false app=false native=false fastlane=false emails=false
 if [[ -n $code ]]; then

@@ -271,6 +271,11 @@ The `changes` job (`scripts/ci-changes.sh`) reads the PR's changed files:
   `quality.mjs` and their tests. These jobs run the monitor fixtures,
   release tests and workflow checks. A product definition, app change
   or migration in the same diff still selects its own gates.
+  The same applies to the release inbox, notifications, Mac helper and
+  guard tests listed in `guard_tools`. Lint runs the release guard tests,
+  including the native stack and Mac handoff cases. A change to release
+  policy, repair scope, deployment code or an unrecognized guard file
+  retains the app, database and browser checks.
 - `app` (`flutter` and `web-prod`): as `stack`, and off as well when the rest
   is `supabase/`, `alexa/` or `e2e/`. A migration, a function or an e2e spec
   runs db and e2e, not the Flutter build and tests. The exception is what the
