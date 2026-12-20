@@ -254,6 +254,9 @@ ThemeData appTheme(Brightness brightness) {
       ),
     ),
     dialogTheme: DialogThemeData(
+      // Keep the original contrast behind dialogs after material_ui 1.12
+      // changed its Material 3 fallback to a 32% scrim.
+      barrierColor: Colors.black54,
       backgroundColor: t.surfaceRaised,
       surfaceTintColor: Colors.transparent,
       shape: rounded(sheetRadius, contour),
