@@ -335,6 +335,38 @@ function progressCard(row) {
 
 function actionCard(row, kind) {
   const article = document.createElement('article');
+  if (row.kind === 'workflow') {
+    const scope = {
+      both: 'One review covers TestFlight, Play internal and staged web. Public release stays separate.',
+      ios: 'This run covers TestFlight only.',
+      android: 'This run covers Play internal only.',
+      validation: 'This run builds and validates without uploading to the stores.',
+    }[row.scope];
+    const [title, detail, step] = {
+      candidate: ['Review the internal candidate', scope, 'Internal build'],
+      plan: ['Plan an internal release', 'Check signing, read both stores and choose one version for all three builds.', 'Planning'],
+      build: ['Build the internal candidate', 'Check the selected jobs for TestFlight, Android and staged web.', 'Build'],
+      upload: ['Upload to Play internal', 'Verify the signed Android bundle and send it to internal testers.', 'Play upload'],
+      production: ['Check production access', 'This job can submit to the stores or publish the web app if the release gates allow it.', 'Store checks'],
+    }[row.stage];
+    const name = row.stage === 'production' ? 'Production' : 'Release';
+    const ref = text('div', '', 'review-reference');
+    const revision = text('code', row.head.slice(0, 12));
+    revision.title = row.head;
+    ref.append(text('span', name + ' #' + row.sequence), revision);
+    if (row.blocked) ref.append(text('span', step, 'muted'));
+    article.append(ref, text('h2', row.blocked ? 'GitHub blocks self-review' : title),
+      text('p', row.blocked ? 'You started this run. Review one started by Release Guard.' : detail));
+    const actions = text('div', '', 'actions');
+    const link = text('a', row.blocked ? 'View blocked run ↗' : 'Review in GitHub ↗', row.blocked ? '' : 'primary');
+    link.href = 'https://github.com/trost-systems/snacklist/actions/runs/' + row.job;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    actions.append(link);
+    if (!row.seen) actions.append(button('Mark seen', () => submit({ action: 'acknowledge', kind, identity: row.identity })));
+    article.append(actions);
+    return article;
+  }
   if (row.kind === 'protection') {
     const link = text('a', 'Review GitHub settings ↗');
     const page = row.area === 'environments' ? 'environments' : 'rules';
@@ -535,8 +567,9 @@ async function load(confirmed = []) {
   }
   summary();
   get('progress').replaceChildren(...(current.progress || []).map(progressCard));
-  get('queue').replaceChildren(...current.releases.map(r => actionCard(r, 'release')),
-    ...current.incidents.map(r => actionCard(r, 'incident')), ...current.requests.map(review),
+  get('queue').replaceChildren(...current.incidents.filter(r => r.kind === 'workflow').map(r => actionCard(r, 'incident')),
+    ...current.releases.map(r => actionCard(r, 'release')),
+    ...current.incidents.filter(r => r.kind !== 'workflow').map(r => actionCard(r, 'incident')), ...current.requests.map(review),
     ...[...following.values()].map(e => e.node), ...confirmed);
   if (!current.active) notice('Setup in progress. You can already enable notifications on this device.');
   locateReview();

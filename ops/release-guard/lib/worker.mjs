@@ -42,9 +42,14 @@ export function localNotice(state, author, now = Date.now()) {
   const stamp = row => row.reminded || row.firstSeen;
   const channel = rows => ({ count: rows.length, at: Math.max(0, ...rows.map(stamp)) });
   const requests = unseen(state.requests);
+  const incidents = unseen(state.incidents);
+  const reviews = incidents.filter(r => r.kind === 'workflow').sort((a, b) => stamp(b) - stamp(a));
+  const [latest] = reviews;
   const pulls = reviewNumbers(requests.map(r => ({ number: r.number, at: stamp(r) }))).slice(0, 3);
   return { alert: {
-    ...channel([...requests, ...unseen(state.incidents)]),
+    ...channel([...requests, ...incidents.filter(r => r.kind !== 'workflow')]),
+    ...(latest && { workflow: { ...channel(reviews), stage: latest.stage, sequence: latest.sequence,
+      blocked: latest.blocked } }),
     ...(pulls.length && { pulls }),
     ...(merges.length && { merges }),
     publication: channel(unseen(state.releases)),

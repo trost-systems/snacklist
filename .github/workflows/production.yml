@@ -18,6 +18,7 @@ jobs:
   health:
     outputs:
       digest: ${{ steps.functions.outputs.digest }}
+      review: ${{ steps.signals.outputs.review }}
     if: >-
       github.repository_id == '1429864759' && github.ref == 'refs/heads/main' &&
       (github.event_name == 'schedule' ||
@@ -39,6 +40,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Send only typed error counts to Release Guard
+        id: signals
         env:
           RELEASE_RUN: ${{ github.event.workflow_run.id }}
           POSTHOG_QUERY_API_KEY: ${{ secrets.POSTHOG_QUERY_API_KEY }}
@@ -59,7 +61,9 @@ jobs:
   reconcile:
     needs: health
     if: >-
-      !cancelled() && github.repository_id == '1429864759' && github.ref == 'refs/heads/main' &&
+      !cancelled() && needs.health.result == 'success' &&
+      (needs.health.outputs.review == 'true' || github.event_name == 'workflow_dispatch') &&
+      github.repository_id == '1429864759' && github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_run' && github.event.workflow_run.workflow_id == 393725273 &&
         github.event.workflow_run.head_repository.id == 1429864759 &&
         github.event.workflow_run.conclusion == 'success') ||

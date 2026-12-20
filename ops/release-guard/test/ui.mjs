@@ -225,6 +225,27 @@ try {
     await save(page.getByText('Stop automatic merge', { exact: true }));
     assert.deepEqual(decisions[5], { action: 'revoke', id: 'one' });
     releases.length = incidents.length = progress.length = 0;
+    const releaseHead = '070d924abd7c171c6bae43ccea4d7e25df2e2033';
+    incidents.push({ kind: 'workflow', job: 12345, sequence: 707, head: releaseHead,
+      identity: 'workflow', stage: 'candidate', scope: 'both', blocked: false });
+    await page.goto(inbox);
+    const workflow = page.locator('#queue article').first();
+    await workflow.getByText('Release #707').waitFor();
+    await workflow.getByText(/One review covers TestFlight, Play internal and staged web/).waitFor();
+    assert.equal(await workflow.locator('code').textContent(), releaseHead.slice(0, 12));
+    assert.equal(await workflow.getByRole('link', { name: /Review in GitHub/ }).getAttribute('href'),
+      'https://github.com/trost-systems/snacklist/actions/runs/12345');
+    assert.deepEqual(await workflow.locator('button').allTextContents(), ['Mark seen']);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= globalThis.innerWidth));
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/build-' + width + colorScheme + '.png' });
+    incidents[0].blocked = true;
+    await page.reload();
+    await workflow.getByText('GitHub blocks self-review').waitFor();
+    assert.equal(await workflow.getByText(/Review in GitHub/).count(), 0);
+    assert.equal(await workflow.getByText('View blocked run ↗').count(), 1);
+    assert.equal(await workflow.getByText('Internal build', { exact: true }).count(), 1);
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/blocked-' + width + colorScheme + '.png' });
+    incidents.length = 0;
     await page.reload();
     await page.getByText('Approve & merge').waitFor();
     await page.clock.install();

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { advance, gateFor, nextStep, offer, planWork, releaseDecision, validateManifest } from '../lib/publication.mjs';
+import { advance, gateFor, nextStep, offer, planWork, recoverRelease, releaseDecision, validateManifest } from '../lib/publication.mjs';
 import { blocked, clearBlocked, markDispatch, nextDispatch, reviewSignal } from '../lib/attention.mjs';
 import { tickAuth } from '../api/tick.js';
 import { validateRecord } from '../lib/record.mjs';
@@ -15,6 +15,28 @@ const run = { id: 23456, 'workflow_id': 393725273, path: '.github/workflows/rele
   repository: { id: repoId }, 'head_repository': { id: repoId }, 'head_branch': 'main', event: 'workflow_run',
   conclusion: 'success', status: 'completed', 'run_attempt': 1 };
 const archive = { id: 6789, expired: false, name: 'web-1', digest: 'sha256:' + checksum };
+test('recover a missed Release receipt once without trusting a listing or reopening an older decision', async () => {
+  const now = Date.now();
+  const fresh = { ...run, 'updated_at': new Date(now).toISOString() };
+  const events = [];
+  const read = path => {
+    if (path === '/actions/workflows/393725273/runs?branch=main&status=success&per_page=5') {
+      return { 'workflow_runs': [{ ...fresh, id: 999, 'head_repository': { id: 4 } },
+        { ...fresh, id: 998, 'updated_at': new Date(now - 90000000).toISOString() },
+        { ...fresh, id: 997 }, fresh] };
+    }
+    if (path === '/actions/runs/997/artifacts?name=candidate-1&per_page=1') return { artifacts: [] };
+    assert.equal(path, '/actions/runs/23456/artifacts?name=candidate-1&per_page=1');
+    return { artifacts: [{ name: 'candidate-1', expired: false }] };
+  };
+  const enqueue = key => { events.push(key); return key; };
+  assert.equal(await recoverRelease({ releases: {} }, read, enqueue, now), build.run);
+  for (const previous of [{ queued: build }, { last: build }, { releases: { [build.run]: { status: 'rejected' } } }]) {
+    await recoverRelease({ releases: {}, ...previous }, read, enqueue, now);
+  }
+  assert.deepEqual(events, [build.run]);
+  await assert.rejects(() => recoverRelease({ releases: {} }, read, () => { throw new Error('Bad receipt'); }, now));
+});
 const evidence = { from, commits: [sha], notes: checksum, store: {
   app_store: { de: 'Korrektur.', en: 'Fixed offline sync.' }, play: { de: 'Korrektur.', en: 'Fixed sync.' } } };
 const state = () => ({ firstRelease: 42, requests: { 3: { previous: 'approved', merged: sha } },

@@ -121,6 +121,25 @@ test('Mac fallback exposes only unseen PR numbers, counts and timestamps unless 
   assert.deepEqual(localNotice(state, owner), { alert: { count: 0, at: 0, publication: { count: 0, at: 0 } } });
 });
 
+test('a workflow has its own Mac notification without forwarding job data or muting PRs', () => {
+  const state = { requests: { 31: { number: 31, status: 'pending', firstSeen: 60 } }, incidents: {
+    build: { kind: 'workflow', job: 12345, sequence: 707, head: base, stage: 'build', blocked: false,
+      status: 'pending', firstSeen: 100, message: 'untrusted' },
+  } };
+  const { alert } = localNotice(state, owner);
+  assert.deepEqual(alert.workflow, { count: 1, at: 100, stage: 'build', sequence: 707, blocked: false });
+  assert.deepEqual(notificationArgs('update', alert), ['update', '60', '1', '31']);
+  const args = patch => notificationArgs('workflow', { ...alert.workflow, ...patch });
+  assert.deepEqual(args({}), ['workflow', '100', '1', 'build', '707']);
+  assert.deepEqual(args({ stage: 'candidate' }), ['workflow', '100', '1', 'candidate', '707']);
+  assert.deepEqual(args({ blocked: true }), ['workflow', '100', '1', 'blocked', '707']);
+  for (const patch of [{ sequence: '707' }, { sequence: -1 }, { stage: 'untrusted' }]) {
+    assert.deepEqual(args(patch), ['workflow', '100', '1']);
+  }
+  state.incidents.build.seen = 101;
+  assert.equal(localNotice(state, owner).alert.workflow, undefined);
+});
+
 test('Mac notification arguments stay numeric, short and compatible with the original guard', () => {
   const channel = { count: 5, at: 170, pulls: [4, 'trusted?', 0, -5, 6, 6, 9, 8, 1.5, 1e30] };
   assert.deepEqual(notificationArgs('update', channel), ['update', '170', '5', '4', '6', '9']);

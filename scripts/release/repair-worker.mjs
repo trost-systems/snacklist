@@ -119,14 +119,21 @@ export function planRepair(job, exec = spawnSync) {
   } finally { rmSync(cwd, { recursive: true, force: true }); }
 }
 export function notificationArgs(command, channel) {
+  const args = [command, String(channel.at), String(channel.count)];
+  if (command === 'workflow' && channel.count === 1 &&
+      ['candidate', 'plan', 'build', 'upload', 'production'].includes(channel.stage) &&
+      Number.isSafeInteger(channel.sequence) && channel.sequence > 0) {
+    return [...args, channel.blocked ? 'blocked' : channel.stage, String(channel.sequence)];
+  }
   const numbers = command === 'update' && Array.isArray(channel.pulls) ?
     [...new Set(channel.pulls.filter(n => Number.isSafeInteger(n) && n > 0))] : [];
-  return [command, String(channel.at), String(channel.count), ...numbers.slice(0, Math.min(3, channel.count)).map(String)];
+  return [...args, ...numbers.slice(0, Math.min(3, channel.count)).map(String)];
 }
 export function notifyLocally(alert, exec = spawnSync) {
   const helper = join(home, 'Applications/Snacklist Releases.app/Contents/MacOS/Alerts');
   if (!alert || !existsSync(helper)) return;
-  for (const [command, channel] of [['update', alert], ['publication', alert.publication]]) {
+  for (const [command, channel] of [['update', alert], ['publication', alert.publication],
+    ['workflow', alert.workflow ?? { count: 0, at: 0 }]]) {
     if (!channel || !Number.isSafeInteger(channel.at) || channel.at < 0 || !Number.isSafeInteger(channel.count) ||
       channel.count < 0 || channel.count > 10000) continue;
     const args = notificationArgs(command, channel);
@@ -135,7 +142,7 @@ export function notifyLocally(alert, exec = spawnSync) {
     });
     let message = send(args);
     // The original helper rejects additional arguments before showing anything.
-    if (args.length > 3 && message.status === 2) message = send(args.slice(0, 3));
+    if (args.length > 3 && message.status === 2 && command === 'update') message = send(args.slice(0, 3));
     if (message.status === 0 && message.stdout.trim() === 'Mac alert accepted') {
       console.log(new Date().toISOString(), 'alert accepted');
     }

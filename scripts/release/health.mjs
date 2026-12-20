@@ -1,4 +1,5 @@
 import process from 'node:process';
+import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { guard } from './production.mjs';
 
@@ -39,7 +40,8 @@ export async function healthRows(env, request = fetch) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const rows = await healthRows(process.env);
-  const { received } = await guard({ rows, run: process.env.RELEASE_RUN }, 'signals');
+  const { received, requestReview } = await guard({ rows, run: process.env.RELEASE_RUN }, 'signals');
   if (!received) throw new Error('Health report not accepted');
+  appendFileSync(process.env.GITHUB_OUTPUT, 'review=' + (requestReview === true) + '\n');
   console.log('Release health checked.');
 }

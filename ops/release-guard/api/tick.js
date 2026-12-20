@@ -9,6 +9,8 @@ import { reconcileStack } from '../lib/stack-merge.mjs';
 import { notify } from '../lib/notify.mjs';
 import { protection, protectionIncident } from '../lib/protection.mjs';
 import { dispatchWork } from '../lib/dispatch.mjs';
+import { pendingReviews } from '../lib/workflow-reviews.mjs';
+import { recoverRelease } from '../lib/publication.mjs';
 
 export function tickAuth(header, key) {
   const given = Buffer.from(header || '');
@@ -34,6 +36,12 @@ export const GET = restrict(async request => {
       return { ready: false };
     }
   }
+  const reviews = pendingReviews(read).catch(() => {
+    console.warn('GitHub environment reviews unavailable');
+  });
+  const recovered = recoverRelease(data, read).catch(() => {
+    console.warn('Release receipt reconciliation unavailable');
+  });
   for (const job of merging.slice(0, 5)) {
     try { await reconcileStack(job, read, publishCheck); }
     catch { console.warn('Pending stack merge receipt unavailable'); }
@@ -58,7 +66,9 @@ export const GET = restrict(async request => {
   if (Object.values(data.jobs || {}).some(j => overdue(j, Date.now()))) {
     await change('Return overdue repairs to manual review', s => expireRepairs(s, Date.now()));
   }
-  await notify();
-  await dispatchWork(data);
+  const received = await recovered;
+  await notify(await reviews);
+  // A new receipt invalidates the snapshot we read at the start of this tick.
+  if (!received) await dispatchWork(data);
   return { ready: true };
 }, ['GET']);

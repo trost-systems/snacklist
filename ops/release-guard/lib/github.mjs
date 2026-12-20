@@ -130,7 +130,8 @@ export function compact(s, now) {
   retire(s.jobs, row => row.created < now - 90 * 86400000, 0);
   retire(s.watch, row => row.expires < now, 0);
   retire(s.workers, row => row.expires < now, 0);
-  retire(s.incidents, row => row.status === 'resolved' && row.firstSeen < now - 2 * 86400000, 100);
+  retire(s.incidents, row => ['resolved', 'superseded'].includes(row.status) &&
+    row.firstSeen < now - 2 * 86400000, 100);
 }
 
 // One private, non-executable JSON file. Replacement needs the blob SHA we
