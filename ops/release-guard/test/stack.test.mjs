@@ -11,6 +11,7 @@ import { observe, revisionSender, snapshot } from '../lib/policy.mjs';
 import { inspectPull, publishCheck, react, refresh } from '../lib/pulls.mjs';
 import { basis, inspectPrefix, layout } from '../lib/stack.mjs';
 import { confirmedPrefix, mergeResult, reconcileStack, reservation, reserve } from '../lib/stack-merge.mjs';
+import { localNotice } from '../lib/worker.mjs';
 import { describe, land } from '../../../scripts/release/stack.mjs';
 import { settings } from './github-settings.mjs';
 
@@ -271,6 +272,7 @@ test('bottom-only merge, delayed close receipt, then retargeted layer at positio
   f.result = { status: 'merged', details: { sha: oid(11) } };
   await reconcile(f);
   assert.equal(f.state.requests[1].merged, oid(11));
+  assert.deepEqual(localNotice(f.state, owner).alert.merges, [{ number: 1, head: oid(1), merged: oid(11) }]);
   f.ci[1] = true;
   await assert.rejects(refresh(2, decision(old), false), /moved/);
   const next = await refresh(2, null, false);
@@ -304,6 +306,7 @@ test('one async request for a reviewed prefix, independent receipts despite out-
   await refresh(1, null, false);
   await reconcile(f);
   assert.equal(f.state.requests[1].merged, undefined);
+  assert.equal(localNotice(f.state, owner).alert.merges, undefined);
   f.merged(2);
   await refresh(2, null, false);
   await reconcile(f);
@@ -311,6 +314,8 @@ test('one async request for a reviewed prefix, independent receipts despite out-
   assert.equal(f.state.requests[1].merged, oid(11));
   assert.equal(f.state.requests[2].merged, oid(12));
   assert.equal(f.state.requests[2].previous, 'approved');
+  assert.deepEqual(localNotice(f.state, owner).alert.merges,
+    [1, 2].map(n => ({ number: n, head: oid(n), merged: oid(10 + n) })));
 });
 
 test('changed lower revision or changed base invalidates old decisions even with an unchanged upper SHA', async t => {

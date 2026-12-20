@@ -428,6 +428,32 @@ still apply. A decline, failed validation or a 30-minute claim timeout returns
 the issue to manual review. A human can always submit a separately reviewed
 repair.
 
+## Continue work after a guard merge
+
+A linked PR can merge and settle its T3 thread between the approval and
+the next CI update. Keep the usual T3 watch for reviews and checks. When
+there is follow-up work, the agent on the paired Mac also runs
+`scripts/release/after-merge.sh register <PR>` after linking the PR and
+pushing its final revision. Run it from that layer's branch in its T3
+worktree. Repeat after any rewrite. Run `scripts/release/after-merge.sh cancel <PR>`
+in the same thread if the work is finished or cancelled.
+
+The installed helper uses `~/.t3/bin/t3` to check the thread and its linked
+Snacklist PR without reading messages. It keeps the destination, checkout
+and exact head in the Mac's private `SnacklistRelease/handoffs` directory
+for up to seven days. The guard returns recent merge receipts on the
+existing paired worker connection, including when browser alerts are on.
+Each confirmed stack layer gets its own receipt. A close, a successful
+check, an approval alone or a merge outside the guard cannot trigger it.
+
+On the next normal worker check, the Mac verifies the local route again
+and sends a fixed update containing only the PR number and two commit IDs.
+It removes the registration after T3 accepts the message. An offline Mac,
+a busy or snoozed thread or a T3 outage can delay delivery. The worker
+retries on subsequent checks until expiry. A lost acknowledgement can cause
+redelivery. Always check GitHub and whether the follow-up is still pending.
+This never grants permission to approve a PR, lift a hold or publish.
+
 ## GitHub protection checks
 
 The independent guard reads [effective branch rules](https://docs.github.com/en/rest/repos/rules#get-rules-for-a-branch),

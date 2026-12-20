@@ -219,7 +219,7 @@ export async function refresh(number, decision, alert = true, delivery = undefin
       const row = s.requests[number];
       if (row?.identity === item.identity && row.head === item.head && sha(merged.sha) &&
           (row.status === item.status || row.status === 'closed' && row.previous === item.status)) {
-        Object.assign(row, { merged: merged.sha, status: 'closed', previous: item.status });
+        Object.assign(row, { merged: merged.sha, mergedAt: Date.now(), status: 'closed', previous: item.status });
       }
     });
   }

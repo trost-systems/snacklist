@@ -181,8 +181,15 @@ reasons are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
   directly to `https://snacklist-release-guard.vercel.app/#pr-<number>-<head>`
   with the current 40-character PR head SHA. Label the link with the PR
   number and short SHA. Use a separate link for each stack layer.
-  The guard can merge an approved SHA
-  as soon as CI passes. After an automatic merge changing `site/content/legal/*.md`,
+  The guard can merge an approved SHA as soon as CI passes. On the paired
+  Mac, when work remains after merge, run
+  `scripts/release/after-merge.sh register <PR>` in the originating T3 checkout
+  after linking and pushing the final head, before the normal PR watch.
+  Repeat per layer on its branch and after a restack or new push. If you
+  finish or stop the follow-up yourself, run
+  `scripts/release/after-merge.sh cancel <PR>`. A receipt is a status update.
+  Verify the merged SHA and existing permissions before continuing.
+  After an automatic merge changing `site/content/legal/*.md`,
   run `scripts/hold-flip-draft.sh <merged-PR-number>` for the legal follow-up.
   For dependent work use a [native GitHub stack](docs/CI.md#native-github-stacks)
   on `main`. Start with `scripts/stack-pr.sh create <bottom-branch>`, add a

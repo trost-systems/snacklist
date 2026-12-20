@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import process from 'node:process';
 import { pathsFor, prompt, repairFiles, schema } from '../../ops/release-guard/lib/repair.mjs';
+import { handoffs } from './after-merge.mjs';
 
 const endpoint = 'https://snacklist-release-guard.vercel.app/api/worker';
 const home = homedir();
@@ -166,15 +167,21 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log('The guard accepted a signed request from this Mac');
   } else if (command === 'once') console.log(await cycle());
   else if (command === 'serve' && process.platform === 'darwin') {
+    const local = handoffs();
+    const notice = alert => {
+      notifyLocally(alert);
+      try { local.deliver(alert?.merges); }
+      catch { console.warn(new Date().toISOString(), 'check local follow-up storage'); }
+    };
     let last;
     for (;;) {
       let status;
       try {
-        status = await cycle(request, spawnSync, notifyLocally);
+        status = await cycle(request, spawnSync, notice);
       } catch {
         status = 'unavailable';
         // Even a signed-out model should not silence approval alerts.
-        try { notifyLocally((await request({ ping: true })).alert); } catch { /* offline */ }
+        try { notice((await request({ ping: true })).alert); } catch { /* offline */ }
       }
       if (status !== last || status === 'proposed') console.log(new Date().toISOString(), status);
       last = status;
