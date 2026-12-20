@@ -49,6 +49,27 @@ module PublicStore
     v.app_version_state || v.app_store_state
   end
 
+  # A new draft has a successful build relationship with explicit data: null.
+  # Spaceship's get_build model helper raises "No data" before we can tell
+  # that apart from a malformed response. Only a draft can be unassigned.
+  def selected_build(version)
+    return version.get_build unless DRAFT.include?(apple_state(version))
+
+    response = Spaceship::ConnectAPI.get_build(app_store_version_id: version.id)
+    body = response&.body
+    unless response&.status == 200 && body.is_a?(Hash) && body.key?("data") && !body.key?("errors") && !body.key?("error")
+      raise "Cannot verify the build on this App Store draft"
+    end
+    data = body.fetch("data")
+    return nil if data.nil?
+
+    unless data.is_a?(Hash) && data["type"] == "builds" && data["id"].is_a?(String) && !data["id"].empty? &&
+           data["attributes"].is_a?(Hash) && data.dig("attributes", "version").to_s.match?(/\A[0-9]+\z/)
+      raise "Invalid build on this App Store draft"
+    end
+    response.to_models.fetch(0)
+  end
+
   def apple(app, build:, version:, action:, notes:, digest: nil)
     raise "Unknown Apple operation" unless %w[inspect submit release].include?(action)
 
@@ -58,7 +79,7 @@ module PublicStore
 
     v = versions.find { |row| row.version_string == version }
     state = v ? apple_state(v) : "ABSENT"
-    selected = v&.get_build
+    selected = v && selected_build(v)
     installed = (v == live ? selected : live.get_build)
     raise "App Store live build is unknown" unless installed
     current = { live: live.version_string, live_build: Integer(installed.version.to_s, 10) }
@@ -127,7 +148,7 @@ module PublicStore
       version_row = app.get_app_store_versions(filter: { platform: "IOS" }, includes: nil).find { |v| v.version_string == version }
     end
     raise "Version missing or no longer editable" unless version_row && DRAFT.include?(apple_state(version_row))
-    selected = version_row.get_build
+    selected = selected_build(version_row)
     raise "Refusing to replace another build" if selected && selected.id != target.id
     if existing.empty?
       version_row.update(attributes: { releaseType: "MANUAL" }) unless version_row.release_type == "MANUAL"
