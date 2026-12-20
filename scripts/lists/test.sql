@@ -39,20 +39,91 @@ select count(*)=3 as unchanged from public.lists where household_id=any(:'scope_
 \ir prepare-review.sql
 select array[:'keep_household',:'solo'] as scope_ids \gset
 \set apply false
+\ir inventory.sql
+select :inventory_legacy_scopes=2 and :inventory_lists=3 and :inventory_grants=3
+   and :inventory_defaults=2 and :inventory_multiple_lists=1 and :inventory_legacy_unlocks=1
+   and :inventory_personal_unlocks=1 and :inventory_consents=1 and :inventory_broken_partitions=0
+   as before_valid \gset
+\if :before_valid
+\else
+  do $$begin raise exception 'unexpected inventory before rehearsal'; end$$;
+\endif
 \ir adopt.sql
+\set expected_manifest :review_manifest
+\set expected_grants :review_grants
+
+-- Same three grants, but different capture behavior or a re-approved OAuth
+-- connection. Neither change may pass the review from the first rehearsal.
+update public.household_members set capture_paused=true where household_id=:'solo';
+\ir adopt.sql
+select :'review_manifest'<>:'expected_manifest' and :review_grants=:expected_grants as paused_detected \gset
+update public.household_members set capture_paused=false where household_id=:'solo';
+update auth.oauth_consents set granted_at=granted_at+interval '1 second' where client_id=:'client_id';
+\ir adopt.sql
+select :'review_manifest'<>:'expected_manifest' and :review_grants=:expected_grants as new_consent_detected \gset
+update auth.oauth_consents set granted_at=granted_at-interval '1 second' where client_id=:'client_id';
+select :'paused_detected'::boolean and :'new_consent_detected'::boolean as changes_detected \gset
+\if :changes_detected
+\else
+  do $$begin raise exception 'stale default or OAuth review'; end$$;
+\endif
+
+-- Exchange two non-owner shoppers while preserving the number of people,
+-- grants and voice defaults. Give each a first membership to exercise a
+-- different user in otherwise identical tuples.
+select gen_random_uuid() as first_guest,gen_random_uuid() as second_guest \gset
+insert into auth.users(id,email) values
+  (:'first_guest',:'first_guest'||'@fixture.invalid'),(:'second_guest',:'second_guest'||'@fixture.invalid');
+insert into public.household_members(household_id,user_id) values (:'keep_household',:'first_guest');
+\ir adopt.sql
+\set guest_manifest :review_manifest
+update public.household_members set role='admin' where user_id=:'first_guest';
+\ir adopt.sql
+select :'review_manifest'<>:'guest_manifest' and :review_grants=4 as role_detected \gset
+delete from public.household_members where user_id=:'first_guest';
+insert into public.household_members(household_id,user_id) values (:'keep_household',:'second_guest');
+\ir adopt.sql
+select :'review_manifest'<>:'guest_manifest' and :review_grants=4 and :'role_detected'::boolean as swap_detected \gset
+\if :swap_detected
+\else
+  do $$begin raise exception 'stale member or role review'; end$$;
+\endif
+delete from public.household_members where user_id=:'second_guest';
+delete from auth.users where id in (:'first_guest',:'second_guest');
+
+-- A change to shopping content or the operator's input order does not
+-- change the reviewed permissions. Preserve a new write during adoption.
+insert into public.items(household_id,name) values (:'solo','Recent');
+select array[:'solo',:'keep_household'] as scope_ids \gset
+set timezone='Pacific/Auckland';
 select bool_and(independent_list_id is null) as unadopted from public.households where id=any(:'scope_ids'::uuid[]) \gset
 \if :unadopted
 \else
   do $$begin raise exception 'adoption rehearsal committed changes'; end$$;
 \endif
 \set apply true
-\set expected_grants 3
 \ir adopt.sql
--- Retry the *original* batch. The secondary list has already moved out.
-\set expected_grants 2
+reset timezone;
+-- Retry the original batch after a fresh review. The secondary moved out.
+\set apply false
 \ir adopt.sql
+select :review_grants=2 and :'review_manifest'<>:'expected_manifest' as split_detected \gset
+\if :split_detected
+\else
+  do $$begin raise exception 'retry missed the split'; end$$;
+\endif
+\set expected_grants :review_grants
+\set expected_manifest :review_manifest
+\set apply true
+\ir adopt.sql
+select array[:'keep_household',:'solo',:'empty'] as scope_ids \gset
+\ir inventory.sql
 select (select count(*) from public.items where household_id=:'keep_household')=3
    and (select count(*) from public.items where household_id=:'solo' and name='Keep')=1
+   and (select count(*) from public.items where household_id=:'solo' and name='Recent')=1
+   and :inventory_legacy_scopes=0 and :inventory_broken_partitions=0
+   and :inventory_grants=3 and :inventory_lists=3 and :inventory_defaults=2
+   and :inventory_list_connections=2 and :inventory_legacy_unlocks=1 and :inventory_personal_unlocks=1
    and (select count(*) from public.agent_list_grants where user_id=:'regular_id')=2
    and exists(select from public.household_members where user_id=:'review_id' and is_default and household_id=:'keep_household')
    and not exists(select from public.households where id=:'spare') as valid \gset
