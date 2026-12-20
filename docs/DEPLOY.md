@@ -14,6 +14,12 @@ or the workflow file runs **Supabase deploy**
 (`.github/workflows/supabase-deploy.yml`):
 
 1. Migrations, through the Management API (`supabase/deploy/migrate.ts`).
+   Before deploying functions, [one catalog query](../supabase/deploy/list-readiness.sql)
+   verifies the six independent-list migrations, the authenticator's
+   PostgREST hook and the RPC signatures and grants for both client versions.
+   It also runs when the schema is already current. It reads no account data,
+   calls no list RPC and needs neither list switch enabled. A failed check
+   stops the deploy before replacing functions. Applied migrations stay in place.
 2. Edge functions, bundled by Supabase (`supabase functions deploy --use-api`). It deploys
    every directory under `supabase/functions/` except `_shared`, so a new function needs no list
    entry, only its `[functions.<name>]` section in `supabase/config.toml` (the shared import map,
@@ -253,7 +259,10 @@ Public release checks compare the live function inventory to the last
 applicable push deployment. A manual rollback or a console change will
 stop publication even if the basic probes still pass. Pause any active
 release first. Land a correction that triggers a fresh deployment on
-`main`. If the current code was already correct, rerun **all jobs** of its
+`main`. If a freeze prevented the push run from being created, re-enable
+the workflow in the agreed deployment window **before** merging a reviewed
+backend change. Verify the resulting push run on that exact commit.
+If the current code was already correct and its push run exists, rerun **all jobs** of its
 most recent applicable `Supabase deploy` push and confirm the digest and
 smoke test. A manual dispatch does not issue this receipt. Only resume
 publication after checking the restored backend.

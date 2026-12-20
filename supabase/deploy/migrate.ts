@@ -81,6 +81,24 @@ export async function appliedVersions(query: Query): Promise<string[]> {
   return rows.map((r) => r.version);
 }
 
+/** Recheck before deploying functions, even when resuming after the last migration committed. */
+export async function verifyListSchema(query: Query): Promise<void> {
+  const sql = await Deno.readTextFile(new URL('./list-readiness.sql', import.meta.url));
+  // Provider errors can contain SQL and response bodies. Only report the failed gate.
+  const rows = await query(sql).catch(() => {
+    throw new Error('List schema check unavailable');
+  });
+  const row = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
+  if (!row || typeof row !== 'object') throw new Error('Invalid list schema result');
+  if (!('migrations' in row) || row.migrations !== true) throw new Error('List migrations missing');
+  if (!('hook' in row) || row.hook !== true) {
+    throw new Error('Check the PostgREST pre-request hook');
+  }
+  if (!('rpcs' in row) || row.rpcs !== true) {
+    throw new Error('Check list RPC signatures and grants');
+  }
+}
+
 export async function readMigrations(dir: URL): Promise<Migration[]> {
   const out: Migration[] = [];
   for await (const entry of Deno.readDir(dir)) {
@@ -113,6 +131,10 @@ if (import.meta.main) {
       }
       await query(applyQuery(m));
       console.log(`applied ${m.version}_${m.name}`);
+    }
+    if (!dryRun) {
+      await verifyListSchema(query);
+      console.log('List migrations, PostgREST hook and list RPCs verified.');
     }
   } catch (e) {
     console.error(`migrate: ${e instanceof Error ? e.message : e}`);
