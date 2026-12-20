@@ -79,14 +79,15 @@ export function verifyObservation(data, c, input, initial) {
   } else {
     insist(c.from === prior.sha && input.apple === apple.state && input.play === play.state,
       'Store results changed during observation');
-    if (['blocked', 'managed'].includes(nextStep(input.apple, input.play))) return;
+    if (nextStep(input.apple, input.play) === 'blocked') return;
   }
-  // An edit can expose the pending Play version during review. It can only
-  // result in waiting. Every write requires unambiguous production builds.
+  // An edit can hide the previous Play version during review or while
+  // held. Neither case can grant a store write.
   const ios = apple.state === 'live' ? c : prior;
   const android = play.state === 'live' ? c : prior;
   insist(apple.live === ios.version && apple.live_build === ios.build &&
-    (play.state === 'review' || play.live_build === android.build), 'Store build differs from the verified release');
+    (play.state === 'review' || (play.state === 'managed' && play.live_build === null) ||
+      play.live_build === android.build), 'Store build differs from the verified release');
 }
 
 export function gateFor(data, c, evidence) {
@@ -180,13 +181,25 @@ export function releaseDecision(state, body, now) {
   return { status: item.status };
 }
 
-// Apple's manual release provides a reversible boundary. Submit Play only
-// after Apple has accepted this build. Never release Apple ahead of Play.
-export function nextStep(apple, play) {
+// A Play track does not prove that Managed publishing is enabled. The
+// operator checks Publishing overview and binds that observation to one
+// owner-approved candidate in the private guard deployment. Never trust a
+// workflow request, repository variable or client to opt into early review.
+function managedReview(row, now) {
+  const [identity, checked] = /^([a-f0-9]{64}):(\d{13})$/.exec(process.env.MANAGED_PLAY_REVIEW || '')?.slice(1) ?? [];
+  const age = now - Number(checked);
+  return row.status === 'approved' && row.approvedBy === owner && row.identity === identity &&
+    ['submit-apple', 'submit-play'].includes(row.phase) && age >= 0 && age < 30 * 60000;
+}
+
+// Overlap store reviews only while Apple is holding a manual release.
+// The confirmation can expire during review. It is never a release grant.
+export function nextStep(apple, play, parallel = false) {
   if (apple === 'blocked' || play === 'blocked') return 'blocked';
-  if (play === 'managed') return 'managed';
   if (apple === 'draft' && play === 'absent') return 'submit-apple';
-  if (apple === 'review' && play === 'absent') return 'wait';
+  if (apple === 'review' && play === 'absent') return parallel ? 'submit-play' : 'wait';
+  if (apple === 'review' && ['review', 'managed'].includes(play)) return 'wait';
+  if (apple === 'ready' && play === 'managed') return 'managed';
   if (apple === 'ready' && play === 'absent') return 'submit-play';
   if (apple === 'ready' && play === 'review') return 'wait';
   if (apple === 'ready' && play === 'live') return 'release-apple';
@@ -200,7 +213,9 @@ export function advance(data, input, now) {
   insist(row && row.identity === input.identity && row.notes === input.notes &&
     ['approved', 'authorized'].includes(row.status), 'Approval required');
   insist(input.quality === true, 'Quality gate blocked the release');
-  const step = nextStep(input.apple, input.play);
+  const unexpectedHold = (input.play === 'managed' || (input.apple === 'review' && input.play === 'review')) &&
+    row.phase !== 'submit-play';
+  const step = unexpectedHold ? 'blocked' : nextStep(input.apple, input.play, managedReview(row, now));
   if (step !== 'blocked' && !row.verifiedWebAt) observeStores(row, input, now);
   const allowed = {
     qualified: ['submit-apple', 'wait', 'submit-play', 'release-apple', 'web'],
@@ -210,7 +225,7 @@ export function advance(data, input, now) {
   };
   if (!allowed[row.phase]?.includes(step)) {
     row.status = 'pending';
-    row.attention = [step === 'managed' ? 'Play Console requires manual publication' :
+    row.attention = [step === 'managed' ? 'Both stores approved. Verify and publish only this build in Play Console before resuming.' :
       'Unexpected store state. Check both stores before resuming.'];
     delete row.pushed;
     delete row.seen;

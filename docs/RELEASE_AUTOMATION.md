@@ -220,14 +220,35 @@ below for a separately authorized internal build.
 | Evidence | Next permitted action |
 | --- | --- |
 | Both stores match the ledger and the new version is still editable | Select the exact valid TestFlight build, verify both localizations and submit it for **manual release** |
-| Apple is reviewing | Wait |
+| Apple is reviewing a manual release | Wait unless the guard has a fresh confirmation of Managed publishing for this owner-approved candidate. With confirmation, submit the verified Play build for review |
 | Apple has approved and is holding the build | Promote the exact internal AAB after matching its digest, with a full Play rollout |
 | Play is reviewing | Wait |
-| Play requires managed publication | Stop and notify Peter. Inspect Publishing overview and publish the reviewed changes there if appropriate |
+| Play has approved a held build while Apple is reviewing | Keep both stores on hold |
+| Both stores have approved and Play is holding the build | Stop and notify Peter. Check the exact release and all changes in Publishing overview. Publish the approved Play change only, then resume in the guard |
 | Play reports the single, complete, published production build | Release the approved Apple build |
 | Both stores report the exact public build | Fast-forward `release`. Vercel verifies the artifact archive, bundle and version before assigning production |
 | The public origin reports the candidate SHA, version and build and serves the approved startup files | Propose the public ledger through its own protected PR and confirm the merged record |
 | Partial rollout, rejected build, another submission, missing data or drift | Hold and show the discrepancy. Never cancel an unrelated review |
+
+### Overlapping the two store reviews
+
+The Play track API reports lifecycle states. It cannot confirm the hold
+before submitting a new build. In Snacklist's Play Console, verify the
+package `com.snacklist.app`, **Managed publishing on**, and an empty
+Publishing overview. Leave that setting on through publication. If the
+hold or the pending changes are uncertain, keep the default sequence.
+
+After checking, set `MANAGED_PLAY_REVIEW` on the private production guard
+deployment to `<candidate identity>:<time checked in Unix milliseconds>`.
+Use the full identity of the owner-approved release from private state.
+The guard accepts it only for that release, for 30 minutes from the check,
+and only after observing Apple's manual review. Remove the setting after
+Play accepts the submission. A missing or expired check leaves the default
+order in place. A check never approves a candidate or publishes either app.
+
+Keep the two reviews independent. If one fails, leave the other held.
+Even after both approve, verify the entire pending batch before publishing
+in Play Console. Stop if it includes anything beyond the approved release.
 
 Vercel verifies the SHA-256 digest of every served file together, excluding
 the metadata that contains the digest. After promotion the workflow downloads
