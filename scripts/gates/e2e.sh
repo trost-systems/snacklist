@@ -11,6 +11,15 @@ source "$(dirname "$0")/../lib.sh"
 require_ci_flutter
 no_posthog_in_ci
 if [[ ${1:-} == -- ]]; then shift; fi
+# The regular suite covers today's compatibility picker. The focused run
+# additionally compiles the actual household-era app under the same lock.
+unset FG_LIST_RELEASE_WEB
+legacy=
+if [[ ${1:-} == --list-upgrade ]]; then
+  shift
+  legacy=1
+  set -- tests/independent-lists.spec.ts "$@"
+fi
 
 case "${FG_SYNC_SMOKE:-auto}" in
   1) sync_smoke=1 ;;
@@ -29,7 +38,12 @@ fi
 holder="$REPO_ROOT (pid $$, since $(date '+%H:%M:%S'))"
 echo "$holder" >"$LOCK"
 # Clear the record on the way out, so the next waiter isn't told about a run that has ended.
-trap '[[ "$(cat "$LOCK" 2>/dev/null)" == "$holder" ]] && : >"$LOCK"' EXIT
+legacy_root=
+cleanup_e2e() {
+  if [[ -n $legacy_root ]]; then rm -rf "$legacy_root"; fi
+  if [[ "$(cat "$LOCK" 2>/dev/null)" == "$holder" ]]; then : >"$LOCK"; fi
+}
+trap cleanup_e2e EXIT
 
 supabase_up
 # Job 219: a stack this run did not start can be behind the checkout (it ran through a rebase, or
@@ -49,6 +63,11 @@ flutter pub get --enforce-lockfile >/dev/null
 # shellcheck disable=SC2046 # flutter_defines prints several arguments
 flutter build web --release --no-web-resources-cdn --wasm $(flutter_defines) --dart-define-from-file=config/e2e.json
 "$REPO_ROOT/scripts/join-config.sh" build/web
+if [[ -n $legacy ]]; then
+  legacy_root="$(mktemp -d)"
+  "$REPO_ROOT/scripts/lists/legacy-web.sh" "$legacy_root"
+  export FG_LIST_RELEASE_WEB="$legacy_root/app/build/web"
+fi
 
 log "playwright"
 cd "$REPO_ROOT/e2e"
