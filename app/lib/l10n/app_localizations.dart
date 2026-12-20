@@ -6589,6 +6589,312 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Das sind {count} Erinnerungen, mehr geht nicht. Lösch eine, um eine neue anzulegen.'**
   String reminderLimit(int count);
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Liste wechseln'**
+  String get flatSwitch;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Nur du'**
+  String get flatPrivate;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{Eine Person} other{{count} Personen}}'**
+  String flatPeople(int count);
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Standard für Spracheingaben'**
+  String get flatDefault;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Als Standardliste festlegen'**
+  String get flatPin;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Für Sprachbefehle ohne Listennamen und deine Einkaufserinnerungen.'**
+  String get flatPinHint;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Nenne beim Sprachbefehl die Liste oder wähle eine Standardliste. Bis dahin pausieren deine Einkaufserinnerungen.'**
+  String get flatPaused;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'{name} verwalten'**
+  String flatListInfo(String name);
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Erstelle deine erste Liste oder tritt mit einem Einladungscode bei.'**
+  String get flatStart;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Nur du siehst die Liste, bis du sie teilst.'**
+  String get flatCreateHint;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle einen Namen mit 1 bis 60 Zeichen.'**
+  String get flatNameError;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Zum Beispiel Baumarkt oder Geburtstag'**
+  String get flatHint;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Liste verlassen'**
+  String get flatLeave;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Liste löschen'**
+  String get flatDelete;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Du bist die letzte Person auf „{name}“. Wenn du die Liste löschst, gehen alle Artikel, der Verlauf und die gelernte Reihenfolge endgültig verloren.'**
+  String flatLast(String name);
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Die anderen behalten „{name}“. Eine andere Person übernimmt die Liste. Du brauchst eine neue Einladung, um zurückzukommen.'**
+  String flatOwnerLeave(String name);
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Liste teilen'**
+  String get flatShare;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Wer „{name}“ beitritt, kann Artikel sehen und ändern. Ihr teilt auch den bisherigen Verlauf, häufige Käufe, Mengen, die Reihenfolge im Laden und alle Fotos dieser Liste. Andere Listen bleiben privat.'**
+  String flatWarning(String name);
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Wer den Link oder Code hat, sieht vor dem Beitritt deinen Namen, den Listennamen und einige Zahlen zur Liste. Teile die Einladung nur mit der gewünschten Person.'**
+  String get flatPreview;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Mach mit auf meiner Einkaufsliste „{name}“.\n{link}\nEinladungscode {code}'**
+  String flatShareText(String name, String link, String code);
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Ihr teilt schon eine Liste'**
+  String get flatPartners;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'{person} zu „{name}“ einladen?'**
+  String flatConfirmInvite(String person, String name);
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Einladungen'**
+  String get flatOffers;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Einladung von {name}'**
+  String flatFrom(String name);
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Liste beitreten'**
+  String get flatJoin;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Du bist zu dieser Liste eingeladen'**
+  String get flatJoinPreview;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Nur diese Liste wird geteilt. Du behältst deine eigenen Listen.'**
+  String get flatJoinHint;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'{person} verliert den Zugriff auf „{name}“. Andere gemeinsame Listen bleiben unverändert.'**
+  String flatRemove(String person, String name);
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Nur die Liste „{name}“ wird für diese Verbindung freigegeben. Neue Listen bleiben privat.'**
+  String flatConsent(String name);
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'{name} · {count, plural, =0{keine offenen Artikel} =1{ein offener Artikel} other{{count} offene Artikel}}'**
+  String flatArrived(String name, int count);
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Artikel lesen, hinzufügen, ändern, abhaken und löschen. Auch häufige Käufe, Mengen und die Reihenfolge im Laden sind sichtbar.{listsStores, select, on{ Die App kann Läden und ihre Reihenfolge bearbeiten und Listen mit den nötigen Rechten umbenennen.} other{}} {client} und sein Anbieter erhalten die freigegebenen Inhalte.'**
+  String flatAgentDetails(String listsStores, String client);
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Liste freigegeben. Verbinde die App erneut, um eine Liste auszuwählen.'**
+  String get flatAgentEmpty;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Deine erste Liste'**
+  String get flatFirst;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Wie soll deine Liste heißen?'**
+  String get flatNameTitle;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Halte fest, was du brauchst. Teile jede Liste nur mit den Menschen, mit denen du dafür einkaufst.'**
+  String get flatWelcome;
+
+  /// Screen-reader label for the chosen shopping partner
+  ///
+  /// In de, this message translates to:
+  /// **'{name} einladen'**
+  String flatInvitePerson(String name);
+
+  /// Screen-reader label for withdrawing a list offer
+  ///
+  /// In de, this message translates to:
+  /// **'Einladung für {name} zurückziehen'**
+  String flatCancelOffer(String name);
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Du hast schon 20 Listen. Verlasse eine, bevor du eine neue erstellst oder einer weiteren beitrittst.'**
+  String get flatLimit;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Die frühere Freischaltung dieser Liste endet ebenfalls. Dein eigenes Premium bleibt bestehen.'**
+  String get flatLegacyEnds;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Private Listen sind für dieses Konto gerade nicht verfügbar. Dein Entwurf bleibt auf diesem Gerät. Versuche es später erneut oder verwirf den Entwurf über Schließen.'**
+  String get flatDraftUnavailable;
+
+  /// Connected apps must have explicit access to one list
+  ///
+  /// In de, this message translates to:
+  /// **'Liste auswählen'**
+  String get flatChooseList;
+
+  /// Single-list invite shared by a build without a base URL.
+  ///
+  /// In de, this message translates to:
+  /// **'Mach mit auf meiner Einkaufsliste „{name}“.\nEinladungscode {code}'**
+  String flatShareCodeOnly(String name, String code);
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Die anderen behalten die Liste „{name}“. Deine Einträge bleiben dort ohne deinen Namen.'**
+  String flatAccountOthers(String name);
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Die Liste „{name}“ bleibt für {names} erhalten. Deine Einträge bleiben dort ohne deinen Namen.'**
+  String flatAccountKept(String name, String names);
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Nur du nutzt „{name}“. Die Liste wird mit Verlauf, Kategorien und Läden gelöscht.'**
+  String flatAccountDeleted(String name);
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Du wurdest aus der Liste „{name}“ entfernt. Alte Einladungen gelten für dich 30 Tage lang nicht. In dieser Zeit kannst du nur mit einer neuen Einladung vom Eigentümer oder einem Admin beitreten.'**
+  String flatRemoved(String name);
+
+  /// Shown before the summary of items added to a named list
+  ///
+  /// In de, this message translates to:
+  /// **'Auf „{list}“'**
+  String flatDictationTarget(String list);
+
+  /// When the list named during dictation is missing or ambiguous
+  ///
+  /// In de, this message translates to:
+  /// **'Nichts hinzugefügt. Öffne die gewünschte Liste und versuche es noch einmal.'**
+  String get flatDictationUnavailable;
+
+  /// Help for a shopping list invite before previewing it
+  ///
+  /// In de, this message translates to:
+  /// **'Gib alle 8 Zeichen aus deiner Einladung ein, um zu sehen, was geteilt wird.'**
+  String get flatCodeHelp;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Liste verfügbar'**
+  String get flatNoGrantTitle;
+
+  /// Independently shared shopping lists
+  ///
+  /// In de, this message translates to:
+  /// **'Du kannst nur eine einzeln geteilte oder private Liste verbinden. Im Moment steht dir keine solche Liste zur Verfügung.'**
+  String get flatNoGrant;
 }
 
 class _AppLocalizationsDelegate

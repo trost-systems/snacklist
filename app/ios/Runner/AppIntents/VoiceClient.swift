@@ -49,6 +49,7 @@ enum VoiceFailure: String, CaseIterable {
 enum VoiceResult: Equatable {
   case added(speech: String)
   case nothingAdded(speech: String)
+  case needsList(speech: String)
   /// Q79: an open item has the name with its own brand or details ("Butter Weihenstephan" for
   /// "Butter"). `question` asks whether to add it anyway, `again` is what a yes sends back with
   /// `confirmed`, and `speech` is the answer for a no or no answer: nothing more was added.
@@ -177,6 +178,7 @@ struct VoiceClient {
     if status == 200, let speech {
       switch (mode, code) {
       case (.add, "added"): return .added(speech: speech)
+      case (_, "needs_list"): return .needsList(speech: speech)
       case (.add, "nothing_added"): return .nothingAdded(speech: speech)
       case (.add, "confirm"):
         guard let question = reply?.question, !question.isEmpty, let again = reply?.again,

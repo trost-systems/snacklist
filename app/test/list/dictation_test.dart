@@ -145,6 +145,21 @@ void main() {
     expect(find.byTooltip('Diktieren'), findsNothing);
   });
 
+  testWidgets('a missing destination cannot leave a gift on the open list', (
+    tester,
+  ) async {
+    final mic = FakeDictation();
+    await pumpList(tester, mic);
+    repo.spokenDestination = (scope: 'missing', id: 'gifts');
+    await tester.tap(find.byTooltip('Diktieren'));
+    await tester.pump();
+    mic.finish.complete(Heard('Parfüm zu Geschenke'));
+    await tester.pumpAndSettle();
+    expect(fieldText(tester), isEmpty);
+    expect(repo.sent, isEmpty);
+    expect(find.textContaining('Nichts hinzugefügt.'), findsOneWidget);
+  });
+
   testWidgets('a dictated sentence becomes separate items', (tester) async {
     final dictation = FakeDictation();
     await pumpList(tester, dictation);

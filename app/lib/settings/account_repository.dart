@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:family_groceries/session/membership_read.dart';
 import 'package:family_groceries/session/social_sign_in.dart';
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:http/http.dart' show ClientException;
@@ -12,11 +13,15 @@ sealed class const HouseholdFate();
 /// Others stay in [householdName] with the whole list.
 final class const FateKept(
   final String householdName,
-  final List<String> otherMemberNames,
-) extends HouseholdFate;
+  final List<String> otherMemberNames, {
+  final bool isList = false,
+}) extends HouseholdFate;
 
 /// The user is the last member, so [householdName] goes too.
-final class const FateDeleted(final String householdName) extends HouseholdFate;
+final class const FateDeleted(
+  final String householdName, {
+  final bool isList = false,
+}) extends HouseholdFate;
 
 /// A household the user archived (job 43). It has no members, so it is
 /// deleted with the account (DECISIONS 43.11).
@@ -136,15 +141,20 @@ class SupabaseAccountRepository(
   /// its last one.
   Future<List<HouseholdFate>> _householdFates() async {
     final userId = _client.auth.currentUser?.id;
-    final rows = await _client.rpc<List<dynamic>>('my_households');
+    final rows = await readMemberships(_client);
     return await Future.wait([
       for (final row in rows.whereType<Map<String, dynamic>>())
         if (row case {'id': final String id, 'name': final String name})
-          _fateOf(id, name, userId),
+          _fateOf(id, name, userId, row['sharing_name'] as String?),
     ]);
   }
 
-  Future<HouseholdFate> _fateOf(String id, String name, String? userId) async {
+  Future<HouseholdFate> _fateOf(
+    String id,
+    String name,
+    String? userId,
+    String? list,
+  ) async {
     final members = await _client.rpc<List<dynamic>>(
       'household_members_of',
       params: {'p_household': id},
@@ -158,9 +168,11 @@ class SupabaseAccountRepository(
           },
     ];
     if (others.isEmpty) {
-      return FateDeleted(name);
+      return FateDeleted(list ?? name, isList: list != null);
     }
-    return FateKept(name, [...others.where((n) => n.isNotEmpty)]);
+    return FateKept(list ?? name, [
+      ...others.where((n) => n.isNotEmpty),
+    ], isList: list != null);
   }
 
   @override

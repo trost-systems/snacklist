@@ -24,6 +24,10 @@ class const WelcomeScreen({super.key}) extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final independent = switch (context.watch<SessionCubit>().state) {
+      NeedsHousehold(:final independent) => independent,
+      _ => false,
+    };
     return OnboardingPage(
       title: l10n.onboardingTitle,
       listKey: const ValueKey('welcome'),
@@ -37,22 +41,27 @@ class const WelcomeScreen({super.key}) extends StatelessWidget {
       children: [
         const BrandBlock(),
         const SizedBox(height: 16),
-        Text(l10n.onboardingBody, textAlign: TextAlign.center),
+        Text(
+          independent ? l10n.flatStart : l10n.onboardingBody,
+          textAlign: TextAlign.center,
+        ),
         const SizedBox(height: 24),
         _Choice(
           key: const ValueKey('onboarding-create'),
-          icon: Icons.add_home_outlined,
-          label: l10n.createHousehold,
-          hint: l10n.onboardingCreateHint,
+          icon: independent ? Icons.playlist_add : Icons.add_home_outlined,
+          label: independent ? l10n.listNew : l10n.createHousehold,
+          hint: independent ? l10n.flatCreateHint : l10n.onboardingCreateHint,
           // The router opens the guided start's first question.
-          onTap: () => context.read<OnboardingCubit>().start(askUsage: false),
+          onTap: independent
+              ? () => context.go(_keepNext(context, newHouseholdPath))
+              : () => context.read<OnboardingCubit>().start(askUsage: false),
         ),
         const SizedBox(height: 12),
         _Choice(
           key: const ValueKey('onboarding-join'),
           icon: Icons.group_add_outlined,
-          label: l10n.onboardingJoin,
-          hint: l10n.onboardingJoinHint,
+          label: independent ? l10n.joinWithCode : l10n.onboardingJoin,
+          hint: independent ? l10n.flatJoinHint : l10n.onboardingJoinHint,
           onTap: () => context.go(_keepNext(context, joinCodePath)),
         ),
         // JH2 (job 271, JH-Q1) has no Einladung einfügen.

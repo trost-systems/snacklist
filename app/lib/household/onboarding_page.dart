@@ -76,20 +76,25 @@ class const OnboardingPage({
 }
 
 /// What the user reads for [problem].
-String householdProblemText(AppLocalizations l10n, HouseholdProblem problem) =>
-    switch (problem) {
-      HouseholdProblem.invalidInvite => l10n.invalidInvite,
-      HouseholdProblem.tooManyAttempts => l10n.tooManyAttempts,
-      HouseholdProblem.offline => l10n.householdOffline,
-      HouseholdProblem.archiveDisabled => l10n.householdArchiveDisabled,
-      HouseholdProblem.declinedRecently => l10n.joinDeclinedRecently,
-      HouseholdProblem.tooManyHouseholds => l10n.tooManyHouseholds,
-      HouseholdProblem.notAdmin => l10n.householdNotAdmin,
-      HouseholdProblem.notOwner => l10n.householdNotOwner,
-      HouseholdProblem.cannotRemove => l10n.householdCannotRemove,
-      HouseholdProblem.notMember ||
-      HouseholdProblem.other => l10n.genericError(problem.name),
-    };
+String householdProblemText(
+  AppLocalizations l10n,
+  HouseholdProblem problem, {
+  bool independent = false,
+}) => switch (problem) {
+  HouseholdProblem.invalidInvite => l10n.invalidInvite,
+  HouseholdProblem.privateListUnavailable => l10n.flatDraftUnavailable,
+  HouseholdProblem.tooManyAttempts => l10n.tooManyAttempts,
+  HouseholdProblem.offline => l10n.householdOffline,
+  HouseholdProblem.archiveDisabled => l10n.householdArchiveDisabled,
+  HouseholdProblem.declinedRecently => l10n.joinDeclinedRecently,
+  HouseholdProblem.tooManyHouseholds =>
+    independent ? l10n.flatLimit : l10n.tooManyHouseholds,
+  HouseholdProblem.notAdmin => l10n.householdNotAdmin,
+  HouseholdProblem.notOwner => l10n.householdNotOwner,
+  HouseholdProblem.cannotRemove => l10n.householdCannotRemove,
+  HouseholdProblem.notMember ||
+  HouseholdProblem.other => l10n.genericError(problem.name),
+};
 
 /// A problem line under a form, announced to screen readers: in the error
 /// colour, or [neutral] for an answer that is no mistake (a declined join

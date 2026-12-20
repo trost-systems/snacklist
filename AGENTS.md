@@ -136,7 +136,10 @@ reasons are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 - Auth gating happens only in `authRedirect` (`app/lib/shell/router.dart`).
 - Every household-owned table carries `household_id` and the RLS policy
   `is_household_member(household_id)`. A new table gets the same policy and a
-  cross-household case in `supabase/tests/rls.test.sql`.
+  cross-household case in `supabase/tests/rls.test.sql`. For independent
+  lists the storage partition contains exactly one list. Keep that invariant
+  and exercise any new list-owned data with two independent lists in
+  `supabase/tests/independent_lists.test.sql` (see `docs/INDEPENDENT_LISTS.md`).
 - Item writes from the app are idempotent ops (`ItemOp` in
   `app/lib/list/model.dart`) applied optimistically and retried until the
   server acknowledges them; the screen shows server rows with pending ops

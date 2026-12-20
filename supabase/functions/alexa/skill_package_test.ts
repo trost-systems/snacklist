@@ -394,7 +394,8 @@ Deno.test('every intent of each model has its own answer in the handler', async 
   const deps = {
     verify: (_h: Headers, body: Uint8Array) =>
       Promise.resolve(JSON.parse(new TextDecoder().decode(body))),
-    authenticate: () => Promise.resolve({ userId: 'u', householdId: 'h', sessionId: 's' }),
+    authenticate: () =>
+      Promise.resolve({ userId: 'u', householdId: 'h', sessionId: 's', clientId: 'alexa' }),
     takeAdds: () => Promise.resolve(true),
     lists: () =>
       Promise.resolve({

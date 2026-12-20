@@ -82,6 +82,38 @@ void main() {
   });
 
   group('the code step', () {
+    testWidgets(
+      'a list code previews only the list and Back returns to the list choice',
+      (tester) async {
+        final flags = Flags(forced: const {independentListsFlag});
+        addTearDown(flags.close);
+        final o = await pumpOnboarding(
+          tester,
+          location: '/',
+          session: const SignedOut(),
+          flags: flags,
+        );
+        await tapKey(tester, 'start-go');
+        await tapKey(tester, 'onboarding-join-existing');
+        expect(find.textContaining('Haushalt'), findsNothing);
+        o.invites.publicAnswers['ABCD2345'] = const PublicInviteOpen(
+          household: 'Hütte',
+          inviter: 'Max',
+          members: 1,
+          openItems: 2,
+          premium: false,
+          independent: true,
+        );
+        await enter(tester, 'ABCD2345');
+        expect(find.textContaining('Hütte'), findsOneWidget);
+        expect(find.text('Liste beitreten'), findsOneWidget);
+        expect(find.textContaining('Haushalt'), findsNothing);
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        expect(key('onboarding-private-list'), findsOneWidget);
+      },
+    );
+
     testWidgets('looks the code up at the 8th typed character, once, and '
         'shows the household', (tester) async {
       final o = await pumpJoinStep(tester);
@@ -654,6 +686,25 @@ void main() {
   });
 
   group('the approval wait', () {
+    testWidgets('waiting for access to a list offers a private list', (
+      tester,
+    ) async {
+      await pumpOnboarding(
+        tester,
+        location: '/welcome/waiting',
+        session: const NeedsHousehold(
+          'peter',
+          independent: true,
+          requests: [
+            JoinRequest(id: 'r1', householdId: 'club', householdName: 'Hütte'),
+          ],
+        ),
+      );
+      expect(find.text('Liste beitreten'), findsOneWidget);
+      expect(find.text('Lieber eigene Liste anlegen'), findsOneWidget);
+      expect(find.textContaining('Haushalt'), findsNothing);
+    });
+
     const waiting = NeedsHousehold(
       'peter',
       requests: [

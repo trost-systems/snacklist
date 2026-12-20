@@ -83,7 +83,7 @@ class World {
         }
         const householdId = this.householdOf.get(owner.userId);
         if (!householdId) return Promise.reject(new AuthError('no_household', 'none'));
-        return Promise.resolve({ ...owner, householdId });
+        return Promise.resolve({ ...owner, householdId, clientId: 'alexa' });
       },
       takeAdds: (linked, count) => {
         const used = (this.taken.get(linked.userId) ?? 0) + count;

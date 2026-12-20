@@ -1,5 +1,9 @@
 # Usuals and due items
 
+> **Independent lists pilot, off by default.** The list remembers usual quantities, past purchases and when an item is due again. Your own additions can move an item higher in your suggestions. Repeating it on the same day gives no extra boost. An item from a different list cannot influence these suggestions.
+>
+> **Last verified for the pilot.** 19 December 2026, code version 74f0b85f, database tests for ranking two shoppers and isolating history. The existing experience is described below.
+
 Snacklist learns what the household buys regularly from its ticked-off history. When the add sheet is open with the field empty, it offers the items that are due again as rows labelled „Wieder fällig“ / "Due again" (with a 🔁 icon). A tap on such a row adds the item with the quantity it had last time. An item counts as due when it was bought on at least two different days and the usual gap between purchases has passed. No other app screen shows due items: not the list, not a notification, not an email. An integration can read them: the public API's `GET /v1/suggestions` and the MCP tool `suggest_items` answer the household's usuals, often and recently used first (10 by default), each with `due` (job 345); `due=true` (API) or `due: true` (MCP) returns the due set the sheet shows, picked from all usuals, not from the first 10 by rank (job 365). That is not the add sheet's order, which puts the due ones first: on `heavy-history` (2026-11-22, 746d8d09) the sheet showed 8 „Wieder fällig“ rows for Jo, while `suggest_items` led with four usuals that are not due and marked 6 of its 10 `due`.
 
 ## Sub-features

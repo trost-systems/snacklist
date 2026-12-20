@@ -175,6 +175,21 @@ void main() {
             'erhalten. Deine Einträge bleiben dort, aber ohne deinen Namen.',
       ),
       (
+        const FateKept('Hütte', ['Lea'], isList: true),
+        'Die Liste „Hütte“ bleibt für Lea erhalten. '
+            'Deine Einträge bleiben dort ohne deinen Namen.',
+      ),
+      (
+        const FateKept('Hütte', [], isList: true),
+        'Die anderen behalten die Liste „Hütte“. '
+            'Deine Einträge bleiben dort ohne deinen Namen.',
+      ),
+      (
+        const FateDeleted('Geschenke', isList: true),
+        'Nur du nutzt „Geschenke“. '
+            'Die Liste wird mit Verlauf, Kategorien und Läden gelöscht.',
+      ),
+      (
         const FateDeleted('Zuhause'),
         'Du bist das letzte Mitglied. Deshalb wird der Haushalt „Zuhause“ mit '
             'Liste, Verlauf, Kategorien und Läden gelöscht.',

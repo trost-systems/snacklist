@@ -17,6 +17,7 @@ export type ToolErrorReason =
   | 'not_found'
   | 'ambiguous'
   | 'invalid'
+  | 'list_permission_denied'
   | 'conflict'
   | 'limit'
   | 'anchor_in_other_store'
@@ -163,10 +164,17 @@ async function defaultListId(tx: Tx, household: string): Promise<string | null> 
 }
 
 /** A list as voice names it: `seedKey` 'main' marks the list every household starts with. */
-export type ListOption = Named & { seedKey: string | null };
+export type ListOption = Named & { seedKey: string | null; scope?: string };
 
 /** The household's lists in their order and the caller's default list among them (job 207). */
-export type ListCatalog = { lists: ListOption[]; defaultList: ListOption };
+export type ListCatalog = {
+  lists: ListOption[];
+  defaultList: ListOption;
+  /** Every target has independent members, even when there is only one list. */
+  independent?: boolean;
+  /** The user's last choice was removed. Never substitute the next list. */
+  capturePaused?: boolean;
+};
 
 export async function listCatalog(tx: Tx, household: string): Promise<ListCatalog> {
   const [options, id] = await Promise.all([
@@ -1327,6 +1335,18 @@ const raised = (e: unknown): unknown =>
  */
 function refusedWrite(e: unknown, subject: 'list' | 'store'): ToolError | undefined {
   switch (raised(e)) {
+    case 'independent_list':
+      return new ToolError(
+        'Erstelle die Liste in Snacklist und gib sie gezielt frei.',
+        'list_permission_denied',
+        'list',
+      );
+    case 'not_admin':
+      return new ToolError(
+        'Nur die Listenverwaltung kann diese Liste umbenennen.',
+        'list_permission_denied',
+        'list',
+      );
     case 'invalid_name':
     case 'store_name_empty':
     case 'store_name_too_long':

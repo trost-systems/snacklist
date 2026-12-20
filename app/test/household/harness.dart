@@ -498,6 +498,7 @@ class TestSession(super.initialState)
         ? Household(
             id: household.id,
             name: household.name,
+            listId: household.listId,
             isDefault: true,
             kind: household.kind,
           )
@@ -570,7 +571,18 @@ class TestSession(super.initialState)
     if (requestId != null) {
       createdBy[requestId] = id;
     }
-    _show(Household(id: id, name: name, kind: HouseholdKind.parse(kind)));
+    final list = switch (state) {
+      InHousehold(independent: true) || NeedsHousehold(independent: true) => id,
+      _ => null,
+    };
+    _show(
+      Household(
+        id: id,
+        name: name,
+        listId: list,
+        kind: HouseholdKind.parse(kind),
+      ),
+    );
     return id;
   }
 
@@ -610,6 +622,32 @@ class TestSession(super.initialState)
         rethrow;
       }
     }
+  }
+
+  final partners = <ShoppingContact>[];
+  final offers = <ShoppingOffer>[];
+  final offered = <(String, String)>[];
+  final answered = <(String, bool)>[];
+
+  @override
+  Future<void> pinCapture(Household target) => setDefault(target.id);
+
+  @override
+  Future<List<ShoppingContact>> contacts(String listId) async => partners;
+
+  @override
+  Future<List<ShoppingOffer>> listOffers() async => offers;
+
+  @override
+  Future<void> inviteContact(String listId, String recipient) async {
+    await _answer();
+    offered.add((listId, recipient));
+  }
+
+  @override
+  Future<void> answerOffer(String id, {required bool accept}) async {
+    await _answer();
+    answered.add((id, accept));
   }
 
   @override
@@ -675,7 +713,12 @@ class TestSession(super.initialState)
   }
 
   @override
-  Future<void> leave(String householdId, {bool archive = false}) async {
+  Future<void> leave(
+    String householdId, {
+    bool archive = false,
+    Household? confirmedList,
+    bool? confirmedLast,
+  }) async {
     leaves.add((householdId, archive));
     await _answer();
     if (state case InHousehold(:final household, :final households)) {

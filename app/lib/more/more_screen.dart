@@ -362,7 +362,8 @@ class _MoreListState() extends State<_MoreList> {
         bool shown(_Item item) => switch (item) {
           _Item.startTrip => canStartTrip,
           _Item.premium => premium,
-          _Item.household || _Item.invite => household != null && !declutter,
+          _Item.household || _Item.invite =>
+            household != null && !household.independent && !declutter,
           _Item.archived => widget.showArchived,
           _Item.help => widget.showHelp,
           _Item.rate => storeListingShown(

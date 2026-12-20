@@ -103,6 +103,7 @@ async function alexa(home: Home, intent: string, slots: Record<string, string>) 
         userId: home.userId,
         householdId: home.householdId,
         sessionId: crypto.randomUUID(),
+        clientId: crypto.randomUUID(),
       }),
   ));
   const res = await handle(

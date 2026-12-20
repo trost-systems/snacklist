@@ -1,5 +1,9 @@
 # Several lists and „Ich bringe“
 
+> **Independent lists pilot, off by default.** „Liste wechseln“ / “Switch list” shows all your lists together. „Nur du“ / “Only you” marks a private one. A shared one shows a head count. The menu beside a list opens its members, sharing options and voice setting. Opening a list leaves the voice default alone. Claiming an item still belongs to that list.
+>
+> **Last verified for the pilot.** 19 December 2026, code version 74f0b85f, switcher tests and two web sessions. The existing experience is described below.
+
 A household can keep several lists (job 169b K): „Wocheneinkauf“ next to „Baumarkt“, a club's „Vereinsheim“ next to „Sommerfest“. Stores, their order, the categories underneath (users do not see them since `hide-categories` went full) and the classifier stay the household's; each item is on one list. Members say what they bring with „Ich bringe das“ / "I'll bring it" (job 169b L), and the row shows who brings what. Users switch, create, rename, delete and reorder lists in the switcher's sheet ([list-declutter](./list-declutter.md)); there are no list tabs and More has no household row.
 
 ## Sub-features

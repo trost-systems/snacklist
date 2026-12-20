@@ -376,7 +376,13 @@ test('review 0: a member of two households acts in the one a call names, else it
     // RLS lets this member see both households: only the household filters keep a call in one.
     await sql`insert into public.household_members (household_id, user_id, role)
               values (${theirs.householdId}, ${mine.auth.userId}, 'member')`;
-    const auth = { ...mine.auth, via: 'oauth' } as Auth;
+    const auth: Auth = {
+      userId: mine.auth.userId,
+      householdId: mine.auth.householdId,
+      via: 'oauth',
+      clientId: crypto.randomUUID(),
+      sessionId: crypto.randomUUID(),
+    };
     const there = { household: theirs.householdId };
     await ok(theirs.auth, 'add_items', { items: [{ name: 'Fremdbrot' }] });
     await ok(theirs.auth, 'tick_items', { items: ['Fremdbrot'] });

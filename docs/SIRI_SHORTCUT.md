@@ -1,5 +1,12 @@
 # Siri: „Hey Siri, Einkaufsliste“
 
+> [Pilot für einzelne Listen](INDEPENDENT_LISTS.md) — In der App eine Liste
+> als Standard für Spracheingaben festlegen oder die Liste ausdrücklich nennen,
+> etwa „Milch zu Wocheneinkauf“ oder „Add lipstick to Gifts“. Fehlt die
+> genannte Liste oder ist der Name mehrdeutig, wird nichts hinzugefügt.
+> Nach dem Verlust der Standardliste muss man eine neue wählen oder die
+> Liste nennen. Ein persönlicher Schlüssel bleibt auf seine Liste begrenzt.
+
 > Natürliche Sätze („Add milk to Snacklist“): Recherche und Empfehlung in [`docs/voice/SIRI_NATURAL_PHRASES.md`](voice/SIRI_NATURAL_PHRASES.md) (Job 502).
 
 > **Seit Job 51 gibt es natives Siri ohne Einrichtung** (iOS 17 und neuer,
@@ -269,7 +276,7 @@ Engineering notes; the reasons are in `docs/DECISIONS.md`, "Job 51".
   elsewhere; with one list it is spoken as before job 207. A named list is said in the
   confirmation („Hinzugefügt zur Liste Geburtstag:
   Luftballons.“, "Added balloons to the Birthday list in Snacklist."; the seeded list is
-  „Einkaufsliste“ / "the shopping list"). A name that finds no list or several, or an id of no list
+  „Einkaufsliste“ / "the shopping list"). In legacy households a name that finds no list or several, or an id of no list
   of the household (deleted, another household's), adds to the default list and says so first:
   „Eine Liste „Party“ habe ich nicht gefunden.“, „„Party“ passt zu mehreren Listen.“, „Diese Liste
   gibt es nicht mehr.“ (en: "I couldn't find a list called Party.", "Party matches more than one
@@ -277,8 +284,15 @@ Engineering notes; the reasons are in `docs/DECISIONS.md`, "Job 51".
   `list: {id, name}`, the list used; the yes to a Q79 question resends that id as `list` with
   `confirmed: true`, so it lands on the same list. A list never moves the request to another
   household.
+- **Independent lists.** An exact list name or ID selects its own list. A conflicting
+  list field and spoken name, an unavailable or ambiguous list, or an unnamed request
+  with no capture default results in `needs_list`. App Shortcuts speak the prompt.
+  SiriKit treats it as a failure. The app microphone still uses the open list if no
+  destination was named. A directed parse puts entries into `destination.items`
+  with `destination.id` and `destination.scope`. The top-level `items` stays empty so
+  an older app cannot add them to the open list.
 - **Answer.** A request with `lang` gets `outcome` in every JSON answer: `added`, `nothing_added`,
-  `parsed`, `read`, or the failure code (also in `error`): `method`, `unauthorized`,
+  `parsed`, `read`, `needs_list`, or the failure code (also in `error`): `method`, `unauthorized`,
   `no_household`, `no_text`, `too_long`, `nothing_understood` and `server`. Since job 184 Siri
   is free, so the function no longer answers `premium_required` (the app still understands it).
   `mode: "read"` answers `{outcome, speech, items: [{name,
@@ -363,7 +377,8 @@ The fix:
   (`INPreferences.requestSiriAuthorization`) each time the app becomes active while the answer is
   undetermined, and when the app stores a new Siri credential (job 467, below). A list name Siri hands over
   (`targetTaskList`) goes to `voice` as `list` (job 207) and is matched like Alexa's list slot:
-  "Einkaufsliste" or "Snacklist" mean the default list, an unknown name adds there. Siri speaks
+  in a legacy household "Einkaufsliste" or "Snacklist" mean the default list, an unknown name
+  adds there. An independent list requires a match. Siri speaks
   its own confirmation here, not `voice`'s sentence, so an unknown name is not said aloud on
   this path.
   Every failure, signed out and no household included, answers `failure`:

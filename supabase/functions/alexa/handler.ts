@@ -11,7 +11,14 @@
 import { AuthError } from '../_shared/auth.ts';
 import { json } from '../_shared/http.ts';
 import type { ListCatalog } from '../_shared/list.ts';
-import { type ListWish, takeListPhrase, targetOf } from '../_shared/spoken_list.ts';
+import {
+  type ListWish,
+  pickDefault,
+  takeListPhrase,
+  targetOf,
+  unresolvedTarget,
+} from '../_shared/spoken_list.ts';
+import { CapturePaused } from '../voice/read.ts';
 import type { Added } from '../voice/handler.ts';
 import { maxTextLength } from '../voice/handler.ts';
 import { maxItems, type ParsedItem } from '../voice/parse.ts';
@@ -24,6 +31,8 @@ import { applicationIdOf, type Envelope, VerificationError } from './verify.ts';
 export interface Linked {
   userId: string;
   householdId: string;
+  /** The OAuth client whose approved lists bound every read and write. */
+  clientId: string;
   /** The Supabase session behind the access token (revoked when the skill is disabled). */
   sessionId: string;
 }
@@ -374,12 +383,15 @@ export function createHandler(deps: Deps) {
     try {
       catalog = await deps.lists(linked);
     } catch (e) {
+      if (e instanceof CapturePaused) {
+        return { speech: pickDefault(voice.lang), end: true, kind: 'not-understood' };
+      }
       deps.report(e);
       return { speech: speech.failed, end: true, kind: 'error' };
     }
     // Alexa may hear the list inside the items ("luftballons zur geburtstag liste"); the list slot
-    // wins, and the yes or no to Q79 stays on the list the question was about.
-    const phrase = takeListPhrase(text, voice.lang, catalog.lists);
+    // must agree on independent lists. A yes to Q79 keeps the original list.
+    const phrase = takeListPhrase(text, voice.lang, catalog.lists, catalog.independent);
     const asked = envelope.session?.attributes?.list;
     const wish: ListWish =
       typeof asked === 'string' && (answer === 'CONFIRMED' || answer === 'DENIED')
@@ -389,7 +401,10 @@ export function createHandler(deps: Deps) {
         : phrase.said
         ? { by: 'name', said: phrase.said }
         : { by: 'none' };
-    const target = targetOf(catalog, wish);
+    const target = targetOf(catalog, wish, voice.lang);
+    const clarification = unresolvedTarget(catalog, wish, target, voice.lang, phrase.said);
+    if (clarification) return { speech: clarification, end: true, kind: 'not-understood' };
+    const destination = target.list.scope ? { ...linked, householdId: target.list.scope } : linked;
     const rest = voice.parse(phrase.text, maxItems + 1);
     if (rest.length === 0) return notUnderstood(envelope);
     const items = rest.slice(0, maxItems).map((item) => ({
@@ -402,15 +417,18 @@ export function createHandler(deps: Deps) {
       if (!await deps.takeAdds(linked, items.length)) {
         return { speech: speech.rateLimited, end: true, kind: 'rate-limited' };
       }
-      added = await deps.addItems(linked, items, {
+      added = await deps.addItems(destination, items, {
         addVariants: answer === 'CONFIRMED',
         list: target.list.id,
       });
     } catch (e) {
+      if (e instanceof CapturePaused) {
+        return { speech: pickDefault(voice.lang), end: true, kind: 'not-understood' };
+      }
       deps.report(e);
       return { speech: speech.failed, end: true, kind: 'error' };
     }
-    await deps.counted(linked, added).catch((e) => deps.report(e));
+    await deps.counted(destination, added).catch((e) => deps.report(e));
     // The server's parser can still find no item in a piece ("1 Packung"): nothing to read back.
     if (added.length === 0) {
       return { speech: speech.notUnderstood, end: true, kind: 'not-understood' };
@@ -441,6 +459,9 @@ export function createHandler(deps: Deps) {
       const said = voice.listing(await deps.listItems(linked));
       return { speech: said, card: said, end: true, kind: 'read' };
     } catch (e) {
+      if (e instanceof CapturePaused) {
+        return { speech: pickDefault(voice.lang), end: true, kind: 'not-understood' };
+      }
       deps.report(e);
       return { speech: speech.listFailed, end: true, kind: 'error' };
     }

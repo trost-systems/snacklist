@@ -1,5 +1,9 @@
 # Decluttered list
 
+> **Independent lists pilot, off by default.** „Liste wechseln“ / “Switch list” opens one picker. Use the menu on the list’s row for sharing and membership. The picker also works when the separate decluttering experiment is off.
+>
+> **Last verified for the pilot.** 19 December 2026, code version 74f0b85f, switcher tests and the compact web flow. The existing experience is described below.
+
 What users see (flag `list-declutter`, rolled out in full): the list screen has one switcher and no second header row, and the household sheet has a page per household. The household controls live there, not in More: More has no row for the household and no „Leute einladen“ / "Invite people", and the invite tips open the sheet's invite page. `/more/household` and `/more/invites` still open the old pages by link. Users have no totals block and no „Währung“ today: both need `prices-and-trip-total`, off for everyone since 2026-11-22 (`ld-total`, `ld-sheet`). The flag-off screen (list tabs, More's household page) is in [lists-and-claims](./lists-and-claims.md) and [household-invites](./household-invites.md).
 
 ## Sub-features

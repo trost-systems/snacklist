@@ -77,7 +77,13 @@ class _JoinViewState() extends State<_JoinView> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final inHousehold = context.watch<SessionCubit>().state is InHousehold;
+    final session = context.watch<SessionCubit>().state;
+    final inHousehold = session is InHousehold;
+    final flat = switch (session) {
+      NeedsHousehold(:final independent) ||
+      InHousehold(:final independent) => independent,
+      _ => false,
+    };
     return BlocConsumer<JoinCubit, JoinState>(
       listenWhen: (before, now) => now.phase == JoinPhase.joined,
       // To the list, or to the MCP authorization this was on the way to.
@@ -90,6 +96,7 @@ class _JoinViewState() extends State<_JoinView> {
           return JoinRequestWaiting(
             householdId: requested,
             householdName: state.household ?? '',
+            independent: state.independent,
           );
         }
         final cubit = context.read<JoinCubit>();
@@ -105,7 +112,11 @@ class _JoinViewState() extends State<_JoinView> {
         final lifetime = state.lifetime;
         final accountLifetime = holdsAccountLifetime(context, listen: true);
         return OnboardingPage(
-          title: inHousehold ? l10n.joinTitle : l10n.onboardingJoin,
+          title: state.independent || flat
+              ? l10n.joinWithCode
+              : inHousehold
+              ? l10n.joinTitle
+              : l10n.onboardingJoin,
           listKey: const ValueKey('join-screen'),
           onBack: _cancel,
           children: [
@@ -124,14 +135,21 @@ class _JoinViewState() extends State<_JoinView> {
                 onSubmitted: (_) => join?.call(),
               ),
             ),
+            if (state.independent) Text(l10n.flatJoinHint),
             if (previewed && state.household != null) ...[
               const SizedBox(height: 16),
               Card.outlined(
                 key: const ValueKey('invite-household'),
                 margin: EdgeInsets.zero,
                 child: ListTile(
-                  leading: const Icon(Icons.home_outlined),
-                  title: Text(l10n.invitePreview),
+                  leading: Icon(
+                    state.independent ? Icons.checklist : Icons.home_outlined,
+                  ),
+                  title: Text(
+                    state.independent
+                        ? l10n.flatJoinPreview
+                        : l10n.invitePreview,
+                  ),
                   subtitle: Text(
                     state.household!,
                     style: theme.textTheme.titleLarge,
@@ -161,7 +179,11 @@ class _JoinViewState() extends State<_JoinView> {
             ],
             if (problem != null)
               ProblemText(
-                householdProblemText(l10n, problem),
+                householdProblemText(
+                  l10n,
+                  problem,
+                  independent: flat || state.independent,
+                ),
                 key: const ValueKey('join-problem'),
                 neutral: problem == HouseholdProblem.declinedRecently,
               ),
@@ -175,7 +197,11 @@ class _JoinViewState() extends State<_JoinView> {
               FilledButton(
                 key: ValueKey(previewed ? 'join-confirm' : 'invite-check'),
                 onPressed: join,
-                child: Text(previewed ? l10n.joinHousehold : l10n.inviteCheck),
+                child: Text(
+                  previewed
+                      ? (state.independent ? l10n.flatJoin : l10n.joinHousehold)
+                      : l10n.inviteCheck,
+                ),
               ),
             ],
             const SizedBox(height: 8),

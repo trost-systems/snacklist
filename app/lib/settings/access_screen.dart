@@ -69,14 +69,21 @@ class const AccessScreen({
         _ => null,
       },
     );
+    final independent = context.select<SessionCubit?, bool>(
+      (session) => switch (session?.state) {
+        InHousehold(:final independent) => independent,
+        _ => false,
+      },
+    );
     return BlocProvider(
-      key: ValueKey(household),
+      key: ValueKey((household, independent)),
       create: (_) {
         final cubit = AccessCubit(
           repositories?.call(household) ??
               SupabaseAccessRepository(
                 Supabase.instance.client,
                 household: household,
+                independent: independent,
               ),
           siri: siri,
         );
@@ -154,7 +161,8 @@ class const _Access({
     // The household new keys act in and the listed ones belong to (job 169b).
     final household = context.select<SessionCubit?, String?>(
       (session) => switch (session?.state) {
-        InHousehold(:final household) => household.name,
+        InHousehold(:final household, :final households) =>
+          household.pickerLabel(l10n, households),
         _ => null,
       },
     );
@@ -850,7 +858,10 @@ class const _AppDetails({
     );
     final lastUsed = app.lastUsedAt;
     final can = [
-      l10n.consentListAccess(app.name, listsStores ? 'on' : 'off'),
+      if (app.grantedLists == null)
+        l10n.consentListAccess(app.name, listsStores ? 'on' : 'off')
+      else if (app.grantedLists!.isNotEmpty)
+        l10n.flatAgentDetails(listsStores ? 'on' : 'off', app.name),
       for (final scope in app.scopes)
         ?switch (scope) {
           'email' => l10n.appCanEmail,
@@ -892,6 +903,14 @@ class const _AppDetails({
                   ),
                 ),
               ),
+            if (app.grantedLists case final lists?) ...[
+              HlSectionLabel(
+                l10n.listsTitle,
+                padding: const EdgeInsets.only(top: 24, bottom: 8),
+              ),
+              if (lists.isEmpty) Text(l10n.flatAgentEmpty),
+              for (final name in lists) Text(name),
+            ],
             HlSectionLabel(
               l10n.appCanTitle(app.name),
               padding: const EdgeInsets.only(top: 24, bottom: 8),

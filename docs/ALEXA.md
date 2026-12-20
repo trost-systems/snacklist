@@ -1,5 +1,12 @@
 # Alexa skill "Snacklist" (de-DE, en-*)
 
+> During the [independent list pilot](INDEPENDENT_LISTS.md), Alexa can use
+> only approved lists. A spoken destination must match exactly one of them.
+> An add without a name and a read-back require an approved voice default.
+> Changing to a private default gives the skill no access to it. Reconnect
+> to choose a different list. The legacy instructions below describe
+> unconverted households.
+
 A household member says "Alexa, sag snacklist, füg Milch und Eier hinzu", and Milch and Eier land
 on the household's Snacklist within seconds, categorized and sorted like items typed in the app.
 "Alexa, frag snacklist, was auf der Liste steht" reads the open items aloud. Spec #7, job 31.

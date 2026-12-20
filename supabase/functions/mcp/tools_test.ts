@@ -251,7 +251,7 @@ Deno.test('job 169b: every list tool takes an optional household, list_household
   }
 });
 
-Deno.test('job 169b W3: the item tools take an optional list', async () => {
+Deno.test('item, usuals, store and category tools take an optional list', async () => {
   const s = serve(locked);
   const { tools } = (await message(await s.handle(rpc('tools/list')))).result;
   const takes = tools.filter((t) => Object.keys(t.inputSchema.properties ?? {}).includes('list'));
@@ -260,13 +260,16 @@ Deno.test('job 169b W3: the item tools take an optional list', async () => {
     [
       'add_items',
       'get_item',
+      'list_categories',
       'list_items',
       'list_recent',
+      'list_stores',
       'merge_items',
       'move_item',
       'place_item',
       'remove_items',
       'set_store_order',
+      'suggest_items',
       'tick_items',
       'untick_items',
       'update_item',

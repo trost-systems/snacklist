@@ -576,6 +576,29 @@ void main() {
     lastUsedAt: lastUsedAt,
   );
 
+  testWidgets('a connection shows the lists it can actually access', (
+    tester,
+  ) async {
+    await pumpAccess(
+      tester,
+      seed: (r) => r.apps.add(
+        ConnectedApp(
+          clientId: 'client-1',
+          name: 'Trip agent',
+          grantedAt: DateTime(2026, 11),
+          scopes: const ['openid'],
+          grantedLists: const ['Hütte', 'Baumarkt'],
+        ),
+      ),
+    );
+    await tapText(tester, 'Trip agent');
+    expect(find.text('Hütte'), findsOneWidget);
+    expect(find.text('Baumarkt'), findsOneWidget);
+    expect(find.textContaining('häufige Käufe'), findsOneWidget);
+    expect(find.textContaining('Trip agent und sein Anbieter'), findsOneWidget);
+    expect(find.textContaining('Listen und Läden anlegen'), findsNothing);
+  });
+
   testWidgets('a connected app names its device and last activity', (
     tester,
   ) async {

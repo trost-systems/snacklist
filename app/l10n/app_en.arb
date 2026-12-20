@@ -3200,5 +3200,220 @@
         "type": "int"
       }
     }
-  }
+  },
+  "flatSwitch": "Switch list",
+  "flatPrivate": "Only you",
+  "flatPeople": "{count, plural, =1{1 person} other{{count} people}}",
+  "@flatPeople": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "flatDefault": "Voice default",
+  "flatPin": "Set as default list",
+  "flatPinHint": "For voice commands without a list name and for your shopping reminders.",
+  "flatPaused": "Say the list name each time or choose a default list. Shopping reminders pause until you choose one.",
+  "flatListInfo": "Manage {name}",
+  "@flatListInfo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatStart": "Create your first list or join one with an invite code.",
+  "flatCreateHint": "Only you can see your list until you share it.",
+  "flatNameError": "Choose a name with 1 to 60 characters.",
+  "flatHint": "For example, Hardware or Birthday",
+  "flatLeave": "Leave list",
+  "flatDelete": "Delete list",
+  "flatLast": "You’re the last person on “{name}”. Deleting this list permanently removes its items, shopping history and learned order.",
+  "@flatLast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatOwnerLeave": "The others keep “{name}”. Another member will take over as owner. You’ll need a new invite to come back.",
+  "@flatOwnerLeave": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatShare": "Share list",
+  "flatWarning": "Anyone who joins “{name}” can see and edit items. You’ll also share this list’s past purchases, usual items, quantities, store order and any photos on it. Your other lists stay private.",
+  "@flatWarning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatPreview": "Anyone with the code or link can see your name, the list name and some counts before joining. Only share it with the person you want to invite.",
+  "flatShareText": "Join me on my shopping list “{name}”.\n{link}\nInvite code {code}",
+  "@flatShareText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "link": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "flatPartners": "You already share a list",
+  "flatConfirmInvite": "Invite {person} to “{name}”?",
+  "@flatConfirmInvite": {
+    "placeholders": {
+      "person": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatOffers": "Invites",
+  "flatFrom": "Invited by {name}",
+  "@flatFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatJoin": "Join list",
+  "flatJoinPreview": "You’re invited to this list",
+  "flatJoinHint": "Only this list is shared. You keep your own lists.",
+  "flatRemove": "{person} will lose access to “{name}”. Other lists you share stay as they are.",
+  "@flatRemove": {
+    "placeholders": {
+      "person": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatConsent": "This connection can use only “{name}”. New lists stay private.",
+  "@flatConsent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatArrived": "{name} · {count, plural, =0{no open items} =1{1 open item} other{{count} open items}}",
+  "@flatArrived": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "flatAgentDetails": "Read, add, edit, check off and remove items. Frequent purchases, quantities and store order are visible too.{listsStores, select, on{ The app can edit stores and their layout and rename lists where you have permission.} other{}} {client} and its provider receive the shared contents.",
+  "@flatAgentDetails": {
+    "placeholders": {
+      "listsStores": {
+        "type": "String"
+      },
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "flatAgentEmpty": "No lists shared. Reconnect the app to choose a list.",
+  "flatFirst": "Your first list",
+  "flatNameTitle": "What would you like to call your list?",
+  "flatWelcome": "Write down what you need. Share each list with the people you shop with.",
+  "flatInvitePerson": "Invite {name}",
+  "@flatInvitePerson": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatCancelOffer": "Withdraw invite for {name}",
+  "@flatCancelOffer": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatLimit": "You already have 20 lists. Leave one before creating or joining another.",
+  "flatLegacyEnds": "The earlier unlock for this list also ends. Your own Premium access stays with you.",
+  "flatDraftUnavailable": "Private lists aren’t available for this account right now. Your draft stays on this device. Try again later, or use Close to discard it.",
+  "flatChooseList": "Choose a list",
+  "flatShareCodeOnly": "Join me on my shopping list “{name}”.\nInvite code {code}",
+  "@flatShareCodeOnly": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "flatAccountOthers": "The other members keep “{name}”. Your items stay there without your name.",
+  "@flatAccountOthers": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatAccountKept": "{names} will keep the list “{name}”. Your items stay there without your name.",
+  "@flatAccountKept": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "flatAccountDeleted": "You’re the only person on “{name}”. The list will be deleted along with its history, categories and stores.",
+  "@flatAccountDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatRemoved": "You were removed from the list “{name}”. For 30 days you can only rejoin with a new invitation from the owner or an admin.",
+  "@flatRemoved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "flatDictationTarget": "On “{list}”",
+  "@flatDictationTarget": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "flatDictationUnavailable": "Nothing added. Open the list you meant and try again.",
+  "flatCodeHelp": "Enter all 8 characters from your invite to see what’s shared.",
+  "flatNoGrantTitle": "No list available",
+  "flatNoGrant": "This connection needs a private or individually shared list. You don’t have one available right now."
 }

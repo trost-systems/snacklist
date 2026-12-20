@@ -38,7 +38,7 @@ extension VoiceResult {
   /// "nothing was added".
   func answer(mode: VoiceMode, copy: SiriCopy) -> String {
     switch self {
-    case .added(let speech), .nothingAdded(let speech), .read(let speech, _),
+    case .added(let speech), .nothingAdded(let speech), .needsList(let speech), .read(let speech, _),
       .confirm(let speech, _, _, _):
       return speech
     case .lockedHousehold(let speech):
