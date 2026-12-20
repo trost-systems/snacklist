@@ -3,7 +3,7 @@
 name: Release
 
 on:
-  # A finished CI run on main. Only a green push run of this repository starts the plan (job
+  # A finished CI run on main. Only a green push run of this repository starts selection (job
   # `if` below): a red one, a PR from a fork whose branch is named main, or a dispatched CI run
   # leaves every job skipped.
   workflow_run:
@@ -62,39 +62,33 @@ env:
   PLAY_SERVICE_ACCOUNT: play-release@family-groceries-ci.iam.gserviceaccount.com
 
 jobs:
-  # Environment secrets are visible only to jobs in the environment, so the plan runs in
-  # `release` too (main only).
-  plan:
+  # Pin the newest green revision before asking for access to either store.
+  select:
     if: >-
-      github.ref == 'refs/heads/main' && github.repository_id == '1429864759'
+      github.ref == 'refs/heads/main' && github.ref_protected && github.repository_id == '1429864759'
       && (github.event_name != 'workflow_dispatch' || (github.actor_id == '17020705' && github.triggering_actor == github.actor))
       && (github.event_name != 'workflow_run'
           || (github.event.workflow_run.workflow_id == 393139098
               && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
               && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    environment: release
+    timeout-minutes: 5
     permissions:
       contents: read
       actions: read
-      id-token: write
     outputs:
-      ship: ${{ steps.decide.outputs.ship }}
-      purchases: ${{ steps.inputs.outputs.purchases }}
-      refresh: ${{ steps.decide.outputs.refresh }}
+      sha: ${{ steps.decide.outputs.sha }}
+      platform: ${{ steps.inputs.outputs.platform }}
+      upload: ${{ steps.inputs.outputs.upload }}
+      force: ${{ steps.inputs.outputs.force }}
+      build_number: ${{ steps.inputs.outputs.build_number }}
+      attempt: ${{ github.run_attempt }}
+      previous_sha: ${{ steps.decide.outputs.previous_sha }}
+      current: ${{ steps.decide.outputs.current }}
       blocked: ${{ steps.decide.outputs.blocked }}
       reason: ${{ steps.decide.outputs.reason }}
-      current: ${{ steps.decide.outputs.current }}
-      # The commit this run builds: main's tip for a dispatch, else the newest green main commit.
-      sha: ${{ steps.decide.outputs.sha }}
-      upload: ${{ steps.inputs.outputs.upload }}
-      ios: ${{ steps.secrets.outputs.ios }}
-      android: ${{ steps.secrets.outputs.android }}
-      build_number: ${{ steps.allocate.outputs.build_number }}
-      version: ${{ steps.allocate.outputs.version }}
-      notes_de: ${{ steps.notes.outputs.de }}
-      notes_en: ${{ steps.notes.outputs.en }}
+      # Weekly checks also catch builds Apple expired early.
+      review: ${{ steps.decide.outputs.ship == 'true' || (github.event_name == 'schedule' && steps.decide.outputs.sha != '') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -109,17 +103,14 @@ jobs:
       - id: inputs
         env:
           PLATFORM: ${{ inputs.platform || 'both' }}
-          PURCHASES: ${{ vars.REVENUECAT_PURCHASES || 'false' }}
           UPLOAD: ${{ inputs.upload }}
           FORCE: ${{ inputs.force }}
           TRIGGER_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           upload="${UPLOAD:-true}" force="${FORCE:-false}"
-          # Resolve the switch once for both platforms and the manifest.
-          [[ $PURCHASES == true || $PURCHASES == false ]]
+          [[ $PLATFORM =~ ^(ios|android|both)$ && $force =~ ^(true|false)$ && $upload =~ ^(true|false)$ ]]
           {
             echo "platform=$PLATFORM"
-            echo "purchases=$PURCHASES"
             echo "upload=$upload"
             echo "force=$force"
             echo "build_number=$((BUILD_NUMBER_OFFSET + GITHUB_RUN_NUMBER))"
@@ -131,9 +122,93 @@ jobs:
         run: |
           echo "::error::simulate_failure is set: failing on purpose to test the failure issue."
           exit 1
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          FORCE: ${{ steps.inputs.outputs.force }}
+          UPLOAD: ${{ steps.inputs.outputs.upload }}
+          TRIGGER_SHA: ${{ github.event.workflow_run.head_sha }}
+          BUILD_NUMBER: ${{ steps.inputs.outputs.build_number }}
+        run: scripts/release/plan.sh select
+
+  notes:
+    name: Internal ${{ needs.select.outputs.sha }} ${{ needs.select.outputs.platform }} ${{ needs.select.outputs.upload }}
+    needs: select
+    if: needs.select.outputs.review == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      de: ${{ steps.notes.outputs.de }}
+      en: ${{ steps.notes.outputs.en }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - id: notes
+        env:
+          PREVIOUS: ${{ needs.select.outputs.previous_sha }}
+          SHA: ${{ needs.select.outputs.sha }}
+        run: |
+          [[ $SHA =~ ^[a-f0-9]{40}$ ]]
+          git merge-base --is-ancestor "$SHA" "$GITHUB_SHA"
+          eof="NOTES_$(openssl rand -hex 8)"
+          for lang in de en; do
+            { echo "$lang<<$eof"; node scripts/release/changelog.mjs notes --lang "$lang" --previous-sha "$PREVIOUS" --sha "$SHA"; echo "$eof"; } >>"$GITHUB_OUTPUT"
+          done
+          echo "Prepared localized tester notes."
+
+  # Every protected job has the same dependencies. Review them together.
+  # Reconfirm the selection after review, including the live store inventory.
+  plan:
+    needs: [select, notes]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    outputs:
+      ship: ${{ steps.decide.outputs.ship }}
+      purchases: ${{ steps.inputs.outputs.purchases }}
+      refresh: ${{ steps.decide.outputs.refresh }}
+      reason: ${{ steps.decide.outputs.reason }}
+      current: ${{ steps.decide.outputs.current }}
+      # The commit this run builds: main's tip for a dispatch, else the newest green main commit.
+      sha: ${{ steps.decide.outputs.sha }}
+      upload: ${{ needs.select.outputs.upload }}
+      android: ${{ steps.secrets.outputs.android }}
+      build_number: ${{ steps.allocate.outputs.build_number }}
+      version: ${{ steps.allocate.outputs.version }}
+      attempt: ${{ github.run_attempt }}
+      receipt: ${{ steps.receipt.outputs.label }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - id: inputs
+        env:
+          PURCHASES: ${{ vars.REVENUECAT_PURCHASES || 'false' }}
+          ATTEMPT: ${{ needs.select.outputs.attempt }}
+        run: |
+          [[ $ATTEMPT == "$GITHUB_RUN_ATTEMPT" && $PURCHASES =~ ^(true|false)$ ]]
+          echo "purchases=$PURCHASES" >> "$GITHUB_OUTPUT"
       - id: secrets
         env:
-          PLATFORM: ${{ steps.inputs.outputs.platform }}
+          PLATFORM: ${{ needs.select.outputs.platform }}
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID || secrets.APPLE_TEAM_ID }}
           MATCH_GIT_URL: ${{ vars.MATCH_GIT_URL || secrets.MATCH_GIT_URL }}
           MATCH_DEPLOY_KEY: ${{ secrets.MATCH_DEPLOY_KEY }}
@@ -185,35 +260,17 @@ jobs:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
         run: bundle exec fastlane ios preflight
-      # Never plan with a workflow or dependency graph older than the target.
-      # A later green main push gets its own run and can supersede pending work.
-      - name: Gather the facts
+      - id: decide
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
-          FORCE: ${{ steps.inputs.outputs.force }}
-          UPLOAD: ${{ steps.inputs.outputs.upload }}
+          FORCE: ${{ needs.select.outputs.force }}
+          UPLOAD: ${{ needs.select.outputs.upload }}
           TRIGGER_SHA: ${{ github.event.workflow_run.head_sha }}
-          BUILD_NUMBER: ${{ steps.inputs.outputs.build_number }}
+          BUILD_NUMBER: ${{ needs.select.outputs.build_number }}
           TESTFLIGHT_JSON: ${{ runner.temp }}/testflight.json
-        run: |
-          MAIN_SHA="$GITHUB_SHA" scripts/release/plan.sh gather | tee "$RUNNER_TEMP/facts.json"
-      - id: decide
-        run: |
-          if ! scripts/release/plan.sh decide "$RUNNER_TEMP/facts.json" > "$RUNNER_TEMP/decision"; then
-            cat "$RUNNER_TEMP/decision"
-            exit 1
-          fi
-          tee -a "$GITHUB_OUTPUT" < "$RUNNER_TEMP/decision"
-          reason="$(sed -n 's/^reason=//p' "$RUNNER_TEMP/decision")"
-          if grep -qx refresh=true "$RUNNER_TEMP/decision"; then
-            echo "::notice::Refreshing internal builds only. $reason"
-          elif grep -qx ship=true "$RUNNER_TEMP/decision"; then
-            echo "::notice::Preparing a candidate. $reason"
-          else
-            echo "::notice::Release skipped: $reason"
-          fi
-          echo "$reason" >> "$GITHUB_STEP_SUMMARY"
+          TARGET: ${{ needs.select.outputs.sha }}
+        run: scripts/release/plan.sh confirm
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         if: steps.decide.outputs.ship == 'true' && steps.secrets.outputs.android == 'true'
         with:
@@ -230,14 +287,14 @@ jobs:
         env:
           IOS: ${{ steps.secrets.outputs.ios }}
           ANDROID: ${{ steps.secrets.outputs.android }}
-          PLATFORM: ${{ steps.inputs.outputs.platform }}
+          PLATFORM: ${{ needs.select.outputs.platform }}
           SHA: ${{ steps.decide.outputs.sha }}
-          BUILD_NUMBER: ${{ steps.inputs.outputs.build_number }}
+          BUILD_NUMBER: ${{ needs.select.outputs.build_number }}
           PLAY_JSON: ${{ runner.temp }}/play.json
           TESTFLIGHT_JSON: ${{ runner.temp }}/testflight.json
         run: |
-          if [[ "$PLATFORM" == both && ( "$IOS" != true || "$ANDROID" != true ) ]]; then
-            echo "::error::Both stores requested. Restore missing signing credentials before building."
+          if [[ ( "$PLATFORM" != android && "$IOS" != true ) || ( "$PLATFORM" != ios && "$ANDROID" != true ) ]]; then
+            echo "::error::Restore the requested signing credentials before building."
             exit 1
           fi
           git merge-base --is-ancestor "$SHA" "$GITHUB_SHA"
@@ -245,25 +302,40 @@ jobs:
             git cat-file -e "$SHA:$required" || { echo "::error::This revision predates guarded releases."; exit 1; }
           done
           node scripts/release/allocation.mjs | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
-      - id: notes
-        if: steps.decide.outputs.ship == 'true'
+      - id: receipt
         env:
-          PREVIOUS: ${{ steps.decide.outputs.previous_sha }}
-          SHA: ${{ steps.decide.outputs.sha }}
+          SHIP: ${{ steps.decide.outputs.ship }}
+          VERSION: ${{ steps.allocate.outputs.version }}
+          BUILD: ${{ steps.allocate.outputs.build_number }}
+          REFRESH: ${{ steps.decide.outputs.refresh }}
+          PURCHASES: ${{ steps.inputs.outputs.purchases }}
         run: |
-          eof="NOTES_$(openssl rand -hex 8)"
-          for lang in de en; do
-            { echo "$lang<<$eof"; node scripts/release/changelog.mjs notes --lang "$lang" --previous-sha "$PREVIOUS" --sha "$SHA"; echo "$eof"; } >>"$GITHUB_OUTPUT"
-          done
-          echo "Prepared localized tester notes."
+          if [[ $SHIP == true ]]; then
+            echo "label=$VERSION $BUILD $REFRESH $PURCHASES" >> "$GITHUB_OUTPUT"
+          else
+            echo "label=skip" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Only Actions can render this job name from the completed plan's outputs.
+  # No credentials, editable artifacts or runner-supplied scripts cross jobs.
+  allocated:
+    needs: plan
+    name: Allocated ${{ needs.plan.outputs.sha }} ${{ needs.plan.outputs.receipt }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - run: echo "Internal build selection confirmed."
 
   ios:
-    needs: plan
-    if: needs.plan.outputs.ship == 'true' && needs.plan.outputs.ios == 'true'
-    # App Store Connect only accepts builds from the current Xcode SDK (.github/actions/xcode).
+    needs: [select, notes]
+    if: needs.select.outputs.platform != 'android'
     runs-on: xcode-27
-    timeout-minutes: 100
+    timeout-minutes: 115
     environment: release
+    permissions:
+      contents: read
+      actions: read
     outputs:
       digest: ${{ steps.ipa.outputs.ipa_sha256 }}
     defaults:
@@ -271,38 +343,52 @@ jobs:
         shell: bash
         working-directory: app
     env:
-      BUILD_NUMBER: ${{ needs.plan.outputs.build_number }}
-      RELEASE_VERSION: ${{ needs.plan.outputs.version }}
-      RELEASE_UPLOAD: ${{ needs.plan.outputs.upload }}
+      RELEASE_UPLOAD: ${{ needs.select.outputs.upload }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - name: Require this attempt's verified allocation
+        id: plan
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ needs.select.outputs.sha }}
+        run: node scripts/release/rendezvous.mjs ios
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.plan.outputs.enabled == 'true' && needs.select.outputs.sha != github.sha
+        with:
+          ref: ${{ needs.select.outputs.sha }}
           persist-credentials: false
       # A re-ship of a commit from before job 306 has no such action; it builds with the image's
       # default Xcode, also a 27.x.
-      - if: hashFiles('.github/actions/xcode/action.yml') != ''
+      - if: steps.plan.outputs.enabled == 'true' && hashFiles('.github/actions/xcode/action.yml') != ''
         uses: ./.github/actions/xcode
       # No Actions cache in a job with the signing secrets: any run on main can write an entry
       # that this job would unpack and run (job 220).
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+      - if: steps.plan.outputs.enabled == 'true'
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version-file: .fvmrc
           cache: false
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - if: steps.plan.outputs.enabled == 'true'
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           working-directory: app
-      - name: Install the gems from the lockfile
+      - if: steps.plan.outputs.enabled == 'true'
+        name: Install the gems from the lockfile
         run: |
           bundle config set --local deployment true
           bundle install --jobs 4
       # match clones the private certificates repo over SSH.
-      - uses: webfactory/ssh-agent@e83874834305fe9a4a2997156cb26c5de65a8555 # v0.10.0
+      - if: steps.plan.outputs.enabled == 'true'
+        uses: webfactory/ssh-agent@e83874834305fe9a4a2997156cb26c5de65a8555 # v0.10.0
         with:
           ssh-private-key: ${{ secrets.MATCH_DEPLOY_KEY }}
       # The signing secrets go to the fastlane steps only, not to the third-party actions.
-      - id: ipa
+      - if: steps.plan.outputs.enabled == 'true'
+        id: ipa
         run: |
           if [[ $REVENUECAT_PURCHASES == true ]]; then
             : "${REVENUECAT_APPLE_API_KEY:?missing purchase configuration}"
@@ -315,7 +401,7 @@ jobs:
           ANALYTICS_INTERNAL_HOUSEHOLDS: ${{ vars.ANALYTICS_INTERNAL_HOUSEHOLDS }}
           # Snacklist Premium (job 67, docs/PAYWALL_RELEASE.md): empty until the go-live, which
           # keeps the purchase screen off.
-          REVENUECAT_PURCHASES: ${{ needs.plan.outputs.purchases }}
+          REVENUECAT_PURCHASES: ${{ steps.plan.outputs.purchases }}
           REVENUECAT_APPLE_API_KEY: ${{ secrets.REVENUECAT_APPLE_API_KEY }}
           # Push (docs/PUSH.md): Firebase's client config; unset, the build has no push.
           FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
@@ -329,26 +415,25 @@ jobs:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
       - name: Wait for TestFlight processing
-        if: needs.plan.outputs.upload == 'true'
+        if: steps.plan.outputs.enabled == 'true' && needs.select.outputs.upload == 'true'
         env:
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
-          RELEASE_NOTES_DE: ${{ needs.plan.outputs.notes_de }}
-          RELEASE_NOTES_EN: ${{ needs.plan.outputs.notes_en }}
+          RELEASE_NOTES_DE: ${{ needs.notes.outputs.de }}
+          RELEASE_NOTES_EN: ${{ needs.notes.outputs.en }}
           WAIT_MINUTES: '45'
         run: bundle exec fastlane ios wait_processing
 
-  # Building has no Play identity or edit. A slow Gradle build must not
-  # hold the lock needed to reconcile an already approved public release.
   android-build:
-    needs: plan
-    if: needs.plan.outputs.ship == 'true' && needs.plan.outputs.android == 'true'
+    needs: [select, notes]
+    if: needs.select.outputs.platform != 'ios'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     environment: release
     permissions:
       contents: read
+      actions: read
     defaults:
       run:
         shell: bash
@@ -357,35 +442,49 @@ jobs:
       artifact: ${{ steps.archive.outputs.artifact-id }}
       digest: ${{ steps.bundle.outputs.digest }}
     env:
-      BUILD_NUMBER: ${{ needs.plan.outputs.build_number }}
-      RELEASE_VERSION: ${{ needs.plan.outputs.version }}
-      RELEASE_UPLOAD: ${{ needs.plan.outputs.upload }}
+      RELEASE_UPLOAD: ${{ needs.select.outputs.upload }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - name: Require this attempt's verified allocation
+        id: plan
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ needs.select.outputs.sha }}
+        run: node scripts/release/rendezvous.mjs android-build
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.plan.outputs.enabled == 'true' && needs.select.outputs.sha != github.sha
+        with:
+          ref: ${{ needs.select.outputs.sha }}
+          persist-credentials: false
+      - if: steps.plan.outputs.enabled == 'true'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
       # No Actions cache in a job with the signing secrets: any run on main can write an entry
       # that this job would unpack and run (job 220).
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+      - if: steps.plan.outputs.enabled == 'true'
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version-file: .fvmrc
           cache: false
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - if: steps.plan.outputs.enabled == 'true'
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           working-directory: app
-      - name: Install the gems from the lockfile
+      - if: steps.plan.outputs.enabled == 'true'
+        name: Install the gems from the lockfile
         run: |
           bundle config set --local deployment true
           bundle install --jobs 4
       # key.properties names storeFile=../upload-keystore.jks, which resolves
       # from android/app to android/upload-keystore.jks.
-      - name: Write the upload keystore
+      - if: steps.plan.outputs.enabled == 'true'
+        name: Write the upload keystore
         run: |
           umask 077
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/upload-keystore.jks
@@ -393,9 +492,11 @@ jobs:
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEY_PROPERTIES: ${{ secrets.ANDROID_KEY_PROPERTIES }}
-      - name: Point Gradle at the Maven Central mirror
+      - if: steps.plan.outputs.enabled == 'true'
+        name: Point Gradle at the Maven Central mirror
         run: ../scripts/ci/gradle-maven-mirror.sh
-      - run: |
+      - if: steps.plan.outputs.enabled == 'true'
+        run: |
           if [[ $REVENUECAT_PURCHASES == true ]]; then
             : "${REVENUECAT_GOOGLE_API_KEY:?missing purchase configuration}"
           fi
@@ -404,7 +505,7 @@ jobs:
           POSTHOG_PROJECT_API_KEY: ${{ secrets.POSTHOG_PROJECT_API_KEY }}
           POSTHOG_HOST: ${{ vars.POSTHOG_HOST }}
           ANALYTICS_INTERNAL_HOUSEHOLDS: ${{ vars.ANALYTICS_INTERNAL_HOUSEHOLDS }}
-          REVENUECAT_PURCHASES: ${{ needs.plan.outputs.purchases }}
+          REVENUECAT_PURCHASES: ${{ steps.plan.outputs.purchases }}
           REVENUECAT_GOOGLE_API_KEY: ${{ secrets.REVENUECAT_GOOGLE_API_KEY }}
           # Push (docs/PUSH.md): Firebase's client config; unset, the build has no push.
           FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
@@ -412,15 +513,17 @@ jobs:
           FIREBASE_ANDROID_APP_ID: ${{ vars.FIREBASE_ANDROID_APP_ID }}
           FIREBASE_ANDROID_API_KEY: ${{ vars.FIREBASE_ANDROID_API_KEY }}
       - name: Remove the upload keystore
-        if: always()
+        if: steps.plan.outputs.enabled == 'true' && always()
         run: rm -f android/upload-keystore.jks android/key.properties
-      - id: bundle
+      - if: steps.plan.outputs.enabled == 'true'
+        id: bundle
         run: |
           aab=build/app/outputs/bundle/release/app-release.aab
           ../scripts/release/check-aab.sh "$aab" "$UPLOAD_CERT_SHA256"
           echo "digest=$(sha256sum "$aab" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       # For the first upload by hand (Play creates the app from it) and for inspection.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - if: steps.plan.outputs.enabled == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: archive
         with:
           name: snacklist-${{ env.BUILD_NUMBER }}-aab-${{ github.run_attempt }}
@@ -429,17 +532,38 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  android:
+  # This credential-free job enters the shared Play queue only after signing.
+  # The already reviewed publisher requires its live lock and exact bundle.
+  play-slot:
+    needs: [plan, android-build]
+    if: needs.plan.outputs.ship == 'true' && needs.plan.outputs.android == 'true'
+    name: Play edit ${{ needs.android-build.outputs.artifact }} ${{ needs.android-build.outputs.digest }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 23
     concurrency:
       group: play-edits
       cancel-in-progress: false
-    needs: [plan, android-build]
-    if: needs.plan.outputs.ship == 'true' && needs.plan.outputs.android == 'true'
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Hold the edit until the publisher finishes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/rendezvous.mjs hold
+
+  android:
+    needs: [select, notes]
+    if: needs.select.outputs.platform != 'ios'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 85
     environment: release
     permissions:
       contents: read
+      actions: read
       id-token: write
     defaults:
       run:
@@ -447,52 +571,82 @@ jobs:
         working-directory: app
     outputs:
       uploaded: ${{ steps.upload.outputs.uploaded }}
-      digest: ${{ needs.android-build.outputs.digest }}
+      digest: ${{ steps.bundle.outputs.digest }}
     env:
-      BUILD_NUMBER: ${{ needs.plan.outputs.build_number }}
-      RELEASE_VERSION: ${{ needs.plan.outputs.version }}
-      RELEASE_UPLOAD: ${{ needs.plan.outputs.upload }}
+      RELEASE_UPLOAD: ${{ needs.select.outputs.upload }}
       PLAY_RELEASE_STATUS: ${{ vars.PLAY_RELEASE_STATUS }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
-      - name: Require this run's signed bundle
+      - name: Require this attempt's verified allocation
+        id: plan
+        working-directory: .
         env:
-          ARTIFACT: ${{ needs.android-build.outputs.artifact }}
-        run: '[[ $ARTIFACT =~ ^[1-9][0-9]*$ ]]'
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ needs.select.outputs.sha }}
+        run: node scripts/release/rendezvous.mjs android
+      - name: Wait for the signed bundle and exclusive Play edit
+        if: steps.plan.outputs.enabled == 'true'
+        id: bundle
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp scripts/release/rendezvous.mjs "$RUNNER_TEMP/"
+          node "$RUNNER_TEMP/rendezvous.mjs" slot
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.plan.outputs.enabled == 'true' && needs.select.outputs.sha != github.sha
         with:
-          artifact-ids: ${{ needs.android-build.outputs.artifact }}
+          ref: ${{ needs.select.outputs.sha }}
+          persist-credentials: false
+      - if: steps.plan.outputs.enabled == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ steps.bundle.outputs.artifact }}
           merge-multiple: true
           digest-mismatch: error
           path: app/build/app/outputs/bundle/release
-      - name: Verify the AAB digest and upload certificate before obtaining a Play token
+      - if: steps.plan.outputs.enabled == 'true'
+        name: Verify the AAB digest and upload certificate before obtaining a Play token
         env:
-          EXPECTED: ${{ needs.android-build.outputs.digest }}
+          EXPECTED: ${{ steps.bundle.outputs.digest }}
         run: |
           aab=build/app/outputs/bundle/release/app-release.aab
           [[ $EXPECTED =~ ^[0-9a-f]{64}$ && -f $aab && ! -L $aab ]]
           echo "$EXPECTED  $aab" | sha256sum --check
           ../scripts/release/check-aab.sh "$aab" "$UPLOAD_CERT_SHA256"
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      - if: steps.plan.outputs.enabled == 'true'
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           working-directory: app
-      - name: Install the gems from the lockfile
+      - if: steps.plan.outputs.enabled == 'true'
+        name: Install the gems from the lockfile
         run: |
           bundle config set --local deployment true
           bundle install --jobs 4
+      - if: steps.plan.outputs.enabled == 'true'
+        name: Recheck the edit lock before authentication
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ steps.bundle.outputs.artifact }}
+          EXPECTED: ${{ steps.bundle.outputs.digest }}
+        run: node "$RUNNER_TEMP/rendezvous.mjs" verify-slot
       # Keyless: GitHub's OIDC token for the release environment is exchanged for the service
       # account, which only Play Console grants anything to.
-      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+      - if: steps.plan.outputs.enabled == 'true'
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        timeout-minutes: 1
         with:
           workload_identity_provider: ${{ env.PLAY_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ env.PLAY_SERVICE_ACCOUNT }}
       # PLAY_RELEASE_STATUS unset means the Play app is not set up yet (docs/NEEDS_LEAD.md):
       # the run checks access and reports instead of uploading. Once set (draft, then
       # completed), every run uploads, and a missing grant fails the run.
-      - id: upload
+      - if: steps.plan.outputs.enabled == 'true'
+        id: upload
+        timeout-minutes: 10
         env:
           PLAY_ACCESS_FILE: ${{ runner.temp }}/play-access
         run: |
@@ -510,17 +664,16 @@ jobs:
           if [ "$RELEASE_UPLOAD" = true ]; then echo "uploaded=true" >> "$GITHUB_OUTPUT"; fi
 
   web:
-    needs: plan
-    if: >-
-      needs.plan.outputs.ship == 'true' && needs.plan.outputs.refresh == 'false'
-      && needs.plan.outputs.ios == 'true' && needs.plan.outputs.android == 'true'
+    needs: [select, notes]
+    if: needs.select.outputs.platform == 'both'
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 35
     environment:
       name: release
       deployment: false
     permissions:
       contents: read
+      actions: read
     outputs:
       digest: ${{ steps.build.outputs.digest }}
       artifact: ${{ steps.archive.outputs.artifact-id }}
@@ -528,29 +681,45 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+      - name: Require this attempt's verified allocation
+        id: plan
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ needs.select.outputs.sha }}
+        run: node scripts/release/rendezvous.mjs web
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.plan.outputs.enabled == 'true' && needs.select.outputs.sha != github.sha
+        with:
+          ref: ${{ needs.select.outputs.sha }}
+          persist-credentials: false
+      - if: steps.plan.outputs.enabled == 'true'
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version-file: .fvmrc
           cache: false
-      - id: build
+      - if: steps.plan.outputs.enabled == 'true'
+        id: build
         env:
-          CANDIDATE_SHA: ${{ needs.plan.outputs.sha }}
-          RELEASE_VERSION: ${{ needs.plan.outputs.version }}
-          BUILD_NUMBER: ${{ needs.plan.outputs.build_number }}
+          CANDIDATE_SHA: ${{ needs.select.outputs.sha }}
+          RELEASE_VERSION: ${{ steps.plan.outputs.version }}
+          BUILD_NUMBER: ${{ steps.plan.outputs.build }}
           POSTHOG_PROJECT_API_KEY: ${{ secrets.POSTHOG_PROJECT_API_KEY }}
           POSTHOG_HOST: ${{ vars.POSTHOG_HOST }}
           ANALYTICS_INTERNAL_HOUSEHOLDS: ${{ vars.ANALYTICS_INTERNAL_HOUSEHOLDS }}
         run: scripts/release/web-build.sh
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      - if: steps.plan.outputs.enabled == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Check generated web files and source maps for secrets
+      - if: steps.plan.outputs.enabled == 'true'
+        name: Check generated web files and source maps for secrets
         run: scripts/release/scan-web.sh app/build/web
-      - name: Check startup and sign-in on both staged browser engines
+      - if: steps.plan.outputs.enabled == 'true'
+        name: Check startup and sign-in on both staged browser engines
         working-directory: e2e
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
@@ -558,7 +727,7 @@ jobs:
           node release-smoke.mjs ../app/build/web
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: archive
-        if: needs.plan.outputs.upload == 'true'
+        if: steps.plan.outputs.enabled == 'true' && needs.select.outputs.upload == 'true'
         with:
           name: web-${{ github.run_attempt }}
           path: ${{ runner.temp }}/web.tar.gz
@@ -570,13 +739,16 @@ jobs:
   # runs only after a real upload.
   uploaded:
     name: Uploaded ${{ needs.plan.outputs.sha }}
-    needs: [plan, ios, android-build, android, web]
+    needs: [plan, allocated, ios, android-build, android, play-slot, web]
     if: >-
       !cancelled() && needs.plan.outputs.ship == 'true' && needs.plan.outputs.upload == 'true'
-      && !contains(needs.*.result, 'failure')
+      && needs.plan.result == 'success' && needs.plan.outputs.attempt == github.run_attempt
+      && needs.allocated.result == 'success' && needs.play-slot.result == 'success'
+      && needs.android-build.result == 'success' && needs.android.result == 'success'
       && needs.ios.result == 'success' && needs.android.outputs.uploaded == 'true'
-      && ((needs.plan.outputs.refresh == 'false' && needs.web.result == 'success')
-          || (needs.plan.outputs.refresh == 'true' && needs.web.result == 'skipped'))
+      && needs.web.result == 'success'
+      && ((needs.plan.outputs.refresh == 'false' && needs.web.outputs.artifact)
+          || (needs.plan.outputs.refresh == 'true' && !needs.web.outputs.artifact))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
@@ -618,10 +790,10 @@ jobs:
           retention-days: 90
           if-no-files-found: error
 
-  # Not after a red or foreign CI run (plan skipped by its `if`): there is nothing to report.
+  # Not after a red or foreign CI run (select skipped by its `if`): there is nothing to report.
   report:
-    needs: [plan, ios, android-build, android, web, uploaded]
-    if: always() && needs.plan.result != 'skipped'
+    needs: [select, notes, plan, allocated, ios, android-build, android, play-slot, web, uploaded]
+    if: always() && needs.select.result != 'skipped'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -633,14 +805,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           SIMULATE: ${{ inputs.simulate_failure || false }}
-          UPLOAD: ${{ needs.plan.outputs.upload }}
-          BLOCKED: ${{ needs.plan.outputs.blocked }}
-          CURRENT: ${{ needs.plan.outputs.current }}
-          REASON: ${{ needs.plan.outputs.reason }}
-          SHA: ${{ needs.plan.outputs.sha }}
-          PLAN: ${{ needs.plan.result }}
-          IOS: ${{ needs.ios.result }}
-          ANDROID: ${{ needs.android-build.result != 'success' && needs.android-build.result || needs.android.result }}
+          UPLOAD: ${{ needs.select.outputs.upload }}
+          BLOCKED: ${{ needs.select.outputs.blocked }}
+          CURRENT: ${{ needs.plan.outputs.current || needs.select.outputs.current }}
+          REASON: ${{ needs.plan.outputs.reason || needs.select.outputs.reason }}
+          SHA: ${{ needs.select.outputs.sha }}
+          PLAN: ${{ needs.select.result != 'success' && needs.select.result || needs.notes.result == 'failure' && 'failure' || needs.allocated.result == 'failure' && 'failure' || needs.plan.result }}
+          IOS: ${{ needs.plan.outputs.ship == 'true' && needs.ios.result || 'skipped' }}
+          ANDROID: ${{ needs.play-slot.result == 'failure' && 'failure' || needs.android-build.result != 'success' && needs.android-build.result || needs.android.result }}
           ANDROID_UPLOADED: ${{ needs.android.outputs.uploaded }}
           UPLOADED: ${{ needs.uploaded.result }}
           WEB: ${{ needs.web.result }}

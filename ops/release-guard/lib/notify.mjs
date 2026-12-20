@@ -6,6 +6,7 @@ import { change, github, origin, Refusal } from './github.mjs';
 import { keys, hash } from './http.mjs';
 import { validNumber } from './policy.mjs';
 import { reviewHash } from '../public/review-link.js';
+import { retireFailures, syncReviews } from './workflow-reviews.mjs';
 
 export function subscription(value) {
   let url;
@@ -51,7 +52,20 @@ export function nextNotice(row, now) {
   if (!row.reminded && now - row.firstSeen >= 2 * 3600000) return 'reminder';
   return null;
 }
-// Only validated PR numbers may appear on the lock screen.
+// Only validated numbers and fixed phrases may appear on the lock screen.
+export function workflowNotice(row) {
+  const stage = { candidate: 'Review the internal candidate', plan: 'Plan the internal build', build: 'Build for internal testing',
+    upload: 'Upload to Play internal', production: 'Review the production checks' };
+  if (!validNumber(row.sequence) || !Object.hasOwn(stage, row.stage)) return;
+  const name = row.stage === 'production' ? 'Production' : 'Release';
+  return {
+    title: name + ' #' + row.sequence + (row.blocked ? ' blocked' : ' needs review'),
+    body: row.blocked ? 'GitHub prevents self-review. Check the run in the private inbox.' :
+      stage[row.stage] + '. Open the private inbox for the GitHub link.',
+    tag: 'snacklist-github-' + name,
+  };
+}
+
 export function reviewNumbers(rows) {
   const recent = rows.filter(r => validNumber(r.number))
     .sort((a, b) => b.at - a.at || b.number - a.number);
@@ -62,9 +76,13 @@ export function reviewNumbers(rows) {
 // issue in the state repository. Do not copy any text from a public PR.
 export function fallbackNotice(batch) {
   const due = batch.filter(x => x.type === 'fallback');
-  const numbers = reviewNumbers(due.filter(x => !x.publication)).slice(0, 3);
+  const numbers = reviewNumbers(due.filter(x => !x.publication && !x.workflow)).slice(0, 3);
   const messages = [];
   if (due.some(x => x.publication)) messages.push('A Snacklist release is waiting for approval.');
+  for (const { workflow } of due) {
+    const alert = workflow && workflowNotice(workflow);
+    if (alert) messages.push('GitHub `' + alert.title + '`.');
+  }
   if (numbers.length) {
     const refs = numbers.map(n => '`#' + n + '`').join(', ');
     messages.push(numbers.length === 1 ? 'Snacklist PR ' + refs + ' needs approval.' :
@@ -80,7 +98,7 @@ export function singleReview(rows) {
 
 // Keep a real publication request visible even if a public PR arrives immediately afterwards.
 export function notices(batch) {
-  const reviews = batch.filter(x => !x.publication && x.type !== 'fallback');
+  const reviews = batch.filter(x => !x.publication && !x.workflow && x.type !== 'fallback');
   const count = reviews.length;
   const numbers = reviewNumbers(reviews);
   const label = numbers.slice(0, 3).map(n => '#' + n).join(', ');
@@ -100,11 +118,17 @@ export function notices(batch) {
     body: 'A release is waiting. Review the build and store notes in your private inbox.',
     tag: 'snacklist-publication',
   });
+  for (const { workflow, type } of batch) {
+    const alert = type !== 'fallback' && workflow && workflowNotice(workflow);
+    if (alert) messages.push(alert);
+  }
   return messages;
 }
-export async function notify() {
+export async function notify(reviews) {
   const now = Date.now();
   const work = await change('Reserve pending approval alerts', s => {
+    if (reviews) syncReviews(s, reviews, now);
+    retireFailures(s);
     const pulls = new Set(Object.values(s.requests));
     const rows = [...pulls, ...Object.values(s.incidents), ...Object.values(s.releases)];
     const pending = rows.filter(row => nextNotice(row, now));
@@ -112,6 +136,7 @@ export async function notify() {
     const publications = new Set(Object.values(s.releases));
     const batch = pending.map(row => ({
       id: row.identity, type: nextNotice(row, now), publication: publications.has(row),
+      ...(row.kind === 'workflow' && { workflow: row }),
       ...(pulls.has(row) && { number: row.number, head: row.head, at: row.firstSeen }),
     }));
     pending.forEach(row => row.lease = now + 60000);

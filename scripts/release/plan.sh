@@ -2,6 +2,8 @@
 # Decides whether a Release run ships, and which commit (docs/RELEASE.md, "When a run ships").
 #   plan.sh gather            facts as JSON on stdout, from git, the Actions API and ASC (network)
 #   plan.sh decide <facts>    ship/blocked/current/reason/sha as key=value lines for $GITHUB_OUTPUT (pure)
+#   plan.sh select            choose a green commit before requesting credentials
+#   plan.sh confirm           recheck only the reviewed TARGET, with store inventory
 #   plan.sh ships-app         true when a changed path on stdin (one per line) goes into the app
 #                             builds, else false (pure; push-pr.sh's changelog check, job 39)
 # gather reads EVENT, FORCE, UPLOAD, MAIN_SHA (main's tip: now, or for a dispatch when it was
@@ -151,6 +153,31 @@ decide() {
   }
 }
 
+review_plan() {
+  local facts="$RUNNER_TEMP/facts.json" decision="$RUNNER_TEMP/decision"
+  MAIN_SHA="$GITHUB_SHA"
+  if [[ $1 == confirm ]]; then
+    [[ $TARGET =~ ^[a-f0-9]{40}$ ]]
+    git merge-base --is-ancestor "$TARGET" "$GITHUB_SHA"
+    gh api "repos/$GITHUB_REPOSITORY/actions/workflows/393139098/runs?event=push&branch=main&head_sha=$TARGET&per_page=1" |
+      jq -e --arg sha "$TARGET" '.workflow_runs[0] | .head_sha == $sha and .workflow_id == 393139098
+        and .head_repository.id == 1429864759 and .event == "push" and .head_branch == "main"
+        and .status == "completed" and .conclusion == "success"' >/dev/null
+    MAIN_SHA="$TARGET"
+  fi
+  gather > "$facts"
+  if ! decide "$facts" > "$decision"; then
+    cat "$decision"
+    exit 1
+  fi
+  if [[ $1 == confirm ]] && ! grep -Fxq "sha=$TARGET" "$decision"; then
+    echo "::error::Release target changed after review."
+    exit 1
+  fi
+  tee -a "$GITHUB_OUTPUT" < "$decision"
+  sed -n 's/^reason=//p' "$decision" >> "$GITHUB_STEP_SUMMARY"
+}
+
 ships_app() {
   local path app
   while IFS= read -r path; do
@@ -168,8 +195,9 @@ ships_app() {
 }
 
 case "${1:-}" in
+  select | confirm) review_plan "$1" ;;
   gather) gather ;;
   decide) decide "$2" ;;
   ships-app) ships_app ;;
-  *) echo "usage: $0 gather | decide <facts.json> | ships-app <paths" >&2; exit 2 ;;
+  *) echo "usage: $0 select | confirm | gather | decide <facts.json> | ships-app <paths" >&2; exit 2 ;;
 esac

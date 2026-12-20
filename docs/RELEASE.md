@@ -9,11 +9,20 @@ candidate when there is a change to ship. TestFlight group Familie and the
 Play internal track receive the signed apps. Web is staged. Uploading one
 or both binaries does not change public web.
 
+For a combined internal candidate, wait for the [grouped GitHub
+review](RELEASE_AUTOMATION.md#github-environment-reviews). Confirm the
+revision on the `Internal` job. One review covers the five waiting jobs.
+Public release has its own authorization.
+
 On a release freeze, keep the Release workflow manually disabled and
 leave any required release environment reviews pending. The CI schedule
 repair restores Release only when GitHub disabled it for inactivity.
 Disabling a workflow does not cancel builds already in progress. Check
 running jobs, outstanding store submissions and the public aliases as well.
+For an explicitly authorized exception, follow the
+[one internal candidate procedure](RELEASE_AUTOMATION.md#one-internal-candidate-during-a-freeze).
+An owner dispatch cannot pass the independent review when that owner is
+the only eligible reviewer.
 
 ## Public releases
 
@@ -138,15 +147,14 @@ The last upload run is the newest successful Release run on `main` whose
 since a `workflow_run` run's own commit is `main`'s tip when it started.
 (Runs before job 30 named it `Uploaded` and shipped their own commit.) That
 job runs only after a real upload, so dry runs and skipped runs never count.
-The workflow needs no tags and no `contents: write` for this; `actions: read`
-on the plan job is enough.
+The selection and confirmation jobs use `actions: read` for this history.
 
 ### Merge bursts
 
 The workflow's concurrency group `release` runs one Release run at a time
 and never cancels one in progress, so an upload always finishes. GitHub keeps
 at most one run pending and cancels the older pending run when a newer one
-arrives. Every run picks the newest green commit when its plan starts, so
+arrives. Every run picks the newest green commit when selection starts, so
 whichever run survives ships everything merged so far: three quick merges
 give one or two uploads, never an older commit after a newer one. CI on
 `main` runs per commit (`ci.yml` groups push runs by SHA), so an older
@@ -157,7 +165,7 @@ never replaces a pending run that would ship (job 308).
 
 ## Run it by hand
 
-A `workflow_run` or scheduled run has no inputs; the plan job gives it the
+A `workflow_run` or scheduled run has no inputs. The selection job gives it the
 dispatch defaults, so all three events take the same path from there. The log
 line `Release plan (workflow_run): platform=both upload=true force=false
 main=<sha> trigger=<sha>` (or `(schedule)`, `(workflow_dispatch)`) shows it.
@@ -174,7 +182,7 @@ gh workflow run release.yml -f platform=android   # one platform
 | `platform` | `both` | `both`, `ios` or `android`. |
 | `upload` | `true` | Off: iOS builds, signs and runs `altool --validate-app`; Android builds, signs, checks the signer and, once Play is set up, runs the upload with `validate_only`. Nothing is published. |
 | `force` | `false` | Ship even if the testers already have this app (main unchanged, or only non-app files changed). |
-| `simulate_failure` | `false` | Fail the plan job on purpose, to test the failure issue. |
+| `simulate_failure` | `false` | Fail before requesting credentials to test the failure issue. |
 
 A manual run requires Peter's account on main. A validation-only or
 single-platform run cannot move public web. A forced rebuild creates a

@@ -46,7 +46,10 @@ export async function candidate(runId, read) {
   const c = JSON.parse(Buffer.from(entries['candidate.json']).toString('utf8'));
   const verified = validateManifest(c, run, artifacts.artifacts.find(a => String(a.id) === c.artifact));
   for (const name of ['plan', 'ios', 'android-build', 'android', 'web', 'Uploaded ' + c.sha]) {
-    insist(jobs.jobs.some(j => j.name === name && j.conclusion === 'success'), 'A release job did not succeed');
+    const matches = jobs.jobs.filter(j => j.name === name);
+    insist(matches.length === 1 && matches[0].conclusion === 'success' && matches[0].run_id === run.id &&
+      matches[0].run_attempt === run.run_attempt && matches[0].head_sha === run.head_sha,
+    'Missing successful job from this release attempt');
   }
   insist(sha(run.head_sha), 'Missing release workflow revision');
   const bound = await read('/compare/' + c.sha + '...' + run.head_sha);
@@ -262,6 +265,25 @@ export async function webDescriptor(request) {
   await requireProtection(read);
   return { version: row.version, build: row.build, sha: row.sha,
     archive: row.archive, web: row.web, startup: row.startup, download: await read.artifact(row.artifact) };
+}
+
+// A workflow can finish during a freeze without either completion event
+// reaching us. Only look at recent successful Release runs. The listing
+// never grants authority. queue() verifies the full receipt again.
+export async function recoverRelease(data, read, enqueue = queue, now = Date.now()) {
+  const recent = await read('/actions/workflows/393725273/runs?branch=main&status=success&per_page=5');
+  for (const run of recent.workflow_runs) {
+    const key = String(run.id);
+    if (!id(key) || !id(String(run.run_attempt)) || run.workflow_id !== 393725273 ||
+        run.head_branch !== 'main' || run.head_repository?.id !== repoId || run.repository?.id !== repoId ||
+        run.conclusion !== 'success' || run.status !== 'completed' ||
+        !(Date.parse(run.updated_at) >= now - 86400000)) continue;
+    if (data.queued?.run === key || data.releases[key] || data.last?.run === key) return;
+    const name = 'candidate-' + run.run_attempt;
+    const list = await read('/actions/runs/' + key + '/artifacts?name=' + name + '&per_page=1');
+    if (!list.artifacts.some(a => a.name === name && !a.expired)) continue;
+    return enqueue(key);
+  }
 }
 
 export async function queue(runId) {

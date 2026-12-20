@@ -87,7 +87,8 @@ test('signed main job → owner review → exact store pair → one web move →
     if (method !== 'GET') log.push(method + ' ' + route);
     if (route === '/actions/runs/912301') return json(run);
     if (route === '/actions/runs/912301/jobs') return json({
-      jobs: ['plan', 'ios', 'android-build', 'android', 'web', 'Uploaded ' + sha].map(name => ({ name, conclusion: 'success' })),
+      jobs: ['plan', 'ios', 'android-build', 'android', 'web', 'Uploaded ' + sha].map(name => ({ name,
+        'run_id': run.id, 'run_attempt': run.run_attempt, 'head_sha': run.head_sha, conclusion: 'success' })),
     });
     if (route === '/actions/runs/912301/artifacts') return json({ artifacts: [
       { id: 66, name: 'candidate-1', 'size_in_bytes': archive.length,
@@ -161,7 +162,8 @@ test('signed main job → owner review → exact store pair → one web move →
   await send(plan, 403, 'release', { ref: 'refs/heads/feature' });
   assert.equal(seq, 0);
   await send({ rows: [], run: manifest.run }, 403, 'ops');
-  await send({ rows: [], run: manifest.run }, 200, 'ops', { 'event_name': 'workflow_run' });
+  const internal = await send({ rows: [], run: manifest.run }, 200, 'ops', { 'event_name': 'workflow_run' });
+  assert.equal(internal.requestReview, false);
   assert.equal(data.queued.sha, sha);
   assert.deepEqual(data.health.checked, ['1.0.5+1702']);
   const selected = (await send(plan)).candidate;
@@ -187,7 +189,9 @@ test('signed main job → owner review → exact store pair → one web move →
   await send(draft, 403);
   process.env.GUARD_MODE = 'ship';
   await send(draft, 409);
-  await send({ rows: [] }, 200, 'ops');
+  assert.equal((await send({ rows: [] }, 200, 'ops')).requestReview, false);
+  assert.equal((await send({ rows: [] }, 200, 'ops',
+    { 'event_name': 'repository_dispatch', 'actor_id': '371076044' })).requestReview, true);
   await send(draft, 409);
   await change('Review the exact release', s => releaseDecision(s, { action: 'approve', identity }, Date.now()));
   assert.equal((await send(offer)).ready, true);

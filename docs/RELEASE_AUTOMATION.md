@@ -100,8 +100,9 @@ then open it from the Home Screen, sign in and choose **Enable notifications**.
 On the Mac, with the local worker installed, run
 `scripts/release/install-mac-worker.sh --alerts` once. Allow notifications
 from **Snacklist Releases**. The app lives in `~/Applications`, has no
-GitHub credential and receives only a count, a deduplication timestamp
-and up to three PR numbers. It opens the inbox when clicked. The worker
+GitHub credential and receives counts, deduplication timestamps, up to three
+PR numbers and a fixed workflow stage, run number and self-review status.
+It opens the inbox when clicked. The worker
 checks for new alerts on each poll, including when Codex needs a fresh login.
 `--status` reports the macOS permission state.
 
@@ -132,16 +133,54 @@ requests, mentions Peter in a private GitHub commit comment after
 GitHub email settings for mentions. A successful send cannot prove delivery
 or that someone saw it. An unanswered request waits indefinitely.
 
+### GitHub environment reviews
+
+The existing guard check also looks for protected `release` jobs on
+`main` in the Release and Production workflows. It uses [read-only
+Actions access](https://docs.github.com/en/rest/actions/workflow-runs#get-pending-deployments-for-a-workflow-run).
+The inbox shows the workflow number, revision and stage. **Review in
+GitHub** opens the exact run. Only GitHub can accept the environment
+review. **Mark seen** silences reminders for that stage and attempt.
+
+For a combined build, wait for the **Release** notification. Check the
+selected SHA and the five waiting jobs (`plan`, `ios`, `android-build`,
+`web` and `android`). In **Review deployments**, choose `release` once.
+GitHub [reviews the jobs currently waiting](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/control-deployments).
+An early click can miss a job. A fresh attempt needs a fresh review.
+Older runs still ask by stage. **Production** is a separate decision
+that can publish when all gates permit it. Leave it pending during a freeze.
+
+An older candidate's failed preflight stays in the private history when
+superseded. Failures for an active release, including a paused release,
+and unresolved crash reports stay visible.
+
+With Peter as the only reviewer and self-review prevention enabled,
+a dispatch from Peter's account cannot be approved. GitHub displays
+**View**. Leave the reviewer rules in place. Use the protected CI path
+below for a separately authorized internal build.
+
 ## Build and publication
 
 - `ci.yml` verifies the PR and can reuse its result for a matching merge.
   `release.yml` selects a green ancestor of its own protected main revision.
-  It reads the live stores and the ledger once and allocates one marketing
-  version and build code. The iOS, Android and web jobs run in parallel.
+  Selection and tester notes need no signing credentials. Unchanged
+  pushes normally stop here. Weekly checks can still detect early expiry.
+  The protected jobs all depend directly on these same two checks.
+  After review, the plan rechecks the exact push CI, reads both live
+  stores and the ledger and allocates one marketing version and build code.
+  The platform jobs require the successful plan and its `Allocated`
+  receipt before signing or building. They run in parallel.
 - The Android builder has no Google identity. It signs once without holding
-  the Play edit lock. Only the upload job enters the lock. It downloads
-  that run's artifact by ID, checks the digest and upload certificate again
+  the Play edit lock. After signing, a job without store credentials holds
+  `play-edits` while the reviewed publisher finishes. Its `Play edit`
+  receipt binds the artifact ID and digest. The publisher downloads that
+  artifact, checks the digest, upload certificate and lock again
   and compares the SHA-256 receipt returned by Play before committing the edit.
+- Actions renders both receipt names from completed job outputs. Only
+  typed public build metadata crosses jobs. The waiting jobs use read-only
+  access to the current run's attempt. A failed prerequisite, changed SHA,
+  expired lock or timeout stops the operation. Check both store inventories
+  before retrying. Use a fresh full run for any new upload.
 - A single-platform build, a validation-only run or an automatic renewal of
   aging TestFlight builds with no app changes cannot qualify. Both
   internal uploads and the verified web archive must succeed in the same
@@ -159,7 +198,12 @@ or that someone saw it. An unanswered request waits indefinitely.
   app, renaming the project or changing team slug. Preview and development
   identities cannot access the download through the guard.
 - `production.yml` has no input for a target, approval or operation. A
-  successful Release run wakes it. Approving a release requests a fresh
+  successful Release run wakes the health checks. In `gate` mode an
+  automatic check can queue a verified build without requesting access
+  to production credentials. The guard also checks the five most recent
+  successful runs for missed receipts from the last 24 hours. It verifies
+  candidates under the same rules as a webhook. This grants no approval.
+  Approving a release requests a fresh
   check immediately. A private Vercel cron shares the same reservation to
   avoid starting duplicate runs if they coincide. It checks active
   releases every two minutes. It backs off to four minutes for a long
@@ -481,6 +525,37 @@ confirm `/api/health` is ready.
   Never create a public copy of the state to troubleshoot it.
 
 ## Commissioning and recovery
+
+### One internal candidate during a freeze
+
+1. Get explicit permission for TestFlight, Play internal and staged web.
+   Verify the guard is in `gate` mode, the release environment is restricted
+   to `main` with independent review and no admin bypass, and no competing
+   run can upload. Keep other deployment and feature switches unchanged.
+2. Verify the approved SHA is still the protected `main` tip. Find its
+   successful CI **push** run from Release Guard and the successful
+   `ci-ok` job. Check GitHub's actor, repository and revision. If another
+   merge is imminent, coordinate it first. An automatic run can select a
+   newer green revision.
+3. Temporarily enable Release and rerun only that existing `ci-ok` job
+   with `gh run rerun --job <job-id>`. CI completion uses the normal
+   `workflow_run` path. Verify the resulting Release run, SHA, actor and
+   pending review group. Restore the workflow hold as soon as the jobs exist.
+   If setup fails, restore the hold and inspect the queue before retrying.
+4. Verify `pending_deployments` as the reviewer, including
+   `current_user_can_approve`, before sending a link. The GitHub App's
+   value describes the App itself. Approve only the intended run in GitHub.
+   Confirm the allocation, TestFlight processing, Play internal upload,
+   web archive and queued receipt all match. Keep publication on hold.
+
+Disabling a workflow immediately after dispatch can leave a run listed
+as queued with no jobs. Check jobs, approvals and provider receipts before
+any retry. If GitHub rejects cancellation and force cancellation with HTTP
+409, [follow GitHub's troubleshooting guidance](https://docs.github.com/en/actions/how-tos/troubleshoot-workflows).
+Leave the stalled run unapproved. Obtain explicit owner authorization
+before replacing a run that might still start.
+
+### Provider and guard setup
 
 The Play publisher uses the immutable `release` environment subject as its
 only federation binding. The Google provider condition is tracked in
