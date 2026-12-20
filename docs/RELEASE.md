@@ -9,6 +9,12 @@ candidate when there is a change to ship. TestFlight group Familie and the
 Play internal track receive the signed apps. Web is staged. Uploading one
 or both binaries does not change public web.
 
+On a release freeze, keep the Release workflow manually disabled and
+leave any required release environment reviews pending. The CI schedule
+repair restores Release only when GitHub disabled it for inactivity.
+Disabling a workflow does not cancel builds already in progress. Check
+running jobs, outstanding store submissions and the public aliases as well.
+
 ## Public releases
 
 **Production** (`.github/workflows/production.yml`) rechecks store status

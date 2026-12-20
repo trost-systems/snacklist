@@ -51,10 +51,15 @@ async function submit(body) {
 }
 function ask(row, action) {
   const approve = action === 'approve';
-  get('question').textContent = approve ? 'Approve and merge when CI passes?' : 'Request changes?';
+  get('question').textContent = approve ? (row.layer ? 'Approve this layer?' :
+    'Approve and merge when CI passes?') : 'Request changes?';
   get('subject').textContent = 'PR #' + row.number + ' · ' + row.head.slice(0, 12) + '. ' +
     (approve ? 'This revision becomes eligible for production. A new revision needs a fresh review.' :
       'This revision stays blocked until a new change is pushed.');
+  if (row.layer && approve) {
+    get('subject').textContent += ' This approves only PR #' + row.number +
+      '. Other layers can merge with it only after their own checks and authorization.';
+  }
   get('confirm').textContent = approve ? 'Approve' : 'Request changes';
   get('confirm').onclick = () => {
     get('decision').close();
@@ -233,13 +238,18 @@ function review(row) {
     text('h2', row.title), text('p', row.files + ' files · +' + row.additions + ' −' + row.deletions +
       ' · ' + new Date(row.firstSeen).toLocaleString(), 'muted'),
     text('p', row.attention.join('. ') + '.', 'hint'));
+  if (row.layer) {
+    const below = row.layer.below.map(n => '#' + n).join(', ');
+    article.append(text('p', 'Stack #' + row.layer.number + ' · layer ' + row.layer.position +
+      ' of ' + row.layer.size + ' · ' + (below ? 'Depends on ' + below : 'Directly on main'), 'muted'));
+  }
   const list = document.createElement('ul');
   const important = row.risky?.length ? row.risky : row.paths;
   for (const path of important.slice(0, 5)) list.append(text('li', path));
   if (row.files > 5) list.append(text('li', 'Review the complete diff on GitHub.'));
   article.append(list, link);
   const actions = text('div', '', 'actions');
-  actions.append(button('Approve & merge', () => ask(row, 'approve'), 'primary'),
+  actions.append(button(row.layer ? 'Approve this layer' : 'Approve & merge', () => ask(row, 'approve'), 'primary'),
     button('Request changes', () => ask(row, 'reject')));
   if (!row.seen) actions.append(button('Mark seen', () =>
     submit({ action: 'acknowledge', number: row.number, identity: row.identity })));

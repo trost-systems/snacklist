@@ -55,6 +55,17 @@ try {
     assert.equal(decisions.length, 0);
     await page.getByText('Cancel').click();
     assert.equal(decisions.length, 0);
+    fixture.layer = { number: 31, position: 3, size: 3, below: [39, 41] };
+    await page.reload();
+    await page.getByText('Stack #31 · layer 3 of 3 · Depends on #39, #41').waitFor();
+    await page.getByText('Approve this layer', { exact: true }).click();
+    await page.getByText('This approves only PR #42.', { exact: false }).waitFor();
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= globalThis.innerWidth));
+    await page.getByText('Cancel').click();
+    delete fixture.layer;
+    await page.reload();
+    await page.getByText('Approve & merge').waitFor();
+    assert.equal(decisions.length, 0);
     await save(page.getByText('Mark seen'));
     assert.deepEqual(decisions, [{ action: 'acknowledge', number: 42, identity: 'fixture' }]);
     const build = { identity: 'tested', version: '1.0.5', build: 1800, sha: fixture.head,

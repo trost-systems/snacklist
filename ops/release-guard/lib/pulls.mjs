@@ -1,6 +1,9 @@
 import process from 'node:process';
 import { github, change, repoId, appId, origin, checkName, Refusal } from './github.mjs';
-import { snapshot, revisionSender, rememberRevision, observe, decide, matchingCi, validCi, validNumber, sha } from './policy.mjs';
+import { revisionSender, rememberRevision, observe, decide, validNumber, sha } from './policy.mjs';
+import { green } from './ci.mjs';
+import { checked, cleared, inspectPrefix, readDiff, requireStack, samePrefix } from './stack.mjs';
+import { submitStack } from './stack-merge.mjs';
 import { requireProtection } from './protection.mjs';
 import { queue } from './publication.mjs';
 import { ciAlert } from './attention.mjs';
@@ -8,49 +11,27 @@ import { notify } from './notify.mjs';
 
 export const enabled = () => ['gate', 'ship'].includes(process.env.GUARD_MODE);
 
-export async function inspectPull(number, client) {
+export { green } from './ci.mjs';
+export async function inspectPull(number, client, current) {
   if (!validNumber(number)) throw new Refusal(400, 'Invalid pull request');
   client ||= await github('inspect');
-  const path = '/pulls/' + number;
-  const pull = await client(path);
-  if (pull.base.ref !== 'main' || pull.base.repo.id !== repoId) throw new Refusal(409, 'Unexpected base');
-  if (pull.changed_files > 3000) throw new Refusal(409, 'Please split this change for review');
-  const files = [];
-  for (let page = 1; page <= Math.ceil(pull.changed_files / 100); page++) {
-    files.push(...await client(path + '/files?per_page=100&page=' + page));
-  }
-  return snapshot(pull, files);
-}
-
-export async function green(client, head, failed) {
-  if (!sha(head)) throw new Refusal(409, 'Missing PR head');
-  const page = await client('/actions/workflows/393139098/runs?event=pull_request&head_sha=' + head + '&per_page=100');
-  // A draft push and ready_for_review can share a timestamp. The API can
-  // return the draft first. Never search backwards for a passing run.
-  const runs = page.workflow_runs;
-  if (page.total_count > runs.length || !runs.every(r => validNumber(r.run_number))) return false;
-  const [run, previous] = runs.toSorted((a, b) => b.run_number - a.run_number);
-  if (previous && previous.run_number === run.run_number) return false;
-  if (!run || !matchingCi(run, head)) return false;
-  if (!validCi(run, head)) {
-    if (failed && ['failure', 'timed_out', 'action_required'].includes(run.conclusion)) await failed(run.id);
-    return false;
-  }
-  const jobs = await client('/actions/runs/' + run.id + '/jobs?filter=latest&per_page=100');
-  return ['changes', 'ci-ok', 'lint'].every(name =>
-    jobs.jobs.some(j => j.name === name && j.conclusion === 'success' && j.head_sha === head));
+  const pull = current || await client('/pulls/' + number);
+  if (pull.number !== number) throw new Refusal(409, 'Wrong pull request');
+  if (pull.stack) return (await inspectPrefix(client, pull)).at(-1);
+  return readDiff(client, pull);
 }
 
 export function checkBody(item, verified = true) {
   const ok = ['authorized', 'approved'].includes(item.status);
   const pendingCi = ok && !verified;
-  const title = pendingCi ? 'Waiting for trusted CI on this revision' : {
+  const title = pendingCi ? (item.layer ? 'Waiting for trusted CI and the lower layers' :
+    'Waiting for trusted CI on this revision') : {
     approved: 'Approved by the owner for this revision',
     authorized: 'Authorized session within scope',
     pending: 'Waiting for the owner’s decision',
     rejected: 'Changes requested by the owner',
     closed: 'Pull request closed or converted to draft',
-    held: 'Held by do-not-merge',
+    held: item.hold ? 'Held by do-not-merge' : 'Stack or target changed. Recheck this PR',
   }[item.status];
   return {
     name: checkName, external_id: item.identity, details_url: origin + '/',
@@ -61,10 +42,11 @@ export function checkBody(item, verified = true) {
   };
 }
 
-async function publishCheck(item, client, verified) {
+export async function publishCheck(item, client, verified, withdrawOnly = false) {
   const existing = await client('/commits/' + item.head + '/check-runs?check_name=' +
     encodeURIComponent(checkName) + '&filter=latest&per_page=100');
   const current = existing.check_runs.find(c => c.app?.id === appId && c.name === checkName);
+  if (withdrawOnly && (current?.external_id !== item.identity || current.conclusion !== 'success')) return;
   const body = checkBody(item, verified);
   if (current?.external_id === item.identity && current.conclusion === body.conclusion && current.output?.title === body.output.title) return;
   const write = await github('check');
@@ -72,9 +54,113 @@ async function publishCheck(item, client, verified) {
   else await write('/check-runs', 'POST', { head_sha: item.head, ...body });
 }
 
+// Never carry an old success into a new chain, even if a retarget kept the
+// head SHA. The upper checks are bound to their complete downstack prefix.
+async function invalidate(read, number, closed = false) {
+  const stale = await change('Retire obsolete stack decisions', state => {
+    const items = [];
+    for (const row of Object.values(state.requests)) {
+      if (row.status === 'closed' || !(row.number === number || row.layer?.below.includes(number))) continue;
+      if (row.number === number && closed) {
+        row.previous = row.status;
+        row.status = 'closed';
+        continue;
+      }
+      if (closed && state.stackMerges?.[row.layer?.id]?.members.some(m => m.identity === row.identity)) continue;
+      if (row.status !== 'rejected') row.status = 'held';
+      row.checked = 0;
+      items.push(row);
+    }
+    return items;
+  });
+  if (enabled()) for (const row of stale) await publishCheck(row, read, false);
+}
+
+async function refreshStack(read, pull, decision, alert, delivery) {
+  let layers;
+  try { layers = await inspectPrefix(read, pull); }
+  catch (error) {
+    await invalidate(read, pull.number);
+    throw error;
+  }
+  const fresh = layers.at(-1);
+  const sender = revisionSender(fresh, delivery);
+  const review = await change('Review each native stack layer independently', state => {
+    const rows = layers.map(layer => {
+      if (layer.number !== fresh.number) return observe(state, layer, Date.now());
+      if (layer.draft && sender) rememberRevision(state, layer, Date.now(), sender);
+      return decision ? decide(state, layer, decision.action, decision.identity, Date.now()) :
+        observe(state, layer, Date.now(), sender);
+    });
+    const higher = Object.values(state.requests).filter(r => cleared(r) && r.layer?.id === fresh.layer.id &&
+      r.layer.below.includes(fresh.number)).sort((a, b) => a.layer.position - b.layer.position);
+    return { rows, higher, busy: Boolean(state.stackMerges?.[fresh.layer.id]) };
+  });
+  const { rows, higher } = review;
+  const item = rows.at(-1);
+  const requested = rows.length;
+  // Only the requested PR can get a new decision. Remove obsolete green
+  // checks if this is the first event that saw a blocked dependency.
+  async function blockFrom(index) {
+    const affected = [...rows.slice(index, requested), ...higher];
+    for (const row of affected) await publishCheck(row, read, false, row !== item);
+  }
+  if (!enabled()) return item;
+  if (alert && rows.some(r => r.status === 'pending')) await notify();
+  if (!rows.every(cleared)) {
+    await blockFrom(rows.findIndex(row => !cleared(row)));
+    return item;
+  }
+  if (review.busy) return item;
+  try {
+    await requireProtection(read);
+    for (const [index, row] of rows.entries()) {
+      // An upper approval can never issue the lower authorization check.
+      if (!await green(read, row.head, undefined, row) ||
+          row.number !== fresh.number && !await checked(read, row)) {
+        await blockFrom(index);
+        return item;
+      }
+    }
+    await publishCheck(item, read, true);
+    // When the lower layer finishes last, include contiguous upper layers
+    // only if each already has its own current, independent decision.
+    for (const upper of higher) {
+      if (upper.layer.position !== rows.at(-1).layer.position + 1) break;
+      const current = await inspectPrefix(read, await read('/pulls/' + upper.number));
+      if (!samePrefix([...rows, upper], current) || !await green(read, upper.head, undefined, upper)) break;
+      const valid = await change('Check the existing upper decision', state =>
+        cleared(observe(state, current.at(-1), Date.now())));
+      if (!valid) break;
+      await publishCheck(upper, read, true);
+      rows.push(upper);
+    }
+    for (const upper of higher.slice(rows.length - requested)) await publishCheck(upper, read, false, true);
+    await submitStack(read, rows, publishCheck);
+  } catch (error) {
+    await blockFrom(0);
+    throw error;
+  }
+  return item;
+}
+
 export async function refresh(number, decision, alert = true, delivery = undefined) {
+  requireStack(validNumber(number), 'Missing PR number');
   const reader = await github('inspect');
-  const fresh = await inspectPull(number, reader);
+  const pull = await reader('/pulls/' + number);
+  requireStack(pull.number === number && pull.base?.repo?.id === repoId, 'Unexpected pull request');
+  if (pull.stack && pull.state === 'closed') {
+    // A fully merged stack no longer reports a trunk SHA. The async
+    // reconciler, rather than a webhook, attributes each landed commit.
+    await invalidate(reader, number, true);
+    return;
+  }
+  if (pull.stack) return refreshStack(reader, pull, decision, alert, delivery);
+  if (pull.base.ref !== 'main') {
+    await invalidate(reader, number);
+    throw new Refusal(409, 'Expected a direct PR or a native stack on main');
+  }
+  const fresh = await inspectPull(number, reader, pull);
   const sender = revisionSender(fresh, delivery);
   if (!fresh.open) {
     await change('Retire a closed review', s => {
@@ -88,7 +174,8 @@ export async function refresh(number, decision, alert = true, delivery = undefin
     decision ? decide(state, fresh, decision.action, decision.identity, Date.now()) : observe(state, fresh, Date.now(), sender));
   if (!enabled()) return item;
   const latest = await reader('/pulls/' + number);
-  if (latest.head.sha !== item.head || latest.base.sha !== item.base || latest.state !== 'open' || latest.draft) {
+  if (latest.stack || latest.base.ref !== 'main' || latest.head.sha !== item.head ||
+      latest.base.sha !== item.base || latest.state !== 'open' || latest.draft) {
     throw new Refusal(409, 'Revision changed, refresh the review');
   }
   // A queued repair or ledger PR has no live coding session watching CI.
@@ -140,9 +227,10 @@ export async function refresh(number, decision, alert = true, delivery = undefin
 
 export async function react(event, payload) {
   if (payload.repository?.id !== repoId) return;
-  if (event === 'pull_request' && payload.pull_request?.base?.ref === 'main' &&
+  if (event === 'pull_request' && (payload.pull_request?.base?.ref === 'main' ||
+      payload.pull_request?.stack?.base?.ref === 'main' || payload.changes?.base || payload.action === 'unstacked') &&
       ['opened', 'reopened', 'synchronize', 'ready_for_review', 'edited', 'closed', 'labeled', 'unlabeled',
-        'converted_to_draft'].includes(payload.action)) {
+        'converted_to_draft', 'stacked', 'unstacked'].includes(payload.action)) {
     await refresh(payload.number, null, true, payload);
   }
   if (event === 'workflow_run' && payload.action === 'completed') {
@@ -155,7 +243,8 @@ export async function react(event, payload) {
     if (!sha(run?.head_sha) || run.workflow_id !== 393139098 || run.event !== 'pull_request') return;
     const client = await github('inspect');
     const pulls = await client('/commits/' + run.head_sha + '/pulls?per_page=100');
-    for (const p of pulls.filter(p => p.head.sha === run.head_sha && p.base.ref === 'main' && p.state === 'open')) {
+    for (const p of pulls.filter(p => p.head.sha === run.head_sha && p.state === 'open' &&
+      (p.base.ref === 'main' || p.stack?.base?.ref === 'main'))) {
       await refresh(p.number);
     }
   }

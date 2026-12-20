@@ -37,6 +37,40 @@ an installation token, an approval link with a token, or a store credential.
    decision. Read the build log, range and English and German wording for
    each store. Approving a PR alone cannot override a release stop.
 
+## Stack authorization
+
+Follow the [native stack workflow](CI.md#native-github-stacks) for
+dependent changes. A merge of a selected PR includes every open PR below
+it. **Approve this layer** authorizes just the displayed revision. The
+migration preflight and offline tests in the example each need owner
+review under the existing sensitive-path policy, even in trusted sessions.
+Hold a layer with `do-not-merge` to stop it and everything above it.
+Holding only the top still allows a cleared bottom to land.
+
+Release Guard reads GitHub's [native stack and PR resources](https://docs.github.com/en/pull-requests/reference/stacked-pull-requests-apis-and-webhooks).
+The repository, protected `main` tip, order, direct parent refs and actual
+commit ancestry must agree. Each decision includes the PR's own diff,
+stack membership and lower revisions. The guard checks every included
+layer's current decision, latest trusted `ci-ok`, matching GitHub App
+authorization and hold status before requesting a merge. The CI filter
+records the tested stack, PR, parent and trunk in its step name. A run
+from an old base cannot serve as evidence after a retarget.
+
+The guard reserves one merge per stack and uses GitHub's
+[asynchronous merge API](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request-asynchronously)
+with the reviewed head, rebase strategy and rules enforced. The maintenance
+pass follows the request ID. A pending or queued result gives no release
+credit. A lost response is reconciled against GitHub without replaying the
+request. On refusal or expiry, review the affected open revisions again.
+Check the GitHub merge result and every branch before retrying. Never
+approve a replacement solely because the original had passed.
+
+Each landed commit needs its own matching tree, parent and reachable
+commit on `main`. A partial landing can leave historical positions in
+the stack while changing every remaining SHA. Recheck the new prefix
+after a restack, retarget or partial merge. Store publication remains a
+separate decision.
+
 ## Alerts
 
 On the iPhone, open the inbox in Safari, use **Share → Add to Home Screen**,
@@ -258,11 +292,9 @@ urgent Dart fixes. Require sign-off on the new signing path, verified patch
 rollback, crash attribution by patch and a matching staged web build before
 a pilot. Keep store delivery available if the free quota runs out.
 
-CI understands `merge_group`. The authorization check still approves one PR
-against the current main revision. Keep direct protected rebase merges until
-queue contention warrants a separate check that verifies every member of
-a group against its approved revision. Recheck a stacked branch when its
-base changes to main.
+CI understands `merge_group`. Native stacks work with the existing
+protected trunk. Keep the general merge queue off until authorization
+also covers synthetic groups of unrelated PRs.
 
 ## List migration and supported builds
 

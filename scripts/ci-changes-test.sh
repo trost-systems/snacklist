@@ -297,5 +297,26 @@ git -c user.name=t -c user.email=t@t commit -q -m moved
 got="$("$REPO_ROOT/scripts/ci-changes.sh" "$before" HEAD | tr '\n' ' ')"
 [[ $got == "heavy=true stack=true app=true native=true fastlane=false emails=false db=true " ]] || fail "a file moved from app/ios/ to docs/ gives '$got'"
 
+# Exercise the exact schedule repair step against a fake API. A merge to
+# main must never override a manual signing and publication hold.
+workflow="$REPO_ROOT/.github/workflows/ci.yml"
+repair="$(sed -n '/^          state=.*actions\/workflows\/release.yml/,/^          fi$/p' "$workflow")"
+[[ "$(grep -c 'gh workflow enable release.yml' "$workflow")" == 1 ]] || fail 'unexpected release enablement'
+cat >"$tmp/gh" <<'GH'
+#!/usr/bin/env bash
+case "$*" in
+  "api repos/fixture/repo/actions/workflows/release.yml --jq .state") echo "$ANSWER" ;;
+  "workflow enable release.yml --repo fixture/repo") echo enabled ;;
+  *) exit 99 ;;
+esac
+GH
+chmod +x "$tmp/gh"
+for answer in active disabled_manually disabled_inactivity unknown; do
+  expected=''
+  if [[ "$answer" == disabled_inactivity ]]; then expected=enabled; fi
+  result="$(GITHUB_REPOSITORY=fixture/repo ANSWER="$answer" PATH="$tmp:$PATH" bash -euc "$repair")"
+  [[ "$result" == "$expected" ]] || fail "unexpected release workflow repair for $answer"
+done
+
 ((failures == 0)) || { echo "ci-changes-test: $failures failed" >&2; exit 1; }
 log "ci-changes.sh asks for the gates each path needs: all cases pass"
