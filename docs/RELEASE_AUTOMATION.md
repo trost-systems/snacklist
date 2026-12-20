@@ -37,6 +37,28 @@ an installation token, an approval link with a token, or a store credential.
    decision. Read the build log, range and English and German wording for
    each store. Approving a PR alone cannot override a release stop.
 
+### Link to one review
+
+Copy the link on the PR number and commit beneath the title, or open
+**Details** on the GitHub authorization check. The link uses
+`https://snacklist-release-guard.vercel.app/#pr-<number>-<head>`, where
+`<head>` is the full 40-character PR head SHA. Use a fresh link after
+every push. Never use a merge commit or a shortened SHA in the URL.
+
+The matching item comes first, with its PR number highlighted. The link
+survives GitHub sign-in. If the commit changed, the inbox offers a link
+to the current review. Opening either link leaves all decisions and
+reminders untouched. The guard still checks the current base, stack and
+decision identity when you confirm.
+
+After you confirm **Approve & merge**, the button changes to **Merging…**
+and the inbox tracks that revision while the page is visible. If checks
+are still running, the card stays in the queue. A successful merge
+replaces the card with a short confirmation naming the PR. The guard
+needs a GitHub merge receipt for that revision, even if the PR has
+already closed. A changed revision goes back to review. If the connection
+drops, the inbox checks progress without submitting the approval again.
+
 ## Stack authorization
 
 Follow the [native stack workflow](CI.md#native-github-stacks) for
@@ -78,10 +100,19 @@ then open it from the Home Screen, sign in and choose **Enable notifications**.
 On the Mac, with the local worker installed, run
 `scripts/release/install-mac-worker.sh --alerts` once. Allow notifications
 from **Snacklist Releases**. The app lives in `~/Applications`, has no
-GitHub credential and receives only an unseen count and a deduplication
-timestamp. It opens the inbox when clicked. The worker checks for new
-alerts on each poll, including when Codex needs a fresh login.
+GitHub credential and receives only a count, a deduplication timestamp
+and up to three PR numbers. It opens the inbox when clicked. The worker
+checks for new alerts on each poll, including when Codex needs a fresh login.
 `--status` reports the macOS permission state.
+
+To upgrade an existing Mac after deploying the reviewed guard, run
+`scripts/release/install-mac-worker.sh` with `--alerts`, then `--prepare`,
+`--enable` and `--status` in order. Older helpers keep showing generic
+alerts until upgraded.
+
+Single-PR web push alerts and private GitHub reminders open the matching
+review. Batches, publication alerts and the native Mac helper open the
+whole inbox.
 
 For browser push on the Mac, sign in to the inbox and enable notifications
 there. A Mac browser registration suppresses the native fallback. An iPhone
@@ -94,8 +125,9 @@ Release approvals have a separate notification on the Mac and iPhone.
 Pull requests cannot replace it. The notification identifies a release
 without showing the public PR title or other untrusted text on your lock
 screen. Opening a push or the inbox changes no decision. **Mark seen** stops
-reminders for that revision. The guard batches unseen requests, sends a
-generic push, mentions Peter in a private GitHub commit comment after
+reminders for that revision. Pushes and private reminders identify up to
+three of the newest unseen PRs by number. The guard batches unseen
+requests, mentions Peter in a private GitHub commit comment after
 15 minutes and makes one further push attempt after two hours. Check the
 GitHub email settings for mentions. A successful send cannot prove delivery
 or that someone saw it. An unanswered request waits indefinitely.

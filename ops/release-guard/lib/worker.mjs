@@ -2,6 +2,7 @@ import { Buffer } from 'node:buffer';
 import { createPublicKey, verify } from 'node:crypto';
 import { bot, owner, origin, Refusal } from './github.mjs';
 import { claim } from './signals.mjs';
+import { reviewNumbers } from './notify.mjs';
 
 const day = 86400000;
 function publicKey(value) {
@@ -25,18 +26,20 @@ export function pair(state, body, now) {
   return { paired: true };
 }
 
-// The local notification helper gets a count and a deduplication
-// timestamp. A paired Mac browser already receives Web Push.
+// Only numeric PR IDs, counts and timestamps go to the local helper.
+// A paired Mac browser already receives Web Push.
 export function localNotice(state, author) {
   if (author !== owner) return {};
   const paired = state.devices?.some(d => d.mac);
-  const channel = entries => {
-    const rows = paired ? [] : entries.filter(r => r.status === 'pending' && !r.seen);
-    return { count: rows.length, at: Math.max(0, ...rows.map(r => r.reminded || r.firstSeen)) };
-  };
+  const unseen = entries => paired ? [] : Object.values(entries || {}).filter(r => r.status === 'pending' && !r.seen);
+  const stamp = row => row.reminded || row.firstSeen;
+  const channel = rows => ({ count: rows.length, at: Math.max(0, ...rows.map(stamp)) });
+  const requests = unseen(state.requests);
+  const pulls = reviewNumbers(requests.map(r => ({ number: r.number, at: stamp(r) }))).slice(0, 3);
   return { alert: {
-    ...channel([...Object.values(state.requests || {}), ...Object.values(state.incidents || {})]),
-    publication: channel(Object.values(state.releases || {})),
+    ...channel([...requests, ...unseen(state.incidents)]),
+    ...(pulls.length && { pulls }),
+    publication: channel(unseen(state.releases)),
   } };
 }
 

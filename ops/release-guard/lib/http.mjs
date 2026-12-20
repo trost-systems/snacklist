@@ -3,6 +3,7 @@ import { Buffer } from 'node:buffer';
 import { randomBytes, createHash } from 'node:crypto';
 import { SignJWT, jwtVerify, createRemoteJWKSet } from 'jose';
 import { api, config, owner, origin, repo, repoId, Refusal } from './github.mjs';
+import { readReview, reviewHash } from '../public/review-link.js';
 
 export const keys = () => JSON.parse(process.env.GUARD_KEYS);
 const secret = () => Buffer.from(keys().key, 'base64url');
@@ -31,19 +32,22 @@ export async function requireOwner(req) {
     throw new Refusal(403, 'Invalid request origin');
   }
 }
-export async function login() {
+export async function login(request) {
   const state = nonce();
   const verifier = nonce();
+  // Carry only a validated PR and revision through sign-in. The OAuth
+  // redirect URI and the callback's destination origin are always fixed.
+  const review = readReview(new URL(request.url).searchParams.get('review'));
   const url = new URL('https://github.com/login/oauth/authorize');
   url.search = new URLSearchParams({ client_id: config().client_id, state, redirect_uri: origin + '/api/callback',
     code_challenge: hash(verifier), code_challenge_method: 'S256', allow_signup: 'false' });
   return new Response(null, { status: 303, headers: {
     location: url.href,
-    'Set-Cookie': cookie('login', await sign({ state, verifier }, 'login', '10m'), 600),
+    'Set-Cookie': cookie('login', await sign({ state, verifier, review }, 'login', '10m'), 600),
   } });
 }
 export async function callback(req) {
-  const { state, verifier } = await session(req, 'login');
+  const { state, verifier, review } = await session(req, 'login');
   const params = new URL(req.url).searchParams;
   if (params.get('state') !== state || !params.get('code')) throw new Refusal(403, 'Expired login');
   const { client_id, client_secret } = config();
@@ -56,7 +60,7 @@ export async function callback(req) {
   if (!response.ok || !result.access_token) throw new Refusal(403, 'Sign in again');
   const user = await api('/user', result.access_token);
   if (user.id !== owner) throw new Refusal(403, 'Only the Snacklist owner may approve');
-  const headers = new Headers({ location: origin + '/' });
+  const headers = new Headers({ location: origin + '/' + reviewHash(review) });
   headers.append('Set-Cookie', cookie('login', '', 0));
   headers.append('Set-Cookie', cookie('owner', await sign({ sub: String(owner) }, 'owner', '12h'), 43200));
   return new Response(null, { status: 303, headers });

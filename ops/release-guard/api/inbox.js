@@ -4,7 +4,7 @@ import { register } from '../lib/notify.mjs';
 import { pair, unpair } from '../lib/worker.mjs';
 import { enroll, safeTarget } from '../lib/signals.mjs';
 import { reviewSignal } from '../lib/attention.mjs';
-import { progress } from '../lib/progress.mjs';
+import { progress, reviewProgress } from '../lib/progress.mjs';
 import { dispatchWork } from '../lib/dispatch.mjs';
 import { releaseDecision } from '../lib/publication.mjs';
 import { freshGrant, liveSessions, revokeSession } from '../lib/policy.mjs';
@@ -13,6 +13,8 @@ import { refresh, enabled } from '../lib/pulls.mjs';
 export const GET = restrict(async request => {
   await requireOwner(request);
   const { data } = await readState(await github('state'));
+  const numbers = new URL(request.url).searchParams.getAll('review');
+  if (numbers.length) return { reviews: reviewProgress(data, numbers.map(Number)) };
   const now = Date.now();
   const incidents = Object.values(data.incidents).filter(r => r.status === 'pending');
   const targets = [];
@@ -33,6 +35,7 @@ export const GET = restrict(async request => {
   return {
     active: enabled(), push: keys().push.publicKey, devices: data.devices.map(d => d.id),
     requests: Object.values(data.requests).filter(r => r.status === 'pending'),
+    reviews: reviewProgress(data),
     grants: liveSessions(data, now).map(({ id, branch, expires, pull }) => ({ id, branch, expires, pull })),
     releases: Object.values(data.releases).filter(r => r.status === 'pending'),
     workers: Object.entries(data.workers || {}).map(([key, r]) => ({

@@ -117,15 +117,24 @@ export function planRepair(job, exec = spawnSync) {
     return answer;
   } finally { rmSync(cwd, { recursive: true, force: true }); }
 }
+export function notificationArgs(command, channel) {
+  const numbers = command === 'update' && Array.isArray(channel.pulls) ?
+    [...new Set(channel.pulls.filter(n => Number.isSafeInteger(n) && n > 0))] : [];
+  return [command, String(channel.at), String(channel.count), ...numbers.slice(0, Math.min(3, channel.count)).map(String)];
+}
 export function notifyLocally(alert, exec = spawnSync) {
   const helper = join(home, 'Applications/Snacklist Releases.app/Contents/MacOS/Alerts');
   if (!alert || !existsSync(helper)) return;
   for (const [command, channel] of [['update', alert], ['publication', alert.publication]]) {
     if (!channel || !Number.isSafeInteger(channel.at) || channel.at < 0 || !Number.isSafeInteger(channel.count) ||
       channel.count < 0 || channel.count > 10000) continue;
-    const message = exec(helper, [command, String(channel.at), String(channel.count)], {
+    const args = notificationArgs(command, channel);
+    const send = values => exec(helper, values, {
       env: clean, timeout: 10000, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
     });
+    let message = send(args);
+    // The original helper rejects additional arguments before showing anything.
+    if (args.length > 3 && message.status === 2) message = send(args.slice(0, 3));
     if (message.status === 0 && message.stdout.trim() === 'Mac alert accepted') {
       console.log(new Date().toISOString(), 'alert accepted');
     }
