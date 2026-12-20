@@ -9,7 +9,7 @@ import { receive, parseSignals, enroll } from '../lib/signals.mjs';
 import { claimWorker, localNotice, pair } from '../lib/worker.mjs';
 import { repairFiles } from '../lib/repair.mjs';
 import { evidence } from '../lib/repair-pr.mjs';
-import { cycle, formattedProposal, signedRequest } from '../../../scripts/release/repair-worker.mjs';
+import { cycle, formattedProposal, notificationArgs, signedRequest } from '../../../scripts/release/repair-worker.mjs';
 import { proof } from '../../../scripts/release/prove-repair.mjs';
 
 const base = '1'.repeat(40);
@@ -108,15 +108,25 @@ test('proof requires an executed failing assertion or exception, never a build f
   assert.throws(() => proof({ ...run('empty list', 'failed'), status: 0 }));
 });
 
-test('Mac fallback exposes only the unseen count and avoids duplicate Mac browser alerts', () => {
-  const state = { requests: { 1: { title: 'untrusted', status: 'pending', firstSeen: 100 },
-    2: { status: 'pending', seen: 121, firstSeen: 99 } },
+test('Mac fallback exposes only unseen PR numbers, counts and timestamps unless the browser is paired', () => {
+  const state = { requests: { 1: { number: 1, title: 'untrusted', status: 'pending', firstSeen: 100 },
+    2: { number: 2, status: 'pending', seen: 121, firstSeen: 99 } },
     releases: { 3: { status: 'pending', firstSeen: 95, reminded: 125 } },
-    incidents: { 4: { status: 'resolved', firstSeen: 125 } }, devices: [{ mac: false }] };
-  assert.deepEqual(localNotice(state, owner), { alert: { count: 1, at: 100, publication: { count: 1, at: 125 } } });
+    incidents: { 4: { number: 4, status: 'pending', firstSeen: 99 } }, devices: [{ mac: false }] };
+  const { alert } = localNotice(state, owner);
+  assert.deepEqual(alert, { count: 2, at: 100, pulls: [1], publication: { count: 1, at: 125 } });
+  assert.deepEqual(notificationArgs('update', alert), ['update', '100', '2', '1']);
   assert.deepEqual(localNotice(state, 341616691), {});
   state.devices.push({ mac: true });
   assert.deepEqual(localNotice(state, owner), { alert: { count: 0, at: 0, publication: { count: 0, at: 0 } } });
+});
+
+test('Mac notification arguments stay numeric, short and compatible with the original guard', () => {
+  const channel = { count: 5, at: 170, pulls: [4, 'trusted?', 0, -5, 6, 6, 9, 8, 1.5, 1e30] };
+  assert.deepEqual(notificationArgs('update', channel), ['update', '170', '5', '4', '6', '9']);
+  assert.deepEqual(notificationArgs('publication', channel), ['publication', '170', '5']);
+  assert.deepEqual(notificationArgs('update', { at: 1, count: 1 }), ['update', '1', '1']);
+  assert.deepEqual(notificationArgs('update', { ...channel, count: 0 }), ['update', '170', '0']);
 });
 
 test('the formatter may change only the selected lines and standalone test', () => {

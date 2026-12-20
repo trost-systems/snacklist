@@ -1,11 +1,13 @@
 import process from 'node:process';
 // Exercise the real static UI with an intercepted owner session. No live API.
-import { chromium } from '../../../e2e/node_modules/playwright/index.mjs';
+import { chromium, firefox, webkit } from '../../../e2e/node_modules/playwright/index.mjs';
 import { readFile } from 'node:fs/promises';
 import { strict as assert } from 'node:assert';
-const browser = await chromium.launch();
+const engine = { chromium, firefox, webkit }[process.env.GUARD_UI_BROWSER || 'chromium'];
+const browser = await engine.launch();
 const root = new URL('../public/', import.meta.url);
-const fixture = { number: 42, title: 'Fix offline edits after switching lists', head: 'a'.repeat(40),
+const headers = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8')).headers[0].headers;
+const fixture = { number: 42, title: 'Fix offline edits after switching lists', head: 'ddecf0997e33e59050a26e906056278da3f90a6d',
   source: 'external', attention: ['External contribution', 'Sensitive or unclassified files'],
   firstSeen: 1800000000000, files: 2, additions: 20, deletions: 7, paths: ['app/lib/list/model.dart'],
   risky: ['supabase/migrations/20261120133500_list_members.sql'], identity: 'fixture' };
@@ -23,6 +25,14 @@ try {
       await current.dispose();
     };
     let session = false;
+    let approve;
+    let watched = [];
+    let expectedReviews = ['42'];
+    let requests = [fixture];
+    let statusUnavailable = false;
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.setDefaultTimeout(7500);
     const releases = [];
     const incidents = [];
     const progress = [];
@@ -34,20 +44,114 @@ try {
       const p = new URL(req.url()).pathname;
       if (p === '/api/inbox') {
         if (!session) return route.fulfill({ status: 401 });
-        if (req.method() === 'POST') decisions.push(req.postDataJSON());
-        return route.fulfill({ json: { active: true, grants, requests: [fixture], incidents, releases, progress, devices: [], workers, targets: [target] } });
+        if (req.method() === 'POST') {
+          const body = req.postDataJSON();
+          decisions.push(body);
+          if (body.number === fixture.number && body.action === 'approve') return approve(route);
+        }
+        const query = new URL(req.url()).searchParams;
+        if (query.has('review')) {
+          assert.deepEqual(query.getAll('review'), expectedReviews);
+          if (statusUnavailable) return route.abort('failed');
+          return route.fulfill({ json: { reviews: watched } });
+        }
+        const reviews = watched.filter(r => ['approved', 'merging'].includes(r.status));
+        return route.fulfill({ json: { active: true, grants, requests, reviews, incidents, releases, progress, devices: [], workers, targets: [target] } });
       }
       const filename = p === '/' ? 'index.html' : p.slice(1);
       try {
-        return route.fulfill({ body: await readFile(new URL(filename, root)), contentType: types[filename.split('.').at(-1)] });
+        return route.fulfill({ body: await readFile(new URL(filename, root)), contentType: types[filename.split('.').at(-1)],
+          headers: Object.fromEntries(headers.map(h => [h.key, h.value])) });
       } catch { return route.fulfill({ status: 404 }); }
     });
     await page.addInitScript(() => { delete globalThis.PushManager; });
-    await page.goto('https://guard.invalid/');
+    // Reach a review below the fold through sign-in. A sibling can even
+    // have the same head. No URL or navigation may submit a decision.
+    const inbox = 'https://guard.invalid/';
+    const hash = '#pr-42-' + fixture.head;
+    const peer = (number, title, head) => ({ ...fixture, number, title, head, identity: 'other-' + number });
+    requests = [peer(39, 'Update shopping history', '9fb30b2e5e1bc14b3b78b7e9e0831966ecb8b7c4'),
+      peer(41, 'Check prices in both stores', fixture.head), fixture, peer(43, 'Improve the release notes', 'c'.repeat(40))];
+    await page.goto(inbox + hash);
     await page.getByText('Sign in with GitHub').waitFor();
+    const login = new URL(await page.locator('#login').getAttribute('href'), inbox);
+    assert.equal(login.pathname, '/api/login');
+    assert.equal(login.searchParams.get('review'), hash);
     session = true;
     await page.reload();
+    const selected = page.locator('#queue [aria-current="location"]');
+    await selected.getByText(fixture.title).waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(await selected.count(), 1);
+    assert.equal(await page.locator('#queue > :first-child h2').textContent(), fixture.title);
+    assert.equal(await selected.locator('.review-reference').getAttribute('href'), hash);
+    assert.equal(await selected.locator('code').textContent(), fixture.head.slice(0, 12));
+    assert.equal(await selected.locator('code').getAttribute('title'), fixture.head);
+    assert.equal(await selected.locator('li').textContent(), fixture.risky[0]);
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/linked-' + width + colorScheme + '.png' });
+    const layout = await selected.evaluate(card => {
+      const rect = card.getBoundingClientRect();
+      const size = selector => parseFloat(getComputedStyle(card.querySelector(selector)).fontSize);
+      return { focus: document.activeElement === card, top: rect.top, bottom: rect.bottom, height: innerHeight,
+        number: size('.review-reference'), hash: size('code'), title: size('h2') };
+    });
+    assert(layout.focus && layout.top >= 0 && layout.bottom <= layout.height, JSON.stringify(layout));
+    assert(layout.number < layout.title && layout.number >= 18 && layout.hash >= 17 && layout.hash < layout.title);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const old = await selected.elementHandle();
+    await page.evaluate(() => {
+      globalThis.scrollTo(0, 620);
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await old.waitForElementState('hidden');
+    await old.dispose();
+    await selected.waitFor();
+    assert(await page.evaluate(() => globalThis.scrollY > 500));
+    await selected.locator('.merge-button').click();
+    await page.locator('#decision[open]').waitFor();
+    assert.equal(await page.locator('#subject code').textContent(), fixture.head.slice(0, 12));
+    await page.evaluate(() => { location.hash = location.hash.replace('42-', '41-'); });
+    await page.locator('#decision').waitFor({ state: 'hidden' });
+    await selected.getByText(requests[1].title).waitFor();
+    const incoming = peer(47, 'Update the guide', 'f'.repeat(40));
+    requests.push(incoming);
+    await page.evaluate(() => { location.hash = '#pr-47-' + 'f'.repeat(40); });
+    await selected.getByText(incoming.title).waitFor();
+    assert.equal(await selected.locator('code').textContent(), incoming.head.slice(0, 12));
+    await page.evaluate(() => { location.hash = '#pr-42-' + 'b'.repeat(40); });
+    await page.getByText(/PR #42 at b+ has changed/).waitFor();
+    assert.equal(await page.locator('#review-note a').getAttribute('href'), hash);
+    assert.equal(await selected.count(), 0);
+    await page.locator('#review-note a').click();
+    await selected.getByText(fixture.title).waitFor();
+    await page.evaluate(() => { location.hash = '#pr-999-' + 'a'.repeat(40); });
+    await page.getByText(/PR #999 .* no longer waiting/).waitFor();
+    await page.evaluate(() => { location.hash = '#pr-42-<script>'; });
+    await page.locator('#review-note').waitFor({ state: 'hidden' });
+    assert.equal(await selected.count(), 0);
+    await page.locator('a.review-reference').filter({ hasText: 'PR #42' }).click();
+    await selected.getByText(fixture.title).waitFor();
+    assert.equal(page.url(), inbox + hash);
+    // The same link on a second device can arrive after approval.
+    requests = [];
+    watched = [{ ...fixture, status: 'approved' }];
+    await page.reload();
+    await selected.getByText(/Approved\. Waiting/).waitFor();
+    assert.equal(await selected.locator('code').textContent(), fixture.head.slice(0, 12));
+    assert.equal(await selected.locator('button').count(), 0);
+    watched = [];
+    // A long dependency title must leave the number, commit and controls readable.
+    requests = [{ ...fixture, title: 'Build(deps-dev): bump TypeScript in the npm-major group for the browser test suite and update the browser drivers' }];
+    await page.reload();
+    await selected.getByText(requests[0].title).waitFor();
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/long-' + width + colorScheme + '.png' });
+    assert.deepEqual(decisions, []);
+    requests = [fixture];
+    await page.goto(inbox);
+    await page.reload();
     await page.getByText(fixture.title).waitFor();
+    assert.equal(await selected.count(), 0);
     await page.evaluate(() => document.fonts.ready);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= globalThis.innerWidth));
     if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/inbox-' + width + colorScheme + '.png' });
@@ -120,10 +224,140 @@ try {
     assert(await page.locator('#grants').getByText(/PR #91/).isVisible());
     await save(page.getByText('Stop automatic merge', { exact: true }));
     assert.deepEqual(decisions[5], { action: 'revoke', id: 'one' });
+    releases.length = incidents.length = progress.length = 0;
+    await page.reload();
+    await page.getByText('Approve & merge').waitFor();
+    await page.clock.install();
+    await page.evaluate(() => globalThis.scrollTo(0, 0));
+    const reduced = colorScheme === 'dark';
+    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
+    const shot = async name => {
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= globalThis.innerWidth));
+      assert(await page.locator('#refresh').evaluate(el => el.offsetHeight <= 46));
+      if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/' + name + '-' + width + colorScheme + '.png' });
+    };
+    const finish = async () => {
+      if (reduced) assert.equal(await page.evaluate(() => document.getAnimations().length), 0);
+      await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished)));
+    };
+    const confirm = async () => {
+      await page.getByRole('button', { name: 'Approve & merge' }).click();
+      await page.locator('#confirm').click();
+    };
+    const result = page.locator('.review-result');
+    let resume;
+    const gate = new Promise(resolve => { resume = resolve; });
+    approve = async route => {
+      await gate;
+      requests = [];
+      watched = [{ ...fixture, status: 'merged' }];
+      return route.fulfill({ json: { status: 'approved' } });
+    };
+    const bounds = await page.locator('.merge-button').boundingBox();
+    await confirm();
+    await page.getByText('Merging…', { exact: true }).waitFor();
+    assert.deepEqual(await page.locator('.merge-button').boundingBox(), bounds);
+    assert.equal(await page.locator('article button:enabled').count(), 0);
+    assert.equal(await result.count(), 0);
+    await shot('merging');
+    resume();
+    await page.getByText(fixture.title + ' merged successfully.', { exact: false }).waitFor();
+    await finish();
+    await shot('merged');
+    assert.equal(await page.locator('#queue article').count(), 0);
+    assert.equal(await page.locator('#summary').textContent(), 'All caught up');
+    assert.deepEqual(decisions.slice(6), [{ action: 'approve', number: 42, identity: 'fixture' }]);
+
+    // A durable approval can outlive a lost POST response. The stack may
+    // then close before its own GitHub merge receipt reaches the guard.
+    requests = [{ ...fixture, layer: { number: 31, position: 2, size: 2, below: [41] } }];
+    watched = [];
+    await page.reload();
+    approve = route => {
+      requests = [];
+      watched = [{ ...fixture, status: 'approved' }];
+      return route.abort('failed');
+    };
+    await page.getByText('Approve this layer', { exact: true }).click();
+    await page.locator('#confirm').click();
+    await page.getByText(/Approved\. Waiting/).waitFor();
+    await finish();
+    await shot('awaiting');
+    await page.reload();
+    await page.getByText(/Approved\. Waiting/).waitFor();
+    watched[0].status = 'merging';
+    await page.clock.fastForward(3100);
+    await result.getByText(/Merging…/).waitFor();
+    await finish();
+    watched[0].status = 'closed';
+    const read = page.waitForResponse(r => r.url().endsWith('?review=42'));
+    await page.clock.fastForward(3100);
+    await read;
+    await result.getByText('Closed. Confirming merge…').waitFor();
+    await finish();
+    // A slow receipt can arrive well after the first few reads.
+    for (let i = 0; i < 3; i++) {
+      const observed = page.waitForResponse(r => r.url().endsWith('?review=42'));
+      await page.clock.fastForward(3100);
+      await observed;
+    }
+    assert.equal(await page.locator('.success').count(), 0);
+    watched[0].status = 'merged';
+    await page.clock.fastForward(3100);
+    await page.locator('.success').waitFor();
+    assert.equal(decisions.length, 8);
+
+    // A landing can invalidate a previously approved sibling. One read
+    // should keep the confirmation and restore only the new review.
+    const sibling = { ...fixture, number: 44, title: 'Update the guide', identity: 'other' };
+    expectedReviews = ['42', '44'];
+    watched = [fixture, sibling].map(row => ({ ...row, status: 'approved' }));
+    await page.reload();
+    await page.getByText('2 in progress').waitFor();
+    requests = [{ ...sibling, identity: 'new-base' }];
+    watched = [{ ...fixture, status: 'merged' }, { ...requests[0], status: 'review' }];
+    await page.clock.fastForward(3100);
+    await page.getByText(/PR #44 changed/).waitFor();
+    await finish();
+    assert.equal(await page.locator('#queue article').count(), 1);
+    assert.equal(await page.locator('#queue article h2').textContent(), sibling.title);
+    assert.equal(await page.locator('.success bdi').textContent(), fixture.title);
+    assert.equal(await page.locator('#summary').textContent(), '1 decision');
+    assert.equal(decisions.length, 8);
+    expectedReviews = ['42'];
+
+    requests = [fixture];
+    watched = [];
+    await page.reload();
+    approve = route => {
+      watched = [{ ...fixture, status: 'review' }];
+      return route.fulfill({ status: 409, json: { error: 'Review again' } });
+    };
+    await confirm();
+    await page.getByText('Review again', { exact: true }).waitFor();
+    assert(await page.locator('.merge-button').isEnabled());
+    assert.equal(await result.count(), 0);
+    // Neither another decision context on the same head nor another head
+    // on the same PR can take credit for this merge.
+    for (const change of [{ identity: 'different-base' }, { head: 'f'.repeat(40) }]) {
+      approve = route => {
+        watched = [{ ...fixture, ...change, status: 'merged' }];
+        return route.fulfill({ json: { status: 'approved' } });
+      };
+      await confirm();
+      await page.getByText(/PR #42 changed/).waitFor();
+      assert.equal(await result.count(), 0);
+      assert(await page.locator('.merge-button').isEnabled());
+    }
+    statusUnavailable = true;
+    await confirm();
+    await page.getByText(/Checking status when reconnected/).waitFor();
+    assert.equal(await page.locator('.success').count(), 0);
     session = false;
     await page.getByText('Refresh', { exact: true }).click();
     await page.getByText('Sign in with GitHub').waitFor();
     assert.equal(await page.locator('#workers, #queue, #progress, #grants').evaluateAll(nodes => nodes.map(n => n.innerText).join('')), '');
+    assert.deepEqual(errors, []);
     await page.close();
   }
 } finally { await browser.close(); }

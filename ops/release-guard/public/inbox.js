@@ -1,3 +1,5 @@
+import { readReview, reviewHash } from './review-link.js';
+
 const get = id => document.getElementById(id);
 const text = (tag, value, cls) => {
   const element = document.createElement(tag);
@@ -7,13 +9,74 @@ const text = (tag, value, cls) => {
 };
 let current;
 let busy = false;
+let revision = 0;
+const following = new Map();
+let refreshTimer;
+let lastReview;
+// On reload, automatic scroll restoration can override our first scroll
+// with the position of the sign-in page while the review fonts load.
+if (readReview(location.hash)) history.scrollRestoration = 'manual';
+
+// Fragments select a rendered row, never an action or an approval identity.
+// The inbox arrives asynchronously, often after a round trip through GitHub.
+function locateReview() {
+  const wanted = readReview(location.hash);
+  const hash = reviewHash(wanted);
+  get('login').href = hash ? '/api/login?' + new URLSearchParams({ review: hash }) : '/api/login';
+  const note = get('review-note');
+  let match;
+  for (const card of get('queue').querySelectorAll('[data-review]')) {
+    if (hash && card.dataset.review === hash) {
+      match = card;
+      card.setAttribute('aria-current', 'location');
+    } else card.removeAttribute('aria-current');
+  }
+  // Keep the requested decision ahead of the others. Centering it in a
+  // long queue can put another PR's Approve button at the top of a phone.
+  if (match?.previousElementSibling) get('queue').prepend(match);
+  note.hidden = !current || !wanted || Boolean(match);
+  note.replaceChildren();
+  if (!note.hidden) {
+    const updated = current.requests.find(row => row.number === wanted.number);
+    note.textContent = 'PR #' + wanted.number + ' at ' + wanted.head.slice(0, 12) +
+      (updated ? ' has changed. ' : ' is no longer waiting for review.');
+    if (updated) {
+      const link = text('a', 'Review the current commit ' + updated.head.slice(0, 12));
+      link.href = reviewHash(updated);
+      note.append(link);
+    }
+  }
+  if (!current || lastReview === hash) return;
+  lastReview = hash;
+  // Focus the review itself, never a button. Refreshing the inbox should
+  // keep the reader's place, including after returning from the GitHub diff.
+  if (!hash) return;
+  const target = match || note;
+  requestAnimationFrame(() => {
+    if (!target.isConnected || location.hash !== hash || get('decision').open) return;
+    target.focus({ preventScroll: true });
+    const rect = target.getBoundingClientRect();
+    if (rect.top < 12 || rect.bottom > innerHeight - 12) {
+      target.scrollIntoView({ block: rect.height > innerHeight - 24 ? 'start' : 'center' });
+    }
+  });
+}
+
+function identifyReview(node, row) {
+  node.dataset.review = reviewHash(row);
+  node.tabIndex = -1;
+}
+
 function notice(message) { get('notice').textContent = message; }
-async function api(body) {
-  const r = await fetch('/api/inbox', body ? {
+async function api(body, query = '') {
+  const r = await fetch('/api/inbox' + query, body ? {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Snacklist': 'approve' },
     body: JSON.stringify(body),
   } : { cache: 'no-store' });
   if (r.status === 401) {
+    revision++;
+    following.clear();
+    clearTimeout(refreshTimer);
     get('locked').hidden = false;
     get('desk').hidden = get('signout').hidden = true;
     for (const id of ['queue', 'progress', 'grants', 'workers']) get(id).replaceChildren();
@@ -23,6 +86,8 @@ async function api(body) {
     get('pairWorker').reset();
     get('grant').reset();
     current = undefined;
+    lastReview = undefined;
+    locateReview();
     return;
   }
   if (r.status === 204) return;
@@ -33,11 +98,12 @@ async function api(body) {
 async function run(action) {
   if (busy) return;
   busy = true;
+  revision++;
   try { await action(); }
   catch (e) {
     notice(e.message || 'This action could not be completed. Refresh and try again.');
     get('notice').scrollIntoView({ block: 'center' });
-  } finally { busy = false; }
+  } finally { busy = false; scheduleReviews(); }
 }
 const button = (label, action, cls) => {
   const b = text('button', label, cls);
@@ -49,24 +115,156 @@ async function submit(body) {
   await api(body);
   await load();
 }
-function ask(row, action) {
+function ask(row, action, article) {
   const approve = action === 'approve';
   get('question').textContent = approve ? (row.layer ? 'Approve this layer?' :
     'Approve and merge when CI passes?') : 'Request changes?';
-  get('subject').textContent = 'PR #' + row.number + ' · ' + row.head.slice(0, 12) + '. ' +
-    (approve ? 'This revision becomes eligible for production. A new revision needs a fresh review.' :
+  get('subject').replaceChildren(reviewReference(row, 'strong'),
+    approve ? 'This revision becomes eligible for production. A new revision needs a fresh review.' :
       'This revision stays blocked until a new change is pushed.');
   if (row.layer && approve) {
-    get('subject').textContent += ' This approves only PR #' + row.number +
-      '. Other layers can merge with it only after their own checks and authorization.';
+    get('subject').append(' This approves only PR #' + row.number +
+      '. Other layers can merge with it only after their own checks and authorization.');
   }
   get('confirm').textContent = approve ? 'Approve' : 'Request changes';
   get('confirm').onclick = () => {
     get('decision').close();
-    run(() => submit({ action, number: row.number, identity: row.identity }));
+    const body = { action, number: row.number, identity: row.identity };
+    run(() => approve ? approveReview(row, article, body) : submit(body));
   };
   get('decision').showModal();
   get('cancel').focus();
+}
+
+function summary() {
+  const count = current.requests.length + current.releases.length + current.incidents.length;
+  get('summary').textContent = count ? count + (count === 1 ? ' decision' : ' decisions') :
+    following.size ? following.size + ' in progress' : 'All caught up';
+}
+
+const reviewLabel = status => status === 'merging' ? 'Merging…' : 'Approved. Waiting for checks and merge.';
+
+function resultLine(row, message, done = false) {
+  const line = text('div', '', done ? 'review-result success' : 'review-result');
+  identifyReview(line, row);
+  const link = done ? text('a', '#' + row.number) : reviewReference(row, 'a');
+  link.href = 'https://github.com/trost-systems/snacklist/pull/' + row.number;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  line.setAttribute('role', 'status');
+  line.append(link, ' ', text('bdi', row.title), ' ', text('span', message));
+  return line;
+}
+
+async function showResult(entry, message, done = false) {
+  const old = entry.node;
+  if (!old.isConnected || entry.message === message) return;
+  const line = resultLine(entry.row, message, done);
+  const animate = !matchMedia('(prefers-reduced-motion: reduce)').matches && !document.hidden;
+  const { top, bottom, height } = old.getBoundingClientRect();
+  const style = getComputedStyle(document.documentElement);
+  const duration = name => parseFloat(style.getPropertyValue('--hl-motion-duration-' + name)) || 0;
+  if (animate) {
+    await old.animate([{ opacity: 1 }, { opacity: 0 }], duration('release')).finished.catch(() => {});
+  }
+  if (!old.isConnected || entry.node !== old) return;
+  old.replaceWith(line);
+  if (old.hasAttribute('aria-current')) line.setAttribute('aria-current', 'location');
+  entry.node = line;
+  entry.message = message;
+  if (animate) {
+    await line.animate([{ height: height + 'px', opacity: 0 },
+      { height: line.getBoundingClientRect().height + 'px', opacity: 1 }], {
+      duration: duration('medium'), easing: style.getPropertyValue('--hl-motion-easing-standard').trim() || 'ease',
+    }).finished.catch(() => {});
+  }
+  // On a long queue the button can be on screen while the top of its
+  // card is above the viewport. Keep the replacement visible in that case.
+  if (line.isConnected && top < 0 && bottom > 0 && line.getBoundingClientRect().bottom < 0) {
+    line.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+// Follow the exact decision, including stack context. Disappearing from
+// the approval queue, a successful POST and a closed webhook are not receipts.
+async function checkReviews(problem) {
+  const entries = [...following.values()];
+  if (!entries.length) return;
+  const token = revision;
+  const query = new URLSearchParams(entries.map(e => ['review', String(e.row.number)]));
+  let result;
+  try { result = await api(null, '?' + query); }
+  catch {
+    for (const entry of entries) {
+      if (token === revision && following.get(entry.row.number) === entry) {
+        await showResult(entry, 'Checking status when reconnected…');
+      }
+    }
+    return;
+  }
+  if (!result) return;
+  let refresh;
+  const confirmed = [];
+  for (const entry of entries) {
+    const { row } = entry;
+    if (token !== revision || following.get(row.number) !== entry) continue;
+    const status = result.reviews?.find(r => r.number === row.number &&
+      r.head === row.head && r.identity === row.identity)?.status;
+    if (status === 'merged') {
+      await showResult(entry, 'merged successfully.', true);
+      confirmed.push(entry.node);
+    } else if (status === 'approved' || status === 'merging') {
+      await showResult(entry, reviewLabel(status));
+      continue;
+    } else if (status === 'closed') {
+      entry.closedAt ??= Date.now();
+      if (Date.now() - entry.closedAt < 120000) {
+        await showResult(entry, 'Closed. Confirming merge…');
+        continue;
+      }
+      await showResult(entry, 'Closed. Merge unconfirmed.');
+    } else {
+      refresh = problem || 'PR #' + row.number + ' changed. Review the current revision.';
+    }
+    if (following.get(row.number) === entry) following.delete(row.number);
+  }
+  if (token !== revision) return;
+  if (refresh) {
+    // A landing can also change the base of another approval in this batch.
+    // Preserve its confirmation when rendering the revisions to review.
+    await load(confirmed);
+    if (token === revision && current) notice(refresh);
+  } else if (current) summary();
+}
+
+function scheduleReviews() {
+  clearTimeout(refreshTimer);
+  if (!following.size || document.hidden) return;
+  const recent = [...following.values()].some(e => Date.now() - e.started < 30000);
+  refreshTimer = setTimeout(async () => {
+    if (document.hidden) return;
+    if (busy || get('decision').open) return scheduleReviews();
+    // A read in the background must not swallow a tap on another PR.
+    try { await checkReviews(); }
+    catch { if (current) notice('Could not confirm merge status. Refresh the inbox.'); }
+    finally { scheduleReviews(); }
+  }, recent ? 3000 : 30000);
+}
+
+async function approveReview(row, article, body) {
+  for (const control of article.querySelectorAll('button')) control.disabled = true;
+  const primary = article.querySelector('.primary');
+  primary.setAttribute('aria-busy', 'true');
+  primary.textContent = row.layer ? 'Approving layer…' : 'Merging…';
+  notice('');
+  following.set(row.number, { row, node: article, started: Date.now() });
+  let problem;
+  try { await api(body); }
+  catch (error) { problem = error.message || 'Check the latest revision before trying again.'; }
+  if (!current) return;
+  current.requests = current.requests.filter(r => r.identity !== row.identity);
+  // The approval can be durable even if the HTTP response was lost.
+  await checkReviews(problem);
 }
 function watchForm(row) {
   const box = document.createElement('details');
@@ -228,15 +426,34 @@ function actionCard(row, kind) {
   return article;
 }
 
+function reviewReference(row, tag) {
+  const ref = text(tag, '', 'review-reference');
+  const sha = text('code', row.head.slice(0, 12));
+  sha.title = row.head;
+  ref.append(text('span', 'PR #' + row.number), sha);
+  return ref;
+}
+
 function review(row) {
   const article = document.createElement('article');
+  identifyReview(article, row);
+  const ref = reviewReference(row, 'a');
+  ref.href = article.dataset.review;
+  ref.title = 'Link to this review';
+  const title = text('h2', row.title);
+  title.id = 'title-' + row.number;
+  ref.id = 'revision-' + row.number;
+  article.setAttribute('aria-labelledby', title.id + ' ' + ref.id);
   const link = text('a', 'View diff for #' + row.number + ' ↗');
   link.href = 'https://github.com/trost-systems/snacklist/pull/' + row.number + '/files/';
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
-  article.append(text('span', row.source + ' · ' + row.head.slice(0, 12), 'muted'),
-    text('h2', row.title), text('p', row.files + ' files · +' + row.additions + ' −' + row.deletions +
-      ' · ' + new Date(row.firstSeen).toLocaleString(), 'muted'),
+  const meta = text('p', row.source + ' · ' + row.files + (row.files === 1 ? ' file' : ' files') +
+    ' · +' + row.additions + ' −' + row.deletions, 'muted review-meta');
+  const date = text('time', new Date(row.firstSeen).toLocaleString());
+  date.dateTime = new Date(row.firstSeen).toISOString();
+  meta.append(date);
+  article.append(title, ref, meta,
     text('p', row.attention.join('. ') + '.', 'hint'));
   if (row.layer) {
     const below = row.layer.below.map(n => '#' + n).join(', ');
@@ -245,11 +462,20 @@ function review(row) {
   }
   const list = document.createElement('ul');
   const important = row.risky?.length ? row.risky : row.paths;
-  for (const path of important.slice(0, 5)) list.append(text('li', path));
+  for (const path of important.slice(0, 5)) {
+    // Let long paths wrap at directories or after a migration timestamp
+    // without adding invisible characters to the copied filename.
+    const item = text('li', '');
+    for (const part of path.split(/(?<=\/)|(?<=\d{14}_)/)) {
+      if (item.lastChild) item.append(document.createElement('wbr'));
+      item.append(part);
+    }
+    list.append(item);
+  }
   if (row.files > 5) list.append(text('li', 'Review the complete diff on GitHub.'));
   article.append(list, link);
   const actions = text('div', '', 'actions');
-  actions.append(button(row.layer ? 'Approve this layer' : 'Approve & merge', () => ask(row, 'approve'), 'primary'),
+  actions.append(button(row.layer ? 'Approve this layer' : 'Approve & merge', () => ask(row, 'approve', article), 'primary merge-button'),
     button('Request changes', () => ask(row, 'reject')));
   if (!row.seen) actions.append(button('Mark seen', () =>
     submit({ action: 'acknowledge', number: row.number, identity: row.identity })));
@@ -290,19 +516,30 @@ async function devices() {
   });
 }
 
-async function load() {
-  current = await api();
+async function load(confirmed = []) {
+  const token = revision;
+  const next = await api();
+  if (token !== revision) return;
+  current = next;
   notice('');
   if (!current) return;
   get('locked').hidden = true;
   get('desk').hidden = get('signout').hidden = false;
   get('sessions').hidden = !current.active;
-  const count = current.requests.length + current.releases.length + current.incidents.length;
-  get('summary').textContent = count ? count + (count === 1 ? ' decision' : ' decisions') : 'All caught up';
+  for (const row of current.requests) following.delete(row.number);
+  for (const row of current.reviews || []) {
+    if (following.get(row.number)?.row.identity === row.identity) continue;
+    const message = reviewLabel(row.status);
+    const node = resultLine(row, message);
+    following.set(row.number, { row, node, message, started: Date.now() });
+  }
+  summary();
   get('progress').replaceChildren(...(current.progress || []).map(progressCard));
   get('queue').replaceChildren(...current.releases.map(r => actionCard(r, 'release')),
-    ...current.incidents.map(r => actionCard(r, 'incident')), ...current.requests.map(review));
+    ...current.incidents.map(r => actionCard(r, 'incident')), ...current.requests.map(review),
+    ...[...following.values()].map(e => e.node), ...confirmed);
   if (!current.active) notice('Setup in progress. You can already enable notifications on this device.');
+  locateReview();
   get('grants').replaceChildren(...current.grants.map(g => {
     const ref = g.pull ? ' · PR #' + g.pull : '';
     const row = text('p', g.branch + ref + ' · expires ' + new Date(g.expires).toLocaleString() + ' ');
@@ -336,7 +573,18 @@ get('grant').onsubmit = event => {
 get('cancel').onclick = () => get('decision').close();
 get('signout').onclick = () => run(() => submit({ action: 'logout' }));
 get('refresh').onclick = () => run(load);
+globalThis.addEventListener('hashchange', () => {
+  if (get('decision').open) {
+    get('decision').close();
+    get('confirm').onclick = null;
+  }
+  // An installed app or an existing tab can receive a new link without
+  // reloading. Read the queue again in case the PR has just arrived.
+  if (current && !busy && readReview(location.hash)) run(load);
+  else locateReview();
+});
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && !get('decision').open) run(load);
+  if (document.hidden || get('decision').open) scheduleReviews();
+  else run(load);
 });
 run(load);

@@ -1,3 +1,26 @@
+import { owner } from './github.mjs';
+import { sha, validNumber } from './policy.mjs';
+
+// A closed webhook can arrive before the synchronous or per-layer merge
+// receipt. Only the guard's recorded GitHub commit confirms a merge.
+export function reviewProgress(data, numbers) {
+  const selected = numbers && new Set(numbers.filter(validNumber));
+  const rows = [];
+  for (const row of Object.values(data.requests)) {
+    const { number, head, identity } = row;
+    if (!validNumber(number) || !sha(head) || !identity) continue;
+    const approved = row.approvedBy === owner && row.status === 'approved';
+    const closed = row.approvedBy === owner && row.status === 'closed' && row.previous === 'approved';
+    const merging = (approved || closed) && data.stackMerges?.[row.layer?.id]?.members
+      ?.some(m => m.number === number && m.identity === identity && m.head === head);
+    if (selected ? !selected.has(number) : !approved && !merging) continue;
+    const status = closed && typeof row.merged === 'string' && sha(row.merged) ? 'merged' :
+      merging ? 'merging' : approved ? 'approved' : closed ? 'closed' : 'review';
+    rows.push({ number, head, identity, status, ...(!selected && { title: row.title }) });
+  }
+  return rows;
+}
+
 // The interval starts at GitHub's main CI event and ends when both stores
 // and the production origin have been observed on the exact build.
 // A missing probe is not evidence that the store was still reviewing.

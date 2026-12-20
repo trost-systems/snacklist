@@ -4,6 +4,8 @@ import { sendNotification } from 'web-push';
 import { CompactEncrypt, compactDecrypt } from 'jose';
 import { change, github, origin, Refusal } from './github.mjs';
 import { keys, hash } from './http.mjs';
+import { validNumber } from './policy.mjs';
+import { reviewHash } from '../public/review-link.js';
 
 export function subscription(value) {
   let url;
@@ -49,16 +51,49 @@ export function nextNotice(row, now) {
   if (!row.reminded && now - row.firstSeen >= 2 * 3600000) return 'reminder';
   return null;
 }
-// Keep a real publication request visible even if a public PR arrives
-// immediately afterwards. No titles, change reports or user text travel in a push.
+// Only validated PR numbers may appear on the lock screen.
+export function reviewNumbers(rows) {
+  const recent = rows.filter(r => validNumber(r.number))
+    .sort((a, b) => b.at - a.at || b.number - a.number);
+  return [...new Set(recent.map(r => r.number))];
+}
+
+// Quote the numbers so a private reminder cannot cross-link an unrelated
+// issue in the state repository. Do not copy any text from a public PR.
+export function fallbackNotice(batch) {
+  const due = batch.filter(x => x.type === 'fallback');
+  const numbers = reviewNumbers(due.filter(x => !x.publication)).slice(0, 3);
+  const messages = [];
+  if (due.some(x => x.publication)) messages.push('A Snacklist release is waiting for approval.');
+  if (numbers.length) {
+    const refs = numbers.map(n => '`#' + n + '`').join(', ');
+    messages.push(numbers.length === 1 ? 'Snacklist PR ' + refs + ' needs approval.' :
+      'Snacklist PRs ' + refs + ' need approval.');
+  }
+  return messages.join(' ') || 'Snacklist has an outstanding decision.';
+}
+
+// Never imply that one of several decisions is the only one to review.
+export function singleReview(rows) {
+  return rows.length === 1 && !rows[0].publication ? reviewHash(rows[0]) : '';
+}
+
+// Keep a real publication request visible even if a public PR arrives immediately afterwards.
 export function notices(batch) {
-  const count = batch.filter(x => !x.publication && x.type !== 'fallback').length;
+  const reviews = batch.filter(x => !x.publication && x.type !== 'fallback');
+  const count = reviews.length;
+  const numbers = reviewNumbers(reviews);
+  const label = numbers.slice(0, 3).map(n => '#' + n).join(', ');
+  const review = singleReview(reviews);
   const messages = [];
   if (count) messages.push({
-    title: 'Snacklist needs your attention',
+    title: numbers.length === 0 ? 'Snacklist needs your attention' :
+      numbers.length === 1 ? 'PR ' + label + ' needs approval' :
+        'PRs ' + label + (numbers.length > 3 ? ' +' + (numbers.length - 3) : ''),
     body: count === 1 ? 'One decision is waiting. Open the private inbox to review it.' :
       count + ' decisions are waiting in your private inbox.',
     tag: 'snacklist-review',
+    ...(review && { review }),
   });
   if (batch.some(x => x.publication && x.type !== 'fallback')) messages.push({
     title: 'Snacklist release approval needed',
@@ -70,11 +105,15 @@ export function notices(batch) {
 export async function notify() {
   const now = Date.now();
   const work = await change('Reserve pending approval alerts', s => {
-    const rows = [...Object.values(s.requests), ...Object.values(s.incidents), ...Object.values(s.releases)];
+    const pulls = new Set(Object.values(s.requests));
+    const rows = [...pulls, ...Object.values(s.incidents), ...Object.values(s.releases)];
     const pending = rows.filter(row => nextNotice(row, now));
     if (!pending.length) return null;
     const publications = new Set(Object.values(s.releases));
-    const batch = pending.map(row => ({ id: row.identity, type: nextNotice(row, now), publication: publications.has(row) }));
+    const batch = pending.map(row => ({
+      id: row.identity, type: nextNotice(row, now), publication: publications.has(row),
+      ...(pulls.has(row) && { number: row.number, head: row.head, at: row.firstSeen }),
+    }));
     pending.forEach(row => row.lease = now + 60000);
     return { batch, devices: s.devices };
   });
@@ -88,16 +127,15 @@ export async function notify() {
       }
     }));
   }
-  const fallback = batch.some(x => x.type === 'fallback');
-  if (fallback) {
+  const fallback = batch.filter(x => x.type === 'fallback');
+  if (fallback.length) {
     // The state repository is private with an audience of one. No PR text,
     // error report, or subscription material enters a GitHub notification.
     const client = await github('state');
     const target = await client('/git/ref/heads/main');
     await client('/commits/' + target.object.sha + '/comments', 'POST', {
-      body: '@peter-trost ' + (batch.some(x => x.publication && x.type === 'fallback') ?
-        'A Snacklist release is waiting for approval.' : 'Snacklist has an outstanding decision.') +
-        ' [Review the private inbox](' + origin + '/).',
+      body: '@peter-trost ' + fallbackNotice(batch) +
+        ' [Review the private inbox](' + origin + '/' + singleReview(fallback) + ').',
     });
   }
   await change('Record delivery attempts', s => {

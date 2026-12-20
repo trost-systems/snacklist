@@ -1,10 +1,23 @@
 // Run from the locally signed Snacklist Releases.app, independently of
-// the checkout. The notification and its destination are constant.
+// the checkout. Only validated numeric PR references vary in the title.
 import AppKit
 import UserNotifications
 
 @main
 struct MacAlerts {
+    static func reviewTitle(_ arguments: [String], count: Int) -> String? {
+        guard arguments.count <= min(count, 3) else { return nil }
+        var labels = [String]()
+        for raw in arguments {
+            guard let number = Int(raw), number > 0, number <= 9_007_199_254_740_991,
+                  String(number) == raw else { return nil }
+            labels.append("#\(number)")
+        }
+        if labels.isEmpty { return "Snacklist needs your attention" }
+        if labels.count == 1 { return "PR \(labels[0]) needs approval" }
+        return "PRs " + labels.joined(separator: ", ")
+    }
+
     @MainActor
     static func main() async {
         let arguments = Array(CommandLine.arguments.dropFirst())
@@ -30,10 +43,12 @@ struct MacAlerts {
                 }
                 return
             }
-            guard arguments.count == 3, ["update", "publication"].contains(arguments[0]),
+            guard (3...6).contains(arguments.count), ["update", "publication"].contains(arguments[0]),
                   let epoch = Int(arguments[1]), epoch >= 0,
-                  let count = Int(arguments[2]), (0...10000).contains(count) else { exit(2) }
+                  let count = Int(arguments[2]), (0...10000).contains(count),
+                  let title = reviewTitle(Array(arguments.dropFirst(3)), count: count) else { exit(2) }
             let publishing = arguments[0] == "publication"
+            guard !publishing || arguments.count == 3 else { exit(2) }
             let group = publishing ? "snacklist-publication" : "snacklist-review"
             let stamp = publishing ? "last-publication" : "last-alert"
             if count == 0 {
@@ -48,7 +63,7 @@ struct MacAlerts {
                 content.title = "Snacklist release approval needed"
                 content.body = "A release is waiting. Review the build and store notes in your private inbox."
             } else {
-                content.title = "Snacklist needs your attention"
+                content.title = title
                 content.body = count == 1
                     ? "One decision is waiting. Open the private inbox to review it."
                     : "\(count) decisions are waiting in your private inbox."

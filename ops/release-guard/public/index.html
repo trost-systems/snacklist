@@ -22,10 +22,11 @@
     <section hidden id="locked">
       <h1>Release inbox</h1>
       <p>Sign in as the Snacklist owner to review changes and pair this device.</p>
-      <a class="primary" href="/api/login">Sign in with GitHub</a>
+      <a class="primary" id="login" href="/api/login">Sign in with GitHub</a>
     </section>
     <div hidden id="desk">
       <div class="between"><h1 id="summary">Release inbox</h1><button id="refresh">Refresh</button></div>
+      <p hidden id="review-note" class="hint" role="status" tabindex="-1"></p>
       <div id="progress"></div>
       <div id="queue"></div>
       <section>

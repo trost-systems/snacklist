@@ -6,7 +6,7 @@ import { bot, owner, change, repo, repoId, signedBody } from '../lib/github.mjs'
 import { workflowClaims } from '../lib/http.mjs';
 import { ciAlert } from '../lib/attention.mjs';
 import { snapshot, observe, decide, freshGrant, validCi, liveSessions, revokeSession } from '../lib/policy.mjs';
-import { nextNotice, notices, subscription } from '../lib/notify.mjs';
+import { fallbackNotice, nextNotice, notices, subscription } from '../lib/notify.mjs';
 import { checkBody, green } from '../lib/pulls.mjs';
 
 const now = Date.parse('2026-12-19T00:00:00Z');
@@ -234,6 +234,30 @@ test('a PR burst cannot replace a publication alert or echo its title on the loc
   assert.match(batch[1].title, /release approval/);
   assert(!JSON.stringify(batch).includes('untrusted'));
   assert.deepEqual(notices([{ type: 'fallback', publication: true }]), []);
+});
+
+test('private reminders identify only the due PRs and keep release reminders visible', () => {
+  const due = { type: 'fallback', number: 42, title: 'other text' };
+  assert.equal(fallbackNotice([due, { type: 'push', number: 12 }, { ...due, number: '13' },
+    { ...due, number: 86, publication: true }]),
+  'A Snacklist release is waiting for approval. Snacklist PR `#42` needs approval.');
+  assert.equal(fallbackNotice([{ type: 'fallback' }]), 'Snacklist has an outstanding decision.');
+});
+
+test('only actual PR decisions put validated numbers on the lock screen', () => {
+  const pull = { type: 'push', number: 895, title: 'private title', at: 100 };
+  const [single] = notices([pull]);
+  assert.equal(single.title, 'PR #895 needs approval');
+  const [batch, release] = notices([
+    pull, { ...pull, number: 882, at: 101, type: 'reminder' },
+    { ...pull, number: 891 }, { ...pull, number: 899, at: 110 },
+    { ...pull, number: 77, type: 'fallback' }, { ...pull, number: 88, publication: true },
+    { ...pull, number: -1 }, { ...pull, number: '999 private text' }, { type: 'push' },
+  ]);
+  assert.equal(batch.title, 'PRs #899, #882, #895 +1');
+  assert.match(batch.body, /^7 decisions/);
+  assert.doesNotMatch(JSON.stringify([single, batch, release]), /private title|private text|#77\b|#88\b/);
+  assert.doesNotMatch(release.title + release.body, /#/);
 });
 
 test('base-only churn does not repage a waiting PR or carry an earlier approval to the new base', () => {

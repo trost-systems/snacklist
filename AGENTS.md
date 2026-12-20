@@ -177,7 +177,11 @@ reasons are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
   `changelog` gate checks the structure.
 - `main` requires `ci-ok` and `Snacklist release authorization`. Reserve a
   session only for work Peter initiated directly. External contributions
-  and feedback require owner review. The guard can merge an approved SHA
+  and feedback require owner review. When asking Peter to review a PR, link
+  directly to `https://snacklist-release-guard.vercel.app/#pr-<number>-<head>`
+  with the current 40-character PR head SHA. Label the link with the PR
+  number and short SHA. Use a separate link for each stack layer.
+  The guard can merge an approved SHA
   as soon as CI passes. After an automatic merge changing `site/content/legal/*.md`,
   run `scripts/hold-flip-draft.sh <merged-PR-number>` for the legal follow-up.
   For dependent work use a [native GitHub stack](docs/CI.md#native-github-stacks)

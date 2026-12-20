@@ -8,6 +8,7 @@ import { requireProtection } from './protection.mjs';
 import { queue } from './publication.mjs';
 import { ciAlert } from './attention.mjs';
 import { notify } from './notify.mjs';
+import { reviewHash } from '../public/review-link.js';
 
 export const enabled = () => ['gate', 'ship'].includes(process.env.GUARD_MODE);
 
@@ -34,7 +35,7 @@ export function checkBody(item, verified = true) {
     held: item.hold ? 'Held by do-not-merge' : 'Stack or target changed. Recheck this PR',
   }[item.status];
   return {
-    name: checkName, external_id: item.identity, details_url: origin + '/',
+    name: checkName, external_id: item.identity, details_url: origin + '/' + reviewHash(item),
     status: 'completed', conclusion: pendingCi ? 'action_required' :
       ok ? 'success' : item.status === 'pending' ? 'action_required' : 'failure',
     output: { title, summary: 'Decision bound to PR #' + item.number + ' at ' + item.head +

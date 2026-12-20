@@ -2,7 +2,48 @@ import test from 'node:test';
 import { strict as assert } from 'node:assert';
 import { advance, offer, releaseDecision } from '../lib/publication.mjs';
 import { nextDispatch } from '../lib/attention.mjs';
-import { observeStores, progress, webVerified } from '../lib/progress.mjs';
+import { owner } from '../lib/github.mjs';
+import { observeStores, progress, reviewProgress, webVerified } from '../lib/progress.mjs';
+
+test('only a recorded merge of an owner-approved revision confirms success in the inbox', () => {
+  const revision = { number: 42, head: 'a'.repeat(40), identity: 'one' };
+  const row = { ...revision, title: 'Review me', status: 'approved', approvedBy: owner, paths: ['private'] };
+  const data = { requests: { 42: row } };
+  assert.deepEqual(reviewProgress(data), [{ ...revision, title: 'Review me', status: 'approved' }]);
+  assert.deepEqual(reviewProgress(data, [41, 0, '42', 1.5]), []);
+  const check = status => assert.deepEqual(reviewProgress(data, [42]), [{ ...revision, status }]);
+  check('approved');
+  Object.assign(row, { status: 'closed', previous: 'approved', merged: 'incomplete' });
+  check('closed');
+  row.merged = 'b'.repeat(40);
+  check('merged');
+  assert.deepEqual(reviewProgress(data), []);
+  row.approvedBy = 999;
+  check('review');
+  row.approvedBy = owner;
+  row.previous = 'rejected';
+  check('review');
+  row.status = 'merged';
+  check('review');
+});
+
+test('a queued stack merge follows only its exact members until each receipt arrives', () => {
+  const revision = { number: 14, head: 'd'.repeat(40), identity: 'fourteen' };
+  const row = { ...revision, title: 'Upper', status: 'approved', approvedBy: owner, layer: { id: 8 } };
+  const member = { ...revision };
+  const data = { requests: { 14: row }, stackMerges: { 8: { members: [member] } } };
+  const status = () => reviewProgress(data, [14])[0].status;
+  assert.equal(status(), 'merging');
+  member.identity = 'outdated';
+  assert.equal(status(), 'approved');
+  Object.assign(member, revision);
+  Object.assign(row, { status: 'closed', previous: 'approved' });
+  assert.equal(status(), 'merging');
+  row.merged = 'f'.repeat(40);
+  assert.equal(status(), 'merged');
+  row.status = 'pending';
+  assert.equal(status(), 'review');
+});
 
 const minute = 60000;
 const started = 1797624000000;
