@@ -229,13 +229,13 @@ AUTHOR_EMAIL="341616691+petertrost-bot@users.noreply.github.com"
 PETER_TRAILER='Co-authored-by: Peter Trost <peter@petertrost.com>'
 
 # Why <head> is not yet the commit main takes for <subject>, or nothing when it is.
-# Needs origin/main fetched.
+# For a native stack the last argument is the verified immediate parent.
 landing_problem() {
-  local head="$1" subject="$2"
-  if [[ "$(git merge-base origin/main "$head")" != "$(git rev-parse origin/main)" ]]; then
-    echo "it is not on top of origin/main"
-  elif [[ "$(git rev-list --count "origin/main..$head")" != 1 ]]; then
-    echo "it has $(git rev-list --count "origin/main..$head") commits"
+  local head="$1" subject="$2" parent="${3:-origin/main}"
+  if [[ "$(git merge-base "$parent" "$head")" != "$(git rev-parse "$parent")" ]]; then
+    echo "it is not on top of $parent"
+  elif [[ "$(git rev-list --count "$parent..$head")" != 1 ]]; then
+    echo "it has $(git rev-list --count "$parent..$head") commits"
   elif [[ "$(git log -1 --format=%ae "$head")" != "$AUTHOR_EMAIL" ]]; then
     echo "its author is $(git log -1 --format=%ae "$head"), not $AUTHOR_EMAIL"
   elif [[ "$(git log -1 --format=%s "$head")" != "$subject" ]]; then
@@ -256,21 +256,21 @@ model_trailer() {
   echo "Co-authored-by: $MODEL_CO_AUTHOR"
 }
 
-# Prints the id of one commit on origin/main with <head>'s tree, <subject>, the PR <description>
+# Prints one commit on the direct parent with <head>'s tree, <subject>, the PR <description>
 # as body, the noreply author and the trailers. Co-author lines of the description, of the
 # branch's commits and model_trailer join the trailer block once each; Peter's comes last.
 squash_commit() {
-  local head="$1" subject="$2" description body model others
+  local head="$1" subject="$2" parent="${4:-origin/main}" description body model others
   description="$(tr -d '\r' <<<"$3")"
   model="$(model_trailer)" || return 1
   body="$(grep -vi '^Co-authored-by:' <<<"$description" | sed '/./,$!d' || true)"
-  others="$({ grep -i '^Co-authored-by:' <<<"$description"; git log --reverse --format=%b "origin/main..$head" \
+  others="$({ grep -i '^Co-authored-by:' <<<"$description"; git log --reverse --format=%b "$parent..$head" \
     | grep -i '^Co-authored-by:'; echo "$model"; } | sed 's/[[:space:]]*$//' | grep . | grep -vixF "$PETER_TRAILER" \
     | awk '!seen[tolower($0)]++' || true)"
   printf '%s\n\n%s\n\n%s\n' "$subject" "$body" "${others:+$others$'\n'}$PETER_TRAILER" | sed '/^$/N;/^\n$/D' \
     | GIT_AUTHOR_NAME="$AUTHOR_NAME" GIT_AUTHOR_EMAIL="$AUTHOR_EMAIL" \
       GIT_COMMITTER_NAME="$AUTHOR_NAME" GIT_COMMITTER_EMAIL="$AUTHOR_EMAIL" \
-      git commit-tree "$(git rev-parse "$head^{tree}")" -p origin/main
+      git commit-tree "$(git rev-parse "$head^{tree}")" -p "$parent"
 }
 
 # Job 39: may a PR whose description (or commit message) is in file $1 and whose changed paths

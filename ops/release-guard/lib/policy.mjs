@@ -10,8 +10,14 @@ export function isOrdinary(path) {
   return ordinary.test(path) && !unsafePath.test(path) && !path.includes('..');
 }
 
-export function snapshot(pull, files) {
-  if (pull.base.repo.id !== repoId || pull.base.ref !== 'main' || !validNumber(pull.number) ||
+// A layer context comes only from the independently read, ordered stack.
+// Leave ordinary identities byte-for-byte unchanged across the upgrade.
+export function snapshot(pull, files, layer) {
+  if (pull.base.repo.id !== repoId || !validNumber(pull.number) ||
+      (layer ? pull.head.repo?.id !== repoId || layer.parent !== pull.base.ref ||
+        layer.number !== pull.stack?.number || layer.id !== pull.stack.id ||
+        layer.position !== pull.stack.position || layer.size !== pull.stack.size || layer.trunk !== pull.stack.base?.sha ||
+        pull.stack.base.ref !== 'main' : pull.stack !== undefined && pull.stack !== null || pull.base.ref !== 'main') ||
       !sha(pull.head.sha) || !sha(pull.base.sha) || files.length !== pull.changed_files || !files.length ||
       files.length > 3000) throw new Refusal(409, 'Incomplete pull request');
   const paths = [...new Set(files.flatMap(f => [f.filename, f.previous_filename].filter(Boolean)))].sort();
@@ -24,7 +30,7 @@ export function snapshot(pull, files) {
   const raw = {
     number: pull.number, head: pull.head.sha, base: pull.base.sha, branch: pull.head.ref,
     source: pull.head.repo?.id || 0, author: pull.user.id, commits: pull.commits,
-    title: pull.title, description: digest(pull.body || ''), paths,
+    title: pull.title, description: digest(pull.body || ''), paths, ...(layer && { layer }),
   };
   return {
     ...raw, identity: digest(raw), titleDigest: digest(raw.title), title: raw.title.slice(0, 180), paths: paths.slice(0, 30),
@@ -56,7 +62,8 @@ export function assess(s, grant, previous, now) {
   if (source === 'external') attention.push('External contribution');
   if (source === 'unverified') attention.push('No independent session authorization');
   if (s.risky.length) attention.push('Sensitive or unclassified files');
-  if (s.commits !== 1 || s.files > 50 || s.additions + s.deletions > 2000) attention.push('Large or stacked change');
+  if (s.commits !== 1 || s.files > 50 || s.additions + s.deletions > 2000) attention.push('Large or multi-commit change');
+  if (previous?.identity === s.identity && previous.mergeFailure) attention.push(previous.mergeFailure);
   if (source === 'incident' && (s.files > 10 || s.additions + s.deletions > 250 ||
       grant.target && !s.paths.includes('app/lib/' + grant.target) ||
       !s.paths.some(p => p.startsWith('app/test/') && p.endsWith('_test.dart')) ||
@@ -77,7 +84,10 @@ export function revisionSender(s, delivery) {
   if (!p || !['opened', 'synchronize'].includes(delivery.action) ||
       p.number !== s.number || p.user?.id !== s.author || p.head?.repo?.id !== s.source ||
       p.head?.ref !== s.branch || p.head.sha !== s.head || p.base?.sha !== s.base ||
-      p.base.ref !== 'main' || p.base.repo?.id !== repoId ||
+      p.base.ref !== (s.layer?.parent ?? 'main') || p.base.repo?.id !== repoId ||
+      (s.layer ? p.stack?.number !== s.layer.number || p.stack.id !== s.layer.id ||
+        p.stack.position !== s.layer.position || p.stack.size !== s.layer.size ||
+        p.stack.base?.ref !== 'main' || p.stack.base.sha !== s.layer.trunk : p.stack !== undefined && p.stack !== null) ||
       typeof p.title !== 'string' || digest(p.title) !== s.titleDigest ||
       digest(p.body || '') !== s.description) return undefined;
   return delivery.sender?.id;
@@ -97,14 +107,14 @@ export function observe(state, s, now, sender) {
   const previous = state.requests[s.number];
   const grant = rememberRevision(state, s, now, sender);
   const policy = assess(s, grant?.origin === 'owner-session' && grant.revision === s.identity ? grant : undefined, previous, now);
-  if (grant?.origin === 'incident' && grant.worker && s.author === 371076044 && s.source === repoId &&
+  if (!s.layer && grant?.origin === 'incident' && grant.worker && s.author === 371076044 && s.source === repoId &&
       grant.publishedHead === s.head && grant.publishedBase === s.base &&
       grant.publishedTitle === s.title && grant.publishedDescription === s.description && s.open && !s.hold && !grant.revoked) {
     const scope = assess({ ...s, author: grant.author }, grant, previous, now);
     if (scope.source === 'incident') Object.assign(policy, scope);
   }
   const record = state.releases?.[state.active];
-  if (record?.phase === 'record' && record.recordHead === s.head && record.recordBase === s.base &&
+  if (!s.layer && record?.phase === 'record' && record.recordHead === s.head && record.recordBase === s.base &&
       s.branch === 'release-record/' + record.build && s.author === 371076044 && s.source === repoId &&
       s.open && !s.hold) {
     Object.assign(policy, { status: 'authorized', source: 'release-record', attention: [] });
@@ -119,6 +129,7 @@ export function observe(state, s, now, sender) {
     firstSeen: keepNotice || same && !pending ? previous.firstSeen : now,
   };
   if (keepNotice) {
+    if (same && previous.mergeFailure) item.mergeFailure = previous.mergeFailure;
     for (const key of ['seen', 'pushed', 'fallback', 'reminded']) {
       if (previous[key]) item[key] = previous[key];
     }
@@ -165,6 +176,7 @@ export function decide(state, fresh, decision, identity, now) {
   }
   if (decision === 'acknowledge') row.seen = now;
   else if (decision === 'approve') {
+    delete row.mergeFailure;
     row.status = 'approved';
     row.approvedBy = owner;
     row.approvedAt = now;

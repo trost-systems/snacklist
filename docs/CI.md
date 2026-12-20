@@ -522,6 +522,59 @@ Each build measured prints a `PERF {...}` line, and the job summary shows
 them as a table: the time from navigation to the drawn list, and the frame
 intervals while scrolling a 200-item list (DECISIONS job 28, 7).
 
+## Native GitHub stacks
+
+Use [GitHub's native stack tooling](https://docs.github.com/en/pull-requests/how-tos/stacked-pull-requests)
+for dependent PRs. Install the official extension once with
+`gh extension install github/gh-stack`. Use a clean checkout with an
+up-to-date local `main` and `origin` pointing to Snacklist. Reserve each
+eligible session branch separately before submitting. Leave work from
+external input unreserved. Read [the authorization rules](RELEASE_AUTOMATION.md#stack-authorization)
+before marking layers ready.
+
+For example, the migration check and its offline compatibility proof can
+be reviewed in two diffs.
+
+```sh
+scripts/stack-pr.sh create lists/grant-preflight
+git switch lists/grant-preflight
+# Implement and commit the exact grant comparison between rehearsal and application.
+scripts/stack-pr.sh add lists/offline-compat
+git switch lists/offline-compat
+# Commit just the mixed-version offline tests.
+scripts/verify.sh
+scripts/stack-pr.sh submit
+gh stack view
+```
+
+Submission creates drafts. To resume an existing stack, use
+`scripts/stack-pr.sh checkout <stack-number>`. Give each PR its own title,
+description and `## Changelog`. On each branch in order from the bottom,
+run `PUSH_PR_KEEP_DRAFT=1 scripts/push-pr.sh`. This builds one commit
+against the immediate parent, including only this layer's co-authors and
+changelog. A change to a lower layer rebases the descendants. The script
+compares their patches and pushes the changed refs together with a lease
+on each old tip. If another layer has local work, commit and publish it
+separately before editing the parent. Resolve rebase conflicts locally
+and check every affected diff before publishing.
+
+Run `scripts/push-pr.sh` without the draft flag when a layer should
+start CI. Leave upper layers in draft or on `do-not-merge` to land just
+the bottom. For a group, make the upper PRs ready first and allow the
+bottom to proceed last. An independently cleared bottom can land as soon
+as its own checks pass. To inspect an authorized group without requesting
+a merge, run `scripts/merge-pr.sh --dry-run <top-PR-number>`. For a
+manual landing use `scripts/merge-pr.sh --wait <top-PR-number>`. Both
+commands check the open prefix through that PR. Neither auto-approves
+anything. The guard can finish a merge before a manual command starts.
+
+After `main` moves or a lower PR lands, run `scripts/stack-pr.sh rebase`.
+This runs native sync, which fetches, rebases and pushes with leases.
+Check the remaining diffs with `gh stack view` and `gh pr diff <n>`.
+Review the new revisions. Manually pointing a PR at another branch
+doesn't establish stack membership. Avoid an ordinary squash to `main`
+or a synchronous merge of an upper PR.
+
 ## Landing a PR: one CI run
 
 1. Push the branch once (`git push -u origin HEAD`), then `gh pr create --draft`.

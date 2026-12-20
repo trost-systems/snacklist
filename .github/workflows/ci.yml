@@ -8,7 +8,7 @@ name: CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
   merge_group:
     types: [checks_requested]
   push:
@@ -83,8 +83,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 2
-      # A pull_request checkout is the merge commit, whose first parent is the base.
+      # For stacks the guard matches this step's name to the current PR,
+      # immediate parent and trunk. Keep the range specific to this layer.
       - id: filter
+        name: ${{ github.event.pull_request.stack && format('Stack {0} {1} {2} {3} {4}', github.event.pull_request.stack.number, github.event.pull_request.stack.position, github.event.pull_request.number, github.event.pull_request.base.sha, github.event.pull_request.stack.base.sha) || 'Select CI gates' }}
         env:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
@@ -390,8 +392,8 @@ jobs:
 
   # Job 13: GitHub never turns a schedule back on that it disabled for 60 days of inactivity, so
   # every push to main re-enables the keepalive (docs/DEPLOY.md, Keepalive). Job 13b: and the
-  # nightly backup (docs/BACKUP.md). Job 23: and the release, whose per-merge workflow_run
-  # trigger stops too while it is disabled (docs/RELEASE.md).
+  # nightly backup (docs/BACKUP.md). Restore Release only after inactivity.
+  # A manually disabled Release is a deliberate hold, including for stack merges.
   keepalive-schedule:
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
@@ -405,7 +407,11 @@ jobs:
       - run: gh workflow enable backup.yml --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: gh workflow enable release.yml --repo "$GITHUB_REPOSITORY"
+      - run: |
+          state="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml" --jq .state)"
+          if [[ "$state" == disabled_inactivity ]]; then
+            gh workflow enable release.yml --repo "$GITHUB_REPOSITORY"
+          fi
         env:
           GH_TOKEN: ${{ github.token }}
       - run: gh workflow enable feedback-digest-watch.yml --repo "$GITHUB_REPOSITORY"

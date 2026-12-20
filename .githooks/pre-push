@@ -9,6 +9,6 @@ while read -r _local_ref local_sha remote_ref _remote_sha; do
   base="$(git rev-parse -q --verify refs/remotes/origin/main)" || continue
   count="$(git rev-list --count "$base..$local_sha")"
   if [[ $count -gt 1 ]]; then
-    echo "pre-push: ${remote_ref#refs/heads/} is $count commits ahead of origin/main. Once its PR exists, push with scripts/push-pr.sh so the PR is the one commit merge-pr.sh merges after a single CI run." >&2
+    echo "pre-push: ${remote_ref#refs/heads/} is $count commits ahead of origin/main. This is expected in a stack. Once a PR exists, scripts/push-pr.sh keeps one commit per layer." >&2
   fi
 done

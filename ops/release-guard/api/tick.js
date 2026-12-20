@@ -4,7 +4,8 @@ import { timingSafeEqual } from 'node:crypto';
 import { restrict } from '../lib/http.mjs';
 import { change, github, readState, Refusal } from '../lib/github.mjs';
 import { expireRepairs, overdue } from '../lib/worker.mjs';
-import { enabled, refresh } from '../lib/pulls.mjs';
+import { enabled, publishCheck, refresh } from '../lib/pulls.mjs';
+import { reconcileStack } from '../lib/stack-merge.mjs';
 import { notify } from '../lib/notify.mjs';
 import { protection, protectionIncident } from '../lib/protection.mjs';
 import { dispatchWork } from '../lib/dispatch.mjs';
@@ -21,7 +22,8 @@ export const GET = restrict(async request => {
   if (!enabled()) return { ready: false };
   const { data } = await readState(await github('state'));
   // Idle repositories only need the usual four-minute maintenance pass.
-  if (!data.queued && !data.active && Math.floor(Date.now() / 120000) % 2) return { ready: true };
+  const merging = Object.values(data.stackMerges || {});
+  if (!data.queued && !data.active && !merging.length && Math.floor(Date.now() / 120000) % 2) return { ready: true };
   // Catch missed webhook deliveries. Bound fan-out and refresh oldest first.
   const read = await github('inspect');
   const area = await protection(read);
@@ -32,15 +34,24 @@ export const GET = restrict(async request => {
       return { ready: false };
     }
   }
-  const open = await read('/pulls?state=open&base=main&per_page=100');
+  for (const job of merging.slice(0, 5)) {
+    try { await reconcileStack(job, read, publishCheck); }
+    catch { console.warn('Pending stack merge receipt unavailable'); }
+  }
+  const page = await read('/pulls?state=open&per_page=100');
+  const open = page.filter(p => p.base.ref === 'main' || p.stack?.base?.ref === 'main');
   const stale = open.filter(p => {
     const row = data.requests[p.number];
-    return !p.draft && (!row || !row.noticeKey || row.head !== p.head.sha || row.base !== p.base.sha ||
+    return !p.draft && (!row || !row.noticeKey || !row.checked || row.head !== p.head.sha ||
+      row.base !== p.base.sha || row.layer?.id !== p.stack?.id || row.layer?.position !== p.stack?.position ||
+      row.layer?.size !== p.stack?.size || row.layer?.trunk !== p.stack?.base?.sha ||
+      (row.layer?.parent ?? 'main') !== p.base.ref ||
+      Boolean(p.labels?.some(l => l.name === 'do-not-merge')) !== Boolean(row.hold) ||
       (['approved', 'authorized'].includes(row.status) && (row.checked || 0) < Date.now() - 600000));
   });
   stale.sort((a, b) => (data.requests[a.number]?.checked || 0) - (data.requests[b.number]?.checked || 0));
   const closed = Object.values(data.requests).filter(r => r.status !== 'closed' &&
-    open.length < 100 && !open.some(p => p.number === r.number && !p.draft));
+    page.length < 100 && !open.some(p => p.number === r.number && !p.draft));
   for (const p of [...closed, ...stale].slice(0, 5)) {
     try { await refresh(p.number, null, false); } catch { console.warn('Pending review refresh failed'); }
   }

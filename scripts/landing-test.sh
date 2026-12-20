@@ -23,6 +23,9 @@ git init -q --bare -b main "$tmp/origin.git"
 git clone -q "$tmp/origin.git" "$tmp/work" 2>/dev/null
 mkdir -p "$tmp/work/scripts/release" "$tmp/work/site" "$tmp/bin" "$tmp/pr"
 cp "$REPO_ROOT"/scripts/{lib,push-pr,merge-pr}.sh "$tmp/work/scripts/"
+mkdir -p "$tmp/work/ops/release-guard/lib"
+cp "$REPO_ROOT"/ops/release-guard/lib/{github,policy,repair,ci,stack,stack-merge,protection}.mjs "$tmp/work/ops/release-guard/lib/"
+cp "$REPO_ROOT/scripts/release/stack.mjs" "$tmp/work/scripts/release/"
 cat >"$tmp/work/scripts/push-checks.sh" <<'CHECKS'
 #!/usr/bin/env bash
 [[ ! -e $FAKE_PR/checks-fail ]] || { echo "lint.sh: a finding" >&2; exit 1; }
@@ -44,6 +47,9 @@ set -euo pipefail
 pr="$FAKE_PR"
 branch="$(cat "$pr/branch")"
 case "$1 $2" in
+  "api -H")
+    [[ $* == *'/pulls/7' ]] || { echo "unexpected API request" >&2; exit 1; }
+    echo '{"number":7,"state":"open","base":{"repo":{"id":1429864759},"ref":"main"}}' ;;
   "pr view")
     fields="$(sed -n 's/.*--json \([^ ]*\).*/\1/p' <<<"$*")"
     case "$fields" in

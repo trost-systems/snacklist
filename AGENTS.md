@@ -177,7 +177,14 @@ reasons are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
   and feedback require owner review. The guard can merge an approved SHA
   as soon as CI passes. After an automatic merge changing `site/content/legal/*.md`,
   run `scripts/hold-flip-draft.sh <merged-PR-number>` for the legal follow-up.
-  For a manual landing of an authorized PR:
+  For dependent work use a [native GitHub stack](docs/CI.md#native-github-stacks)
+  on `main`. Start with `scripts/stack-pr.sh create <bottom-branch>`, add a
+  branch per layer and submit drafts with `scripts/stack-pr.sh submit`.
+  Reserve and review each layer separately. Use `scripts/push-pr.sh` within
+  a layer and `scripts/stack-pr.sh rebase` after a trunk move or partial
+  merge. Never rebase an upper layer directly onto main. A manual
+  `scripts/merge-pr.sh --wait <n>` includes every still-open lower PR.
+  For a manual landing of an authorized single PR:
   1. Push the branch once (`git push -u origin HEAD`) and `gh pr create --draft`.
      Draft pushes skip CI. Marking the PR ready starts it on the final commit.
   2. From then on push only with `scripts/push-pr.sh`, fix rounds included.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pushes the current branch to its open PR as the one commit main takes: rebased onto
-# origin/main, squashed, subject "<PR title> (#n)", the PR description as body, the noreply
+# the immediate parent (origin/main for ordinary PRs), squashed, subject "<PR title> (#n)", the PR description as body, the noreply
 # author and the trailers (MODEL_CO_AUTHOR="Name <email>" adds the model's co-author line). The CI
 # run on this push is then the one scripts/merge-pr.sh merges on, with no second squash and run.
 # Use it for every push once the PR exists, fix rounds included. Before that, push the branch
@@ -34,13 +34,34 @@ if [[ -z ${pr:-} ]]; then
 fi
 subject="$title (#$pr)"
 
+plan="$(node scripts/release/stack.mjs describe "$pr")"
+parent=origin/main
 git_fetch -q origin main "$branch"
-if [[ "$(git merge-base origin/main HEAD)" != "$(git rev-parse origin/main)" ]]; then
+if [[ $(jq -r .kind <<<"$plan") == stack ]]; then
+  base_branch="$(jq -er .parent <<<"$plan")"
+  parent="$(jq -er .base <<<"$plan")"
+  git_fetch -q origin "$base_branch"
+  if [[ "$(jq -r .branch <<<"$plan")" != "$branch" ||
+        "$(git rev-parse "refs/remotes/origin/$branch")" != "$(jq -r .head <<<"$plan")" ||
+        "$(git rev-parse "refs/remotes/origin/$base_branch")" != "$parent" ||
+        "$(git rev-parse origin/main)" != "$(jq -r .trunk <<<"$plan")" ]] ||
+     ! git merge-base --is-ancestor "$parent" HEAD; then
+    echo "stack parent moved; run scripts/stack-pr.sh rebase and inspect the layer before retrying" >&2
+    exit 1
+  fi
+  # gh stack rebase rejects untracked files. Fail before rewriting even
+  # the selected local commit when the rebase cannot start.
+  if jq -e '.layers[-1].number != .number' <<<"$plan" >/dev/null &&
+      [[ -n "$(git ls-files --others --exclude-standard)" ]]; then
+    echo "gh stack rebase requires a clean checkout. Commit or stash untracked files first." >&2
+    exit 1
+  fi
+elif [[ "$(git merge-base origin/main HEAD)" != "$(git rev-parse origin/main)" ]]; then
   log "rebasing $branch onto origin/main"
   rebase_onto_main
 fi
-if [[ "$(git rev-list --count origin/main..HEAD)" == 0 ]]; then
-  echo "nothing to push: $branch has no commits on top of origin/main" >&2
+if [[ "$(git rev-list --count "$parent..HEAD")" == 0 ]]; then
+  echo "nothing to push: $branch has no commits on top of $parent" >&2
   exit 1
 fi
 description="$(gh pr view "$pr" --json body -q .body)"
@@ -53,7 +74,7 @@ fi
 note_dir="$(mktemp -d)"
 trap 'rm -rf "$note_dir"' EXIT
 printf '%s\n' "$description" >"$note_dir/body"
-git diff --name-only origin/main HEAD >"$note_dir/changed"
+git diff --name-only "$parent" HEAD >"$note_dir/changed"
 verdict="$(changelog_verdict "$note_dir/body" "$note_dir/changed" "$branch")" || exit 1
 if [[ $verdict == add-none ]]; then
   description="$(tr -d '\r' <<<"$description")"
@@ -62,9 +83,9 @@ if [[ $verdict == add-none ]]; then
   gh pr edit "$pr" --body-file "$note_dir/body" >/dev/null
   log "the PR changes no app build and had no ## Changelog section: added \"none\" to #$pr's description"
 fi
-squashed="$(squash_commit HEAD "$subject" "$description")"
+squashed="$(squash_commit HEAD "$subject" "$description" "$parent")"
 # Also after an edit of the PR description: the commit main takes carries the current one.
-if [[ -n "$(landing_problem HEAD "$subject")" || "$(git log -1 --format=%B "$squashed")" != "$(git log -1 --format=%B HEAD)" ]]; then
+if [[ -n "$(landing_problem HEAD "$subject" "$parent")" || "$(git log -1 --format=%B "$squashed")" != "$(git log -1 --format=%B HEAD)" ]]; then
   git reset -q --soft "$squashed"
   log "squashed $branch into $(git rev-parse --short HEAD): $subject"
 fi
@@ -86,10 +107,15 @@ if [[ "$(git rev-parse HEAD)" == "$remote" ]]; then
 fi
 if [[ ${PUSH_PR_SKIP_CHECKS:-} == 1 ]]; then
   log "PUSH_PR_SKIP_CHECKS=1: pushing without scripts/push-checks.sh"
-elif ! scripts/push-checks.sh; then
+elif ! scripts/push-checks.sh "$parent"; then
   echo "push-pr.sh: not pushing #$pr: the checks above failed. Fix and commit, then rerun scripts/push-pr.sh. Only where a check cannot run (no Flutter of CI's version, say), PUSH_PR_SKIP_CHECKS=1 pushes anyway." >&2
   exit 1
 fi
-git push -q --force-with-lease="$branch:$remote" origin "HEAD:refs/heads/$branch"
+if [[ $(jq -r .kind <<<"$plan") == stack ]]; then
+  node scripts/release/stack.mjs push "$pr" "$plan"
+else
+  [[ "$(node scripts/release/stack.mjs describe "$pr")" == "$plan" ]] || { echo "PR joined a stack; restart the push" >&2; exit 1; }
+  git push -q --force-with-lease="$branch:$remote" origin "HEAD:refs/heads/$branch"
+fi
 ready_pr
 log "pushed $(git rev-parse --short HEAD) to #$pr; once ci-ok passes, scripts/merge-pr.sh $pr merges it"

@@ -37,15 +37,25 @@ function appJwt() {
 }
 
 export async function api(path, token, method = 'GET', body = undefined) {
+  const asyncMerge = /\/pulls\/[1-9]\d*\/merge-async(?:\/|$)/.test(path);
   const r = await fetch('https://api.github.com' + path, {
     method, redirect: 'error', signal: AbortSignal.timeout(12000),
     headers: {
       Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json',
-      'Content-Type': 'application/json', 'X-GitHub-Api-Version': '2022-11-28',
+      // The 2026 PR response dropped merge_commit_sha. Keep the receipt
+      // reader on the existing version, including for a grouped rebase.
+      'Content-Type': 'application/json', 'X-GitHub-Api-Version':
+        asyncMerge || path.includes('/stacks/') ? '2026-03-10' : '2022-11-28',
       'User-Agent': 'snacklist-release-guard',
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  // An identical in-flight request can be followed by UUID. The caller
+  // must still match its head, merge options and bypass flag.
+  if (asyncMerge && method === 'PUT' && r.status === 409) {
+    const pending = await r.json();
+    if (pending.status === 'pending') return pending;
+  }
   if (!r.ok) throw new Refusal(r.status, 'GitHub request failed');
   return r.status === 204 ? undefined : r.json();
 }

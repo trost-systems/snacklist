@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Lands a PR on main as one commit authored with the required noreply email.
+# Lands an ordinary PR as one commit, or the verified native prefix through the named layer.
 # GitHub's squash merge authors the commit with the account's default email
 # and rejects the noreply address as --author-email, so the squash happens
 # locally and the single commit is rebase-merged, which keeps its author.
@@ -55,6 +55,18 @@ if gh pr view "$PR" --json labels -q '.labels[].name' | grep -qx do-not-merge; t
   echo "#$PR is labelled do-not-merge; not merging. Remove the label by hand once what it waits for is recorded (a hold flip: Legal's GO and Peter's yes), then rerun" >&2
   exit 1
 fi
+plan="$(node scripts/release/stack.mjs describe "$PR")"
+if [[ $(jq -r .kind <<<"$plan") == stack ]]; then
+  node scripts/release/stack.mjs land "$PR" "$plan" "$dry_run" "$((wait * wait_minutes))"
+  if (( !dry_run )); then
+    hold_flip_log="$(git rev-parse --path-format=absolute --git-common-dir)/hold-flip-draft.log"
+    while read -r layer; do
+      run_detached "$hold_flip_log" scripts/hold-flip-draft.sh "$layer"
+      [[ "$layer" != "$PR" ]] || break
+    done < <(jq -r '.layers[].number' <<<"$plan")
+  fi
+  exit 0
+fi
 branch="$(gh pr view "$PR" --json headRefName -q .headRefName)"
 title="$(gh pr view "$PR" --json title -q .title)"
 subject="$title (#$PR)"
@@ -93,6 +105,7 @@ fi
 if [[ -n $problem ]]; then
   [[ $dry_run == 1 ]] && { log "dry run: would squash and push because $problem"; exit 2; }
   log "squashing $branch into one commit ($problem): $subject"
+  [[ "$(node scripts/release/stack.mjs describe "$PR")" == "$plan" ]] || { echo "PR joined a stack; restart the merge" >&2; exit 1; }
   git push -q --force-with-lease="$branch:$head" origin "$squashed:refs/heads/$branch"
   log "pushed $squashed; rerun once ci-ok passes on it (scripts/push-pr.sh saves this second CI run)"
   exit 2
@@ -141,6 +154,7 @@ if [[ $dry_run == 1 ]]; then
   log "dry run: #$PR is $head, one compliant commit on top of main with ci-ok green; GitHub also requires release authorization"
   exit 0
 fi
+[[ "$(node scripts/release/stack.mjs describe "$PR")" == "$plan" ]] || { echo "PR joined a stack; restart the merge" >&2; exit 1; }
 gh pr merge "$PR" --rebase --match-head-commit "$head"
 log "merged #$PR as $head ($AUTHOR_EMAIL)"
 hold_flip_log="$(git rev-parse --path-format=absolute --git-common-dir)/hold-flip-draft.log"

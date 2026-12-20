@@ -23,6 +23,7 @@ scripts/ci-changes-test.sh
 node --test scripts/ci/impact.test.mjs
 scripts/ci-main-reuse-test.sh
 scripts/landing-test.sh
+scripts/stack-pr-test.sh
 scripts/hold-flip-draft-test.sh
 scripts/push-checks-test.sh
 scripts/merge-append-log-test.sh
