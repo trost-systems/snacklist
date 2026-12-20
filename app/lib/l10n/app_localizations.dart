@@ -3098,29 +3098,221 @@ abstract class AppLocalizations {
   /// **'Snacklist Premium'**
   String get premiumTitle;
 
-  /// Premium page (PW-P4, job 87): the hero's title. Legal N-348 (job 383): Premium is per account; the title must never promise sharing
+  /// No description provided for @premiumHeroTitle.
   ///
   /// In de, this message translates to:
-  /// **'Snacklist Premium für dich'**
+  /// **'Vom KI-Chat bis zum Einkaufswagen'**
   String get premiumHeroTitle;
 
-  /// Premium page (PW-P4, job 87): under the hero title; Premium is per account (Legal Review N-345)
+  /// Premium page when purchases are unavailable, including the web; Premium is per account (Legal Review N-345)
   ///
   /// In de, this message translates to:
-  /// **'Snacklist Premium gilt für dich, in jedem Haushalt, in dem du Mitglied bist.'**
+  /// **'Snacklist Premium gilt für dein Konto auf allen deinen Listen.'**
   String get premiumHeroBody;
 
-  /// FINAL (Legal Review N-67, 2026-11-04; Peter 2026-10-31: no assistant brand named): Premium page, benefit line, AI assistants over MCP
+  /// No description provided for @premiumBenefitAi.
   ///
   /// In de, this message translates to:
-  /// **'KI-Assistenten, die MCP unterstützen, mit eurer Liste verbinden (bis zu 1.000 Anfragen pro Konto und Tag, 60 pro Minute)'**
+  /// **'Verbinde deinen KI-Assistenten und lass ihn fehlende Zutaten auf die Liste setzen.'**
   String get premiumBenefitAi;
 
-  /// Premium page (PW-P4, job 87): benefit line, the public API; only while the public-api flag is on
+  /// No description provided for @premiumBenefitApi.
   ///
   /// In de, this message translates to:
-  /// **'Eigene Automationen mit der Snacklist API (bis zu 1.000 Anfragen pro Konto und Tag, 60 pro Minute)'**
+  /// **'Auch eigene Automationen können eure Listen lesen und bearbeiten. Mit der Snacklist API kannst du zum Beispiel ein eigenes Skript einrichten, das jeden Montag Milch auf die Liste setzt.'**
   String get premiumBenefitApi;
+
+  /// No description provided for @premiumRequires.
+  ///
+  /// In de, this message translates to:
+  /// **'KI-Assistent nicht enthalten.'**
+  String get premiumRequires;
+
+  /// No description provided for @premiumContinueFree.
+  ///
+  /// In de, this message translates to:
+  /// **'Kostenlos weiter'**
+  String get premiumContinueFree;
+
+  /// No description provided for @premiumBillingTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Jahresabo'**
+  String get premiumBillingTitle;
+
+  /// No description provided for @premiumDemoReplay.
+  ///
+  /// In de, this message translates to:
+  /// **'Beispiel wiederholen'**
+  String get premiumDemoReplay;
+
+  /// No description provided for @premiumAccount.
+  ///
+  /// In de, this message translates to:
+  /// **'Premium für dein Konto. Teilen bleibt kostenlos.'**
+  String get premiumAccount;
+
+  /// No description provided for @premiumLearn.
+  ///
+  /// In de, this message translates to:
+  /// **'Passt mein Assistent?'**
+  String get premiumLearn;
+
+  /// No description provided for @premiumCheckTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Passt mein KI-Assistent?'**
+  String get premiumCheckTitle;
+
+  /// No description provided for @premiumCheckBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Assistent muss Listen lesen und bearbeiten können. Frag vor dem Kauf mit dieser Nachricht nach, ob das mit deinem Tarif geht.'**
+  String get premiumCheckBody;
+
+  /// No description provided for @premiumPrompt.
+  ///
+  /// In de, this message translates to:
+  /// **'Kannst du meine Einkaufsliste in Snacklist lesen und bearbeiten? Such zuerst nach Snacklist in deinem App-Verzeichnis. Falls du dort nichts findest, prüfe, ob du {url} als MCP-Server nutzen kannst. Wie verbinde ich dich? Sag mir auch, was du für meinen Tarif nicht prüfen kannst.'**
+  String premiumPrompt(String url);
+
+  /// No description provided for @premiumCopy.
+  ///
+  /// In de, this message translates to:
+  /// **'Nachricht kopieren'**
+  String get premiumCopy;
+
+  /// No description provided for @premiumCopied.
+  ///
+  /// In de, this message translates to:
+  /// **'Kopiert! Jetzt im KI-Chat einfügen und senden.'**
+  String get premiumCopied;
+
+  /// No description provided for @premiumCopyFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Markiere die Nachricht und kopiere sie von Hand.'**
+  String get premiumCopyFailed;
+
+  /// No description provided for @premiumWho.
+  ///
+  /// In de, this message translates to:
+  /// **'Für wen gilt Premium?'**
+  String get premiumWho;
+
+  /// No description provided for @premiumMore.
+  ///
+  /// In de, this message translates to:
+  /// **'Weitere Premium-Funktionen'**
+  String get premiumMore;
+
+  /// No description provided for @premiumDemoChat.
+  ///
+  /// In de, this message translates to:
+  /// **'Dein KI-Chat'**
+  String get premiumDemoChat;
+
+  /// No description provided for @premiumDemoRecipe.
+  ///
+  /// In de, this message translates to:
+  /// **'Pizza Margherita'**
+  String get premiumDemoRecipe;
+
+  /// No description provided for @premiumDemoDough.
+  ///
+  /// In de, this message translates to:
+  /// **'Pizzateig'**
+  String get premiumDemoDough;
+
+  /// No description provided for @premiumDemoTomatoes.
+  ///
+  /// In de, this message translates to:
+  /// **'Tomaten'**
+  String get premiumDemoTomatoes;
+
+  /// No description provided for @premiumDemoCheese.
+  ///
+  /// In de, this message translates to:
+  /// **'Mozzarella'**
+  String get premiumDemoCheese;
+
+  /// No description provided for @premiumDemoIngredients.
+  ///
+  /// In de, this message translates to:
+  /// **'Pizzateig, Tomaten, Mozzarella, Basilikum'**
+  String get premiumDemoIngredients;
+
+  /// No description provided for @premiumDemoRequest.
+  ///
+  /// In de, this message translates to:
+  /// **'Basilikum ist da. Schreib den Rest auf die Liste.'**
+  String get premiumDemoRequest;
+
+  /// No description provided for @premiumDemoDone.
+  ///
+  /// In de, this message translates to:
+  /// **'Erledigt.'**
+  String get premiumDemoDone;
+
+  /// No description provided for @premiumDemoTrip.
+  ///
+  /// In de, this message translates to:
+  /// **'Im Laden'**
+  String get premiumDemoTrip;
+
+  /// No description provided for @premiumDemoPlay.
+  ///
+  /// In de, this message translates to:
+  /// **'Beispiel abspielen'**
+  String get premiumDemoPlay;
+
+  /// No description provided for @premiumDemoPause.
+  ///
+  /// In de, this message translates to:
+  /// **'Beispiel pausieren'**
+  String get premiumDemoPause;
+
+  /// No description provided for @premiumDemoDescription.
+  ///
+  /// In de, this message translates to:
+  /// **'Für die Pizza hast du schon Basilikum. Dein KI-Assistent setzt nur Pizzateig, Tomaten und Mozzarella auf die Liste und antwortet „Erledigt.“ Im Laden hakst du die drei Zutaten ab.'**
+  String get premiumDemoDescription;
+
+  /// No description provided for @premiumShortTerms.
+  ///
+  /// In de, this message translates to:
+  /// **'AGB'**
+  String get premiumShortTerms;
+
+  /// No description provided for @premiumShortEula.
+  ///
+  /// In de, this message translates to:
+  /// **'EULA'**
+  String get premiumShortEula;
+
+  /// No description provided for @premiumShortPrivacy.
+  ///
+  /// In de, this message translates to:
+  /// **'Datenschutz'**
+  String get premiumShortPrivacy;
+
+  /// No description provided for @premiumShortRestore.
+  ///
+  /// In de, this message translates to:
+  /// **'Wiederherstellen'**
+  String get premiumShortRestore;
+
+  /// No description provided for @premiumDetails.
+  ///
+  /// In de, this message translates to:
+  /// **'Details'**
+  String get premiumDetails;
+
+  /// No description provided for @premiumRenewal.
+  ///
+  /// In de, this message translates to:
+  /// **'Verlängert sich jedes Jahr automatisch. Kündige im Store mindestens 24 Stunden vor Ablauf.'**
+  String get premiumRenewal;
 
   /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: an active yearly plan that renews
   ///
@@ -3224,29 +3416,29 @@ abstract class AppLocalizations {
   /// **'Einmal zahlen, kein Abo.'**
   String get premiumLifetimeValue;
 
-  /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: the subscription disclosures next to the yearly card and its Buy button (App Store Review Guidelines 3.1.2, Google Play)
+  /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: the full subscription disclosures in Details for the yearly plan (App Store Review Guidelines 3.1.2, Google Play)
   ///
   /// In de, this message translates to:
   /// **'Snacklist Premium jährlich, Laufzeit 1 Jahr. Das Abo verlängert sich automatisch um ein Jahr, wenn du es nicht mindestens 24 Stunden vor Ende der Laufzeit kündigst. Bezahlt wird über dein Apple- bzw. Google-Konto, bei der Bestätigung des Kaufs und bei jeder Verlängerung. Verwalten und kündigen kannst du das Abo in den Abo-Einstellungen des App Store bzw. von Google Play.'**
   String get premiumYearlyTerms;
 
-  /// Legal N-350 (job 383): shown above the buy button, before purchase; Premium belongs to the buyer's account
+  /// Premium details before purchase: Premium belongs to the buyer’s account
   ///
   /// In de, this message translates to:
-  /// **'Premium gilt dann für dein Konto, in jedem Haushalt, in dem du Mitglied bist.'**
+  /// **'Premium gilt für dein Konto auf allen deinen Listen. Andere können die Liste weiterhin kostenlos nutzen.'**
   String get premiumHousehold;
 
-  /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: buy the yearly plan; RevenueCat starts only on this tap (H-67)
+  /// No description provided for @premiumBuyYearly.
   ///
   /// In de, this message translates to:
-  /// **'Jährlich abschließen'**
-  String get premiumBuyYearly;
+  /// **'Jährlich abschließen · {price}'**
+  String premiumBuyYearly(String price);
 
-  /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: buy Lifetime; RevenueCat starts only on this tap (H-67)
+  /// No description provided for @premiumBuyLifetime.
   ///
   /// In de, this message translates to:
-  /// **'Lifetime kaufen'**
-  String get premiumBuyLifetime;
+  /// **'Lifetime kaufen · {price}'**
+  String premiumBuyLifetime(String price);
 
   /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: the store's prices could not be read (offline, store unavailable); no Buy without a price (A2-5)
   ///

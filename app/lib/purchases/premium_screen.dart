@@ -8,9 +8,11 @@ import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/pointy_hex.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
+import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/purchases/onboarding_paywall.dart';
+import 'package:family_groceries/purchases/premium_demo.dart';
 import 'package:family_groceries/purchases/premium_dialogs.dart';
 import 'package:family_groceries/purchases/premium_page_cubit.dart';
 import 'package:family_groceries/purchases/premium_server.dart';
@@ -23,11 +25,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Snacklist Premium for the whole household (`/more/lifetime`), laid out as
-/// PW-P4 „Haushalt“ (job 87): the household as the hero, the status, the
-/// yearly plan and Lifetime as two tiles with the store's own prices, one Buy
-/// for the picked plan, restore, and the plan's management. A page of the
-/// More tab, which gives it its frame. Opening it reads the server switch
+/// The account's Premium offer and status in More and at the end of
+/// onboarding. Opening it reads the server switch
 /// and the store's prices (StoreKit or Play Billing, A2-5); only Buy and
 /// Restore start RevenueCat (Legal Review H-67).
 class const PremiumScreen({
@@ -42,7 +41,7 @@ class const PremiumScreen({
   /// Called once, when that offer is actually on screen.
   final Future<void> Function()? onShown,
 
-  /// „Jetzt nicht“, the system back, or a skip. Null except for
+  /// Leaving the offer, the system back, or a skip. Null except for
   /// [PaywallEntry.onboarding] on its own route.
   final VoidCallback? onLeave,
 }) extends StatelessWidget {
@@ -71,7 +70,8 @@ class const PremiumScreen({
   );
 }
 
-class const _PremiumView() extends StatelessWidget {
+class const _PremiumView({final bool onboarding = false})
+    extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -130,19 +130,34 @@ class const _PremiumView() extends StatelessWidget {
     }());
     return Align(
       alignment: Alignment.topCenter,
+      heightFactor: onboarding ? 1 : null,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640),
         child: ListView(
           key: const ValueKey('lifetime-screen'),
+          // On tall phones keep the free exit near the offer. On short
+          // screens only this list scrolls, never the exit below it.
+          shrinkWrap: onboarding,
           // Clear of the floating tab pill.
           padding: EdgeInsets.only(
             top: 8,
-            bottom: 8 + MediaQuery.paddingOf(context).bottom,
+            bottom: onboarding ? 0 : 8 + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
             // Each block is its own semantics node: one line for a screen
             // reader (and the web's DOM) instead of the page run together.
-            _Hero(selling: selling),
+            if (onboarding)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: Text(
+                  l10n.premiumTitle,
+                  style: MediaQuery.textScalerOf(context).scale(16) > 24
+                      ? Theme.of(context).textTheme.titleMedium
+                      : Theme.of(context).textTheme.titleLarge,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            _Hero(selling: selling, demo: cards.isNotEmpty),
             if (premium case ActivePremium(
               :final source,
               :final expiresAt,
@@ -473,113 +488,87 @@ TextStyle _display(BuildContext context, double size, {Color? color}) {
   );
 }
 
-/// Premium for you (Legal N-348): the household's members as hexes, what
-/// Premium is for the household, and what it unlocks. No Siri or Alexa
-/// (both stay free, job 184 and Legal Review N-27).
-class const _Hero({
-  /// This build sells and sales started: only then the buying slogan
-  /// (Legal Review N-68).
-  required final bool selling,
-}) extends StatelessWidget {
+class const _Hero({required final bool selling, required final bool demo})
+    extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final t = SnacklistColors.of(Theme.of(context).brightness);
-    // No Flags above (a screen on its own, in tests): off.
     final api = context.select<Flags?, bool>(
       (flags) => flags?.isOn(publicApiFlag) ?? false,
     );
-    Widget hex(Color face, IconData icon, Color ink) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 3),
-      child: PointyHex(
-        face: face,
-        size: 56,
-        child: Icon(icon, color: ink),
-      ),
-    );
+    final compact = MediaQuery.sizeOf(context).height < 760;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        HlSpace.s4,
-        HlSpace.s3,
-        HlSpace.s4,
-        HlSpace.s2,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: HlSpace.s4),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ExcludeSemantics(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                hex(t.cobalt, Icons.person_outline, t.onCobalt),
-                hex(t.mint, Icons.person_outline, t.onMint),
-                hex(t.tomato, Icons.person_outline, t.onTomato),
-                hex(t.surfaceRaised, Icons.add, t.text),
-              ],
-            ),
-          ),
-          const SizedBox(height: HlSpace.s4),
-          if (selling) ...[
+          if (demo) ...[
+            const PremiumDemo(),
+            SizedBox(height: compact ? 6 : 14),
+          ],
+          if (selling)
             Semantics(
               header: true,
               container: true,
+              child: ConstrainedBox(
+                // Keep "shopping cart" together on a typical phone.
+                constraints: const BoxConstraints(maxWidth: 310),
+                child: HlWordWrapText(
+                  l10n.premiumHeroTitle,
+                  key: const ValueKey('premium-hero-title'),
+                  textAlign: TextAlign.center,
+                  style: _display(context, compact ? 23 : 27),
+                ),
+              ),
+            )
+          else
+            // The account line needs its own text node on the web.
+            Semantics(
+              container: true,
               child: Text(
-                l10n.premiumHeroTitle,
-                key: const ValueKey('premium-hero-title'),
+                l10n.premiumHeroBody,
+                key: const ValueKey('premium-hero-body'),
                 textAlign: TextAlign.center,
-                style: _display(context, 26),
               ),
             ),
-            const SizedBox(height: HlSpace.s2),
-          ],
-          // Its own node: without the title it would merge into the hero's,
-          // a label next to the benefits instead of text on the web.
-          Semantics(
-            container: true,
-            child: Text(
-              l10n.premiumHeroBody,
-              key: const ValueKey('premium-hero-body'),
-              textAlign: TextAlign.center,
-            ),
+          const SizedBox(height: 6),
+          Text(
+            l10n.premiumBenefitAi,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: compact ? 14 : 15, height: 1.32),
           ),
-          const SizedBox(height: HlSpace.s4),
-          _Benefit(Icons.smart_toy_outlined, l10n.premiumBenefitAi),
-          if (api) _Benefit(Icons.terminal, l10n.premiumBenefitApi),
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                l10n.premiumRequires,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(fontSize: 12),
+                textAlign: TextAlign.center,
+              ),
+              TextButton(
+                key: const ValueKey('premium-help'),
+                style: _smallLink(context),
+                onPressed: () => unawaited(showPremiumHelp(context, api: api)),
+                child: Text(l10n.premiumLearn),
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
 }
 
-class const _Benefit(final IconData icon, final String text)
-    extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final t = SnacklistColors.of(Theme.of(context).brightness);
-    return Semantics(
-      container: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: HlSpace.s1),
-        child: Row(
-          children: [
-            PointyHex(
-              face: t.honey,
-              size: 30,
-              child: Icon(icon, size: 16, color: t.onHoney),
-            ),
-            const SizedBox(width: HlSpace.s3),
-            Expanded(child: Text(text)),
-          ],
-        ),
-      ),
-    );
-  }
-}
+ButtonStyle _smallLink(BuildContext context) => TextButton.styleFrom(
+  minimumSize: const Size(44, 44),
+  padding: const EdgeInsets.symmetric(horizontal: 3),
+  textStyle: Theme.of(context).textTheme.bodySmall
+      ?.copyWith(fontSize: 12, fontWeight: FontWeight.w600),
+);
 
-/// The offered plans as tiles to pick from, that Premium is the
-/// account's (Legal N-350), one Buy for the picked plan with its terms,
-/// restore and the legal links. The pick lives in [PremiumPageCubit], so it
-/// survives the tiles scrolling out of the lazy list.
+/// Keep prices, purchase, renewal and restore together. Use the store's
+/// formatted amount in both the tile and the action.
 class const _Plans({
   /// The plans on offer, each with a price in [prices]; never empty.
   required final List<PremiumPlan> cards,
@@ -604,90 +593,105 @@ class const _Plans({
       picked: plan == picked,
       onTap: state.busy ? null : () => page.pick(plan),
     );
+    final large = MediaQuery.textScalerOf(context).scale(14) > 18.5;
+    final yearly = picked == PremiumPlan.yearly;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(HlSpace.s4, HlSpace.s3, HlSpace.s4, 0),
+      padding: const EdgeInsets.symmetric(horizontal: HlSpace.s4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (cards case [final only])
-            tile(only)
+          if (cards.length == 1 || large)
+            for (final plan in cards) ...[
+              if (plan != cards.first) const SizedBox(height: 8),
+              tile(plan),
+            ]
           else
             IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (final plan in cards) ...[
-                    if (plan != cards.first) const SizedBox(width: HlSpace.s3),
+                    if (plan != cards.first) const SizedBox(width: 10),
                     Expanded(child: tile(plan)),
                   ],
                 ],
               ),
             ),
-          const SizedBox(height: HlSpace.s3),
-          Semantics(
-            container: true,
-            child: Row(
-              key: const ValueKey('premium-household'),
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Icons.home_outlined, size: 18),
-                const SizedBox(width: HlSpace.s2),
-                Expanded(
-                  child: Text(
-                    l10n.premiumHousehold,
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ),
-              ],
-            ),
+          // Say whose account the purchase unlocks before either Buy action
+          // (N-350). The connection dialog is optional.
+          const SizedBox(height: 8),
+          Text(
+            l10n.premiumAccount,
+            key: const ValueKey('premium-account'),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall,
           ),
-          const SizedBox(height: HlSpace.s4),
+          const SizedBox(height: 8),
           _BuyButton(
             plan: picked,
+            price: prices[picked]!.formatted,
             buying: state.flow is FlowBuying,
             onPressed: state.busy ? null : () => onBuy(picked),
           ),
-          const SizedBox(height: HlSpace.s3),
+          const SizedBox(height: 8),
           Text(
-            switch (picked) {
-              PremiumPlan.yearly => l10n.premiumYearlyTerms,
-              PremiumPlan.lifetime => l10n.premiumLifetimeValue,
-            },
+            yearly ? l10n.premiumRenewal : l10n.premiumLifetimeValue,
             key: ValueKey('premium-terms-${picked.name}'),
             style: theme.textTheme.bodySmall,
-          ),
-          const SizedBox(height: HlSpace.s2),
-          Center(
-            child: TextButton.icon(
-              key: const ValueKey('lifetime-restore'),
-              icon: state.flow is FlowRestoring
-                  ? const _Spinner()
-                  : const Icon(Icons.restore),
-              label: Text(l10n.lifetimeRestore),
-              onPressed: state.busy ? null : () => unawaited(cubit.restore()),
-            ),
+            textAlign: TextAlign.center,
           ),
           Wrap(
-            alignment: WrapAlignment.center,
+            alignment: WrapAlignment.spaceEvenly,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              _Link(
-                'premium-terms',
-                l10n.premiumTermsLink,
-                termsUrl(language),
-                small: true,
-              ),
-              if (appleEulaShown(web: kIsWeb, platform: defaultTargetPlatform))
-                _Link(
-                  'premium-apple-eula',
-                  l10n.premiumAppleEulaLink,
-                  appleEulaUrl,
-                  small: true,
+              if (yearly)
+                TextButton(
+                  key: const ValueKey('premium-details'),
+                  style: _smallLink(context),
+                  onPressed: () => unawaited(
+                    showYearlyDetails(context, prices[picked]!.formatted),
+                  ),
+                  child: Text(l10n.premiumDetails),
                 ),
-              _Link(
-                'premium-privacy',
-                l10n.premiumPrivacyLink,
-                privacyPolicyUrl(language),
-                small: true,
+              TextButton(
+                key: const ValueKey('lifetime-restore'),
+                style: _smallLink(context),
+                onPressed: state.busy ? null : () => unawaited(cubit.restore()),
+                child: state.flow is FlowRestoring
+                    ? const _Spinner()
+                    : HlWordWrapText(
+                        l10n.premiumShortRestore,
+                        textAlign: TextAlign.center,
+                        semanticsLabel: l10n.lifetimeRestore,
+                      ),
+              ),
+              // Keep the legal links together when the footer wraps.
+              Wrap(
+                alignment: WrapAlignment.center,
+                children: [
+                  _Link(
+                    'premium-terms',
+                    l10n.premiumShortTerms,
+                    termsUrl(language),
+                    fullLabel: l10n.premiumTermsLink,
+                  ),
+                  if (appleEulaShown(
+                    web: kIsWeb,
+                    platform: defaultTargetPlatform,
+                  ))
+                    _Link(
+                      'premium-apple-eula',
+                      l10n.premiumShortEula,
+                      appleEulaUrl,
+                      fullLabel: l10n.premiumAppleEulaLink,
+                    ),
+                  _Link(
+                    'premium-privacy',
+                    l10n.premiumShortPrivacy,
+                    privacyPolicyUrl(language),
+                    fullLabel: l10n.premiumPrivacyLink,
+                  ),
+                ],
               ),
             ],
           ),
@@ -734,15 +738,35 @@ class const _PlanTile({
               color: focusRingColor(t, honey: picked ? 1 : 0),
               onTap: onTap,
               child: Padding(
-                padding: const EdgeInsets.all(HlSpace.s3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 7,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(switch (plan) {
-                      PremiumPlan.yearly => l10n.premiumYearlyTitle,
-                      PremiumPlan.lifetime => l10n.premiumLifetimeTitle,
-                    }, style: theme.textTheme.titleSmall?.copyWith(color: ink)),
-                    const SizedBox(height: HlSpace.s1),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            switch (plan) {
+                              PremiumPlan.yearly => l10n.premiumYearlyTitle,
+                              PremiumPlan.lifetime => l10n.premiumLifetimeTitle,
+                            },
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: ink,
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          picked
+                              ? Icons.check_circle
+                              : Icons.radio_button_unchecked,
+                          size: 17,
+                          color: ink,
+                        ),
+                      ],
+                    ),
                     Text(
                       price.formatted,
                       key: ValueKey('premium-price-${plan.name}'),
@@ -767,16 +791,17 @@ class const _PlanTile({
 /// Buy for the picked plan; RevenueCat starts only on this tap (H-67).
 class const _BuyButton({
   required final PremiumPlan plan,
+  required final String price,
   required final bool buying,
   required final VoidCallback? onPressed,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final label = Text(switch (plan) {
-      PremiumPlan.yearly => l10n.premiumBuyYearly,
-      PremiumPlan.lifetime => l10n.premiumBuyLifetime,
-    });
+    final label = HlWordWrapText(switch (plan) {
+      PremiumPlan.yearly => l10n.premiumBuyYearly(price),
+      PremiumPlan.lifetime => l10n.premiumBuyLifetime(price),
+    }, textAlign: TextAlign.center);
     final key = ValueKey('premium-buy-${plan.name}');
     return buying
         ? FilledButton.icon(
@@ -793,24 +818,16 @@ class const _Link(
   final String id,
   final String label,
   final Uri url, {
-
-  /// Smaller and tighter, for the terms and privacy side by side under Buy.
-  final bool small = false,
+  final String? fullLabel,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LegalLink(
     key: ValueKey(id),
     url: url,
     builder: (context, open) => TextButton(
-      style: small
-          ? TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: HlSpace.s2),
-              textStyle: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(fontWeight: FontWeight.w600),
-            )
-          : null,
+      style: fullLabel == null ? null : _smallLink(context),
       onPressed: open,
-      child: Text(label),
+      child: Text(label, semanticsLabel: fullLabel),
     ),
   );
 }
@@ -850,7 +867,7 @@ class const _ManageOnWeb({required final String language})
 }
 
 /// The guided start's offer: the Premium page only once it can be bought,
-/// with „Jetzt nicht“ pinned under the scroll from the first frame.
+/// with the free exit outside the scroll from the first frame.
 class const _OnboardingOffer({
   required final Future<bool> Function() alreadySeen,
   required final Future<void> Function() onShown,
@@ -919,18 +936,22 @@ class _OnboardingOfferState() extends State<_OnboardingOffer> {
     final l10n = AppLocalizations.of(context);
     return Column(
       children: [
-        Expanded(
-          child: choice == OnboardingPaywallChoice.show
-              ? const _PremiumView()
-              : const SizedBox.shrink(),
-        ),
+        if (choice == OnboardingPaywallChoice.show)
+          const Flexible(child: _PremiumView(onboarding: true))
+        else
+          const Spacer(),
         SafeArea(
           top: false,
           child: Center(
             child: TextButton(
               key: const ValueKey('onboarding-paywall-not-now'),
               onPressed: widget.onLeave,
-              child: Text(l10n.yourNameNotNow),
+              child: HlWordWrapText(
+                choice == OnboardingPaywallChoice.show
+                    ? l10n.premiumContinueFree
+                    : l10n.yourNameNotNow,
+                textAlign: TextAlign.center,
+              ),
             ),
           ),
         ),

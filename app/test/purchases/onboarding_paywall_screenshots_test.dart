@@ -1,4 +1,4 @@
-// P8a: the guided start's Premium page, German and English, with „Jetzt nicht“.
+// P8a: the guided start's Premium page with the free exit, DE and EN.
 // Skipped unless SCREENSHOT_DIR is set:
 //   SCREENSHOT_DIR=/tmp/shots flutter test --update-goldens \
 //     test/purchases/onboarding_paywall_screenshots_test.dart

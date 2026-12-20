@@ -1089,14 +1089,19 @@ void main() {
       return o;
     }
 
-    testWidgets('„Jetzt nicht“ is on screen and the list keeps its items', (
+    testWidgets('„Kostenlos weiter“ is visible and the list keeps its items', (
       tester,
     ) async {
       final o = await finishSolo(tester, userMetadata: {});
       expect(location(o), onboardingPaywallPath);
-      expect(find.text('Snacklist Premium für dich'), findsOneWidget);
+      expect(find.text('Kostenlos weiter').hitTestable(), findsOneWidget);
+      expect(find.text('Snacklist Premium'), findsOneWidget);
       expect(
-        find.textContaining('KI-Assistenten, die MCP unterstützen'),
+        find.bySemanticsLabel('Vom KI-Chat bis zum Einkaufswagen'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Verbinde deinen KI-Assistenten'),
         findsOneWidget,
       );
       expect(
@@ -1135,13 +1140,35 @@ void main() {
       );
     });
 
+    testWidgets('the free exit stays in reach while the offer scrolls', (
+      tester,
+    ) async {
+      final o = await finishSolo(tester, userMetadata: {});
+      tester.platformDispatcher.textScaleFactorTestValue = 3.1;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.view.physicalSize = const Size(320, 568);
+      await tester.pumpAndSettle();
+      final exit = key('onboarding-paywall-not-now');
+      expect(exit.hitTestable(), findsOneWidget);
+      final start = tester.getRect(exit);
+      await tester.drag(key('lifetime-screen'), const Offset(0, -240));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(exit), start);
+      await tester.tap(exit);
+      await tester.pumpAndSettle();
+      expect(location(o), '/');
+    });
+
     testWidgets('a second device with the flag set skips it', (tester) async {
       final o = await finishSolo(
         tester,
         userMetadata: {onboardingPaywallSeenKey: true},
       );
       expect(location(o), '/');
-      expect(find.text('Snacklist Premium für dich'), findsNothing);
+      expect(
+        find.bySemanticsLabel('Vom KI-Chat bis zum Einkaufswagen'),
+        findsNothing,
+      );
       expect(
         (await sentEvents(
           tester,
@@ -1200,7 +1227,10 @@ void main() {
           paywallSeen: seen,
         );
         expect(location(o), '/');
-        expect(find.text('Snacklist Premium für dich'), findsNothing);
+        expect(
+          find.bySemanticsLabel('Vom KI-Chat bis zum Einkaufswagen'),
+          findsNothing,
+        );
         expect(seen.seen, isEmpty);
       });
     }
@@ -1272,7 +1302,10 @@ void main() {
       );
       expect(location(o), onboardingPaywallPath);
       expect(key('onboarding-paywall-not-now').hitTestable(), findsOneWidget);
-      expect(find.text('Snacklist Premium für dich'), findsNothing);
+      expect(
+        find.bySemanticsLabel('Vom KI-Chat bis zum Einkaufswagen'),
+        findsNothing,
+      );
       expect(o.auth.metadataUpdates, isEmpty);
       expect(seen.seen, isEmpty);
     });

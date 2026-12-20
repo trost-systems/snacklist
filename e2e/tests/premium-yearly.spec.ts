@@ -147,7 +147,7 @@ test('Lifetime while a yearly plan runs: Lifetime wins, the plan keeps billing a
   expect((await rcEvent('RENEWAL', maxHousehold, tx, { productId: yearlyId })).body)
     .toEqual({ status: 'used_elsewhere' });
   await openPremium(max);
-  await expect(max.getByText('Snacklist Premium gilt für dich, in jedem Haushalt, in dem du Mitglied bist.')).toBeVisible();
+  await expect(max.getByText('Snacklist Premium gilt für dein Konto auf allen deinen Listen.')).toBeVisible();
   await expect(status(max), 'Max has no Premium').toHaveCount(0);
 });
 

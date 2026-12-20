@@ -1897,19 +1897,124 @@ class AppLocalizationsDe extends AppLocalizations {
   String get premiumTitle => 'Snacklist Premium';
 
   @override
-  String get premiumHeroTitle => 'Snacklist Premium für dich';
+  String get premiumHeroTitle => 'Vom KI-Chat bis zum Einkaufswagen';
 
   @override
   String get premiumHeroBody =>
-      'Snacklist Premium gilt für dich, in jedem Haushalt, in dem du Mitglied bist.';
+      'Snacklist Premium gilt für dein Konto auf allen deinen Listen.';
 
   @override
   String get premiumBenefitAi =>
-      'KI-Assistenten, die MCP unterstützen, mit eurer Liste verbinden (bis zu 1.000 Anfragen pro Konto und Tag, 60 pro Minute)';
+      'Verbinde deinen KI-Assistenten und lass ihn fehlende Zutaten auf die Liste setzen.';
 
   @override
   String get premiumBenefitApi =>
-      'Eigene Automationen mit der Snacklist API (bis zu 1.000 Anfragen pro Konto und Tag, 60 pro Minute)';
+      'Auch eigene Automationen können eure Listen lesen und bearbeiten. Mit der Snacklist API kannst du zum Beispiel ein eigenes Skript einrichten, das jeden Montag Milch auf die Liste setzt.';
+
+  @override
+  String get premiumRequires => 'KI-Assistent nicht enthalten.';
+
+  @override
+  String get premiumContinueFree => 'Kostenlos weiter';
+
+  @override
+  String get premiumBillingTitle => 'Jahresabo';
+
+  @override
+  String get premiumDemoReplay => 'Beispiel wiederholen';
+
+  @override
+  String get premiumAccount =>
+      'Premium für dein Konto. Teilen bleibt kostenlos.';
+
+  @override
+  String get premiumLearn => 'Passt mein Assistent?';
+
+  @override
+  String get premiumCheckTitle => 'Passt mein KI-Assistent?';
+
+  @override
+  String get premiumCheckBody =>
+      'Dein Assistent muss Listen lesen und bearbeiten können. Frag vor dem Kauf mit dieser Nachricht nach, ob das mit deinem Tarif geht.';
+
+  @override
+  String premiumPrompt(String url) {
+    return 'Kannst du meine Einkaufsliste in Snacklist lesen und bearbeiten? Such zuerst nach Snacklist in deinem App-Verzeichnis. Falls du dort nichts findest, prüfe, ob du $url als MCP-Server nutzen kannst. Wie verbinde ich dich? Sag mir auch, was du für meinen Tarif nicht prüfen kannst.';
+  }
+
+  @override
+  String get premiumCopy => 'Nachricht kopieren';
+
+  @override
+  String get premiumCopied => 'Kopiert! Jetzt im KI-Chat einfügen und senden.';
+
+  @override
+  String get premiumCopyFailed =>
+      'Markiere die Nachricht und kopiere sie von Hand.';
+
+  @override
+  String get premiumWho => 'Für wen gilt Premium?';
+
+  @override
+  String get premiumMore => 'Weitere Premium-Funktionen';
+
+  @override
+  String get premiumDemoChat => 'Dein KI-Chat';
+
+  @override
+  String get premiumDemoRecipe => 'Pizza Margherita';
+
+  @override
+  String get premiumDemoDough => 'Pizzateig';
+
+  @override
+  String get premiumDemoTomatoes => 'Tomaten';
+
+  @override
+  String get premiumDemoCheese => 'Mozzarella';
+
+  @override
+  String get premiumDemoIngredients =>
+      'Pizzateig, Tomaten, Mozzarella, Basilikum';
+
+  @override
+  String get premiumDemoRequest =>
+      'Basilikum ist da. Schreib den Rest auf die Liste.';
+
+  @override
+  String get premiumDemoDone => 'Erledigt.';
+
+  @override
+  String get premiumDemoTrip => 'Im Laden';
+
+  @override
+  String get premiumDemoPlay => 'Beispiel abspielen';
+
+  @override
+  String get premiumDemoPause => 'Beispiel pausieren';
+
+  @override
+  String get premiumDemoDescription =>
+      'Für die Pizza hast du schon Basilikum. Dein KI-Assistent setzt nur Pizzateig, Tomaten und Mozzarella auf die Liste und antwortet „Erledigt.“ Im Laden hakst du die drei Zutaten ab.';
+
+  @override
+  String get premiumShortTerms => 'AGB';
+
+  @override
+  String get premiumShortEula => 'EULA';
+
+  @override
+  String get premiumShortPrivacy => 'Datenschutz';
+
+  @override
+  String get premiumShortRestore => 'Wiederherstellen';
+
+  @override
+  String get premiumDetails => 'Details';
+
+  @override
+  String get premiumRenewal =>
+      'Verlängert sich jedes Jahr automatisch. Kündige im Store mindestens 24 Stunden vor Ablauf.';
 
   @override
   String premiumStatusRenews(DateTime date) {
@@ -1987,13 +2092,17 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get premiumHousehold =>
-      'Premium gilt dann für dein Konto, in jedem Haushalt, in dem du Mitglied bist.';
+      'Premium gilt für dein Konto auf allen deinen Listen. Andere können die Liste weiterhin kostenlos nutzen.';
 
   @override
-  String get premiumBuyYearly => 'Jährlich abschließen';
+  String premiumBuyYearly(String price) {
+    return 'Jährlich abschließen · $price';
+  }
 
   @override
-  String get premiumBuyLifetime => 'Lifetime kaufen';
+  String premiumBuyLifetime(String price) {
+    return 'Lifetime kaufen · $price';
+  }
 
   @override
   String get premiumUnavailable =>
