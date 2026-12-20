@@ -12,6 +12,14 @@ fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 
 mkdir -p "$tmp/repo/scripts/gates" "$tmp/repo/app" "$tmp/repo/e2e/node_modules" "$tmp/bin"
 cp "$REPO_ROOT/scripts/gates/e2e.sh" "$tmp/repo/scripts/gates/"
+mkdir -p "$tmp/repo/scripts/lists"
+cat >"$tmp/repo/scripts/lists/legacy-web.sh" <<'LEGACY'
+#!/usr/bin/env bash
+[[ -d "$1" ]] || exit 1
+echo "legacy build" >>"$CALLS"
+echo "$1" >"$CALLS.legacy"
+LEGACY
+chmod +x "$tmp/repo/scripts/lists/legacy-web.sh"
 cat >"$tmp/repo/scripts/lib.sh" <<'LIB'
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 log() { echo "$*"; }
@@ -62,6 +70,8 @@ expect_stop() {
 }
 
 unset GITHUB_EVENT_NAME
+expect_calls $'flutter build\nlegacy build\nnpx playwright test tests/independent-lists.spec.ts --workers=1' -- --list-upgrade --workers=1
+[[ ! -e "$(<"$tmp/calls.legacy")" ]] || fail 'the temporary release build was left behind'
 expect_calls $'flutter build\n'"npx playwright test tests/purchases.spec.ts --workers=1" -- tests/purchases.spec.ts --workers=1
 expect_calls $'flutter build\n'"npx playwright test tests/purchases.spec.ts" tests/purchases.spec.ts
 # Job 50: integration-lock.spec.ts runs alone after the suite: on full runs and when named.

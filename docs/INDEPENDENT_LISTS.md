@@ -197,12 +197,28 @@ review login, including add, tick, sync, Premium and reconnecting a key.
 - `scripts/verify.sh --only db` runs cross-list pgTAP, outsider checks,
   real voice and MCP integration tests, the operator rehearsals and a
   dump and restore. The rehearsals use randomly generated local users.
-- `scripts/verify.sh --only e2e -- independent-lists.spec.ts` uses two
-  compact browser sessions. Create a private list, convert a legacy trip
-  whose list ID differs from its group ID and share only the trip.
-  Check the existing item and exact assistant grant, decline a separate
-  invitation, remove a guest with an offline change and check both the
-  server and the reloaded device.
+- `scripts/verify.sh --only e2e -- independent-lists.spec.ts` runs the two
+  app modes from the current checkout. The tests share only a trip, check
+  the exact assistant grant, decline a separate invitation and remove a
+  guest with an offline change. They check the server and reloaded device.
+- Before a pilot or compatibility change, also run the mixed-version proof.
+
+  ```sh
+  scripts/verify.sh --only e2e -- --list-upgrade
+  ```
+
+  This builds the household app from the recorded public 1.0.3 commit
+  and the current checkout against one local test stack. A shallow clone
+  fetches that exact commit if necessary. Only the guest tab starts on
+  1.0.3. It joins via the old invitation, saves an add offline and stays
+  open during adoption. The two apps exchange changes. The test delivers
+  the queued write to Postgres, drops the reply and opens the new app
+  on the same origin with the saved session and queue. Require the same
+  operation ID, one item and one addition in history on the intended
+  list, an empty queue after retry and no access to the private list.
+  The on-demand equivalent is `scripts/ci-e2e.sh --spec '--list-upgrade'`.
+  This is a local build from released source. It does not exercise a
+  store binary or a production account.
 - Check release builds on iOS and Android for universal links, native
   speech, personal themes, suspended-device reconnect and legacy
   reviewer accounts before opening the rollout.

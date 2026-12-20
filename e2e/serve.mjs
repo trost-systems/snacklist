@@ -63,18 +63,21 @@ function decodePath(urlPath) {
 
 // Index the immutable build once. Requests select a known entry. Symlinks and
 // non-file entries are outside the build and never enter the manifest.
-const files = new Map();
-function indexBuild(folder, url) {
+function indexBuild(folder, url = '', files = new Map()) {
   for (const entry of readdirSync(folder, { withFileTypes: true })) {
     const name = url + '/' + entry.name;
     const file = join(folder, entry.name);
-    if (entry.isDirectory()) indexBuild(file, name);
+    if (entry.isDirectory()) indexBuild(file, name, files);
     if (!entry.isFile()) continue;
     files.set(name, file);
     if (entry.name === 'index.html') files.set(url || '/', file);
   }
+  return files;
 }
-indexBuild(root, '');
+const current = indexBuild(root);
+// The upgrade proof keeps the app on its original origin. Only the test
+// runner can provide the second build. A browser can never choose a path.
+const legacy = process.env.FG_LIST_RELEASE_WEB && indexBuild(realpathSync(process.env.FG_LIST_RELEASE_WEB));
 
 createServer((req, res) => {
   const [urlPath, query] = req.url.split(/\?(.*)/s);
@@ -94,6 +97,7 @@ createServer((req, res) => {
   // anything else a 400.
   const decoded = decodePath(urlPath);
   const destination = rewrite(urlPath);
+  const files = legacy && req.headers.cookie?.split(/;\s*/).includes('fg_household=1') ? legacy : current;
   const file = files.get(decoded) ?? files.get(destination);
   if (!file) {
     res.writeHead(decoded === null ? 400 : 404, headers).end();

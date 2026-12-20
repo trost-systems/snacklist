@@ -81,7 +81,7 @@ export default defineConfig({
     {
       command: `node serve.mjs ../app/build/web ${port} --csp ${stack.url} ${posthogHost}`,
       url: `http://127.0.0.1:${port}`,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: !process.env.CI && !process.env.FG_LIST_RELEASE_WEB,
     },
     {
       // Every copy signs with the same key, so one left running is reusable.

@@ -1,16 +1,24 @@
 // Real app, Auth, Postgres and realtime. Only this test's browser has the
 // client flag. An empty account must be able to create and share its first list.
 import { Client, StreamableHTTPClientTransport, UnauthorizedError } from '@modelcontextprotocol/client';
+import process from 'node:process';
 import { deadlineFetch } from './deadline';
 import { expect, type Page, test } from './fixtures';
 import { call, callbackParams, callExpectingError, connectWithToken, mcpUrl, openAuthorization, TestOAuthProvider, timedFetch } from './mcp-helpers';
 import {
-  addItem, adminClient, apiAs, fakeCollector, firstOf, invitePath, itemRow,
+  addItem, adminClient, apiAs, confirmJoin, fakeCollector, firstOf, invitePath, itemRow,
   must, newEmail, openMore, publishableKey, screenshot, shownInviteCodes, signUp, supabaseUrl, typeInto,
 } from './helpers';
 
 const phone = { width: 358, height: 812 };
 const flags = { 'independent-lists': true, 'joiner-direct-list': true };
+
+// These two cases share the local rollout switch, even with multiple workers.
+test.describe.configure({ mode: 'default' });
+async function toggle(enabled: boolean): Promise<void> {
+  const { error } = await adminClient().from('app_switches').update({ enabled }).eq('key', 'independent_lists');
+  if (error) throw error;
+}
 
 async function createList(page: Page, name: string) {
   await page.getByRole('button', { name: /^Neue Liste/ }).click();
@@ -56,13 +64,38 @@ async function approveTripOnly(owner: Page, base: string, tripId: string) {
   }
 }
 
+async function seedTrip(owner: Page, alice: string) {
+  await signUp(owner, alice);
+  await createList(owner, 'Geschenke');
+  await addItem(owner, 'Parfüm');
+  const ownerApi = await apiAs(alice);
+  // A real converted list has two distinct IDs and may have a different
+  // title from the old group. Carry an item through the conversion.
+  const group = await ownerApi.rpc('create_household', {
+    p_request_id: crypto.randomUUID(), p_name: 'Alte Reisegruppe',
+  });
+  expect(group.error).toBeNull();
+  const scope = (group.data as { id: string }).id;
+  const original = await ownerApi.from('lists').select('id').eq('household_id', scope).single<{ id: string }>();
+  const trip = must(original.data, 'old trip').id;
+  expect(trip).not.toBe(scope);
+  expect((await ownerApi.rpc('rename_list', { p_list: trip, p_name: 'Hütte' })).error).toBeNull();
+  expect((await ownerApi.from('items').insert({ household_id: scope, name: 'Grillkohle' })).error).toBeNull();
+  return { ownerApi, scope, trip };
+}
+
+async function adoptTrip(owner: Page, scope: string) {
+  const adopted = await adminClient().rpc('adopt_shopping_lists', { p_household: scope });
+  expect(adopted.error).toBeNull();
+  expect(adopted.data).toBe(1);
+  await owner.reload();
+  await owner.getByRole('button', { name: 'Geschenke' }).click();
+  await owner.getByRole('button', { name: /^Hütte/ }).first().click();
+  await expect(itemRow(owner, 'Grillkohle')).toBeVisible();
+}
+
 test('direct sharing gives a friend only the trip and removes its cached items after reconnect', async ({ browser, baseURL }) => {
   test.setTimeout(120_000);
-  const admin = adminClient();
-  const toggle = async (enabled: boolean) => {
-    const { error } = await admin.from('app_switches').update({ enabled }).eq('key', 'independent_lists');
-    if (error) throw error;
-  };
   const host = await browser.newContext({ viewport: phone });
   const guest = await browser.newContext({ viewport: phone });
   const alice = newEmail('list-host');
@@ -72,29 +105,8 @@ test('direct sharing gives a friend only the trip and removes its cached items a
     await fakeCollector(host, { flags });
     await fakeCollector(guest, { flags });
     const owner = await host.newPage();
-    await signUp(owner, alice);
-    await createList(owner, 'Geschenke');
-    await addItem(owner, 'Parfüm');
-    const ownerApi = await apiAs(alice);
-    // A real converted list has two distinct IDs and may have a different
-    // title from the old group. Carry an item through the conversion.
-    const group = await ownerApi.rpc('create_household', {
-      p_request_id: crypto.randomUUID(), p_name: 'Alte Reisegruppe',
-    });
-    expect(group.error).toBeNull();
-    const scope = (group.data as { id: string }).id;
-    const original = await ownerApi.from('lists').select('id').eq('household_id', scope).single<{ id: string }>();
-    const trip = must(original.data, 'old trip').id;
-    expect(trip).not.toBe(scope);
-    expect((await ownerApi.rpc('rename_list', { p_list: trip, p_name: 'Hütte' })).error).toBeNull();
-    expect((await ownerApi.from('items').insert({ household_id: scope, name: 'Grillkohle' })).error).toBeNull();
-    const adopted = await admin.rpc('adopt_shopping_lists', { p_household: scope });
-    expect(adopted.error).toBeNull();
-    expect(adopted.data).toBe(1);
-    await owner.reload();
-    await owner.getByRole('button', { name: 'Geschenke' }).click();
-    await owner.getByRole('button', { name: /^Hütte/ }).first().click();
-    await expect(itemRow(owner, 'Grillkohle')).toBeVisible();
+    const { ownerApi, scope, trip } = await seedTrip(owner, alice);
+    await adoptTrip(owner, scope);
     await approveTripOnly(owner, must(baseURL, 'base URL'), trip);
     await owner.getByRole('button', { name: 'Hütte' }).click();
     await expect(owner.getByText('Listen', { exact: true })).toBeVisible();
@@ -171,6 +183,113 @@ test('direct sharing gives a friend only the trip and removes its cached items a
     await expect(friend.getByRole('group', { name: /Wer „Privat“ beitritt/ })).toBeVisible();
     await expect(friend.getByRole('button', { name: 'Gruppenlink erstellen' })).toHaveCount(0);
     expect((await friendApi.from('items').select('name')).data).toEqual([]);
+  } finally {
+    await toggle(false);
+    await host.close();
+    await guest.close();
+  }
+});
+
+// The old page needs a real loopback navigation to reach local Auth.
+// Switch the build on the server while retaining cookies and localStorage.
+async function householdBuild(page: Page, base: string): Promise<void> {
+  if (!process.env.FG_LIST_RELEASE_WEB) return;
+  await page.context().addCookies([{ name: 'fg_household', value: '1', url: base, httpOnly: true }]);
+  const version = await page.request.get('/version.json');
+  expect(await version.json()).toMatchObject({ version: '1.0.3' });
+}
+
+function queuedAdds(page: Page, scope: string) {
+  return page.evaluate((id) => {
+    const key = Object.keys(localStorage).find(k => /\blist\./.test(k) && k.endsWith('.' + id));
+    const raw = key && localStorage.getItem(key);
+    if (!raw) return null;
+    const value = JSON.parse(raw);
+    const snapshot = typeof value === 'string' ? JSON.parse(value) : value;
+    return (snapshot.pending as { op: string; item?: { id: string; list_id: string; name: string } }[])
+      .filter(change => change.op === 'add').map(change => change.item);
+  }, scope);
+}
+
+test('an offline household add survives adoption, a lost reply and an app upgrade exactly once', async ({ browser, baseURL }) => {
+  test.setTimeout(120_000);
+  const admin = adminClient();
+  const host = await browser.newContext({ viewport: phone });
+  const guest = await browser.newContext({ viewport: phone });
+  const alice = newEmail('upgrade-owner');
+  const bob = newEmail('upgrade-guest');
+  try {
+    await toggle(true);
+    await fakeCollector(host, { flags });
+    const guestFlags: Record<string, boolean> = {};
+    await fakeCollector(guest, { flags: guestFlags });
+    const owner = await host.newPage();
+    const { ownerApi, scope, trip } = await seedTrip(owner, alice);
+    const invite = await ownerApi.rpc('create_invite', { p_household: scope });
+    expect(invite.error).toBeNull();
+    const old = await guest.newPage();
+    await householdBuild(old, must(baseURL, 'base URL'));
+    await signUp(old, bob, invitePath(invite.data.code));
+    await confirmJoin(old);
+    await expect(itemRow(old, 'Grillkohle')).toBeVisible();
+    await expect(itemRow(old, 'Parfüm')).toHaveCount(0);
+    await guest.setOffline(true);
+    await addItem(old, 'Brot');
+    await expect(itemRow(old, 'Brot')).toBeVisible();
+    await expect.poll(() => queuedAdds(old, scope)).toMatchObject([{ name: 'Brot', list_id: trip }]);
+    const id = must(firstOf(must(await queuedAdds(old, scope), 'queue'), 'add'), 'queued item').id;
+    expect((await ownerApi.from('items').select('id').eq('name', 'Brot')).data).toEqual([]);
+
+    await adoptTrip(owner, scope);
+    await addItem(owner, 'Käse');
+
+    // Deliver the old browser's real request once, but lose the response.
+    // Keep retries offline until the new bundle takes over its saved queue.
+    const put = supabaseUrl + '/rest/v1/rpc/put_item';
+    let committed = false;
+    await old.route(put, async route => {
+      if (route.request().method() !== 'POST') return route.continue();
+      expect(route.request().postDataJSON()).toMatchObject({ p_id: id, p_household: scope, p_list: trip });
+      if (!committed) {
+        const response = await route.fetch();
+        expect(response.ok()).toBe(true);
+        committed = true;
+      }
+      await route.abort('connectionreset');
+    });
+    await guest.setOffline(false);
+    await expect(itemRow(old, 'Käse')).toBeVisible({ timeout: 20_000 });
+    await expect(itemRow(owner, 'Brot')).toBeVisible({ timeout: 20_000 });
+    await expect.poll(() => committed).toBe(true);
+    expect(await queuedAdds(old, scope)).toMatchObject([{ id }]);
+    await old.close();
+
+    await guest.clearCookies({ name: 'fg_household' });
+    Object.assign(guestFlags, flags);
+    const current = await guest.newPage();
+    if (process.env.FG_LIST_RELEASE_WEB) {
+      expect(await (await current.request.get('/version.json')).json()).not.toMatchObject({ version: '1.0.3' });
+    }
+    const [ack] = await Promise.all([
+      current.waitForResponse(r => r.url() === put && r.request().method() === 'POST'),
+      current.goto('/'),
+    ]);
+    expect(ack.ok()).toBe(true);
+    expect(ack.request().postDataJSON()).toMatchObject({ p_id: id, p_household: scope, p_list: trip });
+    await expect(current.getByRole('button', { name: 'Hütte', exact: true })).toBeVisible();
+    await expect.poll(() => queuedAdds(current, scope)).toEqual([]);
+    await current.reload();
+    await expect(itemRow(current, 'Brot')).toHaveCount(1);
+    await expect(itemRow(current, 'Grillkohle')).toBeVisible();
+    await expect(itemRow(current, 'Parfüm')).toHaveCount(0);
+    const friend = await apiAs(bob);
+    expect((await friend.from('lists').select('id')).data).toEqual([{ id: trip }]);
+    expect((await friend.from('items').select('id').eq('name', 'Parfüm')).data).toEqual([]);
+    expect((await ownerApi.from('items').select('id, household_id, list_id').eq('name', 'Brot')).data)
+      .toEqual([{ id, household_id: scope, list_id: trip }]);
+    expect((await admin.from('item_events').select('item_id, list_id')
+      .eq('household_id', scope).eq('action', 'added').eq('item_name', 'Brot')).data)
+      .toEqual([{ item_id: id, list_id: trip }]);
   } finally {
     await toggle(false);
     await host.close();
