@@ -1,4 +1,4 @@
-// Goldens of the Premium page as PW-P4 „Haushalt“ (job 87), light and dark,
+// Goldens of the Premium page in the app shell, light and dark,
 // with the real fonts. After a deliberate look change:
 //   flutter test --update-goldens test/design/premium_golden_test.dart
 import 'package:family_groceries/core/language.dart';
@@ -11,11 +11,11 @@ import '../more/more_harness.dart';
 import '../purchases/fakes.dart';
 import 'fonts.dart';
 
-/// Tall enough for the whole offer, down to the legal links.
-const _phone = Size(390, 1100);
+/// Keep the legal links and the tab bar in the same viewport.
+const _phone = Size(390, 844);
 
 /// The 358 px compact design (snacklist-ui-craft).
-const _compact = Size(358, 1100);
+const _compact = Size(358, 667);
 
 void main() {
   setUpAll(() async {
@@ -39,6 +39,7 @@ void main() {
     await pumpMore(
       tester,
       location: premiumPath,
+      app: true,
       size: size,
       theme: ThemeMode.values.byName(mode),
       language: AppLanguage.byCode(language),
@@ -46,6 +47,18 @@ void main() {
       premium: premium,
       entitlements: entitlements,
     );
+    // Wait for the local illustration and list icon to decode off the
+    // fake clock so even the first frame contains the pizza.
+    final context = tester.element(
+      find.byKey(const ValueKey('lifetime-screen')),
+    );
+    await tester.runAsync(
+      () => Future.wait([
+        precacheImage(const AssetImage('assets/premium-pizza.png'), context),
+        precacheImage(AssetImage('assets/brand/mark-$mode.png'), context),
+      ]),
+    );
+    await tester.pumpAndSettle();
     await act?.call();
     await expectLater(
       find.byType(MaterialApp),
@@ -116,6 +129,8 @@ void main() {
         language: language,
         act: () async {
           await tester.tap(find.byKey(const ValueKey('premium-card-lifetime')));
+          // The assistant confirms the list was updated.
+          await tester.pump(const Duration(seconds: 7));
           await tester.pumpAndSettle();
         },
       );
@@ -128,6 +143,11 @@ void main() {
       'premium-compact-de-light',
       mode: 'light',
       size: _compact,
+      act: () async {
+        // Shopping, with the first two ingredients checked off.
+        await tester.pump(const Duration(milliseconds: 9950));
+        await tester.pumpAndSettle();
+      },
     );
   });
 }

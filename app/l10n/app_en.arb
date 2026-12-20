@@ -1547,10 +1547,49 @@
     }
   },
   "premiumTitle": "Snacklist Premium",
-  "premiumHeroTitle": "Snacklist Premium for you",
-  "premiumHeroBody": "Snacklist Premium applies to you, in every household you are a member of.",
-  "premiumBenefitAi": "Connect AI assistants that support MCP to your list (up to 1,000 requests per account a day, 60 a minute)",
-  "premiumBenefitApi": "Your own automations with the Snacklist API (up to 1,000 requests per account a day, 60 a minute)",
+  "premiumHeroTitle": "From AI chat to shopping cart",
+  "premiumHeroBody": "Snacklist Premium applies to your account across all your lists.",
+  "premiumBenefitAi": "Connect your own AI assistant to add missing ingredients straight from chat.",
+  "premiumBenefitApi": "You can also build your own automations to read and update your lists. For example, use the Snacklist API to set up a script that adds milk every Monday.",
+  "premiumRequires": "AI assistant not included.",
+  "premiumContinueFree": "Continue free",
+  "premiumBillingTitle": "Yearly plan",
+  "premiumDemoReplay": "Replay example",
+  "premiumAccount": "Premium is for your account. Sharing stays free.",
+  "premiumLearn": "Check compatibility",
+  "premiumCheckTitle": "Can I connect my AI assistant?",
+  "premiumCheckBody": "To see if your AI assistant can connect, send it this message before buying. It needs to be able to read and update lists on your plan.",
+  "premiumPrompt": "Can you read and update my shopping list in Snacklist? Look for Snacklist in your app directory first. If it’s missing, check whether you can use {url} as an MCP server. How do I connect you? Tell me what you can’t verify about my plan.",
+  "@premiumPrompt": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "premiumCopy": "Copy message",
+  "premiumCopied": "Copied! Paste it into your AI chat and send it.",
+  "premiumCopyFailed": "Select the message and copy it manually.",
+  "premiumWho": "Who gets Premium?",
+  "premiumMore": "More Premium features",
+  "premiumDemoChat": "Your AI chat",
+  "premiumDemoRecipe": "Pizza Margherita",
+  "premiumDemoDough": "Pizza dough",
+  "premiumDemoTomatoes": "Tomatoes",
+  "premiumDemoCheese": "Mozzarella",
+  "premiumDemoIngredients": "Pizza dough, tomatoes, mozzarella, basil",
+  "premiumDemoRequest": "We have basil. Add the rest to our list.",
+  "premiumDemoDone": "Done.",
+  "premiumDemoTrip": "At the store",
+  "premiumDemoPlay": "Play example",
+  "premiumDemoPause": "Pause example",
+  "premiumDemoDescription": "You already have basil for the pizza. Your AI assistant adds only pizza dough, tomatoes and mozzarella to Snacklist and replies “Done.” At the store you check off those three items.",
+  "premiumShortTerms": "Terms of Use",
+  "premiumShortEula": "EULA",
+  "premiumShortPrivacy": "Privacy",
+  "premiumShortRestore": "Restore",
+  "premiumDetails": "Details",
+  "premiumRenewal": "Auto-renews yearly. Cancel in your app store at least 24 hours before the end of the term.",
   "premiumStatusRenews": "Snacklist Premium active (yearly, renews on {date})",
   "premiumStatusEnds": "Snacklist Premium active (yearly, ends on {date})",
   "premiumStatusLifetime": "Snacklist Premium Lifetime",
@@ -1572,9 +1611,23 @@
   "premiumOneTime": "one-time",
   "premiumLifetimeValue": "Pay once, no subscription.",
   "premiumYearlyTerms": "Snacklist Premium yearly, 1 year. The plan renews automatically for another year unless you cancel it at least 24 hours before the end of the period. Your Apple or Google account is charged when you confirm the purchase and at every renewal. You can manage and cancel the plan in the App Store's or Google Play's subscription settings.",
-  "premiumHousehold": "Premium then applies to your account, in every household you are a member of.",
-  "premiumBuyYearly": "Subscribe yearly",
-  "premiumBuyLifetime": "Buy Lifetime",
+  "premiumHousehold": "Premium applies to your account across all your lists. Everyone else can keep using the list for free.",
+  "premiumBuyYearly": "Subscribe yearly · {price}",
+  "@premiumBuyYearly": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "premiumBuyLifetime": "Buy Lifetime · {price}",
+  "@premiumBuyLifetime": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
   "premiumUnavailable": "Snacklist Premium is not available right now.",
   "premiumTermsLink": "Terms of Use",
   "premiumAppleEulaLink": "Apple’s License Agreement (EULA)",
