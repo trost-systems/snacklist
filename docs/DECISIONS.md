@@ -19432,3 +19432,21 @@ opened the sheet and was cancelled left the tip up. It now retires when the shee
 3. **No new analytics event.** Using the tip still sends nothing. `hint_shown`,
    `hint_dismissed` and `checklist_step_done` keep their meanings. The signal stays on the
    device.
+
+## Independent lists and shopping habits, 2026-12-19
+
+Peter chose the list as both the sharing and learning boundary. A guest
+can join a cabin trip without learning about groceries or gifts. A couple
+can still see each other's usual quantities and walking order. Suggestions
+can rank a shopper's own additions higher within the same list. Themes
+remain personal. Inviting an existing shopping partner always requires
+acceptance. Other invitations use the existing one-use link, code or QR.
+No public directory or email lookup is needed.
+
+A flat picker alone left household access unchanged. A permanent second
+identity for every list would keep the old hierarchy in the code. During
+the staged rollout an explicit grant names the list and seals its old
+storage partition to that one list. This preserves current RLS, Realtime,
+legacy URLs and offline IDs while old builds are installed. Voice and
+connected applications require a valid destination within their scope.
+See [rollout, rollback and eventual retirement](INDEPENDENT_LISTS.md).

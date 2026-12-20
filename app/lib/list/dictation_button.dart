@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/dictation.dart';
 import 'package:family_groceries/list/list_cubit.dart';
+import 'package:family_groceries/list/list_holds.dart';
+import 'package:family_groceries/list/list_repository.dart';
+import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -85,8 +88,40 @@ class _DictationButtonState() extends State<DictationButton> {
         widget.onMessage(_problem(l10n, problem));
         return;
     }
+    final holds = context.read<ListHolds?>();
+    String? held;
+    String? named;
+    // A phrase can name another list. Resolve against this shopper's
+    // current grants and keep that list open until its own queue is sent.
+    ListCubit? resolve(SpokenDestination destination) {
+      if (!mounted || holds == null) {
+        return null;
+      }
+      final session = context.read<SessionCubit?>()?.state;
+      if (session is! InHousehold || session.userId != cubit.userId) {
+        return null;
+      }
+      final grant = session.households
+          .where(
+            (h) =>
+                h.id == destination.scope &&
+                (h.listId == destination.id || h.sharingName != null),
+          )
+          .firstOrNull;
+      if (grant == null) {
+        return null;
+      }
+      named = grant.inviteTitle(l10n);
+      held = grant.id;
+      return holds.hold(grant.id);
+    }
+
     try {
-      final (:results, :truncated) = await cubit.addSpoken(text, language);
+      final (:results, :truncated) = await cubit.addSpoken(
+        text,
+        language,
+        resolve: resolve,
+      );
       if (!mounted) {
         return;
       }
@@ -98,14 +133,28 @@ class _DictationButtonState() extends State<DictationButton> {
         }
         widget.onMessage(
           [
+            if (named case final list?) l10n.flatDictationTarget(list),
             _summary(l10n, results),
             if (truncated) l10n.dictationTooMany,
           ].join(' '),
         );
       }
+    } on SpokenListUnavailable {
+      if (mounted) {
+        // Never leave an unresolved destination ready to submit as an
+        // ordinary item on the list the microphone was opened from.
+        if (widget.input.text == text) {
+          widget.input.clear();
+        }
+        widget.onMessage(l10n.flatDictationUnavailable);
+      }
     } on Exception {
       if (mounted) {
         widget.onMessage(l10n.dictationSplitFailed);
+      }
+    } finally {
+      if (held case final id?) {
+        holds?.release(id);
       }
     }
     // A tap while the server split this sentence may have started the

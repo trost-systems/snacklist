@@ -36,6 +36,9 @@ stack_value() { sed -n "s/^$1=\"\(.*\)\"$/\1/p" <<<"$stack_env"; }
   SUPABASE_SERVICE_ROLE_KEY="$(stack_value SERVICE_ROLE_KEY)" \
   deno test --allow-env --allow-net --allow-read '**/*_integration_test.ts')
 supabase db lint --local --fail-on warning
+# Exercise the exact operator scripts, including rollback, on the local stack.
+PGPASSWORD=postgres psql -X -q -h 127.0.0.1 -p "$db_port" -U postgres -d postgres \
+  -v ON_ERROR_STOP=1 -f scripts/lists/test.sql
 scripts/backup/drill.sh
 
 # Job 18: fixtures against this stack: two scenario runs seed and pass their checks, cannot see

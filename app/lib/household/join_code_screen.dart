@@ -1,4 +1,5 @@
 import 'package:family_groceries/analytics/events.dart' show JoinMethod;
+import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/design/code_field.dart';
 import 'package:family_groceries/design/field_border.dart';
 import 'package:family_groceries/design/sticker.dart';
@@ -29,11 +30,10 @@ class const InvitePreviewFields({
 /// The preview's fields in this build: the join page's set.
 const invitePreviewFields = InvitePreviewFields();
 
-/// The guided start's „Bestehendem Haushalt beitreten“ (job 271, JH2): the
-/// 8-character code, looked up the moment it is complete, the household it
-/// leads to, and Join. Join keeps the code like an opened link and ends the
-/// guided start: the router then signs in first (signed out) or opens the
-/// join at `/join/<code>`, which joins without asking again.
+/// The guided start looks up the eight-character code once complete.
+/// Continue keeps the code like an opened link and ends the guided start.
+/// The router signs in first when needed. Independent lists ask for
+/// confirmation on the signed-in join screen, even for an automatic join.
 class const JoinCodeScreen({
   final InvitePreviewFields fields = invitePreviewFields,
   super.key,
@@ -73,10 +73,16 @@ class _JoinCodeViewState() extends State<_JoinCodeView> {
     final theme = Theme.of(context);
     final cubit = context.read<JoinCodeCubit>();
     final state = context.watch<JoinCodeCubit>().state;
+    final fromLists = context.select<Flags?, bool>(
+      (flags) => flags?.isOn(independentListsFlag) ?? false,
+    );
+    final listInvite = state is CodeFound && state.invite.independent;
     return OnboardingPage(
-      title: l10n.joinTitle,
+      title: fromLists || listInvite ? l10n.joinWithCode : l10n.joinTitle,
       listKey: const ValueKey('join-code-screen'),
-      onBack: () => context.read<OnboardingCubit>().at(OnboardingStep.name),
+      onBack: () => context.read<OnboardingCubit>().at(
+        fromLists ? OnboardingStep.who : OnboardingStep.name,
+      ),
       children: [
         Semantics(
           header: true,
@@ -86,7 +92,9 @@ class _JoinCodeViewState() extends State<_JoinCodeView> {
           ),
         ),
         const SizedBox(height: HlSpace.s2),
-        Text(l10n.jh2JoinCodeHelp),
+        Text(
+          fromLists || listInvite ? l10n.flatCodeHelp : l10n.jh2JoinCodeHelp,
+        ),
         const SizedBox(height: HlSpace.s5),
         LabeledField(
           label: l10n.inviteCode,
@@ -143,7 +151,7 @@ class _JoinCodeViewState() extends State<_JoinCodeView> {
             CodeFound(:final code) => () => _join(code),
             _ => null,
           },
-          child: Text(l10n.jh2JoinCodeJoin),
+          child: Text(listInvite ? l10n.flatJoin : l10n.jh2JoinCodeJoin),
         ),
       ],
     );
@@ -172,6 +180,7 @@ class const InvitePreviewCard({
         household,
       ),
       (null, final household?) => l10n.jh2InvitedTo(household),
+      (_, null) when invite.independent => l10n.flatJoinPreview,
       (final inviter?, null) => l10n.jh2InvitedByInviter(inviter),
       (null, null) => l10n.jh2InvitedToHousehold,
     };
@@ -197,6 +206,7 @@ class const InvitePreviewCard({
                   fontWeight: FontWeight.w700,
                 ),
               ),
+              if (invite.independent) Text(l10n.flatJoinHint),
               if (facts.isNotEmpty)
                 Text(
                   facts.join(' · '),

@@ -66,13 +66,18 @@ function handlerFor() {
   const resolve = async (token: string): Promise<Linked> => {
     const userId = token.replace(/^tok-/, '');
     const sql = serviceDb();
-    const [session] = await sql<{ id: string }[]>`
-      select id from auth.sessions where user_id = ${userId}::uuid and oauth_client_id is not null`;
+    const [session] = await sql<{ id: string; client: string }[]>`
+      select id,oauth_client_id as client from auth.sessions where user_id = ${userId}::uuid and oauth_client_id is not null`;
     if (!session) throw new AuthError('invalid_token', 'revoked');
     const [member] = await sql<{ household_id: string }[]>`
-      select household_id from public.household_members where user_id = ${userId}::uuid`;
+      select household_id from public.household_members where user_id = ${userId}::uuid and is_default`;
     if (!member) throw new AuthError('no_household', 'none');
-    return { userId, householdId: member.household_id, sessionId: session.id };
+    return {
+      userId,
+      householdId: member.household_id,
+      sessionId: session.id,
+      clientId: session.client,
+    };
   };
   const verify = (_headers: Headers, body: Uint8Array) =>
     Promise.resolve(JSON.parse(new TextDecoder().decode(body)) as Envelope);
@@ -267,6 +272,43 @@ Deno.test({
         ['Möhren', '500 g'],
         ['Karotten', '1 kg'],
       ]);
+    });
+  },
+});
+Deno.test({
+  name: 'Alexa can only name and read approved lists, even after the shopper moves their default',
+  ignore: !enabled,
+  sanitizeResources: false,
+  sanitizeOps: false,
+  async fn() {
+    await withUsers(1, async ([owner]) => {
+      const sql = serviceDb();
+      const { userId, householdId, sessionId } = owner;
+      await sql`insert into auth.oauth_consents(id,user_id,client_id,scopes)
+        select gen_random_uuid(),user_id,oauth_client_id,'openid' from auth.sessions where id=${sessionId}`;
+      const [gifts] = await asUser(userId, (tx) =>
+        tx<{ id: string }[]>`
+        select id from public.create_household(gen_random_uuid(),'Geschenke')`);
+      await sql`update public.lists set name='Geschenke' where household_id=${gifts.id}`;
+      await sql`update public.lists set name='Woche' where household_id=${householdId}`;
+      await sql`select public.adopt_shopping_lists(${gifts.id})`;
+      await sql`select public.adopt_shopping_lists(${householdId})`;
+      await asUser(
+        userId,
+        (tx) => tx`insert into public.items(household_id,name) values(${gifts.id},'Parfüm')`,
+      );
+      await ask(userId, add('Milch'));
+      await ask(userId, add('Creme zu Geschenke'));
+      await sql`select public.make_default_household(${userId},${gifts.id})`;
+      await ask(userId, add('Zucker'));
+      const read = await ask(userId, { type: 'IntentRequest', intent: { name: 'ReadListIntent' } });
+      assert(!read.response.outputSpeech.text.includes('Parfüm'));
+      await ask(userId, add('Butter zu Woche'));
+      assertEquals((await open(householdId)).map(([n]) => n).sort(), ['Butter', 'Milch']);
+      assertEquals((await open(gifts.id)).map(([n]) => n), ['Parfüm']);
+      await sql`update auth.oauth_consents set revoked_at=now() where user_id=${userId}`;
+      await ask(userId, add('Reis zu Woche'));
+      assertEquals((await open(householdId)).length, 2);
     });
   },
 });

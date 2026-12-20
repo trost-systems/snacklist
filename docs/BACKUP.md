@@ -20,6 +20,12 @@ sources are in [`DECISIONS.md`](DECISIONS.md), job 13b.
   report when, kept a day at most), so they never sit in a 90-day backup
   (Legal N-284). The table comes back empty; the restore drill checks that.
 
+Direct list invitations (`list_offers`) expire within seven days and are
+excluded from the dump. Send a new invitation if needed after a restore.
+List memberships and their pinned defaults survive. Connected apps must
+reconnect because the backup excludes Auth's OAuth consents, `agent_list_limits`
+and `agent_list_grants`. The drill checks all excluded public tables come back empty.
+
 `scripts/backup/dump.sh` makes the backup. It runs `pg_dump 17 --data-only`
 through the session pooler (`aws-1-eu-central-1.pooler.supabase.com:5432`,
 user `postgres.jdwqrallbpdbshrdhenk`, TLS required) with the password from

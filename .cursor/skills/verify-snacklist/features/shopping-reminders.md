@@ -1,5 +1,9 @@
 # Shopping reminders SR1 (flag `push-shopping-reminders`, full since 2026-11-29, Peter E4-A; job 472)
 
+> **Independent lists pilot, off by default.** If a shopper loses their default list, reminders pause. Choosing a new default resumes the saved schedule for that list. A list they were invited to never takes over automatically.
+>
+> **Last verified for the pilot.** 19 December 2026, code version 98c82a5a, database and picker tests. The existing experience is described below.
+
 Under Mehr → „Benachrichtigungen & Erinnerungen“ / "Notifications & Reminders", in iPhone and Android builds with push, a card lists the person's reminders; its first row is the title „Einkaufserinnerungen“ / "Shopping reminders" (a heading for screen readers, key `reminders-title`; inside the card since job 500, a section label above it before). Each is a shopping day, „Am Tag davor“ / "The day before" or „Am Einkaufstag“ / "On the day", and a time; at that local time the push „Morgen ist Einkaufstag“ / "Shopping day tomorrow" (the day before) or „Heute ist Einkaufstag“ / "Shopping day today" (on the day) comes with the count of open items. Reminders are per person; other household members never see them. No reminder means off, everyone's start. Today nobody sees it: the flag is off for everyone, its privacy text waits behind the hold `shopping-reminders`, and sending needs the server switch `push_shopping_day` (off). With the flag on it replaces the [weekday chips](./shopping-day-reminder.md).
 
 ## Sub-features

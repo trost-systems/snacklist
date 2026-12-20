@@ -129,6 +129,7 @@ Widget householdTile(
   required bool shown,
   required Widget trailing,
   required VoidCallback onTap,
+  String? title,
 }) {
   final l10n = AppLocalizations.of(context);
   final t = SnacklistColors.of(Theme.of(context).brightness);
@@ -138,11 +139,31 @@ Widget householdTile(
       minTileHeight: 64,
       leading: sheetHex(
         context,
-        Icons.home_outlined,
+        household.independent
+            ? (shown
+                  ? Icons.check
+                  : household.memberCount == 1
+                  ? Icons.lock_outline
+                  : Icons.group_outlined)
+            : Icons.home_outlined,
         shown ? t.honeySoft : t.surfaceSunken,
       ),
-      title: Text(household.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(l10n.householdMembers(household.memberCount)),
+      title: Text(
+        title ?? household.label(l10n),
+        maxLines: household.independent ? 2 : 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text(
+        household.independent
+            ? [
+                if (household.memberCount == 1)
+                  l10n.flatPrivate
+                else
+                  l10n.flatPeople(household.memberCount),
+                if (household.captureDefault) l10n.flatDefault,
+              ].join(' · ')
+            : l10n.householdMembers(household.memberCount),
+      ),
       trailing: trailing,
       selected: shown,
       onTap: onTap,
@@ -202,7 +223,7 @@ List<Widget> householdSheetTail(
       key: const ValueKey('household-new'),
       child: ListTile(
         leading: sheetHex(context, Icons.add, t.surfaceSunken),
-        title: Text(l10n.newHousehold),
+        title: Text(session.independent ? l10n.listNew : l10n.newHousehold),
         onTap: () => go(newHouseholdPath),
       ),
     ),
@@ -215,7 +236,13 @@ List<Widget> householdSheetTail(
       ),
     ),
     Divider(height: HlSpace.s4, indent: 72, color: t.divider),
-    if (voiceDefault case final open?)
+    if (session.independent) ...[
+      if (session.defaultHousehold.capturePaused)
+        Padding(
+          padding: const EdgeInsets.all(HlSpace.s4),
+          child: Text(l10n.flatPaused),
+        ),
+    ] else if (voiceDefault case final open?)
       FocusRingTile(
         key: const ValueKey('household-default-row'),
         child: ListTile(

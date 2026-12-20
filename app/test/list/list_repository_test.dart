@@ -264,7 +264,7 @@ void main() {
       ],
       'truncated': false,
     });
-    final (:entries, :truncated) = await repo.splitSpoken(
+    final (:entries, :truncated, destination: _) = await repo.splitSpoken(
       'Windeln Pampers Größe 3 Big Pack',
       SpokenLanguage.de,
     );
@@ -305,7 +305,7 @@ void main() {
         ],
         'truncated': false,
       });
-      final (:entries, truncated: _) = await repo.splitSpoken(
+      final (:entries, truncated: _, destination: _) = await repo.splitSpoken(
         'Pizza und Orangensaft',
         SpokenLanguage.de,
       );
@@ -367,7 +367,7 @@ void main() {
       ],
       'truncated': true,
     });
-    final (:entries, :truncated) = await repo.splitSpoken(
+    final (:entries, :truncated, destination: _) = await repo.splitSpoken(
       'Ding 0, …',
       SpokenLanguage.de,
     );
@@ -478,7 +478,7 @@ void main() {
       ],
       'truncated': false,
     });
-    final (:entries, truncated: _) = await repo.splitSpoken(
+    final (:entries, truncated: _, destination: _) = await repo.splitSpoken(
       'Milch',
       SpokenLanguage.de,
     );
@@ -1700,6 +1700,62 @@ void main() {
     });
 
     group('a dictated sentence', () {
+      test(
+        'a named list has its own entries and an exact destination',
+        () async {
+          final repo = server(
+            (_) => (
+              200,
+              {
+                'items': <Object?>[],
+                'destination': {
+                  'scope': 'trip-scope',
+                  'id': 'trip-list',
+                  'items': [
+                    {'name': 'Kohle', 'quantity': null, 'storeId': 'shop'},
+                  ],
+                },
+              },
+            ),
+          );
+          final split = await repo.splitSpoken(
+            'Kohle zur Hütte',
+            SpokenLanguage.de,
+          );
+          expect(split.destination, (scope: 'trip-scope', id: 'trip-list'));
+          expect(split.entries.single.name, 'Kohle');
+          expect(split.entries.single.storeId, 'shop');
+        },
+      );
+
+      test(
+        'an unresolved or malformed destination cannot add to the open list',
+        () async {
+          for (final result in <Map<String, Object?>>[
+            {'outcome': 'needs_list'},
+            {
+              'destination': {'id': 'missing-scope'},
+            },
+          ]) {
+            final repo = server(
+              (_) => (
+                200,
+                {
+                  ...result,
+                  'items': [
+                    {'name': 'Parfüm', 'quantity': null},
+                  ],
+                },
+              ),
+            );
+            await expectLater(
+              repo.splitSpoken('Parfüm zu Geschenke', SpokenLanguage.de),
+              throwsA(isA<SpokenListUnavailable>()),
+            );
+          }
+        },
+      );
+
       test('splits into the entries the voice endpoint found', () async {
         final repo = server(
           (_) => (
@@ -1713,7 +1769,7 @@ void main() {
             },
           ),
         );
-        final (:entries, :truncated) = await repo.splitSpoken(
+        final (:entries, :truncated, destination: _) = await repo.splitSpoken(
           'zwei Liter Milch und Brot',
           SpokenLanguage.de,
         );
@@ -1737,8 +1793,9 @@ void main() {
           (200, {'items': null}),
           (422, {'error': 'nothing'}),
         ]) {
-          final (:entries, :truncated) = await server((_) => (status, body))
-              .splitSpoken('ähm', SpokenLanguage.de);
+          final (:entries, :truncated, destination: _) = await server(
+            (_) => (status, body),
+          ).splitSpoken('ähm', SpokenLanguage.de);
           expect(entries, isEmpty, reason: '$status');
           expect(truncated, isFalse, reason: '$status');
         }

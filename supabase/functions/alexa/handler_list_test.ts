@@ -51,7 +51,8 @@ function world(catalog: ListCatalog = peters) {
   const deps: Deps = {
     verify: (_headers, body) =>
       Promise.resolve(JSON.parse(new TextDecoder().decode(body)) as Envelope),
-    authenticate: () => Promise.resolve({ userId: 'peter', householdId: 'h1', sessionId: 's' }),
+    authenticate: () =>
+      Promise.resolve({ userId: 'peter', householdId: 'h1', sessionId: 's', clientId: 'alexa' }),
     takeAdds: () => Promise.resolve(true),
     lists: () => Promise.resolve(catalog),
     addItems: (_linked, items: ParsedItem[], { list, addVariants = false }) => {
@@ -256,4 +257,18 @@ Deno.test('a list slot without items asks for them on AddToListIntent, the list 
       list: { name: 'list', value: 'geburtstag', confirmationStatus: 'NONE' },
     },
   });
+});
+
+Deno.test('independent lists: Alexa refuses other audiences and ambiguous or removed confirmation targets', async () => {
+  const { send, adds } = world({
+    independent: true,
+    lists: [main, alltag, party, party2],
+    defaultList: alltag,
+  });
+  await send({ name: 'AddToListIntent', items: 'Milch', list: 'Party' });
+  await send({ name: 'AddItemIntent', items: 'Lipstick to Gifts' }, { locale: 'en-US' });
+  await send({ name: 'AddToListIntent', items: 'Milch', list: 'Alltg' });
+  assertEquals(adds, []);
+  await send({ name: 'AddToListIntent', items: 'Milch', list: 'Alltag' });
+  assertEquals(adds.map((a) => a.list), [alltag.id]);
 });

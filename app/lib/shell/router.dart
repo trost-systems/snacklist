@@ -470,6 +470,7 @@ String? authRedirect(
             link != null &&
             Uri.parse(link).path == joinCodePath =>
       link,
+    NeedsHousehold(independent: true) when uri.path == newHouseholdPath => null,
     NeedsHousehold() when _beforeHousehold.contains(uri.path) => carry(
       uri.path,
     ),
@@ -489,6 +490,13 @@ String? authRedirect(
       carry(onboardingPath(OnboardingStep.setup)),
     InHousehold() when next != null && !shellNextWaits => next,
     InHousehold() when invite != null => joinPath(invite),
+    InHousehold(independent: true)
+        when const {
+          householdPath,
+          invitesPath,
+          invitePartnerPath,
+        }.contains(uri.path) =>
+      listPath,
     // After the invite step (or „Nur ich“). A pending `next` (an MCP
     // authorization) goes first; this offer follows it. Not on the web.
     InHousehold()
@@ -842,8 +850,10 @@ List<RouteBase> appRoutes({
     GoRoute(path: path, builder: (_, _) => const SizedBox.shrink()),
   GoRoute(
     path: newHouseholdPath,
-    builder: (_, _) =>
-        const CreateHouseholdScreen(from: HouseholdOrigin.switcher),
+    builder: (context, _) =>
+        context.read<SessionCubit>().state is NeedsHousehold
+        ? const CreateHouseholdScreen()
+        : const CreateHouseholdScreen(from: HouseholdOrigin.switcher),
   ),
   GoRoute(
     path: invitePartnerPath,

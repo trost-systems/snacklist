@@ -504,9 +504,16 @@ class _ShoppingListState() extends State<_ShoppingList> {
   @override
   Widget build(BuildContext context) {
     final open = context.select<AddSheetCubit, bool>((c) => c.state.open);
-    final declutter = context.select<Flags?, bool>(
-      (flags) => flags?.isOn(listDeclutterFlag) ?? false,
-    );
+    final declutter =
+        context.select<SessionCubit?, bool>(
+          (s) => switch (s?.state) {
+            InHousehold(:final independent) => independent,
+            _ => false,
+          },
+        ) ||
+        context.select<Flags?, bool>(
+          (flags) => flags?.isOn(listDeclutterFlag) ?? false,
+        );
     // Decluttered, the lists are switched in the switcher's sheet.
     final tabs =
         !declutter &&

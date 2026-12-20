@@ -523,6 +523,22 @@ async function fill(
   member: string,
   guest: string,
 ): Promise<void> {
+  // Include all list-level rows in the lock sweep. Reuse the guest UUID as an
+  // offer ID so every generated p_offer call tries a real, held invitation.
+  await sql`insert into public.list_offers(id,list_id,sender,recipient)
+            values (${guest},public.first_list(${household}),${owner},${guest})`;
+  await sql`select public.notify_list_access(${owner})`;
+  await sql`insert into auth.oauth_clients(id,registration_type,redirect_uris,grant_types,client_name,client_type,token_endpoint_auth_method)
+            values (${owner},'dynamic','https://example.com/cb','authorization_code','List test','public','none')`;
+  // A known UUID lets holdAll also lock the receipt surviving the last grant.
+  await sql`with consent as (
+              insert into auth.oauth_consents(id,user_id,client_id,scopes)
+              values (${owner},${owner},${owner},'openid') returning id,granted_at
+            )
+            insert into public.agent_list_grants(list_id,consent_id,user_id,consented_at)
+            select public.first_list(${household}),id,${owner},granted_at from consent`;
+  await sql`insert into public.agent_list_limits(consent_id,consented_at)
+            select id,granted_at from auth.oauth_consents where user_id=${owner} and client_id=${owner}`;
   await sql`insert into public.push_tokens (user_id, token, platform)
             values (${owner}, ${pushTokenOf(household)}, 'android')`;
   await sql`insert into public.shopping_day_reminders (user_id, weekdays, time_zone, locale)
@@ -673,6 +689,7 @@ async function withHousehold(
     for (const user of users) {
       await sql`delete from public.households where id in (
         select household_id from public.household_members where user_id = ${user})`;
+      await sql`delete from auth.oauth_clients where id = ${user}`;
       await sql`delete from auth.users where id = ${user}`;
     }
     await sql`delete from public.feedback_ideas where title_en = ${IDEA}`;

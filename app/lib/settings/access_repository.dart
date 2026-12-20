@@ -73,6 +73,9 @@ class const ConnectedApp({
   required final DateTime grantedAt,
   required final List<String> scopes,
 
+  /// List names visible to this connection, null on a legacy session.
+  final List<String>? grantedLists,
+
   /// Where it was approved, like `Chrome · macOS`; null for grants from
   /// before job 80 or a label that could not be recorded.
   final String? device,
@@ -125,14 +128,24 @@ abstract interface class AccessRepository() {
 class SupabaseAccessRepository(
   final SupabaseClient _client, {
   final String? household,
+  final bool independent = false,
 }) implements AccessRepository {
   @override
   Future<List<AccessToken>> fetchTokens() => _guard(() async {
-    final rows = await _client.rest
+    final query = _client.rest
         .from('personal_access_tokens')
         .select('id, name, kind, scopes, token_hint, created_at, last_used_at')
-        .isFilter('revoked_at', null)
-        .order('created_at', ascending: false);
+        .isFilter('revoked_at', null);
+    // RLS allows all of my own keys. Only this list's keys belong under its
+    // heading. Siri credentials follow the account's explicit voice target.
+    final selected = household;
+    if (independent && selected != null) {
+      final rows = await query
+          .or('household_id.eq.$selected,kind.eq.siri')
+          .order('created_at', ascending: false);
+      return rows.map(AccessToken.fromJson).toList();
+    }
+    final rows = await query.order('created_at', ascending: false);
     return rows.map(AccessToken.fromJson).toList();
   });
 
@@ -182,6 +195,24 @@ class SupabaseAccessRepository(
     final details = _details();
     final grants = await _client.auth.oauth.listGrants();
     final byClient = await details;
+    final approved = <String, List<String>>{};
+    if (grants.isNotEmpty) {
+      try {
+        final rows = await _client.rpc<List<Map<String, dynamic>>>(
+          'my_agent_lists',
+        );
+        for (final row in rows) {
+          final names = approved[row['client_id']! as String] ??= [];
+          if (row['list_name'] case final String name) {
+            names.add(name);
+          }
+        }
+      } on PostgrestException catch (e) {
+        if (e.code != 'PGRST202' || independent) {
+          rethrow;
+        }
+      }
+    }
     return [
       for (final grant in grants)
         ConnectedApp(
@@ -189,6 +220,9 @@ class SupabaseAccessRepository(
           name: grant.client.clientName ?? grant.client.clientId,
           grantedAt: grant.grantedAt.toLocal(),
           scopes: grant.scopes,
+          grantedLists:
+              approved[grant.client.clientId] ??
+              (independent ? const [] : null),
           device: byClient[grant.client.clientId]?.device,
           lastUsedAt: byClient[grant.client.clientId]?.lastUsedAt,
         ),

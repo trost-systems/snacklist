@@ -5,6 +5,7 @@ import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/household_switcher.dart';
+import 'package:family_groceries/household/list_contacts.dart';
 import 'package:family_groceries/household/member_tiles.dart';
 import 'package:family_groceries/household/switcher_household.dart';
 import 'package:family_groceries/household/voice_default_pages.dart';
@@ -95,6 +96,7 @@ class _SwitcherSheetState() extends State<SwitcherSheet> {
   late SwitcherPage _page =
       widget.initial ??
       switch (context.read<SessionCubit>().state) {
+        InHousehold(independent: true) => const HouseholdsPage(),
         InHousehold(:final household) => HouseholdListsPage(household.id),
         _ => const HouseholdsPage(),
       };
@@ -147,13 +149,28 @@ class _SwitcherSheetState() extends State<SwitcherSheet> {
       HouseholdPage(:final householdId) || VoiceListsPage(:final householdId)
           when householdOf(householdId) == null =>
         const HouseholdsPage(),
+      HouseholdListsPage(:final householdId) when session.independent =>
+        MembersPage(householdId),
+      InvitePage(:final householdId)
+          when session.independent &&
+              !(householdOf(householdId)?.role.manages ?? false) =>
+        MembersPage(householdId),
+      VoiceHouseholdsPage() ||
+      VoiceListsPage() when session.independent => const HouseholdsPage(),
       final page => page,
     };
+    final previous = session.independent && page is MembersPage
+        ? const HouseholdsPage()
+        : page.back;
     final backTo = switch (page) {
       HouseholdsPage() => null,
       HouseholdListsPage() => l10n.switcherHouseholds,
-      MembersPage(:final householdId) => householdOf(householdId)?.name,
-      InvitePage() => l10n.householdMembersTitle,
+      MembersPage(:final householdId) =>
+        session.independent ? l10n.listsTitle : householdOf(householdId)?.name,
+      InvitePage(:final householdId) =>
+        session.independent
+            ? householdOf(householdId)?.label(l10n)
+            : l10n.householdMembersTitle,
       VoiceHouseholdsPage() => l10n.switcherHouseholds,
       VoiceListsPage() => l10n.voiceDefaultBack,
     };
@@ -162,7 +179,7 @@ class _SwitcherSheetState() extends State<SwitcherSheet> {
     // drag down or ✕ closes it from any page.
     final view = BackButtonListener(
       onBackButtonPressed: () async {
-        if (page.back case final back?) {
+        if (previous case final back?) {
           _go(back);
           return true;
         }
@@ -178,7 +195,7 @@ class _SwitcherSheetState() extends State<SwitcherSheet> {
             Row(
               children: [
                 Expanded(
-                  child: switch ((page.back, backTo)) {
+                  child: switch ((previous, backTo)) {
                     (final back?, final label?) => SwitcherBackRow(
                       label,
                       onBack: () => _go(back),
@@ -286,7 +303,13 @@ class const _HouseholdsView({
     return CustomScrollView(
       shrinkWrap: true,
       slivers: [
-        SliverToBoxAdapter(child: HouseholdSheetTitle(l10n.householdsTitle)),
+        SliverToBoxAdapter(
+          child: HouseholdSheetTitle(
+            session.independent ? l10n.listsTitle : l10n.householdsTitle,
+          ),
+        ),
+        if (session.independent)
+          SliverToBoxAdapter(child: ListOffers(session: session)),
         SliverReorderableList(
           itemCount: households.length,
           proxyDecorator: liftedRow,
@@ -298,6 +321,7 @@ class const _HouseholdsView({
           itemBuilder: (context, i) {
             final household = households[i];
             final isShown = household.id == shown;
+            final title = household.pickerLabel(l10n, households);
             return ReorderableRow(
               key: ValueKey(household.id),
               index: i,
@@ -310,21 +334,39 @@ class const _HouseholdsView({
               child: householdTile(
                 context,
                 household: household,
+                title: title,
                 shown: isShown,
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (isShown)
-                      Icon(
-                        Icons.check,
-                        key: const ValueKey('household-current'),
-                        color: t.text,
-                        semanticLabel: l10n.householdCurrent,
-                      ),
-                    Icon(Icons.chevron_right, color: t.textMuted),
+                    if (session.independent)
+                      IconButton(
+                        key: ValueKey('manage-list-${household.listId}'),
+                        tooltip: l10n.flatListInfo(title),
+                        icon: const Icon(Icons.more_horiz),
+                        onPressed: () => open(household.id),
+                      )
+                    else ...[
+                      if (isShown)
+                        Icon(
+                          Icons.check,
+                          key: const ValueKey('household-current'),
+                          color: t.text,
+                          semanticLabel: l10n.householdCurrent,
+                        ),
+                      Icon(Icons.chevron_right, color: t.textMuted),
+                    ],
                   ],
                 ),
-                onTap: () => open(household.id),
+                onTap: () {
+                  if (!session.independent) {
+                    open(household.id);
+                    return;
+                  }
+                  final cubit = context.read<SessionCubit>();
+                  Navigator.of(context).pop();
+                  unawaited(cubit.switchTo(household.id));
+                },
               ),
             );
           },

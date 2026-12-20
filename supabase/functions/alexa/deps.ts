@@ -5,7 +5,7 @@ import { authenticate, AuthError } from '../_shared/auth.ts';
 import { asUser, serviceDb } from '../_shared/db.ts';
 import type { Telemetry } from '../_shared/telemetry.ts';
 import { addItems } from '../voice/items.ts';
-import { householdLists, itemsToSay } from '../voice/read.ts';
+import { CapturePaused, householdLists, itemsToSay } from '../voice/read.ts';
 import { countAdds } from './analytics.ts';
 import type { Deps, Linked } from './handler.ts';
 import { analyticsSubject, remember, revoke, takeAdds } from './store.ts';
@@ -16,7 +16,12 @@ export async function linkedBy(accessToken: string): Promise<Linked> {
     new Request('http://alexa.local/', { headers: { authorization: `Bearer ${accessToken}` } }),
   );
   if (auth.via !== 'oauth') throw new AuthError('invalid_token', 'Kein Alexa-Zugang.', 'not_oauth');
-  return { userId: auth.userId, householdId: auth.householdId, sessionId: auth.sessionId };
+  return {
+    clientId: auth.clientId,
+    userId: auth.userId,
+    householdId: auth.householdId,
+    sessionId: auth.sessionId,
+  };
 }
 
 export function productionDeps(
@@ -29,10 +34,21 @@ export function productionDeps(
     authenticate: resolve,
     takeAdds: (linked, count) => takeAdds(serviceDb(), linked.userId, count),
     lists: (linked) =>
-      asUser(linked.userId, async (tx) => (await householdLists(tx, linked.householdId)).catalog),
+      asUser(
+        linked.userId,
+        async (tx) => (await householdLists(tx, linked.householdId, true, linked.clientId)).catalog,
+      ),
     addItems: (linked, items, options) =>
-      asUser(linked.userId, (tx) => addItems(tx, linked.householdId, items, options)),
-    listItems: (linked) => asUser(linked.userId, (tx) => itemsToSay(tx, linked.householdId)),
+      asUser(linked.userId, async (tx) => {
+        // Consent can be withdrawn after speech recognition. Recheck
+        // inside the write transaction, including held-item follow-ups.
+        const [grant] = await tx`select id from public.agent_scopes(${linked.clientId})
+            where id=${linked.householdId} and (list_id is null or list_id=${options.list})`;
+        if (!grant) throw new CapturePaused();
+        return await addItems(tx, linked.householdId, items, options);
+      }),
+    listItems: (linked) =>
+      asUser(linked.userId, (tx) => itemsToSay(tx, linked.householdId, true, linked.clientId)),
     // A request's own link is noted after the answer; a new link (a skill event) before it, so a
     // failure there is answered with 500 and Alexa sends the event again.
     remember: async (alexaUser, linked, relinked) => {

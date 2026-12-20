@@ -117,6 +117,14 @@ final class VoiceClientTests: XCTestCase {
     XCTAssertTrue(StubProtocol.requests.isEmpty)
   }
 
+  func testChooseAListIsSpokenButNeverReportedAsAnAddOrAnEmptyList() async {
+    let reply = StubProtocol.Reply.http(200, #"{"outcome":"needs_list","speech":"Choose your list.","items":[]}"#)
+    let result = await send(reply)
+    XCTAssertEqual(result.answer(mode: .add, copy: SiriCopy(.en)), "Choose your list.")
+    let read = await send(reply, mode: .read)
+    XCTAssertEqual(read.answer(mode: .read, copy: SiriCopy(.en)), "Choose your list.")
+  }
+
   func testSuccessNeedsTheServersOutcome() async {
     let added = await send(.http(200, #"{"outcome":"added","speech":"Added milk, eggs and bread to Snacklist."}"#))
     XCTAssertEqual(added, .added(speech: "Added milk, eggs and bread to Snacklist."))
@@ -315,6 +323,7 @@ final class SiriKitListsTests: XCTestCase {
   }
 
   private let failures: [StubProtocol.Reply] = [
+    .http(200, #"{"outcome":"needs_list","speech":"Choose your list.","items":[]}"#),
     .http(401, ""),
     .http(403, #"{"outcome":"no_household","error":"no_household","speech":"x"}"#),
     .http(403, #"{"outcome":"premium_required","error":"premium_required","speech":"x"}"#),

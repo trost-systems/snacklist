@@ -5,6 +5,7 @@ import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/core/device_cache.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
+import 'package:family_groceries/list/dictation.dart';
 import 'package:family_groceries/list/entry.dart';
 import 'package:family_groceries/list/list_cache.dart';
 import 'package:family_groceries/list/list_cubit.dart';
@@ -22,6 +23,7 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import '../household/harness.dart';
+import 'dictation_test.dart' show FakeDictation;
 import 'fake_repository.dart';
 
 const _home = Household(id: 'home', name: 'Zuhause', isDefault: true);
@@ -45,14 +47,13 @@ Future<_World> _pump(
   WidgetTester tester, {
   required Household shown,
   Widget child = const SizedBox(),
+  Household other = _club,
   void Function(Map<String, FakeRepository> servers)? seed,
 }) async {
   final cache = await _device();
   final analytics = Analytics.off(cache);
   addTearDown(analytics.close);
-  final session = TestSession(
-    InHousehold('peter', shown, const [_home, _club]),
-  );
+  final session = TestSession(InHousehold('peter', shown, [_home, other]));
   addTearDown(session.close);
   final servers = {'home': FakeRepository(), 'club': FakeRepository()};
   seed?.call(servers);
@@ -88,6 +89,35 @@ void main() {
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
+  });
+
+  testWidgets('dictating to a hidden list queues only there when offline', (
+    tester,
+  ) async {
+    final mic = FakeDictation();
+    final world = await _pump(
+      tester,
+      shown: _home,
+      other: const Household(id: 'club', listId: 'party', name: 'Sommerfest'),
+      child: ShoppingList(dictation: mic),
+    );
+    final home = world.servers['home']!
+      ..spokenDestination = (scope: 'club', id: 'party');
+    final party = world.servers['club']!..online = false;
+    await tester.tap(find.byTooltip('Diktieren'));
+    await tester.pump();
+    mic.finish.complete(Heard('Kohle'));
+    await tester.pumpAndSettle();
+    expect(home.sent, isEmpty);
+    expect(find.textContaining('„Sommerfest“'), findsOneWidget);
+    final queued = await world.cache.list('peter', 'club').load();
+    expect((queued!.pending.single as AddItem).item.listId, 'party');
+    party.online = true;
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(_names(party), ['Kohle']);
+    expect(home.sent, isEmpty);
+    expect(party.unwatches, 1);
   });
 
   testWidgets('an add queued offline in Zuhause is sent after a switch to '

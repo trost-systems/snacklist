@@ -101,6 +101,10 @@ Our guarantees sit on top of it (DECISIONS Job 44):
   before a yes is ever sent later; an event handed to the SDK just before the off is sent if
   `close()` gets it out at once, else deleted. Nothing captured after the off is taken. At
   sign-out the SDK keeps running: what it holds is sent, nothing new is taken.
+  The web handler's `close()` does nothing. The browser sends permitted
+  events individually (`request_batching: false`) so a pending batch
+  cannot fire on a timer after consent is withdrawn. This costs more
+  requests for consenting web users. An in-flight request can still finish.
 - **The install id exists only after a yes** (job 33b, legal review H-08, TDDDG §25): a yes
   makes and stores it, a no or off deletes it together with the `first_open` mark, and a later
   yes makes a new one. Without a yes the device holds only the decision (`analytics.consent`),
@@ -499,6 +503,14 @@ eligibility. See [the operating procedure](RELEASE_AUTOMATION.md#error-signals-a
   It stays on its own sender (DECISIONS Job 44, item 16).
 
 ## Feature flags (job 44)
+
+`independent-lists` controls the flat picker and the list creation path.
+The empty `independent-lists` tester group keeps even internal installs on
+the old picker until the pilot. Signed-in sessions also require the server switch and
+eligible memberships. A missing RPC or ineligible group keeps the previous
+picker. Refer to [the rollout guide](INDEPENDENT_LISTS.md) before enabling.
+Existing event property rules still apply. Never send titles, invite codes,
+chosen names, addresses, contact selections or the contents of a list.
 
 Runtime toggles are PostHog feature flags, read in one place: `Analytics.flags.isOn('<key>')`
 (`Flags`, a cubit, so a widget can `select` it). Nothing else in the app reads PostHog flags.

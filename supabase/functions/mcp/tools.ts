@@ -16,6 +16,7 @@ import {
   getItem,
   listCatalog,
   listItems,
+  listOf,
   listRecent,
   mergeItems,
   placeItem,
@@ -46,8 +47,9 @@ Ticked-off items disappear from the list.
 Anyone in several households finds them with list_households; the list tools then take
 "household" (id or name), and without it the default household applies.
 A household can have several lists (list_lists, e.g. "Wocheneinkauf" and "Baumarkt"); the
-tools then take "list" (id or exact name), and without it the user's default list applies
-(chosen in the app, otherwise the first list).
+tools then take "list" (id or exact name), and without it a marked default applies.
+For independent lists, call list_lists first. Use the approved list id in "list". Never
+substitute another list if the requested one is missing or no default is marked.
 suggest_items shows what the household often buys; list_recent shows what was ticked off last.`;
 
 /**
@@ -357,6 +359,109 @@ export function reportToolCalls(send: UserEvent, userId: string): ReportCall {
   };
 }
 
+type AgentScope = {
+  id: string;
+  name: string;
+  memberCount: number;
+  listId: string | null;
+  listName: string | null;
+  capturePaused: boolean;
+};
+
+async function agentScopes(tx: Tx, auth: Auth): Promise<AgentScope[]> {
+  const client = auth.via === 'oauth' ? auth.clientId : null;
+  const rows = await tx<
+    AgentScope[]
+  >`select id,name,member_count as "memberCount",list_id as "listId",
+      list_name as "listName",capture_paused as "capturePaused" from public.agent_scopes(${client}::text)`;
+  return rows.filter((r) => auth.via === 'oauth' || r.id === auth.householdId);
+}
+
+function noTarget(): ToolError {
+  return new ToolError(
+    'Wähle eine freigegebene Liste mit list_lists oder verbinde die App neu.',
+    'not_found',
+    'list',
+  );
+}
+
+// Legacy-only connections keep their household selector. During a
+// partial migration explicit names must be unique across both kinds.
+async function approvedChoices(
+  tx: Tx,
+  auth: Auth,
+  scopes: AgentScope[],
+): Promise<(ListEntry & { scope: string })[] | null> {
+  const old = scopes.filter((s) => s.listId === null);
+  // A migrated connection may retain only old groups while the user's
+  // current default is private. Still list its approved targets by ID.
+  if (old.length === scopes.length && old.some((s) => s.id === auth.householdId)) return null;
+  const choices = scopes.flatMap((s) =>
+    s.listId !== null && s.listName !== null
+      ? [{
+        id: s.listId,
+        name: s.listName,
+        scope: s.id,
+        default: s.id === auth.householdId && (auth.via !== 'oauth' || !s.capturePaused),
+      }]
+      : []
+  );
+  if (old.length) {
+    const ids = old.map((s) => s.id);
+    const legacy = await tx<(ListEntry & { scope: string })[]>`
+      select l.id,l.name,l.household_id as scope,
+        (l.household_id=${auth.householdId} and l.id=public.default_list(l.household_id)) as "default"
+      from public.lists l where l.household_id=any(${ids}::uuid[])
+      order by l.household_id,l.position,l.created_at,l.id`;
+    for (const l of legacy) {
+      const paused = old.find((s) => s.id === l.scope)?.capturePaused;
+      choices.push({ ...l, default: l.default && !paused });
+    }
+  }
+  return choices;
+}
+
+/** Match once, among approved lists only. The tool body rechecks the match in its transaction. */
+async function listScope(tx: Tx, auth: Auth, ref: string): Promise<string> {
+  const choices = await approvedChoices(tx, auth, await agentScopes(tx, auth));
+  if (!choices) return auth.householdId;
+  const wanted = ref.trim().toLowerCase();
+  const byId = choices.find((l) => l.id === wanted);
+  if (byId) return byId.scope;
+  const matches = choices.filter((l) => l.name.toLowerCase() === wanted);
+  const [first, ...rest] = matches;
+  if (!first) throw noTarget();
+  if (rest.length) {
+    throw new ToolError(
+      'Mehrere Listen haben diesen Namen. Gib die Listen-ID an.',
+      'ambiguous',
+      'list',
+    );
+  }
+  return first.scope;
+}
+
+async function visibleLists(
+  tx: Tx,
+  auth: Auth,
+  h: string,
+  explicit: boolean,
+): Promise<ListEntry[]> {
+  const scopes = await agentScopes(tx, auth);
+  if (!explicit) {
+    const choices = await approvedChoices(tx, auth, scopes);
+    if (choices) {
+      return choices.map(({ id, name, default: pinned }) => ({ id, name, default: pinned }));
+    }
+  }
+  const scope = scopes.find((s) => s.id === h);
+  if (!scope) throw noTarget();
+  const rows = await listLists(tx, h);
+  return auth.via === 'oauth' && scope.capturePaused
+    ? rows.map((row) => ({ ...row, default: false }))
+    : rows;
+}
+
 /**
  * A tool body: runs as the caller in one transaction once the credential has [scope] and the
  * household (the [household] argument, else the one the credential acts in) may use MCP; ToolErrors become tool-level
@@ -366,6 +471,8 @@ export function reportToolCalls(send: UserEvent, userId: string): ReportCall {
  */
 function run(
   auth: Auth,
+  tool: McpTool,
+  list: string | undefined,
   scope: Scope,
   gate: Gate | null,
   lang: Lang,
@@ -386,6 +493,8 @@ function run(
     try {
       if (household !== undefined) {
         h = await asUser(auth.userId, (tx) => householdNamed(tx, auth, household));
+      } else if (list !== undefined && auth.via === 'oauth') {
+        h = await asUser(auth.userId, (tx) => listScope(tx, auth, list));
       }
       if (gate && await gate(h) === 'locked') {
         await done(h, 'premium_required');
@@ -398,7 +507,30 @@ function run(
           },
         };
       }
-      const result = await asUser(auth.userId, (tx) => body(tx, h));
+      const result = await asUser(auth.userId, async (tx) => {
+        if (tool !== 'list_households' && tool !== 'list_lists' && auth.via === 'oauth') {
+          const scope = (await agentScopes(tx, auth)).find((s) => s.id === h);
+          if (!scope || (household === undefined && list === undefined && scope.capturePaused)) {
+            throw noTarget();
+          }
+          if (
+            household === undefined && list !== undefined && await listScope(tx, auth, list) !== h
+          ) throw noTarget();
+        }
+        // Catalog tools do not resolve a list in their body. Check an explicit
+        // name/ID even for a key or when a legacy household was also supplied.
+        if (
+          list !== undefined && (household !== undefined || auth.via !== 'oauth' || [
+            'list_categories',
+            'list_stores',
+            'suggest_items',
+            'add_store',
+            'rename_store',
+            'set_store_layout',
+          ].includes(tool))
+        ) await listOf(tx, h, list);
+        return await body(tx, h);
+      });
       await done(h, 'done');
       return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
     } catch (e) {
@@ -420,19 +552,16 @@ function run(
 export type Household = { id: string; name: string; members: number; default: boolean };
 
 /**
- * The caller's households. An OAuth connection reaches all of them; a personal access token
- * only the household it was made in.
+ * Legacy discovery remains available, limited to this connection's approved targets.
  */
 export async function households(tx: Tx, auth: Auth): Promise<Household[]> {
-  const rows = await tx<{ id: string; name: string; member_count: number }[]>`
-    select id, name, member_count from public.my_households()`;
+  const rows = await agentScopes(tx, auth);
   return rows
-    .filter((r) => auth.via === 'oauth' || r.id === auth.householdId)
     .map((r) => ({
       id: r.id,
       name: r.name,
-      members: r.member_count,
-      default: r.id === auth.householdId,
+      members: r.memberCount,
+      default: r.id === auth.householdId && (auth.via !== 'oauth' || !r.capturePaused),
     }));
 }
 
@@ -482,7 +611,7 @@ const householdRef = storedText.min(1).max(80).optional().describe(
   'Household (list_households): its id or name. Without it, the default household.',
 );
 const listRef = storedText.min(1).max(60).optional().describe(
-  'List of the household (list_lists): its id or exact name. Without it, the default list.',
+  'An approved list (list_lists): id or exact name. Omit only for a marked default.',
 );
 
 /** A list of the household; `default` is where a call without "list" goes. */
@@ -537,9 +666,12 @@ export function buildServer(
     gate: Gate | null,
     household: string | undefined,
     body: (tx: Tx, household: string) => Promise<unknown>,
+    list?: string,
   ) =>
     run(
       auth,
+      tool,
+      list,
       toolScopes[tool],
       gate,
       lang,
@@ -558,15 +690,24 @@ export function buildServer(
     // unlocked one.
   }, () => call('list_households', null, undefined, (tx) => households(tx, auth))());
 
-  server.registerTool('list_lists', {
-    title: toolAnnotations.list_lists.title,
-    description:
-      'Lists the household\'s shopping lists in their order. "default" marks the user\'s default ' +
-      'list, which the other tools use when "list" is omitted (Siri and Alexa too); without a ' +
-      'choice in the app, that is the first list.',
-    inputSchema: z.object({ household: householdRef }),
-    annotations: toolAnnotations.list_lists,
-  }, ({ household }) => call('list_lists', once, household, (tx, h) => listLists(tx, h))());
+  server.registerTool(
+    'list_lists',
+    {
+      title: toolAnnotations.list_lists.title,
+      description:
+        'Lists the shopping lists available to this connection. Use the exact name or id. ' +
+        'Only omit "list" if a list is marked "default". Otherwise ask which list to use.',
+      inputSchema: z.object({ household: householdRef }),
+      annotations: toolAnnotations.list_lists,
+    },
+    ({ household }) =>
+      call(
+        'list_lists',
+        once,
+        household,
+        (tx, h) => visibleLists(tx, auth, h, household !== undefined),
+      )(),
+  );
 
   server.registerTool(
     'list_items',
@@ -591,7 +732,7 @@ export function buildServer(
       annotations: toolAnnotations.list_items,
     },
     ({ household, ...args }) =>
-      call('list_items', once, household, (tx, h) => listItems(tx, h, args))(),
+      call('list_items', once, household, (tx, h) => listItems(tx, h, args), args.list)(),
   );
 
   server.registerTool(
@@ -634,7 +775,7 @@ export function buildServer(
       }),
     },
     ({ items, household, list }) =>
-      call('add_items', once, household, (tx, h) => addItems(tx, h, items, list))(),
+      call('add_items', once, household, (tx, h) => addItems(tx, h, items, list), list)(),
   );
 
   server.registerTool(
@@ -653,7 +794,7 @@ export function buildServer(
       annotations: toolAnnotations.tick_items,
     },
     ({ items, household, list }) =>
-      call('tick_items', once, household, (tx, h) => tickItems(tx, h, items, list))(),
+      call('tick_items', once, household, (tx, h) => tickItems(tx, h, items, list), list)(),
   );
 
   server.registerTool(
@@ -672,7 +813,7 @@ export function buildServer(
       annotations: toolAnnotations.untick_items,
     },
     ({ items, household, list }) =>
-      call('untick_items', once, household, (tx, h) => untickItems(tx, h, items, list))(),
+      call('untick_items', once, household, (tx, h) => untickItems(tx, h, items, list), list)(),
   );
 
   server.registerTool(
@@ -705,6 +846,7 @@ export function buildServer(
         once,
         household,
         (tx, h) => updateItem(tx, h, { item, list }, { category, store }),
+        list,
       )(),
   );
 
@@ -740,7 +882,7 @@ export function buildServer(
           throw new ToolError('Gib genau eines von "before" und "after" an.', 'invalid', 'anchor');
         }
         return placeItem(tx, h, { item, ...placing, list });
-      })(),
+      }, list)(),
   );
 
   server.registerTool(
@@ -763,7 +905,7 @@ export function buildServer(
       annotations: toolAnnotations.set_store_order,
     },
     ({ household, ...args }) =>
-      call('set_store_order', once, household, (tx, h) => setStoreOrder(tx, h, args))(),
+      call('set_store_order', once, household, (tx, h) => setStoreOrder(tx, h, args), args.list)(),
   );
 
   server.registerTool(
@@ -809,6 +951,7 @@ export function buildServer(
         once,
         household,
         (tx, h) => updateItem(tx, h, { item, list }, { ...edit, list: toList }),
+        list,
       )(),
   );
 
@@ -829,7 +972,7 @@ export function buildServer(
       annotations: toolAnnotations.remove_items,
     },
     ({ items, household, list }) =>
-      call('remove_items', once, household, (tx, h) => removeItems(tx, h, items, list))(),
+      call('remove_items', once, household, (tx, h) => removeItems(tx, h, items, list), list)(),
   );
 
   server.registerTool(
@@ -842,7 +985,7 @@ export function buildServer(
       annotations: toolAnnotations.get_item,
     },
     ({ item, household, list }) =>
-      call('get_item', once, household, (tx, h) => getItem(tx, h, item, list))(),
+      call('get_item', once, household, (tx, h) => getItem(tx, h, item, list), list)(),
   );
 
   server.registerTool(
@@ -867,7 +1010,13 @@ export function buildServer(
       annotations: toolAnnotations.merge_items,
     },
     ({ keep, merge, household, list }) =>
-      call('merge_items', once, household, (tx, h) => mergeItems(tx, h, { keep, merge, list }))(),
+      call(
+        'merge_items',
+        once,
+        household,
+        (tx, h) => mergeItems(tx, h, { keep, merge, list }),
+        list,
+      )(),
   );
 
   server.registerTool(
@@ -877,10 +1026,14 @@ export function buildServer(
       description: 'Lists the household\'s categories in aisle order. With "store", in the ' +
         'walking-route order of that store (like list_items with "store"); "hidden" marks ' +
         'categories that the store does not carry.',
-      inputSchema: z.object({ store: storeName.optional(), household: householdRef }),
+      inputSchema: z.object({
+        store: storeName.optional(),
+        household: householdRef,
+        list: listRef,
+      }),
       annotations: toolAnnotations.list_categories,
     },
-    ({ store, household }) =>
+    ({ store, household, list }) =>
       call(
         'list_categories',
         once,
@@ -894,6 +1047,7 @@ export function buildServer(
               sort_order: c.sortOrder,
               hidden: c.hidden,
             })),
+        list,
       )(),
   );
 
@@ -917,13 +1071,15 @@ export function buildServer(
       once,
       household,
       (tx, h) => listRecent(tx, h, list, limit ?? RECENT_SHOWN),
+      list,
     )());
 
   server.registerTool(
     'suggest_items',
     {
       title: toolAnnotations.suggest_items.title,
-      description: 'What the household often buys, like the suggestions in the app: often and ' +
+      description:
+        'What people often buy on this list, like the suggestions in the app: often and ' +
         'recently bought first, nothing that is currently open on a list. With "prefix", only ' +
         'names that begin with it, then names with a word that begins with it. "uses": on how ' +
         'many days in the last year; "due": its usual interval since the last purchase has ' +
@@ -938,15 +1094,17 @@ export function buildServer(
             '"limit". Anyone who wants to know what is due sets this to true.',
         ),
         household: householdRef,
+        list: listRef,
       }),
       annotations: toolAnnotations.suggest_items,
     },
-    ({ prefix, limit, due, household }) =>
+    ({ prefix, limit, due, household, list }) =>
       call(
         'suggest_items',
         once,
         household,
         (tx, h) => usuals(tx, h, prefix ?? '', limit ?? 10, due ?? false),
+        list,
       )(),
   );
 
@@ -959,7 +1117,8 @@ export function buildServer(
     server.registerTool('create_list', {
       title: toolAnnotations.create_list.title,
       description: 'Creates a new shopping list at the end of the lists, as in the app. At ' +
-        "most 50 lists per household. Only at the user's explicit request.",
+        "most 50 lists per household. Only at the user's explicit request. For an independent " +
+        'list, create a new list in Snacklist and share it separately.',
       inputSchema: z.object({ name: listName, household: householdRef }),
       annotations: toolAnnotations.create_list,
     }, ({ name, household }) =>
@@ -983,36 +1142,41 @@ export function buildServer(
       call('rename_list', once, household, async (tx, h) => {
         const { id, name: renamed } = await changeList(tx, h, list, { name });
         return { id, name: renamed };
-      })());
+      }, list)());
 
     server.registerTool('add_store', {
       title: toolAnnotations.add_store.title,
       description: 'Creates a store, as in the app. Only the name, not a retail chain. If the ' +
         'name already exists (upper and lower case and umlauts do not matter), it answers with ' +
         'that store and "created": false. At most 50 stores per household.',
-      inputSchema: z.object({ name: storeNew, household: householdRef }),
+      inputSchema: z.object({ name: storeNew, household: householdRef, list: listRef }),
       annotations: toolAnnotations.add_store,
-    }, ({ name, household }) =>
+    }, ({ name, household, list }) =>
       call('add_store', once, household, async (tx, h) => {
         const { store, created } = await addStore(tx, h, name);
         return { id: store.id, name: store.name, created };
-      })());
+      }, list)());
 
-    server.registerTool('rename_store', {
-      title: toolAnnotations.rename_store.title,
-      description: 'Renames a store. If another store already has that name, nothing changes ' +
-        'and the call reports it.',
-      inputSchema: z.object({
-        store: storeName,
-        name: storeNew.describe('New name of the store, only the name'),
-        household: householdRef,
-      }),
-      annotations: toolAnnotations.rename_store,
-    }, ({ store, name, household }) =>
-      call('rename_store', once, household, async (tx, h) => {
-        const { id, name: renamed } = await renameStore(tx, h, store, name);
-        return { id, name: renamed };
-      })());
+    server.registerTool(
+      'rename_store',
+      {
+        title: toolAnnotations.rename_store.title,
+        description: 'Renames a store. If another store already has that name, nothing changes ' +
+          'and the call reports it.',
+        inputSchema: z.object({
+          store: storeName,
+          name: storeNew.describe('New name of the store, only the name'),
+          household: householdRef,
+          list: listRef,
+        }),
+        annotations: toolAnnotations.rename_store,
+      },
+      ({ store, name, household, list }) =>
+        call('rename_store', once, household, async (tx, h) => {
+          const { id, name: renamed } = await renameStore(tx, h, store, name);
+          return { id, name: renamed };
+        }, list)(),
+    );
 
     server.registerTool(
       'set_store_layout',
@@ -1031,10 +1195,11 @@ export function buildServer(
           categories: z.array(categoryName).max(200).optional(),
           hidden: z.array(categoryName).max(200).optional(),
           household: householdRef,
+          list: listRef,
         }),
         annotations: toolAnnotations.set_store_layout,
       },
-      ({ store, categories: order, hidden, household }) =>
+      ({ store, categories: order, hidden, household, list }) =>
         call('set_store_layout', once, household, async (tx, h) => {
           const layout = await setStoreLayout(tx, h, store, { order, hidden });
           return {
@@ -1045,16 +1210,20 @@ export function buildServer(
               hidden: c.hidden,
             })),
           };
-        })(),
+        }, list)(),
     );
   }
 
-  server.registerTool('list_stores', {
-    title: toolAnnotations.list_stores.title,
-    description: "Lists the household's stores.",
-    inputSchema: z.object({ household: householdRef }),
-    annotations: toolAnnotations.list_stores,
-  }, ({ household }) => call('list_stores', once, household, (tx, h) => stores(tx, h))());
+  server.registerTool(
+    'list_stores',
+    {
+      title: toolAnnotations.list_stores.title,
+      description: 'Lists stores available for this shopping list.',
+      inputSchema: z.object({ household: householdRef, list: listRef }),
+      annotations: toolAnnotations.list_stores,
+    },
+    ({ household, list }) => call('list_stores', once, household, (tx, h) => stores(tx, h), list)(),
+  );
 
   return server;
 }

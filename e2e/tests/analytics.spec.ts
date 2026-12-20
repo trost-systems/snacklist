@@ -36,14 +36,14 @@ import {
 // Job 19: analytics to PostHog EU, asked for right after the first sign-in (Peter, 2026-10-27).
 // Job 44: through posthog_flutter, posthog-js under it on the web, loaded only after the yes.
 // The e2e build points at https://posthog.invalid (app/config/e2e.json), which fakeCollector
-// answers: nothing ever leaves the machine. posthog-js sends every 3 s.
+// answers: nothing ever leaves the machine. a delayed SDK batch after opt-out is a failure.
 
-/** Long enough for posthog-js' 3 s flush to have happened, had it anything to send. */
+/** Long enough to catch a regression to posthog-js' default three-second queue. */
 const flushWindow = 7_000;
 
 /** Waits out a flush, then asserts that only no-consent flag requests came [since]. */
 async function quietFor(page: Page, collector: Collector, since = collectorMark(collector)) {
-  // The app sends on a timer; the only way to see that it sent nothing is to wait it out.
+  // Hold the window open through two possible SDK timer ticks.
   await page.waitForTimeout(flushWindow);
   expectOnlyNoConsentFlags(collector, `requests: ${collector.requests.join(', ')}`, since);
 }
@@ -303,6 +303,13 @@ test('accepting sends first_open once, then one event per action, no list text; 
   await createHousehold(page, { name: 'Familie Geheim' });
   await skipInvite(page);
   await received(collector, ['first_open', 'household_created']);
+  // close() cannot cancel a queued web send. The timing of the final item
+  // acknowledgement relative to opt-out varies, so also pin this setting.
+  const batching = await page.evaluate(() => {
+    const client = (window as Window & { posthog?: { config?: { request_batching?: boolean } } }).posthog;
+    return client?.config?.request_batching;
+  });
+  expect(batching).toBe(false);
 
   await addItem(page, 'Hafermilch');
   await addItem(page, 'Brot');

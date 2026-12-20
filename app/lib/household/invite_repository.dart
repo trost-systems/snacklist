@@ -62,6 +62,7 @@ sealed class const InvitePreview();
 /// means for joining it (job 43).
 final class const InviteOpen(
   final String name, {
+  final bool independent = false,
   final JoinLifetime lifetime = const JoinLifetime(),
 }) extends InvitePreview;
 
@@ -96,6 +97,7 @@ final class const PublicInviteOpen({
   required final int members,
   required final int openItems,
   required final bool premium,
+  final bool independent = false,
 }) extends PublicInvite;
 
 /// Made up, expired, revoked, used or full: one answer for all, so a
@@ -122,6 +124,7 @@ PublicInvite parsePublicInvite(Object? body) {
       final itemCount = count(openItems);
       if (memberCount != null && itemCount != null) {
         return PublicInviteOpen(
+          independent: row['independent'] == true,
           household: household,
           inviter: switch (row['inviter']) {
             final String name when name.trim().isNotEmpty => name.trim(),
@@ -204,6 +207,9 @@ enum HouseholdProblem() {
   /// last 24 hours: no new request until then.
   declinedRecently,
 
+  /// The account cannot safely receive a local private draft yet.
+  privateListUnavailable,
+
   /// Anything else the server refused.
   other,
 }
@@ -214,6 +220,7 @@ final class const HouseholdError(final HouseholdProblem problem)
   /// The server's status or Postgres message, e.g. `invalid_invite`.
   factory fromStatus(String status) => HouseholdError(switch (status) {
     'invalid_invite' => HouseholdProblem.invalidInvite,
+    'lists_unavailable' => HouseholdProblem.privateListUnavailable,
     'too_many_attempts' => HouseholdProblem.tooManyAttempts,
     'too_many_households' => HouseholdProblem.tooManyHouseholds,
     'not_member' || 'not_a_member' => HouseholdProblem.notMember,
@@ -411,6 +418,7 @@ class SupabaseInviteRepository(final SupabaseClient _client)
     return switch (result) {
       {'status': 'ok', 'name': final String name} => InviteOpen(
         name,
+        independent: result['independent'] == true,
         lifetime: JoinLifetime(
           targetUnlocked: result['unlocked'] == true,
           recentPurchase: result['recent_purchase'] == true,

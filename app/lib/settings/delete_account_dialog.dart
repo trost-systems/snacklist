@@ -252,6 +252,13 @@ class _DeleteAccountDialogState() extends State<DeleteAccountDialog> {
 }
 
 String _fateText(AppLocalizations l10n, HouseholdFate fate) => switch (fate) {
+  FateKept(:final householdName, otherMemberNames: [], isList: true) =>
+    l10n.flatAccountOthers(householdName),
+  FateKept(:final householdName, :final otherMemberNames, isList: true) =>
+    l10n.flatAccountKept(householdName, _joinNames(l10n, otherMemberNames)),
+  FateDeleted(:final householdName, isList: true) => l10n.flatAccountDeleted(
+    householdName,
+  ),
   FateKept(:final householdName, otherMemberNames: []) =>
     l10n.accountDeleteKeptUnnamed(householdName),
   FateKept(:final householdName, :final otherMemberNames) =>

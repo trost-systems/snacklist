@@ -22,7 +22,13 @@ async function alexaRead(userId: string, householdId: string): Promise<string> {
     ...alexaDeps(
       off,
       (_h, body) => Promise.resolve(JSON.parse(new TextDecoder().decode(body)) as Envelope),
-      () => Promise.resolve({ userId, householdId, sessionId: crypto.randomUUID() }),
+      () =>
+        Promise.resolve({
+          userId,
+          householdId,
+          clientId: crypto.randomUUID(),
+          sessionId: crypto.randomUUID(),
+        }),
     ),
     remember: () => Promise.resolve(),
   });

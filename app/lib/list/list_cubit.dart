@@ -459,6 +459,7 @@ class ListCubit(
   /// Whether the device cache was read: a resync sets the first seen mark
   /// only then, and only then may a save before the first load replace it.
   var _cacheRead = false;
+  Future<void>? _opening;
 
   /// The ticks whose rows still close, by item: saved with the queue from
   /// the tap on ([willTick]), enqueued when the row has closed ([tick]).
@@ -493,7 +494,7 @@ class ListCubit(
 
   /// Shows the cached list, if any, then connects. Ops queued before the
   /// cache answers go after the cached ones.
-  void start() => unawaited(_start());
+  void start() => unawaited(_opening ??= _start());
 
   Future<void> _start() async {
     final (cached, seen, prefs) = await (
@@ -854,13 +855,39 @@ class ListCubit(
   /// once; only the first ones were added.
   Future<({List<AddResult> results, bool truncated})> addSpoken(
     String text,
-    SpokenLanguage language,
-  ) async {
-    final (:entries, :truncated) = await _repo.splitSpoken(text, language);
+    SpokenLanguage language, {
+    ListCubit? Function(SpokenDestination)? resolve,
+  }) async {
+    final (:entries, :truncated, :destination) = await _repo.splitSpoken(
+      text,
+      language,
+    );
+    if (_closing || isClosed) {
+      throw const SpokenListUnavailable();
+    }
+    final list = destination == null ? this : resolve?.call(destination);
+    if (list == null || list.userId != userId) {
+      throw const SpokenListUnavailable();
+    }
+    // A named list can be opening in the background. Let the device read
+    // its existing queue before saving or sending anything new.
+    if (destination != null && !list._cacheRead) {
+      await list._opening;
+    }
+    if (_closing ||
+        list._closing ||
+        (destination != null && !list._cacheRead)) {
+      throw const SpokenListUnavailable();
+    }
     return (
       results: [
         for (final entry in entries)
-          addParsed(entry, autoCategory: true, source: AddSource.spoken),
+          list.addParsed(
+            entry,
+            autoCategory: true,
+            source: AddSource.spoken,
+            spokenListId: destination?.id,
+          ),
       ],
       truncated: truncated,
     );
@@ -886,6 +913,8 @@ class ListCubit(
     bool autoCategory = false,
     bool separate = false,
     AddSource source = AddSource.typed,
+    // A named destination may still be loading its catalog on this phone.
+    String? spokenListId,
   }) {
     final name = entry.name.trim();
     if (name.isEmpty) {
@@ -911,7 +940,7 @@ class ListCubit(
       status: ItemStatus.active,
       createdAt: now,
       updatedAt: now,
-      listId: state.shownList?.id,
+      listId: spokenListId ?? state.shownList?.id,
     );
     _enqueue(
       AddItem(

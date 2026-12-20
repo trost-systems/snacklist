@@ -1,5 +1,9 @@
 # Shopping-day reminder (flag `push-shopping-day`, full since 2026-11-29, Peter E4-A; job 378)
 
+> **Independent lists pilot, off by default.** If a shopper loses their default list, reminders pause. Choosing a new default resumes the saved schedule for that list. A list they were invited to never takes over automatically.
+>
+> **Last verified for the pilot.** 19 December 2026, code version 98c82a5a, database and picker tests. The existing experience is described below.
+
 Under Mehr → Benachrichtigungen & Erinnerungen (job 463, renamed in job 472; it was in Einstellungen before), in iPhone and Android builds with push, a section „Einkaufstag-Erinnerung“ / "Shopping-day reminder" shows one chip per weekday. The evening before each picked day, at 19:00 in the phone's time zone, the user gets the push „Morgen ist Einkaufstag“ / "Shopping day tomorrow" with „5 Artikel stehen auf der Liste. Schau kurz rein.“ / "5 items on the list. Have a quick look." (the open items of their default household's default list, never their names). A tap on the push opens that list. The days belong to the person, not the household. No day picked means off, which is everyone's start. Today nobody sees it: the flag is off for everyone, and the server switch `push_shopping_day` is off too. Not on the web (no web push). Since job 472 each picked day is stored as a day-before 19:00 [shopping reminder](./shopping-reminders.md); with the flag `push-shopping-reminders` on, SR1 replaces these chips, and saving chips replaces all of the person's reminders.
 
 ## Sub-features

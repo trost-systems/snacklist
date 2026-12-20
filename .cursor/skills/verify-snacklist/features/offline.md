@@ -1,5 +1,9 @@
 # Working offline
 
+> **Independent lists pilot, off by default.** After the app learns that you lost access, it clears that list’s saved copy and pending edits. If a list moved during conversion, the server refuses a stale add instead of putting it on the first list. You can add the item again on its intended list. Someone still offline can see data they already downloaded.
+>
+> **Last verified for the pilot.** 19 December 2026, code version bd370ca5, database tests and a two-browser removal with a queued change on a migrated list. The existing experience is described below.
+
 The list keeps working without a connection. Adding, ticking, putting back, editing, moving and deleting items (deleting only through the row's screen-reader action since job 149, edit-item `ed-delete`) all happen on screen at once, wait in a queue on the device and are sent once the connection returns. The last synced list is stored on the device, so the app starts and shows it even with no network, and the queue survives reloads and restarts. A floating card „Offline“ tells the user they are offline and folds into a small pill in the bar, right of the household's name, after about 3 s (job 161). A few things need a connection and say so (below). Signing out drops the stored list.
 
 ## Sub-features
