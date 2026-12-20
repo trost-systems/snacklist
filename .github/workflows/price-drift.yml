@@ -1,10 +1,26 @@
-# Checks the approved fixed prices, product availability and currency daily.
+# Check the stores daily and as soon as a reviewed price policy reaches main.
 # Only changed failures update the tracking issue. The ops environment
 # supplies ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 and GOOGLE_PLAY_SERVICE_ACCOUNT_JSON.
 # Missing setup exits 2 and leaves any existing incident open.
 name: Store price drift
 
 on:
+  # Keep in sync with priceInputs in scripts/release/quality.mjs. No PR
+  # checkout ever receives store credentials.
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/price-drift.yml
+      - .github/actions/deno/action.yml
+      - .dvmrc
+      - scripts/ci/deno-toolcache.sh
+      - scripts/ci/download.sh
+      - scripts/iap/deno.json
+      - scripts/iap/deno.lock
+      - scripts/iap/price_drift.ts
+      - scripts/iap/product.ts
+      - scripts/iap/apple_product.ts
+      - scripts/iap/google_product.ts
   schedule:
     - cron: '17 5 * * *'
   workflow_dispatch:
@@ -19,7 +35,10 @@ permissions:
 
 jobs:
   drift:
-    if: github.ref == 'refs/heads/main' && github.repository_id == '1429864759' && (github.event_name == 'schedule' || (github.actor_id == '17020705' && github.triggering_actor == github.actor))
+    if: >-
+      github.ref == 'refs/heads/main' && github.ref_protected && github.repository_id == '1429864759' &&
+      (github.event_name == 'schedule' || github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && github.actor_id == '17020705' && github.triggering_actor == github.actor))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     # The environment is where this job's secrets can be limited to main; a scheduled run is no

@@ -180,7 +180,9 @@ The planner freezes `REVENUECAT_PURCHASES` once for both mobile jobs.
 The signed-in store comparison in the latest `price-drift.yml` run on main
 must have succeeded in the past 36 hours under the current price policy
 before a public build enables purchases. This is [paid-launch step 2.4](PAYWALL_RELEASE.md).
-Use an owner dispatch on main to refresh the check. Release Guard requires
+Protected main pushes that change the comparison or its runtime refresh
+this evidence immediately. A change in the store alone can be checked
+with an owner dispatch on main. Release Guard requires
 a separate owner decision when the setting changes. An ordinary fix that
 keeps the previous setting has no pricing dependency. The check stops
 before submission. It cannot interrupt an ongoing rollout between stores.

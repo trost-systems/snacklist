@@ -47,6 +47,20 @@ set -euo pipefail
 pr="$FAKE_PR"
 branch="$(cat "$pr/branch")"
 case "$1 $2" in
+  "api repos/"*/actions/workflows/393139098/runs\?*)
+    [[ -e $pr/draft ]] || exit 1
+    head="$(git --git-dir="$FAKE_REMOTE" rev-parse "refs/heads/$branch")"
+    [[ $2 == *"event=pull_request&head_sha=$head&"* ]] || exit 1
+    echo "$head" >>"$pr/registered"
+    registration=7
+    if [[ -s $pr/registrations ]]; then
+      registration="$(head -1 "$pr/registrations")"
+      sed -i 1d "$pr/registrations"
+    fi
+    jq -nc --arg sha "$head" --arg branch "$branch" --argjson number "$registration" '
+      {workflow_runs: (if $number == null then [] else
+        [{run_number:17,workflow_id:393139098,event:"pull_request",repository:{id:1429864759},
+          head_branch:$branch,head_sha:$sha,pull_requests:[{number:$number}],status:"completed",conclusion:"skipped"}] end)}' ;;
   "api -H")
     [[ $* == *'/pulls/7' ]] || { echo "unexpected API request" >&2; exit 1; }
     echo '{"number":7,"state":"open","base":{"repo":{"id":1429864759},"ref":"main"}}' ;;
@@ -170,18 +184,35 @@ PUSH_PR_SKIP_CHECKS=1 scripts/push-pr.sh >/dev/null || fail "PUSH_PR_SKIP_CHECKS
 rm "$tmp/pr/checks-fail"
 open_pr k2
 touch "$tmp/pr/draft"
-scripts/push-pr.sh >/dev/null
+# GitHub can number a draft's synchronize event after ready_for_review.
+# Simulate an empty result, then an unrelated run, before the draft appears.
+mkdir "$tmp/instant"
+printf '#!/usr/bin/env bash\nexit 0\n' >"$tmp/instant/sleep"
+chmod +x "$tmp/instant/sleep"
+printf '%s\n' null 99 >"$tmp/pr/registrations"
+PATH="$tmp/instant:$PATH" scripts/push-pr.sh >/dev/null
 [[ ! -e $tmp/pr/draft ]] || fail "push-pr.sh left the draft PR a draft"
+expect_eq "only the pushed PR's CI registration permits ready" "$(wc -l <"$tmp/pr/registered" | tr -d ' ')" 3
 expect_eq "push-pr.sh marks the draft ready after its push" "$(cat "$tmp/pr/ready-at")" \
   "$(git --git-dir="$tmp/origin.git" rev-parse refs/heads/k2)"
 touch "$tmp/pr/draft"
+printf 'null\n%.0s' {1..10} >"$tmp/pr/registrations"
+if PATH="$tmp/instant:$PATH" scripts/push-pr.sh >"$tmp/err" 2>&1; then fail "ready without CI registration"; fi
+[[ -e $tmp/pr/draft ]] || fail "missing CI registration lost the draft"
+grep -q 'CI registration' "$tmp/err" || fail "missing registration should explain how to recover"
+rm "$tmp/pr/registrations"
+git rev-parse origin/main >"$tmp/pr/stale-heads"
+if scripts/push-pr.sh >"$tmp/err" 2>&1; then fail "ready after another push changed the PR head"; fi
+[[ -e $tmp/pr/draft ]] || fail "another revision was marked ready"
 scripts/push-pr.sh >/dev/null
 [[ ! -e $tmp/pr/draft ]] || fail "push-pr.sh with nothing to push left the draft PR a draft"
 # Job 476: a hold flip's draft waits for Legal.
 open_pr k3
 touch "$tmp/pr/draft"
+rm "$tmp/pr/registered"
 PUSH_PR_KEEP_DRAFT=1 scripts/push-pr.sh >/dev/null
 [[ -e $tmp/pr/draft ]] || fail "PUSH_PR_KEEP_DRAFT=1 marked the draft ready"
+[[ ! -e $tmp/pr/registered ]] || fail "a retained draft queried CI unnecessarily"
 rm "$tmp/pr/draft"
 
 # Job 39: the changelog section. p1 above had none and only non-app files: "none" was added.

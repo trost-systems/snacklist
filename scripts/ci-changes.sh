@@ -78,7 +78,11 @@ gate_reads='^docs/hillclimb/'
 code="$( (grep -vE '^docs/' <<<"$files" | grep -vE '^[^.].*\.md$|^\.github/.*\.md$' \
   | grep -vxE '\.github/workflows/e2e\.yml|scripts/ci-e2e\.sh'; grep -E "$app_reads|$gate_reads" <<<"$files") | sort -u || true)"
 # Documentation that counts as code here (the two lists above) is off the stack too.
-off_app='^(site|nexus|marketing|research|mcp-proxy|docs)/|^tool/(hotspots|hillclimb)/'
+# The price reader, incident reporter and publication quality checks run
+# only under lint and Deno. Keep product definitions and deploy code on
+# the full path. In particular app tests read scripts/iap/apple_product.ts.
+checks_only='^(\.github/workflows/price-drift\.yml|scripts/iap/(price_drift(_test)?\.ts|price-alert(-test)?\.sh)|scripts/release/quality(\.test)?\.mjs)$'
+off_app="^(site|nexus|marketing|research|mcp-proxy|docs)/|^tool/(hotspots|hillclimb)/|$checks_only"
 stack_only='^(supabase|alexa|e2e)/'
 heavy=$site_holds stack=false app=false native=false fastlane=false emails=false
 if [[ -n $code ]]; then

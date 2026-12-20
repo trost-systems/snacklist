@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { advisorGate, advisors, dependabotAlerts, dependencyGate, launchPricing, securityGate } from './quality.mjs';
+import { advisorGate, advisors, dependabotAlerts, dependencyGate, launchPricing, priceInputs, securityGate } from './quality.mjs';
 import { edgeDigest, liveInventory, requireReceipt } from './edge-inventory.mjs';
 import { healthRows } from './health.mjs';
 import { budgets, checkTransfer } from './performance.mjs';
 import { legacyEvidence } from './production.mjs';
 import { productionJoinConfig, validDescriptor, publicDigest, smoke, startupDigest } from './web.mjs';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -257,6 +257,16 @@ test('both sides of the smoke test require the fixed project and the same comple
   await assert.rejects(liveInventory(env, () => new Response('private'), names), /Invalid production inventory$/);
 });
 
+test('only protected main refreshes store evidence when a comparison input changes', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/price-drift.yml', import.meta.url), 'utf8');
+  const paths = /^ {2}push:\n {4}branches: \[main\]\n {4}paths:\n((?: {6}- .+\n)+)/m.exec(workflow);
+  assert(paths);
+  assert.deepEqual(paths[1].trimEnd().split('\n').map(line => line.slice(8)).sort(), [...priceInputs].sort());
+  assert.match(workflow, /github\.ref == 'refs\/heads\/main' && github\.ref_protected && github\.repository_id == '1429864759'/);
+  assert.match(workflow, /github\.event_name == 'push'/);
+  assert.doesNotMatch(workflow, /^ {2}pull_request(?:_target)?:/m);
+});
+
 test('only enabling purchases needs fresh evidence from the current protected price policy', async () => {
   const never = () => { throw new Error('No price API dependency on ordinary builds'); };
   await launchPricing('false', now, never, never);
@@ -276,16 +286,18 @@ test('only enabling purchases needs fresh evidence from the current protected pr
     return { jobs: [{ ...job, ...change }] };
   });
   await check();
+  await check({ event: 'push' }, {}, ['scripts/iap/price_drift_test.ts']);
   await check({ event: 'workflow_dispatch', actor: { id: 17020705 } }, {}, ['app/lib/hello.dart']);
   for (const diff of [{ conclusion: 'failure' }, { status: 'in_progress' }, { 'head_branch': 'test' },
     { 'workflow_id': 800 }, { 'head_repository': { id: 2 } }, { event: 'pull_request' },
+    { event: 'push', 'head_branch': 'other' }, { event: 'push', 'head_repository': { id: 2 } },
+    { event: 'push', repository: { id: 2 } }, { event: 'push', path: '.github/workflows/ci.yml' },
     { event: 'workflow_dispatch', actor: { id: 341616691 } }, { 'created_at': 'invalid' },
     { 'created_at': new Date(now - 37 * 3600000).toISOString() }]) {
     await assert.rejects(check(diff), /recent green/);
   }
-  for (const path of ['scripts/iap/price_drift.ts', 'scripts/iap/product.ts', 'scripts/iap/deno.lock',
-    '.github/workflows/price-drift.yml']) {
-    await assert.rejects(check({}, {}, [path]), /policy changed/);
+  for (const path of priceInputs) {
+    await assert.rejects(check({ event: 'push' }, {}, [path]), /policy changed/);
   }
   for (const change of [{ conclusion: 'skipped' }, { 'head_sha': 'f'.repeat(40) }, { steps: [] },
     { steps: [{ ...job.steps[0], conclusion: 'skipped' }] }]) {

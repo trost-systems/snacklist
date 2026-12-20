@@ -134,6 +134,15 @@ async function pages(path) {
   throw new Error('Review the unusually large alert or issue backlog');
 }
 
+// Runtime inputs to the signed-in comparison. The push filter in the price
+// workflow refreshes exactly this evidence when the protected branch moves.
+export const priceInputs = Object.freeze([
+  '.github/workflows/price-drift.yml', '.github/actions/deno/action.yml', '.dvmrc',
+  'scripts/ci/deno-toolcache.sh', 'scripts/ci/download.sh', 'scripts/iap/deno.json',
+  'scripts/iap/deno.lock', 'scripts/iap/price_drift.ts', 'scripts/iap/product.ts',
+  'scripts/iap/apple_product.ts', 'scripts/iap/google_product.ts',
+]);
+
 // PAYWALL_RELEASE step 2.4 applies only when a public build enables
 // purchases. A test skipped for missing credentials is not price evidence.
 export async function launchPricing(requiredForBuild, now, changed, read = github) {
@@ -144,12 +153,12 @@ export async function launchPricing(requiredForBuild, now, changed, read = githu
   const age = now - Date.parse(run?.created_at);
   required(run?.workflow_id === 403382823 && run.path === '.github/workflows/price-drift.yml' &&
     run.repository?.id === 1429864759 && run.head_repository?.id === 1429864759 && run.head_branch === 'main' &&
-    (run.event === 'schedule' || run.event === 'workflow_dispatch' && run.actor?.id === 17020705) &&
+    (run.event === 'schedule' || run.event === 'push' ||
+      run.event === 'workflow_dispatch' && run.actor?.id === 17020705) &&
     run.status === 'completed' && run.conclusion === 'success' && age >= 0 && age < 36 * 3600000 &&
     Number.isSafeInteger(run.id) && Number.isSafeInteger(run.run_attempt) && /^[a-f0-9]{40}$/.test(run.head_sha),
   'Enabling purchases requires a recent green Store price drift run on main');
-  const controls = /^(?:\.github\/workflows\/price-drift\.yml|scripts\/iap\/(?:price_drift\.ts|product\.ts|apple_product\.ts|google_product\.ts|deno\.(?:lock|json)))$/;
-  required(!changed(run.head_sha).some(path => controls.test(path)), 'Price policy changed. Run Store price drift on main again.');
+  required(!changed(run.head_sha).some(path => priceInputs.includes(path)), 'Price policy changed. Run Store price drift on main again.');
   const result = await read('actions/runs/' + run.id + '/attempts/' + run.run_attempt + '/jobs?per_page=100');
   required(result.jobs?.some(j => j.name === 'drift' && j.head_sha === run.head_sha && j.conclusion === 'success' &&
     j.steps?.some(step => step.name === "Compare the stores' prices with product.ts" && step.conclusion === 'success')),

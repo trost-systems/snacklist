@@ -5,7 +5,7 @@ after that, lock AI assistants and the API behind it. Siri (job 184) and the
 Alexa skill (Peter Q39, Legal Review N-27, job 72) stay free: the lock never
 covers them. Every step names its
 owner. A step marked **Peter's yes** waits for Peter to say yes in his own
-words. Nothing here has been flipped yet (job 67, 2026-11-02). The behaviour
+words. This checklist describes the initial rollout. The behaviour
 behind the switches is in [`PURCHASES.md`](PURCHASES.md). The old per-job
 notes are in [`NEEDS_LEAD.md`](NEEDS_LEAD.md) (jobs 43, 47, 49 and 50) and
 [`NEEDS_PETER.md`](NEEDS_PETER.md) (jobs 25 and 43). This file replaces them
@@ -62,7 +62,11 @@ status are in [`PRODUCT_FEATURE_MAP.md`](PRODUCT_FEATURE_MAP.md).
 
 ## The switches
 
-| Switch | Where | Off today | Turned on in step |
+The table records the starting state. For a release, check the candidate
+manifest's `purchases` value, the current server switches and the release
+holds independently. Freezing publication leaves the live switches alone.
+
+| Switch | Where | Before launch | Turned on in step |
 | --- | --- | --- | --- |
 | `REVENUECAT_PURCHASES` | GitHub variable, `release` environment (store builds) | unset | 5.1 |
 | `REVENUECAT_APPLE_API_KEY`, `REVENUECAT_GOOGLE_API_KEY` | GitHub secrets, `release` environment | unset | 5.1 |
@@ -141,15 +145,17 @@ currency and plan availability in the sampled markets. The approved
 yearly and Lifetime amounts are €24.99 and €149.99 for the listed euro
 storefronts and $24.99 and $149.99 in the US. Keep Brazil, Mexico and
 India yearly only. The UK and Swiss prices may move with the stores.
-Investigate Google Play Lifetime separately if its configured buy option
-is missing, inactive or unavailable. Never change a store price to match
-an automatically converted amount seen in a log.
+Check Google Play Lifetime separately if its single active,
+backward-compatible buy option is missing, ambiguous or unavailable.
+Never change a store price to match an automatically converted amount
+seen in a log.
 
 2.4 **Lead** verifies both stores in `price-drift.yml` on `main`. Use the
 `ops` environment for `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` and
-`GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`. The daily job runs the
+`GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`. The daily job and any change to the
+comparison inputs on protected `main` run the
 [monitor](PURCHASES.md#monitoring-store-prices) with both stores required.
-After a policy change or a correction in a store, Peter can request a fresh
+After a correction in a store, Peter can request a fresh
 check with `gh workflow run price-drift.yml --ref main`. A build that enables
 purchases for public distribution needs a successful run under the current
 price policy within 36 hours, plus Peter's release decision. A test build

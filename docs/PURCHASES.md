@@ -826,15 +826,24 @@ Peter confirmed the euro amounts on 11 November 2026 and the US amounts on
 19 December 2026. A return to the superseded launch prices would now be
 drift. UK and Swiss prices can change without a PR. For store-managed prices
 in the sample above, differing amounts appear in the log for review.
-Wrong currencies or missing offers still fail the check. A missing Google
-Play Lifetime option needs investigation independently of the annual price.
+Wrong currencies or missing offers still fail the check.
+
+On Google Play, Android reads the
+[backward-compatible one-time purchase offer](https://developer.android.com/google/play/billing/one-time-product-multi-purchase-options-offers)
+for the Lifetime product. The monitor verifies the package and product IDs
+and requires a single active buy option with `legacyCompatible` set to true.
+The product creation script names its option `buy`. A console-created
+option may have a different ID. If the check reports several active options,
+stop and review which offer Android and RevenueCat would select. Never
+recreate a product or change a price to correct an option name.
 
 For other markets, such as Poland or Pakistan, each returned paid offer must
 have a positive price and a three-letter currency code. The monitor lists
 those markets without assuming which plans must be sold or what the converted
 price should be. Adding a country to distribution needs no price table update.
 
-The monitor reads store data only. It never writes prices. The GitHub issue
+The monitor reads store data daily and on protected main pushes that
+change its comparison inputs. It never writes prices. The GitHub issue
 gets a comment when the failures change and closes when they clear.
 Repeated identical failures remain visible in Actions. A green check is
 required before a public build enables purchases. Owner approval and
