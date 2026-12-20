@@ -3,6 +3,7 @@ import { createPublicKey, verify } from 'node:crypto';
 import { bot, owner, origin, Refusal } from './github.mjs';
 import { claim } from './signals.mjs';
 import { reviewNumbers } from './notify.mjs';
+import { sha, validNumber } from './policy.mjs';
 
 const day = 86400000;
 function publicKey(value) {
@@ -26,10 +27,16 @@ export function pair(state, body, now) {
   return { paired: true };
 }
 
-// Only numeric PR IDs, counts and timestamps go to the local helper.
-// A paired Mac browser already receives Web Push.
-export function localNotice(state, author) {
+// Reuse the owner's signed worker response. Only the Mac knows which
+// receipts have follow-up work or where the corresponding thread lives.
+export function localNotice(state, author, now = Date.now()) {
   if (author !== owner) return {};
+  const merges = Object.values(state.requests || {}).filter(r =>
+    r.status === 'closed' && (r.previous === 'authorized' || r.previous === 'approved' && r.approvedBy === owner) &&
+    validNumber(r.number) && typeof r.head === 'string' && sha(r.head) && typeof r.merged === 'string' && sha(r.merged) &&
+    Number.isSafeInteger(r.mergedAt) && r.mergedAt <= now && r.mergedAt > now - 7 * day
+  ).map(({ number, head, merged }) => ({ number, head, merged }));
+  // A paired Mac browser already receives Web Push, but it doesn't run the local handoff.
   const paired = state.devices?.some(d => d.mac);
   const unseen = entries => paired ? [] : Object.values(entries || {}).filter(r => r.status === 'pending' && !r.seen);
   const stamp = row => row.reminded || row.firstSeen;
@@ -39,6 +46,7 @@ export function localNotice(state, author) {
   return { alert: {
     ...channel([...requests, ...unseen(state.incidents)]),
     ...(pulls.length && { pulls }),
+    ...(merges.length && { merges }),
     publication: channel(unseen(state.releases)),
   } };
 }
@@ -66,7 +74,7 @@ export function claimWorker(state, body, now) {
     throw new Refusal(403, 'Unregistered or stale worker request');
   }
   if (body.payload?.ping === true && Object.keys(body.payload).length === 1) {
-    return { paired: true, ...localNotice(state, worker.author) };
+    return { paired: true, ...localNotice(state, worker.author, now) };
   }
   if (body.payload) {
     const { row } = activeJob(state, body.key, body.payload.branch, now);
@@ -84,7 +92,7 @@ export function claimWorker(state, body, now) {
     const grant = Object.values(state.grants).find(g => g.branch === result.job.branch);
     grant.worker = body.key;
   }
-  return { ...result, ...localNotice(state, worker.author) };
+  return { ...result, ...localNotice(state, worker.author, now) };
 }
 
 export function activeJob(state, key, branch, now) {

@@ -17,6 +17,7 @@ domain="gui/$(id -u)"
 units="$HOME/Library/LaunchAgents"
 unit="$units/$label.plist"
 worker="$root/scripts/release/repair-worker.mjs"
+handoff="$root/scripts/release/after-merge.mjs"
 lib="$root/ops/release-guard/lib/repair.mjs"
 node_bin=$(node -p 'process.execPath')
 [[ -x $node_bin && $node_bin == /* && $("$node_bin" -p 'parseInt(process.versions.node)') -ge 24 ]]
@@ -40,11 +41,12 @@ stop_worker() {
 
 case $1 in
   --prepare)
-    mkdir -p "$root/scripts/release" "$root/ops/release-guard/lib" "$units"
+    mkdir -p "$root/scripts/release" "$root/ops/release-guard/lib" "$root/handoffs" "$units"
     chmod 700 "$root"
     [[ -x "$HOME/fvm/versions/$(scripts/flutter-version.sh)/bin/cache/dart-sdk/bin/dart" ]]
     /usr/bin/install -m 600 .fvmrc "$root/.fvmrc"
     /usr/bin/install -m 600 ops/release-guard/lib/repair.mjs "$lib"
+    /usr/bin/install -m 600 scripts/release/after-merge.mjs "$handoff"
     /usr/bin/install -m 600 scripts/release/repair-worker.mjs "$worker"
     run_worker pair
     run_worker doctor
@@ -89,6 +91,7 @@ PLIST
     ;;
   --enable)
     cmp "$lib" ops/release-guard/lib/repair.mjs
+    cmp "$handoff" scripts/release/after-merge.mjs
     cmp "$worker" scripts/release/repair-worker.mjs
     run_worker doctor
     run_worker ping

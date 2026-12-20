@@ -118,7 +118,7 @@ export function settle(state, job, landed, now) {
     if (row?.identity !== m.identity || row.head !== m.head || !cleared(m)) continue;
     if (landed) {
       if (row.status !== m.status && !(row.status === 'closed' && row.previous === m.status)) continue;
-      Object.assign(row, { status: 'closed', previous: m.status, merged: landed[i] });
+      Object.assign(row, { status: 'closed', previous: m.status, merged: landed[i], mergedAt: now });
     } else if (cleared(row)) {
       // The next webhook must not retry a refused group, even when this
       // branch has an unexpired session grant. Each decision is independent.

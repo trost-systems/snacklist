@@ -142,7 +142,9 @@ export function observe(state, s, now, sender) {
     state.requests[s.number] = { number: s.number, head: s.head, status: 'closed',
       identity: unchanged ? previous.identity : s.identity, noticeKey: s.noticeKey,
       previous: previous?.previous || previous?.status || 'closed', approvedBy: previous?.approvedBy,
-      merged: previous?.merged };
+      // Repeated close deliveries must not transplant a receipt to another revision.
+      ...(previous?.head === s.head && previous.merged &&
+        { merged: previous.merged, mergedAt: previous.mergedAt }) };
   } else state.requests[s.number] = item;
   return item;
 }
