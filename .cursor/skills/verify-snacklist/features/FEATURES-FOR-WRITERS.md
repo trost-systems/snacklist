@@ -784,7 +784,9 @@ The household picks its currency under „Währung“ (EN "Currency"): euro by d
 4. Help page on the web: snacklist.app/support (EN: snacklist.app/en/support), with support@snacklist.app and answers to common questions.
 5. Guides on snacklist.app: Siri Shortcut in German (the English page says it is German-only for now), Alexa skill in German and English („Snacklist per Alexa: Skill einrichten“, EN "Snacklist with Alexa: set up the skill"), and „Snacklist mit Claude verbinden“ (EN "Connect Snacklist to Claude"), in German and English. The app has no guides section, but a link to a guide opens the guide inside the installed app (see "Links into the app").
 
-**Mobile updates.** On phone builds with the update check, More shows “New version available” (DE „Neue Version da“) when an update has reached both stores. “Update” opens the store. “Later” dismisses the notice. Once a newer release has been public for 90 full days, the app asks you to update to keep using your lists. The request waits if you are offline or have list edits to sync.
+**Mobile updates.** On phone builds with the update check, More shows “New version available” (DE „Neue Version da“) when an update has reached both stores. “Update” opens the store. “Later” dismisses the notice. Once a newer release has been public for 90 full days, the app asks you to update to keep using your lists. The request waits if you are offline or have list edits to sync. If Snacklist pauses the update requirement, retrying lets you continue with your current version.
+
+**Last verified for mobile updates.** 21 December 2026 with mobile code from 070d924a. Flutter tests read the regular and paused policies from local production builds of the site.
 
 **Never claim.**
 - „Verlauf“ or „Einkauf starten“ in the app today: both are switched off for everyone.

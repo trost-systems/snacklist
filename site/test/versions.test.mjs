@@ -41,7 +41,7 @@ test('the live version is the newest public release, else app/pubspec.yaml', () 
   });
 });
 
-test('the CLI logs the live version and reports a bad record as a build failure', () => {
+test('the CLI uses the live record, carries the emergency mobile pause and rejects bad data', () => {
   // Node resolves the module URL through symlinks. Use the same path for
   // argv[1] when macOS supplies a /var or /tmp alias for a physical directory.
   const root = realpathSync(tempDir());
@@ -53,13 +53,20 @@ test('the CLI logs the live version and reports a bad record as a build failure'
   mkdirSync(join(root, 'app'));
   writeFileSync(join(root, 'app/pubspec.yaml'), REAL_PUBSPEC);
   writeFileSync(join(root, 'releases/flags.json'), flagsWithPublicApi('off'));
-  const run = () => spawnSync(process.execPath, [join(site, 'build.mjs')], { encoding: 'utf8', env: { ...process.env, VERCEL_ENV: '' } });
+  const run = (settings = {}) => spawnSync(process.execPath, [join(site, 'build.mjs')], {
+    encoding: 'utf8', env: { ...process.env, VERCEL_ENV: '', SNACKLIST_PAUSE_UPDATES: '', ...settings },
+  });
+  const policy = () => JSON.parse(readFileSync(join(site, 'dist/data/mobile-releases.json'), 'utf8'));
 
   writeFileSync(join(root, 'releases/releases.json'), REAL_RECORD);
   let out = run();
   assert.equal(out.status, 0, out.stderr);
   const pubspecVersion = /^version:\s*(\d+\.\d+\.\d+)\+/m.exec(REAL_PUBSPEC)[1];
   const recorded = publicReleases(parseRecord(REAL_RECORD));
+  assert.deepEqual(policy(), {
+    schema: 1, paused: false,
+    versions: recorded.map(({ build, version, date }) => ({ build, version, date })),
+  });
   const liveLine = recorded.length === 0
     ? `live version: ${pubspecVersion} (from app/pubspec.yaml, no public release yet)`
     : `live version: ${recorded.at(-1).version} (from public release record)`;
@@ -67,6 +74,14 @@ test('the CLI logs the live version and reports a bad record as a build failure'
 
   writeFileSync(join(root, 'releases/releases.json'), record(['1.0.0', '1.4.0']));
   assert.match(run().stdout, /^live version: 1\.4\.0 \(from public release record\)\n/);
+  const livePolicy = policy();
+  assert.equal(livePolicy.paused, false);
+  assert.deepEqual(livePolicy.versions.map(v => v.version), ['1.0.0', '1.4.0']);
+  for (const [value, paused] of [['1', true], ['0', false]]) {
+    const result = run({ ...PROD, SNACKLIST_PAUSE_UPDATES: value });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(policy(), { ...livePolicy, paused });
+  }
 
   writeFileSync(join(root, 'releases/releases.json'), '{"project": {}}');
   out = run();
@@ -307,14 +322,13 @@ test('a visible page linking to a guide production leaves out fails production, 
 
 test('the real release record is valid and the validator rejects bad ones', () => {
   const recorded = parseRecord(REAL_RECORD).releases;
-  assert.equal(recorded.length, 2);
-  assert.equal(recorded[0].version, '1.0.2');
-  assert.deepEqual(recorded[0].stores, { app_store: true, play: true, web: true });
+  assert.deepEqual(recorded.slice(0, 2).map(r => r.version), ['1.0.2', '1.0.3']);
+  for (const release of recorded) {
+    assert.deepEqual(release.stores, { app_store: true, play: true, web: true }, release.version);
+  }
   // Legal, 2026-12-10 (#841): 1.0.2 went live in both stores on 4 December, not on the 3rd, the day it was submitted.
   assert.equal(recorded[0].date, '2026-12-04');
   assert.equal(recorded[0].day, 43);
-  assert.equal(recorded[1].version, '1.0.3');
-  assert.deepEqual(recorded[1].stores, { app_store: true, play: true, web: true });
   assert.equal(parseRecord(record(['1.0.0', '1.4.0'])).releases.length, 2, 'the fixture records are valid');
   const rejects = (patch, message) => assert.throws(() => parseRecord(record(['1.0.0', '1.4.0'], patch)), (e) => e instanceof RecordError && message.test(e.message));
   rejects((d) => ({ ...d, extra: 1 }), /\$\.extra: unknown field/);

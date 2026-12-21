@@ -80,8 +80,16 @@ saved screenshots. `app/test/more/store_updates_test.dart` covers the day
 boundary, malformed data, pending edits and recovery. No real store purchase
 or account is needed.
 
-**Last verified.** 19 December 2026 on dc92bf76, Android API 34 emulator,
-iOS 26.5 simulator and Flutter tests. No production update has been forced.
+From `site/`, run `VERCEL_ENV=production SNACKLIST_PAUSE_UPDATES=1 npm run build`.
+Check that `dist/data/mobile-releases.json` has `paused` set to true.
+Build again with `SNACKLIST_PAUSE_UPDATES=0`. Expect the same release history
+and `paused` set to false. A successful retry during a pause should let you
+continue without an update. No live setting needs to change for this test.
+
+**Last verified.** 21 December 2026 with the mobile code from 070d924a and
+both generated policies for the projected 1.0.6 release in Flutter tests.
+The Android API 34 emulator and iOS 26.5 simulator passed on 19 December
+2026 on dc92bf76. No production update has been forced.
 
 ## Gotchas
 

@@ -419,8 +419,19 @@ policy change always needs review, even during a session with a grant.
    build. Later releases do not extend the grace period. A network outage,
    invalid response or unsent list edits defer the block. The router and
    local state remain mounted. Web and desktop do not get a mobile prompt.
-   Set `SNACKLIST_PAUSE_UPDATES=1` on the **site** project and redeploy the
-   site to suspend the policy. Verify `/data/mobile-releases.json` and retry.
+   The guides and policy use the **site** project at `snacklist.app`.
+   When automatic domain assignment is off, a ready production build is
+   staged. After the protected record PR merges, verify the site deployment
+   for that merge SHA and its changelog and policy. Promote only that deployment
+   under the release approval. Verify the public policy's build, version and
+   date against the merged record. Leave the domain assignment setting intact.
+
+   For an emergency pause, set `SNACKLIST_PAUSE_UPDATES=1` on the **site**
+   project and redeploy the current public site revision. Promote that build
+   if staged. Check that `https://snacklist.app/data/mobile-releases.json`
+   returns `"paused": true` with the same version history. Retry on the
+   affected phone. To resume, remove the variable, repeat the deployment
+   and promotion steps and verify that the public policy returns `"paused": false`.
    Builds shipped before this check cannot enforce it. Keep compatibility
    until their traffic and the server-side retirement plan are verified.
 

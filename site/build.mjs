@@ -980,7 +980,11 @@ export function build({
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
-    const { routes, warnings, live } = build({ env: { VERCEL_ENV: process.env.VERCEL_ENV, SITE_STAGE: stageOverride() } });
+    const { routes, warnings, live } = build({ env: {
+      VERCEL_ENV: process.env.VERCEL_ENV,
+      SITE_STAGE: stageOverride(),
+      SNACKLIST_PAUSE_UPDATES: process.env.SNACKLIST_PAUSE_UPDATES,
+    } });
     for (const w of warnings) console.warn(`warning: ${w}`);
     console.log(`live version: ${live.live} (from ${live.source})`);
     console.log(`built ${routes.length} pages into dist/`);
