@@ -76,13 +76,13 @@ test('verified draft → ready → real CI → simultaneous close webhook and me
     if (path === '/commits/' + head + '/check-runs') return json({ 'check_runs': [] });
     if (path === '/check-runs') {
       assert.equal(body.head_sha, head);
-      checks.push(body.conclusion);
+      checks.push(body);
       return json({});
     }
     if (path === '/pulls/12/merge') {
       assert.equal(options.method, 'PUT');
       assert.deepEqual(body, { sha: head, 'merge_method': 'rebase' });
-      assert.equal(checks.at(-1), 'success');
+      assert.equal(checks.at(-1).conclusion, 'success');
       merged++;
       pull = { ...pull, state: 'closed', base: { ...pull.base, sha: landed } };
       await refresh(12, null, false, event('closed', pull));
@@ -95,12 +95,15 @@ test('verified draft → ready → real CI → simultaneous close webhook and me
   assert.equal(checks.length, 0);
   pull.draft = false;
   assert.equal((await refresh(12, null, false, event('ready_for_review', pull))).status, 'authorized');
-  assert.deepEqual(checks, ['action_required']);
+  assert.equal(checks.length, 1);
+  assert.equal(checks[0].status, 'in_progress');
+  assert(!Object.hasOwn(checks[0], 'conclusion'));
   assert.equal(merged, 0);
   passed = true;
   policy['/environments/ops'].can_admins_bypass = true;
   await assert.rejects(refresh(12, null, false), /Restore GitHub/);
-  assert.equal(checks.at(-1), 'action_required');
+  assert.equal(checks.at(-1).conclusion, 'failure');
+  assert.match(checks.at(-1).output.title, /protection/i);
   assert.equal(merged, 0);
   policy['/environments/ops'].can_admins_bypass = false;
   await refresh(12, null, false);

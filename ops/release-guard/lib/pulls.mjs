@@ -22,11 +22,8 @@ export async function inspectPull(number, client, current) {
   return readDiff(client, pull);
 }
 
-export function checkBody(item, verified = true) {
-  const ok = ['authorized', 'approved'].includes(item.status);
-  const pendingCi = ok && !verified;
-  const title = pendingCi ? (item.layer ? 'Waiting for trusted CI and the lower layers' :
-    'Waiting for trusted CI on this revision') : {
+export function checkBody(item, verified, failure) {
+  let title = {
     approved: 'Approved by the owner for this revision',
     authorized: 'Authorized session within scope',
     pending: 'Waiting for the owner’s decision',
@@ -34,25 +31,48 @@ export function checkBody(item, verified = true) {
     closed: 'Pull request closed or converted to draft',
     held: item.hold ? 'Held by do-not-merge' : 'Stack or target changed. Recheck this PR',
   }[item.status];
+  let conclusion = item.status === 'pending' ? 'action_required' : 'failure';
+  if (cleared(item)) {
+    if (failure) {
+      title = failure === 'ci' ? 'Trusted CI failed for this revision' :
+        'Could not verify branch protection or merge requirements';
+    } else if (verified === true) {
+      conclusion = 'success';
+    } else {
+      conclusion = undefined;
+      title = item.layer?.below.length ? 'Waiting for trusted CI and the lower layers' :
+        'Waiting for trusted CI on this revision';
+    }
+  }
+  // GitHub treats any conclusion as completion. Only a missing owner
+  // decision should wake the reviewer while the guard waits for CI.
   return {
     name: checkName, external_id: item.identity, details_url: origin + '/' + reviewHash(item),
-    status: 'completed', conclusion: pendingCi ? 'action_required' :
-      ok ? 'success' : item.status === 'pending' ? 'action_required' : 'failure',
+    ...(conclusion ? { status: 'completed', conclusion } : { status: 'in_progress' }),
     output: { title, summary: 'Decision bound to PR #' + item.number + ' at ' + item.head +
       '. Opening a notification never approves a change.' },
   };
 }
 
-export async function publishCheck(item, client, verified, withdrawOnly = false) {
+export async function publishCheck(item, client, verified, { withdrawOnly = false, failure } = {}) {
   const existing = await client('/commits/' + item.head + '/check-runs?check_name=' +
     encodeURIComponent(checkName) + '&filter=latest&per_page=100');
   const current = existing.check_runs.find(c => c.app?.id === appId && c.name === checkName);
   if (withdrawOnly && (current?.external_id !== item.identity || current.conclusion !== 'success')) return;
-  const body = checkBody(item, verified);
-  if (current?.external_id === item.identity && current.conclusion === body.conclusion && current.output?.title === body.output.title) return;
+  const body = checkBody(item, verified, failure);
+  if (current?.external_id === item.identity && current.status === body.status &&
+      (current.conclusion ?? undefined) === body.conclusion && current.output?.title === body.output.title) return;
   const write = await github('check');
-  if (current) await write('/check-runs/' + current.id, 'PATCH', body);
-  else await write('/check-runs', 'POST', { head_sha: item.head, ...body });
+  if (current && (body.status === 'completed' || current.status === 'in_progress')) {
+    await write('/check-runs/' + current.id, 'PATCH', body);
+    return;
+  }
+  // A finished check has a conclusion. Start a fresh run for a CI wait.
+  // Withdraw a previous pass first, even if the second write fails.
+  if (current?.conclusion === 'success') {
+    await write('/check-runs/' + current.id, 'PATCH', { ...body, status: 'completed', conclusion: 'failure' });
+  }
+  await write('/check-runs', 'POST', { head_sha: item.head, ...body });
 }
 
 // Never carry an old success into a new chain, even if a retarget kept the
@@ -102,9 +122,11 @@ async function refreshStack(read, pull, decision, alert, delivery) {
   const requested = rows.length;
   // Only the requested PR can get a new decision. Remove obsolete green
   // checks if this is the first event that saw a blocked dependency.
-  async function blockFrom(index) {
+  async function blockFrom(index, failure) {
     const affected = [...rows.slice(index, requested), ...higher];
-    for (const row of affected) await publishCheck(row, read, false, row !== item);
+    for (const row of affected) await publishCheck(row, read, false, {
+      withdrawOnly: row !== item, failure: row === rows[index] || failure === 'protection' ? failure : undefined,
+    });
   }
   if (!enabled()) return item;
   if (alert && rows.some(r => r.status === 'pending')) await notify();
@@ -117,9 +139,10 @@ async function refreshStack(read, pull, decision, alert, delivery) {
     await requireProtection(read);
     for (const [index, row] of rows.entries()) {
       // An upper approval can never issue the lower authorization check.
-      if (!await green(read, row.head, undefined, row) ||
+      let failed = false;
+      if (!await green(read, row.head, () => { failed = true; }, row) ||
           row.number !== fresh.number && !await checked(read, row)) {
-        await blockFrom(index);
+        await blockFrom(index, failed ? 'ci' : undefined);
         return item;
       }
     }
@@ -136,10 +159,10 @@ async function refreshStack(read, pull, decision, alert, delivery) {
       await publishCheck(upper, read, true);
       rows.push(upper);
     }
-    for (const upper of higher.slice(rows.length - requested)) await publishCheck(upper, read, false, true);
+    for (const upper of higher.slice(rows.length - requested)) await publishCheck(upper, read, false, { withdrawOnly: true });
     await submitStack(read, rows, publishCheck);
   } catch (error) {
-    await blockFrom(0);
+    await blockFrom(0, 'protection');
     throw error;
   }
   return item;
@@ -183,7 +206,9 @@ export async function refresh(number, decision, alert = true, delivery = undefin
   // Report its exact failed run once, and retire the alert after recovery.
   const unattended = ['incident', 'release-record'].includes(item.source);
   let reported = false;
+  let failure;
   const verified = ['approved', 'authorized'].includes(item.status) && await green(reader, item.head, async run => {
+    failure = 'ci';
     if (unattended) reported = await change('Review failed automated CI', s => ciAlert(s, item, run, Date.now()));
   });
   if (verified) {
@@ -191,14 +216,14 @@ export async function refresh(number, decision, alert = true, delivery = undefin
       await requireProtection(reader);
     } catch (error) {
       // Remove any stale passing result while the settings are in doubt.
-      await publishCheck(item, reader, false);
+      await publishCheck(item, reader, false, { failure: 'protection' });
       throw error;
     }
   }
   if (unattended && verified) {
     await change('Retire a recovered CI alert', s => ciAlert(s, item, null, Date.now()));
   }
-  await publishCheck(item, reader, verified);
+  await publishCheck(item, reader, verified, { failure });
   if (alert && (reported || item.status === 'pending')) await notify();
   if (verified) {
     // Every branch rule still applies. Never merge by branch name or bypass

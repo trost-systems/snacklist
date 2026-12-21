@@ -35,12 +35,13 @@ test('one pre-authorized origin, pull, scope and expiration', () => {
   assert.equal(observe(s, snap, now).status, 'pending');
   assert.equal(observe(s, snap, now, owner).status, 'pending');
   const result = observe(s, snap, now, bot);
-  assert.equal(checkBody(result, false).conclusion, 'action_required');
+  assert.equal(checkBody(result, false).status, 'in_progress');
+  assert.equal(Object.hasOwn(checkBody(result, false), 'conclusion'), false);
   assert.equal(observe(s, snap, now + 1).status, 'authorized');
   const changed = snapshot({ ...pull, head: { ...pull.head, sha: 'd'.repeat(40) } }, low);
   assert.equal(observe(s, changed, now + 2).status, 'pending');
   assert.equal(result.status, 'authorized');
-  assert.equal(checkBody(result).conclusion, 'success');
+  assert.equal(checkBody(result, true).conclusion, 'success');
   assert.equal(observe(s, { ...snap, number: 124 }, now).status, 'pending');
   assert.equal(observe(state(), snap, now + 49 * 3600000).status, 'pending');
   assert.equal(observe(state(), { ...snap, created: now - 2000 }, now).status, 'pending');
@@ -48,6 +49,25 @@ test('one pre-authorized origin, pull, scope and expiration', () => {
   assert.equal(observe(state(), { ...snap, source: 89 }, now).status, 'pending');
   assert.equal(observe(state(), { ...snap, hold: true }, now).status, 'held');
   assert.equal(observe({ requests: {}, grants: {} }, snap, now).status, 'pending');
+});
+test('only an outstanding owner decision asks for action, even after a previous approval', () => {
+  for (const status of ['approved', 'authorized']) {
+    const row = { ...snap, status };
+    const waiting = checkBody(row);
+    assert.equal(waiting.status, 'in_progress');
+    assert(!Object.hasOwn(waiting, 'conclusion'));
+    assert.match(waiting.output.title, /trusted CI on this revision/);
+    assert.equal(checkBody(row, true).conclusion, 'success');
+    assert.equal(checkBody(row, false, 'ci').conclusion, 'failure');
+    assert.equal(checkBody(row, false, 'protection').conclusion, 'failure');
+  }
+  for (const status of ['pending', 'rejected', 'held', 'closed']) {
+    for (const verified of [false, true]) {
+      const body = checkBody({ ...snap, status }, verified);
+      assert.equal(body.status, 'completed');
+      assert.equal(body.conclusion, status === 'pending' ? 'action_required' : 'failure');
+    }
+  }
 });
 test('the owner can stop a session after a PR starts CI, until the merge receipt', () => {
   for (const needsReview of [false, true]) {
