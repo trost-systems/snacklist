@@ -187,14 +187,45 @@ Deno.test('only the uploader holds the Play edit lock and it verifies this signe
   assertEquals(upload.concurrency, { group: 'play-edits', 'cancel-in-progress': false });
   assertEquals(jobs['android-build']?.permissions['id-token'], undefined);
   assertEquals(jobs['android-build']?.concurrency, undefined);
-  assert(!JSON.stringify(upload).includes('secrets.'));
+  const builder = jobs['android-build'];
+  assert(builder);
+  const archives = builder.steps.filter(s => s.uses?.startsWith('actions/upload-artifact@'));
+  assertEquals(archives.length, 1);
+  const archive = archives[0];
+  assert(archive);
+  assertEquals(archive.if, undefined);
+  assertEquals(archive.with?.path, '${{ runner.temp }}/snacklist-bundle/app-release.aab.age');
+  assertEquals(archive.with?.['if-no-files-found'], 'error');
+  assertEquals(Number(archive.with?.['retention-days']), 1);
+  assert(!upload.steps.some(s => s.uses?.startsWith('actions/upload-artifact@')));
+  const encrypt = builder.steps.find(s => s.id === 'encrypt');
+  assert(encrypt);
+  assertEquals(encrypt.if, undefined);
+  assertEquals(encrypt.env, { AAB_RECIPIENT: '${{ vars.INTERNAL_AAB_AGE_RECIPIENT }}' });
+  assertEquals(encrypt.run, '../scripts/release/private-aab.sh encrypt');
+  const signed = builder.steps.findIndex(s => s.id === 'bundle' && s.run?.includes('check-aab.sh'));
+  assert(signed >= 0 && signed < builder.steps.indexOf(encrypt) && builder.steps.indexOf(encrypt) < builder.steps.indexOf(archive));
+  assert(jobs.plan?.steps.find(s => s.id === 'allocate')?.run?.includes('git cat-file -e "$SHA:scripts/release/private-aab.sh"'));
+  assert(jobs.plan?.steps.find(s => s.id === 'credentials')?.run?.includes('$AAB_KEY_READY != true'));
+  assertEquals(jobs.plan?.steps.find(s => s.id === 'credentials')?.env?.AAB_KEY_READY,
+    "${{ vars.INTERNAL_AAB_AGE_RECIPIENT != '' && secrets.INTERNAL_AAB_AGE_IDENTITY != '' }}");
+  assertEquals(JSON.stringify(upload).match(/secrets\.\w+/g), ['secrets.INTERNAL_AAB_AGE_IDENTITY']);
+  assertEquals(JSON.stringify(jobs).match(/secrets\.INTERNAL_AAB_AGE_IDENTITY/g)?.length, 2);
   const steps = upload.steps;
   const receipt = steps.findIndex(s => s.run?.includes('$ARTIFACT =~ ^[1-9][0-9]*$'));
   const download = steps.findIndex(s => s.with?.['digest-mismatch'] === 'error');
+  const decrypt = steps.findIndex(s => s.id === 'decrypt');
+  assertEquals(steps[decrypt]?.if, undefined);
+  assertEquals(steps[decrypt]?.env, {
+    AAB_RECIPIENT: '${{ vars.INTERNAL_AAB_AGE_RECIPIENT }}',
+    AAB_IDENTITY: '${{ secrets.INTERNAL_AAB_AGE_IDENTITY }}',
+  });
+  assertEquals(steps[decrypt]?.run, '../scripts/release/private-aab.sh decrypt');
+  assertEquals(steps[download]?.with?.path, '${{ runner.temp }}/snacklist-bundle');
   const check = steps.findIndex(s => s.run?.includes('check-aab.sh'));
   const auth = steps.findIndex(s => s.uses?.startsWith('google-github-actions/auth@'));
   const send = steps.findIndex(s => s.id === 'upload');
-  assert(0 <= receipt && receipt < download && download < check && check < auth && auth < send);
+  assert(0 <= receipt && receipt < download && download < decrypt && decrypt < check && check < auth && auth < send);
   assertEquals(steps[receipt]?.env?.ARTIFACT, '${{ needs.android-build.outputs.artifact }}');
   assertEquals(steps[receipt]?.env?.EXPECTED, '${{ needs.android-build.outputs.digest }}');
   assert(steps[receipt]?.run?.includes('$EXPECTED =~ ^[0-9a-f]{64}$'));

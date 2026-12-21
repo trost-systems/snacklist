@@ -223,6 +223,7 @@ jobs:
                 && secrets.TESTFLIGHT_API_KEY_ID != '' && secrets.TESTFLIGHT_ISSUER_ID != ''
                 && secrets.TESTFLIGHT_API_KEY_P8 != ''
                 && (steps.inputs.outputs.purchases != 'true' || secrets.REVENUECAT_APPLE_API_KEY != '') }}
+          AAB_KEY_READY: ${{ vars.INTERNAL_AAB_AGE_RECIPIENT != '' && secrets.INTERNAL_AAB_AGE_IDENTITY != '' }}
           ANDROID_READY: >-
             ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEY_PROPERTIES != ''
                 && vars.PLAY_RELEASE_STATUS == 'completed'
@@ -231,7 +232,7 @@ jobs:
           ios=true android=true
           if [[ $PLATFORM == android ]]; then ios=false; fi
           if [[ $PLATFORM == ios ]]; then android=false; fi
-          if [[ ( $ios == true && $IOS_READY != true ) || ( $android == true && $ANDROID_READY != true ) ]]; then
+          if [[ ( $ios == true && $IOS_READY != true ) || ( $android == true && ( $ANDROID_READY != true || $AAB_KEY_READY != true ) ) ]]; then
             echo "::error::Check internal signing, testing and purchase settings for $PLATFORM (docs/RELEASE.md)."
             exit 1
           fi
@@ -291,6 +292,9 @@ jobs:
           for required in .fvmrc scripts/release/web-build.sh scripts/release/scan-web.sh app/fastlane/store_release.rb; do
             git cat-file -e "$SHA:$required" || { echo "::error::This revision predates guarded releases."; exit 1; }
           done
+          if [[ $ANDROID == true ]]; then
+            git cat-file -e "$SHA:scripts/release/private-aab.sh" || { echo "::error::This revision predates encrypted Android transfers."; exit 1; }
+          fi
           node scripts/release/allocation.mjs | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
 
   ios:
@@ -417,6 +421,12 @@ jobs:
           ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
       - *check-internal-settings
+      # Use the signed Ubuntu 24.04 release package in both jobs, without a shared cache.
+      - &install-age
+        name: Install age for the Android bundle
+        run: |
+          sudo apt-get -o Acquire::Retries=5 update -qq
+          sudo apt-get -o Acquire::Retries=5 install -y -qq --no-install-recommends age/noble
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -471,14 +481,18 @@ jobs:
           aab=build/app/outputs/bundle/release/app-release.aab
           ../scripts/release/check-aab.sh "$aab" "$UPLOAD_CERT_SHA256"
           echo "digest=$(sha256sum "$aab" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-      # For the first upload by hand (Play creates the app from it) and for inspection.
+      # Signed-in readers can download artifacts even during a validation run.
+      - id: encrypt
+        env:
+          AAB_RECIPIENT: ${{ vars.INTERNAL_AAB_AGE_RECIPIENT }}
+        run: ../scripts/release/private-aab.sh encrypt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: archive
         with:
-          name: snacklist-${{ env.BUILD_NUMBER }}-aab-${{ github.run_attempt }}
-          path: app/build/app/outputs/bundle/release/app-release.aab
+          name: snacklist-${{ env.BUILD_NUMBER }}-aab-${{ github.run_attempt }}-encrypted
+          path: ${{ runner.temp }}/snacklist-bundle/app-release.aab.age
           compression-level: 0
-          retention-days: 7
+          retention-days: 1
           if-no-files-found: error
 
   # Acquire the shared Play edit lock only once the signed bundle exists.
@@ -527,7 +541,13 @@ jobs:
           artifact-ids: ${{ needs.android-build.outputs.artifact }}
           merge-multiple: true
           digest-mismatch: error
-          path: app/build/app/outputs/bundle/release
+          path: ${{ runner.temp }}/snacklist-bundle
+      - *install-age
+      - id: decrypt
+        env:
+          AAB_RECIPIENT: ${{ vars.INTERNAL_AAB_AGE_RECIPIENT }}
+          AAB_IDENTITY: ${{ secrets.INTERNAL_AAB_AGE_IDENTITY }}
+        run: ../scripts/release/private-aab.sh decrypt
       - name: Verify the AAB digest and upload certificate before obtaining a Play token
         env:
           EXPECTED: ${{ needs.android-build.outputs.digest }}

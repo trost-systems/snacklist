@@ -293,9 +293,8 @@ takes the app's version and build number (`FLUTTER_BUILD_NAME`,
 - iOS: App Store Connect app "Snacklist", Apple ID `6832756448`, SKU
   `snacklist-ios`, primary language de-DE.
 - Android: Play app "Snacklist" (app ID `4975647801932295032`, package
-  `com.snacklist.app`). It has no upload yet: the first bundle goes up by
-  hand (the run's artifact `snacklist-<build>-aab`), and until then Play
-  refuses the upload runs.
+  `com.snacklist.app`). The [Android signing jobs](#android-signing)
+  transfer the signed bundle in an encrypted Actions artifact.
 - Hummlist, until it retires: App Store Connect app "Hummlist", Apple ID
   `6826922741`. Its internal group "Familie" had access to all builds, so
   every `VALID` build reached it. The old app record (`6826907810`,
@@ -566,6 +565,8 @@ decline to update the optional tester notes for a Developer key.
 | `TESTFLIGHT_API_KEY_P8` | secret | iOS | Full text of the `AuthKey_<id>.p8` file. |
 | `ANDROID_KEYSTORE_BASE64` | secret | Android | The upload keystore, base64-encoded. |
 | `ANDROID_KEY_PROPERTIES` | secret | Android | The `key.properties` file (format below). |
+| `INTERNAL_AAB_AGE_RECIPIENT` | variable | Android | Public recipient of a dedicated age key pair for the signed bundle. |
+| `INTERNAL_AAB_AGE_IDENTITY` | secret | Android | The single private key line from that pair, without comments. |
 | `PLAY_RELEASE_STATUS` | variable | Android | Require `completed` on the internal track before issuing any candidate. |
 | `INTERNAL_BUILD_PIN` | variable | all | Set `automatic` for routine builds. Use `hold` or a [one-run freeze exception](RELEASE_AUTOMATION.md#one-internal-candidate-during-a-freeze). Missing or unrecognized values block builds. |
 | `POSTHOG_PROJECT_API_KEY` | secret | all | The client project key. Keep personal and query keys out of builds. |
@@ -602,6 +603,22 @@ This leaves the checked-in pubspec and Widgetbook path lock stable.
 Raise the pubspec version explicitly for a feature or major release.
 
 ## Android signing
+
+Before enabling Android runs, generate a fresh age key pair on a trusted
+machine outside the checkout. Use `age-keygen -pq=false -o aab.key` with
+age 1.4 or newer. Older versions use the same classic format by default,
+so omit `-pq=false`. Store the private line in the `internal` environment
+secret above. Set the variable from `age-keygen -y aab.key`. Keep this
+pair separate from backup, signing and Play credentials. Rotate both
+settings together while builds are on hold and no job is running.
+
+For both validation and upload, the builder encrypts the signed bundle
+for that recipient. Signed-in repository readers can download the encrypted
+artifact for one day. Only the decrypt step receives the identity. It checks
+the pair and decrypts on the Play runner. The next step verifies the original
+SHA-256 and upload certificate before Play authentication. A missing setting,
+wrong key or damaged archive stops the run. Check the settings and start a
+fresh run. Older plaintext artifacts retain their original expiry.
 
 `app/android/app/build.gradle.kts` signs release builds with the key named in
 `app/android/key.properties`:

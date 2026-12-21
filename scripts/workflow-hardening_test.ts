@@ -39,6 +39,9 @@ Deno.test('unattended credentials are confined to the internal build and exclude
   assertEquals(validate(release, 'web', 'internal', 'POSTHOG_PROJECT_API_KEY'), []);
   for (const [job, key] of [
     ['android-build', 'MATCH_PASSWORD'],
+    ['android-build', 'INTERNAL_AAB_AGE_IDENTITY'],
+    ['android', 'ANDROID_KEY_PROPERTIES'],
+    ['android', 'REVENUECAT_GOOGLE_API_KEY'],
     ['android', 'ANDROID_KEYSTORE_BASE64'],
     ['ios', 'ANDROID_KEY_PROPERTIES'],
     ['web', 'TESTFLIGHT_API_KEY_P8'],
@@ -209,6 +212,32 @@ Deno.test('a container action passes by digest only', () => {
 Deno.test('an input named uses is not an action', () => {
   const body = `    steps:\n      - uses: a/b@${SHA}\n        with:\n          uses: a/b@v1\n`;
   assertEquals(problemsOf(workflow(body)), []);
+});
+
+Deno.test('only the planner presence flag and the private Android handoff may read the age secret', () => {
+  const file = '.github/workflows/release.yml';
+  const identity = '${{ secrets.INTERNAL_AAB_AGE_IDENTITY }}';
+  const ready = "${{ vars.INTERNAL_AAB_AGE_RECIPIENT != '' && secrets.INTERNAL_AAB_AGE_IDENTITY != '' }}";
+  function validate(job: string, key: string, value: string, field = 'env', id = 'decrypt', extra = ''): string[] {
+    const dir = repo({ [file]: [
+      'permissions: {}', 'jobs:', '  ' + job + ':', '    environment: internal',
+      '    steps:', '      - id: ' + id, '        run: ../scripts/release/private-aab.sh decrypt' + extra,
+      '        ' + field + ':', '          ' + key + ': ' + value,
+    ].join('\n') });
+    try {
+      return check(dir);
+    } finally {
+      Deno.removeSync(dir, { recursive: true });
+    }
+  }
+  assertEquals(validate('plan', 'AAB_KEY_READY', ready, 'env', 'credentials'), []);
+  assertEquals(validate('android', 'AAB_IDENTITY', identity), []);
+  assert(validate('plan', 'AAB_KEY_READY', identity, 'env', 'credentials').length > 0);
+  assert(validate('android', 'AAB_IDENTITY', identity, 'env', 'upload').length > 0);
+  assert(validate('android', 'AAB_IDENTITY', identity, 'env', 'decrypt', ' && other').length > 0);
+  assert(validate('android', 'AAB_IDENTITY', identity, 'with').length > 0);
+  assert(validate('android', 'OTHER', identity).length > 0);
+  assert(validate('android-build', 'AAB_IDENTITY', identity).length > 0);
 });
 
 Deno.test("a secret in a job's env fails with file, job and the fix", () => {

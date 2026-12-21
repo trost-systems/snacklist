@@ -459,6 +459,13 @@ expect_eq "simulated failure on a dry run" \
   "$(outcome_of EVENT=workflow_dispatch SIMULATE=true UPLOAD=false PLAN=failure IOS=skipped ANDROID=skipped UPLOADED=skipped WEB=skipped)" \
   'This was a dry run: nothing was uploaded and app.snacklist.app did not move.'
 
+# --- private-aab.sh -------------------------------------------------------------------------
+if command -v age >/dev/null && command -v age-keygen >/dev/null; then
+  "$here/private-aab-test.sh"
+else
+  echo "private-aab: skipped, no age/age-keygen"
+fi
+
 # --- check-aab.sh ---------------------------------------------------------------------------
 if command -v keytool >/dev/null && command -v jarsigner >/dev/null && command -v jar >/dev/null; then
   for name in upload other; do
