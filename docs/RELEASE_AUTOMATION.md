@@ -163,6 +163,63 @@ An older candidate's failed preflight stays in the private history when
 superseded. Failures for an active release, including a paused release,
 and unresolved crash reports stay visible.
 
+### Held submissions from main
+
+This path is opt-in. With `STORE_REVIEW_CONTROLLER` unset, the existing
+protected publisher handles submissions. Commission the change between
+releases. Keep the owner reviewer on `release` and the hold on the next
+internal build until the entire path has been tested.
+
+1. Review the merged `production.yml`, the Apple and Play lanes, their
+   lockfiles and the guard. Choose that protected main commit as the
+   controller. Record the full SHA in `REVIEW_CONTROLLER_SHA` on a separate
+   GitHub environment named `store-review`. Allow only branch `main`, no
+   tags or administrator bypass.
+2. With the owner's authorization, configure a
+   [custom deployment protection rule](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/create-custom-protection-rules)
+   for that environment. The installed guard App needs Deployments write
+   and the signed `deployment_protection_rule` event. Require the guard as
+   the sole custom rule. Confirm the
+   [environment and rule IDs](https://docs.github.com/en/rest/deployments/protection-rules#get-all-deployment-protection-rules-for-an-environment).
+   Test the rule without credentials first. A changed workflow must fail
+   closed. The App can answer only its own rule for the verified submission
+   job. It cannot provide Peter's required GitHub review.
+3. Use a dedicated App Store Connect key with submission access. Put
+   `REVIEW_API_KEY_ID`, `REVIEW_ISSUER_ID` and `REVIEW_API_KEY_P8` only in
+   `store-review`. Use a separate keyless `play-review` account with
+   production-track access only for Snacklist. Bind the exact subject in
+   [play-review-identity.cel](../scripts/release/play-review-identity.cel)
+   as the sole workload identity user. Copy the full condition to the
+   `snacklist-review` pool's `github-actions` provider. Audit inherited
+   impersonation rights too. Both stores give these identities the ability
+   to publish. The custom rule and pinned code enforce the narrower use.
+   Keep both identities out of `ops`, `internal` and PR builds.
+4. Verify read-only monitoring, Apple's manual release and Play's
+   [Managed publishing](https://support.google.com/googleplay/android-developer/answer/9859654).
+   Set private guard values `STORE_REVIEW_WATCH=enabled` and
+   `STORE_REVIEW_CONTROLLER=<40-hex commit>:<environment ID>:<rule ID>`.
+   Deploy the reviewed guard. Use `ship` only when authorized to resume.
+   Re-pin both sides after reviewing any workflow change.
+
+The guard dispatches a first-attempt job on protected main. The health
+and quality jobs check the candidate, security findings, deployed backend,
+release range and store text before any publisher credential is available.
+The guard checks GitHub's actual jobs, protections, green main CI and
+workflow file against the pin. The admitted runner checks the pin again,
+checks out only the controller and reads both stores. Each reservation
+lasts 15 minutes and can authorize at most one held submission. First
+releases, sensitive changes and gaps in approval history still stop
+for review. A missing protection webhook can only expire a waiting
+`submit-review` job. Inspect the failed job and restore the rule.
+
+After Apple accepts the submission, a fresh Play hold check allows the
+two reviews to overlap. While the check is missing, the guard stops
+dispatching runners and asks for help after ten minutes. Follow the
+[rollout checklist](#approve-a-rollout). A lost store response requires
+inspection before retrying. To stop new grants, switch to `gate`, remove
+the controller setting and redeploy the guard. Check outstanding runs
+and the store consoles before resuming.
+
 ### Read-only store review monitoring
 
 After both submissions, status checks can run in the existing `ops`
@@ -276,7 +333,7 @@ decision cancels the existing consent.
 | Evidence | Next permitted action |
 | --- | --- |
 | Both stores match the ledger and the new version is still editable | Select the exact valid TestFlight build, verify both localizations and submit it for **manual release** |
-| Apple is reviewing a manual release | Wait unless the guard has a fresh confirmation of Managed publishing for this owner-approved candidate. With confirmation, submit the verified Play build for review |
+| Apple is reviewing a manual release | Wait unless the guard has a fresh confirmation of Managed publishing for this exact candidate. With confirmation, submit the verified Play build for review |
 | Apple has approved and is holding the build | Verify Managed publishing and the internal AAB digest, then submit that AAB to Play for review under the hold |
 | Play is reviewing | Wait |
 | Play has approved a held build while Apple is reviewing | Keep both stores on hold |

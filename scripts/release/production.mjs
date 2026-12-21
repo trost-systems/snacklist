@@ -29,7 +29,8 @@ export async function guard(body, target = 'publication') {
     signal: AbortSignal.timeout(12000), redirect: 'error' });
   assert(auth.ok, 'Cannot authenticate this job');
   const { value } = await auth.json();
-  const response = await fetch(origin + (target === 'signals' ? '/api/signals' : '/api/publication'), {
+  assert(['signals', 'publication', 'submission'].includes(target), 'Unknown guard service');
+  const response = await fetch(origin + '/api/' + target, {
     method: 'POST', redirect: 'error', signal: AbortSignal.timeout(55000),
     headers: { Authorization: 'Bearer ' + value, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -51,6 +52,29 @@ export function legacyEvidence(apple, play) {
 }
 
 export function prepare(c, apple, play, tmp) {
+  // The protected public job still checks both stores at the historical
+  // bridge, including when a later run sees the new version in one store.
+  return compose(c, tmp, legacyEvidence(apple, play) || (c.from === legacy.sha && c.identity && c.phase !== 'qualified'),
+    base => {
+      if (!c.phase || c.phase === 'qualified') {
+        assert(apple.live === base.version && apple.live_build === base.build && play.live_build === base.build,
+          'Store baseline differs from the public record');
+      }
+    });
+}
+
+// No store credentials in review-quality. Render only the proposed notes
+// against the guard's last known release. The isolated submission job must
+// independently confirm the baseline with live store reads before use.
+export function reviewEvidence(c, previous, tmp) {
+  const prior = previous || legacy;
+  return compose(c, tmp, prior.sha === legacy.sha, base => {
+    assert(base.sha === prior.sha && base.version === prior.version && base.build === prior.build,
+      'Review baseline differs from the public record');
+  }).evidence;
+}
+
+function compose(c, tmp, bridge, verify) {
   assert(/^\d+\.\d+\.\d+$/.test(c.version) && Number.isSafeInteger(c.build) && /^[a-f0-9]{40}$/.test(c.sha),
     'Invalid release manifest');
   const root = mkdtempSync(join(tmp, 'record-'));
@@ -60,17 +84,12 @@ export function prepare(c, apple, play, tmp) {
   const record = (target, extras = []) => run('record', 'add', '--file', file, '--main', 'HEAD',
     '--version', target.version, '--sha', target.sha, '--build', String(target.build), ...extras);
   if (last().version === '1.0.3') {
-    // Bridge the historical pre-guard release only with exact evidence.
-    // Once qualified, later runs may see the new version live in one store.
-    assert(legacyEvidence(apple, play) || (c.from === legacy.sha && c.identity && c.phase !== 'qualified'),
+    assert(bridge,
       'Live Apple and Play builds must both confirm 1.0.4 build 1701 before backfilling the record');
     record(legacy, ['--date', legacy.date]);
   }
   const base = last();
-  if (!c.phase || c.phase === 'qualified') {
-    assert(apple.live === base.version && apple.live_build === base.build && play.live_build === base.build,
-      'Store baseline differs from the public record');
-  }
+  verify(base);
   git('merge-base', '--is-ancestor', base.sha, c.sha);
   git('merge-base', '--is-ancestor', c.sha, 'HEAD');
   const commits = git('rev-list', '--first-parent', '--reverse', base.sha + '..' + c.sha).split('\n');
@@ -146,6 +165,47 @@ async function blocked() {
   await guard({ action: 'blocked', run: c.run });
 }
 
+async function reviewPlan() {
+  const response = await guard({ action: 'review-plan' }, 'signals');
+  assert(typeof response.candidate?.launchPrices === 'boolean', 'Missing review candidate');
+  output('launch_prices', response.candidate.launchPrices);
+  write(dir('review.json'), response);
+}
+
+async function reviewPreflight() {
+  const { candidate: c, previous } = json(dir('review.json'));
+  const evidence = reviewEvidence(c, previous, env.RUNNER_TEMP);
+  const result = await guard({ action: 'review-preflight', run: c.run, evidence, quality: true }, 'signals');
+  assert(result.prepared === true, 'Submission evidence was not accepted');
+}
+
+export function checkedSubmission(c, result) {
+  assert(['wait', 'submit-apple', 'submit-play'].includes(result.step), 'This job may only submit for review');
+  if (result.step === 'wait') return null;
+  assert(typeof result.identity === 'string' && /^[a-f0-9]{64}$/.test(result.identity) &&
+    (c.identity === undefined || c.identity === result.identity), 'Unexpected review identity');
+  for (const store of ['app_store', 'play']) {
+    for (const language of ['de', 'en']) {
+      const text = result.store?.[store]?.[language];
+      assert(typeof text === 'string' && text.trim() && Array.from(text).length <= (store === 'play' ? 500 : 4000) &&
+        (c.store === undefined || c.store?.[store]?.[language] === text), 'Missing or changed store text');
+    }
+  }
+  return { ...c, identity: result.identity, store: result.store };
+}
+
+async function submitOnly() {
+  const c = json(dir('candidate.json'));
+  const snapshot = { apple: json(dir('apple.json')), play: json(dir('play.json')) };
+  const result = await guard({ action: 'submit', run: c.run, snapshot }, 'submission');
+  const approved = checkedSubmission(c, result);
+  if (!approved) return note('No submission granted. Check the private release inbox.');
+  write(dir('candidate.json'), approved);
+  output('operation', result.step);
+  output('grant', approved.identity);
+  note('Granted one held submission for ' + approved.version + '+' + approved.build + '.');
+}
+
 async function finish() {
   const c = json(dir('candidate.json'));
   let live = false;
@@ -159,7 +219,8 @@ async function finish() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const call = { plan, qualify, finish, blocked }[process.argv[2]];
-  assert(typeof call === 'function', 'Use plan, qualify or finish');
+  const call = { plan, qualify, finish, blocked, 'review-plan': reviewPlan,
+    'review-preflight': reviewPreflight, 'submit-only': submitOnly }[process.argv[2]];
+  assert(typeof call === 'function', 'Unknown production operation');
   await call();
 }

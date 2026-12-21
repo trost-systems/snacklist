@@ -11,6 +11,7 @@ import { protection, protectionIncident } from '../lib/protection.mjs';
 import { dispatchWork } from '../lib/dispatch.mjs';
 import { pendingReviews } from '../lib/workflow-reviews.mjs';
 import { recoverRelease } from '../lib/publication.mjs';
+import { alertMissingHold, expireSubmission, overdueHold } from '../lib/submission.mjs';
 
 export function tickAuth(header, key) {
   const given = Buffer.from(header || '');
@@ -36,6 +37,12 @@ export const GET = restrict(async request => {
       return { ready: false };
     }
   }
+  if (overdueHold(data, Date.now())) {
+    await change('Request the missing Play hold check', s => alertMissingHold(s, Date.now()));
+  }
+  await expireSubmission(data, Date.now(), read).catch(() => {
+    console.warn('Pending store-review reservation could not be retired');
+  });
   const reviews = pendingReviews(read).catch(() => {
     console.warn('GitHub environment reviews unavailable');
   });

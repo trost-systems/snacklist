@@ -245,6 +245,75 @@ Deno.test('only a separate production review can reach public credentials', () =
   assertEquals(reconcile.concurrency?.group, 'play-edits');
 });
 
+Deno.test('only a protected dispatch can reach the pinned submission controller after quality and health', () => {
+  const jobs = read('production');
+  const review = jobs['submit-review'];
+  const quality = jobs['review-quality'];
+  assert(quality && review);
+  assertEquals(quality.needs, 'health');
+  assertEquals(quality.environment, { name: 'ops', deployment: false });
+  assert(!JSON.stringify(quality).includes('secrets.'));
+  assertEquals(quality.permissions['security-events'], 'read');
+  assertEquals(quality.permissions['vulnerability-alerts'], 'read');
+  const commands = quality.steps.map((s) => s.run).filter(Boolean);
+  assertEquals(commands, [
+    'node scripts/release/production.mjs review-plan',
+    'node scripts/release/quality.mjs github',
+    'scripts/release/security.sh',
+    'scripts/smoke-remote.sh',
+    'node scripts/release/production.mjs review-preflight',
+  ]);
+  for (const job of [quality, review]) {
+    for (const expected of [
+      "needs.health.outputs.submission == 'true'",
+      "needs.health.outputs.review == 'false'",
+      "github.repository_id == '1429864759'",
+      "github.ref == 'refs/heads/main'",
+      "github.event_name == 'repository_dispatch'",
+      "github.actor_id == '371076044'",
+      "github.run_attempt == '1'",
+    ]) assert(job.if?.includes(expected), expected);
+  }
+  assertEquals(review.needs, ['health', 'review-quality']);
+  assertEquals(review.environment, 'store-review');
+  assertEquals(review.permissions, { contents: 'read', 'id-token': 'write' });
+  assertEquals(review.concurrency, { group: 'play-edits', 'cancel-in-progress': false });
+  const [authenticate, checkout] = review.steps;
+  assertEquals(authenticate?.id, 'open');
+  assert(authenticate?.run?.includes('controller !== env.REVIEW_CONTROLLER_SHA'));
+  assert(authenticate?.run?.includes("origin + '/api/submission'"));
+  assertEquals(authenticate?.env?.REVIEW_CONTROLLER_SHA, '${{ vars.REVIEW_CONTROLLER_SHA }}');
+  assert(checkout?.uses?.startsWith('actions/checkout@'));
+  assertEquals(checkout?.with?.ref, '${{ steps.open.outputs.controller }}');
+  assertEquals(checkout?.with?.['persist-credentials'], false);
+  const definitions = JSON.stringify(review);
+  assert(!/release-apple|play-release@|secrets\.(APP_STORE_CONNECT|TESTFLIGHT)|finish|download-artifact/.test(definitions));
+  assert(definitions.includes('play-review@family-groceries-ci.iam.gserviceaccount.com'));
+  assert(definitions.includes('secrets.REVIEW_API_KEY_P8'));
+  const grant = review.steps.findIndex((s) => s.id === 'grant');
+  assert(grant > 2);
+  assertEquals(review.steps[grant]?.run, 'node scripts/release/production.mjs submit-only');
+  const writes = review.steps.filter((step) => step.env?.STORE_ACTION);
+  assertEquals(writes, review.steps.slice(grant + 1));
+  assertEquals(writes.map((step) => step.env?.STORE_ACTION), ['submit', 'submit']);
+  assertEquals(writes.map((step) => step.if), [
+    "steps.grant.outputs.operation == 'submit-apple'",
+    "steps.grant.outputs.operation == 'submit-play'",
+  ]);
+  const policy = Deno.readTextFileSync(new URL('./play-review-identity.cel', import.meta.url));
+  for (const clause of [
+    "assertion.environment == 'store-review'",
+    "assertion.actor_id == '371076044'",
+    "assertion.event_name == 'repository_dispatch'",
+    "string(assertion.run_attempt) == '1'",
+    "assertion.ref == 'refs/heads/main'",
+    "assertion.repository_id == '1429864759'",
+    "assertion.sub == 'repo:trost-systems@267752722/snacklist@1429864759:environment:store-review'",
+    "assertion.workflow_ref == 'trost-systems/snacklist/.github/workflows/production.yml@refs/heads/main'",
+  ]) assert(policy.includes(clause), clause);
+  assert(!/workflow_dispatch|pull_request|:environment:release|:environment:internal|schedule/.test(policy));
+});
+
 Deno.test('review monitoring runs only on request, with no release environment, edits or privileged shell', () => {
   const { health, reconcile } = read('production');
   assert(health && reconcile);

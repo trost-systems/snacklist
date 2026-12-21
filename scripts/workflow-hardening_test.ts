@@ -21,6 +21,11 @@ Deno.test('unattended credentials are confined to the internal build and exclude
     const dir = repo({ [file]: [
       'permissions: {}',
       'jobs:',
+      ...(file === '.github/workflows/production.yml'
+        ? ['reconcile', 'review-quality'].filter((id) => id !== job).map((id) =>
+          '  ' + id + ':\n    permissions: { security-events: read, vulnerability-alerts: read }'
+        )
+        : []),
       '  ' + job + ':',
       '    environment: ' + environment,
       '    steps:',
@@ -37,6 +42,37 @@ Deno.test('unattended credentials are confined to the internal build and exclude
   assertEquals(validate(release, 'ios', 'Internal', 'TESTFLIGHT_API_KEY_P8'), []);
   assertEquals(validate(release, 'android-build', 'internal', 'ANDROID_KEYSTORE_BASE64'), []);
   assertEquals(validate(release, 'web', 'internal', 'POSTHOG_PROJECT_API_KEY'), []);
+  const production = '.github/workflows/production.yml';
+  const review = 'REVIEW_API_KEY_P8';
+  assertEquals(
+    validate(production, 'submit-review', 'store-review', review),
+    [],
+  );
+  for (
+    const [file, job, environment, key] of [
+      [
+        production,
+        'submit-review',
+        'Store-Review',
+        'APP_STORE_CONNECT_API_KEY_P8',
+      ],
+      [
+        production,
+        'submit-review',
+        '{ name: store-review, deployment: false }',
+        review,
+      ],
+      [production, 'submit-review', 'release', review],
+      [production, 'health', 'ops', review],
+      [production, 'reconcile', 'store-review', review],
+      [WF, 'submit-review', 'store-review', review],
+      [release, 'ios', 'store-review', review],
+    ] as const
+  ) {
+    assert(
+      validate(file, job, environment, key).some((m) => m.includes('store review isolation')),
+    );
+  }
   for (const [job, key] of [
     ['android-build', 'MATCH_PASSWORD'],
     ['android-build', 'INTERNAL_AAB_AGE_IDENTITY'],
@@ -64,7 +100,7 @@ Deno.test('unattended credentials are confined to the internal build and exclude
   }
 });
 
-Deno.test('production grants Dependabot read only to the publication check', () => {
+Deno.test('production grants Dependabot read only to the two preflights', () => {
   const file = '.github/workflows/production.yml';
   const base = [
     'permissions: {}',
@@ -73,6 +109,8 @@ Deno.test('production grants Dependabot read only to the publication check', () 
     '    permissions:',
     '      security-events: read',
     '      vulnerability-alerts: read',
+    '  review-quality:',
+    '    permissions: { security-events: read, vulnerability-alerts: read }',
     '  health:',
     '    permissions: {}',
   ].join('\n');
@@ -85,13 +123,24 @@ Deno.test('production grants Dependabot read only to the publication check', () 
     }
   };
   assertEquals(validate(base), []);
-  for (const invalid of [
-    base.replace('vulnerability-alerts: read', 'vulnerability-alerts: write'),
-    base.replace('vulnerability-alerts: read', ''),
-    base.replace('security-events: read', ''),
-    base.replace('permissions: {}', 'permissions: read-all'),
-    base.replace('    permissions: {}', '    permissions: {vulnerability-alerts: read}'),
-  ]) {
+  for (
+    const invalid of [
+      base.replace('review-quality:', 'submit-review:'),
+      base.replace(
+        'vulnerability-alerts: read }',
+        'vulnerability-alerts: write }',
+      ),
+      base + '\n  submit-review:\n    permissions: { security-events: read }',
+      base.replace('vulnerability-alerts: read', 'vulnerability-alerts: write'),
+      base.replace('vulnerability-alerts: read', ''),
+      base.replace('security-events: read', ''),
+      base.replace('permissions: {}', 'permissions: read-all'),
+      base.replace(
+        '    permissions: {}',
+        '    permissions: {vulnerability-alerts: read}',
+      ),
+    ]
+  ) {
     assert(validate(invalid).length > 0);
   }
 });
