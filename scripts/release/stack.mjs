@@ -57,6 +57,29 @@ function checkTracking(plan) {
   'Local stack differs from GitHub. Use gh stack checkout and scripts/stack-pr.sh rebase');
 }
 const tip = branch => git('rev-parse', '--verify', 'refs/heads/' + branch);
+function verifySync() {
+  // gh stack sync can return success after warning that an atomic push
+  // failed. Compare the active tips directly, including any newly added PR.
+  const local = JSON.parse(exec('gh', ['stack', 'view', '--json']));
+  const active = local.branches.filter(b => !b.isMerged);
+  requireStack(local.trunk === 'main' && active.every(b => !b.isQueued &&
+    b.name !== 'release' && b.name !== 'main'), 'Unexpected stack after sync');
+  if (!active.length) return;
+  const refs = ['main', ...active.map(b => b.name)].map(b => 'refs/heads/' + b);
+  const tips = new Map(git('ls-remote', '--heads', 'origin', ...refs).split('\n').map(line => {
+    const [oid, ref] = line.split('\t');
+    return [ref, oid];
+  }));
+  let base = tips.get('refs/heads/main');
+  requireStack(sha(base), 'Cannot verify the remote trunk');
+  for (const { name } of active) {
+    const head = tip(name);
+    requireStack(head === tips.get('refs/heads/' + name), 'Unpublished stack branch: ' + name);
+    requireStack(head !== base && git('merge-base', base, head) === base,
+      'Stack parent moved. Review the remaining diffs and rebase again');
+    base = head;
+  }
+}
 function patch(parent, head) {
   // Keep exact bytes, including whitespace-only edits and binary patches.
   // Drop only the line offsets and unrelated surrounding context.
@@ -80,7 +103,10 @@ async function push(number, expected) {
   if (position + 1 < plan.layers.length) {
     // The extension remembers the old fork points, even when the lower
     // commit was amended. Never guess a boundary with merge-base after that.
-    execFileSync('gh', ['stack', 'rebase', '--no-trunk'], { stdio: 'inherit' });
+    // Merged entries keep their slots. --no-trunk alone would start at
+    // slot two and can replay the selected layer onto a stale local main.
+    const child = plan.layers[position + 1].branch;
+    execFileSync('gh', ['stack', 'rebase', '--no-trunk', '--upstack', '--', child], { stdio: 'inherit' });
     checkTracking(plan);
   }
   const leases = [];
@@ -146,12 +172,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const [mode, input, plan, dry, minutes] = process.argv.slice(2);
   try {
     if (mode === 'describe') console.log(JSON.stringify(await describe(Number(input))));
+    else if (mode === 'verify-sync') verifySync();
     else if (mode === 'push') await push(Number(input), plan);
     else if (mode === 'land') {
       const before = JSON.parse(plan);
       requireStack(before.kind === 'stack' && before.number === Number(input), 'Unexpected merge target');
       console.log(await land(before, dry === '1', Number(minutes)));
-    } else throw new Error('Expected describe, push or land');
+    } else throw new Error('Expected describe, verify-sync, push or land');
   } catch (error) {
     console.error('stack: ' + error.message);
     process.exitCode = 1;

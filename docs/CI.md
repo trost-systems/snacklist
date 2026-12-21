@@ -577,11 +577,22 @@ Submission creates drafts. To resume an existing stack, use
 description and `## Changelog`. On each branch in order from the bottom,
 run `PUSH_PR_KEEP_DRAFT=1 scripts/push-pr.sh`. This builds one commit
 against the immediate parent, including only this layer's co-authors and
-changelog. A change to a lower layer rebases the descendants. The script
+changelog. A change to a lower layer rebases only its descendants, starting
+at the immediate child even after earlier layers have landed. The script
 compares their patches and pushes the changed refs together with a lease
 on each old tip. If another layer has local work, commit and publish it
 separately before editing the parent. Resolve rebase conflicts locally
 and check every affected diff before publishing.
+
+When a rebase stops for a content conflict, verify the patch with
+`git rebase --show-current-patch`. Resolve and stage only its files.
+If the staged change is still needed, run `git diff --cached --check`,
+`git commit -C REBASE_HEAD` and then `gh stack rebase --continue`.
+This retains the original author, Markdown headings such as
+`## Changelog` and co-author trailers. Continuing directly can strip
+lines starting with `#`. Check the remaining diffs and commit messages
+before pushing. If the resolution is empty or unexpected, inspect the
+layer and its parent before deciding whether to abort.
 
 Run `scripts/push-pr.sh` without the draft flag when a layer should
 start CI. Leave upper layers in draft or on `do-not-merge` to land just
@@ -594,7 +605,10 @@ commands check the open prefix through that PR. Neither auto-approves
 anything. The guard can finish a merge before a manual command starts.
 
 After `main` moves or a lower PR lands, run `scripts/stack-pr.sh rebase`.
-This runs native sync, which fetches, rebases and pushes with leases.
+This runs native sync, which fetches, rebases and pushes with leases. The
+script verifies each remaining tip on the remote and its parent. If it
+reports an unpublished branch, inspect the remote changes and the local
+diff before retrying. A warning from native sync can mean the push failed.
 Check the remaining diffs with `gh stack view` and `gh pr diff <n>`.
 Review the new revisions. Manually pointing a PR at another branch
 doesn't establish stack membership. Avoid an ordinary squash to `main`
