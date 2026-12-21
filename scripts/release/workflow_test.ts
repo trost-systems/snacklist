@@ -235,6 +235,29 @@ Deno.test('only the uploader holds the Play edit lock and it verifies this signe
   assert(steps[send]?.run?.includes('fastlane android internal'));
 });
 
+Deno.test('web continuation repeats only inspections after releasing Apple and needs fresh proof', () => {
+  const steps = read('production').reconcile?.steps;
+  assert(steps);
+  const i = steps.findIndex(s => s.id === 'distributed');
+  assert(i > steps.findIndex(s => s.id === 'qualify'));
+  const [apple, auth, play, verify, finish] = steps.slice(i);
+  assertEquals(apple?.if, "steps.qualify.outputs.operation == 'release-apple'");
+  assert(apple?.run?.includes('fastlane ios confirm_publication'));
+  assertEquals(apple?.env?.STORE_RESULT, '${{ runner.temp }}/apple-public.json');
+  assert(auth?.uses?.startsWith('google-github-actions/auth@'));
+  assertEquals(play?.run, 'bundle exec fastlane android publication');
+  assertEquals(play?.env?.STORE_RESULT, '${{ runner.temp }}/play-public.json');
+  for (const step of [apple, play]) {
+    assertEquals(step?.env?.STORE_ACTION, 'inspect');
+    assertEquals(step?.env?.PUBLICATION_GRANT, undefined);
+  }
+  for (const step of [auth, play, verify]) assertEquals(step?.if, "steps.distributed.outputs.live == 'true'");
+  assertEquals(verify?.id, 'public');
+  assertEquals(verify?.run, 'node scripts/release/production.mjs confirm-public');
+  assert(finish?.if?.includes("steps.public.outputs.verified == 'true'"));
+  assertEquals(finish?.run, 'node scripts/release/production.mjs finish');
+});
+
 Deno.test('only a separate production review can reach public credentials', () => {
   const jobs = read('production');
   const reconcile = jobs.reconcile;

@@ -359,8 +359,45 @@ jobs:
           PUBLICATION_GRANT: ${{ steps.qualify.outputs.grant }}
           STORE_ACTION: submit
         run: bundle exec fastlane android publication
+      - name: Observe the approved Apple release without repeating it
+        id: distributed
+        if: steps.qualify.outputs.operation == 'release-apple'
+        timeout-minutes: 6
+        working-directory: app
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+          CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
+          STORE_RESULT: ${{ runner.temp }}/apple-public.json
+          STORE_ACTION: inspect
+        run: |
+          bundle exec fastlane ios confirm_publication
+          jq -er 'if .state == "live" then "live=true"
+            elif .state == "processing" or .state == "ready" then "live=false"
+            else error("Check the App Store release") end' "$STORE_RESULT" >> "$GITHUB_OUTPUT"
+      - name: Refresh the short-lived Google identity after Apple processing
+        if: steps.distributed.outputs.live == 'true'
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: projects/1023711338330/locations/global/workloadIdentityPools/github/providers/family-groceries
+          service_account: play-release@family-groceries-ci.iam.gserviceaccount.com
+      - name: Recheck the full Play rollout
+        if: steps.distributed.outputs.live == 'true'
+        working-directory: app
+        env:
+          CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
+          STORE_RESULT: ${{ runner.temp }}/play-public.json
+          STORE_ACTION: inspect
+        run: bundle exec fastlane android publication
+      - name: Confirm both public builds in this approved job
+        id: public
+        if: steps.distributed.outputs.live == 'true'
+        run: node scripts/release/production.mjs confirm-public
       - name: Verify web and propose the public record
-        if: steps.qualify.outputs.operation == 'web' || steps.qualify.outputs.operation == 'record'
+        if: >-
+          steps.qualify.outputs.operation == 'web' || steps.qualify.outputs.operation == 'record' ||
+          steps.public.outputs.verified == 'true'
         run: node scripts/release/production.mjs finish
       - name: Report a blocked release without exposing provider output
         if: failure() && steps.plan.outputs.active == 'true'

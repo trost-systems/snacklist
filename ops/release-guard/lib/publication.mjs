@@ -280,13 +280,17 @@ export function advance(data, input, now, submitOnly = false) {
     return { step: 'blocked' };
   }
   if (step === 'wait') {
-    // On resuming an outage the first check still uses the protected
-    // publisher. Only a verified pair of held submissions can hand the
-    // remaining wait back to the reader. A new approval invalidates it.
-    if (row.phase === 'submit-play' && row.watchFailures >= 2 && row.probe?.done &&
+    // The protected publisher verifies the same attempt after an outage.
+    // Before rollout both submissions must still be held. During Apple
+    // distribution the exact rollout and full Play release must still match.
+    const held = row.phase === 'submit-play' && !row.rollout &&
+      ['review', 'ready'].includes(input.apple) && ['managed', 'review'].includes(input.play);
+    const distributing = row.phase === 'release-apple' && rolloutAllowed(row) &&
+      input.apple === 'processing' && input.play === 'live';
+    if ((held || distributing) && row.watchFailures >= 2 && row.probe?.done &&
+        row.probe.phase === row.phase && row.probe.rolloutAt === row.rollout?.at &&
         row.probe.attempt === row.attemptedAt && row.approvedBy === owner &&
-        row.approvedAt > row.probe.at && now >= row.approvedAt &&
-        ['review', 'ready'].includes(input.apple) && ['managed', 'review'].includes(input.play)) {
+        row.approvedAt > row.probe.at && now >= row.approvedAt) {
       row.watchApproval = row.approvedAt;
       delete row.watchFailures;
     }

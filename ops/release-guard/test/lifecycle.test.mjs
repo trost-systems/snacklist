@@ -26,8 +26,9 @@ const archive = zipSync({ 'candidate.json': Buffer.from(JSON.stringify(manifest)
 const base64 = value => Buffer.from(JSON.stringify(value)).toString('base64');
 const json = (v, status = 200) => Response.json(v, { status });
 
-test('signed main job → owner review → exact store pair → one web move → one protected ledger PR', async t => {
-  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+for (const inline of [false, true]) test('signed main → review → store pair → one web move → one record PR (' +
+  (inline ? 'same approved run' : 'separate observation') + ')', async t => {
   process.env.GUARD_GITHUB = JSON.stringify({ id: appId, pem: privateKey.export({ type: 'pkcs8', format: 'pem' }) });
   process.env.GUARD_MODE = 'gate';
   let data = { schema: 1, requests: {}, grants: {}, releases: {}, devices: [], incidents: {} };
@@ -149,7 +150,7 @@ test('signed main job → owner review → exact store pair → one web move →
     }).setProtectedHeader({ alg: 'RS256', kid: 'local' }).setIssuer(issuer).setAudience(origin)
       .setSubject('repo:trost-systems@267752722/snacklist@1429864759:environment:' + environment)
       .setJti(String(attempt)).setIssuedAt().setExpirationTime('1m').sign(privateKey);
-    const endpoint = environment === 'ops' ? 'signals' : 'publication';
+    const endpoint = environment === 'ops' && input.action !== 'confirm-public' ? 'signals' : 'publication';
     const call = endpoint === 'signals' ? signals.POST : api.POST;
     const r = await call(new Request(origin + '/api/' + endpoint, { method: 'POST',
       headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
@@ -236,6 +237,7 @@ test('signed main job → owner review → exact store pair → one web move →
   for (const [apple, play, step] of [['review', 'absent', 'submit-play'], ['review', 'review', 'wait'],
     ['review', 'managed', 'wait'], ['ready', 'managed', 'wait'], ['ready', 'live', 'release-apple'], ['processing', 'live', 'wait'],
     ['live', 'live', 'web'], ['live', 'live', 'web']]) {
+    if (inline && apple === 'processing') continue;
     ++attempt;
     if (data.releases[data.active]?.phase === 'submit-play' && !data.releases[data.active].probe) {
       process.env.STORE_REVIEW_WATCH = 'enabled';
@@ -263,6 +265,35 @@ test('signed main job → owner review → exact store pair → one web move →
       reading.snapshot.play.live_build = null;
     }
     assert.equal((await send(reading)).step, step);
+    if (inline && step === 'release-apple') {
+      const confirm = (a, p) => ({ ...probe(a, p), action: 'confirm-public' });
+      const live = confirm('live', 'live');
+      await send(confirm('processing', 'live'), 409);
+      await send(confirm('live', 'managed'), 409);
+      await send({ ...live, identity: '0'.repeat(64) }, 409);
+      await send({ ...live, snapshot: mismatch }, 409);
+      await send(live, 403, 'ops');
+      await send(live, 403, 'store-review');
+      await send(live, 409, 'release', { 'run_id': '2233' });
+      await send(live, 409, 'release', { 'run_attempt': String(attempt + 1) });
+      await send(live, 409, 'release', { sha: from, 'workflow_sha': from });
+      const original = structuredClone(data);
+      for (const drift of [
+        row => row.approvedAt++, row => row.rollout.at++, row => delete row.rollout,
+        row => row.pausedAt = Date.now(), row => { row.publicCheck.at -= 600000; row.attemptedAt = row.publicCheck.at; },
+        () => data.health.checked = [],
+      ]) {
+        drift(data.releases[data.active]);
+        await send(live, 409);
+        data = structuredClone(original);
+      }
+      assert.equal(publishes.length, 0);
+      assert.equal((await send(live)).step, 'web');
+      assert.deepEqual(publishes, [sha]);
+      await send(live, 409);
+      await send(probe('live', 'live'), 409);
+      assert.equal(data.releases[data.active].publicCheck, undefined);
+    }
     if (step === 'submit-play') delete process.env.MANAGED_PLAY_REVIEW;
     if (play === 'managed' && apple === 'ready') {
       const current = data.releases[data.active];

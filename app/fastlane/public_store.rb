@@ -118,6 +118,37 @@ module PublicStore
     current.merge(state: "review")
   end
 
+  # A non-raising store read can still report a conflicting update.
+  # An inspection carries that finding to the guard. A rejected write
+  # must fail the job without printing store output or repeating the edit.
+  def check_result(platform, action, result)
+    return if action == "inspect"
+
+    allowed = {
+      %w[apple submit] => %w[review ready],
+      %w[apple release] => %w[processing live],
+      %w[play submit] => %w[review managed]
+    }
+    return if allowed.fetch([platform, action], []).include?(result[:state])
+
+    raise "Unexpected store response. Check the release before retrying."
+  end
+
+  # After a successful release request it can take a little time for
+  # App Store Connect to show the public version. Only repeat reads.
+  def confirm_apple(app, options, pause: ->(seconds) { sleep(seconds) })
+    raise "Expected a read-only check" unless options.fetch(:action) == "inspect"
+
+    result = apple(app, **options)
+    [10, 20, 30, 45, 60, 75].each do |seconds|
+      break unless %w[processing ready].include?(result[:state])
+
+      pause.call(seconds)
+      result = apple(app, **options)
+    end
+    result
+  end
+
   def review_items(submission)
     Spaceship::ConnectAPI::ReviewSubmissionItem.all(review_submission_id: submission.id, includes: "appStoreVersion")
   end

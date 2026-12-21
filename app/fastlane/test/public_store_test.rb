@@ -193,6 +193,45 @@ class PublicStoreTest < Minitest::Test
     assert_equal [:abort], @client.calls
   end
 
+  def test_a_blocked_write_or_unexpected_public_release_cannot_pass_silently
+    %w[apple play].each do |platform|
+      assert_nil PublicStore.check_result(platform, "inspect", state: "blocked")
+      assert_nil PublicStore.check_result(platform, "submit", state: "review")
+      %w[blocked absent draft live processing].each do |result|
+        assert_raises(RuntimeError) { PublicStore.check_result(platform, "submit", state: result) }
+      end
+    end
+    assert_nil PublicStore.check_result("apple", "submit", state: "ready")
+    assert_nil PublicStore.check_result("play", "submit", state: "managed")
+    assert_nil PublicStore.check_result("apple", "release", state: "live")
+    assert_nil PublicStore.check_result("apple", "release", state: "processing")
+    assert_raises(RuntimeError) { PublicStore.check_result("apple", "release", state: "ready") }
+    assert_raises(RuntimeError) { PublicStore.check_result("play", "release", state: "live") }
+  end
+
+  def test_post_release_reads_never_request_or_repeat_a_store_write
+    app = Apple.new([@version, @live])
+    options = { version: "1.0.5", build: 1702, action: "inspect",
+                notes: { "app_store" => { "de" => "Ein Fix", "en" => "A fix" } } }
+    %w[submit release].each do |action|
+      assert_raises(RuntimeError) { PublicStore.confirm_apple(app, options.merge(action: action)) }
+    end
+    waits = []
+    next_read = lambda do |seconds|
+      waits << seconds
+      @version.app_version_state = waits.size == 1 ? "PROCESSING_FOR_DISTRIBUTION" : "READY_FOR_DISTRIBUTION"
+    end
+    assert_equal "live", PublicStore.confirm_apple(app, options, pause: next_read)[:state]
+    assert_equal [10, 20], waits
+    @version.app_version_state = "PROCESSING_FOR_DISTRIBUTION"
+    waits.clear
+    assert_equal "processing", PublicStore.confirm_apple(app, options, pause: ->(s) { waits << s })[:state]
+    assert_equal 240, waits.sum
+    @version.build = Build.new("9999")
+    assert_equal "blocked", PublicStore.confirm_apple(app, options, pause: ->(_) { flunk })[:state]
+    assert_equal 0, @version.requests
+  end
+
   def test_release_applies_only_to_an_approved_manual_exact_build
     assert_equal "processing", apple("release")[:state]
     assert_equal 1, @version.requests

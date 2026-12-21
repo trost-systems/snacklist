@@ -206,6 +206,24 @@ async function submitOnly() {
   note('Granted one held submission for ' + approved.version + '+' + approved.build + '.');
 }
 
+export function publicCheck(c, apple, play) {
+  assert(typeof c.identity === 'string' && /^[a-f0-9]{64}$/.test(c.identity) &&
+    typeof c.notes === 'string' && /^[a-f0-9]{64}$/.test(c.notes) &&
+    typeof c.version === 'string' && /^\d+\.\d+\.\d+$/.test(c.version) && Number.isSafeInteger(c.build) && c.build > 0 &&
+    apple?.state === 'live' && apple.live === c.version && apple.live_build === c.build &&
+    play?.state === 'live' && play.live_build === c.build, 'Both stores must serve the approved build');
+  return { action: 'confirm-public', identity: c.identity, notes: c.notes, quality: true, snapshot: { apple, play },
+    apple: apple.state, play: play.state };
+}
+
+async function confirmPublic() {
+  const c = json(dir('candidate.json'));
+  const result = await guard(publicCheck(c, json(dir('apple-public.json')), json(dir('play-public.json'))));
+  assert(result.step === 'web' && result.identity === c.identity, 'Unexpected web authorization');
+  output('verified', 'true');
+  note('Both stores serve the approved build. Verifying web.');
+}
+
 async function finish() {
   const c = json(dir('candidate.json'));
   let live = false;
@@ -220,7 +238,7 @@ async function finish() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const call = { plan, qualify, finish, blocked, 'review-plan': reviewPlan,
-    'review-preflight': reviewPreflight, 'submit-only': submitOnly }[process.argv[2]];
+    'review-preflight': reviewPreflight, 'submit-only': submitOnly, 'confirm-public': confirmPublic }[process.argv[2]];
   assert(typeof call === 'function', 'Unknown production operation');
   await call();
 }

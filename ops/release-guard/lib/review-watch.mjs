@@ -12,9 +12,15 @@ export function watching(s) {
   const setting = process.env.STORE_REVIEW_WATCH;
   const selected = setting === 'enabled' || (/^[a-f0-9]{64}$/.test(setting || '') && setting === row?.identity);
   if (process.env.GUARD_MODE !== 'ship' || !selected ||
-      !row || row.phase !== 'submit-play' || !['approved', 'authorized'].includes(row.status) ||
-      !Number.isSafeInteger(row.attemptedAt) || row.pausedAt || row.retryAllowed || row.retryRequired ||
-      row.playReportedAt || (row.rollout ? !rolloutAllowed(row) :
+      !row || !['approved', 'authorized'].includes(row.status) ||
+      !Number.isSafeInteger(row.attemptedAt) || row.pausedAt || row.retryAllowed || row.retryRequired) return null;
+  if (row.phase === 'release-apple') {
+    const confirmed = Number.isSafeInteger(row.approvedAt) &&
+      (row.approvedAt <= row.attemptedAt || row.watchApproval === row.approvedAt);
+    return rolloutAllowed(row) && !row.appleReportedAt && confirmed ? row : null;
+  }
+  if (row.phase !== 'submit-play' || row.playReportedAt ||
+      (row.rollout ? !rolloutAllowed(row) :
         row.approvedAt > row.attemptedAt && row.watchApproval !== row.approvedAt)) return null;
   return row;
 }
@@ -34,9 +40,9 @@ export function startWatch(s, who, protocol, now) {
     throw new Refusal(409, 'Review probe already started');
   }
   row.probe = { job: who.run_id, sequence: who.run_attempt, sha: who.sha, at: now, attempt: row.attemptedAt,
-    approvedAt: row.approvedAt, rolloutAt: row.rollout?.at };
+    approvedAt: row.approvedAt, rolloutAt: row.rollout?.at, phase: row.phase };
   return { identity: row.identity, version: row.version, build: row.build, notes: row.store.app_store,
-    ...(row.rollout && { awaitingPlay: true }) };
+    ...(row.rollout && { awaitingPlay: true }), ...(row.phase === 'release-apple' && { awaitingApple: true }) };
 }
 
 function pause(row, reason, now) {
@@ -53,12 +59,15 @@ export function finishWatch(s, who, input, now) {
   const probe = row?.probe;
   if (!row || !probe || !source(who) || probe.job !== who.run_id || probe.sequence !== who.run_attempt ||
       probe.sha !== who.sha || probe.done || probe.attempt !== row.attemptedAt ||
-      probe.approvedAt !== row.approvedAt || probe.rolloutAt !== row.rollout?.at ||
+      probe.approvedAt !== row.approvedAt || probe.rolloutAt !== row.rollout?.at || probe.phase !== row.phase ||
       now < probe.at || now - probe.at > 6 * minute || row.identity !== input.identity) {
     throw new Refusal(409, 'Review probe expired or superseded');
   }
   const { apple, play } = input;
-  if (input.unavailable !== true && (!['ready', 'review', 'blocked'].includes(apple) ||
+  const distributing = row.phase === 'release-apple';
+  const appleState = ['ready', 'review', 'blocked'].includes(apple) ||
+    (distributing && ['processing', 'reported'].includes(apple));
+  if (input.unavailable !== true && (!appleState ||
       !['managed', 'review', 'absent', 'blocked'].includes(play) && !(row.rollout && play === 'reported'))) {
     throw new Refusal(400, 'Invalid review observation');
   }
@@ -69,6 +78,22 @@ export function finishWatch(s, who, input, now) {
     return pause(row, 'Two review checks failed. Check both stores and restore read access before resuming.', now);
   }
   delete row.watchFailures;
+  if (distributing) {
+    // The operator already released Apple. A slow store must not prompt
+    // for the publishing keys over and over. A report can only wake a
+    // full check. It cannot grant web, mark the rollout live or retry it.
+    if (play !== 'reported' || !['ready', 'processing', 'reported'].includes(apple)) {
+      return pause(row, 'The store status changed during distribution. Check both versions before continuing.', now);
+    }
+    if (apple === 'reported') row.appleReportedAt = now;
+    observeStores(row, { apple, play }, now);
+    // A monitor observation invalidates a delayed response from the old job.
+    delete row.publicCheck;
+    if (apple === 'ready' && now - row.attemptedAt >= 30 * minute) {
+      return pause(row, 'Apple has not confirmed the release request. Inspect it before requesting a protected check.', now);
+    }
+    return { received: true, paused: false };
+  }
   if (row.rollout) {
     if (apple !== 'ready' || !['managed', 'reported'].includes(play)) {
       delete row.rollout;
