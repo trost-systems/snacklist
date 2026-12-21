@@ -161,6 +161,42 @@
       "hold": "text-reduction-tx1",
       "pr": 796,
       "sha": "87c80432d1c2a485cf505ae9138ad7b167e0febf"
+    },
+    {
+      "category": "new",
+      "de": "Snacklist lässt sich in Claude und ChatGPT nutzen (mit Premium).",
+      "en": "You can use Snacklist in Claude and ChatGPT (with Premium).",
+      "flag": null,
+      "hold": "premium-launch",
+      "pr": 857,
+      "sha": "0eb04e3c15eaa3db473f412939920c0f17bad9ca"
+    },
+    {
+      "category": "fixed",
+      "de": "Am Ende der Einrichtung siehst du Snacklist Premium einmal.",
+      "en": "At the end of setup, Snacklist Premium shows once.",
+      "flag": null,
+      "hold": "premium-launch",
+      "pr": 870,
+      "sha": "85376e2f6feb462f1c62eec49aea2e6cbed12520"
+    },
+    {
+      "category": "new",
+      "de": "Teile eine einzelne Einkaufsliste und behalte deine anderen Listen für dich.",
+      "en": "Share one shopping list and keep your other lists private.",
+      "flag": "independent-lists",
+      "hold": null,
+      "pr": 883,
+      "sha": "b4d3ebaf34b8cf407f7a7fcdae608fd564742be1"
+    },
+    {
+      "category": "improved",
+      "de": "Auf der Premium-Seite siehst du, wie dein KI-Assistent fehlende Zutaten auf die Liste setzt. Du kannst vor dem Kauf prüfen, ob er sich mit Snacklist verbinden lässt.",
+      "en": "The Premium page shows how your AI assistant can add missing ingredients to your list. You can check whether it can connect to Snacklist before you buy.",
+      "flag": null,
+      "hold": "premium-launch",
+      "pr": 878,
+      "sha": "8f2d42a5f84e785bb500b648fb92528962efb44b"
     }
   ]
 }
