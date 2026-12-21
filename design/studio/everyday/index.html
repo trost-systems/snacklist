@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en" data-market="whole" data-theme="pickle" data-mode="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'">
+  <title>Snacklist</title>
+  <style>/*STYLE*/</style>
+</head>
+<body>
+  <header>
+    <div class="top">
+      <picture id="logo">
+        <source media="(max-width: 430px)">
+        <img alt="Snacklist" width="160" height="36">
+      </picture>
+      <div class="options">
+        <button id="theme" class="market-btn" data-kind="quiet">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path class="moon" d="M21 13a9 9 0 1 1-10-10 8 8 0 0 0 10 10Z"/>
+            <g class="sun"><circle cx="12" cy="12" r="5"/><path d="M12 1V3M12 21v2M1 12h2M21 12h2M4 4l1.5 1.5M18.5 18.5 20 20M4 20l1.5-1.5m13-13L20 4"/></g>
+          </svg>
+          <span></span>
+        </button>
+        <button id="lang" class="market-btn"></button>
+      </div>
+    </div>
+    <nav id="topics"></nav>
+  </header>
+  <main>
+    <section class="words">
+      <div class="kicker"><img id="runner" alt=""><span id="counter"></span></div>
+      <h1 id="question" tabindex="-1"></h1>
+      <p id="situation" aria-live="polite"></p>
+    </section>
+    <div id="steps" hidden></div>
+    <figure>
+      <div id="sizing" hidden>
+        <span id="size-title"></span>
+        <div id="sizes" role="group" aria-labelledby="size-title"></div>
+      </div>
+      <span id="description" hidden></span>
+      <button id="inspect" aria-describedby="description" aria-haspopup="dialog">
+        <img id="screen" width="358" height="733" alt="">
+      </button>
+      <figcaption>
+        <span id="caption"></span>
+        <button id="enlarge" aria-haspopup="dialog">
+          <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 6V2h4m4 0h4v4m0 4v4h-4m-4 0H2v-4"/>
+          </svg>
+          <span></span>
+        </button>
+      </figcaption>
+    </figure>
+    <section class="respond" aria-labelledby="question">
+      <div id="blind">
+        <p id="hint"></p>
+        <div id="answers"></div>
+        <button class="market-btn" data-kind="quiet" id="skip"></button>
+      </div>
+      <div id="after" hidden>
+        <p id="ask"></p>
+        <div id="verdict"></div>
+        <div class="actions">
+          <button class="market-btn" id="back"></button>
+          <button class="market-btn" id="next" data-kind="primary"></button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <details id="notebook">
+      <summary id="notes"></summary>
+      <div id="entries"></div>
+      <p id="local"></p>
+      <button id="download" class="market-btn"></button>
+    </details>
+    <details id="fonts">
+      <summary id="licenses"></summary>
+      <pre><!--LICENSES--></pre>
+    </details>
+  </footer>
+  <dialog id="large">
+    <form method="dialog">
+      <button type="button" class="market-btn" id="zoom"></button>
+      <button class="market-btn" id="exit" autofocus></button>
+    </form>
+    <img alt="" width="716" height="1466">
+  </dialog>
+  <script>/*REVIEW*/</script>
+</body>
+</html>

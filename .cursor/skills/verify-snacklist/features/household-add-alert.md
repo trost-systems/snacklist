@@ -1,6 +1,8 @@
-# Household add alert (flag `push-household-add`, full since 2026-11-29, Peter E4-A; job 377; the name switch has no flag since job 479)
+# Household add alert
 
-Under Mehr → „Benachrichtigungen & Erinnerungen“ / "Notifications & Reminders" (its own More page since job 463, renamed in job 472, `/more/notifications`; a section of Einstellungen before), in phone builds with push, the switch „Wenn jemand etwas hinzufügt“ / "When someone adds something". On (it is off for everyone until they switch it), the user gets a push when another household member adds an item: „Lea hat Milch hinzugefügt“ / "Lea added milk" (the item name as entered). Several adds within a few minutes come as one: „Lea hat 4 Einträge hinzugefügt“ / "Lea added 4 items". A tap opens that household's list. Not on the web (no web push). Needs the server switch `push_household_add`, which is on in production. The privacy policy's push section is live since 26 November 2026 (snacklist.app/datenschutz#mitteilungen; hold `push-notifications` released).
+Under Mehr → „Benachrichtigungen & Erinnerungen“ / "Notifications & Reminders" (its own More page since job 463, renamed in job 472, `/more/notifications`; a section of Einstellungen before), in phone builds with push, the switch „Wenn jemand etwas hinzufügt“ / "When someone adds something". On (it is off for everyone until they switch it), the user gets a push when another household member adds an item: „Lea hat Milch hinzugefügt“ / "Lea added milk" (the item name as entered). Several adds within a few minutes come as one: „Lea hat 4 Einträge hinzugefügt“ / "Lea added 4 items". A tap opens that household's list. Not on the web (no web push). The [release settings](../../../../releases/flags.json) mark `push-household-add` as full and record `push_household_add` as enabled. The name switch has no flag. The privacy policy's push section is live since 26 November 2026 (snacklist.app/datenschutz#mitteilungen; hold `push-notifications` released).
+
+**Internal Market preview.** Open „Benachrichtigungen & Erinnerungen“ / “Notifications & Reminders” with the preference read failing. The name switch appears only after „Erneut versuchen“ / “Try again” succeeds. Tap „Meinen Namen in Mitteilungen weglassen“ / “Leave my name out of notifications” and refuse the save. The switch moves immediately, then returns to the saved value with a notice. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter widgets with simulated preferences. No device push was tested.
 
 ## Sub-features
 
@@ -16,7 +18,7 @@ Under Mehr → „Benachrichtigungen & Erinnerungen“ / "Notifications & Remind
 
 ## How to get to it (user POV)
 
-- Mehr → „Benachrichtigungen & Erinnerungen“ / "Notifications & Reminders", the row after „Einstellungen“; on the page the first group, with no label of its own (the page title says it), before „Einkaufstag-Erinnerung“. Everybody sees the row and „Meinen Namen in Mitteilungen weglassen“ (no flag, job 479); the add switch above it needs the flag and a phone with push, so today nobody sees that one (flag off for everyone, testers included, `releases/flags.json`). On the web the page shows only the name switch. A tap moves either switch at once; a save the server refuses, or notifications refused by the OS, puts it back with a notice („Die Änderung konnte nicht gespeichert werden.“ or „Mitteilungen sind für Snacklist ausgeschaltet. …“). Quick taps are saved in their order.
+- Mehr → „Benachrichtigungen & Erinnerungen“ / “More → Notifications & Reminders” opens the page below Settings. Supported phone apps show „Wenn jemand etwas hinzufügt“ / “When someone adds something” above the name switch. The web app shows only the name switch. Taps take effect immediately and save in order. A refused save or denied permission restores the previous choice with a notice.
 
 ## Driving it with Playwright
 

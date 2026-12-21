@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Snacklist · What sounds like done?</title>
+    <style>
+      @font-face {
+        font-family: Bricolage;
+        font-weight: 200 800;
+        src: url(data:font/woff2;base64,__DISPLAY__);
+      }
+      @font-face {
+        font-family: Inter;
+        font-weight: 100 900;
+        src: url(data:font/woff2;base64,__UI__);
+      }
+      :root {
+        --ink: #0f1530;
+        --blue: #1b3fae;
+        --yellow: #ffe24a;
+        --mint: #7fe3b8;
+        --paper: #f7f7f2;
+        --line: #d5d9e3;
+        --dim: #4d5673;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          500 15px/1.48 Inter,
+          system-ui,
+          sans-serif;
+      }
+      main {
+        width: min(1040px, 100%);
+        margin: auto;
+        padding: 28px 34px 42px;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      header,
+      .brand,
+      button,
+      .actions,
+      .line,
+      .downloads {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      .line {
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .brand,
+      h1,
+      h2 {
+        font:
+          800 27px/1.08 Bricolage,
+          sans-serif;
+        letter-spacing: -0.035em;
+      }
+      .brand {
+        gap: 11px;
+      }
+      .brand img {
+        width: 42px;
+      }
+      h1 {
+        font-size: clamp(34px, 5vw, 55px);
+        margin: 24px 0 8px;
+      }
+      h2 {
+        font-size: clamp(28px, 3vw, 34px);
+        margin: 10px 0 9px;
+      }
+      .sub,
+      .eyebrow,
+      .meta,
+      .time,
+      .number {
+        color: var(--dim);
+      }
+      .eyebrow {
+        font-size: 12px;
+        font-weight: 780;
+        letter-spacing: 0.085em;
+        text-transform: uppercase;
+      }
+      .columns {
+        display: grid;
+        grid-template-columns: 1fr 1.05fr;
+        gap: 40px;
+        margin-top: 27px;
+        align-items: start;
+      }
+      button,
+      select {
+        cursor: pointer;
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        border: none;
+        background: none;
+        justify-content: center;
+        gap: 8px;
+        font-weight: 740;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      a:focus-visible {
+        outline: 3px solid var(--blue);
+        outline-offset: 3px;
+      }
+      .control,
+      select {
+        border: 2px solid var(--ink);
+        border-radius: 13px;
+        font-size: 14px;
+        background: white;
+        font-weight: 730;
+      }
+      .control {
+        padding: 10px 17px;
+        box-shadow: 0 3px var(--ink);
+        min-height: 44px;
+      }
+      .control:active {
+        box-shadow: 0 1px var(--ink);
+        transform: translateY(2px);
+      }
+      #all {
+        background: var(--yellow);
+        min-width: 144px;
+      }
+      #playlist {
+        border: 2px solid var(--ink);
+        border-radius: 18px;
+        background: white;
+        overflow: hidden;
+      }
+      .track {
+        width: 100%;
+        padding: 0 15px;
+        display: grid;
+        grid-template-columns: 24px 20px 1fr auto;
+        min-height: 49px;
+        gap: 12px;
+        text-align: left;
+      }
+      .track + .track {
+        border-top: 1px solid var(--line);
+      }
+      .track[aria-pressed='true'] {
+        background: #fff5be;
+      }
+      .track:hover:not([aria-pressed='true']) {
+        background: #edf1ff;
+      }
+      .track:focus-visible {
+        outline-offset: -4px;
+      }
+      .number,
+      .time {
+        font-variant-numeric: tabular-nums;
+        font-weight: 670;
+        font-size: 12px;
+      }
+      .meta {
+        font-size: 12px;
+        font-weight: 550;
+        margin-top: 1px;
+      }
+      .name {
+        font-weight: 770;
+        font-size: 15px;
+      }
+      .track svg {
+        width: 18px;
+        height: 18px;
+        fill: var(--blue);
+      }
+      .panel {
+        position: sticky;
+        top: 18px;
+      }
+      .small {
+        font-size: 13px;
+      }
+      #notes {
+        color: var(--blue);
+        font-weight: 780;
+        margin: 6px 0 14px;
+        letter-spacing: 0.012em;
+      }
+      #explain {
+        min-height: 70px;
+      }
+      .actions {
+        gap: 12px;
+        margin: 17px 0 24px;
+      }
+      .actions button {
+        flex: 1;
+      }
+      #again {
+        background: var(--mint);
+      }
+      select {
+        min-height: 41px;
+        padding: 4px 12px;
+        max-width: 70%;
+      }
+      label {
+        font-weight: 730;
+        font-size: 14px;
+      }
+      .prompt {
+        margin-top: 20px;
+        border-top: 1px solid #bec5d4;
+        padding-top: 18px;
+      }
+      #copy {
+        color: var(--blue);
+        padding: 3px 0;
+        font-size: 14px;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      #suggestion {
+        margin: 9px 0 16px;
+        font-size: 15px;
+        user-select: all;
+        line-height: 1.55;
+      }
+      a {
+        color: var(--blue);
+        text-decoration-thickness: 1.5px;
+        text-underline-offset: 3px;
+        font-size: 13px;
+        font-weight: 700;
+      }
+      .downloads {
+        gap: 18px;
+      }
+      #status {
+        font-size: 13px;
+        margin-top: 10px;
+        color: var(--blue);
+      }
+      [hidden] {
+        display: none;
+      }
+      @media (min-width: 861px) {
+        .meta::before {
+          content: '·';
+          margin: 0 7px;
+        }
+        .panel {
+          padding-top: 2px;
+        }
+      }
+      @media (max-width: 860px) {
+        .meta {
+          display: block;
+        }
+        .track {
+          gap: 7px;
+          min-height: 54px;
+        }
+        .columns {
+          gap: 22px;
+          grid-template-columns: 0.94fr 1.06fr;
+        }
+        .control {
+          padding: 9px;
+        }
+        .name {
+          display: block;
+          line-height: 1.17;
+        }
+      }
+      @media (max-width: 700px) {
+        main {
+          padding: 16px 16px 34px;
+        }
+        .brand {
+          font-size: 22px;
+          gap: 8px;
+        }
+        .brand img {
+          width: 31px;
+        }
+        h1 {
+          font-size: clamp(25px, 7vw, 34px);
+          margin: 17px 0 6px;
+        }
+        .sub {
+          font-size: 13px;
+        }
+        #all {
+          font-size: 13px;
+          min-width: 109px;
+          min-height: 39px;
+        }
+        .columns {
+          display: flex;
+          flex-direction: column;
+          align-items: stretch;
+          gap: 0;
+          margin-top: 14px;
+        }
+        .panel {
+          display: contents;
+        }
+        #playlist {
+          order: 1;
+          margin-top: 15px;
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          border-radius: 13px;
+        }
+        .track {
+          padding: 6px 9px;
+          min-height: 45px;
+          grid-template-columns: 20px 1fr;
+          gap: 4px;
+        }
+        .track:nth-child(2) {
+          border-top: none;
+        }
+        .track:nth-child(even) {
+          border-left: 1px solid var(--line);
+        }
+        .track svg,
+        .meta,
+        .time {
+          display: none;
+        }
+        .track .name {
+          font-size: 13px;
+        }
+        h2 {
+          font-size: 25px;
+          margin: 5px 0;
+        }
+        #explain {
+          min-height: 0;
+          font-size: 14px;
+        }
+        #notes {
+          font-size: 14px;
+          margin: 4px 0 6px;
+        }
+        .eyebrow {
+          font-size: 11px;
+        }
+        .actions {
+          margin: 11px 0 16px;
+        }
+        .actions button {
+          font-size: 13px;
+          min-height: 41px;
+        }
+        #suggestion {
+          font-size: 13px;
+          margin: 5px 0 9px;
+        }
+        .prompt {
+          order: 2;
+          padding-top: 9px;
+          margin-top: 11px;
+        }
+        select {
+          font-size: 14px;
+          min-height: 36px;
+        }
+        #status:empty {
+          margin: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand"><img alt="" src="data:image/svg+xml;base64,__MARK__" />Snacklist</div>
+        <button id="all" class="control">Play all · 20s</button>
+      </header>
+      <h1>What sounds like “done”?</h1>
+      <p class="sub">
+        Start with 01. Try a different instrument, then listen for what changes when the piano comes back.
+      </p>
+      <div class="columns">
+        <div id="playlist" aria-label="Ten examples" role="group"></div>
+        <section class="panel" aria-label="Listening guide">
+          <div aria-live="polite">
+            <p id="topic" class="eyebrow"></p>
+            <h2 id="heading"></h2>
+            <p id="notes"></p>
+            <p id="explain"></p>
+          </div>
+          <div class="actions">
+            <button class="control" id="again">Play 01</button
+            ><button class="control" id="compare">Compare</button>
+          </div>
+          <div class="line" id="change">
+            <label for="voice">Try it on</label
+            ><select id="voice"></select>
+          </div>
+          <div class="prompt">
+            <div class="line">
+              <p class="eyebrow">Try this prompt</p>
+              <button id="copy">Copy prompt</button>
+            </div>
+            <p id="suggestion"></p>
+            <div class="downloads"><a id="download">Save audio</a><a id="midi">Save MIDI notes</a></div>
+            <p role="status" id="status"></p>
+          </div>
+        </section>
+      </div>
+    </main>
+    <script>
+      const { clips, guide, voices } = __MUSIC__;
+      const lessons = [
+        [
+          'Grand piano',
+          'Motif',
+          'A motif is a short musical idea you can recognize. This one traces a checkmark. The melody dips from G to E and jumps up to C.',
+        ],
+        [
+          'Marimba',
+          'Timbre',
+          'Timbre means tone color. The marimba plays the same pitches at the same times as the piano. Listen for the hollow, woody sound of the bars.',
+        ],
+        [
+          'Acoustic guitar',
+          'Attack',
+          'Attack is how a note begins. Listen for the tiny pick sound just before each guitar string rings. A softer attack would round off that edge.',
+        ],
+        [
+          'Soft synth',
+          'Timbre',
+          'This synth eases into each note. Compare its rounded tone with the little hammer strike at the start of each piano note.',
+        ],
+        [
+          'Bounce',
+          'Rhythm',
+          'Rhythm is when the notes happen. The first two come closer together, leaving a longer wait for the last note. The whole phrase takes the same time.',
+        ],
+        [
+          'Staccato',
+          'Articulation',
+          'Articulation is how you play each note. Staccato means short and detached. The notes still start on the same beats as 01, but you can hear gaps between them.',
+        ],
+        [
+          'Octave down',
+          'Register',
+          'Register is how high or low the music sits. One octave down halves each frequency. The shape stays the same, but the sound has more weight.',
+        ],
+        [
+          'Upward',
+          'Contour',
+          'Contour is the path the melody takes. Swapping the first two notes makes all three steps rise. This is an arpeggio, the notes of a chord played one by one.',
+        ],
+        [
+          'One chord',
+          'Harmony',
+          'Harmony is how notes sound together. In 08 you heard E, G and C in sequence. Here all three start together, making a C major chord.',
+        ],
+        [
+          'Piano + marimba',
+          'Layering',
+          'The marimba plays the checkmark with a quick first pair. A quiet piano chord joins on the last note. That extra layer makes the finish feel fuller.',
+        ],
+      ];
+      const prompts = [
+        'Play G4, E4, C5 with even spacing. Let the high C ring a little longer.',
+        'Play G4, E4, C5. Bring the first two notes close together, then wait a beat before the high C.',
+        'Play G4, E4, C5 staccato. Keep the notes evenly spaced and leave air between them.',
+        'Play the checkmark one octave lower, G3, E3, C4. Keep the spacing even.',
+        'Play a rising C major arpeggio, E4, G4, C5, with a little emphasis on the high C.',
+        'Play E4, G4 and C5 together as a short C major chord. Let the sound fade gently.',
+      ];
+      const el = (id) => document.getElementById(id);
+      const number = (i) => String(i + 1).padStart(2, '0');
+      const instrument = ['grand piano', 'marimba', 'acoustic guitar', 'a soft, rounded synth'];
+      const audio = new Audio();
+      let selected = 0,
+        voice = 0,
+        token = 0,
+        mode = '',
+        active = -1,
+        timer;
+      const findClip = (v, p) => clips.find((x) => x.v === v && x.p === p);
+      const defaults = (i) => findClip(...guide[i]);
+      const current = () => findClip(voice, guide[selected][1]);
+      function reference() {
+        if (selected === 0 || selected === 9) return 1;
+        if (selected === 8) return 7;
+        return selected < 4 ? 0 : voice;
+      }
+      function baseline() {
+        // Compare an arpeggio with its chord on the same instrument.
+        return selected === 8 ? findClip(voice, guide[7][1]) : defaults(reference());
+      }
+      const rows = lessons.map(([name, term], i) => {
+        const button = document.createElement('button');
+        button.className = 'track';
+        button.innerHTML =
+          '<span class="number">' +
+          number(i) +
+          '</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3l15 9L5 21Z"/></svg><span><span class="name">' +
+          name +
+          '</span><span class="meta">' +
+          term +
+          '</span></span><span class="time">0:' +
+          String(i * 2).padStart(2, '0') +
+          '</span>';
+        button.onclick = () => {
+          if (active === i) return stop();
+          select(i);
+          play([[i, defaults(i)]], 'one');
+        };
+        el('playlist').append(button);
+        return button;
+      });
+      voices.forEach((v, i) => el('voice').add(new Option(lessons[i][0], i)));
+      function paint() {
+        rows.forEach((b, i) => {
+          b.setAttribute('aria-pressed', i === selected);
+          b.querySelector('path').setAttribute('d', active === i ? 'M5 5h14v14H5Z' : 'M5 3l15 9L5 21Z');
+        });
+        el('all').textContent = mode === 'all' ? 'Stop' : 'Play all · 20s';
+        el('again').textContent =
+          mode === 'one'
+            ? 'Stop'
+            : voice === guide[selected][0]
+              ? 'Play ' + number(selected)
+              : 'Play variation';
+        el('compare').textContent =
+          mode === 'pair' ? 'Stop pair' : 'Compare ' + number(reference()) + ' → ' + number(selected);
+      }
+      function select(i, v = guide[i][0]) {
+        selected = i;
+        voice = v;
+        const clip = current(),
+          [name, term, explanation] = lessons[i];
+        el('topic').textContent = number(i) + '  /  ' + term;
+        el('heading').textContent = name;
+        el('notes').textContent = clip.notes;
+        el('explain').textContent = explanation;
+        el('change').hidden = i === 9;
+        el('voice').value = String(v);
+        el('suggestion').textContent =
+          i === 9
+            ? 'Play G4, E4, C5 on marimba with a quick first pair. Layer a soft piano chord under the high C only. Let both fade together in under a second.'
+            : 'Make a short Snacklist confirmation sound on ' +
+              instrument[v] +
+              '. ' +
+              prompts[clip.p] +
+              ' Keep it under a second, with no extra effects.';
+        for (const id of ['download', 'midi']) {
+          const mp3 = id === 'download';
+          el(id).href = mp3 ? 'data:audio/mpeg;base64,' + clip.mp3 : 'data:audio/midi;base64,' + clip.mid;
+          el(id).download = clip.key + (mp3 ? '.mp3' : '.mid');
+        }
+        el('status').textContent = '';
+        paint();
+      }
+      function stop() {
+        ++token;
+        clearTimeout(timer);
+        audio.onended = null;
+        audio.pause();
+        mode = '';
+        active = -1;
+        paint();
+      }
+      function play(queue, kind) {
+        stop();
+        const id = token;
+        mode = kind;
+        function next() {
+          if (id !== token) return;
+          if (!queue.length) {
+            stop();
+            return;
+          }
+          const [i, clip] = queue.shift();
+          active = i;
+          if (kind === 'all') select(i);
+          paint();
+          audio.src = 'data:audio/mpeg;base64,' + clip.mp3;
+          audio.onended = () => {
+            active = -1;
+            paint();
+            if (queue.length) timer = setTimeout(next, kind === 'all' ? 400 : 100);
+            else stop();
+          };
+          audio.play().catch(() => {
+            if (id === token) {
+              stop();
+              el('status').textContent = 'Playback paused. Press Play to try again.';
+            }
+          });
+        }
+        next();
+      }
+      el('voice').onchange = () => {
+        const v = Number(el('voice').value);
+        select(selected < 4 ? v : selected, v);
+        play([[selected, current()]], 'one');
+      };
+      el('all').onclick = () =>
+        mode === 'all'
+          ? stop()
+          : play(
+              guide.map((_, i) => [i, defaults(i)]),
+              'all',
+            );
+      el('again').onclick = () => (mode === 'one' ? stop() : play([[selected, current()]], 'one'));
+      el('compare').onclick = () =>
+        mode === 'pair'
+          ? stop()
+          : play(
+              [
+                [reference(), baseline()],
+                [selected, current()],
+              ],
+              'pair',
+            );
+      el('copy').onclick = async () => {
+        const prompt = el('suggestion');
+        try {
+          await navigator.clipboard.writeText(prompt.textContent);
+          el('status').textContent = 'Prompt copied.';
+        } catch {
+          const range = document.createRange();
+          range.selectNodeContents(prompt);
+          window.getSelection().removeAllRanges();
+          window.getSelection().addRange(range);
+          el('status').textContent = 'Use Copy to save the selected prompt.';
+        }
+      };
+      window.onkeydown = (e) => {
+        if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || e.target.tagName === 'SELECT') return;
+        if (/^\d$/.test(e.key)) rows[(Number(e.key) + 9) % 10].click();
+        if (e.key === 'Escape') stop();
+      };
+      select(0);
+    </script>
+  </body>
+</html>

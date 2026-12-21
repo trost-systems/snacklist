@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Snacklist · Motion and sound</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: light dark;
+        --ink: var(--foreground, light-dark(#0f1530, #f7f7f2));
+        --faint: var(--muted-foreground, light-dark(#4b536c, #b3b8c5));
+        --line: var(--border, light-dark(#d3d8e6, #495064));
+        --blue: #1b3fae;
+        --yellow: #ffe24a;
+        --navy: #0f1530;
+        --paper: #f7f7f2;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        font: 14px/1.35 var(--font-sans, system-ui, sans-serif);
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1.05fr) minmax(280px, 1fr);
+        align-items: center;
+        gap: clamp(16px, 3vw, 26px);
+        max-width: 760px;
+        margin: auto;
+      }
+      button,
+      select {
+        font: inherit;
+        cursor: pointer;
+        color: inherit;
+        background: transparent;
+        border: 1px solid var(--line);
+        border-radius: 11px;
+        min-height: 42px;
+      }
+      button {
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        line-height: 1.15;
+        padding: 6px 12px;
+      }
+      button:active {
+        transform: translateY(1px);
+      }
+      button:hover,
+      select:hover {
+        border-color: var(--ink);
+      }
+      :focus-visible {
+        outline: 3px solid var(--ring, #3fbf8a);
+        outline-offset: 2px;
+      }
+      #stage {
+        aspect-ratio: 1;
+        position: relative;
+        overflow: hidden;
+        border-radius: var(--radius, 18px);
+        background: var(--paper);
+        color: var(--navy);
+        padding: 16px;
+        display: grid;
+        place-items: center;
+      }
+      #stage > div {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      #stage svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      #stage > img {
+        width: 100%;
+        display: block;
+      }
+      #meter {
+        position: absolute;
+        left: 8%;
+        right: 8%;
+        bottom: 16px;
+        height: 4px;
+        background: #d3d8e6;
+        border-radius: 5px;
+        overflow: hidden;
+      }
+      #meter i {
+        display: block;
+        width: 100%;
+        height: 4px;
+        background: var(--blue);
+        transform-origin: 0 50%;
+        transform: scaleX(0);
+      }
+      section,
+      #choices {
+        display: grid;
+        gap: 8px;
+        min-width: 0;
+      }
+      section {
+        gap: 12px;
+      }
+      #choices button {
+        text-align: left;
+        justify-content: start;
+        padding: 6px 12px 6px 6px;
+        gap: 12px;
+      }
+      #choices button[aria-pressed='true'] {
+        background: var(--blue);
+        color: white;
+        border-color: var(--blue);
+      }
+      #choices img {
+        border-radius: 7px;
+        width: 44px;
+        height: 44px;
+        object-fit: cover;
+        background: var(--paper);
+      }
+      #choices span {
+        flex: 1;
+      }
+      small {
+        display: block;
+        font-size: 12px;
+        font-weight: 450;
+        margin-top: 3px;
+        line-height: 1.25;
+        color: var(--faint);
+      }
+      [aria-pressed='true'] small {
+        color: #e1e8ff;
+      }
+      #choices button[aria-pressed='true'] svg {
+        color: var(--yellow);
+      }
+      #choices svg,
+      #actions svg {
+        width: 16px;
+        height: 16px;
+        fill: currentColor;
+        flex: none;
+      }
+      label {
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      select {
+        font-weight: 500;
+        min-width: 0;
+        flex: 1;
+        padding: 7px;
+        font-size: 13px;
+        width: 0;
+      }
+      option {
+        background: var(--background, Canvas);
+        color: var(--ink);
+      }
+      #actions {
+        display: grid;
+        grid-template-columns: 1.1fr 1fr auto;
+        gap: 8px;
+      }
+      #actions button {
+        padding: 8px;
+      }
+      #again {
+        background: var(--yellow);
+        border-color: var(--yellow);
+        color: var(--navy);
+      }
+      #actions button:disabled {
+        opacity: 0.42;
+        cursor: default;
+      }
+      #status {
+        position: absolute;
+        top: 14px;
+        left: 16px;
+        font-weight: 600;
+        font-size: 12px;
+        color: #4b536c;
+      }
+      @media (max-width: 578px) {
+        main {
+          grid-template-columns: 1fr;
+          gap: 14px;
+        }
+        #stage {
+          aspect-ratio: auto;
+          height: 248px;
+        }
+        #stage > img {
+          width: 216px;
+        }
+        #choices {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 6px;
+        }
+        #choices button {
+          flex-direction: column;
+          text-align: center;
+          padding: 8px 2px;
+          gap: 6px;
+          justify-content: start;
+          font-size: 12px;
+        }
+        #choices button svg {
+          display: none;
+        }
+        #choices small {
+          font-size: 11px;
+          margin: 4px auto;
+          max-width: 100px;
+        }
+        #choices img {
+          width: 38px;
+          height: 38px;
+        }
+        section {
+          gap: 10px;
+        }
+        #status {
+          top: 9px;
+          left: 12px;
+          font-size: 11px;
+        }
+        #meter {
+          bottom: 10px;
+        }
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .scores #choices {
+        grid-template-columns: 1fr;
+      }
+      .scores #choices button {
+        display: flex;
+        flex-direction: row;
+        text-align: left;
+        gap: 12px;
+        padding: 8px 12px;
+        font-size: 14px;
+      }
+      .scores #choices small {
+        margin: 3px 0 0;
+        max-width: none;
+        font-size: 12px;
+      }
+      .scores #choices button svg {
+        display: block;
+      }
+      .scores #choices b {
+        display: grid;
+        place-items: center;
+        min-width: 31px;
+        height: 31px;
+        border-radius: 50%;
+        background: #e1e8ff;
+        color: var(--blue);
+      }
+      .scores #choices [aria-pressed='true'] b {
+        background: var(--yellow);
+        color: var(--navy);
+      }
+      #listen {
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        gap: 7px;
+        justify-content: center;
+      }
+      #listen input {
+        width: 16px;
+        height: 16px;
+        accent-color: var(--blue);
+        margin: 0;
+      }
+      @media (max-width: 578px) {
+        .scores #stage {
+          height: 198px;
+        }
+        .scores #stage > img {
+          width: 168px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div
+        id="stage"
+        role="img"
+        aria-label="Separate strokes meet to draw a checkmark and reveal the Snacklist logo."
+      >
+        <img id="poster" alt="" src="data:image/png;base64,POSTER_DATA" />
+        <span id="status" role="status"></span>
+        <span id="meter"><i></i></span>
+      </div>
+      <section aria-label="Compare Snacklist outros">
+        <div id="choices" role="group" aria-label="Play a motion"></div>
+        <label
+          >Sound
+          <select id="track" aria-label="Sound">
+            <option value="follow">Match the motion</option>
+            <option value="A">A · Marimba + piano</option>
+            <option value="B">B · Guitar + marimba</option>
+            <option value="C">C · Soft piano + marimba</option>
+            <option value="mute">Muted</option>
+          </select>
+        </label>
+        <label id="listen" hidden><input type="checkbox" id="still" />Sound only</label>
+        <div id="actions">
+          <button id="all">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 1.5v13L13 8z" /></svg>Play all
+          </button>
+          <button id="again" aria-label="Play current pairing five times">Play 5×</button>
+          <button id="stop" disabled>Stop</button>
+        </div>
+      </section>
+    </main>
+    <script>
+      /* LOTTIE_PLAYER */
+    </script>
+    <script>
+      const pack = STUDY_DATA;
+      const fixedMotion = pack.motion;
+      const studies = pack.studies ?? pack;
+      const el = (s) => document.querySelector(s);
+      const letters = Object.keys(studies);
+      const players = {},
+        buttons = {},
+        clips = {};
+      let chosen = letters[0],
+        current,
+        frameId,
+        audioContext,
+        version = 0,
+        finishFrame;
+      function show(id, frame) {
+        chosen = id;
+        for (const [key, player] of Object.entries(players)) {
+          const active = key === id;
+          if (!fixedMotion || active) player.wrapper.hidden = !active;
+          buttons[key].setAttribute('aria-pressed', String(active));
+        }
+        players[id].goToAndStop(el('#still').checked ? 71 : frame, true);
+        el('#poster').style.visibility = 'hidden';
+      }
+      if (fixedMotion) {
+        document.querySelector('main').classList.add('scores');
+        el('#track').parentElement.hidden = true;
+        el('#track').replaceChildren(new Option('Selected score', 'follow'));
+        el('#listen').hidden = false;
+        el('#choices').setAttribute('aria-label', 'Play a marimba score');
+        el('#still').onchange = () => play([chosen]);
+      }
+      function createPlayer(data) {
+        const holder = document.createElement('div');
+        el('#stage').insertBefore(holder, el('#status'));
+        holder.hidden = true;
+        const player = window.lottie.loadAnimation({
+          container: holder,
+          renderer: 'svg',
+          animationData: data,
+          loop: false,
+          autoplay: false,
+        });
+        player.setSubframe(false);
+        return player;
+      }
+      const sharedPlayer = fixedMotion && createPlayer(fixedMotion);
+      for (const [id, study] of Object.entries(studies)) {
+        players[id] = sharedPlayer || createPlayer(study.data);
+        const button = document.createElement('button');
+        const prefix = fixedMotion
+          ? '<b>' + (study.badge ?? id) + '</b><span>'
+          : '<img alt="" src="data:image/png;base64,' + study.thumb + '"><span>' + id + ' · ';
+        button.innerHTML =
+          prefix +
+          study.title +
+          '<small>' +
+          study.sound +
+          '</small></span><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 1.5v13L14 8z"/></svg>';
+        button.onclick = () => play([id]);
+        el('#choices').append(button);
+        buttons[id] = button;
+      }
+      const studyLabel = (id) => studies[id].title;
+      const meter = (progress) => {
+        el('#meter i').style.transform = 'scaleX(' + progress + ')';
+      };
+      function stop() {
+        version++;
+        if (current) current.stop();
+        current = null;
+        cancelAnimationFrame(frameId);
+        finishFrame?.();
+        finishFrame = undefined;
+        el('#stop').disabled = true;
+        el('#status').textContent = '';
+        meter(0);
+        show(chosen, 71);
+      }
+      async function play(queue) {
+        stop();
+        const ticket = version,
+          mode = el('#track').value;
+        el('#stop').disabled = false;
+        try {
+          if (mode !== 'mute') {
+            audioContext ??= new AudioContext();
+            await audioContext.resume();
+            await Promise.all(
+              queue.map((id) => {
+                const key = mode === 'follow' ? id : mode;
+                return (clips[key] ??= audioContext.decodeAudioData(
+                  Uint8Array.from(atob(studies[key].music), (c) => c.charCodeAt(0)).buffer,
+                ));
+              }),
+            );
+          }
+          for (const [idx, id] of queue.entries()) {
+            const track = mode === 'follow' ? id : mode;
+            const buffer = mode === 'mute' ? null : await clips[track];
+            if (ticket !== version) return;
+            const clock = buffer ? () => audioContext.currentTime : () => performance.now() / 1000;
+            const start = clock();
+            if (buffer) {
+              current = audioContext.createBufferSource();
+              current.buffer = buffer;
+              current.connect(audioContext.destination);
+              current.start(start);
+            }
+            show(id, 0);
+            el('#status').textContent =
+              (queue.length > 1 ? idx + 1 + ' / ' + queue.length + '   ·   ' : '') +
+              (fixedMotion ? studyLabel(id) : id) +
+              (track !== id ? ' + ' + (track === 'mute' ? 'silent' : track) : '');
+            await new Promise((resolve) => {
+              finishFrame = resolve;
+              let last = 0;
+              function draw() {
+                const elapsed = clock() - start;
+                const frame = Math.min(71, Math.floor(elapsed * 30));
+                if (frame !== last && !el('#still').checked) {
+                  players[id].goToAndStop(el('#still').checked ? 71 : frame, true);
+                  last = frame;
+                }
+                meter(Math.min(1, elapsed / 2.4));
+                if (elapsed >= 2.4) {
+                  finishFrame = undefined;
+                  resolve();
+                } else frameId = requestAnimationFrame(draw);
+              }
+              draw();
+            });
+          }
+          if (ticket === version) {
+            el('#stop').disabled = true;
+            current = null;
+            meter(0);
+          }
+        } catch (error) {
+          if (ticket !== version) return;
+          stop();
+          el('#status').textContent = 'Audio unavailable. Try Muted.';
+          console.warn(error);
+        }
+      }
+      el('#all').onclick = () => play(letters);
+      el('#again').onclick = () => play(Array(5).fill(chosen));
+      el('#stop').onclick = stop;
+      el('#track').onchange = () => play([chosen]);
+      window.addEventListener('pagehide', stop);
+      stop();
+    </script>
+  </body>
+</html>

@@ -2,13 +2,22 @@ import 'dart:async';
 
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/core/copy_feedback.dart';
 import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/core/legal_links.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/core/pop_if_current.dart';
 import 'package:family_groceries/design/field_border.dart';
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/hex_radio.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_button.dart';
+import 'package:family_groceries/design/market_confirm.dart';
+import 'package:family_groceries/design/market_feedback.dart';
+import 'package:family_groceries/design/market_menu.dart';
+import 'package:family_groceries/design/market_selection.dart';
+import 'package:family_groceries/design/market_setup.dart';
 import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -18,13 +27,15 @@ import 'package:family_groceries/purchases/purchase_cubit.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/settings/access_cubit.dart';
 import 'package:family_groceries/settings/access_repository.dart';
+import 'package:family_groceries/settings/app_permissions.dart';
+import 'package:family_groceries/settings/assistant_setup.dart';
 import 'package:family_groceries/settings/chatgpt_listing.dart';
 import 'package:family_groceries/settings/integration_lock.dart';
+import 'package:family_groceries/settings/market_access.dart';
 import 'package:family_groceries/shell/router.dart';
 import 'package:family_groceries/siri/siri_channel.dart';
 import 'package:family_groceries/siri/siri_phrases.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -63,20 +74,16 @@ class const AccessScreen({
         siriChannelFor(web: kIsWeb, platform: defaultTargetPlatform);
     // New tokens and API keys are bound to the household shown (job 169b):
     // a switch makes a new cubit for the new one.
-    final household = context.select<SessionCubit?, String?>(
-      (session) => switch (session?.state) {
-        InHousehold(:final household) => household.id,
-        _ => null,
-      },
-    );
-    final independent = context.select<SessionCubit?, bool>(
-      (session) => switch (session?.state) {
-        InHousehold(:final independent) => independent,
-        _ => false,
-      },
-    );
+    final (account, household, independent) = context
+        .select<SessionCubit?, (String?, String?, bool)>(
+          (session) => switch (session?.state) {
+            InHousehold(:final userId, :final household, :final independent) =>
+              (userId, household.id, independent),
+            _ => (null, null, false),
+          },
+        );
     return BlocProvider(
-      key: ValueKey((household, independent)),
+      key: ValueKey((account, household, independent)),
       create: (_) {
         final cubit = AccessCubit(
           repositories?.call(household) ??
@@ -93,6 +100,7 @@ class const AccessScreen({
         return cubit;
       },
       child: _Access(
+        independent: independent,
         onIphone: siri != null,
         showChatGpt: showChatGpt,
         showClaude: showClaude,
@@ -116,6 +124,7 @@ final _apiDocs = Uri.parse(
 );
 
 class const _Access({
+  required final bool independent,
   required final bool onIphone,
   required final bool? showChatGpt,
   required final bool? showClaude,
@@ -158,6 +167,12 @@ class const _Access({
         (state.unified ?? false);
     final access = _accessOf(context);
     final paused = access is IntegrationsLocked;
+    final market = independent ? MarketPreference.previewOf(context) : null;
+    final setup =
+        market != null &&
+        !paused &&
+        context.select<Flags?, bool>(firstTripEnabled) &&
+        context.watch<Entitlements?>()?.ownPremium is ActivePremium;
     // The household new keys act in and the listed ones belong to (job 169b).
     final household = context.select<SessionCubit?, String?>(
       (session) => switch (session?.state) {
@@ -181,6 +196,98 @@ class const _Access({
               : l10n.siriOtherIphone,
         ),
     ];
+    final lock = switch (access) {
+      IntegrationsLocked(:final offer) => _PremiumCard(offer: offer),
+      _ => null,
+    };
+    final address = _assistantEndpoint(
+      context,
+      showChatGpt: showChatGpt ?? chatgptBrandLive,
+      showClaude: showClaude ?? state.claudeListing ?? claudeBrandLive,
+      claudeUrl: claudeUrl ?? claudeListingUrl,
+    );
+    final keys = <Widget>[
+      ..._mcpSection(
+        context,
+        independent: independent,
+        state.tokens,
+        household: household,
+        paused: paused,
+        unified: unified,
+        showChatGpt: showChatGpt ?? chatgptBrandLive,
+        showClaude: showClaude ?? state.claudeListing ?? claudeBrandLive,
+        claudeUrl: claudeUrl ?? claudeListingUrl,
+      ),
+      if (apiOffered || apiKeys.isNotEmpty)
+        ..._apiSection(
+          context,
+          independent: independent,
+          apiKeys: apiKeys,
+          url: apiUrl,
+          offered: apiOffered,
+          paused: paused,
+          household: household,
+          unified: unified,
+        ),
+    ];
+    // The row is gone by the time the server acknowledges a disconnect.
+    // Wait for the details sheet to pop and use the owning page's messenger.
+    void receipt(ConnectedApp app) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (market != null &&
+            context.mounted &&
+            TickerMode.valuesOf(context).enabled &&
+            ModalRoute.isCurrentOf(context) == true) {
+          Notices.of(context).showSnackBar(
+            marketConfirmation(
+              market.of(Theme.of(context).brightness),
+              l10n.agentDisconnected(app.name),
+            ),
+          );
+        }
+      });
+    }
+
+    Widget appTile(ConnectedApp app) => _AppTile(
+      app: app,
+      paused: paused && app.name != _alexaClientName,
+      onDisconnected: market == null ? null : receipt,
+    );
+
+    if (market != null) {
+      final panel = MarketAccessBody(
+        lock: lock,
+        voice: siri,
+        address: address,
+        keys: keys,
+        tile: appTile,
+        setup: setup ? () => unawaited(_openSetup(context, market)) : null,
+      );
+      return Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: MarketScope.maybeOf(context) == null
+              ? MarketSurface(palette: market, child: panel)
+              : panel,
+        ),
+      );
+    }
+    final connections = <Widget>[
+      ...siri,
+      HlSectionLabel(
+        l10n.connectedApps,
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+      ),
+      ..._section(
+        context,
+        state.apps,
+        empty: l10n.noConnectedApps,
+        failed: l10n.agentReadFailed,
+        retry: () => unawaited(context.read<AccessCubit>().refreshApps()),
+        tile: appTile,
+      ),
+    ];
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -193,46 +300,46 @@ class const _Access({
             bottom: 8 + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
-            if (access case IntegrationsLocked(:final offer))
-              _PremiumCard(offer: offer),
-            ..._mcpSection(
-              context,
-              state.tokens,
-              household: household,
-              paused: paused,
-              unified: unified,
-              showChatGpt: showChatGpt ?? chatgptBrandLive,
-              showClaude: showClaude ?? state.claudeListing ?? claudeBrandLive,
-              claudeUrl: claudeUrl ?? claudeListingUrl,
-            ),
-            if (apiOffered || apiKeys.isNotEmpty)
-              ..._apiSection(
-                context,
-                apiKeys: apiKeys,
-                url: apiUrl,
-                offered: apiOffered,
-                paused: paused,
-                household: household,
-                unified: unified,
+            ?lock,
+            if (independent) ...[
+              HlSectionLabel(
+                l10n.agentConnect,
+                padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
               ),
-            ...siri,
-            HlSectionLabel(
-              l10n.connectedApps,
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-            ),
-            ..._section(
-              context,
-              state.apps,
-              empty: l10n.noConnectedApps,
-              tile: (app) => _AppTile(
-                app: app,
-                paused: paused && app.name != _alexaClientName,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(l10n.agentInstructions),
               ),
-            ),
+              ...address,
+              ...connections,
+              HlSectionLabel(
+                l10n.agentAdvanced,
+                padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+              ),
+            ],
+            ...keys,
+            if (!independent) ...connections,
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _openSetup(BuildContext context, MarketPalette palette) async {
+    final cubit = context.read<AccessCubit>();
+    await Navigator.of(context, rootNavigator: true).push<void>(
+      MaterialPageRoute(
+        builder: (context) => AssistantSetupPage(
+          palette: palette,
+          showListing: showChatGpt ?? chatgptBrandLive,
+          fromSettings: true,
+          onFinish: () => popIfCurrent(context),
+        ),
+      ),
+    );
+    if (context.mounted && !cubit.isClosed) {
+      await cubit.refreshApps();
+    }
   }
 
   /// Job 50: whether to show the lock. The app follows the server switch
@@ -256,11 +363,29 @@ class const _Access({
     BuildContext context,
     Section<List<T>> section, {
     required String empty,
+    required String failed,
+    required VoidCallback retry,
     required Widget Function(T value) tile,
   }) => switch (section) {
     SectionLoading() => const [_loading],
-    SectionFailed(:final message) => [
-      ListTile(title: Text(AppLocalizations.of(context).genericError(message))),
+    SectionFailed() => [
+      if (activeMarketColors(context) != null)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: HlSpace.s4),
+          child: MarketRetryLine(
+            message: failed,
+            retryKey: const ValueKey('access-retry'),
+            retry: retry,
+          ),
+        )
+      else
+        ListTile(
+          title: Text(failed),
+          trailing: TextButton(
+            onPressed: retry,
+            child: Text(AppLocalizations.of(context).retry),
+          ),
+        ),
     ],
     SectionLoaded(value: []) => [ListTile(title: Text(empty))],
     SectionLoaded(:final value) => [for (final v in value) tile(v)],
@@ -271,13 +396,6 @@ const _loading = Padding(
   padding: EdgeInsets.all(16),
   child: Center(child: CircularProgressIndicator()),
 );
-
-void _copy(BuildContext context, String text) {
-  unawaited(Clipboard.setData(ClipboardData(text: text)));
-  Notices.of(
-    context,
-  ).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).copied)));
-}
 
 String _errorText(
   AppLocalizations l10n,
@@ -294,8 +412,7 @@ String _errorText(
   (AccessError(code: 'session_required'), AccessKind.api) =>
     l10n.apiKeySessionRequired,
   (AccessError(code: 'api_disabled'), AccessKind.api) => l10n.apiDisabled,
-  (AccessError(:final code), _) => l10n.genericError(code),
-  _ => l10n.genericError('$error'),
+  _ => l10n.accessKeyChangeFailed,
 };
 
 Future<bool> _confirm(
@@ -305,42 +422,57 @@ Future<bool> _confirm(
   required String action,
 }) async {
   final l10n = AppLocalizations.of(context);
+  final c = activeMarketColors(context);
   final confirmed = await showDialog<bool>(
     context: context,
-    builder: (dialog) => AlertDialog(
-      title: Text(title),
-      content: Text(body),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialog).pop(false),
-          child: Text(l10n.cancel),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(dialog).pop(true),
-          child: Text(action),
-        ),
-      ],
-    ),
+    builder: (dialog) => c != null
+        ? MarketConfirm(
+            colors: c,
+            question: title,
+            explanation: body,
+            confirm: action,
+            cancel: l10n.cancel,
+            destructive: true,
+          )
+        : AlertDialog(
+            title: Text(title),
+            content: Text(body),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialog).pop(false),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialog).pop(true),
+                child: Text(action),
+              ),
+            ],
+          ),
   );
   return confirmed ?? false;
 }
 
 /// Runs [action] on a credential of [kind], showing a failure as a snack
 /// bar.
-Future<void> _attempt(
+Future<bool> _attempt(
   BuildContext context,
   Future<void> Function() action, {
   AccessKind kind = AccessKind.pat,
   bool unified = false,
+  String? failure,
 }) async {
   final l10n = AppLocalizations.of(context);
   final messenger = Notices.of(context);
+  final c = activeMarketColors(context);
   try {
     await action();
+    return true;
   } on Object catch (e) {
+    final error = failure ?? _errorText(l10n, e, kind, unified: unified);
     messenger.showSnackBar(
-      SnackBar(content: Text(_errorText(l10n, e, kind, unified: unified))),
+      c == null ? SnackBar(content: Text(error)) : marketRejection(c, error),
     );
+    return false;
   }
 }
 
@@ -349,14 +481,18 @@ Future<void> _attempt(
 /// (`create_personal_access_token`, `authenticate_key`), so a read-only one
 /// is an `api` key with `{read}`, which MCP takes and holds to its scopes
 /// while `unified_keys` is on. It is then listed under API, by its kind.
-Future<void> _createToken(BuildContext context, {required bool unified}) async {
+Future<void> _createToken(
+  BuildContext context, {
+  required bool unified,
+  required bool independent,
+}) async {
   final cubit = context.read<AccessCubit>();
   final ApiScopes scopes;
   final String name;
   if (unified) {
     final picked = await showDialog<(String, ApiScopes)>(
       context: context,
-      builder: (_) => const _ApiKeyDialog(mcp: true),
+      builder: (_) => _ApiKeyDialog(mcp: true, independent: independent),
     );
     if (picked == null) {
       return;
@@ -393,12 +529,13 @@ Future<void> _createToken(BuildContext context, {required bool unified}) async {
 
 Future<void> _createApiKey(
   BuildContext context, {
+  required bool independent,
   required bool unified,
 }) async {
   final cubit = context.read<AccessCubit>();
   final picked = await showDialog<(String, ApiScopes)>(
     context: context,
-    builder: (_) => const _ApiKeyDialog(),
+    builder: (_) => _ApiKeyDialog(independent: independent),
   );
   if (picked == null || !context.mounted) {
     return;
@@ -587,34 +724,21 @@ class const _TokenTile({
 /// carries no redirect URIs, so its name is all the app can go by.
 const _alexaClientName = 'Amazon Alexa';
 
-/// The MCP server's URL and the MCP tokens of [household], the one open
-/// now. Rows of the page's list, so screen readers get the heading and each
-/// row on their own.
-List<Widget> _mcpSection(
-  BuildContext context,
-  Section<List<AccessToken>> tokens, {
-  required String? household,
-  required bool paused,
-  required bool unified,
-  required bool showChatGpt,
+List<Widget> _assistantEndpoint(
+  BuildContext context, {
   required bool showClaude,
+  required bool showChatGpt,
   required String claudeUrl,
 }) {
   final l10n = AppLocalizations.of(context);
   return [
-    HlSectionLabel(
-      key: const ValueKey('mcp-section'),
-      l10n.mcpServer,
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-    ),
-    if (household != null) _HouseholdLine(household),
     ListTile(
       title: const SelectionArea(child: Text(Environment.mcpUrl)),
       subtitle: Text(l10n.accessKeysMcpBody),
       trailing: IconButton(
         tooltip: l10n.copy,
         icon: const Icon(Icons.copy),
-        onPressed: () => _copy(context, Environment.mcpUrl),
+        onPressed: () => unawaited(copyWithNotice(context, Environment.mcpUrl)),
       ),
     ),
     // The sentence names both brands, and there is no one-brand sentence,
@@ -653,6 +777,65 @@ List<Widget> _mcpSection(
           ],
         ),
       ),
+  ];
+}
+
+Widget _keyHeading(BuildContext context, Key key, String title) =>
+    activeMarketColors(context) != null
+    ? MarketSectionTitle(title, key: key)
+    : HlSectionLabel(
+        title,
+        key: key,
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+      );
+
+Widget _keyButton(
+  BuildContext context, {
+  required Key key,
+  required String text,
+  required VoidCallback create,
+}) {
+  if (activeMarketColors(context) != null) {
+    return MarketAction(
+      key: key,
+      label: text,
+      icon: Icons.add,
+      onPressed: create,
+    );
+  }
+  return FilledButton.tonalIcon(
+    key: key,
+    icon: const Icon(Icons.add),
+    label: Text(text),
+    onPressed: create,
+  );
+}
+
+/// The MCP server's URL and the MCP tokens of [household], the one open
+/// now. Rows of the page's list, so screen readers get the heading and each
+/// row on their own.
+List<Widget> _mcpSection(
+  BuildContext context,
+  Section<List<AccessToken>> tokens, {
+  required bool independent,
+  required String? household,
+  required bool paused,
+  required bool unified,
+  required bool showChatGpt,
+  required bool showClaude,
+  required String claudeUrl,
+}) {
+  final l10n = AppLocalizations.of(context);
+  return [
+    _keyHeading(context, const ValueKey('mcp-section'), l10n.mcpServer),
+    if (household != null) _HouseholdLine(household),
+    if (!independent)
+      ..._assistantEndpoint(
+        context,
+        showChatGpt: showChatGpt,
+        showClaude: showClaude,
+        claudeUrl: claudeUrl,
+      ),
     ..._Access._section(
       context,
       switch (tokens) {
@@ -663,6 +846,8 @@ List<Widget> _mcpSection(
         final other => other,
       },
       empty: l10n.noTokens,
+      failed: l10n.accessKeyReadFailed,
+      retry: () => unawaited(context.read<AccessCubit>().refreshTokens()),
       tile: (token) =>
           _TokenTile(token: token, label: token.name, paused: paused),
     ),
@@ -670,11 +855,13 @@ List<Widget> _mcpSection(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Align(
         alignment: Alignment.centerLeft,
-        child: FilledButton.tonalIcon(
+        child: _keyButton(
+          context,
           key: const ValueKey('access-token-create'),
-          icon: const Icon(Icons.add),
-          label: Text(l10n.createToken),
-          onPressed: () => unawaited(_createToken(context, unified: unified)),
+          text: l10n.createToken,
+          create: () => unawaited(
+            _createToken(context, unified: unified, independent: independent),
+          ),
         ),
       ),
     ),
@@ -686,6 +873,7 @@ List<Widget> _mcpSection(
 /// while the `public-api` flag is on.
 List<Widget> _apiSection(
   BuildContext context, {
+  required bool independent,
   required List<AccessToken> apiKeys,
   required String url,
   required bool offered,
@@ -695,11 +883,7 @@ List<Widget> _apiSection(
 }) {
   final l10n = AppLocalizations.of(context);
   return [
-    HlSectionLabel(
-      key: const ValueKey('api-section'),
-      l10n.apiHeader,
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-    ),
+    _keyHeading(context, const ValueKey('api-section'), l10n.apiHeader),
     if (household != null) _HouseholdLine(household),
     if (offered) ...[
       ListTile(
@@ -709,7 +893,7 @@ List<Widget> _apiSection(
         trailing: IconButton(
           tooltip: l10n.copy,
           icon: const Icon(Icons.copy),
-          onPressed: () => _copy(context, url),
+          onPressed: () => unawaited(copyWithNotice(context, url)),
         ),
       ),
       Padding(
@@ -736,12 +920,17 @@ List<Widget> _apiSection(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
         child: Align(
           alignment: Alignment.centerLeft,
-          child: FilledButton.tonalIcon(
+          child: _keyButton(
+            context,
             key: const ValueKey('api-create'),
-            icon: const Icon(Icons.add),
-            label: Text(l10n.createApiKey),
-            onPressed: () =>
-                unawaited(_createApiKey(context, unified: unified)),
+            text: l10n.createApiKey,
+            create: () => unawaited(
+              _createApiKey(
+                context,
+                unified: unified,
+                independent: independent,
+              ),
+            ),
           ),
         ),
       ),
@@ -773,14 +962,67 @@ class const _HouseholdLine(final String household) extends StatelessWidget {
 }
 
 /// A connected app: where it was approved and when it was connected and
-/// last active (job 80). A tap opens [_AppDetails].
+/// last active (job 80). A tap opens [AppPermissions].
 class const _AppTile({
   required final ConnectedApp app,
+  required final ValueChanged<ConnectedApp>? onDisconnected,
   final bool paused = false,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final palette = MarketScope.maybeOf(context);
+    final cubit = context.read<AccessCubit>();
+    Future<bool> remove(BuildContext source, ConnectedApp target) async {
+      final done = await _disconnectApp(source, target);
+      if (done && !cubit.isClosed) {
+        onDisconnected?.call(target);
+      }
+      return done;
+    }
+
+    void disconnect() => unawaited(remove(context, app));
+    void review() {
+      showModalBottomSheet<void>(
+        context: context,
+        useRootNavigator: true,
+        showDragHandle: palette == null,
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: activeMarketColors(context)?.paper,
+        builder: (_) {
+          final details = AppPermissions(
+            onDisconnect: remove,
+            app: app,
+            paused: paused,
+            listsStores: cubit.state.listsStores,
+          );
+          return BlocProvider.value(
+            value: cubit,
+            child: palette == null
+                ? details
+                : MarketAppSheet(palette: palette, child: details),
+          );
+        },
+      );
+    }
+
+    if (palette != null) {
+      final others = switch (cubit.state.apps) {
+        SectionLoaded(:final value) => value.any(
+          (candidate) =>
+              candidate.name == app.name && candidate.clientId != app.clientId,
+        ),
+        _ => false,
+      };
+      return MarketAppRow(
+        app: app,
+        showOrigin: others,
+        paused: paused,
+        review: review,
+        disconnect: disconnect,
+      );
+    }
     final lastUsed = app.lastUsedAt;
     return FocusRingTile(
       key: ValueKey('app-${app.clientId}'),
@@ -795,26 +1037,11 @@ class const _AppTile({
           ].join(' · '),
           paused: paused,
         ),
-        onTap: () => showModalBottomSheet<void>(
-          context: context,
-          // Above the tab bar, like a dialog.
-          useRootNavigator: true,
-          showDragHandle: true,
-          isScrollControlled: true,
-          useSafeArea: true,
-          builder: (_) => BlocProvider.value(
-            value: context.read<AccessCubit>(),
-            child: _AppDetails(
-              app: app,
-              paused: paused,
-              listsStores: context.read<AccessCubit>().state.listsStores,
-            ),
-          ),
-        ),
+        onTap: review,
         trailing: IconButton(
           tooltip: l10n.disconnectApp(app.name),
           icon: const Icon(Icons.link_off),
-          onPressed: () => unawaited(_disconnectApp(context, app)),
+          onPressed: disconnect,
         ),
       ),
     );
@@ -828,128 +1055,19 @@ Future<bool> _disconnectApp(BuildContext context, ConnectedApp app) async {
   final confirmed = await _confirm(
     context,
     title: l10n.disconnectTitle(app.name),
-    body: l10n.disconnectBody,
+    body: app.grantedLists == null
+        ? l10n.disconnectBody
+        : l10n.agentDisconnectBody,
     action: l10n.disconnect,
   );
-  if (!confirmed || !context.mounted) {
+  if (!confirmed || !context.mounted || cubit.isClosed) {
     return false;
   }
-  var done = false;
-  await _attempt(context, () async {
-    await cubit.disconnect(app.clientId);
-    done = true;
-  });
-  return done;
-}
-
-/// What a connected app may do, in plain words, and the way to disconnect
-/// it. The scopes' own names ("Deine Anmeldung bestätigen") said little.
-class const _AppDetails({
-  required final ConnectedApp app,
-  required final bool paused,
-  required final bool listsStores,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final muted = theme.textTheme.bodyMedium?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
-    final lastUsed = app.lastUsedAt;
-    final can = [
-      if (app.grantedLists == null)
-        l10n.consentListAccess(app.name, listsStores ? 'on' : 'off')
-      else if (app.grantedLists!.isNotEmpty)
-        l10n.flatAgentDetails(listsStores ? 'on' : 'off', app.name),
-      for (final scope in app.scopes)
-        ?switch (scope) {
-          'email' => l10n.appCanEmail,
-          'profile' => l10n.appCanProfile,
-          'phone' => l10n.appCanPhone,
-          'offline_access' => l10n.appCanStay,
-          _ => null,
-        },
-    ];
-    return SafeArea(
-      child: SingleChildScrollView(
-        key: const ValueKey('app-details'),
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(app.name, style: theme.textTheme.titleLarge),
-            const SizedBox(height: 4),
-            for (final line in [
-              ?switch (app.device) {
-                final device? => l10n.appDevice(device),
-                null => null,
-              },
-              l10n.connectedOn(app.grantedAt),
-              if (lastUsed == null)
-                l10n.notActiveYet
-              else
-                l10n.lastActiveOn(lastUsed),
-            ])
-              Text(line, style: muted),
-            if (paused)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  l10n.integrationPaused,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            if (app.grantedLists case final lists?) ...[
-              HlSectionLabel(
-                l10n.listsTitle,
-                padding: const EdgeInsets.only(top: 24, bottom: 8),
-              ),
-              if (lists.isEmpty) Text(l10n.flatAgentEmpty),
-              for (final name in lists) Text(name),
-            ],
-            HlSectionLabel(
-              l10n.appCanTitle(app.name),
-              padding: const EdgeInsets.only(top: 24, bottom: 8),
-            ),
-            for (final sentence in can)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.check,
-                      size: 20,
-                      color: SnacklistColors.of(theme.brightness).brand,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(child: Text(sentence)),
-                  ],
-                ),
-              ),
-            const SizedBox(height: 24),
-            OutlinedButton.icon(
-              key: const ValueKey('app-details-disconnect'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: theme.colorScheme.error,
-              ),
-              icon: const Icon(Icons.link_off),
-              label: Text(l10n.disconnectApp(app.name)),
-              onPressed: () async {
-                if (await _disconnectApp(context, app) && context.mounted) {
-                  popIfCurrent(context);
-                }
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  return await _attempt(
+    context,
+    () => cubit.disconnect(app.clientId),
+    failure: l10n.agentDisconnectFailed,
+  );
 }
 
 /// A connection's details, below them "paused" while the household is
@@ -988,22 +1106,35 @@ class const _PremiumCard({required final LockOffer offer})
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final c = activeMarketColors(context);
+    void openPremium() => context.go(
+      Uri(
+        path: premiumPath,
+        queryParameters: {'from': 'integrations'},
+      ).toString(),
+    );
     return Padding(
       key: const ValueKey('integration-premium'),
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
       child: PremiumFeaturesCard(
         title: l10n.integrationPremiumTitle,
-        titleStyle: theme.textTheme.titleMedium,
+        titleStyle: c == null
+            ? theme.textTheme.titleMedium
+            : MarketType.section.copyWith(color: c.text),
         body: l10n.integrationPremiumBody,
         footer: switch (offer) {
+          LockOffer.buy when c != null => SizedBox(
+            width: double.infinity,
+            child: MarketButton(
+              key: const ValueKey('integration-buy'),
+              colors: c,
+              label: l10n.integrationPremiumBuy,
+              onPressed: openPremium,
+            ),
+          ),
           LockOffer.buy => FilledButton(
             key: const ValueKey('integration-buy'),
-            onPressed: () => context.go(
-              Uri(
-                path: premiumPath,
-                queryParameters: {'from': 'integrations'},
-              ).toString(),
-            ),
+            onPressed: openPremium,
             child: Text(l10n.integrationPremiumBuy),
           ),
           LockOffer.soon => Text(
@@ -1040,20 +1171,34 @@ class _NameDialogState() extends State<_NameDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final content = LabeledField(
+      label: l10n.tokenName,
+      field: TextField(
+        autofillHints: null,
+        controller: _name,
+        autofocus: true,
+        maxLength: 60,
+        decoration: InputDecoration(hintText: l10n.tokenNameHint),
+        onSubmitted: (_) => _submit(),
+      ),
+    );
+    final colors = activeMarketColors(context);
+    if (colors != null) {
+      return MarketDecision(
+        colors: colors,
+        question: l10n.createToken,
+        confirm: l10n.create,
+        cancel: l10n.cancel,
+        onConfirm: _submit,
+        onCancel: () => Navigator.of(context).pop(),
+        confirmAfterContent: true,
+        child: MarketSetupForm(child: content),
+      );
+    }
     return AlertDialog(
       scrollable: true,
       title: Text(l10n.createToken),
-      content: LabeledField(
-        label: l10n.tokenName,
-        field: TextField(
-          autofillHints: null,
-          controller: _name,
-          autofocus: true,
-          maxLength: 60,
-          decoration: InputDecoration(hintText: l10n.tokenNameHint),
-          onSubmitted: (_) => _submit(),
-        ),
-      ),
+      content: content,
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
@@ -1067,7 +1212,10 @@ class _NameDialogState() extends State<_NameDialog> {
 
 /// A new key's name and what it may do; pops both. [mcp]: an MCP-Server
 /// key, titled and hinted as one.
-class const _ApiKeyDialog({final bool mcp = false}) extends StatefulWidget {
+class const _ApiKeyDialog({
+  required final bool independent,
+  final bool mcp = false,
+}) extends StatefulWidget {
   @override
   State<_ApiKeyDialog> createState() => _ApiKeyDialogState();
 }
@@ -1089,33 +1237,52 @@ class _ApiKeyDialogState() extends State<_ApiKeyDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return AlertDialog(
-      scrollable: true,
-      title: Text(widget.mcp ? l10n.createToken : l10n.createApiKey),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          LabeledField(
-            label: l10n.tokenName,
-            field: TextField(
-              autofillHints: null,
-              controller: _name,
-              autofocus: true,
-              maxLength: 60,
-              decoration: InputDecoration(
-                hintText: widget.mcp ? l10n.tokenNameHint : l10n.apiKeyNameHint,
-              ),
-              onSubmitted: (_) => _submit(),
+    final colors = activeMarketColors(context);
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LabeledField(
+          label: l10n.tokenName,
+          field: TextField(
+            autofillHints: null,
+            controller: _name,
+            autofocus: true,
+            maxLength: 60,
+            decoration: InputDecoration(
+              hintText: widget.mcp ? l10n.tokenNameHint : l10n.apiKeyNameHint,
             ),
+            onSubmitted: (_) => _submit(),
           ),
-          RadioGroup<ApiScopes>(
-            groupValue: _scopes,
-            onChanged: (scopes) => setState(() => _scopes = scopes ?? _scopes),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final scopes in ApiScopes.values)
+        ),
+        RadioGroup<ApiScopes>(
+          groupValue: _scopes,
+          onChanged: (scopes) => setState(() => _scopes = scopes ?? _scopes),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final scopes in ApiScopes.values)
+                if (colors != null)
+                  MarketRadioRow<ApiScopes>(
+                    key: ValueKey(switch (scopes) {
+                      ApiScopes.read => 'api-scope-read',
+                      ApiScopes.readWrite => 'api-scope-write',
+                    }),
+                    colors: colors,
+                    value: scopes,
+                    label: _scopesLabel(l10n, scopes),
+                    subtitle: Text(switch (scopes) {
+                      ApiScopes.read =>
+                        widget.independent
+                            ? l10n.listKeyReadBody
+                            : l10n.apiScopeReadBody,
+                      ApiScopes.readWrite =>
+                        widget.independent
+                            ? l10n.listKeyReadWriteBody
+                            : l10n.apiScopeReadWriteBody,
+                    }),
+                  )
+                else
                   HexRadioTile<ApiScopes>(
                     key: ValueKey(switch (scopes) {
                       ApiScopes.read => 'api-scope-read',
@@ -1124,15 +1291,38 @@ class _ApiKeyDialogState() extends State<_ApiKeyDialog> {
                     value: scopes,
                     title: Text(_scopesLabel(l10n, scopes)),
                     subtitle: Text(switch (scopes) {
-                      ApiScopes.read => l10n.apiScopeReadBody,
-                      ApiScopes.readWrite => l10n.apiScopeReadWriteBody,
+                      ApiScopes.read =>
+                        widget.independent
+                            ? l10n.listKeyReadBody
+                            : l10n.apiScopeReadBody,
+                      ApiScopes.readWrite =>
+                        widget.independent
+                            ? l10n.listKeyReadWriteBody
+                            : l10n.apiScopeReadWriteBody,
                     }),
                   ),
-              ],
-            ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
+    );
+    final title = widget.mcp ? l10n.createToken : l10n.createApiKey;
+    if (colors != null) {
+      return MarketDecision(
+        colors: colors,
+        question: title,
+        confirm: l10n.create,
+        cancel: l10n.cancel,
+        onConfirm: _submit,
+        onCancel: () => Navigator.of(context).pop(),
+        confirmAfterContent: true,
+        child: MarketSetupForm(child: content),
+      );
+    }
+    return AlertDialog(
+      scrollable: true,
+      title: Text(title),
+      content: content,
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
@@ -1158,33 +1348,58 @@ class const _NewTokenDialog({
       AccessKind.api => (l10n.apiKeyCreated, l10n.apiKeyShownOnce),
       _ => (l10n.tokenCreated, l10n.tokenShownOnce),
     };
-    return AlertDialog(
-      title: Text(title),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(shownOnce),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: SelectionArea(
-                  child: Text(
-                    token.token,
-                    style: const TextStyle(fontFamily: 'monospace'),
-                  ),
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(shownOnce),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: SelectionArea(
+                child: Text(
+                  token.token,
+                  style: const TextStyle(fontFamily: 'monospace'),
                 ),
               ),
-              IconButton(
-                tooltip: l10n.copy,
-                icon: const Icon(Icons.copy),
-                onPressed: () => _copy(context, token.token),
+            ),
+            IconButton(
+              tooltip: l10n.copy,
+              icon: const Icon(Icons.copy),
+              onPressed: () => unawaited(copyWithNotice(context, token.token)),
+            ),
+          ],
+        ),
+      ],
+    );
+    final colors = activeMarketColors(context);
+    if (colors != null) {
+      return Dialog(
+        backgroundColor: colors.paper,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(HlSpace.s5),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(title, style: MarketType.sheet.copyWith(color: colors.text)),
+              const SizedBox(height: HlSpace.s4),
+              content,
+              const SizedBox(height: HlSpace.s4),
+              MarketButton(
+                colors: colors,
+                label: l10n.done,
+                onPressed: () => Navigator.of(context).pop(),
               ),
             ],
           ),
-        ],
-      ),
+        ),
+      );
+    }
+    return AlertDialog(
+      title: Text(title),
+      content: content,
       actions: [
         FilledButton(
           onPressed: () => Navigator.of(context).pop(),

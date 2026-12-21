@@ -228,7 +228,12 @@ void main() {
     matching.pickCategory('bakery');
     expect(matching.state.taken, isA<TickRow>());
     matching.key('E');
+    final tick = matching.state.taken! as TickRow;
+    expect(matching.undoTick(tick), isTrue);
+    expect(matching.undoTick(tick), isFalse, reason: 'Undo is single use');
     expect(matching.state.taken, isNull);
+    expect(matching.state.text, 'E');
+    expect(list.state.items[brot.id]!.status, ItemStatus.active);
   });
 
   test("the device's ranking counts what the list bought since the "

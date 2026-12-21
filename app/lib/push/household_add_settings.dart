@@ -2,10 +2,8 @@ import 'dart:async';
 
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/notices.dart';
-import 'package:family_groceries/design/group_card.dart';
-import 'package:family_groceries/design/hex_switch.dart';
+import 'package:family_groceries/design/preferences.dart';
 import 'package:family_groceries/design/tokens.g.dart';
-import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/push/household_add_alert.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -177,19 +175,21 @@ class _HouseholdAddSettingsState() extends State<HouseholdAddSettings> {
       );
     }
     // The page's title says Mitteilungen; the group needs no label.
-    return HlGroup(
+    return PreferenceGroup(
       children: [
         if (flag && alert.canNotify)
-          HexSwitchTile(
+          preferenceSwitch(
+            context,
             key: const ValueKey('settings-push-household-add'),
-            title: HlWordWrapText(l10n.pushHouseholdAdd),
-            subtitle: HlWordWrapText(l10n.pushHouseholdAddHint),
+            title: l10n.pushHouseholdAdd,
+            hint: l10n.pushHouseholdAddHint,
             value: _on ?? choice.on,
             onChanged: (value) => _setOn(alert, on: value),
           ),
-        HexSwitchTile(
+        preferenceSwitch(
+          context,
           key: const ValueKey('settings-push-name-hidden'),
-          title: HlWordWrapText(l10n.pushNameHidden),
+          title: l10n.pushNameHidden,
           value: _nameHidden ?? choice.nameHidden,
           onChanged: (value) => _setNameHidden(alert, hidden: value),
         ),

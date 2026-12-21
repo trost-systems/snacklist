@@ -77,6 +77,7 @@ flutter:
   assets:
     - assets/
     - assets/brand/
+    - assets/market/
     - assets/fonts/OFL-BricolageGrotesque.txt
     - assets/fonts/OFL-Inter.txt
   # Design job 52: bundled, never downloaded at runtime (OFL texts next to

@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// Files whose German literals are data the app matches user input
 /// against, never shown as UI text.
 const germanDataFiles = {
+  'lib/design/product_art.g.dart':
+      'generated patterns for matching a German or English product name',
   'lib/list/entry.dart': 'item parsing: amounts, sizes, umlaut folding',
   'lib/list/catalog/catalog_index.g.dart':
       "the classifier's catalog, the item parser's number and unit words",
@@ -28,6 +30,10 @@ const germanLiterals = {
   ('lib/design/hyphenate.dart', "'da-ten-schutz-er-klä-rung'"):
       "that label's syllables, not shown text",
   ('lib/design/section_label.dart', "'ß'"): 'upper-casing rule for ß',
+  ('lib/design/product_index.dart', "'ä'"): 'product name folding to ae',
+  ('lib/design/product_index.dart', "'ö'"): 'product name folding to oe',
+  ('lib/design/product_index.dart', "'ü'"): 'product name folding to ue',
+  ('lib/design/product_index.dart', "'ß'"): 'product name folding to ss',
   ('lib/list/list_view/dividers.dart', "'ß'"): 'upper-casing rule for ß',
   ('lib/list/new_stores_picker.dart', "'Aldi Süd'"): 'a store name',
   ('lib/settings/delete_account_dialog.dart', "'löschen'"):

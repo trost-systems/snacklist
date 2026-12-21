@@ -20,6 +20,7 @@ double shotPixelRatio(Size size) =>
 class ScreenCapture() {
   final _boundary = GlobalKey(debugLabel: 'screen-capture');
   ui.Image? _beforeMore;
+  var _request = 0;
 
   /// The app inside the boundary pictures are taken of.
   Widget wrap(Widget child) => RepaintBoundary(key: _boundary, child: child);
@@ -44,7 +45,12 @@ class ScreenCapture() {
 
   /// Pictures the screen the user is about to leave for More.
   Future<void> grabBeforeMore() async {
+    final request = ++_request;
     final image = await grab();
+    if (request != _request) {
+      image?.dispose();
+      return;
+    }
     _beforeMore?.dispose();
     _beforeMore = image;
   }
@@ -52,13 +58,17 @@ class ScreenCapture() {
   /// The router moved to [location]: out of More, the picture is stale.
   void visit(Uri location) {
     if (!inMoreTab(location)) {
-      _beforeMore?.dispose();
-      _beforeMore = null;
+      clear();
     }
   }
 
-  void dispose() {
+  /// Forget both the saved picture and any pending capture on departure
+  /// from More or a change of account.
+  void clear() {
+    _request++;
     _beforeMore?.dispose();
     _beforeMore = null;
   }
+
+  void dispose() => clear();
 }

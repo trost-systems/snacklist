@@ -6,7 +6,7 @@
 //   node journeys/edit-item.mjs <evidence dir> [--lang de|en] [--from Apfelsaft] [--to Mineralwasser]
 //     [--onto Brötchen]
 import process from 'node:process';
-import { addField, apiAs, capture, instance, itemRow, logger, member, openApp, reveal, signIn, typeInto } from '../helpers/lib.mjs';
+import { addField, apiAs, capture, instance, itemName, itemRow, logger, member, openApp, reveal, signIn, typeInto } from '../helpers/lib.mjs';
 
 const [dir, ...rest] = process.argv.slice(2);
 const opt = (name, def) => (rest.includes(`--${name}`) ? rest[rest.indexOf(`--${name}`) + 1] : def);
@@ -47,7 +47,7 @@ try {
 
   const sheet = page.getByRole('group', { name: L('editSheet'), exact: true });
   await reveal(page, itemRow(page, from).first());
-  await itemRow(page, from).first().click({ button: 'right' });
+  await itemName(page, L, from).first().click();
   await sheet.waitFor({ timeout: 10_000 });
   await typeInto(sheet.getByRole('textbox', { name: L('fieldName') }), to);
   await capture(page, dir, '02-renaming');

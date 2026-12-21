@@ -4,8 +4,8 @@
 // open item typed again (job 498): the outlined list row says that it is on the list (job 501),
 // the sheet does not; the sheet offers no merge or tick, the + row first, right under its top; the
 // list row with its hint sits between the bar and the sheet; Enter adds a second,
-// separate row (the first keeps its Menge); a tap on the outlined row ticks it off with the sheet
-// open, a hold closes the sheet and opens its edit sheet; a tap on any other row closes the sheet
+// separate row (the first keeps its Menge); the outlined checkbox ticks it off with the sheet
+// open, the name closes the sheet and opens its edit sheet; a tap on any other row closes the sheet
 // without ticking it, a wheel scrolls the list with the sheet open; an add sorted below the sheet
 // is scrolled between the top bar and the sheet; at 200 % text, at 390x844 and at 375x667, the
 // outlined row with its hint is above the sheet and the + row whole in it; at 375x667 a long name's
@@ -14,7 +14,7 @@
 //   node journeys/add-ae2.mjs <evidence dir> [--lang de|en] [--dark]
 // on demo-familie (de) or demo-family-en (en), launched with VH_DEFINES="FLAGS_ON=add-ae2-list-peeks".
 import process from 'node:process';
-import { accessibleName, addField, addSheet, apiAs, capture, flagOn, householdButton, instance, itemRow, logger, member, openApp, signIn, typeInto } from '../helpers/lib.mjs';
+import { accessibleName, addField, addSheet, apiAs, capture, flagOn, householdButton, instance, itemName, itemRow, logger, member, openApp, signIn, typeInto } from '../helpers/lib.mjs';
 
 const [dir, ...rest] = process.argv.slice(2);
 const opt = (name, def) => (rest.includes(`--${name}`) ? rest[rest.indexOf(`--${name}`) + 1] : def);
@@ -112,14 +112,6 @@ const matchButtons = async () =>
   (await Promise.all((await sheetButtons()).map(nameOf)))
     .filter((n) => n.startsWith(`${L('dedupeMerge')}, `) || n.startsWith(`${L('addMatchTickOff')}, `));
 const activeDups = async () => ((await rows(words.dup)).data ?? []).filter((r) => r.status === 'active');
-const hold = async (locator) => {
-  const b = await settle(locator);
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
-  await page.mouse.down();
-  await page.waitForTimeout(900);
-  await page.mouse.up();
-};
-
 let failed = null;
 const results = [];
 const pass = (n, line) => { results.push(`${n} PASS`); log(`check ${n} PASS: ${line}`); };
@@ -210,7 +202,7 @@ try {
   if (!two.some((r) => r.quantity === words.dupQty)) throw new Error(`the open ${words.dup} lost its Menge: ${JSON.stringify(two)}`);
   pass(3, `hint on the row, buttons ${JSON.stringify(offered.slice(0, 2))}, no merge or tick; Enter: ${JSON.stringify(two)}`);
 
-  // 4. A tap on the outlined row ticks it off; a hold on the next one closes the sheet and edits it.
+  // 4. Tick the outlined match, undo that purchase, then edit by tapping the name.
   await typeInto(addField(page, L), words.dup);
   await hintedRow(words.dup).waitFor({ timeout: 10_000 });
   const seeded = two.find((r) => r.quantity === words.dupQty);
@@ -225,22 +217,23 @@ try {
   const open4 = await addSheet(page, L).count();
   const text4 = await addField(page, L).inputValue();
   log(`database after the tap: ${JSON.stringify(ticked)}; sheet open: ${open4 > 0}; field "${text4}"`);
+  await addSheet(page, L).getByText(`${words.dupQty}× ${words.dup}`, { exact: false }).waitFor({ timeout: 2000 });
   await capture(page, dir, '08-tapped-ticked');
   if (!open4) throw new Error('the tap on the outlined row closed the sheet');
   if (text4) throw new Error(`the field kept "${text4}" after the tick`);
+  await addSheet(page, L).getByRole('button', { name: L('undo'), exact: true }).click({ timeout: 3000 });
+  await until('Undo restored the same seeded item', async () => (await activeDups()).find((r) => r.id === seeded.id));
   await typeInto(addField(page, L), words.dup);
   await hintedRow(words.dup).waitFor({ timeout: 10_000 });
-  const other = itemRow(page, words.dup).first();
-  const held = await nameOf(other);
-  await hold(other);
+  await itemName(page, L, words.dup).first().click();
   const edit = page.getByRole('group', { name: L('editSheet'), exact: true });
   await edit.waitFor({ timeout: 10_000 });
   await addSheet(page, L).waitFor({ state: 'detached', timeout: 10_000 });
-  log(`hold on "${held}": add sheet closed, edit sheet open (its name field shows in 09-hold-edit.png)`);
-  await capture(page, dir, '09-hold-edit');
+  log(`name tap on "${words.dup}": add sheet closed, edit sheet open (its name field shows in 09-name-edit.png)`);
+  await capture(page, dir, '09-name-edit');
   await page.keyboard.press('Escape');
   await edit.waitFor({ state: 'detached', timeout: 10_000 });
-  pass(4, `tap ticked the seeded row (${JSON.stringify(ticked)}), sheet stayed, field cleared; hold opened the edit sheet`);
+  pass(4, `tap ticked the seeded row (${JSON.stringify(ticked)}), sheet stayed, field cleared; Undo restored it and the name opened the editor`);
 
   // 5. A tap on the list closes the sheet and ticks nothing; a wheel scrolls it, the sheet stays.
   await openSheet();

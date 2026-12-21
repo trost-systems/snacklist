@@ -109,6 +109,21 @@ class PurchaseCubit(
   /// page opens idle, and when the account changes.
   var _reachedStore = false;
 
+  /// Only a completed Buy and its matching personal entitlement count.
+  /// Restores, family plans, promotional grants and a pending store sheet
+  /// must not start post-purchase setup.
+  bool get confirmedBuy =>
+      _reachedStore &&
+      state.flow is FlowIdle &&
+      switch ((_buying, _entitlements.ownPremium)) {
+        (PremiumPlan.yearly, ActivePremium(source: PremiumSource.yearly)) ||
+        (
+          PremiumPlan.lifetime,
+          ActivePremium(source: PremiumSource.lifetime),
+        ) => true,
+        _ => false,
+      };
+
   /// True while a purchase is under way, or after one that reached the
   /// store, so the paywall's close is not counted as a dismissal.
   bool get suppressesPaywallDismiss =>

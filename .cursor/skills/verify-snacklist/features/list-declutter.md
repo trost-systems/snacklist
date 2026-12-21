@@ -1,5 +1,11 @@
 # Decluttered list
 
+**Total in the independent lists pilot.** Force [prices](prices.md) on in a local test. Leave `list-declutter` off and price two items in different stores. The list still has one scrolling summary and no duplicate bar. Repeat with Market off. Last verified on 21 December 2026 at local commit `503c4bc6` in Flutter summary tests.
+
+**Market picker.** Tap the shopping title to open Lists. The down arrow closes the first page. Back returns one level and Close dismisses the sheet from a deeper page. Keep those controls within reach when the contents scroll. For an incoming [personal invitation](household-invites.md#market-sharing-preview), check the small “Invite waiting” caption without any names. With two matching list titles, retain the audience or identifier in that space and show the envelope with an accessible hint. Shopping and synchronization updates alone should not fetch invitations again. Last verified 20 December 2026 at local commit `d610cb55` with Flutter tests and mobile web emulation.
+
+**Market preview.** [Enable Market](quick-add.md#market-preview). The household label can yield to the list name at large type. Preserve both in the accessible name. For [independent lists with the same name](lists-and-claims.md), keep the distinguishing line visible even at 320 px and double-size text. Edit and the folded sync button remain separate targets. Last verified on 20 December 2026 at local commit `b0a1a1ce` with Flutter tests.
+
 > **Independent lists pilot, off by default.** „Liste wechseln“ / “Switch list” opens one picker. Use the menu on the list’s row for sharing and membership. The picker also works when the separate decluttering experiment is off.
 >
 > **Last verified for the pilot.** 19 December 2026, code version 74f0b85f, switcher tests and the compact web flow. The existing experience is described below.

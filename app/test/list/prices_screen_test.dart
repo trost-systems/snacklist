@@ -18,6 +18,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 
 import '../design/fonts.dart';
 import 'fake_repository.dart';
+import 'item_targets.dart';
 import 'memory_cache.dart';
 
 final _now = DateTime(2026, 11, 13, 18);
@@ -182,7 +183,7 @@ void main() {
       tester,
       seed: (repo) => repo..remoteAdd('Brot', storeId: 'lidl'),
     );
-    await tester.tap(row('Brot'));
+    await tester.tap(itemCheckbox(row('Brot')));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
     expect(named('Brot').status, ItemStatus.bought);

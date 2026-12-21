@@ -1,7 +1,13 @@
+import 'dart:async';
+
 import 'package:family_groceries/analytics/events.dart' show JoinMethod;
 import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/design/code_field.dart';
 import 'package:family_groceries/design/field_border.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_button.dart';
+import 'package:family_groceries/design/market_confirm.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/invite_repository.dart';
@@ -60,11 +66,39 @@ class _JoinCodeViewState() extends State<_JoinCodeView> {
     super.dispose();
   }
 
-  void _join(String code) {
-    context.read<PendingInvite>().remember(code, via: JoinMethod.code);
+  Future<void> _join(CodeFound choice, MarketColors? colors) async {
+    final onboarding = context.read<OnboardingCubit>();
+    final draft = onboarding.state;
+    if (colors != null &&
+        draft != null &&
+        draft.privateList &&
+        (draft.items.isNotEmpty ||
+            draft.name != null ||
+            draft.stores.isNotEmpty)) {
+      final t = AppLocalizations.of(context);
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (_) => MarketConfirm(
+          colors: colors,
+          question: t.marketDraftDiscard,
+          explanation: t.marketDraftDiscardBody,
+          confirm: t.marketDraftJoin,
+          destructive: true,
+          cancel: t.cancel,
+        ),
+      );
+      if (!mounted ||
+          discard != true ||
+          ModalRoute.of(context)?.isCurrent != true ||
+          !identical(context.read<JoinCodeCubit>().state, choice) ||
+          !identical(onboarding.state, draft)) {
+        return;
+      }
+    }
+    context.read<PendingInvite>().remember(choice.code, via: JoinMethod.code);
     // Gone before any join: the router must not set the draft up in the
     // joined household.
-    context.read<OnboardingCubit>().discard();
+    onboarding.discard();
   }
 
   @override
@@ -77,6 +111,11 @@ class _JoinCodeViewState() extends State<_JoinCodeView> {
       (flags) => flags?.isOn(independentListsFlag) ?? false,
     );
     final listInvite = state is CodeFound && state.invite.independent;
+    final colors = MarketPreference.previewOf(context)?.of(theme.brightness);
+    final label = listInvite ? l10n.flatJoin : l10n.jh2JoinCodeJoin;
+    final submit = state is CodeFound
+        ? () => unawaited(_join(state, colors))
+        : null;
     return OnboardingPage(
       title: fromLists || listInvite ? l10n.joinWithCode : l10n.joinTitle,
       listKey: const ValueKey('join-code-screen'),
@@ -88,7 +127,9 @@ class _JoinCodeViewState() extends State<_JoinCodeView> {
           header: true,
           child: Text(
             l10n.jh2JoinCodeHeading,
-            style: theme.textTheme.headlineSmall,
+            style: colors == null
+                ? theme.textTheme.headlineSmall
+                : MarketType.sheet.copyWith(color: colors.text),
           ),
         ),
         const SizedBox(height: HlSpace.s2),
@@ -145,14 +186,19 @@ class _JoinCodeViewState() extends State<_JoinCodeView> {
           ),
         },
         const SizedBox(height: HlSpace.s5),
-        FilledButton(
-          key: const ValueKey('join-code-join'),
-          onPressed: switch (state) {
-            CodeFound(:final code) => () => _join(code),
-            _ => null,
-          },
-          child: Text(listInvite ? l10n.flatJoin : l10n.jh2JoinCodeJoin),
-        ),
+        if (colors != null)
+          MarketButton(
+            key: const ValueKey('join-code-join'),
+            label: label,
+            colors: colors,
+            onPressed: submit,
+          )
+        else
+          FilledButton(
+            key: const ValueKey('join-code-join'),
+            onPressed: submit,
+            child: Text(label),
+          ),
       ],
     );
   }
@@ -188,36 +234,49 @@ class const InvitePreviewCard({
       if (fields.members) l10n.jh2PreviewMembers(invite.members),
       if (fields.openItems) l10n.jh2PreviewOpenItems(invite.openItems),
     ];
-    return HlSticker(
-      key: const ValueKey('join-code-preview'),
-      child: Semantics(
-        container: true,
-        liveRegion: true,
-        child: Padding(
-          padding: const EdgeInsets.all(HlSpace.s4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: HlSpace.s2,
-            children: [
+    final c = activeMarketColors(context);
+    const key = ValueKey('join-code-preview');
+    final content = Semantics(
+      container: true,
+      liveRegion: true,
+      child: Padding(
+        padding: const EdgeInsets.all(HlSpace.s4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: HlSpace.s2,
+          children: [
+            Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: c?.text ?? t.text,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            if (invite.independent) Text(l10n.flatJoinHint),
+            if (facts.isNotEmpty)
               Text(
-                title,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: t.text,
-                  fontWeight: FontWeight.w700,
+                facts.join(' · '),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: c?.detail ?? t.textMuted,
                 ),
               ),
-              if (invite.independent) Text(l10n.flatJoinHint),
-              if (facts.isNotEmpty)
-                Text(
-                  facts.join(' · '),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: t.textMuted,
-                  ),
-                ),
-            ],
-          ),
+          ],
         ),
       ),
     );
+    return c == null
+        ? HlSticker(key: key, child: content)
+        : DecoratedBox(
+            key: key,
+            decoration: BoxDecoration(
+              color: c.field,
+              border: Border.all(color: c.boundary),
+              borderRadius: marketCorners(
+                MarketTokens.round,
+                MarketTokens.tight,
+              ),
+            ),
+            child: content,
+          );
   }
 }

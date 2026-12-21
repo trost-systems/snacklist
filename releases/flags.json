@@ -101,6 +101,14 @@
       "rollout": "full",
       "note": "RD1, the look without hexagons (job 368): every hexagon a soft rounded rectangle in RD1's radii (check boxes, badges and the item placeholder 6, chips 8, buttons, fields and tabs 12, cards, groups and the tab bar 20, sheets and dialogs 24), radios round, and a drop shadow only on buttons; read at start, so a change shows from the next start; the layout, the words and the app icon stay; the flag targets the tester group redesign-rd1 (person property tester_groups), never is_internal; the flag sync creates it that way; full since 2026-11-22 for beta and launch (N-355)"
     },
+    "market-quick-add": {
+      "rollout": "off",
+      "note": "The Market preview carries a personal colour through the list, full-height suggestions with saved matches, editor, notices, navigation, list picker and invitations. Independent sharing has its own pilot. It requires add-feedback-list, add-sheet-compact, add-match-rows and add-ae2-list-peeks. Keep these notes out of the public changelog until the preview is available to everyone."
+    },
+    "market-first-trip": {
+      "rollout": "off",
+      "note": "Try a recipe or see voice setup on a new private list before any Premium offer. After a confirmed purchase, the guided offer opens optional assistant setup. Requires independent lists and the full Market preview. No change for invitations. Keep off during design review."
+    },
     "total-priced-only": {
       "rollout": "off",
       "note": "TE1 for the list's summary block (on top of list-declutter and prices-and-trip-total): no block while no item has a price, a line only for a store with a price, one „N ohne Preis“ under Gesamt instead of one per store and no „mit Preis“ count, an amount too wide beside its name under it, only while the PostHog flag total-priced-only is on (job 348); off for everyone, Peter's accounts and internal installs included, since 2026-11-22 (Peter HP2, job 401); no tester group"
@@ -127,6 +135,11 @@
     }
   },
   "holds": {
+    "mcp-list-permissions": {
+      "released": false,
+      "note": "The expanded list picker requires the compatible MCP server, the list and store management switch and its privacy wording. Keep the note private until available to everyone.",
+      "match": []
+    },
     "text-reduction-tx1": {
       "released": false,
       "note": "job 500 (Peter TX1, 2026-11-28): shorter texts on Benachrichtigungen & Erinnerungen, Konto and the Zugänge page, renamed Integrationen & Zugänge; the PR merges only after Legal's FL4 GO, then the lead releases this hold so the item reaches the next changelog",

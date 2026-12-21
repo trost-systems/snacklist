@@ -4,7 +4,10 @@ import 'dart:io';
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/design/field_border.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_confirm.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
+import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/settings/access_repository.dart';
 import 'package:family_groceries/settings/access_screen.dart';
@@ -16,7 +19,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/link.dart';
 
+import '../design/market_fixture.dart';
 import '../household/harness.dart' show TestSession;
+import '../purchases/fakes.dart';
 import '../siri/fake_siri_channel.dart';
 
 class FakeAccessRepository() implements AccessRepository {
@@ -137,6 +142,7 @@ void main() {
 
     /// False while a read is held open: its spinner never settles.
     bool settle = true,
+    bool premium = false,
     SessionCubit? session,
     bool? showChatGpt,
     bool? showClaude,
@@ -165,14 +171,25 @@ void main() {
           null => screen,
           final on => BlocProvider(
             create: (_) => Flags(forced: on),
-            child: screen,
+            child: on.containsAll(marketFlags)
+                ? MarketSurface(palette: MarketPalette.pickle, child: screen)
+                : screen,
           ),
         },
       ),
     );
     await tester.pumpWidget(switch (session) {
       null => app,
-      final s => BlocProvider<SessionCubit>.value(value: s, child: app),
+      final s => BlocProvider<SessionCubit>.value(
+        value: s,
+        child: premium
+            ? BlocProvider(
+                create: (_) =>
+                    Entitlements(FakeEntitlementsSource(unlockedNow: true), s),
+                child: app,
+              )
+            : app,
+      ),
     });
     if (settle) {
       await tester.pumpAndSettle();
@@ -197,6 +214,46 @@ void main() {
     expect(live, anyOf('yes', 'no'));
     return live == 'yes';
   }
+
+  testWidgets('Market independent list key keeps read-only default', (
+    tester,
+  ) async {
+    const home = Household(
+      id: 'home',
+      name: 'Trip',
+      listId: 'trip',
+      isDefault: true,
+    );
+    final session = TestSession(const InHousehold('peter', home, [home]));
+    addTearDown(session.close);
+    await pumpAccess(
+      tester,
+      session: session,
+      language: 'en',
+      flags: {...marketFlags, 'unified-keys', 'public-api'},
+      seed: (r) => r.unified = true,
+      size: const Size(358, 812),
+    );
+    final advanced = find.byKey(const ValueKey('access-advanced'));
+    if (advanced.evaluate().isNotEmpty) {
+      await tester.ensureVisible(advanced);
+      await tester.tap(advanced);
+      await tester.pumpAndSettle();
+    }
+    final create = find.byKey(const ValueKey('api-create'));
+    await tester.scrollUntilVisible(create, 200);
+    await tester.pumpAndSettle();
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    expect(find.byType(MarketDecision), findsOneWidget);
+    expect(find.textContaining('This key cannot create lists'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'Reader');
+    await tester.ensureVisible(find.byKey(const ValueKey('market-confirm')));
+    await tester.tap(find.byKey(const ValueKey('market-confirm')));
+    await tester.pumpAndSettle();
+    expect(repo.apiScopes, [ApiScopes.read]);
+    expect(tester.takeException(), isNull);
+  });
 
   test('brand consts match the rows in BRAND_LIVE.md', () {
     expect(chatgptBrandLive, rowLive('ChatGPT'));
@@ -576,6 +633,124 @@ void main() {
     lastUsedAt: lastUsedAt,
   );
 
+  testWidgets(
+    'a list puts connection instructions and permissions before keys',
+    (tester) async {
+      const home = Household(
+        id: 'home',
+        name: 'Trip',
+        listId: 'trip',
+        isDefault: true,
+      );
+      final session = TestSession(const InHousehold('peter', home, [home]));
+      addTearDown(session.close);
+      await pumpAccess(
+        tester,
+        session: session,
+        language: 'en',
+        size: const Size(358, 812),
+        flags: {'public-api'},
+        seed: (r) => r.apps.add(
+          ConnectedApp(
+            clientId: 'agent',
+            name: 'Planner',
+            grantedAt: DateTime(2026, 12),
+            scopes: const ['openid'],
+            grantedLists: const ['Trip'],
+            listAccess: 'all',
+          ),
+        ),
+      );
+      final instructions = find.textContaining('You don’t need a key');
+      final advanced = find.text('ADVANCED · KEYS AND API');
+      expect(
+        tester.getTopLeft(instructions).dy,
+        lessThan(tester.getTopLeft(find.text('Planner')).dy),
+      );
+      expect(
+        tester.getTopLeft(find.text('Planner')).dy,
+        lessThan(tester.getTopLeft(advanced).dy),
+      );
+      await tapText(tester, 'Planner');
+      expect(
+        find.textContaining('shared lists you join later'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  for (final listing in [false, true]) {
+    testWidgets('return to assistant setup from Access, listed $listing', (
+      tester,
+    ) async {
+      const home = Household(
+        id: 'home',
+        name: 'Trip',
+        listId: 'trip',
+        isDefault: true,
+      );
+      final session = TestSession(const InHousehold('peter', home, [home]));
+      addTearDown(session.close);
+      await pumpAccess(
+        tester,
+        session: session,
+        language: 'en',
+        size: const Size(358, 780),
+        premium: true,
+        showChatGpt: listing,
+        flags: {...marketFlags, marketFirstTripFlag, independentListsFlag},
+      );
+      await tapText(tester, 'Connect your assistant');
+      if (listing) {
+        expect(find.byKey(const ValueKey('assistant-open')), findsOneWidget);
+        await tapText(tester, 'I use another assistant');
+      }
+      expect(find.byKey(const ValueKey('assistant-copy')), findsOneWidget);
+      expect(find.text('Back to my list'), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      if (listing) {
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+      }
+      expect(find.byKey(const ValueKey('access-screen')), findsOneWidget);
+    });
+  }
+
+  for (final access in ['create', 'unknown', 'all']) {
+    testWidgets('no live list never masks a $access grant', (tester) async {
+      await pumpAccess(
+        tester,
+        language: 'en',
+        seed: (r) => r.apps.add(
+          ConnectedApp(
+            clientId: 'agent',
+            name: 'Planner',
+            grantedAt: DateTime(2026, 12),
+            scopes: const ['openid'],
+            grantedLists: const [],
+            listAccess: access == 'unknown' ? null : access,
+          ),
+        ),
+      );
+      await tapText(tester, 'Planner');
+      expect(find.textContaining('No lists shared'), findsNothing);
+      expect(
+        find.textContaining(switch (access) {
+          'create' => 'create private lists',
+          'all' => 'shared lists you join later',
+          _ => 'Couldn’t load all permissions',
+        }),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('app-details-disconnect')),
+        findsOneWidget,
+      );
+    });
+  }
+
   testWidgets('a connection shows the lists it can actually access', (
     tester,
   ) async {
@@ -597,6 +772,77 @@ void main() {
     expect(find.textContaining('häufige Käufe'), findsOneWidget);
     expect(find.textContaining('Trip agent und sein Anbieter'), findsOneWidget);
     expect(find.textContaining('Listen und Läden anlegen'), findsNothing);
+  });
+
+  testWidgets('Market independent list shows and disconnects a client', (
+    tester,
+  ) async {
+    const home = Household(
+      id: 'home',
+      name: 'Trip',
+      listId: 'trip',
+      isDefault: true,
+    );
+    final session = TestSession(const InHousehold('peter', home, [home]));
+    addTearDown(session.close);
+    await pumpAccess(
+      tester,
+      session: session,
+      flags: marketFlags,
+      seed: (r) => r.apps.add(claude()),
+      size: const Size(358, 812),
+    );
+    await tapText(tester, 'Claude');
+    expect(
+      find.byKey(const ValueKey('app-details-disconnect')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('app-details-disconnect')));
+    await tester.pumpAndSettle();
+    expect(find.byType(MarketConfirm), findsOneWidget);
+    await tapText(tester, 'Trennen');
+    expect(repo.disconnected, ['client-1']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Market independent list key revoke requires confirmation', (
+    tester,
+  ) async {
+    const home = Household(
+      id: 'home',
+      name: 'Trip',
+      listId: 'trip',
+      isDefault: true,
+    );
+    final session = TestSession(const InHousehold('peter', home, [home]));
+    addTearDown(session.close);
+    await pumpAccess(
+      tester,
+      session: session,
+      flags: {...marketFlags, 'public-api'},
+      seed: (r) => r.tokens.add(
+        AccessToken(
+          id: 'key-1',
+          name: 'Dashboard',
+          kind: AccessKind.api,
+          scopes: ApiScopes.read,
+          hint: 'beef',
+          createdAt: DateTime(2026, 10, 30),
+        ),
+      ),
+      size: const Size(358, 812),
+    );
+    final revoke = find.byTooltip('Dashboard widerrufen');
+    await tester.scrollUntilVisible(revoke, 200);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(revoke);
+    await tester.pumpAndSettle();
+    await tester.tap(revoke);
+    await tester.pumpAndSettle();
+    expect(find.byType(MarketConfirm), findsOneWidget);
+    await tapText(tester, 'Widerrufen');
+    expect(repo.revoked, ['key-1']);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a connected app names its device and last activity', (
@@ -1227,6 +1473,44 @@ void main() {
     ApiScopes picked(WidgetTester tester) => tester
         .widget<RadioGroup<ApiScopes>>(find.byType(RadioGroup<ApiScopes>))
         .groupValue!;
+
+    testWidgets('advanced keys describe access to one list only', (
+      tester,
+    ) async {
+      const home = Household(
+        id: 'home',
+        name: 'Trip',
+        listId: 'trip',
+        isDefault: true,
+      );
+      final session = TestSession(const InHousehold('peter', home, [home]));
+      addTearDown(session.close);
+      await pumpAccess(
+        tester,
+        session: session,
+        language: 'en',
+        size: const Size(358, 812),
+        seed: (r) => r.unified = true,
+        flags: {'unified-keys', 'public-api'},
+      );
+      for (final id in ['access-token-create', 'api-create']) {
+        await tester.scrollUntilVisible(key(id), 200);
+        await tester.tap(key(id));
+        await tester.pumpAndSettle();
+        expect(picked(tester), ApiScopes.read);
+        expect(
+          find.textContaining('items and stores on this list'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('This key cannot create lists'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('categories'), findsNothing);
+        await tapText(tester, 'Cancel');
+      }
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('job 500 S1: the MCP button asks what the key may do, read '
         'only by default; read only is an API key with {read}', (tester) async {

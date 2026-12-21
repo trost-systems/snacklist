@@ -150,7 +150,7 @@ export const driveCommands: Command[] = [
     summary: 'Tap a widget by key, text, type, tooltip, label, row, or coordinates.',
     usage: 'fg tap (--key K | --text T | --type W | --identifier I | --tooltip T | --label L | --x X --y Y) [--row TEXT] [--client NAME]',
     description:
-      'Taps through Marionette\'s gesture dispatcher, the same path as a finger. Text must match exactly. A tap on an item row ticks it: `fg tap --text "2 l Milch"` (the row reads the quantity first). Hold without moving opens the edit sheet: `fg marionette -- long-press --key <item id>`; to drag, use `fg drag`.',
+      'Taps through Marionette\'s gesture dispatcher, the same path as a finger. Text must match exactly. Tap the name to edit with `fg tap --text "2 l Milch"` (quantity first). To tick, tap the checkbox with `fg tap --identifier item-<id>` using the item ID.',
     flags: [...matcherFlags, clientFlag],
     examples: ['fg tap --text "Haushalt erstellen"', 'fg tap --text Milch', 'fg tap --key tab-more', 'fg tap --tooltip Kopieren'],
     async run(ctx, args) {
@@ -229,7 +229,7 @@ export const driveCommands: Command[] = [
     summary: 'Swipe a widget or row in a direction (without a hold first).',
     usage: 'fg swipe (--key K | --text T | --row TEXT) --direction left|right|up|down [--distance PX] [--client NAME]',
     description:
-      'Marionette swipes at once, never holding first. List rows ignore a swipe since job 78 (hold one with `fg marionette -- long-press` to edit it). --row swipes the whole row that shows the text.',
+      'Marionette swipes at once, never holding first. A swipe on the list leaves items alone. Tap an item name to edit it. --row swipes the whole row that shows the text.',
     flags: [
       ...matcherFlags.filter((f) => ['key', 'text', 'type', 'row'].includes(f.name)),
       { name: 'direction', help: 'left, right, up or down.', choices: ['left', 'right', 'up', 'down'] },
@@ -477,7 +477,7 @@ export const driveCommands: Command[] = [
     flags: [clientFlag],
     examples: [
       'fg marionette -- scroll-to --key more-sign-out',
-      'fg marionette -- long-press --text Milch',
+      'fg marionette -- secondary-tap --text Milch',
       'fg marionette -- set-device-config --text-scale 2.0',
     ],
     async run(ctx, args) {

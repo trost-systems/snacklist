@@ -1,0 +1,18 @@
+id,action,name,anchor_ms,duration_ms,app_trial_db,file
+01-G1,Tick off,Clear,0,161,-9,sounds/01-G1-clear.wav
+02-C,Undo a tick,Unfold,136,222,-10,sounds/02-C-unfold.wav
+03-E1,Add one item,Light touch,22,126,-10,sounds/03-E1-light-touch.wav
+04-G,Add several items,Three together,168,272,-10,sounds/04-G-three-together.wav
+05-A,Offer to bring it,Underline,108,178,-10,sounds/05-A-underline.wav
+06-A2,Withdraw an offer,Plain lift,20,178,-11,sounds/06-A2-plain-lift.wav
+07-A,Open a sheet,Long line,115,248,,sounds/07-A-long-line.wav
+08-A,Select an option,Fine tip,24,92,,sounds/08-A-fine-tip.wav
+09F-F8,Focus the field,Light on,61,196,,sounds/09F-F8-light-on.wav
+09T-T10-B,Type a digit,Cherry Blue · Soft release,10,422,,sounds/09T-T10-B-soft-release.wav
+10-F,Start listening,Round bell,0,341,,sounds/10-F-round-bell.wav
+11-F,Send a request,Soft fifth,0,223,,sounds/11-F-soft-fifth.wav
+12-F,Receive a reply,Fifth back,0,257,,sounds/12-F-fifth-back.wav
+13-I,Highlight a detail,Gather light,231,498,,sounds/13-I-gather-light.wav
+14-A,Cut to the phone,Across the page,169,334,,sounds/14-A-across-the-page.wav
+15-A,Change direction,Quick pivot,103,219,,sounds/15-A-quick-pivot.wav
+17-R,Logo sound,On the taps,127,2400,,sounds/17-R-on-the-taps.wav

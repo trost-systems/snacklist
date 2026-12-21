@@ -1,0 +1,150 @@
+/* The review shows only the area above the keyboard. Leave the input at its bottom. */
+.device {
+  --room: 530px;
+  --cover-height: 88px;
+  --shown: 5;
+}
+.short .device {
+  --room: 376px;
+  --cover-height: 58px;
+  --shown: 3;
+}
+.device:has(.picks:not([hidden])) {
+  height: var(--room);
+}
+.device:has(.picks:not([hidden])) header {
+  height: var(--cover-height);
+}
+.device:has(.picks:not([hidden])) header .buddy {
+  height: calc(var(--cover-height) - 13px);
+  bottom: 8px;
+}
+.short .device:has(.picks:not([hidden])) header h2 {
+  font-size: 24px;
+}
+.short .device:has(.picks:not([hidden])) .rows {
+  padding-block: 0;
+}
+.pickBar {
+  display: grid;
+  grid-template-columns: 1fr minmax(48px, 30%) 1fr;
+  align-items: center;
+  height: 48px;
+  font-size: 14px;
+  padding-left: 8px;
+}
+.pickBar > span {
+  color: var(--muted);
+  font-weight: 550;
+  letter-spacing: -0.3px;
+}
+.pickBar .morePicks {
+  justify-self: end;
+  min-height: 48px;
+  gap: 4px;
+  padding: 0 6px 0 9px;
+  font-weight: 680;
+  border-radius: 12px 5px;
+}
+.morePicks:hover {
+  background: var(--tint);
+}
+.morePicks[aria-expanded='false'] .icon {
+  transform: rotate(180deg);
+}
+.picks:has(.morePicks[aria-expanded='true']) .options {
+  max-height: calc(var(--shown) * 62px);
+}
+.device:has(.morePicks[aria-expanded='true']) .rows {
+  padding-block: 0;
+}
+.device .suggestion small b {
+  font-weight: 700;
+  color: var(--ink);
+}
+.device .options {
+  scroll-snap-type: y proximity;
+  scrollbar-width: none;
+}
+.device .picks:has(.options)::after {
+  content: '';
+  position: absolute;
+  top: var(--thumb-y, 0);
+  right: 4px;
+  height: var(--thumb-size, 0);
+  width: 3px;
+  border-radius: 2px;
+  background: var(--muted);
+  pointer-events: none;
+}
+.device .suggestion {
+  scroll-snap-align: start;
+  touch-action: pan-y;
+}
+.device .suggestion:not(.typed) {
+  border-radius: 0;
+  border-top: 1px solid var(--rule);
+}
+.device .typed + .suggestion {
+  border-top-color: transparent;
+}
+.device .picks .suggestion:enabled:active small b {
+  color: inherit;
+}
+.device .picks:not(.navigated) .typed[aria-selected='true']:active {
+  background: var(--action);
+}
+.short .device:has(.picks:not([hidden])) .rows .store {
+  height: 48px;
+}
+.short .picks:has(.adjust) {
+  max-height: calc(var(--room) - 148px);
+  overflow-y: auto;
+}
+.device:has(.notice) .options {
+  max-height: 124px;
+}
+.short .device:has(.notice) .options {
+  max-height: 62px;
+}
+.short .device:has(.notice) .rows {
+  padding: 0;
+}
+.device .notice {
+  flex-shrink: 0;
+}
+@media (max-width: 645px) {
+  #phones article[data-user='Ben'], #phones .person {
+    display: none;
+  }
+  #phones {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .prefs button, .prefs select {
+    min-width: 44px;
+    padding-inline: 5px;
+  }
+  .prefs select {
+    min-width: 72px;
+  }
+  #shortPhone {
+    font-size: 12px;
+  }
+}
+@media (max-width: 345px) {
+  nav [data-example] {
+    font-size: 11.5px;
+  }
+  nav #restart {
+    min-width: 39px;
+  }
+}
+@container (max-width: 325px) {
+  .pickBar {
+    font-size: 13px;
+  }
+  .device .suggestion {
+    gap: 8px;
+    padding-inline: 8px;
+  }
+}

@@ -236,7 +236,7 @@ void main() {
 
   group('the edit sheet', () {
     Future<void> edit(WidgetTester tester, String name) async {
-      await tester.longPress(row(name));
+      await tester.tap(row(name));
       await tester.pumpAndSettle();
       expect(key('edit-sheet'), findsOneWidget);
     }

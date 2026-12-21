@@ -37,6 +37,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 
 import '../household/harness.dart' show TestSession;
 import '../list/fake_repository.dart';
+import '../list/item_targets.dart';
 import '../list/memory_cache.dart';
 import '../log/fakes.dart' show FakeTrips;
 import '../purchases/fakes.dart' show FakeEntitlementsSource, FakePremiumServer;
@@ -234,7 +235,7 @@ void main() {
   final strip = key('trip-strip');
 
   Future<void> tick(WidgetTester tester, String name) async {
-    await tester.tap(row(name));
+    await tester.tap(itemCheckbox(row(name)));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
   }

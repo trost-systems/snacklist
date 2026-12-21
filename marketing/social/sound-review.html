@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Snacklist · __TITLE__</title>
+  <style>
+    @font-face {
+      font-family: Bricolage;
+      font-weight: 200 800;
+      src: url(data:font/woff2;base64,__DISPLAY__);
+    }
+    @font-face {
+      font-family: Inter;
+      font-weight: 100 900;
+      src: url(data:font/woff2;base64,__UI__);
+    }
+    :root {
+      --ink: #0f1530;
+      --blue: #1b3fae;
+      --yellow: #ffe24a;
+      --mint: #7fe3b8;
+      --paper: #f7f7f2;
+      --line: #d5d9e3;
+      --dim: #4d5673;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font:
+        500 15px Inter,
+        system-ui,
+        sans-serif;
+    }
+    main {
+      width: min(980px, 100%);
+      margin: 0 auto;
+      padding: 34px 32px;
+    }
+    header,
+    section,
+    .row,
+    .listen,
+    .controls,
+    .brand,
+    .head,
+    button {
+      display: flex;
+      align-items: center;
+    }
+    header {
+      justify-content: space-between;
+      margin-bottom: 26px;
+    }
+    .brand {
+      font:
+        800 28px Bricolage,
+        sans-serif;
+      letter-spacing: -0.035em;
+      gap: 12px;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font:
+        800 clamp(34px, 4.4vw, 48px)/1.05 Bricolage,
+        sans-serif;
+      letter-spacing: -0.038em;
+    }
+    header p,
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 750;
+      color: var(--dim);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .choices {
+      display: grid;
+      grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+      gap: 52px;
+      align-items: start;
+    }
+    section {
+      position: sticky;
+      top: 24px;
+      flex-direction: column;
+      align-items: stretch;
+    }
+    header img {
+      width: 44px;
+    }
+    button {
+      color: inherit;
+      cursor: pointer;
+      background: none;
+      border: 0;
+      padding: 0;
+      justify-content: center;
+      gap: 8px;
+      font: inherit;
+    }
+    button:focus-visible {
+      outline: 3px solid var(--blue);
+      outline-offset: 3px;
+    }
+    svg {
+      width: 19px;
+      height: 19px;
+      flex-shrink: 0;
+    }
+    .stage {
+      margin: 20px 0 16px;
+      border: 2px solid;
+      border-radius: 20px;
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+      display: grid;
+      place-items: center;
+      aspect-ratio: 1.04;
+      background: var(--paper);
+    }
+    video {
+      position: absolute;
+      height: 110%;
+      width: 100%;
+      object-fit: cover;
+      pointer-events: none;
+    }
+    .stage span {
+      position: absolute;
+      bottom: 15px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 92%;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: -0.015em;
+    }
+    .stage span svg {
+      width: 15px;
+    }
+    .controls {
+      gap: 14px;
+    }
+    .controls button {
+      min-height: 48px;
+      flex: 1;
+      background: white;
+      border: 2px solid;
+      border-radius: 12px;
+      box-shadow: 0 3px var(--ink);
+      font-weight: 750;
+    }
+    .controls button:first-child {
+      background: var(--yellow);
+    }
+    .controls button:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px var(--ink);
+    }
+    .controls button:disabled {
+      opacity: 0.52;
+      cursor: default;
+    }
+    .guide {
+      color: var(--dim);
+      font-size: 13px;
+      line-height: 1.55;
+      margin-top: 18px;
+    }
+    .head {
+      gap: 10px;
+      justify-content: space-between;
+      margin: 0 0 10px;
+    }
+    h2 {
+      font:
+        800 25px Bricolage,
+        sans-serif;
+      letter-spacing: -0.025em;
+    }
+    .group {
+      background: white;
+      border: 2px solid;
+      border-radius: 18px;
+      overflow: hidden;
+    }
+    .group + .head {
+      margin-top: 20px;
+    }
+    .row {
+      height: 51px;
+      gap: 4px;
+      padding-right: 4px;
+    }
+    .row + .row {
+      border-top: 1px solid var(--line);
+    }
+    @media (min-width: 686px) {
+      #pencil .row,
+      #confirmation .row {
+        height: 72px;
+      }
+    }
+    .row.selected {
+      background: #fff5be;
+    }
+    #wild .selected {
+      background: #ccf6e5;
+    }
+    .listen {
+      min-width: 0;
+      flex: 1;
+      height: 100%;
+      display: grid;
+      grid-template-columns: 27px 19px minmax(0, 1fr) 92px;
+      gap: 10px;
+      padding: 0 10px 0 16px;
+      text-align: left;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .listen:focus-visible,
+    .star:focus-visible {
+      outline-offset: -4px;
+    }
+    .number {
+      color: var(--dim);
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+    }
+    .listen svg,
+    .listen:hover {
+      color: var(--blue);
+    }
+    .star {
+      height: 44px;
+      width: 44px;
+      color: #717993;
+      border-radius: 10px;
+    }
+    .star svg {
+      width: 22px;
+      height: 22px;
+    }
+    .star[aria-pressed='true'] {
+      color: var(--ink);
+    }
+    .star[aria-pressed='true'] svg {
+      fill: var(--yellow);
+    }
+    .wave {
+      display: flex;
+      height: 25px;
+      align-items: center;
+      justify-content: space-between;
+      color: #919ab5;
+    }
+    .wave i {
+      width: 1.3px;
+      border-radius: 1px;
+      background: currentColor;
+    }
+    .selected .wave {
+      color: var(--blue);
+    }
+    @media (max-width: 850px) {
+      .listen {
+        grid-template-columns: 24px 18px 1fr;
+      }
+      .wave {
+        display: none;
+      }
+      .choices {
+        gap: 30px;
+      }
+      .controls button {
+        font-size: 14px;
+      }
+    }
+    @media (max-width: 685px) {
+      main {
+        padding: 14px 16px 30px;
+      }
+      .choices {
+        grid-template-columns: 1fr;
+        gap: 22px;
+      }
+      header {
+        margin-bottom: 8px;
+      }
+      header img {
+        width: 32px;
+      }
+      .brand {
+        font-size: 23px;
+        gap: 9px;
+      }
+      header p {
+        font-size: 10px;
+      }
+      h1 {
+        display: none;
+      }
+      section {
+        top: 0;
+        background: var(--paper);
+        z-index: 2;
+        padding: 4px 0 9px;
+      }
+      .stage {
+        margin: 4px 0 10px;
+        aspect-ratio: auto;
+        height: clamp(120px, 24svh, 200px);
+        border-radius: 16px;
+      }
+      .stage span {
+        bottom: 7px;
+        font-size: 12px;
+      }
+      video {
+        height: 122%;
+        object-fit: contain;
+        top: -16%;
+      }
+      .guide {
+        display: none;
+      }
+      .controls button {
+        min-height: 42px;
+      }
+      .controls {
+        gap: 12px;
+      }
+      .row {
+        height: 48px;
+      }
+      .listen {
+        padding-left: 12px;
+        gap: 8px;
+      }
+      h2 {
+        font-size: 23px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div class="brand"><img alt="" src="data:image/svg+xml;base64,__MARK__" />Snacklist</div>
+      <p>Sound selection</p>
+    </header>
+    <div class="choices">
+      <section>
+        <h1>__TITLE__.<br />One checkmark.</h1>
+        <button class="stage" id="replay" aria-label="Replay the selected sound">
+          <video playsinline preload="auto"></video><span id="current" aria-live="polite"></span>
+        </button>
+        <div class="controls">
+          <button id="all">Play all</button><button id="saved" disabled>Starred</button>
+        </div>
+        <p class="guide">
+          Tap a sound to hear it with the animation. Star your favorites to play them back to back.
+        </p>
+      </section>
+      <div id="groups"></div>
+    </div>
+  </main>
+  <script>
+    const items = __ITEMS__;
+    const storageKey = '__STORAGE__';
+    const get = (id) => document.getElementById(id);
+    for (const group of new Set(items.map((item) => item.group))) {
+      const entries = items.filter((item) => item.group === group);
+      const head = document.createElement('div');
+      head.className = 'head';
+      const name = document.createElement('h2');
+      name.textContent = group === 'Pencil' ? 'Pencil strokes' : group;
+      const range = document.createElement('span');
+      range.className = 'eyebrow';
+      range.textContent = entries[0].key.slice(0, 2) + ' – ' + entries.at(-1).key.slice(0, 2);
+      head.append(name, range);
+      const list = document.createElement('div');
+      list.className = 'group';
+      list.id = group.toLowerCase();
+      get('groups').append(head, list);
+    }
+    const video = document.querySelector('video');
+    const icons = {
+      play: '<path d="M5 3l15 9L5 21Z" fill="currentColor"/>',
+      stop: '<rect x="4" y="4" width="16" height="16" rx="2" fill="currentColor"/>',
+      star: '<path d="M12 2l3 6.4 7 1-5.1 5 1.2 7L12 18l-6.1 3.4 1.2-7-5.1-5 7-1Z" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"/>',
+      again:
+        '<path d="M3 11a9 9 0 1 1 2.2 7 M3 4v7h7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+    };
+    function icon(k) {
+      return '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">' + icons[k] + '</svg>';
+    }
+    let selected = 0,
+      mode = '',
+      queue = [],
+      timer,
+      token = 0;
+    const favorites = new Set();
+    try {
+      for (const n of JSON.parse(localStorage.getItem(storageKey) || '[]')) if (items[n]) favorites.add(n);
+    } catch {}
+    const rows = items.map((item, n) => {
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML =
+        '<button class="listen"><span class="number">' +
+        item.key.slice(0, 2) +
+        '</span>' +
+        icon('play') +
+        '<span>' +
+        item.name +
+        '</span><span class="wave" aria-hidden="true">' +
+        item.peaks.map((h) => '<i style="height:' + h + 'px"></i>').join('') +
+        '</span></button><button class="star" aria-label="Star ' +
+        item.name +
+        '">' +
+        icon('star') +
+        '</button>';
+      row.querySelector('.listen').onclick = () => start([n], 'single');
+      row.querySelector('.star').onclick = () => {
+        if (favorites.has(n)) favorites.delete(n);
+        else favorites.add(n);
+        try {
+          localStorage.setItem(storageKey, JSON.stringify([...favorites]));
+        } catch {}
+        paint();
+      };
+      get(item.group.toLowerCase()).appendChild(row);
+      return row;
+    });
+    function paint() {
+      rows.forEach((row, n) => {
+        row.classList.toggle('selected', n === selected);
+        row.querySelector('.star').setAttribute('aria-pressed', favorites.has(n));
+        row.querySelector('.listen').setAttribute('aria-pressed', n === selected);
+      });
+      get('all').innerHTML = mode === 'all' ? icon('stop') + 'Stop' : icon('play') + 'Play all';
+      get('saved').innerHTML =
+        mode === 'saved' ? icon('stop') + 'Stop' : icon('star') + 'Starred (' + favorites.size + ')';
+      get('saved').disabled = !favorites.size && mode !== 'saved';
+      get('current').innerHTML =
+        icon('again') + items[selected].key.slice(0, 2) + ' · ' + items[selected].name;
+    }
+    function stop() {
+      ++token;
+      clearTimeout(timer);
+      video.pause();
+      queue = [];
+      mode = '';
+      paint();
+    }
+    function next() {
+      if (!queue.length) {
+        mode = '';
+        paint();
+        return;
+      }
+      selected = queue.shift();
+      const id = ++token;
+      video.src = 'data:video/mp4;base64,' + items[selected].video;
+      paint();
+      video.play().catch(() => {
+        if (id === token) {
+          stop();
+          get('current').textContent = 'Tap to play ' + items[selected].name;
+        }
+      });
+    }
+    function start(list, kind) {
+      const cancel = mode === kind && kind !== 'single';
+      stop();
+      if (!cancel) {
+        mode = kind;
+        queue = list;
+        next();
+      }
+    }
+    video.onended = () => {
+      timer = setTimeout(next, queue.length ? 400 : 0);
+    };
+    get('all').onclick = () =>
+      start(
+        items.map((_, i) => i),
+        'all',
+      );
+    get('saved').onclick = () => start([...favorites], 'saved');
+    get('replay').onclick = () => start([selected], 'single');
+    window.addEventListener('keydown', (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      if (e.key === 'Escape') stop();
+      const n = (+e.key + 9) % 10;
+      if (/^\d$/.test(e.key) && items[n]) start([n], 'single');
+    });
+    video.src = 'data:video/mp4;base64,' + items[0].video;
+    video.currentTime = 1.35;
+    paint();
+  </script>
+</html>

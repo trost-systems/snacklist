@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
@@ -45,8 +46,7 @@ class _PremiumDemoState() extends State<PremiumDemo> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final reduce =
-        MediaQuery.disableAnimationsOf(context) ||
-        MediaQuery.reduceMotionOf(context) ||
+        hlReduceMotion(context) ||
         // At accessibility sizes the illustration may exceed one screen.
         // Leave the example still unless the shopper chooses to play it.
         MediaQuery.textScalerOf(context).scale(13) > 22;
@@ -397,6 +397,76 @@ class _PremiumDemoState() extends State<PremiumDemo> {
               ],
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+/// A still example of the assistant's list, using the active Market palette.
+class const MarketPremiumDemo({super.key}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final c = marketColors(context);
+    final items = [
+      ('dough', l10n.premiumDemoDough),
+      ('tomato', l10n.premiumDemoTomatoes),
+      ('cheese', l10n.premiumDemoCheese),
+    ];
+    return Semantics(
+      container: true,
+      label: l10n.premiumDemoDescription,
+      excludeSemantics: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.field,
+          border: Border.all(color: c.boundary),
+          borderRadius: marketCorners(MarketTokens.round, MarketTokens.tight),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(HlSpace.s3),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.premiumDemoRequest,
+                style: MarketType.detail.copyWith(color: c.detail),
+              ),
+              const SizedBox(height: HlSpace.s2),
+              Text(
+                l10n.premiumDemoDone,
+                style: MarketType.action.copyWith(color: c.text),
+              ),
+              for (final (product, label) in items)
+                Padding(
+                  padding: const EdgeInsets.only(top: HlSpace.s2),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.check_box_outline_blank,
+                        color: c.text,
+                        size: 22,
+                      ),
+                      const SizedBox(width: HlSpace.s2),
+                      Image.asset(
+                        'assets/market/$product.png',
+                        width: 32,
+                        height: 32,
+                        excludeFromSemantics: true,
+                      ),
+                      const SizedBox(width: HlSpace.s2),
+                      Expanded(
+                        child: Text(
+                          label,
+                          style: MarketType.row.copyWith(color: c.text),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

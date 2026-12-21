@@ -1,0 +1,1218 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Snacklist · Five sounds per action</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: light dark;
+        --ink: var(--foreground, light-dark(#121a35, #f7f7f2));
+        --sub: var(--muted-foreground, light-dark(#56617d, #b0bbd2));
+        --line: var(--border, light-dark(#dce1ed, #3e485f));
+        --soft: var(--secondary, light-dark(#eef1f8, #262e46));
+        --blue: #193faf;
+        --gold: #ffe24a;
+        --navy: #101a37;
+        --accent: light-dark(#2048bf, #92afff);
+        --curve: var(--radius, 12px);
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        font: 14px/1.45 var(--font-sans, system-ui, sans-serif);
+      }
+      main {
+        display: grid;
+        max-width: 860px;
+        margin: auto;
+        gap: 12px;
+      }
+      button,
+      input,
+      select {
+        min-width: 0;
+        font: inherit;
+        color: inherit;
+        background: transparent;
+        border: 1px solid var(--line);
+        border-radius: var(--curve);
+      }
+      button,
+      select {
+        cursor: pointer;
+        min-height: 39px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        line-height: 1.25;
+        padding: 8px 11px;
+        white-space: nowrap;
+      }
+      button svg {
+        width: 17px;
+        height: 17px;
+        flex-shrink: 0;
+      }
+      button:hover,
+      select:hover {
+        border-color: var(--sub);
+      }
+      button:focus-visible,
+      select:focus-visible,
+      input:focus-visible {
+        outline: 3px solid var(--ring, #47be89);
+        outline-offset: -3px;
+      }
+      button:active {
+        transform: translateY(1px);
+      }
+      button:disabled,
+      select:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      select {
+        max-width: 100%;
+        padding: 5px 9px;
+        text-overflow: ellipsis;
+      }
+      option,
+      optgroup {
+        background: var(--background, Canvas);
+        color: var(--ink);
+      }
+      nav,
+      .strip,
+      .toolbar,
+      .take,
+      .modes,
+      footer,
+      .bottom,
+      .choice,
+      .controls {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+      }
+      nav select {
+        flex: 1;
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: -0.3px;
+        min-height: 42px;
+      }
+      nav button {
+        width: 42px;
+        min-height: 42px;
+      }
+      nav svg {
+        width: 20px;
+        height: 20px;
+      }
+      .strip,
+      footer,
+      .bottom {
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      small,
+      #info {
+        font-size: 12px;
+        color: var(--sub);
+      }
+      #meter {
+        display: flex;
+        gap: 5px;
+        flex-wrap: nowrap;
+      }
+      #meter button {
+        flex: 1;
+        min-width: 0;
+        min-height: 30px;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1;
+        padding: 3px 0;
+        border-radius: 8px;
+        position: relative;
+        font-variant-numeric: tabular-nums;
+      }
+      #meter button.saved {
+        background: #d6f1e4;
+        color: #124330;
+        border-color: #94d3b6;
+      }
+      #meter button.current,
+      .modes button[aria-pressed='true'],
+      #app[aria-pressed='true'],
+      #music[aria-pressed='true'] {
+        color: white;
+        background: var(--blue);
+        border-color: var(--blue);
+      }
+      #meter button.current.saved {
+        box-shadow: inset 0 -3px var(--gold);
+      }
+      .modes {
+        gap: 4px;
+      }
+      .modes button {
+        min-height: 36px;
+      }
+      #display {
+        display: grid;
+        align-items: start;
+        gap: 14px;
+      }
+      #display.scene {
+        grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+      }
+      #stage,
+      #rack {
+        display: grid;
+        gap: 7px;
+        min-width: 0;
+      }
+      #frame {
+        display: block;
+        position: relative;
+        overflow: hidden;
+        padding: 0;
+        aspect-ratio: 4/5;
+        width: 100%;
+        border: 0;
+        background: #f7f7f2;
+      }
+      video {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        position: absolute;
+        inset: 0;
+        display: block;
+      }
+      #timeline {
+        position: absolute;
+        height: 4px;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: var(--blue);
+        transform-origin: 0;
+        transform: scaleX(0);
+      }
+      #stage select {
+        width: 100%;
+        min-height: 35px;
+        font-size: 12px;
+      }
+      .take {
+        gap: 6px;
+        min-width: 0;
+      }
+      .sound {
+        display: flex;
+        position: relative;
+        overflow: hidden;
+        flex: 1;
+        justify-content: flex-start;
+        gap: 14px;
+        padding: 8px 12px;
+        min-height: 54px;
+      }
+      .sound b {
+        display: grid;
+        place-items: center;
+        min-width: 31px;
+        height: 31px;
+        font-weight: 740;
+        font-size: 14px;
+        line-height: 1;
+        background: var(--soft);
+        border-radius: 10px;
+      }
+      .sound .wave {
+        height: 31px;
+        flex: 1;
+        min-width: 20px;
+        color: var(--accent);
+      }
+      .wave svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .title {
+        font-size: 13px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .sound time {
+        font-size: 12px;
+        font-weight: 500;
+        min-width: 50px;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        color: var(--sub);
+      }
+      .sound:after {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 3px;
+        background: var(--gold);
+        transform-origin: left;
+        transform: scaleX(var(--fill, 0));
+      }
+      .take.selected .sound {
+        border-color: var(--accent);
+        box-shadow: inset 0 0 0 0.4px var(--accent);
+      }
+      .take.selected .sound b {
+        color: white;
+        background: var(--blue);
+      }
+      .take.playing .sound {
+        color: white;
+        background: var(--blue);
+        border-color: var(--blue);
+      }
+      .take.playing .sound b {
+        color: var(--navy);
+        background: var(--gold);
+      }
+      .take.playing .wave,
+      .take.playing time {
+        color: white;
+      }
+      .pin {
+        min-height: 54px;
+        width: 50px;
+      }
+      .pin svg {
+        width: 19px;
+        height: 19px;
+      }
+      .pin[aria-pressed='true'],
+      #none[aria-pressed='true'] {
+        color: var(--navy);
+        background: var(--gold);
+        border-color: var(--gold);
+      }
+      .pin[aria-pressed='true'] svg {
+        fill: currentColor;
+      }
+      .take.ref {
+        border-top: 1px solid var(--line);
+        margin-top: 3px;
+        padding-top: 10px;
+      }
+      .ref .sound,
+      .ref .pin {
+        min-height: 43px;
+        padding-block: 5px;
+      }
+      .ref b {
+        font-size: 12px;
+        border-radius: 8px;
+      }
+      .ref .wave {
+        height: 24px;
+      }
+      .scene .sound {
+        gap: 8px;
+        padding-inline: 9px;
+      }
+      .scene .pin {
+        width: 44px;
+      }
+      .scene .sound .title {
+        max-width: 45%;
+        font-size: 12px;
+      }
+      .scene .sound time {
+        display: none;
+      }
+      .toolbar {
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      #compare {
+        background: var(--gold);
+        color: var(--navy);
+        border-color: var(--gold);
+        flex: 1.4;
+      }
+      #again {
+        background: var(--blue);
+        border-color: var(--blue);
+        color: white;
+        flex: 1;
+      }
+      #pair,
+      #repeat {
+        flex: 1;
+      }
+      #set {
+        font-size: 12px;
+        min-height: 35px;
+      }
+      .fixed .sound {
+        min-height: 67px;
+      }
+      @media (max-width: 520px) {
+        .toolbar:has(#pair:not([hidden])) {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+        }
+        footer:has(#set:not([hidden])) {
+          flex-wrap: wrap;
+        }
+        footer:has(#set:not([hidden])) .controls {
+          width: 100%;
+        }
+        #set,
+        #listenPicks,
+        #copy {
+          flex: 1;
+          font-size: 11px;
+        }
+      }
+      #info {
+        min-width: 0;
+        line-height: 1.45;
+      }
+      #feedback {
+        display: grid;
+        gap: 9px;
+        padding-top: 11px;
+        border-top: 1px solid var(--line);
+      }
+      #note {
+        flex: 1;
+        padding: 9px 11px;
+        font-size: 13px;
+      }
+      #none,
+      #copy,
+      #listenPicks,
+      #reveal,
+      #music,
+      #app {
+        font-size: 12px;
+        min-height: 35px;
+      }
+      #output {
+        font-size: 12px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        user-select: text;
+        max-width: 100%;
+        margin: 0;
+      }
+      #copy {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      #storage {
+        font-size: 12px;
+        color: var(--sub);
+      }
+      @media (max-width: 620px) {
+        main {
+          gap: 10px;
+        }
+        #meter {
+          gap: 3px;
+          display: grid;
+          grid-template-columns: repeat(9, minmax(0, 1fr));
+        }
+        #meter button {
+          font-size: 11px;
+          min-height: 28px;
+        }
+        nav select {
+          font-size: 15px;
+        }
+        button {
+          padding-inline: 8px;
+          font-size: 12px;
+        }
+        button svg {
+          width: 15px;
+          height: 15px;
+        }
+        .strip,
+        .bottom {
+          gap: 5px;
+        }
+        .strip:has(#music:not([hidden])) .modes {
+          flex-basis: 100%;
+        }
+        .strip:has(#music:not([hidden])) .controls {
+          width: 100%;
+        }
+        .strip:has(#music:not([hidden])) .controls button {
+          flex: 1;
+        }
+        .names .sound .title {
+          white-space: normal;
+          text-align: left;
+          overflow-wrap: anywhere;
+        }
+
+        .strip button {
+          padding-inline: 8px;
+          min-height: 35px;
+          font-size: 12px;
+        }
+        .controls {
+          gap: 5px;
+        }
+        .modes {
+          flex: 1;
+        }
+        .modes button {
+          flex: 1;
+        }
+        #app,
+        #music,
+        #reveal {
+          font-size: 11px;
+        }
+        #display.scene {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 9px;
+        }
+        #stage {
+          grid-template-columns: minmax(0, 1fr);
+          width: min(100%, 252px);
+          margin: auto;
+        }
+        #stage select {
+          font-size: 11px;
+          min-height: 29px;
+        }
+        .take {
+          gap: 5px;
+        }
+        .sound,
+        .scene .sound {
+          gap: 8px;
+          padding: 5px 8px;
+          min-height: 46px;
+        }
+        .sound b {
+          min-width: 25px;
+          height: 25px;
+          font-size: 13px;
+          border-radius: 8px;
+        }
+        .sound .wave {
+          height: 25px;
+        }
+        .pin,
+        .scene .pin {
+          min-height: 46px;
+          width: 42px;
+        }
+        .pin svg {
+          width: 17px;
+          height: 17px;
+        }
+        .sound time {
+          font-size: 10px;
+          min-width: 43px;
+        }
+        .sound .title {
+          font-size: 12px;
+          max-width: 48%;
+        }
+        .names .sound time {
+          display: none;
+        }
+        #rack {
+          gap: 5px;
+        }
+        .take.ref {
+          padding-top: 7px;
+        }
+        .ref .sound,
+        .ref .pin {
+          min-height: 40px;
+        }
+        .toolbar {
+          gap: 5px;
+        }
+        .toolbar button {
+          font-size: 12px;
+          padding: 7px 5px;
+          gap: 4px;
+        }
+        #info {
+          font-size: 11px;
+        }
+        footer {
+          gap: 6px;
+        }
+        #storage {
+          font-size: 11px;
+        }
+        #note {
+          padding: 9px 7px;
+          font-size: 12px;
+        }
+        #listenPicks,
+        #none,
+        #copy {
+          font-size: 11px;
+        }
+        #feedback {
+          gap: 7px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <nav aria-label="Select action">
+        <button id="back" aria-label="Previous action"></button>
+        <select id="action" aria-label="Choose one of 17 actions"></select>
+        <button id="next" aria-label="Next action"></button>
+      </nav>
+      <div id="meter" aria-label="Jump to an action"></div>
+      <div class="strip">
+        <div class="modes" role="group" aria-label="Audition mode">
+          <button id="solo" aria-pressed="true">Sound only</button>
+          <button id="picture" aria-pressed="false">With video</button>
+        </div>
+        <div class="controls">
+          <button id="music" hidden aria-pressed="false">Music</button>
+          <button id="app" aria-pressed="false">App level</button>
+          <button id="reveal">Show names</button>
+        </div>
+      </div>
+      <div id="display">
+        <section id="stage" hidden>
+          <button id="frame" aria-label="Play or stop current clip">
+            <video muted playsinline preload="auto" id="video"></video>
+            <div id="timeline"></div>
+          </button>
+          <select id="shot" aria-label="Change the scene"></select>
+        </section>
+        <section id="rack" aria-label="Five new options and the previous sound"></section>
+      </div>
+      <div class="toolbar">
+        <button id="compare">Play A–E</button><button id="again">Play A</button
+        ><button id="repeat">Repeat 3×</button>
+        <button id="pair" hidden></button>
+      </div>
+      <div id="info" role="status">
+        Star a favorite, then move to the next action. R plays the earlier sound.
+      </div>
+      <section id="feedback" aria-label="Your choices">
+        <div class="choice" id="choice">
+          <input id="note" aria-label="Comments for this action" placeholder="Notes for 01" /><button
+            id="none"
+            aria-pressed="false"
+          >
+            Prefer silence
+          </button>
+        </div>
+        <footer>
+          <span id="storage"></span>
+          <div class="controls">
+            <button id="set" hidden>Play set</button><button id="listenPicks">Play picks</button
+            ><button id="copy">Copy picks</button>
+          </div>
+        </footer>
+        <pre id="output" tabindex="0" hidden></pre>
+      </section>
+    </main>
+    <script>
+      const data = AUDITION_DATA;
+      const $ = (s) => document.querySelector(s),
+        items = data.items,
+        v = $('#video');
+      const icons = {
+        prev: '<path d="M15 5l-7 7 7 7"/>',
+        next: '<path d="M9 5l7 7-7 7"/>',
+        play: '<path d="M6 4l13 8L6 20z" fill="currentColor"/>',
+        stop: '<rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/>',
+        star: '<path d="M12 2.5l2.95 6 6.61.96-4.78 4.65 1.13 6.57L12 17.57l-5.91 3.11 1.13-6.57-4.78-4.65 6.61-.96z"/>',
+        loop: '<path d="M18 3l3 3-3 3M6 21l-3-3 3-3M21 6H9a6 6 0 0 0-6 6M3 18h12a6 6 0 0 0 6-6"/>',
+      };
+      const icon = (k) =>
+        '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">' +
+        icons[k] +
+        '</svg>';
+      $('#back').innerHTML = icon('prev');
+      $('#next').innerHTML = icon('next');
+      const ink = data.edition === 'ink';
+      const fixed = (i = current) => ink && i === 0;
+      const storeKey = ink ? 'snacklist.audition.ink.v1' : 'snacklist.audition.v2';
+      let saved = {},
+        local = false;
+      try {
+        saved = JSON.parse(localStorage.getItem(storeKey) || '{}') || {};
+        local = true;
+      } catch {}
+      if (ink) {
+        document.title = 'Snacklist · The G1 sound review';
+        $('#set').hidden = false;
+        $('#set').title = 'Play one suggested take per action, starting with G1';
+        $('#action').setAttribute('aria-label', 'G1 and 16 actions to review');
+      }
+      let current = 0,
+        take = 0,
+        scene = 0,
+        film = false,
+        score = false,
+        quiet = false,
+        names = false;
+      let ctx,
+        pool,
+        backing,
+        id = 0,
+        running = '',
+        sources = [],
+        timer,
+        raf,
+        position = 0;
+      const item = () => items[current],
+        option = () => item().options[take],
+        shot = () => item().shots[scene];
+      const key = (i = current, low = quiet) => (low ? 'app-' : 'film-') + items[i].num;
+      const preference = (i, low = quiet) => (fixed(i) ? { pick: 'G1' } : saved[key(i, low)] || {});
+      const prefs = () => preference(current);
+      const locate = (i, value) => items[i].options.findIndex((o) => o.letter === value);
+      // A paired audition keeps the same take for both halves of a gesture.
+      // Single actions play after the chosen tick to keep G1 within earshot.
+      function pair(i = current, j = take) {
+        const first = [
+          [2, 3],
+          [4, 5],
+          [7, 8],
+          [10, 11],
+        ].find((set) => set.includes(i));
+        return first
+          ? first.map((k) => [k, j])
+          : [
+              [0, 0],
+              [i, j],
+            ];
+      }
+      const code = ([i, j]) => (fixed(i) ? '' : items[i].num) + items[i].options[j].letter;
+      const letters = 'ABCDER';
+      const button = (id, val) => $(id).setAttribute('aria-pressed', String(val));
+      const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
+      function decode(encoded) {
+        return ctx.decodeAudioData(bytes(encoded));
+      }
+      async function ready() {
+        ctx ??= new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
+        const resumed = ctx.resume();
+        pool ??= decode(data.audio);
+        if (film && score && current !== 16) backing ??= decode(data.bed);
+        await resumed;
+        return Promise.all([pool, film && score && current !== 16 ? backing : null]);
+      }
+      function voice(buffer, gain) {
+        const s = ctx.createBufferSource(),
+          g = ctx.createGain();
+        s.buffer = buffer;
+        g.gain.value = gain;
+        s.connect(g).connect(ctx.destination);
+        sources.push(s);
+        return [s, g.gain];
+      }
+      function hit(bank, sample, t, vol = 1) {
+        const [s] = voice(bank, vol * (quiet ? 10 ** (item().gain / 20) : 1));
+        s.start(t, sample.start / 48000, sample.length / 1000);
+      }
+      function sceneSound(bank, music, zero) {
+        const cut = shot(),
+          o = option();
+        if (music) {
+          const [s, g] = voice(music, 0);
+          g.setValueAtTime(0, zero);
+          g.linearRampToValueAtTime(1, zero + 0.09);
+          for (const at of cut.hits) {
+            g.setValueAtTime(1, zero + at - 0.23);
+            g.linearRampToValueAtTime(0.49, zero + at - 0.09);
+            g.setValueAtTime(0.49, zero + at + 0.075);
+            g.linearRampToValueAtTime(1, zero + at + 0.29);
+          }
+          g.setValueAtTime(1, zero + cut.time - 0.18);
+          g.linearRampToValueAtTime(0, zero + cut.time);
+          s.start(zero, item().musicAt, cut.time);
+        }
+        cut.hits.forEach((at, j) => hit(bank, o, zero + at - o.lead / 1000, j ? 0.83 : 1));
+      }
+      function clear() {
+        clearTimeout(timer);
+        cancelAnimationFrame(raf);
+        v.onended = null;
+        v.pause();
+        for (const s of sources) {
+          try {
+            s.stop();
+          } catch {}
+        }
+        sources = [];
+        $('#timeline').style.transform = 'scaleX(0)';
+        for (const b of document.querySelectorAll('.playing')) {
+          b.classList.remove('playing');
+          b.style.removeProperty('--fill');
+        }
+      }
+      function stop() {
+        id++;
+        clear();
+        running = '';
+        status();
+      }
+      function message(t) {
+        $('#info').textContent = t;
+      }
+      function label(i = take) {
+        const o = item().options[i];
+        return o.letter + (names ? ' · ' + o.title : i === 5 ? ' · Previous' : '');
+      }
+      function status() {
+        $('#compare').hidden = fixed();
+        $('#choice').hidden = fixed();
+        $('#reveal').hidden = fixed();
+        $('#pair').hidden = !ink || fixed();
+        if (ink && !fixed()) {
+          $('#pair').innerHTML = icon('play') + pair().map(code).join(' → ');
+          $('#pair').title = 'Play the two sounds together in order';
+        }
+        $('#set').textContent = running === 'set' ? 'Stop set' : 'Play set';
+        for (const [j, row] of Array.from($('#rack').children).entries()) {
+          row.classList.toggle('selected', j === take);
+          row.querySelector('.sound').setAttribute('aria-pressed', String(j === take));
+        }
+        $('#compare').innerHTML =
+          running === 'compare' ? icon('loop') + 'Restart' : icon('play') + 'Play A–E';
+        $('#again').innerHTML = running ? icon('stop') + 'Stop' : icon('play') + 'Play ' + option().letter;
+        $('#repeat').innerHTML =
+          running === 'repeat' ? icon('loop') + 'Restart' : icon('loop') + 'Repeat 3×';
+        $('#listenPicks').textContent = running === 'picks' ? 'Stop picks' : 'Play picks';
+        const trim = quiet ? ' · ' + item().gain + ' dB' : '';
+        const pick = prefs().pick;
+        const initial = ink
+          ? 'Star a favorite. R plays the original. Play set runs one suggestion per action.'
+          : 'Star a favorite, then move to the next action. R plays the earlier sound.';
+        if (fixed() && !running) {
+          message('G1 · Clear is your current tick. Continue to 02 to review Undo.');
+          return;
+        }
+        message(
+          running
+            ? item().num + ' · ' + label() + trim + (position === '1 of 1' ? '' : '  ·  ' + position)
+            : pick
+              ? 'Your pick for ' +
+                item().num +
+                ' · ' +
+                (pick === '-' ? 'Silence' : label(locate(current, pick))) +
+                trim
+              : quiet
+                ? 'App trial · ' + item().gain + ' dB · Separate picks for the six list actions.'
+                : initial,
+        );
+      }
+      function activate(j) {
+        take = j;
+        status();
+      }
+      async function play(which = 'single', j = take) {
+        stop();
+        const ticket = id;
+        const origin = [current, take, scene];
+        const queue =
+          which === 'pair'
+            ? pair()
+            : which === 'set'
+              ? items.flatMap((c, i) => (quiet && c.gain === null ? [] : [[i, locate(i, data.flow[i])]]))
+              : which === 'compare'
+                ? (fixed() ? [0] : [0, 1, 2, 3, 4]).map((t) => [current, t])
+                : which === 'repeat'
+                  ? Array(3).fill([current, j])
+                  : which === 'picks'
+                    ? items.flatMap((c, i) => {
+                        const vote = preference(i).pick;
+                        return vote && vote !== '-' ? [[i, locate(i, vote)]] : [];
+                      })
+                    : [[current, j]];
+        if (!queue.length) {
+          message('Star a sound first to hear your picks together.');
+          return;
+        }
+        running = which;
+        let at = 0;
+        const next = async () => {
+          if (ticket !== id) return;
+          clear();
+          if (at === queue.length) {
+            stop();
+            if (['pair', 'set', 'picks'].includes(which) && ink) {
+              select(origin[0], false);
+              scene = origin[2];
+              $('#shot').value = String(scene);
+              loadFilm();
+              activate(origin[1]);
+            }
+            return;
+          }
+          const [i, j] = queue[at++];
+          if (i !== current) select(i, false);
+          position = at + ' of ' + queue.length;
+          activate(j);
+          const row = $('#rack').children[j];
+          row.classList.add('playing');
+          try {
+            const [bank, bed] = await ready();
+            if (ticket !== id) return;
+            let start = ctx.currentTime + 0.012;
+            const o = option(),
+              duration = film ? shot().time : o.length / 1000;
+            if (film) {
+              v.currentTime = 0;
+              await v.play();
+              if (ticket !== id) return;
+              start = Math.max(0, ctx.currentTime - v.currentTime);
+              sceneSound(bank, bed, start);
+              v.onended = () => {
+                timer = setTimeout(next, 85);
+              };
+            } else {
+              hit(bank, o, start);
+              const interval =
+                which === 'compare'
+                  ? i === 16
+                    ? 2.86
+                    : i === 15
+                      ? 1.67
+                      : 1.03
+                  : ['picks', 'set', 'pair'].includes(which)
+                    ? Math.max(0.82, duration + 0.38)
+                    : Math.max(0.54, duration + 0.23);
+              timer = setTimeout(
+                next,
+                1000 * (at === queue.length ? Math.max(0.32, duration + 0.05) : interval),
+              );
+            }
+            function draw() {
+              if (ticket !== id) return;
+              const frac = Math.max(
+                0,
+                Math.min(1, (film ? v.currentTime : ctx.currentTime - start) / duration),
+              );
+              row.style.setProperty('--fill', frac);
+              if (film) $('#timeline').style.transform = 'scaleX(' + frac + ')';
+              if (frac < 1) raf = requestAnimationFrame(draw);
+            }
+            draw();
+          } catch (e) {
+            if (ticket === id) {
+              stop();
+              message('Playback unavailable here. Open listen.html in a current browser.');
+              console.warn(e);
+            }
+          }
+        };
+        await next();
+      }
+      function wave(o) {
+        const bars = o.bars.map((h, i) => 'M' + (1 + 3 * i) + ' ' + (50 - h / 2) + 'v' + h).join('');
+        return (
+          '<span class="wave" aria-hidden="true"><svg viewBox="0 0 198 100" preserveAspectRatio="none"><path stroke="currentColor" stroke-width="1.85" d="' +
+          bars +
+          '"/></svg></span>'
+        );
+      }
+      function options() {
+        const rows = item().options.map((o, j) => {
+          const row = document.createElement('div'),
+            b = document.createElement('button'),
+            star = document.createElement('button');
+          row.className = 'take' + (j === 5 ? ' ref' : '');
+          b.className = 'sound';
+          star.className = 'pin';
+          b.innerHTML =
+            '<b>' +
+            o.letter +
+            '</b>' +
+            (names || j === 5 ? '<span class="title">' + (names ? o.title : 'Previous') + '</span>' : '') +
+            wave(o) +
+            '<time>' +
+            o.length +
+            ' ms</time>' +
+            icon('play');
+          b.setAttribute('aria-label', 'Play ' + label(j));
+          star.setAttribute('aria-label', 'Favorite ' + label(j));
+          star.innerHTML = icon('star');
+          b.onclick = () => play('single', j);
+          star.onclick = () => pick(o.letter);
+          row.append(b);
+          if (!fixed()) row.append(star);
+          return row;
+        });
+        $('#rack').replaceChildren(...rows);
+        $('#rack').classList.toggle('names', names);
+        $('#rack').classList.toggle('fixed', fixed());
+        $('#rack').setAttribute(
+          'aria-label',
+          fixed() ? 'Chosen tick' : 'Five new options and the previous sound',
+        );
+      }
+      function indicators() {
+        const pick = prefs().pick;
+        Array.from($('#rack').children).forEach((row, j) =>
+          row.querySelector('.pin')?.setAttribute('aria-pressed', String(pick === letters[j])),
+        );
+        button('#none', pick === '-');
+        let count = 0;
+        Array.from($('#meter').children).forEach((b, i) => {
+          const chosen = preference(i).pick;
+          b.hidden = quiet && items[i].gain === null;
+          b.classList.toggle('current', i === current);
+          b.classList.toggle('saved', !!chosen);
+          b.title = items[i].name + (chosen ? ' · ' + (chosen === '-' ? 'Silence' : chosen) : '');
+          b.setAttribute('aria-label', b.title);
+          b.setAttribute('aria-current', String(i === current));
+          if (chosen) count++;
+        });
+        $('#storage').textContent =
+          count +
+          ' of ' +
+          (quiet ? 6 : items.length) +
+          ' picked · ' +
+          (local ? 'Saved here' : 'Session only');
+        status();
+      }
+      function save() {
+        try {
+          localStorage.setItem(storeKey, JSON.stringify(saved));
+        } catch {
+          local = false;
+        }
+        $('#output').hidden = true;
+        indicators();
+      }
+      function pick(value) {
+        if (fixed()) return;
+        const row = (saved[key()] ??= {});
+        row.pick = row.pick === value ? '' : value;
+        if (!running && row.pick && row.pick !== '-') take = letters.indexOf(row.pick);
+        save();
+      }
+      function loadFilm() {
+        if (!film) return;
+        const q = shot();
+        if (v.dataset.file !== q.file) {
+          v.src = 'data:video/mp4;base64,' + q.video;
+          v.dataset.file = q.file;
+        }
+        v.currentTime = current === 16 ? 1.79 : q.hits[0] + 0.12;
+      }
+      function select(i, halt = true) {
+        if (halt) stop();
+        if (i !== current) scene = i === 0 && quiet ? 2 : 0;
+        current = i;
+        if (quiet && item().gain === null) quiet = false;
+        const c = item(),
+          vote = prefs().pick;
+        take = vote && vote !== '-' ? locate(current, vote) : 0;
+        $('#action').value = String(i);
+        for (const g of action.querySelectorAll('optgroup')) {
+          g.hidden = quiet && g.label !== 'List';
+          g.disabled = g.hidden;
+        }
+        $('#note').placeholder = 'Notes for ' + c.num + ' · ' + c.name;
+        $('#note').value = prefs().note || '';
+        $('#app').hidden = c.gain === null;
+        button('#app', quiet);
+        $('#music').hidden = !film || quiet || current === 16;
+        button('#music', score && current !== 16);
+        $('#shot').replaceChildren(...c.shots.map((a, j) => new Option(a.label, j)));
+        $('#shot').value = String(scene);
+        $('#shot').disabled = c.shots.length === 1;
+        $('#shot').hidden = c.shots.length === 1;
+        loadFilm();
+        options();
+        indicators();
+      }
+      function setFilm(want) {
+        stop();
+        film = want;
+        button('#picture', want);
+        button('#solo', !want);
+        $('#display').classList.toggle('scene', want);
+        $('#stage').hidden = !want;
+        $('#music').hidden = !film || quiet || current === 16;
+        loadFilm();
+      }
+      function move(delta) {
+        const count = quiet ? 6 : items.length;
+        select((current + delta + count) % count);
+      }
+      const meter = $('#meter'),
+        action = $('#action');
+      let group;
+      items.forEach((c, i) => {
+        const b = document.createElement('button');
+        b.textContent = fixed(i) ? 'G1' : c.num;
+        b.onclick = () => select(i);
+        meter.append(b);
+        if (!group || group.label !== c.family) {
+          group = document.createElement('optgroup');
+          group.label = c.family;
+          action.append(group);
+        }
+        group.append(new Option(c.num + '  ·  ' + c.name + (fixed(i) ? '  ·  G1 Clear' : ''), i));
+      });
+      action.onchange = (e) => select(+e.target.value);
+      $('#back').onclick = () => move(-1);
+      $('#next').onclick = () => move(1);
+      $('#solo').onclick = () => setFilm(false);
+      $('#picture').onclick = () => setFilm(true);
+      $('#music').onclick = () => {
+        score = !score;
+        button('#music', score);
+        play();
+      };
+      $('#app').onclick = () => {
+        const j = take;
+        quiet = !quiet;
+        score = false;
+        if (current === 0) scene = quiet ? 2 : 0;
+        select(current);
+        activate(j);
+        play();
+      };
+      $('#reveal').onclick = () => {
+        names = !names;
+        $('#reveal').textContent = names ? 'Hide names' : 'Show names';
+        Array.from($('#rack').children).forEach((row, j) => {
+          const title = row.querySelector('.title');
+          if (title) title.remove();
+          if (names || j === 5) {
+            const el = document.createElement('span');
+            el.className = 'title';
+            el.textContent = names ? item().options[j].title : 'Previous';
+            row.querySelector('b').after(el);
+          }
+          row.querySelector('.sound').setAttribute('aria-label', 'Play ' + label(j));
+          row.querySelector('.pin')?.setAttribute('aria-label', 'Favorite ' + label(j));
+        });
+        $('#rack').classList.toggle('names', names);
+        status();
+      };
+      $('#shot').onchange = (e) => {
+        stop();
+        scene = +e.target.value;
+        loadFilm();
+        play();
+      };
+      $('#frame').onclick = $('#again').onclick = () => (running ? stop() : play());
+      for (const [id, which] of [
+        ['compare', 'compare'],
+        ['repeat', 'repeat'],
+        ['listenPicks', 'picks'],
+        ['set', 'set'],
+        ['pair', 'pair'],
+      ]) {
+        $('#' + id).onclick = () =>
+          running === which && ['set', 'picks'].includes(which) ? stop() : play(which);
+      }
+      $('#none').onclick = () => pick('-');
+      $('#note').oninput = (e) => {
+        const row = (saved[key()] ??= {});
+        row.note = e.target.value;
+        save();
+      };
+      $('#copy').onclick = async () => {
+        const text =
+          (ink ? 'G1 review · 01 Clear selected\n' : '') +
+          [false, true]
+            .flatMap((low) =>
+              items.flatMap((c, i) => {
+                const row = saved[key(i, low)];
+                if (!row?.pick && !row?.note) return [];
+                const vote =
+                  row.pick === '-'
+                    ? 'Silence'
+                    : row.pick
+                      ? row.pick + ' · ' + c.options[letters.indexOf(row.pick)].title
+                      : 'No pick';
+                return [
+                  (low ? 'App ' : 'Film ') +
+                    c.num +
+                    ' ' +
+                    c.name +
+                    ' — ' +
+                    vote +
+                    (row.note ? ' · ' + row.note : ''),
+                ];
+              }),
+            )
+            .join('\n');
+        if (!text) {
+          message('Star a favorite or write a note first.');
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(text);
+          message('Picks and notes copied.');
+        } catch {
+          const pre = $('#output');
+          pre.textContent = text;
+          pre.hidden = false;
+          pre.focus();
+          const range = document.createRange();
+          range.selectNodeContents(pre);
+          const selection = getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          message('Copy the selected text below.');
+        }
+      };
+      window.addEventListener('keydown', (e) => {
+        if (
+          e.altKey ||
+          e.ctrlKey ||
+          e.metaKey ||
+          ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)
+        )
+          return;
+        const k = e.key.toUpperCase();
+        if (fixed() && k === 'G') play();
+        else if (!fixed() && k.length === 1 && letters.includes(k)) play('single', letters.indexOf(k));
+        else if (k === 'ARROWLEFT') move(-1);
+        else if (k === 'ARROWRIGHT') move(1);
+        else if (k === 'ESCAPE') stop();
+        else return;
+        e.preventDefault();
+      });
+      window.addEventListener('pagehide', stop);
+      select(ink ? 1 : 0);
+    </script>
+  </body>
+</html>

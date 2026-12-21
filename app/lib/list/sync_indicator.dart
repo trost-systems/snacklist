@@ -4,6 +4,8 @@ import 'dart:ui' show SemanticsHitTestBehavior, lerpDouble;
 
 import 'package:family_groceries/core/screen_reader.dart';
 import 'package:family_groceries/design/hex_border.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_feedback.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/tactile.dart';
 import 'package:family_groceries/design/tokens.g.dart';
@@ -103,14 +105,15 @@ SyncView reduceSync(SyncView view, SyncEvent event) => switch (event) {
   RetryDone() => view,
 };
 
-/// The list's sync trouble over [child], the list: one hex shell that is a
+/// The list’s sync trouble. One button that is a
 /// card under the top bar while open and folds into a pill in the bar's
 /// empty left slot, moving and resizing as one object while its content
 /// crossfades. Nothing while the list syncs, pending changes included; no
 /// word when it syncs again (screen readers hear one after a retry). The
-/// shell floats over the list, so the list never moves.
+/// default shell floats over the list. In Market the header takes the
+/// height of both forms so a long message cannot obscure an item.
 class const SyncIndicator({
-  required final Widget child,
+  required final Widget Function(Widget? inlineStatus) builder,
 
   /// The top bar's row, below the top safe area: the pill centres on it.
   required final double rowTop,
@@ -122,6 +125,10 @@ class const SyncIndicator({
   /// The width of what sits left of the pill in the bar, its gap
   /// included: the household chip (job 169b).
   final ValueListenable<double>? pillInset,
+
+  /// The trailing action's actual width. On Market the compact Edit icon
+  /// leaves room for a word beside the sync icon, even on a phone.
+  final ValueListenable<double>? editWidth,
 
   /// The top bar is away, behind the add sheet (flag `add-feedback-list`):
   /// the shell fades out with it and comes back with it.
@@ -156,7 +163,7 @@ class _SyncIndicatorState()
     value: _view.phase == SyncPhase.hidden ? 0 : 1,
   );
 
-  /// The busy arrows: a turn, or with reduced motion a pulse.
+  /// The busy arrows turn only when motion is enabled.
   late final _spin = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 900),
@@ -167,7 +174,7 @@ class _SyncIndicatorState()
   );
   var _swipe = 0.0;
 
-  bool get _reduced => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+  bool get _reduced => hlReduceMotion(context);
 
   /// Reduced motion: every change is the same short crossfade.
   static const _reducedFade = Duration(milliseconds: 200);
@@ -223,8 +230,23 @@ class _SyncIndicatorState()
         curve: HlEasing.standard,
       );
     }
-    if (after.phase == SyncPhase.busy) {
-      _spin.repeat(reverse: reduced);
+    _syncSpin();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncSpin();
+  }
+
+  // A preference can change during a slow retry. Stop the ticker too.
+  void _syncSpin() {
+    final turn = _view.phase == SyncPhase.busy && !_reduced;
+    if (turn == _spin.isAnimating) {
+      return;
+    }
+    if (turn) {
+      _spin.repeat();
     } else {
       _spin.reset();
     }
@@ -280,6 +302,26 @@ class _SyncIndicatorState()
               ShoppingListView.frameFor(constraints.maxWidth, state).side +
               HlSpace.s4;
           final row = constraints.maxWidth - 2 * side;
+          final inline = activeMarketColors(context) != null;
+          final status = switch (_view.kind) {
+            null => null,
+            final kind => AnimatedBuilder(
+              animation: Listenable.merge([
+                _fold,
+                _shown,
+                widget.pillInset,
+                widget.editWidth,
+              ]),
+              builder: (context, _) => _shell(
+                context,
+                kind,
+                side: side,
+                width: row,
+                inset: widget.pillInset?.value ?? 0,
+                pending: state.pending.isNotEmpty,
+              ),
+            ),
+          };
           return Stack(
             fit: StackFit.expand,
             children: [
@@ -293,23 +335,9 @@ class _SyncIndicatorState()
                   }
                   return false;
                 },
-                child: widget.child,
+                child: widget.builder(inline ? status : null),
               ),
-              if (_view.kind case final kind?)
-                AnimatedBuilder(
-                  animation: Listenable.merge([
-                    _fold,
-                    _shown,
-                    widget.pillInset,
-                  ]),
-                  builder: (context, _) => _shell(
-                    context,
-                    kind,
-                    side: side,
-                    width: row,
-                    inset: widget.pillInset?.value ?? 0,
-                  ),
-                ),
+              if (!inline) ?status,
             ],
           );
         },
@@ -325,9 +353,10 @@ class _SyncIndicatorState()
     required double side,
     required double width,
     required double inset,
+    required bool pending,
   }) {
     if (_shown.isDismissed) {
-      return const Positioned(left: 0, top: 0, child: SizedBox.shrink());
+      return const SizedBox.shrink();
     }
     final reduced = _reduced;
     // Reduced motion: no morph; the form switches at the bottom of a dip in
@@ -337,46 +366,50 @@ class _SyncIndicatorState()
     final shown = _view.phase != SyncPhase.hidden;
     final top = MediaQuery.paddingOf(context).top;
     final brightness = Theme.of(context).brightness;
-    final t = SnacklistColors.of(brightness);
     final tone = _tone(kind, brightness);
+    final market = activeMarketColors(context);
+    final message = market == null
+        ? null
+        : _message(AppLocalizations.of(context), kind, pending: pending);
+    final pillWidth = _Pill.width(
+      context,
+      kind,
+      width - inset,
+      widget.editWidth?.value ?? 0,
+    );
     final busy = _view.phase == SyncPhase.busy;
     void onTap() => unawaited(_tap());
     final open = _view.showsCard;
+    final style = market == null
+        ? _raisedStyle(context, tone, SnacklistColors.of(brightness))
+        : marketStatusStyle(market);
 
     var shell = _node(
       context,
       kind: kind,
       view: _view,
+      message: message,
       onTap: onTap,
       child: TextButton(
         key: const ValueKey('sync-indicator'),
         onPressed: onTap,
-        style:
-            tactileButtonStyle(
-              colors: (_) => TactileColors(
-                face: tone.face,
-                contour: t.border,
-                edge: tone.edge,
-                focus: t.accent,
-              ),
-              foreground: WidgetStatePropertyAll(tone.text),
-              textStyle: _Pill.wordStyle(context),
-            ).copyWith(
-              minimumSize: const WidgetStatePropertyAll(Size.zero),
-              padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-              // 48 px to tap in every form, the pill's 36 included.
-              tapTargetSize: MaterialTapTargetSize.padded,
-              visualDensity: VisualDensity.standard,
-            ),
+        style: style.copyWith(
+          minimumSize: const WidgetStatePropertyAll(Size.zero),
+          padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+          // 48 px to tap in every form, the pill's 36 included.
+          tapTargetSize: MaterialTapTargetSize.padded,
+          visualDensity: VisualDensity.standard,
+        ),
         child: _Morph(
           fold: fold,
           cardWidth: width,
-          pill: Size(_Pill.width(context, kind, width - inset), _Pill.height),
+          pill: Size(pillWidth, _Pill.height),
+          market: market != null,
           icon: _StateIcon(
             kind: kind,
             busy: busy,
             spin: _spin,
-            color: tone.text,
+            color: market?.pending ?? tone.text,
             size: lerpDouble(_Card.icon, _Pill.icon, fold)!,
           ),
           // A form's content is there from the moment it is the target.
@@ -386,6 +419,7 @@ class _SyncIndicatorState()
                   kind: kind,
                   busy: busy,
                   color: tone.text,
+                  message: message,
                 )
               : null,
           word: fold > 0 || _view.showsPill
@@ -394,7 +428,8 @@ class _SyncIndicatorState()
                   child: _Pill(
                     key: const ValueKey('sync-pill'),
                     kind: kind,
-                    color: tone.text,
+                    color: market?.pending ?? tone.text,
+                    compact: market != null && pillWidth == HlSize.target,
                   ),
                 )
               : null,
@@ -422,28 +457,69 @@ class _SyncIndicatorState()
         child: shell,
       );
     }
-    return Positioned(
-      left: side + inset * fold,
-      top: lerpDouble(
-        top + widget.cardTop,
-        top + widget.rowTop + (widget.rowHeight - HlSize.target) / 2,
-        fold,
+    final left = side + inset * fold;
+    final y = lerpDouble(
+      top + widget.cardTop + (market == null ? 0 : HlSpace.s2),
+      top + widget.rowTop + (widget.rowHeight - HlSize.target) / 2,
+      fold,
+    )!;
+    // A leaving shell is out of the semantics tree and takes no taps.
+    final control = IgnorePointer(
+      ignoring: !shown || widget.barAway,
+      child: ExcludeSemantics(
+        excluding: !shown || widget.barAway,
+        child: AnimatedOpacity(
+          opacity: widget.barAway ? 0 : 1,
+          duration: hlMotion(context, glideDuration),
+          curve: HlEasing.standard,
+          child: Opacity(opacity: _shown.value * dip, child: shell),
+        ),
       ),
-      // A leaving shell is out of the semantics tree and takes no taps.
-      child: IgnorePointer(
-        ignoring: !shown || widget.barAway,
-        child: ExcludeSemantics(
-          excluding: !shown || widget.barAway,
-          child: AnimatedOpacity(
-            opacity: widget.barAway ? 0 : 1,
-            duration: hlMotion(context, glideDuration),
-            curve: HlEasing.standard,
-            child: Opacity(opacity: _shown.value * dip, child: shell),
-          ),
+    );
+    if (market == null) {
+      return Positioned(left: left, top: y, child: control);
+    }
+    // Let the header grow by exactly the space this card needs. There is
+    // no second copy for measurement and no guessed line count.
+    return Padding(
+      padding: EdgeInsets.only(left: left, top: y),
+      child: ClipRect(
+        child: Align(
+          alignment: Alignment.topLeft,
+          widthFactor: 1,
+          heightFactor: reduced ? (shown ? 1 : 0) : _shown.value,
+          child: control,
         ),
       ),
     );
   }
+}
+
+typedef _Message = ({
+  String title,
+  String detail,
+  String? action,
+  String? brief,
+});
+
+_Message _message(
+  AppLocalizations l10n,
+  SyncTrouble kind, {
+  required bool pending,
+}) {
+  final offline = kind == SyncTrouble.offline;
+  return (
+    title: offline ? l10n.syncOffline : l10n.marketSyncPaused,
+    detail: pending
+        ? l10n.marketSyncPending
+        : offline
+        ? l10n.marketOfflineHint
+        : l10n.marketSyncLater,
+    action: offline ? null : l10n.marketRetry,
+    brief: offline
+        ? (pending ? l10n.marketSavedShort : l10n.marketSyncShort)
+        : null,
+  );
 }
 
 /// A short shake of the shell after a retry that failed again.
@@ -473,10 +549,7 @@ class const _Nudge({
 
 /// The face colours of a trouble: offline navy with light text, failing
 /// honey with navy text (job 157's tone 1).
-({Color face, Color text, Color edge}) _tone(
-  SyncTrouble kind,
-  Brightness brightness,
-) {
+_Tone _tone(SyncTrouble kind, Brightness brightness) {
   final t = SnacklistColors.of(brightness);
   return switch (kind) {
     SyncTrouble.offline => (
@@ -489,12 +562,27 @@ class const _Nudge({
   };
 }
 
+typedef _Tone = ({Color face, Color text, Color edge});
+
+ButtonStyle _raisedStyle(BuildContext context, _Tone tone, SnacklistColors t) =>
+    tactileButtonStyle(
+      colors: (_) => TactileColors(
+        face: tone.face,
+        contour: t.border,
+        edge: tone.edge,
+        focus: t.accent,
+      ),
+      foreground: WidgetStatePropertyAll(tone.text),
+      textStyle: _Pill.wordStyle(context),
+    );
+
 /// The shell's one semantics node: the full sentence, so the pill says as
 /// much as the card. Offline toggles the card; failing retries.
 Widget _node(
   BuildContext context, {
   required SyncTrouble kind,
   required SyncView view,
+  required _Message? message,
   required VoidCallback onTap,
   required Widget child,
 }) {
@@ -507,6 +595,8 @@ Widget _node(
     hitTestBehavior: SemanticsHitTestBehavior.opaque,
     label: busy
         ? l10n.syncRetrying
+        : message != null
+        ? '${message.title}. ${message.detail}'
         : switch (kind) {
             SyncTrouble.offline => l10n.syncOfflineLabel,
             SyncTrouble.failing => l10n.syncFailingLabel,
@@ -545,11 +635,8 @@ class const _StateIcon({
       );
     }
     final arrows = Icon(Icons.sync, color: color, size: size);
-    return MediaQuery.maybeDisableAnimationsOf(context) ?? false
-        ? FadeTransition(
-            opacity: Tween<double>(begin: 1, end: 0.35).animate(spin),
-            child: arrows,
-          )
+    return hlReduceMotion(context)
+        ? arrows
         // Material's sync arrows turn anticlockwise.
         : RotationTransition(
             turns: Tween<double>(begin: 0, end: -1).animate(spin),
@@ -563,6 +650,7 @@ class const _StateIcon({
 class const _Pill({
   required final SyncTrouble kind,
   required final Color color,
+  required final bool compact,
   super.key,
 }) extends StatelessWidget {
   /// The face and its edge.
@@ -580,25 +668,33 @@ class const _Pill({
   static const _anpassen = 160.0 + 2 * HlSpace.s2;
 
   static TextStyle wordStyle(BuildContext context) =>
-      (Theme.of(context).textTheme.labelLarge ?? const TextStyle()).copyWith(
-        fontSize: 13,
-        fontWeight: FontWeight.w700,
-      );
+      MarketScope.maybeOf(context) != null
+      ? MarketType.detail.copyWith(fontWeight: FontWeight.w700)
+      : (Theme.of(context).textTheme.labelLarge ?? const TextStyle()).copyWith(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+        );
 
-  static String _word(AppLocalizations l10n, SyncTrouble kind) =>
-      switch (kind) {
-        SyncTrouble.offline => l10n.syncOffline,
-        SyncTrouble.failing => l10n.syncFailingWord,
-      };
+  static String _word(BuildContext context, SyncTrouble kind) {
+    final l10n = AppLocalizations.of(context);
+    return switch (kind) {
+      SyncTrouble.offline => l10n.syncOffline,
+      SyncTrouble.failing when MarketScope.maybeOf(context) != null =>
+        l10n.marketRetry,
+      SyncTrouble.failing => l10n.syncFailingWord,
+    };
+  }
 
   /// As wide as the word sets, but never into Anpassen's room: there the
   /// word shrinks (320 px at large text).
-  static double width(BuildContext context, SyncTrouble kind, double row) {
+  static double width(
+    BuildContext context,
+    SyncTrouble kind,
+    double row,
+    double editWidth,
+  ) {
     final word = TextPainter(
-      text: TextSpan(
-        text: _word(AppLocalizations.of(context), kind),
-        style: wordStyle(context),
-      ),
+      text: TextSpan(text: _word(context, kind), style: wordStyle(context)),
       textScaler: MediaQuery.textScalerOf(context)
           .clamp(maxScaleFactor: SyncPillSpace.maxTextScale),
       textDirection: Directionality.of(context),
@@ -606,24 +702,30 @@ class const _Pill({
     )..layout();
     final natural = 2 * _pad + icon + _gap + word.width.ceilToDouble();
     word.dispose();
+    if (MarketScope.maybeOf(context) != null) {
+      final reserve = editWidth > 0 ? editWidth + 2 * HlSpace.s2 : _anpassen;
+      return row - reserve >= natural ? natural : HlSize.target;
+    }
     return min(natural, max(HlSize.target, row - _anpassen));
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: _pad + icon + _gap, right: _pad),
-    child: Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(
-          _word(AppLocalizations.of(context), kind),
-          maxLines: 1,
-          style: wordStyle(context).copyWith(color: color),
-        ),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) => compact
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(left: _pad + icon + _gap, right: _pad),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                _word(context, kind),
+                maxLines: 1,
+                style: wordStyle(context).copyWith(color: color),
+              ),
+            ),
+          ),
+        );
 }
 
 /// Holds the pill's width in the top bar while there is trouble, so the
@@ -631,6 +733,7 @@ class const _Pill({
 class const SyncPillSpace({
   /// The top bar's row width.
   required final double row,
+  final double editWidth = 0,
   super.key,
 }) extends StatelessWidget {
   /// The bar's and the pill's: large text still fits the 52 high bar.
@@ -643,7 +746,7 @@ class const SyncPillSpace({
     );
     return kind == null
         ? const SizedBox.shrink()
-        : SizedBox(width: _Pill.width(context, kind, row));
+        : SizedBox(width: _Pill.width(context, kind, row, editWidth));
   }
 }
 
@@ -653,10 +756,12 @@ class const _Card({
   required final SyncTrouble kind,
   required final bool busy,
   required final Color color,
+  required final _Message? message,
   super.key,
 }) extends StatelessWidget {
   static const icon = 24.0;
   static const iconLeft = HlSpace.s5 + 2;
+  static const marketLeft = HlSpace.s3;
 
   /// The face's least height.
   static const minHeight = 64.0;
@@ -665,6 +770,28 @@ class const _Card({
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final failing = kind == SyncTrouble.failing;
+    if (message case final message?) {
+      // On a short display keep the type at the user's full scale. Use
+      // the shorter wording before the card crowds out the first item.
+      // The button always announces the full explanation.
+      final brief =
+          MediaQuery.textScalerOf(context).scale(MarketTokens.body) * 16 >
+          MediaQuery.sizeOf(context).height;
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(
+          marketLeft + icon + HlSpace.s3,
+          HlSpace.s2 + 2,
+          HlSpace.s3,
+          HlSpace.s2 + 2,
+        ),
+        child: MarketStatusText(
+          colors: marketColors(context),
+          title: busy ? l10n.syncRetrying : message.title,
+          detail: brief ? message.brief : message.detail,
+          action: busy ? null : message.action,
+        ),
+      );
+    }
     return Padding(
       // The tips grow with the card's height: the text keeps clear of them
       // at large text sizes, the icon and the retry hex sit where the card
@@ -755,7 +882,7 @@ enum _Part() {
 /// at the card's width, the pill's word at the pill's size, each as it
 /// stands when the fold ends, so nothing reflows on the way. It takes the
 /// size between the two forms, crossfades them and moves the one icon
-/// between their places, all clipped to the hex face.
+/// between their places, all clipped to the button face.
 class const _Morph({
   /// 0 the card, 1 the pill.
   required final double fold,
@@ -763,6 +890,7 @@ class const _Morph({
 
   /// The pill's face and edge.
   required final Size pill,
+  required final bool market,
   required final Widget icon,
   final Widget? card,
   final Widget? word,
@@ -778,14 +906,19 @@ class const _Morph({
   };
 
   @override
-  _RenderMorph createRenderObject(BuildContext context) =>
-      _RenderMorph(fold: fold, cardWidth: cardWidth, pill: pill);
+  _RenderMorph createRenderObject(BuildContext context) => _RenderMorph(
+    fold: fold,
+    cardWidth: cardWidth,
+    pill: pill,
+    market: market,
+  );
 
   @override
   void updateRenderObject(BuildContext context, _RenderMorph renderObject) =>
       renderObject
         ..fold = fold
         ..cardWidth = cardWidth
+        ..market = market
         ..pill = pill;
 }
 
@@ -793,10 +926,22 @@ class _RenderMorph({
   required double fold,
   required double cardWidth,
   required Size pill,
+  required bool market,
 }) extends RenderBox with SlottedContainerRenderObjectMixin<_Part, RenderBox> {
   var _fold = fold;
   var _cardWidth = cardWidth;
   var _pill = pill;
+  var _market = market;
+
+  bool get market => _market;
+  double get _edge => market ? 0 : HlDepth.edge;
+
+  set market(bool value) {
+    if (_market != value) {
+      _market = value;
+      markNeedsLayout();
+    }
+  }
 
   /// The card's text goes in the first part of the fold, the pill's word
   /// comes in the rest; the other way round on the way back.
@@ -860,9 +1005,7 @@ class _RenderMorph({
   );
 
   Size _sizeFor(Size? card, BoxConstraints constraints) {
-    final open = card == null
-        ? _pill
-        : Size(_cardWidth, card.height + HlDepth.edge);
+    final open = card == null ? _pill : Size(_cardWidth, card.height + _edge);
     return constraints.constrain(Size.lerp(open, _pill, _fold)!);
   }
 
@@ -879,7 +1022,7 @@ class _RenderMorph({
     final icon = childForSlot(_Part.icon);
     card?.layout(_cardConstraints, parentUsesSize: true);
     word?.layout(
-      BoxConstraints.tight(Size(_pill.width, _pill.height - HlDepth.edge)),
+      BoxConstraints.tight(Size(_pill.width, _pill.height - _edge)),
       parentUsesSize: true,
     );
     icon?.layout(const BoxConstraints(), parentUsesSize: true);
@@ -895,7 +1038,13 @@ class _RenderMorph({
     }
     if (icon != null) {
       (icon.parentData! as BoxParentData).offset = Offset(
-        lerpDouble(_Card.iconLeft, _Pill.iconLeft, _fold)!,
+        lerpDouble(
+          _market ? _Card.marketLeft : _Card.iconLeft,
+          _market && _pill.width == HlSize.target
+              ? (HlSize.target - _Pill.icon) / 2
+              : _Pill.iconLeft,
+          _fold,
+        )!,
         (size.height - icon.size.height) / 2,
       );
     }
@@ -905,15 +1054,22 @@ class _RenderMorph({
   void paint(PaintingContext context, Offset offset) {
     final face = Rect.fromLTRB(
       0,
-      HlDepth.edge / 2,
+      _edge / 2,
       size.width,
-      size.height - HlDepth.edge / 2,
+      size.height - _edge / 2,
     );
     _clip.layer = context.pushClipPath(
       needsCompositing,
       offset,
       Offset.zero & size,
-      _shape.pathFor(face, outset: -HlBorder.width),
+      _market
+          ? (Path()..addRRect(
+              marketCorners(
+                MarketTokens.smallRound,
+                MarketTokens.smallTight,
+              ).toRRect(face).deflate(HlBorder.width),
+            ))
+          : _shape.pathFor(face, outset: -HlBorder.width),
       (context, offset) {
         for (final part in _Part.values) {
           final child = childForSlot(part);

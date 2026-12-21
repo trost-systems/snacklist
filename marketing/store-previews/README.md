@@ -2,7 +2,7 @@
 
 `make-previews.sh` cuts the App Store app previews from the real-app takes the demo-video
 pipeline already filmed (`marketing/videos/<video>/footage/<de|en>/<member>.mkv`, not committed;
-`marketing/videos/README.md` says how to film them). ffmpeg and ffprobe only.
+`marketing/videos/README.md` says how to film them). Node checks the take’s list of product illustrations before ffmpeg and ffprobe run. Keep `take.json` with the source footage. Re-record takes that lack a check or reference old drawings.
 
 ```
 marketing/store-previews/make-previews.sh      # rewrites out/ (same inputs, same files)

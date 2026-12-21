@@ -3,15 +3,20 @@ import 'dart:async';
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/consent_screen.dart';
 import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/core/copy_feedback.dart';
 import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/core/guides.dart';
 import 'package:family_groceries/core/legal_links.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/design/count_badge.dart';
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/group_card.dart';
-import 'package:family_groceries/design/hex_switch.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_menu.dart';
+import 'package:family_groceries/design/market_setup.dart';
 import 'package:family_groceries/design/pointy_hex.dart';
+import 'package:family_groceries/design/preferences.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/design/word_wrap.dart';
@@ -41,7 +46,6 @@ import 'package:family_groceries/tips/tips_page.dart';
 import 'package:family_groceries/trip/detection.dart';
 import 'package:family_groceries/trip/trip_cubit.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -114,54 +118,103 @@ class const MoreScreen({
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final wide = MediaQuery.sizeOf(context).width >= wideLayout;
+    final palette = MarketPreference.previewOf(context);
+
+    Widget menu([MorePage? selected]) {
+      final root = _MoreRoot(
+        child: _MoreList(
+          showHelp: showHelp,
+          showArchived: showArchived,
+          updates: updates,
+          selected: selected,
+        ),
+      );
+      if (palette == null) {
+        return root;
+      }
+      return MarketSurface(
+        palette: palette,
+        child: ColoredBox(
+          color: palette.of(Theme.of(context).brightness).paper,
+          child: root,
+        ),
+      );
+    }
+
+    Widget? marketPage(MorePage current) {
+      const themed = {
+        MorePage.settings,
+        MorePage.language,
+        MorePage.access,
+        MorePage.account,
+        MorePage.premium,
+        MorePage.usageData,
+        MorePage.notifications,
+        MorePage.tips,
+        MorePage.feedback,
+        MorePage.feedbackNote,
+      };
+      if (palette == null || !themed.contains(current)) {
+        return null;
+      }
+      return MarketSetupPage(
+        palette: palette,
+        title: _title(l10n, current),
+        onBack: !wide
+            ? () => context.pop()
+            : switch (current) {
+                MorePage.language => () => context.go(appSettingsPath),
+                MorePage.feedbackNote => () => context.go(feedbackPath),
+                _ => null,
+              },
+        // The shell passes the height of its floating tabs as the bottom
+        // inset. Keep readable settings and keys above that navigation.
+        body: SafeArea(top: false, child: _Page(current, paywallEntry, noteId)),
+      );
+    }
+
     if (wide) {
       final shown = page ?? MorePage.access;
       return Scaffold(
         body: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              width: 360,
-              child: _MoreRoot(
-                child: _MoreList(
-                  showHelp: showHelp,
-                  showArchived: showArchived,
-                  updates: updates,
-                  selected: shown,
-                ),
-              ),
-            ),
+            SizedBox(width: 360, child: menu(shown)),
             const VerticalDivider(width: 1),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-                    child: Row(
-                      spacing: 8,
-                      children: [
-                        // The language list sits below Einstellungen, also
-                        // beside the list.
-                        if (shown == MorePage.language)
-                          BackButton(
-                            onPressed: () => context.go(appSettingsPath),
-                          ),
-                        if (shown == MorePage.feedbackNote)
-                          BackButton(onPressed: () => context.go(feedbackPath)),
-                        // Large text wraps a long title in the narrow pane.
-                        Flexible(
-                          child: HlWordWrapText(
-                            _title(l10n, shown),
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
+              child:
+                  marketPage(shown) ??
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                        child: Row(
+                          spacing: 8,
+                          children: [
+                            // The language list sits below Einstellungen, also
+                            // beside the list.
+                            if (shown == MorePage.language)
+                              BackButton(
+                                onPressed: () => context.go(appSettingsPath),
+                              ),
+                            if (shown == MorePage.feedbackNote)
+                              BackButton(
+                                onPressed: () => context.go(feedbackPath),
+                              ),
+                            // Large text wraps a long title in the narrow pane.
+                            Flexible(
+                              child: HlWordWrapText(
+                                _title(l10n, shown),
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                      Expanded(child: _Page(shown, paywallEntry, noteId)),
+                    ],
                   ),
-                  Expanded(child: _Page(shown, paywallEntry, noteId)),
-                ],
-              ),
             ),
           ],
         ),
@@ -170,20 +223,13 @@ class const MoreScreen({
     if (page case final page?) {
       // Every page is a route below `/more`, so back (the app bar's or the
       // system's) pops to the list, also after a deep link.
-      return Scaffold(
-        appBar: hlWrappingAppBar(context, _title(l10n, page)),
-        body: _Page(page, paywallEntry, noteId),
-      );
+      return marketPage(page) ??
+          Scaffold(
+            appBar: hlWrappingAppBar(context, _title(l10n, page)),
+            body: _Page(page, paywallEntry, noteId),
+          );
     }
-    return Scaffold(
-      body: _MoreRoot(
-        child: _MoreList(
-          showHelp: showHelp,
-          showArchived: showArchived,
-          updates: updates,
-        ),
-      ),
-    );
+    return Scaffold(body: menu());
   }
 
   static String _title(AppLocalizations l10n, MorePage page) => switch (page) {
@@ -279,7 +325,7 @@ enum _Tint() {
 class const _MoreRoot({required final Widget child}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SafeArea(
-    bottom: false,
+    bottom: activeMarketColors(context) != null,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -389,7 +435,7 @@ class _MoreListState() extends State<_MoreList> {
             for (final all in _Item.groups)
               if (all.where(shown).toList() case final items
                   when items.isNotEmpty)
-                HlGroup(
+                PreferenceGroup(
                   children: [
                     for (final item in items)
                       _row(
@@ -599,6 +645,32 @@ class const _Row(
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    if (activeMarketColors(context) case final c?) {
+      final l10n = AppLocalizations.of(context);
+      return MarketMenuRow(
+        key: ValueKey(item.key),
+        icon: icon ?? item.icon,
+        label: label,
+        semanticsLabel: semanticsLabel,
+        detail: switch (item) {
+          _Item.access => l10n.agentMoreHint,
+          _Item.settings => l10n.marketPersonalSettings,
+          _ => subtitle,
+        },
+        illustration: item == _Item.account
+            ? SizedBox(
+                width: 32,
+                child: MarketCharacter(marketPalette(context)),
+              )
+            : null,
+        selected: selected ? true : null,
+        chevron: trailing == _Trailing.chevron,
+        end: trailing == _Trailing.external
+            ? Icon(Icons.open_in_new, color: c.detail, size: 18)
+            : badge,
+        onTap: onTap,
+      );
+    }
     final t = SnacklistColors.of(Theme.of(context).brightness);
     return FocusRingTile(
       key: ValueKey(item.key),
@@ -717,10 +789,16 @@ class _UpdateSlotState() extends State<_UpdateSlot> {
           HlSpace.s4,
           0,
         ),
-        child: _UpdateCard(
-          update,
-          onApply: () => unawaited(widget.updates.apply(update)),
-          onClose: () => setState(() => _closed = true),
+        // Keep both choices together when More has a second pane.
+        child: FocusTraversalGroup(
+          policy: ReadingOrderTraversalPolicy(
+            requestFocusCallback: revealFocus,
+          ),
+          child: _UpdateCard(
+            update,
+            onApply: () => unawaited(widget.updates.apply(update)),
+            onClose: () => setState(() => _closed = true),
+          ),
         ),
       ),
       _ => const SizedBox.shrink(),
@@ -728,7 +806,8 @@ class _UpdateSlotState() extends State<_UpdateSlot> {
   );
 }
 
-/// Lemon, navy contour, sticker shadow; the same in light and dark.
+/// Give the body and action the full width of the notice in Market and
+/// at larger text sizes. Keep the original sticker at standard type.
 class const _UpdateCard(
   final AppUpdate update, {
   required final VoidCallback onApply,
@@ -752,8 +831,84 @@ class const _UpdateCard(
         Icons.system_update_outlined,
       ),
     };
+    final c = activeMarketColors(context);
+    final compact = MarketSign.compact(context);
+    final ink = c?.text ?? t.onHoney;
+    final heading = c == null
+        ? HlType.title
+        : compact
+        ? MarketType.action
+        : MarketType.section;
+    final label = Semantics(
+      header: true,
+      child: HlWordWrapText(title, style: heading.copyWith(color: ink)),
+    );
+    final message = HlWordWrapText(
+      body,
+      style: (c == null ? HlType.body : MarketType.detail).copyWith(color: ink),
+    );
+    final close = IconButton(
+      key: const ValueKey('more-update-later'),
+      tooltip: l10n.updateLater,
+      style: c == null ? null : marketMenuIcon(c, quiet: true),
+      icon: Icon(Icons.close, color: ink),
+      onPressed: onClose,
+    );
+    const card = ValueKey('more-update-card');
+    const apply = ValueKey('more-update-action');
+    final button = c == null
+        ? FilledButton(
+            key: apply,
+            onPressed: onApply,
+            child: compact
+                ? HlWordWrapText(action, textAlign: TextAlign.center)
+                : Text(action),
+          )
+        : MarketAction(key: apply, label: action, onPressed: onApply);
+    if (c != null || compact) {
+      final content = Padding(
+        padding: const EdgeInsets.fromLTRB(
+          HlSpace.s3,
+          HlSpace.s2,
+          HlSpace.s3,
+          HlSpace.s3,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HlSpace.s2,
+          children: [
+            Row(
+              crossAxisAlignment: compact
+                  ? CrossAxisAlignment.start
+                  : CrossAxisAlignment.center,
+              spacing: HlSpace.s2,
+              children: [
+                if (!compact) Icon(icon, size: 24, color: ink),
+                Expanded(child: label),
+                close,
+              ],
+            ),
+            message,
+            button,
+          ],
+        ),
+      );
+      return c == null
+          ? HlSticker(key: card, color: t.honey, child: content)
+          : DecoratedBox(
+              key: card,
+              decoration: BoxDecoration(
+                color: c.highlight,
+                borderRadius: marketCorners(
+                  MarketTokens.round,
+                  MarketTokens.tight,
+                ),
+              ),
+              child: content,
+            );
+    }
     return HlSticker(
-      key: const ValueKey('more-update-card'),
+      key: card,
       color: t.honey,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
@@ -782,30 +937,15 @@ class const _UpdateCard(
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(top: HlSpace.s1),
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        title,
-                        style: HlType.title.copyWith(color: t.onHoney),
-                      ),
-                    ),
+                    child: label,
                   ),
-                  Text(body, style: HlType.body.copyWith(color: t.onHoney)),
+                  message,
                   const SizedBox(height: HlSpace.s2),
-                  FilledButton(
-                    key: const ValueKey('more-update-action'),
-                    onPressed: onApply,
-                    child: Text(action),
-                  ),
+                  button,
                 ],
               ),
             ),
-            IconButton(
-              key: const ValueKey('more-update-later'),
-              tooltip: l10n.updateLater,
-              icon: Icon(Icons.close, color: t.onHoney),
-              onPressed: onClose,
-            ),
+            close,
           ],
         ),
       ),
@@ -827,13 +967,15 @@ class const _AnalyticsSwitch() extends StatelessWidget {
     final consent = context.select<Analytics, bool>(
       (a) => a.state.consent ?? false,
     );
-    return HexSwitchTile(
+    void change(bool on) => unawaited(_switch(context, on: on));
+    return preferenceSwitch(
+      context,
       key: const ValueKey('more-analytics'),
-      title: Text(l10n.analyticsToggle),
-      subtitle: Text(l10n.analyticsToggleHint),
+      title: l10n.analyticsToggle,
+      hint: l10n.analyticsToggleHint,
       isThreeLine: true,
       value: consent,
-      onChanged: (on) => unawaited(_switch(context, on: on)),
+      onChanged: change,
     );
   }
 
@@ -882,11 +1024,7 @@ class const _Version() extends StatelessWidget {
           if (context.read<Analytics>().flagInstallId case final id?)
             TextButton(
               key: const ValueKey('more-install-id'),
-              onPressed: () {
-                unawaited(Clipboard.setData(ClipboardData(text: id)));
-                Notices.of(context)
-                    .showSnackBar(SnackBar(content: Text(l10n.copied)));
-              },
+              onPressed: () => unawaited(copyWithNotice(context, id)),
               child: Text(l10n.copyInstallId(id)),
             ),
           TextButton(

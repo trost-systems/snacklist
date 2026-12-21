@@ -8,7 +8,6 @@ import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
-import 'package:family_groceries/list/list_view/item_row.dart';
 import 'package:family_groceries/list/pricing.dart';
 import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +16,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 
 import '../design/shell_harness.dart' show shellItem;
 import '../list/fake_repository.dart';
+import '../list/item_targets.dart';
 import '../more/more_harness.dart';
 
 const _offForUsers = {
@@ -120,9 +120,7 @@ Future<Map<String, bool>> _seen(
   app.router.go(listPath);
   await tester.pumpAndSettle();
 
-  await tester.tap(
-    find.byWidgetPredicate((w) => w is ItemRow && w.item.name == 'Bananen'),
-  );
+  await tester.tap(checkboxForItem('Bananen'));
   await tester.pump(const Duration(milliseconds: 500));
   await tester.pumpAndSettle();
   seen['tick asks ${l10n.shopAskTitle}'] = shown(find.text(l10n.shopAskTitle));

@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:family_groceries/core/guides.dart';
 import 'package:family_groceries/core/legal_links.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_form.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -25,49 +28,74 @@ Uri googleRefundUrl(String language) => Uri.https(
 /// to Apple, Google and the FAQ on snacklist.app. A sheet rather than a page,
 /// so the join screen keeps its state and it works before the user has a
 /// household.
-Future<void> showRefundHelp(BuildContext context) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  useRootNavigator: true,
-  showDragHandle: true,
-  builder: (_) => const RefundHelp(),
-);
+Future<void> showRefundHelp(BuildContext context) {
+  if (MarketScope.maybeOf(context) case final palette?) {
+    return showMarketForm<void>(
+      context,
+      MarketMenuSheet(
+        palette: palette,
+        title: AppLocalizations.of(context).refundHelpTitle,
+        closeKey: const ValueKey('refund-close'),
+        child: const RefundHelp(),
+      ),
+    );
+  }
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    useRootNavigator: true,
+    showDragHandle: true,
+    builder: (_) => const RefundHelp(),
+  );
+}
 
 class const RefundHelp({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final c = activeMarketColors(context);
     final language = Localizations.localeOf(context).languageCode;
     Widget paragraph(String text) => Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Text(text, style: theme.textTheme.bodyMedium),
+      child: Text(
+        text,
+        style: c == null
+            ? theme.textTheme.bodyMedium
+            : MarketType.body.copyWith(color: c.text),
+      ),
     );
     Widget store(String key, String label, Uri url) => LegalLink(
       key: ValueKey(key),
       url: url,
-      builder: (context, open) => OutlinedButton.icon(
-        icon: const Icon(Icons.open_in_new),
-        label: Text(label),
-        onPressed: open,
-      ),
+      builder: (context, open) => c == null
+          ? OutlinedButton.icon(
+              icon: const Icon(Icons.open_in_new),
+              label: Text(label),
+              onPressed: open,
+            )
+          : MarketMenuRow(label: label, icon: Icons.open_in_new, onTap: open),
     );
     return SafeArea(
       child: SingleChildScrollView(
         key: const ValueKey('refund-help'),
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        padding: c == null
+            ? const EdgeInsets.fromLTRB(24, 0, 24, 24)
+            : const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Semantics(
-              header: true,
-              child: Text(
-                l10n.refundHelpTitle,
-                style: theme.textTheme.titleLarge,
+            if (c == null) ...[
+              Semantics(
+                header: true,
+                child: Text(
+                  l10n.refundHelpTitle,
+                  style: theme.textTheme.titleLarge,
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
+              const SizedBox(height: 16),
+            ],
             paragraph(l10n.refundHelpBody),
             paragraph(l10n.refundHelpApple),
             paragraph(l10n.refundHelpGoogle),

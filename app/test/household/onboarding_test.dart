@@ -565,6 +565,27 @@ void main() {
       expect(location(o), '/');
     });
 
+    testWidgets('denied clipboard never says copied or records a handout', (
+      tester,
+    ) async {
+      final o = await pumpOnboarding(
+        tester,
+        location: invitePartnerPath,
+        session: inHome,
+        sharer: FakeSharer(available: false)..denyCopy = true,
+      );
+      await tapKey(tester, 'invite-partner');
+      await tapKey(tester, 'invite-copy-code');
+      expect(o.sharer.copied, isEmpty);
+      expect(find.text('Code kopiert'), findsNothing);
+      expect(
+        find.text('Kopieren fehlgeschlagen. Versuch es erneut.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Cannot copy'), findsNothing);
+      expect(await sentEvents(tester, o), isEmpty);
+    });
+
     testWidgets('without a share sheet: copy the code, counted once', (
       tester,
     ) async {

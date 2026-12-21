@@ -1,6 +1,11 @@
 import 'dart:async';
 
+import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/design/focus_ring.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_setup.dart';
+import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/onboarding/draft.dart';
@@ -9,6 +14,17 @@ import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// The independent pilot and the Market presentation are separate.
+/// Once signed in, the session knows which model is actually in force.
+bool privateStart(BuildContext context) =>
+    switch (context.watch<SessionCubit>().state) {
+      NeedsHousehold(:final independent) ||
+      InHousehold(:final independent) => independent,
+      _ => context.select<Flags?, bool>(
+        (f) => f?.isOn(independentListsFlag) ?? false,
+      ),
+    };
 
 /// The steps the progress counts: every screen of the guided start a user
 /// can see, in order. They share one page, [OnboardingSteps].
@@ -73,6 +89,8 @@ class _OnboardingStepsState()
   /// Counts step changes: every visit of a step is a fresh screen, as a new
   /// route was.
   var _visit = 0;
+  // A late preview flag may change the chrome during account entry.
+  final _layers = GlobalKey();
   ({OnboardingStep step, int visit})? _outgoing;
   var _back = false;
   var _reduced = false;
@@ -88,7 +106,7 @@ class _OnboardingStepsState()
     _outgoing = (step: old.step, visit: _visit);
     _visit++;
     _back = countedSteps.indexOf(widget.step) < countedSteps.indexOf(old.step);
-    _reduced = _reduceMotion(context);
+    _reduced = hlReduceMotion(context);
     _transition.duration = Duration(milliseconds: _reduced ? 120 : 300);
     _transition.forward(from: 0);
   }
@@ -158,7 +176,13 @@ class _OnboardingStepsState()
 
   @override
   Widget build(BuildContext context) {
-    final (:back, :exit) = _chrome(widget.step);
+    final palette = MarketPreference.previewOf(context);
+    final personal = palette != null && privateStart(context);
+    final chrome = _chrome(widget.step);
+    final exit = chrome.exit;
+    final back = personal && widget.step == OnboardingStep.account
+        ? OnboardingStep.who
+        : chrome.back;
     void goBack() {
       if (back != null) {
         // Before the step changes: the arrow stays on screen, and a focus
@@ -169,6 +193,22 @@ class _OnboardingStepsState()
       }
     }
 
+    final layers = Stack(
+      key: _layers,
+      fit: StackFit.expand,
+      children: [
+        if (_outgoing case final outgoing?) _layer(outgoing, incoming: false),
+        _layer((step: widget.step, visit: _visit), incoming: true),
+      ],
+    );
+    final t = AppLocalizations.of(context);
+    final title = switch (widget.step) {
+      OnboardingStep.usage => t.analyticsSection,
+      OnboardingStep.who when personal => t.flatFirst,
+      OnboardingStep.account => t.account,
+      OnboardingStep.need => t.listMain,
+      _ => onboardingProgressText(context, widget.step),
+    };
     return PopScope(
       // Android's back without a step to return to: signed out to the
       // first screen, the route under every step. Signed in, that screen
@@ -180,40 +220,36 @@ class _OnboardingStepsState()
           goBack();
         }
       },
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(onboardingProgressText(context, widget.step)),
-          automaticallyImplyLeading: false,
-          // The slot stays when there is no back, so the title does not
-          // move between steps.
-          leading: back == null
-              ? const SizedBox.shrink()
-              : BackButton(onPressed: goBack),
-          actions: [if (exit) const OnboardingExitButton()],
-        ),
-        body: Column(
-          children: [
-            _PinnedHeader(OnboardingProgress(step: widget.step)),
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
+      child: palette != null
+          ? MarketSetupPage(
+              palette: palette,
+              title: title,
+              onBack: back == null ? null : goBack,
+              leading: exit ? const OnboardingExitButton() : null,
+              actions: [if (back != null && exit) const OnboardingExitButton()],
+              body: layers,
+            )
+          : Scaffold(
+              appBar: AppBar(
+                title: Text(onboardingProgressText(context, widget.step)),
+                automaticallyImplyLeading: false,
+                // The slot stays when there is no back, so the title does not
+                // move between steps.
+                leading: back == null
+                    ? const SizedBox.shrink()
+                    : BackButton(onPressed: goBack),
+                actions: [if (exit) const OnboardingExitButton()],
+              ),
+              body: Column(
                 children: [
-                  if (_outgoing case final outgoing?)
-                    _layer(outgoing, incoming: false),
-                  _layer((step: widget.step, visit: _visit), incoming: true),
+                  _PinnedHeader(OnboardingProgress(step: widget.step)),
+                  Expanded(child: layers),
                 ],
               ),
             ),
-          ],
-        ),
-      ),
     );
   }
 }
-
-bool _reduceMotion(BuildContext context) =>
-    MediaQuery.disableAnimationsOf(context) ||
-    MediaQuery.reduceMotionOf(context);
 
 /// How far a step's body is moved sideways, for [OnboardingStepLayout].
 class const _BodyOffset({
@@ -301,11 +337,19 @@ class const OnboardingStepPage({
         child: ListView(
           key: ValueKey('onboarding-${step.name}'),
           // Clear of the home indicator when no footer is.
-          padding: const EdgeInsets.all(24).add(
-            EdgeInsets.only(
-              bottom: footer == null ? MediaQuery.paddingOf(context).bottom : 0,
-            ),
-          ),
+          padding:
+              EdgeInsets.all(
+                step == OnboardingStep.usage &&
+                        activeMarketColors(context) != null
+                    ? HlSpace.s4
+                    : 24,
+              ).add(
+                EdgeInsets.only(
+                  bottom: footer == null
+                      ? MediaQuery.paddingOf(context).bottom
+                      : 0,
+                ),
+              ),
           shrinkWrap: true,
           children: [
             if (title case final title?) ...[
@@ -332,7 +376,7 @@ class const OnboardingProgress({required final OnboardingStep step, super.key})
     extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final reduced = _reduceMotion(context);
+    final reduced = hlReduceMotion(context);
     return ExcludeSemantics(
       child: TweenAnimationBuilder<double>(
         tween: Tween(
@@ -355,7 +399,15 @@ class const OnboardingHeading(final String text, {super.key})
   @override
   Widget build(BuildContext context) => Semantics(
     header: true,
-    child: Text(text, style: Theme.of(context).textTheme.headlineSmall),
+    child: Text(
+      text,
+      style: switch (activeMarketColors(context)) {
+        final c? =>
+          (MarketSign.compact(context) ? MarketType.section : MarketType.sheet)
+              .copyWith(color: c.text),
+        null => Theme.of(context).textTheme.headlineSmall,
+      },
+    ),
   );
 }
 
@@ -373,6 +425,12 @@ class const OnboardingExitButton({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton(
     key: const ValueKey('onboarding-exit'),
+    style: switch (activeMarketColors(context)) {
+      final c? => marketControl(c, onCover: true, title: true).copyWith(
+        minimumSize: const WidgetStatePropertyAll(Size.square(HlSize.target)),
+      ),
+      null => null,
+    },
     tooltip: AppLocalizations.of(context).onboardingExit,
     icon: const Icon(Icons.close),
     onPressed: () => unawaited(_leave(context)),

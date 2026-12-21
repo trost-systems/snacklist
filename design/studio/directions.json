@@ -1,0 +1,110 @@
+{
+  "A": {
+    "name": "Pop",
+    "type": "Bricolage",
+    "weight": 800,
+    "radius": 12,
+    "depth": 4,
+    "light": {
+      "paper": "#fff7e7",
+      "card": "#fffdf7",
+      "ink": "#29151c",
+      "quiet": "#72524e",
+      "action": "#ff5938",
+      "onAction": "#29151c",
+      "line": "#dfd0bc",
+      "accent": "#aa2911",
+      "tint": "#ffebc1"
+    },
+    "dark": {
+      "paper": "#24141a",
+      "card": "#352129",
+      "ink": "#fff6e3",
+      "quiet": "#e0c3ba",
+      "action": "#ff795b",
+      "onAction": "#24141a",
+      "line": "#66454a",
+      "accent": "#ffad94",
+      "tint": "#563535"
+    },
+    "campaign": {
+      "ground": "#ff603d",
+      "ink": "#26131b",
+      "accent": "#fff0c8",
+      "cta": "#fff193",
+      "onCta": "#26131b"
+    }
+  },
+  "B": {
+    "name": "Pantry",
+    "type": "Fraunces",
+    "weight": 550,
+    "radius": 24,
+    "depth": 0,
+    "light": {
+      "paper": "#f8f3e7",
+      "card": "#fffdf6",
+      "ink": "#133c2c",
+      "quiet": "#53655a",
+      "action": "#124930",
+      "onAction": "#fff9e9",
+      "line": "#d6dac8",
+      "accent": "#97431e",
+      "tint": "#dceacb"
+    },
+    "dark": {
+      "paper": "#0e281e",
+      "card": "#193729",
+      "ink": "#fff7db",
+      "quiet": "#c1d3bd",
+      "action": "#daf49c",
+      "onAction": "#112b20",
+      "line": "#41634d",
+      "accent": "#ffba86",
+      "tint": "#2c4b35"
+    },
+    "campaign": {
+      "ground": "#faf3dd",
+      "ink": "#123e2c",
+      "accent": "#a3431a",
+      "cta": "#123e2c",
+      "onCta": "#fffbe6"
+    }
+  },
+  "C": {
+    "name": "Signal",
+    "type": "Inter",
+    "weight": 800,
+    "radius": 6,
+    "depth": 0,
+    "light": {
+      "paper": "#f4f4ff",
+      "card": "#ffffff",
+      "ink": "#181538",
+      "quiet": "#555375",
+      "action": "#4922e6",
+      "onAction": "#ffffff",
+      "line": "#d1d1e8",
+      "accent": "#4320da",
+      "tint": "#e1f8aa"
+    },
+    "dark": {
+      "paper": "#101023",
+      "card": "#1d1b3c",
+      "ink": "#f7f6ff",
+      "quiet": "#c7c5e1",
+      "action": "#ddff53",
+      "onAction": "#151235",
+      "line": "#45415f",
+      "accent": "#c7b9ff",
+      "tint": "#293e31"
+    },
+    "campaign": {
+      "ground": "#241068",
+      "ink": "#f7f6ff",
+      "accent": "#dfff56",
+      "cta": "#dfff56",
+      "onCta": "#1d1151"
+    }
+  }
+}

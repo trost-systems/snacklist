@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/screen_reader_harness.dart';
 import 'fake_repository.dart';
+import 'item_targets.dart';
 import 'memory_cache.dart';
 
 /// Job 367, flag `recently-used-open`: „Zuletzt verwendet“ starts open, with
@@ -69,7 +70,7 @@ void main() {
   Finder usedRow(String name) => find.byKey(ValueKey('used-${item(name).id}'));
 
   Future<void> tick(WidgetTester tester, String name) async {
-    await tester.tap(row(name));
+    await tester.tap(itemCheckbox(row(name)));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
   }
@@ -99,7 +100,12 @@ void main() {
       'Zuletzt verwendet',
     );
 
-    await tester.tap(usedRow('Bohnen'));
+    await tester.tap(
+      find.descendant(
+        of: usedRow('Bohnen'),
+        matching: find.byIcon(Icons.undo_rounded),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(item('Bohnen').status, ItemStatus.active);
     expect(find.text('Zuletzt verwendet'), findsNothing, reason: 'none left');

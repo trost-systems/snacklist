@@ -5,6 +5,8 @@ import 'package:family_groceries/core/screen_reader.dart';
 import 'package:family_groceries/design/field_border.dart';
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/hex_border.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_form.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/tactile.dart';
 import 'package:family_groceries/design/tokens.g.dart';
@@ -14,6 +16,7 @@ import 'package:family_groceries/list/chain_question.dart';
 import 'package:family_groceries/list/chain_suggestions.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/list/retailer.dart';
+import 'package:family_groceries/list/store_app_step.dart';
 import 'package:family_groceries/list/store_name_field.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -126,6 +129,7 @@ class const ChipLine({
   required final List<Widget> after,
   final double side = 0,
   final bool wrap = false,
+  final double runSpacing = 3,
 });
 
 /// [FoldoutChips.fold]: a chip with [icon] and [label] (the icon alone
@@ -259,6 +263,7 @@ class _FoldoutChipsState() extends State<FoldoutChips> {
           key: _chips[_Fold.more],
           child: _Chip(
             key: more.chipKey,
+            note: true,
             leading: more.icon,
             label: more.label,
             semanticsLabel: more.semanticsLabel,
@@ -308,6 +313,13 @@ class _FoldoutChipsState() extends State<FoldoutChips> {
       duration: hlMotion(context, HlDuration.medium),
       curve: HlEasing.standard,
       alignment: Alignment.topCenter,
+      onEnd: () {
+        if (_fold != null &&
+            widget.line == null &&
+            activeMarketColors(context) != null) {
+          revealMarketChoice(context);
+        }
+      },
       child: folded,
     );
     return Column(
@@ -324,37 +336,54 @@ class _FoldoutChipsState() extends State<FoldoutChips> {
           ),
           options,
         ],
-        ChipLine(:final before, :final after, :final side, wrap: true) => [
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: side),
-            // A chip takes at most half the line, its name cut short: long
-            // names at a large text size keep the row to two lines, which
-            // leaves room for an open picker above the keyboard (job 322).
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final half = (constraints.maxWidth - 6) / 2;
-                return Wrap(
-                  spacing: 6,
-                  runSpacing: 3,
-                  crossAxisAlignment: WrapCrossAlignment.end,
-                  children: [
-                    ...before,
-                    for (final chip in chips)
-                      ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: half),
-                        child: chip,
-                      ),
-                    ...after,
-                  ],
-                );
-              },
+        ChipLine(
+          :final before,
+          :final after,
+          :final side,
+          :final runSpacing,
+          wrap: true,
+        ) =>
+          [
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: side),
+              // A chip takes at most half the line, its name cut short: long
+              // names at a large text size keep the row to two lines, which
+              // leaves room for an open picker above the keyboard (job 322).
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final half = (constraints.maxWidth - 6) / 2;
+                  final roomyNote =
+                      MarketScope.maybeOf(context) != null &&
+                      MediaQuery.textScalerOf(context)
+                              .scale(MarketTokens.body) >
+                          22;
+                  return Wrap(
+                    spacing: 6,
+                    runSpacing: runSpacing,
+                    crossAxisAlignment: WrapCrossAlignment.end,
+                    children: [
+                      ...before,
+                      for (final chip in chips)
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth:
+                                roomyNote && chip.key == _chips[_Fold.more]
+                                ? constraints.maxWidth
+                                : half,
+                          ),
+                          child: chip,
+                        ),
+                      ...after,
+                    ],
+                  );
+                },
+              ),
             ),
-          ),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: side),
-            child: folded,
-          ),
-        ],
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: side),
+              child: folded,
+            ),
+          ],
         ChipLine(:final before, :final after, :final side) => [
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -392,6 +421,7 @@ class const _Chip({
   required final bool changed,
   required final VoidCallback onTap,
   final bool arrow = true,
+  final bool note = false,
   super.key,
 }) extends StatelessWidget {
   @override
@@ -399,6 +429,7 @@ class const _Chip({
     final t = SnacklistColors.of(Theme.of(context).brightness);
     // A value the user picked is their choice, honey like a selected chip;
     // an open chip is lit softly while its options show.
+    final market = activeMarketColors(context);
     final (face, edge, onFace) = switch ((changed, open)) {
       (true, _) => (t.honey, t.honeyEdge, t.onHoney),
       (false, true) => (t.honeySoft, t.honeyEdge, t.text),
@@ -418,26 +449,26 @@ class const _Chip({
       excludeSemantics: true,
       child: OutlinedButton(
         onPressed: onTap,
-        // A tactile face on its edge, like every button (job 148).
-        style:
-            tactileButtonStyle(
-              colors: (_) => TactileColors(
-                face: face,
-                contour: t.border,
-                edge: edge,
-                focus: t.accent,
+        style: market != null
+            ? marketControl(market, selected: changed, expanded: open)
+            : tactileButtonStyle(
+                colors: (_) => TactileColors(
+                  face: face,
+                  contour: t.border,
+                  edge: edge,
+                  focus: t.accent,
+                ),
+                foreground: WidgetStatePropertyAll(onFace),
+                textStyle: _chipText,
+              ).copyWith(
+                // Desktop defaults to compact density, which shrinks targets
+                // under 44 px.
+                visualDensity: VisualDensity.standard,
+                minimumSize: const WidgetStatePropertyAll(Size(0, _chipHeight)),
+                padding: WidgetStatePropertyAll(
+                  _hexPadding(context, _chipText, _chipHeight),
+                ),
               ),
-              foreground: WidgetStatePropertyAll(onFace),
-              textStyle: _chipText,
-            ).copyWith(
-              // Desktop defaults to compact density, which shrinks targets
-              // under 44 px.
-              visualDensity: VisualDensity.standard,
-              minimumSize: const WidgetStatePropertyAll(Size(0, _chipHeight)),
-              padding: WidgetStatePropertyAll(
-                _hexPadding(context, _chipText, _chipHeight),
-              ),
-            ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           spacing: HlSpace.s1,
@@ -445,14 +476,21 @@ class const _Chip({
             // Snacklist's pick wears the automatic mark where the chip's
             // icon goes; the user's pick brings the icon back.
             if (auto)
-              Icon(autoMark, size: 18, color: t.accent)
+              Icon(autoMark, size: 18, color: market == null ? t.accent : null)
             else if (leading != null)
               Icon(leading, size: 20),
             if (label case final label?)
               Flexible(
                 child: Text(
                   label,
-                  maxLines: 1,
+                  maxLines:
+                      note &&
+                          market != null &&
+                          MediaQuery.textScalerOf(context)
+                                  .scale(MarketTokens.body) >
+                              22
+                      ? 2
+                      : 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -559,9 +597,43 @@ class _StoreOptionsState() extends State<_StoreOptions> {
     }
   }
 
-  Future<bool> _create(String name) async {
+  var _choosingApp = false;
+
+  Future<bool> _create(String name, {Retailer? suggestion}) async {
     final existing = widget.catalog.storeNamed(name);
     final chains = existing == null ? widget.chains : null;
+    final palette = MarketScope.maybeOf(context);
+    if (palette != null && chains != null) {
+      if (_choosingApp) {
+        return false;
+      }
+      _choosingApp = true;
+      try {
+        final choices = await chooseStoreApps(context, [
+          (name: name, suggestion: suggestion),
+        ], palette: palette);
+        if (!mounted || choices == null || widget.onCreate == null) {
+          return false;
+        }
+        // Another shopper may have added it while the sheet was open.
+        // Pick that store without changing their app.
+        final found = widget.catalog.storeNamed(name);
+        final store =
+            found ??
+            await switch (choices[name]) {
+              final chain? => chains.addLinked(name, chain),
+              null => widget.onCreate!(name),
+            };
+        if (store == null || !mounted) {
+          return false;
+        }
+        _announce(store, found);
+        widget.onPick(store.id);
+        return true;
+      } finally {
+        _choosingApp = false;
+      }
+    }
     final matches = chains?.match(name);
     final store = existing ?? await widget.onCreate!(name);
     if (store == null || !mounted) {
@@ -597,6 +669,10 @@ class _StoreOptionsState() extends State<_StoreOptions> {
   /// name) is linked to it and picked.
   Future<void> _createLinked(RetailerMatch match, StoreChains chains) async {
     final name = match.storeName(_typed);
+    if (MarketScope.maybeOf(context) != null) {
+      await _create(name, suggestion: match.retailer);
+      return;
+    }
     final existing = widget.catalog.storeNamed(name);
     final store = await chains.addLinked(name, match.retailer);
     if (store == null || !mounted) {
@@ -674,7 +750,10 @@ class _StoreOptionsState() extends State<_StoreOptions> {
           if (naming != null)
             StoreNameField(
               initial: naming,
-              confirmLabel: l10n.storeCreateConfirm,
+              confirmLabel:
+                  chains != null && MarketScope.maybeOf(context) != null
+                  ? l10n.marketAppNext
+                  : l10n.storeCreateConfirm,
               onConfirm: _create,
               onCancel: _cancelNaming,
               onChanged: chains == null
@@ -746,7 +825,9 @@ class const _SearchField({
             hintStyle: TextStyle(color: scheme.onSurfaceVariant),
             prefixIcon: const Icon(Icons.search, size: 20),
             counterText: '',
-            constraints: const BoxConstraints.tightFor(height: HlSize.target),
+            constraints: activeMarketColors(context) == null
+                ? const BoxConstraints.tightFor(height: HlSize.target)
+                : const BoxConstraints(minHeight: HlSize.target),
           ),
         ),
       ),
@@ -834,6 +915,7 @@ class const OptionChip({
   @override
   Widget build(BuildContext context) {
     final t = SnacklistColors.of(Theme.of(context).brightness);
+    final market = activeMarketColors(context);
     return Semantics(
       button: true,
       selected: selected,
@@ -843,30 +925,34 @@ class const OptionChip({
       child: TextButton(
         focusNode: focusNode,
         onPressed: onTap,
-        style: withFocusRing(
-          TextButton.styleFrom(
-            visualDensity: VisualDensity.standard,
-            minimumSize: const Size(0, _height),
-            padding: _hexPadding(context, _optionText, _height),
-            // Lemon on the page needs the navy contour.
-            shape: HexBorder(
-              side: selected
-                  ? BorderSide(color: t.edge, width: HlBorder.width)
-                  : BorderSide.none,
-            ),
-            backgroundColor: selected ? t.honey : t.surfaceSunken,
-            foregroundColor: selected ? t.onHoney : t.text,
-            iconColor: selected ? t.onHoney : t.text,
-            textStyle: _optionText,
-          ),
-          focusRingColor(t, honey: selected ? 1 : 0),
-          contour: selected ? HlBorder.width : 0,
-        ),
+        style: market != null
+            ? marketControl(market, selected: selected)
+            : withFocusRing(
+                TextButton.styleFrom(
+                  visualDensity: VisualDensity.standard,
+                  minimumSize: const Size(0, _height),
+                  padding: _hexPadding(context, _optionText, _height),
+                  // Lemon on the page needs the navy contour.
+                  shape: HexBorder(
+                    side: selected
+                        ? BorderSide(color: t.edge, width: HlBorder.width)
+                        : BorderSide.none,
+                  ),
+                  backgroundColor: selected ? t.honey : t.surfaceSunken,
+                  foregroundColor: selected ? t.onHoney : t.text,
+                  iconColor: selected ? t.onHoney : t.text,
+                  textStyle: _optionText,
+                ),
+                focusRingColor(t, honey: selected ? 1 : 0),
+                contour: selected ? HlBorder.width : 0,
+              ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           spacing: 6,
           // A long name at large text ends in an ellipsis inside the row.
           children: [
+            if (market != null && selected)
+              const Icon(Icons.check_rounded, size: 18),
             ?leading,
             Flexible(
               child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),

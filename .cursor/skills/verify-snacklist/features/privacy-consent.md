@@ -1,10 +1,16 @@
 # Analytics consent
 
+**Market preview.** At 200% text, Tab to the privacy link and press Enter. Check the link is the same reading size as its sentence. Verify both choices remain reachable. Return to More → Usage data with analytics off, then dismiss the prompt. Collection must stay off. Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
+
+**Internal Market preview.** The existing usage question precedes [the first list](onboarding.md#market-first-list-preview) when unanswered. Check both decisions on clean installs. Compare equal-size targets and emphasis in light and dark. Keep the full notice and privacy link reachable with larger text. The answer still controls analytics through the existing consent path. Last verified on 20 December 2026 at local commit `3040b025` with Flutter widget tests.
+
 > **Web consent.** The web app sends allowed events individually. When you turn usage data off, the app has no batch waiting to send later.
 >
 > **Last verified.** 19 December 2026, code version 75bcb783, browser consent and opt-out test.
 
 Builds that carry an analytics key (the web app, TestFlight and Play builds) ask once per install: as the first step of the guided start (after „Los geht's“ on the start screen, before the account), or, for someone who signs in without it, right after the first sign-in and before onboarding or the list: „Darf Snacklist Nutzungsdaten erfassen?“ / "May Snacklist collect usage data?" Two equal buttons answer it. A no sends no usage data and stores no analytics ID on the device; a yes sends pseudonymous usage data and error reports to PostHog (EU servers). The answer can be changed any time under More → Nutzungsdaten.
+
+**Internal Market preview in More.** Start with usage data off. Open „Mehr → Nutzungsdaten“ / “More → Usage data” and tap the switch. The separate question uses the chosen palette. Check the privacy link and scroll to both equally prominent options, which stack at larger text. Tap „Nicht erlauben“ / “Don't allow”. The switch stays off, the test store has no analytics ID and the test collector has no events. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter widgets with a simulated collector.
 
 ## Sub-features
 

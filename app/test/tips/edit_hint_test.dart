@@ -22,7 +22,7 @@ import '../list/memory_cache.dart';
 import 'hints_cubit_test.dart' show MemoryHintStore;
 
 void main() {
-  testWidgets('a hold marks the edit tip done, and cancelling keeps it done', (
+  testWidgets('tapping the name retires the edit tip even on cancel', (
     tester,
   ) async {
     final repo = FakeRepository();
@@ -82,7 +82,7 @@ void main() {
     final row = find.byWidgetPredicate(
       (w) => w is ItemRow && w.item.name == 'Brot',
     );
-    await tester.longPress(row);
+    await tester.tap(row);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('edit-sheet')), findsOneWidget);
     expect(card, findsNothing, reason: 'done as the sheet opens');

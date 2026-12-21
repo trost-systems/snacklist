@@ -5,6 +5,7 @@ import 'package:family_groceries/core/device_cache.dart';
 import 'package:family_groceries/core/document_language.dart';
 import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/network.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/core/theme.dart';
@@ -41,6 +42,7 @@ import 'package:family_groceries/push/push_target.dart';
 import 'package:family_groceries/report/report_repository.dart';
 import 'package:family_groceries/review/review_prompt.dart';
 import 'package:family_groceries/review/store_review.dart';
+import 'package:family_groceries/session/account_popup.dart';
 import 'package:family_groceries/session/mail_language.dart';
 import 'package:family_groceries/session/onboarding_paywall_seen.dart';
 import 'package:family_groceries/session/session_cubit.dart';
@@ -248,9 +250,15 @@ class _AppState() extends State<App> {
     _onboarding.sessionChanged(widget.session.state);
     _sessions = widget.session.stream.listen(_onboarding.sessionChanged);
     var session = widget.session.state;
+    var account = sessionAccount(session);
     var note = _feedback.state;
     _setbacks = [
       widget.session.stream.listen((next) {
+        if (next is! SessionLoading && account != sessionAccount(next)) {
+          account = sessionAccount(next);
+          _capture.clear();
+          _feedback.accountChanged(account);
+        }
         if (joinedOrSwitched(session, next)) {
           unawaited(widget.reviewPrompt.setback());
         }
@@ -420,6 +428,7 @@ class _AppState() extends State<App> {
         BlocProvider.value(value: _inbox),
         BlocProvider.value(value: _shake),
         BlocProvider.value(value: _theme),
+        BlocProvider(create: (_) => MarketPreference(widget.cache)),
         BlocProvider.value(value: _integrationLock),
         BlocProvider.value(value: _itemIcons),
         if (widget.householdAdd case final alert?)

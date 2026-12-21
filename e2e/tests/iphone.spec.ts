@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './fixtures';
 import {
-  addField, addSheet, editField, editSheet, expectFieldValue, finger, itemRow, newEmail, nextFrames, screenshot, settledBox, swipeLeft,
+  addField, addSheet, editField, editSheet, expectFieldValue, fakeCollector, itemName, itemRow, newEmail, nextFrames, screenshot, settledBox, swipeLeft,
 } from './helpers';
 import { householdWithItems, signIn, watchBuild } from './web-build';
 
@@ -134,15 +134,45 @@ test('after a tapped suggestion one tap on the field brings the keyboard back', 
   await tapFieldOnce(page, 'Eier');
 });
 
-// Job 29c, Peter: in Safari on the iPhone a hold "always triggers the move action". Since job 78 a
-// hold is the only edit gesture: a swipe across a row does nothing, a hold that wobbles a little
-// edits, and the sheet's Abbrechen closes it.
-test('a finger swipe across a row opens nothing and moves nothing; a hold edits; Abbrechen in it closes', async ({ page }) => {
+test('Market: after changing the quantity, one tap lets the next name reach suggestions', async ({ page }) => {
+  await fakeCollector(page.context(), {
+    flags: {
+      'market-quick-add': true,
+      'add-feedback-list': true,
+      'add-sheet-compact': true,
+      'add-match-rows': true,
+      'add-ae2-list-peeks': true,
+    },
+  });
+  const email = newEmail('iphone-market');
+  await householdWithItems(email, ['Brot']);
+  await page.goto('/login');
+  await signIn(page, email);
+  await tapFieldOnce(page, 'Milch');
+  const sheet = addSheet(page);
+  const close = sheet.getByRole('button', { name: 'Vorschläge schließen' });
+  await expect(close).toBeVisible();
+  await sheet.getByRole('button', { name: /^Milch, Wie getippt(,|$)/ }).tap();
+  await sheet.getByRole('button', { name: 'Eins mehr' }).tap();
+  await expect(itemRow(page, 'Milch')).toHaveAccessibleName(/2/);
+  // Let the stepper's editor reconnect before measuring the next gesture.
+  await expect(addField(page)).toBeFocused();
+
+  // The DOM input could take focus and contain “Eier” while Flutter still
+  // showed the milk controls. tapFieldOnce checks the new suggestion too.
+  await tapFieldOnce(page, 'Eier');
+  await close.tap();
+  await expect(sheet).toHaveCount(0);
+  await expect(itemRow(page, 'Milch')).toHaveCount(1);
+  await expect(itemRow(page, 'Eier')).toHaveCount(0);
+});
+
+test('a finger swipe across a row opens nothing and moves nothing; the name edits; Abbrechen in it closes', async ({ page }) => {
   const email = newEmail('iphone-hold');
   await householdWithItems(email, ['Zahnpasta', 'Brot']);
   await page.goto('/login');
   await signIn(page, email);
-  const row = itemRow(page, 'Zahnpasta');
+  const row = itemName(page, 'Zahnpasta');
   const before = await settledBox(row);
 
   // Lifted after the engine's 200 ms click window, so it is a drag, not a tap that ticks.
@@ -152,9 +182,8 @@ test('a finger swipe across a row opens nothing and moves nothing; a hold edits;
   await expect(row, 'and ticks nothing').toBeVisible();
   expect((await row.boundingBox())?.x, 'and the row stayed put').toBe(before.x);
 
-  const mid = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
-  await finger(page, [mid, { x: mid.x + 7, y: mid.y + 10 }], { hold: 700, steps: 4, pause: 300 });
-  await expect(editSheet(page), 'a hold that wobbles 12 px opens edit').toBeVisible();
+  await row.tap();
+  await expect(editSheet(page), 'tapping the name opens edit').toBeVisible();
   await expectFieldValue(editField(page, 'Bezeichnung'), 'Zahnpasta');
   await editSheet(page).getByRole('button', { name: 'Abbrechen' }).tap();
   await expect(editSheet(page), 'Abbrechen closes the sheet').toHaveCount(0);

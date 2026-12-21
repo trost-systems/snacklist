@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 244">
+  <title>The last squeeze of toothpaste</title>
+  <g stroke="#29151c" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <!-- The curled-up crimp stays big enough to read when the ad is a thumbnail. -->
+    <g transform="translate(74 60) rotate(22)">
+      <path d="M125-15H171Q177-15 177-9V10Q177 15 171 15H125Z" fill="#faf8e6"/>
+      <path d="M165-12V12M173-10V10" stroke-width="2.8"/>
+      <path d="M0-45Q19-49 42-46C63-42 63-35 88-38Q128-43 142-32L154-18V18L142 32Q118 39 91 35C61 31 69 44 31 46L0 44Z" fill="#fffdf3"/>
+      <path d="M-1-45Q12-48 38-46C25-25 43-12 33 4C24 19 34 31 43 45L0 44Z" fill="#7fb4ff"/>
+      <path d="M44-42Q56-41 64-37C54-25 67-10 56 7C48 25 61 34 61 37L50 42C42 34 33 20 41 2C50-15 34-28 44-42Z" stroke="none" fill="#71e7cc"/>
+      <path d="M141-32Q150 0 141 32" stroke-width="3.3"/>
+      <path d="M-5-49H10Q20-49 21-40C25-14 16 1 21 28L22 40Q22 50 12 50H-5Q-13 50-13 43V-41Q-13-49-5-49Z" fill="#96f4d8"/>
+      <path d="M-1-37V34M8-34V-23" stroke-width="3.3"/>
+      <path d="M74-10L88-6L77 2M125-11L112-7L124 0" stroke-width="5"/>
+      <ellipse cx="101" cy="7" rx="4" ry="5" fill="#29151c"/>
+      <path d="M71 8h10M121 7h8" stroke="#ff866c" stroke-width="7.5"/>
+    </g>
+    <!-- The tiny bead sits on a deliberately oversized brush. -->
+    <g transform="rotate(-4 179 200)">
+      <path d="M37 193Q69 186 125 193Q160 198 201 195L278 193Q291 193 291 203Q291 214 277 214L187 212Q147 213 114 218Q74 224 36 223Q19 222 19 209Q19 196 37 193Z" fill="#ffb452"/>
+      <path d="M42 207Q68 203 98 206" stroke="#fff7c0" stroke-width="5"/>
+      <path d="M201 194V171Q201 161 210 161L277 161Q284 161 284 169V193Z" fill="#fffdf3"/>
+      <path d="M213 164V181M225 164V186M237 164V182M249 164V186M261 164V181M273 164V184" stroke-width="3.4"/>
+      <path d="M235 161C230 153 240 147 249 147Q262 146 258 135C275 143 277 155 268 161Z" fill="#81efd7" stroke-width="4.3"/>
+      <path d="M245 154L254 153" stroke="#fff" stroke-width="3.5"/>
+    </g>
+    <path d="M278 105L293 79M289 118L318 107M294 132L312 137M39 98L26 104M41 112L35 123"/>
+  </g>
+</svg>

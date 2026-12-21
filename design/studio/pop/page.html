@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Snacklist · Pop | App and themes</title>
+  <style>/*STYLE*/</style>
+</head>
+<body>
+  <main>
+    <div id="layouts" class="controls" role="group" aria-label="List layouts"></div>
+    <section id="app" class="market" aria-label="Snacklist demo">
+      <header></header>
+      <div id="scroller"><div id="items"></div></div>
+      <div id="scrim" hidden></div>
+      <div id="tray">
+        <div id="notice" hidden><div id="feedback" aria-live="polite"></div><button id="undo" hidden></button><button id="dismiss"></button></div>
+        <div id="drawer" hidden></div>
+        <form><input id="entry" autocomplete="off" maxlength="64" enterkeyhint="done"><button class="press" id="add"></button></form>
+      </div>
+    </section>
+    <section id="lab" aria-label="Review choices">
+      <p class="hint" id="hint"></p>
+      <div id="viewers" role="group" aria-label="Whose view"><b>Viewing as</b><button data-who="Ben">Ben</button><button data-who="Anna">Anna</button></div>
+      <div id="themes" role="group" aria-label="Personal theme"></div>
+      <div class="preferences">
+        <div class="tools" id="tools"></div>
+        <div class="tools" id="options"></div>
+      </div>
+      <div class="story">
+        <h3>One list, two looks</h3>
+        <p class="hint">Pick a theme, add an item, then switch shoppers. Only the list is shared.</p>
+        <div class="tools"><button id="remote">Have Anna add both</button><button id="reset">Reset list</button></div>
+      </div>
+    </section>
+  </main>
+  <script>const pack=/*DATA*/;/*ART*//*SCRIPT*/</script>
+</body>
+</html>

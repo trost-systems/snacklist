@@ -1,0 +1,289 @@
+main {
+  max-width: 734px;
+}
+nav {
+  margin-bottom: 14px;
+  gap: 8px;
+}
+nav button, .prefs button, .prefs select {
+  min-height: 44px;
+}
+nav #restart {
+  min-width: 44px;
+}
+.person strong {
+  font: 680 15px Inter, sans-serif;
+  letter-spacing: -0.3px;
+}
+.person span {
+  display: none;
+}
+.person {
+  padding: 0 0 10px 1px;
+}
+#phones {
+  gap: 16px;
+}
+.device, .device.night {
+  height: 586px;
+  border: 0;
+  border-radius: 24px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.market header {
+  height: 104px;
+  padding: 6px 16px 14px 20px;
+}
+.market header .buddy {
+  width: min(33cqi, 116px);
+  height: 90px;
+  right: 10px;
+  bottom: 10px;
+}
+.market header h2 {
+  font: 800 30px/1.05 Bricolage, sans-serif;
+  letter-spacing: -1px;
+}
+.market header:after {
+  background-size: 5% 10px;
+}
+.device .rows {
+  padding: 5px 16px 8px;
+}
+.device .line {
+  min-height: 55px;
+}
+.device .box {
+  border-radius: var(--checkRound) var(--checkTight);
+}
+.device .entry {
+  box-shadow: none;
+  border-radius: var(--round) var(--tight);
+}
+.device .entry input {
+  height: 50px;
+  font-weight: 550;
+  letter-spacing: -0.28px;
+  caret-color: var(--focus);
+}
+.device .entry:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.picks {
+  padding: 0 12px;
+  margin: 0;
+  border: 0;
+  border-top: 2px solid var(--ink);
+  border-radius: 0;
+}
+.picks .grip {
+  margin: -1px 0;
+  border-radius: 12px;
+}
+.device .options {
+  max-height: 124px;
+  scrollbar-width: thin;
+}
+.device .suggestion {
+  min-height: 62px !important;
+  gap: 12px;
+  padding: 7px 12px;
+  border: none;
+  border-radius: var(--smallRound) var(--smallTight);
+  font-weight: 660;
+  letter-spacing: -0.25px;
+}
+.device .suggestion:hover:not([aria-selected='true']) {
+  background: color-mix(in srgb, var(--ink) 6%, var(--paper));
+}
+.device .picks:not(.navigated) .typed[aria-selected='true'] {
+  border: 0;
+  outline: 1.5px solid color-mix(in srgb, var(--ink) 24%, var(--paper));
+  outline-offset: -1.5px;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--ink) 3%, var(--paper));
+}
+.device .matched .matchHint:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  margin-top: 1px;
+}
+.editHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 710;
+}
+.editHint .icon {
+  width: 16px;
+  height: 16px;
+}
+.suggestion small {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.28;
+}
+.suggestion .print {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+.suggestion .literal {
+  flex: 1;
+}
+.suggestion:has(.literal) {
+  padding-inline: 15px;
+  font-weight: 600;
+}
+.literal + .icon {
+  width: 21px;
+  height: 21px;
+}
+.suggestion[aria-selected='false'] .literal + .icon {
+  visibility: hidden;
+}
+.device .picks .suggestion:enabled:active {
+  background: var(--action);
+  color: var(--edge);
+  transform: none;
+}
+.suggestion:active small {
+  color: inherit;
+}
+.picks .adjust {
+  padding: 0;
+}
+.device .adjust .storeSelect, .device .stepper, .device .inlineDetails {
+  border-radius: var(--smallRound) var(--smallTight);
+  border-width: 2px;
+}
+.device .adjust .storeSelect {
+  min-width: 48px;
+}
+.device .adjust .inlineInput {
+  min-width: 0;
+  width: 100%;
+  margin: 8px 0 0;
+  flex: auto;
+}
+.device .picks .storeOptions {
+  margin: 8px 0 0;
+}
+.device .composer form {
+  border: none;
+  padding: 12px 12px 16px;
+}
+.device .press, .device.night .press {
+  font: 700 17px/1.2 Inter, sans-serif;
+  border-color: var(--ink);
+  border-radius: var(--round) var(--tight);
+  box-shadow: 0 4px var(--ink);
+  min-height: 50px;
+  color: var(--edge);
+}
+.device .press:enabled:active {
+  box-shadow: none;
+  transform: translateY(4px);
+  transition-duration: var(--press);
+}
+.device .press:disabled {
+  background: var(--paper);
+  color: var(--muted);
+  box-shadow: none;
+  border-color: var(--rule);
+}
+.device .editActions {
+  gap: 12px;
+  padding: 12px 16px 20px;
+}
+.editActions button {
+  flex: 1;
+  min-height: 50px;
+}
+.device .editActions .link {
+  font: 700 17px/1.2 Inter, sans-serif;
+}
+.device button:focus-visible, .device input:not([name='entry']):focus-visible {
+  outline-color: var(--focus);
+}
+.device .editActions .press:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.device .itemEdit {
+  left: 0;
+  right: 0;
+  border-width: 2px 0 0;
+  border-radius: 0;
+  height: calc(100% - 104px);
+}
+.device .itemEdit .editBody {
+  padding-bottom: 12px;
+}
+.foot p, nav button {
+  color: color-mix(in srgb, var(--fg) 35%, var(--low));
+}
+@container (max-width: 320px) {
+  .market header h2 {
+    font-size: 26px;
+  }
+  .picks {
+    padding-inline: 8px;
+  }
+  .device .adjust {
+    gap: 4px;
+  }
+  .device .adjust .storeSelect .icon {
+    display: none;
+  }
+  .device .adjust .storeSelect span {
+    font-size: 12px;
+  }
+}
+@media (max-width: 645px) {
+  main {
+    max-width: 390px;
+  }
+  nav {
+    gap: 2px;
+    margin-bottom: 6px;
+  }
+  nav button {
+    flex: 1;
+    padding: 0 3px;
+    white-space: nowrap;
+    font-size: 12px;
+  }
+  nav #restart {
+    flex: none;
+  }
+  #compareUser {
+    margin-bottom: 10px;
+    gap: 6px;
+  }
+  #compareUser button {
+    flex: 1;
+    border-radius: 12px;
+    min-height: 44px;
+    font-weight: 640;
+    padding-inline: 3px;
+  }
+  #compareUser button[aria-pressed='true'] {
+    border: none;
+    box-shadow: inset 0 0 0 1.5px currentColor;
+    background: var(--wash);
+  }
+  .foot {
+    gap: 6px;
+  }
+  .prefs {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .prefs select {
+    flex: 1;
+  }
+}

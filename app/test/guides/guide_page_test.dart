@@ -2,10 +2,18 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/core/theme.dart';
+import 'package:family_groceries/design/focus_ring.dart';
+import 'package:family_groceries/design/look.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_button.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/guides/guide_page.dart';
 import 'package:family_groceries/guides/source.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -15,6 +23,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import '../core/fake_launcher.dart';
+import '../design/fonts.dart';
+import '../design/market_fixture.dart';
 
 void main() {
   String fixture(String name) =>
@@ -32,10 +42,13 @@ void main() {
     required String at,
     required FutureOr<http.Response> Function(http.Request) answer,
     double width = 358,
+    double height = 760,
+    Set<String>? flags,
+    Brightness mode = Brightness.light,
     Locale locale = const Locale('de'),
   }) async {
     tester.view
-      ..physicalSize = Size(width, 760)
+      ..physicalSize = Size(width, height)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     requests = [];
@@ -60,6 +73,18 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           locale: locale,
           routerConfig: router,
+          theme: flags == null ? null : appTheme(mode),
+          builder: flags == null
+              ? null
+              : (_, child) => BlocProvider(
+                  create: (_) => Flags(forced: flags),
+                  child: FocusTraversalGroup(
+                    policy: ReadingOrderTraversalPolicy(
+                      requestFocusCallback: revealFocus,
+                    ),
+                    child: child!,
+                  ),
+                ),
         ),
       ),
     );
@@ -305,6 +330,155 @@ void main() {
       await tester.pumpAndSettle();
       expect(launcher.opened, isEmpty);
       expect(location(), '/de/anleitungen/siri-kurzbefehl');
+    });
+  });
+
+  group('Market guides', () {
+    setUpAll(loadAppFonts);
+    setUp(() {
+      appLook = Look.soft;
+      addTearDown(() => appLook = Look.hex);
+    });
+
+    void largeText(WidgetTester tester) {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    }
+
+    testWidgets('a partial preview keeps the original directory', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        at: '/de/anleitungen',
+        answer: site,
+        flags: {...marketFlags}..remove(addMatchRowsFlag),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(MarketHeader), findsNothing);
+      expect(find.byType(ListTile), findsWidgets);
+    });
+
+    testWidgets(
+      'Tab keeps the start of an oversized directory row below its sign',
+      (tester) async {
+        largeText(tester);
+        await pump(
+          tester,
+          at: '/de/anleitungen',
+          answer: site,
+          flags: marketFlags,
+          width: 320,
+          height: 568,
+        );
+        await tester.pumpAndSettle();
+        final entry = find.byKey(const ValueKey('guide-entry-alexa'));
+        final title = find
+            .descendant(of: entry, matching: find.byType(Text))
+            .first;
+        final focus = Focus.of(tester.element(title));
+        for (var i = 0; i < 6 && !focus.hasPrimaryFocus; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pumpAndSettle();
+        }
+        expect(focus.hasPrimaryFocus, isTrue);
+        final signBottom = tester.getBottomLeft(find.byType(MarketHeader)).dy;
+        expect(focus.rect.top, greaterThanOrEqualTo(signBottom));
+        expect(tester.getBottomLeft(title).dy, lessThanOrEqualTo(568));
+      },
+    );
+
+    testWidgets('directory, long article links and back at 200%', (
+      tester,
+    ) async {
+      largeText(tester);
+      final launcher = fakeLauncher();
+      await pump(
+        tester,
+        at: '/de/anleitungen',
+        answer: site,
+        width: 320,
+        height: 568,
+        flags: marketFlags,
+        mode: Brightness.dark,
+      );
+      await tester.pumpAndSettle();
+      final entry = find.byKey(const ValueKey('guide-entry-siri-kurzbefehl'));
+      expect(find.byType(MarketMenuRow), findsWidgets);
+      await tester.ensureVisible(entry);
+      await tester.pumpAndSettle();
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      expect(location(), '/de/anleitungen/siri-kurzbefehl');
+      expect(find.byType(SelectionArea), findsOneWidget);
+      final link = find.text('die Alexa-Anleitung');
+      final focus = Focus.of(tester.element(link));
+      for (var i = 0; i < 8 && !focus.hasPrimaryFocus; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+      }
+      expect(focus.hasPrimaryFocus, isTrue);
+      expect(
+        focus.rect.top,
+        greaterThanOrEqualTo(
+          tester.getBottomLeft(find.byType(MarketHeader)).dy,
+        ),
+      );
+      expect(focus.rect.bottom, lessThanOrEqualTo(568));
+      expect(focus.rect.height, inInclusiveRange(48, 144));
+      expect(
+        tester.getSemantics(link).getSemanticsData().flagsCollection.isLink,
+        isTrue,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(location(), '/de/anleitungen/alexa');
+      expect(launcher.opened, isEmpty);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      final privacy = find.text('Datenschutz');
+      await tester.ensureVisible(privacy);
+      await tester.pumpAndSettle();
+      await tester.tap(privacy);
+      await tester.pumpAndSettle();
+      expect(launcher.opened.single, (
+        'https://snacklist.app/datenschutz',
+        PreferredLaunchMode.externalApplication,
+      ));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(location(), '/de/anleitungen');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('cold entry, failed read, retry and missing guide', (
+      tester,
+    ) async {
+      largeText(tester);
+      final pending = Completer<http.Response>();
+      await pump(
+        tester,
+        at: '/en/guides/widget',
+        locale: const Locale('en'),
+        flags: marketFlags,
+        width: 320,
+        height: 568,
+        answer: (request) =>
+            requests.length == 1 ? pending.future : http.Response('', 404),
+      );
+      expect(find.bySemanticsLabel('Loading…'), findsOneWidget);
+      pending.complete(http.Response('', 503));
+      await tester.pumpAndSettle();
+      expect(find.text('Try again'), findsOneWidget);
+      await tester.tap(find.byType(MarketButton));
+      await tester.pumpAndSettle();
+      expect(find.text('This guide no longer exists.'), findsOneWidget);
+      await tester.tap(find.byType(MarketButton));
+      await tester.pumpAndSettle();
+      expect(location(), '/en/guides');
+      await tester.tap(find.byKey(const ValueKey('guide-close')));
+      await tester.pumpAndSettle();
+      expect(location(), '/');
     });
   });
 }

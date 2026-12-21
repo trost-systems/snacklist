@@ -76,6 +76,10 @@ class const ConnectedApp({
   /// List names visible to this connection, null on a legacy session.
   final List<String>? grantedLists,
 
+  /// Null if the scope lookup failed. We must not present an unknown
+  /// connection as limited to its current lists.
+  final String? listAccess = 'selected',
+
   /// Where it was approved, like `Chrome · macOS`; null for grants from
   /// before job 80 or a label that could not be recorded.
   final String? device,
@@ -196,6 +200,7 @@ class SupabaseAccessRepository(
     final grants = await _client.auth.oauth.listGrants();
     final byClient = await details;
     final approved = <String, List<String>>{};
+    Map<String, String>? permissions = const {};
     if (grants.isNotEmpty) {
       try {
         final rows = await _client.rpc<List<Map<String, dynamic>>>(
@@ -207,9 +212,16 @@ class SupabaseAccessRepository(
             names.add(name);
           }
         }
-      } on PostgrestException catch (e) {
-        if (e.code != 'PGRST202' || independent) {
-          rethrow;
+        if (rows.isNotEmpty) {
+          permissions = await _permissions();
+        }
+      } on Object catch (error) {
+        // Preserve the disconnect control even if grant details fail.
+        approved.clear();
+        if (independent ||
+            error is! PostgrestException ||
+            error.code != 'PGRST202') {
+          permissions = null;
         }
       }
     }
@@ -220,6 +232,9 @@ class SupabaseAccessRepository(
           name: grant.client.clientName ?? grant.client.clientId,
           grantedAt: grant.grantedAt.toLocal(),
           scopes: grant.scopes,
+          listAccess: permissions == null
+              ? null
+              : permissions[grant.client.clientId] ?? 'selected',
           grantedLists:
               approved[grant.client.clientId] ??
               (independent ? const [] : null),
@@ -228,6 +243,24 @@ class SupabaseAccessRepository(
         ),
     ];
   });
+
+  /// An older server already returns approved names but has no scope RPC.
+  /// A later failure must not discard those names or prevent revocation.
+  Future<Map<String, String>?> _permissions() async {
+    try {
+      final rows = await _client.rpc<List<Map<String, dynamic>>>(
+        'my_agent_permissions',
+      );
+      return {
+        for (final row in rows)
+          row['client_id']! as String: row['list_access']! as String,
+      };
+    } on PostgrestException catch (error) {
+      return error.code == 'PGRST202' ? const {} : null;
+    } on Object {
+      return null;
+    }
+  }
 
   /// Job 80's device label and last activity per client id. Never throws:
   /// a server without them yet (the web app deploys next to the migration)
