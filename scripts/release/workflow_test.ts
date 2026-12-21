@@ -2,6 +2,7 @@ import { assert, assertEquals } from '@std/assert';
 import { parse } from '@std/yaml';
 
 interface Step {
+  'timeout-minutes'?: number;
   name?: string;
   uses?: string;
   run?: string;
@@ -233,6 +234,43 @@ Deno.test('only the uploader holds the Play edit lock and it verifies this signe
   assertEquals(steps[check]?.env?.EXPECTED, '${{ needs.android-build.outputs.digest }}');
   assert(steps[check]?.run?.includes('sha256sum --check'));
   assert(steps[send]?.run?.includes('fastlane android internal'));
+});
+
+Deno.test('only a Guard dispatch can name a rollout, which waits for Play and repeats both inspections', () => {
+  const { health, reconcile } = read('production');
+  assert(health && reconcile);
+  assertEquals(health.outputs?.rollout, '${{ steps.signals.outputs.rollout }}');
+  assertEquals(reconcile.name, "${{ needs.health.outputs.rollout || 'reconcile' }}");
+  assertEquals(reconcile.env?.ROLLOUT_LABEL, '${{ needs.health.outputs.rollout }}');
+  assert(reconcile.if?.replace(/\s+/g, ' ').includes("needs.health.outputs.rollout == '' || " +
+    "(github.event_name == 'repository_dispatch' && github.actor_id == '371076044' && github.run_attempt == '1')"));
+  const steps = reconcile.steps;
+  const i = steps.findIndex(step => step.id === 'owner');
+  assert(i > 0);
+  for (const command of ['node scripts/release/production.mjs plan', 'node scripts/release/quality.mjs github',
+    'scripts/release/security.sh', 'scripts/smoke-remote.sh', 'bundle exec fastlane ios publication',
+    'bundle exec fastlane android publication']) {
+    assert(steps.slice(0, i).some(step => step.run === command && !step.env?.PUBLICATION_GRANT));
+  }
+  const [owner, wait, auth, play, apple, qualify] = steps.slice(i);
+  assertEquals(owner?.if, "steps.plan.outputs.active == 'true' && needs.health.outputs.rollout != ''");
+  assertEquals(owner?.env?.QUALITY, 'passed');
+  assertEquals(owner?.run, 'node scripts/release/production.mjs owner-rollout');
+  assertEquals(wait?.if, "steps.owner.outcome == 'success'");
+  assertEquals(wait?.['timeout-minutes'], 5);
+  assert(wait?.run?.includes('fastlane android wait_for_publication'));
+  assert(wait?.run?.includes('elif .state == "managed" then "reported=false"'));
+  for (const step of [auth, play, apple]) assertEquals(step?.if, "steps.published.outputs.reported == 'true'");
+  assert(auth?.uses?.startsWith('google-github-actions/auth@'));
+  assertEquals(play?.env?.STORE_RESULT, '${{ runner.temp }}/play-live.json');
+  assertEquals(apple?.env?.STORE_RESULT, '${{ runner.temp }}/apple-ready.json');
+  for (const step of [wait, play, apple]) {
+    assertEquals(step?.env?.STORE_ACTION, 'inspect');
+    assertEquals(step?.env?.PUBLICATION_GRANT, undefined);
+  }
+  assertEquals(qualify?.id, 'qualify');
+  assertEquals(qualify?.if, "steps.plan.outputs.active == 'true' && " +
+    "(needs.health.outputs.rollout == '' || steps.published.outputs.reported == 'true')");
 });
 
 Deno.test('web continuation repeats only inspections after releasing Apple and needs fresh proof', () => {

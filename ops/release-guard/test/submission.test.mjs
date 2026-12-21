@@ -34,7 +34,7 @@ const report = (a = 'draft', p = 'absent') => ({
 
 afterEach(() => {
   for (const key of ['GUARD_GITHUB', 'GUARD_MODE', 'STORE_REVIEW_CONTROLLER', 'STORE_REVIEW_WATCH',
-    'MANAGED_PLAY_REVIEW', 'STORE_REVIEW_PROBE']) delete process.env[key];
+    'MANAGED_PLAY_REVIEW', 'STORE_REVIEW_PROBE', 'GITHUB_ROLLOUT_CONTROLLER']) delete process.env[key];
 });
 
 function state() {
@@ -194,6 +194,7 @@ test('a rehearsal cannot authorize the publisher, a changed workflow or another 
 test('the rehearsal is opt-in, time limited and disabled beside an active controller', async () => {
   for (const config of [
     { GUARD_MODE: 'ship' }, { STORE_REVIEW_CONTROLLER: pin }, { STORE_REVIEW_WATCH: 'enabled' },
+    { GITHUB_ROLLOUT_CONTROLLER: head },
     { STORE_REVIEW_PROBE: '' }, { STORE_REVIEW_PROBE: pin }, { STORE_REVIEW_PROBE: head + ':4123:5678:' + (now + 50) },
     { STORE_REVIEW_PROBE: head + ':4123:5678:' + (now - 30 * 60000) },
   ]) {

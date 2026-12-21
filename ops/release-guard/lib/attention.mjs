@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Refusal } from './github.mjs';
 import { currentWork } from './publication.mjs';
+import { ownerTarget } from './owner-rollout.mjs';
 
 const valid = n => typeof n === 'string' && /^[1-9]\d{0,16}$/.test(n);
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -63,7 +64,7 @@ export function reviewSignal(s, body, now) {
   return { status: item.status };
 }
 export function nextDispatch(s, now) {
-  const pending = currentWork(s);
+  const pending = ownerTarget(s, now) || currentWork(s);
   if (!pending) return false;
   const failure = s.incidents['blocked-' + pending.run];
   // Two-minute probes around store transitions. Slow down for a long

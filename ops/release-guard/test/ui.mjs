@@ -279,6 +279,47 @@ try {
     if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/rollout-approved-' + width + colorScheme + '.png' });
     assert.deepEqual(decisions.pop(), { action: 'approve', kind: 'release', identity: 'tested', rollout });
     assert.equal(decisions.length, count);
+    await page.getByText(/Publishing overview/).waitFor();
+    held.rolloutRequest = { github: true };
+    releases.push(held);
+    Object.assign(progress[0], { status: 'pending', publishOnPlay: false });
+    const card = page.locator('#queue article[data-release]');
+    const github = card.getByRole('link', { name: /Review in GitHub/ });
+    for (const job of [undefined, '12345?spoof']) {
+      held.rolloutRequest.job = job;
+      await page.reload();
+      await card.getByText(/Waiting for the matching GitHub review/).waitFor();
+      assert.equal(await github.count(), 0);
+      assert.deepEqual(await card.locator('button').allTextContents(), ['Stop release']);
+    }
+    held.rolloutRequest.job = '12345';
+    await page.reload();
+    await github.waitFor();
+    assert.equal(await github.getAttribute('href'), 'https://github.com/trost-systems/snacklist/actions/runs/12345');
+    assert.equal(await card.getByRole('link', { name: /Build log/ }).getAttribute('href'),
+      'https://github.com/trost-systems/snacklist/actions/runs/123');
+    assert.equal(await card.locator('code').textContent(), '070d924abd7c');
+    assert.match(await card.textContent(), /One GitHub approval.*Play batch/);
+    assert.equal(await page.locator('#progress section').count(), 0);
+    assert.deepEqual(await card.locator('button').allTextContents(), ['Stop release', 'Mark seen']);
+    assert((await github.boundingBox()).y < 650);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= globalThis.innerWidth));
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/github-' + width + colorScheme + '.png' });
+    await card.getByText('Review both store listings').click();
+    assert(await card.getByText('Auch ohne Internet.').isVisible());
+    await card.getByText('Stop release').click();
+    held.pausedAt = 1810000000000;
+    held.resume = 's'.repeat(32);
+    delete held.rolloutRequest.job;
+    await save(confirmChoice);
+    assert.deepEqual(decisions.pop(), { action: 'reject', kind: 'release', identity: 'tested' });
+    assert.equal(await github.count(), 0);
+    await card.getByText('Recheck held builds').click();
+    assert.match(await page.locator('#subject').textContent(), /new GitHub review.*on hold/);
+    await save(confirmChoice);
+    assert.deepEqual(decisions.pop(), { action: 'approve', kind: 'release', identity: 'tested', resume: held.resume });
+    assert.equal(decisions.length, count);
+    releases.length = 0;
     progress.length = 0;
     requests = earlier;
     incidents.push({ kind: 'workflow', job: 12345, sequence: 707, head: releaseHead,

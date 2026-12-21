@@ -20,6 +20,7 @@ jobs:
       digest: ${{ steps.functions.outputs.digest }}
       review: ${{ steps.signals.outputs.review }}
       submission: ${{ steps.signals.outputs.submission }}
+      rollout: ${{ steps.signals.outputs.rollout }}
     if: >-
       github.repository_id == '1429864759' && github.ref == 'refs/heads/main' &&
       (github.event_name == 'schedule' ||
@@ -240,10 +241,15 @@ jobs:
         run: bundle exec fastlane android publication
 
   reconcile:
+    name: ${{ needs.health.outputs.rollout || 'reconcile' }}
     needs: health
+    env:
+      ROLLOUT_LABEL: ${{ needs.health.outputs.rollout }}
     if: >-
       !cancelled() && needs.health.result == 'success' &&
       (needs.health.outputs.review == 'true' || github.event_name == 'workflow_dispatch') &&
+      (needs.health.outputs.rollout == '' ||
+       (github.event_name == 'repository_dispatch' && github.actor_id == '371076044' && github.run_attempt == '1')) &&
       github.repository_id == '1429864759' && github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_run' && github.event.workflow_run.workflow_id == 393725273 &&
         github.event.workflow_run.head_repository.id == 1429864759 &&
@@ -333,8 +339,56 @@ jobs:
           CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
           STORE_RESULT: ${{ runner.temp }}/play.json
         run: bundle exec fastlane android publication
+      - name: Verify the owner review and both held builds with Guard
+        id: owner
+        if: steps.plan.outputs.active == 'true' && needs.health.outputs.rollout != ''
+        env:
+          QUALITY: passed
+        run: node scripts/release/production.mjs owner-rollout
+      - name: Wait for the operator to verify the whole Play batch and publish only the approved build
+        id: published
+        if: steps.owner.outcome == 'success'
+        timeout-minutes: 5
+        working-directory: app
+        env:
+          CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
+          STORE_RESULT: ${{ runner.temp }}/play-wait.json
+          STORE_ACTION: inspect
+        run: |
+          bundle exec fastlane android wait_for_publication
+          jq -er 'if .state == "reported" then "reported=true"
+            elif .state == "managed" then "reported=false"
+            else error("Check Play publication") end' "$STORE_RESULT" >> "$GITHUB_OUTPUT"
+          if jq -e '.state == "managed"' "$STORE_RESULT" >/dev/null; then
+            echo "Play still holds the build. Read-only monitoring continues. No Apple release requested." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Refresh the short-lived Google identity after waiting for Play
+        if: steps.published.outputs.reported == 'true'
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: projects/1023711338330/locations/global/workloadIdentityPools/github/providers/family-groceries
+          service_account: play-release@family-groceries-ci.iam.gserviceaccount.com
+      - name: Verify the exact Play production build is fully live
+        if: steps.published.outputs.reported == 'true'
+        working-directory: app
+        env:
+          CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
+          STORE_RESULT: ${{ runner.temp }}/play-live.json
+          STORE_ACTION: inspect
+        run: bundle exec fastlane android publication
+      - name: Recheck the approved Apple build is still held
+        if: steps.published.outputs.reported == 'true'
+        working-directory: app
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+          CANDIDATE_FILE: ${{ runner.temp }}/candidate.json
+          STORE_RESULT: ${{ runner.temp }}/apple-ready.json
+          STORE_ACTION: inspect
+        run: bundle exec fastlane ios publication
       - id: qualify
-        if: steps.plan.outputs.active == 'true'
+        if: steps.plan.outputs.active == 'true' && (needs.health.outputs.rollout == '' || steps.published.outputs.reported == 'true')
         env:
           QUALITY: passed
         run: node scripts/release/production.mjs qualify

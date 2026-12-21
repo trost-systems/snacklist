@@ -218,6 +218,25 @@ module PublicStore
     end
   end
 
+  # Poll only the production release summaries. PUBLISHED can still mean
+  # partial or halted. It wakes a separate full inspection and grants nothing.
+  def wait_for_play(options, pause: ->(seconds) { sleep(seconds) })
+    raise "Expected a read-only check" unless options.fetch(:action) == "inspect"
+
+    build = options.fetch(:build)
+    [0, 10, 20, 30, 30, 30, 30, 30, 30, 30].each do |seconds|
+      pause.call(seconds) if seconds.positive?
+      releases = yield
+      raise "Unexpected Play releases" unless matching_releases?(releases, build)
+
+      targets = releases.select { |release| release.version_codes == [build.to_s] }
+      raise "Expected one Play release" unless targets.length == 1
+      return { state: "reported" } if targets.first.state == "PUBLISHED"
+      raise "Play is no longer holding the approved build" unless targets.first.state == "APPROVED_NOT_PUBLISHED"
+    end
+    { state: "managed" }
+  end
+
   def play(client, releases:, build:, version:, action:, notes:, digest: nil)
     raise "Unknown Play operation" unless %w[inspect submit].include?(action)
     tracks = client.tracks("production")

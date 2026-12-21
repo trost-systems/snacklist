@@ -318,7 +318,7 @@ function progressCard(row) {
     play.href = 'https://play.google.com/console/';
     play.target = '_blank';
     play.rel = 'noopener noreferrer';
-    box.append(text('p', 'Publish only build ' + row.build + ' in Play Console. The App Store release follows once Play is live.', 'hint'), play);
+    box.append(text('p', 'Publish only build ' + row.build + ' in Play Console. In Publishing overview, check that the batch contains only the reviewed changes. Pause if anything else is queued.', 'hint'), play);
   } else if (review) {
     box.append(text('p', 'Apple · ' + review.apple + '   /   Play · ' + review.play,
       'muted'));
@@ -392,16 +392,20 @@ function actionCard(row, kind) {
     return article;
   }
   const release = kind === 'release';
-  const rollout = release && row.rolloutRequest?.challenge;
-  const resume = release && row.resume;
-  const review = release && row.reviewOnly && !rollout && !resume;
-  const approve = rollout ? 'Approve rollout' : resume ? 'Resume rollout' : review ?
+  const github = release && row.rolloutRequest?.github === true;
+  const job = github && row.rolloutRequest.job;
+  const linked = !row.pausedAt && typeof job === 'string' && /^[1-9]\d{0,15}$/.test(job) && Number.isSafeInteger(Number(job));
+  const rollout = release && !github && row.rolloutRequest?.challenge;
+  const resume = release && (!github || row.pausedAt) && row.resume;
+  const recheck = github && resume;
+  const review = release && !github && row.reviewOnly && !rollout && !resume;
+  const approve = recheck ? 'Recheck held builds' : rollout ? 'Approve rollout' : resume ? 'Resume rollout' : review ?
     (row.retryRequired ? 'Retry submission' : row.pausedAt ? 'Resume review' : 'Approve for review') :
     row.pausedAt ? 'Resume release' : 'Approve release';
   const failure = row.kind === 'failure';
   const version = row.check ? 'PR #' + row.number : row.version + (row.build ? '+' + row.build : '');
   const title = row.check ? (row.check === 'incident' ? 'Crash repair failed CI' : 'Release record failed CI') :
-    release ? (rollout ? 'Rollout ' : 'Release ') + version : failure ? 'Release checks failed' : 'Crash report';
+    release ? (github || rollout ? 'Rollout ' : 'Release ') + version : failure ? 'Release checks failed' : 'Crash report';
   const subtitle = release ? row.sha.slice(0, 12) : version;
   const summary = row.check ? 'The change cannot merge until CI passes. Inspect the failed job and retry or correct it.' :
     release ? row.store.play.en : failure ?
@@ -438,17 +442,22 @@ function actionCard(row, kind) {
     diff.href = 'https://github.com/trost-systems/snacklist/compare/' + row.from + '...' + row.sha;
     diff.target = '_blank';
     diff.rel = 'noopener noreferrer';
-    article.append(text('p', row.attention.map(s => s.replace(/\.$/, '')).join('. ') + '.', 'hint'), diff, text('span', ' · '));
-    if (row.pausedAt) article.append(text('p', 'Paused by you. Check both stores before resuming.', 'hint'));
+    const hint = !github ? row.attention.map(s => s.replace(/\.$/, '')).join('. ') + '.' :
+      row.pausedAt ? 'Rollout paused. A fresh GitHub approval is required.' :
+      linked ? 'One GitHub approval covers this rollout. Check that the Play batch contains only the reviewed changes for build ' + row.build + '.' :
+      'Waiting for the matching GitHub review. Refresh to check again.';
+    article.append(text('p', hint, 'hint'), diff, text('span', ' · '));
+    if (row.pausedAt && !github) article.append(text('p', 'Paused by you. Check both stores before resuming.', 'hint'));
   }
   article.append(link);
   const actions = text('div', '', 'actions');
   if (!release && !failure && !current.watch?.some(w => w.issue === row.issue)) article.append(watchForm(row));
   const decide = action => {
     const yes = action === 'approve';
-    const question = rollout ? 'Approve this rollout?' : review ? 'Submit for review?' :
+    const question = recheck ? 'Recheck held builds?' : rollout ? 'Approve this rollout?' : review ? 'Submit for review?' :
       resume ? 'Resume this rollout?' : 'Publish this build?';
-    const detail = rollout ? 'You’ll still need to publish only this build in Play Console. The App Store release follows, then web goes live.' :
+    const detail = recheck ? 'Check both stores again and request a new GitHub review. The build stays on hold.' :
+      rollout ? 'You’ll still need to publish only this build in Play Console. The App Store release follows, then web goes live.' :
       resume ? 'Continue the approved rollout of this exact build to the stores and web. Quality checks still apply.' :
       review ? 'Allow submission to both stores for review. Publishing requires a separate rollout approval.' :
       'Authorize this exact build and these notes for both stores and web. Quality checks still apply.';
@@ -463,7 +472,8 @@ function actionCard(row, kind) {
       run(async () => {
         await submit({ action, kind, identity: row.identity, ...(yes && rollout && { rollout }), ...(yes && resume && { resume }) });
         if (yes && current && !current.releases.some(r => r.identity === row.identity)) {
-          if (rollout) notice('Rollout approved for ' + version + '.');
+          if (recheck) notice('Rechecking held builds for ' + version + '.');
+          else if (rollout) notice('Rollout approved for ' + version + '.');
           else if (review) notice('Store review authorized for ' + version + '.');
           else if (resume) notice('Rollout resumed for ' + version + '.');
         }
@@ -473,7 +483,13 @@ function actionCard(row, kind) {
     get('cancel').focus();
   };
   if (release) {
-    actions.append(button(approve, () => decide('approve'), 'primary'));
+    if (linked) {
+      const run = text('a', 'Review in GitHub ↗', 'primary');
+      run.href = 'https://github.com/trost-systems/snacklist/actions/runs/' + job;
+      run.target = '_blank';
+      run.rel = 'noopener noreferrer';
+      actions.append(run);
+    } else if (!github || recheck) actions.append(button(approve, () => decide('approve'), 'primary'));
     if (!row.pausedAt || row.phase === 'qualified') actions.append(button('Stop release', () => decide('reject')));
   }
   else if (!failure) actions.append(button('Resolve', () => {
@@ -489,10 +505,12 @@ function actionCard(row, kind) {
     get('decision').showModal();
     get('cancel').focus();
   }));
-  if (!row.seen) actions.append(button('Mark seen', () => submit({ action: 'acknowledge', kind, identity: row.identity })));
-  else actions.append(text('span', 'Seen · reminders paused', 'muted'));
+  if (!github || linked) {
+    if (!row.seen) actions.append(button('Mark seen', () => submit({ action: 'acknowledge', kind, identity: row.identity })));
+    else actions.append(text('span', 'Seen · reminders paused', 'muted'));
+  }
   article.append(actions);
-  const timing = rollout && current.progress?.find(r => heldForConsent(row, r));
+  const timing = (rollout || linked) && current.progress?.find(r => heldForConsent(row, r));
   if (timing) article.append(text('p', 'Awaiting your approval · ' + duration(timing.ownedMs) +
     (timing.overBudget ? ' · Over 30 min' : ' of 30 min') + ' so far, excluding ' + duration(timing.reviewMs) +
     ' in store review.', timing.overBudget ? 'hint' : 'muted'));

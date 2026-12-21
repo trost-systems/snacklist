@@ -4,6 +4,7 @@ import { react, enabled } from '../lib/pulls.mjs';
 import { restrict } from '../lib/http.mjs';
 import { failedSubmission, reviewDeployment } from '../lib/submission.mjs';
 import { notify } from '../lib/notify.mjs';
+import { stopOwner } from '../lib/owner-rollout.mjs';
 
 export const POST = restrict(async request => {
   const bytes = Buffer.from(await request.arrayBuffer());
@@ -19,7 +20,8 @@ export const POST = restrict(async request => {
   else if (enabled() && event === 'workflow_run' && payload.action === 'completed' &&
       payload.repository?.id === repoId && payload.workflow_run?.workflow_id === 461050580 &&
       payload.workflow_run.conclusion !== 'success') {
-    if (await change('Check for a failed review submission', s => failedSubmission(s, payload.workflow_run, Date.now()))) {
+    if (await change('Check for a failed store review or rollout', s =>
+      stopOwner(s, Date.now(), payload.workflow_run) || failedSubmission(s, payload.workflow_run, Date.now()))) {
       await notify();
     }
   }
