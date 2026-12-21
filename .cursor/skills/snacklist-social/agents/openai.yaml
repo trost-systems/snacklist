@@ -1,0 +1,4 @@
+interface:
+  display_name: "Snacklist Social"
+  short_description: "Produce and review Snacklist grocery shorts"
+  default_prompt: "Use $snacklist-social to review the current campaign and identify the next step from verified evidence. Do not post or spend."
