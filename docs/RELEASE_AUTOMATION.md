@@ -217,9 +217,11 @@ Resuming requests a protected check with fresh health and store evidence.
   live stores and ledger. Tester notes run alongside the plan.
 - Successful notes and a successful plan start the platform jobs together.
   Each must match the selected commit and the current attempt. The Android
-  builder signs without a Google identity. Once it finishes, the upload job
-  acquires `play-edits`, downloads the exact artifact ID from that build
-  and checks its SHA-256 and upload certificate before authenticating.
+  builder signs without a Google identity and encrypts the bundle for the
+  [internal recipient](RELEASE.md#android-signing) on every run, including
+  validation. The upload job acquires `play-edits`, downloads that exact
+  artifact ID, decrypts it and checks the original bundle's SHA-256 and
+  upload certificate before authenticating with Play.
   It also checks the upload receipt from Google before committing the edit.
   No runner waits for an allocation or holds the lock for another runner.
 - Only a testing identity can be used by the internal workflow. See

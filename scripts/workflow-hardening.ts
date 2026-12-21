@@ -81,11 +81,12 @@ const ANDROID_SECRETS = [
   'ANDROID_KEY_PROPERTIES',
   'REVENUECAT_GOOGLE_API_KEY',
 ];
+const AAB_KEY = 'INTERNAL_AAB_AGE_IDENTITY';
 const INTERNAL_SECRETS = new Map([
-  ['plan', new Set([...IOS_SECRETS, ...ANDROID_SECRETS])],
+  ['plan', new Set([...IOS_SECRETS, ...ANDROID_SECRETS, AAB_KEY])],
   ['ios', new Set([...IOS_SECRETS, 'POSTHOG_PROJECT_API_KEY'])],
   ['android-build', new Set([...ANDROID_SECRETS, 'POSTHOG_PROJECT_API_KEY'])],
-  ['android', new Set<string>()], // Short-lived OIDC only.
+  ['android', new Set([AAB_KEY])], // Play still uses short-lived OIDC only.
   ['web', new Set(['POSTHOG_PROJECT_API_KEY'])],
 ]);
 /** Actions that restore an Actions cache as they come: the input and the value that turn it off,
@@ -192,6 +193,7 @@ function writes(permissions: unknown): string | undefined {
 function findingsIn(file: string, doc: Record<string, unknown>, local: LocalActions): Finding[] {
   const findings: Finding[] = [];
   const readBy = new Map<string | null, Set<string>>();
+  const jobs = isRecord(doc['jobs']) ? doc['jobs'] : {};
   for (const [path, text] of leaves(doc)) {
     const [top, name] = path;
     const job = top === 'jobs' && typeof name === 'string' ? name : null;
@@ -234,7 +236,19 @@ function findingsIn(file: string, doc: Record<string, unknown>, local: LocalActi
     const inherits = inside.length === 1 && first === 'secrets' && text.trim() === 'inherit';
     for (const read of inherits ? [ALL] : secretsIn(path, text)) {
       readBy.set(job, (readBy.get(job) ?? new Set()).add(read));
-      if (stepInput) continue;
+      if (stepInput && read.toUpperCase() !== AAB_KEY) continue;
+      // Only a presence check in plan and the dedicated decrypt command may reference this key.
+      if (read.toUpperCase() === AAB_KEY && file === INTERNAL_WORKFLOW && job && ofStep &&
+        third === 'env' && inside.length === 4) {
+        const body = jobs[job];
+        const step: unknown = isRecord(body) && Array.isArray(body['steps']) ? body['steps'][second] : null;
+        if (isRecord(step) && !step['uses']) {
+          if (job === 'plan' && step['id'] === 'credentials' && inside[3] === 'AAB_KEY_READY' &&
+            text === "${{ vars.INTERNAL_AAB_AGE_RECIPIENT != '' && secrets.INTERNAL_AAB_AGE_IDENTITY != '' }}") continue;
+          if (job === 'android' && step['id'] === 'decrypt' && step['run'] === '../scripts/release/private-aab.sh decrypt' &&
+            inside[3] === 'AAB_IDENTITY' && text === '${{ secrets.INTERNAL_AAB_AGE_IDENTITY }}') continue;
+        }
+      }
       findings.push({
         file,
         job,
@@ -246,7 +260,6 @@ function findingsIn(file: string, doc: Record<string, unknown>, local: LocalActi
     }
   }
 
-  const jobs = isRecord(doc['jobs']) ? doc['jobs'] : {};
   for (const [job, body] of Object.entries(jobs)) {
     const read = [...new Set([...readBy.get(null) ?? [], ...readBy.get(job) ?? []])];
     const environment = isRecord(body) ? body['environment'] : undefined;
