@@ -343,6 +343,20 @@ decision cancels the existing consent.
 | The public origin reports the candidate SHA, version and build and serves the approved startup files | Propose the public ledger through its own protected PR and confirm the merged record |
 | Partial rollout, rejected build, another submission, missing data or drift | Hold and show the discrepancy. Never cancel an unrelated review |
 
+After releasing Apple, the approved job can finish web promotion. It
+repeats only App Store reads with at most four minutes of backoff. As
+soon as Apple reports the exact public build, it obtains a fresh Google
+identity and verifies the full Play rollout again. The guard checks
+health, both live builds, the approval and the original workflow run,
+attempt and SHA. This one-use continuation expires after ten minutes
+and can only advance to web. If distribution takes longer, the read-only
+monitor can wait for both stores to report publication before requesting
+another protected check. If two reads fail during distribution, verify the
+stores and the reader accounts, then resume the current rollout. A protected
+check must confirm the same rollout, Apple processing and Play fully live
+before the reader takes over again. Web stays unchanged until a protected
+check confirms both stores are live.
+
 While the generated record PR is passing CI on its original base, the
 guard waits without requesting another publisher run. Once it merges,
 the guard can close the release in private state. It requires the exact

@@ -55,12 +55,13 @@ export function watchPlan(report, env) {
 
 export function watchResult(env) {
   const read = name => JSON.parse(readFileSync(join(env.RUNNER_TEMP, name), 'utf8'));
-  const { identity, awaitingPlay } = read('review-target.json');
+  const { identity, awaitingPlay, awaitingApple } = read('review-target.json');
   const input = { action: 'observation', identity };
   if (env.REVIEW_OUTCOME === 'success') {
     try {
       const { apple, play, unavailable } = read('review-snapshot.json');
-      if (!unavailable && ['ready', 'review', 'blocked'].includes(apple) &&
+      const distribution = awaitingApple === true && awaitingPlay === true && ['processing', 'reported'].includes(apple);
+      if (!unavailable && (distribution || ['ready', 'review', 'blocked'].includes(apple)) &&
           (['review', 'managed', 'blocked', 'absent'].includes(play) || (awaitingPlay === true && play === 'reported'))) {
         return { ...input, apple, play };
       }

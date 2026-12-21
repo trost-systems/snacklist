@@ -254,6 +254,35 @@ Deno.test('after consent, PUBLISHED on the exact build only prompts a fresh full
   assertEquals((await read()).play, 'blocked');
 });
 
+Deno.test('only distribution monitoring can report Apple public after checking build, hold and texts', async () => {
+  const f = fixture();
+  f.play.releaseLifecycleState = 'RELEASE_LIFECYCLE_STATE_PUBLISHED';
+  const read = () =>
+    inspect(
+      { ...target, awaitingApple: true, awaitingPlay: true },
+      'apple-read',
+      'play-read',
+      f.request,
+    );
+  f.apple.attributes.appVersionState = 'PROCESSING_FOR_DISTRIBUTION';
+  assertEquals(await read(), { apple: 'processing', play: 'reported' });
+  assertEquals((await observe(f)).apple, 'blocked');
+  f.apple.attributes.appVersionState = 'READY_FOR_DISTRIBUTION';
+  assertEquals(await read(), { apple: 'reported', play: 'reported' });
+  const early = await inspect(
+    { ...target, awaitingPlay: true },
+    'apple-read',
+    'play-read',
+    f.request,
+  );
+  assertEquals(early.apple, 'blocked');
+  f.build.attributes.version = '1716';
+  assertEquals((await read()).apple, 'blocked');
+  f.build.attributes.version = '1717';
+  f.apple.attributes.releaseType = 'AFTER_APPROVAL';
+  assertEquals((await read()).apple, 'blocked');
+});
+
 Deno.test('fail closed on untrusted paths, missing credentials, redirects and inaccessible data', async () => {
   const f = fixture();
   await assertRejects(() =>

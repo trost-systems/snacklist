@@ -8,8 +8,9 @@ export interface Target {
   build: number;
   notes: { de: string; en: string };
   awaitingPlay?: boolean;
+  awaitingApple?: boolean;
 }
-type Apple = 'review' | 'ready' | 'blocked';
+type Apple = 'review' | 'ready' | 'blocked' | 'processing' | 'reported';
 type Play = 'review' | 'managed' | 'absent' | 'blocked' | 'reported';
 interface Snapshot {
   apple: Apple;
@@ -68,6 +69,14 @@ async function appleReview(target: Target, get: Get): Promise<Apple> {
   ) return 'blocked';
   const state = attrs.appVersionState ?? attrs.appStoreState;
   if (state === 'PENDING_DEVELOPER_RELEASE') return 'ready';
+  if (target.awaitingApple === true && target.awaitingPlay === true) {
+    if (state === 'READY_FOR_DISTRIBUTION' || state === 'READY_FOR_SALE') return 'reported';
+    if (
+      state === 'PENDING_APPLE_RELEASE' || state === 'PROCESSING_FOR_DISTRIBUTION' ||
+      state === 'PROCESSING_FOR_APP_STORE'
+    ) return 'processing';
+    return 'blocked';
+  }
   if (state === 'WAITING_FOR_REVIEW' || state === 'IN_REVIEW' || state === 'ACCEPTED') {
     return 'review';
   }

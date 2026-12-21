@@ -4,7 +4,7 @@ import { advisorGate, advisors, dependabotAlerts, dependencyGate, launchPricing,
 import { edgeDigest, liveInventory, requireReceipt } from './edge-inventory.mjs';
 import { healthRows, watchPlan, watchResult } from './health.mjs';
 import { budgets, checkTransfer } from './performance.mjs';
-import { checkedSubmission, legacyEvidence } from './production.mjs';
+import { checkedSubmission, legacyEvidence, publicCheck } from './production.mjs';
 import { productionJoinConfig, validDescriptor, publicDigest, smoke, startupDigest } from './web.mjs';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -38,8 +38,33 @@ test('store watches cannot request release access or send untrusted details to t
   assert.deepEqual(watchResult(env), failed);
   writeFileSync(join(dir, 'review-target.json'), JSON.stringify({ ...watch, awaitingPlay: true }));
   assert.deepEqual(watchResult(env), { action: 'observation', identity, apple: 'ready', play: 'reported' });
+  writeFileSync(file, JSON.stringify({ apple: 'reported', play: 'reported', awaitingApple: true }));
+  assert.deepEqual(watchResult(env), failed);
+  writeFileSync(join(dir, 'review-target.json'), JSON.stringify({ ...watch, awaitingPlay: true, awaitingApple: true }));
+  assert.deepEqual(watchResult(env), { action: 'observation', identity, apple: 'reported', play: 'reported' });
+  writeFileSync(file, JSON.stringify({ apple: 'processing', play: 'reported' }));
+  assert.deepEqual(watchResult(env), { action: 'observation', identity, apple: 'processing', play: 'reported' });
+  writeFileSync(file, JSON.stringify({ apple: 'live', play: 'reported' }));
+  assert.deepEqual(watchResult(env), failed);
   writeFileSync(file, JSON.stringify({ apple: 'ready', play: 'live' }));
   assert.deepEqual(watchResult(env), failed);
+});
+
+test('a follow-up needs two new exact public builds and the same approval and notes', () => {
+  const c = { identity: '1'.repeat(64), notes: '2'.repeat(64), build: 1717, version: '1.0.6' };
+  const apple = { state: 'live', live: c.version, 'live_build': c.build };
+  const play = { state: 'live', 'live_build': c.build };
+  assert.deepEqual(publicCheck(c, apple, play), {
+    action: 'confirm-public', identity: c.identity, notes: c.notes, quality: true,
+    snapshot: { apple, play }, apple: 'live', play: 'live',
+  });
+  for (const patch of [{ identity: null }, { notes: [c.notes] }, { build: 1718 }, { version: '1.0.7' }]) {
+    assert.throws(() => publicCheck({ ...c, ...patch }, apple, play));
+  }
+  for (const patch of [{ state: 'reported' }, { state: 'processing' }, { 'live_build': 1716 }]) {
+    assert.throws(() => publicCheck(c, { ...apple, ...patch }, play));
+    assert.throws(() => publicCheck(c, apple, { ...play, ...patch }));
+  }
 });
 
 test('a submission job refuses publication, changed identities and missing notes', () => {
