@@ -74,9 +74,15 @@ fi
 app_reads='^supabase/(classifier/|tests/[^/]*\.(tsv|json)$|migrations/20261216120000_claude_listing_switch\.sql$|functions/_shared/(consent_version|http)\.ts$)|^docs/(RELEASE\.md$|consent/|store/BRAND_LIVE\.md$)|^site/content/guides/|^site/public/\.well-known/'
 # Documentation the nexus tests read (the hill-climb docs on main).
 gate_reads='^docs/hillclimb/'
-# Documentation: docs/ and Markdown, except the verify skill's files, which its CLI reads.
+# Skill files can be CLI inputs. Treat only proven feature map edits as prose.
 code="$( (grep -vE '^docs/' <<<"$files" | grep -vE '^[^.].*\.md$|^\.github/.*\.md$' \
   | grep -vxE '\.github/workflows/e2e\.yml|scripts/ci-e2e\.sh'; grep -E "$app_reads|$gate_reads" <<<"$files") | sort -u || true)"
+feature_notes=false
+if grep -q '^\.cursor/skills/verify-snacklist/features/' <<<"$code" &&
+  [[ "$(node "$(dirname "$0")/ci/impact.mjs" "$1" "$2" --feature-notes || printf 'full')" == feature-notes ]]; then
+  feature_notes=true
+  code="$(sed '\|^\.cursor/skills/verify-snacklist/features/|d' <<<"$code")"
+fi
 # Documentation that counts as code here (the two lists above) is off the stack too.
 # The price reader, incident reporter and publication quality checks run
 # only under lint and Deno. Keep product definitions and deploy code on
@@ -123,4 +129,6 @@ if [[ $stack == true && $native == false && $site_holds == false ]] &&
       stack=false db=false heavy=false app=true ;;
   esac
 fi
+# Keep the Deno and fixture CLI tests for all feature map edits.
+[[ $feature_notes == true ]] && heavy=true
 printf 'heavy=%s\nstack=%s\napp=%s\nnative=%s\nfastlane=%s\nemails=%s\ndb=%s\n' "$heavy" "$stack" "$app" "$native" "$fastlane" "$emails" "$db"
