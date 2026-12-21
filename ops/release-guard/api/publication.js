@@ -58,6 +58,7 @@ export const POST = restrict(async request => {
       await pushWeb(row);
     }
     if (result.step === 'blocked') await notify();
+    if (result.rollout) return { step: 'wait' };
     return result;
   }
   if (input.action === 'record') {

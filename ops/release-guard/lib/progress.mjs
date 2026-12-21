@@ -1,5 +1,6 @@
 import { owner } from './github.mjs';
 import { sha, validNumber } from './policy.mjs';
+import { rolloutAllowed } from './rollout.mjs';
 
 // A closed webhook can arrive before the synchronous or per-layer merge
 // receipt. Only the guard's recorded GitHub commit confirms a merge.
@@ -50,6 +51,8 @@ export function progress(data, now) {
     const canPause = ['approved', 'authorized'].includes(row.status) &&
       !['record', 'complete'].includes(row.phase);
     rows.push({ version: row.version, build: row.build, sha: row.sha, run: row.run,
+      ...(row.phase === 'submit-play' && row.observed?.play === 'managed' && rolloutAllowed(row) &&
+        { publishOnPlay: true }),
       phase: row.phase || 'queued', observed: row.observed, verified: Boolean(row.verifiedWebAt),
       status: row.pausedAt ? 'paused' : row.status, wallMs, reviewMs, ownedMs,
       overBudget: ownedMs > 30 * minute, ...(canPause ? { pause: row.identity } : {}) });

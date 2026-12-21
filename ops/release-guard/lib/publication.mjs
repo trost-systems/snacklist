@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { unzipSync } from 'fflate';
 import { github, change, repoId, owner, Refusal, readState } from './github.mjs';
 import { observeStores } from './progress.mjs';
+import { heldByPlay, requestRollout, confirmRollout, renewRollout, rolloutAllowed } from './rollout.mjs';
 import { sha } from './policy.mjs';
 
 const insist = (ok, message) => { if (!ok) throw new Refusal(409, message); };
@@ -127,7 +128,7 @@ export function offer(data, c, evidence, now) {
   const attention = gateFor(data, c, evidence);
   const identity = digest({ ...c, from: evidence.from, notes: evidence.notes });
   const row = { ...c, identity, from: evidence.from, notes: evidence.notes, firstSeen: now, attention,
-    status: attention.length ? 'pending' : 'authorized', phase: 'qualified', store: evidence.store };
+    status: attention.length ? 'pending' : 'authorized', phase: 'qualified', store: evidence.store, reviewOnly: true };
   if (data.active) {
     const current = data.releases[data.active];
     if (c.build <= current.build) throw new Refusal(409, 'A newer build is already in flight');
@@ -148,6 +149,7 @@ export function releaseDecision(state, body, now) {
     insist(['approved', 'authorized'].includes(item.status) && !['record', 'complete'].includes(item.phase),
       'No active release to pause');
     item.pausedAt = now;
+    renewRollout(item);
     item.seen = now;
     item.status = 'pending';
     item.attention = ['Further publication needs your confirmation'];
@@ -164,8 +166,10 @@ export function releaseDecision(state, body, now) {
       // visible and paused until the owner explicitly resumes this identity.
       item.seen = now;
       item.pausedAt = now;
+      renewRollout(item);
     }
   } else if (body.action === 'approve') {
+    confirmRollout(item, body, now);
     if (item.retryRequired) {
       item.retryAllowed = item.phase;
       delete item.retryRequired;
@@ -186,10 +190,8 @@ export function releaseDecision(state, body, now) {
 // owner-approved candidate in the private guard deployment. Never trust a
 // workflow request, repository variable or client to opt into early review.
 function managedReview(row, now) {
-  const [identity, checked] = /^([a-f0-9]{64}):(\d{13})$/.exec(process.env.MANAGED_PLAY_REVIEW || '')?.slice(1) ?? [];
-  const age = now - Number(checked);
-  return row.status === 'approved' && row.approvedBy === owner && row.identity === identity &&
-    ['submit-apple', 'submit-play'].includes(row.phase) && age >= 0 && age < 30 * 60000;
+  return row.status === 'approved' && row.approvedBy === owner &&
+    ['submit-apple', 'submit-play'].includes(row.phase) && heldByPlay(row, now);
 }
 
 // Overlap store reviews only while Apple is holding a manual release.
@@ -223,10 +225,26 @@ export function advance(data, input, now) {
     'submit-play': ['submit-play', 'wait', 'release-apple', 'web'],
     'release-apple': ['release-apple', 'wait', 'web'], web: ['web'], record: ['web'],
   };
-  if (!allowed[row.phase]?.includes(step)) {
+  if (step === 'managed' && row.phase === 'submit-play' && input.apple === 'ready' && input.play === 'managed') {
+    if (rolloutAllowed(row)) return { step: 'wait' };
+    requestRollout(row, now);
+    return { step: 'blocked', rollout: true };
+  }
+  // Even when Apple has already approved, a Play edit without Managed
+  // publishing could go live before the owner sees the rollout decision.
+  const missingHold = step === 'submit-play' && (row.phase !== step || row.retryAllowed === step) &&
+    !heldByPlay(row, now);
+  const missingApproval = ['release-apple', 'web'].includes(step) && !rolloutAllowed(row);
+  const regressed = row.rollout && !['release-apple', 'web'].includes(step) &&
+    !(input.apple === 'processing' && input.play === 'live');
+  if (missingHold || missingApproval || regressed || !allowed[row.phase]?.includes(step)) {
     row.status = 'pending';
-    row.attention = [step === 'managed' ? 'Both stores approved. Verify and publish only this build in Play Console before resuming.' :
+    if (regressed) delete row.rollout;
+    renewRollout(row);
+    row.attention = [step === 'managed' ? 'Play Console requires manual publication' :
       'Unexpected store state. Check both stores before resuming.'];
+    if (missingHold) row.attention = ['Verify Managed publishing for this build before submitting to Play.'];
+    if (missingApproval) row.attention = ['No rollout approval for this build. Inspect both stores before resuming.'];
     delete row.pushed;
     delete row.seen;
     delete row.fallback;
@@ -246,6 +264,7 @@ export function advance(data, input, now) {
     delete row.reminded;
     row.firstSeen = now;
     row.retryRequired = true;
+    renewRollout(row);
     return { step: 'blocked' };
   }
   if (step === 'wait') {
@@ -272,7 +291,7 @@ export function advance(data, input, now) {
 }
 
 export async function pushWeb(row) {
-  insist(liveMode(), 'Publication is disabled');
+  insist(liveMode() && row.phase === 'web' && rolloutAllowed(row), 'Publication is disabled');
   const read = await github('inspect');
   const ref = await read('/git/ref/heads/release');
   if (ref.object.sha === row.sha) return;
@@ -284,8 +303,13 @@ export async function webDescriptor(request) {
   if (!liveMode() || !sha(source)) throw new Refusal(404, 'Unknown deployment');
   const { data } = await readState(await github('state'));
   const row = data.releases[data.web];
+  // Keep the already verified public build resolvable across an upgrade
+  // of the guard. No in-flight build inherits this exception.
+  const complete = row?.phase === 'complete' && row.status === 'complete' && !row.reviewOnly &&
+    data.last?.run === row.run && data.last.sha === row.sha && data.last.build === row.build &&
+    data.last.version === row.version;
   if (!row || source !== row.sha || !['web', 'record', 'complete'].includes(row.phase) ||
-      !['authorized', 'approved', 'complete'].includes(row.status) || row.pausedAt) {
+      !(complete || rolloutAllowed(row)) || row.pausedAt) {
     throw new Refusal(404, 'Unknown deployment');
   }
   const read = await github('inspect');

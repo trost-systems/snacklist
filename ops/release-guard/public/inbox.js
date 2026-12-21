@@ -139,6 +139,7 @@ function ask(row, action, article) {
 function summary() {
   const count = current.requests.length + current.releases.length + current.incidents.length;
   get('summary').textContent = count ? count + (count === 1 ? ' decision' : ' decisions') :
+    current.progress?.some(r => r.publishOnPlay) ? 'Ready for Play' :
     following.size ? following.size + ' in progress' : 'All caught up';
 }
 
@@ -296,6 +297,10 @@ function watchForm(row) {
   return box;
 }
 
+const duration = ms => Math.floor(ms / 60000) + 'm ' + Math.floor(ms / 1000 % 60) + 's';
+function heldForConsent(row, timing) {
+  return row.rolloutRequest && row.run === timing.run && row.build === timing.build && row.sha === timing.sha;
+}
 function progressCard(row) {
   const box = document.createElement('section');
   const label = row.version + '+' + row.build;
@@ -304,11 +309,17 @@ function progressCard(row) {
     'submit-play': 'Google Play submission', 'release-apple': 'Releasing on the App Store',
     web: 'Publishing web', record: 'All platforms live', complete: 'Last release',
   };
-  const title = row.status === 'paused' ? 'Paused' : row.status === 'pending' ? 'Needs review' : phase[row.phase];
-  const duration = ms => Math.floor(ms / 60000) + 'm ' + Math.floor(ms / 1000 % 60) + 's';
+  const title = row.publishOnPlay ? 'Rollout approved' :
+    row.status === 'paused' ? 'Paused' : row.status === 'pending' ? 'Needs review' : phase[row.phase];
   const review = row.observed;
   box.append(text('span', title + ' · ' + row.sha.slice(0, 12), 'muted'), text('h2', label));
-  if (review) {
+  if (row.publishOnPlay) {
+    const play = text('a', 'Open Play Console ↗');
+    play.href = 'https://play.google.com/console/';
+    play.target = '_blank';
+    play.rel = 'noopener noreferrer';
+    box.append(text('p', 'Publish only build ' + row.build + ' in Play Console. The App Store release follows once Play is live.', 'hint'), play);
+  } else if (review) {
     box.append(text('p', 'Apple · ' + review.apple + '   /   Play · ' + review.play,
       'muted'));
   }
@@ -381,10 +392,16 @@ function actionCard(row, kind) {
     return article;
   }
   const release = kind === 'release';
+  const rollout = release && row.rolloutRequest?.challenge;
+  const resume = release && row.resume;
+  const review = release && row.reviewOnly && !rollout && !resume;
+  const approve = rollout ? 'Approve rollout' : resume ? 'Resume rollout' : review ?
+    (row.retryRequired ? 'Retry submission' : row.pausedAt ? 'Resume review' : 'Approve for review') :
+    row.pausedAt ? 'Resume release' : 'Approve release';
   const failure = row.kind === 'failure';
   const version = row.check ? 'PR #' + row.number : row.version + (row.build ? '+' + row.build : '');
   const title = row.check ? (row.check === 'incident' ? 'Crash repair failed CI' : 'Release record failed CI') :
-    release ? 'Release ' + version : failure ? 'Release checks failed' : 'Crash report';
+    release ? (rollout ? 'Rollout ' : 'Release ') + version : failure ? 'Release checks failed' : 'Crash report';
   const subtitle = release ? row.sha.slice(0, 12) : version;
   const summary = row.check ? 'The change cannot merge until CI passes. Inspect the failed job and retry or correct it.' :
     release ? row.store.play.en : failure ?
@@ -400,8 +417,14 @@ function actionCard(row, kind) {
     (failure ? row.job : row.run) : 'https://eu.posthog.com/project/319492/error_tracking/' + row.issue;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
-  article.append(text('span', subtitle + ' · ' + new Date(row.firstSeen).toLocaleString(), 'muted'),
-    text('h2', title), text('p', summary));
+  if (release) {
+    article.dataset.release = '';
+    const when = new Date(row.firstSeen).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    article.append(text('h2', title), text('code', subtitle), text('span', ' · ' + when, 'muted'));
+  } else {
+    article.append(text('span', subtitle + ' · ' + new Date(row.firstSeen).toLocaleString(), 'muted'), text('h2', title));
+  }
+  article.append(text('p', summary));
   if (release) {
     const notes = document.createElement('details');
     notes.append(text('summary', 'Review both store listings'));
@@ -415,7 +438,7 @@ function actionCard(row, kind) {
     diff.href = 'https://github.com/trost-systems/snacklist/compare/' + row.from + '...' + row.sha;
     diff.target = '_blank';
     diff.rel = 'noopener noreferrer';
-    article.append(text('p', row.attention.join('. ') + '.', 'hint'), diff, text('span', ' · '));
+    article.append(text('p', row.attention.map(s => s.replace(/\.$/, '')).join('. ') + '.', 'hint'), diff, text('span', ' · '));
     if (row.pausedAt) article.append(text('p', 'Paused by you. Check both stores before resuming.', 'hint'));
   }
   article.append(link);
@@ -423,20 +446,34 @@ function actionCard(row, kind) {
   if (!release && !failure && !current.watch?.some(w => w.issue === row.issue)) article.append(watchForm(row));
   const decide = action => {
     const yes = action === 'approve';
-    get('question').textContent = yes ? 'Publish this build?' : 'Stop this release?';
-    get('subject').textContent = version + ' · ' + row.sha.slice(0, 12) + '. ' + (yes ?
-      'Authorize this exact build and these notes for both stores and web. Quality checks still apply.' :
+    const question = rollout ? 'Approve this rollout?' : review ? 'Submit for review?' :
+      resume ? 'Resume this rollout?' : 'Publish this build?';
+    const detail = rollout ? 'You’ll still need to publish only this build in Play Console. The App Store release follows, then web goes live.' :
+      resume ? 'Continue the approved rollout of this exact build to the stores and web. Quality checks still apply.' :
+      review ? 'Allow submission to both stores for review. Publishing requires a separate rollout approval.' :
+      'Authorize this exact build and these notes for both stores and web. Quality checks still apply.';
+    get('question').textContent = yes ? question : 'Stop this release?';
+    const ref = text('strong', '', 'review-reference');
+    ref.append(text('span', version), text('code', row.sha.slice(0, 12)));
+    get('subject').replaceChildren(ref, yes ? detail :
       'Pause all remaining actions. This cannot withdraw an existing store submission.');
-    get('confirm').textContent = yes ? 'Approve release' : 'Stop release';
+    get('confirm').textContent = yes ? approve : 'Stop release';
     get('confirm').onclick = () => {
       get('decision').close();
-      run(() => submit({ action, kind, identity: row.identity }));
+      run(async () => {
+        await submit({ action, kind, identity: row.identity, ...(yes && rollout && { rollout }), ...(yes && resume && { resume }) });
+        if (yes && current && !current.releases.some(r => r.identity === row.identity)) {
+          if (rollout) notice('Rollout approved for ' + version + '.');
+          else if (review) notice('Store review authorized for ' + version + '.');
+          else if (resume) notice('Rollout resumed for ' + version + '.');
+        }
+      });
     };
     get('decision').showModal();
     get('cancel').focus();
   };
   if (release) {
-    actions.append(button(row.pausedAt ? 'Resume release' : 'Approve release', () => decide('approve'), 'primary'));
+    actions.append(button(approve, () => decide('approve'), 'primary'));
     if (!row.pausedAt || row.phase === 'qualified') actions.append(button('Stop release', () => decide('reject')));
   }
   else if (!failure) actions.append(button('Resolve', () => {
@@ -455,6 +492,10 @@ function actionCard(row, kind) {
   if (!row.seen) actions.append(button('Mark seen', () => submit({ action: 'acknowledge', kind, identity: row.identity })));
   else actions.append(text('span', 'Seen · reminders paused', 'muted'));
   article.append(actions);
+  const timing = rollout && current.progress?.find(r => heldForConsent(row, r));
+  if (timing) article.append(text('p', 'Awaiting your approval · ' + duration(timing.ownedMs) +
+    (timing.overBudget ? ' · Over 30 min' : ' of 30 min') + ' so far, excluding ' + duration(timing.reviewMs) +
+    ' in store review.', timing.overBudget ? 'hint' : 'muted'));
   return article;
 }
 
@@ -566,9 +607,15 @@ async function load(confirmed = []) {
     following.set(row.number, { row, node, message, started: Date.now() });
   }
   summary();
-  get('progress').replaceChildren(...(current.progress || []).map(progressCard));
-  get('queue').replaceChildren(...current.incidents.filter(r => r.kind === 'workflow').map(r => actionCard(r, 'incident')),
-    ...current.releases.map(r => actionCard(r, 'release')),
+  get('progress').replaceChildren(...(current.progress || [])
+    .filter(p => !current.releases.some(r => heldForConsent(r, p))).map(progressCard));
+  // Keep the rollout above the fold even when the previous build and the
+  // in-flight build both have timing reports. A PR deep link still wins.
+  const queue = get('queue');
+  if (current.releases.some(r => r.rolloutRequest)) get('progress').before(queue);
+  else get('progress').after(queue);
+  queue.replaceChildren(...current.releases.map(r => actionCard(r, 'release')),
+    ...current.incidents.filter(r => r.kind === 'workflow').map(r => actionCard(r, 'incident')),
     ...current.incidents.filter(r => r.kind !== 'workflow').map(r => actionCard(r, 'incident')), ...current.requests.map(review),
     ...[...following.values()].map(e => e.node), ...confirmed);
   if (!current.active) notice('Setup in progress. You can already enable notifications on this device.');

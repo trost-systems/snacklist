@@ -113,7 +113,12 @@ export function notices(batch) {
     tag: 'snacklist-review',
     ...(review && { review }),
   });
-  if (batch.some(x => x.publication && x.type !== 'fallback')) messages.push({
+  const release = batch.find(x => x.publication && x.type !== 'fallback');
+  if (release) messages.push(Number.isSafeInteger(release.rollout) && release.rollout > 0 && release.rollout <= 2100000000 ? {
+    title: 'Build ' + release.rollout + ' ready for rollout',
+    body: 'Both stores approved. Review the build in your private Snacklist inbox.',
+    tag: 'snacklist-publication',
+  } : {
     title: 'Snacklist release approval needed',
     body: 'A release is waiting. Review the build and store notes in your private inbox.',
     tag: 'snacklist-publication',
@@ -136,6 +141,8 @@ export async function notify(reviews) {
     const publications = new Set(Object.values(s.releases));
     const batch = pending.map(row => ({
       id: row.identity, type: nextNotice(row, now), publication: publications.has(row),
+      ...(publications.has(row) && row.rolloutRequest && row.observed?.apple === 'ready' &&
+        row.observed.play === 'managed' && { rollout: row.build }),
       ...(row.kind === 'workflow' && { workflow: row }),
       ...(pulls.has(row) && { number: row.number, head: row.head, at: row.firstSeen }),
     }));

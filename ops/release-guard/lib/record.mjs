@@ -2,6 +2,7 @@ import { Buffer } from 'node:buffer';
 import { change, github, readState, Refusal } from './github.mjs';
 import { webVerified } from './progress.mjs';
 import { liveMode } from './publication.mjs';
+import { rolloutAllowed } from './rollout.mjs';
 
 const recordPath = 'releases/releases.json';
 function matches(row, entry) {
@@ -43,7 +44,7 @@ export async function record(identity, changes) {
   const { data } = await readState(await github('state'));
   const row = data.releases[data.active];
   if (!liveMode() || !row || row.identity !== identity || data.web !== row.run ||
-      !['web', 'record'].includes(row.phase) || !['authorized', 'approved'].includes(row.status)) {
+      !['web', 'record'].includes(row.phase) || !rolloutAllowed(row)) {
     throw new Refusal(409, 'Release was not verified');
   }
   // Check the production origin independently of the workflow.
@@ -57,7 +58,8 @@ export async function record(identity, changes) {
   const verifiedAt = Date.now();
   function authorized(s) {
     const current = s.releases[s.active];
-    if (current?.identity !== identity || !['authorized', 'approved'].includes(current.status)) {
+    if (current?.identity !== identity || !rolloutAllowed(current) || s.web !== current.run ||
+        !['web', 'record'].includes(current.phase)) {
       throw new Refusal(409, 'Different or paused candidate');
     }
     webVerified(current, verifiedAt);

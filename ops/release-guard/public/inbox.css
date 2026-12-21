@@ -37,6 +37,11 @@ details,#desk section { border-top: 1px solid var(--hl-color-divider); }
 article { border-top: 2px solid var(--hl-color-border); }
 article h2 { margin: 10px 0 6px; unicode-bidi: plaintext; }
 article[data-review] h2 { margin: 0 0 6px; }
+article[data-release] h2 { margin: 0 0 4px; font-size: 26px; }
+article[data-release] code { font: 600 16px/1.35 ui-monospace,monospace; }
+article[data-release] details { padding-block: 12px; }
+article[data-release] summary { font: 650 16px/1.5 Inter,sans-serif; letter-spacing: 0; }
+body:has(#decision[open]) article[data-release] .actions { visibility: hidden; }
 .review-reference { display: flex; align-items: center; flex-wrap: wrap; width: fit-content; gap: 4px 12px; font: 750 20px/1.3 "Bricolage Grotesque",sans-serif; letter-spacing: -.015em; text-decoration: none; }
 .review-reference code { font: 600 18px/1.35 ui-monospace,monospace; letter-spacing: 0; }
 .review-reference span { white-space: nowrap; }

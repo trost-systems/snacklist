@@ -33,9 +33,12 @@ an installation token, an approval link with a token, or a store credential.
    A changed revision needs a fresh decision. PR decisions expire after
    72 hours. Use `do-not-merge` to hold a PR.
 5. The first publication, missing commit approvals, sensitive release
-   ranges and unexpected store conditions require a separate release
-   decision. Read the build log, range and English and German wording for
-   each store. Approving a PR alone cannot override a release stop.
+   ranges and unexpected store conditions also require a decision before
+   submission. Read the build log, range and English and German wording for
+   each store. **Approve for review** permits held submissions only.
+6. Every public build needs **Approve rollout** after both stores accept it.
+   PR approval, GitHub environment access and submission retries grant no
+   rollout permission. See [the rollout checklist](#approve-a-rollout).
 
 ### Link to one review
 
@@ -268,34 +271,49 @@ Resuming requests a protected check with fresh health and store evidence.
 | --- | --- |
 | Both stores match the ledger and the new version is still editable | Select the exact valid TestFlight build, verify both localizations and submit it for **manual release** |
 | Apple is reviewing a manual release | Wait unless the guard has a fresh confirmation of Managed publishing for this owner-approved candidate. With confirmation, submit the verified Play build for review |
-| Apple has approved and is holding the build | Promote the exact internal AAB after matching its digest, with a full Play rollout |
+| Apple has approved and is holding the build | Verify Managed publishing and the internal AAB digest, then submit that AAB to Play for review under the hold |
 | Play is reviewing | Wait |
 | Play has approved a held build while Apple is reviewing | Keep both stores on hold |
-| Both stores have approved and Play is holding the build | Stop and notify Peter. Check the exact release and all changes in Publishing overview. Publish the approved Play change only, then resume in the guard |
-| Play reports the single, complete, published production build | Release the approved Apple build |
-| Both stores report the exact public build | Fast-forward `release`. Vercel verifies the artifact archive, bundle and version before assigning production |
+| Both stores approve and hold this build | Stop and notify Peter. Request a separate owner decision for this specific rollout |
+| Owner approved rollout and Play reports the single, complete, published production build | Release the matching Apple build |
+| Both stores report the exact public build and rollout approval still matches | Fast-forward `release`. Vercel verifies the artifact archive, bundle and version before assigning production |
 | The public origin reports the candidate SHA, version and build and serves the approved startup files | Propose the public ledger through its own protected PR and confirm the merged record |
 | Partial rollout, rejected build, another submission, missing data or drift | Hold and show the discrepancy. Never cancel an unrelated review |
 
-### Overlapping the two store reviews
+### Approve a rollout
 
-The Play track API reports lifecycle states. It cannot confirm the hold
-before submitting a new build. In Snacklist's Play Console, verify the
-package `com.snacklist.app`, **Managed publishing on**, and an empty
-Publishing overview. Leave that setting on through publication. If the
-hold or the pending changes are uncertain, keep the default sequence.
+The Play track API reports lifecycle states. It cannot confirm that a new
+submission will be held. To overlap the reviews, confirm Managed publishing
+while Apple reviews the manual release. If either store rejects the build,
+leave the other held. Never infer permission from a track or from a timeout.
 
-After checking, set `MANAGED_PLAY_REVIEW` on the private production guard
-deployment to `<candidate identity>:<time checked in Unix milliseconds>`.
-Use the full identity of the owner-approved release from private state.
-The guard accepts it only for that release, for 30 minutes from the check,
-and only after observing Apple's manual review. Remove the setting after
-Play accepts the submission. A missing or expired check leaves the default
-order in place. A check never approves a candidate or publishes either app.
+1. Before **any** Play submission or retry, open Publishing overview for
+   `com.snacklist.app`. Require **Managed publishing on** and an empty batch.
+   Record the observation in the private guard's production setting
+   `MANAGED_PLAY_REVIEW` as `<candidate identity>:<Unix time checked in milliseconds>`.
+   The proof expires after 30 minutes. Remove it once Play accepts the build.
+   A missing or expired proof stops a new Play write even if Apple has approved.
+2. Leave Apple's release set to manual and keep Managed publishing on.
+   Wait for the matching Apple build to be ready and the Play release to be
+   approved but unpublished. The guard stops the publisher and sends a
+   notification naming the build. Open the private inbox and compare the
+   build, commit and localized notes against both stores. Stop if Play's
+   full batch includes any other change.
+3. Use **Approve rollout** in the current inbox. The guard rechecks branch
+   and environment protections. The decision covers one run and attempt,
+   commit range, version, build, purchase setting, localizations and all
+   three artifacts. A stale card, an earlier retry or a workflow report
+   cannot approve it. A paused rollout needs a fresh resume decision.
+4. Confirm the saved decision, recheck the complete Play batch and publish
+   only that reviewed build in Play Console. Approval in the inbox alone
+   does not press Google's publish button. Wait for Play to serve the exact
+   build before the protected Apple release. Web follows both public stores.
+   If a store withdraws approval, investigate before continuing. Never
+   publish a different build to clear a mismatch.
 
-Keep the two reviews independent. If one fails, leave the other held.
-Even after both approve, verify the entire pending batch before publishing
-in Play Console. Stop if it includes anything beyond the approved release.
+Commission this policy between candidates. An in-flight release under an
+older guard has no rollout decision and cannot proceed directly to public
+writes. A previously completed, verified web artifact remains resolvable.
 
 Vercel verifies the SHA-256 digest of every served file together, excluding
 the metadata that contains the digest. After promotion the workflow downloads

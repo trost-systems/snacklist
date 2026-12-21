@@ -7,6 +7,7 @@ import { reviewSignal } from '../lib/attention.mjs';
 import { progress, reviewProgress } from '../lib/progress.mjs';
 import { dispatchWork } from '../lib/dispatch.mjs';
 import { releaseDecision } from '../lib/publication.mjs';
+import { requireProtection } from '../lib/protection.mjs';
 import { freshGrant, liveSessions, revokeSession } from '../lib/policy.mjs';
 import { refresh, enabled } from '../lib/pulls.mjs';
 
@@ -108,7 +109,9 @@ export const POST = restrict(async request => {
   }
   if (['approve', 'reject', 'acknowledge'].includes(body.action)) {
     if (body.kind === 'release') {
-      const decision = await change('Owner reviewed the release', state => {
+      const rollout = body.action === 'approve' && (body.rollout !== undefined || body.resume !== undefined);
+      if (rollout) await requireProtection(await github('inspect'));
+      const decision = await change(rollout ? 'Owner authorized rollout of the held build' : 'Owner reviewed the release', state => {
         const result = releaseDecision(state, body, Date.now());
         return { result, state };
       });

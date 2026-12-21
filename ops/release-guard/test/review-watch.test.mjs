@@ -16,7 +16,8 @@ function state() {
   process.env.STORE_REVIEW_WATCH = 'enabled';
   return { active: '101', releases: { 101: {
     identity, version: '1.0.6', build: 1717, status: 'approved', phase: 'submit-play',
-    approvedAt: now - 100, attemptedAt: now - 50, store: { app_store: { de: 'Neu', en: 'New' } },
+    approvedAt: now - 100, attemptedAt: now - 50, store: { app_store: { de: 'Neu', en: 'New' },
+      play: { de: 'Neu', en: 'New' } },
     pushed: 123, seen: 123, reminded: 123, fallback: 123,
   } } };
 }
@@ -44,7 +45,7 @@ test('only an opted-in, guard-dispatched check after the Play write can begin a 
     { phase: 'qualified' }, { phase: 'submit-apple' }, { phase: 'release-apple' },
     { status: 'pending' }, { status: 'complete' }, { attemptedAt: null },
     { pausedAt: now }, { retryRequired: true }, { retryAllowed: 'submit-play' },
-    { approvedAt: now },
+    { approvedAt: now }, { rollout: {} },
   ]) {
     const s = state();
     Object.assign(s.releases[101], change);
@@ -90,6 +91,8 @@ test('both review orders wait without changing authority, then alert once and st
     assert.equal(row.reviewMs, states[0][1] === 'absent' ? 120000 : 240000);
     assert.equal(watching(s), null);
     assert.match(row.attention[0], /Both stores approved/);
+    assert.match(row.rolloutRequest.challenge, /^[\w-]{32}$/);
+    assert.equal(row.rollout, undefined);
     for (const key of ['pushed', 'seen', 'reminded', 'fallback']) assert.equal(row[key], undefined);
     assert.throws(() => finishWatch(s, who, pair, now+400000), /expired/);
   }
@@ -175,7 +178,15 @@ test('only a fresh protected wait after an outage can restore observation for th
   assert.equal(finishWatch(s, next, pair, now + 9).paused, true);
   assert.match(row.attention[0], /Both stores approved/);
   assert.equal(watching(s), null);
-  releaseDecision(s, { action: 'approve', identity }, now + 10);
+  // The earlier recovery confirmation cannot authorize this rollout.
+  assert.equal(row.watchApproval, now + 4);
+  assert.throws(() => releaseDecision(s, { action: 'approve', identity }, now + 10), /rollout request/);
+  assert.equal(row.status, 'pending');
+  assert.equal(row.rollout, undefined);
+  assert.equal(watching(s), null);
+  releaseDecision(s, { action: 'approve', identity, rollout: row.rolloutRequest.challenge }, now + 11);
+  assert.equal(row.rollout.at, now + 11);
+  assert.notEqual(row.watchApproval, row.approvedAt);
   assert.equal(watching(s), null);
   assert.equal(row.retryAllowed, undefined);
 });

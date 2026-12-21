@@ -1,6 +1,7 @@
 import process from 'node:process';
 import { Refusal } from './github.mjs';
 import { observeStores } from './progress.mjs';
+import { requestRollout } from './rollout.mjs';
 
 // A read-only probe can suppress a publisher prompt or stop a release. It
 // cannot return a grant, advance a phase, authorize a retry or move web.
@@ -13,7 +14,7 @@ export function watching(s) {
   if (process.env.GUARD_MODE !== 'ship' || !selected ||
       !row || row.phase !== 'submit-play' || !['approved', 'authorized'].includes(row.status) ||
       !Number.isSafeInteger(row.attemptedAt) || row.pausedAt || row.retryAllowed || row.retryRequired ||
-      (row.approvedAt > row.attemptedAt && row.watchApproval !== row.approvedAt)) return null;
+      row.rollout || (row.approvedAt > row.attemptedAt && row.watchApproval !== row.approvedAt)) return null;
   return row;
 }
 
@@ -73,7 +74,8 @@ export function finishWatch(s, who, input, now) {
     return pause(row, 'Play has not confirmed the submission. Inspect it before requesting a protected check.', now);
   }
   if (apple === 'ready' && play === 'managed') {
-    return pause(row, 'Both stores approved. Verify the complete Play publishing batch and the reviewed build before rollout.', now);
+    requestRollout(row, now);
+    return { received: true, paused: true };
   }
   return { received: true, paused: false };
 }
