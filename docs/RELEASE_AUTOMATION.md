@@ -249,10 +249,20 @@ The monitor reads the selected iOS build, manual release setting, version,
 both localized texts and Apple's review state. It checks the production
 version code and lifecycle via [Play release summaries](https://developers.google.com/android-publisher/api-ref/rest/v3/applications.tracks.releases).
 It never opens an edit. A published summary alone cannot establish
-complete rollout. The guard accepts one answer from the same signed job
-within six minutes. A different build, rejection, unexpected publication,
-two unavailable reads or an unconfirmed Play write after 30 minutes pause
-the release. A failed read cannot authorize a retry.
+complete rollout. If the Play summary GET returns HTTP 401 and the Apple
+checks pass, the monitor requests a fresh token from the same account and
+checks the same build once more. HTTP 403, a failed exchange or a repeated
+token ends the check immediately. The manual access check never retries.
+On 403 the reader translates recognized [Google error codes](https://google.aip.dev/193)
+and [legacy reasons](https://cloud.google.com/resource-manager/docs/core_errors)
+to a fixed category for permission, OAuth scope, quota or a disabled API.
+It logs only HTTP 403 for ambiguous, missing or oversized details. Check
+the account and quota before considering any access change. A status
+code alone cannot identify the cause.
+The guard accepts one answer from the same signed job within six minutes.
+A different build, rejection, unexpected publication, two consecutive
+unavailable checks or an unconfirmed Play write after 30 minutes pause
+the release. A failed read cannot authorize a publisher retry.
 
 After two unavailable checks, inspect both consoles and repeat the access
 test for the held build. Once both readers pass, resume that candidate
