@@ -71,6 +71,7 @@ export async function github(purpose) {
     publish: { contents: 'write', pull_requests: 'write' },
     state: { contents: 'write' },
     dispatch: { contents: 'write' },
+    deployment: { deployments: 'write' },
   }[purpose];
   if (!permissions) throw new Error('Unknown GitHub capability');
   let saved = tokens.get(purpose);

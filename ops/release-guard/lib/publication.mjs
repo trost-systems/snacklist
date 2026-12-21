@@ -169,6 +169,7 @@ export function releaseDecision(state, body, now) {
       renewRollout(item);
     }
   } else if (body.action === 'approve') {
+    if (item.holdNeededAt) insist(heldByPlay(item, now), 'Verify Managed publishing before resuming');
     confirmRollout(item, body, now);
     if (item.retryRequired) {
       item.retryAllowed = item.phase;
@@ -210,14 +211,21 @@ export function nextStep(apple, play, parallel = false) {
   return 'blocked';
 }
 
-export function advance(data, input, now) {
+export function advance(data, input, now, submitOnly = false) {
   const row = data.releases[data.active];
   insist(row && row.identity === input.identity && row.notes === input.notes &&
     ['approved', 'authorized'].includes(row.status), 'Approval required');
   insist(input.quality === true, 'Quality gate blocked the release');
+  const overlap = submitOnly && row.phase === 'submit-apple' && input.apple === 'review' &&
+    input.play === 'absent' && heldByPlay(row, now);
   const unexpectedHold = (input.play === 'managed' || (input.apple === 'review' && input.play === 'review')) &&
     row.phase !== 'submit-play';
-  const step = unexpectedHold ? 'blocked' : nextStep(input.apple, input.play, managedReview(row, now));
+  const step = unexpectedHold ? 'blocked' : nextStep(input.apple, input.play, overlap || managedReview(row, now));
+  // The trusted review job has a deliberately smaller state machine. It
+  // cannot use an out-of-band publication as authority to advance.
+  if (submitOnly && !['submit-apple', 'submit-play', 'wait', 'blocked'].includes(step)) {
+    throw new Refusal(409, 'Review jobs cannot roll out a build');
+  }
   if (step !== 'blocked' && !row.verifiedWebAt) observeStores(row, input, now);
   const allowed = {
     qualified: ['submit-apple', 'wait', 'submit-play', 'release-apple', 'web'],

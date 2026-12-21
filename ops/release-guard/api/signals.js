@@ -5,10 +5,14 @@ import { receive } from '../lib/signals.mjs';
 import { notify } from '../lib/notify.mjs';
 import { enabled } from '../lib/pulls.mjs';
 import { startWatch, finishWatch, watching } from '../lib/review-watch.mjs';
+import { prepareReview, reserveSubmission, reviewLane } from '../lib/submission.mjs';
 
 export const POST = restrict(async request => {
   const who = await requireWorkflow(request, 'production.yml', 'ops');
   const input = await request.json();
+  if (input.action === 'review-plan' || input.action === 'review-preflight') {
+    return change('Prepare store submission evidence', s => prepareReview(s, who, input, Date.now()));
+  }
   if (input.action === 'observation') {
     const result = await change('Read store review progress', s => finishWatch(s, who, input, Date.now()));
     if (result.paused && enabled()) await notify();
@@ -25,9 +29,10 @@ export const POST = restrict(async request => {
     const now = Date.now();
     const health = receive(s, rows, now);
     const watch = startWatch(s, who, input.protocol, now);
+    const submission = !watch && reserveSubmission(s, who, now);
     // A monitor never asks GitHub to unlock the publisher, including on failure.
-    return { ...health, watch,
-      requestReview: !watching(s) && liveMode() && (who.event_name === 'repository_dispatch' ||
+    return { ...health, watch, ...(submission && { submission: true }),
+      requestReview: !reviewLane(s) && !watching(s) && liveMode() && (who.event_name === 'repository_dispatch' ||
         (who.event_name === 'workflow_run' && Boolean(run) && s.queued?.run === run)),
     };
   });

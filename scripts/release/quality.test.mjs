@@ -4,7 +4,7 @@ import { advisorGate, advisors, dependabotAlerts, dependencyGate, launchPricing,
 import { edgeDigest, liveInventory, requireReceipt } from './edge-inventory.mjs';
 import { healthRows, watchPlan, watchResult } from './health.mjs';
 import { budgets, checkTransfer } from './performance.mjs';
-import { legacyEvidence } from './production.mjs';
+import { checkedSubmission, legacyEvidence } from './production.mjs';
 import { productionJoinConfig, validDescriptor, publicDigest, smoke, startupDigest } from './web.mjs';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,7 +18,9 @@ test('store watches cannot request release access or send untrusted details to t
   const watch = { identity, version: '1.0.6', build: 1717, notes: { en: 'text\nreview=true' } };
   for (const requestReview of [true, undefined, 'true']) {
     assert.throws(() => watchPlan({ received: true, watch, requestReview }, env));
+    assert.throws(() => watchPlan({ received: true, submission: true, requestReview }, env));
   }
+  assert.throws(() => watchPlan({ received: true, watch, requestReview: false, submission: true }, env));
   watchPlan({ received: true, watch, requestReview: false }, env);
   assert.equal(readFileSync(env.GITHUB_OUTPUT, 'utf8'), 'review=false\nobserve=true\n');
   assert.throws(() => watchPlan({ received: true, watch, requestReview: false }, env));
@@ -38,6 +40,23 @@ test('store watches cannot request release access or send untrusted details to t
   assert.deepEqual(watchResult(env), { action: 'observation', identity, apple: 'ready', play: 'reported' });
   writeFileSync(file, JSON.stringify({ apple: 'ready', play: 'live' }));
   assert.deepEqual(watchResult(env), failed);
+});
+
+test('a submission job refuses publication, changed identities and missing notes', () => {
+  const c = { identity: '1'.repeat(64), build: 1717 };
+  const notes = { de: 'Schneller', en: 'Faster' };
+  const response = { step: 'submit-apple', identity: c.identity, store: { app_store: notes, play: notes } };
+  assert.equal(checkedSubmission(c, { step: 'wait' }), null);
+  assert.deepEqual(checkedSubmission(c, response), { ...c, store: response.store });
+  assert.deepEqual(checkedSubmission({ build: 1717 }, { ...response, step: 'submit-play' }), { ...c, store: response.store });
+  for (const change of [{ step: 'release-apple' }, { step: 'web' }, { step: 'record' }, { step: 'blocked' },
+    { identity: '2'.repeat(64) }, { identity: '' }, { store: null },
+    { store: { app_store: notes, play: { de: '', en: 'New' } } },
+    { store: { app_store: notes, play: { de: 'x'.repeat(501), en: 'New' } } }]) {
+    assert.throws(() => checkedSubmission(c, { ...response, ...change }));
+  }
+  assert.throws(() => checkedSubmission({}, { ...response, identity: [c.identity] }));
+  assert.throws(() => checkedSubmission({ ...c, store: { app_store: notes, play: { ...notes, en: 'Other' } } }, response));
 });
 
 test('release health uses only the dedicated query key for the EU project', async () => {

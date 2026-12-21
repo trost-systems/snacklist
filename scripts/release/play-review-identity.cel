@@ -1,0 +1,14 @@
+assertion.repository == 'trost-systems/snacklist' &&
+assertion.repository_owner_id == '267752722' &&
+assertion.repository_id == '1429864759' &&
+assertion.ref == 'refs/heads/main' &&
+string(assertion.ref_protected) == 'true' &&
+assertion.runner_environment == 'github-hosted' &&
+assertion.environment == 'store-review' &&
+assertion.sub == 'repo:trost-systems@267752722/snacklist@1429864759:environment:store-review' &&
+assertion.workflow_ref == 'trost-systems/snacklist/.github/workflows/production.yml@refs/heads/main' &&
+assertion.workflow_sha == assertion.sha &&
+(!('job_workflow_ref' in assertion) || assertion.job_workflow_ref == assertion.workflow_ref) &&
+assertion.event_name == 'repository_dispatch' &&
+assertion.actor_id == '371076044' &&
+string(assertion.run_attempt) == '1'

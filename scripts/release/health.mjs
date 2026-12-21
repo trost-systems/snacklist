@@ -40,14 +40,17 @@ export async function healthRows(env, request = fetch) {
 }
 
 export function watchPlan(report, env) {
-  const { received, requestReview, watch } = report;
-  if (!received || (watch && requestReview !== false)) throw new Error('Invalid release health response');
+  const { received, requestReview, watch, submission } = report;
+  if (!received || ((watch || submission) && requestReview !== false) || (watch && submission)) {
+    throw new Error('Invalid release health response');
+  }
   if (watch) {
     if (!/^[a-f0-9]{64}$/.test(watch.identity) || !Number.isSafeInteger(watch.build) ||
         !/^\d+\.\d+\.\d+$/.test(watch.version)) throw new Error('Invalid review target');
     writeFileSync(join(env.RUNNER_TEMP, 'review-target.json'), JSON.stringify(watch), { flag: 'wx', mode: 0o600 });
   }
   appendFileSync(env.GITHUB_OUTPUT, 'review=' + (requestReview === true) + '\nobserve=' + Boolean(watch) + '\n');
+  if (submission === true) appendFileSync(env.GITHUB_OUTPUT, 'submission=true\n');
 }
 
 export function watchResult(env) {
