@@ -93,6 +93,23 @@ export async function github(purpose) {
     }
     return api(base + (path === '/' ? '' : path), saved.token, method, body);
   };
+  // Only a ledger rebase needs a non-fast-forward update. GitHub must
+  // compare the old tip atomically with the write, even on a retry.
+  if (purpose === 'publish') call.moveRecord = async (build, before, after) => {
+    if (!Number.isSafeInteger(build) || build < 1 || ![before, after].every(v =>
+        typeof v === 'string' && /^(?!0{40}$)[a-f0-9]{40}$/.test(v))) {
+      throw new Refusal(400, 'Invalid record update');
+    }
+    const result = await api('/graphql', saved.token, 'POST', {
+      query: 'mutation Record($input: UpdateRefsInput!) { updateRefs(input: $input) { clientMutationId } }',
+      variables: { input: { repositoryId: 'R_kgDOVToBNw', clientMutationId: after, refUpdates: [{
+        name: 'refs/heads/release-record/' + build, beforeOid: before, afterOid: after, force: true,
+      }] } },
+    });
+    if (result?.errors || result?.data?.updateRefs?.clientMutationId !== after) {
+      throw new Refusal(409, 'Could not confirm the record branch update');
+    }
+  };
   if (purpose === 'inspect') call.artifact = async id => {
     if (!/^[1-9]\d+$/.test(id)) throw new Refusal(400, 'Invalid artifact identifier');
     const r = await fetch('https://api.github.com/repos/' + repo + '/actions/artifacts/' + id + '/zip', {

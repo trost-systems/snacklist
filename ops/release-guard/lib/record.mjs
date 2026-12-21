@@ -4,9 +4,12 @@ import { webVerified } from './progress.mjs';
 import { liveMode } from './publication.mjs';
 import { rolloutAllowed } from './rollout.mjs';
 import { healthy } from './signals.mjs';
-import { sha } from './policy.mjs';
+import { digest, sha } from './policy.mjs';
 
 const recordPath = 'releases/releases.json';
+function matchesLedger(row, ledger) {
+  return (!row.recordDigest || row.recordDigest === digest(ledger)) && matches(row, ledger.releases.at(-1));
+}
 function matches(row, entry) {
   return entry?.channel === 'public' && entry.sha === row.sha && entry.version === row.version &&
     entry.build === row.build && entry.previous_sha === row.from && entry.stores?.app_store === true &&
@@ -111,7 +114,7 @@ export async function reconcileRecord(data, read, update = change) {
   if (proposal.sha !== row.recordHead || landed.sha !== pr.merged || !sha(proposal.tree?.sha) ||
       proposal.tree.sha !== landed.tree?.sha || ref.object?.sha !== row.sha ||
       ![proposal, landed].every(c => c.parents?.length === 1 && c.parents[0].sha === row.recordBase) ||
-      !matches(row, JSON.parse(Buffer.from(ledger.content, 'base64')).releases.at(-1))) return false;
+      !matchesLedger(row, JSON.parse(Buffer.from(ledger.content, 'base64')))) return false;
   const verifiedAt = await confirmOrigin(row);
   return update('Confirm the protected public record without publisher access', s => {
     const active = pendingRecord(s);
@@ -138,14 +141,39 @@ export async function record(identity, changes) {
   const main = await read('/commits/main');
   const file = await read('/contents/' + recordPath + '?ref=' + main.sha);
   const base = JSON.parse(Buffer.from(file.content, 'base64'));
+  // A proposal created before the digest was stored still has an immutable head.
+  if (!row.recordDigest && sha(row.recordHead)) {
+    const proposal = await read('/contents/' + recordPath + '?ref=' + row.recordHead);
+    row.recordDigest = digest(JSON.parse(Buffer.from(proposal.content, 'base64')));
+  }
   if (base.releases.at(-1)?.sha === row.sha) {
-    if (!matches(row, base.releases.at(-1))) throw new Refusal(409, 'Landed record differs from approval');
+    if (!row.recordDigest || !matchesLedger(row, base)) throw new Refusal(409, 'Landed record differs from approval');
     return change('All stores, web and release record verified', s => complete(s, identity, verifiedAt));
   }
   const tree = validateRecord(row, base, changes);
+  const ledger = JSON.parse(changes[recordPath]);
+  const recordDigest = digest(ledger);
+  const recordFiles = digest(Object.keys(changes).sort().map(path => [path, changes[path]]));
+  if (row.recordDigest && row.recordDigest !== recordDigest || row.recordFiles && row.recordFiles !== recordFiles) {
+    throw new Refusal(409, 'Record changed during retry');
+  }
   const branch = 'release-record/' + row.build;
   const title = 'Record Snacklist ' + row.version;
   const write = await github('publish');
+  async function branchHead() {
+    try {
+      const ref = await read('/git/ref/heads/' + branch);
+      if (!sha(ref?.object?.sha)) throw new Refusal(409, 'Unknown record branch');
+      return ref.object.sha;
+    } catch (e) { if (e.status !== 404) throw e; }
+  }
+  // Accept only the proposed head or the single predecessor still being
+  // replaced. GitHub may have applied the write before losing its response.
+  const actual = await branchHead();
+  if (actual !== row.recordHead && actual !== row.recordUpdatingFrom) {
+    throw new Refusal(409, 'Record branch changed outside the guard');
+  }
+  let previous = row.recordUpdatingFrom;
   let head = row.recordHead;
   if (!head || row.recordBase !== main.sha) {
     const next = await write('/git/trees', 'POST', { 'base_tree': main.commit.tree.sha, tree });
@@ -153,17 +181,25 @@ export async function record(identity, changes) {
       message: title + '\n\n## Changelog\n\nnone', tree: next.sha, parents: [main.sha],
     });
     head = commit.sha;
+    previous = actual;
     await change('Bind the release record to its exact tree', s => {
       const current = authorized(s, identity, verifiedAt);
-      Object.assign(current, { recordHead: head, recordBase: main.sha, phase: 'record' });
+      if (current.recordHead !== row.recordHead || current.recordUpdatingFrom !== row.recordUpdatingFrom) {
+        throw new Refusal(409, 'Record moved during preparation');
+      }
+      Object.assign(current, { recordHead: head, recordBase: main.sha, recordUpdatingFrom: previous,
+        recordDigest, recordFiles, recordDate: ledger.releases.at(-1).date, phase: 'record' });
     });
   }
-  let ref;
-  try { ref = await read('/git/ref/heads/' + branch); } catch (e) { if (e.status !== 404) throw e; }
-  if (!ref) await write('/git/refs', 'POST', { ref: 'refs/heads/' + branch, sha: head });
-  else if (ref.object.sha !== head) {
-    if (ref.object.sha !== row.recordHead) throw new Refusal(409, 'Record branch changed outside the guard');
-    await write('/git/refs/heads/' + branch, 'PATCH', { sha: head, force: true });
+  if (!actual) await write('/git/refs', 'POST', { ref: 'refs/heads/' + branch, sha: head });
+  else if (actual !== head) await write.moveRecord(row.build, actual, head);
+  if (previous) {
+    if (await branchHead() !== head) throw new Refusal(409, 'Record moved during update');
+    await change('Confirm release record branch update', s => {
+      const current = authorized(s, identity, verifiedAt);
+      if (current.recordHead !== head) throw new Refusal(409, 'Record moved during update');
+      delete current.recordUpdatingFrom;
+    });
   }
   const pulls = await read('/pulls?state=open&base=main&head=trost-systems:' + branch);
   const pr = pulls[0] || await write('/pulls', 'POST', {
