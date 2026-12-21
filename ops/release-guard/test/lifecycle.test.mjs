@@ -234,7 +234,7 @@ test('signed main job → owner review → exact store pair → one web move →
   ++attempt;
   await send(wrongBase, 409);
   for (const [apple, play, step] of [['review', 'absent', 'submit-play'], ['review', 'review', 'wait'],
-    ['review', 'managed', 'wait'], ['ready', 'live', 'release-apple'], ['processing', 'live', 'wait'],
+    ['review', 'managed', 'wait'], ['ready', 'managed', 'wait'], ['ready', 'live', 'release-apple'], ['processing', 'live', 'wait'],
     ['live', 'live', 'web'], ['live', 'live', 'web']]) {
     ++attempt;
     if (data.releases[data.active]?.phase === 'submit-play' && !data.releases[data.active].probe) {
@@ -264,6 +264,15 @@ test('signed main job → owner review → exact store pair → one web move →
     }
     assert.equal((await send(reading)).step, step);
     if (step === 'submit-play') delete process.env.MANAGED_PLAY_REVIEW;
+    if (play === 'managed' && apple === 'ready') {
+      const current = data.releases[data.active];
+      assert.equal(current.status, 'pending');
+      assert.equal((await send({ action: 'plan' })).candidate, null);
+      assert.equal((await descriptor()).status, 404);
+      assert.throws(() => releaseDecision(data, { action: 'approve', identity }, Date.now()));
+      await change('Review both held builds', s =>
+        releaseDecision(s, { action: 'approve', identity, rollout: current.rolloutRequest.challenge }, Date.now()));
+    }
   }
   assert.deepEqual(publishes, [sha]);
   assert.equal((await descriptor({ 'owner_id': 'other' })).status, 403);
@@ -271,6 +280,10 @@ test('signed main job → owner review → exact store pair → one web move →
   assert.equal((await descriptor()).status, 409);
   policy['/rules/branches/release'] = settings()['/rules/branches/release'];
   assert.equal((await (await descriptor()).json()).download, media);
+  const consent = data.releases[data.active].rollout;
+  delete data.releases[data.active].rollout;
+  assert.equal((await descriptor()).status, 404);
+  data.releases[data.active].rollout = consent;
   const record = { action: 'record', identity, files: { [records]: JSON.stringify({
     releases: [...ledger.releases, { version, build, sha, channel: 'public', 'previous_sha': from,
       changelog: { store: evidence.store }, stores: { 'app_store': true, play: true, web: true } }],

@@ -44,6 +44,17 @@ const state = () => ({ firstRelease: 42, requests: { 3: { previous: 'approved', 
   releases: {}, incidents: {}, last: { sha: from, build: 1701 } });
 const clock = 1765539000000;
 const input = (row, apple, play) => ({ identity: row.identity, quality: true, notes: row.notes, apple, play });
+function hold(t, row) {
+  process.env.MANAGED_PLAY_REVIEW = row.identity + ':' + clock;
+  process.env.GUARD_MODE = 'ship';
+  t.after(() => {
+    delete process.env.MANAGED_PLAY_REVIEW;
+    delete process.env.GUARD_MODE;
+  });
+}
+function approveRollout(s, row, now) {
+  releaseDecision(s, { action: 'approve', identity: row.identity, rollout: row.rolloutRequest.challenge }, now);
+}
 
 test('a successful Release job, exact attempt, repository and matching web artifact are mandatory', () => {
   assert.deepEqual(validateManifest(build, run, archive), { ...build, archive: checksum });
@@ -86,17 +97,20 @@ test('the first publication, unknown commits, sensitive paths and changed histor
   assert.throws(() => offer(state(), { ...build, build: 1701 }, evidence, clock));
 });
 
-test('review → full Play rollout → manual Apple release → staged web → record, with stale API reads', () => {
+test('review → owner rollout → full Play rollout → manual Apple release → staged web → record, with stale API reads', t => {
   const s = state();
   const row = offer(s, build, evidence, clock);
+  hold(t, row);
   assert.equal(row.status, 'authorized');
   let now = clock;
   for (const [a, p, expected] of [['draft', 'absent', 'submit-apple'], ['draft', 'absent', 'wait'],
     ['review', 'absent', 'wait'], ['ready', 'absent', 'submit-play'], ['ready', 'absent', 'wait'],
-    ['ready', 'review', 'wait'], ['ready', 'live', 'release-apple'], ['ready', 'live', 'wait'],
+    ['ready', 'review', 'wait'], ['ready', 'managed', 'blocked'], ['ready', 'managed', 'wait'],
+    ['ready', 'live', 'release-apple'], ['ready', 'live', 'wait'],
     ['processing', 'live', 'wait'], ['live', 'live', 'web']]) {
     now += 240000;
     assert.equal(advance(s, input(row, a, p), now).step, expected);
+    if (expected === 'blocked') approveRollout(s, row, now + 1);
     if (expected !== 'web') assert.equal(s.web, undefined);
   }
   assert.equal(s.web, build.run);
@@ -140,7 +154,10 @@ test('only a fresh private observation on the owner-approved candidate can overl
   assert.match(row.attention[0], /Both stores approved/);
   assert.equal(s.web, undefined);
   assert.throws(() => advance(s, input(row, 'ready', 'live'), clock + 5));
-  releaseDecision(s, { action: 'approve', identity: row.identity }, clock + 6);
+  assert.throws(() => releaseDecision(s, { action: 'approve', identity: row.identity }, clock + 6));
+  hold(t, row);
+  delete process.env.MANAGED_PLAY_REVIEW;
+  approveRollout(s, row, clock + 6);
   assert.equal(advance(s, input(row, 'ready', 'live'), clock + 7).step, 'release-apple');
   assert.equal(advance(s, input(row, 'live', 'live'), clock + 8).step, 'web');
 });
@@ -225,21 +242,27 @@ test('all four owner-visible notes are mandatory and immutable', () => {
   assert.throws(() => offer(state(), build, { ...evidence, store: { play: { en: 'text' } } }, clock));
 });
 
-test('an acknowledged retry preserves the advanced phase even after Play has gone live', () => {
+test('an acknowledged retry preserves the advanced phase even after Play has gone live', t => {
   const s = state();
   const row = offer(s, build, evidence, clock);
+  hold(t, row);
+  assert.equal(advance(s, input(row, 'draft', 'absent'), clock).step, 'submit-apple');
+  assert.equal(advance(s, input(row, 'ready', 'absent'), clock + 1).step, 'submit-play');
+  assert.equal(advance(s, input(row, 'ready', 'managed'), clock + 2).step, 'blocked');
+  approveRollout(s, row, clock + 3);
   const grant = input(row, 'ready', 'live');
-  assert.equal(advance(s, grant, clock).step, 'release-apple');
+  assert.equal(advance(s, grant, clock + 4).step, 'release-apple');
   const later = clock + 31 * 60000;
   assert.equal(advance(s, grant, later).step, 'blocked');
   assert.equal(row.phase, 'release-apple');
-  releaseDecision(s, { action: 'approve', identity: row.identity }, later + 1);
+  assert.throws(() => releaseDecision(s, { action: 'approve', identity: row.identity }, later + 1));
+  releaseDecision(s, { action: 'approve', identity: row.identity, resume: row.resume }, later + 1);
   assert.equal(advance(s, grant, later + 2).step, 'release-apple');
   assert.equal(advance(s, grant, later + 3).step, 'wait');
   assert.equal(advance(s, input(row, 'ready', 'absent'), later + 4).step, 'blocked');
 });
 
-test('stopping an unsubmitted release retires it, a submitted build stays paused and recoverable', () => {
+test('stopping an unsubmitted release retires it, a submitted build stays paused and recoverable', t => {
   const s = state();
   delete s.firstRelease;
   const row = offer(s, build, evidence, clock);
@@ -249,6 +272,7 @@ test('stopping an unsubmitted release retires it, a submitted build stays paused
   assert.equal(row.status, 'rejected');
   const next = state();
   const live = offer(next, build, evidence, clock);
+  hold(t, live);
   advance(next, input(live, 'draft', 'absent'), clock);
   advance(next, input(live, 'blocked', 'absent'), clock + 1);
   releaseDecision(next, decision, clock + 2);
