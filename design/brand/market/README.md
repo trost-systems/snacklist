@@ -1,0 +1,41 @@
+# Snacklist · Market 01
+
+[Open the guide](index.html) after downloading this directory. The marks, four themes and [working controls](components/example.html) are local files. They need no account, web server or build. This kit is versioned independently of the app. It does not change installed icons, app features or the public site.
+
+## Choose a mark
+
+| Placement | File |
+| --- | --- |
+| Light background, at least 160 px wide | [Sprig with apple](lettering/sprig/horizontal-full.svg) |
+| Header between 116 and 159 px wide | [Compact Sprig](lettering/sprig/horizontal-small-full.svg) |
+| Dark background | [Reversed Sprig](lettering/sprig/horizontal-reverse.svg) or [reversed compact](lettering/sprig/horizontal-small-reverse.svg) |
+| Cover or final frame | [Stacked signature](lettering/sprig/stacked-full.svg) |
+| Symbol without the wordmark | [Two-leaf apple](lettering/symbol/apple-full.svg) or [small apple](lettering/symbol/apple-small.svg) at 16–24 px |
+| Company profile or square avatar | [1024 px PNG](lettering/symbol/avatar-1024.png) |
+
+Keep the letters as outlines. Scale the whole lockup together and leave clear space around it. The apple keeps its colours when the shopper changes themes. Use the character that matches the theme in an illustration. Keep it away from permission decisions, destructive actions and error details.
+
+## Design a screen
+
+1. Choose Pickle, Berry, Lemon or Tomato. Select the brightness independently. Apply both to the whole list. [The example](components/README.md) shows where to load the CSS and how to scope a theme.
+2. Take values from [the tokens](foundations/market.tokens.json) or [the matching CSS](foundations/market.css). Pair `on-cover` with `cover`, `on-action` with `action` and `text` with `paper`. Use `focus-on-cover` on the coloured heading and `focus` on paper. [Contrast measurements](foundations/contrast.csv) cover the defined pairs only.
+3. Use Bricolage Grotesque for headings and Inter for reading and actions. Ship [the font licences](foundations/fonts/LICENCES.txt) with the fonts. Keep text readable through 200% in English and German. Allow actions to wrap or stack and leave room for the keyboard.
+4. Keep one prominent action. Use the two corner radii together and a minimum 48 px target. Label an input above its border. Show the result of a change immediately and retain the draft if saving fails. Never depend on colour alone for the selected state.
+5. For a list item, keep the checkbox separate from the item name. The name opens details. The checkbox checks the item off. A suggestion tap adds an item directly. The reminder in the example uses an explicit Save because the shopper is confirming a schedule.
+
+## End a video
+
+[Orchard MP4](orchard/orchard-sprig.mp4) is a 1080 × 1350 end card. [Orchard MOV](orchard/orchard-sprig.mov) is the square transparent overlay. Play either at 30 fps for 2.4 seconds. Keep the centre fixed as the strokes merge. Leave the close silent. Finish the product action first and use a dedicated illustration for each product visible in a video.
+
+## Verify or refresh
+
+`SHA256SUMS` pins the 59 selected identity, font, colour, type, character and motion files. The guide, example, poster and tests are maintained separately. From the repository root run
+
+```sh
+python3 design/brand/market/check.py
+node design/brand/market/verify.cjs --all
+```
+
+The first command needs Python 3.9 or newer. It checks files against the selected hashes and recalculates 208 colour pair measurements. The second uses the Playwright install in `e2e`. Omit `--all` for Chromium only. It tests the offline guide, both example languages and the simulated failure and retry.
+
+For a new selection, compare the proposed files against the approved originals, check the guide at small sizes, then update the affected exports, manifest and matching digest in one reviewed change. Copy the entire directory for a new handoff so CSS-relative font paths continue to work. A separate rollout decision governs the app, campaigns and store images.

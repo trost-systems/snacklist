@@ -1,0 +1,2513 @@
+{
+  "$description": "Snacklist Market. Whole list in four personal themes, light and dark.",
+  "brand": {
+    "$type": "color",
+    "ink": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.160784,
+          0.082353,
+          0.109804
+        ],
+        "hex": "#29151c"
+      }
+    },
+    "paper": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1,
+          0.972549,
+          0.913725
+        ],
+        "hex": "#fff8e9"
+      }
+    },
+    "apple": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1,
+          0.894118,
+          0.45098
+        ],
+        "hex": "#ffe473"
+      }
+    },
+    "leaf": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.67451,
+          0.898039,
+          0.466667
+        ],
+        "hex": "#ace577"
+      }
+    },
+    "stroke-leaf": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.384314,
+          0.647059,
+          0.223529
+        ],
+        "hex": "#62a539"
+      }
+    },
+    "stroke-gold": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.905882,
+          0.654902,
+          0.133333
+        ],
+        "hex": "#e7a722"
+      }
+    },
+    "stroke-ink": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.160784,
+          0.082353,
+          0.109804
+        ],
+        "hex": "#29151c"
+      }
+    }
+  },
+  "color": {
+    "whole": {
+      "pickle": {
+        "light": {
+          "$type": "color",
+          "cover": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.701961,
+                0.913725,
+                0.462745
+              ],
+              "hex": "#b3e976"
+            },
+            "$description": "The bright shop sign stays bright in dark mode."
+          },
+          "on-cover": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Name, list title and chevron on the sign."
+          },
+          "paper": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.972549,
+                0.984314,
+                0.913725
+              ],
+              "hex": "#f8fbe9"
+            },
+            "$description": "Main reading surface behind list rows."
+          },
+          "text": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.094118,
+                0.180392,
+                0.145098
+              ],
+              "hex": "#182e25"
+            },
+            "$description": "Item names and high contrast outlines on paper, fields or highlights."
+          },
+          "detail": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.27451,
+                0.368627,
+                0.321569
+              ],
+              "hex": "#465e52"
+            },
+            "$description": "Hints, quantities and supporting text on paper, fields or highlights."
+          },
+          "divider": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.827451,
+                0.886275,
+                0.745098
+              ],
+              "hex": "#d3e2be"
+            },
+            "$description": "Decorative separators only. Use boundary to define an interactive edge."
+          },
+          "highlight": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.835294,
+                0.968627,
+                0.780392
+              ],
+              "hex": "#d5f7c7"
+            },
+            "$description": "Local row emphasis. Include a text label for the state."
+          },
+          "field": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.945098,
+                0.960784,
+                0.890196
+              ],
+              "hex": "#f1f5e3"
+            },
+            "$description": "Input surface. Pair with boundary, text and detail."
+          },
+          "boundary": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.27451,
+                0.368627,
+                0.321569
+              ],
+              "hex": "#465e52"
+            },
+            "$description": "Required control outline on paper, fields or highlights."
+          },
+          "selection": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.701961,
+                0.913725,
+                0.462745
+              ],
+              "hex": "#b3e976"
+            },
+            "$description": "Count badges and selected controls. Preserve the outline and a visible state indicator."
+          },
+          "on-selection": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Number, check or selection glyph on a bright fill."
+          },
+          "action": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.643137,
+                0.952941,
+                0.85098
+              ],
+              "hex": "#a4f3d9"
+            },
+            "$description": "Primary button face. Retain the contour and edge."
+          },
+          "on-action": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Text and glyphs on the primary button face."
+          },
+          "notice": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.094118,
+                0.180392,
+                0.145098
+              ],
+              "hex": "#182e25"
+            },
+            "$description": "Contrasting notice after a tick. Reserve space for Undo."
+          },
+          "on-notice": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.972549,
+                0.984314,
+                0.913725
+              ],
+              "hex": "#f8fbe9"
+            },
+            "$description": "Notice text and underlined recovery action."
+          },
+          "success": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.066667,
+                0.423529,
+                0.278431
+              ],
+              "hex": "#116c47"
+            },
+            "$description": "Confirmed change. An added item stays unchecked."
+          },
+          "pending": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.541176,
+                0.32549,
+                0
+              ],
+              "hex": "#8a5300"
+            },
+            "$description": "Offline or waiting for sync. Say where the change is saved."
+          },
+          "error": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.619608,
+                0.113725,
+                0.196078
+              ],
+              "hex": "#9e1d32"
+            },
+            "$description": "Describe a failed save and name the recovery action."
+          },
+          "focus": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.141176,
+                0.235294,
+                0.815686
+              ],
+              "hex": "#243cd0"
+            },
+            "$description": "3 px indicator on paper, fields or highlights. Allow a 2 px gap from the control."
+          },
+          "focus-on-cover": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Keyboard focus directly on the bright sign in either mode."
+          }
+        },
+        "dark": {
+          "$type": "color",
+          "cover": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.701961,
+                0.913725,
+                0.462745
+              ],
+              "hex": "#b3e976"
+            },
+            "$description": "The bright shop sign stays bright in dark mode."
+          },
+          "on-cover": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Name, list title and chevron on the sign."
+          },
+          "paper": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.066667,
+                0.160784,
+                0.133333
+              ],
+              "hex": "#112922"
+            },
+            "$description": "Main reading surface behind list rows."
+          },
+          "text": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.945098,
+                0.984314,
+                0.866667
+              ],
+              "hex": "#f1fbdd"
+            },
+            "$description": "Item names and high contrast outlines on paper, fields or highlights."
+          },
+          "detail": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.729412,
+                0.85098,
+                0.776471
+              ],
+              "hex": "#bad9c6"
+            },
+            "$description": "Hints, quantities and supporting text on paper, fields or highlights."
+          },
+          "divider": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.219608,
+                0.34902,
+                0.282353
+              ],
+              "hex": "#385948"
+            },
+            "$description": "Decorative separators only. Use boundary to define an interactive edge."
+          },
+          "highlight": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.196078,
+                0.305882,
+                0.196078
+              ],
+              "hex": "#324e32"
+            },
+            "$description": "Local row emphasis. Include a text label for the state."
+          },
+          "field": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.094118,
+                0.184314,
+                0.156863
+              ],
+              "hex": "#182f28"
+            },
+            "$description": "Input surface. Pair with boundary, text and detail."
+          },
+          "boundary": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.729412,
+                0.85098,
+                0.776471
+              ],
+              "hex": "#bad9c6"
+            },
+            "$description": "Required control outline on paper, fields or highlights."
+          },
+          "selection": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.701961,
+                0.913725,
+                0.462745
+              ],
+              "hex": "#b3e976"
+            },
+            "$description": "Count badges and selected controls. Preserve the outline and a visible state indicator."
+          },
+          "on-selection": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Number, check or selection glyph on a bright fill."
+          },
+          "action": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.643137,
+                0.952941,
+                0.85098
+              ],
+              "hex": "#a4f3d9"
+            },
+            "$description": "Primary button face. Retain the contour and edge."
+          },
+          "on-action": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Text and glyphs on the primary button face."
+          },
+          "notice": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.945098,
+                0.984314,
+                0.866667
+              ],
+              "hex": "#f1fbdd"
+            },
+            "$description": "Contrasting notice after a tick. Reserve space for Undo."
+          },
+          "on-notice": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.066667,
+                0.160784,
+                0.133333
+              ],
+              "hex": "#112922"
+            },
+            "$description": "Notice text and underlined recovery action."
+          },
+          "success": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.470588,
+                0.815686,
+                0.658824
+              ],
+              "hex": "#78d0a8"
+            },
+            "$description": "Confirmed change. An added item stays unchecked."
+          },
+          "pending": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.823529,
+                0.352941
+              ],
+              "hex": "#ffd25a"
+            },
+            "$description": "Offline or waiting for sync. Say where the change is saved."
+          },
+          "error": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.67451,
+                0.701961
+              ],
+              "hex": "#ffacb3"
+            },
+            "$description": "Describe a failed save and name the recovery action."
+          },
+          "focus": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.654902,
+                0.811765,
+                1
+              ],
+              "hex": "#a7cfff"
+            },
+            "$description": "3 px indicator on paper, fields or highlights. Allow a 2 px gap from the control."
+          },
+          "focus-on-cover": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Keyboard focus directly on the bright sign in either mode."
+          }
+        }
+      },
+      "berry": {
+        "light": {
+          "$type": "color",
+          "cover": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.678431,
+                0.815686
+              ],
+              "hex": "#ffadd0"
+            },
+            "$description": "The bright shop sign stays bright in dark mode."
+          },
+          "on-cover": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Name, list title and chevron on the sign."
+          },
+          "paper": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.956863,
+                0.960784
+              ],
+              "hex": "#fff4f5"
+            },
+            "$description": "Main reading surface behind list rows."
+          },
+          "text": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.254902,
+                0.090196,
+                0.188235
+              ],
+              "hex": "#411730"
+            },
+            "$description": "Item names and high contrast outlines on paper, fields or highlights."
+          },
+          "detail": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.454902,
+                0.298039,
+                0.392157
+              ],
+              "hex": "#744c64"
+            },
+            "$description": "Hints, quantities and supporting text on paper, fields or highlights."
+          },
+          "divider": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.933333,
+                0.823529,
+                0.862745
+              ],
+              "hex": "#eed2dc"
+            },
+            "$description": "Decorative separators only. Use boundary to define an interactive edge."
+          },
+          "highlight": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.85098,
+                0.905882
+              ],
+              "hex": "#ffd9e7"
+            },
+            "$description": "Local row emphasis. Include a text label for the state."
+          },
+          "field": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.976471,
+                0.929412,
+                0.937255
+              ],
+              "hex": "#f9edef"
+            },
+            "$description": "Input surface. Pair with boundary, text and detail."
+          },
+          "boundary": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.454902,
+                0.298039,
+                0.392157
+              ],
+              "hex": "#744c64"
+            },
+            "$description": "Required control outline on paper, fields or highlights."
+          },
+          "selection": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.678431,
+                0.815686
+              ],
+              "hex": "#ffadd0"
+            },
+            "$description": "Count badges and selected controls. Preserve the outline and a visible state indicator."
+          },
+          "on-selection": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Number, check or selection glyph on a bright fill."
+          },
+          "action": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.862745,
+                0.588235
+              ],
+              "hex": "#ffdc96"
+            },
+            "$description": "Primary button face. Retain the contour and edge."
+          },
+          "on-action": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Text and glyphs on the primary button face."
+          },
+          "notice": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.254902,
+                0.090196,
+                0.188235
+              ],
+              "hex": "#411730"
+            },
+            "$description": "Contrasting notice after a tick. Reserve space for Undo."
+          },
+          "on-notice": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.956863,
+                0.960784
+              ],
+              "hex": "#fff4f5"
+            },
+            "$description": "Notice text and underlined recovery action."
+          },
+          "success": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.066667,
+                0.423529,
+                0.278431
+              ],
+              "hex": "#116c47"
+            },
+            "$description": "Confirmed change. An added item stays unchecked."
+          },
+          "pending": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.541176,
+                0.32549,
+                0
+              ],
+              "hex": "#8a5300"
+            },
+            "$description": "Offline or waiting for sync. Say where the change is saved."
+          },
+          "error": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.619608,
+                0.113725,
+                0.196078
+              ],
+              "hex": "#9e1d32"
+            },
+            "$description": "Describe a failed save and name the recovery action."
+          },
+          "focus": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.141176,
+                0.235294,
+                0.815686
+              ],
+              "hex": "#243cd0"
+            },
+            "$description": "3 px indicator on paper, fields or highlights. Allow a 2 px gap from the control."
+          },
+          "focus-on-cover": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Keyboard focus directly on the bright sign in either mode."
+          }
+        },
+        "dark": {
+          "$type": "color",
+          "cover": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.678431,
+                0.815686
+              ],
+              "hex": "#ffadd0"
+            },
+            "$description": "The bright shop sign stays bright in dark mode."
+          },
+          "on-cover": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Name, list title and chevron on the sign."
+          },
+          "paper": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.196078,
+                0.090196,
+                0.160784
+              ],
+              "hex": "#321729"
+            },
+            "$description": "Main reading surface behind list rows."
+          },
+          "text": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.956863,
+                0.968627
+              ],
+              "hex": "#fff4f7"
+            },
+            "$description": "Item names and high contrast outlines on paper, fields or highlights."
+          },
+          "detail": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.929412,
+                0.768627,
+                0.823529
+              ],
+              "hex": "#edc4d2"
+            },
+            "$description": "Hints, quantities and supporting text on paper, fields or highlights."
+          },
+          "divider": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.423529,
+                0.223529,
+                0.305882
+              ],
+              "hex": "#6c394e"
+            },
+            "$description": "Decorative separators only. Use boundary to define an interactive edge."
+          },
+          "highlight": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.392157,
+                0.137255,
+                0.258824
+              ],
+              "hex": "#642342"
+            },
+            "$description": "Local row emphasis. Include a text label for the state."
+          },
+          "field": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.219608,
+                0.117647,
+                0.184314
+              ],
+              "hex": "#381e2f"
+            },
+            "$description": "Input surface. Pair with boundary, text and detail."
+          },
+          "boundary": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.929412,
+                0.768627,
+                0.823529
+              ],
+              "hex": "#edc4d2"
+            },
+            "$description": "Required control outline on paper, fields or highlights."
+          },
+          "selection": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.678431,
+                0.815686
+              ],
+              "hex": "#ffadd0"
+            },
+            "$description": "Count badges and selected controls. Preserve the outline and a visible state indicator."
+          },
+          "on-selection": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Number, check or selection glyph on a bright fill."
+          },
+          "action": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.862745,
+                0.588235
+              ],
+              "hex": "#ffdc96"
+            },
+            "$description": "Primary button face. Retain the contour and edge."
+          },
+          "on-action": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Text and glyphs on the primary button face."
+          },
+          "notice": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.956863,
+                0.968627
+              ],
+              "hex": "#fff4f7"
+            },
+            "$description": "Contrasting notice after a tick. Reserve space for Undo."
+          },
+          "on-notice": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.196078,
+                0.090196,
+                0.160784
+              ],
+              "hex": "#321729"
+            },
+            "$description": "Notice text and underlined recovery action."
+          },
+          "success": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.470588,
+                0.815686,
+                0.658824
+              ],
+              "hex": "#78d0a8"
+            },
+            "$description": "Confirmed change. An added item stays unchecked."
+          },
+          "pending": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.823529,
+                0.352941
+              ],
+              "hex": "#ffd25a"
+            },
+            "$description": "Offline or waiting for sync. Say where the change is saved."
+          },
+          "error": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.67451,
+                0.701961
+              ],
+              "hex": "#ffacb3"
+            },
+            "$description": "Describe a failed save and name the recovery action."
+          },
+          "focus": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.654902,
+                0.811765,
+                1
+              ],
+              "hex": "#a7cfff"
+            },
+            "$description": "3 px indicator on paper, fields or highlights. Allow a 2 px gap from the control."
+          },
+          "focus-on-cover": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Keyboard focus directly on the bright sign in either mode."
+          }
+        }
+      },
+      "lemon": {
+        "light": {
+          "$type": "color",
+          "cover": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.564706,
+                0.792157,
+                1
+              ],
+              "hex": "#90caff"
+            },
+            "$description": "The bright shop sign stays bright in dark mode."
+          },
+          "on-cover": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Name, list title and chevron on the sign."
+          },
+          "paper": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.952941,
+                0.972549,
+                1
+              ],
+              "hex": "#f3f8ff"
+            },
+            "$description": "Main reading surface behind list rows."
+          },
+          "text": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.078431,
+                0.152941,
+                0.286275
+              ],
+              "hex": "#142749"
+            },
+            "$description": "Item names and high contrast outlines on paper, fields or highlights."
+          },
+          "detail": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.254902,
+                0.317647,
+                0.454902
+              ],
+              "hex": "#415174"
+            },
+            "$description": "Hints, quantities and supporting text on paper, fields or highlights."
+          },
+          "divider": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.8,
+                0.858824,
+                0.929412
+              ],
+              "hex": "#ccdbed"
+            },
+            "$description": "Decorative separators only. Use boundary to define an interactive edge."
+          },
+          "highlight": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.839216,
+                0.92549,
+                1
+              ],
+              "hex": "#d6ecff"
+            },
+            "$description": "Local row emphasis. Include a text label for the state."
+          },
+          "field": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.92549,
+                0.94902,
+                0.980392
+              ],
+              "hex": "#ecf2fa"
+            },
+            "$description": "Input surface. Pair with boundary, text and detail."
+          },
+          "boundary": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.254902,
+                0.317647,
+                0.454902
+              ],
+              "hex": "#415174"
+            },
+            "$description": "Required control outline on paper, fields or highlights."
+          },
+          "selection": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.564706,
+                0.792157,
+                1
+              ],
+              "hex": "#90caff"
+            },
+            "$description": "Count badges and selected controls. Preserve the outline and a visible state indicator."
+          },
+          "on-selection": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Number, check or selection glyph on a bright fill."
+          },
+          "action": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.929412,
+                0.34902
+              ],
+              "hex": "#ffed59"
+            },
+            "$description": "Primary button face. Retain the contour and edge."
+          },
+          "on-action": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Text and glyphs on the primary button face."
+          },
+          "notice": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.078431,
+                0.152941,
+                0.286275
+              ],
+              "hex": "#142749"
+            },
+            "$description": "Contrasting notice after a tick. Reserve space for Undo."
+          },
+          "on-notice": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.952941,
+                0.972549,
+                1
+              ],
+              "hex": "#f3f8ff"
+            },
+            "$description": "Notice text and underlined recovery action."
+          },
+          "success": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.066667,
+                0.423529,
+                0.278431
+              ],
+              "hex": "#116c47"
+            },
+            "$description": "Confirmed change. An added item stays unchecked."
+          },
+          "pending": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.541176,
+                0.32549,
+                0
+              ],
+              "hex": "#8a5300"
+            },
+            "$description": "Offline or waiting for sync. Say where the change is saved."
+          },
+          "error": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.619608,
+                0.113725,
+                0.196078
+              ],
+              "hex": "#9e1d32"
+            },
+            "$description": "Describe a failed save and name the recovery action."
+          },
+          "focus": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.141176,
+                0.235294,
+                0.815686
+              ],
+              "hex": "#243cd0"
+            },
+            "$description": "3 px indicator on paper, fields or highlights. Allow a 2 px gap from the control."
+          },
+          "focus-on-cover": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Keyboard focus directly on the bright sign in either mode."
+          }
+        },
+        "dark": {
+          "$type": "color",
+          "cover": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.564706,
+                0.792157,
+                1
+              ],
+              "hex": "#90caff"
+            },
+            "$description": "The bright shop sign stays bright in dark mode."
+          },
+          "on-cover": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Name, list title and chevron on the sign."
+          },
+          "paper": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.062745,
+                0.113725,
+                0.215686
+              ],
+              "hex": "#101d37"
+            },
+            "$description": "Main reading surface behind list rows."
+          },
+          "text": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.952941,
+                0.972549,
+                1
+              ],
+              "hex": "#f3f8ff"
+            },
+            "$description": "Item names and high contrast outlines on paper, fields or highlights."
+          },
+          "detail": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.74902,
+                0.831373,
+                0.937255
+              ],
+              "hex": "#bfd4ef"
+            },
+            "$description": "Hints, quantities and supporting text on paper, fields or highlights."
+          },
+          "divider": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.235294,
+                0.313725,
+                0.435294
+              ],
+              "hex": "#3c506f"
+            },
+            "$description": "Decorative separators only. Use boundary to define an interactive edge."
+          },
+          "highlight": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.145098,
+                0.254902,
+                0.454902
+              ],
+              "hex": "#254174"
+            },
+            "$description": "Local row emphasis. Include a text label for the state."
+          },
+          "field": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.090196,
+                0.141176,
+                0.239216
+              ],
+              "hex": "#17243d"
+            },
+            "$description": "Input surface. Pair with boundary, text and detail."
+          },
+          "boundary": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.74902,
+                0.831373,
+                0.937255
+              ],
+              "hex": "#bfd4ef"
+            },
+            "$description": "Required control outline on paper, fields or highlights."
+          },
+          "selection": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.564706,
+                0.792157,
+                1
+              ],
+              "hex": "#90caff"
+            },
+            "$description": "Count badges and selected controls. Preserve the outline and a visible state indicator."
+          },
+          "on-selection": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Number, check or selection glyph on a bright fill."
+          },
+          "action": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.929412,
+                0.34902
+              ],
+              "hex": "#ffed59"
+            },
+            "$description": "Primary button face. Retain the contour and edge."
+          },
+          "on-action": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Text and glyphs on the primary button face."
+          },
+          "notice": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.952941,
+                0.972549,
+                1
+              ],
+              "hex": "#f3f8ff"
+            },
+            "$description": "Contrasting notice after a tick. Reserve space for Undo."
+          },
+          "on-notice": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.062745,
+                0.113725,
+                0.215686
+              ],
+              "hex": "#101d37"
+            },
+            "$description": "Notice text and underlined recovery action."
+          },
+          "success": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.470588,
+                0.815686,
+                0.658824
+              ],
+              "hex": "#78d0a8"
+            },
+            "$description": "Confirmed change. An added item stays unchecked."
+          },
+          "pending": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.823529,
+                0.352941
+              ],
+              "hex": "#ffd25a"
+            },
+            "$description": "Offline or waiting for sync. Say where the change is saved."
+          },
+          "error": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.67451,
+                0.701961
+              ],
+              "hex": "#ffacb3"
+            },
+            "$description": "Describe a failed save and name the recovery action."
+          },
+          "focus": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.654902,
+                0.811765,
+                1
+              ],
+              "hex": "#a7cfff"
+            },
+            "$description": "3 px indicator on paper, fields or highlights. Allow a 2 px gap from the control."
+          },
+          "focus-on-cover": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Keyboard focus directly on the bright sign in either mode."
+          }
+        }
+      },
+      "tomato": {
+        "light": {
+          "$type": "color",
+          "cover": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.392157,
+                0.254902
+              ],
+              "hex": "#ff6441"
+            },
+            "$description": "The bright shop sign stays bright in dark mode."
+          },
+          "on-cover": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Name, list title and chevron on the sign."
+          },
+          "paper": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.972549,
+                0.913725
+              ],
+              "hex": "#fff8e9"
+            },
+            "$description": "Main reading surface behind list rows."
+          },
+          "text": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Item names and high contrast outlines on paper, fields or highlights."
+          },
+          "detail": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.462745,
+                0.333333,
+                0.321569
+              ],
+              "hex": "#765552"
+            },
+            "$description": "Hints, quantities and supporting text on paper, fields or highlights."
+          },
+          "divider": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.921569,
+                0.85098,
+                0.764706
+              ],
+              "hex": "#ebd9c3"
+            },
+            "$description": "Decorative separators only. Use boundary to define an interactive edge."
+          },
+          "highlight": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.882353,
+                0.803922
+              ],
+              "hex": "#ffe1cd"
+            },
+            "$description": "Local row emphasis. Include a text label for the state."
+          },
+          "field": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.976471,
+                0.945098,
+                0.890196
+              ],
+              "hex": "#f9f1e3"
+            },
+            "$description": "Input surface. Pair with boundary, text and detail."
+          },
+          "boundary": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.462745,
+                0.333333,
+                0.321569
+              ],
+              "hex": "#765552"
+            },
+            "$description": "Required control outline on paper, fields or highlights."
+          },
+          "selection": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.392157,
+                0.254902
+              ],
+              "hex": "#ff6441"
+            },
+            "$description": "Count badges and selected controls. Preserve the outline and a visible state indicator."
+          },
+          "on-selection": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Number, check or selection glyph on a bright fill."
+          },
+          "action": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.937255,
+                0.478431
+              ],
+              "hex": "#ffef7a"
+            },
+            "$description": "Primary button face. Retain the contour and edge."
+          },
+          "on-action": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Text and glyphs on the primary button face."
+          },
+          "notice": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Contrasting notice after a tick. Reserve space for Undo."
+          },
+          "on-notice": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.972549,
+                0.913725
+              ],
+              "hex": "#fff8e9"
+            },
+            "$description": "Notice text and underlined recovery action."
+          },
+          "success": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.066667,
+                0.423529,
+                0.278431
+              ],
+              "hex": "#116c47"
+            },
+            "$description": "Confirmed change. An added item stays unchecked."
+          },
+          "pending": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.541176,
+                0.32549,
+                0
+              ],
+              "hex": "#8a5300"
+            },
+            "$description": "Offline or waiting for sync. Say where the change is saved."
+          },
+          "error": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.619608,
+                0.113725,
+                0.196078
+              ],
+              "hex": "#9e1d32"
+            },
+            "$description": "Describe a failed save and name the recovery action."
+          },
+          "focus": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.141176,
+                0.235294,
+                0.815686
+              ],
+              "hex": "#243cd0"
+            },
+            "$description": "3 px indicator on paper, fields or highlights. Allow a 2 px gap from the control."
+          },
+          "focus-on-cover": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Keyboard focus directly on the bright sign in either mode."
+          }
+        },
+        "dark": {
+          "$type": "color",
+          "cover": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.392157,
+                0.254902
+              ],
+              "hex": "#ff6441"
+            },
+            "$description": "The bright shop sign stays bright in dark mode."
+          },
+          "on-cover": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Name, list title and chevron on the sign."
+          },
+          "paper": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.101961,
+                0.133333
+              ],
+              "hex": "#291a22"
+            },
+            "$description": "Main reading surface behind list rows."
+          },
+          "text": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.952941,
+                0.87451
+              ],
+              "hex": "#fff3df"
+            },
+            "$description": "Item names and high contrast outlines on paper, fields or highlights."
+          },
+          "detail": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.894118,
+                0.768627,
+                0.74902
+              ],
+              "hex": "#e4c4bf"
+            },
+            "$description": "Hints, quantities and supporting text on paper, fields or highlights."
+          },
+          "divider": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.372549,
+                0.262745,
+                0.278431
+              ],
+              "hex": "#5f4347"
+            },
+            "$description": "Decorative separators only. Use boundary to define an interactive edge."
+          },
+          "highlight": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.345098,
+                0.2,
+                0.203922
+              ],
+              "hex": "#583334"
+            },
+            "$description": "Local row emphasis. Include a text label for the state."
+          },
+          "field": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.184314,
+                0.129412,
+                0.156863
+              ],
+              "hex": "#2f2128"
+            },
+            "$description": "Input surface. Pair with boundary, text and detail."
+          },
+          "boundary": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.894118,
+                0.768627,
+                0.74902
+              ],
+              "hex": "#e4c4bf"
+            },
+            "$description": "Required control outline on paper, fields or highlights."
+          },
+          "selection": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.392157,
+                0.254902
+              ],
+              "hex": "#ff6441"
+            },
+            "$description": "Count badges and selected controls. Preserve the outline and a visible state indicator."
+          },
+          "on-selection": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Number, check or selection glyph on a bright fill."
+          },
+          "action": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.937255,
+                0.478431
+              ],
+              "hex": "#ffef7a"
+            },
+            "$description": "Primary button face. Retain the contour and edge."
+          },
+          "on-action": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Text and glyphs on the primary button face."
+          },
+          "notice": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.952941,
+                0.87451
+              ],
+              "hex": "#fff3df"
+            },
+            "$description": "Contrasting notice after a tick. Reserve space for Undo."
+          },
+          "on-notice": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.101961,
+                0.133333
+              ],
+              "hex": "#291a22"
+            },
+            "$description": "Notice text and underlined recovery action."
+          },
+          "success": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.470588,
+                0.815686,
+                0.658824
+              ],
+              "hex": "#78d0a8"
+            },
+            "$description": "Confirmed change. An added item stays unchecked."
+          },
+          "pending": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.823529,
+                0.352941
+              ],
+              "hex": "#ffd25a"
+            },
+            "$description": "Offline or waiting for sync. Say where the change is saved."
+          },
+          "error": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                1,
+                0.67451,
+                0.701961
+              ],
+              "hex": "#ffacb3"
+            },
+            "$description": "Describe a failed save and name the recovery action."
+          },
+          "focus": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.654902,
+                0.811765,
+                1
+              ],
+              "hex": "#a7cfff"
+            },
+            "$description": "3 px indicator on paper, fields or highlights. Allow a 2 px gap from the control."
+          },
+          "focus-on-cover": {
+            "$value": {
+              "colorSpace": "srgb",
+              "components": [
+                0.160784,
+                0.082353,
+                0.109804
+              ],
+              "hex": "#29151c"
+            },
+            "$description": "Keyboard focus directly on the bright sign in either mode."
+          }
+        }
+      }
+    }
+  },
+  "font": {
+    "family": {
+      "$type": "fontFamily",
+      "display": {
+        "$value": [
+          "Bricolage Grotesque",
+          "Helvetica Neue",
+          "Arial",
+          "sans-serif"
+        ],
+        "$extensions": {
+          "com.snacklist": {
+            "license": "OFL-1.1",
+            "source": "@fontsource-variable/bricolage-grotesque 5.3.0 (ateliertriay/bricolage)",
+            "files": "fonts/bricolage-grotesque-latin-standard-normal.woff2",
+            "weight": "200 800",
+            "role": "Überschriften, Zahlen, Ladennamen"
+          }
+        }
+      },
+      "sans": {
+        "$value": [
+          "Inter",
+          "system-ui",
+          "-apple-system",
+          "Segoe UI",
+          "Roboto",
+          "sans-serif"
+        ],
+        "$extensions": {
+          "com.snacklist": {
+            "license": "OFL-1.1",
+            "source": "@fontsource-variable/inter 5.3.0 (rsms/inter)",
+            "files": "fonts/inter-latin-wght-normal.woff2",
+            "weight": "100 900",
+            "role": "Alles andere: Fließtext, Artikel, Knöpfe"
+          }
+        }
+      }
+    },
+    "weight": {
+      "$type": "fontWeight",
+      "regular": {
+        "$value": 400
+      },
+      "medium": {
+        "$value": 500
+      },
+      "bold": {
+        "$value": 650
+      },
+      "heavy": {
+        "$value": 800
+      }
+    }
+  },
+  "type": {
+    "$type": "typography",
+    "display": {
+      "$description": "Short website headlines at wide sizes",
+      "$value": {
+        "fontFamily": "{font.family.display}",
+        "fontSize": {
+          "value": 4.5,
+          "unit": "rem"
+        },
+        "fontWeight": 800,
+        "lineHeight": 0.94,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "em"
+        }
+      }
+    },
+    "story": {
+      "$description": "A single poster or campaign headline",
+      "$value": {
+        "fontFamily": "{font.family.display}",
+        "fontSize": {
+          "value": 3,
+          "unit": "rem"
+        },
+        "fontWeight": 800,
+        "lineHeight": 0.98,
+        "letterSpacing": {
+          "value": -0.01,
+          "unit": "em"
+        }
+      }
+    },
+    "cover": {
+      "$description": "The name of a list",
+      "$value": {
+        "fontFamily": "{font.family.display}",
+        "fontSize": {
+          "value": 1.875,
+          "unit": "rem"
+        },
+        "fontWeight": 800,
+        "lineHeight": 1.05,
+        "letterSpacing": {
+          "value": -0.0333333,
+          "unit": "em"
+        }
+      }
+    },
+    "sheet": {
+      "$description": "A sheet title near the close control",
+      "$value": {
+        "fontFamily": "{font.family.display}",
+        "fontSize": {
+          "value": 1.5625,
+          "unit": "rem"
+        },
+        "fontWeight": 800,
+        "lineHeight": 1.1,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "em"
+        }
+      }
+    },
+    "item": {
+      "$description": "The product being edited",
+      "$value": {
+        "fontFamily": "{font.family.display}",
+        "fontSize": {
+          "value": 1.4375,
+          "unit": "rem"
+        },
+        "fontWeight": 800,
+        "lineHeight": 1.1,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "em"
+        }
+      }
+    },
+    "section": {
+      "$description": "A store or group of controls",
+      "$value": {
+        "fontFamily": "{font.family.display}",
+        "fontSize": {
+          "value": 1.25,
+          "unit": "rem"
+        },
+        "fontWeight": 800,
+        "lineHeight": 1.18,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "em"
+        }
+      }
+    },
+    "action": {
+      "$description": "An action label on a button",
+      "$value": {
+        "fontFamily": "{font.family.sans}",
+        "fontSize": {
+          "value": 1.0625,
+          "unit": "rem"
+        },
+        "fontWeight": 700,
+        "lineHeight": 1.2,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "em"
+        }
+      }
+    },
+    "row": {
+      "$description": "Item names and setting labels",
+      "$value": {
+        "fontFamily": "{font.family.sans}",
+        "fontSize": {
+          "value": 1,
+          "unit": "rem"
+        },
+        "fontWeight": 600,
+        "lineHeight": 1.3,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "em"
+        }
+      }
+    },
+    "body": {
+      "$description": "Short instructions or an explanation",
+      "$value": {
+        "fontFamily": "{font.family.sans}",
+        "fontSize": {
+          "value": 1,
+          "unit": "rem"
+        },
+        "fontWeight": 400,
+        "lineHeight": 1.5,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "em"
+        }
+      }
+    },
+    "detail": {
+      "$description": "A product variety, amount or note",
+      "$value": {
+        "fontFamily": "{font.family.sans}",
+        "fontSize": {
+          "value": 0.875,
+          "unit": "rem"
+        },
+        "fontWeight": 500,
+        "lineHeight": 1.3,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "em"
+        }
+      }
+    },
+    "hint": {
+      "$description": "Source of a suggestion where space is tight",
+      "$value": {
+        "fontFamily": "{font.family.sans}",
+        "fontSize": {
+          "value": 0.8125,
+          "unit": "rem"
+        },
+        "fontWeight": 500,
+        "lineHeight": 1.3,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "em"
+        }
+      }
+    }
+  },
+  "space": {
+    "1": {
+      "$value": {
+        "value": 4,
+        "unit": "px"
+      }
+    },
+    "2": {
+      "$value": {
+        "value": 8,
+        "unit": "px"
+      }
+    },
+    "3": {
+      "$value": {
+        "value": 12,
+        "unit": "px"
+      }
+    },
+    "4": {
+      "$value": {
+        "value": 16,
+        "unit": "px"
+      }
+    },
+    "5": {
+      "$value": {
+        "value": 24,
+        "unit": "px"
+      }
+    },
+    "6": {
+      "$value": {
+        "value": 32,
+        "unit": "px"
+      }
+    },
+    "7": {
+      "$value": {
+        "value": 48,
+        "unit": "px"
+      }
+    },
+    "8": {
+      "$value": {
+        "value": 64,
+        "unit": "px"
+      }
+    },
+    "9": {
+      "$value": {
+        "value": 96,
+        "unit": "px"
+      }
+    },
+    "$type": "dimension"
+  },
+  "border": {
+    "$type": "dimension",
+    "width": {
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      },
+      "$description": "Sticker outline"
+    },
+    "width-thin": {
+      "$value": {
+        "value": 1,
+        "unit": "px"
+      }
+    }
+  },
+  "shape": {
+    "$type": "dimension",
+    "round": {
+      "$value": {
+        "value": 17,
+        "unit": "px"
+      }
+    },
+    "tight": {
+      "$value": {
+        "value": 6,
+        "unit": "px"
+      }
+    },
+    "smallRound": {
+      "$value": {
+        "value": 12,
+        "unit": "px"
+      }
+    },
+    "smallTight": {
+      "$value": {
+        "value": 5,
+        "unit": "px"
+      }
+    },
+    "checkRound": {
+      "$value": {
+        "value": 8,
+        "unit": "px"
+      }
+    },
+    "checkTight": {
+      "$value": {
+        "value": 3,
+        "unit": "px"
+      }
+    }
+  },
+  "depth": {
+    "$type": "dimension",
+    "edge": {
+      "$value": {
+        "value": 4,
+        "unit": "px"
+      }
+    },
+    "edge-l": {
+      "$value": {
+        "value": 6,
+        "unit": "px"
+      }
+    },
+    "lift": {
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      }
+    },
+    "press": {
+      "$value": "{depth.edge}",
+      "$description": "How far the face sinks on press: all the way into its edge"
+    }
+  },
+  "size": {
+    "target": {
+      "$type": "dimension",
+      "$value": {
+        "value": 48,
+        "unit": "px"
+      },
+      "$description": "Minimum interactive target, face plus edge"
+    }
+  },
+  "focus": {
+    "ring": {
+      "$type": "dimension",
+      "width": {
+        "$value": {
+          "value": 3,
+          "unit": "px"
+        },
+        "$description": "Focus ring of a control: the app draws it inside the control, from its contour inward, nothing past the control (FH1)"
+      },
+      "gap": {
+        "$value": {
+          "value": 2,
+          "unit": "px"
+        },
+        "$description": "Web pages only (site, join page, nexus, mcp-proxy): the CSS outline-offset of their focus ring; the app draws its ring inside the control"
+      }
+    }
+  },
+  "motion": {
+    "duration": {
+      "$type": "duration",
+      "short": {
+        "$value": {
+          "value": 180,
+          "unit": "ms"
+        }
+      },
+      "medium": {
+        "$value": {
+          "value": 260,
+          "unit": "ms"
+        }
+      },
+      "long": {
+        "$value": {
+          "value": 360,
+          "unit": "ms"
+        }
+      },
+      "press": {
+        "$value": {
+          "value": 70,
+          "unit": "ms"
+        },
+        "$description": "Face sinking on press"
+      },
+      "release": {
+        "$value": {
+          "value": 160,
+          "unit": "ms"
+        },
+        "$description": "Face returning after press or hover"
+      }
+    },
+    "easing": {
+      "$type": "cubicBezier",
+      "bounce": {
+        "$value": [
+          0.34,
+          1.56,
+          0.64,
+          1
+        ],
+        "$description": "Overshoot: ticks, presses, stickers settling"
+      },
+      "standard": {
+        "$value": [
+          0.2,
+          0,
+          0,
+          1
+        ]
+      },
+      "exit": {
+        "$value": [
+          0.4,
+          0,
+          1,
+          1
+        ]
+      },
+      "press": {
+        "$value": [
+          0.3,
+          0,
+          0.6,
+          1
+        ]
+      }
+    }
+  }
+}
