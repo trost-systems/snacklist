@@ -12,6 +12,7 @@ import { dispatchWork } from '../lib/dispatch.mjs';
 import { pendingReviews } from '../lib/workflow-reviews.mjs';
 import { recoverRelease } from '../lib/publication.mjs';
 import { alertMissingHold, expireSubmission, overdueHold } from '../lib/submission.mjs';
+import { reconcileRecord } from '../lib/record.mjs';
 
 export function tickAuth(header, key) {
   const given = Buffer.from(header || '');
@@ -76,6 +77,15 @@ export const GET = restrict(async request => {
   const received = await recovered;
   await notify(await reviews);
   // A new receipt invalidates the snapshot we read at the start of this tick.
-  if (!received) await dispatchWork(data);
+  if (!received) {
+    // The PR pass above may have just recorded a merge.
+    const current = data.releases[data.active]?.phase === 'record' ?
+      (await readState(await github('state'))).data : data;
+    const handled = await reconcileRecord(current, read).catch(() => {
+      console.warn('Release record needs a protected check');
+      return false;
+    });
+    if (!handled) await dispatchWork(current);
+  }
   return { ready: true };
 }, ['GET']);
