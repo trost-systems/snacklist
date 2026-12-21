@@ -1,5 +1,6 @@
 import process from 'node:process';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { guard } from './production.mjs';
 
@@ -38,10 +39,44 @@ export async function healthRows(env, request = fetch) {
   return results;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+export function watchPlan(report, env) {
+  const { received, requestReview, watch } = report;
+  if (!received || (watch && requestReview !== false)) throw new Error('Invalid release health response');
+  if (watch) {
+    if (!/^[a-f0-9]{64}$/.test(watch.identity) || !Number.isSafeInteger(watch.build) ||
+        !/^\d+\.\d+\.\d+$/.test(watch.version)) throw new Error('Invalid review target');
+    writeFileSync(join(env.RUNNER_TEMP, 'review-target.json'), JSON.stringify(watch), { flag: 'wx', mode: 0o600 });
+  }
+  appendFileSync(env.GITHUB_OUTPUT, 'review=' + (requestReview === true) + '\nobserve=' + Boolean(watch) + '\n');
+}
+
+export function watchResult(env) {
+  const read = name => JSON.parse(readFileSync(join(env.RUNNER_TEMP, name), 'utf8'));
+  const { identity } = read('review-target.json');
+  const input = { action: 'observation', identity };
+  if (env.REVIEW_OUTCOME === 'success') {
+    try {
+      const { apple, play, unavailable } = read('review-snapshot.json');
+      if (!unavailable && ['ready', 'review', 'blocked'].includes(apple) &&
+          ['review', 'managed', 'blocked', 'absent'].includes(play)) return { ...input, apple, play };
+    } catch { /* Missing or malformed responses count as unavailable. */ }
+  }
+  return { ...input, unavailable: true };
+}
+
+async function main() {
+  if (process.argv[2] === 'observe') {
+    const snapshot = watchResult(process.env);
+    const result = await guard(snapshot, 'signals');
+    if (!result.received) throw new Error('Observation not accepted');
+    if (snapshot.unavailable) throw new Error('Store review data unavailable. No publisher access requested.');
+    console.log(result.paused ? 'Check Release Guard before rollout.' : 'Waiting for store review.');
+    return;
+  }
   const rows = await healthRows(process.env);
-  const { received, requestReview } = await guard({ rows, run: process.env.RELEASE_RUN }, 'signals');
-  if (!received) throw new Error('Health report not accepted');
-  appendFileSync(process.env.GITHUB_OUTPUT, 'review=' + (requestReview === true) + '\n');
+  const result = await guard({ rows, protocol: 'watch-v1', run: process.env.RELEASE_RUN }, 'signals');
+  watchPlan(result, process.env);
   console.log('Release health checked.');
 }
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

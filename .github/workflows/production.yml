@@ -45,15 +45,41 @@ jobs:
           RELEASE_RUN: ${{ github.event.workflow_run.id }}
           POSTHOG_QUERY_API_KEY: ${{ secrets.POSTHOG_QUERY_API_KEY }}
         run: node scripts/release/health.mjs
+      # Once both submissions are in flight, the guard can request only
+      # a status read. The job cannot request the release environment.
+      - uses: ./.github/actions/deno
+        if: steps.signals.outputs.observe == 'true'
+        with:
+          deno-version-file: .dvmrc
+          cache: 'false'
+      - name: Read the held builds without opening a Play edit
+        id: stores
+        if: steps.signals.outputs.observe == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          umask 077
+          deno run --frozen --config scripts/iap/deno.json --no-prompt \
+            --allow-env=ASC_KEY_ID,ASC_ISSUER_ID,ASC_KEY_P8,GOOGLE_PLAY_SERVICE_ACCOUNT_JSON \
+            --allow-net=api.appstoreconnect.apple.com,androidpublisher.googleapis.com,oauth2.googleapis.com \
+            scripts/iap/review_watch.ts < "$RUNNER_TEMP/review-target.json" > "$RUNNER_TEMP/review-snapshot.json"
+      - name: Report only the observed review states
+        if: always() && !cancelled() && steps.signals.outputs.observe == 'true'
+        env:
+          REVIEW_OUTCOME: ${{ steps.stores.outcome }}
+        run: node scripts/release/health.mjs observe
       - name: Require complete Supabase security and performance assessments
-        if: github.event_name != 'schedule'
+        if: github.event_name != 'schedule' && steps.signals.outputs.observe != 'true'
         env:
           SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: node scripts/release/quality.mjs advisors
       - name: Read the current production function inventory
         id: functions
-        if: github.event_name != 'schedule'
+        if: github.event_name != 'schedule' && steps.signals.outputs.observe != 'true'
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}

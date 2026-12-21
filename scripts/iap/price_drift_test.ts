@@ -2,6 +2,7 @@ import { assert, assertEquals, assertStringIncludes } from 'jsr:@std/assert@^1';
 import { encodeBase64 } from 'jsr:@std/encoding@^1/base64';
 import { compare, googleOffers, type Io, run } from './price_drift.ts';
 import { packageName } from './google_product.ts';
+import { access, monitor } from './review_watch.ts';
 import { expectedPrices, lifetime, type Plan, yearly } from './product.ts';
 
 type Prices = Record<Plan, Map<string, [currency: string, amount: string]>>;
@@ -61,6 +62,41 @@ const secrets: Record<string, string> = {
 
 const alpha3 = new Map(Object.entries(expectedPrices).map(([a2, s]) => [a2, s.apple]));
 const json = (body: unknown) => new Response(JSON.stringify(body));
+
+Deno.test('the store monitor reuses the price readers and posts only to Google OAuth', async () => {
+  const account = JSON.parse(secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON ?? '{}');
+  const config: Record<string, string> = {
+    ...secrets,
+    ASC_KEY_P8: p8,
+    GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: JSON.stringify({
+      ...account,
+      token_uri: 'https://oauth2.googleapis.com/token',
+    }),
+  };
+  const calls: string[] = [];
+  const target = { version: '1.0.6', build: 1717, notes: { en: 'Sync', de: 'Abgleich' } };
+  const request: typeof fetch = (input, init) => {
+    const url = new URL(String(input));
+    calls.push(init?.method + ' ' + url.hostname + ' ' + init?.redirect);
+    if (url.href === 'https://oauth2.googleapis.com/token') {
+      return Promise.resolve(json({ access_token: accessToken }));
+    }
+    return Promise.resolve(new Response('private failure details', { status: 403 }));
+  };
+  const expected = [
+    'GET androidpublisher.googleapis.com error',
+    'GET api.appstoreconnect.apple.com error',
+    'POST oauth2.googleapis.com error',
+  ];
+  assertEquals(await monitor(target, (name) => config[name], request), { unavailable: true });
+  assertEquals(calls.sort(), expected);
+  calls.length = 0;
+  assertEquals(await access('1.0.6', '1717', (name) => config[name], request), {
+    apple: false,
+    play: false,
+  });
+  assertEquals(calls.sort(), expected);
+});
 const pricePage = (type: string, pointType: string, prices: Prices['yearly'], extra: unknown[]) => {
   const rows = [...prices].map(([region, [currency, amount]], i) => {
     const territory = alpha3.get(region) ?? region;

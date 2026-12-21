@@ -1,0 +1,51 @@
+# Exercise only the reads used by the store monitor, even while the guard
+# is frozen. No dispatch to the publisher, OIDC token, artifacts or writes.
+name: Store review reader access
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Existing version on both stores
+        required: true
+        type: string
+      build:
+        description: Matching Apple build and Play production version code
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  readers:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.actor_id == '17020705' &&
+      github.triggering_actor == github.actor && github.run_attempt == '1' &&
+      github.repository_id == '1429864759' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    environment:
+      name: ops
+      deployment: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/deno
+        with:
+          deno-version-file: .dvmrc
+          cache: 'false'
+      - name: Confirm both readers can see the specified build
+        env:
+          READ_VERSION: ${{ inputs.version }}
+          READ_BUILD: ${{ inputs.build }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          deno run --frozen --config scripts/iap/deno.json --no-prompt \
+            --allow-env=ASC_KEY_ID,ASC_ISSUER_ID,ASC_KEY_P8,GOOGLE_PLAY_SERVICE_ACCOUNT_JSON,READ_VERSION,READ_BUILD \
+            --allow-net=api.appstoreconnect.apple.com,androidpublisher.googleapis.com,oauth2.googleapis.com \
+            scripts/iap/review_watch.ts --check-access
