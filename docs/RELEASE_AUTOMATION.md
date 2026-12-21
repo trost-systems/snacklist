@@ -160,6 +160,44 @@ An older candidate's failed preflight stays in the private history when
 superseded. Failures for an active release, including a paused release,
 and unresolved crash reports stay visible.
 
+### Read-only store review monitoring
+
+After both submissions, status checks can run in the existing `ops`
+environment. They never request the protected publisher. After updating
+both the workflow and guard, use a private `STORE_REVIEW_WATCH` setting
+on the guard. For a single release, set it to that approved candidate's
+full identity digest. This stops matching if the candidate changes,
+even when the version and build stay the same. Use `enabled` only for an
+explicitly authorized ongoing watch. Remove the setting and redeploy to
+disable monitoring.
+
+Before enabling it, run **Store review reader access** on protected
+`main` as Peter. Choose a version and build already present on both
+stores, either under review or public. The manual check runs only on its
+first attempt. It reads the Apple version, selected build and translations
+and looks up the same build on Play's production track. It uses the two
+existing price readers, has read-only GitHub permissions, and sends
+nothing to the guard. Only the two reader results appear in the log.
+A pass establishes access only. It cannot certify store approval or
+authorize publishing. Leave monitoring off if either read fails, check
+the chosen build and account scopes, then start a fresh check.
+
+The monitor reads the selected iOS build, manual release setting, version,
+both localized texts and Apple's review state. It checks the production
+version code and lifecycle via [Play release summaries](https://developers.google.com/android-publisher/api-ref/rest/v3/applications.tracks.releases).
+It never opens an edit. A published summary alone cannot establish
+complete rollout. The guard accepts one answer from the same signed job
+within six minutes. A different build, rejection, unexpected publication,
+two unavailable reads or an unconfirmed Play write after 30 minutes pause
+the release. A failed read cannot authorize a retry.
+
+If one store approves first, continue waiting. When both report the
+expected held build, stop and notify Peter. Read the full Publishing
+overview, including unrelated changes, before deciding on rollout.
+The [Play Console controls](https://support.google.com/googleplay/android-developer/answer/9859654)
+apply to a batch. Store monitoring alone grants no permission to publish.
+Resuming requests a protected check with fresh health and store evidence.
+
 ## Build and publication
 
 - After green push CI, `release.yml` selects the newest eligible ancestor
@@ -209,7 +247,7 @@ and unresolved crash reports stay visible.
   and requests a fresh observation once the previous run ends. Failed
   checks back off to 15 minutes. A newer candidate may replace one awaiting
   initial review. Once committed to a store, the active one finishes first.
-- Every run rechecks the protected workflow's identity, candidate, deployed
+- Every publisher run rechecks the protected workflow's identity, candidate, deployed
   Supabase revision, read-only smoke tests, security findings, open blockers,
   last full CI and recent crash report. It reads both stores before each
   write. A job can perform one store transition. Never resubmit the same

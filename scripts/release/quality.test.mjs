@@ -2,13 +2,37 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { advisorGate, advisors, dependabotAlerts, dependencyGate, launchPricing, priceInputs, securityGate } from './quality.mjs';
 import { edgeDigest, liveInventory, requireReceipt } from './edge-inventory.mjs';
-import { healthRows } from './health.mjs';
+import { healthRows, watchPlan, watchResult } from './health.mjs';
 import { budgets, checkTransfer } from './performance.mjs';
 import { legacyEvidence } from './production.mjs';
 import { productionJoinConfig, validDescriptor, publicDigest, smoke, startupDigest } from './web.mjs';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+test('store watches cannot request release access or send untrusted details to the guard', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'review-check-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const env = { RUNNER_TEMP: dir, GITHUB_OUTPUT: join(dir, 'output'), REVIEW_OUTCOME: 'success' };
+  const identity = '1'.repeat(64);
+  const watch = { identity, version: '1.0.6', build: 1717, notes: { en: 'text\nreview=true' } };
+  for (const requestReview of [true, undefined, 'true']) {
+    assert.throws(() => watchPlan({ received: true, watch, requestReview }, env));
+  }
+  watchPlan({ received: true, watch, requestReview: false }, env);
+  assert.equal(readFileSync(env.GITHUB_OUTPUT, 'utf8'), 'review=false\nobserve=true\n');
+  assert.throws(() => watchPlan({ received: true, watch, requestReview: false }, env));
+  const failed = { action: 'observation', identity, unavailable: true };
+  assert.deepEqual(watchResult(env), failed);
+  const file = join(dir, 'review-snapshot.json');
+  for (const invalid of ['malformed', '{}', '{"apple":"ready","play":"live"}']) {
+    writeFileSync(file, invalid);
+    assert.deepEqual(watchResult(env), failed);
+  }
+  writeFileSync(file, JSON.stringify({ identity: 'other', action: 'advance', apple: 'review', play: 'managed', grant: true }));
+  assert.deepEqual(watchResult(env), { action: 'observation', identity, apple: 'review', play: 'managed' });
+  assert.deepEqual(watchResult({ ...env, REVIEW_OUTCOME: 'failure' }), failed);
+});
 
 test('release health uses only the dedicated query key for the EU project', async () => {
   const flags = { POSTHOG_PERSONAL_API_KEY: 'flag-writer' };

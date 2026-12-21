@@ -237,6 +237,21 @@ test('signed main job → owner review → exact store pair → one web move →
     ['review', 'managed', 'wait'], ['ready', 'live', 'release-apple'], ['processing', 'live', 'wait'],
     ['live', 'live', 'web'], ['live', 'live', 'web']]) {
     ++attempt;
+    if (data.releases[data.active]?.phase === 'submit-play' && !data.releases[data.active].probe) {
+      process.env.STORE_REVIEW_WATCH = 'enabled';
+      const bot = { 'event_name': 'repository_dispatch', 'actor_id': '371076044' };
+      const result = await send({ rows: [], protocol: 'watch-v1' }, 200, 'ops', bot);
+      assert.equal(result.requestReview, false);
+      assert.deepEqual(result.watch, { identity, version, build, notes: store });
+      const observation = { action: 'observation', identity, apple: 'ready', play: 'review' };
+      await send(observation, 409, 'ops', { ...bot, 'run_id': '1043' });
+      await send(observation, 409, 'ops', { ...bot, 'event_name': 'schedule' });
+      assert.deepEqual(await send(observation, 200, 'ops', bot), { received: true, paused: false });
+      await send(observation, 409, 'ops', bot);
+      assert.equal(data.releases[data.active].phase, 'submit-play');
+      assert.equal(publishes.length, 0);
+      delete process.env.STORE_REVIEW_WATCH;
+    }
     const current = (await send({ action: 'plan' })).candidate;
     assert.equal(current.identity, identity);
     assert.deepEqual(current.store, evidence.store);

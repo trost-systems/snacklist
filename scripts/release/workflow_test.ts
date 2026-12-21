@@ -28,6 +28,38 @@ function read(name: string): Record<string, Job> {
   return workflow.jobs;
 }
 
+Deno.test('the manual reader rehearsal cannot request a publisher, sign a report or write to GitHub', () => {
+  const path = new URL('../../.github/workflows/review-access.yml', import.meta.url);
+  const doc = parse(Deno.readTextFileSync(path)) as { on: object; permissions: object };
+  assertEquals(Object.keys(doc.on), ['workflow_dispatch']);
+  assertEquals(doc.permissions, {});
+  const jobs = read('review-access');
+  assertEquals(Object.keys(jobs), ['readers']);
+  const { readers } = jobs;
+  assert(readers);
+  assertEquals(readers.environment, { name: 'ops', deployment: false });
+  assertEquals(readers.permissions, { contents: 'read' });
+  assertEquals(readers.if, [
+    "github.event_name == 'workflow_dispatch' && github.actor_id == '17020705' &&",
+    "github.triggering_actor == github.actor && github.run_attempt == '1' &&",
+    "github.repository_id == '1429864759' && github.ref == 'refs/heads/main' && github.ref_protected",
+  ].join(' '));
+  const [checkout, deno, check] = readers.steps;
+  assertEquals(readers.steps.length, 3);
+  assert(checkout?.uses?.startsWith('actions/checkout@'));
+  assertEquals(checkout?.with, { 'persist-credentials': false });
+  assertEquals(deno?.uses, './.github/actions/deno');
+  assertEquals(deno?.with?.cache, 'false');
+  assertEquals(check?.env, { ...read('production').health?.steps.find(s => s.id === 'stores')?.env,
+    READ_VERSION: '${{ inputs.version }}', READ_BUILD: '${{ inputs.build }}' });
+  assertEquals(check?.run?.trim().replace(/\\\n\s*/g, ''), [
+    'deno run --frozen --config scripts/iap/deno.json --no-prompt',
+    '--allow-env=ASC_KEY_ID,ASC_ISSUER_ID,ASC_KEY_P8,GOOGLE_PLAY_SERVICE_ACCOUNT_JSON,READ_VERSION,READ_BUILD',
+    '--allow-net=api.appstoreconnect.apple.com,androidpublisher.googleapis.com,oauth2.googleapis.com',
+    'scripts/iap/review_watch.ts --check-access',
+  ].join(' '));
+});
+
 Deno.test('all internal jobs depend on one green selection and use only testing credentials', () => {
   const jobs = read('release');
   const group = Object.entries(jobs).filter(([, job]) => job.environment);
@@ -180,4 +212,26 @@ Deno.test('only a separate production review can reach public credentials', () =
   assertEquals(reconcile.needs, 'health');
   assertEquals(reconcile.environment, { name: 'release', deployment: false });
   assertEquals(reconcile.concurrency?.group, 'play-edits');
+});
+
+Deno.test('review monitoring runs only on request, with no release environment, edits or privileged shell', () => {
+  const { health, reconcile } = read('production');
+  assert(health && reconcile);
+  assertEquals(health.environment, { name: 'ops', deployment: false });
+  assertEquals(health.permissions, { contents: 'read', 'id-token': 'write' });
+  const stores = health.steps.find(s => s.id === 'stores');
+  assertEquals(stores?.if, "steps.signals.outputs.observe == 'true'");
+  assertEquals(Object.keys(stores?.env ?? {}).sort(), [
+    'ASC_ISSUER_ID', 'ASC_KEY_ID', 'ASC_KEY_P8', 'GOOGLE_PLAY_SERVICE_ACCOUNT_JSON',
+  ]);
+  assert(stores?.run?.includes('scripts/iap/review_watch.ts'));
+  assert(stores?.run?.includes('--frozen'));
+  assert(stores?.run?.includes('--allow-net=api.appstoreconnect.apple.com,androidpublisher.googleapis.com,oauth2.googleapis.com '));
+  assert(!/--allow-(all|run|read|write|ffi)|fastlane|gh api/.test(stores?.run ?? ''));
+  const report = health.steps.find(s => s.run === 'node scripts/release/health.mjs observe');
+  assertEquals(report?.if, "always() && !cancelled() && steps.signals.outputs.observe == 'true'");
+  assertEquals(report?.env, { REVIEW_OUTCOME: '${{ steps.stores.outcome }}' });
+  assert(!JSON.stringify(health).includes('APP_STORE_CONNECT_API_KEY_P8'));
+  assert(!JSON.stringify(health).includes('play-release@'));
+  assertEquals(reconcile.environment, { name: 'release', deployment: false });
 });
