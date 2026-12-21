@@ -365,6 +365,325 @@
         "de": "Fehlerbehebungen und Verbesserungen.",
         "en": "Bug fixes and improvements."
       }
+    },
+    {
+      "version": "1.0.4",
+      "channel": "public",
+      "date": "2026-12-17",
+      "day": 56,
+      "build": 1701,
+      "sha": "b946f978ca7eac4d389c3318515b0d26a15a2d28",
+      "previous_sha": "9db6e1d273e35c5b8a78bc6ae8eaa878c4a420b4",
+      "stores": {
+        "app_store": true,
+        "play": true,
+        "web": true
+      },
+      "stats": {
+        "commits": 11,
+        "additions": 4049,
+        "deletions": 469,
+        "files_changed": 113,
+        "contributors": [
+          {
+            "name": "Peter Trost",
+            "github": "peter-trost",
+            "commits": 11,
+            "additions": 4089,
+            "deletions": 509,
+            "bot": false
+          },
+          {
+            "name": "Peter Trost",
+            "github": null,
+            "commits": 9,
+            "additions": 3712,
+            "deletions": 506,
+            "bot": false
+          },
+          {
+            "name": "petertrost-bot",
+            "github": "petertrost-bot",
+            "commits": 6,
+            "additions": 1709,
+            "deletions": 156,
+            "bot": true
+          },
+          {
+            "name": "Cursor Agent",
+            "github": null,
+            "commits": 5,
+            "additions": 2380,
+            "deletions": 353,
+            "bot": false
+          }
+        ],
+        "automated_commits": 6,
+        "loc": {
+          "total": 352472,
+          "languages": [
+            {
+              "language": "Dart",
+              "files": 634,
+              "lines": 169448
+            },
+            {
+              "language": "TypeScript",
+              "files": 401,
+              "lines": 81158
+            },
+            {
+              "language": "SQL",
+              "files": 238,
+              "lines": 48935
+            },
+            {
+              "language": "JavaScript",
+              "files": 185,
+              "lines": 26937
+            },
+            {
+              "language": "Shell",
+              "files": 144,
+              "lines": 12501
+            },
+            {
+              "language": "CSS",
+              "files": 9,
+              "lines": 4700
+            },
+            {
+              "language": "Python",
+              "files": 28,
+              "lines": 3460
+            },
+            {
+              "language": "Swift",
+              "files": 18,
+              "lines": 2792
+            },
+            {
+              "language": "HTML",
+              "files": 18,
+              "lines": 887
+            },
+            {
+              "language": "Kotlin",
+              "files": 8,
+              "lines": 834
+            },
+            {
+              "language": "Ruby",
+              "files": 3,
+              "lines": 677
+            },
+            {
+              "language": "C/C++",
+              "files": 4,
+              "lines": 143
+            }
+          ]
+        }
+      },
+      "notes": {
+        "de": "",
+        "en": ""
+      },
+      "changelog": {
+        "title": {
+          "de": "Neu nach der Einrichtung",
+          "en": "New after setup"
+        },
+        "items": {
+          "new": [
+            {
+              "de": "Nach der Einrichtung zeigt dir Snacklist einmal, was das Upgrade bietet, mit „Jetzt nicht“.",
+              "en": "After setup, Snacklist shows you once what the upgrade offers, with Not now.",
+              "pr": 863,
+              "sha": "41ff56d55cd757c69ecf6874f57e5cd01cc8d49e"
+            }
+          ],
+          "improved": [],
+          "fixed": [
+            {
+              "de": "Der Tipp zum Bearbeiten eines Artikels ist erledigt, sobald du einen Artikel gedrückt hältst, auch wenn du die Bearbeitung abbrichst.",
+              "en": "The tip about editing an item is done as soon as you press and hold an item, even if you cancel the edit.",
+              "pr": 862,
+              "sha": "19365da7952bd92b9b0a9757aa701a87b10ac4cc"
+            }
+          ]
+        },
+        "store": {
+          "app_store": {
+            "de": "Nach der Einrichtung zeigt dir Snacklist einmal, was das Upgrade bietet, mit „Jetzt nicht“.\n\nDer Tipp zum Bearbeiten eines Artikels ist erledigt, sobald du den Artikel gedrückt hältst.",
+            "en": "After setup, Snacklist shows you once what the upgrade offers, with Not now.\n\nThe tip about editing an item is done as soon as you press and hold the item."
+          },
+          "play": {
+            "de": "Nach der Einrichtung zeigt dir Snacklist einmal, was das Upgrade bietet, mit „Jetzt nicht“.\n\nDer Tipp zum Bearbeiten eines Artikels ist erledigt, sobald du den Artikel gedrückt hältst.",
+            "en": "After setup, Snacklist shows you once what the upgrade offers, with Not now.\n\nThe tip about editing an item is done as soon as you press and hold the item."
+          }
+        }
+      }
+    },
+    {
+      "version": "1.0.6",
+      "channel": "public",
+      "date": "2026-12-21",
+      "day": 60,
+      "build": 1717,
+      "sha": "070d924abd7c171c6bae43ccea4d7e25df2e2033",
+      "previous_sha": "b946f978ca7eac4d389c3318515b0d26a15a2d28",
+      "stores": {
+        "app_store": true,
+        "play": true,
+        "web": true
+      },
+      "stats": {
+        "commits": 24,
+        "additions": 26221,
+        "deletions": 2437,
+        "files_changed": 470,
+        "contributors": [
+          {
+            "name": "Peter Trost",
+            "github": "peter-trost",
+            "commits": 23,
+            "additions": 26496,
+            "deletions": 2723,
+            "bot": false
+          },
+          {
+            "name": "petertrost-bot",
+            "github": "petertrost-bot",
+            "commits": 20,
+            "additions": 25846,
+            "deletions": 2498,
+            "bot": true
+          },
+          {
+            "name": "Peter Trost",
+            "github": null,
+            "commits": 6,
+            "additions": 882,
+            "deletions": 293,
+            "bot": false
+          },
+          {
+            "name": "Cursor Agent",
+            "github": null,
+            "commits": 3,
+            "additions": 232,
+            "deletions": 106,
+            "bot": false
+          },
+          {
+            "name": "dependabot[bot]",
+            "github": "dependabot[bot]",
+            "commits": 1,
+            "additions": 58,
+            "deletions": 47,
+            "bot": true
+          }
+        ],
+        "automated_commits": 21,
+        "loc": {
+          "total": 370637,
+          "languages": [
+            {
+              "language": "Dart",
+              "files": 642,
+              "lines": 172861
+            },
+            {
+              "language": "TypeScript",
+              "files": 405,
+              "lines": 82898
+            },
+            {
+              "language": "SQL",
+              "files": 250,
+              "lines": 51453
+            },
+            {
+              "language": "JavaScript",
+              "files": 252,
+              "lines": 34733
+            },
+            {
+              "language": "Shell",
+              "files": 163,
+              "lines": 13984
+            },
+            {
+              "language": "CSS",
+              "files": 10,
+              "lines": 4773
+            },
+            {
+              "language": "Python",
+              "files": 31,
+              "lines": 3837
+            },
+            {
+              "language": "Swift",
+              "files": 20,
+              "lines": 2946
+            },
+            {
+              "language": "Ruby",
+              "files": 8,
+              "lines": 1221
+            },
+            {
+              "language": "HTML",
+              "files": 19,
+              "lines": 954
+            },
+            {
+              "language": "Kotlin",
+              "files": 8,
+              "lines": 834
+            },
+            {
+              "language": "C/C++",
+              "files": 4,
+              "lines": 143
+            }
+          ]
+        }
+      },
+      "notes": {
+        "de": "",
+        "en": ""
+      },
+      "changelog": {
+        "title": {
+          "de": "",
+          "en": ""
+        },
+        "items": {
+          "new": [],
+          "improved": [
+            {
+              "de": "In Mehr siehst du, wenn eine neue Version für dein Handy bereitsteht. Nach 90 Tagen wirst du beim Öffnen zum Aktualisieren aufgefordert.",
+              "en": "More shows when an update is available for your phone. After 90 days, you’ll be asked to update when you open the app.",
+              "pr": 884,
+              "sha": "8ea5adfd09ceefb7cc3926f54c6ecdb23c71dc7f"
+            }
+          ],
+          "fixed": []
+        },
+        "store": {
+          "app_store": {
+            "de": "Verbessert:\n• In Mehr siehst du, wenn eine neue Version für dein Handy bereitsteht. Nach 90 Tagen wirst du beim Öffnen zum Aktualisieren aufgefordert.",
+            "en": "Improved:\n• More shows when an update is available for your phone. After 90 days, you’ll be asked to update when you open the app."
+          },
+          "play": {
+            "de": "Verbessert:\n• In Mehr siehst du, wenn eine neue Version für dein Handy bereitsteht. Nach 90 Tagen wirst du beim Öffnen zum Aktualisieren aufgefordert.",
+            "en": "Improved:\n• More shows when an update is available for your phone. After 90 days, you’ll be asked to update when you open the app."
+          }
+        }
+      }
     }
   ]
 }
