@@ -124,6 +124,61 @@ test('observations expire and are bound to one candidate, run, attempt, workflow
   assert.equal(s.web, undefined);
 });
 
+function approved() {
+  const s = state();
+  const row = s.releases[101];
+  startWatch(s, who, protocol, now);
+  assert.throws(() => finishWatch(s, who, { ...pair, play: 'reported' }, now + 1), /Invalid/);
+  finishWatch(s, who, pair, now + 2);
+  releaseDecision(s, { action: 'approve', identity, rollout: row.rolloutRequest.challenge }, now + 3);
+  return { s, row };
+}
+const job = n => ({ ...who, 'run_id': String(Number(who.run_id) + n) });
+test('after owner approval wait for Play to report publication before requesting the full protected check', () => {
+  const { s, row } = approved();
+  const consent = structuredClone(row.rollout);
+  assert.equal(startWatch(s, job(1), protocol, now + 4).awaitingPlay, true);
+  assert.equal(finishWatch(s, job(1), pair, now + 5).paused, false);
+  assert.equal(watching(s), row);
+  assert.equal(row.playReportedAt, undefined);
+  startWatch(s, job(2), protocol, now + 6);
+  assert.throws(() => finishWatch(s, job(2), { ...pair, play: 'live' }, now + 7));
+  assert.equal(finishWatch(s, job(2), { ...pair, play: 'reported' }, now + 8).paused, false);
+  assert.equal(row.playReportedAt, now + 8);
+  assert.equal(watching(s), null);
+  assert.equal(row.phase, 'submit-play');
+  assert.equal(row.observed.play, 'reported');
+  assert.deepEqual(row.rollout, consent);
+  assert.equal(s.web, undefined);
+});
+test('a regression invalidates rollout and a probe started before a pause cannot confirm publication', () => {
+  for (const change of [{ apple: 'review' }, { play: 'absent' }, { play: 'blocked' }, { play: 'review' }]) {
+    const { s, row } = approved();
+    startWatch(s, job(1), protocol, now + 4);
+    assert.equal(finishWatch(s, job(1), { ...pair, ...change }, now + 5).paused, true);
+    assert.equal(row.status, 'pending');
+    assert.equal(row.rollout, undefined);
+    assert.equal(row.playReportedAt, undefined);
+  }
+  const { s, row } = approved();
+  startWatch(s, job(1), protocol, now + 4);
+  releaseDecision(s, { action: 'pause', identity }, now + 5);
+  releaseDecision(s, { action: 'approve', identity, resume: row.resume }, now + 6);
+  assert.throws(() => finishWatch(s, job(1), { ...pair, play: 'reported' }, now + 7), /expired/);
+  assert.equal(row.playReportedAt, undefined);
+});
+test('a transient outage can be retried after rollout only by confirming the current pause', () => {
+  const { s, row } = approved();
+  for (let n = 1; n <= 2; n++) {
+    startWatch(s, job(n), protocol, now + 2*n + 3);
+    finishWatch(s, job(n), { identity, unavailable: true }, now + 2*n + 4);
+  }
+  assert.equal(row.status, 'pending');
+  assert.throws(() => releaseDecision(s, { action: 'approve', identity }, now + 9), /pause/);
+  releaseDecision(s, { action: 'approve', identity, resume: row.resume }, now + 10);
+  assert.equal(watching(s), row);
+});
+
 test('one outage recovers, repeated failures pause, a resumed check re-reads both stores', () => {
   const s = state();
   const row = s.releases[101];
@@ -187,7 +242,7 @@ test('only a fresh protected wait after an outage can restore observation for th
   releaseDecision(s, { action: 'approve', identity, rollout: row.rolloutRequest.challenge }, now + 11);
   assert.equal(row.rollout.at, now + 11);
   assert.notEqual(row.watchApproval, row.approvedAt);
-  assert.equal(watching(s), null);
+  assert.equal(watching(s), row);
   assert.equal(row.retryAllowed, undefined);
 });
 

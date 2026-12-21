@@ -7,9 +7,10 @@ export interface Target {
   version: string;
   build: number;
   notes: { de: string; en: string };
+  awaitingPlay?: boolean;
 }
 type Apple = 'review' | 'ready' | 'blocked';
-type Play = 'review' | 'managed' | 'absent' | 'blocked';
+type Play = 'review' | 'managed' | 'absent' | 'blocked' | 'reported';
 interface Snapshot {
   apple: Apple;
   play: Play;
@@ -105,6 +106,12 @@ async function playReview(target: Target, get: Get): Promise<Play> {
         break;
       case 'RELEASE_LIFECYCLE_STATE_APPROVED_NOT_PUBLISHED':
         verdict = 'managed';
+        break;
+      case 'RELEASE_LIFECYCLE_STATE_PUBLISHED':
+        // This is a reason for a full publisher check after owner approval.
+        // The summary alone cannot prove a complete, unhalted rollout.
+        if (target.awaitingPlay !== true) return 'blocked';
+        verdict = 'reported';
         break;
       default:
         return 'blocked';

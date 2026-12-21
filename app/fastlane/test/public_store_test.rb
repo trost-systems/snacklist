@@ -70,9 +70,10 @@ class PublicStoreTest < Minitest::Test
                      notes: { "app_store" => { "de" => "Ein Fix", "en" => "A fix" } })
   end
 
-  def play(state = nil, action = "inspect")
+  def play(state = nil, action = "inspect", extras: [])
     releases = [Release.new("PUBLISHED", ["1701"])]
     releases << Release.new(state, ["1702"]) if state
+    releases.concat(extras)
     notes = { "play" => { "de" => "Ein Fix", "en" => "A fix" } }
     PublicStore.play(@client, releases: releases, action: action, build: 1702, version: "1.0.5", notes: notes, digest: "a" * 64)
   end
@@ -217,6 +218,36 @@ class PublicStoreTest < Minitest::Test
     assert_equal "review", play("IN_REVIEW", "submit")[:state]
     assert_equal "blocked", play("NOT_APPROVED", "submit")[:state]
     assert_equal [:abort, :abort, :abort], @client.calls
+  end
+
+  def test_mixed_codes_and_other_pending_releases_cannot_be_submitted_or_approved
+    %w[IN_REVIEW APPROVED_NOT_PUBLISHED PUBLISHED].each do |state|
+      [Release.new("IN_REVIEW", ["1703"]), Release.new("DRAFT", ["1700"]),
+       Release.new(state, ["1702", "1699"]), Release.new(state, ["1702", "1702"]),
+       Release.new("PUBLISHED", ["1703"]), Release.new("PUBLISHED", []),
+       Release.new("PUBLISHED", ["01699"]), Release.new("PUBLISHED", nil)].each do |other|
+        assert_equal "blocked", play(state, "submit", extras: [other])[:state]
+        assert_equal "blocked", play(nil, "submit", extras: [other])[:state]
+      end
+      assert_equal "blocked", play(state, "submit", extras: [Release.new(state, ["1702"])])[:state]
+    end
+    assert_equal "blocked", play(nil, "submit", extras: [Release.new("PUBLISHED", ["1699"])] * 19)[:state]
+    assert @client.calls.all? { |call| call == :abort }
+  end
+
+  def test_a_held_build_must_be_complete_and_match_the_notes_in_the_play_edit_when_visible
+    texts = [Struct.new(:language, :text).new("de-DE", "Ein Fix"), Struct.new(:language, :text).new("en-US", "A fix")]
+    @client.rows = [Row.new("completed", ["1702"], texts)]
+    assert_equal "managed", play("APPROVED_NOT_PUBLISHED")[:state]
+    assert_equal "review", play("IN_REVIEW")[:state]
+    texts.first.text = "Changed"
+    assert_equal "changed-release-notes", play("APPROVED_NOT_PUBLISHED")[:reason]
+    @client.rows = [Row.new("halted", ["1702"], texts)]
+    assert_equal "blocked", play("APPROVED_NOT_PUBLISHED")[:state]
+    @client.rows = [Row.new("completed", %w[1701 1699])]
+    assert_equal "blocked", play("IN_REVIEW")[:state]
+    assert_equal "blocked", play(nil, "submit")[:state]
+    assert @client.calls.all? { |call| call == :abort }
   end
 
   def test_published_including_halted_or_partial_does_not_count

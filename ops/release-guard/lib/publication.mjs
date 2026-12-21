@@ -226,6 +226,7 @@ export function advance(data, input, now) {
     'release-apple': ['release-apple', 'wait', 'web'], web: ['web'], record: ['web'],
   };
   if (step === 'managed' && row.phase === 'submit-play' && input.apple === 'ready' && input.play === 'managed') {
+    delete row.playReportedAt;
     if (rolloutAllowed(row)) return { step: 'wait' };
     requestRollout(row, now);
     return { step: 'blocked', rollout: true };
@@ -239,7 +240,10 @@ export function advance(data, input, now) {
     !(input.apple === 'processing' && input.play === 'live');
   if (missingHold || missingApproval || regressed || !allowed[row.phase]?.includes(step)) {
     row.status = 'pending';
-    if (regressed) delete row.rollout;
+    if (regressed) {
+      delete row.rollout;
+      delete row.playReportedAt;
+    }
     renewRollout(row);
     row.attention = [step === 'managed' ? 'Play Console requires manual publication' :
       'Unexpected store state. Check both stores before resuming.'];
