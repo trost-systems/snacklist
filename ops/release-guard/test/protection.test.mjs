@@ -27,11 +27,13 @@ test('requires both GitHub App identities, strict main checks, PRs and protected
   await assert.rejects(requireProtection(() => Promise.reject(new Error('offline'))), /offline/);
 });
 
-test('release and ops are restricted to the exact main branch with no tag or admin exception', async () => {
-  for (const name of ['release', 'ops']) {
+test('all release environments require the main branch with no tag or admin exception', async () => {
+  for (const name of ['release', 'ops', 'internal']) {
     const path = '/environments/' + name;
     const policies = path + '/deployment-branch-policies';
     for (const weaken of [
+      r => { delete r[path]; },
+      r => { delete r[policies]; },
       r => { r[path].id++; },
       r => { r[path].can_admins_bypass = true; },
       r => { r[path].deployment_branch_policy.protected_branches = true; },
@@ -43,6 +45,26 @@ test('release and ops are restricted to the exact main branch with no tag or adm
       weaken(routes);
       assert.equal(await protection(read(routes)), 'environments');
     }
+  }
+});
+
+test('the public publisher always requires the single independent owner review', async () => {
+  for (const weaken of [
+    env => { delete env.protection_rules; },
+    env => { env.protection_rules = {}; },
+    env => { env.protection_rules = [null]; },
+    env => { env.protection_rules[0].reviewers = { length: 1 }; },
+    env => { env.protection_rules.length = 0; },
+    env => { env.protection_rules[0].prevent_self_review = false; },
+    env => { env.protection_rules[0].reviewers = []; },
+    env => { env.protection_rules[0].reviewers[0].type = 'Team'; },
+    env => { env.protection_rules[0].reviewers[0].reviewer.id++; },
+    env => { env.protection_rules[0].reviewers.push({ type: 'User', reviewer: { id: 341616691 } }); },
+    env => { env.protection_rules.push(env.protection_rules[0]); },
+  ]) {
+    const routes = settings();
+    weaken(routes['/environments/release']);
+    assert.equal(await protection(read(routes)), 'environments');
   }
 });
 

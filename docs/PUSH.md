@@ -144,7 +144,7 @@ only in a build with the Firebase defines (`app/lib/core/environment.dart`):
 Without them the build has no push: Firebase is never initialized, and
 nothing asks for permission. Firebase is configured from these defines,
 not from `google-services.json` or `GoogleService-Info.plist`. Release
-builds get them from the `release` environment's variables (`vars.`, not
+builds get them from the `internal` environment's variables (`vars.`, not
 secrets: they are client config that ships in the app):
 `.github/workflows/release.yml` hands the iOS pair and the shared two to
 `fastlane ios beta`, the Android pair and the shared two to `fastlane
@@ -431,7 +431,7 @@ nothing real goes in the repo):
 1. A Firebase project for Snacklist with the FCM HTTP v1 API.
 2. In it, an iOS app (`com.snacklist.app`) and an Android app
    (`com.snacklist.app`). Their client config goes into six variables of
-   the GitHub `release` environment: the `FIREBASE_*` defines above.
+   the GitHub `internal` environment: the `FIREBASE_*` defines above.
 3. An APNs auth key (.p8) with its Key ID and Team ID, uploaded in
    Firebase for the iOS app. The key stays in the ops secret store.
 4. Push Notifications on the App ID `com.snacklist.app` and renewed App

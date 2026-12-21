@@ -7,13 +7,16 @@ interface Step {
   run?: string;
   if?: string;
   id?: string;
-  with?: Record<string, string>;
+  env?: Record<string, string>;
+  with?: Record<string, string | boolean>;
 }
 interface Job {
   name?: string;
+  outputs?: Record<string, string>;
   environment?: string | { name: string; deployment?: boolean };
   needs?: string | string[];
-  concurrency?: { group: string };
+  concurrency?: { group: string; 'cancel-in-progress': boolean };
+  env?: Record<string, string>;
   permissions: Record<string, string>;
   steps: Step[];
   if?: string;
@@ -25,48 +28,148 @@ function read(name: string): Record<string, Job> {
   return workflow.jobs;
 }
 
-Deno.test('the release credentials enter one review group before any consumer can act', () => {
+Deno.test('all internal jobs depend on one green selection and use only testing credentials', () => {
   const jobs = read('release');
   const group = Object.entries(jobs).filter(([, job]) => job.environment);
   assertEquals(group.map(([id]) => id).sort(), ['android', 'android-build', 'ios', 'plan', 'web']);
   for (const [id, job] of group) {
-    assertEquals(job.needs, ['select', 'notes']);
     const env = job.environment;
-    assertEquals(typeof env === 'string' ? env : env?.name, 'release');
-    assertEquals(job.concurrency, undefined);
+    assertEquals(typeof env === 'string' ? env : env?.name, 'internal');
     if (id === 'plan') continue;
-    const [checkout, check, ...steps] = job.steps;
+    assertEquals(job.needs, id === 'android' ? ['select', 'plan', 'android-build'] : ['select', 'plan', 'notes']);
+    assert(job.if?.includes("needs.plan.outputs.ship == 'true'"));
+    assert(job.if?.includes('needs.plan.outputs.attempt == github.run_attempt'));
+    assert(job.if?.includes('needs.plan.outputs.sha == needs.select.outputs.sha'));
+    const [checkout] = job.steps;
     assert(checkout?.uses?.startsWith('actions/checkout@'));
-    assertEquals(check?.id, 'plan');
-    assertEquals(check?.run, 'node scripts/release/rendezvous.mjs ' + id);
-    for (const step of steps) assert(step.if?.startsWith("steps.plan.outputs.enabled == 'true'"));
+    assertEquals(checkout?.with?.ref, '${{ needs.plan.outputs.sha }}');
+    assertEquals(checkout?.with?.['persist-credentials'], false);
+    if (id !== 'web') {
+      assertEquals(job.env?.BUILD_NUMBER, '${{ needs.plan.outputs.build_number }}');
+      assertEquals(job.env?.RELEASE_VERSION, '${{ needs.plan.outputs.version }}');
+    }
   }
-  assertEquals(jobs.notes?.if, "needs.select.outputs.review == 'true'");
-  assertEquals(jobs.allocated?.needs, 'plan');
-  assert(jobs.uploaded?.if?.includes("needs.play-slot.result == 'success'"));
-  assert(jobs.uploaded?.if?.includes('needs.plan.outputs.attempt == github.run_attempt'));
+  assertEquals(jobs.notes?.if, "needs.select.outputs.inspect == 'true'");
+  assertEquals(jobs.plan?.needs, 'select');
+  assertEquals(jobs.plan?.if, jobs.notes?.if);
+  assertEquals(jobs['play-slot'], undefined);
+  assertEquals(jobs.allocated, undefined);
+  assert(jobs.report?.steps.some(s => s.run?.includes('$PLANNED != "$GITHUB_RUN_ATTEMPT"')));
+  assert(jobs.web?.if?.includes("needs.plan.outputs.refresh == 'false'"));
+  assertEquals(jobs.uploaded?.needs, ['plan', 'ios', 'android-build', 'android', 'web']);
+  const gate = jobs.uploaded?.if;
+  assert(gate?.includes('needs.plan.outputs.attempt == github.run_attempt'));
+  for (const id of ['ios', 'android-build', 'android', 'web']) {
+    assert(gate?.includes("needs." + id + ".result == 'success'"));
+  }
+  assert(gate?.includes("needs.android.outputs.uploaded == 'true'"));
+  assert(gate?.includes("needs.plan.outputs.refresh == 'true' && needs.web.result == 'skipped' && !needs.web.outputs.artifact"));
+  const archive = jobs.uploaded?.steps.filter(s => s.uses?.startsWith('actions/upload-artifact@'));
+  assertEquals(archive?.length, 1);
+  assertEquals(archive?.[0]?.if, "needs.plan.outputs.refresh == 'false'");
+  assertEquals(archive?.[0]?.with?.path, 'candidate.json');
+  assertEquals(archive?.[0]?.with?.name, 'candidate-${{ github.run_attempt }}');
 });
 
-Deno.test('the signed artifact and the live Play lock are verified before authentication', () => {
+Deno.test('the internal freeze and explicit purchase switch are checked before either store', () => {
   const jobs = read('release');
-  const slot = jobs['play-slot'];
-  assert(slot);
-  assertEquals(slot.needs, ['plan', 'android-build']);
-  assertEquals(slot.concurrency?.group, 'play-edits');
-  assertEquals(slot.steps.find(s => s.run?.endsWith('rendezvous.mjs hold'))?.name,
-    'Hold the edit until the publisher finishes');
-  assertEquals(jobs['android-build']?.permissions['id-token'], undefined);
-  assertEquals(slot.permissions['id-token'], undefined);
-  assert(!JSON.stringify(slot).includes('secrets.'));
-  const steps = jobs.android?.steps;
+  const steps = jobs.plan?.steps;
   assert(steps);
-  const lock = steps.findIndex(s => s.id === 'bundle' && s.run?.includes('rendezvous.mjs" slot'));
+  const first = steps.findIndex(s => s.run?.includes('node scripts/release/internal.mjs'));
+  const credentials = steps.findIndex(s => JSON.stringify(s).includes('secrets.'));
+  assert(first >= 0 && credentials > first);
+  assertEquals(steps[first]?.env, {
+    PURCHASES: '${{ vars.REVENUECAT_PURCHASES }}',
+    ATTEMPT: '${{ needs.select.outputs.attempt }}',
+    PIN: '${{ vars.INTERNAL_BUILD_PIN }}',
+    TARGET: '${{ needs.select.outputs.sha }}',
+    PLATFORM: '${{ needs.select.outputs.platform }}',
+    UPLOAD: '${{ needs.select.outputs.upload }}',
+  });
+  assertEquals(steps[first]?.run?.trim().split('\n'), [
+    'decision="$(node scripts/release/internal.mjs)"',
+    '[[ "$decision" == allowed ]]',
+    'echo "pin=$PIN" >> "$GITHUB_OUTPUT"',
+    'echo "purchases=$PURCHASES" >> "$GITHUB_OUTPUT"',
+  ]);
+  assert(steps.findIndex(s => s.uses?.startsWith('google-github-actions/auth@')) > first);
+  assert(steps.findIndex(s => s.run?.includes('fastlane ios preflight')) > first);
+  assert(steps.findIndex(s => s.run?.includes('plan.sh confirm')) > first);
+  assert(steps.findIndex(s => s.run?.includes('allocation.mjs')) > first);
+});
+
+Deno.test('queued jobs recheck the internal hold and purchase switch immediately after checkout', () => {
+  const jobs = read('release');
+  assertEquals(jobs.plan?.outputs?.pin, '${{ steps.inputs.outputs.pin }}');
+  assertEquals(jobs.plan?.outputs?.purchases, '${{ steps.inputs.outputs.purchases }}');
+  for (const id of ['ios', 'android-build', 'android', 'web']) {
+    const steps = jobs[id]?.steps;
+    assert(steps?.[0]?.uses?.startsWith('actions/checkout@'));
+    assertEquals(steps?.[1]?.env, {
+      PIN: '${{ vars.INTERNAL_BUILD_PIN }}',
+      PLANNED_PIN: '${{ needs.plan.outputs.pin }}',
+      PURCHASES: '${{ vars.REVENUECAT_PURCHASES }}',
+      PLANNED_PURCHASES: '${{ needs.plan.outputs.purchases }}',
+    });
+    assertEquals(steps?.[1]?.if, undefined);
+    assertEquals(steps?.[1]?.run?.trim().split('\n'), [
+      '[[ -n "$PIN" && "$PIN" != hold && "$PIN" == "$PLANNED_PIN" ]]',
+      '[[ -n "$PURCHASES" && "$PURCHASES" == "$PLANNED_PURCHASES" ]]',
+    ]);
+  }
+});
+
+Deno.test('the internal signer cannot use publisher credentials or configure the release identity', () => {
+  const jobs = read('release');
+  const source = Deno.readTextFileSync(new URL('../../.github/workflows/release.yml', import.meta.url));
+  const trust = Deno.readTextFileSync(new URL('play-internal-identity.cel', import.meta.url));
+  assert(source.includes('projects/1023711338330/locations/global/workloadIdentityPools/snacklist-internal/providers/github-actions'));
+  assert(source.includes('play-internal@family-groceries-ci.iam.gserviceaccount.com'));
+  assert(!/play-release@|secrets\.(APP_STORE_CONNECT_|MATCH_DEPLOY_KEY)|production\.yml/.test(source));
+  for (const check of [
+    "assertion.repository_id == '1429864759'",
+    "assertion.repository_owner_id == '267752722'",
+    "assertion.ref == 'refs/heads/main'",
+    "string(assertion.ref_protected) == 'true'",
+    "assertion.environment == 'internal'",
+    "assertion.sub == 'repo:trost-systems@267752722/snacklist@1429864759:environment:internal'",
+    "assertion.runner_environment == 'github-hosted'",
+    "assertion.workflow_ref == 'trost-systems/snacklist/.github/workflows/release.yml@refs/heads/main'",
+    "assertion.workflow_sha == assertion.sha",
+    "assertion.actor_id == '17020705'",
+  ]) assert(trust.includes(check), check);
+  assert(!/production\.yml|pull_request|:environment:release|repository_dispatch/.test(trust));
+  assertEquals(Object.keys(jobs).filter(id => jobs[id]?.permissions['id-token'] === 'write').sort(), ['android', 'plan']);
+  const ios = JSON.stringify(jobs.ios);
+  assert(ios.includes('secrets.INTERNAL_MATCH_DEPLOY_KEY') && ios.includes('secrets.TESTFLIGHT_API_KEY_P8'));
+  const check = jobs.plan?.steps.find(s => s.id === 'credentials')?.env;
+  assert(check?.IOS_READY?.includes("secrets.MATCH_PASSWORD != ''"));
+  assert(check?.ANDROID_READY?.includes("secrets.ANDROID_KEYSTORE_BASE64 != ''"));
+  assert(!/\bsecrets\.(?:MATCH_PASSWORD|ANDROID_KEYSTORE_BASE64|INTERNAL_MATCH_DEPLOY_KEY)\s*}}/.test(JSON.stringify(jobs.plan)));
+});
+
+Deno.test('only the uploader holds the Play edit lock and it verifies this signed artifact before authentication', () => {
+  const jobs = read('release');
+  const upload = jobs.android;
+  assert(upload);
+  assertEquals(upload.concurrency, { group: 'play-edits', 'cancel-in-progress': false });
+  assertEquals(jobs['android-build']?.permissions['id-token'], undefined);
+  assertEquals(jobs['android-build']?.concurrency, undefined);
+  assert(!JSON.stringify(upload).includes('secrets.'));
+  const steps = upload.steps;
+  const receipt = steps.findIndex(s => s.run?.includes('$ARTIFACT =~ ^[1-9][0-9]*$'));
   const download = steps.findIndex(s => s.with?.['digest-mismatch'] === 'error');
   const check = steps.findIndex(s => s.run?.includes('check-aab.sh'));
-  const recheck = steps.findIndex(s => s.run?.endsWith('verify-slot'));
   const auth = steps.findIndex(s => s.uses?.startsWith('google-github-actions/auth@'));
-  const upload = steps.findIndex(s => s.id === 'upload');
-  assert(0 <= lock && lock < download && download < check && check < recheck && recheck < auth && auth < upload);
+  const send = steps.findIndex(s => s.id === 'upload');
+  assert(0 <= receipt && receipt < download && download < check && check < auth && auth < send);
+  assertEquals(steps[receipt]?.env?.ARTIFACT, '${{ needs.android-build.outputs.artifact }}');
+  assertEquals(steps[receipt]?.env?.EXPECTED, '${{ needs.android-build.outputs.digest }}');
+  assert(steps[receipt]?.run?.includes('$EXPECTED =~ ^[0-9a-f]{64}$'));
+  assertEquals(steps[download]?.with?.['artifact-ids'], '${{ needs.android-build.outputs.artifact }}');
+  assertEquals(steps[check]?.env?.EXPECTED, '${{ needs.android-build.outputs.digest }}');
+  assert(steps[check]?.run?.includes('sha256sum --check'));
+  assert(steps[send]?.run?.includes('fastlane android internal'));
 });
 
 Deno.test('only a separate production review can reach public credentials', () => {

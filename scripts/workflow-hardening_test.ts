@@ -15,6 +15,52 @@ function repo(files: Record<string, string>, entries?: unknown[]): string {
   return dir;
 }
 
+Deno.test('unattended credentials are confined to the internal build and exclude publisher keys', () => {
+  const release = '.github/workflows/release.yml';
+  const validate = (file: string, job: string, environment: string, key: string): string[] => {
+    const dir = repo({ [file]: [
+      'permissions: {}',
+      'jobs:',
+      '  ' + job + ':',
+      '    environment: ' + environment,
+      '    steps:',
+      '      - run: build',
+      '        env:',
+      '          KEY: ${{ secrets.' + key + ' }}',
+    ].join('\n') });
+    try {
+      return check(dir);
+    } finally {
+      Deno.removeSync(dir, { recursive: true });
+    }
+  };
+  assertEquals(validate(release, 'ios', 'Internal', 'TESTFLIGHT_API_KEY_P8'), []);
+  assertEquals(validate(release, 'android-build', 'internal', 'ANDROID_KEYSTORE_BASE64'), []);
+  assertEquals(validate(release, 'web', 'internal', 'POSTHOG_PROJECT_API_KEY'), []);
+  for (const [job, key] of [
+    ['android-build', 'MATCH_PASSWORD'],
+    ['android', 'ANDROID_KEYSTORE_BASE64'],
+    ['ios', 'ANDROID_KEY_PROPERTIES'],
+    ['web', 'TESTFLIGHT_API_KEY_P8'],
+    ['web', 'REVENUECAT_APPLE_API_KEY'],
+    ['plan', 'POSTHOG_PROJECT_API_KEY'],
+  ] as const) {
+    assert(validate(release, job, 'internal', key).some((m) => m.includes('internal build scope')));
+  }
+  for (const secret of ['MATCH_DEPLOY_KEY', 'APP_STORE_CONNECT_API_KEY_P8', 'asc_key_p8']) {
+    assert(validate(release, 'ios', 'internal', secret).some((m) => m.includes('internal build scope')));
+  }
+  for (const [file, job, env] of [
+    [WF, 'ios', 'internal'],
+    [release, 'notes', 'internal'],
+    [release, 'ios', 'release'],
+    [release, 'plan', 'ops'],
+    [release, 'android', '${{ inputs.environment }}'],
+  ] as const) {
+    assert(validate(file, job, env, 'MATCH_PASSWORD').some((m) => m.includes('internal build isolation')));
+  }
+});
+
 Deno.test('production grants Dependabot read only to the publication check', () => {
   const file = '.github/workflows/production.yml';
   const base = [
