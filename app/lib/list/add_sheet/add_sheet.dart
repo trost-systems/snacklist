@@ -7,12 +7,16 @@ import 'package:family_groceries/core/screen_reader.dart';
 import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/look.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_feedback.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/tactile.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/add_sheet/add_sheet_cubit.dart';
 import 'package:family_groceries/list/add_sheet/compact_details.dart';
+import 'package:family_groceries/list/add_sheet/market_picker.dart';
+import 'package:family_groceries/list/add_sheet/market_suggestion.dart';
 import 'package:family_groceries/list/add_sheet/match_rows.dart';
 import 'package:family_groceries/list/add_sheet/suggestion.dart';
 import 'package:family_groceries/list/chain_suggestions.dart';
@@ -21,7 +25,7 @@ import 'package:family_groceries/list/foldout_chips.dart';
 import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/list/list_view/item_icon.dart';
 import 'package:family_groceries/list/list_view/item_row.dart'
-    show quantityLabel;
+    show quantityLabel, tickedLabel;
 import 'package:family_groceries/list/list_view/shopping_list_view.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/list/store_badge.dart';
@@ -124,6 +128,7 @@ class const AddSheet({
   /// Takes the open sheet's height, the add bar not included: the list
   /// behind it keeps its last rows above it (flag `add-feedback-list`).
   final ValueNotifier<double>? extent,
+  final Widget Function(Item)? savedRow,
   super.key,
 }) extends StatefulWidget {
   @override
@@ -222,7 +227,7 @@ class _AddSheetState() extends State<AddSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final still = MediaQuery.disableAnimationsOf(context);
+    final still = hlReduceMotion(context);
     final sheet = context.watch<AddSheetCubit>().state;
     final list = context.watch<ListCubit>().state;
     final open = sheet.open;
@@ -268,9 +273,10 @@ class _AddSheetState() extends State<AddSheet> {
           final max = constraints.maxHeight - bar - media.padding.top - gap;
           final content = _shown || open
               ? _ReportHeight(
-                  to: open ? widget.extent : null,
+                  to: open && !cubit.fullHeight ? widget.extent : null,
                   child: _Content(
                     maxHeight: max < 0 ? 0 : max,
+                    savedRow: widget.savedRow,
                     onTake: widget.onTake,
                     onMatch: widget.onMatch,
                     onClose: widget.onClose,
@@ -307,8 +313,13 @@ class _AddSheetState() extends State<AddSheet> {
                     ),
                   ),
                 ),
-              // Over the list's first column, like the add field below it.
+              // Keep the Market surface's AnimatedSize when the back
+              // listener and the positioned load line enter together.
+              // Otherwise the new load line inherits the old surface slot.
               PositionedDirectional(
+                key: activeMarketColors(context) == null
+                    ? null
+                    : const ValueKey('market-sheet-position'),
                 start: frame.side,
                 width: frame.columnWidth,
                 bottom: bar,
@@ -343,21 +354,31 @@ class const _Surface({
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final content = child;
+    final market = activeMarketColors(context);
+    final adjusting =
+        market != null && open && !context.read<AddSheetCubit>().fullHeight;
     final sized = switch (content) {
       null => const SizedBox(width: double.infinity),
       // Closing: no height of its own, so the surface shrinks while the
       // content keeps hanging from its top edge.
-      _ when !open => Align(
+      // Keep that parent in the tree while Market is open too. Adding
+      // Align only on close would rebuild the opacity at zero immediately.
+      _ when market != null || !open => Align(
         alignment: Alignment.topCenter,
-        heightFactor: 0,
-        child: content,
+        heightFactor: open ? 1 : 0,
+        child: market == null
+            ? content
+            : IgnorePointer(
+                ignoring: !open,
+                child: ExcludeSemantics(excluding: !open, child: content),
+              ),
       ),
       _ => content,
     };
     return DecoratedBox(
       key: const ValueKey('add-sheet-surface'),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
+        color: market?.paper ?? scheme.surfaceContainerLow,
         borderRadius: BorderRadius.vertical(top: Radius.circular(sheetRadius)),
       ),
       child: ClipRRect(
@@ -368,7 +389,10 @@ class const _Surface({
             : AnimatedSize(
                 duration: _sheetDuration,
                 curve: open ? HlEasing.standard : HlEasing.exit,
-                alignment: Alignment.topCenter,
+                // Keep the new controls by the field as the sheet retreats.
+                alignment: adjusting
+                    ? Alignment.bottomCenter
+                    : Alignment.topCenter,
                 child: sized,
               ),
       ),
@@ -377,6 +401,7 @@ class const _Surface({
 }
 
 class const _Content({
+  required final Widget Function(Item)? savedRow,
   required final double maxHeight,
   required final ValueChanged<Suggestion> onTake,
   required final ValueChanged<MatchRow> onMatch,
@@ -394,12 +419,15 @@ class _ContentState() extends State<_Content> {
   /// a chip or a note holds nothing.
   var _built = const <Suggestion>[];
   List<Suggestion>? _held;
+  List<Item> _saved = const [];
+  List<Item>? _heldSaved;
   final _pointers = <int>{};
 
   void _down(PointerDownEvent event) {
     if (context.read<AddSheetCubit>().stableRows) {
       _pointers.add(event.pointer);
       _held ??= _built;
+      _heldSaved ??= _saved;
     }
   }
 
@@ -409,7 +437,10 @@ class _ContentState() extends State<_Content> {
     if (_pointers.remove(event.pointer) && _pointers.isEmpty) {
       scheduleMicrotask(() {
         if (mounted && _pointers.isEmpty && _held != null) {
-          setState(() => _held = null);
+          setState(() {
+            _held = null;
+            _heldSaved = null;
+          });
         }
       });
     }
@@ -595,11 +626,47 @@ class _ContentState() extends State<_Content> {
     // thing as what is typed is marked on the list behind, which says so
     // on its row (job 501); the sheet offers no merge or tick of it, only
     // the rows as usual.
+    _saved =
+        _heldSaved ??
+        [
+          if (cubit.market)
+            for (final match in sheet.matches)
+              if (match is TickRow) match.item,
+        ];
     final matchTiles = cubit.listPeeks && sheet.onList != null
         ? const <MatchRow>[]
         : sheet.matches;
     final notes = <Widget>[
-      if (sheet.taken case final taken?) _MatchNote(taken),
+      // A snackbar here would cover the suggestions above the input.
+      if (sheet.taken case final TickRow tick)
+        _ActionNote(
+          key: const ValueKey('match-note'),
+          text: l10n.itemTickedUndo(
+            tickedLabel(tick.item, list.state.items.values),
+          ),
+          action: l10n.undo,
+          actionKey: const ValueKey('undo-match-tick'),
+          // The departing list row already announced the check-off.
+          announce: !cubit.listPeeks,
+          onFocusChange: (focused) => cubit.focusUndo(tick, focused: focused),
+          onAction: () {
+            if (cubit.undoTick(tick)) {
+              ScreenReader.of(context)
+                  .announce(l10n.itemReadded(tick.item.name));
+              onPicked();
+            }
+          },
+        )
+      else if (sheet.taken case MergeRow(:final item, :final quantity))
+        _MatchNote(
+          Icons.call_merge,
+          l10n.dedupeMerged(_withQuantity(quantity, item.name)),
+        )
+      else if (sheet.taken case ReaddRow(:final item))
+        _MatchNote(
+          Icons.replay,
+          l10n.addMatchReadded(_withQuantity(item.quantity, item.name)),
+        ),
       // Compact: an add shows in the list behind the sheet and is undone
       // there; only "already on the list" stays a note.
       if (sheet.added case final added? when !compact || added is! Added)
@@ -612,7 +679,7 @@ class _ContentState() extends State<_Content> {
           },
         ),
       if (sheet.merge case final merge?)
-        _DedupeNote(
+        _ActionNote(
           key: const ValueKey('dedupe-merged'),
           text: l10n.dedupeMerged(
             [?merge.result.quantity, merge.result.name].join(' '),
@@ -625,7 +692,7 @@ class _ContentState() extends State<_Content> {
           },
         )
       else if (sheet.hint case final hint?)
-        _DedupeNote(
+        _ActionNote(
           key: const ValueKey('dedupe-hint'),
           text: l10n.alreadyOnList(hint.onList.name),
           action: l10n.dedupeMerge,
@@ -643,34 +710,74 @@ class _ContentState() extends State<_Content> {
     final plusRow = compact && sheet.matches.isNotEmpty;
     // Job 497: the compact sheet's first row sits right under its rounded
     // top, unless a note does.
+    final firstOpen = sheet.text.trim().isEmpty;
     final topRow = compact && notes.isEmpty;
     final suggestions = <Widget>[
       for (final (i, row) in rows.indexed)
-        _row(
-          rowKeys[i],
-          row,
-          stale: stale && !(plusRow && i == 0),
-          // Enter takes nothing before anything is typed, nor the first
-          // suggestion when it takes a match row.
-          first:
-              i == 0 &&
-              sheet.text.trim().isNotEmpty &&
-              !(plusRow && cubit.enterMatch != null),
-          plus: plusRow && i == 0,
-          base: plusRow && i == 0 ? row.entry : first,
-          catalog: catalog,
-          // A row tells its own store only while the
-          // chip doesn't decide it for every row.
-          ownStore:
-              !(plusRow && i == 0) &&
-                  pickedStore == null &&
-                  row.entry.storeId != storeId
-              ? catalog.store(row.entry.storeId ?? '')
-              : null,
-          onTake: onTake,
-          compact: compact,
-          top: topRow && matchTiles.isEmpty && i == 0,
-        ),
+        if (cubit.market)
+          Listener(
+            key: rowKeys[i],
+            onPointerDown: _down,
+            onPointerUp: _up,
+            onPointerCancel: _up,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: i == 0 && !firstOpen && _saved.isEmpty
+                    ? null
+                    : Border(
+                        bottom: BorderSide(
+                          color: marketColors(context).divider,
+                        ),
+                      ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 1),
+                child: MarketSuggestion(
+                  colors: marketColors(context),
+                  draft: row.source == SuggestionSource.typed,
+                  entry: row.entry,
+                  origin:
+                      _saved.isNotEmpty && row.source == SuggestionSource.typed
+                      ? l10n.suggestionsSeparate
+                      : sourceLabel(l10n, row.source),
+                  store: catalog.store(row.entry.storeId ?? '')?.name,
+                  separate:
+                      _saved.isNotEmpty && row.source == SuggestionSource.typed,
+                  variantFirst: true,
+                  selected: i == 0 && !firstOpen && cubit.enterMatch == null,
+                  navigated: false,
+                  hint: stale ? l10n.suggestionStale : null,
+                  onTap: () => onTake(row),
+                ),
+              ),
+            ),
+          )
+        else
+          _row(
+            rowKeys[i],
+            row,
+            stale: stale && !(plusRow && i == 0),
+            // Enter takes nothing before anything is typed, nor the first
+            // suggestion when it takes a match row.
+            first:
+                i == 0 &&
+                sheet.text.trim().isNotEmpty &&
+                !(plusRow && cubit.enterMatch != null),
+            plus: plusRow && i == 0,
+            base: plusRow && i == 0 ? row.entry : first,
+            catalog: catalog,
+            // A row tells its own store only while the
+            // chip doesn't decide it for every row.
+            ownStore:
+                !(plusRow && i == 0) &&
+                    pickedStore == null &&
+                    row.entry.storeId != storeId
+                ? catalog.store(row.entry.storeId ?? '')
+                : null,
+            onTake: onTake,
+            compact: compact,
+            top: topRow && matchTiles.isEmpty && i == 0,
+          ),
       if (rows.isEmpty && sheet.added == null && !plusRow)
         Padding(
           key: const ValueKey('add-sheet-empty'),
@@ -698,12 +805,41 @@ class _ContentState() extends State<_Content> {
     final steady = cubit.addFeedback;
     // Before typing, a note (the last add, a duplicate hint or merge) sits
     // above the capped rows, so it never pushes them out of view.
-    final firstOpen = sheet.text.trim().isEmpty;
     final scaler = MediaQuery.textScalerOf(context);
     final Widget body;
-    if (compact) {
+    if (cubit.fullHeight && widget.savedRow != null) {
       body = _CompactBody(
         onClose: onClose,
+        heading: PickerHeading(onClose: onClose, added: null),
+        children: [
+          Expanded(
+            child: MarketPicker(
+              query: sheet.text,
+              saved: _saved,
+              savedRow: widget.savedRow!,
+              notes: notes,
+              options: [
+                for (final match in matchTiles)
+                  _MatchTile(
+                    key: ValueKey(
+                      'match-${match.runtimeType}-${match.item.id}',
+                    ),
+                    row: match,
+                    catalog: catalog,
+                    onTap: () => onMatch(match),
+                  ),
+                ...suggestions,
+              ],
+            ),
+          ),
+        ],
+      );
+    } else if (compact) {
+      body = _CompactBody(
+        onClose: onClose,
+        heading: cubit.market && maxHeight >= 130
+            ? PickerHeading(onClose: onClose, added: details)
+            : null,
         children: [
           ...notes,
           // After an add: its chips, as tall as they are. They fit above the
@@ -712,6 +848,9 @@ class _ContentState() extends State<_Content> {
           if (details case final item?)
             Flexible(
               child: SingleChildScrollView(
+                padding: cubit.market
+                    ? const EdgeInsets.only(bottom: HlSpace.s2)
+                    : null,
                 child: CompactDetails(
                   key: ValueKey('added-details-${item.id}'),
                   item: item,
@@ -720,7 +859,7 @@ class _ContentState() extends State<_Content> {
               ),
             )
           // Job 324: a match row just taken leaves only its note.
-          else if (sheet.taken != null)
+          else if (sheet.taken != null && sheet.text.isEmpty)
             const SizedBox.shrink()
           // Typing, or opened: the rows, at most three, the others scroll.
           // Job 340 (flag `add-match-rows`): the match rows lead the same
@@ -838,6 +977,7 @@ List<Key> _rowKeys(List<Suggestion> rows, {required bool byContent}) {
 class const _CompactBody({
   required final VoidCallback onClose,
   required final List<Widget> children,
+  final Widget? heading,
 }) extends StatefulWidget {
   @override
   State<_CompactBody> createState() => _CompactBodyState();
@@ -867,26 +1007,29 @@ class _CompactBodyState() extends State<_CompactBody> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Exposed like the rows: a tap on a web semantics button node
-          // takes the add field's text input with it; this node only taps.
-          Semantics(
-            container: true,
-            button: true,
-            label: l10n.close,
-            onTap: onClose,
-            excludeSemantics: true,
-            child: GestureDetector(
-              key: const ValueKey('add-sheet-grabber'),
-              behavior: HitTestBehavior.opaque,
+          if (widget.heading case final heading?)
+            heading
+          else
+            // Exposed like the rows: a tap on a web semantics button node
+            // takes the add field's text input with it; this node only taps.
+            Semantics(
+              container: true,
+              button: true,
+              label: l10n.close,
               onTap: onClose,
-              // As slim as it goes: at 200 % on a 360 px phone the chips and
-              // an open picker need every pixel above the keyboard.
-              child: const SizedBox(
-                height: 12,
-                child: Stack(children: [_GrabHandle(top: 4)]),
+              excludeSemantics: true,
+              child: GestureDetector(
+                key: const ValueKey('add-sheet-grabber'),
+                behavior: HitTestBehavior.opaque,
+                onTap: onClose,
+                // As slim as it goes: at 200 % on a 360 px phone the chips and
+                // an open picker need every pixel above the keyboard.
+                child: const SizedBox(
+                  height: 12,
+                  child: Stack(children: [_GrabHandle(top: 4)]),
+                ),
               ),
             ),
-          ),
           ...widget.children,
         ],
       ),
@@ -1279,26 +1422,12 @@ class const _MatchTile({
   }
 }
 
-/// What the match row just taken did, until the next letter (job 324):
-/// "Zusammengeführt: 2× Nudeln", "Nudeln abgehakt", "Wieder auf der Liste:
-/// 10× Eier".
-class const _MatchNote(final MatchRow taken) extends StatelessWidget {
+/// A merge or a re-add, until the next letter (job 324).
+class const _MatchNote(final IconData icon, final String text)
+    extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final item = taken.item;
-    final (icon, text) = switch (taken) {
-      MergeRow(:final quantity) => (
-        Icons.call_merge,
-        l10n.dedupeMerged(_withQuantity(quantity, item.name)),
-      ),
-      TickRow() => (Icons.check_circle_outline, l10n.itemTicked(item.name)),
-      ReaddRow() => (
-        Icons.replay,
-        l10n.addMatchReadded(_withQuantity(item.quantity, item.name)),
-      ),
-    };
     return Padding(
       key: const ValueKey('match-note'),
       padding: const EdgeInsets.fromLTRB(20, 10, 12, 10),
@@ -1387,49 +1516,58 @@ class const _AddedNote(
   }
 }
 
-/// Job 32b, under the added note while the sheet is open: "Möhren steht
-/// schon auf der Liste" with Zusammenführen, then "Zusammengeführt: 1,5 kg
-/// Möhren" with Rückgängig.
-class const _DedupeNote({
+/// An action above the entry field, for a duplicate or a recent tick.
+class const _ActionNote({
   required final String text,
   required final String action,
   required final Key actionKey,
   required final VoidCallback onAction,
+  final bool announce = true,
+  final ValueChanged<bool>? onFocusChange,
   super.key,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final c = activeMarketColors(context);
+    final message = Semantics(
+      container: true,
+      liveRegion: announce,
+      child: Text(
+        text,
+        style: c == null
+            ? TextStyle(fontSize: 15, color: scheme.onSurfaceVariant)
+            : null,
+      ),
+    );
+    // A web semantics button node takes the text input's connection.
+    final button = Semantics(
+      container: true,
+      button: true,
+      label: action,
+      excludeSemantics: true,
+      onTap: onAction,
+      child: TextButton(
+        key: actionKey,
+        onFocusChange: onFocusChange,
+        style: c == null
+            ? TextButton.styleFrom(
+                visualDensity: VisualDensity.standard,
+                minimumSize: const Size(HlSize.target, HlSize.target),
+              )
+            : marketControl(c, selected: true),
+        onPressed: onAction,
+        child: c == null
+            ? Text(action, maxLines: 1, overflow: TextOverflow.ellipsis)
+            : Text(action),
+      ),
+    );
+    if (c != null) {
+      return MarketActionNote(colors: c, message: message, action: button);
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 12, 6),
-      child: _TextAndAction(
-        text: Semantics(
-          container: true,
-          liveRegion: true,
-          child: Text(
-            text,
-            style: TextStyle(fontSize: 15, color: scheme.onSurfaceVariant),
-          ),
-        ),
-        // Exposed like the added note's Rückgängig: a tap on a web
-        // semantics button node takes the text input's connection with it.
-        action: Semantics(
-          container: true,
-          button: true,
-          label: action,
-          excludeSemantics: true,
-          onTap: onAction,
-          child: TextButton(
-            key: actionKey,
-            style: TextButton.styleFrom(
-              visualDensity: VisualDensity.standard,
-              minimumSize: const Size(0, 44),
-            ),
-            onPressed: onAction,
-            child: Text(action, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-        ),
-      ),
+      child: _TextAndAction(text: message, action: button),
     );
   }
 }
@@ -1536,7 +1674,7 @@ class _LoadLineState() extends State<_LoadLine> {
     final label = AppLocalizations.of(context).suggestionsLoading;
     return KeyedSubtree(
       key: const ValueKey('add-sheet-loading'),
-      child: MediaQuery.disableAnimationsOf(context)
+      child: hlReduceMotion(context)
           ? Semantics(
               container: true,
               role: SemanticsRole.loadingSpinner,

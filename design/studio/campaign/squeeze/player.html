@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'none'; base-uri 'none'">
+  <title>One more squeeze · Snacklist</title>
+  <style>/*STYLE*/</style>
+</head>
+<body data-market="whole" data-theme="lemon" data-mode="light">
+  <main>
+    <div id="screen" role="img"></div>
+    <section aria-label="Playback controls">
+      <h1 class="market-type-cover" id="name">One more squeeze</h1>
+      <p class="meta">Silent draft · 11 seconds</p>
+      <div class="transport">
+        <button type="button" class="market-btn" data-kind="primary" id="play" disabled>Play film</button>
+        <input type="range" min="0" max="329" step="1" value="0" id="position" aria-label="Position in film">
+        <span aria-hidden="true" id="stamp"></span>
+      </div>
+      <div role="group" class="formats" aria-label="Placement">
+        <button type="button" class="market-btn" data-size="feed" aria-label="LinkedIn, four by five">Feed <small>4∶5</small></button>
+        <button type="button" class="market-btn" data-size="vertical" aria-label="Vertical, nine by sixteen">Tall <small>9∶16</small></button>
+        <button type="button" class="market-btn" data-size="x" aria-label="X, sixteen by nine">X <small>16∶9</small></button>
+      </div>
+      <div class="tweaks">
+        <div role="group" aria-label="Language">
+          <button type="button" class="market-btn" data-lang="en" aria-label="English">EN</button>
+          <button type="button" class="market-btn" data-lang="de" aria-label="Deutsch">DE</button>
+        </div>
+        <button type="button" class="market-btn" aria-pressed="true" id="cover">Cover</button>
+      </div>
+      <div id="stops" role="group" aria-label="Scene"></div>
+      <p class="note">Watch where the toothpaste goes after the tap. The shopping list comes from the Flutter preview with example items.</p>
+      <details>
+        <summary>Video and image descriptions</summary>
+        <p id="description"></p><p id="still"></p>
+      </details>
+    </section>
+  </main>
+  <pre hidden><!--LICENSES--></pre>
+  <script>/*REVIEW*/</script>
+</body>
+</html>

@@ -3,21 +3,30 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/core/copy_feedback.dart';
 import 'package:family_groceries/core/guides.dart';
 import 'package:family_groceries/core/legal_links.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/design/field_border.dart';
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/hex_checkbox.dart';
 import 'package:family_groceries/design/hex_radio.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_attachment.dart';
+import 'package:family_groceries/design/market_button.dart';
+import 'package:family_groceries/design/market_selection.dart';
+import 'package:family_groceries/design/market_setup.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/pointy_hex.dart';
 import 'package:family_groceries/design/tokens.g.dart';
+import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/feedback/annotator.dart';
 import 'package:family_groceries/feedback/screen_capture.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/report/report_cubit.dart';
 import 'package:family_groceries/report/report_picker.dart';
 import 'package:family_groceries/report/report_repository.dart';
+import 'package:family_groceries/session/account_popup.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,18 +35,25 @@ import 'package:material_ui/material_ui.dart';
 /// the household shown under [context]; Done or ✕ come back here.
 Future<void> openReportForm(BuildContext context) {
   final places = ReportPlaces.of(context);
+  // A full-screen route does not inherit the caller's themes. Keep the
+  // same presentation for this draft, even if a flag changes mid-form.
+  final palette =
+      MarketScope.maybeOf(context) ?? MarketPreference.readPreview(context);
   final repository = context.read<ReportRepository>();
   final locale = Localizations.localeOf(context).languageCode;
   return Navigator.of(context, rootNavigator: true).push<void>(
     MaterialPageRoute(
       fullscreenDialog: true,
-      builder: (_) => BlocProvider(
-        create: (_) => ReportCubit(
-          repository,
-          locale: locale,
-          reporter: repository.reporter(),
+      builder: accountPopup(
+        context,
+        (_) => BlocProvider(
+          create: (_) => ReportCubit(
+            repository,
+            locale: locale,
+            reporter: repository.reporter(),
+          ),
+          child: ReportPage(places: places, palette: palette),
         ),
-        child: ReportPage(places: places),
       ),
     ),
   );
@@ -51,12 +67,14 @@ class const ReportEntry({required final VoidCallback onPressed, super.key})
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = SnacklistColors.of(Theme.of(context).brightness);
+    final c = activeMarketColors(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HlSpace.s1,
       children: [
         OutlinedButton.icon(
           key: const ValueKey('report-entry'),
+          style: c == null ? null : marketSetupControl(context, c),
           onPressed: onPressed,
           icon: const Icon(Icons.flag_outlined),
           label: Text(l10n.reportContent),
@@ -66,8 +84,10 @@ class const ReportEntry({required final VoidCallback onPressed, super.key})
           child: Text(
             l10n.reportEntryHint,
             key: const ValueKey('report-entry-hint'),
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: t.textMuted),
+            style: c == null
+                ? Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: t.textMuted)
+                : MarketType.detail.copyWith(color: c.detail),
           ),
         ),
       ],
@@ -77,29 +97,47 @@ class const ReportEntry({required final VoidCallback onPressed, super.key})
 
 /// The report form (Legal B.4), and once sent the confirmation with the
 /// report's number.
-class const ReportPage({required final ReportPlaces places, super.key})
-    extends StatelessWidget {
+class const ReportPage({
+  required final ReportPlaces places,
+  final MarketPalette? palette,
+  super.key,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final status = context.select<ReportCubit, ReportStatus>(
       (cubit) => cubit.state.status,
     );
-    // Closed while sending, the report could arrive with its number unseen.
+    final body = switch (status) {
+      final ReportSent sent => _Sent(sent),
+      _ => _Form(places),
+    };
+    // Never close mid-submit. In Market, allow leaving at the top as
+    // well as after the receipt, even when Done is below the fold.
+    final canClose = status is! ReportSending && status is! ReportSent;
     return PopScope(
       canPop: status is! ReportSending,
-      child: Scaffold(
-        appBar: AppBar(
-          // Sent, Done is the way back.
-          automaticallyImplyLeading:
-              status is! ReportSending && status is! ReportSent,
-          title: Text(l10n.reportContent),
-        ),
-        body: switch (status) {
-          final ReportSent sent => _Sent(sent),
-          _ => _Form(places),
-        },
-      ),
+      child: palette == null
+          ? Scaffold(
+              appBar: AppBar(
+                automaticallyImplyLeading: canClose,
+                title: Text(l10n.reportContent),
+              ),
+              body: body,
+            )
+          : MarketSetupPage(
+              palette: palette!,
+              title: l10n.reportContent,
+              showCharacter: false,
+              leading: status is ReportSending ? null : const CloseButton(),
+              body: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: body,
+                ),
+              ),
+            ),
     );
   }
 }
@@ -117,8 +155,17 @@ class _FormState() extends State<_Form> {
   late final _elsewhere = TextEditingController();
   final _elsewhereFocus = FocusNode();
 
-  /// The parts Send checks, to scroll the first missing one into view.
-  final _fields = {for (final field in ReportField.values) field: GlobalKey()};
+  // The anchors don't add Tab stops. On a keyboard the first available
+  // control inside the group receives focus after a failed submit.
+  final _fields = {for (final field in ReportField.values) field: FocusNode()};
+  final _retry = FocusNode();
+
+  Widget _anchor(ReportField field, Widget child) => Focus(
+    focusNode: _fields[field],
+    canRequestFocus: false,
+    includeSemantics: false,
+    child: child,
+  );
 
   @override
   void dispose() {
@@ -127,6 +174,10 @@ class _FormState() extends State<_Form> {
     _email.dispose();
     _elsewhere.dispose();
     _elsewhereFocus.dispose();
+    for (final node in _fields.values) {
+      node.dispose();
+    }
+    _retry.dispose();
     super.dispose();
   }
 
@@ -148,7 +199,10 @@ class _FormState() extends State<_Form> {
   /// attaches it.
   Future<void> _attach(ui.Image image) async {
     final png = await annotateScreenshot(context, image, forReport: true);
-    if (png != null) {
+    if (png != null &&
+        mounted &&
+        ModalRoute.isCurrentOf(context) == true &&
+        _cubit.state.category != ReportCategory.csam) {
       _cubit.attach(png);
     }
   }
@@ -159,14 +213,25 @@ class _FormState() extends State<_Form> {
     if (sent || !mounted) {
       return;
     }
+    // Wait for inline errors and the re-enabled button to have their
+    // final layout. A send failure needs the same treatment as validation.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      return;
+    }
     final first = _cubit.state.missing.firstOrNull;
-    final field = _fields[first]?.currentContext;
+    final target = _fields[first] ?? _retry;
+    final field = target.context;
     if (field != null && field.mounted) {
+      if (FocusManager.instance.highlightMode ==
+          FocusHighlightMode.traditional) {
+        target.traversalDescendants.firstOrNull?.requestFocus();
+      }
       await Scrollable.ensureVisible(
         field,
         duration: scroll,
         curve: HlEasing.standard,
-        alignment: 0.1,
+        alignment: first == null ? 1 : 0,
       );
     }
   }
@@ -176,6 +241,10 @@ class _FormState() extends State<_Form> {
     final l10n = AppLocalizations.of(context);
     final t = SnacklistColors.of(Theme.of(context).brightness);
     final scheme = Theme.of(context).colorScheme;
+    final c = activeMarketColors(context);
+    final compact = MarketSign.compact(context);
+    final muted = c?.detail ?? t.textMuted;
+    final ink = c?.text ?? t.text;
     final state = context.watch<ReportCubit>().state;
     final language = Localizations.localeOf(context).languageCode;
     final sending = state.status is ReportSending;
@@ -193,8 +262,32 @@ class _FormState() extends State<_Form> {
             ReportField.email => l10n.reportErrorEmail,
             ReportField.goodFaith => l10n.reportErrorGoodFaith,
           };
-    final help = Theme.of(context).textTheme.bodySmall
-        ?.copyWith(color: t.textMuted);
+    final help = c == null
+        ? Theme.of(context).textTheme.bodySmall?.copyWith(color: muted)
+        : MarketType.detail.copyWith(color: muted);
+    Widget multiline(Widget child) =>
+        c == null ? RoundedFields(child: child) : child;
+    Widget contactField({required String label, required Widget field}) {
+      if (c != null || !compact) {
+        return LabeledField(label: label, field: field);
+      }
+      // The standard hex label is a single line. Keep the optional
+      // qualification in sight when a complete label needs a second line.
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HlSpace.s1,
+        children: [
+          ExcludeSemantics(
+            child: HlWordWrapText(
+              label,
+              style: LabeledField.labelStyle.copyWith(color: muted),
+            ),
+          ),
+          Semantics(label: label, child: field),
+        ],
+      );
+    }
+
     Widget helpText(String text) => Padding(
       padding: const EdgeInsets.only(bottom: HlSpace.s2),
       child: Text(text, style: help),
@@ -235,224 +328,245 @@ class _FormState() extends State<_Form> {
     // Every part built, so Send can scroll to the first one missing.
     return SingleChildScrollView(
       key: const ValueKey('report-form'),
-      padding: EdgeInsets.fromLTRB(
-        HlSpace.s4,
-        HlSpace.s2,
-        HlSpace.s4,
-        HlSpace.s5 + MediaQuery.paddingOf(context).bottom,
-      ),
+      padding: const EdgeInsets.fromLTRB(HlSpace.s4, HlSpace.s2, HlSpace.s4, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             l10n.reportIntro,
             key: const ValueKey('report-intro'),
-            style: HlType.body.copyWith(color: t.text, height: 1.45),
+            style: c == null
+                ? HlType.body.copyWith(color: ink, height: 1.45)
+                : MarketType.body.copyWith(color: ink),
           ),
-          _Section(
-            key: _fields[ReportField.category],
-            title: l10n.reportAbout,
-            tag: l10n.reportRequired,
-            children: [
-              RadioGroup<ReportCategory>(
-                groupValue: state.category,
-                onChanged: (category) {
-                  if (category != null && !sending) {
-                    _cubit.pick(category);
-                    // The kind can empty or prefill name and e-mail.
-                    _name.text = _cubit.state.name;
-                    _email.text = _cubit.state.email;
-                  }
-                },
-                // The hexes in line with the questions, as the check box.
-                child: ListTileTheme(
-                  contentPadding: EdgeInsets.zero,
-                  child: Column(
-                    children: [
-                      for (final category in ReportCategory.values)
-                        HexRadioTile<ReportCategory>(
-                          key: ValueKey('report-category-${category.wire}'),
-                          value: category,
-                          title: Text(_categoryLabel(l10n, category)),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              error(ReportField.category),
-            ],
-          ),
-          _Section(
-            key: _fields[ReportField.where],
-            title: l10n.reportWhere,
-            tag: l10n.reportRequired,
-            children: [
-              helpText(switch (state.target) {
-                null => l10n.reportWhereChooseHelp,
-                ElsewhereTarget() => l10n.reportWhereElsewhereHelp,
-                _ => l10n.reportWhereHelp,
-              }),
-              switch (state.target) {
-                final ElsewhereTarget _ => RoundedFields(
-                  child: Semantics(
-                    label: l10n.reportWhere,
-                    child: TextField(
-                      key: const ValueKey('report-elsewhere'),
-                      autofillHints: null,
-                      controller: _elsewhere,
-                      focusNode: _elsewhereFocus,
-                      readOnly: sending,
-                      minLines: 2,
-                      maxLines: 5,
-                      keyboardType: TextInputType.multiline,
-                      textCapitalization: TextCapitalization.sentences,
-                      inputFormatters: const [
-                        _CodePointLimit(maxElsewhereLength),
+          _anchor(
+            ReportField.category,
+            _Section(
+              title: l10n.reportAbout,
+              tag: l10n.reportRequired,
+              children: [
+                if (compact) error(ReportField.category),
+                RadioGroup<ReportCategory>(
+                  groupValue: state.category,
+                  onChanged: (category) {
+                    if (category != null && !sending) {
+                      _cubit.pick(category);
+                      // The kind can empty or prefill name and e-mail.
+                      _name.text = _cubit.state.name;
+                      _email.text = _cubit.state.email;
+                    }
+                  },
+                  child: ListTileTheme(
+                    contentPadding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        for (final category in ReportCategory.values)
+                          if (c != null)
+                            MarketRadioRow<ReportCategory>(
+                              key: ValueKey('report-category-${category.wire}'),
+                              colors: c,
+                              enabled: !sending,
+                              value: category,
+                              label: _categoryLabel(l10n, category),
+                            )
+                          else
+                            HexRadioTile<ReportCategory>(
+                              key: ValueKey('report-category-${category.wire}'),
+                              value: category,
+                              enabled: !sending,
+                              title: Text(_categoryLabel(l10n, category)),
+                            ),
                       ],
-                      onChanged: _cubit.describe,
                     ),
                   ),
                 ),
-                final ReportTarget target? => _Picked(target),
-                null => const SizedBox.shrink(),
-              },
-              Padding(
-                padding: const EdgeInsets.only(top: HlSpace.s2),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: OutlinedButton.icon(
-                    key: const ValueKey('report-where-choose'),
-                    onPressed: sending ? null : () => unawaited(_choose()),
-                    icon: Icon(
-                      state.target == null ? Icons.search : Icons.swap_horiz,
+                if (!compact) error(ReportField.category),
+              ],
+            ),
+          ),
+          _anchor(
+            ReportField.where,
+            _Section(
+              title: l10n.reportWhere,
+              tag: l10n.reportRequired,
+              children: [
+                if (compact) error(ReportField.where),
+                helpText(switch (state.target) {
+                  null => l10n.reportWhereChooseHelp,
+                  ElsewhereTarget() => l10n.reportWhereElsewhereHelp,
+                  _ => l10n.reportWhereHelp,
+                }),
+                switch (state.target) {
+                  final ElsewhereTarget _ => multiline(
+                    Semantics(
+                      label: l10n.reportWhere,
+                      child: TextField(
+                        key: const ValueKey('report-elsewhere'),
+                        autofillHints: null,
+                        controller: _elsewhere,
+                        focusNode: _elsewhereFocus,
+                        readOnly: sending,
+                        minLines: 2,
+                        maxLines: 5,
+                        keyboardType: TextInputType.multiline,
+                        textCapitalization: TextCapitalization.sentences,
+                        inputFormatters: const [
+                          _CodePointLimit(maxElsewhereLength),
+                        ],
+                        onChanged: _cubit.describe,
+                      ),
                     ),
-                    label: Text(
-                      state.target == null
-                          ? l10n.reportWhereChoose
-                          : l10n.reportWhereChange,
+                  ),
+                  final ReportTarget target? => _Picked(target),
+                  null => const SizedBox.shrink(),
+                },
+                Padding(
+                  padding: const EdgeInsets.only(top: HlSpace.s2),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('report-where-choose'),
+                      onPressed: sending ? null : () => unawaited(_choose()),
+                      icon: Icon(
+                        state.target == null ? Icons.search : Icons.swap_horiz,
+                      ),
+                      label: Text(
+                        state.target == null
+                            ? l10n.reportWhereChoose
+                            : l10n.reportWhereChange,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              error(ReportField.where),
-            ],
+                if (!compact) error(ReportField.where),
+              ],
+            ),
           ),
           _Section(
-            key: _fields[ReportField.reason],
             title: l10n.reportWhy,
             tag: l10n.reportRequired,
             children: [
               helpText(l10n.reportWhyHelp),
-              RoundedFields(
-                child: Semantics(
-                  label: l10n.reportWhy,
-                  child: TextField(
-                    key: const ValueKey('report-reason'),
-                    autofillHints: null,
-                    controller: _reason,
-                    readOnly: sending,
-                    minLines: 5,
-                    maxLines: 12,
-                    keyboardType: TextInputType.multiline,
-                    textCapitalization: TextCapitalization.sentences,
-                    onChanged: _cubit.write,
-                  ),
+              _anchor(
+                ReportField.reason,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (compact) error(ReportField.reason),
+                    multiline(
+                      Semantics(
+                        label: l10n.reportWhy,
+                        child: TextField(
+                          key: const ValueKey('report-reason'),
+                          autofillHints: null,
+                          controller: _reason,
+                          readOnly: sending,
+                          minLines: compact ? 3 : 5,
+                          maxLines: 12,
+                          keyboardType: TextInputType.multiline,
+                          textCapitalization: TextCapitalization.sentences,
+                          onChanged: _cubit.write,
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: HlSpace.s1),
+                      child: Text(
+                        l10n.reportCounter(state.reasonLength, maxReportLength),
+                        key: const ValueKey('report-counter'),
+                        textAlign: TextAlign.end,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: state.reasonLength > maxReportLength
+                              ? scheme.error
+                              : muted,
+                        ),
+                      ),
+                    ),
+                    if (!compact) error(ReportField.reason),
+                  ],
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.only(top: HlSpace.s1),
-                child: Text(
-                  l10n.reportCounter(state.reasonLength, maxReportLength),
-                  key: const ValueKey('report-counter'),
-                  textAlign: TextAlign.end,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: state.reasonLength > maxReportLength
-                        ? scheme.error
-                        : t.textMuted,
-                  ),
-                ),
-              ),
-              error(ReportField.reason),
             ],
           ),
-          KeyedSubtree(
-            key: _fields[ReportField.email],
-            child: state.contactShown
-                ? Padding(
-                    padding: const EdgeInsets.only(top: HlSpace.s4),
-                    child: Column(
-                      key: const ValueKey('report-contact'),
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: HlSpace.s3,
-                      children: [
-                        LabeledField(
-                          label:
-                              '${l10n.reportName} (${l10n.reportRecommended})',
-                          field: TextField(
-                            key: const ValueKey('report-name'),
-                            autofillHints: null,
-                            controller: _name,
-                            readOnly: sending,
-                            textCapitalization: TextCapitalization.words,
-                            inputFormatters: const [
-                              _CodePointLimit(maxReporterNameLength),
-                            ],
-                            onChanged: _cubit.setName,
-                          ),
-                        ),
-                        LabeledField(
-                          label:
-                              '${l10n.reportEmail} (${l10n.reportRecommended})',
-                          field: Semantics(
-                            hint: problem(ReportField.email) ?? '',
-                            child: TextField(
-                              key: const ValueKey('report-email'),
-                              autofillHints: null,
-                              controller: _email,
-                              readOnly: sending,
-                              keyboardType: TextInputType.emailAddress,
-                              onChanged: _cubit.setEmail,
-                              decoration: InputDecoration(
-                                error: switch (problem(ReportField.email)) {
-                                  final message? => FieldError(message),
-                                  null => null,
-                                },
-                              ),
-                            ),
-                          ),
-                        ),
-                        Text(
-                          state.category == ReportCategory.csam
-                              ? l10n.reportCsamNote
-                              : l10n.reportContactHelp,
-                          key: const ValueKey('report-contact-help'),
-                          style: help,
-                        ),
+          if (state.contactShown)
+            Padding(
+              padding: const EdgeInsets.only(top: HlSpace.s4),
+              child: Column(
+                key: const ValueKey('report-contact'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: HlSpace.s3,
+                children: [
+                  contactField(
+                    label: '${l10n.reportName} (${l10n.reportRecommended})',
+                    field: TextField(
+                      key: const ValueKey('report-name'),
+                      autofillHints: null,
+                      controller: _name,
+                      readOnly: sending,
+                      textCapitalization: TextCapitalization.words,
+                      inputFormatters: const [
+                        _CodePointLimit(maxReporterNameLength),
                       ],
-                    ),
-                  )
-                : Padding(
-                    padding: const EdgeInsets.only(top: HlSpace.s4),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: HlSpace.s2,
-                      children: [
-                        Text(
-                          l10n.reportCsamNote,
-                          key: const ValueKey('report-csam-note'),
-                          style: HlType.label.copyWith(color: t.text),
-                        ),
-                        OutlinedButton.icon(
-                          key: const ValueKey('report-csam-add'),
-                          onPressed: sending ? null : _cubit.showContact,
-                          icon: const Icon(Icons.person_outline),
-                          label: Text(l10n.reportCsamAdd),
-                        ),
-                      ],
+                      onChanged: _cubit.setName,
                     ),
                   ),
-          ),
+                  _anchor(
+                    ReportField.email,
+                    contactField(
+                      label: '${l10n.reportEmail} (${l10n.reportRecommended})',
+                      field: Semantics(
+                        hint: problem(ReportField.email) ?? '',
+                        child: TextField(
+                          key: const ValueKey('report-email'),
+                          autofillHints: null,
+                          controller: _email,
+                          readOnly: sending,
+                          keyboardType: TextInputType.emailAddress,
+                          onChanged: _cubit.setEmail,
+                          decoration: InputDecoration(
+                            error: switch (problem(ReportField.email)) {
+                              final message? => FieldError(message),
+                              null => null,
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    state.category == ReportCategory.csam
+                        ? l10n.reportCsamNote
+                        : l10n.reportContactHelp,
+                    key: const ValueKey('report-contact-help'),
+                    style: help,
+                  ),
+                ],
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(top: HlSpace.s4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: HlSpace.s2,
+                children: [
+                  Text(
+                    l10n.reportCsamNote,
+                    key: const ValueKey('report-csam-note'),
+                    style: c == null
+                        ? HlType.label.copyWith(color: ink)
+                        : MarketType.row.copyWith(color: ink),
+                  ),
+                  OutlinedButton.icon(
+                    key: const ValueKey('report-csam-add'),
+                    onPressed: sending ? null : _cubit.showContact,
+                    icon: const Icon(Icons.person_outline),
+                    label: Text(l10n.reportCsamAdd),
+                  ),
+                ],
+              ),
+            ),
           // No screenshot of child sexual abuse material (Legal N-287).
           if (state.category != ReportCategory.csam &&
               (screenshot != null || capture != null))
@@ -489,37 +603,51 @@ class _FormState() extends State<_Form> {
                 ],
               ),
             ),
-          Padding(
-            key: _fields[ReportField.goodFaith],
-            padding: const EdgeInsets.only(top: HlSpace.s3),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                HexCheckboxListTile(
-                  key: const ValueKey('report-good-faith'),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(text: l10n.reportGoodFaith),
-                        const TextSpan(text: ' '),
+          _anchor(
+            ReportField.goodFaith,
+            Padding(
+              padding: const EdgeInsets.only(top: HlSpace.s3),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (compact) error(ReportField.goodFaith),
+                  if (c != null)
+                    MarketToggleRow(
+                      key: const ValueKey('report-good-faith'),
+                      colors: c,
+                      label: '${l10n.reportGoodFaith} (${l10n.reportRequired})',
+                      value: state.goodFaith,
+                      onChanged: sending
+                          ? null
+                          : (on) => _cubit.confirm(goodFaith: on),
+                    )
+                  else
+                    HexCheckboxListTile(
+                      key: const ValueKey('report-good-faith'),
+                      contentPadding: EdgeInsets.zero,
+                      title: Text.rich(
                         TextSpan(
-                          text: '(${l10n.reportRequired})',
-                          style: HlType.label.copyWith(
-                            fontSize: 13,
-                            color: t.textMuted,
-                          ),
+                          children: [
+                            TextSpan(text: l10n.reportGoodFaith),
+                            const TextSpan(text: ' '),
+                            TextSpan(
+                              text: '(${l10n.reportRequired})',
+                              style: HlType.label.copyWith(
+                                fontSize: 13,
+                                color: t.textMuted,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
+                      value: state.goodFaith,
+                      onChanged: sending
+                          ? null
+                          : (on) => _cubit.confirm(goodFaith: on),
                     ),
-                  ),
-                  value: state.goodFaith,
-                  onChanged: sending
-                      ? null
-                      : (on) => _cubit.confirm(goodFaith: on),
-                ),
-                error(ReportField.goodFaith),
-              ],
+                  if (!compact) error(ReportField.goodFaith),
+                ],
+              ),
             ),
           ),
           Padding(
@@ -536,13 +664,15 @@ class _FormState() extends State<_Form> {
                         Path()..addRect(rect.inflate(outset)),
                     onTap: open,
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 32),
+                      constraints: BoxConstraints(
+                        minHeight: c == null ? 32 : HlSize.target,
+                      ),
                       child: Align(
                         widthFactor: 1,
-                        child: Text(
+                        child: HlWordWrapText(
                           l10n.reportPrivacyLink,
                           style: help?.copyWith(
-                            color: t.accent,
+                            color: c?.text ?? t.accent,
                             decoration: TextDecoration.underline,
                           ),
                         ),
@@ -553,36 +683,61 @@ class _FormState() extends State<_Form> {
               ],
             ),
           ),
-          if (failure != null)
-            Padding(
-              padding: const EdgeInsets.only(top: HlSpace.s3),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  failure,
-                  key: const ValueKey('report-failed'),
-                  style: TextStyle(color: scheme.error),
-                ),
-              ),
-            ),
-          Padding(
-            padding: const EdgeInsets.only(top: HlSpace.s4),
-            child: Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: FilledButton(
-                key: const ValueKey('report-send'),
-                style: _bigButton,
-                onPressed: sending ? null : () => unawaited(_send()),
-                child: sending
-                    ? Semantics(
-                        label: l10n.feedbackSending,
-                        child: const SizedBox.square(
-                          dimension: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2.5),
+          Focus(
+            focusNode: _retry,
+            canRequestFocus: false,
+            includeSemantics: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (failure != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: HlSpace.s3),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        failure,
+                        key: const ValueKey('report-failed'),
+                        style: TextStyle(color: scheme.error),
+                      ),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.only(top: HlSpace.s4),
+                  child: c != null
+                      ? MarketButton(
+                          key: const ValueKey('report-send'),
+                          colors: c,
+                          label: l10n.reportSend,
+                          onPressed: sending ? null : () => unawaited(_send()),
+                          busyLabel: sending ? l10n.feedbackSending : null,
+                        )
+                      : Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: FilledButton(
+                            key: const ValueKey('report-send'),
+                            style: _bigButton,
+                            onPressed: sending
+                                ? null
+                                : () => unawaited(_send()),
+                            child: sending
+                                ? Semantics(
+                                    label: l10n.feedbackSending,
+                                    child: const SizedBox.square(
+                                      dimension: 22,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.5,
+                                      ),
+                                    ),
+                                  )
+                                : Text(l10n.reportSend),
+                          ),
                         ),
-                      )
-                    : Text(l10n.reportSend),
-              ),
+                ),
+                SizedBox(
+                  height: HlSpace.s5 + MediaQuery.paddingOf(context).bottom,
+                ),
+              ],
             ),
           ),
         ],
@@ -618,11 +773,11 @@ class const _Section({
   required final String title,
   required final String tag,
   required final List<Widget> children,
-  super.key,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = SnacklistColors.of(Theme.of(context).brightness);
+    final c = activeMarketColors(context);
     return Padding(
       padding: const EdgeInsets.only(top: HlSpace.s5),
       child: Column(
@@ -637,19 +792,23 @@ class const _Section({
                   children: [
                     TextSpan(
                       text: title,
-                      style: HlType.label.copyWith(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: t.text,
-                      ),
+                      style: c != null
+                          ? MarketType.section.copyWith(color: c.text)
+                          : HlType.label.copyWith(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: t.text,
+                            ),
                     ),
                     const TextSpan(text: ' '),
                     TextSpan(
                       text: '($tag)',
-                      style: HlType.label.copyWith(
-                        fontSize: 13,
-                        color: t.textMuted,
-                      ),
+                      style: c != null
+                          ? MarketType.detail.copyWith(color: c.detail)
+                          : HlType.label.copyWith(
+                              fontSize: 13,
+                              color: t.textMuted,
+                            ),
                     ),
                   ],
                 ),
@@ -670,6 +829,10 @@ class const _Picked(final ReportTarget target) extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = SnacklistColors.of(Theme.of(context).brightness);
+    final c = activeMarketColors(context);
+    final detail = c == null
+        ? TextStyle(fontSize: 13, color: t.textMuted)
+        : MarketType.detail.copyWith(color: c.detail);
     final (kind, name, where) = switch (target) {
       ItemTarget(:final name, :final list?, :final household) => (
         l10n.reportKindItem,
@@ -693,21 +856,26 @@ class const _Picked(final ReportTarget target) extends StatelessWidget {
       key: const ValueKey('report-picked'),
       padding: const EdgeInsets.all(HlSpace.s3),
       decoration: BoxDecoration(
-        color: t.accentSoft,
-        border: Border.all(color: t.border, width: HlBorder.width),
-        borderRadius: BorderRadius.circular(HlRadius.m),
+        color: c?.highlight ?? t.accentSoft,
+        border: c == null
+            ? Border.all(color: t.border, width: HlBorder.width)
+            : null,
+        borderRadius: c == null
+            ? BorderRadius.circular(HlRadius.m)
+            : marketCorners(MarketTokens.round, MarketTokens.tight),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 2,
         children: [
-          Text(kind, style: TextStyle(fontSize: 13, color: t.textMuted)),
+          Text(kind, style: detail),
           Text(
             l10n.reportQuoted(name),
-            style: HlType.label.copyWith(fontSize: 17, color: t.text),
+            style: c == null
+                ? HlType.label.copyWith(fontSize: 17, color: t.text)
+                : MarketType.row.copyWith(color: c.text),
           ),
-          if (where != null)
-            Text(where, style: TextStyle(fontSize: 13, color: t.textMuted)),
+          if (where != null) Text(where, style: detail),
         ],
       ),
     );
@@ -719,44 +887,103 @@ class const _Shot({
   required final Uint8List png,
   required final VoidCallback? onRemove,
 }) extends StatelessWidget {
+  Future<void> _review(BuildContext context) async {
+    final draft = context.read<ReportCubit>();
+    final revised = await reviewScreenshot(context, png, forReport: true);
+    if (revised != null &&
+        context.mounted &&
+        !draft.isClosed &&
+        !draft.state.busy &&
+        draft.state.category != ReportCategory.csam &&
+        identical(draft.state.screenshot, png)) {
+      draft.attach(revised);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = SnacklistColors.of(Theme.of(context).brightness);
-    return Row(
-      spacing: HlSpace.s3,
-      children: [
-        Semantics(
-          image: true,
-          label: l10n.feedbackScreenshotPreview,
-          child: Container(
-            key: const ValueKey('report-screenshot-preview'),
-            constraints: const BoxConstraints(maxHeight: 120, maxWidth: 80),
-            decoration: BoxDecoration(
-              border: Border.all(color: t.border),
-              borderRadius: BorderRadius.circular(HlRadius.s),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Image.memory(
-              png,
-              fit: BoxFit.contain,
-              gaplessPlayback: true,
-              excludeFromSemantics: true,
-            ),
+    final c = activeMarketColors(context);
+    final label = Text(
+      l10n.reportScreenshotAttached,
+      style: c == null
+          ? HlType.label.copyWith(color: t.text)
+          : MarketType.row.copyWith(color: c.text),
+    );
+    final remove = OutlinedButton(
+      key: const ValueKey('report-screenshot-remove'),
+      onPressed: onRemove,
+      child: Text(l10n.reportScreenshotRemove),
+    );
+    if (c != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: HlSpace.s2,
+        children: [
+          label,
+          MarketAttachment(
+            key: const ValueKey('report-screenshot-review'),
+            png: png,
+            previewKey: const ValueKey('report-screenshot-preview'),
+            label: l10n.feedbackReviewScreenshot,
+            onReview: onRemove == null
+                ? null
+                : () => unawaited(_review(context)),
           ),
+          remove,
+        ],
+      );
+    }
+    final preview = Semantics(
+      image: true,
+      label: l10n.feedbackScreenshotPreview,
+      child: Container(
+        key: const ValueKey('report-screenshot-preview'),
+        constraints: const BoxConstraints(maxHeight: 120, maxWidth: 80),
+        decoration: BoxDecoration(
+          border: Border.all(color: t.border),
+          borderRadius: BorderRadius.circular(HlRadius.s),
         ),
-        Expanded(
-          child: Text(
-            l10n.reportScreenshotAttached,
-            style: HlType.label.copyWith(color: t.text),
-          ),
+        clipBehavior: Clip.antiAlias,
+        child: Image.memory(
+          png,
+          fit: BoxFit.contain,
+          gaplessPlayback: true,
+          excludeFromSemantics: true,
+          errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined),
         ),
-        OutlinedButton(
-          key: const ValueKey('report-screenshot-remove'),
-          onPressed: onRemove,
-          child: Text(l10n.reportScreenshotRemove),
-        ),
-      ],
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        // Leave the label a full line when the thumbnail and Remove
+        // would otherwise squeeze it into a column of single letters.
+        if (bounds.maxWidth <
+            80 + 14 * MediaQuery.textScalerOf(context).scale(16)) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: HlSpace.s2,
+            children: [
+              label,
+              Wrap(
+                spacing: HlSpace.s3,
+                runSpacing: HlSpace.s2,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [preview, remove],
+              ),
+            ],
+          );
+        }
+        return Row(
+          spacing: HlSpace.s3,
+          children: [
+            preview,
+            Expanded(child: label),
+            remove,
+          ],
+        );
+      },
     );
   }
 }
@@ -769,12 +996,12 @@ class const _Sent(final ReportSent sent) extends StatefulWidget {
 }
 
 class _SentState() extends State<_Sent> {
-  var _copied = false;
+  bool? _copied;
 
   Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: widget.sent.ref));
-    if (mounted) {
-      setState(() => _copied = true);
+    final copied = await tryCopy(widget.sent.ref);
+    if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
+      setState(() => _copied = copied);
     }
   }
 
@@ -782,9 +1009,11 @@ class _SentState() extends State<_Sent> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = SnacklistColors.of(Theme.of(context).brightness);
+    final c = activeMarketColors(context);
     final ReportSent(:ref, :email) = widget.sent;
-    final help = Theme.of(context).textTheme.bodyMedium
-        ?.copyWith(color: t.textMuted);
+    final help = c == null
+        ? Theme.of(context).textTheme.bodyMedium?.copyWith(color: t.textMuted)
+        : MarketType.detail.copyWith(color: c.detail);
     return ListView(
       key: const ValueKey('report-sent'),
       padding: EdgeInsets.fromLTRB(
@@ -795,12 +1024,18 @@ class _SentState() extends State<_Sent> {
       ),
       children: [
         Center(
-          child: PointyHex(
-            face: t.mintSoft,
-            contour: t.border,
-            size: 64,
-            child: Icon(Icons.check_circle_outline, size: 32, color: t.text),
-          ),
+          child: c != null
+              ? Icon(Icons.check_circle_outline, size: 52, color: c.success)
+              : PointyHex(
+                  face: t.mintSoft,
+                  contour: t.border,
+                  size: 64,
+                  child: Icon(
+                    Icons.check_circle_outline,
+                    size: 32,
+                    color: t.text,
+                  ),
+                ),
         ),
         const SizedBox(height: HlSpace.s3),
         Semantics(
@@ -809,20 +1044,32 @@ class _SentState() extends State<_Sent> {
           child: Text(
             l10n.reportSentTitle,
             textAlign: TextAlign.center,
-            style: HlType.title.copyWith(color: t.text),
+            style: c == null
+                ? HlType.title.copyWith(color: t.text)
+                : MarketType.sheet.copyWith(color: c.text),
           ),
         ),
         const SizedBox(height: HlSpace.s4),
         Container(
-          padding: const EdgeInsets.all(HlSpace.s4),
+          padding: EdgeInsets.symmetric(
+            vertical: HlSpace.s4,
+            horizontal: MarketSign.compact(context) ? HlSpace.s2 : HlSpace.s4,
+          ),
           decoration: BoxDecoration(
-            border: Border.all(color: t.border, width: HlBorder.width),
-            borderRadius: BorderRadius.circular(HlRadius.m),
+            color: c?.field,
+            border: c == null
+                ? Border.all(color: t.border, width: HlBorder.width)
+                : Border.all(color: c.boundary),
+            borderRadius: c == null
+                ? BorderRadius.circular(HlRadius.m)
+                : marketCorners(MarketTokens.round, MarketTokens.tight),
           ),
           child: Column(
             spacing: HlSpace.s2,
             children: [
               Text(l10n.reportNumber, style: help),
+              // Let the reference wrap at its existing hyphens. The
+              // selectable text and clipboard keep the exact identifier.
               SelectableText(
                 ref,
                 key: const ValueKey('report-ref'),
@@ -832,18 +1079,29 @@ class _SentState() extends State<_Sent> {
                   fontFeatures: const [FontFeature.tabularFigures()],
                   fontSize: 26,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 1,
-                  color: t.text,
+                  letterSpacing: MarketSign.compact(context) ? 0 : 1,
+                  color: c?.text ?? t.text,
                 ),
               ),
               OutlinedButton.icon(
                 key: const ValueKey('report-copy'),
                 onPressed: () => unawaited(_copy()),
-                icon: Icon(_copied ? Icons.check : Icons.content_copy),
+                icon: Icon(_copied == true ? Icons.check : Icons.content_copy),
                 label: Text(
-                  _copied ? l10n.reportCopied : l10n.reportCopyNumber,
+                  _copied == true ? l10n.reportCopied : l10n.reportCopyNumber,
                 ),
               ),
+              if (_copied == false)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    l10n.copyFailed,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
@@ -851,7 +1109,9 @@ class _SentState() extends State<_Sent> {
         Text(
           l10n.reportThanks(ref),
           key: const ValueKey('report-thanks'),
-          style: HlType.body.copyWith(color: t.text, height: 1.45),
+          style: c == null
+              ? HlType.body.copyWith(color: t.text, height: 1.45)
+              : MarketType.body.copyWith(color: c.text),
         ),
         const SizedBox(height: HlSpace.s3),
         Text(
@@ -865,15 +1125,23 @@ class _SentState() extends State<_Sent> {
         const SizedBox(height: HlSpace.s3),
         Text(l10n.reportNotInNotes, style: help),
         const SizedBox(height: HlSpace.s4),
-        Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: FilledButton(
+        if (c != null)
+          MarketButton(
             key: const ValueKey('report-done'),
-            style: _bigButton,
+            colors: c,
+            label: l10n.reportDone,
             onPressed: () => Navigator.of(context).pop(),
-            child: Text(l10n.reportDone),
+          )
+        else
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: FilledButton(
+              key: const ValueKey('report-done'),
+              style: _bigButton,
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(l10n.reportDone),
+            ),
           ),
-        ),
       ],
     );
   }

@@ -174,7 +174,7 @@ property and `$lib: hummlist-app`; no query reads them.
 | `household_switched` | job 169b: the user picked another of their households in the switcher sheet; not for the switch that follows a create or a join (those send `household_created` and `invite_accepted`) | none; the household switched to rides along as `household_id` |
 | `invite_accepted` | the server confirmed a new membership from an invite (`accept_invite` answered `joined`; not when the user was a member already, except as the answer to a try whose answer was lost) | `method`: `link` (the code came from `/join/<code>`, `?invite=` or the pending invite kept on the device, and was not edited), `code` (typed) or `paste` (job 169b W2: the start screens' "Einladung einfügen") |
 | `household_joined` | the same confirmation, counted once beside `invite_accepted` | none |
-| `invite_sent` | job 22: an invite was handed out: the share sheet opened, or its link or code was copied; once per tap | `channel` (`share_sheet`, `copy_link`, `copy_code`), `context` (`onboarding`: Step 3 after creating; `settings`: More, Einladungen; `switcher`: the invite sheet from a household's row in the switcher; `household`: the invite sheet from the household page; the last two job 169b W2), `kind` (`person`: one person, 7 days; `group`: the group link, up to 50 people, 30 days; job 169b W2). Never the code, the link or the household's name |
+| `invite_sent` | The share sheet opened or the clipboard confirmed a link or code write. A denied copy sends neither invitation event. Count once per successful action. | `channel` (`share_sheet`, `copy_link`, `copy_code`), `context` (`onboarding`: Step 3 after creating; `settings`: More, Einladungen; `switcher`: the invite sheet from a household's row in the switcher; `household`: the invite sheet from the household page; the last two job 169b W2), `kind` (`person`: one person, 7 days; `group`: the group link, up to 50 people, 30 days; job 169b W2). Never the code, the link or the household's name |
 | `list_shared` | the same hand-out, counted once beside `invite_sent` | none |
 | `member_removed` | job 169b W2: the owner or an admin removed a member from the household on the household page and the server confirmed it | none; never who was removed or their name |
 | `list_created` | job 169b K: the user added a list to the household (the tabs' "+" or the household page's "Neue Liste") and the server confirmed it | none; never the list's name |
@@ -503,6 +503,16 @@ eligibility. See [the operating procedure](RELEASE_AUTOMATION.md#error-signals-a
   It stays on its own sender (DECISIONS Job 44, item 16).
 
 ## Feature flags (job 44)
+
+`market-first-trip` is a disabled design preview for a new private list.
+It requires the full Market preview and `independent-lists`. An optional
+recipe example follows the saved list. It keeps `onboarding_completed` at
+setup, uses the existing `item_added` event with `source: suggestion` for
+confirmed additions, and keeps `paywall_viewed` on the eligible priced
+page. A recipe preview, a free exit or a check of the sale switch is not a
+paywall view. No new events or properties. Keep ingredient names, meal
+choices, kitchen answers and sample prompts out of telemetry. See the
+[review](../design/studio/entry/TRIP.md) before proposing a rollout.
 
 `independent-lists` controls the flat picker and the list creation path.
 The empty `independent-lists` tester group keeps even internal installs on

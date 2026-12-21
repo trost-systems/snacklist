@@ -3,7 +3,11 @@ import 'dart:collection';
 import 'dart:math' as math;
 
 import 'package:family_groceries/core/device_cache.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/notices.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_button.dart';
+import 'package:family_groceries/design/market_form.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/feedback/annotator.dart';
@@ -12,6 +16,8 @@ import 'package:family_groceries/feedback/feedback_sheet.dart';
 import 'package:family_groceries/feedback/screen_capture.dart';
 import 'package:family_groceries/feedback/screen_tracker.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
+import 'package:family_groceries/session/account_popup.dart';
+import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -196,16 +202,26 @@ enum _ShakeChoice() {
 /// A shake: picture the screen as it is, ask in a bottom sheet, then mark
 /// up the picture (with it) and open the form with the screen's name.
 Future<void> reportFromShake(BuildContext context) async {
+  final session = context.read<SessionCubit>();
+  final owner = sessionAccount(session.state);
+  if (owner == null) {
+    return;
+  }
   final screen = context.read<ScreenTracker>().current;
   final image = await context.read<ScreenCapture>().grab();
   try {
-    if (!context.mounted) {
+    if (!context.mounted || sessionAccount(session.state) != owner) {
       return;
     }
+    final palette =
+        MarketScope.maybeOf(context) ?? MarketPreference.readPreview(context);
     final choice = await showModalBottomSheet<_ShakeChoice>(
       context: context,
       useRootNavigator: true,
       useSafeArea: true,
+      isScrollControlled: palette != null,
+      showDragHandle: palette == null ? null : false,
+      backgroundColor: palette?.of(Theme.of(context).brightness).paper,
       constraints: const BoxConstraints(maxWidth: 640),
       sheetAnimationStyle: AnimationStyle(
         curve: HlEasing.standard,
@@ -213,9 +229,15 @@ Future<void> reportFromShake(BuildContext context) async {
         duration: hlMotion(context, HlDuration.medium),
         reverseDuration: hlMotion(context, HlDuration.short),
       ),
-      builder: (_) => ShakeSheet(withScreenshot: image != null),
+      builder: accountPopup(
+        context,
+        (_) => MarketSurface(
+          palette: palette,
+          child: ShakeSheet(withScreenshot: image != null),
+        ),
+      ),
     );
-    if (!context.mounted) {
+    if (!context.mounted || sessionAccount(session.state) != owner) {
       return;
     }
     switch (choice) {
@@ -227,7 +249,9 @@ Future<void> reportFromShake(BuildContext context) async {
         );
       case _ShakeChoice.withScreenshot when image != null:
         final png = await annotateScreenshot(context, image);
-        if (png != null && context.mounted) {
+        if (png != null &&
+            context.mounted &&
+            sessionAccount(session.state) == owner) {
           await showFeedbackSheet(
             context,
             entryPoint: FeedbackEntryPoint.shake,
@@ -250,6 +274,83 @@ class const ShakeSheet({required final bool withScreenshot, super.key})
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final c = activeMarketColors(context);
+    if (c != null) {
+      return SingleChildScrollView(
+        key: const ValueKey('shake-sheet'),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MarketSign(
+              colors: c,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  HlSpace.s4,
+                  HlSpace.s1,
+                  HlSpace.s2,
+                  HlSpace.s4,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: MarketFormTitle(l10n.feedbackShakeTitle)),
+                    IconButton(
+                      key: const ValueKey('shake-close'),
+                      style: marketControl(c, title: true, onCover: true)
+                          .copyWith(
+                            minimumSize: const WidgetStatePropertyAll(
+                              Size.square(HlSize.target),
+                            ),
+                          ),
+                      tooltip: l10n.feedbackClose,
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(HlSpace.s4),
+              child: LayoutBuilder(
+                builder: (context, bounds) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: HlSpace.s3,
+                  children: [
+                    if (withScreenshot)
+                      MarketButton(
+                        key: const ValueKey('shake-with-screenshot'),
+                        colors: c,
+                        label: l10n.feedbackShakeWithScreenshot,
+                        onPressed: () =>
+                            Navigator.of(context)
+                                .pop(_ShakeChoice.withScreenshot),
+                      ).fitWidth(context, bounds.maxWidth),
+                    MarketButton(
+                      key: const ValueKey('shake-without'),
+                      colors: c,
+                      role: withScreenshot
+                          ? MarketRole.secondary
+                          : MarketRole.primary,
+                      label: l10n.feedbackShakeWithout,
+                      onPressed: () =>
+                          Navigator.of(context).pop(_ShakeChoice.without),
+                    ).fitWidth(context, bounds.maxWidth),
+                    Text(
+                      l10n.feedbackShakeOffHint,
+                      key: const ValueKey('shake-off-hint'),
+                      textAlign: TextAlign.center,
+                      style: MarketType.detail.copyWith(color: c.detail),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     final t = SnacklistColors.of(Theme.of(context).brightness);
     const label = TextStyle(
       fontFamily: HlFont.sans,

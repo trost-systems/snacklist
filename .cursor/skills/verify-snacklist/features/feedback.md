@@ -1,5 +1,7 @@
 # Feedback
 
+**Market preview.** Review a screenshot twice. Cover a product name, confirm, turn the screenshot off, reopen it and cover a second name. The first cover must be baked into the PNG. The switch stays off, so sending delivers text only. Switch accounts during preparation. The next person must see neither the pending note nor the picture. Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
+
 Mehr → „Feedback & Ideen“ / "Feedback & ideas" opens `/more/feedback`: „An Snacklist Support schreiben“ / "Write to Snacklist Support" opens a sheet for a free-text note, „Deine Notizen“ / "Your notes" lists the user's own notes with their status and Snacklist Support's replies, and „Ideen, die wir abwägen“ / "Ideas being considered" lets the household +1 listed ideas. The note (up to 2000 characters, an optional kind Bug, Idee or Sonstiges, an optional „Snacklist Support darf mich dazu kontaktieren“) is sent with app version, build, platform, OS/browser family and language, never list items or a screen name; a screenshot is added only when the user chooses one and can be marked up and covered first. After sending, the sheet closes with the snackbar „Danke!“ and the note is on top as „Gesendet“. If sending fails the note stays and the button becomes „Erneut senden“. On iPhone and Android a shake also offers to report the current screen.
 
 ## Sub-features

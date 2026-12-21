@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 260" stroke="#29151c" stroke-width="4.25" stroke-linecap="round" stroke-linejoin="round" fill="none">
+  <title>Pickle checks the spaghetti</title>
+  <ellipse cx="187" cy="239" rx="119" ry="7" stroke="none" fill="#29151c"/>
+  <!-- Glove and arm are separate layers so the pasta runs in front. -->
+  <path data-part="arm" d="M175 114C148 173 101 163 62 126M233 93C294 78 310 121 304 167" stroke-width="8.5"/>
+  <g transform="translate(58 5) scale(1.47)" stroke-width="3">
+    <!--PICKLE-->
+  </g>
+  <!-- A folded red neckerchief. -->
+  <path d="M147 145Q209 149 242 103Q260 113 266 128L245 132Q258 135 252 144L226 136Q193 161 152 160Z" fill="#ff6245"/>
+  <path d="M218 139L227 134M232 131L239 126" stroke-width="3.5"/>
+  <circle cx="241" cy="117" r="3.3" stroke="none" fill="#fff5c3"/>
+  <g data-part="hat" transform="translate(11 0) rotate(15 222 51)">
+    <path d="M196 56Q176 54 173 36C170 19 186 7 203 13C213 -3 241 2 247 17C266 7 285 23 281 40Q278 57 257 57L254 76Q226 61 198 65Z" fill="#fff9ec"/>
+    <path d="M197 52Q219 43 257 60M207 39L204 30M246 39L252 30" stroke-width="3.5"/>
+  </g>
+  <path d="M282 79L299 73M291 88L309 89M303 61L317 47" stroke-width="3.8"/>
+  <!-- Metal stockpot with a thick rolled lip. -->
+  <path d="M91 175L53 177Q36 177 43 191Q47 199 92 197M269 175H310Q331 175 321 192Q314 198 275 198" fill="#ffd54b"/>
+  <path d="M86 164Q90 223 104 232Q112 240 173 239Q252 240 260 231Q272 223 275 163Z" fill="#ff6541"/>
+  <path d="M101 191Q101 214 110 221M253 196L250 215" stroke="#ffb88f" stroke-width="6.8"/>
+  <path d="M115 232Q195 221 248 232" stroke-width="3.1"/>
+  <path d="M83 171Q111 154 212 161L277 171Q274 183 204 187Q89 188 83 171Z" stroke="none" fill="#ce4229"/>
+  <ellipse cx="180" cy="163" rx="102" ry="18.5" fill="#fffbea"/>
+  <ellipse cx="180" cy="163" rx="89" ry="10" fill="#90432f" stroke-width="2.95"/>
+  <g stroke-width="3.15" fill="#ffda54">
+    <path d="M97 164C100 151 121 150 126 157C132 142 154 144 166 154C180 145 192 147 197 153C209 142 232 144 238 154Q252 151 266 164C232 175 150 176 97 164Z"/>
+    <path d="M116 167Q119 155 150 158M163 155Q171 161 173 168M186 163Q192 160 194 155M210 155Q225 158 228 166M248 163L244 160"/>
+  </g>
+  <!-- Lifted fork with a loose handle and a twist of spaghetti. -->
+  <g data-part="fork" transform="translate(56 124) rotate(-35)">
+    <path d="M-29 -6H31Q44 -6 50 -11Q56 -19 67 -19H96Q101 -18 98 -11L73 -10V-4L99 -4Q103 0 99 4H73V10H96Q102 14 98 18L68 19Q52 19 49 12Q41 6 29 6H-29Z" fill="#fff7ec" stroke-width="3.3"/>
+    <path d="M-34 -11L20 -10Q23 -1 20 11L-34 12Q-44 0 -34 -11Z" fill="#ff9157"/>
+    <g fill="#ffdc53" stroke-width="3.4">
+      <path d="M53 -22C67 -26 59 20 53 24Q41 25 46 7Q51 -7 48 -13Q45 -19 53 -22Z"/>
+      <path d="M62 -25C76 -29 74 9 63 26Q55 33 53 20Q63 -2 58 -15Q55 -22 62 -25Z"/>
+      <path d="M74 -26C88 -31 87 6 76 25Q65 33 64 22Q76 5 70 -14Q66 -24 74 -26Z"/>
+      <path d="M85 -22C99 -22 97 14 87 22Q77 29 76 20Q88 -1 80 -13Q78 -21 85 -22Z"/>
+    </g>
+  </g>
+  <path data-part="strand" d="M133 89Q131 111 141 128T147 154" stroke-width="12"/>
+  <path data-part="strand" d="M133 89Q131 111 141 128T147 154" stroke="#ffdc53" stroke-width="6.1"/>
+  <path data-part="curl" d="M104 101C100 111 111 122 122 119C132 116 125 105 119 110C105 125 110 147 133 157" stroke-width="12"/>
+  <path data-part="curl" d="M104 101C100 111 111 122 122 119C132 116 125 105 119 110C105 125 110 147 133 157" stroke-width="6.3" stroke="#ffdc53"/>
+  <path d="M127 162Q128 153 145 155Q151 155 157 160" fill="#ffdc53" stroke-width="3.1"/>
+  <!-- Cream glove around the wooden handle. -->
+  <g data-part="glove" transform="rotate(-32 55 121)">
+    <path d="M36 124C29 117 32 107 41 106C45 95 56 94 61 102Q72 100 72 112Q80 108 83 119Q84 134 63 141Q41 147 36 124Z" fill="#fffef5"/>
+    <path d="M77 130Q67 132 62 123C55 111 69 102 74 111" stroke-width="3.35"/>
+    <path d="M42 110L42 116M60 104L61 110" stroke-width="2.8"/>
+    <path d="M57 134Q75 134 82 128L88 142Q76 152 58 148Z" fill="#fff7db"/>
+  </g>
+  <g transform="rotate(12 300 166)">
+    <path d="M283 141H314L315 153H284Z" fill="#fff2ca"/>
+    <path d="M276 157Q274 147 285 150Q299 155 313 151Q322 154 321 166C331 177 324 188 314 186Q304 193 297 186Q286 189 283 177C268 177 261 166 276 157Z" fill="#fffdf2"/>
+    <path d="M299 185L296 179M313 183L313 175M284 177Q290 171 286 166" stroke-width="3.1"/>
+  </g>
+  <path data-part="cheers" d="M56 77L35 64M51 88L29 86M67 68L59 52M323 139L341 132M319 129L328 115" stroke-width="4"/>
+  <path data-part="heat" d="M154 71C140 53 168 48 154 33" stroke-width="5.6" stroke="#fff9e6"/>
+</svg>

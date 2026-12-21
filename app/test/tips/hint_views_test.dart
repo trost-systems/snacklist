@@ -53,7 +53,8 @@ void main() {
     expect(find.text('Artikel bearbeiten'), findsOneWidget);
     expect(
       find.text(
-        'Halte einen Artikel gedrückt und ändere Menge, Marke, Laden und mehr.',
+        'Tippe auf den Artikelnamen, um Menge, Marke, Laden und mehr '
+        'zu ändern.',
       ),
       findsOneWidget,
     );
@@ -200,7 +201,10 @@ void main() {
       expect(find.text('Liste angelegt'), findsOneWidget);
       expect(find.text('Partner·in einladen'), findsOneWidget);
       expect(find.text('Einmal einkaufen'), findsOneWidget);
-      expect(find.text('Tippen hakt ab · Halten bearbeitet'), findsOneWidget);
+      expect(
+        find.text('Kästchen zum Abhaken · Name zum Bearbeiten'),
+        findsOneWidget,
+      );
       expect(find.text('KI-Assistenten verbinden'), findsNothing);
       expect(find.byTooltip('Erste Schritte ausblenden'), findsOneWidget);
     });

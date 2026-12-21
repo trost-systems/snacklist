@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Snacklist · Cross it off</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: light dark;
+        --ink: var(--foreground, light-dark(#0f1530, #f7f7f2));
+        --muted-text: var(--muted-foreground, light-dark(#485675, #b5bfd7));
+        --line: var(--border, light-dark(#d5dbe7, #3d4960));
+        --brand: #1b3fae;
+        --gold: #ffe24a;
+        --navy: #0f1530;
+        --curve: var(--radius, 12px);
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        font: 14px/1.45 var(--font-sans, system-ui, sans-serif);
+      }
+      main {
+        display: grid;
+        max-width: 520px;
+        gap: 12px;
+        margin: auto;
+      }
+      button {
+        color: inherit;
+        background: transparent;
+        border: 1px solid var(--line);
+        border-radius: var(--curve);
+        cursor: pointer;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.2;
+        padding: 9px 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-width: 0;
+        min-height: 40px;
+        white-space: nowrap;
+        touch-action: manipulation;
+      }
+      button:hover {
+        border-color: var(--ink);
+      }
+      button:focus-visible {
+        outline: 3px solid var(--ring, #3ab881);
+        outline-offset: -3px;
+      }
+      button:active {
+        transform: translateY(1px);
+      }
+      button[aria-pressed='true'] {
+        background: var(--brand);
+        border-color: var(--brand);
+        color: white;
+      }
+      button svg {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+      }
+      nav,
+      .transport,
+      footer,
+      .hint {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+      }
+      nav button,
+      .transport button {
+        flex: 1;
+      }
+      #compare,
+      #compare[hidden] + #play {
+        background: var(--gold);
+        border-color: var(--gold);
+        color: var(--navy);
+        flex: 1.55;
+      }
+      .four {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .transport.four {
+        grid-template-columns: 1.36fr 1.3fr 1fr 1fr;
+      }
+      .hint,
+      footer {
+        justify-content: space-between;
+        font-size: 12px;
+        color: var(--muted-text);
+      }
+      .hint span:first-child {
+        color: var(--ink);
+        font-weight: 550;
+        font-size: 13px;
+      }
+      #window {
+        position: relative;
+        overflow: hidden;
+        width: 100%;
+        aspect-ratio: 358/288;
+        border-radius: var(--curve);
+        box-shadow: 0 0 0 1px var(--line);
+      }
+      #window img,
+      #window video,
+      #hits,
+      #done {
+        width: 100%;
+        height: 100%;
+        position: absolute;
+        inset: 0;
+        display: block;
+      }
+      #window img,
+      #window video {
+        object-fit: contain;
+        pointer-events: none;
+      }
+      #window video {
+        opacity: 0;
+      }
+      #window video.on {
+        opacity: 1;
+      }
+      #hits button {
+        position: absolute;
+        width: 100%;
+        left: 0;
+        border: 0;
+        border-radius: 0;
+        padding: 0;
+        min-height: 0;
+        height: 16.666667%;
+      }
+      #hits button:active {
+        transform: none;
+      }
+      #hits button:disabled {
+        cursor: default;
+      }
+      #done {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 14px;
+        background: #f7f7f2;
+        color: #0f1530;
+        font-size: 17px;
+      }
+      @media (prefers-color-scheme: dark) {
+        #done {
+          background: #0b1024;
+          color: #f7f7f2;
+        }
+      }
+      #done button {
+        background: var(--gold);
+        border-color: #0f1530;
+        color: #0f1530;
+      }
+      #done svg {
+        height: 44px;
+        width: 44px;
+      }
+      footer button {
+        font-size: 12px;
+        min-height: 34px;
+        padding: 6px 9px;
+        color: var(--ink);
+      }
+      footer div {
+        display: flex;
+        gap: 6px;
+      }
+      #level[aria-pressed='true'] {
+        color: white;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 445px) {
+        main {
+          gap: 10px;
+        }
+        nav,
+        .transport {
+          gap: 5px;
+        }
+        button {
+          font-size: 12px;
+          padding: 7px 6px;
+          gap: 5px;
+          min-height: 39px;
+        }
+        #compare[hidden] + #play {
+          flex: 1.45;
+        }
+        .four,
+        .transport.four {
+          grid-template-columns: 1fr 1fr;
+        }
+        .hint,
+        .hint span:first-child {
+          font-size: 12px;
+        }
+        footer button {
+          font-size: 11px;
+        }
+      }
+      @media (max-width: 335px) {
+        button {
+          font-size: 11px;
+          padding-inline: 4px;
+        }
+        .transport svg {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <nav aria-label="Compare check-off sounds">
+        <button data-track="g" aria-pressed="true">G · Ink glide</button>
+        <button data-track="close" aria-pressed="false">F · Closer</button>
+        <button data-track="f" aria-pressed="false">F · Original</button>
+      </nav>
+      <div class="hint">
+        <span id="hint" aria-live="polite">Tap any item to cross it off.</span
+        ><span id="length">161 ms</span>
+      </div>
+      <section id="window" aria-label="Snacklist practice list">
+        <img id="still" alt="Farmers market produce list" />
+        <div id="videos" aria-hidden="true"></div>
+        <div id="hits"></div>
+        <div id="done" hidden>
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <rect width="48" height="48" rx="14" fill="#d2f3e6" />
+            <path
+              d="M12 25l8 8 16-19"
+              fill="none"
+              stroke="#1b3fae"
+              stroke-width="5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <b>All four checked off</b><button id="restart">Try again</button>
+        </div>
+      </section>
+      <div class="transport">
+        <button id="compare" hidden>Compare all</button>
+        <button id="play">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4l13 8L6 20z" /></svg
+          >Play 3 ticks
+        </button>
+        <button id="again">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 11a9 9 0 1 1 3 8M3 4v7h7" /></svg
+          >Replay
+        </button>
+        <button id="reset">Reset list</button>
+      </div>
+      <footer>
+        <span id="volume">Preview volume</span>
+        <div>
+          <button id="level" aria-pressed="false">App level</button><button id="hear">Sound only</button>
+        </div>
+      </footer>
+    </main>
+    <script>
+      const data = SCENE_DATA;
+      const $ = (s) => document.querySelector(s),
+        all = (s) => Array.from(document.querySelectorAll(s));
+      const names = ['Avocados', 'Cherry tomatoes', 'Bananas', 'Strawberries'];
+      const dark = matchMedia('(prefers-color-scheme: dark)');
+      const theme = () => (dark.matches ? 'dark' : 'light');
+      const bytes = (s) => Uint8Array.from(atob(s), (x) => x.charCodeAt(0));
+      const audioSamples = Object.fromEntries(
+        Object.entries(data.sounds).map(([k, s]) => [k, new Int16Array(bytes(s).buffer)]),
+      );
+      const buffers = {};
+      const order = Object.keys(data.sounds);
+      if (data.tracks) {
+        const nav = $('nav');
+        nav.replaceChildren();
+        for (const key of order) {
+          const button = document.createElement('button');
+          button.dataset.track = key;
+          button.textContent = key.toUpperCase() + ' · ' + data.tracks[key];
+          nav.append(button);
+        }
+        nav.classList.add('four');
+        $('.transport').classList.add('four');
+        $('#compare').hidden = false;
+      }
+      let track = 'g',
+        state = 15,
+        last = { mask: 15, index: 1 },
+        ctx,
+        source,
+        quiet = false,
+        token = 0,
+        timer,
+        active,
+        busy = false,
+        playing = false,
+        comparing = false,
+        upcoming = [];
+      const stills = {};
+      function soundContext() {
+        ctx ??= new AudioContext({ latencyHint: 'interactive' });
+        if (ctx.state !== 'running') return ctx.resume();
+        return Promise.resolve();
+      }
+      function sound() {
+        if (!buffers[track]) {
+          const samples = audioSamples[track];
+          const buffer = ctx.createBuffer(1, samples.length, 48000);
+          buffer.copyToChannel(
+            Float32Array.from(samples, (v) => v / 32768),
+            0,
+          );
+          buffers[track] = buffer;
+        }
+        source = ctx.createBufferSource();
+        source.buffer = buffers[track];
+        const gain = ctx.createGain();
+        gain.gain.value = quiet ? 10 ** (-9 / 20) : 1;
+        source.connect(gain).connect(ctx.destination);
+        source.start();
+      }
+      function updateButtons() {
+        for (const b of all('[data-track]'))
+          b.setAttribute('aria-pressed', String(b.dataset.track === track));
+        $('#length').textContent = audioSamples[track].length / 48 + ' ms';
+        $('#level').setAttribute('aria-pressed', String(quiet));
+        $('#volume').textContent = quiet ? 'App level · −9 dB' : 'Preview volume';
+        const stop =
+          '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>Stop';
+        const start =
+          '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4l13 8L6 20z"/></svg>';
+        $('#play').innerHTML = playing && !comparing ? stop : start + 'Play 3 ticks';
+        $('#compare').innerHTML = comparing ? stop : start + 'Compare all';
+      }
+      function instruction() {
+        if (comparing) return track.toUpperCase() + ' · ' + data.tracks[track];
+        if (playing) return 'Checking off three items…';
+        return 'Tap any item to cross it off.';
+      }
+      function render(mask) {
+        state = mask;
+        const mode = theme();
+        const scenes = data[mode];
+        $('#done').hidden = mask !== 0;
+        $('#hint').textContent = mask === 0 ? 'Practice list complete.' : instruction();
+        $('#hits').replaceChildren();
+        $('#videos').replaceChildren();
+        if (!mask) {
+          $('#still').hidden = true;
+          return;
+        }
+        $('#still').hidden = false;
+        const key = mode + mask;
+        if (!stills[key]) {
+          stills[key] = new Image();
+          stills[key].src = 'data:image/webp;base64,' + scenes.still[mask];
+        }
+        $('#still').src = stills[key].src;
+        let row = 0;
+        for (let i = 0; i < 4; i++) {
+          if (!(mask & (1 << i))) continue;
+          const video = document.createElement('video');
+          video.playsInline = true;
+          video.preload = 'auto';
+          video.muted = true;
+          video.dataset.i = i;
+          video.src = 'data:video/mp4;base64,' + scenes.clips[mask + '-' + i];
+          $('#videos').append(video);
+          const target = document.createElement('button');
+          target.style.top = ((84 + row * 48) / 288) * 100 + '%';
+          row++;
+          target.setAttribute('aria-label', 'Cross off ' + names[i]);
+          target.onclick = () => {
+            if (busy) return;
+            cancel();
+            strike(i);
+          };
+          $('#hits').append(target);
+          const next = mask ^ (1 << i);
+          if (next && !stills[mode + next]) {
+            const still = new Image();
+            still.src = 'data:image/webp;base64,' + scenes.still[next];
+            stills[mode + next] = still;
+          }
+        }
+      }
+      function cancel() {
+        token++;
+        clearTimeout(timer);
+        playing = false;
+        comparing = false;
+        upcoming = [];
+        busy = false;
+        if (active) {
+          active.onended = null;
+          active.pause();
+          active.classList.remove('on');
+          active = null;
+        }
+        if (source) {
+          source.stop();
+          source = null;
+        }
+        updateButtons();
+      }
+      function reset() {
+        cancel();
+        last = { mask: 15, index: 1 };
+        render(15);
+      }
+      function error() {
+        cancel();
+        render(state);
+        $('#hint').textContent = 'Open the offline player to listen.';
+      }
+      async function strike(index) {
+        const stamp = token;
+        const mask = state;
+        if (!(mask & (1 << index))) return;
+        last = { mask, index };
+        busy = true;
+        const video = $('#videos video[data-i="' + index + '"]');
+        active = video;
+        if (comparing) {
+          track = order[index];
+          updateButtons();
+        }
+        $('#hint').textContent = instruction();
+        try {
+          video.currentTime = 0;
+          // First frame is the held list. The native Flutter stroke starts on
+          // the next refresh. Trigger the sound at playback, never at row removal.
+          await soundContext();
+          if (stamp !== token) return;
+          await video.play();
+          if (stamp !== token) return;
+          video.classList.add('on');
+          sound();
+          video.onended = () => {
+            if (stamp !== token) return;
+            busy = false;
+            active = null;
+            const next = mask ^ (1 << index);
+            if (comparing && !upcoming.length) {
+              reset();
+              return;
+            }
+            if (!upcoming.length) playing = false;
+            render(next);
+            updateButtons();
+            if (playing)
+              timer = setTimeout(
+                () => strike(upcoming.shift()),
+                comparing ? 625 : upcoming.length === 2 ? 865 : 766,
+              );
+          };
+        } catch (e) {
+          if (stamp === token) {
+            console.warn(e);
+            error();
+          }
+        }
+      }
+      function replay() {
+        cancel();
+        render(last.mask);
+        strike(last.index);
+      }
+      function play(compare) {
+        if (playing && comparing === compare) {
+          cancel();
+          render(state);
+          return;
+        }
+        reset();
+        playing = true;
+        comparing = compare;
+        upcoming = comparing ? [1, 2, 3] : [2, 0];
+        updateButtons();
+        strike(comparing ? 0 : 1);
+      }
+      for (const button of all('[data-track]'))
+        button.onclick = () => {
+          track = button.dataset.track;
+          updateButtons();
+          replay();
+        };
+      $('#play').onclick = () => play(false);
+      $('#compare').onclick = () => play(true);
+      $('#again').onclick = replay;
+      $('#reset').onclick = $('#restart').onclick = reset;
+      $('#level').onclick = () => {
+        quiet = !quiet;
+        updateButtons();
+        replay();
+      };
+      $('#hear').onclick = async () => {
+        cancel();
+        render(state);
+        const ticket = token;
+        try {
+          await soundContext();
+          if (ticket === token) sound();
+        } catch {
+          error();
+        }
+      };
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          cancel();
+          render(state);
+        }
+      });
+      dark.addEventListener('change', () => {
+        cancel();
+        render(state);
+      });
+      window.addEventListener('pagehide', cancel);
+      reset();
+    </script>
+  </body>
+</html>

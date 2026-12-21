@@ -1,0 +1,150 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:family_groceries/design/look.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/list/list_view/item_row.dart';
+import 'package:family_groceries/list/model.dart';
+import 'package:family_groceries/session/session_cubit.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../more/more_harness.dart';
+import 'fonts.dart';
+import 'market_fixture.dart';
+import 'recording_art.dart';
+import 'shell_harness.dart';
+
+void main() {
+  final flags =
+      jsonDecode(File('../releases/flags.json').readAsStringSync())['flags']
+          as Map;
+  final full = flags.keys
+      .cast<String>()
+      .where((s) => flags[s]['rollout'] == 'full')
+      .toSet();
+  setUpAll(() async {
+    await loadAppFonts();
+    final emoji =
+        Platform.environment['EMOJI_FONT'] ??
+        (Platform.isMacOS
+            ? '/System/Library/Fonts/Apple Color Emoji.ttc'
+            : '/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf');
+    final bytes = File(emoji).readAsBytesSync();
+    await (FontLoader(
+      'Noto Color Emoji',
+    )..addFont(Future.value(ByteData.view(bytes.buffer)))).load();
+    await fakeSupabase();
+    appLook = full.contains('redesign-rd1') ? Look.soft : Look.hex;
+  });
+  const boys = ['Ben', 'Max', 'Joe', 'Tom'];
+  const gear = ['Speaker', 'Firewood', 'Flashlight', 'Tent'];
+  const food = ['Milk', 'Yogurt', 'Butter', 'Cheese'];
+  for (int n = -1; n <= boys.length; n++) {
+    final trip = n >= 0;
+    final items = trip ? gear : food;
+    final name = trip ? 'camping-$n' : 'yogurt';
+    testWidgets(name, (tester) async {
+      if (trip) {
+        tester.platformDispatcher.textScaleFactorTestValue = 1.30;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      }
+      await pumpShell(
+        tester,
+        Brightness.light,
+        empty: true,
+        size: shellCompact,
+        flags: {...full, ...marketFlags},
+        locale: const Locale('en'),
+        households: [
+          Household(
+            id: 'home',
+            name: trip ? 'Boys’ trip' : 'Groceries',
+            isDefault: true,
+            memberCount: trip ? 5 : 2,
+          ),
+        ],
+        seed: (repo) {
+          if (trip)
+            repo.members = [
+              const Member(id: 'peter', displayName: 'Sam'),
+              for (final boy in boys) Member(id: boy, displayName: boy),
+            ];
+          repo.categories = [
+            Category(
+              id: 'other',
+              name: trip ? 'Camping gear' : 'Dairy',
+              sortOrder: 0,
+            ),
+          ];
+          repo.stores = [
+            Store(
+              id: 'lidl',
+              name: trip ? 'Camping gear' : 'Supermarket',
+              sortOrder: 0,
+            ),
+          ];
+          for (final (i, item) in items.indexed) {
+            final id = 'row$i';
+            repo.rows[id] = shellItem(id, item, 'lidl', 'other').copyWith(
+              sortKey: () => i.toDouble(),
+
+              properties: () =>
+                  item == 'Yogurt' ? 'Plain · 10% fat · 500 g' : null,
+            );
+            if (i < n)
+              repo.claims[(id, boys[i])] = Claim(
+                itemId: id,
+                userId: boys[i],
+                createdAt: DateTime.utc(2026, 1, 1),
+              );
+          }
+        },
+      );
+      final dismiss = find.byKey(const ValueKey('list-hint-dismiss'));
+      if (dismiss.evaluate().isNotEmpty) {
+        await tester.tap(dismiss);
+        await tester.pumpAndSettle();
+      }
+      await tester.runAsync(() async {
+        await loadRecordingArt(
+          tester.element(find.byType(ItemRow).first),
+          items,
+        );
+      });
+      await tester.pumpAndSettle();
+      // These are the screenshot coordinates used by selected.js.
+      final rows = find.byType(ItemRow);
+      expect(rows, findsNWidgets(4));
+      for (final (i, item) in items.indexed) {
+        expect(find.text(item), findsOneWidget);
+        final shift = trip ? (i < n ? i : n) * 15 : (i > 1 ? 4 : 0);
+        expect(tester.getTopLeft(rows.at(i)).dy, 124.0 + i * 48 + shift);
+        if (i < n)
+          expect(find.text("${boys[i]}'s bringing it"), findsOneWidget);
+      }
+      if (!trip) expect(find.text('Plain · 10% fat · 500 g'), findsOneWidget);
+      final products = checkRecordingArt(name);
+      expect(find.byType(MarketProduct), findsNWidgets(items.length));
+      expect(products.length, items.length);
+      final boundary = tester.binding.renderViews.first;
+      final layer = boundary.debugLayer! as OffsetLayer;
+      await tester.runAsync(() async {
+        final image = await layer.toImage(
+          Offset.zero & shellCompact,
+          pixelRatio: 3,
+        );
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        final folder =
+            Platform.environment['SOCIAL_PATH'] ?? '../marketing/social/assets';
+        final frame = File('$folder/$name.png')
+          ..writeAsBytesSync(data!.buffer.asUint8List());
+        recordProducts(frame, products);
+        image.dispose();
+      });
+    });
+  }
+}

@@ -1,0 +1,323 @@
+# Existing name<TAB>exact additional spellings separated by vertical bars.
+# Local artwork aliases, never used for search suggestions or classification.
+# Regional names, common typos and expressions seen in the public test lists.
+karotte	karrotten|karroten|möhrem|mören|mohrrüben|gelbe rüben|bio karotten|bio möhren|möhren bund|bund möhren|bund karotten|karotten bund|organic carrots
+kartoffel	kartofeln|kartoffen|kartoffln|potatos|grundbirnen|kartoffeln festkochend|festkochende kartoffeln|kartoffeln mehligkochend|kartoffeln vorwiegend festkochend|bio kartoffeln
+tomaten	tomatten|tomahten|tomatos|bio tomaten
+banane	bannanen|bananne|bannanas|two bananas|bio bananen|biobananen
+zitrone	zitornen|zittronen|bio zitronen
+erdbeeren	erdbeern|strawberrys|bio erdbeeren
+himbeeren	himberen
+heidelbeeren	heidelberen
+brokkoli	brokoli|brockoli|brocoli
+zucchini	zuchini|zuccini
+aubergine	aubergiene
+paprika	paprica|paprika rot|paprikaschote rot
+spinat	spinnat|spinnach
+knoblauch	knoblauh
+zwiebeln	zwibeln|zwiebbeln
+avocado	avokado|avacado|avocados reif|reifen avocados|reife avocados|avocado reif|ripe avocados
+mandarine	mandarienen
+petersilie	petersilje|petersilie glatt|glatte petersilie
+basilikum	basilicum
+schnittlauch	schnitlauch
+champignons	champingons|champions|braune champignons|champignons braun|weiße champignons|brown mushrooms
+blumenkohl	blumenkol
+radieschen	radiesschen
+nektarine	nektarienen
+aprikose	marillen
+orange	orangen|bio orangen
+gurke	cucmber
+förmchen	backförmchen|backförmchen papier|muffin cases
+kochlöffel	holzrührlöffel|rührlöffel holz|wooden mixing spoon
+apfel	bioäpfel|bio äpfel|äpfel elstar|elstar äpfel|äpfel gala|organic apples
+weintrauben	weintrauben kernlos|kernlose trauben|kernlose weintrauben|seedless grapes
+lettuce	lettuce leaves|letuce
+brötchen	brödchen|brötchn
+brezel	bretzeln
+baguette	baguete
+croissant	croisants
+vollkornbrot	vollkornbrott
+knäckebrot	knäkebrot
+milch	mlich
+butter	buter
+joghurt	jogurt|joghurd|joghourt|yougurt
+quark	quarck
+sahne	sahnne
+mozzarella	mozarella|mozzarela
+parmesan	parmesahn
+frischkäse	frischkässe
+schmand	schmant
+margarine	margarina
+buttermilch	butermilch
+gouda	gouda in scheiben|gouda scheiben|sliced gouda
+eier	freilandeier|eier aus freilandhaltung|eier größe m|eier größe l|bio eier|bioeier|freiland eier|free range eggs|large eggs
+hafermilch	hafermilch barista|barista hafermilch|oat milk barista|barista oat milk
+hackfleisch	hackfleich|hakfleisch
+hähnchenbrust	hänchenbrust|hähnchenbrußt
+hähnchen	chiken
+schnitzel	schnitzl
+salami	sallami
+schinken	schincken
+würstchen	würstschen
+leberwurst	leberwurscht
+bratwurst	bratwurscht
+sausages	sausges
+zucker	zuker
+nudeln	nudlen
+spaghetti	spagetti|spaghettis|spaghetti barilla|barilla spaghetti
+penne	penne rigate
+tortellini	tortellini mit käse|käsetortellini|cheese tortellini
+haferflocken	haferflokken|haferflocken zart|zarte haferflocken|haferflocken fein
+müsli	müslie
+cereal	cerial
+olivenöl	olivenöhl
+essig	essich
+ketchup	ketschup|ketchupp
+mayonnaise	majonäse|mayonaise
+marmelade	marmelate
+kaffee	kafee|kaffe
+kakao	kakau
+linsen	linssen
+tomatenmark	tomatenmarck
+backpulver	backpulfer
+paniermehl	paniermel
+erdnussbutter	erdnusbutter|erdnussbutter crunchy|crunchy peanut butter
+sojasoße	sojasosse
+zimt	zimmt
+thunfisch	tunfisch
+schokolade	schokolde|schockolade|schokoalde
+gummibärchen	gummibärschen|gumibärchen
+kaugummi	kaugumi
+popcorn	popkorn
+salzstangen	salzstangn
+mineralwasser	mineralwaser
+apfelsaft	apfelsaf
+orangensaft	orangensafft
+limonade	limonnade
+rotwein	rotwien|rotwein trocken|trockener rotwein|dry red wine
+prosecco	proseco
+eistee	eisstee|eistee pfirsich|pfirsich eistee|peach iced tea
+apfelschorle	apfelschorrle
+tiefkühlpizza	tiefkülpizza
+fischstäbchen	fischstäbschen
+pommes	pomes
+weizenmehl	weizenmehl type 405|weizenmehl typ 405|weizenmehl 405|mehl type 405|mehl typ 405
+meersalz	meersalz grob|grobes meersalz|coarse sea salt
+kidneybohnen	kidneybohnen dose|dose kidneybohnen|kidneybohnen aus der dose|canned kidney beans
+cola zero	coca cola zero|coke zero sugar
+espresso	espresso gemahlen|ground espresso
+kokosmilch	kokosmilch light|light coconut milk
+vanille	bourbon vanille
+bier	flensburger pils
+spülmittel	spülmitel
+toilettenpapier	toilletenpapier|klopapir
+küchenrolle	küchenrole
+müllbeutel	mülbeutel|handy bag|mülltüten 60 l
+alufolie	allufolie|alu folie|grillfolie|alufolie extra stark|heavy duty foil
+frischhaltefolie	frischaltefolie
+backpapier	backpapir|backpapier rolle
+waschmittel	waschmitel
+weichspüler	weichspühler
+spülmaschinentabs	spülmaschienentabs
+batterie	battarien
+katzenfutter	katzenfuter
+zahnbürste	zahnbürtse
+shampoo	shampo|schampoo
+duschgel	duschgehl
+deodorant	deodorand
+seife	seiffe
+sonnencreme	sonnencrem
+windeln	windlen
+feuchttücher	feuchttüscher|feuchttücher sensitiv
+taschentücher	taschentüscher
+rasierer	rasierrer
+wattepads	wattepats
+zahnpasta	zahnpastatube
+wattebällchen	wattebäusche
+silikonform	silikonbackform|silikonbackformen|silicone baking mould|silicone baking mold
+backmatte	silikonbackmatte|silicone baking mat
+eiswürfelform	silikoneiswürfelform|silicone ice cube tray
+schraubverschluss	schraubdeckel|schraubdeckel für gläser|jar lid
+entkalker	kaffee entkalker|kaffeemaschine entkalker|coffee machine descaler
+hochzeitskarte	glückwunschkarte hochzeit
+waschlappen	frottee waschlappen
+wasserfilter	brita kartusche|brita kartuschen
+gefrierbeutel	gefriertüten|zipbeutel|zip beutel|ziplock beutel|zip bags
+frühstücksbeutel	frühstückstüten|butterbrottüten|butterbrottüte|brottüten|brottüte
+tüte	einkaufstüten
+serviette	servietten bunt|bunte servietten
+anzündwürfel	grillanzünder würfel|anzünderwürfel
+wundschutzcreme	popocreme|penaten creme
+weizenmehl	wheat flour|helles mehl|weizen mehl|weizenmehl 550|mehl 405|mehl 550|weizenmehl typ 550|weizenmehl type 550|mehl typ 550|all purpose wheat flour
+minze	peppermint|mint leaves|mint leaf|frische pfefferminze|minzblätter|minzblatt|fresh mint leaves
+rucola	rocket salad|rauke salat|rucolasalat|rucola salat|rocket leaves
+brühwürfel	soup cubes|broth cubes|broth cube|stock cube|soup cube
+kartoffelchips	potato crisps|kartoffel chips|potato crisp
+spülschwamm	dish sponge|dishwasher sponge|kitchen sponges|washing up sponge
+feldsalat	lamb lettuce|lamb's lettuce|lambs' lettuce
+erdnussflips	peanut flips|erdnuss flips|peanut curls
+salsa	salsasoße|salsadip|salsa dip|salsasauce|salsa soße
+bartöl	bartölpflege|bartpflegeöl
+babyflasche	nuckelflasche|babyfläschchen|nuckelfläschchen|fläschchen fürs baby
+scampi	hummerkrabben|hummerkrabbe|langoustines
+schokoriegel	schokiriegel|schokolade riegel|schoko riegel
+kotelett	karbonade|karbonaden|schweinekarree
+spareribs	ripperl|schweineripperl
+schweinshaxe	stelzenbraten|schweinsstelze|schweinsstelzen|schweinestelze|stelze gebraten
+reibekuchen	kartoffelpfannkuchen|kartoffelpfannkuchen teig|rievkooche
+berliner	berliner pfannkuchen|berliner krapfen
+zimtschnecken	cinnamon buns|cinnamon bun|kanelbullar
+croissant	hörnchen|butterhörnchen|gipfeli
+schminkschwamm	makeup sponges|make up sponges|beauty blenders|schminkschwämme
+sauerkraut	sauerkappes|sauerkabis
+rotkohl	rotkabis|roter kohl
+weißkohl	weißkabis|weißer kohl
+würze	maggi würze|maggiwürze|flüssigwürze|flüssig würze|würzsoße|brühwürze
+clementine	clementinen|klementinen|clementines
+guacamole	guacamole dip|guac|avocadodip|avocado dip
+champagner	schampus|flasche champagner
+sauerteigansatz	sauerteig starter|sourdough culture
+zuckerschoten	kaiserschoten|kaiserschote|sugar snaps
+kabeljau	cod fillets|kabeljaufilets|dorschfilet|dorschfilets|cod loin|cod loins
+babyfeuchttücher	wet wipes for babies|wipes for baby|wet baby wipes|babytücher|baby feuchtücher|feuchttücher baby
+handcreme	hand cream tube|tube handcreme|handcreme tube
+apfelsaft	süßmost|süssmost|klarer apfelsaft
+Pils	Bier Pils|Pils Bier|Pilsener Bier|Pilsner Bier|Pilsener Pils|Pils Flasche|Pils in Flaschen|pilsner beer|pils beer
+Kochsahne	Cremfine Sahne|Cremefine Sahne|Cremfine|Creme Fine|Cremefine zum Kochen|Creme Fine zum Kochen|Rahm zum Kochen|Sahne zum Kochen|Koch Sahne|Cremefine 7%|Cremefine 15%|cooking creme
+Schlagsahne	Cremefine zum Schlagen|Creme Fine zum Schlagen|Schlag Sahne|Schlagobers zum Schlagen
+Kartoffel	Speisekartoffeln|Speisekartoffel|Frische Kartoffeln|Kartoffeln lose|Kartoffeln im Netz
+Thunfischfilet	Thunfischfilets|Thunfisch Filet|Thunfisch Filets|Thunfisch Steaks|tuna fillets|fresh tuna steaks
+still water	Wasser Naturelle|Mineralwasser Naturelle|Naturell Wasser|Mineralwasser ohne Kohlensäure|Wasser ohne Sprudel|Mineralwasser ohne Gas|water without gas|flat water
+green grapes	Helle kernlose Trauben|Helle Weintrauben|helle Trauben kernlos|Weintrauben Hell|Weintrauben grün|grüne kernlose Trauben|helle kernlose Weintrauben|white seedless grapes|green seedless grapes|seedless green grapes
+Hackfleisch	frisches Hackfleisch|Hack gemischt|frisches Hack|fresh mince|mixed minced meat|fresh minced meat
+Rinderhack	frisches Rinderhack|frisches Rinderhackfleisch|beef minced meat
+Erdbeermilch	müllermilch erdbeer|erdbeer milchdrink|strawberry milk drink
+Bananenmilch	müllermilch banane|banane milch|bananenmilchdrink|banana milk drink
+processed cheese	processed cheese spread
+cream	fresh cream|fresh dairy cream|frische Sahne|frischer Rahm
+Trinkjoghurt	Joghurt Drink|Joghurt zum Trinken|drinking yoghurt
+Naturjoghurt	Joghurt natur|Joghurt plain|yoghurt natural
+Butter	Block butter|unsalted butter block|block of butter|butter block
+Milchwaffel	milchwaffeln
+Sliced bread	white sliced loaf|sliced white loaf|sliced white bread|white sliced bread
+White bread	white unsliced loaf|white loaf|unsliced white loaf|white loaves
+wholemeal bread	wholemeal loaf|whole wheat loaf|wholemeal loaves|whole grain loaf|wholemeal sliced bread|large wholemeal loaf
+breakfast cereal	breakfast cereals|cereals|cereal box|box of cereal|cereal mix
+porridge	hot oat cereal|porridge oats cooked
+sponge cake	sponge cakes|rührkuchen
+Pizza	chilled pizza|fresh pizza|frische pizza|pizza aus dem kühlregal|fertigpizza|pizza zum aufbacken
+Rinderbraten	roasting joint|beef roasting joint|beef joint|braten rind|roast joint
+Schweinebraten	roast pork|pork roasting joint|pork roast joint
+pork chop	schweinekoteletts
+Bacon	back bacon|smoked back bacon|bacon rashers
+chicken breasts	fresh chicken breasts|fresh chicken breast
+Salmon fillets	fresh salmon fillets|fresh salmon fillet
+Battered fish	battered white fish|frozen battered fish
+baby formula	powdered baby formula|powdered formula|formula powder|baby milk powder
+Apple	dessert apples|eating apples|tafeläpfel
+Oranges	small oranges|juicing oranges|kleine orangen
+Avocado	avocado pears|avocado pear
+Kiwi	kiwi fruit|kiwifruit|kiwi fruits
+bell pepper	Peppers
+baked beans	canned baked beans|tinned baked beans
+Dosenmais	canned sweetcorn|tinned sweetcorn|tin of sweetcorn|canned sweet corn
+frozen vegetables	frozen veg|frozen mixed veg|frozen mixed vegetables|vegetables frozen|tk gemüsemix|tk gemüsemischung|tiefkühlgemüse|tk gemüse mix
+Wokgemüse	vegetable stir fry|stir fry|stir fry vegetable mix|stir fry veg mix|veg stir fry|wok gemüse mix|wokgemüsemischung
+Tortilla chips	mais chips|maischips natur
+Fruit juice	fruit juices|fruit juice blend|pure fruit juice|pure fruit juices|säfte obst
+Dark lager	Schwarzbier|black lager
+Alcohol-free beer	bottled alcohol free beer|bottled non alcoholic beer|alcohol free lager|beer alcohol free|zero alcohol beer|non alcoholic lager
+Frying pan	Pans|frying pans|bratpfannen|cooking pan|skillet pans
+Food container	plastic food container|plastic food containers|airtight container|airtight containers|plastic containers|plastic container|storage container|vorratsdosen|plastikdosen|tupperdosen|frischhaltedosen
+Plate	dinner plate|dinner plates|speiseteller|teller groß|teller flach
+Besteck	cutlery set|cutlery sets|set of cutlery|knife and fork|besteckset|besteck set
+Wasserglas	tumbler|tumblers|water tumbler|becher glas|trinkgläser
+Trinkflasche	reusable bottle|reusable water bottle|re usable bottle|refillable bottle|water bottles|sports water bottle|trinkflaschen|wassertrinkflasche
+Antibacterial wipes	Antibacterial surface wipes|surface wipes|bathroom wipes|all purpose wipes|cleaning cloths disposable|antibakterielle reinigungstücher|oberflächen reinigungstücher
+wood screws	woodscrews|woodscrew|wood screw|holz schrauben|holz schraube
+Sticky tape	clear sticky tape|clear adhesive tape|clear tape|sticky tape roll|klebefilm transparent|klebeband transparent|tesafilm transparent
+Multivitamins	multivitamin tablets|multi vitamins tablets|multi vitamin tablets|vitamin tablets|multivitamin supplements|multivitamintabletten|vitamintabletten|vitamin tabletten|multi vitamin|multivitamin kapseln|multivitaminkapseln
+Printer ink	inkjet cartridge|inkjet cartridges|ink cartridges|printer cartridges|printer ink cartridge|druckerpatrone schwarz|druckerpatronen bunt|tintenpatronen drucker
+Lockenstab	hair tongs|curling tongs|curling wand|elektrischer lockenstab
+nappies	Disposable nappies|disposable diapers|baby nappies|baby diapers|babywindeln|einwegwindeln|wegwerfwindeln|windeln größe 2|windeln größe 1|windeln größe 7|windeln größe 8
+# Austrian, Swiss and shopper wording for the same item.
+Butter	teebutter|markenbutter|deutsche markenbutter|almbutter|süßrahmbutter|süssrahmbutter|sauerrahmbutter|rahmbutter|butter ungesalzen|ungesalzene butter|weidebutter|bio butter|landbutter|kerrygold butter|tafelbutter|schlagbutter|unsalted butter|sweet cream butter
+Sprudelwasser	mineralwasser mit kohlensäure|mineralwasser mit|mineralwasser sprudel|wasser mit|wasser mit kohlensäure|mineralwasser prickelnd|mineral mit|spritziges mineralwasser|spritziges wasser|prickelndes wasser|mineralwasser classic|classic mineralwasser|sprudel wasser|kohlensäurehaltiges wasser|seltzer water|sparkling mineral water
+Stilles Wasser	wasser ohne|wasser ohne kohlensäure|mineral ohne
+Mineralwasser	still mineral water
+Cola	cola getränk|colagetränk|cola dose|dose cola|dose coca cola|cola can|can of cola|cola drink
+Flaschenbier	flaschenbier (glas)|bier glasflasche|bierflasche glas|bier in glasflaschen|bier in flaschen glas|flaschenbier glas
+Mischbrot	mischbrotwecken|mischbrot wecken|weizenmischbrot|roggenmischbrot|mischbrot geschnitten|geschnittenes mischbrot|brot geschnitten|brotwecken
+Teigwaren	teigware|trockenteigwaren|eierteigware|getrocknete nudeln|pasta secca
+Penne	teigware, penne|penne nudeln|penne pasta trocken|penne rigate|pennes|penne pasta tubes
+Langkornreis	reis (langkorn)|reis langkorn|langkorn reis|langkorn spitzenreis|langkorn naturreis
+Gouda	gouda verpackt|gouda (verpackt)|gouda am stück|stück gouda|goudakäse|jungergouda|gouda jung|gouda mittelalt|milder gouda|block gouda|aged gouda
+Marillenmarmelade	marillenmarmelade (konfitüre)|marillenmarmelade fein|marillen konfitüre|konfitüre aprikose|apricot preserves|apricot conserve
+Kaffee	filterkaffee|filter kaffee|kaffee gemahlen|kaffee gem.|bohnenkaffee gemahlen|gemahlener kaffee|bohnenkaffee (gemahlen)|kaffee für die filtermaschine|filter coffee|ground filter coffee|coffee grounds|ground beans
+Eier	eier m|eier l|eier größe m|eier größe l|eier, größe m|eier, größe l|freilandeier|freiland eier|eier aus freilandhaltung|eier freiland|bioeier|bio eier|eier bio|free range eggs|large eggs|medium eggs|organic eggs
+Tomaten	frische tomaten|frische tomate|tomaten frisch|salattomaten|salattomate|fresh tomatoes|fresh tomato
+Sandwich	ready made sandwich|ready to eat sandwich|packaged sandwich
+Kakao	hot chocolate drink|hot chocolate mix|hot cocoa drink
+Fruit juice	obstsaft|fruit juices unsweetened|pure fruit juice|pure juice
+Kartoffelpüree	fertiges kartoffelpüree|kartoffelbrei fertig|kartoffelpüree fertig|prepared mashed potato|prepared mashed potatoes|ready made mash|instant mashed potato
+TK-Gemüse	tiefkühlgemüse mischung|frozen pre prepared vegetables|mixed frozen veg|frozen vegetable mix
+Katzenfutter	katzenfutter dose|katzenfutter, dose|katzenfutter in dosen|katzenfutter dosen|dose katzenfutter|katzenfutter nassfutter|dosenfutter katze|nassfutter für katzen|nassfutter katzen|katzen nassfutter|cat food tin|tinned cat food|canned cat food|cat food can|tin of cat food
+Spülmittel	geschirrspülmittel, flüssig|geschirrspülmittel flüssig|spülmittel flüssig|flüssiges geschirrspülmittel|flüssiges spülmittel|handgeschirrspülmittel|spülmittel für geschirr|liquid dish soap|liquid dishwashing soap|dish soap liquid
+Toilettenpapier	wc papier|toilettenpapier, 3-lagig|toilettenpapier, 4-lagig|wc papier 3 lagig|klopapier 3 lagig|toilettenpapier 4 lagig|3 lagiges toilettenpapier|3 lagiges klopapier|dreilagiges toilettenpapier|3 ply toilet paper
+Creme	allzweckcreme|allzweck creme|pflegecreme dose|cremedose|all purpose skin cream|all purpose cream|skin moisturiser
+Bodylotion	bodylotions|body lotionen|körperlotionen|body lotions|body moisturisers|body moisturizers
+Deoroller	deodorants rollon|deodorant rollon|deo-rollon|deo roll-on|deoroller ohne aluminium|deo roller ohne aluminium|deo roll on ohne aluminium|rollon deo|roll on deo
+Deospray	deosprays|deo sprays|deo als spray|deodorantspray|deodorantsprays|deospray ohne aluminium|deodorant sprays
+Seife	seife (stück)|feste seife|seife fest|seife stück|seife/hart|stück seife|festseife|seifenstück|seifenstücke|handseife fest|feste handseife|handseife am stück|waschseife|solid soap|hand soap bar|soap bars|soap bar
+Flüssigseife	seife/flüssig|flüssigseifen|flüssige seife|flüssige handseife|pumpseife|seife mit pumpe|hand soap pump
+Zahnpasta	zahnpaste|zahncremetube|zahncreme tube|zahnpasta tube|zahncremes|zahnpasten|toothpaste tube|tube of toothpaste
+TK Pommes	pommes frites, tiefgekühlt|pommes tk|pommes frites tiefgekühlt|pommes tiefgekühlt|tiefkühlpommes|backofenpommes|pommes für den backofen|frozen french fries|oven chips
+Waschgel	flüssiges waschmittel|flüssig waschgel|waschmittel gel|flüssigwaschgel|waschmittel flüssig universal|washing gel|liquid washing detergent
+# Common qualifiers. Keep these finite so the meaning of shorter words cannot leak.
+Milch	biomilch|bio milch|bio frischmilch|milch bio|frische milch|organic milk|fresh organic milk|cow's milk|regular milk
+Vollmilch	bio vollmilch|biovollmilch|milch 3,5%|milch 3,5 %|milch 3.5%|milch 3.5 %|milch 3,5|milch 3.5|vollmilch 3.5 %|vollmilch 3.5%|vollmilch 3,5 %|milch 3,8%|milch 3,8 %|ganzmilch|organic whole milk|full cream milk
+Fettarme Milch	milch 1,5 %|milch 1.5%|milch 1.5 %|milch 1,5|milch 1.5|fettarme bio milch|fettarme biomilch|low-fat milk|organic semi skimmed milk|semi skimmed organic milk
+Quark	quark 20%|quark 20 %|quark 40%|quark 40 %|bio magerquark|quark mager|quark natur|topfen mager|magertopfen|low fat quark|plain quark
+Hafermilch	oatly|oatly barista|hafermilch ungesüßt|haferdrink ungesüßt|haferdrink ohne zucker|hafermilch ohne zucker|hafermilch zuckerfrei|hafermilch bio|bio hafermilch|bio haferdrink|hafermilch natur|hafermilch barista edition|hafer barista|haferdrink barista|barista haferdrink|oat drink barista|barista oat drink|organic oat milk|unsweetened oat milk|oat milk unsweetened|oat milk no sugar|sugar free oat milk|oatly oat milk
+Sojamilch	sojadrink natur|sojamilch ungesüßt|sojadrink ungesüßt|soja drink ohne zucker|sojamilch ohne zucker|sojadrink ohne zucker|bio sojamilch|soy milk unsweetened|unsweetened soya milk|unsweetened soy milk|organic soy milk
+Mandelmilch	mandelmilch ohne zucker|mandeldrink ohne zucker|mandelmilch ungesüßt|mandeldrink ungesüßt|mandelmilch barista|bio mandelmilch|almond milk unsweetened|unsweetened almond milk|organic almond milk
+Banane	bio banane|bio bananen|banane bio|bio bananen reif|reife bananen|bio-banane|organic banana|organic bananas|ripe bananas
+Apfel	bioapfel|bio apfel|bio äpfel|bioäpfel|organic apple|organic apples
+Kartoffeln	bio kartoffeln|biokartoffeln|bio kartoffel|organic potatoes|organic potato
+Karotten	biokarotten|biomöhren|bio karotte|bio möhre|organic carrots|organic carrot
+Tomaten	biotomaten|bio tomate|bio tomaten|organic tomato|organic tomatoes
+Salatgurke	bio salatgurke|bio gurken|biogurke|bio gurke|organic cucumber|organic cucumbers
+Erdbeeren	bio erdbeeren|organic strawberries|fresh strawberries|erdbeeren frisch
+Blaubeeren	bio blaubeeren|bio heidelbeeren|frische heidelbeeren|organic blueberries|fresh blueberries
+Avocado	bio avocado|bio avocados|avocado reif|reife avocado|organic avocado|organic avocados
+Spinat	spinat frisch|frischer spinat|bio spinat|bio blattspinat|fresh spinach|organic spinach
+Zitrone	biozitrone|bio zitrone|bio zitronen|biozitronen|zitronen bio|organic lemon|organic lemons
+Orangen	bio orangen|bio orange|bioorangen|organic oranges|organic orange
+Brokkoli	bio brokkoli|organic broccoli|fresh broccoli|frischer brokkoli
+Haferflocken	haferflocken kernig|haferflocken grob|kernige haferflocken|haferflocken fein|feine haferflocken|bio haferflocken|haferflocken bio|großblatt haferflocken|grobe haferflocken|organic oats|organic rolled oats|jumbo oats
+Joghurt	biojoghurt|bio joghurt|joghurt bio|bio naturjoghurt|joghurt natur 3,5%|joghurt 3,5%|joghurt 1,5%|organic yogurt|organic yoghurt|plain organic yogurt
+Olivenöl	bio olivenöl|olivenöl bio|olivenöl extra vergine|olivenöl nativ extra|natives olivenöl extra|extra virgin olive oil|organic olive oil
+Mehl	mehl glatt|glattes mehl|mehl universal|universalmehl|weizenmehl universal|weizenmehl glatt|weizenmehl typ 480|weizenmehl w480|mehl w480|mehl glatt w480
+Datteln	datteln medjool|medjoul datteln|datteln ohne stein|bio datteln|datteln entsteint|pitted dates
+Shampoo	shampoo sensitiv|sensitiv shampoo|shampoo sensitive|shampoo für empfindliche kopfhaut|sensitive shampoo|mild shampoo
+Zahnpasta	zahnpasta sensitiv|zahncreme sensitiv|sensitive toothpaste|toothpaste sensitive|toothpaste for sensitive teeth
+Mikrofasertuch	Mikrofaserhandtuch|Mikrofaser Handtuch|Mikrofaserhandtücher|microfibre towel|microfibre towels|microfiber towels
+Verlängerungskabel	electric extension lead|electric extension cord|electrical extension lead|electrical extension cord
+Filzstift	permanent marker pen|permanent marker pens
+Passata	tomato passata|tomatenpassata|tomaten passata|passata tomaten|passata rustica|passierte tomaten bio|bio passierte tomaten
+# Grocery varieties, selling forms and cooking cuts.
+stewing beef	beef stewing cuts|stewing beef cuts|stew beef|beef stew meat|beef for stewing|diced beef|beef cubes|cubed beef|rindergulasch gewürfelt|rindfleisch gewürfelt|rindfleischwürfel
+top sirloin	beef top sirloin cuts|beef top sirloin|top sirloin cuts|top sirloin steak|top sirloin steaks|beef top sirloin steak
+pork loin	pork loin cuts|pork loin slices|boneless pork loin|schweinelachs|schweinerückenscheiben
+schweinerippchen	pork rib cuts|pork ribs|pork rib|ribs of pork|rippchen vom schwein|schweinerippen
+pork shoulder	pork shoulder cuts|pork shoulder roast|shoulder of pork|schulter vom schwein|schweineschulterbraten
+frozen fries	frozen french fried potatoes|french fries frozen|frozen oven fries
+lentils	dried lentils|dry lentils|dried green lentils|dry green lentils|dried brown lentils|getrocknete linsen|linsen getrocknet|linsen trocken|trockene linsen|trockenlinsen
+veggie burger	meatless burgers|meatless burger|meat free burger|meat free burgers|meatless burger patties|meat free burger patties|plant based burger patties|fleischloser burger|fleischfreie burger
+salad mix	salad greens|mixed salad greens|baby salad greens|bag of salad greens|salad leaf mix|blattsalate gemischt|salatblätter gemischt|babyblattsalat
+bananas	bag of organic bananas|bag of bananas|organic banana bunch|bunch of organic bananas
+baby spinach	organic baby spinach|organic baby spinach leaves|baby spinach leaves|baby spinach organic|bio babyspinat|bio baby spinat|babyspinat bio
+avocado	hass avocado|hass avocados|organic hass avocado|organic hass avocados|avocado hass|avocados hass|hassavocado|hassavocados|bio hass avocado|bio hass avocados|hass avocado bio
+lemon	large lemon|large lemons|large organic lemon|large organic lemons|große zitrone|große zitronen
+Suppendose	dosensuppe

@@ -1,5 +1,7 @@
 import 'package:family_groceries/design/field_border.dart';
 import 'package:family_groceries/design/focus_ring.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/design/tokens.g.dart';
@@ -8,6 +10,7 @@ import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/list/list_names.dart';
 import 'package:family_groceries/list/list_view/item_icon.dart';
 import 'package:family_groceries/report/report_repository.dart';
+import 'package:family_groceries/session/account_popup.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -62,7 +65,7 @@ class const ReportPlaces({
 }
 
 /// The picker sheet („Wo ist der Inhalt?“): search, the household's items,
-/// lists and name, then somewhere else. The picked place, or null when it
+/// lists and name, and somewhere else. The picked place, or null when it
 /// was closed.
 Future<ReportTarget?> showReportPicker(
   BuildContext context,
@@ -79,7 +82,7 @@ Future<ReportTarget?> showReportPicker(
     duration: hlMotion(context, HlDuration.medium),
     reverseDuration: hlMotion(context, HlDuration.short),
   ),
-  builder: (_) => _Picker(places),
+  builder: accountPopup(context, (_) => _Picker(places)),
 );
 
 class const _Picker(final ReportPlaces places) extends StatefulWidget {
@@ -89,6 +92,7 @@ class const _Picker(final ReportPlaces places) extends StatefulWidget {
 
 class _PickerState() extends State<_Picker> {
   final _search = TextEditingController();
+  final _editor = GlobalKey();
 
   @override
   void dispose() {
@@ -101,6 +105,8 @@ class _PickerState() extends State<_Picker> {
     final l10n = AppLocalizations.of(context);
     final t = SnacklistColors.of(Theme.of(context).brightness);
     final media = MediaQuery.of(context);
+    final c = activeMarketColors(context);
+    final ink = c?.detail ?? t.text;
     final places = widget.places;
     final query = _search.text.trim().toLowerCase();
     bool hit(String name) =>
@@ -113,16 +119,34 @@ class _PickerState() extends State<_Picker> {
     };
     void pick(ReportTarget target) => Navigator.of(context).pop(target);
     const section = EdgeInsets.fromLTRB(20, 16, 16, 4);
-    return Padding(
-      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
-      child: SizedBox(
-        height: media.size.height * 0.9,
-        child: Semantics(
-          container: true,
-          explicitChildNodes: true,
-          label: l10n.reportWhere,
-          child: Column(
-            key: const ValueKey('report-picker'),
+    Widget heading(String title) => c == null
+        ? HlSectionLabel(title, padding: section)
+        : MarketSectionTitle(title);
+    Widget close({bool cover = false, bool back = false}) => IconButton(
+      key: const ValueKey('report-picker-close'),
+      style: c == null
+          ? null
+          : marketControl(c, title: true, onCover: cover).copyWith(
+              minimumSize: const WidgetStatePropertyAll(
+                Size.square(HlSize.target),
+              ),
+            ),
+      tooltip: l10n.close,
+      onPressed: () => Navigator.of(context).pop(),
+      icon: Icon(back ? Icons.arrow_back : Icons.close),
+    );
+    final elsewhere = Padding(
+      padding: const EdgeInsets.only(top: HlSpace.s1),
+      child: _PickRow(
+        key: const ValueKey('report-pick-elsewhere'),
+        leading: Icon(Icons.edit_outlined, color: ink),
+        label: l10n.reportPickerElsewhere,
+        prompt: true,
+        onTap: () => pick(const ElsewhereTarget()),
+      ),
+    );
+    final title = c == null
+        ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SizedBox(
@@ -156,88 +180,143 @@ class _PickerState() extends State<_Picker> {
                         ),
                       ),
                     ),
-                    IconButton(
-                      key: const ValueKey('report-picker-close'),
-                      tooltip: l10n.close,
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: HintNamed(
-                  controller: _search,
-                  hint: l10n.reportPickerSearch,
-                  field: TextField(
-                    key: const ValueKey('report-picker-search'),
-                    autofillHints: null,
-                    controller: _search,
-                    textInputAction: TextInputAction.search,
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                      hintText: l10n.reportPickerSearch,
-                      prefixIcon: const Icon(Icons.search),
-                    ),
-                  ),
-                ),
-              ),
-              // Above the household's rows, however many: the one way to
-              // name content they don't hold.
-              Padding(
-                padding: const EdgeInsets.only(top: HlSpace.s1),
-                child: _PickRow(
-                  key: const ValueKey('report-pick-elsewhere'),
-                  leading: Icon(Icons.edit_outlined, color: t.text),
-                  label: l10n.reportPickerElsewhere,
-                  onTap: () => pick(const ElsewhereTarget()),
-                ),
-              ),
-              const Divider(indent: 20, endIndent: 16, height: 1),
-              Expanded(
-                child: ListView(
-                  padding: EdgeInsets.only(
-                    top: HlSpace.s2,
-                    bottom: HlSpace.s4 + media.padding.bottom,
-                  ),
-                  children: [
-                    if (items.isNotEmpty) ...[
-                      HlSectionLabel(l10n.reportPickerItems, padding: section),
-                      for (final item in items)
-                        _PickRow(
-                          key: ValueKey('report-pick-item-${item.id}'),
-                          leading: ItemIcon(item.name, size: 22),
-                          label: item.name,
-                          onTap: () => pick(item),
-                        ),
-                    ],
-                    if (lists.isNotEmpty) ...[
-                      HlSectionLabel(l10n.reportPickerLists, padding: section),
-                      for (final list in lists)
-                        _PickRow(
-                          key: ValueKey('report-pick-list-${list.id}'),
-                          leading: Icon(Icons.list_alt, color: t.text),
-                          label: list.name,
-                          onTap: () => pick(list),
-                        ),
-                    ],
-                    if (household case final household?) ...[
-                      HlSectionLabel(
-                        l10n.reportPickerHousehold,
-                        padding: section,
-                      ),
-                      _PickRow(
-                        key: const ValueKey('report-pick-household'),
-                        leading: Icon(Icons.home_outlined, color: t.text),
-                        label: household.name,
-                        onTap: () => pick(household),
-                      ),
-                    ],
+                    close(),
                   ],
                 ),
               ),
             ],
+          )
+        : MarketHeader(
+            palette: marketPalette(context),
+            title: l10n.reportWhere,
+            showCharacter: false,
+            leading: close(cover: true),
+            wrapTitle: true,
+          );
+    return Padding(
+      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+      child: SizedBox(
+        height: media.size.height * (c == null ? .9 : 1),
+        child: Semantics(
+          container: true,
+          explicitChildNodes: true,
+          label: l10n.reportWhere,
+          child: LayoutBuilder(
+            builder: (context, bounds) {
+              // Reserve a result below the keyboard. In a short sheet the
+              // close control shares the search line and the alternate
+              // destination scrolls with the results. Keep the editor mounted.
+              final lineHeight = media.textScaler.scale(16);
+              final tight = bounds.maxHeight < 156 + 11 * lineHeight;
+              // If even one row no longer fits, let the search travel
+              // with the results without losing the text input connection.
+              final unpin = bounds.maxHeight < 92 + 1.5 * lineHeight;
+              final filtering = tight && query.isNotEmpty;
+              // With a landscape keyboard one result may be all that
+              // fits. Keep the kind on the row in place of a heading.
+              final inline = bounds.maxHeight < 104 + 4 * lineHeight;
+              final search = Padding(
+                key: _editor,
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  8,
+                  tight ? 8 : 16,
+                  tight ? 8 : 0,
+                ),
+                child: Row(
+                  children: [
+                    if (tight && c != null) close(back: true),
+                    Expanded(
+                      child: HintNamed(
+                        controller: _search,
+                        hint: l10n.reportPickerSearch,
+                        field: TextField(
+                          key: const ValueKey('report-picker-search'),
+                          autofillHints: null,
+                          controller: _search,
+                          textInputAction: TextInputAction.search,
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            hintText: l10n.reportPickerSearch,
+                            hintMaxLines: tight ? 1 : 3,
+                            prefixIcon: tight && c != null
+                                ? null
+                                : const Icon(Icons.search),
+                            suffixIcon: c == null || _search.text.isEmpty
+                                ? null
+                                : IconButton(
+                                    key: const ValueKey('report-clear-search'),
+                                    tooltip: l10n.marketReportClear,
+                                    style: marketMenuIcon(c, quiet: true),
+                                    onPressed: () => setState(_search.clear),
+                                    icon: const Icon(Icons.clear),
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (tight && c == null) close(),
+                  ],
+                ),
+              );
+              const line = Divider(indent: 20, endIndent: 16, height: 1);
+              return Column(
+                key: const ValueKey('report-picker'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (tight) const SizedBox.shrink() else title,
+                  if (!unpin) search,
+                  if (!tight) ...[elsewhere, line],
+                  Expanded(
+                    child: ListView(
+                      padding: EdgeInsets.only(
+                        top: tight ? 0 : HlSpace.s2,
+                        bottom: HlSpace.s4 + media.padding.bottom,
+                      ),
+                      children: [
+                        if (unpin) search,
+                        if (tight && !filtering) ...[elsewhere, line],
+                        if (items.isNotEmpty) ...[
+                          if (!inline) heading(l10n.reportPickerItems),
+                          for (final item in items)
+                            _PickRow(
+                              key: ValueKey('report-pick-item-${item.id}'),
+                              leading: c == null
+                                  ? ItemIcon(item.name, size: 22)
+                                  : MarketProduct(item.name),
+                              label: item.name,
+                              detail: inline ? l10n.reportKindItem : null,
+                              onTap: () => pick(item),
+                            ),
+                        ],
+                        if (lists.isNotEmpty) ...[
+                          if (!inline) heading(l10n.reportPickerLists),
+                          for (final list in lists)
+                            _PickRow(
+                              key: ValueKey('report-pick-list-${list.id}'),
+                              leading: Icon(Icons.list_alt, color: ink),
+                              label: list.name,
+                              detail: inline ? l10n.reportKindList : null,
+                              onTap: () => pick(list),
+                            ),
+                        ],
+                        if (household case final household?) ...[
+                          if (!inline) heading(l10n.reportPickerHousehold),
+                          _PickRow(
+                            key: const ValueKey('report-pick-household'),
+                            leading: Icon(Icons.home_outlined, color: ink),
+                            label: household.name,
+                            detail: inline ? l10n.reportKindHousehold : null,
+                            onTap: () => pick(household),
+                          ),
+                        ],
+                        if (filtering) ...[line, elsewhere],
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -249,19 +328,49 @@ class const _PickRow({
   required final Widget leading,
   required final String label,
   required final VoidCallback onTap,
+  final String? detail,
+  final bool prompt = false,
   super.key,
 }) extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => FocusRingTile(
-    child: ListTile(
-      minTileHeight: 52,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-      // The glyph is decoration: the row is named by its label alone.
-      leading: ExcludeSemantics(
-        child: SizedBox(width: 28, child: Center(child: leading)),
-      ),
-      title: Text(label),
-      onTap: onTap,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final c = activeMarketColors(context);
+    final beside = MediaQuery.sizeOf(context).width >= 480;
+    final trailing = beside && detail != null
+        ? Text(
+            detail!,
+            style: c == null
+                ? Theme.of(context).textTheme.bodySmall
+                : MarketType.detail.copyWith(color: c.detail),
+          )
+        : null;
+    return c != null
+        ? MarketMenuRow(
+            label: label,
+            detail: beside ? null : detail,
+            end: prompt && MarketSign.compact(context)
+                ? Icon(Icons.edit_outlined, color: c.detail)
+                : trailing,
+            illustration: ExcludeSemantics(
+              child: SizedBox(width: 32, child: Center(child: leading)),
+            ),
+            onTap: onTap,
+          )
+        : FocusRingTile(
+            child: ListTile(
+              minTileHeight: 52,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+              // The glyph is decoration: the row is named by its label alone.
+              leading: MarketSign.compact(context)
+                  ? null
+                  : ExcludeSemantics(
+                      child: SizedBox(width: 28, child: Center(child: leading)),
+                    ),
+              title: Text(label),
+              subtitle: beside || detail == null ? null : Text(detail!),
+              trailing: trailing,
+              onTap: onTap,
+            ),
+          );
+  }
 }

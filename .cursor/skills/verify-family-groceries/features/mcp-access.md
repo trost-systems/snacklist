@@ -1,6 +1,10 @@
 # MCP access (Zugänge)
 
+Open a single-list consent request from an older client. Check the selected list, decline, then repeat with approval. In Access, create a key, read the one-time value and revoke it. Use test credentials only. Check through 200% text. Last verified in the private Market pilot on 21 December 2026 at `5d21b541`.
+
 Mehr → Zugänge shows the MCP server URL, the user's personal access tokens and the AI apps connected over OAuth. A token is shown once when it is created and works as a bearer token at the MCP endpoint (and the Siri endpoint). Revoking a token or disconnecting an app ends its access on its very next request, even though an OAuth access token is valid for an hour.
+
+**Internal independent-list pilot.** Follow the [approval and revocation recipe](../../verify-snacklist/features/ai-assistants.md#check-list-permissions-in-the-internal-pilot) on a compatible local stack. Check the old single-list grant, selected lists, creation of a new private list, a later invitation and disconnect. Only the explicit future-lists choice follows the invitation. On the opt-in More screen open an app to read its permissions. Use the separate control to disconnect. Check cancellation, retry and the named confirmation. Verify that an existing key and a failed key read are both discoverable without opening Advanced. Last verified on 21 December 2026 at local commit `06ce69e8` with Flutter and local OAuth and MCP clients. Rechecked the Flutter permission choices on 21 December 2026 at local commit `4046463e`. Try each of one, two and three named lists with and without creation, then all current and future lists. Switching back to named lists must preserve the separate choice to create private lists. During each change read one set of instructions at a time.
 
 ## Sub-features
 

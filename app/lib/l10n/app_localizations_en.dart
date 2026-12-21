@@ -13,6 +13,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'Snacklist';
 
   @override
+  String get suggestionsTitle => 'Suggestions';
+
+  @override
+  String get suggestionsExisting => 'Already on your list';
+
+  @override
+  String get suggestionsSeparate => 'Add separately';
+
+  @override
+  String get suggestionsClose => 'Close suggestions';
+
+  @override
   String get addFieldHint => 'What do you need?';
 
   @override
@@ -196,6 +208,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fieldName => 'Name';
 
   @override
+  String get editNameRequired => 'Name required';
+
+  @override
   String get fieldBrand => 'Brand';
 
   @override
@@ -247,6 +262,32 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get syncOfflineLine =>
       'Your changes will sync once you\'re back online.';
+
+  @override
+  String get marketOfflineHint => 'We’ll sync when you’re back online.';
+
+  @override
+  String get marketSyncPaused => 'Sync paused';
+
+  @override
+  String get marketSyncPending => 'Saved on this device.';
+
+  @override
+  String get marketSyncLater => 'We’ll keep trying.';
+
+  @override
+  String get marketSyncShort => 'We’ll sync later.';
+
+  @override
+  String get marketSavedShort => 'Saved here.';
+
+  @override
+  String get marketRetry => 'Retry';
+
+  @override
+  String marketChangeFailed(String name) {
+    return 'Couldn’t save changes to $name.';
+  }
 
   @override
   String get syncOfflineLabel =>
@@ -309,6 +350,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get copied => 'Copied';
+
+  @override
+  String get copyFailed => 'Couldn’t copy. Try again.';
 
   @override
   String get close => 'Close';
@@ -713,7 +757,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collapseSection => 'Collapse';
 
   @override
-  String get listHint => 'Tap to tick off · Hold to edit';
+  String get listHint => 'Tap the box to tick off · Tap the name to edit';
 
   @override
   String get reorderNeedsConnection => 'Reordering needs a connection.';
@@ -934,6 +978,108 @@ class AppLocalizationsEn extends AppLocalizations {
   String get household => 'Household';
 
   @override
+  String get marketAppTitle => 'Store app';
+
+  @override
+  String get marketAppsTitle => 'Store apps';
+
+  @override
+  String get marketAppBenefit =>
+      'At checkout, open the app right from your list.';
+
+  @override
+  String marketAppChoose(String store) {
+    return 'Which app should your list open for “$store”?';
+  }
+
+  @override
+  String get marketAppFind => 'Find a store app';
+
+  @override
+  String marketAppConnect(String app) {
+    return 'Add $app shortcut';
+  }
+
+  @override
+  String get marketAppSelect =>
+      'Choose the apps you want to open from your list. You can change this later in Stores.';
+
+  @override
+  String get marketAppsConnect => 'Add selected shortcuts';
+
+  @override
+  String get marketAppLater => 'You can do this later in Stores.';
+
+  @override
+  String get marketAppNext => 'Next';
+
+  @override
+  String get marketAppSkip => 'Skip for now';
+
+  @override
+  String marketPhotoOpen(String item) {
+    return 'View photo of $item';
+  }
+
+  @override
+  String get marketPhotoHint =>
+      'Pinch to zoom. Drag to pan. Swipe down to close at the original size.';
+
+  @override
+  String get marketPhotoError => 'Photo unavailable';
+
+  @override
+  String get marketStoreHint => 'Tap or drag a number to reorder.';
+
+  @override
+  String get marketStoreFirst => 'First stop';
+
+  @override
+  String marketStoreAfter(String name) {
+    return 'After $name';
+  }
+
+  @override
+  String marketStorePosition(int position, int total) {
+    return 'Stop $position of $total';
+  }
+
+  @override
+  String get marketStoreOrder => 'Which store first?';
+
+  @override
+  String get marketStoreShared => 'Everyone on this list sees the same order.';
+
+  @override
+  String get marketStoreChanged =>
+      'The list has changed. Check the stores and try again.';
+
+  @override
+  String get marketStoreIntro => 'Add a store to group your groceries by stop.';
+
+  @override
+  String get marketStoreRename => 'Rename store';
+
+  @override
+  String get marketStoreRemove => 'Delete store';
+
+  @override
+  String get marketStoreAssign =>
+      'Tap an item on your list to choose its store.';
+
+  @override
+  String marketStoreDeleteBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count open items stay on the list under “No store”.',
+      one: 'The item stays on your list under “No store”.',
+      zero: 'No open items will move.',
+    );
+    return '$_temp0 The store’s aisle order will be lost.';
+  }
+
+  @override
   String get storesTitle => 'Stores';
 
   @override
@@ -1026,6 +1172,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appearance => 'Appearance';
+
+  @override
+  String get marketTheme => 'List theme';
+
+  @override
+  String get marketThemeHint =>
+      'Only on this device. Others see their own colours.';
+
+  @override
+  String get marketThemeError => 'Couldn’t save your list theme. Try again.';
+
+  @override
+  String get marketPickle => 'Pickle';
+
+  @override
+  String get marketBerry => 'Berry';
+
+  @override
+  String get marketLemon => 'Lemon';
+
+  @override
+  String get marketTomato => 'Tomato';
 
   @override
   String get themeSystem => 'System';
@@ -1267,6 +1435,40 @@ class AppLocalizationsEn extends AppLocalizations {
       'Shows everything that was on screen, including items and names from your household. Cover anything we shouldn\'t see first.';
 
   @override
+  String get feedbackReviewScreenshot => 'Review screenshot';
+
+  @override
+  String get feedbackScreenshotExcluded => 'This screenshot won’t be sent.';
+
+  @override
+  String get feedbackScreenshotOpenFailed =>
+      'Couldn’t open the screenshot. Your attachment is unchanged.';
+
+  @override
+  String get feedbackCoverGesture => 'Drag across anything you want to cover.';
+
+  @override
+  String get marketSupportAction => 'Contact support';
+
+  @override
+  String get marketSupportTeam => 'Snacklist Support';
+
+  @override
+  String get marketSupportRead => 'Read by support';
+
+  @override
+  String get marketSupportVote => 'Vote';
+
+  @override
+  String get marketSupportVoted => 'Voted';
+
+  @override
+  String get marketReportClear => 'Clear search';
+
+  @override
+  String get marketScreenName => 'Screen name';
+
+  @override
   String get feedbackScreenshotPreview => 'Screenshot preview';
 
   @override
@@ -1454,6 +1656,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get skipStores => 'Skip';
+
+  @override
+  String get marketSkipStoresHint =>
+      'You can add stores later under List → Stores.';
 
   @override
   String get skipStoresHint =>
@@ -2077,6 +2283,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Premium applies to your account across all your lists. Everyone else can keep using the list for free.';
 
   @override
+  String get premiumBuyYearlyShort => 'Subscribe yearly';
+
+  @override
+  String get premiumBuyLifetimeShort => 'Buy Lifetime';
+
+  @override
   String premiumBuyYearly(String price) {
     return 'Subscribe yearly · $price';
   }
@@ -2210,6 +2422,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Can also add, change, tick off and remove items, create and rename lists and stores, and set the order in a store.';
 
   @override
+  String get listKeyReadBody =>
+      'Reads the items and stores on this list. Changes nothing.';
+
+  @override
+  String get listKeyReadWriteBody =>
+      'Can also edit items, stores and walking order, and rename this list with permission. This key cannot create lists.';
+
+  @override
   String get apiKeyCreated => 'API key created';
 
   @override
@@ -2272,7 +2492,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tipEditBody =>
-      'Press and hold an item to change its quantity, brand, store and more.';
+      'Tap the item name to change the quantity, brand, store and more.';
 
   @override
   String get tipAmountsTitle => 'Type the amount too';
@@ -2831,6 +3051,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get checklistStarted => 'List started';
+
+  @override
+  String get checklistJoinedList => 'Joined the list';
 
   @override
   String get checklistJoined => 'Joined the household';
@@ -3598,6 +3821,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get openAppAction => 'Open';
 
   @override
+  String get marketOpenInApp => 'Open in app';
+
+  @override
   String get justAdded => 'Just added';
 
   @override
@@ -3611,7 +3837,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get yourNameBody =>
-      'Everyone in your household and the people you invite sees this name. You can change it later.';
+      'Everyone in your household and anyone you invite can see this name. You can change it later.';
 
   @override
   String get yourNameLabel => 'Your name';
@@ -3640,7 +3866,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get yourNameEditBody =>
-      'Everyone in your household and the people you invite sees this name';
+      'Everyone in your household and anyone you invite can see this name';
+
+  @override
+  String get flatYourNameBody =>
+      'People you share lists with can see this name. So can anyone with your invite link or code. You can change it later.';
+
+  @override
+  String get flatYourNameEditBody =>
+      'People you share lists with can see this name. So can anyone with your invite link or code.';
 
   @override
   String get yourNameSaved => 'Name saved';
@@ -3875,6 +4109,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportDone => 'Done';
 
   @override
+  String storeAppOpenFailed(String app) {
+    return 'Couldn’t open $app.';
+  }
+
+  @override
   String storeAppOpen(String app) {
     return 'Open $app';
   }
@@ -3952,6 +4191,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String marketStoreAppHint(String app) {
+    return 'The arrow by the store opens $app.';
+  }
+
+  @override
   String get storeAppTip => 'Opens the store\'s app.';
 
   @override
@@ -4024,7 +4268,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String addMatchOnListHint(String name) {
-    return '$name is already on the list. Long-press to edit, tap to tick off.';
+    return '$name is already on the list. Tap the name to edit or the box to tick off.';
   }
 
   @override
@@ -4189,6 +4433,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guidesAll => 'All guides';
+
+  @override
+  String get remindersReadFailed => 'Couldn’t load your shopping reminders.';
 
   @override
   String get remindersTitle => 'Shopping reminders';
@@ -4368,6 +4615,209 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get agentSelected => 'Selected lists only';
+
+  @override
+  String get agentCreate => 'Selected lists and list creation';
+
+  @override
+  String get agentAll => 'All current and future lists';
+
+  @override
+  String get agentCreateHelp =>
+      'Your assistant can create private lists and use them. It won’t see other lists you create or join later.';
+
+  @override
+  String get agentAllHelp =>
+      'Your assistant can create private lists and use all current and future lists, including shared lists you join later.';
+
+  @override
+  String get agentOnlyHelp =>
+      'Your assistant can only use the lists shown here.';
+
+  @override
+  String get agentConnect => 'Connect an AI assistant';
+
+  @override
+  String get agentInstructions =>
+      'Open Snacklist in your AI app or add this MCP server. Sign in to Snacklist and review access. You don’t need a key.';
+
+  @override
+  String get agentAdvanced => 'Advanced · Keys and API';
+
+  @override
+  String get agentChoose => 'Choose lists';
+
+  @override
+  String get agentChooseHelp => 'Select one or more lists.';
+
+  @override
+  String get agentCreatePrivate => 'Create private lists';
+
+  @override
+  String get agentCreateHint =>
+      'Your assistant can use the lists it creates. It won’t see others you create or join later.';
+
+  @override
+  String get agentReview => 'Review access';
+
+  @override
+  String get agentAccess => 'List access';
+
+  @override
+  String get agentAllNow => 'Current lists';
+
+  @override
+  String get agentFuture =>
+      'Your assistant can create private lists. It gets access to every list you create and all shared lists you join later, without asking again.';
+
+  @override
+  String get agentReviewOnly =>
+      'Your assistant can’t create lists or access new ones.';
+
+  @override
+  String get agentReviewCreate =>
+      'Your assistant can create and use private lists for you. It won’t see other lists you create or join.';
+
+  @override
+  String get agentReviewAll =>
+      'Your assistant can create private lists. It also gets access to every list you create or join later, including shared lists.';
+
+  @override
+  String get agentItems =>
+      'Read, add, edit, check off and remove items. See frequent purchases and quantities.';
+
+  @override
+  String get agentManage =>
+      'Manage stores and the order you shop in. Rename lists where you have permission.';
+
+  @override
+  String agentRecipient(String client) {
+    return '$client and its provider receive the contents of the lists you allow.';
+  }
+
+  @override
+  String get agentReconnect =>
+      'To change access, disconnect this assistant and connect again. Your lists will stay in Snacklist.';
+
+  @override
+  String get agentUnknown =>
+      'Couldn’t load all permissions. You can still disconnect this assistant.';
+
+  @override
+  String get agentActive => 'Premium is active';
+
+  @override
+  String get agentSetupTitle => 'Connect your assistant';
+
+  @override
+  String get agentStartTitle => 'Open Snacklist in your AI app';
+
+  @override
+  String get agentStartBody => 'Choose Connect and sign in with this account.';
+
+  @override
+  String get agentChooseTitle => 'Pick your lists';
+
+  @override
+  String get agentChooseBody =>
+      'Check what your assistant can do before you agree.';
+
+  @override
+  String agentOpen(String client) {
+    return 'Open $client';
+  }
+
+  @override
+  String get agentOther => 'I use another assistant';
+
+  @override
+  String get agentManual => 'Other assistants';
+
+  @override
+  String get agentDirectory =>
+      'Find Snacklist in your AI app’s directory, then connect and sign in. For a custom MCP server, use this address.';
+
+  @override
+  String get agentDirectoryHelp =>
+      'Available options depend on your assistant and plan. Find setup again in More → Integrations & Access.';
+
+  @override
+  String get agentCopyAddress => 'Copy server address';
+
+  @override
+  String get agentCopyFailed =>
+      'Couldn’t copy the address. Select it to copy it manually.';
+
+  @override
+  String get agentBackToList => 'Back to my list';
+
+  @override
+  String get agentDisconnectBody =>
+      'This assistant will lose access to all your lists. Your lists and groceries will stay in Snacklist.';
+
+  @override
+  String get agentMoreHint => 'Assistants and connected apps';
+
+  @override
+  String get agentRefresh => 'Refresh connected apps';
+
+  @override
+  String get agentReadFailed => 'Couldn’t load your connected apps.';
+
+  @override
+  String get agentCreates => 'Can create private lists';
+
+  @override
+  String get agentNoLists => 'No lists shared';
+
+  @override
+  String agentPartialNames(String name, int count) {
+    return '$name and $count more';
+  }
+
+  @override
+  String get agentAdvancedHint => 'Server address and access keys';
+
+  @override
+  String get agentNewConnection => 'Connect another assistant';
+
+  @override
+  String get agentAppDetails => 'App access';
+
+  @override
+  String get agentWhenConnected => 'Connection details';
+
+  @override
+  String get marketPersonalSettings => 'List colour, appearance and language';
+
+  @override
+  String get agentListHelp => 'AI assistants';
+
+  @override
+  String get agentGrantTitle => 'Access not confirmed';
+
+  @override
+  String get agentGrantFailed =>
+      'We couldn’t confirm your list permissions. Check Integrations & Access. If this app is listed, disconnect it before trying again.';
+
+  @override
+  String agentDisconnected(String client) {
+    return '$client disconnected.';
+  }
+
+  @override
+  String get agentDisconnectFailed =>
+      'Couldn’t confirm the disconnection. Check access and try again.';
+
+  @override
+  String get accessKeyReadFailed => 'Couldn’t load your access keys.';
+
+  @override
+  String get accessKeyChangeFailed =>
+      'Couldn’t confirm the change. Check your access keys before trying again.';
+
+  @override
   String flatConsent(String name) {
     return 'This connection can use only “$name”. New lists stay private.';
   }
@@ -4387,7 +4837,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String flatAgentDetails(String listsStores, String client) {
     String _temp0 = intl.Intl.selectLogic(listsStores, {
-      'on': ' The app can edit stores and their layout and rename lists where you have permission.',
+      'on': ' The app can edit stores and the walking order and rename lists where you have permission.',
       'other': '',
     });
     return 'Read, add, edit, check off and remove items. Frequent purchases, quantities and store order are visible too.$_temp0 $client and its provider receive the shared contents.';
@@ -4476,4 +4926,319 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get flatNoGrant =>
       'This connection needs a private or individually shared list. You don’t have one available right now.';
+
+  @override
+  String get marketListAccess =>
+      'Anyone who joins can see and edit items. You also share past purchases, usual items, quantities, store order and photos. Your other lists stay private.';
+
+  @override
+  String get marketHouseholdAccess =>
+      'Anyone who joins can see and edit every list in this household.';
+
+  @override
+  String get marketInvitePending => 'Invited';
+
+  @override
+  String get marketCreateInvite => 'Create link and code';
+
+  @override
+  String get marketInviteWays => 'Link, code or QR';
+
+  @override
+  String get marketInviteCodeWays => 'Code or QR';
+
+  @override
+  String get marketInviteOnce => 'One person · valid for 7 days';
+
+  @override
+  String marketDirectInvite(String name) {
+    return '$name gets access after accepting the invite in Lists.';
+  }
+
+  @override
+  String get marketJoinApproval =>
+      'Require approval for links, codes and QR scans. In-app invites are pre-approved.';
+
+  @override
+  String get marketShopTogether => 'From your other lists';
+
+  @override
+  String get marketCreateCode => 'Create code';
+
+  @override
+  String get marketInviteValidity => 'Valid for 7 days';
+
+  @override
+  String get marketIncomingInvite => 'Invite waiting';
+
+  @override
+  String get marketOffersUnavailable => 'Couldn’t check for invitations.';
+
+  @override
+  String get marketContactsUnavailable =>
+      'Couldn’t load the people from your other lists.';
+
+  @override
+  String get marketLastDrop => 'Last drop of olive oil?';
+
+  @override
+  String get marketRemember =>
+      'Put it on your shopping list while the pan’s still hot.';
+
+  @override
+  String get marketRunningLow => 'What’s running low?';
+
+  @override
+  String get marketPickFirst => 'Tap an item or type your own below.';
+
+  @override
+  String get marketStarterOil => 'Olive oil';
+
+  @override
+  String get marketStarterSalt => 'Salt';
+
+  @override
+  String get marketStarterMilk => 'Milk';
+
+  @override
+  String get firstHelp => 'What would help next?';
+
+  @override
+  String get firstJustList => 'Just the list, thanks';
+
+  @override
+  String get firstDinner => 'Plan dinner with AI';
+
+  @override
+  String get firstTry => 'Try a recipe example';
+
+  @override
+  String get firstVoice => 'Add by voice';
+
+  @override
+  String get firstFullHands => 'For when your hands are full';
+
+  @override
+  String get firstInvite => 'Invite someone';
+
+  @override
+  String get firstTogether => 'Shop from one list for free';
+
+  @override
+  String get firstVoiceTitle => 'Next time, just say it.';
+
+  @override
+  String get firstSpeaker => 'Alexa';
+
+  @override
+  String firstSpeakerPhrase(String item) {
+    return '“Alexa, ask Snacklist to add $item.”';
+  }
+
+  @override
+  String get firstSpeakerHint =>
+      'Enable the Snacklist skill in the Alexa app and link your Snacklist account.';
+
+  @override
+  String firstPhoneHint(String item) {
+    return 'Sign in to Snacklist on your iPhone. When Siri asks what you need, say “$item”.';
+  }
+
+  @override
+  String get firstSetupVoice => 'See setup instructions';
+
+  @override
+  String get firstBack => 'Back to my list';
+
+  @override
+  String get firstExample => 'AI example';
+
+  @override
+  String get firstTonight => 'What’s for dinner?';
+
+  @override
+  String get firstChooseMeal =>
+      'Pick a recipe you’d ask your AI assistant for. This example runs on your device.';
+
+  @override
+  String get firstEggs => 'Eggs';
+
+  @override
+  String get firstBread => 'Bread';
+
+  @override
+  String get firstBasil => 'Basil';
+
+  @override
+  String get firstPasta => 'Spaghetti';
+
+  @override
+  String get firstBananas => 'Bananas';
+
+  @override
+  String get firstFlour => 'Flour';
+
+  @override
+  String get firstToast => 'Eggs on toast';
+
+  @override
+  String get firstTomatoPasta => 'Tomato pasta';
+
+  @override
+  String get firstPancakes => 'Banana pancakes';
+
+  @override
+  String get firstOnList => 'On your list';
+
+  @override
+  String firstAlready(String items) {
+    return 'Already on your list · $items';
+  }
+
+  @override
+  String get firstHome => 'What’s already at home?';
+
+  @override
+  String get firstTap => 'Tap what you already have.';
+
+  @override
+  String firstStillNeed(String items) {
+    return 'Still needed · $items';
+  }
+
+  @override
+  String get firstNothing => 'You’re all set. Nothing to add.';
+
+  @override
+  String get firstAnother => 'Choose another meal';
+
+  @override
+  String firstPreview(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Preview $count items',
+      one: 'Preview 1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get firstOnly => 'Just what’s missing.';
+
+  @override
+  String firstAsk(String meal) {
+    return '$meal tonight. Add what’s missing to Snacklist.';
+  }
+
+  @override
+  String firstHave(String meal, String items) {
+    return '$meal tonight. We have $items. Add what’s missing to Snacklist.';
+  }
+
+  @override
+  String firstJoin(String items, String last) {
+    return '$items and $last';
+  }
+
+  @override
+  String get firstFree => 'Preview only. Free to add.';
+
+  @override
+  String firstAdd(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Add $count items to my list',
+      one: 'Add 1 item to my list',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get firstLeave => 'Leave my list as it is';
+
+  @override
+  String get firstChange => 'Your list changed. Check the ingredients again.';
+
+  @override
+  String get firstRecheck => 'Your list changed. Check what’s still missing.';
+
+  @override
+  String firstAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items added',
+      one: '1 item added',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get firstSaved => 'Your list';
+
+  @override
+  String get firstChat => 'Next time, just ask.';
+
+  @override
+  String get firstConnect =>
+      'With Snacklist Premium, your own compatible AI assistant can add missing ingredients straight from your chat.';
+
+  @override
+  String get firstPlans => 'See Premium plans';
+
+  @override
+  String get firstKept => 'Ready for your next shop.';
+
+  @override
+  String get firstKeptInfo =>
+      'Your list is free. Add more items or invite someone to shop with you.';
+
+  @override
+  String get marketStarterPaste => 'Toothpaste';
+
+  @override
+  String marketFirstAdd(String item) {
+    return 'Add $item';
+  }
+
+  @override
+  String get marketCaughtUp => 'Nothing left to buy.';
+
+  @override
+  String get marketNameStores => 'Name and stores';
+
+  @override
+  String get marketStartEmpty => 'Start with an empty list';
+
+  @override
+  String get marketLocalDraft => 'Only on this device';
+
+  @override
+  String get marketLocalInfo =>
+      'Your list starts private. Share it whenever you like.';
+
+  @override
+  String get marketSetUp => 'Setting up your list…';
+
+  @override
+  String get marketDraftDiscard => 'Leave your draft behind?';
+
+  @override
+  String get marketDraftDiscardBody =>
+      'Joining with this code discards your draft. Your items won’t go on the shared list.';
+
+  @override
+  String get marketDraftJoin => 'Discard and continue';
+
+  @override
+  String get marketAccountSave =>
+      'Sign up to keep your list and use it on your other devices.';
+
+  @override
+  String get marketInviteSync => 'Sign in to keep the shared list in sync.';
+
+  @override
+  String get marketSetupPaused => 'Your list is still on this device.';
 }

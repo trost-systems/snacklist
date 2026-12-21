@@ -2,7 +2,7 @@
  * One take of one video in one language: seed a fresh fixture run, start and sign in one app
  * per member, run the shot script while recording, then tear the run down again.
  *
- *   deno run -A marketing/videos/capture/take.ts <video> <de|en> [--keep]
+ *   deno run -A marketing/videos/capture/take.ts <video> <de|en> [--keep | --check-art]
  *
  * Writes marketing/videos/<video>/footage/<lang>/: one .mkv per member, events.json (every
  * input on the recording's clock) and take.json (offsets, measurements, run id). The footage is
@@ -16,13 +16,27 @@ const [video, lang] = Deno.args;
 const keep = Deno.args.includes('--keep');
 const shot = video === undefined ? undefined : shots[video];
 if (!shot || (lang !== 'de' && lang !== 'en')) {
-  console.error(`usage: take.ts <${Object.keys(shots).join('|')}> <de|en> [--keep]`);
+  console.error(`usage: take.ts <${Object.keys(shots).join('|')}> <de|en> [--keep | --check-art]`);
   Deno.exit(64);
 }
 
 const here = new URL('.', import.meta.url).pathname;
 const repo = new URL('../../../', import.meta.url).pathname;
 const fg = Deno.env.get('FG') ?? `${repo}scripts/fg`;
+const scenario = shot.scenario[lang];
+// Reject missing product art before contacting the stack or touching footage.
+// Use the same fixture resolver as the take, including its past shopping trips.
+const inventory = await new Deno.Command('node', {
+  args: [`${repo}design/studio/products/check.mjs`, '--receipt', '--scenario', scenario, '--', ...shot.products[lang]],
+  env: { FG: fg },
+  stdout: 'piped',
+  stderr: 'inherit',
+}).output();
+if (!inventory.success) Deno.exit(1);
+const art: Record<string, string> = JSON.parse(new TextDecoder().decode(inventory.stdout));
+console.error(`[take] ${video} ${lang} • ${Object.keys(art).length} illustrations`);
+if (Deno.args.includes('--check-art')) Deno.exit(0);
+
 const bundle = Deno.env.get('CAPTURE_BUNDLE') ?? `${repo}app/build/linux/x64/profile/bundle/family_groceries`;
 const prefix = Deno.env.get('FG_PORT_PREFIX') ?? '577';
 const out = `${here}../${video}/footage/${lang}`;
@@ -44,7 +58,6 @@ const stack = JSON.parse(new TextDecoder().decode((await new Deno.Command('supab
 Deno.env.set('CAPTURE_API_URL', stack.API_URL);
 Deno.env.set('CAPTURE_PUBLISHABLE_KEY', stack.PUBLISHABLE_KEY);
 
-const scenario = shot.scenario[lang];
 const run: string = (await fgJson(['seed', scenario])).run;
 console.error(`[take] ${video} ${lang}: seeded ${scenario} as ${run}`);
 const manifest = JSON.parse(
@@ -86,7 +99,7 @@ try {
   await Deno.writeTextFile(`${out}/events.json`, JSON.stringify(s.events, null, 1) + '\n');
   await Deno.writeTextFile(
     `${out}/take.json`,
-    JSON.stringify({ video, lang, scenario, run, scale: d.SCALE, at: new Date().toISOString(), offsets, measured }, null, 1) + '\n',
+    JSON.stringify({ video, lang, scenario, art, run, scale: d.SCALE, at: new Date().toISOString(), offsets, measured }, null, 1) + '\n',
   );
   console.error(`[take] wrote ${out}`);
 } finally {

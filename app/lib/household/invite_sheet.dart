@@ -1,17 +1,25 @@
 import 'dart:async';
 
 import 'package:family_groceries/analytics/analytics.dart';
+import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/notices.dart';
+import 'package:family_groceries/core/pop_if_current.dart';
 import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/design/focus_ring.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_button.dart';
+import 'package:family_groceries/design/market_menu.dart';
+import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
+import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/invite_share.dart';
 import 'package:family_groceries/household/invites_cubit.dart';
 import 'package:family_groceries/household/list_contacts.dart';
 import 'package:family_groceries/household/onboarding_page.dart';
+import 'package:family_groceries/household/sharing_sheet.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter/foundation.dart';
@@ -33,27 +41,81 @@ Future<void> showInviteSheet(
   BuildContext context,
   Household household, {
   required InviteContext from,
-}) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  useRootNavigator: true,
-  showDragHandle: true,
-  builder: (_) => InviteSheet(household: household, origin: from),
-);
+}) =>
+    showSharingSheet(context, InviteSheet(household: household, origin: from));
 
 /// The invite sheet's content: its title, the household's name and
 /// [InvitePanel]. Also the switcher sheet's invite page (job 242).
 class const InviteSheet({
   required final Household household,
   required final InviteContext origin,
+  final bool nested = false,
   super.key,
 }) extends StatelessWidget {
+  Household? _destination(BuildContext context) {
+    final session = context.watch<SessionCubit?>()?.state;
+    if (session is! InHousehold) {
+      return null;
+    }
+    return session.households
+        .where(
+          (h) => h.id == household.id && (!h.sharesOneList || h.role.manages),
+        )
+        .firstOrNull;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final t = SnacklistColors.of(theme.brightness);
+    if (activeMarketColors(context) != null) {
+      // The switcher supplies a live membership. A standalone route from
+      // More can outlive a role change or even removal of the list.
+      final current = nested ? household : _destination(context);
+      if (current == null) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => popIfCurrent<void>(context),
+        );
+        return const SizedBox.shrink();
+      }
+      const inset = EdgeInsets.fromLTRB(
+        HlSpace.s4,
+        HlSpace.s1,
+        HlSpace.s4,
+        HlSpace.s5,
+      );
+      final panel = InvitesScope(
+        key: ValueKey((current.id, current.role, current.listId)),
+        household: current,
+        child: LayoutBuilder(
+          builder: (context, bounds) => ListView(
+            key: const ValueKey('invite-sheet'),
+            shrinkWrap: true,
+            padding: inset,
+            children: [
+              InvitePanel(
+                household: current,
+                origin: origin,
+                viewport: bounds.deflate(inset).maxHeight,
+              ),
+            ],
+          ),
+        ),
+      );
+      return nested
+          ? panel
+          : SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SharingHeader(title: l10n.switcherInvite),
+                  Flexible(child: panel),
+                ],
+              ),
+            );
+    }
     return SafeArea(
       child: InvitesScope(
         household: household,
@@ -162,19 +224,64 @@ class _InvitesScopeState() extends State<InvitesScope> {
 class const InvitePanel({
   required final Household household,
   required final InviteContext origin,
+  final double viewport = 0,
   super.key,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final market = activeMarketColors(context);
     final problem = context.select<InvitesCubit, HouseholdProblem?>(
       (c) => c.state.problem,
+    );
+    final showGroup =
+        household.role.manages &&
+        (!household.sharesOneList ||
+            context.watch<InvitesCubit>().state.group is GroupLinkActive);
+    // Allow the one-person heading to settle just below the fixed header
+    // after creation, even when the ticket is shorter than the viewport.
+    final alignTicket =
+        market != null &&
+        !showGroup &&
+        problem == null &&
+        context.select<InvitesCubit, bool>((c) => c.state.people.isNotEmpty);
+    Widget codes(bool hasContacts) => ConstrainedBox(
+      constraints: BoxConstraints(minHeight: alignTicket ? viewport : 0),
+      child: PersonInviteSection(
+        household: household,
+        origin: origin,
+        hasContacts: hasContacts,
+      ),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: HlSpace.s3),
-        if (household.sharesOneList) ...[
+        if (market != null) ...[
+          Semantics(
+            header: true,
+            child: HlWordWrapText(
+              household.inviteTitle(l10n),
+              style:
+                  (MarketSign.compact(context)
+                          ? MarketType.section
+                          : MarketType.item)
+                      .copyWith(color: market.text),
+            ),
+          ),
+          const SizedBox(height: HlSpace.s2),
+          HlWordWrapText(
+            household.sharesOneList
+                ? l10n.marketListAccess
+                : l10n.marketHouseholdAccess,
+            key: ValueKey(
+              household.sharesOneList
+                  ? 'list-sharing-warning'
+                  : 'household-sharing-warning',
+            ),
+            style: MarketType.body.copyWith(color: market.text),
+          ),
+        ] else if (household.sharesOneList) ...[
           Text(
             l10n.flatWarning(household.inviteTitle(l10n)),
             key: const ValueKey('list-sharing-warning'),
@@ -189,16 +296,33 @@ class const InvitePanel({
           ],
         ] else
           const InviteJoinPageHint(),
-        if (!household.sharesOneList || household.role.manages)
-          PersonInviteSection(household: household, origin: origin),
-        if (household.role.manages &&
-            (!household.sharesOneList ||
-                context.watch<InvitesCubit>().state.group
-                    is GroupLinkActive)) ...[
+        if (market != null && household.independent && household.role.manages)
+          ListContacts(
+            key: ValueKey(household.listId),
+            list: household,
+            alternatives: codes,
+          )
+        else if (!household.sharesOneList || household.role.manages)
+          codes(false),
+        if (showGroup) ...[
           GroupLinkSection(household: household, origin: origin),
           const InviteJoinsList(),
         ],
-        if (problem != null)
+        if (problem != null && market != null)
+          Padding(
+            padding: const EdgeInsets.only(top: HlSpace.s3),
+            child: MarketRetryLine(
+              message: householdProblemText(
+                l10n,
+                problem,
+                independent: household.independent,
+              ),
+              messageKey: const ValueKey('invites-problem'),
+              retryKey: const ValueKey('invites-retry'),
+              retry: () => unawaited(context.read<InvitesCubit>().reload()),
+            ),
+          )
+        else if (problem != null)
           ProblemText(
             householdProblemText(l10n, problem),
             key: const ValueKey('invites-problem'),
@@ -217,6 +341,7 @@ const _labelPadding = EdgeInsets.fromLTRB(0, HlSpace.s5, 0, HlSpace.s2);
 class const PersonInviteSection({
   required final Household household,
   required final InviteContext origin,
+  final bool hasContacts = false,
   super.key,
 }) extends StatelessWidget {
   @override
@@ -224,32 +349,86 @@ class const PersonInviteSection({
     final l10n = AppLocalizations.of(context);
     final state = context.watch<InvitesCubit>().state;
     final cubit = context.read<InvitesCubit>();
+    final market = activeMarketColors(context);
+    final people = state.people;
+    // The first read must finish so creating a code cannot replace an
+    // older live invitation with an incomplete snapshot.
+    final create = state.busy || state.invites == null
+        ? null
+        : () => unawaited(_create(context, household, origin));
+    final qr =
+        household.sharesOneList ||
+        context.select<Flags?, bool>(
+          (f) => f?.isOn(joinHouseholdJh2Flag) ?? false,
+        );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        HlSectionLabel(l10n.invitePersonTitle, padding: _labelPadding),
-        Text(l10n.invitePersonBody),
-        const SizedBox(height: HlSpace.s3),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: FilledButton.icon(
-            key: const ValueKey('invite-new'),
-            icon: const Icon(Icons.person_add_outlined),
-            label: Text(l10n.newInvite),
-            // Let the first read finish so creating a code cannot replace
-            // an older, still-live invitation with an incomplete snapshot.
-            onPressed: state.busy || state.invites == null
-                ? null
-                : () => unawaited(_create(context, household, origin)),
+        if (market != null) ...[
+          MarketSectionTitle(
+            qr
+                ? !canInviteByLink
+                      ? l10n.marketInviteCodeWays
+                      : l10n.marketInviteWays
+                : l10n.invitePersonTitle,
+            inset: false,
           ),
-        ),
-        if (state.invites == null)
+          HlWordWrapText(
+            qr ? l10n.marketInviteOnce : l10n.marketInviteValidity,
+            style: MarketType.row.copyWith(color: market.text),
+          ),
+          const SizedBox(height: HlSpace.s2),
+          if (household.sharesOneList)
+            HlWordWrapText(
+              l10n.flatPreview,
+              style: MarketType.detail.copyWith(color: market.detail),
+            )
+          else
+            const InviteJoinPageHint(),
+          const SizedBox(height: HlSpace.s3),
+          if (people.isEmpty && !hasContacts)
+            MarketButton(
+              key: const ValueKey('invite-new'),
+              colors: market,
+              label: canInviteByLink
+                  ? l10n.marketCreateInvite
+                  : l10n.marketCreateCode,
+              onPressed: create,
+            )
+          else
+            MarketAction(
+              key: const ValueKey('invite-new'),
+              label: people.isNotEmpty
+                  ? l10n.newInvite
+                  : canInviteByLink
+                  ? l10n.marketCreateInvite
+                  : l10n.marketCreateCode,
+              icon: people.isNotEmpty
+                  ? Icons.add
+                  : (qr ? Icons.qr_code : Icons.link),
+              onPressed: create,
+            ),
+        ] else ...[
+          HlSectionLabel(l10n.invitePersonTitle, padding: _labelPadding),
+          Text(l10n.invitePersonBody),
+          const SizedBox(height: HlSpace.s3),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FilledButton.icon(
+              key: const ValueKey('invite-new'),
+              icon: const Icon(Icons.person_add_outlined),
+              label: Text(l10n.newInvite),
+              onPressed: create,
+            ),
+          ),
+        ],
+        if (state.invites == null && (market == null || state.problem == null))
           const Padding(
             padding: EdgeInsets.all(HlSpace.s4),
             child: Center(child: CircularProgressIndicator()),
           )
         else
-          for (final invite in state.people) ...[
+          for (final invite in people) ...[
             const SizedBox(height: HlSpace.s3),
             InviteCard(
               invite: invite,
@@ -272,9 +451,25 @@ class const PersonInviteSection({
     InviteContext origin,
   ) async {
     final invite = await section.read<InvitesCubit>().create();
+    // The new ticket follows the trigger. Keep the scope and the first
+    // ticket together when the page outgrows the viewport.
+    if (invite != null &&
+        section.mounted &&
+        activeMarketColors(section) != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (section.mounted && (ModalRoute.of(section)?.isCurrent ?? false)) {
+          Scrollable.ensureVisible(
+            section,
+            duration: hlMotion(section, HlDuration.medium),
+            curve: HlEasing.standard,
+          );
+        }
+      });
+    }
     if (invite != null &&
         !kIsWeb &&
         section.mounted &&
+        (ModalRoute.of(section)?.isCurrent ?? true) &&
         section.read<InviteSharer>().canShare) {
       await shareInvite(section, invite, household, origin);
     }
@@ -295,6 +490,7 @@ class const GroupLinkSection({
     final l10n = AppLocalizations.of(context);
     final state = context.watch<InvitesCubit>().state;
     final cubit = context.read<InvitesCubit>();
+    final market = activeMarketColors(context);
     final busy = state.busy || state.invites == null;
     // Beside the active link a quiet text button; for a full or revoked
     // one the way on.
@@ -303,6 +499,14 @@ class const GroupLinkSection({
       const key = ValueKey('invite-group-renew');
       const icon = Icon(Icons.refresh);
       final label = Text(l10n.inviteGroupRenew);
+      if (market != null) {
+        return MarketAction(
+          key: key,
+          label: l10n.inviteGroupRenew,
+          icon: Icons.refresh,
+          onPressed: busy ? null : onPressed,
+        );
+      }
       return confirm
           ? TextButton.icon(
               key: key,
@@ -322,22 +526,40 @@ class const GroupLinkSection({
       key: const ValueKey('invite-group'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        HlSectionLabel(l10n.inviteGroupTitle, padding: _labelPadding),
-        Text(l10n.inviteGroupBody),
+        if (market != null)
+          MarketSectionTitle(l10n.inviteGroupTitle, inset: false)
+        else
+          HlSectionLabel(l10n.inviteGroupTitle, padding: _labelPadding),
+        Text(
+          l10n.inviteGroupBody,
+          style: market == null
+              ? null
+              : MarketType.detail.copyWith(color: market.detail),
+        ),
         const SizedBox(height: HlSpace.s3),
         ...switch (state.group) {
           GroupLinkNone() => [
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FilledButton.icon(
+            if (market != null)
+              MarketAction(
                 key: const ValueKey('invite-group-create'),
-                icon: const Icon(Icons.qr_code_2),
-                label: Text(l10n.inviteGroupCreate),
+                label: l10n.inviteGroupCreate,
+                icon: Icons.qr_code_2,
                 onPressed: busy
                     ? null
                     : () => unawaited(cubit.create(kind: InviteKind.group)),
+              )
+            else
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FilledButton.icon(
+                  key: const ValueKey('invite-group-create'),
+                  icon: const Icon(Icons.qr_code_2),
+                  label: Text(l10n.inviteGroupCreate),
+                  onPressed: busy
+                      ? null
+                      : () => unawaited(cubit.create(kind: InviteKind.group)),
+                ),
               ),
-            ),
           ],
           GroupLinkActive(:final invite) => [
             _GroupLinkCard(
@@ -351,22 +573,32 @@ class const GroupLinkSection({
               runSpacing: HlSpace.s2,
               children: [
                 if (!household.sharesOneList) renew(confirm: true),
-                TextButton.icon(
-                  key: const ValueKey('invite-group-revoke'),
-                  style: withFocusRing(
-                    TextButton.styleFrom(
-                      foregroundColor: Theme.of(context).colorScheme.error,
+                if (market != null)
+                  MarketAction(
+                    key: const ValueKey('invite-group-revoke'),
+                    label: l10n.inviteGroupRevoke,
+                    destructive: true,
+                    onPressed: busy
+                        ? null
+                        : () => unawaited(_revoke(context, cubit, invite)),
+                  )
+                else
+                  TextButton.icon(
+                    key: const ValueKey('invite-group-revoke'),
+                    style: withFocusRing(
+                      TextButton.styleFrom(
+                        foregroundColor: Theme.of(context).colorScheme.error,
+                      ),
+                      focusRingColor(
+                        SnacklistColors.of(Theme.of(context).brightness),
+                      ),
                     ),
-                    focusRingColor(
-                      SnacklistColors.of(Theme.of(context).brightness),
-                    ),
+                    icon: const Icon(Icons.block),
+                    label: Text(l10n.inviteGroupRevoke),
+                    onPressed: busy
+                        ? null
+                        : () => unawaited(_revoke(context, cubit, invite)),
                   ),
-                  icon: const Icon(Icons.block),
-                  label: Text(l10n.inviteGroupRevoke),
-                  onPressed: busy
-                      ? null
-                      : () => unawaited(_revoke(context, cubit, invite)),
-                ),
               ],
             ),
           ],
@@ -484,6 +716,9 @@ class const _GroupLinkCard({
     final sharer = context.read<InviteSharer>();
     final link = inviteLink(invite.code);
     final until = invite.expiresAt.toLocal();
+    if (activeMarketColors(context) != null) {
+      return InviteCard(invite: invite, household: household, origin: origin);
+    }
     return HlSticker(
       key: ValueKey('invite-group-${invite.code}'),
       child: Padding(
@@ -688,7 +923,10 @@ class const InviteJoinsList({super.key}) extends StatelessWidget {
       key: const ValueKey('invite-joins'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        HlSectionLabel(l10n.inviteJoinsTitle, padding: _labelPadding),
+        if (activeMarketColors(context) != null)
+          MarketSectionTitle(l10n.inviteJoinsTitle, inset: false)
+        else
+          HlSectionLabel(l10n.inviteJoinsTitle, padding: _labelPadding),
         if (joins == null)
           const SizedBox.shrink()
         else if (joins.isEmpty)

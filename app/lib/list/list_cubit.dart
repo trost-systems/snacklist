@@ -205,7 +205,7 @@ final class const OwnItemAdded(
 /// The user saved a change in an item's edit sheet.
 final class const ItemEdited() extends ListActivity;
 
-/// The edit sheet opened on an item. A hold, a right click or the screen
+/// The edit sheet opened by name, right click, F2 or the screen
 /// reader's edit. Cancelling still counts. A saved change is [ItemEdited].
 final class const EditOpened() extends ListActivity;
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/design/field_border.dart';
+import 'package:family_groceries/design/market_setup.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/join_cubit.dart';
 import 'package:family_groceries/household/join_request_waiting.dart';
@@ -194,14 +195,12 @@ class _JoinViewState() extends State<_JoinView> {
             // JH2 joins a link without asking: no Join while it does.
             if (!cubit.joiningLink) ...[
               const SizedBox(height: 24),
-              FilledButton(
+              setupAction(
                 key: ValueKey(previewed ? 'join-confirm' : 'invite-check'),
                 onPressed: join,
-                child: Text(
-                  previewed
-                      ? (state.independent ? l10n.flatJoin : l10n.joinHousehold)
-                      : l10n.inviteCheck,
-                ),
+                label: previewed
+                    ? (state.independent ? l10n.flatJoin : l10n.joinHousehold)
+                    : l10n.inviteCheck,
               ),
             ],
             const SizedBox(height: 8),

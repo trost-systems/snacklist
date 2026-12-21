@@ -104,6 +104,30 @@ abstract class AppLocalizations {
   /// **'Snacklist'**
   String get appTitle;
 
+  /// No description provided for @suggestionsTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorschläge'**
+  String get suggestionsTitle;
+
+  /// No description provided for @suggestionsExisting.
+  ///
+  /// In de, this message translates to:
+  /// **'Schon auf der Liste'**
+  String get suggestionsExisting;
+
+  /// No description provided for @suggestionsSeparate.
+  ///
+  /// In de, this message translates to:
+  /// **'Separat hinzufügen'**
+  String get suggestionsSeparate;
+
+  /// No description provided for @suggestionsClose.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorschläge schließen'**
+  String get suggestionsClose;
+
   /// No description provided for @addFieldHint.
   ///
   /// In de, this message translates to:
@@ -338,6 +362,12 @@ abstract class AppLocalizations {
   /// **'Bezeichnung'**
   String get fieldName;
 
+  /// Replaces the name caption while the edit sheet's item name is blank and Done is disabled.
+  ///
+  /// In de, this message translates to:
+  /// **'Bezeichnung fehlt'**
+  String get editNameRequired;
+
   /// No description provided for @fieldBrand.
   ///
   /// In de, this message translates to:
@@ -433,6 +463,54 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Änderungen werden synchronisiert, sobald du wieder online bist.'**
   String get syncOfflineLine;
+
+  /// No description provided for @marketOfflineHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Sobald du online bist, gleichen wir die Liste ab.'**
+  String get marketOfflineHint;
+
+  /// No description provided for @marketSyncPaused.
+  ///
+  /// In de, this message translates to:
+  /// **'Sync pausiert'**
+  String get marketSyncPaused;
+
+  /// No description provided for @marketSyncPending.
+  ///
+  /// In de, this message translates to:
+  /// **'Auf diesem Gerät gespeichert.'**
+  String get marketSyncPending;
+
+  /// No description provided for @marketSyncLater.
+  ///
+  /// In de, this message translates to:
+  /// **'Wir versuchen es weiter.'**
+  String get marketSyncLater;
+
+  /// No description provided for @marketSyncShort.
+  ///
+  /// In de, this message translates to:
+  /// **'Sync folgt.'**
+  String get marketSyncShort;
+
+  /// No description provided for @marketSavedShort.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokal gespeichert.'**
+  String get marketSavedShort;
+
+  /// Kurze Aktion zum Wiederholen der Synchronisierung im Listenkopf.
+  ///
+  /// In de, this message translates to:
+  /// **'Nochmal'**
+  String get marketRetry;
+
+  /// No description provided for @marketChangeFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Änderung an „{name}“ nicht gespeichert.'**
+  String marketChangeFailed(String name);
 
   /// List: the offline indicator for screen readers; must start with the title and a colon (e2e)
   ///
@@ -547,6 +625,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Kopiert'**
   String get copied;
+
+  /// No description provided for @copyFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Kopieren fehlgeschlagen. Versuch es erneut.'**
+  String get copyFailed;
 
   /// No description provided for @close.
   ///
@@ -1187,7 +1271,7 @@ abstract class AppLocalizations {
   /// No description provided for @listHint.
   ///
   /// In de, this message translates to:
-  /// **'Tippen hakt ab · Halten bearbeitet'**
+  /// **'Kästchen zum Abhaken · Name zum Bearbeiten'**
   String get listHint;
 
   /// No description provided for @reorderNeedsConnection.
@@ -1520,6 +1604,162 @@ abstract class AppLocalizations {
   /// **'Haushalt'**
   String get household;
 
+  /// No description provided for @marketAppTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Laden-App'**
+  String get marketAppTitle;
+
+  /// No description provided for @marketAppsTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Laden-Apps'**
+  String get marketAppsTitle;
+
+  /// No description provided for @marketAppBenefit.
+  ///
+  /// In de, this message translates to:
+  /// **'An der Kasse öffnest du die App direkt aus deiner Liste.'**
+  String get marketAppBenefit;
+
+  /// No description provided for @marketAppChoose.
+  ///
+  /// In de, this message translates to:
+  /// **'Welche App möchtest du für „{store}“ direkt aus der Liste öffnen?'**
+  String marketAppChoose(String store);
+
+  /// No description provided for @marketAppFind.
+  ///
+  /// In de, this message translates to:
+  /// **'Laden-App suchen'**
+  String get marketAppFind;
+
+  /// No description provided for @marketAppConnect.
+  ///
+  /// In de, this message translates to:
+  /// **'{app} zuordnen'**
+  String marketAppConnect(String app);
+
+  /// No description provided for @marketAppSelect.
+  ///
+  /// In de, this message translates to:
+  /// **'Welche Apps möchtest du direkt aus der Liste öffnen? Das kannst du unter „Läden“ ändern.'**
+  String get marketAppSelect;
+
+  /// No description provided for @marketAppsConnect.
+  ///
+  /// In de, this message translates to:
+  /// **'Apps zuordnen'**
+  String get marketAppsConnect;
+
+  /// No description provided for @marketAppLater.
+  ///
+  /// In de, this message translates to:
+  /// **'Das geht auch später unter „Läden“.'**
+  String get marketAppLater;
+
+  /// No description provided for @marketAppNext.
+  ///
+  /// In de, this message translates to:
+  /// **'Weiter'**
+  String get marketAppNext;
+
+  /// No description provided for @marketAppSkip.
+  ///
+  /// In de, this message translates to:
+  /// **'Jetzt überspringen'**
+  String get marketAppSkip;
+
+  /// No description provided for @marketPhotoOpen.
+  ///
+  /// In de, this message translates to:
+  /// **'Foto von {item} ansehen'**
+  String marketPhotoOpen(String item);
+
+  /// No description provided for @marketPhotoHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit zwei Fingern zoomen. Zum Verschieben ziehen. In Originalgröße zum Schließen nach unten wischen.'**
+  String get marketPhotoHint;
+
+  /// No description provided for @marketPhotoError.
+  ///
+  /// In de, this message translates to:
+  /// **'Foto nicht verfügbar'**
+  String get marketPhotoError;
+
+  /// Market store order and details
+  ///
+  /// In de, this message translates to:
+  /// **'Tippe auf eine Zahl oder zieh sie.'**
+  String get marketStoreHint;
+
+  /// Market store order and details
+  ///
+  /// In de, this message translates to:
+  /// **'Erster Stopp'**
+  String get marketStoreFirst;
+
+  /// Market store order and details
+  ///
+  /// In de, this message translates to:
+  /// **'Nach {name}'**
+  String marketStoreAfter(String name);
+
+  /// Market store order and details
+  ///
+  /// In de, this message translates to:
+  /// **'Stopp {position} von {total}'**
+  String marketStorePosition(int position, int total);
+
+  /// Market store order and details
+  ///
+  /// In de, this message translates to:
+  /// **'Wohin zuerst?'**
+  String get marketStoreOrder;
+
+  /// Market store order and details
+  ///
+  /// In de, this message translates to:
+  /// **'Alle auf dieser Liste sehen dieselbe Reihenfolge.'**
+  String get marketStoreShared;
+
+  /// Market store order and details
+  ///
+  /// In de, this message translates to:
+  /// **'Die Liste hat sich geändert. Prüfe die Läden und versuche es erneut.'**
+  String get marketStoreChanged;
+
+  /// Market store order and details
+  ///
+  /// In de, this message translates to:
+  /// **'Füge einen Laden hinzu, um deine Einkäufe nach Läden zu gruppieren.'**
+  String get marketStoreIntro;
+
+  /// Market store order and details
+  ///
+  /// In de, this message translates to:
+  /// **'Laden umbenennen'**
+  String get marketStoreRename;
+
+  /// Market store order and details
+  ///
+  /// In de, this message translates to:
+  /// **'Laden löschen'**
+  String get marketStoreRemove;
+
+  /// Market store order and details
+  ///
+  /// In de, this message translates to:
+  /// **'Tippe auf einen Artikel in deiner Liste, um den Laden auszuwählen.'**
+  String get marketStoreAssign;
+
+  /// Market store order and details
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =0{Keine offenen Artikel werden verschoben.} =1{Der Artikel bleibt unter „Ohne Laden“ auf der Liste.} other{{count} offene Artikel bleiben unter „Ohne Laden“ auf der Liste.}} Der Laufweg im Laden geht verloren.'**
+  String marketStoreDeleteBody(int count);
+
   /// More: the stores screen
   ///
   /// In de, this message translates to:
@@ -1657,6 +1897,48 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Darstellung'**
   String get appearance;
+
+  /// Settings heading above the personal Market palette picker
+  ///
+  /// In de, this message translates to:
+  /// **'Listenfarbe'**
+  String get marketTheme;
+
+  /// Clarifies sharing a list does not change anyone else’s theme
+  ///
+  /// In de, this message translates to:
+  /// **'Nur auf diesem Gerät. Andere sehen ihre eigene Farbe.'**
+  String get marketThemeHint;
+
+  /// The list has returned to the last saved theme
+  ///
+  /// In de, this message translates to:
+  /// **'Listenfarbe konnte nicht gespeichert werden. Versuche es erneut.'**
+  String get marketThemeError;
+
+  /// Name of a Market list theme and its character. Keep the product name.
+  ///
+  /// In de, this message translates to:
+  /// **'Pickle'**
+  String get marketPickle;
+
+  /// Name of a Market list theme and its character. Keep the product name.
+  ///
+  /// In de, this message translates to:
+  /// **'Berry'**
+  String get marketBerry;
+
+  /// Name of a Market list theme and its character. Keep the product name.
+  ///
+  /// In de, this message translates to:
+  /// **'Lemon'**
+  String get marketLemon;
+
+  /// Name of a Market list theme and its character. Keep the product name.
+  ///
+  /// In de, this message translates to:
+  /// **'Tomato'**
+  String get marketTomato;
 
   /// Settings: theme segment, the app follows the device's light or dark setting
   ///
@@ -2096,6 +2378,72 @@ abstract class AppLocalizations {
   /// **'Zeigt alles, was auf dem Bildschirm war, auch Einträge und Namen aus deinem Haushalt. Verdecke vorher, was wir nicht sehen sollen.'**
   String get feedbackScreenshotNote;
 
+  /// Open an attached screenshot to review and cover details.
+  ///
+  /// In de, this message translates to:
+  /// **'Bild prüfen'**
+  String get feedbackReviewScreenshot;
+
+  /// When the sender switches off the attachment, the preview stays available.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Bild wird nicht gesendet.'**
+  String get feedbackScreenshotExcluded;
+
+  /// The existing screenshot is still attached.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Bildschirmfoto ließ sich nicht öffnen. Dein Anhang bleibt unverändert.'**
+  String get feedbackScreenshotOpenFailed;
+
+  /// Instruction for the opaque cover tool.
+  ///
+  /// In de, this message translates to:
+  /// **'Zieh über alles, was du verdecken möchtest.'**
+  String get feedbackCoverGesture;
+
+  /// Compact button opening the support composer.
+  ///
+  /// In de, this message translates to:
+  /// **'Support schreiben'**
+  String get marketSupportAction;
+
+  /// Recipient of a message and author of replies.
+  ///
+  /// In de, this message translates to:
+  /// **'Snacklist Support'**
+  String get marketSupportTeam;
+
+  /// The team has read this message.
+  ///
+  /// In de, this message translates to:
+  /// **'Vom Support gelesen'**
+  String get marketSupportRead;
+
+  /// Add a vote for this idea. The vote count follows.
+  ///
+  /// In de, this message translates to:
+  /// **'Mitstimmen'**
+  String get marketSupportVote;
+
+  /// Your vote is included. Press again to remove it.
+  ///
+  /// In de, this message translates to:
+  /// **'Abgestimmt'**
+  String get marketSupportVoted;
+
+  /// Clear the report picker query without leaving the picker.
+  ///
+  /// In de, this message translates to:
+  /// **'Suche leeren'**
+  String get marketReportClear;
+
+  /// Name of the open screen, separate from the optional screenshot.
+  ///
+  /// In de, this message translates to:
+  /// **'Name der Ansicht'**
+  String get marketScreenName;
+
   /// Feedback form (job 267): screen-reader label of the screenshot preview
   ///
   /// In de, this message translates to:
@@ -2401,6 +2749,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Überspringen'**
   String get skipStores;
+
+  /// Market store order and details
+  ///
+  /// In de, this message translates to:
+  /// **'Du kannst Läden später unter Liste → Läden anlegen.'**
+  String get marketSkipStoresHint;
 
   /// No description provided for @skipStoresHint.
   ///
@@ -3428,6 +3782,18 @@ abstract class AppLocalizations {
   /// **'Premium gilt für dein Konto auf allen deinen Listen. Andere können die Liste weiterhin kostenlos nutzen.'**
   String get premiumHousehold;
 
+  /// Yearly purchase action beside the visible store price. The screen reader also announces the amount.
+  ///
+  /// In de, this message translates to:
+  /// **'Jährlich abschließen'**
+  String get premiumBuyYearlyShort;
+
+  /// Lifetime purchase action beside the visible store price. The screen reader also announces the amount.
+  ///
+  /// In de, this message translates to:
+  /// **'Lifetime kaufen'**
+  String get premiumBuyLifetimeShort;
+
   /// No description provided for @premiumBuyYearly.
   ///
   /// In de, this message translates to:
@@ -3650,6 +4016,18 @@ abstract class AppLocalizations {
   /// **'Kann auch Einträge hinzufügen, ändern, abhaken und löschen, Listen und Läden anlegen und umbenennen und die Reihenfolge in einem Laden festlegen.'**
   String get apiScopeReadWriteBody;
 
+  /// Read-only key for one independent list
+  ///
+  /// In de, this message translates to:
+  /// **'Liest die Artikel und Läden dieser Liste. Ändert nichts.'**
+  String get listKeyReadBody;
+
+  /// Read-and-write key for one independent list
+  ///
+  /// In de, this message translates to:
+  /// **'Kann auch Artikel, Läden und die Reihenfolge im Laden ändern und die Liste mit den nötigen Rechten umbenennen. Neue Listen sind mit diesem Schlüssel nicht möglich.'**
+  String get listKeyReadWriteBody;
+
   /// Dialog title right after an API key was created
   ///
   /// In de, this message translates to:
@@ -3746,16 +4124,16 @@ abstract class AppLocalizations {
   /// **'E-Mail-Adresse kopieren'**
   String get copyEmail;
 
-  /// List tab tip card (job 80): title of the tip that a hold without dragging opens an item's edit sheet
+  /// List tab tip card (job 80): title of the tip about editing an item
   ///
   /// In de, this message translates to:
   /// **'Artikel bearbeiten'**
   String get tipEditTitle;
 
-  /// List tab tip card (job 80): a hold released without moving (touch or mouse) opens the edit sheet with these fields; a hold that moves drags instead
+  /// List tab tip card (job 80): tapping the name opens the edit sheet with these fields
   ///
   /// In de, this message translates to:
-  /// **'Halte einen Artikel gedrückt und ändere Menge, Marke, Laden und mehr.'**
+  /// **'Tippe auf den Artikelnamen, um Menge, Marke, Laden und mehr zu ändern.'**
   String get tipEditBody;
 
   /// List tab tip card (job 80): title of the tip that the amount can be typed with the item
@@ -4609,6 +4987,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Liste angelegt'**
   String get checklistStarted;
+
+  /// Completed first step after joining a single list, including in an account with both types of membership.
+  ///
+  /// In de, this message translates to:
+  /// **'Liste beigetreten'**
+  String get checklistJoinedList;
 
   /// Checklist item, always done: the user joined someone else's household
   ///
@@ -5732,6 +6116,12 @@ abstract class AppLocalizations {
   /// **'Öffnen'**
   String get openAppAction;
 
+  /// No description provided for @marketOpenInApp.
+  ///
+  /// In de, this message translates to:
+  /// **'In App öffnen'**
+  String get marketOpenInApp;
+
   /// Job 276: the heading of the list's section with the items added while the add sheet is open
   ///
   /// In de, this message translates to:
@@ -5815,6 +6205,18 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Alle in deinem Haushalt und die Menschen, die du einlädst, sehen diesen Namen'**
   String get yourNameEditBody;
+
+  /// Display name visibility on independent lists and invitation previews during setup
+  ///
+  /// In de, this message translates to:
+  /// **'Alle, mit denen du Listen teilst, sehen diesen Namen. Das gilt auch für alle mit deinem Einladungslink oder Code. Du kannst ihn später ändern.'**
+  String get flatYourNameBody;
+
+  /// Display name visibility in the independent list account editor
+  ///
+  /// In de, this message translates to:
+  /// **'Alle, mit denen du Listen teilst, sehen diesen Namen. Das gilt auch für alle mit deinem Einladungslink oder Code.'**
+  String get flatYourNameEditBody;
 
   /// Job 297: the notice after the sheet saved the name
   ///
@@ -6206,6 +6608,12 @@ abstract class AppLocalizations {
   /// **'Fertig'**
   String get reportDone;
 
+  /// A store shortcut could open neither the app nor its store page. The action stays available to retry.
+  ///
+  /// In de, this message translates to:
+  /// **'{app} ließ sich nicht öffnen.'**
+  String storeAppOpenFailed(String app);
+
   /// Job 313 DL1: the action that opens a store's app, e.g. „Lidl Plus öffnen“: the list header key's screen-reader name and the store screen's button name. {app} is the retailer app's name from the registry
   ///
   /// In de, this message translates to:
@@ -6277,6 +6685,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'{chain} ({country})'**
   String chainWithCountry(String chain, String country);
+
+  /// Market, first store app shortcut. The only open-in-new arrow is at the right of the store name, above the hint. The link can also go to the app store.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Pfeil neben dem Laden öffnet {app}.'**
+  String marketStoreAppHint(String app);
 
   /// Job 313 DL1: one-time tip line under the first store header that has an open-store-app key, next to the key's icon; gone after its X or the first tap on a key
   ///
@@ -6398,10 +6812,10 @@ abstract class AppLocalizations {
   /// **'Wieder auf der Liste: {item}'**
   String addMatchReadded(String item);
 
-  /// Job 498 (flag add-ae2-list-peeks), job 501: the hint under the name of the list row outlined behind the add sheet while what is typed is that item, already open on the list; a hold on the row edits it and a tap ticks it off. Seen only; screen readers get addMatchOnListReaderHint. name is the item's name on the list
+  /// Job 498 (flag add-ae2-list-peeks), job 501: the hint under the name of the list row outlined behind the add sheet while what is typed is that item, already open on the list; tapping the name edits it and tapping the checkbox ticks it off. Seen only; screen readers get addMatchOnListReaderHint. name is the item's name on the list
   ///
   /// In de, this message translates to:
-  /// **'{name} ist schon auf der Liste. Lange drücken zum Bearbeiten, tippen zum Abhaken.'**
+  /// **'{name} ist schon auf der Liste. Name zum Bearbeiten, Kästchen zum Abhaken.'**
   String addMatchOnListHint(String name);
 
   /// Job 501 (flag add-ae2-list-peeks): what screen readers say for addMatchOnListHint, in the outlined row's label and announced once per match; generic, since the gesture for a custom action differs by screen reader, device and version. Activate ticks the item off, the custom action Bearbeiten edits it. name is the item's name on the list
@@ -6673,6 +7087,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Alle Anleitungen'**
   String get guidesAll;
+
+  /// No description provided for @remindersReadFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Deine Einkaufserinnerungen konnten nicht geladen werden.'**
+  String get remindersReadFailed;
 
   /// Job 472 (flag push-shopping-reminders): SR1 title on More › Benachrichtigungen & Erinnerungen, inside the card since job 500
   ///
@@ -6950,6 +7370,354 @@ abstract class AppLocalizations {
   /// **'{person} verliert den Zugriff auf „{name}“. Andere gemeinsame Listen bleiben unverändert.'**
   String flatRemove(String person, String name);
 
+  /// No description provided for @agentSelected.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur ausgewählte Listen'**
+  String get agentSelected;
+
+  /// No description provided for @agentCreate.
+  ///
+  /// In de, this message translates to:
+  /// **'Ausgewählte Listen und neue private Listen'**
+  String get agentCreate;
+
+  /// No description provided for @agentAll.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle aktuellen und künftigen Listen'**
+  String get agentAll;
+
+  /// No description provided for @agentCreateHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Assistent darf private Listen anlegen und nutzen. Andere Listen, die du erstellst oder denen du beitrittst, sieht er nicht.'**
+  String get agentCreateHelp;
+
+  /// No description provided for @agentAllHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Assistent darf private Listen anlegen und alle aktuellen und künftigen Listen nutzen, auch geteilte Listen, denen du später beitrittst.'**
+  String get agentAllHelp;
+
+  /// No description provided for @agentOnlyHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Assistent darf nur die hier angezeigten Listen nutzen.'**
+  String get agentOnlyHelp;
+
+  /// No description provided for @agentConnect.
+  ///
+  /// In de, this message translates to:
+  /// **'KI-Assistenten verbinden'**
+  String get agentConnect;
+
+  /// No description provided for @agentInstructions.
+  ///
+  /// In de, this message translates to:
+  /// **'Öffne Snacklist in deiner KI-App oder füge diesen MCP-Server hinzu. Melde dich bei Snacklist an und prüfe den Zugriff. Du brauchst keinen Schlüssel.'**
+  String get agentInstructions;
+
+  /// No description provided for @agentAdvanced.
+  ///
+  /// In de, this message translates to:
+  /// **'Erweitert · Schlüssel und API'**
+  String get agentAdvanced;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Listen auswählen'**
+  String get agentChoose;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle eine oder mehrere Listen aus.'**
+  String get agentChooseHelp;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Private Listen erstellen'**
+  String get agentCreatePrivate;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Assistent sieht die Listen, die er für dich anlegt. Andere neue Listen sieht er nicht.'**
+  String get agentCreateHint;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Zugriff prüfen'**
+  String get agentReview;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Listenzugriff'**
+  String get agentAccess;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Aktuelle Listen'**
+  String get agentAllNow;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Der Assistent darf private Listen anlegen. Er erhält ohne erneute Nachfrage Zugriff auf alle Listen, die du künftig erstellst oder denen du beitrittst.'**
+  String get agentFuture;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Assistent darf keine Listen erstellen und sieht keine neuen Listen.'**
+  String get agentReviewOnly;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Assistent darf private Listen für dich anlegen und nutzen. Andere Listen, die du erstellst oder denen du beitrittst, sieht er nicht.'**
+  String get agentReviewCreate;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Dein Assistent darf private Listen anlegen. Er erhält Zugriff auf alle Listen, die du später erstellst oder denen du beitrittst.'**
+  String get agentReviewAll;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Artikel lesen, hinzufügen, ändern, abhaken und entfernen. Häufige Einkäufe und Mengen sehen.'**
+  String get agentItems;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Läden und Laufwege verwalten. Listen umbenennen, wenn du das darfst.'**
+  String get agentManage;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'{client} und sein Anbieter erhalten die Inhalte der freigegebenen Listen.'**
+  String agentRecipient(String client);
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Um den Zugriff zu ändern, trenne den Assistenten und verbinde ihn erneut. Deine Listen bleiben in Snacklist.'**
+  String get agentReconnect;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht alle Rechte konnten geladen werden. Du kannst die Verbindung trotzdem trennen.'**
+  String get agentUnknown;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Premium ist aktiv'**
+  String get agentActive;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'KI verbinden'**
+  String get agentSetupTitle;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Snacklist in der KI‑App öffnen'**
+  String get agentStartTitle;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle „Verbinden“ und melde dich mit diesem Konto an.'**
+  String get agentStartBody;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Listen auswählen'**
+  String get agentChooseTitle;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle deine Listen und prüfe die Rechte vor der Freigabe.'**
+  String get agentChooseBody;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'{client} öffnen'**
+  String agentOpen(String client);
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Ich nutze einen anderen Assistenten'**
+  String get agentOther;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Andere Assistenten'**
+  String get agentManual;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Suche Snacklist in deiner KI-App. Wähle „Verbinden“ und melde dich an. Für MCP nutze diese Adresse.'**
+  String get agentDirectory;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Die Optionen hängen von App und Tarif ab. Einrichtung unter Mehr → Integrationen & Zugänge.'**
+  String get agentDirectoryHelp;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Adresse kopieren'**
+  String get agentCopyAddress;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Kopieren fehlgeschlagen. Markiere die Adresse und kopiere sie manuell.'**
+  String get agentCopyFailed;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Zurück zu meiner Liste'**
+  String get agentBackToList;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser Assistent verliert den Zugriff auf alle deine Listen. Deine Listen und Artikel bleiben in Snacklist.'**
+  String get agentDisconnectBody;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Assistenten und verbundene Apps'**
+  String get agentMoreHint;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Verbundene Apps aktualisieren'**
+  String get agentRefresh;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Verbundene Apps konnten nicht geladen werden.'**
+  String get agentReadFailed;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Darf private Listen erstellen'**
+  String get agentCreates;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Listen freigegeben'**
+  String get agentNoLists;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'{name} und {count} weitere'**
+  String agentPartialNames(String name, int count);
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Serveradresse und Zugangsschlüssel'**
+  String get agentAdvancedHint;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Weiteren Assistenten verbinden'**
+  String get agentNewConnection;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'App-Zugriff'**
+  String get agentAppDetails;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Verbindungsdetails'**
+  String get agentWhenConnected;
+
+  /// More menu subtitle under Settings in the Market preview
+  ///
+  /// In de, this message translates to:
+  /// **'Listenfarbe, Darstellung und Sprache'**
+  String get marketPersonalSettings;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'KI-Assistenten'**
+  String get agentListHelp;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Zugriff unbestätigt'**
+  String get agentGrantTitle;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Wir konnten deine Freigabe nicht bestätigen. Prüfe „Integrationen & Zugänge“. Falls die App dort steht, trenne sie vor einem neuen Versuch.'**
+  String get agentGrantFailed;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Verbindung mit {client} getrennt.'**
+  String agentDisconnected(String client);
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Verbindung konnte nicht sicher getrennt werden. Prüfe den Zugriff und versuche es erneut.'**
+  String get agentDisconnectFailed;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Deine Zugangsschlüssel konnten nicht geladen werden.'**
+  String get accessKeyReadFailed;
+
+  /// Assistant setup and list access
+  ///
+  /// In de, this message translates to:
+  /// **'Änderung nicht bestätigt. Prüfe deine Zugangsschlüssel, bevor du es erneut versuchst.'**
+  String get accessKeyChangeFailed;
+
   /// Independently shared shopping lists
   ///
   /// In de, this message translates to:
@@ -6965,7 +7733,7 @@ abstract class AppLocalizations {
   /// Independently shared shopping lists
   ///
   /// In de, this message translates to:
-  /// **'Artikel lesen, hinzufügen, ändern, abhaken und löschen. Auch häufige Käufe, Mengen und die Reihenfolge im Laden sind sichtbar.{listsStores, select, on{ Die App kann Läden und ihre Reihenfolge bearbeiten und Listen mit den nötigen Rechten umbenennen.} other{}} {client} und sein Anbieter erhalten die freigegebenen Inhalte.'**
+  /// **'Artikel lesen, hinzufügen, ändern, abhaken und löschen. Auch häufige Käufe, Mengen und die Reihenfolge im Laden sind sichtbar.{listsStores, select, on{ Die App kann Läden und die Reihenfolge der Artikel bearbeiten und Listen mit den nötigen Rechten umbenennen.} other{}} {client} und sein Anbieter erhalten die freigegebenen Inhalte.'**
   String flatAgentDetails(String listsStores, String client);
 
   /// Independently shared shopping lists
@@ -7087,6 +7855,528 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Du kannst nur eine einzeln geteilte oder private Liste verbinden. Im Moment steht dir keine solche Liste zur Verfügung.'**
   String get flatNoGrant;
+
+  /// Scope under the full name of the one list being shared
+  ///
+  /// In de, this message translates to:
+  /// **'Wer beitritt, kann Artikel sehen und ändern. Ihr teilt auch bisherige und häufige Käufe, Mengen, die Reihenfolge im Laden und Fotos. Andere Listen bleiben privat.'**
+  String get marketListAccess;
+
+  /// Scope under a household name when inviting to a whole household
+  ///
+  /// In de, this message translates to:
+  /// **'Wer beitritt, kann alle Listen in diesem Haushalt sehen und bearbeiten.'**
+  String get marketHouseholdAccess;
+
+  /// A personal offer is waiting for the recipient to accept
+  ///
+  /// In de, this message translates to:
+  /// **'Eingeladen'**
+  String get marketInvitePending;
+
+  /// Create a one-use invitation before copying or sharing it
+  ///
+  /// In de, this message translates to:
+  /// **'Link und Code erstellen'**
+  String get marketCreateInvite;
+
+  /// Three ways to hand out the same invitation
+  ///
+  /// In de, this message translates to:
+  /// **'Link, Code oder QR'**
+  String get marketInviteWays;
+
+  /// Invitation choices on a build without a link
+  ///
+  /// In de, this message translates to:
+  /// **'Code oder QR'**
+  String get marketInviteCodeWays;
+
+  /// One redemption, whichever form of the invitation the recipient uses
+  ///
+  /// In de, this message translates to:
+  /// **'Für eine Person · 7 Tage gültig'**
+  String get marketInviteOnce;
+
+  /// A direct offer within the app requires an answer
+  ///
+  /// In de, this message translates to:
+  /// **'{name} kann die Einladung unter „Listen“ annehmen. Erst dann ist die Liste geteilt.'**
+  String marketDirectInvite(String name);
+
+  /// The approval switch only affects bearer invites to independent lists
+  ///
+  /// In de, this message translates to:
+  /// **'Bei Links, Codes und QR-Codes entscheiden Admins. Persönliche Einladungen in der App sind bereits bestätigt.'**
+  String get marketJoinApproval;
+
+  /// People with a unique chosen name who already shop with you elsewhere
+  ///
+  /// In de, this message translates to:
+  /// **'Aus deinen anderen Listen'**
+  String get marketShopTogether;
+
+  /// Code-only build, no link available
+  ///
+  /// In de, this message translates to:
+  /// **'Code erstellen'**
+  String get marketCreateCode;
+
+  /// Laufzeit, wenn „Für eine Person“ schon in der Überschrift steht.
+  ///
+  /// In de, this message translates to:
+  /// **'7 Tage gültig'**
+  String get marketInviteValidity;
+
+  /// Short cue in the existing title while the shopper has a pending direct invitation. No names or item data.
+  ///
+  /// In de, this message translates to:
+  /// **'Einladung'**
+  String get marketIncomingInvite;
+
+  /// Failed to fetch invitations addressed to this shopper. Retry checks for them again.
+  ///
+  /// In de, this message translates to:
+  /// **'Einladungen konnten nicht abgerufen werden.'**
+  String get marketOffersUnavailable;
+
+  /// Failed to load eligible shopping partners. Retry reads the names again without sending an invite.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Personen aus deinen anderen Listen konnten nicht geladen werden.'**
+  String get marketContactsUnavailable;
+
+  /// The opening line beside the empty bottle in the Market welcome illustration.
+  ///
+  /// In de, this message translates to:
+  /// **'Der letzte Tropfen?'**
+  String get marketLastDrop;
+
+  /// What to do when you use up an ingredient.
+  ///
+  /// In de, this message translates to:
+  /// **'Schreib Olivenöl auf die Einkaufsliste, solange die Pfanne noch heiß ist.'**
+  String get marketRemember;
+
+  /// Question over the first suggestions on a new list.
+  ///
+  /// In de, this message translates to:
+  /// **'Was wird knapp?'**
+  String get marketRunningLow;
+
+  /// Explain that these are examples, chosen by the shopper.
+  ///
+  /// In de, this message translates to:
+  /// **'Tippe etwas an oder schreib unten, was fehlt.'**
+  String get marketPickFirst;
+
+  /// One optional first item.
+  ///
+  /// In de, this message translates to:
+  /// **'Olivenöl'**
+  String get marketStarterOil;
+
+  /// One optional first item.
+  ///
+  /// In de, this message translates to:
+  /// **'Salz'**
+  String get marketStarterSalt;
+
+  /// One optional first item.
+  ///
+  /// In de, this message translates to:
+  /// **'Milch'**
+  String get marketStarterMilk;
+
+  /// First private list, help.
+  ///
+  /// In de, this message translates to:
+  /// **'Was hilft dir jetzt?'**
+  String get firstHelp;
+
+  /// First private list, just list.
+  ///
+  /// In de, this message translates to:
+  /// **'Mir reicht die Liste'**
+  String get firstJustList;
+
+  /// First private list, dinner.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit KI kochen'**
+  String get firstDinner;
+
+  /// First private list, try.
+  ///
+  /// In de, this message translates to:
+  /// **'An einem Rezept ausprobieren'**
+  String get firstTry;
+
+  /// First private list, voice.
+  ///
+  /// In de, this message translates to:
+  /// **'Per Sprache hinzufügen'**
+  String get firstVoice;
+
+  /// First private list, full hands.
+  ///
+  /// In de, this message translates to:
+  /// **'Wenn du die Hände voll hast'**
+  String get firstFullHands;
+
+  /// First private list, invite.
+  ///
+  /// In de, this message translates to:
+  /// **'Jemanden einladen'**
+  String get firstInvite;
+
+  /// First private list, together.
+  ///
+  /// In de, this message translates to:
+  /// **'Kostenlos zusammen einkaufen'**
+  String get firstTogether;
+
+  /// First private list, voice title.
+  ///
+  /// In de, this message translates to:
+  /// **'Nächstes Mal einfach sagen.'**
+  String get firstVoiceTitle;
+
+  /// First private list, speaker.
+  ///
+  /// In de, this message translates to:
+  /// **'Alexa'**
+  String get firstSpeaker;
+
+  /// First private list, speaker phrase.
+  ///
+  /// In de, this message translates to:
+  /// **'„Alexa, sag Snacklist, füg {item} hinzu.“'**
+  String firstSpeakerPhrase(String item);
+
+  /// First private list, speaker hint.
+  ///
+  /// In de, this message translates to:
+  /// **'Aktiviere den Snacklist-Skill in der Alexa-App und verknüpfe dein Snacklist-Konto.'**
+  String get firstSpeakerHint;
+
+  /// First private list, phone hint.
+  ///
+  /// In de, this message translates to:
+  /// **'Melde dich auf deinem iPhone bei Snacklist an. Wenn Siri nachfragt, sag „{item}“.'**
+  String firstPhoneHint(String item);
+
+  /// First private list, setup voice.
+  ///
+  /// In de, this message translates to:
+  /// **'Anleitung öffnen'**
+  String get firstSetupVoice;
+
+  /// First private list, back.
+  ///
+  /// In de, this message translates to:
+  /// **'Zurück zur Liste'**
+  String get firstBack;
+
+  /// First private list, example.
+  ///
+  /// In de, this message translates to:
+  /// **'KI-Beispiel'**
+  String get firstExample;
+
+  /// First private list, tonight.
+  ///
+  /// In de, this message translates to:
+  /// **'Was gibt’s heute?'**
+  String get firstTonight;
+
+  /// First private list, choose meal.
+  ///
+  /// In de, this message translates to:
+  /// **'Such dir ein Rezept aus, nach dem du deine KI fragen würdest. Das Beispiel läuft auf deinem Gerät.'**
+  String get firstChooseMeal;
+
+  /// First private list, eggs.
+  ///
+  /// In de, this message translates to:
+  /// **'Eier'**
+  String get firstEggs;
+
+  /// First private list, bread.
+  ///
+  /// In de, this message translates to:
+  /// **'Brot'**
+  String get firstBread;
+
+  /// First private list, basil.
+  ///
+  /// In de, this message translates to:
+  /// **'Basilikum'**
+  String get firstBasil;
+
+  /// First private list, pasta.
+  ///
+  /// In de, this message translates to:
+  /// **'Spaghetti'**
+  String get firstPasta;
+
+  /// First private list, bananas.
+  ///
+  /// In de, this message translates to:
+  /// **'Bananen'**
+  String get firstBananas;
+
+  /// First private list, flour.
+  ///
+  /// In de, this message translates to:
+  /// **'Mehl'**
+  String get firstFlour;
+
+  /// First private list, toast.
+  ///
+  /// In de, this message translates to:
+  /// **'Eier auf Toast'**
+  String get firstToast;
+
+  /// First private list, tomato pasta.
+  ///
+  /// In de, this message translates to:
+  /// **'Spaghetti mit Tomaten'**
+  String get firstTomatoPasta;
+
+  /// First private list, pancakes.
+  ///
+  /// In de, this message translates to:
+  /// **'Bananenpfannkuchen'**
+  String get firstPancakes;
+
+  /// First private list, on list.
+  ///
+  /// In de, this message translates to:
+  /// **'Auf der Liste'**
+  String get firstOnList;
+
+  /// First private list, already.
+  ///
+  /// In de, this message translates to:
+  /// **'Schon auf der Liste · {items}'**
+  String firstAlready(String items);
+
+  /// First private list, home.
+  ///
+  /// In de, this message translates to:
+  /// **'Was hast du schon da?'**
+  String get firstHome;
+
+  /// First private list, tap.
+  ///
+  /// In de, this message translates to:
+  /// **'Tippe an, was du zu Hause hast.'**
+  String get firstTap;
+
+  /// First private list, still need.
+  ///
+  /// In de, this message translates to:
+  /// **'Fehlt noch · {items}'**
+  String firstStillNeed(String items);
+
+  /// First private list, nothing.
+  ///
+  /// In de, this message translates to:
+  /// **'Du hast an alles gedacht. Nichts hinzuzufügen.'**
+  String get firstNothing;
+
+  /// First private list, another.
+  ///
+  /// In de, this message translates to:
+  /// **'Anderes Gericht wählen'**
+  String get firstAnother;
+
+  /// First private list, preview.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Artikel ansehen} other{{count} Artikel ansehen}}'**
+  String firstPreview(int count);
+
+  /// First private list, only.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur was noch fehlt.'**
+  String get firstOnly;
+
+  /// First private list, ask.
+  ///
+  /// In de, this message translates to:
+  /// **'Heute gibt’s {meal}. Setz auf die Liste, was noch fehlt.'**
+  String firstAsk(String meal);
+
+  /// First private list, have.
+  ///
+  /// In de, this message translates to:
+  /// **'Heute gibt’s {meal}. {items} haben wir. Setz den Rest auf die Liste.'**
+  String firstHave(String meal, String items);
+
+  /// First private list, join.
+  ///
+  /// In de, this message translates to:
+  /// **'{items} und {last}'**
+  String firstJoin(String items, String last);
+
+  /// First private list, free.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorschau. Hinzufügen ist kostenlos.'**
+  String get firstFree;
+
+  /// First private list, add.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Artikel hinzufügen} other{{count} Artikel hinzufügen}}'**
+  String firstAdd(int count);
+
+  /// First private list, leave.
+  ///
+  /// In de, this message translates to:
+  /// **'Liste so lassen'**
+  String get firstLeave;
+
+  /// First private list, change.
+  ///
+  /// In de, this message translates to:
+  /// **'Deine Liste hat sich geändert. Prüfe die Zutaten noch einmal.'**
+  String get firstChange;
+
+  /// First private list, recheck.
+  ///
+  /// In de, this message translates to:
+  /// **'Deine Liste hat sich geändert. Schau nach, was noch fehlt.'**
+  String get firstRecheck;
+
+  /// First private list, added.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Artikel hinzugefügt} other{{count} Artikel hinzugefügt}}'**
+  String firstAdded(int count);
+
+  /// First private list, saved.
+  ///
+  /// In de, this message translates to:
+  /// **'Deine Liste'**
+  String get firstSaved;
+
+  /// First private list, chat.
+  ///
+  /// In de, this message translates to:
+  /// **'Nächstes Mal einfach fragen.'**
+  String get firstChat;
+
+  /// First private list, connect.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit Snacklist Premium kann deine eigene kompatible KI fehlende Zutaten direkt aus dem Chat hinzufügen.'**
+  String get firstConnect;
+
+  /// First private list, plans.
+  ///
+  /// In de, this message translates to:
+  /// **'Premium ansehen'**
+  String get firstPlans;
+
+  /// First private list, kept.
+  ///
+  /// In de, this message translates to:
+  /// **'Bereit für den Einkauf.'**
+  String get firstKept;
+
+  /// First private list, kept info.
+  ///
+  /// In de, this message translates to:
+  /// **'Deine Liste ist kostenlos. Füge weitere Artikel hinzu oder lade jemanden ein.'**
+  String get firstKeptInfo;
+
+  /// One optional first item.
+  ///
+  /// In de, this message translates to:
+  /// **'Zahnpasta'**
+  String get marketStarterPaste;
+
+  /// Accessible label for a first-item suggestion.
+  ///
+  /// In de, this message translates to:
+  /// **'{item} hinzufügen'**
+  String marketFirstAdd(String item);
+
+  /// When the last active item leaves the list and prior purchases are still present.
+  ///
+  /// In de, this message translates to:
+  /// **'Alles erledigt.'**
+  String get marketCaughtUp;
+
+  /// Optional settings for a first private list.
+  ///
+  /// In de, this message translates to:
+  /// **'Name und Läden'**
+  String get marketNameStores;
+
+  /// Advance to the account step with an empty list.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit leerer Liste starten'**
+  String get marketStartEmpty;
+
+  /// Keep an unconfirmed setup draft distinct from a list that is already syncing.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur auf diesem Gerät'**
+  String get marketLocalDraft;
+
+  /// Scope of a new independent list.
+  ///
+  /// In de, this message translates to:
+  /// **'Deine Liste ist privat, bis du sie teilst.'**
+  String get marketLocalInfo;
+
+  /// Independent list creation after sign-in.
+  ///
+  /// In de, this message translates to:
+  /// **'Deine Liste wird eingerichtet …'**
+  String get marketSetUp;
+
+  /// Confirm losing a local draft before completing the join by code.
+  ///
+  /// In de, this message translates to:
+  /// **'Entwurf verwerfen?'**
+  String get marketDraftDiscard;
+
+  /// Only the join can discard the draft. Back and Cancel keep it.
+  ///
+  /// In de, this message translates to:
+  /// **'Wenn du mit diesem Code beitrittst, wird dein Entwurf verworfen. Deine Artikel kommen nicht auf die geteilte Liste.'**
+  String get marketDraftDiscardBody;
+
+  /// Explicit switch from an unfinished first list into the existing invite flow.
+  ///
+  /// In de, this message translates to:
+  /// **'Verwerfen und weiter'**
+  String get marketDraftJoin;
+
+  /// The draft is saved locally until the shopper signs up.
+  ///
+  /// In de, this message translates to:
+  /// **'Erstell ein Konto, um deine Liste zu behalten und auf anderen Geräten zu nutzen.'**
+  String get marketAccountSave;
+
+  /// Why an account is needed when joining an independent list.
+  ///
+  /// In de, this message translates to:
+  /// **'Melde dich an, damit die geteilte Liste für alle aktuell bleibt.'**
+  String get marketInviteSync;
+
+  /// The list setup paused. The shopper can retry with the local draft.
+  ///
+  /// In de, this message translates to:
+  /// **'Deine Liste ist noch auf diesem Gerät.'**
+  String get marketSetupPaused;
 }
 
 class _AppLocalizationsDelegate

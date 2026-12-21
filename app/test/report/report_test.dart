@@ -481,11 +481,15 @@ void main() {
         ),
         findsOneWidget,
       );
+      var blocked = true;
       final clipboard = <Object?>[];
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
         (call) async {
           if (call.method == 'Clipboard.setData') {
+            if (blocked) {
+              throw PlatformException(code: 'denied', message: 'Hidden number');
+            }
             clipboard.add((call.arguments as Map<Object?, Object?>)['text']);
           }
           return null;
@@ -498,6 +502,14 @@ void main() {
         ),
       );
       await tapKey(tester, 'report-copy');
+      expect(clipboard, isEmpty);
+      expect(find.text('Kopiert'), findsNothing);
+      final failure = find.text('Kopieren fehlgeschlagen. Versuch es erneut.');
+      expect(failure, findsOneWidget);
+      expect(find.textContaining('Hidden number'), findsNothing);
+      blocked = false;
+      await tapKey(tester, 'report-copy');
+      expect(failure, findsNothing);
       expect(clipboard, ['M-7K2M-4Q9P']);
       expect(find.text('Kopiert'), findsOneWidget);
       await show(tester, 'report-done');

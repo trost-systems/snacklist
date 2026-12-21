@@ -1,0 +1,232 @@
+{
+  "en": {
+    "title": "Snacklist · What gets sent?",
+    "aria": "Help, screenshots and reports",
+    "name": [
+      "Support",
+      "Screenshot",
+      "Cover"
+    ],
+    "size": "App text",
+    "hint": "Choose an answer here. Tap the screen to zoom.",
+    "stories": [
+      {
+        "q": "Where would you send an idea?",
+        "sub": "You have a suggestion for Snacklist.",
+        "answers": [
+          "Contact support",
+          "Report content"
+        ],
+        "answer": 0,
+        "steps": [
+          "Inbox",
+          "Message",
+          "Try again"
+        ],
+        "alt": [
+          "Feedback & ideas. Contact support is above Report content, followed by your notes.",
+          "The message to Snacklist Support has Bug, Idea and Other. Permission to contact you is off.",
+          "A connection error appears above the retry action and Close."
+        ],
+        "result": [
+          [
+            "Contact support.",
+            "Use this for suggestions and bugs. Report content opens a separate form for reporting illegal content."
+          ],
+          [
+            "A note for the team.",
+            "Write your idea in your own words. Picking a category and letting the team contact you are both optional."
+          ],
+          [
+            "Keep the draft.",
+            "If the connection drops, the message stays in the form. You can try sending it again."
+          ]
+        ]
+      },
+      {
+        "q": "Will the picture go with the message?",
+        "sub": "You’re writing to Snacklist Support after shaking your phone. The preview is still there.",
+        "answers": [
+          "Yes",
+          "No"
+        ],
+        "answer": 1,
+        "steps": [
+          "Switched off",
+          "After a shake",
+          "Switched on"
+        ],
+        "alt": [
+          "Screen name is on. Screenshot is off. You can still review the dimmed picture.",
+          "After a shake, a sheet asks whether to include a screenshot. There is also a close button.",
+          "Screenshot is on. A note reminds you to cover anything that should stay private."
+        ],
+        "result": [
+          [
+            "No picture goes with it.",
+            "The screen name will be included. If you review the picture or cover another detail, the screenshot switch stays off."
+          ],
+          [
+            "You choose first.",
+            "A shake opens a question. Choosing Without screenshot skips the editor. Closing the sheet sends nothing."
+          ],
+          [
+            "Now it’s included.",
+            "Anything left visible in the screenshot goes with your message. Check the picture before sending."
+          ]
+        ]
+      },
+      {
+        "q": "Which item can you still read?",
+        "sub": "There were two items in this example. You’re reviewing an attachment before sending a report.",
+        "answers": [
+          "Soap",
+          "Oat milk"
+        ],
+        "answer": 1,
+        "steps": [
+          "Review",
+          "Original list",
+          "Both covered"
+        ],
+        "alt": [
+          "The cover editor shows a legible Oat milk row and an opaque patch over the second item.",
+          "The separate example list contains Oat milk and Soap.",
+          "Two opaque patches hide the products. The list title remains visible."
+        ],
+        "result": [
+          [
+            "Oat milk is visible.",
+            "Soap is covered. The rest of the picture is still readable, including the list name."
+          ],
+          [
+            "Before the first cover.",
+            "This is the original example for comparison. Reopening the attachment shows only the copy you saved."
+          ],
+          [
+            "Both items are covered.",
+            "The name of the list is still there. Cover that too if it’s private. Done saves the edit. You still choose when to submit the report."
+          ]
+        ]
+      }
+    ],
+    "true": "Correct.",
+    "pre": "Choose your answer",
+    "empty": "Clarity not rated"
+  },
+  "de": {
+    "title": "Snacklist · Was wird gesendet?",
+    "aria": "Support, Bildschirmfotos und Meldungen",
+    "name": [
+      "Support",
+      "Bild",
+      "Verdecken"
+    ],
+    "size": "Schrift in der App",
+    "hint": "Wähl hier deine Antwort. Tippe auf das Bild, um es zu vergrößern.",
+    "stories": [
+      {
+        "q": "Wohin mit deiner Idee?",
+        "sub": "Du hast einen Vorschlag für Snacklist.",
+        "answers": [
+          "Support schreiben",
+          "Inhalt melden"
+        ],
+        "answer": 0,
+        "steps": [
+          "Übersicht",
+          "Nachricht",
+          "Neuer Versuch"
+        ],
+        "alt": [
+          "Feedback & Ideen. Unter Support schreiben stehen Inhalt melden und deine Notizen.",
+          "Die Nachricht an den Snacklist Support bietet Bug, Idee und Sonstiges zur Wahl. Die Erlaubnis zur Kontaktaufnahme ist aus.",
+          "Ein Hinweis zur Verbindung steht über Erneut senden und Schließen."
+        ],
+        "result": [
+          [
+            "Support schreiben.",
+            "Hier kannst du Ideen und Fehler beschreiben. Für rechtswidrige Inhalte gibt es ein eigenes Formular unter „Inhalt melden“."
+          ],
+          [
+            "Eine Nachricht ans Team.",
+            "Beschreib deine Idee mit eigenen Worten. Ob du eine Art auswählst oder eine Rückfrage erlaubst, entscheidest du."
+          ],
+          [
+            "Dein Text bleibt da.",
+            "Bricht die Verbindung ab, bleibt deine Nachricht im Formular. Du kannst sie erneut senden."
+          ]
+        ]
+      },
+      {
+        "q": "Geht das Bild mit?",
+        "sub": "Du schreibst dem Snacklist Support. Nach dem Schütteln siehst du noch die Vorschau.",
+        "answers": [
+          "Ja",
+          "Nein"
+        ],
+        "answer": 1,
+        "steps": [
+          "Aus",
+          "Geschüttelt",
+          "An"
+        ],
+        "alt": [
+          "Der Name der Ansicht ist eingeschaltet, das Bildschirmfoto ausgeschaltet. Du kannst das abgedunkelte Bild prüfen.",
+          "Nach dem Schütteln kannst du mit oder ohne Bildschirmfoto fortfahren oder das Fenster schließen.",
+          "Das Bildschirmfoto ist eingeschaltet. Ein Hinweis erinnert dich daran, Persönliches zu verdecken."
+        ],
+        "result": [
+          [
+            "Ohne Bild.",
+            "Der Name der Ansicht geht mit. Du kannst im Bild noch etwas verdecken. Es bleibt von der Nachricht ausgeschlossen."
+          ],
+          [
+            "Du entscheidest zuerst.",
+            "Nach dem Schütteln fragt Snacklist nach. Ohne Bildschirmfoto überspringst du die Bearbeitung. Beim Schließen wird nichts gesendet."
+          ],
+          [
+            "Jetzt ist das Bild dabei.",
+            "Alles, was auf dem Bildschirmfoto sichtbar bleibt, geht mit deiner Nachricht an den Support. Prüf das Bild vor dem Senden."
+          ]
+        ]
+      },
+      {
+        "q": "Welcher Artikel ist noch lesbar?",
+        "sub": "Auf der Beispielliste stehen zwei Artikel. Du prüfst gerade das Bild für eine Meldung.",
+        "answers": [
+          "Seife",
+          "Hafermilch"
+        ],
+        "answer": 1,
+        "steps": [
+          "Prüfen",
+          "Ursprüngliche Liste",
+          "Beide verdeckt"
+        ],
+        "alt": [
+          "Im Bild ist Hafermilch zu sehen. Der zweite Eintrag ist verdeckt.",
+          "Die Beispielliste zum Vergleich enthält Hafermilch und Seife.",
+          "Zwei undurchsichtige Flächen verdecken die Artikel. Der Listenname bleibt lesbar."
+        ],
+        "result": [
+          [
+            "Hafermilch ist sichtbar.",
+            "Die Seife ist verdeckt. Alles andere ist noch lesbar, auch der Name der Liste."
+          ],
+          [
+            "Vor dem Verdecken.",
+            "Das ist die ursprüngliche Liste zum Vergleich. Wenn du das Bild erneut öffnest, siehst du nur die gespeicherte Fassung."
+          ],
+          [
+            "Beide Artikel sind verdeckt.",
+            "Der Listenname ist noch zu sehen. Verdeck auch ihn, falls er privat ist. „Fertig“ speichert das Bild. Wann du die Meldung abschickst, bestimmst du selbst."
+          ]
+        ]
+      }
+    ],
+    "true": "Richtig.",
+    "pre": "Deine Antwort",
+    "empty": "Klarheit noch nicht bewertet"
+  }
+}

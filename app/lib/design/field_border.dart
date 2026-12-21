@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/hex_border.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_form.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -251,27 +253,32 @@ class const LabeledField({
   );
 
   @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: HlSpace.s1,
-    children: [
-      Padding(
-        padding: const EdgeInsetsDirectional.only(start: hexFieldInset),
-        child: ExcludeSemantics(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: labelStyle.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+  Widget build(BuildContext context) {
+    if (activeMarketColors(context) != null) {
+      return MarketLabel(label: label, child: field);
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: HlSpace.s1,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: hexFieldInset),
+          child: ExcludeSemantics(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: labelStyle.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
         ),
-      ),
-      Semantics(label: label, child: field),
-    ],
-  );
+        Semantics(label: label, child: field),
+      ],
+    );
+  }
 }
 
 /// A [field] named by its [hint] alone, with no label: the hint names it for

@@ -23,7 +23,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 
 - Start every recipe from the baseline unless its preconditions say otherwise. `fg up --fresh` restores the baseline: database reset and both users reseeded. Then `fg login` each client again.
 - Prefer ValueKeys (`--key`), then field labels (`--label`), tooltips (`--tooltip`), exact text (`--text`), and coordinates last.
-- A list row is one tap target (a checkbox to screen readers, job 57): `fg tap --text "<row text>"` ticks it, `fg marionette -- long-press --text "<row text>"` opens its edit sheet, whose chips move it (the list has no drag since job 78). The row text reads the quantity first ("2 l Milch", "6× Bananen"), a row without a quantity the name. To act on something inside a row, scope to it: `--row "<row text>"`.
+- Tap an open item's name with `fg tap --text "<row text>"` to edit. To tick it off use `fg tap --identifier item-<id>` with the item’s database ID. The edit sheet has chips to move the item (the list has no drag since job 78). The row text reads the quantity first ("2 l Milch", "6× Bananen"), a row without a quantity the name. To act on something inside a row, scope to it: `--row "<row text>"`.
 - Seeded scenario runs share the stack with the baseline household. Read with `--as peter` (or `--as <run>:<handle>`) so a query sees one household, and filter `--write` preconditions by household.
 - Wait for state with `fg wait`. Never use sleep.
 - `fg type --key add-item-field --input <item> --submit` adds through the add sheet, which stays open after the add: wait for its note (`fg wait --contains "Hinzugefügt: <item>"`), then `fg press escape` before you check or touch the list. While the sheet is open, `fg find` and `fg wait` don't see the list's rows, and the tabs don't take taps.
@@ -54,7 +54,7 @@ Keep implementation details out of the map. Name only user paths, stable handles
 
 ## Features
 
-- [List and walk order](./list-walk-order.md) covers design H's list: store sections and category dividers, walk order, a tap that ticks with undo, a hold that edits (nothing drags), a tap on a store divider that folds it (a hold on a divider does nothing), folds and the „Erste Schritte“ card kept per device, and a partner's adds and moves.
+- [List and walk order](./list-walk-order.md) covers design H's list: store sections and category dividers, walk order, a checkbox with Undo, a name that edits (nothing drags), a tap on a store divider that folds it (a hold on a divider does nothing), folds and the „Erste Schritte“ card kept per device, and a partner's adds and moves.
 - [Quick add](./quick-add.md) covers the add bar and the add sheet: autofocus on desktop, rows with their sources, Enter for the first row, store and category chips, the added note with undo, due usuals, closing, and tick with undo and re-add from history.
 - [Shell and More](./shell-more.md) covers the tabs (Liste, Mehr; a rail from 840 px), every entry of the More tab, the Nutzungsdaten page, the legal rows (imprint, privacy policy, terms, licenses) (and how to read them on a host without a browser).
 - [Settings](./settings.md) covers Mehr → Einstellungen: light, dark or the device's theme and the language list, both applied at once and kept on the device across restarts and sign-out.

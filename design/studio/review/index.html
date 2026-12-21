@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Snacklist · Market design review</title>
+  <style data-market-fonts>/*STYLE*/</style>
+</head>
+<body>
+  <main>
+    <div id="steps" role="tablist" aria-label="Snacklist design review"></div>
+    <p id="loading" role="status">Preparing the Snacklist samples…</p>
+    <noscript>Open this file in a browser with JavaScript enabled to compare the four designs.</noscript>
+    <section id="panel" role="tabpanel" hidden>
+      <h1 id="question"></h1>
+      <div id="preview" hidden>
+        <div role="group" id="variants" aria-label="Preview only">
+          <button type="button" aria-pressed="false"></button>
+          <button type="button" aria-pressed="false"></button>
+        </div>
+        <button type="button" id="quick-pick" aria-pressed="false"></button>
+      </div>
+      <div id="examples"></div>
+      <div id="decision">
+        <p class="eyebrow">Your pick</p>
+        <div class="picks">
+          <div role="group" id="answers" aria-label="My preference">
+            <button type="button" aria-pressed="false"></button>
+            <button type="button" aria-pressed="false"></button>
+          </div>
+          <button type="button" id="next"></button>
+        </div>
+        <div class="extras">
+          <details id="reason">
+            <summary>Design rationale</summary>
+            <p id="why"></p>
+          </details>
+          <details id="comments">
+            <summary>Add a note</summary>
+            <textarea id="note" rows="3" maxlength="1200" aria-label="Feedback on this comparison" placeholder="What works? What would you change?"></textarea>
+          </details>
+        </div>
+      </div>
+      <div id="kit" hidden>
+        <p id="explanation"></p>
+        <div id="mix"></div>
+        <div class="spread">
+          <article>
+            <h2 id="story-heading"></h2>
+            <div id="cover"></div>
+          </article>
+          <article>
+            <h2 id="app-heading"></h2>
+            <div id="controls"></div>
+            <p class="hint">Tap a box to try the strike-through. Checked rows stay visible here for comparison.</p>
+          </article>
+        </div>
+        <details id="reading">
+          <summary>See larger text in Flutter</summary>
+          <p>At larger sizes the artwork makes room for words. Even at 310%, “500 g” stays together. These are native Widgetbook captures in German.</p>
+          <div class="scales" role="group" aria-label="Text size"></div>
+          <img id="type-proof" alt="Groceries added by Anna. Two litres of barista oat milk, 250 g of iodised sea salt and 500 g of Greek yogurt with 10% fat.">
+        </details>
+        <div class="feedback">
+          <label for="result">Your feedback</label>
+          <button type="button" id="copy">Copy feedback</button>
+        </div>
+        <textarea id="result" spellcheck="false" rows="5" readonly></textarea>
+        <p id="copied" role="status"></p>
+      </div>
+      <div class="foot">
+        <span id="progress" role="status"></span>
+        <span>Copy changes from Kit before closing. Reload restores the selected design.</span>
+      </div>
+    </section>
+  </main>
+  <template><!--LICENSES--></template>
+  <script type="application/octet-stream" id="samples">/*DATA*/</script>
+  <script>/*REVIEW*/</script>
+</body>
+</html>

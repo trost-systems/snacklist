@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/design/market_setup.dart';
 import 'package:family_groceries/design/pointy_hex.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/invite_repository.dart';
@@ -150,20 +151,18 @@ class _JoinRequestWaitingState() extends State<JoinRequestWaiting> {
             ),
           const SizedBox(height: HlSpace.s6),
           if (inHousehold)
-            FilledButton(
+            setupAction(
               key: const ValueKey('join-request-go-on'),
               onPressed: () => leaveStep(context),
-              child: Text(l10n.joinRequestToList),
+              label: l10n.joinRequestToList,
             )
           else if (!jh2)
-            FilledButton(
+            setupAction(
               key: const ValueKey('join-request-go-on'),
               onPressed: _ownHousehold,
-              child: Text(
-                independent
-                    ? l10n.jh2JoinRequestOwnList
-                    : l10n.joinRequestCreateOwn,
-              ),
+              label: independent
+                  ? l10n.jh2JoinRequestOwnList
+                  : l10n.joinRequestCreateOwn,
             ),
           const SizedBox(height: HlSpace.s2),
           TextButton(

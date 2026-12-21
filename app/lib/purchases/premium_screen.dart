@@ -5,6 +5,8 @@ import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/guides.dart';
 import 'package:family_groceries/core/legal_links.dart';
 import 'package:family_groceries/design/focus_ring.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/pointy_hex.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
@@ -44,6 +46,16 @@ class const PremiumScreen({
   /// Leaving the offer, the system back, or a skip. Null except for
   /// [PaywallEntry.onboarding] on its own route.
   final VoidCallback? onLeave,
+
+  /// The route already provides a way back to the list above the offer.
+  final bool hasOnboardingBackButton = false,
+
+  /// An optional result the shopper just created in their guided start.
+  /// Only replaces the generic demo once the offer is eligible.
+  final Widget? onboardingExample,
+
+  /// An optional next step only for a purchase made from this offer.
+  final VoidCallback? onOnboardingPurchase,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocProvider(
@@ -65,13 +77,19 @@ class const PremiumScreen({
             alreadySeen: alreadySeen ?? (() async => false),
             onShown: onShown ?? (() async {}),
             onLeave: onLeave!,
+            example: onboardingExample,
+            onPurchased: onOnboardingPurchase,
+            hasBackButton: hasOnboardingBackButton,
           )
         : const _PremiumView(),
   );
 }
 
-class const _PremiumView({final bool onboarding = false})
-    extends StatelessWidget {
+class const _PremiumView({
+  final bool onboarding = false,
+  final Widget? example,
+  final VoidCallback? onBuy,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -126,6 +144,7 @@ class const _PremiumView({final bool onboarding = false})
           )) {
         return;
       }
+      onBuy?.call();
       await cubit.buy(plan);
     }());
     return Align(
@@ -146,7 +165,7 @@ class const _PremiumView({final bool onboarding = false})
           children: [
             // Each block is its own semantics node: one line for a screen
             // reader (and the web's DOM) instead of the page run together.
-            if (onboarding)
+            if (onboarding && activeMarketColors(context) == null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: Text(
@@ -157,7 +176,7 @@ class const _PremiumView({final bool onboarding = false})
                   textAlign: TextAlign.center,
                 ),
               ),
-            _Hero(selling: selling, demo: cards.isNotEmpty),
+            _Hero(selling: selling, demo: cards.isNotEmpty, example: example),
             if (premium case ActivePremium(
               :final source,
               :final expiresAt,
@@ -365,9 +384,8 @@ class const _Unlocked(
       ),
       child: Semantics(
         container: true,
-        child: HlSticker(
+        child: _StatusSurface(
           key: const ValueKey('lifetime-unlocked'),
-          color: t.honey,
           child: Padding(
             padding: const EdgeInsets.all(HlSpace.s4),
             child: Row(
@@ -390,7 +408,9 @@ class const _Unlocked(
                         child: Text(
                           status,
                           style: theme.textTheme.titleMedium?.copyWith(
-                            color: t.onHoney,
+                            color:
+                                activeMarketColors(context)?.onSelection ??
+                                t.onHoney,
                           ),
                         ),
                       ),
@@ -408,7 +428,9 @@ class const _Unlocked(
                                   : 'premium-beta-body',
                             ),
                             style: theme.textTheme.bodyMedium?.copyWith(
-                              color: t.onHoney,
+                              color:
+                                  activeMarketColors(context)?.onSelection ??
+                                  t.onHoney,
                             ),
                           ),
                         ),
@@ -420,14 +442,17 @@ class const _Unlocked(
                           builder: (context, open) => TextButton(
                             style: withFocusRing(
                               TextButton.styleFrom(
-                                foregroundColor: t.onHoney,
+                                foregroundColor:
+                                    activeMarketColors(context)?.onSelection ??
+                                    t.onHoney,
                                 padding: EdgeInsets.zero,
                                 textStyle: theme.textTheme.bodyMedium?.copyWith(
                                   fontWeight: FontWeight.w600,
                                   decoration: TextDecoration.underline,
                                 ),
                               ),
-                              focusRingColor(t, honey: 1),
+                              activeMarketColors(context)?.focus ??
+                                  focusRingColor(t, honey: 1),
                             ),
                             onPressed: open,
                             child: Text(l10n.premiumBetaPrivacyLink),
@@ -447,6 +472,27 @@ class const _Unlocked(
 }
 
 /// One line of state with its icon.
+class const _StatusSurface({required final Widget child, super.key})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final market = activeMarketColors(context);
+    if (market == null) {
+      return HlSticker(
+        color: SnacklistColors.of(Theme.of(context).brightness).honey,
+        child: child,
+      );
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: market.selection,
+        borderRadius: marketCorners(MarketTokens.round, MarketTokens.tight),
+      ),
+      child: child,
+    );
+  }
+}
+
 class const _Note(
   final String id,
   final IconData icon,
@@ -456,6 +502,34 @@ class const _Note(
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final market = activeMarketColors(context);
+    if (market != null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: HlSpace.s4,
+          vertical: HlSpace.s2,
+        ),
+        child: Semantics(
+          container: true,
+          child: Row(
+            key: ValueKey(id),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: error ? market.error : market.detail),
+              const SizedBox(width: HlSpace.s3),
+              Expanded(
+                child: Text(
+                  text,
+                  style: MarketType.body.copyWith(
+                    color: error ? market.error : market.text,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Semantics(
       container: true,
       child: ListTile(
@@ -484,12 +558,15 @@ TextStyle _display(BuildContext context, double size, {Color? color}) {
     fontWeight: FontWeight.w800,
     height: 1.1,
     letterSpacing: -0.02 * size,
-    color: color ?? t.text,
+    color: color ?? activeMarketColors(context)?.text ?? t.text,
   );
 }
 
-class const _Hero({required final bool selling, required final bool demo})
-    extends StatelessWidget {
+class const _Hero({
+  required final bool selling,
+  required final bool demo,
+  required final Widget? example,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -502,7 +579,10 @@ class const _Hero({required final bool selling, required final bool demo})
       child: Column(
         children: [
           if (demo) ...[
-            const PremiumDemo(),
+            example ??
+                (activeMarketColors(context) == null
+                    ? const PremiumDemo()
+                    : const MarketPremiumDemo()),
             SizedBox(height: compact ? 6 : 14),
           ],
           if (selling)
@@ -567,8 +647,8 @@ ButtonStyle _smallLink(BuildContext context) => TextButton.styleFrom(
       ?.copyWith(fontSize: 12, fontWeight: FontWeight.w600),
 );
 
-/// Keep prices, purchase, renewal and restore together. Use the store's
-/// formatted amount in both the tile and the action.
+/// Keep prices, purchase, renewal and restore together. The plan tile
+/// and the accessible purchase label use the store's formatted amount.
 class const _Plans({
   /// The plans on offer, each with a price in [prices]; never empty.
   required final List<PremiumPlan> cards,
@@ -716,11 +796,45 @@ class const _PlanTile({
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final t = SnacklistColors.of(theme.brightness);
-    final ink = picked ? t.onHoney : t.text;
+    final market = activeMarketColors(context);
+    final ink = picked
+        ? market?.onSelection ?? t.onHoney
+        : market?.text ?? t.text;
     final period = switch (plan) {
       PremiumPlan.yearly => l10n.premiumPerYear,
       PremiumPlan.lifetime => l10n.premiumOneTime,
     };
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(switch (plan) {
+                PremiumPlan.yearly => l10n.premiumYearlyTitle,
+                PremiumPlan.lifetime => l10n.premiumLifetimeTitle,
+              }, style: theme.textTheme.titleSmall?.copyWith(color: ink)),
+            ),
+            Icon(
+              picked ? Icons.check_circle : Icons.radio_button_unchecked,
+              size: 17,
+              color: ink,
+            ),
+          ],
+        ),
+        Text(
+          price.formatted,
+          key: ValueKey('premium-price-${plan.name}'),
+          style: _display(context, 24, color: ink),
+        ),
+        Text(
+          price.euro ? l10n.premiumWithVat(period) : period,
+          key: ValueKey('premium-period-${plan.name}'),
+          style: theme.textTheme.bodySmall?.copyWith(color: ink),
+        ),
+      ],
+    );
+    const pad = EdgeInsets.symmetric(horizontal: 10, vertical: 7);
     return MergeSemantics(
       key: ValueKey('premium-card-${plan.name}'),
       child: Semantics(
@@ -728,61 +842,28 @@ class const _PlanTile({
         selected: picked,
         enabled: onTap != null,
         inMutuallyExclusiveGroup: true,
-        child: HlSticker(
-          depth: picked ? StickerDepth.m : StickerDepth.s,
-          color: picked ? t.honey : null,
-          child: Material(
-            type: MaterialType.transparency,
-            child: FocusRingInkWell(
-              outline: HlSticker.innerOutline,
-              color: focusRingColor(t, honey: picked ? 1 : 0),
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 7,
+        child: market != null
+            ? TextButton(
+                style: marketControl(market, selected: picked).copyWith(
+                  alignment: AlignmentDirectional.topStart,
+                  padding: const WidgetStatePropertyAll(pad),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            switch (plan) {
-                              PremiumPlan.yearly => l10n.premiumYearlyTitle,
-                              PremiumPlan.lifetime => l10n.premiumLifetimeTitle,
-                            },
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              color: ink,
-                            ),
-                          ),
-                        ),
-                        Icon(
-                          picked
-                              ? Icons.check_circle
-                              : Icons.radio_button_unchecked,
-                          size: 17,
-                          color: ink,
-                        ),
-                      ],
-                    ),
-                    Text(
-                      price.formatted,
-                      key: ValueKey('premium-price-${plan.name}'),
-                      style: _display(context, 24, color: ink),
-                    ),
-                    Text(
-                      price.euro ? l10n.premiumWithVat(period) : period,
-                      key: ValueKey('premium-period-${plan.name}'),
-                      style: theme.textTheme.bodySmall?.copyWith(color: ink),
-                    ),
-                  ],
+                onPressed: onTap,
+                child: content,
+              )
+            : HlSticker(
+                depth: picked ? StickerDepth.m : StickerDepth.s,
+                color: picked ? t.honey : null,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: FocusRingInkWell(
+                    outline: HlSticker.innerOutline,
+                    color: focusRingColor(t, honey: picked ? 1 : 0),
+                    onTap: onTap,
+                    child: Padding(padding: pad, child: content),
+                  ),
                 ),
               ),
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -798,11 +879,25 @@ class const _BuyButton({
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final label = HlWordWrapText(switch (plan) {
+    final action = switch (plan) {
       PremiumPlan.yearly => l10n.premiumBuyYearly(price),
       PremiumPlan.lifetime => l10n.premiumBuyLifetime(price),
-    }, textAlign: TextAlign.center);
+    };
     final key = ValueKey('premium-buy-${plan.name}');
+    if (activeMarketColors(context) case final market?) {
+      return MarketButton(
+        key: key,
+        colors: market,
+        label: switch (plan) {
+          PremiumPlan.yearly => l10n.premiumBuyYearlyShort,
+          PremiumPlan.lifetime => l10n.premiumBuyLifetimeShort,
+        },
+        semanticsLabel: action,
+        busyLabel: buying ? action : null,
+        onPressed: onPressed,
+      );
+    }
+    final label = HlWordWrapText(action, textAlign: TextAlign.center);
     return buying
         ? FilledButton.icon(
             key: key,
@@ -869,6 +964,9 @@ class const _ManageOnWeb({required final String language})
 /// The guided start's offer: the Premium page only once it can be bought,
 /// with the free exit outside the scroll from the first frame.
 class const _OnboardingOffer({
+  required final Widget? example,
+  required final VoidCallback? onPurchased,
+  required final bool hasBackButton,
   required final Future<bool> Function() alreadySeen,
   required final Future<void> Function() onShown,
   required final VoidCallback onLeave,
@@ -881,6 +979,7 @@ class _OnboardingOfferState() extends State<_OnboardingOffer> {
   var _seenReady = false;
   var _seen = false;
   var _marked = false;
+  var _buyHere = false;
   var _left = false;
 
   @override
@@ -905,9 +1004,24 @@ class _OnboardingOfferState() extends State<_OnboardingOffer> {
       return;
     }
     if (choice == OnboardingPaywallChoice.skip) {
+      // Realtime can deliver the personal row before the store sheet
+      // returns. Wait for its result while this offer is still open.
+      if (_buyHere &&
+          widget.onPurchased != null &&
+          context.read<PurchaseCubit>().state.flow is FlowBuying) {
+        return;
+      }
       _left = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
+        if (!mounted) {
+          return;
+        }
+        final purchased = widget.onPurchased;
+        if (_buyHere &&
+            purchased != null &&
+            context.read<PurchaseCubit>().confirmedBuy) {
+          purchased();
+        } else {
           widget.onLeave();
         }
       });
@@ -934,28 +1048,35 @@ class _OnboardingOfferState() extends State<_OnboardingOffer> {
     );
     _follow(choice);
     final l10n = AppLocalizations.of(context);
-    return Column(
-      children: [
-        if (choice == OnboardingPaywallChoice.show)
-          const Flexible(child: _PremiumView(onboarding: true))
-        else
-          const Spacer(),
-        SafeArea(
-          top: false,
-          child: Center(
-            child: TextButton(
-              key: const ValueKey('onboarding-paywall-not-now'),
-              onPressed: widget.onLeave,
-              child: HlWordWrapText(
-                choice == OnboardingPaywallChoice.show
-                    ? l10n.premiumContinueFree
-                    : l10n.yourNameNotNow,
-                textAlign: TextAlign.center,
+    return SafeArea(
+      top: false,
+      child: Column(
+        children: [
+          if (choice == OnboardingPaywallChoice.show)
+            Flexible(
+              child: _PremiumView(
+                onboarding: true,
+                example: widget.example,
+                onBuy: () => _buyHere = true,
+              ),
+            )
+          else
+            const Spacer(),
+          if (!widget.hasBackButton)
+            Center(
+              child: TextButton(
+                key: const ValueKey('onboarding-paywall-not-now'),
+                onPressed: widget.onLeave,
+                child: HlWordWrapText(
+                  choice == OnboardingPaywallChoice.show
+                      ? l10n.premiumContinueFree
+                      : l10n.yourNameNotNow,
+                  textAlign: TextAlign.center,
+                ),
               ),
             ),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:family_groceries/design/focus_ring.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -193,6 +195,9 @@ class _SuggestionState() extends State<_Suggestion> {
     final _Suggestion(:retailer, :onTap) = widget;
     final country = l10n.countryName(retailer.country);
     final app = retailer.apps.firstOrNull;
+    if (activeMarketColors(context) != null) {
+      return MarketChainChoice(retailer, onTap: onTap);
+    }
     // Its own node: otherwise the button's label and tap go up to the node
     // around it, and the name field above becomes a child of the button
     // (the onboarding store step, job 321).
@@ -278,6 +283,31 @@ class _SuggestionState() extends State<_Suggestion> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Keep the country and app visible in both the picker and suggestions.
+/// The field and a suggested chain each need their own semantics node.
+class const MarketChainChoice(
+  final Retailer retailer, {
+  required final VoidCallback onTap,
+  final bool? current,
+  super.key,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final country = AppLocalizations.of(context).countryName(retailer.country);
+    final app = retailer.apps.firstOrNull;
+    return Semantics(
+      container: true,
+      child: MarketMenuRow(
+        label: retailer.name,
+        selected: current,
+        detail: app == null ? country : '$country · ${app.name}',
+        icon: Icons.storefront_outlined,
+        onTap: onTap,
       ),
     );
   }

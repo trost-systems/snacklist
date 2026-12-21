@@ -1,9 +1,16 @@
 import 'dart:async';
 
 import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/core/copy_feedback.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/core/pop_if_current.dart';
 import 'package:family_groceries/design/focus_ring.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_button.dart';
+import 'package:family_groceries/design/market_feedback.dart';
+import 'package:family_groceries/design/market_form.dart';
+import 'package:family_groceries/design/market_menu.dart';
+import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/onboarding_page.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/session/your_name.dart';
@@ -11,7 +18,6 @@ import 'package:family_groceries/session/your_name_screen.dart';
 import 'package:family_groceries/settings/account_repository.dart';
 import 'package:family_groceries/settings/delete_account_dialog.dart';
 import 'package:family_groceries/settings/export_saver.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,6 +35,16 @@ class const AccountScreen({
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final email = context.read<AccountRepository>().email;
+    final c = activeMarketColors(context);
+    final copy = email == null
+        ? null
+        : IconButton(
+            key: const ValueKey('account-email-copy'),
+            tooltip: l10n.copyEmail,
+            style: c == null ? null : marketMenuIcon(c, quiet: true),
+            icon: const Icon(Icons.copy),
+            onPressed: () => unawaited(copyWithNotice(context, email)),
+          );
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -39,44 +55,84 @@ class const AccountScreen({
           children: [
             const _NameRow(),
             if (email != null)
-              ListTile(
-                key: const ValueKey('account-email'),
-                leading: const Icon(Icons.account_circle_outlined),
-                title: Text(email),
-                trailing: IconButton(
-                  key: const ValueKey('account-email-copy'),
-                  tooltip: l10n.copyEmail,
-                  icon: const Icon(Icons.copy),
-                  onPressed: () {
-                    unawaited(Clipboard.setData(ClipboardData(text: email)));
-                    Notices.of(context)
-                        .showSnackBar(SnackBar(content: Text(l10n.copied)));
-                  },
+              if (c != null)
+                MarketMenuRow(
+                  key: const ValueKey('account-email'),
+                  icon: Icons.account_circle_outlined,
+                  label: l10n.email,
+                  // Copy the exact address. Never hyphenate an identifier.
+                  extra: Text(
+                    email,
+                    style: MarketType.detail.copyWith(color: c.detail),
+                  ),
+                  action: copy,
+                )
+              else
+                ListTile(
+                  key: const ValueKey('account-email'),
+                  leading: const Icon(Icons.account_circle_outlined),
+                  title: Text(email),
+                  trailing: copy,
                 ),
-              ),
+            if (c != null)
+              const Divider(indent: HlSpace.s5, endIndent: HlSpace.s5),
             Builder(
-              builder: (tile) => FocusRingTile(
-                key: const ValueKey('account-export'),
-                child: ListTile(
-                  leading: const Icon(Icons.download),
-                  title: Text(l10n.accountExport),
-                  subtitle: Text(l10n.accountExportBody),
-                  onTap: () => unawaited(_export(tile, saveExport)),
-                ),
+              builder: (tile) => _AccountRow(
+                rowKey: const ValueKey('account-export'),
+                icon: Icons.download,
+                label: l10n.accountExport,
+                detail: l10n.accountExportBody,
+                onTap: () => unawaited(_export(tile, saveExport)),
               ),
             ),
-            FocusRingTile(
-              key: const ValueKey('account-delete'),
-              child: ListTile(
-                leading: const Icon(Icons.delete_forever),
-                iconColor: Theme.of(context).colorScheme.error,
-                textColor: Theme.of(context).colorScheme.error,
-                title: Text(l10n.accountDelete),
-                onTap: () => unawaited(deleteAccount(context)),
-              ),
+            _AccountRow(
+              rowKey: const ValueKey('account-delete'),
+              icon: Icons.delete_forever,
+              label: l10n.accountDelete,
+              destructive: true,
+              onTap: () => unawaited(deleteAccount(context)),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class const _AccountRow({
+  required final Key rowKey,
+  required final IconData icon,
+  required final String label,
+  required final VoidCallback onTap,
+  final String? detail,
+  final IconData? trailing,
+  final bool destructive = false,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final end = trailing == null ? null : Icon(trailing);
+    if (activeMarketColors(context) != null) {
+      return MarketMenuRow(
+        key: rowKey,
+        label: label,
+        icon: icon,
+        detail: detail,
+        end: end,
+        destructive: destructive,
+        onTap: onTap,
+      );
+    }
+    final warning = destructive ? Theme.of(context).colorScheme.error : null;
+    return FocusRingTile(
+      key: rowKey,
+      child: ListTile(
+        leading: Icon(icon),
+        iconColor: warning,
+        textColor: warning,
+        title: Text(label),
+        subtitle: detail == null ? null : Text(detail!),
+        trailing: end,
+        onTap: onTap,
       ),
     );
   }
@@ -118,50 +174,52 @@ class const _NameRow() extends StatelessWidget {
     final name = context.watch<YourNameCubit?>()?.state;
     final l10n = AppLocalizations.of(context);
     if (on && name is NameUnread && name.failed) {
-      return FocusRingTile(
-        key: const ValueKey('account-name-failed'),
-        child: ListTile(
-          leading: const Icon(Icons.badge_outlined),
-          title: Text(l10n.yourNameLabel),
-          subtitle: Text(l10n.yourNameLoadFailed),
-          trailing: const Icon(Icons.refresh),
-          onTap: () => unawaited(context.read<YourNameCubit>().retry()),
-        ),
+      return _AccountRow(
+        rowKey: const ValueKey('account-name-failed'),
+        icon: Icons.badge_outlined,
+        label: l10n.yourNameLabel,
+        detail: l10n.yourNameLoadFailed,
+        trailing: Icons.refresh,
+        onTap: () => unawaited(context.read<YourNameCubit>().retry()),
       );
     }
     if (!on || name is! NameRead) {
       return const SizedBox.shrink();
     }
-    return FocusRingTile(
-      key: const ValueKey('account-name'),
-      child: ListTile(
-        leading: const Icon(Icons.badge_outlined),
-        title: Text(l10n.yourNameLabel),
-        subtitle: Text(name.fromEmail ? l10n.yourNameAdd : name.name),
-        trailing: const Icon(Icons.edit_outlined),
-        onTap: () => unawaited(_editName(context, name)),
-      ),
+    return _AccountRow(
+      rowKey: const ValueKey('account-name'),
+      icon: Icons.badge_outlined,
+      label: l10n.yourNameLabel,
+      detail: name.fromEmail ? l10n.yourNameAdd : name.name,
+      trailing: Icons.edit_outlined,
+      onTap: () => unawaited(_editName(context, name)),
     );
   }
 }
 
 Future<void> _editName(BuildContext context, NameRead name) async {
   final notices = Notices.of(context);
-  final saved = await showModalBottomSheet<bool>(
-    context: context,
-    // Above the tab bar, like a dialog.
-    useRootNavigator: true,
-    showDragHandle: true,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (_) => BlocProvider.value(
-      value: context.read<YourNameCubit>(),
-      child: _NameSheet(initial: name.fromEmail ? '' : name.name),
-    ),
+  final sheet = BlocProvider.value(
+    value: context.read<YourNameCubit>(),
+    child: _NameSheet(initial: name.fromEmail ? '' : name.name),
   );
+  final c = activeMarketColors(context);
+  final saved = c != null
+      ? await showMarketForm<bool>(context, sheet)
+      : await showModalBottomSheet<bool>(
+          context: context,
+          useRootNavigator: true,
+          showDragHandle: true,
+          isScrollControlled: true,
+          useSafeArea: true,
+          builder: (_) => sheet,
+        );
   if ((saved ?? false) && context.mounted) {
+    final message = AppLocalizations.of(context).yourNameSaved;
     notices.showSnackBar(
-      SnackBar(content: Text(AppLocalizations.of(context).yourNameSaved)),
+      c == null
+          ? SnackBar(content: Text(message))
+          : marketConfirmation(c, message),
     );
   }
 }
@@ -219,6 +277,59 @@ class _NameSheetState() extends State<_NameSheet> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final problem = _problem;
+    final audience = nameAudience(context, editing: true);
+    final field = YourNameField(
+      controller: _name,
+      enabled: !_busy,
+      autofocus: true,
+      error: _invalid ? l10n.yourNameInvalid : null,
+      onChanged: (_) => setState(() => _invalid = false),
+      onSubmitted: () => unawaited(_save()),
+    );
+    final c = activeMarketColors(context);
+    final save = _busy || !_savable ? null : () => unawaited(_save());
+    final cancel = _busy ? null : () => popIfCurrent(context, false);
+    if (c != null) {
+      return MarketFormSheet(
+        key: const ValueKey('your-name-sheet'),
+        keepSummary: true,
+        header: MarketFormTitle(l10n.yourNameTitle),
+        form: Padding(
+          padding: const EdgeInsets.all(HlSpace.s4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: HlSpace.s2,
+            children: [
+              field,
+              if (problem != null)
+                ProblemText(
+                  nameErrorText(l10n, problem),
+                  key: const ValueKey('your-name-sheet-problem'),
+                ),
+              Text(
+                audience,
+                style: MarketType.detail.copyWith(color: c.detail),
+              ),
+            ],
+          ),
+        ),
+        cancel: MarketButton(
+          key: const ValueKey('your-name-sheet-cancel'),
+          colors: c,
+          role: MarketRole.secondary,
+          label: l10n.cancel,
+          onPressed: cancel,
+        ),
+        done: MarketButton(
+          key: const ValueKey('your-name-sheet-save'),
+          colors: c,
+          label: l10n.save,
+          busyLabel: _busy ? l10n.loading : null,
+          onPressed: save,
+        ),
+      );
+    }
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
@@ -236,16 +347,9 @@ class _NameSheetState() extends State<_NameSheet> {
               ),
             ),
             const SizedBox(height: 8),
-            Text(l10n.yourNameEditBody, style: theme.textTheme.bodyMedium),
+            Text(audience, style: theme.textTheme.bodyMedium),
             const SizedBox(height: 16),
-            YourNameField(
-              controller: _name,
-              enabled: !_busy,
-              autofocus: true,
-              error: _invalid ? l10n.yourNameInvalid : null,
-              onChanged: (_) => setState(() => _invalid = false),
-              onSubmitted: () => unawaited(_save()),
-            ),
+            field,
             if (problem != null)
               ProblemText(
                 nameErrorText(l10n, problem),
@@ -254,7 +358,7 @@ class _NameSheetState() extends State<_NameSheet> {
             const SizedBox(height: 16),
             FilledButton(
               key: const ValueKey('your-name-sheet-save'),
-              onPressed: _busy || !_savable ? null : () => unawaited(_save()),
+              onPressed: save,
               child: _busy
                   ? const SizedBox.square(
                       dimension: 20,
@@ -265,7 +369,7 @@ class _NameSheetState() extends State<_NameSheet> {
             const SizedBox(height: 8),
             TextButton(
               key: const ValueKey('your-name-sheet-cancel'),
-              onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+              onPressed: cancel,
               child: Text(l10n.cancel),
             ),
           ],

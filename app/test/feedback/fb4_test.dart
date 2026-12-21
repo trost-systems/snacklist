@@ -272,6 +272,23 @@ void main() {
       expect(key('feedback-note-n-fixed'), findsOneWidget);
     });
 
+    testWidgets('opening a reply after a load error marks it seen once', (
+      tester,
+    ) async {
+      final server = fb4Server()..failReads = 20;
+      await pumpMore(
+        tester,
+        location: feedbackNotePath(fixedNote.id),
+        flags: fb4,
+        feedback: server,
+      );
+      expect(server.seen, isEmpty);
+      server.failReads = 0;
+      await tapKey(tester, 'feedback-retry-load');
+      expect(key('feedback-note-reply'), findsOneWidget);
+      expect(server.seen, [fixedNote.id]);
+    });
+
     testWidgets('writing from the hub opens the form; once sent the note '
         'is on top as Gesendet', (tester) async {
       final server = fb4Server();

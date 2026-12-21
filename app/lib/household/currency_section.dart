@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/design/focus_ring.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/list_cubit.dart';
@@ -24,6 +26,21 @@ class const CurrencySection({super.key}) extends StatelessWidget {
     }
     final l10n = AppLocalizations.of(context);
     final code = cubit.state.catalog.currency;
+    if (activeMarketColors(context) != null) {
+      return Column(
+        children: [
+          MarketSectionTitle(l10n.currencyTitle),
+          MarketMenuRow(
+            key: const ValueKey('household-currency'),
+            icon: Icons.payments_outlined,
+            label: _name(context, code),
+            detail: l10n.currencyHint,
+            chevron: true,
+            onTap: () => unawaited(_pick(context, cubit, code)),
+          ),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

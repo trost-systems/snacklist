@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Snacklist · Social shorts</title>
+  <link rel="stylesheet" href="../../site/public/tokens.css" />
+  <style>
+    @font-face {
+      font-family: Bricolage;
+      src: url(../../site/public/fonts/bricolage-grotesque-latin-standard-normal.woff2);
+    }
+    @font-face {
+      font-family: Inter;
+      src: url(../../site/public/fonts/inter-latin-wght-normal.woff2);
+    }
+    body {
+      margin: 0;
+    }
+    canvas {
+      display: block;
+      width: 540px;
+    }
+  </style>
+  <canvas width="1080" height="1350"></canvas>
+  <script>
+    const canvas = document.querySelector('canvas'),
+      c = canvas.getContext('2d');
+    const color = (name) =>
+      getComputedStyle(document.documentElement)
+        .getPropertyValue('--hl-color-' + name)
+        .trim();
+    const [ink, blue, yellow, mint, white, paper, red] = [
+      'ink',
+      'brand',
+      'honey',
+      'mint',
+      'surface-raised',
+      'surface',
+      'error',
+    ].map(color);
+    const logo = new Image();
+    logo.src = window.logoUrl;
+    window.ready = Promise.all([
+      logo.decode(),
+      document.fonts.load('800 48px Bricolage'),
+      document.fonts.load('700 18px Inter'),
+    ]);
+    function path(d, fill, stroke = ink, w = 3) {
+      let p = new Path2D(d);
+      if (fill) {
+        c.fillStyle = fill;
+        c.fill(p);
+      }
+      if (stroke) {
+        c.strokeStyle = stroke;
+        c.lineWidth = w;
+        c.stroke(p);
+      }
+    }
+    function box(x, y, w, h, r, fill, stroke = ink, shadow = 0) {
+      if (shadow) box(x + shadow, y + shadow, w, h, r, ink, null);
+      c.beginPath();
+      c.roundRect(x, y, w, h, r);
+      c.fillStyle = fill;
+      c.fill();
+      if (stroke) {
+        c.strokeStyle = stroke;
+        c.lineWidth = 3;
+        c.stroke();
+      }
+    }
+    function circle(x, y, r, fill) {
+      c.fillStyle = fill;
+      c.beginPath();
+      c.arc(x, y, r, 0, Math.PI * 2);
+      c.fill();
+    }
+    function type(words, x, y, size, fill = ink, ui = false, align = 'left') {
+      c.font = ui ? '700 ' + size + 'px Inter' : '800 ' + size + 'px Bricolage';
+      c.textAlign = align;
+      c.fillStyle = fill;
+      c.letterSpacing = ui ? '0px' : -size * 0.033 + 'px';
+      words.split('|').forEach((line, i) => c.fillText(line, x, y + i * size * 1.03));
+    }
+    function arrive(t, dy, draw) {
+      if (t < 0) return;
+      const p = 1 - Math.pow(1 - Math.min(1, t / 0.31), 3);
+      c.save();
+      c.globalAlpha = p;
+      c.translate(0, (1 - p) * dy);
+      draw();
+      c.restore();
+    }
+  </script>
+</html>

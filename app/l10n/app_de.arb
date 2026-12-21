@@ -1,6 +1,10 @@
 {
   "@@locale": "de",
   "appTitle": "Snacklist",
+  "suggestionsTitle": "Vorschläge",
+  "suggestionsExisting": "Schon auf der Liste",
+  "suggestionsSeparate": "Separat hinzufügen",
+  "suggestionsClose": "Vorschläge schließen",
   "addFieldHint": "Was brauchst du?",
   "addButton": "Hinzufügen",
   "emptyList": "Die Liste ist leer. Tippe unten ein, was fehlt.",
@@ -203,6 +207,10 @@
   "undo": "Rückgängig",
   "editSheet": "Bearbeiten",
   "fieldName": "Bezeichnung",
+  "editNameRequired": "Bezeichnung fehlt",
+  "@editNameRequired": {
+    "description": "Replaces the name caption while the edit sheet's item name is blank and Done is disabled."
+  },
   "fieldBrand": "Marke",
   "brandNone": "ohne Marke",
   "itemQuantity": "Menge",
@@ -238,6 +246,24 @@
     "description": "List: the sync indicator's title and its collapsed pill's word while offline"
   },
   "syncOfflineLine": "Änderungen werden synchronisiert, sobald du wieder online bist.",
+  "marketOfflineHint": "Sobald du online bist, gleichen wir die Liste ab.",
+  "marketSyncPaused": "Sync pausiert",
+  "marketSyncPending": "Auf diesem Gerät gespeichert.",
+  "marketSyncLater": "Wir versuchen es weiter.",
+  "marketSyncShort": "Sync folgt.",
+  "marketSavedShort": "Lokal gespeichert.",
+  "marketRetry": "Nochmal",
+  "marketChangeFailed": "Änderung an „{name}“ nicht gespeichert.",
+  "@marketChangeFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@marketRetry": {
+    "description": "Kurze Aktion zum Wiederholen der Synchronisierung im Listenkopf."
+  },
   "syncOfflineLabel": "Offline: Änderungen werden synchronisiert, sobald du wieder online bist.",
   "@syncOfflineLabel": {
     "description": "List: the offline indicator for screen readers; must start with the title and a colon (e2e)"
@@ -279,6 +305,7 @@
   "inviteLinkLabel": "Link",
   "copy": "Kopieren",
   "copied": "Kopiert",
+  "copyFailed": "Kopieren fehlgeschlagen. Versuch es erneut.",
   "close": "Schließen",
   "signInTitle": "Anmelden",
   "email": "E-Mail",
@@ -598,7 +625,7 @@
   },
   "expandSection": "Aufklappen",
   "collapseSection": "Zuklappen",
-  "listHint": "Tippen hakt ab · Halten bearbeitet",
+  "listHint": "Kästchen zum Abhaken · Name zum Bearbeiten",
   "reorderNeedsConnection": "Die Reihenfolge lässt sich nur mit Verbindung ändern.",
   "suggestion": "Vorschlag: {label}",
   "@suggestion": {
@@ -846,6 +873,107 @@
   "@household": {
     "description": "More: section"
   },
+  "marketAppTitle": "Laden-App",
+  "marketAppsTitle": "Laden-Apps",
+  "marketAppBenefit": "An der Kasse öffnest du die App direkt aus deiner Liste.",
+  "marketAppChoose": "Welche App möchtest du für „{store}“ direkt aus der Liste öffnen?",
+  "@marketAppChoose": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "marketAppFind": "Laden-App suchen",
+  "marketAppConnect": "{app} zuordnen",
+  "@marketAppConnect": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "marketAppSelect": "Welche Apps möchtest du direkt aus der Liste öffnen? Das kannst du unter „Läden“ ändern.",
+  "marketAppsConnect": "Apps zuordnen",
+  "marketAppLater": "Das geht auch später unter „Läden“.",
+  "marketAppNext": "Weiter",
+  "marketAppSkip": "Jetzt überspringen",
+  "marketPhotoOpen": "Foto von {item} ansehen",
+  "@marketPhotoOpen": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "marketPhotoHint": "Mit zwei Fingern zoomen. Zum Verschieben ziehen. In Originalgröße zum Schließen nach unten wischen.",
+  "marketPhotoError": "Foto nicht verfügbar",
+  "marketStoreHint": "Tippe auf eine Zahl oder zieh sie.",
+  "@marketStoreHint": {
+    "description": "Market store order and details"
+  },
+  "marketStoreFirst": "Erster Stopp",
+  "@marketStoreFirst": {
+    "description": "Market store order and details"
+  },
+  "marketStoreAfter": "Nach {name}",
+  "@marketStoreAfter": {
+    "description": "Market store order and details",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "marketStorePosition": "Stopp {position} von {total}",
+  "@marketStorePosition": {
+    "description": "Market store order and details",
+    "placeholders": {
+      "position": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "marketStoreOrder": "Wohin zuerst?",
+  "@marketStoreOrder": {
+    "description": "Market store order and details"
+  },
+  "marketStoreShared": "Alle auf dieser Liste sehen dieselbe Reihenfolge.",
+  "@marketStoreShared": {
+    "description": "Market store order and details"
+  },
+  "marketStoreChanged": "Die Liste hat sich geändert. Prüfe die Läden und versuche es erneut.",
+  "@marketStoreChanged": {
+    "description": "Market store order and details"
+  },
+  "marketStoreIntro": "Füge einen Laden hinzu, um deine Einkäufe nach Läden zu gruppieren.",
+  "@marketStoreIntro": {
+    "description": "Market store order and details"
+  },
+  "marketStoreRename": "Laden umbenennen",
+  "@marketStoreRename": {
+    "description": "Market store order and details"
+  },
+  "marketStoreRemove": "Laden löschen",
+  "@marketStoreRemove": {
+    "description": "Market store order and details"
+  },
+  "marketStoreAssign": "Tippe auf einen Artikel in deiner Liste, um den Laden auszuwählen.",
+  "@marketStoreAssign": {
+    "description": "Market store order and details"
+  },
+  "marketStoreDeleteBody": "{count, plural, =0{Keine offenen Artikel werden verschoben.} =1{Der Artikel bleibt unter „Ohne Laden“ auf der Liste.} other{{count} offene Artikel bleiben unter „Ohne Laden“ auf der Liste.}} Der Laufweg im Laden geht verloren.",
+  "@marketStoreDeleteBody": {
+    "description": "Market store order and details",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "storesTitle": "Läden",
   "@storesTitle": {
     "description": "More: the stores screen"
@@ -977,6 +1105,34 @@
   "appearance": "Darstellung",
   "@appearance": {
     "description": "Settings: section with the theme segments (system, light, dark); also names the group"
+  },
+  "marketTheme": "Listenfarbe",
+  "@marketTheme": {
+    "description": "Settings heading above the personal Market palette picker"
+  },
+  "marketThemeHint": "Nur auf diesem Gerät. Andere sehen ihre eigene Farbe.",
+  "@marketThemeHint": {
+    "description": "Clarifies sharing a list does not change anyone else’s theme"
+  },
+  "marketThemeError": "Listenfarbe konnte nicht gespeichert werden. Versuche es erneut.",
+  "@marketThemeError": {
+    "description": "The list has returned to the last saved theme"
+  },
+  "marketPickle": "Pickle",
+  "@marketPickle": {
+    "description": "Name of a Market list theme and its character. Keep the product name."
+  },
+  "marketBerry": "Berry",
+  "@marketBerry": {
+    "description": "Name of a Market list theme and its character. Keep the product name."
+  },
+  "marketLemon": "Lemon",
+  "@marketLemon": {
+    "description": "Name of a Market list theme and its character. Keep the product name."
+  },
+  "marketTomato": "Tomato",
+  "@marketTomato": {
+    "description": "Name of a Market list theme and its character. Keep the product name."
   },
   "themeSystem": "System",
   "@themeSystem": {
@@ -1303,6 +1459,50 @@
   "@feedbackScreenshotNote": {
     "description": "Feedback form (job 267): under the screenshot switch; the screenshot is not redacted automatically"
   },
+  "feedbackReviewScreenshot": "Bild prüfen",
+  "@feedbackReviewScreenshot": {
+    "description": "Open an attached screenshot to review and cover details."
+  },
+  "feedbackScreenshotExcluded": "Das Bild wird nicht gesendet.",
+  "@feedbackScreenshotExcluded": {
+    "description": "When the sender switches off the attachment, the preview stays available."
+  },
+  "feedbackScreenshotOpenFailed": "Das Bildschirmfoto ließ sich nicht öffnen. Dein Anhang bleibt unverändert.",
+  "@feedbackScreenshotOpenFailed": {
+    "description": "The existing screenshot is still attached."
+  },
+  "feedbackCoverGesture": "Zieh über alles, was du verdecken möchtest.",
+  "@feedbackCoverGesture": {
+    "description": "Instruction for the opaque cover tool."
+  },
+  "marketSupportAction": "Support schreiben",
+  "@marketSupportAction": {
+    "description": "Compact button opening the support composer."
+  },
+  "marketSupportTeam": "Snacklist Support",
+  "@marketSupportTeam": {
+    "description": "Recipient of a message and author of replies."
+  },
+  "marketSupportRead": "Vom Support gelesen",
+  "@marketSupportRead": {
+    "description": "The team has read this message."
+  },
+  "marketSupportVote": "Mitstimmen",
+  "@marketSupportVote": {
+    "description": "Add a vote for this idea. The vote count follows."
+  },
+  "marketSupportVoted": "Abgestimmt",
+  "@marketSupportVoted": {
+    "description": "Your vote is included. Press again to remove it."
+  },
+  "marketReportClear": "Suche leeren",
+  "@marketReportClear": {
+    "description": "Clear the report picker query without leaving the picker."
+  },
+  "marketScreenName": "Name der Ansicht",
+  "@marketScreenName": {
+    "description": "Name of the open screen, separate from the optional screenshot."
+  },
   "feedbackScreenshotPreview": "Vorschau des Bildschirmfotos",
   "@feedbackScreenshotPreview": {
     "description": "Feedback form (job 267): screen-reader label of the screenshot preview"
@@ -1534,6 +1734,10 @@
     "description": "The hardware store offered as a store to pick (onboarding, new household). Not a chain: the name the store gets."
   },
   "skipStores": "Überspringen",
+  "marketSkipStoresHint": "Du kannst Läden später unter Liste → Läden anlegen.",
+  "@marketSkipStoresHint": {
+    "description": "Market store order and details"
+  },
   "skipStoresHint": "Ohne Läden starten. Du kannst sie später unter Liste → Anpassen anlegen.",
   "householdOffline": "Keine Internetverbindung. Versuche es erneut, sobald du online bist.",
   "householdArchiveDisabled": "Archivieren ist gerade nicht möglich. Dein Haushalt bleibt, wie er ist.",
@@ -2099,6 +2303,14 @@
   "@premiumHousehold": {
     "description": "Premium details before purchase: Premium belongs to the buyer’s account"
   },
+  "premiumBuyYearlyShort": "Jährlich abschließen",
+  "@premiumBuyYearlyShort": {
+    "description": "Yearly purchase action beside the visible store price. The screen reader also announces the amount."
+  },
+  "premiumBuyLifetimeShort": "Lifetime kaufen",
+  "@premiumBuyLifetimeShort": {
+    "description": "Lifetime purchase action beside the visible store price. The screen reader also announces the amount."
+  },
   "premiumBuyYearly": "Jährlich abschließen · {price}",
   "@premiumBuyYearly": {
     "placeholders": {
@@ -2261,6 +2473,14 @@
   "@apiScopeReadWriteBody": {
     "description": "Create API key dialog: what the read-and-write choice allows"
   },
+  "listKeyReadBody": "Liest die Artikel und Läden dieser Liste. Ändert nichts.",
+  "listKeyReadWriteBody": "Kann auch Artikel, Läden und die Reihenfolge im Laden ändern und die Liste mit den nötigen Rechten umbenennen. Neue Listen sind mit diesem Schlüssel nicht möglich.",
+  "@listKeyReadBody": {
+    "description": "Read-only key for one independent list"
+  },
+  "@listKeyReadWriteBody": {
+    "description": "Read-and-write key for one independent list"
+  },
   "apiKeyCreated": "API-Schlüssel erstellt",
   "@apiKeyCreated": {
     "description": "Dialog title right after an API key was created"
@@ -2345,11 +2565,11 @@
   },
   "tipEditTitle": "Artikel bearbeiten",
   "@tipEditTitle": {
-    "description": "List tab tip card (job 80): title of the tip that a hold without dragging opens an item's edit sheet"
+    "description": "List tab tip card (job 80): title of the tip about editing an item"
   },
-  "tipEditBody": "Halte einen Artikel gedrückt und ändere Menge, Marke, Laden und mehr.",
+  "tipEditBody": "Tippe auf den Artikelnamen, um Menge, Marke, Laden und mehr zu ändern.",
   "@tipEditBody": {
-    "description": "List tab tip card (job 80): a hold released without moving (touch or mouse) opens the edit sheet with these fields; a hold that moves drags instead"
+    "description": "List tab tip card (job 80): tapping the name opens the edit sheet with these fields"
   },
   "tipAmountsTitle": "Menge gleich mittippen",
   "@tipAmountsTitle": {
@@ -3037,6 +3257,10 @@
   "checklistStarted": "Liste angelegt",
   "@checklistStarted": {
     "description": "Checklist item, always done: the user created the household"
+  },
+  "checklistJoinedList": "Liste beigetreten",
+  "@checklistJoinedList": {
+    "description": "Completed first step after joining a single list, including in an account with both types of membership."
   },
   "checklistJoined": "Haushalt beigetreten",
   "@checklistJoined": {
@@ -4037,6 +4261,7 @@
     "description": "Job 271: the only text of the web app's card in a phone's browser that opens the installed app (Peter's copy, addendum 1)"
   },
   "openAppAction": "Öffnen",
+  "marketOpenInApp": "In App öffnen",
   "@openAppAction": {
     "description": "Job 271: the open-the-app card's button; opens the installed app (never „App holen“)"
   },
@@ -4095,6 +4320,14 @@
   "yourNameEditBody": "Alle in deinem Haushalt und die Menschen, die du einlädst, sehen diesen Namen",
   "@yourNameEditBody": {
     "description": "Job 297: the text of the sheet that changes the name"
+  },
+  "flatYourNameBody": "Alle, mit denen du Listen teilst, sehen diesen Namen. Das gilt auch für alle mit deinem Einladungslink oder Code. Du kannst ihn später ändern.",
+  "@flatYourNameBody": {
+    "description": "Display name visibility on independent lists and invitation previews during setup"
+  },
+  "flatYourNameEditBody": "Alle, mit denen du Listen teilst, sehen diesen Namen. Das gilt auch für alle mit deinem Einladungslink oder Code.",
+  "@flatYourNameEditBody": {
+    "description": "Display name visibility in the independent list account editor"
   },
   "yourNameSaved": "Name gespeichert",
   "@yourNameSaved": {
@@ -4394,6 +4627,15 @@
   "@reportDone": {
     "description": "Report confirmation (job 278 prototype): back to where the report was started"
   },
+  "storeAppOpenFailed": "{app} ließ sich nicht öffnen.",
+  "@storeAppOpenFailed": {
+    "description": "A store shortcut could open neither the app nor its store page. The action stays available to retry.",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
   "storeAppOpen": "{app} öffnen",
   "@storeAppOpen": {
     "description": "Job 313 DL1: the action that opens a store's app, e.g. „Lidl Plus öffnen“: the list header key's screen-reader name and the store screen's button name. {app} is the retailer app's name from the registry",
@@ -4490,6 +4732,15 @@
         "type": "String"
       },
       "country": {
+        "type": "String"
+      }
+    }
+  },
+  "marketStoreAppHint": "Der Pfeil neben dem Laden öffnet {app}.",
+  "@marketStoreAppHint": {
+    "description": "Market, first store app shortcut. The only open-in-new arrow is at the right of the store name, above the hint. The link can also go to the app store.",
+    "placeholders": {
+      "app": {
         "type": "String"
       }
     }
@@ -4611,9 +4862,9 @@
       }
     }
   },
-  "addMatchOnListHint": "{name} ist schon auf der Liste. Lange drücken zum Bearbeiten, tippen zum Abhaken.",
+  "addMatchOnListHint": "{name} ist schon auf der Liste. Name zum Bearbeiten, Kästchen zum Abhaken.",
   "@addMatchOnListHint": {
-    "description": "Job 498 (flag add-ae2-list-peeks), job 501: the hint under the name of the list row outlined behind the add sheet while what is typed is that item, already open on the list; a hold on the row edits it and a tap ticks it off. Seen only; screen readers get addMatchOnListReaderHint. name is the item's name on the list",
+    "description": "Job 498 (flag add-ae2-list-peeks), job 501: the hint under the name of the list row outlined behind the add sheet while what is typed is that item, already open on the list; tapping the name edits it and tapping the checkbox ticks it off. Seen only; screen readers get addMatchOnListReaderHint. name is the item's name on the list",
     "placeholders": {
       "name": {
         "type": "String"
@@ -4849,6 +5100,7 @@
   "@guidesAll": {
     "description": "Job 462: button on a missing guide, opens the guide index in the guide's language"
   },
+  "remindersReadFailed": "Deine Einkaufserinnerungen konnten nicht geladen werden.",
   "remindersTitle": "Einkaufserinnerungen",
   "@remindersTitle": {
     "description": "Job 472 (flag push-shopping-reminders): SR1 title on More › Benachrichtigungen & Erinnerungen, inside the card since job 500"
@@ -5118,6 +5370,234 @@
       }
     }
   },
+  "agentSelected": "Nur ausgewählte Listen",
+  "agentCreate": "Ausgewählte Listen und neue private Listen",
+  "agentAll": "Alle aktuellen und künftigen Listen",
+  "agentCreateHelp": "Dein Assistent darf private Listen anlegen und nutzen. Andere Listen, die du erstellst oder denen du beitrittst, sieht er nicht.",
+  "agentAllHelp": "Dein Assistent darf private Listen anlegen und alle aktuellen und künftigen Listen nutzen, auch geteilte Listen, denen du später beitrittst.",
+  "agentOnlyHelp": "Dein Assistent darf nur die hier angezeigten Listen nutzen.",
+  "agentConnect": "KI-Assistenten verbinden",
+  "agentInstructions": "Öffne Snacklist in deiner KI-App oder füge diesen MCP-Server hinzu. Melde dich bei Snacklist an und prüfe den Zugriff. Du brauchst keinen Schlüssel.",
+  "agentAdvanced": "Erweitert · Schlüssel und API",
+  "agentChoose": "Listen auswählen",
+  "@agentChoose": {
+    "description": "Assistant setup and list access"
+  },
+  "agentChooseHelp": "Wähle eine oder mehrere Listen aus.",
+  "@agentChooseHelp": {
+    "description": "Assistant setup and list access"
+  },
+  "agentCreatePrivate": "Private Listen erstellen",
+  "@agentCreatePrivate": {
+    "description": "Assistant setup and list access"
+  },
+  "agentCreateHint": "Dein Assistent sieht die Listen, die er für dich anlegt. Andere neue Listen sieht er nicht.",
+  "@agentCreateHint": {
+    "description": "Assistant setup and list access"
+  },
+  "agentReview": "Zugriff prüfen",
+  "@agentReview": {
+    "description": "Assistant setup and list access"
+  },
+  "agentAccess": "Listenzugriff",
+  "@agentAccess": {
+    "description": "Assistant setup and list access"
+  },
+  "agentAllNow": "Aktuelle Listen",
+  "@agentAllNow": {
+    "description": "Assistant setup and list access"
+  },
+  "agentFuture": "Der Assistent darf private Listen anlegen. Er erhält ohne erneute Nachfrage Zugriff auf alle Listen, die du künftig erstellst oder denen du beitrittst.",
+  "@agentFuture": {
+    "description": "Assistant setup and list access"
+  },
+  "agentReviewOnly": "Dein Assistent darf keine Listen erstellen und sieht keine neuen Listen.",
+  "@agentReviewOnly": {
+    "description": "Assistant setup and list access"
+  },
+  "agentReviewCreate": "Dein Assistent darf private Listen für dich anlegen und nutzen. Andere Listen, die du erstellst oder denen du beitrittst, sieht er nicht.",
+  "@agentReviewCreate": {
+    "description": "Assistant setup and list access"
+  },
+  "agentReviewAll": "Dein Assistent darf private Listen anlegen. Er erhält Zugriff auf alle Listen, die du später erstellst oder denen du beitrittst.",
+  "@agentReviewAll": {
+    "description": "Assistant setup and list access"
+  },
+  "agentItems": "Artikel lesen, hinzufügen, ändern, abhaken und entfernen. Häufige Einkäufe und Mengen sehen.",
+  "@agentItems": {
+    "description": "Assistant setup and list access"
+  },
+  "agentManage": "Läden und Laufwege verwalten. Listen umbenennen, wenn du das darfst.",
+  "@agentManage": {
+    "description": "Assistant setup and list access"
+  },
+  "agentRecipient": "{client} und sein Anbieter erhalten die Inhalte der freigegebenen Listen.",
+  "@agentRecipient": {
+    "description": "Assistant setup and list access",
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "agentReconnect": "Um den Zugriff zu ändern, trenne den Assistenten und verbinde ihn erneut. Deine Listen bleiben in Snacklist.",
+  "@agentReconnect": {
+    "description": "Assistant setup and list access"
+  },
+  "agentUnknown": "Nicht alle Rechte konnten geladen werden. Du kannst die Verbindung trotzdem trennen.",
+  "@agentUnknown": {
+    "description": "Assistant setup and list access"
+  },
+  "agentActive": "Premium ist aktiv",
+  "@agentActive": {
+    "description": "Assistant setup and list access"
+  },
+  "agentSetupTitle": "KI verbinden",
+  "@agentSetupTitle": {
+    "description": "Assistant setup and list access"
+  },
+  "agentStartTitle": "Snacklist in der KI‑App öffnen",
+  "@agentStartTitle": {
+    "description": "Assistant setup and list access"
+  },
+  "agentStartBody": "Wähle „Verbinden“ und melde dich mit diesem Konto an.",
+  "@agentStartBody": {
+    "description": "Assistant setup and list access"
+  },
+  "agentChooseTitle": "Listen auswählen",
+  "@agentChooseTitle": {
+    "description": "Assistant setup and list access"
+  },
+  "agentChooseBody": "Wähle deine Listen und prüfe die Rechte vor der Freigabe.",
+  "@agentChooseBody": {
+    "description": "Assistant setup and list access"
+  },
+  "agentOpen": "{client} öffnen",
+  "@agentOpen": {
+    "description": "Assistant setup and list access",
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "agentOther": "Ich nutze einen anderen Assistenten",
+  "@agentOther": {
+    "description": "Assistant setup and list access"
+  },
+  "agentManual": "Andere Assistenten",
+  "@agentManual": {
+    "description": "Assistant setup and list access"
+  },
+  "agentDirectory": "Suche Snacklist in deiner KI-App. Wähle „Verbinden“ und melde dich an. Für MCP nutze diese Adresse.",
+  "@agentDirectory": {
+    "description": "Assistant setup and list access"
+  },
+  "agentDirectoryHelp": "Die Optionen hängen von App und Tarif ab. Einrichtung unter Mehr → Integrationen & Zugänge.",
+  "@agentDirectoryHelp": {
+    "description": "Assistant setup and list access"
+  },
+  "agentCopyAddress": "Adresse kopieren",
+  "@agentCopyAddress": {
+    "description": "Assistant setup and list access"
+  },
+  "agentCopyFailed": "Kopieren fehlgeschlagen. Markiere die Adresse und kopiere sie manuell.",
+  "@agentCopyFailed": {
+    "description": "Assistant setup and list access"
+  },
+  "agentBackToList": "Zurück zu meiner Liste",
+  "@agentBackToList": {
+    "description": "Assistant setup and list access"
+  },
+  "agentDisconnectBody": "Dieser Assistent verliert den Zugriff auf alle deine Listen. Deine Listen und Artikel bleiben in Snacklist.",
+  "@agentDisconnectBody": {
+    "description": "Assistant setup and list access"
+  },
+  "agentMoreHint": "Assistenten und verbundene Apps",
+  "@agentMoreHint": {
+    "description": "Assistant setup and list access"
+  },
+  "agentRefresh": "Verbundene Apps aktualisieren",
+  "@agentRefresh": {
+    "description": "Assistant setup and list access"
+  },
+  "agentReadFailed": "Verbundene Apps konnten nicht geladen werden.",
+  "@agentReadFailed": {
+    "description": "Assistant setup and list access"
+  },
+  "agentCreates": "Darf private Listen erstellen",
+  "@agentCreates": {
+    "description": "Assistant setup and list access"
+  },
+  "agentNoLists": "Keine Listen freigegeben",
+  "@agentNoLists": {
+    "description": "Assistant setup and list access"
+  },
+  "agentPartialNames": "{name} und {count} weitere",
+  "@agentPartialNames": {
+    "description": "Assistant setup and list access",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "agentAdvancedHint": "Serveradresse und Zugangsschlüssel",
+  "@agentAdvancedHint": {
+    "description": "Assistant setup and list access"
+  },
+  "agentNewConnection": "Weiteren Assistenten verbinden",
+  "@agentNewConnection": {
+    "description": "Assistant setup and list access"
+  },
+  "agentAppDetails": "App-Zugriff",
+  "@agentAppDetails": {
+    "description": "Assistant setup and list access"
+  },
+  "agentWhenConnected": "Verbindungsdetails",
+  "@agentWhenConnected": {
+    "description": "Assistant setup and list access"
+  },
+  "marketPersonalSettings": "Listenfarbe, Darstellung und Sprache",
+  "@marketPersonalSettings": {
+    "description": "More menu subtitle under Settings in the Market preview"
+  },
+  "agentListHelp": "KI-Assistenten",
+  "@agentListHelp": {
+    "description": "Assistant setup and list access"
+  },
+  "agentGrantTitle": "Zugriff unbestätigt",
+  "@agentGrantTitle": {
+    "description": "Assistant setup and list access"
+  },
+  "agentGrantFailed": "Wir konnten deine Freigabe nicht bestätigen. Prüfe „Integrationen & Zugänge“. Falls die App dort steht, trenne sie vor einem neuen Versuch.",
+  "@agentGrantFailed": {
+    "description": "Assistant setup and list access"
+  },
+  "agentDisconnected": "Verbindung mit {client} getrennt.",
+  "@agentDisconnected": {
+    "description": "Assistant setup and list access",
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "agentDisconnectFailed": "Verbindung konnte nicht sicher getrennt werden. Prüfe den Zugriff und versuche es erneut.",
+  "@agentDisconnectFailed": {
+    "description": "Assistant setup and list access"
+  },
+  "accessKeyReadFailed": "Deine Zugangsschlüssel konnten nicht geladen werden.",
+  "@accessKeyReadFailed": {
+    "description": "Assistant setup and list access"
+  },
+  "accessKeyChangeFailed": "Änderung nicht bestätigt. Prüfe deine Zugangsschlüssel, bevor du es erneut versuchst.",
+  "@accessKeyChangeFailed": {
+    "description": "Assistant setup and list access"
+  },
   "flatConsent": "Nur die Liste „{name}“ wird für diese Verbindung freigegeben. Neue Listen bleiben privat.",
   "@flatConsent": {
     "description": "Independently shared shopping lists",
@@ -5139,7 +5619,7 @@
       }
     }
   },
-  "flatAgentDetails": "Artikel lesen, hinzufügen, ändern, abhaken und löschen. Auch häufige Käufe, Mengen und die Reihenfolge im Laden sind sichtbar.{listsStores, select, on{ Die App kann Läden und ihre Reihenfolge bearbeiten und Listen mit den nötigen Rechten umbenennen.} other{}} {client} und sein Anbieter erhalten die freigegebenen Inhalte.",
+  "flatAgentDetails": "Artikel lesen, hinzufügen, ändern, abhaken und löschen. Auch häufige Käufe, Mengen und die Reihenfolge im Laden sind sichtbar.{listsStores, select, on{ Die App kann Läden und die Reihenfolge der Artikel bearbeiten und Listen mit den nötigen Rechten umbenennen.} other{}} {client} und sein Anbieter erhalten die freigegebenen Inhalte.",
   "@flatAgentDetails": {
     "description": "Independently shared shopping lists",
     "placeholders": {
@@ -5276,5 +5756,419 @@
   "flatNoGrant": "Du kannst nur eine einzeln geteilte oder private Liste verbinden. Im Moment steht dir keine solche Liste zur Verfügung.",
   "@flatNoGrant": {
     "description": "Independently shared shopping lists"
+  },
+  "marketListAccess": "Wer beitritt, kann Artikel sehen und ändern. Ihr teilt auch bisherige und häufige Käufe, Mengen, die Reihenfolge im Laden und Fotos. Andere Listen bleiben privat.",
+  "@marketListAccess": {
+    "description": "Scope under the full name of the one list being shared"
+  },
+  "marketHouseholdAccess": "Wer beitritt, kann alle Listen in diesem Haushalt sehen und bearbeiten.",
+  "@marketHouseholdAccess": {
+    "description": "Scope under a household name when inviting to a whole household"
+  },
+  "marketInvitePending": "Eingeladen",
+  "@marketInvitePending": {
+    "description": "A personal offer is waiting for the recipient to accept"
+  },
+  "marketCreateInvite": "Link und Code erstellen",
+  "@marketCreateInvite": {
+    "description": "Create a one-use invitation before copying or sharing it"
+  },
+  "marketInviteWays": "Link, Code oder QR",
+  "@marketInviteWays": {
+    "description": "Three ways to hand out the same invitation"
+  },
+  "marketInviteCodeWays": "Code oder QR",
+  "@marketInviteCodeWays": {
+    "description": "Invitation choices on a build without a link"
+  },
+  "marketInviteOnce": "Für eine Person · 7 Tage gültig",
+  "@marketInviteOnce": {
+    "description": "One redemption, whichever form of the invitation the recipient uses"
+  },
+  "marketDirectInvite": "{name} kann die Einladung unter „Listen“ annehmen. Erst dann ist die Liste geteilt.",
+  "@marketDirectInvite": {
+    "description": "A direct offer within the app requires an answer",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "marketJoinApproval": "Bei Links, Codes und QR-Codes entscheiden Admins. Persönliche Einladungen in der App sind bereits bestätigt.",
+  "@marketJoinApproval": {
+    "description": "The approval switch only affects bearer invites to independent lists"
+  },
+  "marketShopTogether": "Aus deinen anderen Listen",
+  "@marketShopTogether": {
+    "description": "People with a unique chosen name who already shop with you elsewhere"
+  },
+  "marketCreateCode": "Code erstellen",
+  "@marketCreateCode": {
+    "description": "Code-only build, no link available"
+  },
+  "marketInviteValidity": "7 Tage gültig",
+  "@marketInviteValidity": {
+    "description": "Laufzeit, wenn „Für eine Person“ schon in der Überschrift steht."
+  },
+  "marketIncomingInvite": "Einladung",
+  "@marketIncomingInvite": {
+    "description": "Short cue in the existing title while the shopper has a pending direct invitation. No names or item data."
+  },
+  "marketOffersUnavailable": "Einladungen konnten nicht abgerufen werden.",
+  "@marketOffersUnavailable": {
+    "description": "Failed to fetch invitations addressed to this shopper. Retry checks for them again."
+  },
+  "marketContactsUnavailable": "Die Personen aus deinen anderen Listen konnten nicht geladen werden.",
+  "@marketContactsUnavailable": {
+    "description": "Failed to load eligible shopping partners. Retry reads the names again without sending an invite."
+  },
+  "marketLastDrop": "Der letzte Tropfen?",
+  "@marketLastDrop": {
+    "description": "The opening line beside the empty bottle in the Market welcome illustration."
+  },
+  "marketRemember": "Schreib Olivenöl auf die Einkaufsliste, solange die Pfanne noch heiß ist.",
+  "@marketRemember": {
+    "description": "What to do when you use up an ingredient."
+  },
+  "marketRunningLow": "Was wird knapp?",
+  "@marketRunningLow": {
+    "description": "Question over the first suggestions on a new list."
+  },
+  "marketPickFirst": "Tippe etwas an oder schreib unten, was fehlt.",
+  "@marketPickFirst": {
+    "description": "Explain that these are examples, chosen by the shopper."
+  },
+  "marketStarterOil": "Olivenöl",
+  "@marketStarterOil": {
+    "description": "One optional first item."
+  },
+  "marketStarterSalt": "Salz",
+  "@marketStarterSalt": {
+    "description": "One optional first item."
+  },
+  "marketStarterMilk": "Milch",
+  "@marketStarterMilk": {
+    "description": "One optional first item."
+  },
+  "firstHelp": "Was hilft dir jetzt?",
+  "@firstHelp": {
+    "description": "First private list, help."
+  },
+  "firstJustList": "Mir reicht die Liste",
+  "@firstJustList": {
+    "description": "First private list, just list."
+  },
+  "firstDinner": "Mit KI kochen",
+  "@firstDinner": {
+    "description": "First private list, dinner."
+  },
+  "firstTry": "An einem Rezept ausprobieren",
+  "@firstTry": {
+    "description": "First private list, try."
+  },
+  "firstVoice": "Per Sprache hinzufügen",
+  "@firstVoice": {
+    "description": "First private list, voice."
+  },
+  "firstFullHands": "Wenn du die Hände voll hast",
+  "@firstFullHands": {
+    "description": "First private list, full hands."
+  },
+  "firstInvite": "Jemanden einladen",
+  "@firstInvite": {
+    "description": "First private list, invite."
+  },
+  "firstTogether": "Kostenlos zusammen einkaufen",
+  "@firstTogether": {
+    "description": "First private list, together."
+  },
+  "firstVoiceTitle": "Nächstes Mal einfach sagen.",
+  "@firstVoiceTitle": {
+    "description": "First private list, voice title."
+  },
+  "firstSpeaker": "Alexa",
+  "@firstSpeaker": {
+    "description": "First private list, speaker."
+  },
+  "firstSpeakerPhrase": "„Alexa, sag Snacklist, füg {item} hinzu.“",
+  "@firstSpeakerPhrase": {
+    "description": "First private list, speaker phrase.",
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "firstSpeakerHint": "Aktiviere den Snacklist-Skill in der Alexa-App und verknüpfe dein Snacklist-Konto.",
+  "@firstSpeakerHint": {
+    "description": "First private list, speaker hint."
+  },
+  "firstPhoneHint": "Melde dich auf deinem iPhone bei Snacklist an. Wenn Siri nachfragt, sag „{item}“.",
+  "@firstPhoneHint": {
+    "description": "First private list, phone hint.",
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "firstSetupVoice": "Anleitung öffnen",
+  "@firstSetupVoice": {
+    "description": "First private list, setup voice."
+  },
+  "firstBack": "Zurück zur Liste",
+  "@firstBack": {
+    "description": "First private list, back."
+  },
+  "firstExample": "KI-Beispiel",
+  "@firstExample": {
+    "description": "First private list, example."
+  },
+  "firstTonight": "Was gibt’s heute?",
+  "@firstTonight": {
+    "description": "First private list, tonight."
+  },
+  "firstChooseMeal": "Such dir ein Rezept aus, nach dem du deine KI fragen würdest. Das Beispiel läuft auf deinem Gerät.",
+  "@firstChooseMeal": {
+    "description": "First private list, choose meal."
+  },
+  "firstEggs": "Eier",
+  "@firstEggs": {
+    "description": "First private list, eggs."
+  },
+  "firstBread": "Brot",
+  "@firstBread": {
+    "description": "First private list, bread."
+  },
+  "firstBasil": "Basilikum",
+  "@firstBasil": {
+    "description": "First private list, basil."
+  },
+  "firstPasta": "Spaghetti",
+  "@firstPasta": {
+    "description": "First private list, pasta."
+  },
+  "firstBananas": "Bananen",
+  "@firstBananas": {
+    "description": "First private list, bananas."
+  },
+  "firstFlour": "Mehl",
+  "@firstFlour": {
+    "description": "First private list, flour."
+  },
+  "firstToast": "Eier auf Toast",
+  "@firstToast": {
+    "description": "First private list, toast."
+  },
+  "firstTomatoPasta": "Spaghetti mit Tomaten",
+  "@firstTomatoPasta": {
+    "description": "First private list, tomato pasta."
+  },
+  "firstPancakes": "Bananenpfannkuchen",
+  "@firstPancakes": {
+    "description": "First private list, pancakes."
+  },
+  "firstOnList": "Auf der Liste",
+  "@firstOnList": {
+    "description": "First private list, on list."
+  },
+  "firstAlready": "Schon auf der Liste · {items}",
+  "@firstAlready": {
+    "description": "First private list, already.",
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "firstHome": "Was hast du schon da?",
+  "@firstHome": {
+    "description": "First private list, home."
+  },
+  "firstTap": "Tippe an, was du zu Hause hast.",
+  "@firstTap": {
+    "description": "First private list, tap."
+  },
+  "firstStillNeed": "Fehlt noch · {items}",
+  "@firstStillNeed": {
+    "description": "First private list, still need.",
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "firstNothing": "Du hast an alles gedacht. Nichts hinzuzufügen.",
+  "@firstNothing": {
+    "description": "First private list, nothing."
+  },
+  "firstAnother": "Anderes Gericht wählen",
+  "@firstAnother": {
+    "description": "First private list, another."
+  },
+  "firstPreview": "{count, plural, =1{1 Artikel ansehen} other{{count} Artikel ansehen}}",
+  "@firstPreview": {
+    "description": "First private list, preview.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "firstOnly": "Nur was noch fehlt.",
+  "@firstOnly": {
+    "description": "First private list, only."
+  },
+  "firstAsk": "Heute gibt’s {meal}. Setz auf die Liste, was noch fehlt.",
+  "@firstAsk": {
+    "description": "First private list, ask.",
+    "placeholders": {
+      "meal": {
+        "type": "String"
+      }
+    }
+  },
+  "firstHave": "Heute gibt’s {meal}. {items} haben wir. Setz den Rest auf die Liste.",
+  "@firstHave": {
+    "description": "First private list, have.",
+    "placeholders": {
+      "meal": {
+        "type": "String"
+      },
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "firstJoin": "{items} und {last}",
+  "@firstJoin": {
+    "description": "First private list, join.",
+    "placeholders": {
+      "items": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "firstFree": "Vorschau. Hinzufügen ist kostenlos.",
+  "@firstFree": {
+    "description": "First private list, free."
+  },
+  "firstAdd": "{count, plural, =1{1 Artikel hinzufügen} other{{count} Artikel hinzufügen}}",
+  "@firstAdd": {
+    "description": "First private list, add.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "firstLeave": "Liste so lassen",
+  "@firstLeave": {
+    "description": "First private list, leave."
+  },
+  "firstChange": "Deine Liste hat sich geändert. Prüfe die Zutaten noch einmal.",
+  "@firstChange": {
+    "description": "First private list, change."
+  },
+  "firstRecheck": "Deine Liste hat sich geändert. Schau nach, was noch fehlt.",
+  "@firstRecheck": {
+    "description": "First private list, recheck."
+  },
+  "firstAdded": "{count, plural, =1{1 Artikel hinzugefügt} other{{count} Artikel hinzugefügt}}",
+  "@firstAdded": {
+    "description": "First private list, added.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "firstSaved": "Deine Liste",
+  "@firstSaved": {
+    "description": "First private list, saved."
+  },
+  "firstChat": "Nächstes Mal einfach fragen.",
+  "@firstChat": {
+    "description": "First private list, chat."
+  },
+  "firstConnect": "Mit Snacklist Premium kann deine eigene kompatible KI fehlende Zutaten direkt aus dem Chat hinzufügen.",
+  "@firstConnect": {
+    "description": "First private list, connect."
+  },
+  "firstPlans": "Premium ansehen",
+  "@firstPlans": {
+    "description": "First private list, plans."
+  },
+  "firstKept": "Bereit für den Einkauf.",
+  "@firstKept": {
+    "description": "First private list, kept."
+  },
+  "firstKeptInfo": "Deine Liste ist kostenlos. Füge weitere Artikel hinzu oder lade jemanden ein.",
+  "@firstKeptInfo": {
+    "description": "First private list, kept info."
+  },
+  "marketStarterPaste": "Zahnpasta",
+  "@marketStarterPaste": {
+    "description": "One optional first item."
+  },
+  "marketFirstAdd": "{item} hinzufügen",
+  "@marketFirstAdd": {
+    "description": "Accessible label for a first-item suggestion.",
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "marketCaughtUp": "Alles erledigt.",
+  "@marketCaughtUp": {
+    "description": "When the last active item leaves the list and prior purchases are still present."
+  },
+  "marketNameStores": "Name und Läden",
+  "@marketNameStores": {
+    "description": "Optional settings for a first private list."
+  },
+  "marketStartEmpty": "Mit leerer Liste starten",
+  "@marketStartEmpty": {
+    "description": "Advance to the account step with an empty list."
+  },
+  "marketLocalDraft": "Nur auf diesem Gerät",
+  "@marketLocalDraft": {
+    "description": "Keep an unconfirmed setup draft distinct from a list that is already syncing."
+  },
+  "marketLocalInfo": "Deine Liste ist privat, bis du sie teilst.",
+  "@marketLocalInfo": {
+    "description": "Scope of a new independent list."
+  },
+  "marketSetUp": "Deine Liste wird eingerichtet …",
+  "@marketSetUp": {
+    "description": "Independent list creation after sign-in."
+  },
+  "marketDraftDiscard": "Entwurf verwerfen?",
+  "@marketDraftDiscard": {
+    "description": "Confirm losing a local draft before completing the join by code."
+  },
+  "marketDraftDiscardBody": "Wenn du mit diesem Code beitrittst, wird dein Entwurf verworfen. Deine Artikel kommen nicht auf die geteilte Liste.",
+  "@marketDraftDiscardBody": {
+    "description": "Only the join can discard the draft. Back and Cancel keep it."
+  },
+  "marketDraftJoin": "Verwerfen und weiter",
+  "@marketDraftJoin": {
+    "description": "Explicit switch from an unfinished first list into the existing invite flow."
+  },
+  "marketAccountSave": "Erstell ein Konto, um deine Liste zu behalten und auf anderen Geräten zu nutzen.",
+  "@marketAccountSave": {
+    "description": "The draft is saved locally until the shopper signs up."
+  },
+  "marketInviteSync": "Melde dich an, damit die geteilte Liste für alle aktuell bleibt.",
+  "@marketInviteSync": {
+    "description": "Why an account is needed when joining an independent list."
+  },
+  "marketSetupPaused": "Deine Liste ist noch auf diesem Gerät.",
+  "@marketSetupPaused": {
+    "description": "The list setup paused. The shopper can retry with the local draft."
   }
 }

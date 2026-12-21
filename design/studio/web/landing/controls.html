@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title data-label="title">Saturday shop · Snacklist</title>
+  <link rel="stylesheet" href="market.css">
+  <link rel="stylesheet" href="controls.css">
+  <style>
+    body {margin:0}
+    main {container-type:inline-size;width:min(100%,30rem);margin-inline:auto;padding:16px}
+    h1,p,fieldset,legend {border:0;margin:0;padding:0;min-width:0}
+    .mast,.tools,.actions,.clock,.example {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+    .mast {justify-content:space-between}
+    #logo {width:138px;height:auto}
+    #language {min-width:48px}
+    .tools {margin-block:12px 20px;align-items:end}
+    .tools label,.clock label,#details label,.example label {display:grid;gap:4px;flex:1 1 8rem;min-width:0}
+    .tools label,.example label {font:var(--market-type-detail);color:var(--market-detail)}
+    .market-select {font:var(--market-type-body);color:var(--market-text)}
+    section {border:var(--edge) solid var(--market-boundary);border-radius:var(--corners);overflow:hidden}
+    .market-sign {min-height:84px;gap:8px;padding:8px 12px 14px 20px}
+    .market-sign h1 {flex:1}
+    .market-sign img {width:85px;height:70px}
+    .row {display:flex;align-items:center;padding:8px;gap:6px}
+    #edit {text-align:left;display:flex;align-items:center;gap:12px;flex:1;min-width:0;
+      border-radius:var(--control-corners);padding:4px}
+    #edit img,#edit svg {flex:none}
+    #edit svg {margin-left:auto;margin-right:8px}
+    #edit[aria-expanded="true"] svg {display:none}
+    .row[data-saved] {background:var(--market-highlight)}
+    #edit span {min-width:0}
+    #edit strong,#edit small {display:block}
+    #edit small,.example {color:var(--market-detail)}
+    #bought[aria-checked="true"] + #edit strong {text-decoration:line-through}
+    #details {padding:4px 20px 20px}
+    .actions {gap:8px;justify-content:end;margin-top:16px}
+    .actions button {flex-grow:1}
+    [role="status"]:not(:empty) {margin:0 20px 12px;color:var(--market-success)}
+    [role="alert"]:not(:empty) {margin-top:12px;color:var(--market-error)}
+    #reminder {margin-inline:8px;padding-bottom:16px}
+    #reminder::before {content:"";display:block;margin:0 12px 8px;border-top:1px solid var(--market-divider)}
+    #schedule {margin-top:12px}
+    #schedule legend {padding:0 12px 4px}
+    #schedule:disabled {color:var(--market-detail)}
+    #schedule .market-choice + .market-choice {margin-top:4px}
+    .clock {align-items:end;margin:12px 12px 0}
+    .clock label {flex:1 1 5.5rem;font:var(--market-type-row)}
+    #hour,#minute {font:var(--market-type-body);font-variant-numeric:tabular-nums}
+    #reminder .actions,#problem {margin-inline:12px}
+    #notice[role="status"]:not(:empty) {margin:12px 12px 0}
+    .example {margin-top:16px;justify-content:space-between}
+    .example p {flex:1 1 9rem}
+    .example label {flex:1 1 10rem}
+    @media(forced-colors:active){
+      body {-webkit-tap-highlight-color:transparent}
+      #logo {
+        forced-color-adjust:none;background:var(--market-brand-paper);
+        outline:7px solid var(--market-brand-paper);
+      }
+      [data-mode="dark"] #logo {background:var(--market-brand-ink);outline-color:var(--market-brand-ink)}
+    }
+    @container(max-width:18rem){
+      .market-sign img {width:72px;height:60px}
+      .market-sign h1 {font:var(--market-type-item)}
+      .actions button.market-btn {width:100%}
+    }
+    @container(max-width:16rem){
+      .market-sign img {display:none}
+      .market-sign {min-height:66px}
+      #edit img {display:none}
+    }
+    @container(max-width:12rem){
+      .market-sign h1 {font:var(--market-type-section)}
+      .tools label,.example label {flex-basis:100%}
+      .clock label {flex-basis:100%}
+    }
+    @container(max-width:14rem) {#edit svg {margin:0} #edit {gap:4px}}
+  </style>
+</head>
+<body class="market-form" data-market="whole" data-theme="pickle" data-mode="light">
+  <main hidden>
+    <div class="mast">
+      <img id="logo" alt="Snacklist">
+      <button id="language" type="button" class="market-btn" lang="de">Deutsch</button>
+    </div>
+    <div class="tools">
+      <label><span data-label="marketTheme"></span>
+        <span class="market-select"><select id="theme">
+          <option value="pickle" data-label="marketPickle"></option>
+          <option value="berry" data-label="marketBerry"></option>
+          <option value="lemon" data-label="marketLemon"></option>
+          <option value="tomato" data-label="marketTomato"></option>
+        </select></span>
+      </label>
+      <label><span data-label="appearance"></span>
+        <span class="market-select"><select id="mode">
+          <option value="light" data-label="themeLight"></option>
+          <option value="dark" data-label="themeDark"></option>
+        </select></span>
+      </label>
+    </div>
+    <section aria-labelledby="list">
+      <header class="market-sign">
+        <h1 class="market-type-sheet" id="list" data-label="list"></h1>
+        <img id="runner" alt="">
+      </header>
+      <div class="row">
+        <button id="bought" type="button" class="market-check" role="checkbox" aria-checked="false">
+          <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 13l5 5L20 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </button>
+        <button id="edit" type="button" aria-describedby="saved" aria-controls="details" aria-expanded="false">
+          <img id="oat" alt="" width="32" height="32">
+          <span><strong class="market-type-row" data-label="milk"></strong><small id="saved" class="market-type-detail"></small></span>
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25ZM20.71 7.04a1 1 0 0 0 0-1.42l-2.34-2.33a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75Z"/>
+          </svg>
+        </button>
+      </div>
+      <form id="details" autocomplete="off" hidden>
+        <label><span data-label="fieldProperties"></span>
+          <input id="note" class="market-input" type="text" maxlength="80">
+        </label>
+        <div class="actions">
+          <button type="reset" class="market-btn" data-kind="quiet" data-label="cancel"></button>
+          <button id="done" type="submit" class="market-btn" data-kind="primary" data-label="done" disabled></button>
+        </div>
+      </form>
+      <p id="message" class="market-type-detail" role="status" aria-atomic="true"></p>
+
+      <form id="reminder" autocomplete="off" aria-labelledby="preference" novalidate>
+        <label class="market-choice">
+          <input id="remind" type="checkbox" role="switch" checked aria-labelledby="preference"
+            aria-describedby="summary" aria-controls="schedule">
+          <span><span id="preference" data-label="remind"></span><small id="summary"></small></span>
+          <span class="market-indicator" aria-hidden="true"></span>
+        </label>
+        <fieldset id="schedule">
+          <legend class="market-type-section" data-label="reminderWhen"></legend>
+          <label class="market-choice">
+            <input id="before" type="radio" name="when" value="before" checked>
+            <span data-label="reminderDayBefore"></span>
+            <span class="market-indicator" aria-hidden="true"></span>
+          </label>
+          <label class="market-choice">
+            <input id="today" type="radio" name="when" value="today">
+            <span data-label="reminderOnTheDay"></span>
+            <span class="market-indicator" aria-hidden="true"></span>
+          </label>
+          <div class="clock">
+            <label><span><span data-label="reminderHour"></span> (0–23)</span>
+              <input id="hour" class="market-input" type="text" inputmode="numeric" pattern="([01]?[0-9]|2[0-3])"
+                maxlength="2" value="19" required enterkeyhint="done">
+            </label>
+            <label><span data-label="reminderMinute"></span>
+              <span class="market-select"><select id="minute">
+                <option>00</option><option>05</option><option>10</option><option>15</option>
+                <option>20</option><option>25</option><option>30</option><option>35</option>
+                <option>40</option><option>45</option><option>50</option><option>55</option>
+              </select></span>
+            </label>
+          </div>
+        </fieldset>
+        <p id="problem" role="alert" aria-atomic="true"></p>
+        <div class="actions">
+          <button id="discard" type="reset" class="market-btn" data-kind="quiet" data-label="cancel" disabled></button>
+          <button id="save" type="submit" class="market-btn" data-kind="primary" disabled></button>
+        </div>
+        <p id="notice" class="market-type-detail" role="status" aria-atomic="true"></p>
+      </form>
+    </section>
+    <div class="example">
+      <p class="market-type-detail" data-label="demo"></p>
+      <label><span data-label="next"></span>
+        <span class="market-select"><select id="simulation">
+          <option value="normal" data-label="normal"></option>
+          <option value="once" data-label="fail"></option>
+        </select></span>
+      </label>
+    </div>
+  </main>
+  <noscript>Enable JavaScript to try the controls. Zum Testen bitte JavaScript einschalten.</noscript>
+
+  <script>/*REVIEW*/</script>
+</body>
+</html>

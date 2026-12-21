@@ -6,14 +6,15 @@ import { deadlineFetch } from './deadline';
 import { expect, type Page, test } from './fixtures';
 import { call, callbackParams, callExpectingError, connectWithToken, mcpUrl, openAuthorization, TestOAuthProvider, timedFetch } from './mcp-helpers';
 import {
-  addItem, adminClient, apiAs, confirmJoin, fakeCollector, firstOf, invitePath, itemRow,
-  must, newEmail, openMore, publishableKey, screenshot, shownInviteCodes, signUp, supabaseUrl, typeInto,
+  actionSnackBar, addField, addItem, addSheet, adminClient, apiAs, confirmJoin, editField, fakeCollector,
+  firstOf, invitePath, itemRow, must, newEmail, offlineIndicator, openEdit, openMore, publishableKey,
+  saveEdit, screenshot, shownInviteCodes, signUp, supabaseUrl, tick, typeInto,
 } from './helpers';
 
 const phone = { width: 358, height: 812 };
 const flags = { 'independent-lists': true, 'joiner-direct-list': true };
 
-// These two cases share the local rollout switch, even with multiple workers.
+// These cases share the local rollout switch, even with multiple workers.
 test.describe.configure({ mode: 'default' });
 async function toggle(enabled: boolean): Promise<void> {
   const { error } = await adminClient().from('app_switches').update({ enabled }).eq('key', 'independent_lists');
@@ -294,5 +295,118 @@ test('an offline household add survives adoption, a lost reply and an app upgrad
     await toggle(false);
     await host.close();
     await guest.close();
+  }
+});
+
+async function addMarketItem(page: Page, name: string): Promise<void> {
+  await addField(page).click();
+  await expect(addSheet(page)).toBeVisible();
+  await typeInto(addField(page), name);
+  await addSheet(page).getByRole('button', { name: new RegExp(`^${name}, Wie getippt(,|$)`) }).click();
+  await addSheet(page).getByRole('button', { name: 'Schließen', exact: true }).tap();
+  await expect(itemRow(page, name)).toBeVisible();
+}
+
+test('Market: two phones share one independent list through edit, undo and reconnect', async ({ browser, baseURL }) => {
+  test.setTimeout(120_000);
+  // Refuse hosted projects before touching the rollout switch or test users.
+  for (const url of [supabaseUrl, baseURL]) {
+    if (!url || !['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname)) {
+      throw new Error('This proof requires the isolated local stack and web server');
+    }
+  }
+  const marketFlags = {
+    ...flags,
+    'list-declutter': true,
+    'market-quick-add': true,
+    'add-feedback-list': true,
+    'add-sheet-compact': true,
+    'add-ae2-list-peeks': true,
+    'add-match-rows': true,
+  };
+  const current = await adminClient().from('app_switches').select('enabled').eq('key', 'independent_lists').single<{ enabled: boolean }>();
+  if (current.error) throw current.error;
+  const original = current.data.enabled;
+  const host = await browser.newContext({ viewport: phone, hasTouch: true });
+  const guest = await browser.newContext({ viewport: phone, hasTouch: true });
+  try {
+    await toggle(true);
+    await fakeCollector(host, { flags: marketFlags });
+    await fakeCollector(guest, { flags: marketFlags });
+    const owner = await host.newPage();
+    const friend = await guest.newPage();
+    const ownerEmail = newEmail('market-owner');
+    const friendEmail = newEmail('market-friend');
+    await signUp(owner, ownerEmail);
+    await createList(owner, 'Privat');
+    await addMarketItem(owner, 'Parfüm');
+    await owner.getByRole('button', { name: 'Privat', exact: true }).click();
+    await createList(owner, 'Gemeinsam');
+    await addMarketItem(owner, 'Brot');
+
+    await owner.getByRole('button', { name: 'Gemeinsam', exact: true }).click();
+    // A failed members fetch must be recoverable without closing the list.
+    const members = /\/rest\/v1\/rpc\/household_members_of(?:\?|$)/;
+    await owner.route(members, route => route.fulfill({
+      status: 503,
+      json: { code: 'PGRST000', message: 'Unavailable' },
+    }), { times: 1 });
+    await owner.getByRole('button', { name: 'Gemeinsam verwalten' }).click();
+    const retry = owner.getByRole('button', { name: /^Erneut versuchen · Die Mitglieder/ });
+    await expect(retry).toBeVisible();
+    const recovery = owner.waitForResponse(response => members.test(response.url()) && response.ok());
+    await retry.tap();
+    await recovery;
+    await expect(retry).toHaveCount(0);
+    await owner.getByRole('button', { name: 'Einladen', exact: true }).click();
+    await owner.getByRole('button', { name: 'Link und Code erstellen', exact: true }).click();
+    await expect.poll(async () => (await shownInviteCodes(owner)).length).toBe(1);
+    const code = firstOf(await shownInviteCodes(owner), 'invite code');
+    await owner.getByRole('button', { name: 'Schließen', exact: true }).click();
+    await signUp(friend, friendEmail, invitePath(code));
+    await friend.getByRole('button', { name: 'Liste beitreten', exact: true }).click();
+    await expect(itemRow(friend, 'Brot')).toBeVisible();
+    await expect(itemRow(friend, 'Parfüm')).toHaveCount(0);
+
+    await addMarketItem(owner, 'Milch');
+    await expect(itemRow(friend, 'Milch')).toBeVisible();
+    await openEdit(friend, 'Milch');
+    await typeInto(editField(friend, 'Bezeichnung'), 'Hafermilch');
+    await saveEdit(friend);
+    await expect(itemRow(owner, 'Hafermilch')).toBeVisible();
+    await tick(friend, 'Hafermilch');
+    await expect(itemRow(owner, 'Hafermilch')).toHaveCount(0);
+    await actionSnackBar(friend, 'Abgehakt: Hafermilch').getByRole('button', { name: 'Rückgängig' }).click();
+    await expect(itemRow(owner, 'Hafermilch')).toBeVisible();
+
+    // Both clients add something while one is offline. Neither should have
+    // to reload to see the other shopper's item once the connection returns.
+    await guest.setOffline(true);
+    await addMarketItem(friend, 'Salz');
+    await expect(offlineIndicator(friend)).toBeVisible();
+    await expect(itemRow(owner, 'Salz')).toHaveCount(0);
+    await addMarketItem(owner, 'Kaffee');
+    await guest.setOffline(false);
+    await expect(itemRow(owner, 'Salz')).toBeVisible({ timeout: 30_000 });
+    await expect(itemRow(friend, 'Kaffee')).toBeVisible({ timeout: 30_000 });
+    await friend.reload();
+    await expect(itemRow(friend, 'Salz')).toBeVisible();
+    await expect(itemRow(friend, 'Hafermilch')).toBeVisible();
+    await expect(itemRow(friend, 'Kaffee')).toBeVisible();
+    await expect(itemRow(friend, 'Parfüm')).toHaveCount(0);
+    const friendApi = await apiAs(friendEmail);
+    const privateRows = await friendApi.from('items').select('id').eq('name', 'Parfüm');
+    expect(privateRows.error).toBeNull();
+    expect(privateRows.data).toEqual([]);
+    const lists = await friendApi.rpc('my_shopping_lists');
+    expect(lists.error).toBeNull();
+    expect(lists.data).toMatchObject([{ list_name: 'Gemeinsam', role: 'member' }]);
+  } finally {
+    try {
+      await toggle(original);
+    } finally {
+      await host.close();
+      await guest.close();
+    }
   }
 });

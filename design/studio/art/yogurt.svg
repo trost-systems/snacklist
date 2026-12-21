@@ -1,0 +1,27 @@
+<svg viewBox="0 -22 400 382" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The last spoonful above a scraped yogurt cup">
+  <g fill="none" stroke="var(--art-line,#0f1530)" stroke-linejoin="round" stroke-linecap="round" stroke-width="4">
+    <g transform="rotate(-9 201 201)">
+      <path d="M84 116L111 288Q118 318 201 318Q288 318 292 289L316 116Z" fill="var(--glass,#1b3fae)"/>
+      <path d="M107 154L121 243" stroke="var(--gleam,#9fb6ff)" stroke-width="8"/>
+      <path d="M93 177Q203 215 308 176L295 270Q207 304 108 270Z" fill="var(--label,#fff2a8)"/>
+      <path d="M119 210L138 215M119 224L146 230M124 239L134 242M260 230L284 224M262 216L281 210M270 243L279 240" stroke-width="3"/>
+      <path d="M72 106C72 51 325 53 327 104L326 124C324 174 75 174 72 125Z" fill="var(--band,#ffe24a)"/>
+      <ellipse cx="199.5" cy="105" rx="127" ry="39" fill="var(--label,#fff2a8)"/>
+      <ellipse cx="199" cy="105" rx="107" ry="28" fill="#db99a4"/>
+      <path d="M103 116C125 83 263 90 291 118C255 137 145 139 103 116Z" fill="#ffc8c7" stroke-width="2.5"/>
+      <path d="M147 117q29-15 80-8M170 123l32-2M120 96l22-6" stroke="#fff9e0" stroke-width="6"/>
+      <path d="M186 39L329 13Q342 10 344 24Q346 36 333 39L191 55" fill="var(--leaf,#7fe3b8)"/>
+      <path d="M305 26l27-5" stroke="white" stroke-width="5"/>
+      <path d="M91 46Q152 46 220 33Q218 61 167 68Q106 72 91 46Z" fill="#9dbaff"/>
+      <path d="M102 46Q101 33 132 28Q153 24 141 8C172 11 171 30 193 28Q209 28 213 35Q164 52 102 46Z" fill="#fffdf3"/>
+      <path d="M147 39l19-6" stroke="#ff9a9f" stroke-width="5"/>
+      <g transform="rotate(16 203 226)">
+        <path d="M203 202C163 176 135 214 163 252S200 282 208 278Q250 250 246 217Q241 183 203 202Z" fill="var(--fruit,#ff5b3a)"/>
+        <path d="M203 195Q185 162 169 178L182 191Q155 189 156 203L187 205L187 220Q204 217 208 203Q233 216 242 197L223 190Q240 172 218 170Z" fill="var(--leaf,#7fe3b8)"/>
+        <path d="M175 223L176 227M195 235L196 239M223 220L224 224M215 242L216 246M201 259L202 262" stroke-width="5"/>
+      </g>
+    </g>
+    <path d="M50 113L33 100M75 91L69 69M345 174L368 168M344 191L357 197" stroke="var(--ray,#1b3fae)" stroke-width="5"/>
+    <path d="M76 269L81 285L97 290L81 294L76 312L71 294L55 290L71 285Z" fill="var(--band,#ffe24a)" stroke-width="3"/>
+  </g>
+</svg>

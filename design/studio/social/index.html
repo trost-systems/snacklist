@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Snacklist · Social stills</title>
+  <style>/*STYLE*/</style>
+</head>
+<body data-market="whole" data-theme="tomato" data-mode="light">
+  <main>
+    <header>
+      <h1><img id="sprig" alt="Snacklist"> <span data-de="Beiträge &amp; Anzeigen">Social stills</span></h1>
+      <div class="group" role="group" aria-label="Story" data-aria="Motiv" id="stories">
+        <button data-id="oil" aria-pressed="true">
+          <span data-de="Letzter Tropfen">Last drop</span><span class="compact" data-de="Olivenöl">Olive oil</span>
+        </button>
+        <button data-id="paste" aria-pressed="false">
+          <span data-de="Einmal geht noch">One more squeeze</span><span class="compact" data-de="Zahnpasta">Toothpaste</span>
+        </button>
+      </div>
+      <div class="group" role="group" aria-label="Language" data-aria="Sprache" id="languages">
+        <button data-lang="en" aria-pressed="true" aria-label="English" lang="en">EN</button>
+        <button data-lang="de" aria-pressed="false" aria-label="Deutsch" lang="de">DE</button>
+      </div>
+      <button id="edit" aria-expanded="false" aria-controls="editor" class="market-btn">Edit copy</button>
+    </header>
+    <section id="editor" hidden aria-label="Edit the selected story" data-aria="Ausgewähltes Motiv bearbeiten">
+      <label><span data-de="Überschrift">Headline</span> <span class="hint" data-de="Bis zu drei Zeilen">Up to three lines</span>
+        <textarea id="headline" class="market-input" rows="3" maxlength="64" spellcheck="false"></textarea>
+      </label>
+      <div>
+        <label><span data-de="Aufforderung">Action</span>
+          <input id="action" class="market-input" maxlength="44" autocomplete="off">
+        </label>
+        <p data-de="Änderungen gelten für alle vier Formate in dieser Sprache. Speichere die Texte vor dem Neuladen.">Changes apply to all four sizes in this language. Save your copy before reloading.</p>
+      </div>
+      <div class="actions">
+        <button id="reset" class="market-btn" data-kind="quiet" data-de="Diese Fassung zurücksetzen">Reset this version</button>
+        <button id="save" class="market-btn" data-de="copy.json speichern">Save copy.json</button>
+      </div>
+    </section>
+    <p id="status" role="status">Preparing the artwork…</p>
+    <noscript>Enable JavaScript to preview or save these stills offline.</noscript>
+    <div id="gallery">
+      <figure id="linkedin">
+        <figcaption><div>LinkedIn <small>1080 × 1350</small></div>
+          <a aria-label="Download LinkedIn PNG" data-aria="PNG für LinkedIn herunterladen">PNG</a></figcaption>
+        <canvas width="1080" height="1350" role="img"></canvas>
+      </figure>
+      <div id="pair">
+        <figure id="x">
+          <figcaption><div>X <small>1600 × 900</small></div>
+            <a aria-label="Download X PNG" data-aria="PNG für X herunterladen">PNG</a></figcaption>
+          <canvas width="1600" height="900" role="img"></canvas>
+        </figure>
+        <figure id="square">
+          <figcaption><div><span data-de="Quadrat">Square ad</span> <small>1080 × 1080</small></div>
+            <a aria-label="Download square ad PNG" data-aria="Quadratisches PNG herunterladen">PNG</a></figcaption>
+          <canvas width="1080" height="1080" role="img"></canvas>
+        </figure>
+      </div>
+      <figure id="vertical">
+        <figcaption><div><span data-de="Hochformat">Vertical ad</span> <small>1080 × 1920</small></div>
+          <a aria-label="Download vertical ad PNG" data-aria="Hochformat als PNG herunterladen">PNG</a></figcaption>
+        <div class="crop"><canvas width="1080" height="1920" role="img"></canvas></div>
+      </figure>
+    </div>
+    <footer>
+      <details>
+        <summary data-de="Beiträge &amp; Alternativtext">Captions &amp; alt text</summary>
+        <div id="words">
+          <label>LinkedIn<textarea id="post" class="market-input" rows="7"></textarea></label>
+          <label>X<textarea id="short" class="market-input" rows="7" maxlength="280"></textarea></label>
+          <label><span data-de="Beide Anzeigen">Both ads</span><textarea id="ad" class="market-input" rows="7"></textarea></label>
+          <label><span data-de="Bildbeschreibung">Image description</span><textarea id="description" class="market-input" rows="7"></textarea></label>
+        </div>
+        <p data-de="Alternativtext für alle vier Formate">Alt text for all four sizes</p>
+        <p id="alt"></p>
+        <button class="market-btn" id="captions" data-de="Beiträge &amp; Alternativtext herunterladen">Download captions &amp; alt text</button>
+      </details>
+      <button id="guide" aria-pressed="false" class="market-btn" data-kind="quiet" data-de="Hochformat prüfen">Check vertical crop</button>
+    </footer>
+    <p id="inset" hidden data-de="Die gestrichelten Linien zeigen einen mittigen 4∶5-Ausschnitt. Die dunklen Flächen lassen Platz für Bedienelemente. Das PNG enthält keine Hilfslinien.">The dashed line marks a centred 4∶5 crop. The shaded areas reserve space for controls. Guides stay out of the PNG.</p>
+    <p class="note" data-de="Interner Entwurf · Die offenen Artikel stammen aus dem Market-Webbeispiel. Prüfe App und Platzierung vor der Veröffentlichung.">Private review · The unchecked rows come from the Market web example. Confirm the live product and placement before publishing.</p>
+  </main>
+  <template id="licences"><!--LICENSES--></template>
+  <script>/*REVIEW*/</script>
+</body>
+</html>

@@ -6,6 +6,7 @@ export const scenario = { de: 'demo-familie', en: 'demo-family-en' };
 // The catalogue is German in both UI languages, so the English cut types a word both share.
 const typed = { de: 'Joghu', en: 'Ched' };
 const item = { de: 'Joghurt', en: 'Cheddar' };
+export const products = { de: [item.de], en: [item.en] };
 
 /** How long the end state holds in the loop, and as the GIF's first frame. */
 export const hold = 1600;

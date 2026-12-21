@@ -1,6 +1,10 @@
 {
   "@@locale": "en",
   "appTitle": "Snacklist",
+  "suggestionsTitle": "Suggestions",
+  "suggestionsExisting": "Already on your list",
+  "suggestionsSeparate": "Add separately",
+  "suggestionsClose": "Close suggestions",
   "addFieldHint": "What do you need?",
   "addButton": "Add",
   "emptyList": "Your list is empty. Type what you need below.",
@@ -191,6 +195,7 @@
   "undo": "Undo",
   "editSheet": "Edit",
   "fieldName": "Name",
+  "editNameRequired": "Name required",
   "fieldBrand": "Brand",
   "brandNone": "no brand",
   "itemQuantity": "Quantity",
@@ -223,6 +228,21 @@
   "delete": "Delete",
   "syncOffline": "Offline",
   "syncOfflineLine": "Your changes will sync once you're back online.",
+  "marketOfflineHint": "We’ll sync when you’re back online.",
+  "marketSyncPaused": "Sync paused",
+  "marketSyncPending": "Saved on this device.",
+  "marketSyncLater": "We’ll keep trying.",
+  "marketSyncShort": "We’ll sync later.",
+  "marketSavedShort": "Saved here.",
+  "marketRetry": "Retry",
+  "marketChangeFailed": "Couldn’t save changes to {name}.",
+  "@marketChangeFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "syncOfflineLabel": "Offline: Your changes will sync once you're back online.",
   "syncFailing": "Sync failing",
   "syncFailingWord": "Failing",
@@ -252,6 +272,7 @@
   "inviteLinkLabel": "Link",
   "copy": "Copy",
   "copied": "Copied",
+  "copyFailed": "Couldn’t copy. Try again.",
   "close": "Close",
   "signInTitle": "Sign in",
   "email": "Email",
@@ -557,7 +578,7 @@
   },
   "expandSection": "Expand",
   "collapseSection": "Collapse",
-  "listHint": "Tap to tick off · Hold to edit",
+  "listHint": "Tap the box to tick off · Tap the name to edit",
   "reorderNeedsConnection": "Reordering needs a connection.",
   "suggestion": "Suggestion: {label}",
   "@suggestion": {
@@ -796,6 +817,77 @@
   "@household": {
     "description": "More: section"
   },
+  "marketAppTitle": "Store app",
+  "marketAppsTitle": "Store apps",
+  "marketAppBenefit": "At checkout, open the app right from your list.",
+  "marketAppChoose": "Which app should your list open for “{store}”?",
+  "@marketAppChoose": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "marketAppFind": "Find a store app",
+  "marketAppConnect": "Add {app} shortcut",
+  "@marketAppConnect": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "marketAppSelect": "Choose the apps you want to open from your list. You can change this later in Stores.",
+  "marketAppsConnect": "Add selected shortcuts",
+  "marketAppLater": "You can do this later in Stores.",
+  "marketAppNext": "Next",
+  "marketAppSkip": "Skip for now",
+  "marketPhotoOpen": "View photo of {item}",
+  "@marketPhotoOpen": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "marketPhotoHint": "Pinch to zoom. Drag to pan. Swipe down to close at the original size.",
+  "marketPhotoError": "Photo unavailable",
+  "marketStoreHint": "Tap or drag a number to reorder.",
+  "marketStoreFirst": "First stop",
+  "marketStoreAfter": "After {name}",
+  "@marketStoreAfter": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "marketStorePosition": "Stop {position} of {total}",
+  "@marketStorePosition": {
+    "placeholders": {
+      "position": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "marketStoreOrder": "Which store first?",
+  "marketStoreShared": "Everyone on this list sees the same order.",
+  "marketStoreChanged": "The list has changed. Check the stores and try again.",
+  "marketStoreIntro": "Add a store to group your groceries by stop.",
+  "marketStoreRename": "Rename store",
+  "marketStoreRemove": "Delete store",
+  "marketStoreAssign": "Tap an item on your list to choose its store.",
+  "marketStoreDeleteBody": "{count, plural, =0{No open items will move.} =1{The item stays on your list under “No store”.} other{{count} open items stay on the list under “No store”.}} The store’s aisle order will be lost.",
+  "@marketStoreDeleteBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "storesTitle": "Stores",
   "@storesTitle": {
     "description": "More: the stores screen"
@@ -927,6 +1019,34 @@
   "appearance": "Appearance",
   "@appearance": {
     "description": "Settings: section with the theme segments (system, light, dark); also names the group"
+  },
+  "marketTheme": "List theme",
+  "@marketTheme": {
+    "description": "Settings heading above the personal Market palette picker"
+  },
+  "marketThemeHint": "Only on this device. Others see their own colours.",
+  "@marketThemeHint": {
+    "description": "Clarifies sharing a list does not change anyone else’s theme"
+  },
+  "marketThemeError": "Couldn’t save your list theme. Try again.",
+  "@marketThemeError": {
+    "description": "The list has returned to the last saved theme"
+  },
+  "marketPickle": "Pickle",
+  "@marketPickle": {
+    "description": "Name of a Market list theme and its character. Keep the product name."
+  },
+  "marketBerry": "Berry",
+  "@marketBerry": {
+    "description": "Name of a Market list theme and its character. Keep the product name."
+  },
+  "marketLemon": "Lemon",
+  "@marketLemon": {
+    "description": "Name of a Market list theme and its character. Keep the product name."
+  },
+  "marketTomato": "Tomato",
+  "@marketTomato": {
+    "description": "Name of a Market list theme and its character. Keep the product name."
   },
   "themeSystem": "System",
   "@themeSystem": {
@@ -1193,6 +1313,17 @@
   "feedbackScreenName": "Screen name",
   "feedbackScreenshot": "Screenshot",
   "feedbackScreenshotNote": "Shows everything that was on screen, including items and names from your household. Cover anything we shouldn't see first.",
+  "feedbackReviewScreenshot": "Review screenshot",
+  "feedbackScreenshotExcluded": "This screenshot won’t be sent.",
+  "feedbackScreenshotOpenFailed": "Couldn’t open the screenshot. Your attachment is unchanged.",
+  "feedbackCoverGesture": "Drag across anything you want to cover.",
+  "marketSupportAction": "Contact support",
+  "marketSupportTeam": "Snacklist Support",
+  "marketSupportRead": "Read by support",
+  "marketSupportVote": "Vote",
+  "marketSupportVoted": "Voted",
+  "marketReportClear": "Clear search",
+  "marketScreenName": "Screen name",
   "feedbackScreenshotPreview": "Screenshot preview",
   "feedbackAddScreenshot": "Add screenshot",
   "feedbackShakeTitle": "Report a problem with this screen?",
@@ -1309,6 +1440,7 @@
   },
   "storeHardware": "Hardware store",
   "skipStores": "Skip",
+  "marketSkipStoresHint": "You can add stores later under List → Stores.",
   "skipStoresHint": "Start without stores. You can add them later under List → Edit.",
   "householdOffline": "No internet connection. Try again once you're online.",
   "householdArchiveDisabled": "Archiving isn't available right now. Your household stays as it is.",
@@ -1612,6 +1744,14 @@
   "premiumLifetimeValue": "Pay once, no subscription.",
   "premiumYearlyTerms": "Snacklist Premium yearly, 1 year. The plan renews automatically for another year unless you cancel it at least 24 hours before the end of the period. Your Apple or Google account is charged when you confirm the purchase and at every renewal. You can manage and cancel the plan in the App Store's or Google Play's subscription settings.",
   "premiumHousehold": "Premium applies to your account across all your lists. Everyone else can keep using the list for free.",
+  "premiumBuyYearlyShort": "Subscribe yearly",
+  "@premiumBuyYearlyShort": {
+    "description": "Yearly purchase action beside the visible store price. The screen reader also announces the amount."
+  },
+  "premiumBuyLifetimeShort": "Buy Lifetime",
+  "@premiumBuyLifetimeShort": {
+    "description": "Lifetime purchase action beside the visible store price. The screen reader also announces the amount."
+  },
   "premiumBuyYearly": "Subscribe yearly · {price}",
   "@premiumBuyYearly": {
     "placeholders": {
@@ -1687,6 +1827,8 @@
   "apiScopeReadBody": "Reads the list, categories and stores. Changes nothing.",
   "apiScopeReadWrite": "Read and write",
   "apiScopeReadWriteBody": "Can also add, change, tick off and remove items, create and rename lists and stores, and set the order in a store.",
+  "listKeyReadBody": "Reads the items and stores on this list. Changes nothing.",
+  "listKeyReadWriteBody": "Can also edit items, stores and walking order, and rename this list with permission. This key cannot create lists.",
   "apiKeyCreated": "API key created",
   "apiKeyShownOnce": "Copy the key now. It won't be shown again.",
   "revokeApiKeyTitle": "Revoke API key?",
@@ -1728,7 +1870,7 @@
   "appCanStay": "Stay connected until you disconnect it.",
   "copyEmail": "Copy email address",
   "tipEditTitle": "Edit an item",
-  "tipEditBody": "Press and hold an item to change its quantity, brand, store and more.",
+  "tipEditBody": "Tap the item name to change the quantity, brand, store and more.",
   "tipAmountsTitle": "Type the amount too",
   "tipAmountsBody": "Write “2 cucumbers” or “milk 2 l” and Snacklist picks up the amount.",
   "tipDismiss": "Hide tip",
@@ -2125,6 +2267,7 @@
   "checklistProgress": "{done} of {total}",
   "checklistStarted": "List started",
   "checklistJoined": "Joined the household",
+  "checklistJoinedList": "Joined the list",
   "checklistInvite": "{kind, select, partner{Invite your partner} family{Invite your family} flat{Invite your flatmates} club{Invite members} other{Invite someone}}",
   "checklistInviteBody": "{kind, select, club{Everyone sees the same list and can add to it.} other{They see your items right away and can add their own.}}",
   "checklistShop": "Go shopping once",
@@ -2794,11 +2937,12 @@
   "inviteQrPerson": "QR code for this invite",
   "openAppText": "Snacklist works better in the app.",
   "openAppAction": "Open",
+  "marketOpenInApp": "Open in app",
   "justAdded": "Just added",
   "suggestionsLoading": "Loading suggestions",
   "suggestionStale": "older suggestion, still loading",
   "yourNameTitle": "What should we call you?",
-  "yourNameBody": "Everyone in your household and the people you invite sees this name. You can change it later.",
+  "yourNameBody": "Everyone in your household and anyone you invite can see this name. You can change it later.",
   "yourNameLabel": "Your name",
   "yourNameHint": "e.g. Lea",
   "yourNameInvalid": "Enter a name of 1 to 80 characters.",
@@ -2807,7 +2951,9 @@
   "yourNameLoadFailed": "Couldn't load your name.",
   "yourNameOffline": "No internet connection. Your name was not saved.",
   "yourNameAdd": "Add your name",
-  "yourNameEditBody": "Everyone in your household and the people you invite sees this name",
+  "yourNameEditBody": "Everyone in your household and anyone you invite can see this name",
+  "flatYourNameBody": "People you share lists with can see this name. So can anyone with your invite link or code. You can change it later.",
+  "flatYourNameEditBody": "People you share lists with can see this name. So can anyone with your invite link or code.",
   "yourNameSaved": "Name saved",
   "reportEntryAlso": "Also: report content",
   "reportContent": "Report content",
@@ -2923,6 +3069,14 @@
   "reportNotMailed": "You gave no e-mail address, so we can't reply. Keep the number if you want to ask about it.",
   "reportNotInNotes": "Reports don't appear under Your notes and nobody in your household sees them.",
   "reportDone": "Done",
+  "storeAppOpenFailed": "Couldn’t open {app}.",
+  "@storeAppOpenFailed": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
   "storeAppOpen": "Open {app}",
   "@storeAppOpen": {
     "placeholders": {
@@ -3003,6 +3157,14 @@
       }
     }
   },
+  "marketStoreAppHint": "The arrow by the store opens {app}.",
+  "@marketStoreAppHint": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
   "storeAppTip": "Opens the store's app.",
   "chainCardProgress": "{index} / {total}",
   "@chainCardProgress": {
@@ -3070,7 +3232,7 @@
       }
     }
   },
-  "addMatchOnListHint": "{name} is already on the list. Long-press to edit, tap to tick off.",
+  "addMatchOnListHint": "{name} is already on the list. Tap the name to edit or the box to tick off.",
   "@addMatchOnListHint": {
     "placeholders": {
       "name": {
@@ -3198,6 +3360,7 @@
   "guidesFailed": "The guides could not be loaded. Are you online?",
   "guideMissing": "This guide no longer exists.",
   "guidesAll": "All guides",
+  "remindersReadFailed": "Couldn’t load your shopping reminders.",
   "remindersTitle": "Shopping reminders",
   "remindersEmpty": "No reminders yet.",
   "reminderAdd": "Add reminder",
@@ -3357,6 +3520,95 @@
       }
     }
   },
+  "agentSelected": "Selected lists only",
+  "agentCreate": "Selected lists and list creation",
+  "agentAll": "All current and future lists",
+  "agentCreateHelp": "Your assistant can create private lists and use them. It won’t see other lists you create or join later.",
+  "agentAllHelp": "Your assistant can create private lists and use all current and future lists, including shared lists you join later.",
+  "agentOnlyHelp": "Your assistant can only use the lists shown here.",
+  "agentConnect": "Connect an AI assistant",
+  "agentInstructions": "Open Snacklist in your AI app or add this MCP server. Sign in to Snacklist and review access. You don’t need a key.",
+  "agentAdvanced": "Advanced · Keys and API",
+  "agentChoose": "Choose lists",
+  "agentChooseHelp": "Select one or more lists.",
+  "agentCreatePrivate": "Create private lists",
+  "agentCreateHint": "Your assistant can use the lists it creates. It won’t see others you create or join later.",
+  "agentReview": "Review access",
+  "agentAccess": "List access",
+  "agentAllNow": "Current lists",
+  "agentFuture": "Your assistant can create private lists. It gets access to every list you create and all shared lists you join later, without asking again.",
+  "agentReviewOnly": "Your assistant can’t create lists or access new ones.",
+  "agentReviewCreate": "Your assistant can create and use private lists for you. It won’t see other lists you create or join.",
+  "agentReviewAll": "Your assistant can create private lists. It also gets access to every list you create or join later, including shared lists.",
+  "agentItems": "Read, add, edit, check off and remove items. See frequent purchases and quantities.",
+  "agentManage": "Manage stores and the order you shop in. Rename lists where you have permission.",
+  "agentRecipient": "{client} and its provider receive the contents of the lists you allow.",
+  "@agentRecipient": {
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "agentReconnect": "To change access, disconnect this assistant and connect again. Your lists will stay in Snacklist.",
+  "agentUnknown": "Couldn’t load all permissions. You can still disconnect this assistant.",
+  "agentActive": "Premium is active",
+  "agentSetupTitle": "Connect your assistant",
+  "agentStartTitle": "Open Snacklist in your AI app",
+  "agentStartBody": "Choose Connect and sign in with this account.",
+  "agentChooseTitle": "Pick your lists",
+  "agentChooseBody": "Check what your assistant can do before you agree.",
+  "agentOpen": "Open {client}",
+  "@agentOpen": {
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "agentOther": "I use another assistant",
+  "agentManual": "Other assistants",
+  "agentDirectory": "Find Snacklist in your AI app’s directory, then connect and sign in. For a custom MCP server, use this address.",
+  "agentDirectoryHelp": "Available options depend on your assistant and plan. Find setup again in More → Integrations & Access.",
+  "agentCopyAddress": "Copy server address",
+  "agentCopyFailed": "Couldn’t copy the address. Select it to copy it manually.",
+  "agentBackToList": "Back to my list",
+  "agentDisconnectBody": "This assistant will lose access to all your lists. Your lists and groceries will stay in Snacklist.",
+  "agentMoreHint": "Assistants and connected apps",
+  "agentRefresh": "Refresh connected apps",
+  "agentReadFailed": "Couldn’t load your connected apps.",
+  "agentCreates": "Can create private lists",
+  "agentNoLists": "No lists shared",
+  "agentPartialNames": "{name} and {count} more",
+  "@agentPartialNames": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "agentAdvancedHint": "Server address and access keys",
+  "agentNewConnection": "Connect another assistant",
+  "agentAppDetails": "App access",
+  "agentWhenConnected": "Connection details",
+  "marketPersonalSettings": "List colour, appearance and language",
+  "agentListHelp": "AI assistants",
+  "agentGrantTitle": "Access not confirmed",
+  "agentGrantFailed": "We couldn’t confirm your list permissions. Check Integrations & Access. If this app is listed, disconnect it before trying again.",
+  "agentDisconnected": "{client} disconnected.",
+  "@agentDisconnected": {
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "agentDisconnectFailed": "Couldn’t confirm the disconnection. Check access and try again.",
+  "accessKeyReadFailed": "Couldn’t load your access keys.",
+  "accessKeyChangeFailed": "Couldn’t confirm the change. Check your access keys before trying again.",
   "flatConsent": "This connection can use only “{name}”. New lists stay private.",
   "@flatConsent": {
     "placeholders": {
@@ -3376,7 +3628,7 @@
       }
     }
   },
-  "flatAgentDetails": "Read, add, edit, check off and remove items. Frequent purchases, quantities and store order are visible too.{listsStores, select, on{ The app can edit stores and their layout and rename lists where you have permission.} other{}} {client} and its provider receive the shared contents.",
+  "flatAgentDetails": "Read, add, edit, check off and remove items. Frequent purchases, quantities and store order are visible too.{listsStores, select, on{ The app can edit stores and the walking order and rename lists where you have permission.} other{}} {client} and its provider receive the shared contents.",
   "@flatAgentDetails": {
     "placeholders": {
       "listsStores": {
@@ -3468,5 +3720,183 @@
   "flatDictationUnavailable": "Nothing added. Open the list you meant and try again.",
   "flatCodeHelp": "Enter all 8 characters from your invite to see what’s shared.",
   "flatNoGrantTitle": "No list available",
-  "flatNoGrant": "This connection needs a private or individually shared list. You don’t have one available right now."
+  "flatNoGrant": "This connection needs a private or individually shared list. You don’t have one available right now.",
+  "marketListAccess": "Anyone who joins can see and edit items. You also share past purchases, usual items, quantities, store order and photos. Your other lists stay private.",
+  "marketHouseholdAccess": "Anyone who joins can see and edit every list in this household.",
+  "marketInvitePending": "Invited",
+  "marketCreateInvite": "Create link and code",
+  "marketInviteWays": "Link, code or QR",
+  "marketInviteCodeWays": "Code or QR",
+  "marketInviteOnce": "One person · valid for 7 days",
+  "marketDirectInvite": "{name} gets access after accepting the invite in Lists.",
+  "@marketDirectInvite": {
+    "description": "A direct offer within the app requires an answer",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "marketJoinApproval": "Require approval for links, codes and QR scans. In-app invites are pre-approved.",
+  "marketShopTogether": "From your other lists",
+  "marketCreateCode": "Create code",
+  "marketInviteValidity": "Valid for 7 days",
+  "marketIncomingInvite": "Invite waiting",
+  "marketOffersUnavailable": "Couldn’t check for invitations.",
+  "marketContactsUnavailable": "Couldn’t load the people from your other lists.",
+  "marketLastDrop": "Last drop of olive oil?",
+  "marketRemember": "Put it on your shopping list while the pan’s still hot.",
+  "marketRunningLow": "What’s running low?",
+  "marketPickFirst": "Tap an item or type your own below.",
+  "marketStarterOil": "Olive oil",
+  "marketStarterSalt": "Salt",
+  "marketStarterMilk": "Milk",
+  "firstHelp": "What would help next?",
+  "firstJustList": "Just the list, thanks",
+  "firstDinner": "Plan dinner with AI",
+  "firstTry": "Try a recipe example",
+  "firstVoice": "Add by voice",
+  "firstFullHands": "For when your hands are full",
+  "firstInvite": "Invite someone",
+  "firstTogether": "Shop from one list for free",
+  "firstVoiceTitle": "Next time, just say it.",
+  "firstSpeaker": "Alexa",
+  "firstSpeakerPhrase": "“Alexa, ask Snacklist to add {item}.”",
+  "@firstSpeakerPhrase": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "firstSpeakerHint": "Enable the Snacklist skill in the Alexa app and link your Snacklist account.",
+  "firstPhoneHint": "Sign in to Snacklist on your iPhone. When Siri asks what you need, say “{item}”.",
+  "@firstPhoneHint": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "firstSetupVoice": "See setup instructions",
+  "firstBack": "Back to my list",
+  "firstExample": "AI example",
+  "firstTonight": "What’s for dinner?",
+  "firstChooseMeal": "Pick a recipe you’d ask your AI assistant for. This example runs on your device.",
+  "firstEggs": "Eggs",
+  "firstBread": "Bread",
+  "firstBasil": "Basil",
+  "firstPasta": "Spaghetti",
+  "firstBananas": "Bananas",
+  "firstFlour": "Flour",
+  "firstToast": "Eggs on toast",
+  "firstTomatoPasta": "Tomato pasta",
+  "firstPancakes": "Banana pancakes",
+  "firstOnList": "On your list",
+  "firstAlready": "Already on your list · {items}",
+  "@firstAlready": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "firstHome": "What’s already at home?",
+  "firstTap": "Tap what you already have.",
+  "firstStillNeed": "Still needed · {items}",
+  "@firstStillNeed": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "firstNothing": "You’re all set. Nothing to add.",
+  "firstAnother": "Choose another meal",
+  "firstPreview": "{count, plural, =1{Preview 1 item} other{Preview {count} items}}",
+  "@firstPreview": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "firstOnly": "Just what’s missing.",
+  "firstAsk": "{meal} tonight. Add what’s missing to Snacklist.",
+  "@firstAsk": {
+    "placeholders": {
+      "meal": {
+        "type": "String"
+      }
+    }
+  },
+  "firstHave": "{meal} tonight. We have {items}. Add what’s missing to Snacklist.",
+  "@firstHave": {
+    "placeholders": {
+      "meal": {
+        "type": "String"
+      },
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "firstJoin": "{items} and {last}",
+  "@firstJoin": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "firstFree": "Preview only. Free to add.",
+  "firstAdd": "{count, plural, =1{Add 1 item to my list} other{Add {count} items to my list}}",
+  "@firstAdd": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "firstLeave": "Leave my list as it is",
+  "firstChange": "Your list changed. Check the ingredients again.",
+  "firstRecheck": "Your list changed. Check what’s still missing.",
+  "firstAdded": "{count, plural, =1{1 item added} other{{count} items added}}",
+  "@firstAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "firstSaved": "Your list",
+  "firstChat": "Next time, just ask.",
+  "firstConnect": "With Snacklist Premium, your own compatible AI assistant can add missing ingredients straight from your chat.",
+  "firstPlans": "See Premium plans",
+  "firstKept": "Ready for your next shop.",
+  "firstKeptInfo": "Your list is free. Add more items or invite someone to shop with you.",
+  "marketStarterPaste": "Toothpaste",
+  "marketFirstAdd": "Add {item}",
+  "@marketFirstAdd": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "marketCaughtUp": "Nothing left to buy.",
+  "marketNameStores": "Name and stores",
+  "marketStartEmpty": "Start with an empty list",
+  "marketLocalDraft": "Only on this device",
+  "marketLocalInfo": "Your list starts private. Share it whenever you like.",
+  "marketSetUp": "Setting up your list…",
+  "marketDraftDiscard": "Leave your draft behind?",
+  "marketDraftDiscardBody": "Joining with this code discards your draft. Your items won’t go on the shared list.",
+  "marketDraftJoin": "Discard and continue",
+  "marketAccountSave": "Sign up to keep your list and use it on your other devices.",
+  "marketInviteSync": "Sign in to keep the shared list in sync.",
+  "marketSetupPaused": "Your list is still on this device."
 }

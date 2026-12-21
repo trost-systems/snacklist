@@ -87,9 +87,17 @@ class const Household({
   /// Never change the actual title used for sharing, speech or updates.
   String pickerLabel(AppLocalizations l10n, Iterable<Household> choices) {
     final title = label(l10n);
+    final detail = pickerDetail(l10n, choices);
+    return detail == null ? title : '$title · $detail';
+  }
+
+  /// Short context for same-named lists. The narrow shopping header can
+  /// give it its own line without parsing a user's list name.
+  String? pickerDetail(AppLocalizations l10n, Iterable<Household> choices) {
+    final title = label(l10n);
     final list = listId;
     if (list == null) {
-      return title;
+      return null;
     }
     final others = choices.where(
       (other) =>
@@ -97,13 +105,13 @@ class const Household({
           other.label(l10n).toLowerCase() == title.toLowerCase(),
     );
     if (others.isEmpty) {
-      return title;
+      return null;
     }
     final audience = memberCount == 1
         ? l10n.flatPrivate
         : l10n.flatPeople(memberCount);
     if (!others.any((other) => other.memberCount == memberCount)) {
-      return '$title · $audience';
+      return audience;
     }
     // A stable, short part of the list ID, independent of order. An ID is
     // never an invite. Use more characters only on a prefix collision.
@@ -114,7 +122,7 @@ class const Household({
         )) {
       n++;
     }
-    return '$title · ${list.substring(0, n).toUpperCase()}';
+    return list.substring(0, n).toUpperCase();
   }
 
   /// A row of `my_households()` or of the device cache; null when it has no

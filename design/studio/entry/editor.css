@@ -1,0 +1,14 @@
+#capture{aspect-ratio:358/699;width:100%;display:flex;flex-direction:column;overflow:hidden}
+#capture img{flex:none}
+.hit:active{transform:none}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.steps button{min-width:0;padding-inline:1px}
+figure:has(video){width:min(358px,100%);margin:auto}
+@media (hover:none){.hit:hover:not(:focus-visible){outline:none}}
+@media(max-width:654px){
+  #next{order:2}
+  .viewer{order:3}
+  #state{order:4}
+  .meta{order:5}
+}
+@media(max-width:270px){.steps{grid-template-columns:1fr 1fr}}

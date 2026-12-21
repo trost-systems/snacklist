@@ -118,6 +118,70 @@ void main() {
 
     YourNameCubit started() => YourNameCubit(server, device, auth.stream);
 
+    const tooEarly = PostgrestException(
+      code: 'PGRST303',
+      message: 'JWT issued at future',
+    );
+
+    test('a fresh sign-in can finish without a spurious name error', () {
+      fakeAsync((async) {
+        final cubit = started();
+        server.readError = tooEarly;
+        auth.add(signedInAs('lea'));
+        async.elapse(const Duration(milliseconds: 990));
+        expect(cubit.state, unread());
+        expect(server.reads, 1);
+        server.readError = null;
+        async.elapse(const Duration(milliseconds: 10));
+        expect(server.reads, 2);
+        expect(cubit.state, isA<NameRead>());
+        expect(server.saved, isEmpty);
+        unawaited(cubit.close());
+      });
+    });
+
+    test('a second clock rejection still offers manual retry', () {
+      fakeAsync((async) {
+        final cubit = started();
+        server.readError = tooEarly;
+        auth.add(signedInAs('lea'));
+        async.elapse(const Duration(seconds: 5));
+        expect(server.reads, 2);
+        expect(cubit.state, unread(failed: true));
+        unawaited(cubit.close());
+      });
+    });
+
+    test('an expired session is never retried as clock skew', () {
+      fakeAsync((async) {
+        final cubit = started();
+        server.readError = const PostgrestException(
+          code: 'PGRST303',
+          message: 'JWT expired',
+        );
+        auth.add(signedInAs('lea'));
+        async.elapse(const Duration(seconds: 5));
+        expect(server.reads, 1);
+        expect(cubit.state, unread(failed: true));
+        unawaited(cubit.close());
+      });
+    });
+
+    test('an old read never runs again for a different account', () {
+      fakeAsync((async) {
+        final cubit = started();
+        server.readError = tooEarly;
+        auth.add(signedInAs('lea'));
+        async.flushMicrotasks();
+        server.readError = null;
+        auth.add(signedInAs('peter'));
+        async.elapse(const Duration(seconds: 5));
+        expect(server.reads, 2);
+        expect((cubit.state as NameRead).userId, 'peter');
+        unawaited(cubit.close());
+      });
+    });
+
     test('reads the name of whoever signs in', () {
       fakeAsync((async) {
         final cubit = started();

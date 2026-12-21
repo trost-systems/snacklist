@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # App Store app previews (iPhone 6.9", 886x1920) from the demo-video takes' real-app footage.
-# ffmpeg only; reruns overwrite the same files. See README.md.
+# Node checks the take's product drawings, then ffmpeg encodes it. Reruns overwrite the same files. See README.md.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,6 +21,7 @@ for loc in "${locales[@]}"; do
     IFS=: read -r name video member <<<"$clip"
     src="$videos/$video/footage/$lang/$member.mkv"
     [[ -f "$src" ]] || { echo "missing footage: $src (run marketing/videos/remake.sh)" >&2; exit 1; }
+    node "$here/../../design/studio/products/recording.mjs" "$videos/$video/footage/$lang/take.json"
     file="$out/$name.mp4"
     stale="$out/$name.BLOCKED.mp4"
     rm -f "$stale"

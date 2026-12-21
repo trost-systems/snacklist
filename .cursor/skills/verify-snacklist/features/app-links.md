@@ -1,5 +1,7 @@
 # Links into the app (app.snacklist.app, app.hummlist.com, snacklist.app guides)
 
+**Market phone web preview.** The signed-in [mobile web prompt](household-invites.md) uses the short “Open in app” or „In App öffnen“ label. Test dismissal separately from activation. Existing targets and fallbacks still apply. Last verified on 20 December 2026 at local commit `b0a1a1ce` with Flutter tests and phone browser emulation. This check covers the prompt. Installed-app routing still needs a device.
+
 > **Independent lists pilot, off by default.** An invite for one list previews its name and asks you to join. „Liste beitreten“ / “Join list” adds only that list. Your other lists stay with you. Never promise that a forwarded link can only be used by the intended person.
 >
 > **Last verified for the pilot.** 19 December 2026, code version 74f0b85f, join screens, local web flow and invite RPC tests. The existing experience is described below.

@@ -2,15 +2,18 @@ import 'dart:async';
 
 import 'package:family_groceries/core/screen_reader.dart';
 import 'package:family_groceries/design/focus_ring.dart';
+import 'package:family_groceries/design/hex_checkbox.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/motion.dart';
+import 'package:family_groceries/design/product_photo.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
-import 'package:family_groceries/list/list_view/hold.dart';
 import 'package:family_groceries/list/list_view/item_icon.dart';
 import 'package:family_groceries/list/list_view/leaving_rows.dart';
 import 'package:family_groceries/list/list_view/sheet_peek.dart';
 import 'package:family_groceries/list/model.dart';
-import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
@@ -21,8 +24,41 @@ String? quantityLabel(String? quantity) => switch (quantity?.trim()) {
   final q => q,
 };
 
-/// One item: a tap ticks it; a hold or a right click opens the edit sheet,
-/// which also deletes the item and moves it to another category or store.
+/// In a list with two rows of e.g. bananas, identify which one just left.
+String tickedLabel(Item item, Iterable<Item> items) {
+  final duplicate = items.any(
+    (other) =>
+        other.id != item.id &&
+        other.status == ItemStatus.active &&
+        other.name == item.name,
+  );
+  if (!duplicate) {
+    return item.name;
+  }
+  return [
+    [?quantityLabel(item.quantity), item.name].join(' '),
+    ?item.brand,
+    ?item.properties,
+  ].join(' · ');
+}
+
+/// An optional source for the active list, supplied by the photo preview.
+/// Only the current item's picture replaces its drawing. The normal list
+/// does not request, store or share image data.
+class const ItemPhotos({
+  required final Map<String, ImageProvider<Object>> images,
+  required super.child,
+  super.key,
+}) extends InheritedWidget {
+  static ImageProvider<Object>? forItem(BuildContext context, String id) =>
+      context.dependOnInheritedWidgetOfExactType<ItemPhotos>()?.images[id];
+
+  @override
+  bool updateShouldNotify(ItemPhotos oldWidget) => oldWidget.images != images;
+}
+
+/// The checkbox ticks the item. The name and details open the edit sheet,
+/// which can move the item to another category or store.
 /// Nothing on the row drags or swipes (the order lives in the store's
 /// details, Anpassen, job 78): a sideways drag does nothing.
 /// Screen readers get edit and delete as actions.
@@ -44,8 +80,7 @@ class const ItemRow({
   required final ValueChanged<Item> onTick,
   required final ValueChanged<Item> onEdit,
 
-  /// Only a screen reader's action deletes from the row; everyone else
-  /// deletes in the edit sheet.
+  /// A screen reader's custom action can delete the item.
   required final ValueChanged<Item> onDelete,
 
   /// Who brings it (job 169b L), "Mia bringt 2 · Du bringst"; null for no
@@ -61,27 +96,43 @@ class const ItemRow({
 
   /// Its mark behind the open AE2 sheet (job 490): an added row takes the
   /// fresh tint and the tag „Neu“, the match an outline (job 498) and,
-  /// inside it, what a tap and a hold on it do (job 501).
+  /// inside it, how to edit or tick the item (job 501).
   final PeekMark? mark,
+  final bool returning = false,
   super.key,
 }) extends StatefulWidget {
   @override
   State<ItemRow> createState() => _ItemRowState();
 }
 
-class _ItemRowState()
-    extends State<ItemRow>
-    with SingleTickerProviderStateMixin {
+class _ItemRowState() extends State<ItemRow> with TickerProviderStateMixin {
   /// The way out after a tap, from 0 (open) to 1 (gone): see
   /// [rowLeaveDuration].
   /// Null until the row is ticked.
   AnimationController? _leave;
+  late final _returning = widget.returning;
 
   /// The tick of a leaving row, until it is committed: when the row has
   /// closed, or before that when the row or the app goes away first.
   VoidCallback? _pending;
   Timer? _closed;
   AppLifecycleListener? _lifecycle;
+
+  @override
+  void didUpdateWidget(ItemRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A refusal or a partner's restore can arrive before Flutter draws
+    // the tick. The active row then keeps this State, including its
+    // finished, zero-height exit. Retire that exit just as disposal would.
+    // While the strike is in flight, unrelated rebuilds must let it finish.
+    if (_leave != null &&
+        _pending == null &&
+        widget.item.status == ItemStatus.active) {
+      _leave?.dispose();
+      _leave = null;
+      scheduleMicrotask(() => oldWidget.leaving.left(oldWidget.item.id));
+    }
+  }
 
   @override
   void dispose() {
@@ -114,7 +165,7 @@ class _ItemRowState()
     final ticked = AppLocalizations.of(context).itemTicked(item.name);
     final leave = AnimationController(vsync: this, duration: rowLeaveDuration);
     setState(() => _leave = leave);
-    final reduced = MediaQuery.disableAnimationsOf(context);
+    final reduced = hlReduceMotion(context);
     // Said as the row leaves; the focus stays among the rows instead of
     // going back to the top of the screen.
     _pending = () {
@@ -158,9 +209,10 @@ class _ItemRowState()
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
-    final tile = _semantics(
-      context,
-      _Tile(row: widget, leave: _leave, onTap: _tick),
+    final tile = _Tile(
+      row: widget,
+      leave: _leave,
+      checkbox: item.status == ItemStatus.bought ? null : _checkbox(context),
     );
     final watched = widget.fresh
         ? VisibilityDetector(
@@ -170,17 +222,31 @@ class _ItemRowState()
             child: tile,
           )
         : tile;
-    final row = Hold(onHold: () => widget.onEdit(item), child: watched);
     final panel = widget.pricePanel;
-    return panel == null || _leave != null
-        ? row
+    final content = panel == null || _leave != null
+        ? watched
         : Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [row, panel],
+            children: [watched, panel],
           );
+    if (!_returning || hlReduceMotion(context)) {
+      return content;
+    }
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: HlDuration.medium,
+      curve: HlEasing.standard,
+      builder: (_, progress, child) => ClipRect(
+        child: Align(
+          heightFactor: progress,
+          child: Opacity(opacity: progress, child: child),
+        ),
+      ),
+      child: content,
+    );
   }
 
-  Widget _semantics(BuildContext context, Widget child) {
+  Widget _checkbox(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final item = widget.item;
     final details = [?item.brand, ?item.properties].join(' · ');
@@ -194,25 +260,29 @@ class _ItemRowState()
       if (widget.fresh || widget.mark == PeekMark.added) l10n.newItem,
       // Job 501 (addendum): the seen hint names touch gestures; a screen
       // reader's are its own.
-      if (widget.mark == PeekMark.match)
+      if (widget.mark == PeekMark.match || widget.mark == PeekMark.inSheet)
         l10n.addMatchOnListReaderHint(item.name),
     ].join('\n');
-    // With a price chip the row keeps its child nodes, so the chip stays
-    // a button of its own; the tile leaves its text and ink out.
+    // Keep the existing identifier, reading order and custom actions on
+    // the checkbox. Edit and the optional price chip are separate buttons.
     return Semantics(
       identifier: itemSemanticsId(item.id),
       container: true,
-      button: true,
       checked: _leave != null,
       label: label,
       onTap: _tick,
-      onLongPress: () => widget.onEdit(item),
       customSemanticsActions: {
         CustomSemanticsAction(label: l10n.editSheet): () => widget.onEdit(item),
         CustomSemanticsAction(label: l10n.delete): () => widget.onDelete(item),
       },
-      excludeSemantics: widget.priceChip == null,
-      child: child,
+      excludeSemantics: true,
+      child: HexCheckbox(
+        value: _leave != null,
+        outline: widget.mark == PeekMark.inSheet
+            ? marketColors(context).text
+            : null,
+        onChanged: (_) => _tick(),
+      ),
     );
   }
 }
@@ -259,7 +329,7 @@ const _hairline = 1.0;
 class const _Tile({
   required final ItemRow row,
   required final AnimationController? leave,
-  required final VoidCallback onTap,
+  required final Widget? checkbox,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -287,12 +357,23 @@ class const _Tile({
     final details = [?item.brand, ?item.properties].join(' · ');
     final hl = SnacklistColors.of(theme.brightness);
     final drawn = _draw.transform(t);
-    // Yellow means new, mint means done, like the homepage hero (Peter).
-    final base = row.fresh || row.mark == PeekMark.added
-        ? hl.honeySoft
+    final inline = row.mark == PeekMark.inSheet;
+    final colors = marketColors(context);
+    final market = inline || MarketScope.maybeOf(context) != null;
+    final muted = market ? colors.detail : hl.textMuted;
+    final used = checkbox == null;
+    final iconWidth = market ? 32.0 : _iconColumn;
+    final base = inline
+        ? colors.highlight
+        : row.fresh || row.mark == PeekMark.added
+        ? (market ? colors.highlight : hl.honeySoft)
         : scheme.surface;
     // A ticked name turns muted as its line draws, like the site's done row.
-    final ink = Color.lerp(scheme.onSurface, hl.textMuted, drawn)!;
+    final ink = Color.lerp(
+      market ? (used ? muted : colors.text) : scheme.onSurface,
+      muted,
+      drawn,
+    )!;
     final name = TextSpan(
       children: [
         if (quantity != null)
@@ -300,171 +381,259 @@ class const _Tile({
             text: '$quantity ',
             style: TextStyle(
               fontWeight: FontWeight.w800,
-              color: Color.lerp(scheme.primary, hl.textMuted, drawn),
+              color: Color.lerp(
+                market ? colors.text : scheme.primary,
+                muted,
+                drawn,
+              ),
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         TextSpan(text: item.name),
       ],
       style: DefaultTextStyle.of(context).style.merge(
-        TextStyle(
-          fontFamily: HlFont.display,
-          fontSize: _nameSize,
-          height: _nameLine / _nameSize,
-          fontWeight: FontWeight.w700,
-          color: ink,
-        ),
+        market
+            ? MarketType.row.copyWith(color: ink)
+            : TextStyle(
+                fontFamily: HlFont.display,
+                fontSize: _nameSize,
+                height: _nameLine / _nameSize,
+                fontWeight: FontWeight.w700,
+                color: ink,
+              ),
       ),
     );
     final scaler = MediaQuery.textScalerOf(context);
+    final photo = market && !used ? ItemPhotos.forItem(context, item.id) : null;
+    final hideArt =
+        photo != null || market && scaler.scale(MarketTokens.body) > 22;
     final chip = row.priceChip;
+    final start = used
+        ? 0.0
+        : HlSize.target + (photo == null ? 0 : HlSize.target);
+    void activate() {
+      if (leave != null) {
+        return;
+      }
+      if (used) {
+        row.onTick(item);
+      } else {
+        row.onEdit(item);
+      }
+    }
+
+    final content = Container(
+      constraints: const BoxConstraints(minHeight: HlSpace.s7),
+      alignment: AlignmentDirectional.centerStart,
+      // The hairline below keeps its pixel of the row's height.
+      padding: EdgeInsetsDirectional.fromSTEB(
+        HlSpace.s1,
+        _rowPadding,
+        chip != null && !market ? _iconGap : HlSpace.s4,
+        _rowPadding + (row.last ? 0 : _hairline),
+      ),
+      child: Row(
+        crossAxisAlignment: market
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
+        spacing: _iconGap,
+        children: [
+          if (used)
+            SizedBox(
+              width: HlSize.target - _iconGap,
+              height: _nameLine,
+              child: Icon(
+                Icons.undo_rounded,
+                size: market ? 24 : 20,
+                color: market ? colors.text : null,
+              ),
+            ),
+          if (!hideArt && market)
+            MarketProduct(item.name)
+          else if (!hideArt)
+            SizedBox(
+              width: iconWidth,
+              child: ItemIcon(item.name, size: _iconSize, height: _nameLine),
+            ),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 1,
+              children: [
+                CustomPaint(
+                  foregroundPainter: drawn == 0
+                      ? null
+                      : StrikePainter(
+                          text: name,
+                          textScaler: scaler,
+                          textDirection: Directionality.of(context),
+                          progress: drawn,
+                          color: muted,
+                        ),
+                  child: Text.rich(name, textScaler: scaler),
+                ),
+                // In the short strip above the adjustment sheet, the note
+                // has its own editable chip below. Give the name that room.
+                if (details.isNotEmpty &&
+                    !(hideArt && row.mark == PeekMark.added))
+                  Text(
+                    details,
+                    style: market
+                        ? MarketType.hint.copyWith(color: colors.detail)
+                        : TextStyle(
+                            fontSize: _detailSize,
+                            height: 1.3,
+                            fontWeight: FontWeight.w500,
+                            color: Color.lerp(
+                              scheme.onSurfaceVariant,
+                              hl.textMuted,
+                              drawn,
+                            ),
+                          ),
+                  ),
+                if (row.claims case final claims?)
+                  Text(
+                    claims,
+                    key: ValueKey('claims-${item.id}'),
+                    style: TextStyle(
+                      fontSize: _detailSize,
+                      height: 1.3,
+                      fontWeight: FontWeight.w700,
+                      color: Color.lerp(scheme.primary, muted, drawn),
+                    ),
+                  ),
+                // Job 501: on the row it is about, not over
+                // the sheet's rows; in the row's label already.
+                if (row.mark == PeekMark.match)
+                  ExcludeSemantics(
+                    child: Padding(
+                      key: ValueKey('on-list-hint-${item.id}'),
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        AppLocalizations.of(context)
+                            .addMatchOnListHint(item.name),
+                        // With the row's name at 200 % it still
+                        // fits above the sheet and the keyboard
+                        // of a 667 pt phone; the row's label
+                        // says it in full to screen readers.
+                        textScaler: scaler.clamp(maxScaleFactor: _hintMaxScale),
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.2,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.primary,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (inline)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: HlSpace.s1,
+              children: [
+                Icon(Icons.edit_outlined, size: 16, color: colors.text),
+                if (MediaQuery.sizeOf(context).width > 340 &&
+                    scaler.scale(14) < 18)
+                  Text(
+                    AppLocalizations.of(context).editSheet,
+                    style: TextStyle(
+                      color: colors.text,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
+            ),
+          if (row.mark == PeekMark.added)
+            _NewTag(key: ValueKey('peek-tag-${item.id}')),
+        ],
+      ),
+    );
+    final body = FocusRingInkWell(
+      color: market ? colors.focus : null,
+      outline: _rowOutline,
+      onTap: activate,
+      onSecondaryTap: used ? null : activate,
+      excludeFromSemantics: true,
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: market ? colors.field : scheme.surfaceContainer,
+      child: content,
+    );
+    final editable = used
+        ? body
+        : Semantics(
+            container: true,
+            button: true,
+            label: [
+              AppLocalizations.of(context).editSheet,
+              item.name,
+              ?item.quantity,
+              ?item.brand,
+              ?item.properties,
+            ].join(' · '),
+            onTap: activate,
+            excludeSemantics: true,
+            child: body,
+          );
+    final targets = <Widget>[
+      if (checkbox case final box?)
+        PositionedDirectional(
+          start: 0,
+          width: HlSize.target,
+          top: 0,
+          bottom: 0,
+          child: box,
+        ),
+      if (photo != null)
+        PositionedDirectional(
+          start: HlSize.target,
+          width: HlSize.target,
+          top: 0,
+          bottom: 0,
+          child: Center(
+            child: IgnorePointer(
+              ignoring: leave != null,
+              child: MarketPhotoButton(
+                key: ValueKey('product-photo-${item.id}'),
+                image: photo,
+                name: item.name,
+              ),
+            ),
+          ),
+        ),
+      Padding(
+        padding: EdgeInsetsDirectional.only(start: start),
+        child: editable,
+      ),
+    ];
     return Material(
-      color: Color.lerp(base, hl.mintSoft, drawn),
-      child: FocusRingInkWell(
-        outline: _rowOutline,
-        excludeFromSemantics: chip != null,
-        onTap: onTap,
-        onSecondaryTap: () => row.onEdit(item),
-        splashFactory: NoSplash.splashFactory,
-        highlightColor: scheme.surfaceContainer,
+      color: Color.lerp(base, market ? colors.highlight : hl.mintSoft, drawn),
+      borderRadius: inline
+          ? marketCorners(MarketTokens.smallRound, MarketTokens.smallTight)
+          : null,
+      clipBehavior: inline ? Clip.antiAlias : Clip.none,
+      child: CallbackShortcuts(
+        bindings: {
+          if (!used) const SingleActivator(LogicalKeyboardKey.f2): activate,
+        },
         child: Opacity(
           opacity: 1 - rowLeaveFade.transform(t),
           child: Stack(
             fit: StackFit.passthrough,
             children: [
-              Container(
-                // 48, not the site's 44: the whole row is the tap target.
-                constraints: const BoxConstraints(minHeight: HlSpace.s7),
-                alignment: AlignmentDirectional.centerStart,
-                // The hairline below keeps its pixel of the row's height.
-                padding: EdgeInsets.fromLTRB(
-                  HlSpace.s4,
-                  _rowPadding,
-                  HlSpace.s4,
-                  _rowPadding + (row.last ? 0 : _hairline),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: _iconGap,
-                  children: [
-                    SizedBox(
-                      width: _iconColumn,
-                      child: ExcludeSemantics(
-                        excluding: chip != null,
-                        child: ItemIcon(
-                          item.name,
-                          size: _iconSize,
-                          height: _nameLine,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: ExcludeSemantics(
-                        excluding: chip != null,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 1,
-                          children: [
-                            CustomPaint(
-                              foregroundPainter: drawn == 0
-                                  ? null
-                                  : StrikePainter(
-                                      text: name,
-                                      textScaler: scaler,
-                                      textDirection: Directionality.of(context),
-                                      progress: drawn,
-                                      color: hl.textMuted,
-                                    ),
-                              child: Text.rich(name, textScaler: scaler),
-                            ),
-                            if (details.isNotEmpty)
-                              Text(
-                                details,
-                                style: TextStyle(
-                                  fontSize: _detailSize,
-                                  height: 1.3,
-                                  fontWeight: FontWeight.w500,
-                                  color: Color.lerp(
-                                    scheme.onSurfaceVariant,
-                                    hl.textMuted,
-                                    drawn,
-                                  ),
-                                ),
-                              ),
-                            if (row.claims case final claims?)
-                              Text(
-                                claims,
-                                key: ValueKey('claims-${item.id}'),
-                                style: TextStyle(
-                                  fontSize: _detailSize,
-                                  height: 1.3,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color.lerp(
-                                    scheme.primary,
-                                    hl.textMuted,
-                                    drawn,
-                                  ),
-                                ),
-                              ),
-                            // Job 501: on the row it is about, not over
-                            // the sheet's rows; in the row's label already.
-                            if (row.mark == PeekMark.match)
-                              ExcludeSemantics(
-                                child: Padding(
-                                  key: ValueKey('on-list-hint-${item.id}'),
-                                  padding: const EdgeInsets.only(top: 2),
-                                  child: Text(
-                                    AppLocalizations.of(context)
-                                        .addMatchOnListHint(item.name),
-                                    // With the row's name at 200 % it still
-                                    // fits above the sheet and the keyboard
-                                    // of a 667 pt phone; the row's label
-                                    // says it in full to screen readers.
-                                    textScaler: scaler.clamp(
-                                      maxScaleFactor: _hintMaxScale,
-                                    ),
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      height: 1.3,
-                                      fontWeight: FontWeight.w600,
-                                      color: scheme.primary,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    if (row.mark == PeekMark.added)
-                      _NewTag(key: ValueKey('peek-tag-${item.id}')),
-                    // Holds the chip's width, not its height; the chip
-                    // itself sits over the row's full height below, a
-                    // bigger target.
-                    if (chip != null)
-                      SizedBox(
-                        height: 0,
-                        child: OverflowBox(
-                          fit: OverflowBoxFit.deferToChild,
-                          maxHeight: double.infinity,
-                          child: Visibility(
-                            visible: false,
-                            maintainSize: true,
-                            maintainAnimation: true,
-                            maintainState: true,
-                            child: chip,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              if (chip != null)
-                PositionedDirectional(
-                  end: HlSpace.s4,
-                  top: 0,
-                  bottom: row.last ? 0 : _hairline,
-                  child: chip,
+              if (chip == null)
+                ...targets
+              else
+                _PricedItem(
+                  body: Stack(fit: StackFit.passthrough, children: targets),
+                  price: chip,
+                  hasPrice: item.price != null,
+                  leading: start,
+                  divider: !row.last,
                 ),
               if (row.mark == PeekMark.match)
                 Positioned.fill(
@@ -481,7 +650,10 @@ class const _Tile({
               // to the content's end, like the category dividers' rules.
               if (!row.last)
                 PositionedDirectional(
-                  start: HlSpace.s4 + _iconColumn + _iconGap,
+                  start:
+                      (used ? HlSize.target : start) +
+                      HlSpace.s1 +
+                      (hideArt ? 0 : iconWidth + _iconGap),
                   end: HlSpace.s4,
                   bottom: 0,
                   height: _hairline,
@@ -495,18 +667,81 @@ class const _Tile({
   }
 }
 
+/// The price has its own tap and keyboard target, outside the edit action.
+/// Keep a readable share of the line for the name. At reading sizes use
+/// the full width for each instead of squeezing both into one line.
+class const _PricedItem({
+  required final Widget body,
+  required final Widget price,
+  required final bool hasPrice,
+  required final double leading,
+  required final bool divider,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, bounds) {
+      final size = MediaQuery.textScalerOf(context).scale(MarketTokens.body);
+      final width = bounds.maxWidth - leading - HlSpace.s4;
+      final market = activeMarketColors(context) != null;
+      // The unpriced action on a classic row has a known width. Keep it
+      // alongside the name. A monetary amount may need the full line.
+      final flexible = market || hasPrice;
+      final column =
+          (flexible && (size > 22 || width < size * 13)) || width < 220;
+      final target = Padding(
+        padding: EdgeInsetsDirectional.only(
+          end: HlSpace.s4,
+          bottom: market && divider ? _hairline : 0,
+        ),
+        child: !market && divider
+            ? Transform.translate(
+                offset: const Offset(0, -_hairline / 2),
+                child: price,
+              )
+            : price,
+      );
+      if (column) {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            body,
+            Align(alignment: AlignmentDirectional.centerEnd, child: target),
+          ],
+        );
+      }
+      return IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: body),
+            if (flexible)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: width * .45 + HlSpace.s4),
+                child: target,
+              )
+            else
+              target,
+          ],
+        ),
+      );
+    },
+  );
+}
+
 /// „Neu“ on honey at the end of a row added behind the AE2 sheet; the word
 /// is in the row's label already.
 class const _NewTag({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hl = SnacklistColors.of(Theme.of(context).brightness);
+    final market = activeMarketColors(context);
     return Padding(
       padding: const EdgeInsets.only(top: 2),
       child: ExcludeSemantics(
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: hl.honey,
+            color: market?.selection ?? hl.honey,
             borderRadius: BorderRadius.circular(HlSoft.sm),
           ),
           child: Padding(
@@ -517,7 +752,7 @@ class const _NewTag({super.key}) extends StatelessWidget {
                 fontSize: 12,
                 height: 1.3,
                 fontWeight: FontWeight.w700,
-                color: hl.onHoney,
+                color: market?.onSelection ?? hl.onHoney,
               ),
             ),
           ),
