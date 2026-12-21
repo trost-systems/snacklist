@@ -43,7 +43,7 @@ function fixture(t) {
   let seq = 0;
   let state = { schema: 1, requests: {}, grants: {}, releases: {}, incidents: {}, devices: [] };
   const ctx = {
-    pulls, files, checks, routes, writes, ci: [true, true], main: oid(0),
+    pulls, files, checks, routes, writes, checkWrites: [], ci: [true, true], main: oid(0),
     get state() { return state; },
     get job() { return state.stackMerges?.[333]; },
     info() { return { number: 30, id: 333, open: true, base: { ref: 'main' }, 'pull_requests': structuredClone(pulls) }; },
@@ -79,7 +79,8 @@ function fixture(t) {
         return { 'total_count': 1, 'workflow_runs': [{
           id: row.number, 'run_number': 8, 'workflow_id': 393139098, path: '.github/workflows/ci.yml',
           event: 'pull_request', 'head_sha': head, 'head_branch': row.head.ref, 'head_repository': { id: repoId },
-          repository: { id: repoId }, status: 'completed', conclusion: ctx.ci[row.number - 1] ? 'success' : 'failure',
+          repository: { id: repoId }, status: ctx.running === row.number ? 'in_progress' : 'completed',
+          conclusion: ctx.running === row.number ? null : ctx.ci[row.number - 1] ? 'success' : 'failure',
         }] };
       }
       if (p.endsWith('/jobs')) {
@@ -132,7 +133,16 @@ function fixture(t) {
     if (p.startsWith('/check-runs')) {
       const head = body.head_sha || [...checks.values()].find(c => p === '/check-runs/' + c.id)?.head_sha;
       assert(head);
-      const run = { id: checks.get(head)?.id || 50 + checks.size, 'head_sha': head, app: { id: appId }, ...body };
+      const old = checks.get(head);
+      ctx.checkWrites.push([options.method, body.status, body.conclusion]);
+      if (body.status === 'in_progress') {
+        assert(!Object.hasOwn(body, 'conclusion'));
+        assert.notEqual(old?.conclusion, 'success');
+        if (old?.status === 'completed') assert.equal(options.method, 'POST');
+        if (ctx.failWait) return json({}, 503);
+      }
+      const id = options.method === 'POST' ? 100 + ctx.checkWrites.length : old.id;
+      const run = { id, 'head_sha': head, app: { id: appId }, conclusion: null, ...body };
       checks.set(head, run);
       return json(run);
     }
@@ -200,12 +210,50 @@ test('each layer reviews its own files and an upper approval never authorizes th
   await approve(2);
   assert.equal(f.state.requests[1].status, 'pending');
   assert.equal(f.state.requests[2].approvedBy, owner);
-  assert.equal(f.checks.get(top.head).conclusion, 'action_required');
+  assert.equal(f.checks.get(top.head).status, 'in_progress');
+  assert.equal(f.checks.get(top.head).conclusion, null);
+  assert.match(f.checks.get(top.head).output.title, /lower layers/);
+  assert.equal(f.checks.has(bottom.head), false);
   assert.equal(f.writes.length, 0);
   f.pulls[0].labels = [{ name: 'do-not-merge' }];
   await refresh(2, null, false);
   assert.equal(f.state.requests[1].status, 'held');
   assert.equal(f.writes.length, 0);
+});
+
+test('one owner decision changes into an idempotent CI wait, then a confirmed bottom-only merge', async t => {
+  const f = fixture(t);
+  f.running = 1;
+  await approve(1);
+  const current = f.checks.get(oid(1));
+  assert.match(current.output.title, /trusted CI on this revision/);
+  assert.equal(current.external_id, f.state.requests[1].identity);
+  await refresh(1, null, false);
+  assert.deepEqual(f.checkWrites, [
+    ['POST', 'completed', 'action_required'],
+    ['POST', 'in_progress', undefined],
+  ]);
+  assert.equal(f.writes.length, 0);
+  f.running = null;
+  f.ci[0] = false;
+  await refresh(1, null, false);
+  assert.equal(f.checks.get(oid(1)).conclusion, 'failure');
+  assert.match(f.checks.get(oid(1)).output.title, /CI failed/);
+  assert.equal(f.writes.length, 0);
+  f.running = 1;
+  await refresh(1, null, false);
+  assert.equal(f.checks.get(oid(1)).status, 'in_progress');
+  f.running = null;
+  f.ci[0] = true;
+  await refresh(1, null, false);
+  assert.deepEqual(f.checkWrites.at(-1), ['PATCH', 'completed', 'success']);
+  assert.equal(f.state.requests[1].approvedBy, owner);
+  assert.equal(f.writes.length, 1);
+  assert.deepEqual(f.job.members.map(m => m.number), [1]);
+  f.merged(1);
+  f.result = { status: 'merged', details: { sha: oid(11) } };
+  await reconcile(f);
+  assert.equal(f.state.requests[1].merged, oid(11));
 });
 
 test('the CI workflow records the stack and bases that the guard expects', async t => {
@@ -232,8 +280,26 @@ test('an upper refresh notices a missed hold event and withdraws both green chec
   await refresh(2, null, false);
   assert.equal(f.writes.length, 0);
   assert.equal(f.checks.get(oid(1)).conclusion, 'failure');
-  assert.equal(f.checks.get(oid(2)).conclusion, 'action_required');
+  assert.equal(f.checks.get(oid(2)).status, 'in_progress');
+  assert.equal(f.checks.get(oid(2)).conclusion, null);
+  assert.deepEqual(f.checkWrites.slice(-2), [['PATCH', 'completed', 'failure'], ['POST', 'in_progress', undefined]]);
   assert.equal(f.state.requests[1].status, 'held');
+});
+
+test('a failed attempt to start a new wait cannot leave a previous pass in place', async t => {
+  const f = fixture(t);
+  const [bottom] = await inspectPrefix(f.read, f.pulls[0]);
+  const approved = { ...bottom, status: 'approved' };
+  f.success(approved);
+  f.failWait = true;
+  await assert.rejects(publishCheck(approved, f.read, false), /GitHub request failed/);
+  assert.equal(f.checks.get(bottom.head).conclusion, 'failure');
+  f.failWait = false;
+  await publishCheck(approved, f.read, false);
+  assert.equal(f.checks.get(bottom.head).status, 'in_progress');
+  await publishCheck({ ...bottom, status: 'pending' }, f.read, false);
+  assert.equal(f.checks.get(bottom.head).conclusion, 'action_required');
+  assert.equal(f.writes.length, 0);
 });
 
 test('a session can cover ordinary tests while the grant preflight still needs independent review', async t => {

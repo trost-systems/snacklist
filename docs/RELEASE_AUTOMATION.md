@@ -59,6 +59,12 @@ needs a GitHub merge receipt for that revision, even if the PR has
 already closed. A changed revision goes back to review. If the connection
 drops, the inbox checks progress without submitting the approval again.
 
+The GitHub authorization check asks for action only while an owner
+decision is missing. Once approved, it stays **In progress** until CI
+and any lower layers pass. If CI fails, fix or rerun it. An unchanged
+revision keeps its valid decision. A hold or a failed protection check
+still blocks the merge.
+
 ## Stack authorization
 
 Follow the [native stack workflow](CI.md#native-github-stacks) for
