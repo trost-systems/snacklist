@@ -101,7 +101,8 @@ function compose(c, tmp, bridge, verify) {
   assert(draft.generated_from.sha === c.sha && draft.generated_from.previous_sha === base.sha,
     'The store text was prepared for another revision');
   const notes = createHash('sha256').update(JSON.stringify(draft)).digest('hex');
-  record(c);
+  // A protected retry after Berlin midnight must reproduce the bound ledger.
+  record(c, c.recordDate ? ['--date', c.recordDate] : []);
   const changes = {};
   for (const name of ['releases.json', 'changelog/pending.json',
     ...[legacy.version, c.version].flatMap(v => ['changelog/' + v + '.json', 'changelog/' + v + '.override.md'])]) {

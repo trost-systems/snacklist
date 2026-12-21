@@ -45,7 +45,11 @@ for (const inline of [false, true]) test('signed main → review → store pair 
   const unknown = [];
   const log = [];
   const tree = 'd'.repeat(40);
-  const commit = 'c'.repeat(40);
+  let commit = 'c'.repeat(40);
+  let main = sha;
+  let failure;
+  const other = '9'.repeat(40);
+  const moves = [];
   const run = { 'workflow_id': 393725273, id: Number(manifest.run), path: '.github/workflows/release.yml',
     'run_attempt': 1, 'head_sha': sha, 'head_repository': { id: repoId }, repository: { id: repoId },
     'head_branch': 'main', event: 'workflow_run', status: 'completed', conclusion: 'success' };
@@ -83,6 +87,24 @@ for (const inline of [false, true]) test('signed main → review → store pair 
       return json({ content: base64(data), sha: String(seq), encoding: 'base64' });
     }
     assert.equal(options.headers.Authorization, 'Bearer test-' + repoId);
+    if (p === '/graphql') {
+      assert.equal(method, 'POST');
+      assert.match(body.query, /updateRefs\(input: \$input\)/);
+      const { input } = body.variables;
+      const before = input.refUpdates[0].beforeOid;
+      assert.deepEqual(input, { repositoryId: 'R_kgDOVToBNw', clientMutationId: commit, refUpdates: [{
+        name: 'refs/heads/release-record/' + build, beforeOid: before, afterOid: commit, force: true,
+      }] });
+      moves.push(before);
+      const data = { updateRefs: { clientMutationId: commit } };
+      if (failure === 'before') return json({}, 503);
+      if (failure === 'race') branch = other;
+      if (failure === 'malformed') return json({ data: { updateRefs: {} } });
+      if (before !== branch || failure === 'error') return json({ errors: [{}], data });
+      branch = commit;
+      pull.head.sha = commit;
+      return failure === 'after' ? json({}, 503) : json({ data });
+    }
     const route = p.slice(git.length);
     if (method === 'GET' && Object.hasOwn(policy, route || '/')) return json(policy[route || '/']);
     if (method !== 'GET') log.push(method + ' ' + route);
@@ -98,7 +120,7 @@ for (const inline of [false, true]) test('signed main → review → store pair 
     ] });
     if (/^\/actions\/artifacts\/6[67]\/zip$/.test(route)) return Response.redirect(media, 302);
     if (route === '/compare/' + sha + '...' + sha) return json({ status: 'identical' });
-    if (route === '/commits/main') return json({ sha, commit: { tree: { sha: tree } } });
+    if (route === '/commits/main') return json({ sha: main, commit: { tree: { sha: tree } } });
     if (route === '/actions/workflows/393139098/runs' && url.searchParams.get('event') === 'push') return json({
       'workflow_runs': [{ ...run, 'workflow_id': 393139098, 'created_at': new Date(Date.now() - 15000).toISOString() }],
     });
@@ -316,7 +338,7 @@ for (const inline of [false, true]) test('signed main → review → store pair 
   assert.equal((await descriptor()).status, 404);
   data.releases[data.active].rollout = consent;
   const record = { action: 'record', identity, files: { [records]: JSON.stringify({
-    releases: [...ledger.releases, { version, build, sha, channel: 'public', 'previous_sha': from,
+    releases: [...ledger.releases, { version, build, sha, date: '2026-12-21', channel: 'public', 'previous_sha': from,
       changelog: { store: evidence.store }, stores: { 'app_store': true, play: true, web: true } }],
   }) } };
   await send(record, 409);
@@ -326,6 +348,65 @@ for (const inline of [false, true]) test('signed main → review → store pair 
   assert.equal(data.releases[data.active].phase, 'record');
   assert.equal((await send(record)).number, 9);
   assert.equal(log.filter(v => v === 'POST /pulls').length, 1);
+  assert.equal((await send({ action: 'plan' })).candidate.recordDate, '2026-12-21');
+  // Retry before and after the write, with and without another move of main.
+  let revision = 0;
+  const moveMain = () => {
+    main = (++revision).toString(16).padStart(40, '1');
+    pull.base.sha = main;
+    commit = main.replace(/^1/, '2');
+  };
+  const altered = { ...pending, releases: [...pending.releases.slice(0, -1), { ...pending.releases.at(-1), day: 999 }] };
+  for (const point of ['before', 'after']) for (const again of [false, true]) {
+    const previous = branch;
+    moveMain();
+    const conflict = async () => {
+      const expected = branch;
+      const attempts = moves.length;
+      branch = other;
+      await send(record, 409);
+      assert.equal(branch, other);
+      assert.equal(moves.length, attempts);
+      branch = expected;
+    };
+    await conflict();
+    await send({ ...record, files: { [records]: JSON.stringify(altered) } }, 409);
+    await send({ ...record, files: { ...record.files, 'releases/changelog/pending.json': '{}' } }, 409);
+    failure = 'before';
+    await send(record, 503);
+    await send(record, 503);
+    await conflict();
+    failure = 'race';
+    await send(record, 409);
+    assert.equal(branch, other);
+    branch = previous;
+    failure = 'malformed';
+    await send(record, 409);
+    failure = 'error';
+    await send(record, 409);
+    assert.equal(branch, previous);
+    if (point === 'after') {
+      failure = 'after';
+      await send(record, 503);
+      assert.equal(branch, commit);
+      await conflict();
+    }
+    const actual = branch;
+    if (again) moveMain();
+    const attempts = moves.length;
+    failure = undefined;
+    assert.equal((await send(record)).number, 9);
+    assert.deepEqual(moves.slice(attempts), actual === commit ? [] : [actual]);
+    assert.equal(branch, commit);
+    assert.equal(data.releases[data.active].recordUpdatingFrom, undefined);
+    assert.equal(data.requests[9].status, 'authorized');
+    branch = previous;
+    await send(record, 409);
+    branch = commit;
+  }
+  assert.equal(log.filter(v => v === 'POST /pulls').length, 1);
+  ledger = altered;
+  await send({ ...record, files: {} }, 409);
   ledger = pending;
   assert.equal((await send({ ...record, files: {} })).step, 'complete');
   assert.equal((await send({ action: 'plan' })).candidate, null);
