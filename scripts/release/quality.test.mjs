@@ -32,6 +32,12 @@ test('store watches cannot request release access or send untrusted details to t
   writeFileSync(file, JSON.stringify({ identity: 'other', action: 'advance', apple: 'review', play: 'managed', grant: true }));
   assert.deepEqual(watchResult(env), { action: 'observation', identity, apple: 'review', play: 'managed' });
   assert.deepEqual(watchResult({ ...env, REVIEW_OUTCOME: 'failure' }), failed);
+  writeFileSync(file, JSON.stringify({ apple: 'ready', play: 'reported', awaitingPlay: true }));
+  assert.deepEqual(watchResult(env), failed);
+  writeFileSync(join(dir, 'review-target.json'), JSON.stringify({ ...watch, awaitingPlay: true }));
+  assert.deepEqual(watchResult(env), { action: 'observation', identity, apple: 'ready', play: 'reported' });
+  writeFileSync(file, JSON.stringify({ apple: 'ready', play: 'live' }));
+  assert.deepEqual(watchResult(env), failed);
 });
 
 test('release health uses only the dedicated query key for the EU project', async () => {

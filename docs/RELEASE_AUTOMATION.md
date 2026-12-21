@@ -208,7 +208,13 @@ expected held build, stop and notify Peter. Read the full Publishing
 overview, including unrelated changes, before deciding on rollout.
 The [Play Console controls](https://support.google.com/googleplay/android-developer/answer/9859654)
 apply to a batch. Store monitoring alone grants no permission to publish.
-Resuming requests a protected check with fresh health and store evidence.
+After Peter approves rollout, keep using read-only probes until Play
+reports publication. That signal only requests a protected check. Play
+also uses `PUBLISHED` for halted and partial releases. The publisher must
+confirm one complete release, its single version code and both localized
+notes in the production edit before releasing Apple. If Play still holds
+the release, the read-only probes resume. A conflicting or withdrawn
+decision cancels the existing consent.
 
 ## Build and publication
 

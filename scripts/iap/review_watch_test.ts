@@ -239,6 +239,21 @@ Deno.test('store read failures identify the reader without exposing response or 
   }
 });
 
+Deno.test('after consent, PUBLISHED on the exact build only prompts a fresh full check', async () => {
+  const f = fixture();
+  f.apple.attributes.appVersionState = 'PENDING_DEVELOPER_RELEASE';
+  f.play.releaseLifecycleState = 'RELEASE_LIFECYCLE_STATE_PUBLISHED';
+  const read = () =>
+    inspect({ ...target, awaitingPlay: true }, 'apple-read', 'play-read', f.request);
+  assertEquals(await read(), { apple: 'ready', play: 'reported' });
+  assertEquals((await observe(f)).play, 'blocked');
+  f.play.activeArtifacts.push({ versionCode: 1716 });
+  assertEquals((await read()).play, 'blocked');
+  f.play.activeArtifacts.pop();
+  f.releases.push(release(1718, 'IN_REVIEW'));
+  assertEquals((await read()).play, 'blocked');
+});
+
 Deno.test('fail closed on untrusted paths, missing credentials, redirects and inaccessible data', async () => {
   const f = fixture();
   await assertRejects(() =>

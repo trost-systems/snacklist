@@ -1,7 +1,7 @@
 import process from 'node:process';
 import { Refusal } from './github.mjs';
 import { observeStores } from './progress.mjs';
-import { requestRollout } from './rollout.mjs';
+import { requestRollout, renewRollout, rolloutAllowed } from './rollout.mjs';
 
 // A read-only probe can suppress a publisher prompt or stop a release. It
 // cannot return a grant, advance a phase, authorize a retry or move web.
@@ -14,7 +14,8 @@ export function watching(s) {
   if (process.env.GUARD_MODE !== 'ship' || !selected ||
       !row || row.phase !== 'submit-play' || !['approved', 'authorized'].includes(row.status) ||
       !Number.isSafeInteger(row.attemptedAt) || row.pausedAt || row.retryAllowed || row.retryRequired ||
-      row.rollout || (row.approvedAt > row.attemptedAt && row.watchApproval !== row.approvedAt)) return null;
+      row.playReportedAt || (row.rollout ? !rolloutAllowed(row) :
+        row.approvedAt > row.attemptedAt && row.watchApproval !== row.approvedAt)) return null;
   return row;
 }
 
@@ -32,13 +33,15 @@ export function startWatch(s, who, protocol, now) {
       who.run_id === prior.job && Number(who.run_attempt) <= Number(prior.sequence))) {
     throw new Refusal(409, 'Review probe already started');
   }
-  row.probe = { job: who.run_id, sequence: who.run_attempt, sha: who.sha, at: now,
-    attempt: row.attemptedAt, approvedAt: row.approvedAt };
-  return { identity: row.identity, version: row.version, build: row.build, notes: row.store.app_store };
+  row.probe = { job: who.run_id, sequence: who.run_attempt, sha: who.sha, at: now, attempt: row.attemptedAt,
+    approvedAt: row.approvedAt, rolloutAt: row.rollout?.at };
+  return { identity: row.identity, version: row.version, build: row.build, notes: row.store.app_store,
+    ...(row.rollout && { awaitingPlay: true }) };
 }
 
 function pause(row, reason, now) {
   row.status = 'pending';
+  renewRollout(row);
   row.attention = [reason];
   for (const k of ['pushed', 'seen', 'fallback', 'reminded']) delete row[k];
   row.firstSeen = now;
@@ -49,13 +52,14 @@ export function finishWatch(s, who, input, now) {
   const row = watching(s);
   const probe = row?.probe;
   if (!row || !probe || !source(who) || probe.job !== who.run_id || probe.sequence !== who.run_attempt ||
-      probe.sha !== who.sha || probe.done || probe.attempt !== row.attemptedAt || probe.approvedAt !== row.approvedAt ||
+      probe.sha !== who.sha || probe.done || probe.attempt !== row.attemptedAt ||
+      probe.approvedAt !== row.approvedAt || probe.rolloutAt !== row.rollout?.at ||
       now < probe.at || now - probe.at > 6 * minute || row.identity !== input.identity) {
     throw new Refusal(409, 'Review probe expired or superseded');
   }
   const { apple, play } = input;
   if (input.unavailable !== true && (!['ready', 'review', 'blocked'].includes(apple) ||
-      !['managed', 'review', 'absent', 'blocked'].includes(play))) {
+      !['managed', 'review', 'absent', 'blocked'].includes(play) && !(row.rollout && play === 'reported'))) {
     throw new Refusal(400, 'Invalid review observation');
   }
   probe.done = true;
@@ -65,6 +69,17 @@ export function finishWatch(s, who, input, now) {
     return pause(row, 'Two review checks failed. Check both stores and restore read access before resuming.', now);
   }
   delete row.watchFailures;
+  if (row.rollout) {
+    if (apple !== 'ready' || !['managed', 'reported'].includes(play)) {
+      delete row.rollout;
+      return pause(row, 'The approved builds changed. Verify both stores before requesting a new rollout.', now);
+    }
+    // PUBLISHED includes halted and partial rollouts. It can wake a
+    // protected check only. Never treat this observation as a live build.
+    if (play === 'reported') row.playReportedAt = now;
+    observeStores(row, { apple, play }, now);
+    return { received: true, paused: false };
+  }
   if (apple === 'blocked' || play === 'blocked') {
     return pause(row, 'A store reported an unexpected build, decision or release setting. Inspect both stores before resuming.', now);
   }
