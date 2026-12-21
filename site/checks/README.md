@@ -1,27 +1,38 @@
 # Site browser checks
 
-Chromium checks of the built site (`site/dist`), served by `../scripts/preview.mjs` with
-`vercel.json`'s headers (CSP `default-src 'self'`, `X-Robots-Tag: noindex`), redirects, rewrites
-and clean URLs. `npm run build` builds the stage in `../config/stage.ts` (job 82); `waitlist.mjs`
-needs the waitlist or beta stage. They are not part of `npm test` or the `site` CI gate: they need
-a browser and take minutes.
-Run them after any change to the site's CSS, templates, scripts or media.
+These checks use the built `site/dist` pages and the Chromium dependency in this directory. Most
+serve the build with `../scripts/preview.mjs`, including the headers, redirects, rewrites and clean
+URLs from `vercel.json`. `kitchen.mjs` intercepts requests and reads the built files directly, so
+it opens no listener. Build the appropriate stage before running a check. `waitlist.mjs` needs a
+waitlist or beta build, while `kitchen.mjs` and `get-app.mjs` need a launch build.
+
+The browser checks are separate from `npm test` and the `site` CI gate. Run them after changing
+the site's styles, templates, scripts or media. From the repository root run
 
 ```bash
 cd site && npm run build
 cd checks && npm ci
 flock /tmp/fg-e2e.lock node crawl.mjs ../dist        # pages, links, CSP, axe, targets, focus, motion
-flock /tmp/fg-e2e.lock node contrast.mjs ../dist     # text and non-text contrast, with a table
-flock /tmp/fg-e2e.lock node lighthouse.mjs ../dist   # Lighthouse scores, JSON and summary in --out
-flock /tmp/fg-e2e.lock node selftest.mjs ../dist     # proves crawl.mjs reports each breakage
-flock /tmp/fg-e2e.lock node waitlist.mjs ../dist     # the waitlist form and mail-link pages (waitlist build)
-flock /tmp/fg-e2e.lock node stores.mjs ../dist       # the landing page's stores card
-flock /tmp/fg-e2e.lock node get-app.mjs ../dist      # both store badges, one QR code on a wide screen (SITE_STAGE=launch build)
+flock /tmp/fg-e2e.lock node contrast.mjs ../dist     # text and non-text contrast
+flock /tmp/fg-e2e.lock node lighthouse.mjs ../dist   # Lighthouse scores and report
+flock /tmp/fg-e2e.lock node selftest.mjs ../dist     # verifies crawl failure detection
+flock /tmp/fg-e2e.lock node stores.mjs ../dist       # landing stores card
+flock /tmp/fg-e2e.lock node get-app.mjs ../dist      # launch downloads and QR code
+flock /tmp/fg-e2e.lock node kitchen.mjs             # launch exercise in built /de and /en
+
+# Rebuild a prelaunch stage before checking the waitlist flow
+cd .. && SITE_STAGE=waitlist npm run build
+cd checks && SITE_STAGE=waitlist flock /tmp/fg-e2e.lock node waitlist.mjs ../dist
 ```
 
-Every script takes `--port` (127.0.0.1 only) and `--pages /de,/en` to narrow it. On a shared host
-the lock keeps it to one browser at a time. Exit code 1 means a problem, listed with its page,
-selector and run.
+Pass the same `SITE_STAGE` to both waitlist commands. The local sign-up handler also reads it
+at request time. With the default launch stage, new sign-ups are closed.
+
+On hosts without `flock`, use another way to keep the browser runs from overlapping. Most
+server-based checks accept `--port` and some accept `--pages`. `kitchen.mjs` always reads
+`site/dist`, does not accept those options and uses the CSP from `vercel.json`. Set
+`KITCHEN_CHROMIUM` to a local Chrome executable if the Playwright browser is not installed. Exit
+code 1 means a problem was found.
 
 ## What each check proves
 
@@ -31,10 +42,11 @@ waitlist build, the confirm and unsubscribe pages, at
 allowed:
 
 - no CSP violation, no failed, 4xx or off-origin request; every linked file answers 200;
-- Bricolage Grotesque and Inter loaded; no horizontal scroll;
+- Bricolage Grotesque and Inter loaded, with an additional overflow check at 320 px and 200% text on every route.
 - axe-core (WCAG 2.0, 2.1 and 2.2 A and AA): no violation;
 - every button and non-inline link is at least 48 × 48 px;
-- every tab stop shows a focus indicator that changes enough pixels by at least 3:1 (WCAG 2.4.13);
+- every tab stop shows a focus indicator that changes enough pixels by at least 3:1 (WCAG 2.4.13),
+  including links in the shared compact navigation.
 - with reduced motion nothing animates and no video plays; with motion a demo video plays only in
   view;
 - a hex button's face sinks by its edge (`--hl-depth-edge`) on press.
@@ -46,8 +58,9 @@ block and each focus ring against its surroundings (at least 3:1).
 
 `lighthouse.mjs` runs Lighthouse for `/de` and `/en`, mobile (390) and desktop (1440), light and
 dark. Chrome gets `--blink-settings=preferredColorScheme=0|1`, and each run proves the scheme took
-effect from the page ground in Lighthouse's own final screenshot. `is-crawlable` fails on purpose
-(the noindex header until the beta launch); accessibility must be 100.
+effect from the page ground in Lighthouse's own final screenshot. Accessibility must be 100.
+The launch build must pass the SEO checks. For prelaunch the check permits the expected
+`is-crawlable` failure.
 
 `waitlist.mjs` serves the build with the `/api/waitlist*` functions against a stub of the edge
 function (an address with `+busy` is rate limited, `+down` fails upstream, token `good` confirms,
@@ -72,19 +85,29 @@ confirm and unsubscribe before and after).
 
 `stores.mjs` drives the stores card on `/de` and `/en`:
 
-- without JavaScript, the supermarket's route shows, its button is the pressed one of three and
-  names the list;
-- at 390 and 1440 px, light and dark, a click on each store shows that store's five categories in
-  its order, presses only that button and names the list after it; with reduced motion nothing
-  animates;
+- without JavaScript the supermarket is the first of four stores and its button is pressed.
+- at 390 and 1440 px in light and dark, picking a store puts it first in the route and presses
+  only that button. With reduced motion the order changes immediately.
 - by keyboard, Enter and Space on a focused store button switch the route;
-- in forced colours, the pressed button's face differs from the other two;
-- with motion allowed, all five rows animate and settle on the new route;
+- in forced colours, the pressed button's face differs from the other three.
+- with motion allowed, the affected rows animate and settle on the new route.
 - at 16 widths from 320 to 1440 px, for every store, each row and button stays inside the card's
   content box (and within the card's height) and the page never scrolls sideways;
 - no console error.
 
 `--shots <dir>` writes each state's screenshot.
+
+`kitchen.mjs` loads the actual generated `/de` and `/en` launch pages in Chromium. It intercepts
+all requests at a local test origin and fulfils them from `site/dist`, without a server or external
+requests. It applies the real CSP and reports missing assets, console errors and CSP violations.
+
+The check covers light and dark modes, 320, 358, 640 and 1200 px, and 200% root text at 320 px.
+It checks the static result without JavaScript, the keyboard path and the add, quantity, edit,
+duplicate, check-off, Undo and Restart actions. It also checks that custom text is rendered as
+text, never appears in a request, does not change browser storage and disappears on reload. The
+site's `test/kitchen.test.mjs` separately checks the localized static markup and asset references.
+The same browser check opens a recording with reduced motion, verifies that the others stay
+unloaded and switches between the 600 px and 601 px layouts while playing and paused.
 
 `selftest.mjs` copies the build, breaks `/de` in one known way per check (a small button, an
 autoplaying video, an external image, a wide paragraph, faint text, no focus ring, no press depth,

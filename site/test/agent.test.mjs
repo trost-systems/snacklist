@@ -70,10 +70,11 @@ test('a twin is the page as Markdown: h1 first, links absolute, alt texts kept, 
   assert.match(twin, /\n---\n\nCanonical URL: https:\/\/snacklist\.app\/en\/guides\/claude\nMarkdown \(de\): https:\/\/snacklist\.app\/de\/anleitungen\/claude\.md\n$/);
   const landing = read(base.outDir, 'de.md');
   assert.doesNotMatch(landing, /<svg|<video|<button|\]\(\/(?!\/)/);
-  assert.match(landing, /!\[[^\]]+\]\(https:\/\/snacklist\.app\/media\/hero-de-wide\.webp\)/);
-  // Launch calls to action leave the page (store and web app), so the landing twin has no #anchor.
-  // A guide that links its own heading still proves same-page anchors are made absolute.
+  assert.match(landing, /!\[[^\]]+\]\(https:\/\/snacklist\.app\/media\/hero-de-compact\.webp\)/);
+  assert.match(landing, /Mia verbraucht/);
+  assert.doesNotMatch(landing, /Bezeichnung Menge|Sam im Laden|Beispiel neu starten/);
   assert.doesNotMatch(landing, /\]\(#[^)]*\)/);
+  assert.match(landing, /\]\(https:\/\/snacklist\.app\/de#example\)/);
   assert.match(read(base.outDir, 'de/anleitungen/siri-kurzbefehl.md'), /\]\(https:\/\/snacklist\.app\/de\/anleitungen\/siri-kurzbefehl#/, 'same-page anchors made absolute');
   assert.match(base.page('/de').querySelector('link[type="text/markdown"]').getAttribute('href'), /^\/de\.md$/);
 });

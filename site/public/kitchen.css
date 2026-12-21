@@ -1,0 +1,500 @@
+/* The two-list exercise is isolated from the rest of the landing page. */
+#example {
+  padding: clamp(44px, 5vw, 76px) 20px 46px;
+  scroll-margin-top: 0;
+}
+#example * {
+  box-sizing: border-box;
+}
+#example [hidden] {
+  display: none !important;
+}
+#example .kitchen-wrap {
+  max-width: 1132px;
+  margin: auto;
+}
+#example h2,
+#example #k-guide {
+  text-align: center;
+  text-wrap: balance;
+}
+#example h2 {
+  font: var(--market-type-story);
+  letter-spacing: var(--market-type-story-tracking);
+  margin: 0;
+}
+#example #k-guide {
+  max-width: 46ch;
+  margin: 16px auto 32px;
+  font-size: 1.125rem;
+  line-height: 1.45;
+  min-height: 2.9em;
+}
+#example #k-guide b {
+  font-weight: 730;
+}
+/* Base controls, targets and sign artwork come from market-controls.css. */
+#example [data-market] {
+  --ring: var(--market-focus);
+}
+#example .market-sign {
+  --ring: var(--market-focus-on-cover);
+}
+#example .market-sign strong {
+  font: var(--market-type-item);
+}
+#example :is(button, input, [tabindex]):focus-visible {
+  outline: var(--market-focus-width) solid var(--ring);
+  outline-offset: var(--market-focus-gap);
+}
+#example .kitchen-result {
+  margin: auto;
+  max-width: 440px;
+  overflow: hidden;
+  border: 2px solid var(--market-boundary);
+  border-radius: var(--corners);
+}
+#example .kitchen-result .grocery {
+  gap: 12px;
+  padding: 12px;
+  flex-wrap: wrap;
+}
+#example .kitchen-result .name {
+  flex: 1;
+}
+#example .kitchen-result .market-check {
+  width: 32px;
+}
+#example .pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(56px, 8vw, 88px) minmax(0, 1fr);
+  align-items: start;
+}
+#example .pair > section {
+  overflow: hidden;
+  border: 2px solid var(--market-boundary);
+  border-radius: var(--corners);
+}
+#example .path {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  color: var(--site-ink, var(--market-brand-ink));
+}
+#example .path .market-icon {
+  width: 44px;
+  height: 44px;
+}
+#example .kitchen-panel {
+  padding: 10px 12px 14px;
+  display: grid;
+  gap: 12px;
+}
+#example #k-options {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-height: 183px;
+}
+#example .pick,
+#example .name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+#example #k-home .pick {
+  flex: none;
+  min-height: 61px;
+  padding: 8px 10px;
+  border-radius: var(--control-corners);
+}
+#example :is(.pick, .name) span {
+  flex: 1;
+  min-width: 0;
+}
+#example :is(.pick, .name) img {
+  flex: none;
+}
+#example :is(.pick, .name) b {
+  position: relative;
+  font: var(--market-type-row);
+}
+#example :is(.pick, .name) small {
+  display: block;
+  color: var(--market-detail);
+  font: var(--market-type-detail);
+}
+#example #k-home .exact {
+  border: 1px solid var(--market-divider);
+  background: var(--market-field);
+}
+#example #k-home .first {
+  background: var(--market-highlight);
+  border: 1px solid var(--market-on-selection);
+}
+#example #k-home .saved {
+  min-height: 183px;
+  display: grid;
+  align-content: center;
+  gap: 6px;
+}
+#example .saved p {
+  padding-inline: 10px;
+  color: var(--market-success);
+  font: var(--market-type-section);
+  margin: 0;
+}
+#example .counter {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  margin: 2px 10px;
+  border: 1px solid var(--market-boundary);
+  border-radius: var(--control-corners);
+}
+#example .counter button {
+  min-width: 48px;
+  font: var(--market-type-section);
+  border-radius: var(--control-corners);
+}
+#example .counter button:disabled {
+  color: var(--market-detail);
+  opacity: 0.7;
+}
+#example .counter output {
+  min-width: 40px;
+  text-align: center;
+  font: var(--market-type-row);
+}
+#example .field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 12px 0;
+  border: 2px solid var(--market-boundary);
+  border-radius: var(--corners);
+}
+#example .field:focus-within {
+  border-color: var(--market-focus);
+}
+#example #k-need {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 50px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  font: var(--market-type-row);
+}
+#example #k-need:focus-visible {
+  outline: 3px solid var(--market-focus);
+  outline-offset: -3px;
+  border-radius: var(--control-corners);
+  padding-inline: 6px;
+}
+#example #k-need::placeholder {
+  color: var(--market-detail);
+  opacity: 1;
+  font-weight: 450;
+}
+#example #k-groceries {
+  padding: 10px 0 16px;
+}
+#example .grocery {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 12px 0 4px;
+  position: relative;
+}
+#example .grocery + .grocery {
+  border-top: 1px solid var(--market-divider);
+}
+#example .grocery.fresh {
+  scroll-margin-block: 18px;
+  background: var(--market-highlight);
+}
+#example #k-shop .name {
+  padding-block: 11px;
+  flex: 1;
+  min-height: 64px;
+}
+#example .empty {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font: var(--market-type-row);
+  margin: 14px 20px;
+}
+#example #k-notice {
+  background: var(--market-notice);
+  color: var(--market-on-notice);
+  border-radius: var(--control-corners);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0 12px 12px;
+  gap: 5px;
+  padding: 5px 8px 5px 14px;
+  font: var(--market-type-detail);
+}
+#example #k-notice span {
+  min-width: 0;
+  flex: 1 0 45%;
+}
+#example #k-notice button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 48px;
+  font: var(--market-type-row);
+  padding: 4px 6px;
+}
+#example #k-home .received {
+  min-height: 177px;
+  padding: 8px 10px 12px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+}
+#example .received img {
+  display: block;
+  width: 68px;
+  height: 68px;
+}
+#example .received p {
+  font: var(--market-type-section);
+  margin: 0;
+}
+#example .received strong {
+  font: var(--market-type-row);
+  color: var(--market-detail);
+}
+#example .control {
+  display: flex;
+  justify-content: center;
+  padding-top: 12px;
+}
+#example #k-reset {
+  font: var(--market-type-row);
+  padding-inline: 8px;
+  color: inherit;
+}
+#example #k-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+#example dialog {
+  width: min(420px, calc(100% - 24px));
+  max-width: 100%;
+  max-height: calc(100% - 12px);
+  overscroll-behavior: contain;
+  color: var(--market-text);
+  background: var(--market-paper);
+  border: 0;
+  border-radius: var(--corners);
+  padding: 0;
+}
+#example dialog::backdrop {
+  background: rgba(41, 21, 28, 0.57);
+}
+#example form {
+  padding: 16px 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+#example form label {
+  font: var(--market-type-row);
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+}
+#example form > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+#example form > div button {
+  flex-grow: 1;
+}
+#example #k-count {
+  max-width: 130px;
+}
+#example #k-error {
+  color: var(--market-error);
+  font: var(--market-type-row);
+  margin: 0;
+}
+#example #k-error:empty {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #example .arrival {
+    animation: kitchen-land 0.26s ease both;
+  }
+  #example .leaving {
+    animation: kitchen-retire 0.26s ease 0.18s forwards;
+    overflow: hidden;
+    pointer-events: none;
+    max-height: 300px;
+  }
+  #example .leaving b::after {
+    position: absolute;
+    content: '';
+    height: 2px;
+    inset: 50% 0 auto;
+    background: currentColor;
+    animation: kitchen-mark 0.18s ease both;
+    transform-origin: left;
+  }
+}
+@keyframes kitchen-mark {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes kitchen-retire {
+  to {
+    max-height: 0;
+    opacity: 0;
+  }
+}
+@keyframes kitchen-land {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (hover: hover) {
+  #example #k-home .pick:hover,
+  #example #k-shop .name:hover,
+  #example #k-shop .market-check:hover,
+  #example .counter button:hover:enabled {
+    background: var(--market-highlight);
+  }
+  #example #k-notice button:hover {
+    text-decoration: underline;
+  }
+}
+@media (max-width: 700px) {
+  #example {
+    padding: 32px 16px 22px;
+  }
+  #example .kitchen-wrap {
+    max-width: 520px;
+  }
+  #example h2 {
+    font: var(--market-type-cover);
+    text-align: left;
+  }
+  #example #k-guide {
+    margin: 9px auto 16px;
+    text-align: left;
+    text-wrap: pretty;
+    min-height: 0;
+    font: var(--market-type-body);
+  }
+  #example .pair {
+    grid-template-columns: 100%;
+    gap: 0;
+  }
+  #example .path {
+    height: 28px;
+  }
+  #example .path .market-icon {
+    transform: rotate(90deg);
+    height: 22px;
+    width: 22px;
+  }
+  #example .market-sign {
+    min-height: 55px;
+    padding-bottom: 9px;
+  }
+  #example .market-sign img {
+    height: 44px;
+    width: 55px;
+  }
+  #example #k-options {
+    min-height: 0;
+  }
+  #example #k-home .pick {
+    min-height: 55px;
+    padding: 6px 7px;
+  }
+  #example :is(.pick, .name) small {
+    font-size: 0.8125rem;
+  }
+  #example .kitchen-panel {
+    padding: 6px 10px 10px;
+    gap: 8px;
+  }
+  #example #k-need {
+    min-height: 48px;
+  }
+  #example #k-home :is(.saved, .received) {
+    min-height: 158px;
+    gap: 3px;
+  }
+  #example #k-shop .name {
+    min-height: 56px;
+    padding-block: 6px;
+  }
+  #example #k-groceries {
+    padding-block: 5px 8px;
+  }
+  #example dialog {
+    margin: auto auto 0;
+    border-radius: 17px 17px 0 0;
+  }
+  #example form {
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 340px) {
+  #example .market-sign img {
+    display: none;
+  }
+  #example :is(.pick, .name) {
+    gap: 6px;
+  }
+  #example .grocery {
+    padding-inline: 0 5px;
+  }
+  #example .counter {
+    margin-inline: 0;
+  }
+  #example .kitchen-panel {
+    padding-inline: 6px;
+  }
+}
+@media (forced-colors: active) {
+  #example :is(button, input):focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  #example [data-market='whole'] {
+    color-scheme: dark;
+  }
+}

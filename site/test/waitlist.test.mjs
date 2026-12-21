@@ -45,7 +45,11 @@ test('every call to action follows the stage: waitlist and beta lead to the form
       const target = doc.getElementById(anchor);
       assert.ok(target && target.closest('#test'), `${stage} ${locale}: the anchor is in the closing block`);
       if (stage === 'launch') {
-        assert.equal(doc.querySelectorAll('form').length, 0, 'no form at launch');
+        for (const form of doc.querySelectorAll('form')) {
+          assert.equal(form.getAttribute('method'), 'dialog');
+          assert.ok(form.closest('#example'));
+          assert.equal(form.getAttribute('action') ?? null, null);
+        }
         for (const block of [doc.querySelector('.hero-actions'), target]) {
           assert.deepEqual(block.querySelectorAll('.store-badge img').map((img) => img.getAttribute('src')), [`/media/badges/app-store-${locale}.svg`, `/media/badges/google-play-${locale}.png`]);
           assert.deepEqual(block.querySelectorAll('.store-badge').map((a) => a.getAttribute('href')), [STORE_URLS.appStore, STORE_URLS.googlePlay], 'the badges go straight to the listings');
@@ -60,7 +64,7 @@ test('every call to action follows the stage: waitlist and beta lead to the form
         assert.equal(doc.querySelector('[data-copy-id="launch.lead"]').text, locale === 'de' ? 'Für iPhone, Android und im Browser, ohne Werbung.' : 'For iPhone, Android and in your browser, no ads.');
         assert.equal(doc.querySelector('[data-copy-id="launch.ios-soon"]'), null, 'no coming-soon line');
         assert.equal(doc.querySelectorAll('a[href*="apps.apple.com"]').length, 2, 'App Store badge in the hero and the closing block');
-        assert.match(doc.querySelector('.hero .chip').text, locale === 'de' ? /Jetzt verfügbar/ : /Available now/);
+        assert.match(doc.querySelector('.hero-actions .chip').text, locale === 'de' ? /Jetzt verfügbar/ : /Available now/);
         assert.equal(doc.querySelector('script[src="/get-app.js"]'), null, 'no per-store script');
       } else {
         const hero = doc.querySelector('.hero-actions a.hex');
@@ -306,7 +310,11 @@ test('the stage gate: launch pages outside the legal texts say nothing of a beta
 test('launch carries no waitlist form or script', () => {
   for (const locale of ['de', 'en']) {
     const doc = launch.page(`/${locale}`);
-    assert.equal(doc.querySelectorAll('form').length, 0);
+    for (const form of doc.querySelectorAll('form')) {
+      assert.equal(form.getAttribute('method'), 'dialog');
+      assert.ok(form.closest('#example'));
+      assert.equal(form.getAttribute('action') ?? null, null);
+    }
     assert.equal(doc.querySelector('script[src="/waitlist.js"]'), null);
     assert.equal(doc.querySelector('.wl-card'), null);
   }

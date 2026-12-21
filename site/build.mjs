@@ -6,6 +6,7 @@ import matter from 'gray-matter';
 import MarkdownIt from 'markdown-it';
 import container from 'markdown-it-container';
 import { parse } from 'node-html-parser';
+import { socialPreview } from './social-preview.mjs';
 import { mobileReleases } from './mobile-releases.mjs';
 import { CATEGORIES, RecordError, compareVersions, draftFileNames, isVersion, parseDraft, parseGates, parseRecord, platformsOf, publicReleases } from './releases.mjs';
 import { CopyError, STAGES, STAGE_CTA, copyReader, readCopy, renderLanding } from './landing.mjs';
@@ -41,6 +42,7 @@ export const LOCALES = {
       policyDate: { label: 'Stand', months: ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'], format: (d, month, y) => `${d}. ${month} ${y}` },
       languageNav: 'Sprache',
       mainNav: 'Hauptnavigation',
+      menu: 'Menü',
       footerNav: 'Rechtliches',
       siteNav: 'Snacklist',
       home: 'Snacklist, zur Startseite',
@@ -82,6 +84,7 @@ export const LOCALES = {
       policyDate: { label: 'Last updated', months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], format: (d, month, y) => `${d} ${month} ${y}` },
       languageNav: 'Language',
       mainNav: 'Main',
+      menu: 'Menu',
       footerNav: 'Legal',
       siteNav: 'Snacklist',
       home: 'Snacklist, home',
@@ -466,6 +469,19 @@ function mainContent(page, guidesByLocale, handOff) {
   return page.body;
 }
 
+// Keep Snacklist's name available even when pictures are turned off. The
+// letter shapes are artwork and use a separate drawing at small sizes.
+function homeLink(locale) {
+  return `<a class="brand" href="${locale.landing}" aria-label="${locale.ui.home}">
+<picture class="mark">
+<source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="/market/sprig-small-reverse.svg">
+<source media="(max-width: 700px)" srcset="/market/sprig-small.svg">
+<source media="(prefers-color-scheme: dark)" srcset="/market/sprig-reverse.svg">
+<img src="/market/sprig.svg" width="184" height="38" alt="Snacklist">
+</picture>
+</a>`;
+}
+
 // The header and footer every page shares: the brand back to the landing page, the guides and
 // the changelog, the language switch, the stage's call to action (site/config/stage.ts); in the
 // footer also the release timeline and the legal links by their flags.
@@ -478,9 +494,14 @@ function siteHeader(page, { switches, copy, current, stage }) {
   return `<a class="skip" href="#inhalt">${locale.ui.skip}</a>
 <header class="site-header">
 <div class="wrap">
-<a class="brand" href="${locale.landing}" aria-label="${locale.ui.home}"><span class="mark" aria-hidden="true"></span>${SITE_NAME}</a>
-<nav class="nav" aria-label="${locale.ui.mainNav}"><ul>${link(locale.guidesBase, locale.ui.guides)}${link(locale.footer.changelog.href, locale.footer.changelog.label)}${webApp}</ul></nav>
-<nav class="lang" aria-label="${locale.ui.languageNav}">${switches}</nav>
+${homeLink(locale)}
+<button class="nav-toggle" type="button" aria-label="${locale.ui.menu}" aria-controls="site-nav site-lang" aria-expanded="false" hidden>
+<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round">
+<path d="M3 5.5h18M3 12h18M3 18.5h13"/><path d="M5 5l14 14M5 19 19 5"/>
+</svg>
+</button>
+<nav id="site-nav" class="nav" aria-label="${locale.ui.mainNav}"><ul>${link(locale.guidesBase, locale.ui.guides)}${link(locale.footer.changelog.href, locale.footer.changelog.label)}${webApp}</ul></nav>
+<nav id="site-lang" class="lang" aria-label="${locale.ui.languageNav}">${switches}</nav>
 <a class="hex hex--small header-cta" href="${href}"><span class="face" data-copy-id="${cta.id}">${escapeHtml(copy.get(cta.id)[page.locale])}</span></a>
 </div>
 </header>`;
@@ -494,7 +515,7 @@ function siteFooter(page, { config, copy, text }) {
     .join('');
   return `<footer class="site-footer">
 <div class="wrap">
-<a class="brand" href="${locale.landing}" aria-label="${locale.ui.home}"><span class="mark" aria-hidden="true"></span>${SITE_NAME}</a>
+${homeLink(locale)}
 <nav class="footer-site" aria-label="${locale.ui.siteNav}"><ul><li><a href="${locale.guidesBase}">${locale.ui.guides}</a></li><li><a href="${locale.footer.changelog.href}">${locale.footer.changelog.label}</a></li><li><a href="${locale.footer.history.href}">${escapeHtml(locale.footer.history.label)}</a></li></ul></nav>
 <nav class="footer-legal" aria-label="${locale.ui.footerNav}"><ul>${legal}</ul></nav>
 <p class="tagline" data-copy-id="footer.tagline">${escapeHtml(copy.get('footer.tagline')[page.locale])}</p>
@@ -528,14 +549,22 @@ function renderPage(page, { config, groups, guidesByLocale, copy, stage }) {
   // page while the stage has one.
   const waitlistPage = page.kind === 'waitlist';
   const noindex = page.notices.length > 0 || waitlistPage || page.unlisted;
+  const marketHome = landing && stage === 'launch';
   const form = waitlistPage || (landing && stage !== 'launch');
   const report = page.report === true;
   const handOff = (page.kind === 'guide' || page.kind === 'index') && stage === 'launch';
   const main = mainContent(page, guidesByLocale, handOff ? openInApp(page.locale) : '');
   const assets = [
     landing && '<link rel="stylesheet" href="/landing.css">',
+    landing && !marketHome && '<link rel="stylesheet" href="/prelaunch.css">',
     (form || report) && '<link rel="stylesheet" href="/waitlist.css">',
     report && '<link rel="stylesheet" href="/report.css">',
+    '<link rel="stylesheet" href="/market-site.css">',
+    marketHome && '<link rel="stylesheet" href="/market-controls.css">',
+    marketHome && '<link rel="stylesheet" href="/market-home.css">',
+    marketHome && '<link rel="stylesheet" href="/kitchen.css">',
+    '<script src="/navigation.js" defer></script>',
+    marketHome && '<script src="/kitchen.js" defer></script>',
     landing && '<script src="/demo.js" defer></script>',
     landing && '<script type="module" src="/stores.js"></script>',
     form && '<script src="/waitlist.js" defer></script>',
@@ -557,11 +586,11 @@ ${agentHead(page, url)}<meta property="og:title" content="${title}">
 <meta property="og:url" content="${url}">
 <meta property="og:locale" content="${locale.ogLocale}">
 <meta property="og:site_name" content="${SITE_NAME}">
-<meta name="twitter:card" content="summary">
+${marketHome ? socialPreview({ siteUrl, locale: page.locale }) : '<meta name="twitter:card" content="summary">'}
 <meta name="twitter:title" content="${title}">
 <meta name="twitter:description" content="${description}">
 ${HEAD_ASSETS}${assets}</head>
-<body${landing ? ' class="landing"' : ''}>
+<body${landing ? ' class="landing"' : ''} data-market="whole" data-theme="${marketHome ? 'berry' : 'pickle'}">
 ${page.notices.map(banner).join('')}${siteHeader(page, { switches, copy, current, stage })}
 <main id="inhalt"${landing ? '' : ' class="wrap prose"'}>
 ${main}
@@ -573,12 +602,13 @@ ${siteFooter(page, { config, copy, text: `${page.title} ${page.description} ${ma
 }
 
 const HEAD_ASSETS = `<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/tokens.css">
 <link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/market.css">
 `;
 
 function standalonePage({ lang, title, head = '', body }) {
@@ -588,8 +618,9 @@ function standalonePage({ lang, title, head = '', body }) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
-${head}${HEAD_ASSETS}</head>
-<body>
+${head}${HEAD_ASSETS}<link rel="stylesheet" href="/market-site.css">
+</head>
+<body data-market="whole" data-theme="pickle">
 <main id="inhalt" class="wrap prose">
 ${body}
 </main>
@@ -647,6 +678,8 @@ export function checkHtml(file, html, outDir, siteUrl, rewrites = []) {
     previous = level;
   }
   for (const img of doc.querySelectorAll('img')) {
+    // Only an explicitly decorative image next to equivalent text can be silent.
+    if (img.getAttribute('aria-hidden') === 'true' && img.getAttribute('alt') === '') continue;
     if (!img.getAttribute('alt')?.trim()) fail(name, `<img src="${img.getAttribute('src')}"> has no alt text`);
   }
   for (const tag of ['iframe', 'object', 'embed']) {

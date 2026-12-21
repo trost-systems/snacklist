@@ -1,0 +1,861 @@
+/* The launch page uses Berry paper. The store example and the two lists own their
+   individual palette roles. The two scalloped edges always cut back to page paper. */
+body.landing {
+  color-scheme: light dark;
+  --inset: clamp(20px, 7vw, 100px);
+  --scallop: clamp(22px, 2.1vw, 30px);
+  --vertical: clamp(48px, 7vw, 106px);
+  background: var(--site-paper);
+  color: var(--site-ink);
+  overflow-x: visible;
+}
+.landing main {
+  container: landing / inline-size;
+}
+.landing .site-header {
+  border-bottom: 0;
+}
+.landing .site-header .wrap,
+.landing .site-footer .wrap {
+  width: min(100% - 2 * var(--inset), 1144px);
+}
+.landing main :where(h1, h2, h3, p) {
+  margin: 0;
+}
+.landing main :where(a) {
+  color: inherit;
+}
+.market-wrap {
+  width: min(100% - 2 * var(--inset), 1100px);
+  margin-inline: auto;
+}
+.market-spread {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  /* At 200% a German compound can outgrow a track without a hyphenation dictionary. */
+  overflow-wrap: anywhere;
+  gap: clamp(32px, 7vw, 100px);
+  align-items: center;
+  padding-block: var(--vertical);
+}
+.market-spread p,
+.market-spread li,
+.get-app-copy p {
+  font: var(--market-type-body);
+  font-size: clamp(1rem, 1rem + 0.19vw, 1.1875rem);
+  text-wrap: pretty;
+}
+.market-spread h2,
+.market-download h2 {
+  font: var(--market-type-story);
+  font-size: clamp(2rem, 4.5vw, 4.25rem);
+  letter-spacing: var(--market-type-story-tracking);
+  text-wrap: balance;
+}
+.market-spread h3 {
+  font: var(--market-type-sheet);
+  letter-spacing: var(--market-type-sheet-tracking);
+  text-wrap: balance;
+}
+.market-spread :is(h2, h3) + p,
+.market-intro p + p {
+  margin-top: 16px;
+}
+.market-spread a {
+  color: inherit;
+}
+.market-spread :is(a, summary):hover {
+  text-decoration-thickness: 3px;
+}
+.market-spread > * {
+  min-width: 0;
+}
+@container landing (max-width:49rem) {
+  .market-spread {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    max-width: 36rem;
+  }
+}
+
+/* Make the type and the bottle share a frame at phone widths. */
+.scallops {
+  position: relative;
+  background: var(--market-cover);
+  color: var(--market-on-cover);
+}
+.scallops::before,
+.scallops::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: calc(var(--scallop) * 0.5 + 2px);
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(
+      circle at 50% 0,
+      var(--site-paper) calc(var(--scallop) * 0.5 - 0.65px),
+      transparent calc(var(--scallop) * 0.5)
+    )
+    center top/var(--scallop) 100%;
+}
+.scallops::before {
+  top: -1px;
+}
+.scallops::after {
+  bottom: -1px;
+  transform: rotate(180deg);
+}
+.pitch {
+  overflow: clip;
+}
+.pitch-inner {
+  width: min(100%, 1344px);
+  margin-inline: auto;
+  padding-left: var(--inset);
+  display: grid;
+  grid-template-columns: 47% minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  position: relative;
+  isolation: isolate;
+}
+.pitch h1 {
+  align-self: end;
+  padding-top: 68px;
+  font: var(--market-type-display);
+  font-size: clamp(3.2rem, 7.2vw, 6.65rem);
+  line-height: 0.98;
+  letter-spacing: var(--market-type-display-tracking);
+  font-weight: 800;
+  position: relative;
+  z-index: 1;
+}
+.pitch h1 span {
+  display: block;
+  text-wrap: balance;
+}
+.scene {
+  grid-column: 2;
+  grid-row: 1/3;
+  align-self: start;
+  pointer-events: none;
+}
+.scene svg {
+  display: block;
+  margin-left: auto;
+  width: 90%;
+  height: auto;
+  overflow: visible;
+  margin-right: 6%;
+}
+.scene {
+  padding-bottom: clamp(20px, 2.1vw, 28px);
+}
+.ask {
+  align-self: start;
+  padding: 24px 6% 60px 0;
+  z-index: 1;
+}
+.ask p {
+  font: var(--market-type-body);
+  font-size: clamp(1.125rem, 1.8vw, 1.48rem);
+  font-weight: 520;
+  line-height: 1.35;
+  max-width: 31ch;
+  margin-bottom: 28px;
+  letter-spacing: -0.015em;
+  text-wrap: pretty;
+}
+.ask .try-list {
+  --focus-role: var(--market-focus-on-cover);
+  font-size: clamp(1.1rem, 1.6vw, 1.35rem);
+  padding: 15px 26px;
+  gap: 14px;
+  min-height: 62px;
+}
+.try-list svg {
+  flex: none;
+}
+.try-list:focus-visible {
+  outline: 3px solid var(--market-focus-on-cover);
+  outline-offset: 6px;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scene [data-part='drop'] {
+    animation: suspend 980ms var(--market-easing-standard) 200ms backwards;
+    transform-origin: 248px 182px;
+  }
+  .scene [data-part='steam'] {
+    animation: heat 1250ms var(--market-easing-standard) backwards;
+  }
+  .scene [data-part='rays'] {
+    animation: dashes 630ms var(--market-easing-standard) 460ms backwards;
+    transform-origin: 248px 204px;
+  }
+}
+@keyframes suspend {
+  0% {
+    transform: translateY(-10px) scale(0.8, 0.62);
+  }
+  60% {
+    transform: translateY(1px) scale(0.94, 1.08);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes heat {
+  from {
+    transform: translateY(9px);
+    opacity: 0.2;
+  }
+}
+@keyframes dashes {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@media (max-width: 980px) {
+  body.landing {
+    --inset: clamp(20px, 5vw, 46px);
+  }
+  .pitch h1 {
+    padding-top: 45px;
+  }
+  .pitch-inner {
+    grid-template-rows: auto 1fr;
+  }
+  .scene svg {
+    width: 95%;
+    margin-right: 1%;
+  }
+  .ask {
+    padding-top: 18px;
+    padding-bottom: 48px;
+  }
+  .ask p {
+    margin-bottom: 20px;
+  }
+  .ask .try-list {
+    padding: 13px 20px;
+    min-height: 56px;
+  }
+}
+@media (max-width: 700px) {
+  .pitch-inner {
+    padding: 0;
+    width: min(100%, 520px);
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto;
+  }
+  .pitch h1 {
+    align-self: center;
+    padding: 0 0 0 var(--inset);
+    margin-top: -36%;
+    grid-row: 1;
+    grid-column: 1;
+    width: 67%;
+    font-size: min(10.5vw, 3.55rem);
+    line-height: 1;
+    letter-spacing: var(--market-type-story-tracking);
+  }
+  html[lang='de'] .pitch h1 {
+    font-size: min(9vw, 3rem);
+    width: 63%;
+    line-height: 1.04;
+  }
+  html[lang='de'] .pitch h1 span {
+    text-wrap: balance;
+    max-width: 8.7ch;
+  }
+  .scene {
+    grid-row: 1;
+    grid-column: 1;
+    padding-bottom: 0;
+  }
+  .scene svg {
+    width: 100%;
+    margin-right: 0;
+  }
+  .ask {
+    text-align: left;
+    padding: 12px var(--inset) 42px;
+  }
+  .ask p {
+    max-width: 38ch;
+    line-height: 1.35;
+    font-size: clamp(1.06rem, 4.7vw, 1.27rem);
+    margin-bottom: 18px;
+  }
+  .ask .try-list {
+    padding-inline: 19px;
+    min-height: 54px;
+  }
+}
+@media (min-width: 521px) and (max-width: 700px) {
+  .pitch h1 {
+    font-size: min(10.5vw, 54.6px);
+  }
+  html[lang='de'] .pitch h1 {
+    font-size: min(9vw, 47px);
+  }
+}
+@media (min-width: 701px) {
+  @container landing (max-width:40rem) {
+    .pitch h1 {
+      font-size: clamp(2rem, 7.2vw, 4rem);
+    }
+    .pitch .ask {
+      grid-column: 1/3;
+      padding-right: var(--inset);
+    }
+    .pitch .scene {
+      grid-column: 2;
+      grid-row: 1;
+    }
+  }
+}
+@container landing (max-width:17rem) {
+  .pitch-inner {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto;
+  }
+  .pitch .scene {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .pitch h1,
+  html[lang='de'] .pitch h1 {
+    grid-column: 1;
+    grid-row: 2;
+    font-size: clamp(1.2rem, 10vw, 3rem);
+    width: 100%;
+    margin: 12px 0 0;
+    padding-inline: var(--inset);
+    text-wrap: balance;
+  }
+  .pitch .ask {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .pitch h1 span,
+  html[lang='de'] .pitch h1 span {
+    max-width: none;
+    display: inline;
+  }
+  .ask .try-list {
+    font: var(--market-type-row);
+    padding-inline: 10px;
+    gap: 6px;
+  }
+  .ask .try-list svg {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .scene {
+    forced-color-adjust: none;
+  }
+  .scallops::before,
+  .scallops::after {
+    display: none;
+  }
+}
+
+/* The first download group follows the interactive proof. Keep official badge clear space. */
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px 24px;
+  padding-bottom: 40px;
+  border-bottom: 1px solid var(--market-divider);
+}
+.hero-actions .chip {
+  font: var(--market-type-item);
+}
+.hero-actions .store-cards {
+  --badge-h: 44px;
+  gap: 4px;
+  justify-content: center;
+}
+.hero-actions .web-app {
+  font: var(--market-type-detail);
+}
+.hero-actions a,
+.market-download a {
+  color: inherit;
+}
+@container landing (max-width:60rem) {
+  .hero-actions .web-app {
+    flex-basis: 100%;
+    text-align: center;
+  }
+}
+@container landing (max-width:36rem) {
+  .hero-actions {
+    flex-direction: column;
+    gap: 6px;
+    padding-bottom: 28px;
+  }
+  .hero-actions .store-cards {
+    --badge-h: clamp(34px, 10.8vw, 42px);
+    gap: 0;
+  }
+}
+
+/* Each scenario reads on its own. A tap opens the real recording or its poster. */
+.anywhere {
+  align-items: start;
+}
+.on-the-go {
+  display: block;
+  width: min(78%, 296px);
+  height: auto;
+  margin: 36px 0 0 4%;
+  rotate: -5deg;
+}
+.ways > article + article,
+.ways .assistant:first-of-type,
+.ways .assistant + .assistant {
+  border-top: 1px solid var(--market-divider);
+  margin-top: 22px;
+  padding-top: 24px;
+}
+.ways h3 + p {
+  margin-top: 8px;
+}
+.assistant-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 8px;
+}
+.watch {
+  margin-top: 4px;
+}
+.watch summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  list-style: none;
+  padding-block: 8px;
+  min-height: var(--market-size-target);
+  color: var(--site-ink);
+  font: var(--market-type-action);
+  cursor: pointer;
+  width: fit-content;
+}
+.watch summary::-webkit-details-marker {
+  display: none;
+}
+.watch summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.watch summary::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  margin: 0 6px 0 2px;
+  flex: none;
+  border: solid currentColor;
+  border-width: 0 3px 3px 0;
+  transform: rotate(-45deg);
+}
+.watch[open] summary::before {
+  transform: rotate(45deg);
+  margin: 0 6px 4px 2px;
+}
+.watch .demo-toggle-face,
+.watch .demo-toggle-face::before {
+  mask: none;
+  border-radius: var(--site-small-round);
+}
+.watch .demo-toggle-face {
+  width: var(--s);
+  --line: var(--market-brand-ink);
+  --face: var(--market-brand-apple);
+}
+.watch .demo-toggle svg {
+  fill: var(--market-brand-ink);
+}
+.watch p {
+  font: var(--market-type-body);
+  padding-bottom: 12px;
+}
+.watch .demo {
+  margin: 8px 0 0;
+  border: 2px solid var(--site-ink);
+  border-radius: var(--site-round);
+}
+@container landing (max-width:49rem) {
+  .anywhere .market-intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 23%;
+    align-items: center;
+    column-gap: 12px;
+  }
+  .anywhere .market-intro p {
+    grid-column: 1/-1;
+  }
+  .on-the-go {
+    grid-column: 2;
+    grid-row: 1;
+    width: 100%;
+    margin: 0;
+  }
+}
+
+@container landing (max-width:17rem) {
+  .anywhere .market-intro {
+    display: block;
+  }
+  .anywhere .on-the-go {
+    display: none;
+  }
+  .market-spread h2 {
+    font-size: 1.55rem;
+    hyphens: auto;
+  }
+  .market-spread h3 {
+    font-size: 1.25rem;
+  }
+  .market-spread :is(p, li, a, summary) {
+    hyphens: auto;
+  }
+}
+
+/* Pick a first stop. The items and numbers move as a unit with their store. */
+.itinerary {
+  --ring: var(--market-focus-on-cover);
+  --ring-gap: var(--market-cover);
+}
+.stores-demo {
+  container: route / inline-size;
+  background: var(--market-paper);
+  color: var(--market-text);
+  border: 2px solid var(--market-brand-ink);
+  border-radius: 28px 10px;
+  --ring: var(--market-focus);
+  --ring-gap: var(--market-paper);
+}
+.stores-layout {
+  padding: clamp(14px, 5cqi, 32px);
+}
+.store-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 10px;
+  margin-bottom: 20px;
+}
+.stores-demo:not(.is-live) .store-pick {
+  display: none;
+}
+.store-pick p {
+  flex-basis: 100%;
+  font: var(--market-type-item);
+}
+.store-pick .store-chip {
+  --d: var(--market-depth-edge);
+  --button-radius: var(--site-small-round);
+  --line: var(--market-boundary);
+  --wall: var(--line);
+  --edge: var(--line);
+  --on-face: var(--market-text);
+  --face: var(--market-field);
+  --h: auto;
+  max-width: 100%;
+  color: var(--on-face);
+}
+.store-pick .store-chip .face {
+  padding: 10px 14px;
+  min-height: 44px;
+  font: var(--market-type-row);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.store-pick .store-chip[aria-pressed='true'] {
+  --face: var(--market-selection);
+  --on-face: var(--market-on-selection);
+}
+.store-pick .store-chip[aria-pressed='true'] .face::before {
+  content: '';
+  width: 8px;
+  height: 14px;
+  flex: none;
+  border: solid currentColor;
+  border-width: 0 2.5px 2.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.store-pick .store-chip:focus-visible {
+  filter: none;
+  outline: 3px solid var(--market-focus);
+  outline-offset: 3px;
+}
+.store-route {
+  list-style: none;
+  counter-reset: stop;
+  margin: 0;
+  padding: 0;
+}
+.store-route .hx {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 10px 0;
+  min-height: 62px;
+  white-space: normal;
+  hyphens: auto;
+  height: auto;
+  counter-increment: stop;
+  border-top: 1px solid var(--market-divider);
+  font: var(--market-type-section);
+}
+.store-route .hx[hidden],
+.store-route .hx::before,
+.store-route .hx::after,
+.store-route .step::before {
+  display: none;
+}
+.store-route .step {
+  mask: none;
+  background: var(--market-highlight);
+  width: 32px;
+  height: 32px;
+  color: var(--market-text);
+  border-radius: var(--site-small-round);
+  font: var(--market-type-action);
+}
+.store-route .step::after {
+  content: counter(stop);
+}
+.store-route img {
+  rotate: 6deg;
+}
+.store-route li:nth-child(even) img {
+  rotate: -6deg;
+}
+@container route (max-width:16rem) {
+  .store-route .hx {
+    gap: 8px;
+    font: var(--market-type-row);
+  }
+  .store-route img {
+    width: 32px;
+    height: 32px;
+  }
+  .store-pick .store-chip .face {
+    padding-inline: 10px;
+  }
+}
+@media (forced-colors: active) {
+  .store-chip[aria-pressed='true'] .face {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
+/* Meal planning, the privacy promise and the code to open on another phone. */
+.supper > img {
+  width: 100%;
+  height: auto;
+}
+.supper .premium-label {
+  font: var(--market-type-action);
+  margin-bottom: 14px;
+}
+.supper .assistant + .assistant {
+  border-top: 1px solid var(--market-divider);
+  padding-top: 22px;
+  margin-top: 18px;
+}
+.supper .assistant h3 + p {
+  margin-top: 10px;
+}
+.trust {
+  border-top: 1px solid var(--market-divider);
+  align-items: start;
+}
+.trust .section-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 14px;
+}
+.trust h2 {
+  font-size: clamp(2rem, 4vw, 3rem);
+}
+@container landing (max-width: 17rem) {
+  .trust h2 {
+    font-size: 1.55rem;
+  }
+}
+.trust .section-head p {
+  margin: 0;
+}
+.trust .checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+}
+.trust li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.trust .tick {
+  width: 26px;
+  height: 26px;
+  mask: none;
+  color: var(--market-brand-ink);
+  background: var(--market-brand-leaf);
+  border: 2px solid currentColor;
+  border-radius: 8px 3px;
+}
+.trust .tick::before {
+  display: none;
+}
+.trust .tick svg {
+  width: 95%;
+  height: 95%;
+}
+.market-download {
+  --ring: var(--market-brand-ink);
+  --ring-gap: var(--market-action);
+  background: var(--market-action);
+  color: var(--market-on-action);
+}
+.cta.get-app {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 12px 4%;
+  max-width: 1100px;
+  width: calc(100% - 2 * var(--inset));
+  padding-block: clamp(44px, 6vw, 80px);
+}
+.get-app-foot {
+  align-items: start;
+  gap: 4px 20px;
+}
+.get-app-foot .cta-actions {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+.get-app-visual {
+  display: block;
+}
+.get-app-visual summary,
+.get-app-foot .cta-actions > a {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  font: var(--market-type-row);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.get-app-visual summary {
+  list-style: none;
+  gap: 10px;
+}
+.get-app-visual summary::-webkit-details-marker {
+  display: none;
+}
+.get-app-visual summary::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  margin: 0 3px 4px;
+  flex: none;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.get-app-visual[open] summary::before {
+  transform: rotate(225deg);
+  margin-bottom: -4px;
+}
+.get-app-visual picture,
+.get-app-visual img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.get-app-visual picture {
+  width: min(320px, 100%);
+  border: 2px solid var(--market-brand-ink);
+  border-radius: var(--site-round);
+  overflow: hidden;
+}
+.apple-sign {
+  width: clamp(52px, 6vw, 84px);
+  height: auto;
+}
+.landing .site-footer {
+  margin-top: 0;
+  border-top: 0;
+}
+@media (min-width: 1000px) {
+  .cta.get-app {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+  }
+  .get-app .get-app-pair {
+    grid-area: 1/2/3/3;
+    align-self: start;
+  }
+}
+@media (max-width: 999px) {
+  .cta.get-app,
+  .get-app-copy {
+    justify-items: center;
+    text-align: center;
+  }
+  .get-app-foot {
+    align-items: center;
+    flex-direction: column;
+  }
+  .get-app-foot .cta-actions {
+    justify-content: center;
+  }
+}
+@media (max-width: 719px) {
+  .get-app .store-cards {
+    align-items: center;
+    gap: 0;
+    --badge-h: clamp(42px, 14vw, 56px);
+  }
+}
+@media (prefers-color-scheme: dark) {
+  /* Warm light behind the original ink, so the characters keep their arms and motion marks. */
+  .on-the-go,
+  .supper > img {
+    background: var(--market-brand-paper);
+    border-radius: 55% 45% 52% 48% / 50% 56% 44% 50%;
+    padding: 4%;
+  }
+}
