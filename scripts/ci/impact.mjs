@@ -1,6 +1,6 @@
 // Conservative shortcuts for edits that cannot change an interaction.
 // This file never evaluates a changed program. Invalid Git input, a new
-// file, changed API, ICU message or unknown path retains the complete suite.
+// app file, changed API, ICU message or unknown path retains the complete suite.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -114,12 +114,47 @@ function report(head, paths) {
   const found = affected(graph, paths);
   return found.filter(path => path.startsWith('app/test/') && path.endsWith('_test.dart')).length;
 }
-export function impact(base, head) {
+const ledger = 'releases/releases.json';
+const pending = 'releases/changelog/pending.json';
+
+// The site, lint and Deno jobs check this data. Authorizing the release
+// and matching it to the live stores remain separate guard decisions.
+async function publicRecord(before, after, files, read) {
+  if (!files.every(p => p === ledger || p === pending ||
+      /^releases\/changelog\/\d+\.\d+\.\d+\.(json|override\.md)$/.test(p))) return false;
+  // Only load the schema for a data-only diff. A changed validator itself
+  // must never decide whether to skip tests.
+  const { parseRecord, parsePending } = await import('../../site/releases.mjs');
+  const base = parseRecord(read('before', ledger));
+  const next = parseRecord(read('after', ledger));
+  const extra = next.releases.slice(base.releases.length);
+  if (!extra.length || extra.length > 2 || extra.some(r => r.channel !== 'public' ||
+      !r.stores.app_store || !r.stores.play || !r.stores.web)) return false;
+  const prefix = { ...next, releases: next.releases.slice(0, base.releases.length) };
+  if (JSON.stringify(prefix) !== JSON.stringify(base)) return false;
+  const retired = extra.flatMap(r => ['.json', '.override.md'].map(s => 'releases/changelog/' + r.version + s));
+  const rows = git('diff', '--raw', '--no-renames', before, after).trimEnd().split('\n');
+  return rows.length === files.length && rows.every(row => {
+    const [meta, path] = row.split('\t');
+    const [old, mode, , , status] = meta.slice(1).split(' ');
+    const modified = status === 'M' && old === '100644' && mode === '100644';
+    if (path === ledger) return modified;
+    if (path === pending) {
+      if (!modified && !(status === 'A' && mode === '100644')) return false;
+      parsePending(read('after', pending));
+      return true;
+    }
+    return retired.includes(path) && old === '100644' && status === 'D';
+  });
+}
+
+export async function impact(base, head) {
   const ref = value => git('rev-parse', '--verify', '--end-of-options', value + '^{commit}').trim();
   const before = ref(base);
   const after = ref(head);
   const files = git('diff', '--name-only', '--no-renames', '-z', before, after).split('\0').filter(Boolean);
   const read = (side, path) => git('show', (side === 'before' ? before : after) + ':' + path);
+  if (files.includes(ledger)) return await publicRecord(before, after, files, read) ? 'public-record' : 'full';
   const referenced = values => {
     const result = spawnSync('git', ['grep', '-q', '-F', ...values.flatMap(v => ['-e', v]), after, '--', 'e2e/tests']);
     return result.status !== 1;
@@ -131,7 +166,9 @@ export function impact(base, head) {
   }
   return decision;
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  try { console.log(impact(process.argv[2], process.argv[3])); }
+// Node resolves linked checkout paths (including /var on macOS) when
+// assigning import.meta.url. Keep the URL fallback for older Node versions.
+if (import.meta.main || (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)) {
+  try { console.log(await impact(process.argv[2], process.argv[3])); }
   catch { console.log('full'); }
 }
