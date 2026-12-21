@@ -2,8 +2,10 @@
 // protected release credential. The only executable checkout in that job
 // is an immutable controller selected by the independently deployed guard.
 import process from 'node:process';
+import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
-import { appId, change, github, installation, repo, repoId, Refusal } from './github.mjs';
+import { appId, change, github, installation, owner, repo, repoId, Refusal } from './github.mjs';
+import { matchesRehearsal, rehearsalPath } from './review-gate.mjs';
 import { requireProtection, environment } from './protection.mjs';
 import { healthy } from './signals.mjs';
 import { blocked, clearBlocked } from './attention.mjs';
@@ -92,6 +94,18 @@ export function failedSubmission(s, run, now) {
   return true;
 }
 
+// The deployment callback names a run and environment, not the waiting
+// job. Prove the one recipient on both real and rehearsal deliveries.
+function waitingJob(page, run) {
+  const jobs = page?.jobs;
+  if (!Array.isArray(jobs) || page.total_count !== jobs.length) return null;
+  const waiting = jobs.filter(j => j.status === 'waiting');
+  const [job] = waiting;
+  return waiting.length === 1 && jobs.filter(j => j.name === job.name).length === 1 &&
+    job.run_id === run.id && job.run_attempt === 1 && job.head_sha === run.head_sha &&
+    job.conclusion === null ? job : null;
+}
+
 // A missed or refused protection webhook otherwise leaves GitHub waiting
 // for days. Reject only our own expired reservation, never a release gate.
 export async function expireSubmission(s, now, read, client = github, update = change) {
@@ -102,12 +116,10 @@ export async function expireSubmission(s, now, read, client = github, update = c
   if (!pin || task.controller.env !== pin.env || task.controller.rule !== pin.rule) return false;
   const root = '/actions/runs/' + task.job;
   const run = await read(root);
-  if (run.status !== 'waiting' || !expected(run, task.job, task.head)) return false;
+  // The run can still be in progress. Only its one waiting job is eligible.
+  if (!['waiting', 'in_progress'].includes(run.status) || !expected(run, task.job, task.head)) return false;
   const page = await read(root + '/attempts/1/jobs?per_page=100');
-  const waiting = page.jobs.filter(j => j.status === 'waiting');
-  const [job] = waiting;
-  if (page.total_count !== page.jobs.length || waiting.length !== 1 || job.name !== 'submit-review' ||
-      job.run_id !== run.id || job.head_sha !== run.head_sha || job.run_attempt !== 1) return false;
+  if (waitingJob(page, run)?.name !== 'submit-review') return false;
   const retired = await update('Expire a missed store-review admission', data => {
     const t = data.submission;
     if (t?.job !== task.job || t.head !== task.head || t.at !== task.at || t.stage !== task.stage ||
@@ -159,10 +171,10 @@ export async function requireReviewProtection(read, config) {
     'Restore the store-review deployment rule');
 }
 
-function eventJob(payload) {
+function eventJob(payload, event = 'repository_dispatch') {
   const prefix = 'https://api.github.com/repos/' + repo + '/actions/runs/';
   const url = payload.deployment_callback_url;
-  if (payload.action !== 'requested' || payload.event !== 'repository_dispatch' ||
+  if (payload.action !== 'requested' || payload.event !== event ||
       payload.installation?.id !== installation ||
       payload.repository?.id !== repoId || payload.repository.full_name !== repo ||
       payload.environment !== target || !['main', 'refs/heads/main'].includes(payload.ref) ||
@@ -185,9 +197,61 @@ function expected(run, id, head) {
     run.head_sha === head && /^[a-f0-9]{40}$/.test(run.head_sha);
 }
 
+// Exercise the real protection callback before installing store credentials.
+// Only the owner can request the inert workflow during a publication freeze.
+// The signed event never selects the callback URL, job outcome or environment.
+async function rehearse(payload, client, clock) {
+  const now = clock();
+  const { GUARD_MODE, STORE_REVIEW_CONTROLLER, STORE_REVIEW_WATCH, STORE_REVIEW_PROBE } = process.env;
+  const id = eventJob(payload, 'workflow_dispatch');
+  if (!id || GUARD_MODE !== 'gate' || STORE_REVIEW_CONTROLLER || STORE_REVIEW_WATCH) return false;
+  const [, sha, env, rule, start] = /^([a-f0-9]{40}):([1-9]\d{0,14}):([1-9]\d{0,14}):(\d{13})$/
+    .exec(STORE_REVIEW_PROBE || '') || [];
+  const inWindow = time => time >= Number(start) && time < Number(start) + 30 * 60000;
+  if (!sha || !inWindow(now)) return false;
+  insist(payload.sha === sha && payload.deployment.sha === sha, 'Stale rehearsal request');
+  const read = await client('inspect');
+  const root = '/actions/runs/' + id;
+  const snapshot = () => Promise.all([read(root), read(root + '/attempts/1/jobs?per_page=100'), read('/commits/main')]);
+  const [initial, workflow, file] = await Promise.all([
+    snapshot(), read('/actions/workflows/review-gate.yml'), read('/contents/' + rehearsalPath + '?ref=' + sha),
+    requireReviewProtection(read, { env: Number(env), rule: Number(rule) }), green(read, sha),
+  ]);
+  // The event may precede the waiting job in Actions. After the other reads,
+  // refresh an early snapshot once. Never retry a decision or accept a queued job.
+  let [run, page, main] = initial;
+  const early = status => ['requested', 'queued', 'pending'].includes(status);
+  const pending = page.total_count === 0 && page.jobs?.length === 0 ||
+    page.total_count === 1 && page.jobs?.length === 1 && early(page.jobs[0]?.status);
+  if (early(run.status) || pending && ['waiting', 'in_progress'].includes(run.status)) {
+    [run, page, main] = await snapshot();
+  }
+  insist(main.sha === sha && workflow.path === rehearsalPath && workflow.state === 'active' &&
+    Number.isSafeInteger(workflow.id) && workflow.id === run.workflow_id && run.path === rehearsalPath &&
+    file.path === rehearsalPath && file.type === 'file' && file.encoding === 'base64' &&
+    matchesRehearsal(Buffer.from(file.content, 'base64')), 'Rehearsal workflow changed');
+  // A redelivery for a run left waiting before the window must stay blocked.
+  const created = Date.parse(run.created_at);
+  insist(created >= Number(start) && created <= now &&
+    String(run.id) === id && run.run_attempt === 1 && run.event === 'workflow_dispatch' &&
+    run.actor?.id === owner && run.triggering_actor?.id === owner && run.repository?.id === repoId &&
+    run.head_repository?.id === repoId && run.head_branch === 'main' && run.head_sha === sha &&
+    ['waiting', 'in_progress'].includes(run.status), 'Unexpected rehearsal run');
+  const job = waitingJob(page, run);
+  insist(page.total_count === 1 && ['probe-approve', 'probe-reject'].includes(job?.name), 'Unexpected rehearsal job');
+  const reply = await client('deployment');
+  insist(inWindow(clock()), 'Rehearsal window expired');
+  await reply(root + '/deployment_protection_rule', 'POST', {
+    'environment_name': target, state: job.name === 'probe-approve' ? 'approved' : 'rejected',
+    comment: 'Empty store-review environment test. No store or release operation.',
+  });
+  return true;
+}
+
 // Called only after validating the GitHub App webhook signature. Never
 // follow a URL from the event or accept a run identity on its authority.
 export async function reviewDeployment(payload, client = github, update = change, clock = Date.now) {
+  if (payload.event === 'workflow_dispatch') return rehearse(payload, client, clock);
   const id = eventJob(payload);
   if (!id || !liveMode()) return false;
   const pin = controller();
@@ -195,30 +259,50 @@ export async function reviewDeployment(payload, client = github, update = change
   const read = await client('inspect');
   const root = '/actions/runs/' + id;
   const run = await read(root);
+  const active = ['waiting', 'in_progress'];
+  const early = ['requested', 'queued', 'pending'];
   insist(expected(run, id, payload.sha) && run.head_sha === payload.deployment.sha &&
-    ['waiting', 'in_progress'].includes(run.status), 'Unexpected deployment run');
+    (active.includes(run.status) || early.includes(run.status)), 'Unexpected deployment run');
   const file = sha => read('/contents/' + path + '?ref=' + sha);
-  const [main, workflow, trusted, jobs, ancestry] = await Promise.all([
+  const attempt = root + '/attempts/1/jobs?per_page=100';
+  const [main, workflow, trusted, initial, ancestry] = await Promise.all([
     read('/commits/main'), file(run.head_sha), file(pin.sha),
-    read(root + '/attempts/1/jobs?per_page=100'), read('/compare/' + pin.sha + '...' + run.head_sha + '?per_page=1'),
+    read(attempt), read('/compare/' + pin.sha + '...' + run.head_sha + '?per_page=1'),
     requireReviewProtection(read, pin), green(read, run.head_sha),
   ]);
   insist(['ahead', 'identical'].includes(ancestry.status) && main.sha === run.head_sha &&
     workflow.type === 'file' && trusted.type === 'file' &&
     workflow.path === path && trusted.path === path && /^[a-f0-9]{40}$/.test(workflow.sha) &&
     workflow.sha === trusted.sha, 'Review workflow differs from the trusted controller');
-  for (const name of ['health', 'review-quality']) {
+  // The signed request can arrive before Actions lists the waiting job
+  // or its finished dependencies. Refresh reads once, never a decision.
+  const checks = ['health', 'review-quality'];
+  insist(Array.isArray(initial?.jobs), 'Missing review jobs');
+  const pending = [...checks, 'submit-review'].some(name => {
+    const job = initial.jobs.find(j => j.name === name);
+    return !job || early.includes(job.status) || checks.includes(name) && job.status === 'in_progress';
+  });
+  let jobs = initial;
+  if (early.includes(run.status) || pending) {
+    const [fresh, tip, page] = await Promise.all([read(root), read('/commits/main'), read(attempt)]);
+    insist(expected(fresh, id, run.head_sha) && active.includes(fresh.status) && tip.sha === main.sha,
+      'Review run or main changed');
+    jobs = page;
+  }
+  insist(waitingJob(jobs, run)?.name === 'submit-review', 'Unexpected review recipient');
+  for (const name of checks) {
     const matches = jobs.jobs.filter(j => j.name === name);
     insist(matches.length === 1 && matches[0].head_sha === main.sha && matches[0].run_id === run.id &&
       matches[0].run_attempt === 1 && matches[0].conclusion === 'success', 'Missing successful review preflight');
   }
   const who = { 'actor_id': String(run.actor.id), 'event_name': run.event, 'run_id': id, 'run_attempt': '1', sha: main.sha };
-  await update('Admit a single verified store review job', s => {
+  const expires = await update('Admit a single verified store review job', s => {
     const { t } = session(s, who, 'prepared', clock());
     t.stage = 'admitted';
-    return true;
+    return t.at + duration;
   });
   const reply = await client('deployment');
+  insist(clock() < expires, 'Review session expired');
   await reply(root + '/deployment_protection_rule', 'POST', {
     'environment_name': target, state: 'approved', comment: 'One verified submission job. Public rollout remains separately protected.',
   });

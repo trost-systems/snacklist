@@ -181,7 +181,7 @@ internal build until the entire path has been tested.
    and the signed `deployment_protection_rule` event. Require the guard as
    the sole custom rule. Confirm the
    [environment and rule IDs](https://docs.github.com/en/rest/deployments/protection-rules#get-all-deployment-protection-rules-for-an-environment).
-   Test the rule without credentials first. A changed workflow must fail
+   [Test the empty environment](#test-the-empty-review-environment) first. A changed workflow must fail
    closed. The App can answer only its own rule for the verified submission
    job. It cannot provide Peter's required GitHub review.
 3. Use a dedicated App Store Connect key with submission access. Put
@@ -709,6 +709,33 @@ confirm `/api/health` is ready.
   Never create a public copy of the state to troubleshoot it.
 
 ## Commissioning and recovery
+
+### Test the empty review environment
+
+Run this between releases, after the previous build is live and recorded.
+Keep the guard in `gate` mode and the internal build pin on hold. Leave
+`STORE_REVIEW_CONTROLLER` and `STORE_REVIEW_WATCH` unset. Confirm that
+`store-review` has no secrets or variables, allows only protected `main`
+and has no administrator bypass. Verify the only custom rule is the
+installed Release Guard App. Keep the required owner review on `release`.
+
+1. Check recent CI and the exact main commit. In the standalone guard
+   project set the production-only `STORE_REVIEW_PROBE` value to
+   `<full main SHA>:<environment ID>:<rule ID>:<current Unix time in milliseconds>`.
+   Deploy only the reviewed guard. The value expires in 30 minutes.
+2. From Peter's account, dispatch `review-gate.yml` on main with
+   `outcome=reject`. Confirm the App rejected the deployment before any step
+   ran. A timeout, cancellation or unrelated failure is inconclusive.
+3. Use a fresh dispatch with `outcome=approve`. Confirm the same App admitted
+   the one job and its single check passed. The pinned file cannot check
+   out code, request an OIDC token, read secrets or publish anything.
+4. Remove the probe setting and redeploy in `gate` mode. Recheck the empty
+   environment and the reviewer on `release`. If a webhook fails, cancel
+   only the test run and inspect the delivery. Keep store credentials out
+   of the environment until a separate decision to enable submissions.
+
+The test exercises the signed webhook and GitHub's custom rule callback.
+It does not authorize the Production workflow, a store submission or a rollout.
 
 ### One internal candidate during a freeze
 
