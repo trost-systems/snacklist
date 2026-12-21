@@ -209,7 +209,7 @@ test('held items, pending.json and an override are never rendered, preview inclu
 
 test('a draft without items shows the neutral sentence; drafts sort by version', () => {
   const drafts = { '1.10.0.json': draft('1.10.0'), '1.9.0.json': draft('1.9.0') };
-  const de = sections(buildSite({ repo: { drafts } }).page(DE));
+  const de = sections(buildSite({ repo: { record: record(['1.0.2', '1.0.3']), drafts } }).page(DE));
   assert.deepEqual(de.map((s) => s.heading), ['Version 1.10.0', 'Version 1.9.0', 'Version 1.0.3', 'Version 1.0.2']);
   assert.deepEqual(de[0].text, ['Fehlerbehebungen und Verbesserungen.']);
 });
