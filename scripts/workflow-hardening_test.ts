@@ -15,6 +15,24 @@ function repo(files: Record<string, string>, entries?: unknown[]): string {
   return dir;
 }
 
+Deno.test('only the unchanged secretless rehearsal may exercise the review gate', () => {
+  const file = '.github/workflows/review-gate.yml';
+  const source = Deno.readTextFileSync(new URL('../' + file, import.meta.url));
+  assertEquals(check(repo({ [file]: source })), []);
+  for (const [path, data] of [
+    [WF, source],
+    [file, source.replace('permissions: {}', 'permissions: write-all')],
+    [file, source.replace('permissions: {}', 'permissions: { id-token: write }')],
+    [file, source.replace('inputs.outcome', 'secrets.REVIEW_API_KEY_P8')],
+    [file, source.replace('runs-on: ubuntu-24.04', 'runs-on: self-hosted')],
+    [file, source.replace('test "$EXPECTED" = approve', 'echo other-command')],
+    [file, source.replace('store-review\n    steps:', 'release\n    steps:')],
+  ]) {
+    assert(path && data);
+    assert(check(repo({ [path]: data })).length > 0);
+  }
+});
+
 Deno.test('unattended credentials are confined to the internal build and exclude publisher keys', () => {
   const release = '.github/workflows/release.yml';
   const validate = (file: string, job: string, environment: string, key: string): string[] => {

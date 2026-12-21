@@ -25,6 +25,7 @@
 // finding any more is stale.
 // Usage: deno run --allow-read --config scripts/deno.json scripts/workflow-hardening.ts [repo-dir]
 import { parse } from '@std/yaml';
+import { matchesRehearsal, rehearsalPath } from '../ops/release-guard/lib/review-gate.mjs';
 
 const ALLOW_FILE = 'scripts/workflow-hardening.allow.json';
 const RULES = [
@@ -295,6 +296,10 @@ function findingsIn(file: string, doc: Record<string, unknown>, local: LocalActi
     }
 
     const submission = file === REVIEW_WORKFLOW && job === 'submit-review';
+    // check() verifies the full bytes before allowing this one inert job.
+    if (file === rehearsalPath && job === 'probe' && name === 'store-review' && !read.length) {
+      continue;
+    }
     if (
       name.toLowerCase() === 'store-review' || submission ||
       read.some((s) => REVIEW_SECRETS.has(s.toUpperCase()))
@@ -432,6 +437,9 @@ export function check(repoDir: string): string[] {
   for (const file of [...workflows, ...actions]) {
     const text = read(`${repoDir}/${file}`);
     if (text === undefined) continue;
+    if (file === rehearsalPath && !matchesRehearsal(text)) {
+      problems.push(file + ': the empty store-review rehearsal must match the pinned workflow.');
+    }
     let doc: unknown;
     try {
       doc = parse(text);

@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert';
 import { test, afterEach } from 'node:test';
 import process from 'node:process';
 import { Buffer } from 'node:buffer';
+import { readFileSync } from 'node:fs';
 import { createHmac, generateKeyPairSync, randomBytes } from 'node:crypto';
 import { SignJWT } from 'jose';
 import { appId, installation, origin, repo, repoId, stateRepo } from '../lib/github.mjs';
@@ -33,7 +34,7 @@ const report = (a = 'draft', p = 'absent') => ({
 
 afterEach(() => {
   for (const key of ['GUARD_GITHUB', 'GUARD_MODE', 'STORE_REVIEW_CONTROLLER', 'STORE_REVIEW_WATCH',
-    'MANAGED_PLAY_REVIEW']) delete process.env[key];
+    'MANAGED_PLAY_REVIEW', 'STORE_REVIEW_PROBE']) delete process.env[key];
 });
 
 function state() {
@@ -68,7 +69,8 @@ function github(s, w = who) {
   routes[job] = run;
   const jobs = ['health', 'review-quality'].map(name =>
     ({ name, conclusion: 'success', 'run_attempt': 1, 'run_id': run.id, 'head_sha': head }));
-  routes[job + '/attempts/1/jobs?per_page=100'] = { jobs };
+  jobs.push({ ...jobs[1], name: 'submit-review', status: 'waiting', conclusion: null });
+  routes[job + '/attempts/1/jobs?per_page=100'] = { jobs, 'total_count': jobs.length };
   const payload = {
     action: 'requested', event: 'repository_dispatch', installation: { id: installation }, ref: 'main', sha: head,
     repository: { id: repoId, 'full_name': repo }, environment: 'store-review', deployment: { environment: 'store-review', sha: head },
@@ -83,6 +85,132 @@ function github(s, w = who) {
   return { payload, run, rule, routes, file, jobs, writes, client,
     admit: () => reviewDeployment(payload, client, (_, update) => update(s), () => now + 4) };
 }
+
+const rehearsal = '.github/workflows/review-gate.yml';
+function rehearsalJob(outcome = 'approve', runId = who.run_id) {
+  process.env.GUARD_MODE = 'gate';
+  process.env.STORE_REVIEW_PROBE = head + ':4123:5678:' + now;
+  const g = github({}, { ...who, 'run_id': runId });
+  g.payload.event = 'workflow_dispatch';
+  const file = { type: 'file', path: rehearsal, encoding: 'base64',
+    content: readFileSync(new URL('../../../' + rehearsal, import.meta.url)).toString('base64') };
+  g.routes['/contents/' + rehearsal + '?ref=' + head] = file;
+  g.routes['/actions/workflows/review-gate.yml'] = { id: 511, path: rehearsal, state: 'active' };
+  Object.assign(g.run, { event: 'workflow_dispatch', actor: { id: 17020705 }, 'triggering_actor': { id: 17020705 },
+    path: rehearsal, 'workflow_id': 511, 'created_at': new Date(now).toISOString() });
+  const job = { name: 'probe-' + outcome, status: 'waiting', conclusion: null,
+    'run_id': g.run.id, 'head_sha': head, 'run_attempt': 1 };
+  const page = { 'total_count': 1, jobs: [job] };
+  g.routes[root + runId + '/attempts/1/jobs?per_page=100'] = page;
+  const check = () => reviewDeployment(g.payload, g.client, () => assert.fail('No release state writes'), () => now + 20);
+  return { ...g, file, page, job, check };
+}
+
+test('the frozen guard answers both decisions only for the inert manual rehearsal', async () => {
+  for (const [test, state] of [['approve', 'approved'], ['reject', 'rejected']]) {
+    const g = rehearsalJob(test);
+    assert.equal(await g.check(), true);
+    assert.equal(g.writes.length, 1);
+    assert.deepEqual(g.writes[0].slice(0, 2), [root + who.run_id + action, 'POST']);
+    assert.equal(g.writes[0][2].environment_name, 'store-review');
+    assert.equal(g.writes[0][2].state, state);
+    g.job.status = 'completed';
+    await assert.rejects(g.check());
+    assert.equal(g.writes.length, 1);
+  }
+});
+
+test('an early rehearsal delivery rechecks GitHub once and never guesses a pending decision', async () => {
+  for (const second of ['waiting', 'empty', 'queued', 'other actor', 'rerun', 'different job', 'main moved']) {
+    const g = rehearsalJob('reject');
+    const run = root + who.run_id;
+    const jobs = run + '/attempts/1/jobs?per_page=100';
+    let pages = 0;
+    let runs = 0;
+    const client = name => name !== 'inspect' ? g.client(name) : key => {
+      if (key === '/commits/main' && runs > 1 && second === 'main moved') return { sha };
+      if (key === run) {
+        if (++runs === 1) return { ...g.run, status: second === 'rerun' ? 'queued' : 'waiting' };
+        if (second === 'other actor') return { ...g.run, actor: { id: 1 } };
+        if (second === 'rerun') return { ...g.run, 'run_attempt': 2 };
+      }
+      if (key === jobs) {
+        pages++;
+        if (second === 'queued') return { ...g.page, jobs: [{ ...g.job, status: 'queued' }] };
+        if (pages === 1 && second !== 'rerun' || second === 'empty') return { 'total_count': 0, jobs: [] };
+        if (second === 'different job') return { ...g.page, jobs: [{ ...g.job, name: 'submit-review' }] };
+      }
+      return g.client(name)(key);
+    };
+    const check = () => reviewDeployment(g.payload, client, assert.fail, () => now + 50);
+    if (second === 'waiting') {
+      assert.equal(await check(), true);
+      assert.deepEqual(g.writes.map(([, , body]) => body.state), ['rejected']);
+    } else {
+      await assert.rejects(check());
+      assert.equal(g.writes.length, 0);
+    }
+    assert.equal(pages, 2);
+    assert.equal(runs, 2);
+  }
+});
+
+test('the rehearsal must still be in its window after GitHub issues the deployment token', async () => {
+  const g = rehearsalJob();
+  let time = now + 1;
+  const client = name => {
+    if (name === 'deployment') time = now + 30 * 60000;
+    return g.client(name);
+  };
+  await assert.rejects(reviewDeployment(g.payload, client, assert.fail, () => time), /expired/i);
+  assert.equal(g.writes.length, 0);
+});
+
+test('a rehearsal cannot authorize the publisher, a changed workflow or another job', async () => {
+  for (const mutate of [
+    g => g.run.path = '.github/workflows/production.yml', g => g.run.actor.id++, g => g.run.triggering_actor.id++,
+    g => g.run.run_attempt++, g => g.run.workflow_id++, g => g.run.head_repository.id++,
+    g => g.run.status = 'completed', g => g.run.created_at = new Date(now - 1000).toISOString(),
+    g => g.run.created_at = undefined, g => g.run.created_at = new Date(now + 1000).toISOString(),
+    g => g.routes['/actions/workflows/review-gate.yml'].state = 'disabled_manually',
+    g => g.routes['/actions/workflows/review-gate.yml'].path = rehearsal + 'x',
+    g => g.run.event = 'repository_dispatch', g => g.payload.deployment.sha = sha, g => g.payload.sha = sha,
+    g => g.file.content = Buffer.from('different').toString('base64'), g => g.routes['/commits/main'].sha = sha,
+    g => g.rule.id++, g => g.rule.enabled = false, g => g.routes[home].can_admins_bypass = true,
+    g => g.routes['/environments/release'].protection_rules[0].prevent_self_review = false,
+    g => g.routes['/actions/workflows/393139098/runs'].workflow_runs[0].conclusion = 'failure',
+    g => g.job.name = 'submit-review', g => g.job.run_id++, g => g.page.total_count++, g => g.page.jobs.push(g.job),
+    g => g.job.conclusion = 'success', g => delete g.job.conclusion,
+    g => g.job.run_attempt++, g => g.job.status = 'in_progress',
+    g => g.run.head_branch = 'elsewhere', g => g.run.head_sha = sha, g => g.job.head_sha = sha,
+  ]) {
+    const g = rehearsalJob();
+    mutate(g);
+    await assert.rejects(g.check());
+    assert.equal(g.writes.length, 0);
+  }
+});
+
+test('the rehearsal is opt-in, time limited and disabled beside an active controller', async () => {
+  for (const config of [
+    { GUARD_MODE: 'ship' }, { STORE_REVIEW_CONTROLLER: pin }, { STORE_REVIEW_WATCH: 'enabled' },
+    { STORE_REVIEW_PROBE: '' }, { STORE_REVIEW_PROBE: pin }, { STORE_REVIEW_PROBE: head + ':4123:5678:' + (now + 50) },
+    { STORE_REVIEW_PROBE: head + ':4123:5678:' + (now - 30 * 60000) },
+  ]) {
+    const g = rehearsalJob();
+    Object.assign(process.env, config);
+    assert.equal(await g.check(), false);
+    assert.equal(g.writes.length, 0);
+    for (const k of Object.keys(config)) delete process.env[k];
+  }
+  for (const change of [{ environment: 'release' }, { action: 'opened' }, { event: 'repository_dispatch' },
+    { 'deployment_callback_url': 'https://example.org/' }, { ref: 'refs/tags/main' }]) {
+    const g = rehearsalJob();
+    Object.assign(g.payload, change);
+    assert.equal(await g.check(), false);
+    assert.equal(g.writes.length, 0);
+  }
+});
 
 function prepared(s, w = who) {
   assert.equal(reserveSubmission(s, w, now), true);
@@ -142,6 +270,75 @@ test('the callback cannot select a destination, another deployment, fork, branch
   }
 });
 
+test('a late jobs page can admit only the original, still-prepared review once', async () => {
+  for (const drift of ['none', 'queued', 'quality pending', 'run pending', 'missing', 'wrong recipient',
+    'run changed', 'main moved', 'rerun', 'candidate changed', 'rollout', 'expired']) {
+    const s = state();
+    const g = prepared(s);
+    const run = root + who.run_id;
+    const jobs = run + '/attempts/1/jobs?per_page=100';
+    let pages = 0;
+    let runs = 0;
+    let time = now + 4;
+    const client = name => name !== 'inspect' ? g.client(name) : key => {
+      if (key === run) {
+        runs++;
+        if (runs === 1 && drift === 'run pending') return { ...g.run, status: 'queued' };
+        if (runs === 2 && drift === 'run changed') return { ...g.run, 'head_sha': sha };
+        if (runs === 2 && drift === 'rerun') return { ...g.run, 'run_attempt': 2 };
+      }
+      if (key === '/commits/main' && runs === 2 && drift === 'main moved') return { sha };
+      if (key === jobs) {
+        const rows = structuredClone(g.jobs);
+        if (++pages === 1) {
+          if (drift === 'queued') rows[2].status = 'queued';
+          else if (drift === 'quality pending') Object.assign(rows[1], { status: 'in_progress', conclusion: null });
+          else if (drift !== 'run pending') rows.pop();
+        } else {
+          if (drift === 'missing') rows.pop();
+          if (drift === 'wrong recipient') rows[2].name = 'reconcile';
+          if (drift === 'candidate changed') s.queued.sha = head;
+          if (drift === 'rollout') s.queued.rollout = { at: time };
+          if (drift === 'expired') time = now + 15 * 60000;
+        }
+        return { 'total_count': rows.length, jobs: rows };
+      }
+      return g.client(name)(key);
+    };
+    const admit = () => reviewDeployment(g.payload, client, (_, update) => update(s), () => time);
+    if (['none', 'queued', 'quality pending', 'run pending'].includes(drift)) {
+      assert.equal(await admit(), true);
+      assert.equal(s.submission.stage, 'admitted');
+      await assert.rejects(g.admit());
+      assert.deepEqual(g.writes.map(([, , body]) => body.state), ['approved']);
+    } else {
+      await assert.rejects(admit());
+      assert.equal(s.submission.stage, 'prepared');
+      assert.equal(g.writes.length, 0);
+    }
+    assert.equal(pages, 2);
+    assert.equal(runs, 2);
+  }
+});
+
+test('one concurrent delivery wins and token latency cannot outlive a reservation', async () => {
+  const s = state();
+  const g = prepared(s);
+  const responses = await Promise.allSettled([g.admit(), g.admit()]);
+  assert.equal(responses.filter(r => r.status === 'fulfilled').length, 1);
+  assert.equal(g.writes.length, 1);
+  const old = state();
+  const late = prepared(old);
+  let time = now + 5;
+  const client = name => {
+    if (name === 'deployment') time = now + 15 * 60000;
+    return late.client(name);
+  };
+  await assert.rejects(reviewDeployment(late.payload, client, (_, update) => update(old), () => time), /expired/i);
+  assert.equal(late.writes.length, 0);
+  assert.throws(() => openSubmission(old, who, time));
+});
+
 test('a different workflow blob, stale main, altered protections, failed checks and replays never admit the job', async () => {
   for (const mutate of [
     g => g.run.head_repository.id++, g => g.run.workflow_id++, g => g.run.triggering_actor.id++,
@@ -151,6 +348,14 @@ test('a different workflow blob, stale main, altered protections, failed checks 
     g => g.routes['/compare/' + source + '...' + head].status = 'diverged',
     g => g.routes['/actions/workflows/393139098/runs'].workflow_runs[0].conclusion = 'skipped',
     g => g.jobs.push(g.jobs[0]), g => g.jobs[0].run_attempt++, g => g.jobs[1].head_sha = sha,
+    g => g.jobs[2].name = 'probe-approve', g => g.jobs[2].name = 'reconcile', g => g.jobs[2].run_id++,
+    g => g.jobs[2].run_attempt++, g => g.jobs[2].head_sha = sha, g => g.jobs[2].status = 'completed',
+    g => g.jobs[2].conclusion = 'success',
+    g => {
+      g.jobs.push({ ...g.jobs[2], name: 'reconcile' });
+      g.routes[root + who.run_id + '/attempts/1/jobs?per_page=100'].total_count++;
+    },
+    g => g.routes[root + who.run_id + '/attempts/1/jobs?per_page=100'].total_count++,
     g => g.routes[home].id++, g => g.routes[home].can_admins_bypass = true,
     g => g.routes[home + '/deployment-branch-policies'].branch_policies[0].type = 'tag',
     g => g.routes[home + '/deployment_protection_rules'].total_count++,
@@ -237,11 +442,73 @@ test('recheck the build, phase, controller, price setting, health and signed job
   assert.equal(s.web, undefined);
 });
 
-test('signed ops preflight → GitHub App webhook → separate OIDC job → one held submission', async t => {
+function mockApp() {
   const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const secret = randomBytes(32).toString('hex');
   process.env.GUARD_GITHUB = JSON.stringify({ id: appId, 'webhook_secret': secret,
     pem: privateKey.export({ type: 'pkcs8', format: 'pem' }) });
+  return { privateKey, publicKey, headers: body => ({
+    'x-github-event': 'deployment_protection_rule',
+    'x-hub-signature-256': 'sha256=' + createHmac('sha256', secret).update(JSON.stringify(body)).digest('hex'),
+  }) };
+}
+
+function mockToken(body, withState = false) {
+  const deployment = body.permissions.deployments === 'write';
+  if (withState && body.repository_ids[0] === 1503200288) {
+    assert.deepEqual(body.repository_ids, [1503200288]);
+    assert.deepEqual(body.permissions, { contents: 'write' });
+  } else {
+    assert.deepEqual(body.repository_ids, [repoId]);
+    if (deployment) assert.deepEqual(body.permissions, { deployments: 'write' });
+    else assert.ok(Object.values(body.permissions).every(scope => scope === 'read'));
+  }
+  return Response.json({ token: deployment ? 'approval' : String(body.repository_ids[0]),
+    'expires_at': new Date(Date.now() + 3600000).toISOString() });
+}
+
+test('signed rehearsal callbacks can only answer the empty environment with a deployment token', async t => {
+  const { headers } = mockApp();
+  const webhook = await import('../api/webhook.js');
+  const base = '/repos/' + repo;
+  const writes = [];
+  let g;
+  t.mock.method(globalThis, 'fetch', (input, options) => {
+    const url = new URL(input);
+    assert.equal(url.origin, 'https://api.github.com');
+    const body = options.body && JSON.parse(options.body);
+    if (url.pathname === '/app/installations/' + installation + '/access_tokens') return mockToken(body);
+    assert.ok(url.pathname === base || url.pathname.startsWith(base + '/'));
+    if (options.method === 'POST') {
+      assert.equal(options.headers.Authorization, 'Bearer approval');
+      assert.equal(url.pathname, base + root + g.run.id + action);
+      assert.equal(body.environment_name, 'store-review');
+      writes.push(body.state);
+      return new Response(null, { status: 204 });
+    }
+    assert.equal(options.method, 'GET');
+    assert.equal(options.headers.Authorization, 'Bearer ' + repoId);
+    const route = url.pathname.slice(base.length) || '/';
+    return Response.json(g.client('inspect')(route + url.search));
+  });
+  for (const [outcome, runId] of [['reject', '33331'], ['approve', '33332']]) {
+    g = rehearsalJob(outcome, runId);
+    const at = Date.now();
+    process.env.STORE_REVIEW_PROBE = head + ':4123:5678:' + at;
+    g.run.created_at = new Date(at).toISOString();
+    const send = body => webhook.POST(new Request(origin + '/api/webhook', {
+      method: 'POST', headers: headers(g.payload), body: JSON.stringify(body),
+    }));
+    const before = writes.length;
+    assert.equal((await send({ ...g.payload, environment: 'release' })).status, 401);
+    assert.equal(writes.length, before);
+    assert.equal((await send(g.payload)).status, 200);
+  }
+  assert.deepEqual(writes, ['rejected', 'approved']);
+});
+
+test('signed ops preflight → GitHub App webhook → separate OIDC job → one held submission', async t => {
+  const { privateKey, publicKey, headers: signedHeaders } = mockApp();
   let data = { ...state(), schema: 1, devices: [], grants: {} };
   const g = github(data);
   const issuer = 'https://token.actions.githubusercontent.com';
@@ -258,16 +525,7 @@ test('signed ops preflight → GitHub App webhook → separate OIDC job → one 
     assert.equal(url.origin, 'https://api.github.com');
     const body = options.body && JSON.parse(options.body);
     const p = url.pathname;
-    if (p === '/app/installations/' + installation + '/access_tokens') {
-      assert.equal(body.repository_ids.length, 1);
-      const deployment = body.permissions.deployments === 'write';
-      if (deployment) {
-        assert.deepEqual(body.repository_ids, [repoId]);
-        assert.deepEqual(body.permissions, { deployments: 'write' });
-      }
-      return Response.json({ token: deployment ? 'approval' : String(body.repository_ids[0]),
-        'expires_at': new Date(Date.now() + 3600000).toISOString() });
-    }
+    if (p === '/app/installations/' + installation + '/access_tokens') return mockToken(body, true);
     if (p === base) return Response.json({ id: 1503200288, private: true, 'default_branch': 'main' });
     if (p === base + '/contents/guard.json') {
       assert.equal(options.headers.Authorization, 'Bearer 1503200288');
@@ -322,8 +580,7 @@ test('signed ops preflight → GitHub App webhook → separate OIDC job → one 
   await send(signals, review, preflight, 403);
   await send(signals, 'ops', preflight);
   await send(submission, review, open, 409);
-  const sign = 'sha256=' + createHmac('sha256', secret).update(JSON.stringify(g.payload)).digest('hex');
-  const headers = { 'x-github-event': 'deployment_protection_rule', 'x-hub-signature-256': sign };
+  const headers = signedHeaders(g.payload);
   await invoke(webhook, { ...g.payload, environment: 'release' }, headers, 401);
   assert.equal(admissions, 0);
   await invoke(webhook, g.payload, headers, 200);
@@ -388,25 +645,26 @@ test('after Apple accepts, wait without more publisher jobs and flag only a miss
 
 test('a missed environment webhook can retire only the expired waiting review job', async () => {
   const expiry = now + 15 * 60000;
-  for (const drift of ['none', 'run', 'job', 'other', 'missing', 'race', 'completed']) {
+  for (const drift of ['none', 'in progress', 'running job', 'run', 'job', 'other', 'missing', 'race', 'completed']) {
     const s = state();
     const g = prepared(s);
-    const job = { ...g.jobs[1], name: 'submit-review', status: 'waiting', conclusion: null };
-    g.jobs.push(job);
+    const job = g.jobs[2];
     const page = g.routes[root + who.run_id + '/attempts/1/jobs?per_page=100'];
-    page.total_count = 3;
     if (drift === 'run') g.run.actor.id++;
     if (drift === 'job') job.head_sha = sha;
     if (drift === 'other') job.name = 'reconcile';
     if (drift === 'missing') page.total_count++;
     if (drift === 'completed') g.run.status = 'completed';
+    if (drift === 'in progress' || drift === 'running job') g.run.status = 'in_progress';
+    if (drift === 'running job') job.status = 'in_progress';
     const end = at => expireSubmission(structuredClone(s), at, g.client('inspect'), g.client, (_, update) => {
       if (drift === 'race') s.submission.stage = 'opened';
       return update(s);
     });
     assert.equal(await end(expiry - 1), false);
-    assert.equal(await end(expiry), drift === 'none');
-    if (drift !== 'none') {
+    const eligible = drift === 'none' || drift === 'in progress';
+    assert.equal(await end(expiry), eligible);
+    if (!eligible) {
       assert.equal(g.writes.length, 0);
       continue;
     }
