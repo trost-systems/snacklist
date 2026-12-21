@@ -3,6 +3,7 @@ import { restrict, requireWorkflow } from '../lib/http.mjs';
 import { advance, offer, queue, work, liveMode, pushWeb, verifyObservation } from '../lib/publication.mjs';
 import { blocked, clearBlocked } from '../lib/attention.mjs';
 import { requireProtection } from '../lib/protection.mjs';
+import { acceptOwner, ownerPlan, requireOwnerJob, verifyContinuation } from '../lib/owner-rollout.mjs';
 import { rolloutAllowed } from '../lib/rollout.mjs';
 import { healthy } from '../lib/signals.mjs';
 import { notify } from '../lib/notify.mjs';
@@ -13,9 +14,21 @@ export const POST = restrict(async request => {
   const who = await requireWorkflow(request, 'production.yml', 'release');
   const input = await request.json();
   if (input.action === 'plan') {
+    if (Object.hasOwn(input, 'rollout')) {
+      if (Object.hasOwn(input, 'run') || typeof input.rollout !== 'string') {
+        throw new Refusal(400, 'Only the reserved rollout can be selected');
+      }
+      const { data } = await readState(await github('state'));
+      return ownerPlan(data, who, input.rollout, Date.now());
+    }
     if (enabled()) await notify();
     if (input.run) await queue(input.run);
     return { candidate: await work(), publication: liveMode() };
+  }
+  if (input.action === 'owner-rollout') {
+    const result = await acceptOwner(who, input);
+    if (enabled()) await notify();
+    return result;
   }
   if (input.action === 'blocked') {
     await change('Record a failed production preflight', s => blocked(s, input.run, who.run_id, Date.now()));
@@ -44,12 +57,14 @@ export const POST = restrict(async request => {
   if (!liveMode()) throw new Refusal(403, 'Public writes are disabled');
   if (input.action === 'advance' || input.action === 'confirm-public') {
     const follow = input.action === 'confirm-public';
+    const continuation = await verifyContinuation(who, input);
     const result = await change(follow ? 'Verify both public builds in the approved job' :
       'Check exact store builds and choose one action', s => {
       const item = s.releases[s.active];
       const job = who.run_id + '-' + who.run_attempt;
       const now = Date.now();
       if (!item || !healthy(s, item, now)) throw new Refusal(409, 'Health data is missing or there is an unresolved crash');
+      requireOwnerJob(item, who, input, now, continuation);
       if (follow) {
         // The only continuation of an Apple release is verified web
         // promotion. It cannot grant a second store action, even on retry.
@@ -62,6 +77,7 @@ export const POST = restrict(async request => {
       } else if (item.lastJob === job) throw new Refusal(409, 'Run already used');
       verifyObservation(s, item, input, false);
       const result = advance(s, input, now);
+      if (continuation && item.recoveryReview) item.recoveryReview.consumed = true;
       if (follow && result.step !== 'web') throw new Refusal(409, 'Public builds did not match');
       delete item.publicCheck;
       delete item.appleReportedAt;

@@ -78,6 +78,37 @@ class PublicStoreTest < Minitest::Test
     PublicStore.play(@client, releases: releases, action: action, build: 1702, version: "1.0.5", notes: notes, digest: "a" * 64)
   end
 
+  def test_play_wait_reads_only_summaries_and_never_treats_reported_as_live
+    options = { build: 1702, action: "inspect" }
+    held = Release.new("APPROVED_NOT_PUBLISHED", ["1702"])
+    published = Release.new("PUBLISHED", ["1702"])
+    prior = Release.new("PUBLISHED", ["1701"])
+    pauses = []
+    attempts = [held, held, published]
+    result = PublicStore.wait_for_play(options, pause: ->(s) { pauses << s }) { [prior, attempts.shift] }
+    assert_equal({ state: "reported" }, result)
+    assert_equal [10, 20], pauses
+    pauses.clear
+    result = PublicStore.wait_for_play(options, pause: ->(s) { pauses << s }) { [prior, held] }
+    assert_equal({ state: "managed" }, result)
+    assert_equal 240, pauses.sum
+    assert_empty @client.calls
+  end
+
+  def test_play_wait_stops_on_conflicting_or_unavailable_data
+    options = { build: 1702, action: "inspect" }
+    held = Release.new("APPROVED_NOT_PUBLISHED", ["1702"])
+    published = Release.new("PUBLISHED", ["1702"])
+    [[], [held, published], [Release.new("IN_REVIEW", ["1702"])],
+     [Release.new("PUBLISHED", ["1702", "1701"])], [Release.new("PUBLISHED", ["1701"])],
+     [published, Release.new("APPROVED_NOT_PUBLISHED", ["1703"])],
+     [published, Release.new("PUBLISHED", ["1703"])]].each do |rows|
+      assert_raises(RuntimeError) { PublicStore.wait_for_play(options, pause: ->(_) { flunk }) { rows } }
+    end
+    assert_raises(IOError) { PublicStore.wait_for_play(options) { raise IOError } }
+    assert_raises(RuntimeError) { PublicStore.wait_for_play(options.merge(action: "submit")) { flunk } }
+  end
+
   LocalText = Struct.new(:locale, :whats_new) do
     def update(attributes:) = self.whats_new = attributes.fetch(:whatsNew)
   end

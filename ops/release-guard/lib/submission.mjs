@@ -204,7 +204,8 @@ async function rehearse(payload, client, clock) {
   const now = clock();
   const { GUARD_MODE, STORE_REVIEW_CONTROLLER, STORE_REVIEW_WATCH, STORE_REVIEW_PROBE } = process.env;
   const id = eventJob(payload, 'workflow_dispatch');
-  if (!id || GUARD_MODE !== 'gate' || STORE_REVIEW_CONTROLLER || STORE_REVIEW_WATCH) return false;
+  if (!id || GUARD_MODE !== 'gate' || STORE_REVIEW_CONTROLLER || STORE_REVIEW_WATCH ||
+      process.env.GITHUB_ROLLOUT_CONTROLLER) return false;
   const [, sha, env, rule, start] = /^([a-f0-9]{40}):([1-9]\d{0,14}):([1-9]\d{0,14}):(\d{13})$/
     .exec(STORE_REVIEW_PROBE || '') || [];
   const inWindow = time => time >= Number(start) && time < Number(start) + 30 * 60000;

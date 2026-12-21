@@ -1,12 +1,22 @@
 // GitHub owns these decisions. The guard can only read the pending jobs
 // and link Peter to a run. No deployment write permission is needed.
 import { createHash } from 'node:crypto';
+import process from 'node:process';
 import { owner, repoId } from './github.mjs';
 import { sha, validNumber } from './policy.mjs';
+import { environment as protectedEnvironment } from './protection.mjs';
+import { rolloutAllowed, scope } from './rollout.mjs';
 
 const release = 393725273;
 const production = 461050580;
 const environment = 25284647694;
+const guard = 371076044;
+const reviewWindow = 20 * 60000;
+const runId = id => typeof id === 'string' && /^[1-9]\d{0,15}$/.test(id) && validNumber(Number(id));
+const version = /^(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})$/;
+const held = row => row.phase === 'submit-play' && !row.pausedAt &&
+  row.observed?.apple === 'ready' && row.observed.play === 'managed' &&
+  validNumber(row.build) && row.build <= 2100000000 && typeof row.sha === 'string' && sha(row.sha);
 const stages = new Map([
   ['plan', 'plan'], ['ios', 'build'], ['android-build', 'build'], ['web', 'build'], ['android', 'upload'],
 ]);
@@ -20,7 +30,7 @@ function trusted(run) {
   const publicRun = run.workflow_id === production && run.path === '.github/workflows/production.yml';
   return (internal || publicRun) && (run.event === 'workflow_run' ||
     internal && run.event === 'schedule' ||
-    publicRun && run.event === 'repository_dispatch' && run.actor.id === 371076044 ||
+    publicRun && run.event === 'repository_dispatch' && run.actor.id === guard ||
     run.event === 'workflow_dispatch' && run.actor.id === owner && run.triggering_actor.id === owner);
 }
 
@@ -36,6 +46,19 @@ async function review(read, run, preventSelf) {
   const jobs = page.jobs.filter(j => j.run_id === run.id && j.head_sha === run.head_sha && j.run_attempt === run.run_attempt);
   const pending = jobs.filter(j => j.status === 'waiting');
   if (!pending.length) return;
+  if (run.workflow_id === production && pending[0].name !== 'reconcile') {
+    // This is private evidence for a release card, never a standalone
+    // workflow alert. The current binding must also match before use.
+    const label = pending[0].name;
+    if (run.event !== 'repository_dispatch' || run.triggering_actor.id !== guard || run.run_attempt !== 1 ||
+        waits.length !== 1 || waits[0].reviewers.length !== 1 || jobs.length !== page.total_count ||
+        pending.length !== 1 || typeof label !== 'string' ||
+        !/^Publish Snacklist \d{1,9}\.\d{1,9}\.\d{1,9}\+[1-9]\d{0,9} \([a-f0-9]{12}\)$/.test(label) ||
+        jobs.filter(j => j.name === label).length !== 1 ||
+        !await protectedEnvironment(read, 'release', environment) ||
+        (await read('/git/ref/heads/main')).object?.sha !== run.head_sha) return;
+    return { stage: 'rollout', job: run.id, head: run.head_sha, label };
+  }
   const phases = new Set(pending.map(j => run.workflow_id === production ?
     j.name === 'reconcile' && 'production' : stages.get(j.name)));
   let [stage] = phases;
@@ -90,7 +113,77 @@ export async function pendingReviews(read) {
   return rows.filter(Boolean);
 }
 
-export function syncReviews(state, entries, now) {
+function binding(state, now) {
+  const row = state.releases[state.active];
+  const review = row?.ownerReview;
+  if (!review || row.run !== state.active || !runId(row.run) || row.status !== 'pending' ||
+      row.rolloutRequest?.github !== true || row.rollout || row.resume || !held(row) ||
+      state.incidents.protection?.status === 'pending' || !runId(review.job) ||
+      typeof review.head !== 'string' || !sha(review.head) || !sha(review.controller) ||
+      process.env.GUARD_MODE !== 'ship' || process.env.STORE_REVIEW_WATCH !== 'enabled' ||
+      review.controller !== process.env.GITHUB_ROLLOUT_CONTROLLER || review.controller !== row.rolloutRequest.controller ||
+      review.scope !== row.rolloutRequest.scope || review.scope !== scope(row) ||
+      !/^[\w-]{32}$/.test(review.challenge) || review.challenge !== row.rolloutRequest.challenge ||
+      row.observed.at !== row.rolloutRequest.at ||
+      !validNumber(row.rolloutRequest.at) || !validNumber(review.at) || review.at < row.rolloutRequest.at ||
+      now < review.at || now - review.at >= reviewWindow ||
+      typeof row.version !== 'string' || !version.test(row.version) ||
+      review.label !== 'Publish Snacklist ' + row.version + '+' + row.build + ' (' + row.sha.slice(0, 12) + ')') return;
+  return review;
+}
+
+export function rolloutReview(state, entries, now) {
+  const review = binding(state, now);
+  if (!review || !entries) return;
+  const matches = entries.filter(r => r.job === Number(review.job));
+  const [job] = matches;
+  if (matches.length !== 1 || job.stage !== 'rollout' || job.head !== review.head || job.label !== review.label) return;
+  const row = state.releases[state.active];
+  return { job: review.job, build: row.build, source: row.sha.slice(0, 12), expires: review.at + reviewWindow };
+}
+
+// A stale incident cannot supply the link. Inspect just the one bound
+// run on a full owner inbox read, including its current environment.
+export async function currentReview(state, inspect, clock = Date.now) {
+  const bound = binding(state, clock());
+  if (!bound) return;
+  const read = await inspect();
+  const run = await read('/actions/runs/' + bound.job);
+  if (!trusted(run) || run.id !== Number(bound.job) || run.head_sha !== bound.head ||
+      !['waiting', 'in_progress'].includes(run.status) || run.workflow_id !== production) return;
+  const entry = await review(read, run, true);
+  return entry && rolloutReview(state, [entry], clock());
+}
+
+export function pendingPlay(state, now) {
+  const row = state.releases[state.active];
+  if (row && row.run === state.active && held(row) && row.status === 'approved' && !row.rolloutRequest &&
+      state.incidents.protection?.status !== 'pending' &&
+      runId(row.rollout?.github) && rolloutAllowed(row) && process.env.GUARD_MODE === 'ship' &&
+      process.env.STORE_REVIEW_WATCH === 'enabled' && sha(row.rollout.controller) &&
+      row.rollout.controller === process.env.GITHUB_ROLLOUT_CONTROLLER &&
+      validNumber(row.rollout.reservedAt) && now - row.rollout.reservedAt < reviewWindow &&
+      validNumber(row.playBatchPendingAt) && row.rollout.reservedAt <= row.playBatchPendingAt &&
+      row.playBatchPendingAt === row.rollout.at && row.playBatchPendingAt <= now) return row;
+}
+
+// Partial or stale bindings must not fall through to a legacy approval.
+export const githubOnly = row => row?.rolloutRequest?.github === true ||
+  row?.ownerReview !== undefined || row?.rollout?.github !== undefined;
+
+export function visibleReview(state, entry) {
+  const active = state.releases?.[state.active];
+  if (entry.stage === 'production' && active?.rollout?.github && active.status === 'approved') {
+    const check = active.recoveryReview;
+    return Boolean(check && !check.consumed && check.controller === process.env.GITHUB_ROLLOUT_CONTROLLER &&
+      check.scope === active.rollout.scope && check.approvedAt === active.approvedAt &&
+      check.job === String(entry.job) && check.head === entry.head);
+  }
+  return entry.stage !== 'rollout' && !(entry.stage === 'production' && githubOnly(active));
+}
+
+export function syncReviews(state, reviews, now) {
+  const entries = reviews.filter(r => visibleReview(state, r));
   const pending = new Set(entries.map(row => row.job));
   for (const row of Object.values(state.incidents)) {
     if (row.kind === 'workflow' && row.status === 'pending' && !pending.has(row.job)) row.status = 'resolved';

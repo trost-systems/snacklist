@@ -2,7 +2,7 @@ import process from 'node:process';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { guard } from './production.mjs';
+import { checkedRolloutLabel, guard } from './production.mjs';
 
 // The query is constant. Do not fetch error messages, stack traces,
 // identifiers of affected users, or user-supplied feedback for the guard.
@@ -40,9 +40,14 @@ export async function healthRows(env, request = fetch) {
 }
 
 export function watchPlan(report, env) {
-  const { received, requestReview, watch, submission } = report;
+  const { received, requestReview, watch, submission, rollout } = report;
   if (!received || ((watch || submission) && requestReview !== false) || (watch && submission)) {
     throw new Error('Invalid release health response');
+  }
+  if (rollout !== undefined) {
+    if (received !== true || requestReview !== true || (watch !== undefined && watch !== null && watch !== false) ||
+        (submission !== undefined && submission !== false)) throw new Error('Invalid rollout mode');
+    appendFileSync(env.GITHUB_OUTPUT, 'rollout=' + checkedRolloutLabel(rollout, env) + '\n');
   }
   if (watch) {
     if (!/^[a-f0-9]{64}$/.test(watch.identity) || !Number.isSafeInteger(watch.build) ||

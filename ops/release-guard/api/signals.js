@@ -6,6 +6,7 @@ import { notify } from '../lib/notify.mjs';
 import { enabled } from '../lib/pulls.mjs';
 import { startWatch, finishWatch, watching } from '../lib/review-watch.mjs';
 import { prepareReview, reserveSubmission, reviewLane } from '../lib/submission.mjs';
+import { reserveOwner, reserveRecovery } from '../lib/owner-rollout.mjs';
 
 export const POST = restrict(async request => {
   const who = await requireWorkflow(request, 'production.yml', 'ops');
@@ -28,7 +29,14 @@ export const POST = restrict(async request => {
   const result = await change('Check aggregate release health', s => {
     const now = Date.now();
     const health = receive(s, rows, now);
+    if (s.releases[s.active]?.rolloutRequest?.github) {
+      const rollout = reserveOwner(s, who, input.protocol, now);
+      return { ...health, rollout, requestReview: Boolean(rollout) };
+    }
     const watch = startWatch(s, who, input.protocol, now);
+    if (!watch && s.releases[s.active]?.rollout?.github) {
+      return { ...health, requestReview: reserveRecovery(s, who, input.protocol, now) };
+    }
     const submission = !watch && reserveSubmission(s, who, now);
     // A monitor never asks GitHub to unlock the publisher, including on failure.
     return { ...health, watch, ...(submission && { submission: true }),

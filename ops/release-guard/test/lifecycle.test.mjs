@@ -27,8 +27,14 @@ const base64 = value => Buffer.from(JSON.stringify(value)).toString('base64');
 const json = (v, status = 200) => Response.json(v, { status });
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-for (const inline of [false, true]) test('signed main → review → store pair → one web move → one record PR (' +
-  (inline ? 'same approved run' : 'separate observation') + ')', async t => {
+const scenarios = [[false, false], [true, false], [true, true], [false, true]];
+for (const [inline, github] of scenarios) test('signed main → review → store pair → one web move → one record PR (' +
+  (github ? 'GitHub, ' : 'Guard, ') + (inline ? 'same approved run' : 'separate observation') + ')', async t => {
+  let reviewedRun;
+  t.after(() => {
+    delete process.env.GITHUB_ROLLOUT_CONTROLLER;
+    delete process.env.STORE_REVIEW_WATCH;
+  });
   process.env.GUARD_GITHUB = JSON.stringify({ id: appId, pem: privateKey.export({ type: 'pkcs8', format: 'pem' }) });
   process.env.GUARD_MODE = 'gate';
   let data = { schema: 1, requests: {}, grants: {}, releases: {}, devices: [], incidents: {} };
@@ -106,6 +112,30 @@ for (const inline of [false, true]) test('signed main → review → store pair 
       return failure === 'after' ? json({}, 503) : json({ data });
     }
     const route = p.slice(git.length);
+    if (github && route === '/contents/.github/workflows/production.yml') {
+      return json({ type: 'file', path: '.github/workflows/production.yml', sha: tree });
+    }
+    const match = github && /^\/actions\/runs\/(1044|1048)(.*)$/.exec(route);
+    if (match) {
+      const id = Number(match[1]);
+      const actor = { id: 371076044 };
+      const time = new Date(Date.now() - 15000).toISOString();
+      if (!match[2]) return json({ ...run, id, 'workflow_id': 461050580, event: 'repository_dispatch',
+        actor, 'triggering_actor': actor, path: '.github/workflows/production.yml', 'created_at': time,
+        status: 'in_progress', conclusion: null });
+      if (match[2] === '/approvals') return json(reviewedRun === id ? [{ user: { id: owner },
+        state: 'approved', environments: [{ id: 25284647694, name: 'release' }] }] : []);
+      if (match[2] === '/attempts/1/jobs') {
+        const job = { 'run_id': id, 'run_attempt': 1, 'head_sha': sha };
+        const row = data.releases[data.active];
+        const at = new Date(row.ownerReview?.at ?? row.recoveryReview?.at ?? row.rollout.reservedAt).toISOString();
+        return json({ 'total_count': 2, jobs: [
+          { ...job, id: 11, name: 'health', 'completed_at': at, status: 'completed', conclusion: 'success' },
+          { ...job, id: 12, name: id === 1044 ? 'Publish Snacklist 1.0.5+1702 (eeeeeeeeeeee)' : 'reconcile',
+            'started_at': at, status: 'in_progress', conclusion: null },
+        ] });
+      }
+    }
     if (method === 'GET' && Object.hasOwn(policy, route || '/')) return json(policy[route || '/']);
     if (method !== 'GET') log.push(method + ' ' + route);
     if (route === '/actions/runs/912301') return json(run);
@@ -122,7 +152,7 @@ for (const inline of [false, true]) test('signed main → review → store pair 
     if (route === '/compare/' + sha + '...' + sha) return json({ status: 'identical' });
     if (route === '/commits/main') return json({ sha: main, commit: { tree: { sha: tree } } });
     if (route === '/actions/workflows/393139098/runs' && url.searchParams.get('event') === 'push') return json({
-      'workflow_runs': [{ ...run, 'workflow_id': 393139098, 'created_at': new Date(Date.now() - 15000).toISOString() }],
+      'workflow_runs': [{ ...run, event: 'push', 'workflow_id': 393139098, 'created_at': new Date(Date.now() - 15000).toISOString() }],
     });
     if (route === '/git/ref/heads/release') return json({ object: { sha: head } });
     if (route === '/git/refs/heads/release' && method === 'PATCH') {
@@ -275,6 +305,78 @@ for (const inline of [false, true]) test('signed main → review → store pair 
       assert.equal(data.releases[data.active].phase, 'submit-play');
       assert.equal(publishes.length, 0);
       delete process.env.STORE_REVIEW_WATCH;
+    }
+    if (github && data.releases[data.active].phase === 'submit-play') {
+      const row = () => data.releases[data.active];
+      const auth = id => ({ 'event_name': 'repository_dispatch', 'actor_id': '371076044',
+        'run_id': String(id), 'run_attempt': '1' });
+      const health = id => send({ rows: [], protocol: 'watch-v1' }, 200, 'ops', auth(id));
+      const observe = (id, play) => send({ action: 'observation', identity, apple: 'ready', play }, 200, 'ops', auth(id));
+      const label = 'Publish Snacklist 1.0.5+1702 (eeeeeeeeeeee)';
+      process.env.GITHUB_ROLLOUT_CONTROLLER = sha;
+      process.env.STORE_REVIEW_WATCH = 'enabled';
+      assert.equal((await health(1043)).watch.build, build);
+      assert.equal((await observe(1043, 'managed')).paused, true);
+      assert(!row().rollout);
+      assert.throws(() => releaseDecision(data, { action: 'approve', identity, rollout: row().rolloutRequest.challenge }, Date.now()));
+      assert.equal((await health(1044)).rollout, label);
+      assert.deepEqual(await health(1045), { received: true, requestReview: false });
+      const selection = { action: 'plan', rollout: label };
+      await send({ ...selection, run: manifest.run }, 400, 'release', auth(1044));
+      await send(selection, 409, 'release', auth(1045));
+      await send({ ...selection, rollout: label + ' ' }, 409, 'release', auth(1044));
+      const plan = await send(selection, 200, 'release', auth(1044));
+      assert.equal(plan.candidate.identity, identity);
+      assert.equal(plan.candidate.rolloutRequest, undefined);
+      assert.equal(plan.candidate.ownerReview, undefined);
+      assert.equal(plan.rollout, label);
+      const approve = { ...offer, action: 'owner-rollout', identity, rollout: label, notes: checksum,
+        snapshot: snapshot('ready', 'managed') };
+      const decide = (body, status) => send(body, status, 'release', auth(1044));
+      for (const patch of [{ quality: false }, { notes: '4'.repeat(64) }, { identity: checksum },
+        { run: '912302' }, { snapshot: snapshot('ready', 'live') }, { snapshot: snapshot('review', 'managed') },
+        { snapshot: { ...approve.snapshot, play: { state: 'managed', 'live_build': build } } },
+        { evidence: { ...evidence, commits: [from] } }, { evidence: { ...evidence, store: {
+          ...evidence.store, play: { ...store, de: 'Changed' } } } }]) await decide({ ...approve, ...patch }, 409);
+      await send(approve, 409, 'release', { ...auth(1044), 'run_attempt': '2' });
+      await send(probe('ready', 'live'), 409, 'release', auth(1044));
+      await decide(approve, 409);
+      assert(!row().rollout);
+      reviewedRun = 1044;
+      assert.deepEqual(await decide(approve, 200), { accepted: true, identity });
+      assert.equal(row().rollout.github, '1044');
+      assert(!row().ownerReview && !row().rolloutRequest && row().playBatchPendingAt);
+      await decide(approve, 409);
+      await decide(probe('ready', 'managed'), 409);
+      await decide(probe('live', 'live'), 409);
+      const release = probe('ready', 'live');
+      main = from;
+      await decide(release, 409);
+      main = sha;
+      await send(release, 409, 'release', auth(1043));
+      await send(release, 409, 'release', { ...auth(1044), 'run_attempt': '2' });
+      assert.equal(publishes.length, 0);
+      if (!inline) {
+        assert.equal((await health(1046)).watch.awaitingPlay, true);
+        await observe(1046, 'managed');
+        await decide(release, 409);
+        assert.equal((await health(1047)).watch.awaitingPlay, true);
+        await observe(1047, 'reported');
+        assert.equal((await health(1048)).requestReview, true);
+        await send(release, 409, 'release', auth(1048));
+        reviewedRun = 1048;
+      }
+      const advance = (body, status) => send(body, status, 'release', auth(reviewedRun));
+      assert.equal((await advance(release, 200)).step, 'release-apple');
+      assert(!row().playBatchPendingAt);
+      await advance(release, 409);
+      const confirm = { ...probe('live', 'live'), action: 'confirm-public' };
+      await advance({ ...confirm, apple: 'processing' }, 409);
+      assert.equal(publishes.length, 0);
+      assert.equal((await advance(confirm, 200)).step, 'web');
+      await advance(confirm, 409);
+      assert.deepEqual(publishes, [sha]);
+      break;
     }
     const current = (await send({ action: 'plan' })).candidate;
     assert.equal(current.identity, identity);

@@ -47,6 +47,7 @@ export function startWatch(s, who, protocol, now) {
 
 function pause(row, reason, now) {
   row.status = 'pending';
+  if (row.rollout?.github) row.pausedAt = now;
   renewRollout(row);
   row.attention = [reason];
   for (const k of ['pushed', 'seen', 'fallback', 'reminded']) delete row[k];
@@ -99,9 +100,21 @@ export function finishWatch(s, who, input, now) {
       delete row.rollout;
       return pause(row, 'The approved builds changed. Verify both stores before requesting a new rollout.', now);
     }
+    if (row.recheckHeld && row.rollout.github) {
+      delete row.recheckHeld;
+      if (play === 'managed') {
+        observeStores(row, { apple, play }, now);
+        requestRollout(row, now);
+        if (s.dispatched?.run === row.run) delete s.dispatched;
+        return { received: true, paused: true };
+      }
+    }
     // PUBLISHED includes halted and partial rollouts. It can wake a
     // protected check only. Never treat this observation as a live build.
-    if (play === 'reported') row.playReportedAt = now;
+    if (play === 'reported') {
+      delete row.playBatchPendingAt;
+      row.playReportedAt = now;
+    }
     observeStores(row, { apple, play }, now);
     return { received: true, paused: false };
   }
@@ -115,6 +128,7 @@ export function finishWatch(s, who, input, now) {
   }
   if (apple === 'ready' && play === 'managed') {
     requestRollout(row, now);
+    if (row.rolloutRequest.github && s.dispatched?.run === row.run) delete s.dispatched;
     return { received: true, paused: true };
   }
   return { received: true, paused: false };

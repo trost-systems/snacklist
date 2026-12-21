@@ -13,6 +13,7 @@ import { pendingReviews } from '../lib/workflow-reviews.mjs';
 import { recoverRelease } from '../lib/publication.mjs';
 import { alertMissingHold, expireSubmission, overdueHold } from '../lib/submission.mjs';
 import { reconcileRecord } from '../lib/record.mjs';
+import { ownerExpired, stopOwner } from '../lib/owner-rollout.mjs';
 
 export function tickAuth(header, key) {
   const given = Buffer.from(header || '');
@@ -37,6 +38,10 @@ export const GET = restrict(async request => {
       await notify();
       return { ready: false };
     }
+  }
+  const pending = data.releases[data.active];
+  if (ownerExpired(pending, Date.now())) {
+    await change('Retire a stale rollout review', s => stopOwner(s, Date.now()));
   }
   if (overdueHold(data, Date.now())) {
     await change('Request the missing Play hold check', s => alertMissingHold(s, Date.now()));

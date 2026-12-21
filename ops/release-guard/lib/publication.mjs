@@ -270,6 +270,7 @@ export function advance(data, input, now, submitOnly = false) {
     if (now - row.attemptedAt < 30 * 60000) return { step: 'wait' };
     row.status = 'pending';
     row.attention = ['The last store write was not confirmed. Inspect it before retrying.'];
+    if (row.rollout?.github) row.pausedAt = now;
     delete row.pushed;
     delete row.seen;
     delete row.fallback;
@@ -297,6 +298,7 @@ export function advance(data, input, now, submitOnly = false) {
     return { step };
   }
   if (step === 'web' && row.phase === 'record') return { step: 'record', identity: row.identity };
+  if (input.play === 'live') delete row.playBatchPendingAt;
   if (step !== row.phase || row.retryAllowed === step) {
     delete row.retryAllowed;
     row.phase = step;
