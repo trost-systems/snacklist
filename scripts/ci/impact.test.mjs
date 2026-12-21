@@ -21,9 +21,12 @@ test('only an append to public history with its own retired drafts skips app and
   const draft = 'releases/changelog/' + history.releases[1].version + '.json';
   const override = draft.replace('.json', '.override.md');
   const other = 'releases/changelog/9.9.9.json';
+  const feature = '.cursor/skills/verify-snacklist/features/tips.md';
   git('init', '-q', '-b', 'main');
   git('config', 'core.filemode', 'true');
   mkdirSync(join(root, 'releases/changelog'), { recursive: true });
+  mkdirSync(join(root, feature, '..'), { recursive: true });
+  writeFileSync(join(root, feature), 'Earlier prose');
   put(file, baseline);
   for (const name of [draft, override, other]) put(name, {});
   const commit = () => {
@@ -59,6 +62,7 @@ test('only an append to public history with its own retired drafts skips app and
     for (const path of [draft, override]) rmSync(join(root, path));
   }, false);
   check(() => put('releases/flags.json', {}));
+  check(() => writeFileSync(join(root, feature), 'Updated prose'));
   check(() => put('README.md', {}));
   check(() => put('extra.dart', {}));
   check(() => put(draft, { status: 'draft' }));
@@ -77,6 +81,74 @@ const next = { hintStoreOrderBody: 'Arrange stores in the order you visit them.'
 const read = which => JSON.stringify(which === 'before' ? old : next);
 const unused = () => false;
 const arb = 'app/l10n/app_en.arb';
+
+test('feature documentation follows the actual change and never hides another gate', t => {
+  const root = mkdtempSync(join(tmpdir(), 'ci-feature-notes-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const run = (...args) => execFileSync(args[0], args.slice(1), { cwd: root, encoding: 'utf8' }).trim();
+  const git = (...args) => run('git', ...args);
+  const runner = fileURLToPath(new URL('../ci-changes.sh', import.meta.url));
+  const folder = '.cursor/skills/verify-snacklist/features/';
+  const feature = folder + 'more-help.md';
+  const writers = folder + 'FEATURES-FOR-WRITERS.md';
+  const extra = folder + 'more/help.md';
+  const note = '# Help\n\nLocal guides and prices.\n';
+  const put = (path, body = note) => {
+    mkdirSync(join(root, path, '..'), { recursive: true });
+    writeFileSync(join(root, path), body);
+  };
+  const save = () => {
+    git('add', '-A');
+    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'change');
+  };
+  git('init', '-q', '-b', 'main');
+  git('config', 'core.filemode', 'true');
+  put(writers, note.repeat(9000));
+  put(feature);
+  put(extra);
+  put(arb, read('before'));
+  put('app/lib/tips/count.dart', 'int length(List<int> rows) {\n  final count = rows.length;\n  return count;\n}\n');
+  save();
+  const check = (edit, want = 'heavy stack app db') => {
+    git('checkout', '-q', '--detach', 'main');
+    put(writers, note.repeat(9001));
+    edit();
+    save();
+    const result = run('bash', runner, 'main', 'HEAD');
+    const on = result.split('\n').filter(line => line.endsWith('=true')).map(line => line.split('=')[0]);
+    assert.equal(on.join(' '), want, String(edit));
+  };
+  check(() => put(feature, '# Hilfe\nEinkaufslisten.'), 'heavy');
+  check(() => { put(feature, 'Guide'); put('site/build.mjs'); put('docs/RELEASE_AUTOMATION.md'); }, 'heavy');
+  check(() => put('site/content/guides/de/example.md'), 'heavy app');
+  check(() => put('docs/RELEASE.md'), 'heavy app');
+  check(() => put(arb, read('after')), 'heavy app');
+  check(() => put('app/lib/tips/count.dart',
+    'int length(List<int> rows) {\n  final size = rows.length;\n  return size;\n}\n'), 'heavy app');
+  check(() => put('supabase/migrations/20260101_role.sql'), 'heavy stack db');
+  check(() => put('app/android/build.gradle.kts'), 'heavy stack app native db');
+  check(() => put('app/lib/session/auth.dart'));
+  check(() => put('app/lib/list/unknown.dart'));
+  check(() => put(arb, '{'));
+  check(() => put('releases/releases.json', '{}'));
+  check(() => {
+    for (let i = 0; i < 12; i++) put('docs/note-' + i + '.md');
+  });
+  check(() => put(folder + 'new.md'));
+  check(() => put(extra, 'nested'));
+  check(() => put(folder + 'not-md.sh'));
+  check(() => put('.cursor/skills/verify-family-groceries/features/list.md'));
+  check(() => put('.cursor/skills/verify-snacklist/helpers/env.sh'));
+  check(() => put('.cursor/skills/verify-snacklist/recipes/test.md'));
+  check(() => put('.claude/skills/verify-snacklist/features/list.md'));
+  check(() => git('mv', feature, folder + 'moved.md'));
+  check(() => rmSync(join(root, feature)));
+  check(() => { rmSync(join(root, feature)); symlinkSync('FEATURES-FOR-WRITERS.md', join(root, feature)); });
+  check(() => chmodSync(join(root, feature), 0o755));
+  for (const data of ['', '\n\t', 'a\u0000b', '\u202Ex', 'x'.repeat(530000), Uint8Array.of(0xff, 0x61)]) {
+    check(() => put(feature, data));
+  }
+});
 
 test('only allowlisted static copy can skip integration coverage', () => {
   assert.equal(select([arb, 'app/lib/l10n/app_localizations_en.dart'], read, unused), 'copy');

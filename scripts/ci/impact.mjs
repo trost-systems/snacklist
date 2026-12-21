@@ -148,18 +148,40 @@ async function publicRecord(before, after, files, read) {
   });
 }
 
-export async function impact(base, head) {
+// The feature map is prose. The recipes, CLI, helpers and other skills
+// are executable inputs. Admit only edits to existing regular text files
+// directly in this directory, inspecting both commits and no working files.
+const featureRoot = '.cursor/skills/verify-snacklist/features/';
+function featureNotes(before, after, files, read) {
+  const paths = files.filter(p => p.startsWith(featureRoot));
+  if (!paths.length || files.length > 12 || files.includes(ledger)) return false;
+  const raw = git('diff', '--raw', '--no-renames', '-z', before, after, '--', featureRoot).split('\0');
+  if (raw.length !== 2 * paths.length + 1 || raw.at(-1) !== '') return false;
+  return paths.every((path, i) => {
+    if (!/^(?:FEATURES-FOR-WRITERS|[a-z][a-z0-9-]*)\.md$/.test(path.slice(featureRoot.length)) ||
+        raw[2 * i + 1] !== path || !/^:100644 100644 [0-9a-f]+ [0-9a-f]+ M$/.test(raw[2 * i])) return false;
+    return ['before', 'after'].every(side => {
+      const text = read(side, path);
+      return text.length <= 512 * 1024 && text.trim().length > 0 &&
+        !/[\p{Cc}\p{Cf}\uFFFD]/u.test(text.replace(/[\n\r\t]/g, ''));
+    });
+  });
+}
+
+export async function impact(base, head, notesOnly = false) {
   const ref = value => git('rev-parse', '--verify', '--end-of-options', value + '^{commit}').trim();
   const before = ref(base);
   const after = ref(head);
   const files = git('diff', '--name-only', '--no-renames', '-z', before, after).split('\0').filter(Boolean);
   const read = (side, path) => git('show', (side === 'before' ? before : after) + ':' + path);
+  const notes = featureNotes(before, after, files, read);
+  if (notesOnly) return notes ? 'feature-notes' : 'full';
   if (files.includes(ledger)) return await publicRecord(before, after, files, read) ? 'public-record' : 'full';
   const referenced = values => {
     const result = spawnSync('git', ['grep', '-q', '-F', ...values.flatMap(v => ['-e', v]), after, '--', 'e2e/tests']);
     return result.status !== 1;
   };
-  const decision = select(files, read, referenced);
+  const decision = select(notes ? files.filter(p => !p.startsWith(featureRoot)) : files, read, referenced);
   if (decision === 'full' && files.some(p => safeDart.test(p))) {
     const count = report(after, files);
     console.error('Dart import graph identifies ' + count + ' dependent tests. Full coverage retained.');
@@ -169,6 +191,6 @@ export async function impact(base, head) {
 // Node resolves linked checkout paths (including /var on macOS) when
 // assigning import.meta.url. Keep the URL fallback for older Node versions.
 if (import.meta.main || (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)) {
-  try { console.log(await impact(process.argv[2], process.argv[3])); }
+  try { console.log(await impact(process.argv[2], process.argv[3], process.argv[4] === '--feature-notes')); }
   catch { console.log('full'); }
 }

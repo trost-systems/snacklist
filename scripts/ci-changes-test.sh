@@ -64,6 +64,7 @@ expect "heavy stack app fastlane" app/fastlane/metadata/check.mjs
 expect none docs/CI.md
 expect none README.md site/content/guide.md .github/pull_request_template.md
 expect none .github/workflows/e2e.yml scripts/ci-e2e.sh
+# New files still run every app gate. impact.test.mjs checks in-place edits.
 expect "heavy stack app" .cursor/skills/verify-snacklist/features/list.md
 expect "heavy stack app" app/lib/main.dart
 expect "heavy stack app" docs/CI.md scripts/fg
@@ -147,6 +148,11 @@ while IFS=$'\t' read -r test literal; do
   literal="${literal//[\'\"]/}"
   [[ $literal == *'$'* ]] && literal="${literal%%\$*}x"
   path="$("$resolve_path" -m --relative-to="$REPO_ROOT" "$REPO_ROOT/$package/$literal")"
+  # The scratch repository here tests additions. An existing feature
+  # note can skip Flutter, so catch any new reader of it directly.
+  if [[ $path == .cursor/skills/verify-snacklist/features/* ]]; then
+    fail "$test reads $path. Keep Flutter for edits to that feature note."
+  fi
   [[ $path == app/* ]] || expect_at_least app "$path"
 done < <(cd "$REPO_ROOT" && git grep -n -E "['\"]\.\./[^'\"]*['\"]" -- 'app/*test/*.dart' 'app/*/test/*.dart' \
   | grep -vE '^[^:]+:[0-9]+:\s*(import|export|part) ' | sed -E "s/^([^:]+):[0-9]+:.*/\1/" | sort -u \

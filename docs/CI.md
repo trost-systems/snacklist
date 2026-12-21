@@ -258,9 +258,16 @@ the sleeping phone).
 
 The `changes` job (`scripts/ci-changes.sh`) reads the PR's changed files:
 
-- Only `docs/` and Markdown changed (the verify skill's files under
-  `.cursor/` and `.claude/` count as code): only the `lint` and `site` jobs
+- For ordinary Markdown and `docs/` changes, only the `lint` and `site` jobs
   run. The site job always runs because the guides are Markdown.
+- Skill files count as code. An in-place text edit to an existing feature
+  note or `FEATURES-FOR-WRITERS.md` in
+  `.cursor/skills/verify-snacklist/features/` keeps lint, site and Deno.
+  The remaining changes select their usual gates, including the narrow
+  copy and local rename checks above. Both revisions must contain a
+  regular non-executable text file. Additions, deletions, moves, links,
+  helpers, recipes, release records and diffs over 12 files cannot use
+  this exception.
 - `heavy` (the `deno` job): any change that is not documentation.
 - `stack` (`db` and the e2e shards): any change but documentation and the
   paths off the app: `site/`, `nexus/`, `marketing/`, `research/`,
