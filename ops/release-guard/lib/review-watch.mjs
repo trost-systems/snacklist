@@ -13,7 +13,7 @@ export function watching(s) {
   if (process.env.GUARD_MODE !== 'ship' || !selected ||
       !row || row.phase !== 'submit-play' || !['approved', 'authorized'].includes(row.status) ||
       !Number.isSafeInteger(row.attemptedAt) || row.pausedAt || row.retryAllowed || row.retryRequired ||
-      row.approvedAt > row.attemptedAt) return null;
+      (row.approvedAt > row.attemptedAt && row.watchApproval !== row.approvedAt)) return null;
   return row;
 }
 
@@ -31,7 +31,8 @@ export function startWatch(s, who, protocol, now) {
       who.run_id === prior.job && Number(who.run_attempt) <= Number(prior.sequence))) {
     throw new Refusal(409, 'Review probe already started');
   }
-  row.probe = { job: who.run_id, sequence: who.run_attempt, sha: who.sha, at: now, attempt: row.attemptedAt };
+  row.probe = { job: who.run_id, sequence: who.run_attempt, sha: who.sha, at: now,
+    attempt: row.attemptedAt, approvedAt: row.approvedAt };
   return { identity: row.identity, version: row.version, build: row.build, notes: row.store.app_store };
 }
 
@@ -47,7 +48,7 @@ export function finishWatch(s, who, input, now) {
   const row = watching(s);
   const probe = row?.probe;
   if (!row || !probe || !source(who) || probe.job !== who.run_id || probe.sequence !== who.run_attempt ||
-      probe.sha !== who.sha || probe.done || probe.attempt !== row.attemptedAt ||
+      probe.sha !== who.sha || probe.done || probe.attempt !== row.attemptedAt || probe.approvedAt !== row.approvedAt ||
       now < probe.at || now - probe.at > 6 * minute || row.identity !== input.identity) {
     throw new Refusal(409, 'Review probe expired or superseded');
   }

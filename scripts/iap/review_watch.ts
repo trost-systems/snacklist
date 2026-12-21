@@ -113,20 +113,64 @@ async function playReview(target: Target, get: Get): Promise<Play> {
   return verdict;
 }
 
-function reader(host: string, token: string, request: typeof fetch): Get {
-  if (!token) throw new Error('Review access unavailable');
+const hosts = {
+  Apple: 'https://api.appstoreconnect.apple.com',
+  Play: 'https://androidpublisher.googleapis.com',
+};
+type Reader = keyof typeof hosts;
+type Problem =
+  | 'access'
+  | 'bad request'
+  | 'not found'
+  | 'rate limit'
+  | 'provider'
+  | 'request'
+  | 'transport'
+  | 'invalid JSON';
+
+// Only these fixed labels may reach the diagnostic log. Never include a
+// provider response, URL, token or exception, even on a failed request.
+class ReadFailure extends Error {
+  constructor(store: Reader, problem: Problem) {
+    super('Review status unavailable (' + store + ', ' + problem + ')');
+  }
+}
+
+function unverified(error: unknown): false {
+  if (import.meta.main) {
+    console.error(error instanceof ReadFailure ? error.message : 'Review check unavailable');
+  }
+  return false;
+}
+
+function reader(store: Reader, token: string, request: typeof fetch): Get {
+  if (!token) throw new ReadFailure(store, 'access');
   return async <T>(path: string): Promise<T> => {
-    const response = await request(host + path, {
-      method: 'GET',
-      redirect: 'error',
-      signal: AbortSignal.timeout(15000),
-      headers: { authorization: 'Bearer ' + token },
-    });
-    if (!response.ok) {
-      await response.body?.cancel();
-      throw new Error('Review status unavailable');
+    let response: Response;
+    try {
+      response = await request(hosts[store] + path, {
+        method: 'GET',
+        redirect: 'error',
+        signal: AbortSignal.timeout(15000),
+        headers: { authorization: 'Bearer ' + token },
+      });
+    } catch {
+      throw new ReadFailure(store, 'transport');
     }
-    return await response.json() as T;
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      const { status } = response;
+      if (status === 400) throw new ReadFailure(store, 'bad request');
+      if (status === 401 || status === 403) throw new ReadFailure(store, 'access');
+      if (status === 404) throw new ReadFailure(store, 'not found');
+      if (status === 429) throw new ReadFailure(store, 'rate limit');
+      throw new ReadFailure(store, status >= 500 ? 'provider' : 'request');
+    }
+    try {
+      return await response.json() as T;
+    } catch {
+      throw new ReadFailure(store, 'invalid JSON');
+    }
   };
 }
 
@@ -144,8 +188,8 @@ export async function inspect(
     throw new Error('Invalid review target');
   }
   const [a, p] = await Promise.all([
-    appleReview(target, reader('https://api.appstoreconnect.apple.com', apple, request)),
-    playReview(target, reader('https://androidpublisher.googleapis.com', play, request)),
+    appleReview(target, reader('Apple', apple, request)),
+    playReview(target, reader('Play', play, request)),
   ]);
   return { apple: a, play: p };
 }
@@ -179,8 +223,8 @@ export async function monitor(
   try {
     const { apple, play } = await tokens(env, request);
     return await inspect(target, apple, play, request);
-  } catch {
-    // Even error messages could contain credentials or personal data.
+  } catch (error) {
+    unverified(error);
     return { unavailable: true };
   }
 }
@@ -204,7 +248,7 @@ export async function checkAccess(
 ): Promise<Access> {
   if (!validInput(version, build)) return { apple: false, play: false };
   const [a, p] = await Promise.all([
-    appleVersion(version, reader('https://api.appstoreconnect.apple.com', apple, request))
+    appleVersion(version, reader('Apple', apple, request))
       .then((row) =>
         !!row && row.build?.type === 'builds' && !!row.build.id &&
         row.build.attributes?.version === build && !row.texts.links?.next &&
@@ -215,8 +259,8 @@ export async function checkAccess(
           )
         )
       )
-      .catch(() => false),
-    playSummaries(reader('https://androidpublisher.googleapis.com', play, request))
+      .catch(unverified),
+    playSummaries(reader('Play', play, request))
       .then((data) =>
         !data.nextPageToken &&
         !!data.releases?.some((r) =>
@@ -224,7 +268,7 @@ export async function checkAccess(
           r.activeArtifacts?.some((item) => item.versionCode === Number(build))
         )
       )
-      .catch(() => false),
+      .catch(unverified),
   ]);
   return { apple: a, play: p };
 }
