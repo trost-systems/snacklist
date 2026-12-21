@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import process from 'node:process';
 import { finishWatch, startWatch, watching } from '../lib/review-watch.mjs';
-import { releaseDecision } from '../lib/publication.mjs';
+import { advance, releaseDecision } from '../lib/publication.mjs';
 
 const now = 1797804484000;
 const identity = 'a'.repeat(64);
@@ -136,6 +136,47 @@ test('one outage recovers, repeated failures pause, a resumed check re-reads bot
   assert.match(row.attention[0], /Two review/);
   releaseDecision(s, { action: 'approve', identity }, now + 20);
   assert.equal(startWatch(s, who, protocol, now + 21), null);
+  assert.equal(row.retryAllowed, undefined);
+});
+
+test('only a fresh protected wait after an outage can restore observation for this approval', () => {
+  const s = state();
+  const row = s.releases[101];
+  row.notes = 'd'.repeat(64);
+  const report = { identity, notes: row.notes, quality: true, apple: 'review', play: 'managed' };
+  function unavailable(n) {
+    const job = { ...who, 'run_id': String(n) };
+    startWatch(s, job, protocol, now + n);
+    return finishWatch(s, job, { identity, unavailable: true }, now + n).paused;
+  }
+  assert.equal(unavailable(1), false);
+  assert.equal(unavailable(2), true);
+  assert.throws(() => advance(s, report, now + 3), /Approval/);
+  releaseDecision(s, { action: 'approve', identity }, now + 4);
+  assert.equal(watching(s), null);
+  assert.throws(() => advance(s, { ...report, quality: false }, now + 5), /Quality/);
+  assert.throws(() => advance(s, { ...report, notes: 'other' }, now + 5), /Approval/);
+  assert.equal(watching(s), null);
+  for (const change of [{ play: 'absent' }, { apple: 'ready' }, { play: 'blocked' }]) {
+    const copy = structuredClone(s);
+    advance(copy, { ...report, ...change }, now + 5);
+    assert.equal(watching(copy), null);
+  }
+  assert.deepEqual(advance(s, report, now + 6), { step: 'wait' });
+  assert.equal(watching(s), row);
+  assert.equal(row.phase, 'submit-play');
+  assert.equal(row.approvedAt, now + 4);
+  assert.equal(row.attemptedAt, now - 50);
+  assert.equal(row.retryAllowed, undefined);
+  assert.equal(s.web, undefined);
+  assert.equal(unavailable(7), false);
+  const next = { ...who, 'run_id': '8' };
+  startWatch(s, next, protocol, now + 8);
+  assert.equal(finishWatch(s, next, pair, now + 9).paused, true);
+  assert.match(row.attention[0], /Both stores approved/);
+  assert.equal(watching(s), null);
+  releaseDecision(s, { action: 'approve', identity }, now + 10);
+  assert.equal(watching(s), null);
   assert.equal(row.retryAllowed, undefined);
 });
 

@@ -248,7 +248,19 @@ export function advance(data, input, now) {
     row.retryRequired = true;
     return { step: 'blocked' };
   }
-  if (step === 'wait') return { step };
+  if (step === 'wait') {
+    // On resuming an outage the first check still uses the protected
+    // publisher. Only a verified pair of held submissions can hand the
+    // remaining wait back to the reader. A new approval invalidates it.
+    if (row.phase === 'submit-play' && row.watchFailures >= 2 && row.probe?.done &&
+        row.probe.attempt === row.attemptedAt && row.approvedBy === owner &&
+        row.approvedAt > row.probe.at && now >= row.approvedAt &&
+        ['review', 'ready'].includes(input.apple) && ['managed', 'review'].includes(input.play)) {
+      row.watchApproval = row.approvedAt;
+      delete row.watchFailures;
+    }
+    return { step };
+  }
   if (step === 'web' && row.phase === 'record') return { step: 'record', identity: row.identity };
   if (step !== row.phase || row.retryAllowed === step) {
     delete row.retryAllowed;

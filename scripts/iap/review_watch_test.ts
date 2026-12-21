@@ -201,6 +201,44 @@ Deno.test('Play requires one held production artifact with no other pending chan
   assertEquals((await observe(f)).play, 'absent');
 });
 
+Deno.test('store read failures identify the reader without exposing response or request data', async () => {
+  const cases: [string, string, () => Promise<Response>][] = [
+    ['Apple', 'access', () => Promise.resolve(new Response('private response', { status: 403 }))],
+    [
+      'Play',
+      'rate limit',
+      () => Promise.resolve(new Response('private response', { status: 429 })),
+    ],
+    ['Apple', 'provider', () => Promise.resolve(new Response('private response', { status: 503 }))],
+    ['Play', 'transport', () => Promise.reject(new Error('private response'))],
+    ['Apple', 'invalid JSON', () => Promise.resolve(new Response('private response'))],
+    [
+      'Play',
+      'bad request',
+      () => Promise.resolve(new Response('private response', { status: 400 })),
+    ],
+    ['Play', 'not found', () => Promise.resolve(new Response('private response', { status: 404 }))],
+    ['Play', 'request', () => Promise.resolve(new Response('private response', { status: 302 }))],
+  ];
+  for (const [store, reason, fail] of cases) {
+    const f = fixture();
+    let attempts = 0;
+    const request: typeof fetch = (input, init) => {
+      if (String(input).includes(store === 'Apple' ? '/build' : '/tracks/production/')) {
+        attempts++;
+        return fail();
+      }
+      return f.request(input, init);
+    };
+    const error = await assertRejects(
+      () => inspect(target, 'apple-read', 'play-read', request),
+      Error,
+    );
+    assertEquals(error.message, 'Review status unavailable (' + store + ', ' + reason + ')');
+    assertEquals(attempts, 1);
+  }
+});
+
 Deno.test('fail closed on untrusted paths, missing credentials, redirects and inaccessible data', async () => {
   const f = fixture();
   await assertRejects(() =>

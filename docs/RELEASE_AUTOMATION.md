@@ -177,7 +177,9 @@ stores, either under review or public. The manual check runs only on its
 first attempt. It reads the Apple version, selected build and translations
 and looks up the same build on Play's production track. It uses the two
 existing price readers, has read-only GitHub permissions, and sends
-nothing to the guard. Only the two reader results appear in the log.
+nothing to the guard. Logs show the two reader results. A failed store
+request can also report the reader and a fixed error category. The URL,
+provider message, response body and credentials stay out of the log.
 A pass establishes access only. It cannot certify store approval or
 authorize publishing. Leave monitoring off if either read fails, check
 the chosen build and account scopes, then start a fresh check.
@@ -190,6 +192,13 @@ complete rollout. The guard accepts one answer from the same signed job
 within six minutes. A different build, rejection, unexpected publication,
 two unavailable reads or an unconfirmed Play write after 30 minutes pause
 the release. A failed read cannot authorize a retry.
+
+After two unavailable checks, inspect both consoles and repeat the access
+test for the held build. Once both readers pass, resume that candidate
+in Release Guard. The first run still needs the protected publisher and
+its normal checks. If it confirms both submissions and a pending review,
+the guard returns to read-only checks for that decision. An absent Play
+submission, changed approval or failed check cannot restore the monitor.
 
 If one store approves first, continue waiting. When both report the
 expected held build, stop and notify Peter. Read the full Publishing
