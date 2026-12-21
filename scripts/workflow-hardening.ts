@@ -6,7 +6,8 @@
 //   workflow's `env:` every step and every action of the job gets it.
 // - secret-needs-environment: a job that reads a secret declares `environment:`. A workflow file on
 //   any pushed branch can read a repository-level secret; an environment can be limited to main,
-//   and its secrets go only to its jobs. `release` is the store release's environment, `ops` the
+//   and its secrets go only to its jobs. `internal` is for testing builds, `release` for public
+//   store operations and certificate maintenance, `ops` the
 //   one of the scheduled production jobs (backup, RevenueCat deletion, price drift), `push-e2e`
 //   the Android push evidence run's (a short-lived synthetic test token, deleted after); any other
 //   name fails, since GitHub would create that environment empty on the first run.
@@ -64,6 +65,29 @@ const SECRET = /(?<![\w.'])secrets\b(?:\.(\w+)|\[\s*'(\w+)'\s*\])?/gi;
 const ALL = '*';
 /** The environments set up in the repository's settings; GitHub compares their names without case. */
 const ENVIRONMENTS = ['release', 'ops', 'push-e2e'];
+// The unattended environment and release.yml are reserved for each other.
+// Explicit names prevent a fallback to a publisher key or the writable Match key.
+const INTERNAL_WORKFLOW = '.github/workflows/release.yml';
+const IOS_SECRETS = [
+  'TESTFLIGHT_API_KEY_ID',
+  'TESTFLIGHT_ISSUER_ID',
+  'TESTFLIGHT_API_KEY_P8',
+  'INTERNAL_MATCH_DEPLOY_KEY',
+  'MATCH_PASSWORD',
+  'REVENUECAT_APPLE_API_KEY',
+];
+const ANDROID_SECRETS = [
+  'ANDROID_KEYSTORE_BASE64',
+  'ANDROID_KEY_PROPERTIES',
+  'REVENUECAT_GOOGLE_API_KEY',
+];
+const INTERNAL_SECRETS = new Map([
+  ['plan', new Set([...IOS_SECRETS, ...ANDROID_SECRETS])],
+  ['ios', new Set([...IOS_SECRETS, 'POSTHOG_PROJECT_API_KEY'])],
+  ['android-build', new Set([...ANDROID_SECRETS, 'POSTHOG_PROJECT_API_KEY'])],
+  ['android', new Set<string>()], // Short-lived OIDC only.
+  ['web', new Set(['POSTHOG_PROJECT_API_KEY'])],
+]);
 /** Actions that restore an Actions cache as they come: the input and the value that turn it off,
  * null when nothing does. */
 const CACHES_BY_DEFAULT: Record<string, readonly [input: string, off: boolean] | null> = {
@@ -250,6 +274,31 @@ function findingsIn(file: string, doc: Record<string, unknown>, local: LocalActi
       });
     }
 
+    if (name.toLowerCase() === 'internal' || file === INTERNAL_WORKFLOW) {
+      const allowed = file === INTERNAL_WORKFLOW ? INTERNAL_SECRETS.get(job) : undefined;
+      if (allowed ? name.toLowerCase() !== 'internal' : environment !== undefined || read.length > 0) {
+        findings.push({
+          file,
+          job,
+          rule: 'secret-needs-environment',
+          covers: read.length ? read : [ALL],
+          message: `${file}: job '${job}' violates internal build isolation. Only the five build ` +
+            'jobs in release.yml may use internal, and they must use it exclusively.',
+        });
+      } else if (allowed) {
+        const unknown = read.filter((s) => !allowed.has(s.toUpperCase()));
+        if (unknown.length) {
+          findings.push({
+            file,
+            job,
+            rule: 'secret-needs-environment',
+            covers: unknown,
+            message: `${file}: job '${job}' reads credentials outside the internal build scope.`,
+          });
+        }
+      }
+      continue;
+    }
     if (read.length === 0 || ENVIRONMENTS.some((known) => known === name.toLowerCase())) continue;
     const reads = `${file}: job '${job}' reads ${read.map(secret).join(', ')}`;
     findings.push({

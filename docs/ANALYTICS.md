@@ -712,7 +712,7 @@ anew, so an edit made in PostHog since the run started is not overwritten.
 
 | Name | Where | What |
 | --- | --- | --- |
-| `POSTHOG_PROJECT_API_KEY` | app define (Vercel env, release secret), function secret | the `phc_` key; empty = off |
+| `POSTHOG_PROJECT_API_KEY` | app define (Vercel env, GitHub `internal` secret), function secret | the `phc_` key; empty = off |
 | `POSTHOG_HOST` | app define (Vercel env, release variable), function secret | `https://eu.i.posthog.com` |
 | `ANALYTICS_INTERNAL_HOUSEHOLDS` | app define (Vercel env, release variable) | Peter's household id(s), comma-separated |
 | `ANALYTICS_INTERNAL_EMAIL_DOMAINS` | app define (optional) | more internal e-mail domains |

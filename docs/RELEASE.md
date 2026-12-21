@@ -9,28 +9,33 @@ candidate when there is a change to ship. TestFlight group Familie and the
 Play internal track receive the signed apps. Web is staged. Uploading one
 or both binaries does not change public web.
 
-For a combined internal candidate, wait for the [grouped GitHub
-review](RELEASE_AUTOMATION.md#github-environment-reviews). Confirm the
-revision on the `Internal` job. One review covers the five waiting jobs.
-Public release has its own authorization.
+An internal candidate needs no approval after green `main`. The
+`internal` environment has its own testing credentials. Public release
+uses a [separate protected environment](RELEASE_AUTOMATION.md#github-environment-reviews).
 
-On a release freeze, keep the Release workflow manually disabled and
-leave any required release environment reviews pending. The CI schedule
+During a freeze, set `INTERNAL_BUILD_PIN=hold` in the internal environment,
+keep Release manually disabled and leave any required release environment
+reviews pending. The CI schedule
 repair restores Release only when GitHub disabled it for inactivity.
-Disabling a workflow does not cancel builds already in progress. Check
+Each queued build and upload checks the hold and purchase settings again
+at job start. Disabling a workflow does not cancel a running job. Check
 running jobs, outstanding store submissions and the public aliases as well.
 For an explicitly authorized exception, follow the
 [one internal candidate procedure](RELEASE_AUTOMATION.md#one-internal-candidate-during-a-freeze).
-An owner dispatch cannot pass the independent review when that owner is
-the only eligible reviewer.
 
 ## Public releases
 
 **Production** (`.github/workflows/production.yml`) rechecks store status
-and the exact build against the independent approval service. It submits
-Apple for manual release, waits for approval, promotes the same Play
-bundle and waits for full publication. Then it releases Apple. Only when
-both stores report the candidate publicly available may Release Guard
+and the exact build against the independent approval service. Apple
+receives the build for manual release. With a fresh confirmation of
+[Managed publishing](RELEASE_AUTOMATION.md#build-and-publication) for
+this candidate, Play can review the matching bundle at the same time.
+Otherwise the guard waits for Apple approval before considering Play.
+Keep both releases on hold until both reviews pass. Verify the whole
+Play publishing batch and the rollout decision before publishing only
+the approved change. After Play reports full publication, the guard
+can release Apple. Only when both stores report the candidate publicly
+available may Release Guard
 fast-forward `release` for the [web deployment](DEPLOY.md#web-app).
 The record goes through a protected PR after the production origin
 confirms the SHA, version and build.
@@ -112,9 +117,8 @@ counts). An automatic run takes the first green commit: newer commits whose
 CI still runs ship with their own run, red ones never ship. A dispatch takes
 the tip only.
 
-Both store jobs read the selected commit's root `.fvmrc`. If that commit
-predates the file, they read it from the workflow commit instead. Both
-jobs keep the Flutter and pub caches off.
+Both store jobs require the selected commit’s root `.fvmrc`. They keep the
+Flutter and pub caches off.
 
 Whether it ships: the first rule that matches wins.
 
@@ -188,8 +192,8 @@ A manual run requires Peter's account on main. A validation-only or
 single-platform run cannot move public web. A forced rebuild creates a
 fresh identity and must pass all checks again.
 
-The `release` environment allows deployments from `main` only, so a run on
-another branch fails at its first job. `workflow_run` and scheduled runs
+The `internal` environment allows only the `main` branch. Selection rejects
+other branches before signing. `workflow_run` and scheduled runs
 always run on `main`.
 
 ## Failures
@@ -234,9 +238,8 @@ What to do, by failing job:
   [TestFlight builds expired](#testflight-builds-expired).
 - `android`, "is signed by ..., not by the upload key": `ANDROID_KEYSTORE_BASE64`
   holds another key; restore it from `~/groceries-ops/secrets/android/`.
-- `android`, upload: Play's error names the cause. "Only releases with status
-  draft may be created on draft app" means `PLAY_RELEASE_STATUS` must be
-  `draft` until the app leaves draft (`NEEDS_LEAD.md`, L3).
+- If the internal upload fails, verify the package, testing-track role
+  and the Play identity binding. A draft cannot qualify as a completed upload.
 - `web` checks the release identity and both Flutter outputs. A failed
   artifact or a refused fast-forward leaves production unchanged. Inspect the
   store observations, approved SHA and GitHub rules. Never force-push.
@@ -540,22 +543,34 @@ see it after all.
 
 ## Secrets and variables
 
-All live in the `release` environment (Settings, Environments, `release`;
-deployments from `main` only). Values marked "variable" may also be secrets.
+The two main-only environments have separate credentials. Put the internal
+build settings below in **Settings → Environments → internal**. Keep the
+App Manager key (`APP_STORE_CONNECT_*`) and the writable `MATCH_DEPLOY_KEY`
+in `release` for publication and certificate maintenance. Never copy those
+keys into `internal` or repository secrets. Keep the existing Android upload
+certificate and iOS distribution identity so internal builds can be promoted
+unchanged. Check that the TestFlight API key has only the Developer role
+before storing it. A team key can upload builds for every app on the
+team. Use a separate key for this workflow and keep it out of repository
+secrets. TestFlight group Familie receives all builds. Apple may
+decline to update the optional tester notes for a Developer key.
 
 | Name | Kind | Used by | Value |
 | --- | --- | --- | --- |
 | `APPLE_TEAM_ID` | variable | iOS | `VCZSHMZY25`. |
 | `MATCH_GIT_URL` | variable | iOS | SSH URL of the private certificates repo. |
-| `MATCH_DEPLOY_KEY` | secret | iOS | Private SSH key; its public half is a deploy key on the certificates repo. |
+| `INTERNAL_MATCH_DEPLOY_KEY` | secret | iOS | Dedicated SSH deploy key with read-only access to Match. |
 | `MATCH_PASSWORD` | secret | iOS | Passphrase that encrypts the certificates repo. |
-| `APP_STORE_CONNECT_API_KEY_ID` | secret | iOS | Key ID of the App Store Connect API key (`family-groceries-ci`). |
-| `APP_STORE_CONNECT_ISSUER_ID` | secret | iOS | Issuer ID shown above the API keys list. |
-| `APP_STORE_CONNECT_API_KEY_P8` | secret | iOS | Full text of the `AuthKey_<id>.p8` file. |
+| `TESTFLIGHT_API_KEY_ID` | secret | iOS | Developer key for TestFlight uploads. |
+| `TESTFLIGHT_ISSUER_ID` | secret | iOS | Issuer ID shown above the API keys list. |
+| `TESTFLIGHT_API_KEY_P8` | secret | iOS | Full text of the `AuthKey_<id>.p8` file. |
 | `ANDROID_KEYSTORE_BASE64` | secret | Android | The upload keystore, base64-encoded. |
 | `ANDROID_KEY_PROPERTIES` | secret | Android | The `key.properties` file (format below). |
-| `PLAY_RELEASE_STATUS` | variable | Android | Unset: Play is not set up, no upload. `draft`: upload as a draft release (until the app leaves draft). `completed`: upload and roll out to internal testers. |
-| `REVENUECAT_PURCHASES` | variable | both | One shared setting for both apps, off by default. Enabling purchases for public delivery requires the current price check and owner approval ([`PAYWALL_RELEASE.md`](PAYWALL_RELEASE.md)). |
+| `PLAY_RELEASE_STATUS` | variable | Android | Require `completed` on the internal track before issuing any candidate. |
+| `INTERNAL_BUILD_PIN` | variable | all | Set `automatic` for routine builds. Use `hold` or a [one-run freeze exception](RELEASE_AUTOMATION.md#one-internal-candidate-during-a-freeze). Missing or unrecognized values block builds. |
+| `POSTHOG_PROJECT_API_KEY` | secret | all | The client project key. Keep personal and query keys out of builds. |
+| `POSTHOG_HOST`, `FIREBASE_*` | variable | clients | Same public client settings as the shipped application. |
+| `REVENUECAT_PURCHASES` | variable | both | Set `true` or `false` explicitly for both apps. Enabling purchases for public delivery requires the current price check and owner approval ([`PAYWALL_RELEASE.md`](PAYWALL_RELEASE.md)). |
 | `REVENUECAT_APPLE_API_KEY` | secret | iOS | RevenueCat's public App Store SDK key (`appl_…`). Without it the build sells nothing. |
 | `REVENUECAT_GOOGLE_API_KEY` | secret | Android | RevenueCat's public Play SDK key (`goog_…`). Without it the build sells nothing. |
 
@@ -609,9 +624,10 @@ signed by anything but the upload key. `key.properties` and keystores are in
 The upload key (created 2026-10-27, job 23): PKCS12, RSA 4096, alias
 `upload`, `CN=Hummlist, O=Trost Systems`, valid until 2054-03-14. The
 keystore and its `key.properties` are on the build box in
-`~/groceries-ops/secrets/android/` (mode 600) and in the `release` secrets
-above. Copy both to a password manager; Google can reset a lost upload key,
-but only through Play Console support.
+`~/groceries-ops/secrets/android/` (mode 600). Provision those exact files
+as the two `internal` secrets above and keep a copy in the password manager.
+Older workflows use the `release` copy. Only Play Console support can reset
+a lost upload key.
 
 | Certificate | SHA-1 | SHA-256 |
 | --- | --- | --- |
@@ -628,10 +644,22 @@ key's fingerprints; debug and locally signed builds need the upload key's.
 
 ### Play service account
 
+The internal workflow uses `play-internal` in project `family-groceries-ci`,
+pool `snacklist-internal` and provider `github-actions`. Match the
+[provider condition](../scripts/release/play-internal-identity.cel) exactly.
+Use the GitHub Actions OIDC issuer, default audience, `google.subject=assertion.sub`
+and `attribute.repository_id=assertion.repository_id`. Grant Workload Identity
+User on that service account only to
+`repo:trost-systems@267752722/snacklist@1429864759:environment:internal`
+in that pool. Check inherited token-creation grants separately. In Play
+Console grant only app information, app quality information and testing-track
+releases for `com.snacklist.app`. No project roles, user-managed keys or
+account-wide Play permissions are needed.
+
 `play-release@family-groceries-ci.iam.gserviceaccount.com` (Google Cloud
 project `family-groceries-ci`, Android Publisher API enabled) has no key and
-no project roles. Only jobs in this repo's `release` environment can act as
-it: its `roles/iam.workloadIdentityUser` binding names the subject
+no project roles. Its `roles/iam.workloadIdentityUser` binding names the
+production subject
 `repo:trost-systems@267752722/snacklist@1429864759:environment:release`
 on the workload identity pool `github`, provider `family-groceries`.
 The [provider condition](../scripts/release/play-identity.cel) and binding
@@ -651,8 +679,8 @@ App Store profiles "match AppStore com.snacklist.app" and "match AppStore
 com.snacklist.app.HomeWidget" (Hummlist's `com.hummlist.app` ones stay next to
 them), encrypted with
 `MATCH_PASSWORD`, in the private repo
-`trost-systems/family-groceries-certificates`. The workflow loads
-`MATCH_DEPLOY_KEY` into an SSH agent so match can clone it.
+`trost-systems/family-groceries-certificates`. The internal workflow loads
+`INTERNAL_MATCH_DEPLOY_KEY` into an SSH agent for a read-only clone.
 `app/fastlane/Matchfile` is read-only by default, so a release run never
 creates certificates. The Xcode project keeps automatic signing for local
 development; `ios beta` switches to manual signing for the release build only.

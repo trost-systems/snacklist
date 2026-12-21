@@ -142,45 +142,37 @@ The inbox shows the workflow number, revision and stage. **Review in
 GitHub** opens the exact run. Only GitHub can accept the environment
 review. **Mark seen** silences reminders for that stage and attempt.
 
-For a combined build, wait for the **Release** notification. Check the
-selected SHA and the five waiting jobs (`plan`, `ios`, `android-build`,
-`web` and `android`). In **Review deployments**, choose `release` once.
-GitHub [reviews the jobs currently waiting](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/control-deployments).
-An early click can miss a job. A fresh attempt needs a fresh review.
-Older runs still ask by stage. **Production** is a separate decision
-that can publish when all gates permit it. Leave it pending during a freeze.
+New internal builds use the `internal` environment on protected `main`
+and need no GitHub environment review. Older runs using `release` can still
+ask for approval. Retire stalled runs before starting a replacement.
+**Production** remains a separate decision and can publish once its gates
+permit it. Leave it pending during a freeze. With self-review prevention,
+Peter cannot review a production job dispatched from his own account.
+Use the normal guard dispatch and keep the reviewer rule in place.
 
 An older candidate's failed preflight stays in the private history when
 superseded. Failures for an active release, including a paused release,
 and unresolved crash reports stay visible.
 
-With Peter as the only reviewer and self-review prevention enabled,
-a dispatch from Peter's account cannot be approved. GitHub displays
-**View**. Leave the reviewer rules in place. Use the protected CI path
-below for a separately authorized internal build.
-
 ## Build and publication
 
-- `ci.yml` verifies the PR and can reuse its result for a matching merge.
-  `release.yml` selects a green ancestor of its own protected main revision.
-  Selection and tester notes need no signing credentials. Unchanged
-  pushes normally stop here. Weekly checks can still detect early expiry.
-  The protected jobs all depend directly on these same two checks.
-  After review, the plan rechecks the exact push CI, reads both live
-  stores and the ledger and allocates one marketing version and build code.
-  The platform jobs require the successful plan and its `Allocated`
-  receipt before signing or building. They run in parallel.
-- The Android builder has no Google identity. It signs once without holding
-  the Play edit lock. After signing, a job without store credentials holds
-  `play-edits` while the reviewed publisher finishes. Its `Play edit`
-  receipt binds the artifact ID and digest. The publisher downloads that
-  artifact, checks the digest, upload certificate and lock again
-  and compares the SHA-256 receipt returned by Play before committing the edit.
-- Actions renders both receipt names from completed job outputs. Only
-  typed public build metadata crosses jobs. The waiting jobs use read-only
-  access to the current run's attempt. A failed prerequisite, changed SHA,
-  expired lock or timeout stops the operation. Check both store inventories
-  before retrying. Use a fresh full run for any new upload.
+- After green push CI, `release.yml` selects the newest eligible ancestor
+  of the workflow revision. Unchanged pushes stop before credentials.
+  Weekly checks also catch builds that expired early. The plan checks the
+  optional freeze pin, confirms credentials are configured, rechecks the
+  selected push CI and allocates one build and marketing version from the
+  live stores and ledger. Tester notes run alongside the plan.
+- Successful notes and a successful plan start the platform jobs together.
+  Each must match the selected commit and the current attempt. The Android
+  builder signs without a Google identity. Once it finishes, the upload job
+  acquires `play-edits`, downloads the exact artifact ID from that build
+  and checks its SHA-256 and upload certificate before authenticating.
+  It also checks the upload receipt from Google before committing the edit.
+  No runner waits for an allocation or holds the lock for another runner.
+- Only a testing identity can be used by the internal workflow. See
+  [internal credentials](RELEASE.md#secrets-and-variables) for provisioning.
+  Verify the signed builds and the staged web archive together. Inspect
+  both inventories before a fresh run after any partial failure.
 - A single-platform build, a validation-only run or an automatic renewal of
   aging TestFlight builds with no app changes cannot qualify. Both
   internal uploads and the verified web archive must succeed in the same
@@ -544,9 +536,10 @@ confirm `/api/health` is ready.
   (15368) and `Snacklist release authorization` from the GitHub App (6298472).
 - Both `main` and `release` prohibit deletion and force pushes. Require `ci-ok`
   from GitHub Actions on `release` and restrict updates there.
-- The `ops` and `release` environments must each allow only the branch
-  `main` and disable administrator bypass. Recreating an environment changes
-  its ID and needs a reviewed guard update.
+- The `ops`, `internal` and `release` environments each allow only the
+  `main` branch and disable administrator bypass. The guard checks their
+  immutable IDs. The `release` environment must also keep Peter as its sole
+  required reviewer with self-review prevention enabled.
 - Use an administrator account to verify the bypass lists separately.
   The guard checks the effective rules with read access. Only the GitHub
   App may bypass the `release` branch update restriction. Keep the CI,
@@ -560,32 +553,36 @@ confirm `/api/health` is ready.
 
 ### One internal candidate during a freeze
 
-1. Get explicit permission for TestFlight, Play internal and staged web.
-   Verify the guard is in `gate` mode, the release environment is restricted
-   to `main` with independent review and no admin bypass, and no competing
-   run can upload. Keep other deployment and feature switches unchanged.
-2. Verify the approved SHA is still the protected `main` tip. Find its
-   successful CI **push** run from Release Guard and the successful
-   `ci-ok` job. Check GitHub's actor, repository and revision. If another
-   merge is imminent, coordinate it first. An automatic run can select a
-   newer green revision.
-3. Temporarily enable Release and rerun only that existing `ci-ok` job
-   with `gh run rerun --job <job-id>`. CI completion uses the normal
-   `workflow_run` path. Verify the resulting Release run, SHA, actor and
-   pending review group. Restore the workflow hold as soon as the jobs exist.
-   If setup fails, restore the hold and inspect the queue before retrying.
-4. Verify `pending_deployments` as the reviewer, including
-   `current_user_can_approve`, before sending a link. The GitHub App's
-   value describes the App itself. Approve only the intended run in GitHub.
-   Confirm the allocation, TestFlight processing, Play internal upload,
-   web archive and queued receipt all match. Keep publication on hold.
+1. Confirm the scope, the green `main` tip, the current workflows and
+   the absence of a competing upload. Leave the Release workflow disabled.
+   Keep the guard in `gate` mode and all other holds in place.
+2. In the main-only `internal` environment, set `INTERNAL_BUILD_PIN` to
+   `validate:<full SHA>:<next Release run number>` for a signing rehearsal
+   or `upload:<full SHA>:<next Release run number>` for an explicitly
+   authorized internal upload. Use the workflow run number, not its database
+   ID. The pin accepts one owner dispatch of both platforms, attempt one.
+   A push, a weekly run, a different operation and a rerun all fail closed.
+3. Temporarily enable Release. Dispatch on main from Peter's account with
+   `platform=both` and the matching `upload` value. Confirm that the
+   intended run has started jobs before disabling Release again. Leave
+   the one-run pin in place until the run finishes. Each platform job,
+   including the separate Play upload, rechecks it when the job starts.
+4. Restore `INTERNAL_BUILD_PIN=hold` when the run finishes. On an error
+   or stop request, restore both holds immediately and check any running
+   upload. The pin cannot stop a job that already read it. A consumed
+   run number needs a fresh decision.
+5. Verify the plan, signed builds and, for an upload, TestFlight processing,
+   Play internal, staged web and the queued receipt. Keep publication on
+   hold. Once the general internal freeze is lifted, set
+   `INTERNAL_BUILD_PIN=automatic` before enabling Release. A missing
+   setting blocks builds. Public approval rules stay in force.
 
 Disabling a workflow immediately after dispatch can leave a run listed
 as queued with no jobs. Check jobs, approvals and provider receipts before
 any retry. If GitHub rejects cancellation and force cancellation with HTTP
 409, [follow GitHub's troubleshooting guidance](https://docs.github.com/en/actions/how-tos/troubleshoot-workflows).
-Leave the stalled run unapproved. Obtain explicit owner authorization
-before replacing a run that might still start.
+Keep the stalled run on hold. Obtain explicit owner authorization before
+replacing a run that might still start.
 
 ### Provider and guard setup
 

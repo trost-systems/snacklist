@@ -11,12 +11,14 @@ export function settings() {
     } },
   ];
   const routes = { '/': repository, '/rules/branches/main': branch(true), '/rules/branches/release': branch(false) };
-  for (const [name, id] of Object.entries({ ops: 27239179150, release: 25284647694 })) {
+  for (const [name, id] of Object.entries({ ops: 27239179150, release: 25284647694, internal: 31520811177 })) {
     routes['/environments/' + name] = { id, name, 'can_admins_bypass': false,
       'deployment_branch_policy': { 'custom_branch_policies': true, 'protected_branches': false } };
     routes['/environments/' + name + '/deployment-branch-policies'] = {
       'total_count': 1, 'branch_policies': [{ type: 'branch', name: 'main' }],
     };
   }
+  routes['/environments/release'].protection_rules = [{ type: 'required_reviewers',
+    'prevent_self_review': true, reviewers: [{ type: 'User', reviewer: { id: 17020705 } }] }];
   return routes;
 }

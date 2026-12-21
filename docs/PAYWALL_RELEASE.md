@@ -68,8 +68,8 @@ holds independently. Freezing publication leaves the live switches alone.
 
 | Switch | Where | Before launch | Turned on in step |
 | --- | --- | --- | --- |
-| `REVENUECAT_PURCHASES` | GitHub variable, `release` environment (store builds) | unset | 5.1 |
-| `REVENUECAT_APPLE_API_KEY`, `REVENUECAT_GOOGLE_API_KEY` | GitHub secrets, `release` environment | unset | 5.1 |
+| `REVENUECAT_PURCHASES` | GitHub variable, `internal` environment (store builds) | `false` | 5.1 |
+| `REVENUECAT_APPLE_API_KEY`, `REVENUECAT_GOOGLE_API_KEY` | GitHub secrets, `internal` environment | unset | 5.1 |
 | `app_switches.premium_offer` | hosted database | `false` | 5.4 |
 | `premium-launch` | `releases/flags.json` hold | `released: false` | 5.6 |
 | PR #153 (privacy section 5a, FAQ, terms draft) | repository | open, not merged | 4.1 |
@@ -78,8 +78,9 @@ holds independently. Freezing publication leaves the live switches alone.
 
 Store builds read the three build switches through `app/fastlane/Fastfile`
 (`PREMIUM_DEFINES`) and `.github/workflows/release.yml`. The web app never
-sells, so it takes no purchase define. While a variable is unset the build
-sells nothing. `integration_lock` is the one switch of the integration
+sells, so it takes no purchase define. A missing purchase switch blocks
+the build. When set to `true`, each platform needs its own SDK key.
+`integration_lock` is the one switch of the integration
 lock, the brief's `premium-gate-integrations` (job 328): the servers refuse
 by it, and every build since job 328 shows the lock exactly while it is on.
 There is no PostHog flag for it (review 0 of job 328 removed one, since a
@@ -254,7 +255,7 @@ in NEEDS_PETER "Job 185".
 
 ## 5. The sale
 
-5.1 **Lead**: the store build switches. Set the `release` environment
+5.1 **Lead**: the store build switches. Set the `internal` environment
 secrets `REVENUECAT_APPLE_API_KEY` (`appl_…`) and `REVENUECAT_GOOGLE_API_KEY`
 (`goog_…`), both from `~/groceries-ops/env`, and the variable
 `REVENUECAT_PURCHASES=true`. Nothing is sold yet: while `premium_offer` is
