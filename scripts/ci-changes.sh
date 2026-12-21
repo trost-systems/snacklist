@@ -109,12 +109,15 @@ if [[ -n $code && $site_holds == false ]] && ! grep -qvE '^(supabase/tests/[[:al
   grep -q '^supabase/tests/' <<<"$code" && db=true
   grep -q '^app/test/' <<<"$code" && app=true
 fi
-# A name match is not enough for editorial changes. Compare complete blobs
-# at immutable commits. Flutter still regenerates and checks the ARB output.
+# Compare complete blobs at immutable commits. Flutter still checks copy
+# changes. A validated public record keeps the site, lint and Deno readers.
 if [[ $stack == true && $native == false && $site_holds == false ]] &&
-  grep -qE '^app/(lib/|l10n/)' <<<"$files"; then
+  grep -qE '^app/(lib/|l10n/)|^releases/releases\.json$' <<<"$files"; then
   reason=$(node "$(dirname "$0")/ci/impact.mjs" "$1" "$2" || printf 'full')
   case $reason in
+    public-record)
+      echo "ci-changes: public release record only, retaining the site, lint and Deno gates" >&2
+      stack=false db=false app=false ;;
     copy|documentation|local-rename)
       echo "ci-changes: $reason only, retaining the Flutter and production web gates" >&2
       stack=false db=false heavy=false app=true ;;

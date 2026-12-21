@@ -1,11 +1,76 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { affected, editorial, onlyDocumentation, select } from './impact.mjs';
+
+test('only an append to public history with its own retired drafts skips app and stack tests', t => {
+  const root = mkdtempSync(join(tmpdir(), 'ci-ledger-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  const put = (path, data) => writeFileSync(join(root, path), JSON.stringify(data));
+  const file = 'releases/releases.json';
+  const real = JSON.parse(readFileSync(new URL('../../' + file, import.meta.url), 'utf8'));
+  const history = { ...real, releases: real.releases.slice(0, 2) };
+  const baseline = { ...history, releases: history.releases.slice(0, 1) };
+  const pending = 'releases/changelog/pending.json';
+  const draft = 'releases/changelog/' + history.releases[1].version + '.json';
+  const override = draft.replace('.json', '.override.md');
+  const other = 'releases/changelog/9.9.9.json';
+  git('init', '-q', '-b', 'main');
+  git('config', 'core.filemode', 'true');
+  mkdirSync(join(root, 'releases/changelog'), { recursive: true });
+  put(file, baseline);
+  for (const name of [draft, override, other]) put(name, {});
+  const commit = () => {
+    git('add', '-A');
+    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'record');
+  };
+  commit();
+  const runner = fileURLToPath(new URL('../ci-changes.sh', import.meta.url));
+  const check = (edit, expectedStack = true) => {
+    git('checkout', '-q', '--detach', 'main');
+    const changed = structuredClone(history);
+    edit(changed);
+    put(file, changed);
+    commit();
+    const output = execFileSync('bash', [runner, 'main', 'HEAD'], { cwd: root, encoding: 'utf8' });
+    const gates = Object.fromEntries(output.trim().split('\n').map(line => line.split('=')));
+    assert.equal(gates.heavy, 'true', 'the PostHog reader is tested in Deno');
+    for (const gate of ['stack', 'db', 'app']) assert.equal(gates[gate], String(expectedStack), String(edit));
+  };
+  check(() => {}, false);
+  const linked = join(root, 'linked.mjs');
+  symlinkSync(fileURLToPath(new URL('./impact.mjs', import.meta.url)), linked);
+  assert.equal(execFileSync(process.execPath, [linked, 'main', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
+    'public-record', 'the Mac checkout can be reached through a symlink');
+  rmSync(linked);
+  check(next => {
+    const last = next.releases.at(-1);
+    next.releases.push({ ...last, sha: 'c'.repeat(40), previous_sha: last.sha,
+      version: '1.0.4', build: last.build + 1 });
+  }, false);
+  check(() => {
+    put(pending, { items: [] });
+    for (const path of [draft, override]) rmSync(join(root, path));
+  }, false);
+  check(() => put('releases/flags.json', {}));
+  check(() => put('README.md', {}));
+  check(() => put('extra.dart', {}));
+  check(() => put(draft, { status: 'draft' }));
+  check(() => rmSync(join(root, other)));
+  check(() => put(pending, { wrong: 'shape' }));
+  check(() => symlinkSync('9.9.9.json', join(root, pending)));
+  check(() => chmodSync(join(root, file), 0o755));
+  check(next => { next.releases[0].notes = { en: 'edited', de: 'geändert' }; });
+  check(next => { next.releases[1].stores.play = false; });
+  check(next => { next.releases[1].previous_sha = 'f'.repeat(40); });
+  check(next => { next.project.name = 'Replacement'; });
+});
 
 const old = { hintStoreOrderBody: 'Move stores into the order you visit them.' };
 const next = { hintStoreOrderBody: 'Arrange stores in the order you visit them.' };

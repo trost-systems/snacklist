@@ -276,6 +276,14 @@ The `changes` job (`scripts/ci-changes.sh`) reads the PR's changed files:
   including the native stack and Mac handoff cases. A change to release
   policy, repair scope, deployment code or an unrecognized guard file
   retains the app, database and browser checks.
+  For a public release record, the same three jobs validate the site and
+  mobile policy, release history, changelog, guard and PostHog reader.
+  The shortcut requires an append of one release or two with a backfill.
+  Every new release must include both stores and web. Only the pending
+  changelog and removals of the recorded versions' drafts and overrides
+  can accompany the append. A history edit, unexpected file, mode change
+  or missing evidence keeps the normal gates. The guard still checks
+  the authorized build and live stores separately.
 - `app` (`flutter` and `web-prod`): as `stack`, and off as well when the rest
   is `supabase/`, `alexa/` or `e2e/`. A migration, a function or an e2e spec
   runs db and e2e, not the Flutter build and tests. The exception is what the
