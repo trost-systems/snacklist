@@ -43,9 +43,19 @@ case "$1 $2" in
         head_branch:$branch,head_sha:$sha,pull_requests:[{number:(if $branch == "offline" then 12 else 11 end)}]}]}' ;;
   'stack view')
     jq -nc --arg name "$(git branch --show-current)" \
-      '{currentBranch:$name,trunk:"main",branches:[{name:"grants",pr:{number:11}},{name:"offline",pr:{number:12}}]}' ;;
+      --arg landed "$(test ! -f "$FAKE_STACK/partial" || echo yes)" '
+      {currentBranch:$name,trunk:"main",branches:(
+        (if $landed=="yes" then [{name:"schema",pr:{number:10},isMerged:true}] else [] end)
+        + [{name:"grants",pr:{number:11}},{name:"offline",pr:{number:12}}])}' ;;
   'stack rebase')
-    [[ "$*" == "stack rebase --no-trunk" && "$(git branch --show-current)" == grants ]]
+    # --no-trunk alone starts at slot two, even when slot one merged.
+    # Replaying the edited parent there would use this checkout's stale main.
+    [[ "$(git branch --show-current)" == grants ]]
+    if [[ -f $FAKE_STACK/partial && "$*" == "stack rebase --no-trunk" ]]; then
+      echo 'Started a partial rebase at the wrong branch' >&2
+      exit 1
+    fi
+    [[ "$*" == 'stack rebase --no-trunk --upstack -- offline' ]]
     git rebase -q --onto grants origin/grants offline
     if [[ -f $FAKE_STACK/drift ]]; then
       # git patch-id --stable would silently accept this indentation change.
@@ -58,15 +68,19 @@ case "$1 $2" in
   'api -H')
     [[ $# == 4 ]] # no merge writes, particularly no synchronous /merge
     jq -nc --arg path "$4" --arg main "$(remote main)" --arg bottom "$(remote grants)" \
+      --argjson prefix "$(test -f "$FAKE_STACK/partial" && echo 1 || echo 0)" \
       --arg top "$(remote offline)" --arg standalone "$(test ! -f "$FAKE_STACK/unstacked" || echo yes)" '
       def branch($ref;$sha): {ref:$ref,sha:$sha,repo:{id:1429864759}};
       def layer($n;$base;$head): {number:$n,state:"open",draft:true,head:$head,base:$base,
         labels:[],merged_at:null,commits:1,changed_files:1,
-        stack:(if $standalone == "yes" then null else {id:66,number:20,size:2,position:($n-10),base:{ref:"main",sha:$main}} end)};
+        stack:(if $standalone == "yes" then null else {id:66,number:20,size:(2+$prefix),
+          position:($n-10+$prefix),base:{ref:"main",sha:$main}} end)};
       branch("main";$main) as $m | branch("grants";$bottom) as $b | branch("offline";$top) as $o |
       if $path|endswith("/git/ref/heads/main") then {ref:"refs/heads/main",object:{type:"commit",sha:$main}}
       elif $path|endswith("/stacks/20") then {id:66,number:20,open:true,base:{ref:"main"},
-        pull_requests:[layer(11;$m;$b),layer(12;$b;$o)]}
+        pull_requests:((if $prefix==1 then [layer(10;$m;branch("schema";"a"*40)) +
+          {state:"closed",merged_at:"2026-12-19T00:00:00Z"}] else [] end)
+          + [layer(11;$m;$b),layer(12;$b;$o)])}
       elif $path|endswith("/pulls/11") then layer(11;$m;$b)
       elif $path|endswith("/pulls/12") then layer(12;$b;$o)
       else error("unexpected API call " + $path) end' ;;
@@ -74,6 +88,7 @@ case "$1 $2" in
 esac
 GH
 chmod +x scripts/push-checks.sh "$tmp/bin/gh"
+git commit --allow-empty -qm 'before schema'
 git add scripts site releases ops
 git commit -qm 'initial'
 git push -q origin HEAD:main
@@ -121,6 +136,8 @@ scripts/push-pr.sh
 [[ "$(git log -1 --format=%B origin/offline)" != *lower@example.com* ]]
 old_top="$(git rev-parse origin/offline)"
 git switch -q grants
+touch "$tmp/partial"
+git branch -f main "$trunk^"
 echo permissions >>supabase/deploy/preflight
 git commit -qam permissions
 before="$(git rev-parse HEAD)"
@@ -129,7 +146,15 @@ if scripts/push-pr.sh >"$tmp/out" 2>&1; then exit 1; fi
 grep -q 'untracked files' "$tmp/out"
 [[ "$(git rev-parse HEAD)" == "$before" && "$(git rev-parse origin/offline)" == "$old_top" ]]
 rm untracked
+# gh stack sync can warn about a rejected atomic push and still exit zero.
+if scripts/stack-pr.sh rebase >"$tmp/out" 2>&1; then
+  echo 'Sync reported success with unpublished commits' >&2
+  exit 1
+fi
+grep -q 'Unpublished stack branch' "$tmp/out"
 scripts/push-pr.sh
+[[ "$(git rev-parse main)" == "$(git rev-parse "$trunk^")" ]]
+scripts/stack-pr.sh rebase
 [[ "$(cat "$tmp/checked")" == "$trunk" && "$(git rev-parse origin/grants^)" == "$trunk" ]]
 [[ "$(git rev-parse origin/offline^)" == "$(git rev-parse origin/grants)" ]]
 [[ "$(git diff --name-only origin/main origin/grants)" == supabase/deploy/preflight ]]
@@ -147,4 +172,14 @@ for branch in grants offline main; do
   [[ "$(git --git-dir="$FAKE_REMOTE" rev-parse "refs/heads/$branch")" == "$(git rev-parse "origin/$branch")" ]]
 done
 [[ "$(git rev-parse origin/main)" == "$trunk" ]]
+# Matching branch tips alone are insufficient when main advanced during sync.
+git switch -q --detach
+git branch -f grants origin/grants
+git branch -f offline origin/offline
+git switch -q grants
+next="$(git --git-dir="$FAKE_REMOTE" commit-tree -m next "$trunk^{tree}" -p "$trunk")"
+git --git-dir="$FAKE_REMOTE" update-ref refs/heads/main "$next" "$trunk"
+git fetch -q origin main
+if scripts/stack-pr.sh rebase >"$tmp/out" 2>&1; then exit 1; fi
+grep -q 'Stack parent moved' "$tmp/out"
 log 'stack-pr.sh: native stack creation, per-layer pushes and rebase checks passed'

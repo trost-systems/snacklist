@@ -55,6 +55,7 @@ case "$operation" in
     # Refresh the active prefix after partial merges, rebase dependents,
     # and publish with the extension's atomic per-branch leases.
     GH_PROMPT_DISABLED=1 gh stack sync --remote origin
+    node scripts/release/stack.mjs verify-sync
     ;;
   *) usage ;;
 esac
