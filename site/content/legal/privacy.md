@@ -4,7 +4,7 @@ description: "Privacy policy of Snacklist: which data the app and the website pr
 locale: en
 path: /en/privacy
 translation_key: privacy
-updated: 2026-12-17
+updated: 2026-12-21
 ---
 
 # Privacy policy
@@ -291,6 +291,13 @@ Some providers are based in the USA or belong to US companies. Supabase's server
 - Amazon (Alexa) receives our replies as an independent controller (section 7). Where Amazon passes them to Amazon companies in the USA, Amazon.com, Inc. (including Amazon.com Services LLC) is certified under the EU-US Data Privacy Framework (Art. 45 GDPR); where no adequacy decision applies, Amazon's developer agreement provides for controller-to-controller Standard Contractual Clauses.
 
 You can get a copy of the safeguards from support@snacklist.app.
+
+**For users in Switzerland**, the Swiss Federal Act on Data Protection (FADP) also applies. We disclose your data to the following states (Art. 19(4) FADP):
+- Germany and other EU states: the Swiss Federal Council has found that they ensure adequate data protection (Art. 16(1) FADP, Annex 1 to the Data Protection Ordinance).
+- USA: Vercel Inc., PostHog Inc., GitHub Inc. and Google LLC are certified under the Swiss-U.S. Data Privacy Framework, for which the Federal Council has found adequate protection (Art. 16(1) FADP). For Plus Five Five, Inc. (Resend) and RevenueCat, Inc., the European Commission's Standard Contractual Clauses apply with the adaptations for Switzerland recognised by the FDPIC (Art. 16(2)(d) FADP).
+- Singapore (Supabase Pte. Ltd.) and other possible locations of Supabase's server functions outside the EU and Switzerland (Australia, Brazil, Canada, India, Japan, South Korea, United Kingdom, USA): the European Commission's Standard Contractual Clauses with the adaptations for Switzerland recognised by the FDPIC (Art. 16(2)(d) FADP).
+
+Amazon (Alexa), OpenAI and the app stores receive data as independent controllers through their companies in Luxembourg or Ireland (sections 7 and 12); what they do with it afterwards is governed by their own privacy policies.
 
 ::: once push-notifications
 For Firebase Cloud Messaging, data is transferred directly to Google LLC (USA). Google LLC is certified under the EU-US Data Privacy Framework (Art. 45 GDPR); if Google stops relying on it, the Standard Contractual Clauses (controller-to-processor) in Firebase's data processing terms apply (Art. 46(2)(c) GDPR). For delivery through the Apple Push Notification service, Apple states in its privacy policy that it relies on Standard Contractual Clauses for transfers from the EEA, for example to Apple Inc. in the USA (Art. 46(2)(c) GDPR).

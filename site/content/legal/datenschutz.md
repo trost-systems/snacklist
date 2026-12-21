@@ -4,7 +4,7 @@ description: "Datenschutzerklärung von Snacklist: welche Daten die App und die 
 locale: de
 path: /datenschutz
 translation_key: privacy
-updated: 2026-12-17
+updated: 2026-12-21
 ---
 
 # Datenschutzerklärung
@@ -310,6 +310,13 @@ Einige Dienstleister haben ihren Sitz in den USA oder gehören zu US-Unternehmen
 - Amazon (Alexa) erhält unsere Antworten als eigenständig Verantwortlicher (Abschnitt 7). Soweit Amazon sie an Amazon-Gesellschaften in den USA weitergibt, ist Amazon.com, Inc. (einschließlich Amazon.com Services LLC) nach dem EU-US Data Privacy Framework zertifiziert (Art. 45 DSGVO); wo kein Angemessenheitsbeschluss greift, gelten nach Amazons Entwicklervereinbarung Standardvertragsklauseln zwischen Verantwortlichen.
 
 Eine Kopie der Garantien erhältst du auf Anfrage an support@snacklist.app.
+
+**Für Nutzerinnen und Nutzer in der Schweiz** gilt zusätzlich das Schweizer Datenschutzgesetz (DSG). Wir geben deine Daten in folgende Staaten bekannt (Art. 19 Abs. 4 DSG):
+- Deutschland und andere Staaten der EU: Der Bundesrat hat festgestellt, dass dort ein angemessener Datenschutz besteht (Art. 16 Abs. 1 DSG, Anhang 1 der Datenschutzverordnung).
+- USA: Vercel Inc., PostHog Inc., GitHub Inc. und Google LLC sind nach dem Swiss-U.S. Data Privacy Framework zertifiziert; dafür hat der Bundesrat einen angemessenen Datenschutz festgestellt (Art. 16 Abs. 1 DSG). Für Plus Five Five, Inc. (Resend) und RevenueCat, Inc. gelten die Standardvertragsklauseln der EU-Kommission mit den Anpassungen für die Schweiz, die der EDÖB anerkannt hat (Art. 16 Abs. 2 lit. d DSG).
+- Singapur (Supabase Pte. Ltd.) sowie weitere mögliche Standorte der Server-Funktionen von Supabase außerhalb der EU und der Schweiz (Australien, Brasilien, Indien, Japan, Kanada, Südkorea, USA, Vereinigtes Königreich): Standardvertragsklauseln der EU-Kommission mit den Anpassungen für die Schweiz (Art. 16 Abs. 2 lit. d DSG).
+
+Amazon (Alexa), OpenAI und die App-Stores erhalten Daten als eigenständig Verantwortliche über ihre Gesellschaften in Luxemburg bzw. Irland (Abschnitte 7 und 12); was sie danach damit tun, richtet sich nach ihren eigenen Datenschutzbestimmungen.
 
 ::: once push-notifications
 Für Firebase Cloud Messaging werden Daten direkt an Google LLC (USA) übermittelt. Google LLC ist nach dem EU-US Data Privacy Framework zertifiziert (Art. 45 DSGVO); stützt sich Google nicht mehr darauf, gelten die Standardvertragsklauseln (Verantwortlicher an Auftragsverarbeiter) der Datenverarbeitungsbedingungen von Firebase (Art. 46 Abs. 2 lit. c DSGVO). Für die Zustellung über den Apple Push Notification Service stützt Apple Übermittlungen aus dem EWR (etwa an Apple Inc. in den USA) laut seinen Datenschutzbestimmungen auf Standardvertragsklauseln (Art. 46 Abs. 2 lit. c DSGVO).
