@@ -343,6 +343,15 @@ decision cancels the existing consent.
 | The public origin reports the candidate SHA, version and build and serves the approved startup files | Propose the public ledger through its own protected PR and confirm the merged record |
 | Partial rollout, rejected build, another submission, missing data or drift | Hold and show the discrepancy. Never cancel an unrelated review |
 
+While the generated record PR is passing CI on its original base, the
+guard waits without requesting another publisher run. Once it merges,
+the guard can close the release in private state. It requires the exact
+authorized merge at the tip of main, the proposed Git tree and parent,
+the public ledger and release ref, and a fresh check of the web origin.
+Both stores must have been observed live in the previous 20 minutes and
+health must still be green. A moved base, expired evidence or disagreement
+returns the work to the protected publisher for a fresh check.
+
 ### Approve a rollout
 
 The Play track API reports lifecycle states. It cannot confirm that a new
