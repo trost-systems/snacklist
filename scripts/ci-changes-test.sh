@@ -54,6 +54,55 @@ all_on="heavy=true stack=true app=true native=true fastlane=true emails=true db=
 [[ "$("$REPO_ROOT/scripts/ci-changes.sh" | tr '\n' ' ')" == "$all_on" ]] || fail "without a range everything runs"
 [[ "$("$REPO_ROOT/scripts/ci-changes.sh" "$base" "$base" | tr '\n' ' ')" == "$all_on" ]] || fail "an empty range runs everything"
 
+# Main gets a shallow checkout. Include the bottom of a stack even when
+# the last commit only edits the docs. Never accept a missing or foreign base.
+push_gates() { "$REPO_ROOT/scripts/ci-changes.sh" --main-push "$1" | tr '\n' ' '; }
+git config user.name t
+git config user.email t@t
+mkdir -p scripts/iap
+echo x >scripts/iap/review_watch.ts
+git add scripts && git commit -qm reader
+reader="$(git rev-parse HEAD)"
+echo x >README.md
+git add README.md && git commit -qm docs
+expected="$("$REPO_ROOT/scripts/ci-changes.sh" "$base" HEAD | tr '\n' ' ')"
+git clone -q --depth=2 "file://$tmp/repo" "$tmp/push"
+# Exercise the exact workflow step. Pretend that the top PR could reuse CI.
+# A multi-layer push still needs fresh checks for the combined files.
+ci="$REPO_ROOT/.github/workflows/ci.yml"
+push_step="$(awk '/^            push\)$/ {show=1; next} show && /^              ;;$/ {exit} show' "$ci")"
+cp "$REPO_ROOT/scripts/ci-changes.sh" "$tmp/push/scripts/"
+printf '%s\n' '#!/bin/sh' 'echo reuse=true' > "$tmp/push/scripts/ci-main-reuse.sh"
+chmod +x "$tmp/push/scripts/ci-main-reuse.sh"
+push_step_output() {
+  BEFORE="$1" GITHUB_SHA="$(git rev-parse HEAD)" GITHUB_OUTPUT=/dev/null bash -euo pipefail -c "$push_step" | tr '\n' ' '
+}
+(
+  cd "$tmp/push" &&
+  [[ "$(push_step_output "$reader")" == "reuse=true "* ]] &&
+  [[ "$(git rev-parse --is-shallow-repository)" == true ]] &&
+  [[ "$(push_step_output "$base")" == "reuse=false $expected" && $expected != "$all_on" ]]
+) || fail "a shallow main push must select the whole stack"
+git clone -q --depth=2 "file://$tmp/repo" "$tmp/offline"
+git -C "$tmp/offline" remote remove origin
+[[ "$(cd "$tmp/offline" && push_gates "$base" 2>/dev/null)" == "$all_on" ]] || fail "unavailable push history"
+for before in '' HEAD 0000000000000000000000000000000000000000 "$(git rev-parse HEAD)"; do
+  [[ "$(push_gates "$before")" == "$all_on" ]] || fail "invalid push base '$before'"
+done
+mkdir -p app/ios
+echo x >app/ios/Info.plist
+git add app && git commit -qm native
+echo y >>README.md
+git commit -qam docs
+[[ "$(push_gates "$base")" == *'native=true fastlane=false emails=false'* ]] || fail "native layer below docs"
+git switch -qc side "$base"
+git commit -qm side --allow-empty
+side="$(git rev-parse HEAD)"
+git switch -q main
+[[ "$(push_gates "$side")" == "$all_on" ]] || fail "unrelated main push base"
+git merge -q --no-ff -m merge side
+[[ "$(push_gates "$base")" == "$all_on" ]] || fail "nonlinear main push"
+
 expect db supabase/tests/shopping_reminders.test.sql
 expect app app/test/list/view_test.dart
 expect "app db" app/test/list/view_test.dart supabase/tests/rls.test.sql
@@ -77,6 +126,13 @@ expect heavy tool/hotspots/history.py tool/hillclimb/hc-tests/measure.sh docs/CI
 # union with the gates for any app, server, or unknown file in the PR.
 expect heavy .github/workflows/price-drift.yml scripts/iap/price_drift.ts scripts/iap/price_drift_test.ts
 expect heavy scripts/iap/price-alert.sh scripts/iap/price-alert-test.sh docs/RELEASE_AUTOMATION.md
+expect heavy scripts/iap/review_watch.ts scripts/iap/review_watch_test.ts docs/RELEASE_AUTOMATION.md
+expect heavy scripts/iap/review_watch_test.ts
+expect 'heavy stack app' scripts/iap/review_watch_extra.ts
+expect 'heavy stack app' scripts/iap/review_watch.ts scripts/iap/google_product.ts
+expect 'heavy stack app' scripts/iap/review_watch.ts .github/workflows/production.yml
+expect 'heavy stack app' scripts/iap/review_watch_test.ts app/lib/list/model.dart
+expect 'heavy stack' scripts/iap/review_watch.ts supabase/migrations/20260101_role.sql
 expect heavy scripts/release/quality.mjs scripts/release/quality.test.mjs docs/PURCHASES.md
 expect 'heavy stack app' scripts/iap/price_drift.ts app/lib/list/model.dart
 expect 'heavy stack' scripts/iap/price_drift.ts supabase/migrations/20260101_role.sql
@@ -179,7 +235,6 @@ asks_of() {
   ' "$ci" \
     | grep -vE '^ *#' | grep -iE 'needs|<<:|^ *(- )?if:[[:space:]]*([|>*&].*)?$' || true
 }
-ci="$REPO_ROOT/.github/workflows/ci.yml"
 # The switches the jobs read are the filter's, each under its own name.
 for switch in $everything; do
   grep -qxF "      $switch: \${{ steps.filter.outputs.$switch }}" "$ci" \

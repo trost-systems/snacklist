@@ -82,6 +82,9 @@ try {
     const selected = page.locator('#queue [aria-current="location"]');
     await selected.getByText(fixture.title).waitFor();
     await page.evaluate(() => document.fonts.ready);
+    // locateReview focuses the card on the next animation frame, which can
+    // follow font readiness in WebKit. Wait for the card itself, never a button.
+    await selected.and(page.locator(':focus')).waitFor();
     assert.equal(await selected.count(), 1);
     assert.equal(await page.locator('#queue > :first-child h2').textContent(), fixture.title);
     assert.equal(await selected.locator('.review-reference').getAttribute('href'), hash);
