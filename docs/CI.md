@@ -274,10 +274,11 @@ The `changes` job (`scripts/ci-changes.sh`) reads the PR's changed files:
   `mcp-proxy/`, `tool/hotspots/` and `tool/hillclimb/` (job 309). A PR that
   only changes those runs `lint`, `deno` and `site`.
   The same three jobs cover changes confined to the price monitor
-  (`price-drift.yml`, `price_drift.ts`, `price-alert.sh`), release
-  `quality.mjs` and their tests. These jobs run the monitor fixtures,
-  release tests and workflow checks. A product definition, app change
-  or migration in the same diff still selects its own gates.
+  (`price-drift.yml`, `price_drift.ts`, `price-alert.sh`), the read-only
+  store review monitor (`scripts/iap/review_watch.ts`), release
+  `quality.mjs` and their tests. Deno runs the store reader fixtures.
+  A change to a product definition, publishing workflow, app or migration
+  in the same diff still selects its own gates.
   The same applies to the release inbox, notifications, Mac helper and
   guard tests listed in `guard_tools`. Lint runs the release guard tests,
   including the native stack and Mac handoff cases. A change to release
@@ -379,18 +380,21 @@ report; `scripts/ci-main-reuse.sh` answers `reuse=true` for the last 8), and eac
 `main` ran a median of 19 jobs again (`ci-ok` 24:11 median over the last 9,
 an ios job last in each).
 
-On a push to `main`, the `changes` job asks `scripts/ci-main-reuse.sh`:
+On a push to `main`, the `changes` job checks how many commits landed.
 
-- **Reuse.** A merged PR into `main` has the commit, its head has the same
+- **Reuse.** For a single commit, `scripts/ci-main-reuse.sh` checks that
+  a merged PR into `main` has the commit, its head has the same
   tree and the same single parent, and the newest `ci-ok` on that head
   passed. Then only `changes`, `keepalive-schedule` and `ci-ok` run; every
   gate is skipped (gitleaks too since job 309 moved it into the `lint` job:
   the PR run scanned the same tree), and `ci-ok` passes in about a minute.
-- **Otherwise** (no PR, another tree or parent, `ci-ok` not green, an API
-  error), the push runs what its PR would have: `scripts/ci-changes.sh`
-  over `HEAD^..HEAD`. A commit that changed a native path runs `android`,
-  `ios` and `ios-storekit`; a commit that did not, does not. A push of
-  several commits at once runs every gate.
+- **Select gates for the whole push.** When several layers land together
+  or a single commit cannot reuse CI, `scripts/ci-changes.sh --main-push`
+  compares the previous tip from GitHub's push event with the checked-out
+  commit. A native change in the bottom layer still runs Android, iOS and
+  StoreKit. A shallow checkout can fetch up to 32 preceding commits at
+  that exact tip. Missing history, a merge commit in the range, an invalid
+  base or an empty diff selects every gate.
 
 Every night at 01:17 UTC (`schedule`) CI runs every gate on `main`'s tip,
 `android`, `ios` and `ios-storekit` included. That is where a flaky e2e test,

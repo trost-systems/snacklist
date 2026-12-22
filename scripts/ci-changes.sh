@@ -26,15 +26,29 @@
 # switch (job 221: of 136 merged PRs, 10 ran android and ios only for another gate's script).
 # The on-demand e2e (e2e.yml, scripts/ci-e2e.sh, job 27) is not part of ci.yml:
 # alone it needs only the lint gate (actionlint, shellcheck, check-gates), which always runs.
-# A push to main gets its commit's range, unless it reuses its PR's run (scripts/ci-main-reuse.sh).
+# A push to main gets the entire push range, unless it reuses a single PR's run (scripts/ci-main-reuse.sh).
 # releases/flags.json is code, except where a change touches only holds.* and none of APP_HOLDS
 # (job 475): the site alone reads those holds (and the changelog gate, in the lint job), so the
 # change counts like a site file. A flags.* edit, a hold added or removed, or invalid JSON stays code.
-# Usage: scripts/ci-changes.sh [<base> <head>]
+# Usage: scripts/ci-changes.sh [<base> <head> | --main-push <before>]
 set -euo pipefail
 
 all() { printf 'heavy=true\nstack=true\napp=true\nnative=true\nfastlane=true\nemails=true\ndb=true\n'; exit 0; }
 [[ $# == 2 ]] || all
+if [[ $1 == --main-push ]]; then
+  # A stack lands in one push. The normal depth-two checkout only sees
+  # its top layer. Deepen once at the exact tip, never at a moving branch.
+  before=$2
+  [[ $before =~ ^[0-9a-f]{40}$ && $before != 0000000000000000000000000000000000000000 ]] || all
+  tip="$(git rev-parse --verify HEAD)" || all
+  [[ $before != "$tip" ]] || all
+  if [[ "$(git rev-parse --is-shallow-repository)" == true ]] && ! git merge-base --is-ancestor "$before" "$tip" 2>/dev/null; then
+    git fetch -q --no-tags --no-recurse-submodules --depth=33 origin "$tip" || all
+  fi
+  git merge-base --is-ancestor "$before" "$tip" 2>/dev/null || all
+  [[ "$(git rev-list --count --merges "$before..$tip")" == 0 ]] || all
+  set -- "$before" "$tip"
+fi
 # --no-renames: a file moved out of app/ios/ is a change there, and git would name only where it went.
 # core.quotePath=false: git would quote a non-ASCII name ("app/ios/\303\244.swift"), which no rule matches.
 files="$(git -c core.quotePath=false diff --name-only --no-renames "$1" "$2")"
@@ -84,10 +98,10 @@ if grep -q '^\.cursor/skills/verify-snacklist/features/' <<<"$code" &&
   code="$(sed '\|^\.cursor/skills/verify-snacklist/features/|d' <<<"$code")"
 fi
 # Documentation that counts as code here (the two lists above) is off the stack too.
-# The price reader, incident reporter and publication quality checks run
+# The price and store review readers, incident reporter and quality checks run
 # only under lint and Deno. Keep product definitions and deploy code on
 # the full path. In particular app tests read scripts/iap/apple_product.ts.
-checks_only='^(\.github/workflows/price-drift\.yml|scripts/iap/(price_drift(_test)?\.ts|price-alert(-test)?\.sh)|scripts/release/quality(\.test)?\.mjs)$'
+checks_only='^(\.github/workflows/price-drift\.yml|scripts/iap/((price_drift|review_watch)(_test)?\.ts|price-alert(-test)?\.sh)|scripts/release/quality(\.test)?\.mjs)$'
 # Lint always runs the guard and landing tests. Keep release policy,
 # deployment and repair.mjs (read by the Flutter gate) on the full path.
 inbox_api='api/(inbox|worker)\.js|lib/(http|notify|progress|pulls|worker)\.mjs'
