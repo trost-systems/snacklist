@@ -338,9 +338,11 @@ void main() {
         expect(find.byKey(const ValueKey('agent-create')), findsNothing);
       } else {
         await tapPermission(tester, 'list-a');
+        if (mode == 'create') {
+          await tapPermission(tester, 'create');
+        }
         if (mode == 'selected') {
           await tapPermission(tester, 'list-b');
-          await tapPermission(tester, 'create');
         }
       }
       await tapPermission(tester, 'review');
@@ -367,7 +369,6 @@ void main() {
     (tester) async {
       await pumpConsent(tester, details: expanded);
       await tapPermission(tester, 'list-b');
-      await tapPermission(tester, 'create');
       await tapPermission(tester, 'all');
       await tapPermission(tester, 'review');
       await tester.binding.handlePopRoute();

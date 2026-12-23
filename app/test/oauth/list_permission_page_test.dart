@@ -134,7 +134,7 @@ Future<void> _captureApproval(WidgetTester tester, String sample) async {
 void main() {
   setUpAll(loadListFonts);
   for (final german in [false, true]) {
-    testWidgets('review one list and private creation, German $german', (
+    testWidgets('review one list without private creation, German $german', (
       tester,
     ) async {
       final grants = await _page(
@@ -160,17 +160,13 @@ void main() {
       await _touch(tester, 'review');
       await tester.pump(const Duration(milliseconds: 450));
       expect(
-        find.text(
-          german
-              ? 'Ausgewählte Listen und neue private Listen'
-              : 'Selected lists and list creation',
-        ),
+        find.text(german ? 'Nur ausgewählte Listen' : 'Selected lists only'),
         findsOneWidget,
       );
       await shoot('review-single-$lang');
       expect(grants, isEmpty);
       await _touch(tester, 'allow');
-      expect(grants.single.access, AgentListAccess.create);
+      expect(grants.single.access, AgentListAccess.selected);
       expect(grants.single.ids, ['home']);
     });
   }
@@ -224,7 +220,7 @@ void main() {
           if (count > 2) {
             await _touch(tester, 'list-gifts');
           }
-          if (!create) {
+          if (create) {
             await _touch(tester, 'create');
           }
           await _touch(tester, 'all');
@@ -280,7 +276,6 @@ void main() {
       (tester) async {
         final grants = await example(tester);
         await _touch(tester, 'list-home');
-        await _touch(tester, 'create');
         await _touch(tester, 'all');
         await shoot('access-future-$language');
         await _touch(tester, 'review');
@@ -301,7 +296,6 @@ void main() {
     await shoot('access-start');
     await _touch(tester, 'list-home');
     await _touch(tester, 'list-trip');
-    await _touch(tester, 'create');
     await shoot('access-multiple');
     await _touch(tester, 'review');
     await tester.pump(const Duration(milliseconds: 450));
@@ -347,7 +341,6 @@ void main() {
       tester.getBottomLeft(_key('create')).dy,
       lessThan(tester.getTopLeft(_key('list-home')).dy),
     );
-    await _touch(tester, 'create');
     await _touch(tester, 'list-l18');
     await _touch(tester, 'review');
     await tester.pump(const Duration(milliseconds: 450));
@@ -390,7 +383,6 @@ void main() {
       ],
     );
     await _touch(tester, 'list-shared');
-    await _touch(tester, 'create');
     await _touch(tester, 'review');
     expect(find.textContaining('Groceries · '), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 450));

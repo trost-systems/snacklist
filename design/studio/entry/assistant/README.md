@@ -26,7 +26,7 @@ The [authorization page](../../../../app/lib/oauth/list_permission_page.dart) is
 | Selected lists and list creation | Checked lists plus private lists created through this connection | Only lists this assistant creates for the shopper |
 | All current and future lists | Every current list | Also personal lists and shared lists the shopper joins |
 
-The first control defaults to choosing lists. With several lists none is preselected. A single unpaused default can be checked in advance. The 21 December decision keeps **Create private lists** on by default for named access. Only lists this assistant creates through the connection are added automatically. Uncheck it for strictly selected access. The heading and plain-language summary repeat the choice before Allow. Consent names the recipient, account, list contents and identity scopes. Access never gives the assistant more rights than the shopper. Earlier approvals do not expand when the feature becomes available.
+The first control defaults to choosing lists. With several lists none is preselected. A single unpaused default can be checked in advance. **Create private lists** starts off for named access. Check it to let this connection create private lists and use those too. Leave it off for strictly selected access. Only lists this assistant creates through the connection are added automatically. The heading and plain-language summary repeat the choice before Allow. Consent names the recipient, account, list contents and identity scopes. Access never gives the assistant more rights than the shopper. Earlier approvals do not expand when the feature becomes available.
 
 ## Rebuild and verify
 

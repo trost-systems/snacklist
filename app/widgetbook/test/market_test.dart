@@ -206,7 +206,6 @@ void main() {
 
       await tap('agent-list-home');
       await tap('agent-list-trip');
-      await tap('agent-create');
       await accept();
       final t = AppLocalizations.of(tester.element(by('app-demo')));
       expect(
