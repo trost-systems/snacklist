@@ -950,7 +950,7 @@ With either reduced motion or animations disabled, the retry arrows stay still. 
 
 ## Account: data export and deletion
 
-**Local check.** Copying the email address confirms success only when the device accepts it. A failed copy can be retried on Account. In the private Market preview the deletion dialog keeps your colours, including from the welcome screen. If your account has Premium, you still need to acknowledge what happens to it and type the confirmation word. A user who has not joined a list yet is told there is no shared list data. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter widgets with simulated clipboard and account services.
+**Local check.** Copying the email address confirms success only when the device accepts it. A failed copy can be retried on Account. In the private Market preview the deletion dialog keeps your colours, including from the welcome screen. If your account has Premium, you still need to acknowledge what happens to it and type the confirmation word. A user who has not joined a list yet is told there is no shared list data. Last verified on 23 December 2026 at local commit `35dafbe9` in the web app (German) for the welcome deletion dialog, and on 21 December 2026 at local commit `fc0e2722` in Flutter widgets with simulated clipboard and account services.
 
 > **Independent lists pilot, off by default.** Before you delete your account, the dialog names each list other members keep and each list deleted because you are its only member. In your data export, `list_access` contains your list memberships, voice defaults, refresh time, outstanding invitations and connected apps’ list permissions. An invitation omits the other shopper’s account ID.
 >
