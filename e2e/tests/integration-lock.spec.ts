@@ -279,8 +279,8 @@ test('an assistant creates a private list of 100 items after consent', async ({ 
     await openAuthorization(consent, must(provider.authorizationUrl, 'authorize'), must(baseURL, 'base URL'));
     await expect(consent.getByText(/nur die hier ausgewählten Listen lesen und bearbeiten/)).toBeVisible();
     await consent.getByRole('button', { name: 'Nur ausgewählte Listen' }).click();
-    const createOption = consent.getByText('Auswahl + Listen erstellen', { exact: true })
-      .or(consent.getByRole('menuitem', { name: 'Auswahl + Listen erstellen', exact: true }));
+    const createOption = consent.getByText('Ausgewählte Listen + neue Listen erstellen', { exact: true })
+      .or(consent.getByRole('menuitem', { name: 'Ausgewählte Listen + neue Listen erstellen', exact: true }));
     await expect(createOption).toBeVisible();
     await createOption.click();
     await expect(consent.getByText(/private Listen, die er für dich erstellt/)).toBeVisible();

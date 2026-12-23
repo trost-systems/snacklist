@@ -6971,7 +6971,7 @@ abstract class AppLocalizations {
   /// No description provided for @agentCreate.
   ///
   /// In de, this message translates to:
-  /// **'Auswahl + Listen erstellen'**
+  /// **'Ausgewählte Listen + neue Listen erstellen'**
   String get agentCreate;
 
   /// No description provided for @agentAll.

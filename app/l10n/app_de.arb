@@ -5127,7 +5127,7 @@
     }
   },
   "agentSelected": "Nur ausgewählte Listen",
-  "agentCreate": "Auswahl + Listen erstellen",
+  "agentCreate": "Ausgewählte Listen + neue Listen erstellen",
   "agentAll": "Alle jetzigen und künftigen Listen",
   "agentCreateHelp": "Der Assistent kann die hier ausgewählten Listen sowie private Listen, die er für dich erstellt, lesen und bearbeiten. Er kann auf diesen Listen auch Läden anlegen und umbenennen. Andere Listen bleiben privat.",
   "agentAllHelp": "Der Assistent kann Listen erstellen und alle deine Listen lesen und ändern, auch Läden darauf, auch Listen, die du später erstellst oder die später mit dir geteilt werden.",

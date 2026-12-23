@@ -4405,7 +4405,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get agentSelected => 'Nur ausgewählte Listen';
 
   @override
-  String get agentCreate => 'Auswahl + Listen erstellen';
+  String get agentCreate => 'Ausgewählte Listen + neue Listen erstellen';
 
   @override
   String get agentAll => 'Alle jetzigen und künftigen Listen';
