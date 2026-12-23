@@ -10,13 +10,26 @@ export function isOrdinary(path) {
   return ordinary.test(path) && !unsafePath.test(path) && !path.includes('..');
 }
 
+// Like git patch-id: the contribution is the added and removed lines, not the
+// incidental @@ line numbers that shift when main changes the same file.
+export function normalizePatch(patch) {
+  if (typeof patch !== 'string' || !patch) return null;
+  return patch.split('\n').map(line => (/^@@/.test(line) ? '@@' : line)).join('\n');
+}
+
 // The owner's reviewed contribution, without head/base SHAs. An update that
 // only brings the PR onto a newer main keeps this key when the patches match.
 export function contentDigest(pull, files, layer) {
-  const patches = files.map(f => ({
-    filename: f.filename, previous: f.previous_filename || null, status: f.status || null,
-    sha: f.sha || null, patch: f.patch || null, additions: f.additions ?? null, deletions: f.deletions ?? null,
-  })).sort((a, b) => (a.filename + '\0' + (a.previous || '')).localeCompare(b.filename + '\0' + (b.previous || '')));
+  const patches = files.map(f => {
+    const patch = normalizePatch(f.patch);
+    return {
+      filename: f.filename, previous: f.previous_filename || null, status: f.status || null,
+      // Prefer the normalized patch. The resulting blob SHA changes whenever
+      // main rewrites the same file even if this PR's own lines are unchanged.
+      ...(patch !== null ? { patch } : { sha: f.sha || null }),
+      additions: f.additions ?? null, deletions: f.deletions ?? null,
+    };
+  }).sort((a, b) => (a.filename + '\0' + (a.previous || '')).localeCompare(b.filename + '\0' + (b.previous || '')));
   return digest({
     number: pull.number, branch: pull.head.ref, source: pull.head.repo?.id || 0, author: pull.user.id,
     title: pull.title, description: digest(pull.body || ''), patches,
@@ -88,14 +101,15 @@ export function assess(s, grant, previous, now) {
       !s.paths.some(p => p.startsWith('app/test/') && p.endsWith('_test.dart')) ||
       !s.paths.every(p => p.startsWith('app/lib/' + grant.feature + '/') ||
         p.startsWith('app/test/' + grant.feature + '/')))) attention.push('Outside the incident scope');
-  // Direct-on-main PRs keep an owner approval across update-to-main when the
-  // reviewed patches are unchanged. Native stack layers stay bound to the
-  // exact identity (parent, trunk and lower decisions). Session authorization
-  // also stays identity-bound. A new title, description or file patch needs a
-  // fresh decision either way.
-  const sameContent = previous?.contentKey === s.contentKey;
+  // Keep an owner approval across update-to-main when the reviewed contribution
+  // is unchanged, including native stack layers whose own patches still match.
+  // Rows stored before contentKey existed keep their decision when the identity
+  // is unchanged and pick up the new key on write. Session authorization stays
+  // identity-bound. A new title, description or file patch needs a fresh decision.
   const sameIdentity = previous?.identity === s.identity;
-  if (sameContent && (sameIdentity || !s.layer)) {
+  const sameContent = previous?.contentKey === s.contentKey ||
+    (sameIdentity && !previous?.contentKey);
+  if (sameContent) {
     if (previous.status === 'rejected') return { status: 'rejected', source, attention };
     if (previous.status === 'approved' && previous.approvedBy === owner &&
         previous.approvedAt + 72 * 3600000 > now) {
@@ -148,12 +162,13 @@ export function observe(state, s, now, sender) {
     Object.assign(policy, { status: 'authorized', source: 'release-record', attention: [] });
   }
   const same = previous?.identity === s.identity && previous.status !== 'closed';
-  const sameContent = !s.layer && previous?.contentKey === s.contentKey && previous.status !== 'closed';
+  const sameContent = Boolean(previous && previous.status !== 'closed' && previous.contentKey === s.contentKey);
+  const legacyUpgrade = Boolean(previous && previous.status !== 'closed' && same && !previous.contentKey);
   if (grant && policy.source === grant.origin && s.open) grant.pull = s.number;
   const pending = policy.status === 'pending';
   const keepNotice = pending && previous?.status === 'pending' &&
     (same || s.noticeKey && previous.noticeKey === s.noticeKey);
-  const keepApproval = !pending && sameContent && previous.status === 'approved' &&
+  const keepApproval = !pending && (sameContent || legacyUpgrade) && previous.status === 'approved' &&
     policy.status === 'approved' && previous.approvedBy === owner;
   const item = {
     ...(same && !pending ? previous : keepApproval ? {

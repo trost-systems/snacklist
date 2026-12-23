@@ -265,6 +265,10 @@ export async function refresh(number, decision, alert = true, delivery = undefin
         });
       }
     } else {
+      // Until the merge queue is on, Guard itself brings an approved PR onto
+      // current main when only the contribution key is unchanged. Strict
+      // required checks refuse a behind head; update-branch then waits for CI.
+      if (await bringUpToDate(merger, reader, final, item)) return item;
       const merged = await merger('/pulls/' + number + '/merge', 'PUT', {
         sha: item.head, merge_method: method,
       });
@@ -280,6 +284,23 @@ export async function refresh(number, decision, alert = true, delivery = undefin
   return item;
 }
 
+// Update a direct-on-main PR onto the tip of main when it is behind. Returns
+// true once GitHub accepted the update so the caller skips merge and waits
+// for the synchronize webhook + CI on the new head. Approval carries via
+// contentKey when the PR's own patches are unchanged.
+export async function bringUpToDate(write, read, fresh, item) {
+  if (item.layer || fresh.layer) return false;
+  requireStack(cleared(item) && item.contentKey === fresh.contentKey && item.head === fresh.head,
+    'Missing release authorization before update');
+  const main = await read('/git/ref/heads/main');
+  const tip = main?.object?.sha;
+  if (!sha(tip) || tip === item.base) return false;
+  await write('/pulls/' + item.number + '/update-branch', 'PUT', {
+    expected_head_sha: item.head,
+  });
+  return true;
+}
+
 export async function react(event, payload) {
   if (payload.repository?.id !== repoId) return;
   if (event === 'merge_group' && payload.action === 'checks_requested') {
@@ -288,7 +309,10 @@ export async function react(event, payload) {
     const reader = await github('inspect');
     const writer = await github('check');
     try {
-      await authorizeMergeGroup(reader, reader.graphql, writer, group);
+      // merge_queues is requested only here. Missing App permission fails
+      // closed for this group; ordinary inspect and PR merges keep working.
+      const queue = await github('queue');
+      await authorizeMergeGroup(reader, queue.graphql, writer, group);
     } catch (error) {
       await rejectMergeGroup(reader, writer, group, error instanceof Refusal ? error.message :
         'Could not verify merge group authorization');

@@ -384,20 +384,30 @@ test('one async request for a reviewed prefix, independent receipts despite out-
     [1, 2].map(n => ({ number: n, head: oid(n), merged: oid(10 + n) })));
 });
 
-test('changed lower revision or changed base invalidates old decisions even with an unchanged upper SHA', async t => {
+test('a lower SHA-only update keeps stack approvals; a changed lower contribution needs a fresh decision', async t => {
   const f = fixture(t);
   f.ci[0] = false;
   await approve(1);
   await approve(2);
   const old = f.state.requests[2];
+  // Same patches, new heads: contentKeys and contentLineage stay put. Leave CI
+  // red so this refresh only checks the carried decisions.
   f.pulls[0].head.sha = oid(7);
   f.pulls[1].base.sha = oid(7);
-  f.ci[0] = true;
+  await refresh(2, null, false);
+  assert.equal(f.state.requests[1].status, 'approved');
+  assert.equal(f.state.requests[2].status, 'approved');
+  assert.equal(f.state.requests[2].contentKey, old.contentKey);
+  assert.notEqual(f.state.requests[2].identity, old.identity);
+  assert.equal(f.writes.length, 0);
+  // A real lower contribution change updates contentLineage for every layer above.
+  f.files[0] = 'supabase/migrations/grants_v2.sql';
+  f.pulls[0].head.sha = oid(8);
+  f.pulls[1].base.sha = oid(8);
   await refresh(2, null, false);
   assert.equal(f.state.requests[1].status, 'pending');
   assert.equal(f.state.requests[2].status, 'pending');
-  assert.notEqual(f.state.requests[2].identity, old.identity);
-  assert.equal(f.writes.length, 0);
+  assert.notEqual(f.state.requests[2].contentKey, old.contentKey);
   f.pulls[1].base.ref = 'external';
   await assert.rejects(refresh(2, null, false), /parent/);
   assert.notEqual(f.checks.get(oid(2)).conclusion, 'success');

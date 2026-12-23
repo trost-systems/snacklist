@@ -621,9 +621,11 @@ store publication / rollout decisions stay as they are.
 Do this only after the Release Guard revision that posts
 `Snacklist release authorization` on `merge_group` commits is deployed.
 
-1. On the Snacklist GitHub App, grant **Merge queues: Read** (needed to
-   map a group commit to every PR in that group). Redeploy or restart so
-   new installation tokens pick up the permission.
+1. On the Snacklist GitHub App, grant **Merge queues: Read** (installation
+   token permission key `merge_queues`). Guard requests that scope only for
+   merge-group membership lookups; ordinary inbox and PR merges keep working
+   if the permission is not granted yet. Redeploy or restart so new
+   installation tokens pick up the permission.
 2. Deploy the Release Guard revision that includes merge-group
    authorization and batch approval.
 3. Confirm the App webhook subscribes to `merge_group` /
@@ -644,8 +646,11 @@ Do this only after the Release Guard revision that posts
    another PR's patches, that PR must show up for review again.
 
 Until step 4 lands, Guard keeps the existing direct merge path for
-approved, CI-green PRs. Native stacks continue to use asynchronous stack
-merge and are not mixed into the general merge queue.
+approved, CI-green PRs. When an approved PR falls behind `main` and its
+own contribution is unchanged, Guard calls GitHub's update-branch itself
+and waits for CI on the new head — Peter is not asked again. Native stacks
+continue to use asynchronous stack merge and are not mixed into the
+general merge queue.
 
 ## List migration and supported builds
 

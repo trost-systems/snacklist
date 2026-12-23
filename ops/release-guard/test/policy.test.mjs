@@ -5,7 +5,8 @@ import { createHmac } from 'node:crypto';
 import { bot, owner, change, repo, repoId, signedBody } from '../lib/github.mjs';
 import { workflowClaims } from '../lib/http.mjs';
 import { ciAlert } from '../lib/attention.mjs';
-import { snapshot, observe, decide, freshGrant, validCi, liveSessions, revokeSession } from '../lib/policy.mjs';
+import { contentDigest, normalizePatch, snapshot, observe, decide, freshGrant, validCi, liveSessions,
+  revokeSession } from '../lib/policy.mjs';
 import { fallbackNotice, nextNotice, notices, subscription } from '../lib/notify.mjs';
 import { checkBody, green } from '../lib/pulls.mjs';
 
@@ -329,4 +330,79 @@ test('a changed contribution after update-to-main needs a fresh owner decision',
   observe(title, snap, now).pushed = now;
   decide(title, snap, 'approve', snap.identity, now);
   assert.equal(observe(title, renamed, now + 1).status, 'pending');
+});
+
+test('legacy approvals without contentKey survive the upgrade on the same identity', () => {
+  const s = state();
+  const first = observe(s, snap, now);
+  decide(s, snap, 'approve', first.identity, now);
+  delete s.requests[123].contentKey;
+  assert.equal(s.requests[123].contentKey, undefined);
+  const upgraded = observe(s, snap, now + 1);
+  assert.equal(upgraded.status, 'approved');
+  assert.equal(upgraded.approvedBy, owner);
+  assert.equal(upgraded.approvedAt, now);
+  assert.equal(upgraded.contentKey, snap.contentKey);
+  assert.equal(upgraded.identity, snap.identity);
+});
+
+test('contentDigest ignores hunk line numbers and resulting blob SHA when a patch is present', () => {
+  assert.equal(normalizePatch('@@ -10,3 +12,4 @@\n context\n+added\n-removed\n'),
+    '@@\n context\n+added\n-removed\n');
+  const moved = [
+    { filename: 'app/lib/list/list.dart', patch: '@@ -40,2 +44,3 @@\n keep\n+line\n',
+      status: 'modified', sha: '1'.repeat(40), additions: 1, deletions: 0 },
+  ];
+  const shifted = [
+    { filename: 'app/lib/list/list.dart', patch: '@@ -90,2 +95,3 @@\n keep\n+line\n',
+      status: 'modified', sha: '2'.repeat(40), additions: 1, deletions: 0 },
+  ];
+  assert.equal(contentDigest(pull, moved), contentDigest(pull, shifted));
+  const s = state();
+  const first = snapshot(pull, moved);
+  decide(s, first, 'approve', observe(s, first, now).identity, now);
+  const updated = snapshot({
+    ...pull,
+    head: { ...pull.head, sha: 'e'.repeat(40) },
+    base: { ...pull.base, sha: 'c'.repeat(40) },
+  }, shifted);
+  assert.notEqual(updated.identity, first.identity);
+  assert.notEqual(shifted[0].sha, moved[0].sha);
+  assert.equal(updated.contentKey, first.contentKey);
+  assert.equal(observe(s, updated, now + 1).status, 'approved');
+});
+
+test('a native stack layer keeps its approval across an update onto main when its contribution is unchanged', () => {
+  const stackPull = {
+    ...pull,
+    stack: { id: 9, number: 50, position: 1, size: 1, base: { ref: 'main', sha: 'b'.repeat(40) } },
+  };
+  const layer = {
+    id: 9, number: 50, position: 1, size: 1, trunk: 'b'.repeat(40),
+    parent: 'main', below: [], lineage: '0'.repeat(64), contentLineage: '0'.repeat(64),
+  };
+  const files = [{ filename: 'app/lib/list/list.dart', patch: '@@ -1,1 +1,2 @@\n keep\n+layer\n',
+    status: 'modified', sha: '3'.repeat(40), additions: 1, deletions: 0 }];
+  const first = snapshot(stackPull, files, layer);
+  const s = state();
+  decide(s, first, 'approve', observe(s, first, now).identity, now);
+  const moved = snapshot({
+    ...stackPull,
+    head: { ...stackPull.head, sha: 'e'.repeat(40) },
+    base: { ...stackPull.base, sha: 'c'.repeat(40) },
+    stack: { ...stackPull.stack, base: { ref: 'main', sha: 'c'.repeat(40) } },
+  }, [{ ...files[0], patch: '@@ -20,1 +20,2 @@\n keep\n+layer\n', sha: '4'.repeat(40) }],
+  { ...layer, trunk: 'c'.repeat(40) });
+  assert.notEqual(moved.identity, first.identity);
+  assert.equal(moved.contentKey, first.contentKey);
+  assert.equal(observe(s, moved, now + 1).status, 'approved');
+  const changed = snapshot({
+    ...stackPull,
+    head: { ...stackPull.head, sha: 'f'.repeat(40) },
+    base: { ...stackPull.base, sha: 'c'.repeat(40) },
+    stack: { ...stackPull.stack, base: { ref: 'main', sha: 'c'.repeat(40) } },
+  }, [{ ...files[0], patch: '@@ -20,1 +20,2 @@\n keep\n+different\n', sha: '5'.repeat(40) }],
+  { ...layer, trunk: 'c'.repeat(40) });
+  assert.notEqual(changed.contentKey, first.contentKey);
+  assert.equal(observe(s, changed, now + 2).status, 'pending');
 });
