@@ -289,9 +289,7 @@ class SupabaseAccessRepository(
         independent ? 'mcp_lists' : 'mcp_lists_stores',
       );
     } on Object catch (e) {
-      debugPrint(
-        '${independent ? 'mcp_lists' : 'mcp_lists_stores'}: $e',
-      );
+      debugPrint('${independent ? 'mcp_lists' : 'mcp_lists_stores'}: $e');
       return false;
     }
   }
