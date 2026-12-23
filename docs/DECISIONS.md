@@ -19450,3 +19450,7 @@ storage partition to that one list. This preserves current RLS, Realtime,
 legacy URLs and offline IDs while old builds are installed. Voice and
 connected applications require a valid destination within their scope.
 See [rollout, rollback and eventual retirement](INDEPENDENT_LISTS.md).
+
+## Round AK (Integrations & Access) · 23 December 2026
+
+Peter: progressive disclosure on the access page — connectors and a short OAuth guide first; creating keys under Advanced; MCP connect must not require a key. Market redesign replaces the old design completely (no design-switch flag); every AK option is Market only. K2 still applies. Prototype round recommends **AK1**; open questions AK-Q1–AK-Q10. Draft PR only (`do-not-merge`); no production behaviour change.
