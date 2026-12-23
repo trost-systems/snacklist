@@ -399,13 +399,14 @@ class const _Unlocked(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                MarketPreference.previewOf(context) == null
-                    ? PointyHex(
-                        face: t.surfaceRaised,
-                        size: 36,
-                        child: Icon(Icons.check, size: 20, color: t.text),
-                      )
-                    : const MarketMark(icon: Icons.check),
+                if (MarketPreference.previewOf(context) == null)
+                  PointyHex(
+                    face: t.surfaceRaised,
+                    size: 36,
+                    child: Icon(Icons.check, size: 20, color: t.text),
+                  )
+                else
+                  const MarketMark(icon: Icons.check),
                 const SizedBox(width: HlSpace.s3),
                 Expanded(
                   child: Column(

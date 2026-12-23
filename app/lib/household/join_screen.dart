@@ -5,7 +5,6 @@ import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/design/field_border.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_setup.dart';
-import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/join_cubit.dart';
 import 'package:family_groceries/household/join_request_waiting.dart';

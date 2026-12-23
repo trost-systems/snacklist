@@ -450,7 +450,6 @@ class const OnboardingExitButton({super.key}) extends StatelessWidget {
             key: const ValueKey('onboarding-exit-dialog'),
             colors: c,
             question: l10n.onboardingExitTitle,
-            child: Text(l10n.onboardingExitBody),
             confirm: l10n.onboardingExitStay,
             cancel: l10n.onboardingExitDiscard,
             extra: signedIn ? l10n.signOut : l10n.onboardingExitLogIn,
@@ -466,6 +465,7 @@ class const OnboardingExitButton({super.key}) extends StatelessWidget {
               dialog,
               signedIn ? _Leave.signOut : _Leave.signIn,
             ),
+            child: Text(l10n.onboardingExitBody),
           );
         }
         return AlertDialog(

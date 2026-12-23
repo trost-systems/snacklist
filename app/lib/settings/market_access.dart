@@ -109,7 +109,7 @@ class _MarketAccessBodyState() extends State<MarketAccessBody> {
     // find them after the OAuth guide and setup prompt above.
     return ListView(
       key: const ValueKey('access-screen'),
-      cacheExtent: 4000,
+      scrollCacheExtent: const ScrollCacheExtent.pixels(4000),
       padding: EdgeInsets.only(
         bottom: HlSpace.s5 + MediaQuery.paddingOf(context).bottom,
       ),
