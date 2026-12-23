@@ -204,6 +204,8 @@ Deno.test('Play requires one held production artifact with no other pending chan
 Deno.test('store read failures identify the reader without exposing response or request data', async () => {
   const cases: [string, string, () => Promise<Response>][] = [
     ['Apple', 'access', () => Promise.resolve(new Response('private response', { status: 403 }))],
+    ['Play', 'HTTP 401', () => Promise.resolve(new Response('private response', { status: 401 }))],
+    ['Play', 'HTTP 403', () => Promise.resolve(new Response('private response', { status: 403 }))],
     [
       'Play',
       'rate limit',
@@ -237,6 +239,195 @@ Deno.test('store read failures identify the reader without exposing response or 
     assertEquals(error.message, 'Review status unavailable (' + store + ', ' + reason + ')');
     assertEquals(attempts, 1);
   }
+});
+
+Deno.test('Play 403 logs fixed categories only, without retrying or trusting the provider message', async () => {
+  const detail = (reason: string) => ({
+    '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+    domain: 'googleapis.com',
+    reason,
+    metadata: { credential: 'private metadata' },
+  });
+  const samples: [object, string][] = [
+    [{ errors: [{ reason: 'insufficientPermissions' }] }, 'HTTP 403 permission'],
+    [{ errors: [{ reason: 'permissionDenied' }] }, 'HTTP 403 permission'],
+    [{ errors: [{ reason: 'accessNotConfigured' }] }, 'HTTP 403 API disabled'],
+    [{ errors: [{ reason: 'userRateLimitExceeded' }] }, 'HTTP 403 quota'],
+    [{ details: [detail('ACCESS_TOKEN_SCOPE_INSUFFICIENT')] }, 'HTTP 403 OAuth scope'],
+    [{ details: [detail('SERVICE_DISABLED')] }, 'HTTP 403 API disabled'],
+    [
+      { details: [detail('RATE_LIMIT_EXCEEDED')], errors: [{ reason: 'quotaExceeded' }] },
+      'HTTP 403 quota',
+    ],
+    [{ errors: [{ reason: 'permissionDenied' }], details: [detail('QUOTA_EXCEEDED')] }, 'HTTP 403'],
+    [{ details: [{ ...detail('SERVICE_DISABLED'), domain: 'unknown' }] }, 'HTTP 403'],
+    [{ details: [{ ...detail('SERVICE_DISABLED'), '@type': 'other' }] }, 'HTTP 403'],
+    [{ code: 401, errors: [{ reason: 'quotaExceeded' }] }, 'HTTP 403'],
+    [{ status: 'PERMISSION_DENIED', errors: [{ reason: 'private text' }] }, 'HTTP 403'],
+    [{ errors: [null, 2, { reason: 'toString' }], details: [false, null, 'scope'] }, 'HTTP 403'],
+    [{ errors: [{ reason: 'permissionDenied' }], message: 'x'.repeat(8192) }, 'HTTP 403'],
+  ];
+  for (const [fields, label] of samples) {
+    const f = fixture();
+    let attempts = 0;
+    let refreshes = 0;
+    const request: typeof fetch = (path, init) => {
+      if (!String(path).includes('/tracks/')) return f.request(path, init);
+      attempts++;
+      return Promise.resolve(Response.json({
+        error: { code: 403, message: 'private message', ...fields },
+      }, { status: 403 }));
+    };
+    const error = await assertRejects(
+      () =>
+        inspect(target, 'apple-read', 'play-read', request, () => {
+          refreshes++;
+          return Promise.resolve('never');
+        }),
+      Error,
+    );
+    assertEquals(error.message, 'Review status unavailable (Play, ' + label + ')');
+    assertEquals([attempts, refreshes], [1, 0]);
+  }
+});
+
+Deno.test('oversized Play denials cancel the stream without waiting for another chunk', async () => {
+  let cancelled = false;
+  const f = fixture();
+  const request: typeof fetch = (path, init) => {
+    if (!String(path).includes('/tracks/')) return f.request(path, init);
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(4096));
+        controller.enqueue(new Uint8Array(4097));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    return Promise.resolve(new Response(body, { status: 403 }));
+  };
+  const error = await assertRejects(
+    () => inspect(target, 'apple-read', 'play-read', request),
+    Error,
+  );
+  assertEquals(error.message, 'Review status unavailable (Play, HTTP 403)');
+  assert(cancelled);
+});
+
+Deno.test('only a Play 401 gets one confirmation for the same held build', async () => {
+  for (const changed of [false, true]) {
+    const f = fixture();
+    const candidate = structuredClone(target);
+    const track: string[] = [];
+    let refreshes = 0;
+    const request: typeof fetch = (path, init) => {
+      if (String(path).includes('/tracks/')) {
+        track.push(String(path));
+        if (track.length === 1) {
+          assertEquals(init?.method, 'GET');
+          assertEquals(init?.redirect, 'error');
+          assertEquals(new Headers(init?.headers).get('authorization'), 'Bearer stale-read');
+          return Promise.resolve(new Response('private response', { status: 401 }));
+        }
+      }
+      return f.request(path, init);
+    };
+    const result = await inspect(candidate, 'apple-read', 'stale-read', request, () => {
+      refreshes++;
+      assertEquals(f.reads.length, 3);
+      if (changed) {
+        candidate.build++;
+        f.play.activeArtifacts = [{ versionCode: candidate.build }];
+      }
+      return Promise.resolve('play-read');
+    });
+    assertEquals(result, { apple: 'review', play: changed ? 'blocked' : 'review' });
+    assertEquals(refreshes, 1);
+    assertEquals(track.length, 2);
+    assertEquals(track[0], track[1]);
+    assertEquals(f.reads.length, 4);
+  }
+});
+
+Deno.test('a denial, bad evidence or failed fresh token cannot start a retry loop', async () => {
+  for (
+    const [first, second, mode, reason, attempts] of [
+      [403, 200, 'fresh', 'HTTP 403', 1],
+      [429, 200, 'fresh', 'rate limit', 1],
+      [503, 200, 'fresh', 'provider', 1],
+      [401, 200, 'wrong Apple build', 'HTTP 401', 1],
+      [401, 200, 'unchanged', 'unchanged OAuth token', 1],
+      [401, 401, 'fresh', 'HTTP 401', 2],
+      [401, 403, 'fresh', 'HTTP 403', 2],
+      [401, 200, 'fresh', 'invalid JSON', 2],
+    ] as const
+  ) {
+    const f = fixture();
+    if (mode === 'wrong Apple build') f.build.attributes.version = '1716';
+    let refreshes = 0;
+    let gets = 0;
+    const request: typeof fetch = (path, init) => {
+      if (!String(path).includes('/tracks/')) return f.request(path, init);
+      const status = ++gets === 1 ? first : second;
+      return Promise.resolve(new Response('private failure details', { status }));
+    };
+    const error = await assertRejects(
+      () =>
+        inspect(target, 'apple-read', 'stale-read', request, () => {
+          refreshes++;
+          return Promise.resolve(mode === 'unchanged' ? 'stale-read' : 'play-read');
+        }),
+      Error,
+    );
+    assertEquals(error.message, 'Review status unavailable (Play, ' + reason + ')');
+    assertEquals(gets, attempts);
+    assertEquals(refreshes, first === 401 && mode !== 'wrong Apple build' ? 1 : 0);
+  }
+});
+
+Deno.test('after consent, PUBLISHED on the exact build only prompts a fresh full check', async () => {
+  const f = fixture();
+  f.apple.attributes.appVersionState = 'PENDING_DEVELOPER_RELEASE';
+  f.play.releaseLifecycleState = 'RELEASE_LIFECYCLE_STATE_PUBLISHED';
+  const read = () =>
+    inspect({ ...target, awaitingPlay: true }, 'apple-read', 'play-read', f.request);
+  assertEquals(await read(), { apple: 'ready', play: 'reported' });
+  assertEquals((await observe(f)).play, 'blocked');
+  f.play.activeArtifacts.push({ versionCode: 1716 });
+  assertEquals((await read()).play, 'blocked');
+  f.play.activeArtifacts.pop();
+  f.releases.push(release(1718, 'IN_REVIEW'));
+  assertEquals((await read()).play, 'blocked');
+});
+
+Deno.test('only distribution monitoring can report Apple public after checking build, hold and texts', async () => {
+  const f = fixture();
+  f.play.releaseLifecycleState = 'RELEASE_LIFECYCLE_STATE_PUBLISHED';
+  const read = () =>
+    inspect(
+      { ...target, awaitingApple: true, awaitingPlay: true },
+      'apple-read',
+      'play-read',
+      f.request,
+    );
+  f.apple.attributes.appVersionState = 'PROCESSING_FOR_DISTRIBUTION';
+  assertEquals(await read(), { apple: 'processing', play: 'reported' });
+  assertEquals((await observe(f)).apple, 'blocked');
+  f.apple.attributes.appVersionState = 'READY_FOR_DISTRIBUTION';
+  assertEquals(await read(), { apple: 'reported', play: 'reported' });
+  const early = await inspect(
+    { ...target, awaitingPlay: true },
+    'apple-read',
+    'play-read',
+    f.request,
+  );
+  assertEquals(early.apple, 'blocked');
+  f.build.attributes.version = '1716';
+  assertEquals((await read()).apple, 'blocked');
+  f.build.attributes.version = '1717';
+  f.apple.attributes.releaseType = 'AFTER_APPROVAL';
+  assertEquals((await read()).apple, 'blocked');
 });
 
 Deno.test('fail closed on untrusted paths, missing credentials, redirects and inaccessible data', async () => {
@@ -275,4 +466,26 @@ Deno.test('fail closed on untrusted paths, missing credentials, redirects and in
     assertEquals(await monitor(target, () => value, unexpected), { unavailable: true });
   }
   assertEquals(requests, 0);
+});
+
+Deno.test('a token refresh cannot enable publication tracking on another decision', async () => {
+  for (const awaitingPlay of [false, true]) {
+    const f = fixture();
+    f.apple.attributes.appVersionState = 'PENDING_DEVELOPER_RELEASE';
+    f.play.releaseLifecycleState = 'RELEASE_LIFECYCLE_STATE_PUBLISHED';
+    const candidate = { ...target, awaitingPlay };
+    let reads = 0;
+    const request: typeof fetch = (path, init) => {
+      if (String(path).includes('/tracks/') && ++reads === 1) {
+        return Promise.resolve(new Response(null, { status: 401 }));
+      }
+      return f.request(path, init);
+    };
+    const result = await inspect(candidate, 'apple-read', 'expired', request, () => {
+      candidate.awaitingPlay = !awaitingPlay;
+      return Promise.resolve('play-read');
+    });
+    assertEquals(reads, 2);
+    assertEquals(result, { apple: 'ready', play: awaitingPlay ? 'reported' : 'blocked' });
+  }
 });

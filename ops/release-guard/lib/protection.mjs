@@ -13,7 +13,7 @@ function protectedBranch(rules, main) {
     (main ? has('pull_request') && requires(checkName, appId) : has('update'));
 }
 
-async function environment(read, name, id) {
+export async function environment(read, name, id) {
   const path = '/environments/' + name;
   const [env, policies] = await Promise.all([read(path), read(path + '/deployment-branch-policies')]);
   if (!env || !Array.isArray(policies?.branch_policies)) return false;

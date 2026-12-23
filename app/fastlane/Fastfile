@@ -126,6 +126,14 @@ platform :ios do
     asc_api_key
     options = PublicStore.inputs
     result = PublicStore.apple(asc_app, **options)
+    PublicStore.check_result("apple", options.fetch(:action), result)
+    File.write(ENV.fetch("STORE_RESULT"), JSON.generate(result))
+  end
+
+  desc "Read the exact publicly distributed build after one approved release"
+  lane :confirm_publication do
+    asc_api_key
+    result = PublicStore.confirm_apple(asc_app, PublicStore.inputs)
     File.write(ENV.fetch("STORE_RESULT"), JSON.generate(result))
   end
 
@@ -427,6 +435,15 @@ platform :android do
     options = PublicStore.inputs
     releases = production_releases
     result = PublicStore.play(play_client, releases: releases, **options)
+    PublicStore.check_result("play", options.fetch(:action), result)
+    File.write(ENV.fetch("STORE_RESULT"), JSON.generate(result))
+  end
+
+  desc "Wait for Play publication without opening an edit"
+  lane :wait_for_publication do
+    options = PublicStore.inputs
+    reader = production_reader
+    result = PublicStore.wait_for_play(options) { PlayListing.production_releases(reader, APP_ID) }
     File.write(ENV.fetch("STORE_RESULT"), JSON.generate(result))
   end
 
@@ -533,10 +550,14 @@ platform :android do
 
   # Production's releases with their lifecycle state, read without opening an edit.
   def production_releases
+    PlayListing.production_releases(production_reader, APP_ID)
+  end
+
+  def production_reader
     require "supply"
     Supply.config = FastlaneCore::Configuration.create(Supply::Options.available_options,
                                                        { json_key: play_json_key, package_name: APP_ID })
-    PlayListing.production_releases(Supply::Client.make_from_config(params: Supply.config).client, APP_ID)
+    Supply::Client.make_from_config(params: Supply.config).client
   end
 
   # supply's client without its changesNotSentForReview rescue: PlayListing.commit retries that

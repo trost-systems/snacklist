@@ -118,6 +118,37 @@ module PublicStore
     current.merge(state: "review")
   end
 
+  # A non-raising store read can still report a conflicting update.
+  # An inspection carries that finding to the guard. A rejected write
+  # must fail the job without printing store output or repeating the edit.
+  def check_result(platform, action, result)
+    return if action == "inspect"
+
+    allowed = {
+      %w[apple submit] => %w[review ready],
+      %w[apple release] => %w[processing live],
+      %w[play submit] => %w[review managed]
+    }
+    return if allowed.fetch([platform, action], []).include?(result[:state])
+
+    raise "Unexpected store response. Check the release before retrying."
+  end
+
+  # After a successful release request it can take a little time for
+  # App Store Connect to show the public version. Only repeat reads.
+  def confirm_apple(app, options, pause: ->(seconds) { sleep(seconds) })
+    raise "Expected a read-only check" unless options.fetch(:action) == "inspect"
+
+    result = apple(app, **options)
+    [10, 20, 30, 45, 60, 75].each do |seconds|
+      break unless %w[processing ready].include?(result[:state])
+
+      pause.call(seconds)
+      result = apple(app, **options)
+    end
+    result
+  end
+
   def review_items(submission)
     Spaceship::ConnectAPI::ReviewSubmissionItem.all(review_submission_id: submission.id, includes: "appStoreVersion")
   end
@@ -171,9 +202,48 @@ module PublicStore
     submission.submit_for_review
   end
 
+  # A release summary is for a track, not a single version code. A second
+  # active artifact or a different unpublished release must stop approval,
+  # even when the expected code appears in an otherwise positive summary.
+  def matching_releases?(releases, build)
+    return false unless releases.length.between?(1, 19)
+
+    releases.all? do |release|
+      codes = release.version_codes
+      next false unless codes.is_a?(Array) && !codes.empty?
+
+      codes == [build.to_s] || (release.state == "PUBLISHED" && codes.all? do |code|
+        code.is_a?(String) && code.match?(/\A[1-9]\d{0,9}\z/) && Integer(code, 10) < build
+      end)
+    end
+  end
+
+  # Poll only the production release summaries. PUBLISHED can still mean
+  # partial or halted. It wakes a separate full inspection and grants nothing.
+  def wait_for_play(options, pause: ->(seconds) { sleep(seconds) })
+    raise "Expected a read-only check" unless options.fetch(:action) == "inspect"
+
+    build = options.fetch(:build)
+    [0, 10, 20, 30, 30, 30, 30, 30, 30, 30].each do |seconds|
+      pause.call(seconds) if seconds.positive?
+      releases = yield
+      raise "Unexpected Play releases" unless matching_releases?(releases, build)
+
+      targets = releases.select { |release| release.version_codes == [build.to_s] }
+      raise "Expected one Play release" unless targets.length == 1
+      return { state: "reported" } if targets.first.state == "PUBLISHED"
+      raise "Play is no longer holding the approved build" unless targets.first.state == "APPROVED_NOT_PUBLISHED"
+    end
+    { state: "managed" }
+  end
+
   def play(client, releases:, build:, version:, action:, notes:, digest: nil)
     raise "Unknown Play operation" unless %w[inspect submit].include?(action)
-    production = client.tracks("production").first
+    tracks = client.tracks("production")
+    unless tracks.length == 1 && matching_releases?(releases, build)
+      return { state: "blocked", reason: "ambiguous-track", live_build: nil }
+    end
+    production = tracks.first
     rows = Array(production&.releases)
     candidate = releases.select { |r| r.version_codes.include?(build.to_s) }
     full = rows.select { |r| r.status == "completed" }
@@ -182,6 +252,20 @@ module PublicStore
     current = { live_build: live.map { |n| Integer(n, 10) }.max }
     if candidate.any?
       return current.merge(state: "blocked", reason: "ambiguous-release") unless candidate.length == 1
+
+      if %w[IN_REVIEW APPROVED_NOT_PUBLISHED].include?(candidate.first.state)
+        # A Play edit may still expose the previous completed production
+        # build. If the edit shows the candidate, compare both notes now.
+        versions = Array(full.first&.version_codes).map(&:to_s)
+        unless rows.length == 1 && versions.length == 1 &&
+               (versions == [build.to_s] || versions == live)
+          return current.merge(state: "blocked", reason: "partial-or-halted")
+        end
+        if versions == [build.to_s] &&
+           !verified_notes?(notes, "play", Array(full.first.release_notes)) { |l| [l.language, l.text] }
+          return current.merge(state: "blocked", reason: "changed-release-notes")
+        end
+      end
 
       case candidate.first.state
       when "IN_REVIEW" then return current.merge(state: "review")
@@ -199,6 +283,7 @@ module PublicStore
       end
     end
     unless live.length == 1 && current[:live_build] < build && rows.length == 1 &&
+           Array(full.first&.version_codes).map(&:to_s) == live &&
            releases.all? { |r| r.state == "PUBLISHED" }
       return current.merge(state: "blocked", reason: "busy-or-superseded")
     end

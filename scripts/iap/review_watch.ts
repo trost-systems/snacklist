@@ -7,9 +7,11 @@ export interface Target {
   version: string;
   build: number;
   notes: { de: string; en: string };
+  awaitingPlay?: boolean;
+  awaitingApple?: boolean;
 }
-type Apple = 'review' | 'ready' | 'blocked';
-type Play = 'review' | 'managed' | 'absent' | 'blocked';
+type Apple = 'review' | 'ready' | 'blocked' | 'processing' | 'reported';
+type Play = 'review' | 'managed' | 'absent' | 'blocked' | 'reported';
 interface Snapshot {
   apple: Apple;
   play: Play;
@@ -67,6 +69,14 @@ async function appleReview(target: Target, get: Get): Promise<Apple> {
   ) return 'blocked';
   const state = attrs.appVersionState ?? attrs.appStoreState;
   if (state === 'PENDING_DEVELOPER_RELEASE') return 'ready';
+  if (target.awaitingApple === true && target.awaitingPlay === true) {
+    if (state === 'READY_FOR_DISTRIBUTION' || state === 'READY_FOR_SALE') return 'reported';
+    if (
+      state === 'PENDING_APPLE_RELEASE' || state === 'PROCESSING_FOR_DISTRIBUTION' ||
+      state === 'PROCESSING_FOR_APP_STORE'
+    ) return 'processing';
+    return 'blocked';
+  }
   if (state === 'WAITING_FOR_REVIEW' || state === 'IN_REVIEW' || state === 'ACCEPTED') {
     return 'review';
   }
@@ -106,6 +116,12 @@ async function playReview(target: Target, get: Get): Promise<Play> {
       case 'RELEASE_LIFECYCLE_STATE_APPROVED_NOT_PUBLISHED':
         verdict = 'managed';
         break;
+      case 'RELEASE_LIFECYCLE_STATE_PUBLISHED':
+        // This is a reason for a full publisher check after owner approval.
+        // The summary alone cannot prove a complete, unhalted rollout.
+        if (target.awaitingPlay !== true) return 'blocked';
+        verdict = 'reported';
+        break;
       default:
         return 'blocked';
     }
@@ -120,6 +136,15 @@ const hosts = {
 type Reader = keyof typeof hosts;
 type Problem =
   | 'access'
+  | 'HTTP 401'
+  | 'HTTP 403'
+  | 'HTTP 403 permission'
+  | 'HTTP 403 OAuth scope'
+  | 'HTTP 403 quota'
+  | 'HTTP 403 API disabled'
+  | 'OAuth exchange'
+  | 'invalid OAuth token'
+  | 'unchanged OAuth token'
   | 'bad request'
   | 'not found'
   | 'rate limit'
@@ -131,8 +156,10 @@ type Problem =
 // Only these fixed labels may reach the diagnostic log. Never include a
 // provider response, URL, token or exception, even on a failed request.
 class ReadFailure extends Error {
+  readonly problem: Problem;
   constructor(store: Reader, problem: Problem) {
     super('Review status unavailable (' + store + ', ' + problem + ')');
+    this.problem = problem;
   }
 }
 
@@ -141,6 +168,78 @@ function unverified(error: unknown): false {
     console.error(error instanceof ReadFailure ? error.message : 'Review check unavailable');
   }
   return false;
+}
+
+// Google's legacy error envelopes and google.rpc.ErrorInfo use different
+// reason codes. Only map known codes, never a message or other metadata.
+function playReason(value: unknown): Problem {
+  if (!value || typeof value !== 'object' || !('error' in value)) return 'HTTP 403';
+  const error = value.error;
+  if (!error || typeof error !== 'object' || !('code' in error) || error.code !== 403) {
+    return 'HTTP 403';
+  }
+  const reasons = new Set<Problem>();
+  const details: unknown[] = 'details' in error && Array.isArray(error.details)
+    ? error.details
+    : [];
+  for (const info of details) {
+    if (
+      !info || typeof info !== 'object' || !('@type' in info) ||
+      info['@type'] !== 'type.googleapis.com/google.rpc.ErrorInfo' ||
+      !('domain' in info) || info.domain !== 'googleapis.com' || !('reason' in info)
+    ) continue;
+    switch (info.reason) {
+      case 'ACCESS_TOKEN_SCOPE_INSUFFICIENT':
+        reasons.add('HTTP 403 OAuth scope');
+        break;
+      case 'SERVICE_DISABLED':
+        reasons.add('HTTP 403 API disabled');
+        break;
+      case 'RATE_LIMIT_EXCEEDED':
+      case 'QUOTA_EXCEEDED':
+        reasons.add('HTTP 403 quota');
+    }
+  }
+  const errors: unknown[] = 'errors' in error && Array.isArray(error.errors) ? error.errors : [];
+  for (const item of errors) {
+    if (!item || typeof item !== 'object' || !('reason' in item)) continue;
+    switch (item.reason) {
+      case 'insufficientPermissions':
+      case 'permissionDenied':
+        reasons.add('HTTP 403 permission');
+        break;
+      case 'accessNotConfigured':
+        reasons.add('HTTP 403 API disabled');
+        break;
+      case 'dailyLimitExceeded':
+      case 'quotaExceeded':
+      case 'rateLimitExceeded':
+      case 'userRateLimitExceeded':
+        reasons.add('HTTP 403 quota');
+    }
+  }
+  return reasons.size === 1 ? [...reasons][0] ?? 'HTTP 403' : 'HTTP 403';
+}
+
+async function playDenial(response: Response): Promise<Problem> {
+  const body = response.body?.getReader();
+  if (!body) return 'HTTP 403';
+  // Limit both compressed and chunked error bodies after decoding.
+  const bytes = new Uint8Array(8192);
+  let length = 0;
+  try {
+    for (;;) {
+      const { done, value } = await body.read();
+      if (done) return playReason(JSON.parse(new TextDecoder().decode(bytes.subarray(0, length))));
+      if (length + value.length > bytes.length) return 'HTTP 403';
+      bytes.set(value, length);
+      length += value.length;
+    }
+  } catch {
+    return 'HTTP 403';
+  } finally {
+    await body.cancel().catch(() => undefined);
+  }
 }
 
 function reader(store: Reader, token: string, request: typeof fetch): Get {
@@ -158,9 +257,13 @@ function reader(store: Reader, token: string, request: typeof fetch): Get {
       throw new ReadFailure(store, 'transport');
     }
     if (!response.ok) {
-      await response.body?.cancel().catch(() => undefined);
       const { status } = response;
+      if (store === 'Play' && status === 403) {
+        throw new ReadFailure(store, await playDenial(response));
+      }
+      await response.body?.cancel().catch(() => undefined);
       if (status === 400) throw new ReadFailure(store, 'bad request');
+      if (store === 'Play' && status === 401) throw new ReadFailure(store, 'HTTP 401');
       if (status === 401 || status === 403) throw new ReadFailure(store, 'access');
       if (status === 404) throw new ReadFailure(store, 'not found');
       if (status === 429) throw new ReadFailure(store, 'rate limit');
@@ -179,6 +282,7 @@ export async function inspect(
   apple: string,
   play: string,
   request = fetch,
+  refreshPlay?: () => Promise<string>,
 ): Promise<Snapshot> {
   if (
     !/^\d+\.\d+\.\d+$/.test(target.version) || !Number.isSafeInteger(target.build) ||
@@ -187,11 +291,23 @@ export async function inspect(
   ) {
     throw new Error('Invalid review target');
   }
+  const selection = { ...target, notes: { ...target.notes } };
+  const readPlay = (token: string) => playReview(selection, reader('Play', token, request));
   const [a, p] = await Promise.all([
-    appleReview(target, reader('Apple', apple, request)),
-    playReview(target, reader('Play', play, request)),
+    appleReview(selection, reader('Apple', apple, request)),
+    readPlay(play).catch((error: unknown) => {
+      if (error instanceof ReadFailure && error.problem === 'HTTP 401') return error;
+      throw error;
+    }),
   ]);
-  return { apple: a, play: p };
+  if (!(p instanceof ReadFailure)) return { apple: a, play: p };
+  // Only a rejected bearer on this GET can trigger a single confirmation.
+  // Wait for the Apple evidence first. A 403 never requests another token.
+  if (!refreshPlay || a === 'blocked') throw p;
+  if (import.meta.main) console.error('Play HTTP 401. Confirming once with a fresh token.');
+  const fresh = await refreshPlay();
+  if (fresh === play) throw new ReadFailure('Play', 'unchanged OAuth token');
+  return { apple: a, play: await readPlay(fresh) };
 }
 
 type Env = (name: string) => string | undefined;
@@ -206,13 +322,27 @@ async function tokens(env: Env, request: typeof fetch) {
     env('ASC_KEY_ID') || '',
     env('ASC_ISSUER_ID') || '',
   );
-  const play = await playAccessToken(account, (url, opts) =>
-    request(url, {
-      ...opts,
-      redirect: 'error',
-      signal: AbortSignal.timeout(15000),
-    }));
-  return { apple: await token(), play };
+  const issue = async () => {
+    const play = await playAccessToken(account, (url, opts) =>
+      request(url, {
+        ...opts,
+        redirect: 'error',
+        signal: AbortSignal.timeout(15000),
+      })).catch(() => {
+        throw new ReadFailure('Play', 'OAuth exchange');
+      });
+    if (typeof play !== 'string' || !play || /\s/.test(play)) {
+      throw new ReadFailure('Play', 'invalid OAuth token');
+    }
+    return play;
+  };
+  const refreshPlay = async () => {
+    // The assertion timestamps have second precision. Avoid replaying an
+    // identical signed assertion on a fast response.
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    return await issue();
+  };
+  return { apple: await token(), play: await issue(), refreshPlay };
 }
 
 export async function monitor(
@@ -221,8 +351,8 @@ export async function monitor(
   request = fetch,
 ): Promise<Snapshot | { unavailable: true }> {
   try {
-    const { apple, play } = await tokens(env, request);
-    return await inspect(target, apple, play, request);
+    const { apple, play, refreshPlay } = await tokens(env, request);
+    return await inspect(target, apple, play, request, refreshPlay);
   } catch (error) {
     unverified(error);
     return { unavailable: true };
@@ -283,7 +413,8 @@ export async function access(
   try {
     const { apple, play } = await tokens(env, request);
     return await checkAccess(version, build, apple, play, request);
-  } catch {
+  } catch (error) {
+    unverified(error);
     return { apple: false, play: false };
   }
 }

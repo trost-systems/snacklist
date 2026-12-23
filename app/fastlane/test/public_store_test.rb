@@ -70,11 +70,43 @@ class PublicStoreTest < Minitest::Test
                      notes: { "app_store" => { "de" => "Ein Fix", "en" => "A fix" } })
   end
 
-  def play(state = nil, action = "inspect")
+  def play(state = nil, action = "inspect", extras: [])
     releases = [Release.new("PUBLISHED", ["1701"])]
     releases << Release.new(state, ["1702"]) if state
+    releases.concat(extras)
     notes = { "play" => { "de" => "Ein Fix", "en" => "A fix" } }
     PublicStore.play(@client, releases: releases, action: action, build: 1702, version: "1.0.5", notes: notes, digest: "a" * 64)
+  end
+
+  def test_play_wait_reads_only_summaries_and_never_treats_reported_as_live
+    options = { build: 1702, action: "inspect" }
+    held = Release.new("APPROVED_NOT_PUBLISHED", ["1702"])
+    published = Release.new("PUBLISHED", ["1702"])
+    prior = Release.new("PUBLISHED", ["1701"])
+    pauses = []
+    attempts = [held, held, published]
+    result = PublicStore.wait_for_play(options, pause: ->(s) { pauses << s }) { [prior, attempts.shift] }
+    assert_equal({ state: "reported" }, result)
+    assert_equal [10, 20], pauses
+    pauses.clear
+    result = PublicStore.wait_for_play(options, pause: ->(s) { pauses << s }) { [prior, held] }
+    assert_equal({ state: "managed" }, result)
+    assert_equal 240, pauses.sum
+    assert_empty @client.calls
+  end
+
+  def test_play_wait_stops_on_conflicting_or_unavailable_data
+    options = { build: 1702, action: "inspect" }
+    held = Release.new("APPROVED_NOT_PUBLISHED", ["1702"])
+    published = Release.new("PUBLISHED", ["1702"])
+    [[], [held, published], [Release.new("IN_REVIEW", ["1702"])],
+     [Release.new("PUBLISHED", ["1702", "1701"])], [Release.new("PUBLISHED", ["1701"])],
+     [published, Release.new("APPROVED_NOT_PUBLISHED", ["1703"])],
+     [published, Release.new("PUBLISHED", ["1703"])]].each do |rows|
+      assert_raises(RuntimeError) { PublicStore.wait_for_play(options, pause: ->(_) { flunk }) { rows } }
+    end
+    assert_raises(IOError) { PublicStore.wait_for_play(options) { raise IOError } }
+    assert_raises(RuntimeError) { PublicStore.wait_for_play(options.merge(action: "submit")) { flunk } }
   end
 
   LocalText = Struct.new(:locale, :whats_new) do
@@ -192,6 +224,45 @@ class PublicStoreTest < Minitest::Test
     assert_equal [:abort], @client.calls
   end
 
+  def test_a_blocked_write_or_unexpected_public_release_cannot_pass_silently
+    %w[apple play].each do |platform|
+      assert_nil PublicStore.check_result(platform, "inspect", state: "blocked")
+      assert_nil PublicStore.check_result(platform, "submit", state: "review")
+      %w[blocked absent draft live processing].each do |result|
+        assert_raises(RuntimeError) { PublicStore.check_result(platform, "submit", state: result) }
+      end
+    end
+    assert_nil PublicStore.check_result("apple", "submit", state: "ready")
+    assert_nil PublicStore.check_result("play", "submit", state: "managed")
+    assert_nil PublicStore.check_result("apple", "release", state: "live")
+    assert_nil PublicStore.check_result("apple", "release", state: "processing")
+    assert_raises(RuntimeError) { PublicStore.check_result("apple", "release", state: "ready") }
+    assert_raises(RuntimeError) { PublicStore.check_result("play", "release", state: "live") }
+  end
+
+  def test_post_release_reads_never_request_or_repeat_a_store_write
+    app = Apple.new([@version, @live])
+    options = { version: "1.0.5", build: 1702, action: "inspect",
+                notes: { "app_store" => { "de" => "Ein Fix", "en" => "A fix" } } }
+    %w[submit release].each do |action|
+      assert_raises(RuntimeError) { PublicStore.confirm_apple(app, options.merge(action: action)) }
+    end
+    waits = []
+    next_read = lambda do |seconds|
+      waits << seconds
+      @version.app_version_state = waits.size == 1 ? "PROCESSING_FOR_DISTRIBUTION" : "READY_FOR_DISTRIBUTION"
+    end
+    assert_equal "live", PublicStore.confirm_apple(app, options, pause: next_read)[:state]
+    assert_equal [10, 20], waits
+    @version.app_version_state = "PROCESSING_FOR_DISTRIBUTION"
+    waits.clear
+    assert_equal "processing", PublicStore.confirm_apple(app, options, pause: ->(s) { waits << s })[:state]
+    assert_equal 240, waits.sum
+    @version.build = Build.new("9999")
+    assert_equal "blocked", PublicStore.confirm_apple(app, options, pause: ->(_) { flunk })[:state]
+    assert_equal 0, @version.requests
+  end
+
   def test_release_applies_only_to_an_approved_manual_exact_build
     assert_equal "processing", apple("release")[:state]
     assert_equal 1, @version.requests
@@ -217,6 +288,36 @@ class PublicStoreTest < Minitest::Test
     assert_equal "review", play("IN_REVIEW", "submit")[:state]
     assert_equal "blocked", play("NOT_APPROVED", "submit")[:state]
     assert_equal [:abort, :abort, :abort], @client.calls
+  end
+
+  def test_mixed_codes_and_other_pending_releases_cannot_be_submitted_or_approved
+    %w[IN_REVIEW APPROVED_NOT_PUBLISHED PUBLISHED].each do |state|
+      [Release.new("IN_REVIEW", ["1703"]), Release.new("DRAFT", ["1700"]),
+       Release.new(state, ["1702", "1699"]), Release.new(state, ["1702", "1702"]),
+       Release.new("PUBLISHED", ["1703"]), Release.new("PUBLISHED", []),
+       Release.new("PUBLISHED", ["01699"]), Release.new("PUBLISHED", nil)].each do |other|
+        assert_equal "blocked", play(state, "submit", extras: [other])[:state]
+        assert_equal "blocked", play(nil, "submit", extras: [other])[:state]
+      end
+      assert_equal "blocked", play(state, "submit", extras: [Release.new(state, ["1702"])])[:state]
+    end
+    assert_equal "blocked", play(nil, "submit", extras: [Release.new("PUBLISHED", ["1699"])] * 19)[:state]
+    assert @client.calls.all? { |call| call == :abort }
+  end
+
+  def test_a_held_build_must_be_complete_and_match_the_notes_in_the_play_edit_when_visible
+    texts = [Struct.new(:language, :text).new("de-DE", "Ein Fix"), Struct.new(:language, :text).new("en-US", "A fix")]
+    @client.rows = [Row.new("completed", ["1702"], texts)]
+    assert_equal "managed", play("APPROVED_NOT_PUBLISHED")[:state]
+    assert_equal "review", play("IN_REVIEW")[:state]
+    texts.first.text = "Changed"
+    assert_equal "changed-release-notes", play("APPROVED_NOT_PUBLISHED")[:reason]
+    @client.rows = [Row.new("halted", ["1702"], texts)]
+    assert_equal "blocked", play("APPROVED_NOT_PUBLISHED")[:state]
+    @client.rows = [Row.new("completed", %w[1701 1699])]
+    assert_equal "blocked", play("IN_REVIEW")[:state]
+    assert_equal "blocked", play(nil, "submit")[:state]
+    assert @client.calls.all? { |call| call == :abort }
   end
 
   def test_published_including_halted_or_partial_does_not_count

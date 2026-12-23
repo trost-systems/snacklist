@@ -6,7 +6,7 @@ import { change, github, origin, Refusal } from './github.mjs';
 import { keys, hash } from './http.mjs';
 import { validNumber } from './policy.mjs';
 import { reviewHash } from '../public/review-link.js';
-import { retireFailures, syncReviews } from './workflow-reviews.mjs';
+import { githubOnly, pendingPlay, retireFailures, rolloutReview, syncReviews, visibleReview } from './workflow-reviews.mjs';
 
 export function subscription(value) {
   let url;
@@ -34,13 +34,15 @@ export async function register(value, mac) {
     return { id };
   });
 }
-async function push(device, message) {
+async function push(device, { expires, ...message }) {
   const { plaintext } = await compactDecrypt(device.data, key(), {
     keyManagementAlgorithms: ['dir'], contentEncryptionAlgorithms: ['A256GCM'],
   });
   const sub = subscription(JSON.parse(Buffer.from(plaintext)));
+  const ttl = expires === undefined ? 1800 : Math.floor((expires - Date.now()) / 1000);
+  if (ttl <= 0) return;
   await sendNotification(sub, JSON.stringify(message), {
-    TTL: 1800, urgency: 'high', timeout: 5000,
+    TTL: ttl, urgency: 'high', timeout: 5000,
     vapidDetails: { subject: origin, ...keys().push },
   });
 }
@@ -48,11 +50,16 @@ async function push(device, message) {
 export function nextNotice(row, now) {
   if (row.status !== 'pending' || row.seen || row.lease > now) return null;
   if (!row.pushed) return 'push';
-  if (!row.fallback && now - row.firstSeen >= 15 * 60000) return 'fallback';
-  if (!row.reminded && now - row.firstSeen >= 2 * 3600000) return 'reminder';
+  const age = now - (row.ownerReview?.at ?? row.firstSeen);
+  if (!row.fallback && age >= 15 * 60000) return 'fallback';
+  if (!row.reminded && age >= 2 * 3600000) return 'reminder';
   return null;
 }
-// Only validated numbers and fixed phrases may appear on the lock screen.
+// Only validated identifiers and fixed phrases may appear on the lock screen.
+const validBuild = n => validNumber(n) && n <= 2100000000;
+const reviewed = value => validBuild(value?.build) && typeof value.source === 'string' &&
+  /^[a-f0-9]{12}$/.test(value.source);
+
 export function workflowNotice(row) {
   const stage = { candidate: 'Review the internal candidate', plan: 'Plan the internal build', build: 'Build for internal testing',
     upload: 'Upload to Play internal', production: 'Review the production checks' };
@@ -78,7 +85,10 @@ export function fallbackNotice(batch) {
   const due = batch.filter(x => x.type === 'fallback');
   const numbers = reviewNumbers(due.filter(x => !x.publication && !x.workflow)).slice(0, 3);
   const messages = [];
-  if (due.some(x => x.publication)) messages.push('A Snacklist release is waiting for approval.');
+  const rollout = due.find(x => reviewed(x.github))?.github;
+  if (rollout) messages.push('Snacklist build ' + rollout.build + ' (' + rollout.source + ') needs one GitHub approval.');
+  else if (due.some(x => validBuild(x.stopped))) messages.push('Snacklist rollout paused. Check the private inbox.');
+  else if (due.some(x => x.publication)) messages.push('A Snacklist release is waiting for approval.');
   for (const { workflow } of due) {
     const alert = workflow && workflowNotice(workflow);
     if (alert) messages.push('GitHub `' + alert.title + '`.');
@@ -113,7 +123,30 @@ export function notices(batch) {
     tag: 'snacklist-review',
     ...(review && { review }),
   });
-  if (batch.some(x => x.publication && x.type !== 'fallback')) messages.push({
+  const release = batch.find(x => x.publication && x.type !== 'fallback');
+  if (release?.type === 'play') {
+    if (validBuild(release.build)) messages.push({
+      title: 'Build ' + release.build + ' · Check Play',
+      body: 'Open Publishing overview. Publish only if the batch contains just the reviewed changes for this build.',
+      tag: 'snacklist-publication',
+    });
+  } else if (validBuild(release?.stopped)) {
+    messages.push({ title: 'Build ' + release.stopped + ' · Rollout paused',
+      body: 'Check the stores and the latest run in the private inbox before resuming.',
+      tag: 'snacklist-publication' });
+  } else if (release?.github) {
+    if (reviewed(release.github)) messages.push({
+      title: 'Build ' + release.github.build + ' · ' + release.github.source,
+      body: 'One GitHub approval for rollout. Check the build and the complete Play batch first.',
+      rolloutJob: release.github.job,
+      expires: release.github.expires,
+      tag: 'snacklist-publication',
+    });
+  } else if (release) messages.push(validBuild(release.rollout) ? {
+    title: 'Build ' + release.rollout + ' ready for rollout',
+    body: 'Both stores approved. Review the build in your private Snacklist inbox.',
+    tag: 'snacklist-publication',
+  } : {
     title: 'Snacklist release approval needed',
     body: 'A release is waiting. Review the build and store notes in your private inbox.',
     tag: 'snacklist-publication',
@@ -124,24 +157,48 @@ export function notices(batch) {
   }
   return messages;
 }
+export function reserveNotices(s, reviews, now) {
+  if (reviews) syncReviews(s, reviews, now);
+  retireFailures(s);
+  const pulls = new Set(Object.values(s.requests));
+  const github = rolloutReview(s, reviews, now);
+  const publications = new Set(Object.values(s.releases).filter(r =>
+    !githubOnly(r) || (r === s.releases[s.active] && (github ||
+      r.pausedAt && r.resume && !r.ownerReview && r.attention?.length))));
+  const rows = [...pulls, ...Object.values(s.incidents).filter(r => visibleReview(s, r)), ...publications];
+  const pending = rows.filter(row => nextNotice(row, now));
+  const batch = pending.map(row => ({
+    id: row.identity, type: nextNotice(row, now), publication: publications.has(row),
+    ...(publications.has(row) && githubOnly(row) && row.pausedAt && { stopped: row.build }),
+    ...(publications.has(row) && (!row.pausedAt || !githubOnly(row)) && row.rolloutRequest && row.observed?.apple === 'ready' &&
+      row.observed.play === 'managed' && (row.rolloutRequest.github === true ? { github } : { rollout: row.build })),
+    ...(row.kind === 'workflow' && { workflow: row }),
+    ...(pulls.has(row) && { number: row.number, head: row.head, at: row.firstSeen }),
+  }));
+  // An accepted run gets one short follow-up, independent of any previous
+  // acknowledgement. It never schedules a second decision or a fallback.
+  const play = pendingPlay(s, now);
+  if (play && !(play.lease > now) && play.playNotified !== play.rollout.github) {
+    batch.push({ id: play.identity, type: 'play', publication: true, build: play.build, job: play.rollout.github });
+    pending.push(play);
+  }
+  if (!batch.length) return null;
+  pending.forEach(row => row.lease = now + 60000);
+  return { batch, devices: s.devices };
+}
+export function recordNotices(s, batch, failed, now) {
+  for (const row of [...Object.values(s.requests), ...Object.values(s.incidents), ...Object.values(s.releases)]) {
+    const job = batch.find(b => b.id === row.identity);
+    if (!job || row.lease !== now + 60000) continue;
+    delete row.lease;
+    if (job.type === 'play') row.playNotified = job.job;
+    else row[{ push: 'pushed', fallback: 'fallback', reminder: 'reminded' }[job.type]] = now;
+  }
+  s.devices = s.devices.filter(d => !failed.includes(d.id));
+}
 export async function notify(reviews) {
   const now = Date.now();
-  const work = await change('Reserve pending approval alerts', s => {
-    if (reviews) syncReviews(s, reviews, now);
-    retireFailures(s);
-    const pulls = new Set(Object.values(s.requests));
-    const rows = [...pulls, ...Object.values(s.incidents), ...Object.values(s.releases)];
-    const pending = rows.filter(row => nextNotice(row, now));
-    if (!pending.length) return null;
-    const publications = new Set(Object.values(s.releases));
-    const batch = pending.map(row => ({
-      id: row.identity, type: nextNotice(row, now), publication: publications.has(row),
-      ...(row.kind === 'workflow' && { workflow: row }),
-      ...(pulls.has(row) && { number: row.number, head: row.head, at: row.firstSeen }),
-    }));
-    pending.forEach(row => row.lease = now + 60000);
-    return { batch, devices: s.devices };
-  });
+  const work = await change('Reserve pending approval alerts', s => reserveNotices(s, reviews, now));
   if (!work) return;
   const { batch, devices } = work;
   const failed = [];
@@ -163,13 +220,5 @@ export async function notify(reviews) {
         ' [Review the private inbox](' + origin + '/' + singleReview(fallback) + ').',
     });
   }
-  await change('Record delivery attempts', s => {
-    for (const row of [...Object.values(s.requests), ...Object.values(s.incidents), ...Object.values(s.releases)]) {
-      const job = batch.find(b => b.id === row.identity);
-      if (!job || row.lease !== now + 60000) continue;
-      delete row.lease;
-      row[{ push: 'pushed', fallback: 'fallback', reminder: 'reminded' }[job.type]] = now;
-    }
-    s.devices = s.devices.filter(d => !failed.includes(d.id));
-  });
+  await change('Record delivery attempts', s => recordNotices(s, batch, failed, now));
 }

@@ -6,7 +6,8 @@
 //   workflow's `env:` every step and every action of the job gets it.
 // - secret-needs-environment: a job that reads a secret declares `environment:`. A workflow file on
 //   any pushed branch can read a repository-level secret; an environment can be limited to main,
-//   and its secrets go only to its jobs. `internal` is for testing builds, `release` for public
+//   and its secrets go only to its jobs. `internal` is for testing builds, `store-review` for
+//   the isolated and custom-gated submission job, `release` for public
 //   store operations and certificate maintenance, `ops` the
 //   one of the scheduled production jobs (backup, RevenueCat deletion, price drift), `push-e2e`
 //   the Android push evidence run's (a short-lived synthetic test token, deleted after); any other
@@ -24,6 +25,7 @@
 // finding any more is stale.
 // Usage: deno run --allow-read --config scripts/deno.json scripts/workflow-hardening.ts [repo-dir]
 import { parse } from '@std/yaml';
+import { matchesRehearsal, rehearsalPath } from '../ops/release-guard/lib/review-gate.mjs';
 
 const ALLOW_FILE = 'scripts/workflow-hardening.allow.json';
 const RULES = [
@@ -65,6 +67,12 @@ const SECRET = /(?<![\w.'])secrets\b(?:\.(\w+)|\[\s*'(\w+)'\s*\])?/gi;
 const ALL = '*';
 /** The environments set up in the repository's settings; GitHub compares their names without case. */
 const ENVIRONMENTS = ['release', 'ops', 'push-e2e'];
+const REVIEW_WORKFLOW = '.github/workflows/production.yml';
+const REVIEW_SECRETS = new Set([
+  'REVIEW_API_KEY_ID',
+  'REVIEW_ISSUER_ID',
+  'REVIEW_API_KEY_P8',
+]);
 // The unattended environment and release.yml are reserved for each other.
 // Explicit names prevent a fallback to a publisher key or the writable Match key.
 const INTERNAL_WORKFLOW = '.github/workflows/release.yml';
@@ -287,6 +295,33 @@ function findingsIn(file: string, doc: Record<string, unknown>, local: LocalActi
       });
     }
 
+    const submission = file === REVIEW_WORKFLOW && job === 'submit-review';
+    // check() verifies the full bytes before allowing this one inert job.
+    if (file === rehearsalPath && job === 'probe' && name === 'store-review' && !read.length) {
+      continue;
+    }
+    if (
+      name.toLowerCase() === 'store-review' || submission ||
+      read.some((s) => REVIEW_SECRETS.has(s.toUpperCase()))
+    ) {
+      if (
+        !submission || name.toLowerCase() !== 'store-review' ||
+        (isRecord(environment) && 'deployment' in environment &&
+          environment['deployment'] !== true) ||
+        read.some((s) => !REVIEW_SECRETS.has(s.toUpperCase()))
+      ) {
+        findings.push({
+          file,
+          job,
+          rule: 'secret-needs-environment',
+          covers: read.length ? read : [ALL],
+          message:
+            `${file}: job '${job}' violates store review isolation. Only submit-review in production.yml ` +
+            'can use store-review with deployments enabled and dedicated review credentials.',
+        });
+      }
+      continue;
+    }
     if (name.toLowerCase() === 'internal' || file === INTERNAL_WORKFLOW) {
       const allowed = file === INTERNAL_WORKFLOW ? INTERNAL_SECRETS.get(job) : undefined;
       if (allowed ? name.toLowerCase() !== 'internal' : environment !== undefined || read.length > 0) {
@@ -402,6 +437,9 @@ export function check(repoDir: string): string[] {
   for (const file of [...workflows, ...actions]) {
     const text = read(`${repoDir}/${file}`);
     if (text === undefined) continue;
+    if (file === rehearsalPath && !matchesRehearsal(text)) {
+      problems.push(file + ': the empty store-review rehearsal must match the pinned workflow.');
+    }
     let doc: unknown;
     try {
       doc = parse(text);
@@ -417,23 +455,34 @@ export function check(repoDir: string): string[] {
     // parsed permissions here, including missing or misplaced scope keys.
     if (file === '.github/workflows/production.yml') {
       const jobs = isRecord(doc['jobs']) ? doc['jobs'] : {};
-      const job = jobs['reconcile'];
-      const scopes = isRecord(job) ? job['permissions'] : undefined;
-      if (
-        !isRecord(scopes) || scopes['vulnerability-alerts'] !== 'read' ||
-        scopes['security-events'] !== 'read'
-      ) {
-        problems.push(file + ': reconcile needs read-only Dependabot and code scanning permissions.');
+      const preflights = ['reconcile', 'review-quality'];
+      for (const id of preflights) {
+        const job = jobs[id];
+        const scopes = isRecord(job) ? job['permissions'] : undefined;
+        if (
+          !isRecord(scopes) || scopes['vulnerability-alerts'] !== 'read' ||
+          scopes['security-events'] !== 'read'
+        ) {
+          problems.push(
+            file + ': ' + id +
+              ' needs read-only Dependabot and code scanning permissions.',
+          );
+        }
       }
       for (const [id, body] of [['', doc], ...Object.entries(jobs)]) {
-        if (id === 'reconcile' || !isRecord(body)) continue;
+        if (
+          typeof id !== 'string' || preflights.includes(id) || !isRecord(body)
+        ) continue;
         const permissions = body['permissions'];
         if (
           permissions === 'read-all' || permissions === 'write-all' ||
-          (isRecord(permissions) && 'vulnerability-alerts' in permissions)
+          (isRecord(permissions) &&
+            ('vulnerability-alerts' in permissions ||
+              'security-events' in permissions))
         ) {
           problems.push(
-            file + ': only reconcile may request vulnerability-alerts.',
+            file +
+              ': only review-quality and reconcile may request security findings.',
           );
         }
       }

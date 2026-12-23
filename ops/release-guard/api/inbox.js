@@ -5,18 +5,60 @@ import { pair, unpair } from '../lib/worker.mjs';
 import { enroll, safeTarget } from '../lib/signals.mjs';
 import { reviewSignal } from '../lib/attention.mjs';
 import { progress, reviewProgress } from '../lib/progress.mjs';
+import { currentReview, githubOnly, pendingPlay, visibleReview } from '../lib/workflow-reviews.mjs';
 import { dispatchWork } from '../lib/dispatch.mjs';
 import { releaseDecision } from '../lib/publication.mjs';
+import { requireProtection } from '../lib/protection.mjs';
 import { freshGrant, liveSessions, revokeSession } from '../lib/policy.mjs';
 import { refresh, enabled } from '../lib/pulls.mjs';
 
+export async function inboxReleases(data, inspect, clock = Date.now) {
+  let review;
+  try { review = await currentReview(data, inspect, clock); }
+  catch { /* Keep the evidence and stop action available without a review link. */ }
+  return Object.values(data.releases).filter(r => r.status === 'pending').map(row => {
+    if (!githubOnly(row)) return row;
+    // The rollout challenge and controller binding stay on the server.
+    const { identity, run, version, build, sha, from, store, firstSeen, seen, phase, pausedAt } = row;
+    const active = row === data.releases[data.active] && row.run === data.active;
+    const recheck = active && !row.ownerReview && (pausedAt && row.rolloutRequest?.github === true || row.rollout?.github) &&
+      typeof row.resume === 'string' && /^(?:[\w-]{32}|[\w-]{43})$/.test(row.resume);
+    return { identity, run, version, build, sha, from, store, firstSeen, seen, phase,
+      pausedAt: pausedAt || (recheck ? firstSeen : undefined),
+      rolloutRequest: { github: true, ...(active && review && { job: review.job }) },
+      ...(recheck && { resume: row.resume }) };
+  });
+}
+
+// A push may outlive its approval. Resolve its numeric ID again on tap
+// and allow only this repository's current, still waiting GitHub job.
+export async function reviewTarget(ids, load, inspect, clock = Date.now) {
+  const [id] = ids;
+  if (ids.length !== 1 || typeof id !== 'string' || !/^[1-9]\d{0,15}$/.test(id) || !Number.isSafeInteger(Number(id))) return '/';
+  try {
+    const data = await load();
+    if (data.releases[data.active]?.ownerReview?.job !== id) return '/';
+    const current = await currentReview(data, inspect, clock);
+    if (current?.job === id) return 'https://github.com/trost-systems/snacklist/actions/runs/' + id;
+  } catch { /* Signed out, expired or unavailable. Show the private inbox. */ }
+  return '/';
+}
+
 export const GET = restrict(async request => {
+  const jobs = new URL(request.url).searchParams.getAll('githubRollout');
+  if (jobs.length) {
+    const location = await reviewTarget(jobs, async () => {
+      await requireOwner(request);
+      return (await readState(await github('state'))).data;
+    }, () => github('inspect'));
+    return new Response(null, { status: 303, headers: { location, 'Referrer-Policy': 'no-referrer' } });
+  }
   await requireOwner(request);
   const { data } = await readState(await github('state'));
   const numbers = new URL(request.url).searchParams.getAll('review');
   if (numbers.length) return { reviews: reviewProgress(data, numbers.map(Number)) };
   const now = Date.now();
-  const incidents = Object.values(data.incidents).filter(r => r.status === 'pending');
+  const incidents = Object.values(data.incidents).filter(r => r.status === 'pending' && visibleReview(data, r));
   const targets = [];
   if (incidents.some(r => r.kind === 'error')) {
     try {
@@ -32,17 +74,22 @@ export const GET = restrict(async request => {
       }
     } catch { /* Missing scope options must not prevent the owner from seeing an incident. */ }
   }
+  const timeline = progress(data, now);
+  for (const item of timeline) {
+    const row = data.releases[item.run];
+    if (row?.rollout?.github !== undefined && pendingPlay(data, now) !== row) delete item.publishOnPlay;
+  }
   return {
     active: enabled(), push: keys().push.publicKey, devices: data.devices.map(d => d.id),
     requests: Object.values(data.requests).filter(r => r.status === 'pending'),
     reviews: reviewProgress(data),
     grants: liveSessions(data, now).map(({ id, branch, expires, pull }) => ({ id, branch, expires, pull })),
-    releases: Object.values(data.releases).filter(r => r.status === 'pending'),
+    releases: await inboxReleases(data, () => github('inspect')),
     workers: Object.entries(data.workers || {}).map(([key, r]) => ({
       key, agent: r.author === owner ? 'My Mac' : 'Remote agent', expires: r.expires,
     })),
     watch: Object.entries(data.watch || {}).filter(([, r]) => r.expires > now).map(([issue, r]) => ({ issue, feature: r.feature, target: r.target, expires: r.expires })),
-    incidents, targets, progress: progress(data, now),
+    incidents, targets, progress: timeline,
   };
 }, ['GET']);
 
@@ -108,7 +155,9 @@ export const POST = restrict(async request => {
   }
   if (['approve', 'reject', 'acknowledge'].includes(body.action)) {
     if (body.kind === 'release') {
-      const decision = await change('Owner reviewed the release', state => {
+      const rollout = body.action === 'approve' && (body.rollout !== undefined || body.resume !== undefined);
+      if (rollout) await requireProtection(await github('inspect'));
+      const decision = await change(rollout ? 'Owner reviewed the held build' : 'Owner reviewed the release', state => {
         const result = releaseDecision(state, body, Date.now());
         return { result, state };
       });

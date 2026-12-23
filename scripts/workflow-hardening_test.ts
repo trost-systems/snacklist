@@ -15,12 +15,35 @@ function repo(files: Record<string, string>, entries?: unknown[]): string {
   return dir;
 }
 
+Deno.test('only the unchanged secretless rehearsal may exercise the review gate', () => {
+  const file = '.github/workflows/review-gate.yml';
+  const source = Deno.readTextFileSync(new URL('../' + file, import.meta.url));
+  assertEquals(check(repo({ [file]: source })), []);
+  for (const [path, data] of [
+    [WF, source],
+    [file, source.replace('permissions: {}', 'permissions: write-all')],
+    [file, source.replace('permissions: {}', 'permissions: { id-token: write }')],
+    [file, source.replace('inputs.outcome', 'secrets.REVIEW_API_KEY_P8')],
+    [file, source.replace('runs-on: ubuntu-24.04', 'runs-on: self-hosted')],
+    [file, source.replace('test "$EXPECTED" = approve', 'echo other-command')],
+    [file, source.replace('store-review\n    steps:', 'release\n    steps:')],
+  ]) {
+    assert(path && data);
+    assert(check(repo({ [path]: data })).length > 0);
+  }
+});
+
 Deno.test('unattended credentials are confined to the internal build and exclude publisher keys', () => {
   const release = '.github/workflows/release.yml';
   const validate = (file: string, job: string, environment: string, key: string): string[] => {
     const dir = repo({ [file]: [
       'permissions: {}',
       'jobs:',
+      ...(file === '.github/workflows/production.yml'
+        ? ['reconcile', 'review-quality'].filter((id) => id !== job).map((id) =>
+          '  ' + id + ':\n    permissions: { security-events: read, vulnerability-alerts: read }'
+        )
+        : []),
       '  ' + job + ':',
       '    environment: ' + environment,
       '    steps:',
@@ -37,6 +60,37 @@ Deno.test('unattended credentials are confined to the internal build and exclude
   assertEquals(validate(release, 'ios', 'Internal', 'TESTFLIGHT_API_KEY_P8'), []);
   assertEquals(validate(release, 'android-build', 'internal', 'ANDROID_KEYSTORE_BASE64'), []);
   assertEquals(validate(release, 'web', 'internal', 'POSTHOG_PROJECT_API_KEY'), []);
+  const production = '.github/workflows/production.yml';
+  const review = 'REVIEW_API_KEY_P8';
+  assertEquals(
+    validate(production, 'submit-review', 'store-review', review),
+    [],
+  );
+  for (
+    const [file, job, environment, key] of [
+      [
+        production,
+        'submit-review',
+        'Store-Review',
+        'APP_STORE_CONNECT_API_KEY_P8',
+      ],
+      [
+        production,
+        'submit-review',
+        '{ name: store-review, deployment: false }',
+        review,
+      ],
+      [production, 'submit-review', 'release', review],
+      [production, 'health', 'ops', review],
+      [production, 'reconcile', 'store-review', review],
+      [WF, 'submit-review', 'store-review', review],
+      [release, 'ios', 'store-review', review],
+    ] as const
+  ) {
+    assert(
+      validate(file, job, environment, key).some((m) => m.includes('store review isolation')),
+    );
+  }
   for (const [job, key] of [
     ['android-build', 'MATCH_PASSWORD'],
     ['android-build', 'INTERNAL_AAB_AGE_IDENTITY'],
@@ -64,7 +118,7 @@ Deno.test('unattended credentials are confined to the internal build and exclude
   }
 });
 
-Deno.test('production grants Dependabot read only to the publication check', () => {
+Deno.test('production grants Dependabot read only to the two preflights', () => {
   const file = '.github/workflows/production.yml';
   const base = [
     'permissions: {}',
@@ -73,6 +127,8 @@ Deno.test('production grants Dependabot read only to the publication check', () 
     '    permissions:',
     '      security-events: read',
     '      vulnerability-alerts: read',
+    '  review-quality:',
+    '    permissions: { security-events: read, vulnerability-alerts: read }',
     '  health:',
     '    permissions: {}',
   ].join('\n');
@@ -85,13 +141,24 @@ Deno.test('production grants Dependabot read only to the publication check', () 
     }
   };
   assertEquals(validate(base), []);
-  for (const invalid of [
-    base.replace('vulnerability-alerts: read', 'vulnerability-alerts: write'),
-    base.replace('vulnerability-alerts: read', ''),
-    base.replace('security-events: read', ''),
-    base.replace('permissions: {}', 'permissions: read-all'),
-    base.replace('    permissions: {}', '    permissions: {vulnerability-alerts: read}'),
-  ]) {
+  for (
+    const invalid of [
+      base.replace('review-quality:', 'submit-review:'),
+      base.replace(
+        'vulnerability-alerts: read }',
+        'vulnerability-alerts: write }',
+      ),
+      base + '\n  submit-review:\n    permissions: { security-events: read }',
+      base.replace('vulnerability-alerts: read', 'vulnerability-alerts: write'),
+      base.replace('vulnerability-alerts: read', ''),
+      base.replace('security-events: read', ''),
+      base.replace('permissions: {}', 'permissions: read-all'),
+      base.replace(
+        '    permissions: {}',
+        '    permissions: {vulnerability-alerts: read}',
+      ),
+    ]
+  ) {
     assert(validate(invalid).length > 0);
   }
 });

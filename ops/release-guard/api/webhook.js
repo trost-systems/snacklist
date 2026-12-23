@@ -1,7 +1,10 @@
 import { Buffer } from 'node:buffer';
-import { config, signedBody, installation, Refusal } from '../lib/github.mjs';
+import { config, signedBody, change, installation, repoId, Refusal } from '../lib/github.mjs';
 import { react, enabled } from '../lib/pulls.mjs';
 import { restrict } from '../lib/http.mjs';
+import { failedSubmission, reviewDeployment } from '../lib/submission.mjs';
+import { notify } from '../lib/notify.mjs';
+import { stopOwner } from '../lib/owner-rollout.mjs';
 
 export const POST = restrict(async request => {
   const bytes = Buffer.from(await request.arrayBuffer());
@@ -13,6 +16,15 @@ export const POST = restrict(async request => {
   if (event !== 'ping' && payload.installation?.id !== installation) throw new Refusal(403, 'Wrong installation');
   // Events are hints. Reread the PR, its current files and CI before acting,
   // so duplicates and redeliveries cannot restore an older decision.
-  if (enabled()) await react(event, payload);
+  if (event === 'deployment_protection_rule') await reviewDeployment(payload);
+  else if (enabled() && event === 'workflow_run' && payload.action === 'completed' &&
+      payload.repository?.id === repoId && payload.workflow_run?.workflow_id === 461050580 &&
+      payload.workflow_run.conclusion !== 'success') {
+    if (await change('Check for a failed store review or rollout', s =>
+      stopOwner(s, Date.now(), payload.workflow_run) || failedSubmission(s, payload.workflow_run, Date.now()))) {
+      await notify();
+    }
+  }
+  else if (enabled()) await react(event, payload);
   return { received: true };
 }, ['POST']);

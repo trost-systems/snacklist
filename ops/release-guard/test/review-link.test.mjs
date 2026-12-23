@@ -57,6 +57,11 @@ test('a notification click only opens a local inbox path, including for earlier 
     handlers.notificationclick({ notification: { data, close() {} }, waitUntil() {} });
   }
   assert.deepEqual(opened, ['/' + hash, '/', '/', '/']);
+  for (const rolloutJob of ['87654', '0', '87654&return=other', '87654#fragment', '../', '9999999999999999', true]) {
+    handlers.push({ data: { json: () => ({ rolloutJob }) }, waitUntil() {} });
+    handlers.notificationclick({ notification: { data, close() {} }, waitUntil() {} });
+  }
+  assert.deepEqual(opened.slice(4), ['/api/inbox?githubRollout=87654', '/', '/', '/', '/', '/', '/']);
 });
 
 test('GitHub sign-in restores only the validated review on the fixed inbox origin', async t => {

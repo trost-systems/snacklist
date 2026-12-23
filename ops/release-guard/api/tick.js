@@ -11,6 +11,9 @@ import { protection, protectionIncident } from '../lib/protection.mjs';
 import { dispatchWork } from '../lib/dispatch.mjs';
 import { pendingReviews } from '../lib/workflow-reviews.mjs';
 import { recoverRelease } from '../lib/publication.mjs';
+import { alertMissingHold, expireSubmission, overdueHold } from '../lib/submission.mjs';
+import { reconcileRecord } from '../lib/record.mjs';
+import { ownerExpired, stopOwner } from '../lib/owner-rollout.mjs';
 
 export function tickAuth(header, key) {
   const given = Buffer.from(header || '');
@@ -36,6 +39,16 @@ export const GET = restrict(async request => {
       return { ready: false };
     }
   }
+  const pending = data.releases[data.active];
+  if (ownerExpired(pending, Date.now())) {
+    await change('Retire a stale rollout review', s => stopOwner(s, Date.now()));
+  }
+  if (overdueHold(data, Date.now())) {
+    await change('Request the missing Play hold check', s => alertMissingHold(s, Date.now()));
+  }
+  await expireSubmission(data, Date.now(), read).catch(() => {
+    console.warn('Pending store-review reservation could not be retired');
+  });
   const reviews = pendingReviews(read).catch(() => {
     console.warn('GitHub environment reviews unavailable');
   });
@@ -69,6 +82,15 @@ export const GET = restrict(async request => {
   const received = await recovered;
   await notify(await reviews);
   // A new receipt invalidates the snapshot we read at the start of this tick.
-  if (!received) await dispatchWork(data);
+  if (!received) {
+    // The PR pass above may have just recorded a merge.
+    const current = data.releases[data.active]?.phase === 'record' ?
+      (await readState(await github('state'))).data : data;
+    const handled = await reconcileRecord(current, read).catch(() => {
+      console.warn('Release record needs a protected check');
+      return false;
+    });
+    if (!handled) await dispatchWork(current);
+  }
   return { ready: true };
 }, ['GET']);

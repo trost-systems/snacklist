@@ -1,0 +1,32 @@
+# Owner-only test of the empty store-review environment. No checkout,
+# secrets, actions, ID token, deployment script or access to either store.
+name: Store review gate rehearsal
+on:
+  workflow_dispatch:
+    inputs:
+      outcome:
+        description: Expected decision from Release Guard
+        required: true
+        type: choice
+        options:
+          - reject
+          - approve
+
+permissions: {}
+
+jobs:
+  probe:
+    name: probe-${{ inputs.outcome }}
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.actor_id == '17020705' &&
+      github.triggering_actor == github.actor && github.run_attempt == '1' &&
+      github.repository_id == '1429864759' && github.ref == 'refs/heads/main' && github.ref_protected &&
+      (inputs.outcome == 'approve' || inputs.outcome == 'reject')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    environment: store-review
+    steps:
+      - name: Confirm that only the positive test started
+        env:
+          EXPECTED: ${{ inputs.outcome }}
+        run: test "$EXPECTED" = approve

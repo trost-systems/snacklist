@@ -2,7 +2,7 @@ import process from 'node:process';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { guard } from './production.mjs';
+import { checkedRolloutLabel, guard } from './production.mjs';
 
 // The query is constant. Do not fetch error messages, stack traces,
 // identifiers of affected users, or user-supplied feedback for the guard.
@@ -40,25 +40,36 @@ export async function healthRows(env, request = fetch) {
 }
 
 export function watchPlan(report, env) {
-  const { received, requestReview, watch } = report;
-  if (!received || (watch && requestReview !== false)) throw new Error('Invalid release health response');
+  const { received, requestReview, watch, submission, rollout } = report;
+  if (!received || ((watch || submission) && requestReview !== false) || (watch && submission)) {
+    throw new Error('Invalid release health response');
+  }
+  if (rollout !== undefined) {
+    if (received !== true || requestReview !== true || (watch !== undefined && watch !== null && watch !== false) ||
+        (submission !== undefined && submission !== false)) throw new Error('Invalid rollout mode');
+    appendFileSync(env.GITHUB_OUTPUT, 'rollout=' + checkedRolloutLabel(rollout, env) + '\n');
+  }
   if (watch) {
     if (!/^[a-f0-9]{64}$/.test(watch.identity) || !Number.isSafeInteger(watch.build) ||
         !/^\d+\.\d+\.\d+$/.test(watch.version)) throw new Error('Invalid review target');
     writeFileSync(join(env.RUNNER_TEMP, 'review-target.json'), JSON.stringify(watch), { flag: 'wx', mode: 0o600 });
   }
   appendFileSync(env.GITHUB_OUTPUT, 'review=' + (requestReview === true) + '\nobserve=' + Boolean(watch) + '\n');
+  if (submission === true) appendFileSync(env.GITHUB_OUTPUT, 'submission=true\n');
 }
 
 export function watchResult(env) {
   const read = name => JSON.parse(readFileSync(join(env.RUNNER_TEMP, name), 'utf8'));
-  const { identity } = read('review-target.json');
+  const { identity, awaitingPlay, awaitingApple } = read('review-target.json');
   const input = { action: 'observation', identity };
   if (env.REVIEW_OUTCOME === 'success') {
     try {
       const { apple, play, unavailable } = read('review-snapshot.json');
-      if (!unavailable && ['ready', 'review', 'blocked'].includes(apple) &&
-          ['review', 'managed', 'blocked', 'absent'].includes(play)) return { ...input, apple, play };
+      const distribution = awaitingApple === true && awaitingPlay === true && ['processing', 'reported'].includes(apple);
+      if (!unavailable && (distribution || ['ready', 'review', 'blocked'].includes(apple)) &&
+          (['review', 'managed', 'blocked', 'absent'].includes(play) || (awaitingPlay === true && play === 'reported'))) {
+        return { ...input, apple, play };
+      }
     } catch { /* Missing or malformed responses count as unavailable. */ }
   }
   return { ...input, unavailable: true };

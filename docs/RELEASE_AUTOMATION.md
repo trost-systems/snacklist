@@ -33,9 +33,12 @@ an installation token, an approval link with a token, or a store credential.
    A changed revision needs a fresh decision. PR decisions expire after
    72 hours. Use `do-not-merge` to hold a PR.
 5. The first publication, missing commit approvals, sensitive release
-   ranges and unexpected store conditions require a separate release
-   decision. Read the build log, range and English and German wording for
-   each store. Approving a PR alone cannot override a release stop.
+   ranges and unexpected store conditions also require a decision before
+   submission. Read the build log, range and English and German wording for
+   each store. **Approve for review** permits held submissions only.
+6. Every public build needs **Approve rollout** after both stores accept it.
+   PR approval, GitHub environment access and submission retries grant no
+   rollout permission. See [the rollout checklist](#approve-a-rollout).
 
 ### Link to one review
 
@@ -118,8 +121,9 @@ To upgrade an existing Mac after deploying the reviewed guard, run
 alerts until upgraded.
 
 Single-PR web push alerts and private GitHub reminders open the matching
-review. Batches, publication alerts and the native Mac helper open the
-whole inbox.
+review. A rollout push for a verified GitHub decision opens the exact
+pending run. Other publication alerts, batches and the native Mac helper
+open the whole inbox.
 
 For browser push on the Mac, sign in to the inbox and enable notifications
 there. A Mac browser registration suppresses the native fallback. An iPhone
@@ -137,7 +141,7 @@ three of the newest unseen PRs by number. The guard batches unseen
 requests, mentions Peter in a private GitHub commit comment after
 15 minutes and makes one further push attempt after two hours. Check the
 GitHub email settings for mentions. A successful send cannot prove delivery
-or that someone saw it. An unanswered request waits indefinitely.
+or that someone saw it. An unanswered decision never grants approval.
 
 ### GitHub environment reviews
 
@@ -159,6 +163,63 @@ Use the normal guard dispatch and keep the reviewer rule in place.
 An older candidate's failed preflight stays in the private history when
 superseded. Failures for an active release, including a paused release,
 and unresolved crash reports stay visible.
+
+### Held submissions from main
+
+This path is opt-in. With `STORE_REVIEW_CONTROLLER` unset, the existing
+protected publisher handles submissions. Commission the change between
+releases. Keep the owner reviewer on `release` and the hold on the next
+internal build until the entire path has been tested.
+
+1. Review the merged `production.yml`, the Apple and Play lanes, their
+   lockfiles and the guard. Choose that protected main commit as the
+   controller. Record the full SHA in `REVIEW_CONTROLLER_SHA` on a separate
+   GitHub environment named `store-review`. Allow only branch `main`, no
+   tags or administrator bypass.
+2. With the owner's authorization, configure a
+   [custom deployment protection rule](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/create-custom-protection-rules)
+   for that environment. The installed guard App needs Deployments write
+   and the signed `deployment_protection_rule` event. Require the guard as
+   the sole custom rule. Confirm the
+   [environment and rule IDs](https://docs.github.com/en/rest/deployments/protection-rules#get-all-deployment-protection-rules-for-an-environment).
+   [Test the empty environment](#test-the-empty-review-environment) first. A changed workflow must fail
+   closed. The App can answer only its own rule for the verified submission
+   job. It cannot provide Peter's required GitHub review.
+3. Use a dedicated App Store Connect key with submission access. Put
+   `REVIEW_API_KEY_ID`, `REVIEW_ISSUER_ID` and `REVIEW_API_KEY_P8` only in
+   `store-review`. Use a separate keyless `play-review` account with
+   production-track access only for Snacklist. Bind the exact subject in
+   [play-review-identity.cel](../scripts/release/play-review-identity.cel)
+   as the sole workload identity user. Copy the full condition to the
+   `snacklist-review` pool's `github-actions` provider. Audit inherited
+   impersonation rights too. Both stores give these identities the ability
+   to publish. The custom rule and pinned code enforce the narrower use.
+   Keep both identities out of `ops`, `internal` and PR builds.
+4. Verify read-only monitoring, Apple's manual release and Play's
+   [Managed publishing](https://support.google.com/googleplay/android-developer/answer/9859654).
+   Set private guard values `STORE_REVIEW_WATCH=enabled` and
+   `STORE_REVIEW_CONTROLLER=<40-hex commit>:<environment ID>:<rule ID>`.
+   Deploy the reviewed guard. Use `ship` only when authorized to resume.
+   Re-pin both sides after reviewing any workflow change.
+
+The guard dispatches a first-attempt job on protected main. The health
+and quality jobs check the candidate, security findings, deployed backend,
+release range and store text before any publisher credential is available.
+The guard checks GitHub's actual jobs, protections, green main CI and
+workflow file against the pin. The admitted runner checks the pin again,
+checks out only the controller and reads both stores. Each reservation
+lasts 15 minutes and can authorize at most one held submission. First
+releases, sensitive changes and gaps in approval history still stop
+for review. A missing protection webhook can only expire a waiting
+`submit-review` job. Inspect the failed job and restore the rule.
+
+After Apple accepts the submission, a fresh Play hold check allows the
+two reviews to overlap. While the check is missing, the guard stops
+dispatching runners and asks for help after ten minutes. Follow the
+[rollout checklist](#approve-a-rollout). A lost store response requires
+inspection before retrying. To stop new grants, switch to `gate`, remove
+the controller setting and redeploy the guard. Check outstanding runs
+and the store consoles before resuming.
 
 ### Read-only store review monitoring
 
@@ -188,10 +249,20 @@ The monitor reads the selected iOS build, manual release setting, version,
 both localized texts and Apple's review state. It checks the production
 version code and lifecycle via [Play release summaries](https://developers.google.com/android-publisher/api-ref/rest/v3/applications.tracks.releases).
 It never opens an edit. A published summary alone cannot establish
-complete rollout. The guard accepts one answer from the same signed job
-within six minutes. A different build, rejection, unexpected publication,
-two unavailable reads or an unconfirmed Play write after 30 minutes pause
-the release. A failed read cannot authorize a retry.
+complete rollout. If the Play summary GET returns HTTP 401 and the Apple
+checks pass, the monitor requests a fresh token from the same account and
+checks the same build once more. HTTP 403, a failed exchange or a repeated
+token ends the check immediately. The manual access check never retries.
+On 403 the reader translates recognized [Google error codes](https://google.aip.dev/193)
+and [legacy reasons](https://cloud.google.com/resource-manager/docs/core_errors)
+to a fixed category for permission, OAuth scope, quota or a disabled API.
+It logs only HTTP 403 for ambiguous, missing or oversized details. Check
+the account and quota before considering any access change. A status
+code alone cannot identify the cause.
+The guard accepts one answer from the same signed job within six minutes.
+A different build, rejection, unexpected publication, two consecutive
+unavailable checks or an unconfirmed Play write after 30 minutes pause
+the release. A failed read cannot authorize a publisher retry.
 
 After two unavailable checks, inspect both consoles and repeat the access
 test for the held build. Once both readers pass, resume that candidate
@@ -205,7 +276,13 @@ expected held build, stop and notify Peter. Read the full Publishing
 overview, including unrelated changes, before deciding on rollout.
 The [Play Console controls](https://support.google.com/googleplay/android-developer/answer/9859654)
 apply to a batch. Store monitoring alone grants no permission to publish.
-Resuming requests a protected check with fresh health and store evidence.
+After Peter approves rollout, keep using read-only probes until Play
+reports publication. That signal only requests a protected check. Play
+also uses `PUBLISHED` for halted and partial releases. The publisher must
+confirm one complete release, its single version code and both localized
+notes in the production edit before releasing Apple. If Play still holds
+the release, the read-only probes resume. A conflicting or withdrawn
+decision cancels the existing consent.
 
 ## Build and publication
 
@@ -267,35 +344,73 @@ Resuming requests a protected check with fresh health and store evidence.
 | Evidence | Next permitted action |
 | --- | --- |
 | Both stores match the ledger and the new version is still editable | Select the exact valid TestFlight build, verify both localizations and submit it for **manual release** |
-| Apple is reviewing a manual release | Wait unless the guard has a fresh confirmation of Managed publishing for this owner-approved candidate. With confirmation, submit the verified Play build for review |
-| Apple has approved and is holding the build | Promote the exact internal AAB after matching its digest, with a full Play rollout |
+| Apple is reviewing a manual release | Wait unless the guard has a fresh confirmation of Managed publishing for this exact candidate. With confirmation, submit the verified Play build for review |
+| Apple has approved and is holding the build | Verify Managed publishing and the internal AAB digest, then submit that AAB to Play for review under the hold |
 | Play is reviewing | Wait |
 | Play has approved a held build while Apple is reviewing | Keep both stores on hold |
-| Both stores have approved and Play is holding the build | Stop and notify Peter. Check the exact release and all changes in Publishing overview. Publish the approved Play change only, then resume in the guard |
-| Play reports the single, complete, published production build | Release the approved Apple build |
-| Both stores report the exact public build | Fast-forward `release`. Vercel verifies the artifact archive, bundle and version before assigning production |
+| Both stores approve and hold this build | Stop and notify Peter. Request a separate owner decision for this specific rollout |
+| Owner approved rollout and Play reports the single, complete, published production build | Release the matching Apple build |
+| Both stores report the exact public build and rollout approval still matches | Fast-forward `release`. Vercel verifies the artifact archive, bundle and version before assigning production |
 | The public origin reports the candidate SHA, version and build and serves the approved startup files | Propose the public ledger through its own protected PR and confirm the merged record |
 | Partial rollout, rejected build, another submission, missing data or drift | Hold and show the discrepancy. Never cancel an unrelated review |
 
-### Overlapping the two store reviews
+After releasing Apple, the approved job can finish web promotion. It
+repeats only App Store reads with at most four minutes of backoff. As
+soon as Apple reports the exact public build, it obtains a fresh Google
+identity and verifies the full Play rollout again. The guard checks
+health, both live builds, the approval and the original workflow run,
+attempt and SHA. This one-use continuation expires after ten minutes
+and can only advance to web. If distribution takes longer, the read-only
+monitor can wait for both stores to report publication before requesting
+another protected check. If two reads fail during distribution, verify the
+stores and the reader accounts, then resume the current rollout. A protected
+check must confirm the same rollout, Apple processing and Play fully live
+before the reader takes over again. Web stays unchanged until a protected
+check confirms both stores are live.
 
-The Play track API reports lifecycle states. It cannot confirm the hold
-before submitting a new build. In Snacklist's Play Console, verify the
-package `com.snacklist.app`, **Managed publishing on**, and an empty
-Publishing overview. Leave that setting on through publication. If the
-hold or the pending changes are uncertain, keep the default sequence.
+While the generated record PR is passing CI on its original base, the
+guard waits without requesting another publisher run. Once it merges,
+the guard can close the release in private state. It requires the exact
+authorized merge at the tip of main, the proposed Git tree and parent,
+the public ledger and release ref, and a fresh check of the web origin.
+Both stores must have been observed live in the previous 20 minutes and
+health must still be green. A moved base, expired evidence or disagreement
+returns the work to the protected publisher for a fresh check.
 
-After checking, set `MANAGED_PLAY_REVIEW` on the private production guard
-deployment to `<candidate identity>:<time checked in Unix milliseconds>`.
-Use the full identity of the owner-approved release from private state.
-The guard accepts it only for that release, for 30 minutes from the check,
-and only after observing Apple's manual review. Remove the setting after
-Play accepts the submission. A missing or expired check leaves the default
-order in place. A check never approves a candidate or publishes either app.
+### Approve a rollout
 
-Keep the two reviews independent. If one fails, leave the other held.
-Even after both approve, verify the entire pending batch before publishing
-in Play Console. Stop if it includes anything beyond the approved release.
+The Play track API reports lifecycle states. It cannot confirm that a new
+submission will be held. To overlap the reviews, confirm Managed publishing
+while Apple reviews the manual release. If either store rejects the build,
+leave the other held. Never infer permission from a track or from a timeout.
+
+1. Before **any** Play submission or retry, open Publishing overview for
+   `com.snacklist.app`. Require **Managed publishing on** and an empty batch.
+   Record the observation in the private guard's production setting
+   `MANAGED_PLAY_REVIEW` as `<candidate identity>:<Unix time checked in milliseconds>`.
+   The proof expires after 30 minutes. Remove it once Play accepts the build.
+   A missing or expired proof stops a new Play write even if Apple has approved.
+2. Leave Apple's release set to manual and keep Managed publishing on.
+   Wait for the matching Apple build to be ready and the Play release to be
+   approved but unpublished. The guard stops the publisher and sends a
+   notification naming the build. Open the private inbox and compare the
+   build, commit and localized notes against both stores. Stop if Play's
+   full batch includes any other change.
+3. Use **Approve rollout** in the current inbox. The guard rechecks branch
+   and environment protections. The decision covers one run and attempt,
+   commit range, version, build, purchase setting, localizations and all
+   three artifacts. A stale card, an earlier retry or a workflow report
+   cannot approve it. A paused rollout needs a fresh resume decision.
+4. Confirm the saved decision, recheck the complete Play batch and publish
+   only that reviewed build in Play Console. Approval in the inbox alone
+   does not press Google's publish button. Wait for Play to serve the exact
+   build before the protected Apple release. Web follows both public stores.
+   If a store withdraws approval, investigate before continuing. Never
+   publish a different build to clear a mismatch.
+
+Commission this policy between candidates. An in-flight release under an
+older guard has no rollout decision and cannot proceed directly to public
+writes. A previously completed, verified web artifact remains resolvable.
 
 Vercel verifies the SHA-256 digest of every served file together, excluding
 the metadata that contains the digest. After promotion the workflow downloads
@@ -310,6 +425,60 @@ a stop before the second submission. Users may still have different versions.
 Keep features behind compatible server and client gates through propagation.
 The Play binary comes from the internal track unchanged, including its
 rating-prompt setting.
+
+### Use one GitHub decision for rollout
+
+This is an opt-in change between candidates. Leave
+`GITHUB_ROLLOUT_CONTROLLER` unset for an existing release. With no setting,
+continue to use **Approve rollout** above.
+
+1. Complete both held submissions and the Play safety checks described
+   above. Leave Managed publishing on. Wait for the alert with the version
+   code and source commit. A tap opens the matching GitHub run through the
+   signed-in inbox. If the run changed or expired, the link opens the inbox
+   without approving anything. Check the diff and the store notes there.
+2. Check both holds and the entire Play batch. In GitHub, verify the job
+   named **Publish Snacklist VERSION+BUILD (COMMIT)** and review the
+   `release` environment once. Decline any other build. Wait for Release
+   Guard to confirm the decision and show **Check Play**.
+3. Refresh Play Console. Publish only if the entire batch consists of the
+   single reviewed production rollout. No other changes may be present.
+   Stop if the batch changed. Keep Managed publishing on.
+4. The same approved job waits briefly for Play. It checks full production
+   availability and the Apple hold again before releasing Apple. It can
+   promote the matched web build after both stores serve the exact version.
+   An unusually slow handoff can require a fresh protected **reconcile**
+   job. Check the current evidence before reviewing that run.
+
+Guard reserves the release and job during the read-only health check.
+It pins the release run and attempt, source, baseline, build, purchase
+configuration, artifact digests and both locales for each store. The
+reservation expires in 20 minutes. GitHub's [review history](https://docs.github.com/en/rest/actions/workflow-runs#get-the-review-history-for-a-workflow-run)
+identifies the reviewer and environment. Guard checks for a single
+approval by Peter for the exact `release` environment, on attempt one of
+the reserved run. It separately checks the signed workflow identity,
+job inventory, successful health job, green protected main and unchanged
+workflow. Only the server can bind that review to a held build. A job name,
+link or comment carries no authority.
+
+If a review expires or is declined, close the old run, inspect both
+consoles and use **Recheck held builds**. When both holds remain intact,
+a fresh job needs a new review. A recheck cannot replay a store write.
+If Play has already published, verify the entire rollout in a fresh
+protected job. Never use **Re-run jobs** to approve a different attempt.
+
+Before enabling this path, test the signed workflow and inbox fixtures,
+then verify alert delivery, rejection and acceptance against a protected
+test with no publishing credentials. Check that wrong builds, moved main,
+retries, an expired review and a paused release all fail closed. Keep
+the main-only `release` reviewer, self-review protection and bypass
+restriction in place. Configure the private guard with
+`STORE_REVIEW_WATCH=enabled` and `GITHUB_ROLLOUT_CONTROLLER` set to the
+reviewed full main commit that contains the production workflow. The
+protected production workflow must match the pinned file. Hold publication
+while changing that pin. The separate `store-review` rule cannot approve
+a rollout. Remove the rollout setting between candidates to restore the
+inbox decision.
 
 ## Price monitoring
 
@@ -605,6 +774,34 @@ confirm `/api/health` is ready.
   Never create a public copy of the state to troubleshoot it.
 
 ## Commissioning and recovery
+
+### Test the empty review environment
+
+Run this between releases, after the previous build is live and recorded.
+Keep the guard in `gate` mode and the internal build pin on hold. Leave
+`STORE_REVIEW_CONTROLLER`, `GITHUB_ROLLOUT_CONTROLLER` and
+`STORE_REVIEW_WATCH` unset. Confirm that
+`store-review` has no secrets or variables, allows only protected `main`
+and has no administrator bypass. Verify the only custom rule is the
+installed Release Guard App. Keep the required owner review on `release`.
+
+1. Check recent CI and the exact main commit. In the standalone guard
+   project set the production-only `STORE_REVIEW_PROBE` value to
+   `<full main SHA>:<environment ID>:<rule ID>:<current Unix time in milliseconds>`.
+   Deploy only the reviewed guard. The value expires in 30 minutes.
+2. From Peter's account, dispatch `review-gate.yml` on main with
+   `outcome=reject`. Confirm the App rejected the deployment before any step
+   ran. A timeout, cancellation or unrelated failure is inconclusive.
+3. Use a fresh dispatch with `outcome=approve`. Confirm the same App admitted
+   the one job and its single check passed. The pinned file cannot check
+   out code, request an OIDC token, read secrets or publish anything.
+4. Remove the probe setting and redeploy in `gate` mode. Recheck the empty
+   environment and the reviewer on `release`. If a webhook fails, cancel
+   only the test run and inspect the delivery. Keep store credentials out
+   of the environment until a separate decision to enable submissions.
+
+The test exercises the signed webhook and GitHub's custom rule callback.
+It does not authorize the Production workflow, a store submission or a rollout.
 
 ### One internal candidate during a freeze
 

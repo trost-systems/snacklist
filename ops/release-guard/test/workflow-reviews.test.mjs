@@ -1,9 +1,12 @@
 import { strict as assert } from 'node:assert';
+import process from 'node:process';
 import { test } from 'node:test';
 import { owner, repoId } from '../lib/github.mjs';
-import { pendingReviews, syncReviews, retireFailures } from '../lib/workflow-reviews.mjs';
-import { fallbackNotice, notices } from '../lib/notify.mjs';
+import { pendingReviews, syncReviews, retireFailures, visibleReview } from '../lib/workflow-reviews.mjs';
+import { fallbackNotice, notices, reserveNotices, recordNotices } from '../lib/notify.mjs';
+import { inboxReleases, reviewTarget, GET } from '../api/inbox.js';
 import { reviewSignal } from '../lib/attention.mjs';
+import { scope } from '../lib/rollout.mjs';
 
 const guard = { id: 371076044 };
 const release = { id: 50001, 'run_number': 707, 'run_attempt': 1, 'workflow_id': 393725273,
@@ -13,15 +16,22 @@ const release = { id: 50001, 'run_number': 707, 'run_attempt': 1, 'workflow_id':
 const environment = { id: 25284647694, name: 'release' };
 const reviewer = { type: 'User', reviewer: { id: owner } };
 const pending = { environment, reviewers: [reviewer], 'current_user_can_approve': false };
-function fixture({ run = release, waits = [pending], jobs = ['plan'], rule = true } = {}) {
+function fixture({ run = release, waits = [pending], jobs = ['plan'], rule = true,
+  main = run.head_sha, reviewers = [reviewer], bypass = false } = {}) {
   return path => {
+    if (path === '/actions/runs/50001') return run;
+    if (path === '/git/ref/heads/main') return { object: { sha: main } };
+    if (path === '/environments/release/deployment-branch-policies') {
+      return { 'total_count': 1, 'branch_policies': [{ name: 'main', type: 'branch' }] };
+    }
     if (path === '/actions/runs?branch=main&status=waiting&per_page=100' ||
         path === '/actions/runs?branch=main&status=in_progress&per_page=100') {
       const entries = path.includes('status=' + run.status + '&') ? [run] : [];
       return { 'total_count': entries.length, 'workflow_runs': entries };
     }
-    if (path === '/environments/release') return { ...environment,
-      'protection_rules': [{ type: 'required_reviewers', 'prevent_self_review': rule }] };
+    if (path === '/environments/release') return { ...environment, 'can_admins_bypass': bypass,
+      'deployment_branch_policy': { 'custom_branch_policies': true, 'protected_branches': false },
+      'protection_rules': [{ type: 'required_reviewers', 'prevent_self_review': rule, reviewers }] };
     assert.match(path, /^\/actions\/runs\/50001\//);
     if (path.endsWith('/pending_deployments')) return waits;
     assert.equal(path, '/actions/runs/50001/attempts/' + run.run_attempt + '/jobs?per_page=100');
@@ -132,4 +142,166 @@ test('a replaced preflight alert retires without clearing a live failure, CI ale
   for (const key of ['blocked-12', 'blocked-13', 'blocked-14', 'ci-24', 'crash']) {
     assert.equal(state.incidents[key].status, 'pending');
   }
+});
+
+const now = 1800000000000;
+const controller = 'c'.repeat(40);
+const source = '070d924abd7c171c6bae43ccea4d7e25df2e2033';
+const label = 'Publish Snacklist 1.0.6+1717 (070d924abd7c)';
+const production = { ...release, 'workflow_id': 461050580, path: '.github/workflows/production.yml',
+  event: 'repository_dispatch' };
+const inspect = options => fixture({ run: production, jobs: [label], ...options });
+function held(t) {
+  process.env.GITHUB_ROLLOUT_CONTROLLER = controller;
+  process.env.GUARD_MODE = 'ship';
+  process.env.STORE_REVIEW_WATCH = 'enabled';
+  t.after(() => {
+    delete process.env.GITHUB_ROLLOUT_CONTROLLER;
+    delete process.env.GUARD_MODE;
+    delete process.env.STORE_REVIEW_WATCH;
+  });
+  const row = { identity: 'tested', firstSeen: now, run: '123', version: '1.0.6', build: 1717,
+    sha: source, from: 'd'.repeat(40), store: { play: { en: 'News' }, 'app_store': { de: 'Neu' } },
+    phase: 'submit-play', status: 'pending', observed: { apple: 'ready', play: 'managed', at: now },
+    rolloutRequest: { github: true, controller, challenge: 'private'.padEnd(32, 'r'), at: now },
+    ownerReview: { job: '50001', head: production.head_sha, controller, label, at: now } };
+  row.rolloutRequest.scope = scope(row);
+  row.ownerReview.scope = scope(row);
+  row.ownerReview.challenge = row.rolloutRequest.challenge;
+  const state = { active: row.run, releases: { 123: row }, requests: {}, incidents: {}, devices: [] };
+  return { state, row };
+}
+
+test('the bound release is the only decision, with its source revision and no controller or challenge', async t => {
+  const { state, row } = held(t);
+  const [card] = await inboxReleases(state, inspect, () => now);
+  assert.deepEqual(card.rolloutRequest, { github: true, job: '50001' });
+  assert.equal(card.sha, source);
+  assert.deepEqual(card.store, row.store);
+  assert.equal(card.from, row.from);
+  for (const hidden of ['private', controller, production.head_sha, 'ownerReview', 'challenge']) {
+    assert(!JSON.stringify(card).includes(hidden));
+  }
+  const entries = await pendingReviews(inspect());
+  const legacy = await pendingReviews(inspect({ jobs: ['reconcile'] }));
+  row.firstSeen -= 18 * 60000; // An earlier wait for a runner does not consume the reminder interval.
+  state.incidents.old = { ...legacy[0], status: 'pending' };
+  assert(!visibleReview(state, state.incidents.old));
+  assert.equal(reserveNotices(state, undefined, now), null);
+  const { batch } = reserveNotices(state, entries, now);
+  assert.equal(Object.keys(state.incidents).length, 1);
+  assert.equal(state.incidents.old.status, 'resolved');
+  assert.equal(batch.length, 1);
+  const messages = notices(batch);
+  assert.equal(messages.length, 1);
+  assert.match(messages[0].title, /1717.*070d924abd7c/);
+  assert.match(messages[0].body, /One GitHub approval/);
+  assert.equal(messages[0].expires, now + 20 * 60000);
+  assert.equal(messages[0].review, undefined);
+  assert.equal(messages[0].rolloutJob, '50001');
+  assert.equal(reserveNotices(state, entries, now + 1), null);
+  recordNotices(state, batch, [], now);
+  assert.equal(reserveNotices(state, entries, now + 60000), null);
+  const later = now + 15 * 60000;
+  const fallback = reserveNotices(state, entries, later).batch;
+  assert.deepEqual(notices(fallback), []);
+  assert.match(fallbackNotice(fallback), /1717.*070d924abd7c.*one GitHub approval/);
+  row.seen = later;
+  recordNotices(state, fallback, [], later);
+  assert.equal(reserveNotices(state, entries, later + 1), null);
+});
+
+test('reject wrong job, run, actor, attempt, title, reviewer, main and environment without a production fallback', async t => {
+  const { state } = held(t);
+  for (const options of [{ jobs: ['reconcile'] }, { jobs: [label, 'reconcile'] }, { jobs: [label, label] },
+    { jobs: [label, { name: label, status: 'completed' }] }, { jobs: [label + '\n'] },
+    { jobs: [label + ' @owner'] }, { jobs: [label.replace('1717', '1718')] },
+    { jobs: [{ name: label, status: 'waiting', 'run_attempt': 2 }] },
+    { jobs: [{ name: label, status: 'waiting', 'run_id': 50002 }] },
+    { jobs: [{ name: label, status: 'waiting', 'head_sha': source }] },
+    { main: source }, { rule: false }, { bypass: true }, { reviewers: [] },
+    { waits: [{ ...pending, environment: { ...environment, id: 2 } }] },
+    { waits: [{ ...pending, reviewers: [reviewer, reviewer] }] }, { waits: [pending, pending] },
+    ...[{ event: 'workflow_run' }, { actor: { id: owner } }, { 'triggering_actor': { id: owner } },
+      { 'run_attempt': 2 }, { 'head_sha': source }, { status: 'completed' }].map(patch => ({ run: { ...production, ...patch } }))]) {
+    const read = inspect(options);
+    const [card] = await inboxReleases(state, () => read, () => now);
+    assert.deepEqual(card.rolloutRequest, { github: true });
+    assert.equal(reserveNotices(state, await pendingReviews(read), now), null);
+  }
+  const [offline] = await inboxReleases(state, () => { throw new Error('offline'); }, () => now);
+  assert.deepEqual(offline.rolloutRequest, { github: true });
+});
+
+test('a stale, expired or unbound run is never actionable and a pause offers only a recheck', async t => {
+  const entries = await pendingReviews(inspect());
+  const { state, row } = held(t);
+  const review = row.ownerReview;
+  for (const change of [{ ownerReview: undefined }, { rolloutRequest: undefined },
+    { version: '1.0.7' }, { build: 1718 }, { sha: 'b'.repeat(40) },
+    { phase: 'qualified' }, { run: '124' }, { observed: { apple: 'ready', play: 'live' } },
+    ...[{ job: '50002' }, { job: '50001?next' }, { head: source }, { controller: source }, { at: now + 1 },
+      { at: now - 1 }, { label: label + '!' }].map(patch => ({ ownerReview: { ...review, ...patch } }))]) {
+    const stale = { ...state, releases: { 123: { ...row, ...change } } };
+    const [card] = await inboxReleases(stale, inspect, () => now);
+    assert.deepEqual(card.rolloutRequest, { github: true });
+    assert.equal(reserveNotices(stale, entries, now), null);
+  }
+  const expiry = now + 20 * 60000;
+  const [fresh] = await inboxReleases(state, inspect, () => expiry - 1);
+  assert.equal(fresh.rolloutRequest.job, '50001');
+  const times = [expiry - 1, expiry];
+  const [expired] = await inboxReleases(state, inspect, () => times.shift());
+  assert.deepEqual(expired.rolloutRequest, { github: true });
+  assert.equal(reserveNotices(state, entries, expiry), null);
+  delete process.env.GITHUB_ROLLOUT_CONTROLLER;
+  assert.equal(reserveNotices(state, entries, now), null);
+  Object.assign(row, { pausedAt: expiry, resume: 'r'.repeat(32) });
+  delete row.ownerReview;
+  const [paused] = await inboxReleases(state, inspect, () => expiry);
+  assert.equal(paused.resume, row.resume);
+  assert.deepEqual(paused.rolloutRequest, { github: true });
+  assert.equal(reserveNotices(state, entries, expiry), null);
+});
+
+test('after acceptance Play gets one check, even for a seen release, and no new approval', t => {
+  const { state, row } = held(t);
+  delete row.rolloutRequest;
+  delete row.ownerReview;
+  Object.assign(row, { rollout: { github: '50001', controller, reservedAt: now, scope: scope(row), at: now, by: 17020705 },
+    status: 'approved', seen: now, playBatchPendingAt: now });
+  for (const patch of [{ pausedAt: now }, { playBatchPendingAt: undefined }, { phase: 'release-apple' },
+    { observed: { apple: 'ready', play: 'live' } }, { rollout: { github: 'bad' } }]) {
+    assert.equal(reserveNotices({ ...state, releases: { 123: { ...row, ...patch } } }, [], now), null);
+  }
+  const { batch } = reserveNotices(state, [], now);
+  const messages = notices(batch);
+  assert.equal(messages.length, 1);
+  assert.match(messages[0].title, /1717.*Check Play/);
+  assert.match(messages[0].body, /Publishing overview/);
+  assert.doesNotMatch(JSON.stringify(messages), /approval|private|50001/);
+  assert.equal(reserveNotices(state, [], now + 1), null);
+  recordNotices(state, batch, [], now);
+  assert.equal(reserveNotices(state, [], now + 3 * 3600000), null);
+  assert.deepEqual(notices([{ publication: true, type: 'play', build: '1717 @owner' }]), []);
+  assert.deepEqual(notices([{ type: 'push', publication: true, github: { build: 1717, source: '<untrusted!>' } }]), []);
+});
+
+test('a rollout push resolves to the exact GitHub review and otherwise opens the inbox', async t => {
+  const { state, row } = held(t);
+  const target = (ids, options, time = now) => reviewTarget(ids, () => state, () => inspect(options), () => time);
+  assert.equal(await target(['50001']), 'https://github.com/trost-systems/snacklist/actions/runs/50001');
+  for (const ids of [[], ['50001', '50001'], ['50002'], ['50001/other'], ['050001'], ['https://other.invalid']]) {
+    assert.equal(await target(ids), '/');
+  }
+  assert.equal(await target(['50001'], { jobs: ['reconcile'] }), '/');
+  assert.equal(await target(['50001'], { waits: [] }), '/');
+  assert.equal(await target(['50001'], {}, now + 20 * 60000), '/');
+  row.aab = 'd'.repeat(64);
+  assert.equal(await target(['50001']), '/');
+  const res = await GET(new Request('https://snacklist-release-guard.vercel.app/api/inbox?githubRollout=50001'));
+  assert.equal(res.status, 303);
+  assert.equal(res.headers.get('location'), '/');
+  assert.equal(res.headers.get('referrer-policy'), 'no-referrer');
+  assert.equal(res.headers.get('cache-control'), 'private, no-store');
 });

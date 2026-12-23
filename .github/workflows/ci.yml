@@ -87,6 +87,7 @@ jobs:
       # immediate parent and trunk. Keep the range specific to this layer.
       - id: filter
         name: ${{ github.event.pull_request.stack && format('Stack {0} {1} {2} {3} {4}', github.event.pull_request.stack.number, github.event.pull_request.stack.position, github.event.pull_request.number, github.event.pull_request.base.sha, github.event.pull_request.stack.base.sha) || 'Select CI gates' }}
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
@@ -105,15 +106,17 @@ jobs:
               fi
               ;;
             push)
-              reuse="$(scripts/ci-main-reuse.sh HEAD)"
+              # One PR's checks cannot cover the other layers of a stack.
+              if [[ "$(git rev-list -1 --parents HEAD)" == "$GITHUB_SHA $BEFORE" ]]; then
+                reuse="$(scripts/ci-main-reuse.sh HEAD)"
+              else
+                reuse='reuse=false'
+              fi
               echo "$reuse" | tee -a "$GITHUB_OUTPUT"
-              # A push of several commits (not merge-pr.sh's one) has no range here: all gates.
               if [ "$reuse" = reuse=true ]; then
                 printf 'heavy=false\nstack=false\napp=false\nnative=false\nfastlane=false\nemails=false\ndb=false\n' | tee -a "$GITHUB_OUTPUT"
-              elif [ "$BEFORE" = "$(git rev-parse HEAD^1)" ]; then
-                scripts/ci-changes.sh HEAD^1 HEAD | tee -a "$GITHUB_OUTPUT"
               else
-                scripts/ci-changes.sh | tee -a "$GITHUB_OUTPUT"
+                scripts/ci-changes.sh --main-push "$BEFORE" | tee -a "$GITHUB_OUTPUT"
               fi
               ;;
             *) scripts/ci-changes.sh | tee -a "$GITHUB_OUTPUT" ;;

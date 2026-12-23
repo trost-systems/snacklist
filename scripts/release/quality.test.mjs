@@ -1,10 +1,11 @@
 import { test } from 'node:test';
+import process from 'node:process';
 import { strict as assert } from 'node:assert';
 import { advisorGate, advisors, dependabotAlerts, dependencyGate, launchPricing, priceInputs, securityGate } from './quality.mjs';
 import { edgeDigest, liveInventory, requireReceipt } from './edge-inventory.mjs';
 import { healthRows, watchPlan, watchResult } from './health.mjs';
 import { budgets, checkTransfer } from './performance.mjs';
-import { legacyEvidence } from './production.mjs';
+import { checkedSubmission, legacyEvidence, ownerRollout, plan, publicCheck, qualify } from './production.mjs';
 import { productionJoinConfig, validDescriptor, publicDigest, smoke, startupDigest } from './web.mjs';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,7 +19,9 @@ test('store watches cannot request release access or send untrusted details to t
   const watch = { identity, version: '1.0.6', build: 1717, notes: { en: 'text\nreview=true' } };
   for (const requestReview of [true, undefined, 'true']) {
     assert.throws(() => watchPlan({ received: true, watch, requestReview }, env));
+    assert.throws(() => watchPlan({ received: true, submission: true, requestReview }, env));
   }
+  assert.throws(() => watchPlan({ received: true, watch, requestReview: false, submission: true }, env));
   watchPlan({ received: true, watch, requestReview: false }, env);
   assert.equal(readFileSync(env.GITHUB_OUTPUT, 'utf8'), 'review=false\nobserve=true\n');
   assert.throws(() => watchPlan({ received: true, watch, requestReview: false }, env));
@@ -32,6 +35,172 @@ test('store watches cannot request release access or send untrusted details to t
   writeFileSync(file, JSON.stringify({ identity: 'other', action: 'advance', apple: 'review', play: 'managed', grant: true }));
   assert.deepEqual(watchResult(env), { action: 'observation', identity, apple: 'review', play: 'managed' });
   assert.deepEqual(watchResult({ ...env, REVIEW_OUTCOME: 'failure' }), failed);
+  writeFileSync(file, JSON.stringify({ apple: 'ready', play: 'reported', awaitingPlay: true }));
+  assert.deepEqual(watchResult(env), failed);
+  writeFileSync(join(dir, 'review-target.json'), JSON.stringify({ ...watch, awaitingPlay: true }));
+  assert.deepEqual(watchResult(env), { action: 'observation', identity, apple: 'ready', play: 'reported' });
+  writeFileSync(file, JSON.stringify({ apple: 'reported', play: 'reported', awaitingApple: true }));
+  assert.deepEqual(watchResult(env), failed);
+  writeFileSync(join(dir, 'review-target.json'), JSON.stringify({ ...watch, awaitingPlay: true, awaitingApple: true }));
+  assert.deepEqual(watchResult(env), { action: 'observation', identity, apple: 'reported', play: 'reported' });
+  writeFileSync(file, JSON.stringify({ apple: 'processing', play: 'reported' }));
+  assert.deepEqual(watchResult(env), { action: 'observation', identity, apple: 'processing', play: 'reported' });
+  writeFileSync(file, JSON.stringify({ apple: 'live', play: 'reported' }));
+  assert.deepEqual(watchResult(env), failed);
+  writeFileSync(file, JSON.stringify({ apple: 'ready', play: 'live' }));
+  assert.deepEqual(watchResult(env), failed);
+});
+
+const rollout = 'Publish Snacklist 1.0.6+1717 (070d924abd7c)';
+const bot = { GITHUB_EVENT_NAME: 'repository_dispatch', GITHUB_ACTOR_ID: '371076044', GITHUB_RUN_ATTEMPT: '1' };
+
+test('only an exclusive first Guard dispatch can name a rollout job', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'rollout-label-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const env = { ...bot, GITHUB_OUTPUT: join(dir, 'output') };
+  const report = { received: true, requestReview: true, rollout };
+  for (const patch of [{ requestReview: false }, { received: 1 }, { watch: {} }, { submission: true }]) {
+    assert.throws(() => watchPlan({ ...report, ...patch }, env));
+  }
+  for (const patch of [{ GITHUB_EVENT_NAME: 'workflow_dispatch' }, { GITHUB_ACTOR_ID: '17020705' },
+    { GITHUB_RUN_ATTEMPT: '2' }, { RELEASE_RUN: '987' }]) {
+    assert.throws(() => watchPlan(report, { ...env, ...patch }));
+  }
+  for (const invalid of [null, '', true, [rollout], rollout + '\n', rollout + '\nsubmission=true',
+    rollout.replace('1.0.6', '01.0.6'), rollout.replace('1717', '0'), rollout.replace('1717', '2100000001'),
+    rollout.replace('abd', 'ABD'), rollout.replace('abd', 'ab'), rollout.replace('Snacklist', 'Another app')]) {
+    assert.throws(() => watchPlan({ ...report, rollout: invalid }, env));
+  }
+  watchPlan(report, env);
+  assert.equal(readFileSync(env.GITHUB_OUTPUT, 'utf8'), 'rollout=' + rollout + '\nreview=true\nobserve=false\n');
+});
+
+test('one reviewed rollout checks both holds, waits, then accepts only one matching Apple action', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'rollout-'));
+  const settings = { ...bot, RELEASE_RUN: '', ROLLOUT_LABEL: rollout, QUALITY: 'passed',
+    RUNNER_TEMP: dir, GITHUB_OUTPUT: join(dir, 'output'), GITHUB_STEP_SUMMARY: join(dir, 'summary') };
+  for (const [key, value] of Object.entries(settings)) {
+    const saved = process.env[key];
+    t.after(() => { if (saved === undefined) delete process.env[key]; else process.env[key] = saved; });
+    process.env[key] = value;
+  }
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const save = (file, value) => writeFileSync(join(dir, file + '.json'), JSON.stringify(value));
+  const output = () => readFileSync(settings.GITHUB_OUTPUT, 'utf8');
+  const identity = '1'.repeat(64);
+  const notes = '2'.repeat(64);
+  const texts = { de: 'Schneller', en: 'Faster' };
+  const evidence = { from: '3'.repeat(40), notes, store: { app_store: texts, play: texts } };
+  const candidate = { ...evidence, run: '987', sha: '070d924abd7c' + '4'.repeat(28), identity,
+    version: '1.0.6', build: 1717, phase: 'submit-play', purchases: true, launchPrices: false };
+  const response = { candidate, publication: true, rollout };
+  for (const patch of [{ publication: false }, { rollout: undefined }, { rollout: rollout + ' ' }, { candidate: null }]) {
+    await assert.rejects(plan(() => ({ ...response, ...patch })));
+  }
+  for (const patch of [{ phase: 'release-apple' }, { version: '1.0.7' }, { sha: 'a'.repeat(40) }, { build: 1718 }]) {
+    await assert.rejects(plan(() => ({ ...response, candidate: { ...candidate, ...patch } })));
+  }
+  process.env.ROLLOUT_LABEL = '';
+  await assert.rejects(plan(() => response));
+  process.env.ROLLOUT_LABEL = rollout;
+  await plan(input => {
+    assert.deepEqual(input, { action: 'plan', rollout });
+    return response;
+  });
+  const apple = { state: 'ready', live: '1.0.4', 'live_build': 1701 };
+  const held = { state: 'managed', 'live_build': null };
+  const play = { state: 'live', 'live_build': candidate.build };
+  const render = () => ({ evidence, changes: { 'releases/releases.json': 'verified' } });
+  const accepted = { accepted: true, identity };
+  const noRequest = () => { throw new Error('Unexpected request'); };
+  save('apple', apple);
+  save('play', held);
+  process.env.QUALITY = '';
+  await assert.rejects(ownerRollout(noRequest, render), /still be held/);
+  process.env.QUALITY = 'passed';
+  for (const [ios, android] of [[apple, play], [apple, { ...held, live_build: 1700 }], [{ state: 'review' }, held]]) {
+    save('apple', ios);
+    save('play', android);
+    await assert.rejects(ownerRollout(noRequest, render), /still be held/);
+  }
+  save('apple', apple);
+  save('play', held);
+  for (const patch of [{ from: 'a'.repeat(40) }, { notes: 'b'.repeat(64) }, { store: {} }]) {
+    await assert.rejects(ownerRollout(noRequest, () => ({ evidence: { ...evidence, ...patch } })), /evidence changed/);
+  }
+  for (const patch of [{ accepted: 1 }, { identity: 'a'.repeat(64) }, { grant: true }]) {
+    await assert.rejects(ownerRollout(() => ({ ...accepted, ...patch }), render), /not verified/);
+  }
+  await assert.rejects(ownerRollout(() => { throw new Error('stale health'); }, render), /stale health/);
+  save('play-live', play);
+  save('apple-ready', apple);
+  save('play-wait', { state: 'reported' });
+  await assert.rejects(qualify(noRequest), /rollout.json/);
+  await ownerRollout(input => {
+    assert.deepEqual(input, { action: 'owner-rollout', run: candidate.run, identity, rollout, evidence,
+      quality: true, snapshot: { apple, play: held }, notes });
+    return accepted;
+  }, render);
+  save('play-wait', { state: 'managed' });
+  await assert.rejects(qualify(noRequest), /must match/);
+  save('play-wait', { state: 'reported' });
+  save('candidate', { ...candidate, notes: 'b'.repeat(64) });
+  await assert.rejects(qualify(noRequest), /must match/);
+  save('candidate', candidate);
+  for (const [ios, android] of [[apple, held], [apple, { ...play, state: 'reported' }],
+    [apple, { ...play, live_build: 1718 }], [{ ...apple, state: 'processing' }, play], [{ ...apple, live_build: 1700 }, play]]) {
+    save('apple-ready', ios);
+    save('play-live', android);
+    await assert.rejects(qualify(noRequest), /must match/);
+  }
+  save('apple-ready', apple);
+  save('play-live', play);
+  for (const step of ['submit-apple', 'submit-play', 'web', 'record', 'wait']) {
+    await assert.rejects(qualify(() => ({ step, identity })), /Unexpected Apple/);
+  }
+  await assert.rejects(qualify(() => ({ step: 'release-apple', identity: 'a'.repeat(64) })), /Unexpected Apple/);
+  await assert.rejects(qualify(() => { throw new Error('stale health'); }), /stale health/);
+  assert.equal(output(), 'active=true\nlaunch_prices=false\n');
+  await qualify(input => {
+    assert.deepEqual(input, { action: 'advance', identity, quality: true, snapshot: { apple, play },
+      apple: 'ready', play: 'live', notes });
+    return { step: 'release-apple', identity };
+  });
+  assert.equal(output(), 'active=true\nlaunch_prices=false\noperation=release-apple\ngrant=' + identity + '\n');
+});
+
+test('a follow-up needs two new exact public builds and the same approval and notes', () => {
+  const c = { identity: '1'.repeat(64), notes: '2'.repeat(64), build: 1717, version: '1.0.6' };
+  const apple = { state: 'live', live: c.version, 'live_build': c.build };
+  const play = { state: 'live', 'live_build': c.build };
+  assert.deepEqual(publicCheck(c, apple, play), {
+    action: 'confirm-public', identity: c.identity, notes: c.notes, quality: true,
+    snapshot: { apple, play }, apple: 'live', play: 'live',
+  });
+  for (const patch of [{ identity: null }, { notes: [c.notes] }, { build: 1718 }, { version: '1.0.7' }]) {
+    assert.throws(() => publicCheck({ ...c, ...patch }, apple, play));
+  }
+  for (const patch of [{ state: 'reported' }, { state: 'processing' }, { 'live_build': 1716 }]) {
+    assert.throws(() => publicCheck(c, { ...apple, ...patch }, play));
+    assert.throws(() => publicCheck(c, apple, { ...play, ...patch }));
+  }
+});
+
+test('a submission job refuses publication, changed identities and missing notes', () => {
+  const c = { identity: '1'.repeat(64), build: 1717 };
+  const notes = { de: 'Schneller', en: 'Faster' };
+  const response = { step: 'submit-apple', identity: c.identity, store: { app_store: notes, play: notes } };
+  assert.equal(checkedSubmission(c, { step: 'wait' }), null);
+  assert.deepEqual(checkedSubmission(c, response), { ...c, store: response.store });
+  assert.deepEqual(checkedSubmission({ build: 1717 }, { ...response, step: 'submit-play' }), { ...c, store: response.store });
+  for (const change of [{ step: 'release-apple' }, { step: 'web' }, { step: 'record' }, { step: 'blocked' },
+    { identity: '2'.repeat(64) }, { identity: '' }, { store: null },
+    { store: { app_store: notes, play: { de: '', en: 'New' } } },
+    { store: { app_store: notes, play: { de: 'x'.repeat(501), en: 'New' } } }]) {
+    assert.throws(() => checkedSubmission(c, { ...response, ...change }));
+  }
+  assert.throws(() => checkedSubmission({}, { ...response, identity: [c.identity] }));
+  assert.throws(() => checkedSubmission({ ...c, store: { app_store: notes, play: { ...notes, en: 'Other' } } }, response));
 });
 
 test('release health uses only the dedicated query key for the EU project', async () => {
