@@ -28,6 +28,17 @@ export function mergeResult(response, head, expected) {
   return { phase: 'pending', uuid: d.uuid };
 }
 
+export function queueResult(response, head) {
+  const d = response?.details;
+  if (response?.status === 'merged' && sha(d?.sha)) return { phase: 'merged', tip: d.sha };
+  if (response?.status === 'failed') return { phase: 'failed' };
+  if (response?.status === 'enqueued') return { phase: 'enqueued' };
+  requireStack(response?.status === 'pending' && uuid(d?.uuid) && d.expected_head_sha === head &&
+    d.bypass_rules === false && ['rebase', 'squash', 'merge'].includes(d.merge_method) &&
+    d.merge_action === 'merge_queue', 'Unexpected merge queue request');
+  return { phase: 'pending', uuid: d.uuid };
+}
+
 export async function confirmedPrefix(read, expected) {
   const target = expected.at(-1);
   await requireProtection(read);

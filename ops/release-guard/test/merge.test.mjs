@@ -3,9 +3,10 @@ import { strict as assert } from 'node:assert';
 import { Buffer } from 'node:buffer';
 import { generateKeyPairSync } from 'node:crypto';
 import process from 'node:process';
-import { appId, bot, installation, owner, repo, repoId, stateRepo } from '../lib/github.mjs';
+import { appId, bot, github, installation, owner, repo, repoId, resetGithubTokens,
+  stateRepo } from '../lib/github.mjs';
 import { freshGrant, revisionSender, snapshot } from '../lib/policy.mjs';
-import { refresh } from '../lib/pulls.mjs';
+import { bringUpToDate, refresh } from '../lib/pulls.mjs';
 import { gateFor } from '../lib/publication.mjs';
 import { localNotice } from '../lib/worker.mjs';
 import { settings } from './github-settings.mjs';
@@ -67,6 +68,7 @@ test('verified draft → ready → real CI → simultaneous close webhook and me
     if (Object.hasOwn(policy, path)) return json(policy[path]);
     if (path === '/pulls/12') return json(pull);
     if (path === '/pulls/12/files') return json(files);
+    if (path === '/git/ref/heads/main') return json({ ref: 'refs/heads/main', object: { type: 'commit', sha: pull.base.sha } });
     if (path === '/actions/workflows/393139098/runs') return json({ 'workflow_runs': passed ? [{
       id: 11, 'run_number': 1, 'workflow_id': 393139098, repository: { id: repoId }, path: '.github/workflows/ci.yml',
       event: 'pull_request', 'head_sha': head, status: 'completed', conclusion: 'success',
@@ -122,4 +124,53 @@ test('verified draft → ready → real CI → simultaneous close webhook and me
   pull.head.sha = '4'.repeat(40);
   await refresh(12, null, false, event('closed', pull));
   assert.equal(localNotice(data, owner).alert.merges, undefined);
+});
+
+test('an approved PR behind main is brought up to date without another owner decision', async () => {
+  const item = snapshot(source, files);
+  Object.assign(item, { status: 'approved', approvedBy: owner, approvedAt: Date.now(), contentKey: item.contentKey });
+  const tip = '9'.repeat(40);
+  let updated = false;
+  const read = path => {
+    if (path === '/git/ref/heads/main') return { object: { type: 'commit', sha: tip } };
+    throw new Error(path);
+  };
+  const write = (path, method, body) => {
+    assert.equal(path, '/pulls/12/update-branch');
+    assert.equal(method, 'PUT');
+    assert.deepEqual(body, { expected_head_sha: head });
+    updated = true;
+    return { message: 'Updating pull request branch.' };
+  };
+  assert.equal(await bringUpToDate(write, read, item, item), true);
+  assert(updated);
+  const current = path => {
+    if (path === '/git/ref/heads/main') return { object: { type: 'commit', sha: base } };
+    throw new Error(path);
+  };
+  assert.equal(await bringUpToDate(() => assert.fail('no write'), current, item, item), false);
+});
+
+test('inspect tokens never request merge_queues; queue tokens do', async t => {
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  process.env.GUARD_GITHUB = JSON.stringify({ id: appId, pem: privateKey.export({ type: 'pkcs8', format: 'pem' }) });
+  resetGithubTokens();
+  const seen = [];
+  t.mock.method(globalThis, 'fetch', (input, options) => {
+    const { pathname } = new URL(input);
+    if (pathname === '/app/installations/' + installation + '/access_tokens') {
+      const body = JSON.parse(options.body);
+      seen.push(body.permissions);
+      if (body.permissions.merge_queues) {
+        return Response.json({ message: 'Resource not accessible by integration' }, { status: 403 });
+      }
+      return Response.json({ token: 'fixture-' + Object.keys(body.permissions).join(','),
+        expires_at: new Date(Date.now() + 3600000).toISOString() });
+    }
+    throw new Error(pathname);
+  });
+  await github('inspect');
+  assert.equal(Object.hasOwn(seen[0], 'merge_queues'), false);
+  await assert.rejects(() => github('queue'), /Merge queue membership unavailable/);
+  assert.equal(seen[1].merge_queues, 'read');
 });

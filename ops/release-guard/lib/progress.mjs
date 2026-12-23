@@ -12,8 +12,10 @@ export function reviewProgress(data, numbers) {
     if (!validNumber(number) || !sha(head) || !identity) continue;
     const approved = row.approvedBy === owner && row.status === 'approved';
     const closed = row.approvedBy === owner && row.status === 'closed' && row.previous === 'approved';
-    const merging = (approved || closed) && data.stackMerges?.[row.layer?.id]?.members
+    const stacked = (approved || closed) && data.stackMerges?.[row.layer?.id]?.members
       ?.some(m => m.number === number && m.identity === identity && m.head === head);
+    const queued = approved && row.queued?.identity === identity && row.queued.head === head;
+    const merging = stacked || queued;
     if (selected ? !selected.has(number) : !approved && !merging) continue;
     const status = closed && typeof row.merged === 'string' && sha(row.merged) ? 'merged' :
       merging ? 'merging' : approved ? 'approved' : closed ? 'closed' : 'review';

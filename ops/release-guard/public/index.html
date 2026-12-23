@@ -27,6 +27,10 @@
     <div hidden id="desk">
       <div class="between"><h1 id="summary">Release inbox</h1><button id="refresh">Refresh</button></div>
       <p hidden id="review-note" class="hint" role="status" tabindex="-1"></p>
+      <div hidden id="batch-bar" class="batch-bar" role="region" aria-label="Batch approval">
+        <label class="batch-all"><input type="checkbox" id="batch-all"> Select all pull requests</label>
+        <button type="button" id="batch-approve" class="primary" disabled>Approve selected</button>
+      </div>
       <div id="progress"></div>
       <div id="queue"></div>
       <section>

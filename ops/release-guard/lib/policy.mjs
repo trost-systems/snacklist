@@ -10,6 +10,36 @@ export function isOrdinary(path) {
   return ordinary.test(path) && !unsafePath.test(path) && !path.includes('..');
 }
 
+// Like git patch-id: the contribution is the added and removed lines, not the
+// incidental @@ line numbers that shift when main changes the same file.
+export function normalizePatch(patch) {
+  if (typeof patch !== 'string' || !patch) return null;
+  return patch.split('\n').map(line => (/^@@/.test(line) ? '@@' : line)).join('\n');
+}
+
+// The owner's reviewed contribution, without head/base SHAs. An update that
+// only brings the PR onto a newer main keeps this key when the patches match.
+export function contentDigest(pull, files, layer) {
+  const patches = files.map(f => {
+    const patch = normalizePatch(f.patch);
+    return {
+      filename: f.filename, previous: f.previous_filename || null, status: f.status || null,
+      // Prefer the normalized patch. The resulting blob SHA changes whenever
+      // main rewrites the same file even if this PR's own lines are unchanged.
+      ...(patch !== null ? { patch } : { sha: f.sha || null }),
+      additions: f.additions ?? null, deletions: f.deletions ?? null,
+    };
+  }).sort((a, b) => (a.filename + '\0' + (a.previous || '')).localeCompare(b.filename + '\0' + (b.previous || '')));
+  return digest({
+    number: pull.number, branch: pull.head.ref, source: pull.head.repo?.id || 0, author: pull.user.id,
+    title: pull.title, description: digest(pull.body || ''), patches,
+    ...(layer && { layer: {
+      id: layer.id, number: layer.number, position: layer.position, size: layer.size,
+      parent: layer.parent, below: layer.below, lineage: layer.contentLineage,
+    } }),
+  });
+}
+
 // A layer context comes only from the independently read, ordered stack.
 // Leave ordinary identities byte-for-byte unchanged across the upgrade.
 export function snapshot(pull, files, layer) {
@@ -32,10 +62,12 @@ export function snapshot(pull, files, layer) {
     source: pull.head.repo?.id || 0, author: pull.user.id, commits: pull.commits,
     title: pull.title, description: digest(pull.body || ''), paths, ...(layer && { layer }),
   };
+  const contentKey = contentDigest(pull, files, layer);
   return {
-    ...raw, identity: digest(raw), titleDigest: digest(raw.title), title: raw.title.slice(0, 180), paths: paths.slice(0, 30),
-    // Use this key only to group reminders. A changed base always invalidates
-    // an approval, even with no visible changes in a still-unreviewed PR.
+    ...raw, identity: digest(raw), contentKey, titleDigest: digest(raw.title), title: raw.title.slice(0, 180),
+    paths: paths.slice(0, 30),
+    // Group reminders when only the base tip moves under the same head.
+    // Approvals use contentKey instead; a new head is a new reminder.
     noticeKey: digest({ ...raw, base: undefined, additions: pull.additions,
       deletions: pull.deletions, risky: paths.filter(disallowed) }),
     risky: paths.filter(disallowed).slice(0, 8),
@@ -69,10 +101,20 @@ export function assess(s, grant, previous, now) {
       !s.paths.some(p => p.startsWith('app/test/') && p.endsWith('_test.dart')) ||
       !s.paths.every(p => p.startsWith('app/lib/' + grant.feature + '/') ||
         p.startsWith('app/test/' + grant.feature + '/')))) attention.push('Outside the incident scope');
-  if (previous?.identity === s.identity) {
+  // Keep an owner approval across update-to-main when the reviewed contribution
+  // is unchanged, including native stack layers whose own patches still match.
+  // Rows stored before contentKey existed keep their decision when the identity
+  // is unchanged and pick up the new key on write. Session authorization stays
+  // identity-bound. A new title, description or file patch needs a fresh decision.
+  const sameIdentity = previous?.identity === s.identity;
+  const sameContent = previous?.contentKey === s.contentKey ||
+    (sameIdentity && !previous?.contentKey);
+  if (sameContent) {
     if (previous.status === 'rejected') return { status: 'rejected', source, attention };
     if (previous.status === 'approved' && previous.approvedBy === owner &&
-        previous.approvedAt + 72 * 3600000 > now) return { status: 'approved', source, attention };
+        previous.approvedAt + 72 * 3600000 > now) {
+      return { status: 'approved', source, attention };
+    }
   }
   return { status: attention.length ? 'pending' : 'authorized', source, attention };
 }
@@ -120,28 +162,37 @@ export function observe(state, s, now, sender) {
     Object.assign(policy, { status: 'authorized', source: 'release-record', attention: [] });
   }
   const same = previous?.identity === s.identity && previous.status !== 'closed';
+  const sameContent = Boolean(previous && previous.status !== 'closed' && previous.contentKey === s.contentKey);
+  const legacyUpgrade = Boolean(previous && previous.status !== 'closed' && same && !previous.contentKey);
   if (grant && policy.source === grant.origin && s.open) grant.pull = s.number;
   const pending = policy.status === 'pending';
   const keepNotice = pending && previous?.status === 'pending' &&
     (same || s.noticeKey && previous.noticeKey === s.noticeKey);
+  const keepApproval = !pending && (sameContent || legacyUpgrade) && previous.status === 'approved' &&
+    policy.status === 'approved' && previous.approvedBy === owner;
   const item = {
-    ...(same && !pending ? previous : {}), ...s, ...policy, checked: now,
-    firstSeen: keepNotice || same && !pending ? previous.firstSeen : now,
+    ...(same && !pending ? previous : keepApproval ? {
+      approvedBy: previous.approvedBy, approvedAt: previous.approvedAt,
+      seen: previous.seen, pushed: previous.pushed, fallback: previous.fallback,
+      reminded: previous.reminded, lease: previous.lease, mergeFailure: previous.mergeFailure,
+    } : {}), ...s, ...policy, checked: now,
+    firstSeen: keepNotice || same && !pending || keepApproval ? previous.firstSeen : now,
   };
   if (keepNotice) {
-    if (same && previous.mergeFailure) item.mergeFailure = previous.mergeFailure;
+    if ((same || keepApproval) && previous.mergeFailure) item.mergeFailure = previous.mergeFailure;
     for (const key of ['seen', 'pushed', 'fallback', 'reminded']) {
       if (previous[key]) item[key] = previous[key];
     }
-    if (same && previous.lease) item.lease = previous.lease;
+    if ((same || keepApproval) && previous.lease) item.lease = previous.lease;
   }
   if (policy.status === 'closed') {
     // The closed webhook can arrive before GitHub returns the merge receipt.
-    // Preserve the approved identity only when the base alone moved on close.
-    const unchanged = previous?.head === s.head && previous.noticeKey && previous.noticeKey === s.noticeKey;
+    // Preserve the approved identity when the contribution itself is unchanged.
+    const unchanged = previous?.contentKey && previous.contentKey === s.contentKey;
     state.requests[s.number] = { number: s.number, head: s.head, status: 'closed',
-      identity: unchanged ? previous.identity : s.identity, noticeKey: s.noticeKey,
-      previous: previous?.previous || previous?.status || 'closed', approvedBy: previous?.approvedBy,
+      identity: unchanged ? previous.identity : s.identity, contentKey: s.contentKey,
+      noticeKey: s.noticeKey, previous: previous?.previous || previous?.status || 'closed',
+      approvedBy: previous?.approvedBy,
       // Repeated close deliveries must not transplant a receipt to another revision.
       ...(previous?.head === s.head && previous.merged &&
         { merged: previous.merged, mergedAt: previous.mergedAt }) };

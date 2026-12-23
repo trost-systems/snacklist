@@ -1,0 +1,134 @@
+// GitHub merge queue support. Authorization on a merge_group commit covers
+// every PR in that synthetic group, and only while each still has a valid
+// owner decision for its current contribution.
+import { appId, change, checkName, origin, Refusal, repoId } from './github.mjs';
+import { digest, observe, sha, validNumber } from './policy.mjs';
+import { cleared, inspectPrefix, readDiff, requireStack } from './stack.mjs';
+import { reviewHash } from '../public/review-link.js';
+
+const tipPattern = /^refs\/heads\/gh-readonly-queue\/(?:[\w.-]+(?:\/[\w.-]+)*)\/pr-([1-9]\d*)-([a-f0-9]{40})$/;
+
+export function mergeQueueRule(rules) {
+  return Array.isArray(rules) && rules.some(r => r.type === 'merge_queue');
+}
+
+export async function mergeQueueEnabled(read) {
+  return mergeQueueRule(await read('/rules/branches/main?per_page=100'));
+}
+
+export function tipFromMergeGroup(group) {
+  if (!group || group.base_ref !== 'refs/heads/main' || !sha(group.base_sha) || !sha(group.head_sha)) {
+    return null;
+  }
+  const match = tipPattern.exec(group.head_ref || '');
+  if (!match) return null;
+  const number = Number(match[1]);
+  const head = match[2];
+  return validNumber(number) && sha(head) ? { number, head, groupSha: group.head_sha, base: group.base_sha } : null;
+}
+
+const queueQuery = `query Queue($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) {
+    mergeQueue(branch: "main") {
+      entries(first: 100) {
+        nodes {
+          position
+          state
+          pullRequest { number headRefOid }
+        }
+      }
+    }
+  }
+}`;
+
+export async function queueMembers(graphql, tipNumber) {
+  requireStack(validNumber(tipNumber), 'Missing merge queue tip');
+  const result = await graphql(queueQuery, { owner: 'trost-systems', name: 'snacklist' });
+  const nodes = result?.data?.repository?.mergeQueue?.entries?.nodes;
+  if (!Array.isArray(nodes) || result?.errors) throw new Refusal(409, 'Merge queue membership unavailable');
+  const tip = nodes.find(n => n?.pullRequest?.number === tipNumber);
+  requireStack(tip && Number.isSafeInteger(tip.position), 'Tip PR is not in the merge queue');
+  const members = nodes.filter(n => Number.isSafeInteger(n?.position) && n.position <= tip.position &&
+    validNumber(n.pullRequest?.number) && sha(n.pullRequest.headRefOid))
+    .sort((a, b) => a.position - b.position);
+  requireStack(members.length > 0 && members.at(-1).pullRequest.number === tipNumber,
+    'Incomplete merge queue prefix');
+  return members.map(n => ({ number: n.pullRequest.number, head: n.pullRequest.headRefOid, position: n.position }));
+}
+
+export function groupCheckBody(groupSha, members, ok, reason) {
+  const identity = digest({ group: groupSha, members: members.map(m => ({
+    number: m.number, contentKey: m.contentKey, identity: m.identity,
+  })) });
+  const tip = members.at(-1);
+  return {
+    name: checkName, external_id: identity,
+    details_url: origin + '/' + (tip ? reviewHash(tip) : ''),
+    status: 'completed', conclusion: ok ? 'success' : 'failure',
+    output: {
+      title: ok ? 'Approved members cover this merge group' :
+        (reason || 'Merge group needs a fresh owner decision'),
+      summary: ok ?
+        'Every pull request in this merge group still has a valid owner approval for its reviewed contribution.' :
+        'The merge queue will not land this group until each member is reviewed again.',
+    },
+  };
+}
+
+async function inspectMember(read, number) {
+  const pull = await read('/pulls/' + number);
+  requireStack(pull.number === number && pull.base?.repo?.id === repoId, 'Unexpected queue member');
+  if (pull.stack) return (await inspectPrefix(read, pull)).at(-1);
+  requireStack(pull.base.ref === 'main', 'Queue member must target main');
+  return readDiff(read, pull);
+}
+
+export async function authorizeMergeGroup(read, graphql, write, group, commit = change) {
+  const tip = tipFromMergeGroup(group);
+  if (!tip) throw new Refusal(409, 'Unrecognized merge group');
+  const queued = await queueMembers(graphql, tip.number);
+  requireStack(queued.at(-1).head === tip.head, 'Merge group tip head moved');
+  const members = [];
+  for (const entry of queued) {
+    const fresh = await inspectMember(read, entry.number);
+    requireStack(fresh.head === entry.head && fresh.open && !fresh.hold, 'Queue member changed');
+    const row = await commit('Confirm merge group member #' + entry.number, state =>
+      observe(state, fresh, Date.now()));
+    requireStack(cleared(row) && row.contentKey === fresh.contentKey && row.head === fresh.head,
+      'Missing release authorization for #' + entry.number);
+    members.push(row);
+  }
+  const body = groupCheckBody(tip.groupSha, members, true);
+  const existing = await read('/commits/' + tip.groupSha + '/check-runs?check_name=' +
+    encodeURIComponent(checkName) + '&filter=latest&per_page=100');
+  const current = existing.check_runs?.find(c => c.app?.id === appId && c.name === checkName);
+  if (current?.external_id === body.external_id && current.conclusion === 'success') return members;
+  if (current && (current.status === 'in_progress' || current.conclusion)) {
+    await write('/check-runs/' + current.id, 'PATCH', body);
+  } else {
+    await write('/check-runs', 'POST', { head_sha: tip.groupSha, ...body });
+  }
+  return members;
+}
+
+export async function rejectMergeGroup(read, write, group, reason) {
+  const tip = tipFromMergeGroup(group);
+  if (!tip) return;
+  const body = groupCheckBody(tip.groupSha, [{ number: tip.number, head: tip.head,
+    identity: digest({ number: tip.number, head: tip.head }), contentKey: 'rejected' }], false, reason);
+  const existing = await read('/commits/' + tip.groupSha + '/check-runs?check_name=' +
+    encodeURIComponent(checkName) + '&filter=latest&per_page=100');
+  const current = existing.check_runs?.find(c => c.app?.id === appId && c.name === checkName);
+  if (current) await write('/check-runs/' + current.id, 'PATCH', body);
+  else await write('/check-runs', 'POST', { head_sha: tip.groupSha, ...body });
+}
+
+export function enqueueOptions(head, method) {
+  requireStack(sha(head), 'Missing PR head');
+  return {
+    sha: head,
+    merge_method: method,
+    merge_action: 'merge_queue',
+    bypass_rules: false,
+  };
+}

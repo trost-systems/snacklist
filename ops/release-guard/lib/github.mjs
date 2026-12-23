@@ -61,12 +61,17 @@ export async function api(path, token, method = 'GET', body = undefined) {
 }
 
 const tokens = new Map();
+export function resetGithubTokens() { tokens.clear(); }
 // Never give the installation token to a runner. Limit each token to one
 // repository and to the rights of its specific operation.
 export async function github(purpose) {
   const state = purpose === 'state';
   const permissions = {
     inspect: { actions: 'read', contents: 'read', pull_requests: 'read', checks: 'read' },
+    // Requested only for merge-group membership. GitHub's installation token
+    // key is merge_queues (read|write). Ordinary inspect must not ask for it:
+    // if the App has not been granted Merge queues yet, token creation fails.
+    queue: { merge_queues: 'read', pull_requests: 'read' },
     check: { checks: 'write' },
     publish: { contents: 'write', pull_requests: 'write' },
     state: { contents: 'write' },
@@ -76,9 +81,15 @@ export async function github(purpose) {
   if (!permissions) throw new Error('Unknown GitHub capability');
   let saved = tokens.get(purpose);
   if (!saved || saved.until < Date.now()) {
-    const data = await api('/app/installations/' + installation + '/access_tokens', appJwt(), 'POST', {
-      repository_ids: [state ? 1503200288 : repoId], permissions,
-    });
+    let data;
+    try {
+      data = await api('/app/installations/' + installation + '/access_tokens', appJwt(), 'POST', {
+        repository_ids: [state ? 1503200288 : repoId], permissions,
+      });
+    } catch (error) {
+      if (purpose === 'queue') throw new Refusal(409, 'Merge queue membership unavailable');
+      throw error;
+    }
     saved = { token: data.token, until: Date.parse(data.expires_at) - 120000 };
     tokens.set(purpose, saved);
   }
@@ -110,18 +121,29 @@ export async function github(purpose) {
       throw new Refusal(409, 'Could not confirm the record branch update');
     }
   };
-  if (purpose === 'inspect') call.artifact = async id => {
-    if (!/^[1-9]\d+$/.test(id)) throw new Refusal(400, 'Invalid artifact identifier');
-    const r = await fetch('https://api.github.com/repos/' + repo + '/actions/artifacts/' + id + '/zip', {
-      redirect: 'manual', signal: AbortSignal.timeout(10000), headers: {
-        Authorization: 'Bearer ' + saved.token, Accept: 'application/vnd.github+json',
-        'User-Agent': 'snacklist-release-guard',
-      },
-    });
-    const url = r.headers.get('location');
-    if (r.status !== 302 || !url?.startsWith('https://')) throw new Refusal(409, 'GitHub archive unavailable');
-    return url;
-  };
+  if (purpose === 'inspect') {
+    call.artifact = async id => {
+      if (!/^[1-9]\d+$/.test(id)) throw new Refusal(400, 'Invalid artifact identifier');
+      const r = await fetch('https://api.github.com/repos/' + repo + '/actions/artifacts/' + id + '/zip', {
+        redirect: 'manual', signal: AbortSignal.timeout(10000), headers: {
+          Authorization: 'Bearer ' + saved.token, Accept: 'application/vnd.github+json',
+          'User-Agent': 'snacklist-release-guard',
+        },
+      });
+      const url = r.headers.get('location');
+      if (r.status !== 302 || !url?.startsWith('https://')) throw new Refusal(409, 'GitHub archive unavailable');
+      return url;
+    };
+  }
+  if (purpose === 'queue') {
+    call.graphql = (query, variables) => {
+      if (typeof query !== 'string' || !query.includes('mergeQueue') ||
+          variables?.owner !== 'trost-systems' || variables?.name !== 'snacklist') {
+        throw new Refusal(400, 'Unexpected GraphQL request');
+      }
+      return api('/graphql', saved.token, 'POST', { query, variables });
+    };
+  }
   return call;
 }
 

@@ -11,6 +11,7 @@ let current;
 let busy = false;
 let revision = 0;
 const following = new Map();
+const selected = new Set();
 let refreshTimer;
 let lastReview;
 // On reload, automatic scroll restoration can override our first scroll
@@ -76,6 +77,7 @@ async function api(body, query = '') {
   if (r.status === 401) {
     revision++;
     following.clear();
+    selected.clear();
     clearTimeout(refreshTimer);
     get('locked').hidden = false;
     get('desk').hidden = get('signout').hidden = true;
@@ -120,7 +122,7 @@ function ask(row, action, article) {
   get('question').textContent = approve ? (row.layer ? 'Approve this layer?' :
     'Approve and merge when CI passes?') : 'Request changes?';
   get('subject').replaceChildren(reviewReference(row, 'strong'),
-    approve ? 'This revision becomes eligible for production. A new revision needs a fresh review.' :
+    approve ? 'This revision becomes eligible for production. Updating onto main keeps the approval when the reviewed diff is unchanged. A changed contribution needs a fresh review.' :
       'This revision stays blocked until a new change is pushed.');
   if (row.layer && approve) {
     get('subject').append(' This approves only PR #' + row.number +
@@ -134,6 +136,51 @@ function ask(row, action, article) {
   };
   get('decision').showModal();
   get('cancel').focus();
+}
+
+function askBatch(rows) {
+  get('question').textContent = 'Approve ' + rows.length + ' pull requests?';
+  get('subject').replaceChildren();
+  get('subject').append('Each selected revision becomes eligible to merge. The merge queue updates them onto main and lands them in order. An approval stays valid when only the base moves and the reviewed diff is unchanged.');
+  const list = document.createElement('ul');
+  for (const row of rows) {
+    const item = document.createElement('li');
+    item.append(reviewReference(row, 'strong'), ' ', text('bdi', row.title));
+    list.append(item);
+  }
+  get('subject').append(list);
+  get('confirm').textContent = 'Approve selected';
+  get('confirm').onclick = () => {
+    get('decision').close();
+    run(async () => {
+      notice('Saving…');
+      await api({ action: 'approve-batch', reviews: rows.map(r => ({ number: r.number, identity: r.identity })) });
+      selected.clear();
+      await load();
+    });
+  };
+  get('decision').showModal();
+  get('cancel').focus();
+}
+
+function syncBatchBar() {
+  const bar = get('batch-bar');
+  const requests = current?.requests || [];
+  const batchable = requests.filter(r => !r.layer);
+  bar.hidden = batchable.length < 2;
+  if (bar.hidden) {
+    selected.clear();
+    return;
+  }
+  for (const number of [...selected]) {
+    if (!batchable.some(r => r.number === number)) selected.delete(number);
+  }
+  const all = get('batch-all');
+  all.checked = batchable.length > 0 && batchable.every(r => selected.has(r.number));
+  all.indeterminate = selected.size > 0 && !all.checked;
+  const button = get('batch-approve');
+  button.disabled = selected.size === 0;
+  button.textContent = selected.size ? 'Approve selected (' + selected.size + ')' : 'Approve selected';
 }
 
 function summary() {
@@ -535,6 +582,22 @@ function review(row) {
   title.id = 'title-' + row.number;
   ref.id = 'revision-' + row.number;
   article.setAttribute('aria-labelledby', title.id + ' ' + ref.id);
+  const heading = text('div', '', 'review-heading');
+  if (!row.layer && (current?.requests || []).filter(r => !r.layer).length > 1) {
+    const pick = text('label', '', 'batch-pick');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = selected.has(row.number);
+    box.setAttribute('aria-label', 'Select PR #' + row.number + ' for batch approval');
+    box.onchange = () => {
+      if (box.checked) selected.add(row.number);
+      else selected.delete(row.number);
+      syncBatchBar();
+    };
+    pick.append(box);
+    heading.append(pick);
+  }
+  heading.append(title);
   const link = text('a', 'View diff for #' + row.number + ' ↗');
   link.href = 'https://github.com/trost-systems/snacklist/pull/' + row.number + '/files/';
   link.target = '_blank';
@@ -544,7 +607,7 @@ function review(row) {
   const date = text('time', new Date(row.firstSeen).toLocaleString());
   date.dateTime = new Date(row.firstSeen).toISOString();
   meta.append(date);
-  article.append(title, ref, meta,
+  article.append(heading, ref, meta,
     text('p', row.attention.join('. ') + '.', 'hint'));
   if (row.layer) {
     const below = row.layer.below.map(n => '#' + n).join(', ');
@@ -636,6 +699,7 @@ async function load(confirmed = []) {
     ...current.incidents.filter(r => r.kind === 'workflow').map(r => actionCard(r, 'incident')),
     ...current.incidents.filter(r => r.kind !== 'workflow').map(r => actionCard(r, 'incident')), ...current.requests.map(review),
     ...[...following.values()].map(e => e.node), ...confirmed);
+  syncBatchBar();
   if (!current.active) notice('Setup in progress. You can already enable notifications on this device.');
   locateReview();
   get('grants').replaceChildren(...current.grants.map(g => {
@@ -671,6 +735,21 @@ get('grant').onsubmit = event => {
 get('cancel').onclick = () => get('decision').close();
 get('signout').onclick = () => run(() => submit({ action: 'logout' }));
 get('refresh').onclick = () => run(load);
+get('batch-all').onchange = () => {
+  const batchable = (current?.requests || []).filter(r => !r.layer);
+  if (get('batch-all').checked) for (const row of batchable) selected.add(row.number);
+  else selected.clear();
+  for (const row of batchable) {
+    const input = get('queue').querySelector(
+      'input[aria-label="Select PR #' + row.number + ' for batch approval"]');
+    if (input) input.checked = selected.has(row.number);
+  }
+  syncBatchBar();
+};
+get('batch-approve').onclick = () => {
+  const rows = (current?.requests || []).filter(r => !r.layer && selected.has(r.number));
+  if (rows.length) askBatch(rows);
+};
 globalThis.addEventListener('hashchange', () => {
   if (get('decision').open) {
     get('decision').close();
