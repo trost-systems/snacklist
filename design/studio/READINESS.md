@@ -75,3 +75,35 @@ The list-only [member retry](../../app/test/household/market_members_retry_test.
 [Widgetbook](../../app/widgetbook/README.md) provides three examples in German and English, six stories in total. Try the locked, enabled and failed decision, privacy switches, retry, weekday selection, claims, price changes, Undo and reset. The [interaction tests](../../app/widgetbook/test/market_controls_test.dart) exercise real widgets with in-memory examples. Device permission, persistence, synchronization and billing still require the app.
 
 **Before widening the pilot**, repeat the critical paths in German and English, light and dark, on small and wide layouts. Include real keyboards, dictation, VoiceOver and TalkBack. Record what a second shopper actually sees after reconnecting. Use the Linux reference run for [switcher screenshots](../../app/test/household/switcher_sheet_test.dart). On macOS, ten screenshot tests differed from the stored goldens. All 28 affected renders were byte-identical between a clean checkout and the reviewed changes.
+
+## Gaps closed on #885 (23 December 2026)
+
+Code gaps filled while keeping Market behind its existing flags (no design-flag removal, Market not turned on for everyone):
+
+- **Launcher and splash.** `design/app-icon/build.mjs` writes the Market Sprig apple into the real iOS, Android and web launcher and splash slots from `design/app-icon/market/`. Site, MCP, Alexa, store listing icons and the in-app brand mark stay on Soft tile. The launcher is not behind a UI flag.
+- **Store screenshots.** `scripts/store-screenshots.sh --market` produces German and English phone covers for Play and the App Store (on-hold while `market-quick-add` is off). Tablets, the feature graphic and the Play icon are unchanged.
+- **Emails.** Auth and product mails use Market Pickle colours and `snacklist-apple-96.png`. Hosted auth templates change only after `auth_mail.ts` runs with the new logo live. The catalog demo screenshot still shows the hex list.
+- **Product art.** Catalog DE/EN and the checked-in samples still match. The 99.9% across-stores target is not demonstrated on an independent release basket.
+
+## Still open
+
+### Code / product (not physical devices)
+
+1. **Market flags stay off.** `market-quick-add` and `market-first-trip` remain `off` in `releases/flags.json`. PostHog has no `market-quick-add` flag yet. Do not turn Market on for everyone from this PR. `independent-lists` is 100% in PostHog while `releases/flags.json` still says `off`.
+2. **Flag dependencies for a Market pilot.** `marketEnabled` still needs all five of `market-quick-add`, `add-feedback-list`, `add-sheet-compact`, `add-ae2-list-peeks` and `add-match-rows`. Useful product flags for the release paths: `hide-categories` (Stores), `input-stable-rows` and `on-device-catalog` (Quick Add), `list-declutter`, `open-store-app`, `display-name`, `public-api` / `unified-keys`. `market-first-trip` stays a separate product flag. Soft look when Market is off still uses `redesign-rd1`.
+3. **Website “See the current app” still (#933).** On `t3/market-website`, `launch.screenshot` (“Aktuelle App ansehen” / “See the current app”) shows `site/public/media/hero-*-compact*.webp` from the shipping list UI (`site/landing.mjs`, `site/scenes/capture-hero.sh`). To show Market once the app redesign ships: re-capture those hero phone screens from a Market-flagged build (add `market-quick-add` only for that capture, not into `marketing/CAPTURE_FLAGS`), update `hero.image` alt text, and keep or drop the disclosure. Wide hero assets should match. Prepare on #933; this branch does not change the site.
+4. **MCP logo** still Soft tile (`mcp-proxy/public/static/logo.svg`).
+5. **Store listing icons / Alexa** still Soft tile until those packages are updated by hand.
+6. **In-app brand mark** on login/welcome still Soft tile, so a Market splash can be followed by the old mark until that slot switches.
+7. **API and MCP access keys page** left alone (separate progressive-disclosure design round).
+8. **Product illustration 99.9%.** Need a frozen independent basket per market and shop type; checked-in samples are not that proof.
+9. **Email demo screenshot** in the catalog still shows the hex list.
+10. Removing the design-switch flags and the old design waits until next week (Peter, 23 December).
+
+### Physical-device and store checks (cannot do here)
+
+1. Two physical phones with real connectivity loss and a shared shop.
+2. A real purchase and restore on signed iOS and Android store builds (RevenueCat).
+3. VoiceOver and TalkBack on the Market path through 200% text.
+4. Cold launch icon and splash on light/dark wallpapers, iOS tinted/clear, Android round/squircle/themed icons.
+5. Dictation and real keyboards on device.
