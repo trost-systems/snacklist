@@ -528,9 +528,17 @@ Deno.test('job 421: with the switch off, the 17 live tools each have the same ti
 const listOnly = { listOnly: true, listsStores: false, mcpLists: true, canCreate: true };
 const agent: Auth = { via: 'oauth', userId: 'u', householdId: 'h', clientId: 'c', sessionId: 's' };
 Deno.test('mcp_lists_stores on does not add list-only management tools', async () => {
-  const s = serve(locked, 'en', { listOnly: true, listsStores: true, mcpLists: false, canCreate: true }, agent);
+  const s = serve(locked, 'en', {
+    listOnly: true,
+    listsStores: true,
+    mcpLists: false,
+    canCreate: true,
+  }, agent);
   const { tools } = (await message(await s.handle(rpc('tools/list')))).result;
-  assertEquals(tools.some((t) => ['create_list', 'rename_list', 'add_store', 'rename_store'].includes(t.name)), false);
+  assertEquals(
+    tools.some((t) => ['create_list', 'rename_list', 'add_store', 'rename_store'].includes(t.name)),
+    false,
+  );
 });
 
 Deno.test('list-only discovery: no household or category, scoped creation and explicit safety hints', async () => {
