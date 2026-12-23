@@ -2,7 +2,7 @@
 
 Unzip the folder and open **index.html** offline. Switch between **EN** and **DE**. Choose **112 px** for a small shelf view or open any picture to inspect its original PNG. The **proofs** folder shows each row at 112 and 358 px per picture. **captions.md** pairs the words and alt text with the exact filenames.
 
-**Private draft.** These screenshots show the Market Flutter preview with fictional shoppers. Before publishing, verify every visible feature, interaction and label against the shipping app and the current store guidance. The release screenshot workflow stays separate.
+**Private draft.** These screenshots show the Market Flutter preview with fictional shoppers. Before publishing, verify every visible feature, interaction and label against the shipping app and the current store guidance. `scripts/store-screenshots.sh --market` draws the same four covers as held store files, with its own words in `captions.yaml` ([Store screenshots](../../../docs/STORE_SCREENSHOTS.md#market-preview)).
 
 ## A shopping list starts at home
 
