@@ -47,6 +47,12 @@ try {
         if (req.method() === 'POST') {
           const body = req.postDataJSON();
           decisions.push(body);
+          if (body.action === 'approve-batch') {
+            const numbers = new Set(body.reviews.map(r => r.number));
+            watched = requests.filter(r => numbers.has(r.number)).map(r => ({ ...r, status: 'approved' }));
+            requests = requests.filter(r => !numbers.has(r.number));
+            return route.fulfill({ json: { approved: [...numbers] } });
+          }
           if (body.number === fixture.number && body.action === 'approve') return approve(route);
         }
         const query = new URL(req.url()).searchParams;
@@ -151,12 +157,35 @@ try {
     if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/long-' + width + colorScheme + '.png' });
     assert.deepEqual(decisions, []);
     requests = [fixture];
+    requests = [peer(39, 'Update shopping history', '9fb30b2e5e1bc14b3b78b7e9e0831966ecb8b7c4'),
+      peer(41, 'Check prices in both stores', fixture.head), fixture, peer(43, 'Improve the release notes', 'c'.repeat(40))];
     await page.goto(inbox);
     await page.reload();
     await page.getByText(fixture.title).waitFor();
     assert.equal(await selected.count(), 0);
     await page.evaluate(() => document.fonts.ready);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= globalThis.innerWidth));
+    await page.locator('#batch-bar').waitFor({ state: 'visible' });
+    await page.getByLabel('Select PR #42 for batch approval').check();
+    await page.getByLabel('Select PR #43 for batch approval').check();
+    assert.equal(await page.locator('#batch-approve').textContent(), 'Approve selected (2)');
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/batch-' + width + colorScheme + '.png' });
+    await page.locator('#batch-approve').click();
+    await page.locator('#decision[open]').waitFor();
+    await page.getByText('Approve 2 pull requests?').waitFor();
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/batch-confirm-' + width + colorScheme + '.png' });
+    await page.getByText('Cancel').click();
+    await page.getByLabel('Select all pull requests').check();
+    assert.equal(await page.locator('#batch-approve').textContent(), 'Approve selected (4)');
+    await page.locator('#batch-approve').click();
+    await save(page.locator('#confirm'));
+    assert.equal(decisions.at(-1).action, 'approve-batch');
+    assert.deepEqual(decisions.at(-1).reviews.map(r => r.number).sort((a, b) => a - b), [39, 41, 42, 43]);
+    decisions.length = 0;
+    requests = [fixture];
+    watched = [];
+    await page.reload();
+    await page.getByText(fixture.title).waitFor();
     if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/inbox-' + width + colorScheme + '.png' });
     await page.getByText('Approve & merge').click();
     assert.equal(decisions.length, 0);

@@ -10,7 +10,7 @@ import { dispatchWork } from '../lib/dispatch.mjs';
 import { releaseDecision } from '../lib/publication.mjs';
 import { requireProtection } from '../lib/protection.mjs';
 import { freshGrant, liveSessions, revokeSession } from '../lib/policy.mjs';
-import { refresh, enabled } from '../lib/pulls.mjs';
+import { approveBatch, refresh, enabled } from '../lib/pulls.mjs';
 
 export async function inboxReleases(data, inspect, clock = Date.now) {
   let review;
@@ -152,6 +152,9 @@ export const POST = restrict(async request => {
   }
   if (body.kind === 'release' && body.action === 'pause') {
     return change('Owner paused publication', state => releaseDecision(state, body, Date.now()));
+  }
+  if (body.action === 'approve-batch') {
+    return approveBatch(body.reviews);
   }
   if (['approve', 'reject', 'acknowledge'].includes(body.action)) {
     if (body.kind === 'release') {

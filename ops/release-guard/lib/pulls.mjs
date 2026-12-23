@@ -3,7 +3,9 @@ import { github, change, repoId, appId, origin, checkName, Refusal } from './git
 import { revisionSender, rememberRevision, observe, decide, validNumber, sha } from './policy.mjs';
 import { green } from './ci.mjs';
 import { checked, cleared, inspectPrefix, readDiff, requireStack, samePrefix } from './stack.mjs';
-import { submitStack } from './stack-merge.mjs';
+import { queueResult, stackPath, submitStack } from './stack-merge.mjs';
+import { authorizeMergeGroup, enqueueOptions, mergeQueueEnabled, rejectMergeGroup,
+  tipFromMergeGroup } from './merge-queue.mjs';
 import { requireProtection } from './protection.mjs';
 import { queue } from './publication.mjs';
 import { ciAlert } from './attention.mjs';
@@ -237,26 +239,91 @@ export async function refresh(number, decision, alert = true, delivery = undefin
       throw new Refusal(409, 'The release authorization has changed');
     }
     const merger = await github('publish');
-    const merged = await merger('/pulls/' + number + '/merge', 'PUT', {
-      sha: item.head, merge_method: item.commits === 1 ? 'rebase' : 'squash',
-    });
-    if (merged.merged) await change('Record the merged revision', s => {
-      const row = s.requests[number];
-      if (row?.identity === item.identity && row.head === item.head && sha(merged.sha) &&
-          (row.status === item.status || row.status === 'closed' && row.previous === item.status)) {
-        Object.assign(row, { merged: merged.sha, mergedAt: Date.now(), status: 'closed', previous: item.status });
+    const method = item.commits === 1 ? 'rebase' : 'squash';
+    if (await mergeQueueEnabled(reader)) {
+      // Prefer GitHub's merge queue once the ruleset enables it. The group
+      // check on merge_group commits is what covers unrelated PRs together.
+      const response = await merger(stackPath(number), 'PUT', enqueueOptions(item.head, method));
+      const result = queueResult(response, item.head);
+      if (result.phase === 'merged' && sha(response?.details?.sha)) {
+        await change('Record the merged revision', s => {
+          const row = s.requests[number];
+          if (row?.identity === item.identity && row.head === item.head &&
+              (row.status === item.status || row.status === 'closed' && row.previous === item.status)) {
+            Object.assign(row, { merged: response.details.sha, mergedAt: Date.now(),
+              status: 'closed', previous: item.status });
+            delete row.queued;
+          }
+        });
+      } else if (['enqueued', 'pending'].includes(result.phase)) {
+        await change('Record merge queue entry for PR #' + number, s => {
+          const row = s.requests[number];
+          if (row?.identity === item.identity && row.head === item.head && cleared(row)) {
+            row.queued = { at: Date.now(), head: item.head, identity: item.identity, phase: result.phase,
+              ...(result.uuid && { uuid: result.uuid }) };
+          }
+        });
       }
-    });
+    } else {
+      // Until the merge queue is on, Guard itself brings an approved PR onto
+      // current main when only the contribution key is unchanged. Strict
+      // required checks refuse a behind head; update-branch then waits for CI.
+      if (await bringUpToDate(merger, reader, final, item)) return item;
+      const merged = await merger('/pulls/' + number + '/merge', 'PUT', {
+        sha: item.head, merge_method: method,
+      });
+      if (merged.merged) await change('Record the merged revision', s => {
+        const row = s.requests[number];
+        if (row?.identity === item.identity && row.head === item.head && sha(merged.sha) &&
+            (row.status === item.status || row.status === 'closed' && row.previous === item.status)) {
+          Object.assign(row, { merged: merged.sha, mergedAt: Date.now(), status: 'closed', previous: item.status });
+        }
+      });
+    }
   }
   return item;
 }
 
+// Update a direct-on-main PR onto the tip of main when it is behind. Returns
+// true once GitHub accepted the update so the caller skips merge and waits
+// for the synchronize webhook + CI on the new head. Approval carries via
+// contentKey when the PR's own patches are unchanged.
+export async function bringUpToDate(write, read, fresh, item) {
+  if (item.layer || fresh.layer) return false;
+  requireStack(cleared(item) && item.contentKey === fresh.contentKey && item.head === fresh.head,
+    'Missing release authorization before update');
+  const main = await read('/git/ref/heads/main');
+  const tip = main?.object?.sha;
+  if (!sha(tip) || tip === item.base) return false;
+  await write('/pulls/' + item.number + '/update-branch', 'PUT', {
+    expected_head_sha: item.head,
+  });
+  return true;
+}
+
 export async function react(event, payload) {
   if (payload.repository?.id !== repoId) return;
+  if (event === 'merge_group' && payload.action === 'checks_requested') {
+    const group = payload.merge_group;
+    if (!tipFromMergeGroup(group)) return;
+    const reader = await github('inspect');
+    const writer = await github('check');
+    try {
+      // merge_queues is requested only here. Missing App permission fails
+      // closed for this group; ordinary inspect and PR merges keep working.
+      const queue = await github('queue');
+      await authorizeMergeGroup(reader, queue.graphql, writer, group);
+    } catch (error) {
+      await rejectMergeGroup(reader, writer, group, error instanceof Refusal ? error.message :
+        'Could not verify merge group authorization');
+      throw error;
+    }
+    return;
+  }
   if (event === 'pull_request' && (payload.pull_request?.base?.ref === 'main' ||
       payload.pull_request?.stack?.base?.ref === 'main' || payload.changes?.base || payload.action === 'unstacked') &&
       ['opened', 'reopened', 'synchronize', 'ready_for_review', 'edited', 'closed', 'labeled', 'unlabeled',
-        'converted_to_draft', 'stacked', 'unstacked'].includes(payload.action)) {
+        'converted_to_draft', 'stacked', 'unstacked', 'enqueued', 'dequeued'].includes(payload.action)) {
     await refresh(payload.number, null, true, payload);
   }
   if (event === 'workflow_run' && payload.action === 'completed') {
@@ -266,7 +333,9 @@ export async function react(event, payload) {
       await queue(String(run.id));
       return;
     }
-    if (!sha(run?.head_sha) || run.workflow_id !== 393139098 || run.event !== 'pull_request') return;
+    if (!sha(run?.head_sha) || run.workflow_id !== 393139098 ||
+        !['pull_request', 'merge_group'].includes(run.event)) return;
+    if (run.event === 'merge_group') return;
     const client = await github('inspect');
     const pulls = await client('/commits/' + run.head_sha + '/pulls?per_page=100');
     for (const p of pulls.filter(p => p.head.sha === run.head_sha && p.state === 'open' &&
@@ -274,4 +343,35 @@ export async function react(event, payload) {
       await refresh(p.number);
     }
   }
+}
+
+export async function approveBatch(reviews) {
+  if (!Array.isArray(reviews) || reviews.length < 1 || reviews.length > 30) {
+    throw new Refusal(400, 'Select between 1 and 30 pull requests');
+  }
+  const seen = new Set();
+  const reader = await github('inspect');
+  const prepared = [];
+  for (const entry of reviews) {
+    if (!validNumber(entry?.number) || typeof entry.identity !== 'string' || !entry.identity ||
+        seen.has(entry.number)) {
+      throw new Refusal(400, 'Each review needs its current identity');
+    }
+    seen.add(entry.number);
+    const fresh = await inspectPull(entry.number, reader);
+    if (!fresh.open || fresh.hold || fresh.identity !== entry.identity) {
+      throw new Refusal(409, 'PR #' + entry.number + ' changed. Refresh and review again.');
+    }
+    prepared.push({ number: entry.number, identity: entry.identity, fresh });
+  }
+  await change('Owner approved a batch of revisions', state => {
+    for (const entry of prepared) decide(state, entry.fresh, 'approve', entry.identity, Date.now());
+    return true;
+  });
+  const approved = [];
+  for (const entry of prepared) {
+    await refresh(entry.number, null, true);
+    approved.push(entry.number);
+  }
+  return { approved };
 }
