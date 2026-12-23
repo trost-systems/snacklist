@@ -136,7 +136,7 @@ export async function github(purpose) {
     };
   }
   if (purpose === 'queue') {
-    call.graphql = async (query, variables) => {
+    call.graphql = (query, variables) => {
       if (typeof query !== 'string' || !query.includes('mergeQueue') ||
           variables?.owner !== 'trost-systems' || variables?.name !== 'snacklist') {
         throw new Refusal(400, 'Unexpected GraphQL request');

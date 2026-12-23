@@ -40,7 +40,7 @@ test('merge group tip refs encode the PR number and reviewed head', () => {
 });
 
 test('queue membership is the ordered prefix through the tip PR', async () => {
-  const graphql = async () => ({
+  const graphql = () => ({
     data: { repository: { mergeQueue: { entries: { nodes: [
       { position: 1, state: 'AWAITING_CHECKS', pullRequest: { number: 930, headRefOid: headA } },
       { position: 2, state: 'QUEUED', pullRequest: { number: 931, headRefOid: headB } },
@@ -63,7 +63,7 @@ test('a merge group check succeeds only when every member still has a valid appr
   observe(state, snapB, now);
   decide(state, snapB, 'approve', snapB.identity, now);
   const writes = [];
-  const read = async path => {
+  const read = path => {
     if (path === '/pulls/930') return pull(930, headA);
     if (path === '/pulls/931') return pull(931, headB, 'agent/pr-931');
     if (path.startsWith('/pulls/930/files')) return files;
@@ -71,13 +71,13 @@ test('a merge group check succeeds only when every member still has a valid appr
     if (path.startsWith('/commits/' + groupSha + '/check-runs')) return { 'check_runs': [] };
     throw new Error(path);
   };
-  const graphql = async () => ({
+  const graphql = () => ({
     data: { repository: { mergeQueue: { entries: { nodes: [
       { position: 1, state: 'AWAITING_CHECKS', pullRequest: { number: 930, headRefOid: headA } },
       { position: 2, state: 'AWAITING_CHECKS', pullRequest: { number: 931, headRefOid: headB } },
     ] } } } },
   });
-  const write = async (path, method, body) => {
+  const write = (path, method, body) => {
     writes.push({ path, method, body });
     return {};
   };
@@ -91,7 +91,7 @@ test('a merge group check succeeds only when every member still has a valid appr
   const members = await authorizeMergeGroup(read, graphql, write, {
     base_ref: 'refs/heads/main', base_sha: base, head_sha: groupSha,
     head_ref: 'refs/heads/gh-readonly-queue/main/pr-931-' + headB,
-  }, (reason, apply) => apply(state));
+  }, (_reason, apply) => apply(state));
   assert.equal(members.length, 2);
   assert.equal(writes[0].method, 'POST');
   assert.equal(writes[0].body.head_sha, groupSha);
@@ -105,19 +105,19 @@ test('a changed member contribution refuses the merge group', async () => {
   observe(state, snapA, now);
   decide(state, snapA, 'approve', snapA.identity, now);
   const changedFiles = [{ ...files[0], patch: '@@\n+other\n' }];
-  const read = async path => {
+  const read = path => {
     if (path === '/pulls/930') return pull(930, headA);
     if (path.startsWith('/pulls/930/files')) return changedFiles;
     if (path.startsWith('/commits/' + groupSha + '/check-runs')) return { 'check_runs': [] };
     throw new Error(path);
   };
-  const graphql = async () => ({
+  const graphql = () => ({
     data: { repository: { mergeQueue: { entries: { nodes: [
       { position: 1, state: 'AWAITING_CHECKS', pullRequest: { number: 930, headRefOid: headA } },
     ] } } } },
   });
-  await assert.rejects(() => authorizeMergeGroup(read, graphql, async () => ({}), {
+  await assert.rejects(() => authorizeMergeGroup(read, graphql, () => ({}), {
     base_ref: 'refs/heads/main', base_sha: base, head_sha: groupSha,
     head_ref: 'refs/heads/gh-readonly-queue/main/pr-930-' + headA,
-  }, (reason, apply) => apply(state)), /Missing release authorization for #930/);
+  }, (_reason, apply) => apply(state)), /Missing release authorization for #930/);
 });

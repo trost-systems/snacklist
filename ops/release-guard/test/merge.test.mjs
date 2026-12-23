@@ -131,11 +131,11 @@ test('an approved PR behind main is brought up to date without another owner dec
   Object.assign(item, { status: 'approved', approvedBy: owner, approvedAt: Date.now(), contentKey: item.contentKey });
   const tip = '9'.repeat(40);
   let updated = false;
-  const read = async path => {
+  const read = path => {
     if (path === '/git/ref/heads/main') return { object: { type: 'commit', sha: tip } };
     throw new Error(path);
   };
-  const write = async (path, method, body) => {
+  const write = (path, method, body) => {
     assert.equal(path, '/pulls/12/update-branch');
     assert.equal(method, 'PUT');
     assert.deepEqual(body, { expected_head_sha: head });
@@ -144,11 +144,11 @@ test('an approved PR behind main is brought up to date without another owner dec
   };
   assert.equal(await bringUpToDate(write, read, item, item), true);
   assert(updated);
-  const current = async path => {
+  const current = path => {
     if (path === '/git/ref/heads/main') return { object: { type: 'commit', sha: base } };
     throw new Error(path);
   };
-  assert.equal(await bringUpToDate(async () => assert.fail('no write'), current, item, item), false);
+  assert.equal(await bringUpToDate(() => assert.fail('no write'), current, item, item), false);
 });
 
 test('inspect tokens never request merge_queues; queue tokens do', async t => {
@@ -156,7 +156,7 @@ test('inspect tokens never request merge_queues; queue tokens do', async t => {
   process.env.GUARD_GITHUB = JSON.stringify({ id: appId, pem: privateKey.export({ type: 'pkcs8', format: 'pem' }) });
   resetGithubTokens();
   const seen = [];
-  t.mock.method(globalThis, 'fetch', async (input, options) => {
+  t.mock.method(globalThis, 'fetch', (input, options) => {
     const { pathname } = new URL(input);
     if (pathname === '/app/installations/' + installation + '/access_tokens') {
       const body = JSON.parse(options.body);
