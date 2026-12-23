@@ -608,8 +608,44 @@ rollback, crash attribution by patch and a matching staged web build before
 a pilot. Keep store delivery available if the free quota runs out.
 
 CI understands `merge_group`. Native stacks work with the existing
-protected trunk. Keep the general merge queue off until authorization
-also covers synthetic groups of unrelated PRs.
+protected trunk. Release Guard can authorize synthetic merge groups of
+unrelated PRs once every member still has a valid owner approval for its
+reviewed contribution. Direct-on-main approvals survive an update onto a
+newer `main` when the PR's own patches are unchanged; a changed
+contribution needs a fresh decision. The inbox can approve several open
+PRs in one action. **do-not-merge**, owner-only approval and the separate
+store publication / rollout decisions stay as they are.
+
+### Turning on GitHub's merge queue
+
+Do this only after the Release Guard revision that posts
+`Snacklist release authorization` on `merge_group` commits is deployed.
+
+1. On the Snacklist GitHub App, grant **Merge queues: Read** (needed to
+   map a group commit to every PR in that group). Redeploy or restart so
+   new installation tokens pick up the permission.
+2. Deploy the Release Guard revision that includes merge-group
+   authorization and batch approval.
+3. Confirm the App webhook subscribes to `merge_group` /
+   `checks_requested`.
+4. Edit the active ruleset that requires `ci-ok` and
+   `Snacklist release authorization` on `main` (today
+   **Snacklist CI on main**, id `29980917`). Add a `merge_queue` rule, for
+   example: merge method `SQUASH` or `REBASE` to match how you land single
+   commits today, `grouping_strategy` `ALLGREEN`,
+   `check_response_timeout_minutes` at least as long as the slowest CI
+   path (70 when an ios-storekit run is possible), and a small
+   `max_group_size` (start with 5). Keep both required checks. You may
+   leave `strict_required_status_checks_policy` on; the queue still
+   rebuilds against the current tip of `main`.
+5. In the inbox, select several ready PRs, **Approve selected** once, and
+   confirm each enters the queue without another owner click when only
+   `main` moved under an unchanged contribution. If a later land changes
+   another PR's patches, that PR must show up for review again.
+
+Until step 4 lands, Guard keeps the existing direct merge path for
+approved, CI-green PRs. Native stacks continue to use asynchronous stack
+merge and are not mixed into the general merge queue.
 
 ## List migration and supported builds
 

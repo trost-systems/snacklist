@@ -280,26 +280,53 @@ test('only actual PR decisions put validated numbers on the lock screen', () => 
   assert.doesNotMatch(release.title + release.body, /#/);
 });
 
-test('base-only churn does not repage a waiting PR or carry an earlier approval to the new base', () => {
+test('base-only churn does not repage a waiting PR', () => {
   const s = state();
   const first = observe(s, snap, now);
   first.pushed = now;
   const newer = snapshot({ ...pull, base: { ...pull.base, sha: 'c'.repeat(40) } }, low);
   const moved = observe(s, newer, now + 5);
   assert.notEqual(moved.identity, first.identity);
+  assert.equal(moved.contentKey, first.contentKey);
   assert.equal(nextNotice(moved, now + 5), null);
   assert.throws(() => decide(s, newer, 'approve', first.identity, now + 6));
-  decide(s, newer, 'acknowledge', newer.identity, now + 6);
-  decide(s, newer, 'approve', newer.identity, now + 7);
-  for (const [row, at] of [[snap, now + 8], [newer, now + 73 * 3600000]]) {
-    const recheck = observe(structuredClone(s), row, at);
-    assert.equal(recheck.status, 'pending');
-    assert.equal(recheck.approvedAt, undefined);
-    assert.equal(recheck.firstSeen, at);
-    assert.equal(nextNotice(recheck, at), 'push');
-  }
-  const changed = snapshot({ ...pull, title: 'Revised proposal' }, low);
-  const pending = state();
-  observe(pending, snap, now).pushed = now;
-  assert.equal(nextNotice(observe(pending, changed, now + 1), now + 2), 'push');
+});
+
+test('an owner approval survives update-to-main when the reviewed patches are unchanged', () => {
+  const s = state();
+  decide(s, snap, 'approve', observe(s, snap, now).identity, now);
+  const updated = snapshot({
+    ...pull,
+    head: { ...pull.head, sha: 'e'.repeat(40) },
+    base: { ...pull.base, sha: 'c'.repeat(40) },
+  }, low);
+  assert.notEqual(updated.identity, snap.identity);
+  assert.equal(updated.contentKey, snap.contentKey);
+  const carried = observe(s, updated, now + 1);
+  assert.equal(carried.status, 'approved');
+  assert.equal(carried.approvedBy, owner);
+  assert.equal(carried.approvedAt, now);
+  assert.equal(carried.head, updated.head);
+  assert.equal(carried.base, updated.base);
+});
+
+test('a changed contribution after update-to-main needs a fresh owner decision', () => {
+  const s = state();
+  decide(s, snap, 'approve', observe(s, snap, now).identity, now);
+  const changed = snapshot({
+    ...pull,
+    head: { ...pull.head, sha: 'e'.repeat(40) },
+    base: { ...pull.base, sha: 'c'.repeat(40) },
+  }, [{ filename: 'app/lib/list/list.dart', patch: '@@\n+new line\n', status: 'modified', sha: 'f'.repeat(40),
+    additions: 1, deletions: 0 }]);
+  assert.notEqual(changed.contentKey, snap.contentKey);
+  const pending = observe(s, changed, now + 1);
+  assert.equal(pending.status, 'pending');
+  assert.equal(pending.approvedAt, undefined);
+  assert.equal(nextNotice(pending, now + 2), 'push');
+  const renamed = snapshot({ ...pull, title: 'Revised proposal' }, low);
+  const title = state();
+  observe(title, snap, now).pushed = now;
+  decide(title, snap, 'approve', snap.identity, now);
+  assert.equal(observe(title, renamed, now + 1).status, 'pending');
 });

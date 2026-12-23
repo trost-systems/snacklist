@@ -99,13 +99,14 @@ export async function inspectPrefix(read, pull) {
     const layer = {
       id: s.id, number: s.number, position: index + 1, size: s.size, trunk: s.base.sha,
       parent: p.base.ref, below: parents.map(r => r.number), lineage: digest(parents),
+      contentLineage: digest(parents.map(r => r.contentKey)),
     };
     const [item, ref] = await Promise.all([readDiff(read, p, layer),
       read('/git/ref/heads/' + p.head.ref.split('/').map(encodeURIComponent).join('/')), linear(read, p)]);
     requireStack(ref.ref === 'refs/heads/' + item.branch && ref.object?.type === 'commit' &&
       ref.object.sha === item.head, 'Stack branch moved');
     layers.push(item);
-    parents.push({ number: item.number, identity: item.identity });
+    parents.push({ number: item.number, identity: item.identity, contentKey: item.contentKey });
   }
   return layers;
 }

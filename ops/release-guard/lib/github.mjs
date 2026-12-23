@@ -66,7 +66,9 @@ const tokens = new Map();
 export async function github(purpose) {
   const state = purpose === 'state';
   const permissions = {
-    inspect: { actions: 'read', contents: 'read', pull_requests: 'read', checks: 'read' },
+    // merge_queues read lets the guard map a merge_group commit to every PR
+    // still covered by that synthetic group before posting authorization.
+    inspect: { actions: 'read', contents: 'read', pull_requests: 'read', checks: 'read', merge_queues: 'read' },
     check: { checks: 'write' },
     publish: { contents: 'write', pull_requests: 'write' },
     state: { contents: 'write' },
@@ -110,18 +112,27 @@ export async function github(purpose) {
       throw new Refusal(409, 'Could not confirm the record branch update');
     }
   };
-  if (purpose === 'inspect') call.artifact = async id => {
-    if (!/^[1-9]\d+$/.test(id)) throw new Refusal(400, 'Invalid artifact identifier');
-    const r = await fetch('https://api.github.com/repos/' + repo + '/actions/artifacts/' + id + '/zip', {
-      redirect: 'manual', signal: AbortSignal.timeout(10000), headers: {
-        Authorization: 'Bearer ' + saved.token, Accept: 'application/vnd.github+json',
-        'User-Agent': 'snacklist-release-guard',
-      },
-    });
-    const url = r.headers.get('location');
-    if (r.status !== 302 || !url?.startsWith('https://')) throw new Refusal(409, 'GitHub archive unavailable');
-    return url;
-  };
+  if (purpose === 'inspect') {
+    call.artifact = async id => {
+      if (!/^[1-9]\d+$/.test(id)) throw new Refusal(400, 'Invalid artifact identifier');
+      const r = await fetch('https://api.github.com/repos/' + repo + '/actions/artifacts/' + id + '/zip', {
+        redirect: 'manual', signal: AbortSignal.timeout(10000), headers: {
+          Authorization: 'Bearer ' + saved.token, Accept: 'application/vnd.github+json',
+          'User-Agent': 'snacklist-release-guard',
+        },
+      });
+      const url = r.headers.get('location');
+      if (r.status !== 302 || !url?.startsWith('https://')) throw new Refusal(409, 'GitHub archive unavailable');
+      return url;
+    };
+    call.graphql = async (query, variables) => {
+      if (typeof query !== 'string' || !query.includes('mergeQueue') ||
+          variables?.owner !== 'trost-systems' || variables?.name !== 'snacklist') {
+        throw new Refusal(400, 'Unexpected GraphQL request');
+      }
+      return api('/graphql', saved.token, 'POST', { query, variables });
+    };
+  }
   return call;
 }
 
