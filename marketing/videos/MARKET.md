@@ -6,7 +6,8 @@ independent-list flows are live. The still under “See the current app” has i
 
 Record against an isolated local stack with fictional accounts. The mobile-sized web build
 uses a test-only speech adapter to exercise the mobile dictation UI. No microphone audio or
-external AI service is needed. The chat is an editorial illustration of two local MCP calls.
+external AI service is needed. The chat is an editorial illustration: lasagna ingredients
+land on the list, then a party list appears with a dummy invite link.
 List rows, input, suggestions, notifications and updates come from the app. Timings are edited
 for readability. Do not infer service latency from them.
 
@@ -17,7 +18,7 @@ for readability. Do not infer service latency from them.
 | `add-tick` | Honey in the field, its suggestion, the new row, then the strike-through and Undo | 11 s | 4.65 s | 832,477 B |
 | `household-sync` | Anna adds oat milk. Jonas sees “1 new from Anna” and checks it off for both | 12 s | 5.52 s | 897,559 B |
 | `voice-add` | The mic hears milk, eggs and butter. Stop turns the sentence into three items | 10.8 s | 7.34 s | 707,444 B |
-| `mcp-chat` | A connected assistant adds tomatoes and mozzarella and checks off just the tomatoes | 13 s | 4.56 s | 694,559 B |
+| `mcp-chat` | A connected assistant adds grandma's lasagna ingredients, then makes a party list and returns an invite link | 13 s | 5.00 s | 514,921 B |
 
 - **Add.** Start close on the input. Give the two suggestions a full beat before the tap. The
   three other rows leave room to read Undo and Recently used at the same time.
@@ -27,9 +28,11 @@ for readability. Do not infer service latency from them.
 - **Dictate.** The fixture supplies “Milk, Eggs and Butter” or „Milch, Eier und Butter“ through
   the speech platform. Record both states of the microphone and the actual parser result.
   The public web app does not offer a microphone.
-- **Assistant.** The fixture has Premium. Run `add_items` with both groceries and the store,
-  then `tick_items` for the tomatoes. Check both row states before recording the reply.
-  Keep the complete list header in view during the second message.
+- **Assistant.** The film is an illustrated Market chat. First the assistant adds the
+  ingredients for grandma's lasagna and the new rows are highlighted. Then it makes a party
+  list and shows a dummy invite link. On main, MCP `create_list` sits behind
+  `mcp_lists_stores` (off) and no MCP tool returns an invite link; the film still shows that
+  scene. Keep the list header in view during both replies.
 
 The brand fonts, colours and product art come from the Market source. Check even the suggestion
 that nobody selects. This set uses bread, milk, butter, eggs, honey, honeydew, oat milk, olive

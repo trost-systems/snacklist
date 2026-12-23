@@ -56,7 +56,7 @@ it to say what the video shows, and list the change in `site/COPY_NEEDED.md`
 | --- | --- | --- |
 | `add-tick` | Select Honey, tick it off and see Undo | Bottom right |
 | `household-sync` | Anna adds oat milk and Jonas checks it off for both | Top right |
-| `mcp-chat` | A connected assistant adds tomatoes and mozzarella, then checks off only the tomatoes | Bottom right |
+| `mcp-chat` | A connected assistant adds grandma's lasagna ingredients, then makes a party list and returns an invite link | Bottom right |
 | `voice-add` | Dictate milk, eggs and butter and see three separate rows | Bottom right |
 
 Every compact cut reserves the top right for playback. Keep both layouts on the same timeline.

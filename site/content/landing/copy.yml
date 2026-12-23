@@ -344,10 +344,10 @@ demo.voice-add:
   status: draft
   source: "Market recording with scripted recognition in each app language and the app’s dictation and item handling."
 demo.mcp-chat:
-  de: "Ein verbundener KI-Assistent setzt Tomaten und Mozzarella für das Abendessen auf die Liste. Auf die nächste Bitte hakt er nur die Tomaten ab. Mozzarella bleibt auf der Liste."
-  en: "A connected AI assistant adds tomatoes and mozzarella for dinner. When asked to tick off just the tomatoes, it leaves mozzarella on the list."
+  de: "Ein verbundener KI-Assistent setzt die Zutaten für Omas Lasagne auf die Liste; die neuen Artikel sind hervorgehoben. Danach legt er eine Party-Liste an und gibt einen Einladungslink zurück."
+  en: "A connected AI assistant adds the ingredients for grandma's lasagna, with the new items highlighted. Then it makes a party list and returns an invite link."
   status: draft
-  source: "Market recording using a local Premium fixture. The illustrated conversation accompanies real add_items and tick_items calls."
+  source: "Market illustration of the chat. The lasagna beat shows items landing on the list. The party beat is shown in the film; on main, MCP create_list sits behind mcp_lists_stores (off) and no MCP tool returns an invite link."
 
 # The waitlist and the stage CTAs (job 82, docs/WAITLIST.md; the stage is site/config/stage.ts).
 # Texts from the V1 variant and the shared building blocks from job 83 (then Snacklist Launch, now Snacklist PM; brief,
