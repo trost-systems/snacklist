@@ -76,7 +76,7 @@ void main() {
     expect(setup.arguments, containsPair('appUserId', 'peter'));
     expect(
       setup.arguments,
-      containsPair('automaticDeviceIdentifierCollectionEnabled', false),
+      containsPair('deviceIdentifierCollectionMode', 'MANUAL_ONLY'),
     );
     expect(setup.arguments, containsPair('diagnosticsEnabled', false));
     expect(
@@ -90,6 +90,10 @@ void main() {
     await repository().restore(peter);
     expect(native.methods, ['setupPurchases', 'restorePurchases']);
     expect(native.calls.first.arguments, containsPair('appUserId', 'peter'));
+    expect(
+      native.calls.first.arguments,
+      containsPair('deviceIdentifierCollectionMode', 'MANUAL_ONLY'),
+    );
   });
 
   test('restore on a new device: the same user finds their purchase', () async {

@@ -41,7 +41,12 @@ class RevenueCatRepository(
     final configuring = _configuring ??= Purchases.configure(
       PurchasesConfiguration(_apiKey)
         ..appUserID = user.value
-        ..automaticDeviceIdentifierCollectionEnabled = false
+        // Legal: live privacy policy — RevenueCat gets no device identifiers.
+        // manualOnly skips the iOS X-Apple-Device-Identifier (IDFV) header;
+        // StoreKit 2 buy/restore do not need it (only StoreKit 1 receipts from
+        // an Xcode StoreKit Configuration file do; we use StoreKit 2, iOS 17+).
+        ..deviceIdentifierCollectionMode =
+            DeviceIdentifierCollectionMode.manualOnly
         ..shouldShowInAppMessagesAutomatically = false,
     );
     try {
