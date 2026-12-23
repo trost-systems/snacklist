@@ -220,7 +220,8 @@ What to do, by failing job:
   fixes it ships by itself once its CI is green.
 - `plan`, "Profile ... is INVALID": see [Capabilities](#capabilities).
 - If the build inventory is missing, verify both APIs and the release
-  ledger. The allocator advances past reserved trains and used codes.
+  ledger. The allocator advances past submitted or released Apple trains
+  and used build codes; TestFlight-only trains stay reusable.
 - A closed Apple train fails immediately. For a transient Apple upload
   error, the lane looks for an accepted upload before retrying once.
   Check [Apple system status](https://developer.apple.com/system-status/).
@@ -591,12 +592,16 @@ The plan runs `scripts/release/allocation.mjs` once. It takes the highest
 of `BUILD_NUMBER_OFFSET + GITHUB_RUN_NUMBER` and the next free code above
 TestFlight, the four Play tracks and the ledger. Gaps are expected. Reruns
 read the inventories again. A new marketing version must be at least the
-version in the selected commit's `app/pubspec.yaml`, above the last public
-record and above every reserved Apple train. A valid or processing
-unexpired TestFlight upload reserves its version even before submission.
-An editable draft with no such upload can still use its own version.
-A superseded candidate can leave a gap between public versions.
-Closed trains fail immediately without consuming upload retries.
+version in the selected commit's `app/pubspec.yaml` and the next patch
+after the last public ledger release. Internal builds reuse that next
+unpublished marketing version: a TestFlight-only or Play-internal-only
+upload does not consume it, and a higher TestFlight-only train does not
+skip past a lower unpublished one. The marketing version advances only
+once that version has been submitted for App Store review or released
+(Apple closes the train then; ITMS-90186 / ITMS-90062). An explicit higher
+version in `app/pubspec.yaml` still raises the floor for a feature or
+major release. A superseded candidate can leave a gap between public
+versions. Closed trains fail immediately without consuming upload retries.
 
 All three builds receive the same `--build-name` and `--build-number`.
 This leaves the checked-in pubspec and Widgetbook path lock stable.
