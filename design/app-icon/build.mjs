@@ -274,8 +274,9 @@ html { background: ${SPLASH.light}; }
   add(`${STORE}/app-store-1024.png`, icon('light', 1024));
   add(`${STORE}/play-512.png`, icon('light', 512));
 
-  // Market launcher and splash replace the matching AI1 app slots. Site, email, MCP, Alexa,
+  // Market launcher and splash replace the matching AI1 app slots. Site, MCP, Alexa,
   // store listing icons and the in-app brand marks stay on the art module above.
+  // Emails load snacklist-apple-96.png (docs/EMAIL.md), not the Soft tile 96 px file.
   const merged = new Map(out.filter(([path]) => !path.startsWith(`${IOS}/AppIcon.icon/`)));
   for (const [path, data] of marketLaunchers()) merged.set(path, data);
   return [...merged];

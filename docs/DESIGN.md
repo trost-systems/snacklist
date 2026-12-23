@@ -369,11 +369,12 @@ check). `design/app-icon/build.mjs` overlays the committed snapshot in
 slots. Light mode shows the full-colour apple; dark mode the cream silhouette.
 The mark is not behind a feature flag: it ships with every install.
 
-The **site, email, MCP, Alexa, store listing icons and in-app brand marks**
-still come from icon **AI1 Soft tile** (job 385): a honey ring tile on cobalt
-with a white inner tile and cobalt check, drawn from
-`design/app-icon/art/ai1.mjs` and the token file. `--art <module>` draws
-another Soft tile module (round AI's five options live on branch
+The **site, MCP, Alexa, store listing icons and in-app brand marks** still
+come from icon **AI1 Soft tile** (job 385): a honey ring tile on cobalt with
+a white inner tile and cobalt check, drawn from
+`design/app-icon/art/ai1.mjs` and the token file. Emails use the Market apple
+(`site/public/email/snacklist-apple-96.png`, docs/EMAIL.md). `--art <module>`
+draws another Soft tile module (round AI's five options live on branch
 `job/372-app-icon-prototypes`). The Soft tile rasterizer stays plain Node
 (`raster.mjs`).
 
