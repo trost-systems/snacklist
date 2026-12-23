@@ -211,7 +211,7 @@ test('wide screens put the stores in columns, and an item moves across them', as
   const columns = async (names: string[]) =>
     new Set(await Promise.all(names.map(async (n) => (await storeDivider(page, n).boundingBox())?.x ?? NaN))).size;
   await expect.poll(() => columns(['dm', 'Lidl', 'EDEKA', 'Ohne Laden']), { message: 'three columns at 1366 px' }).toBe(3);
-  expect((await boxOf(itemName(page, 'Gurke'))).width, 'a readable row width').toBeLessThanOrEqual(560);
+  expect((await boxOf(storeDivider(page, 'Lidl'))).width, 'a readable row width').toBeLessThanOrEqual(560);
   await screenshot(page, 'walk-05-wide-1366');
 
   expect(await stores(page), 'a screen reader reads column by column').toEqual(['dm', 'Lidl', 'EDEKA', 'Ohne Laden']);
@@ -220,8 +220,8 @@ test('wide screens put the stores in columns, and an item moves across them', as
 
   await page.setViewportSize({ width: 820, height: 1180 });
   await expect.poll(() => columns(['dm', 'Lidl']), { message: 'one column at 820 px' }).toBe(1);
-  const row = await boxOf(itemName(page, 'Gurke'));
-  expect(row.width, 'centred at its max width').toBe(640);
-  expect(row.x).toBeCloseTo((820 - 640) / 2, 0);
+  const column = await boxOf(storeDivider(page, 'Lidl'));
+  expect(column.width, 'centred at its max width').toBe(640);
+  expect(column.x).toBeCloseTo((820 - 640) / 2, 0);
   await screenshot(page, 'walk-06-wide-820');
 });

@@ -224,6 +224,8 @@ function germanTexts(): string[] {
   const pieces = new Set<string>();
   for (const [key, value] of Object.entries(de)) {
     if (key.startsWith('@') || typeof value !== 'string' || value === en[key]) continue;
+    // Starter grocery names can appear as typed items; they are not UI chrome.
+    if (key.startsWith('marketStarter')) continue;
     // Placeholders and plural forms (nested braces) split a message into the literal text around them.
     let depth = 0;
     let outside = '';

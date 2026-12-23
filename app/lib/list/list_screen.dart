@@ -218,6 +218,10 @@ class _ShoppingListState() extends State<_ShoppingList> {
       defaultTargetPlatform != TargetPlatform.iOS &&
       defaultTargetPlatform != TargetPlatform.android;
 
+  /// The add bar is rebuilt after pricing. Autofocus only on its first
+  /// mount: a later one would open the sheet over the saved price.
+  var _addBarCreated = false;
+
   @override
   void initState() {
     super.initState();
@@ -233,6 +237,9 @@ class _ShoppingListState() extends State<_ShoppingList> {
     _links = context.read<ListLinks?>()?..changes.addListener(_linked);
     // A cold start's `/add` came before this list was built.
     _linked();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _addBarCreated = true;
+    });
   }
 
   /// A Home Screen widget's Add: the sheet opens, ready for typing.
@@ -821,11 +828,10 @@ class _ShoppingListState() extends State<_ShoppingList> {
                       bottom: pricing != null,
                       child: const TotalBar(),
                     ),
-                  Visibility(
-                    visible: pricing == null,
-                    maintainState: true,
-                    child: addBar!,
-                  ),
+                  // Recreate the bar after pricing. Keeping its state while
+                  // hidden left the web add field disconnected: the DOM took
+                  // the next item's text, and the sheet never saw it.
+                  if (pricing == null) addBar!,
                 ],
               ),
               child: ScrollThrough(
@@ -836,7 +842,7 @@ class _ShoppingListState() extends State<_ShoppingList> {
                     inputScroll: _inputScroll,
                     focus: _inputFocus,
                     barFocus: _barFocus,
-                    autofocus: _autofocus,
+                    autofocus: _autofocus && !_addBarCreated,
                     listening: _listening,
                     onSubmit: () => unawaited(_submit()),
                     onClose: _close,

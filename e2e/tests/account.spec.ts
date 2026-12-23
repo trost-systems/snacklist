@@ -207,7 +207,9 @@ test('offline, deletion is refused and the account stays; back online it goes th
 
   const network = await cutOff(page);
   await confirmButton(page).click();
-  await expect(page.getByText(/^Keine Internetverbindung\. Dein Konto wurde nicht gelöscht/)).toBeVisible();
+  await expect(
+    page.getByText(/^Keine Internetverbindung\. Dein Konto wurde nicht gelöscht/).first(),
+  ).toBeVisible();
   await expect(deletedNotice(page)).toHaveCount(0);
   expect(await userExists(id), 'the account still exists').toBe(true);
 

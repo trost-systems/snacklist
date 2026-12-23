@@ -527,6 +527,29 @@ void main() {
     expect(field.hitTestable(), findsOneWidget);
   });
 
+  testWidgets(
+    'after the price editor closes, the add field takes the next item',
+    (tester) async {
+      await pumpList(
+        tester,
+        seed: (repo) => repo.remoteAdd('Milch', storeId: 'lidl'),
+      );
+      await openPrice(tester, 'Milch');
+      await tester.enterText(find.byKey(const ValueKey('price-field')), '1,19');
+      await tester.tap(find.byKey(const ValueKey('price-done')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('add-sheet')), findsNothing);
+
+      final field = find.byKey(const ValueKey('add-item-field'));
+      expect(field.hitTestable(), findsOneWidget);
+      await tester.enterText(field, 'Joghurt');
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(find.text('Joghurt'), findsWidgets);
+      expect(find.text('Wie getippt'), findsOneWidget);
+    },
+  );
+
   testWidgets('a weighed item priced per piece keeps its quantity', (
     tester,
   ) async {
