@@ -623,7 +623,7 @@ At large text sizes, the item count and arrow can move below the store name so t
 
 ## Prices and the shopping total
 
-**Prices are off for users.** In a local preview, tap the price to change the cost, the name to change the grocery or the checkbox to mark it bought. The price can move below the name. Independent lists show one total after the groceries. Last verified on 21 December 2026 at local commit `503c4bc6` in Flutter layout tests. In Market you can switch from pieces to kilograms. Save 0,65 kg of bananas at 1,98 €/kg and the line shows 1,29 €. The bananas stay unchecked. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter editor tests.
+**Prices are off for users.** In a local preview, tap the price to change the cost, the name to change the grocery or the checkbox to mark it bought. The price can move below the name. Independent lists show one total after the groceries. After the price editor closes, the add bar takes the next item again. Last verified on 23 December 2026 at local commit `09fb6987` in Flutter tests and the prices browser specs. Earlier: 21 December 2026 at local commit `503c4bc6` in Flutter layout tests. In Market you can switch from pieces to kilograms. Save 0,65 kg of bananas at 1,98 €/kg and the line shows 1,29 €. The bananas stay unchecked. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter editor tests.
 
 **Status.** Free, not part of Snacklist Premium, but switched off for everyone (see below).
 
