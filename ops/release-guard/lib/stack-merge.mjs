@@ -34,7 +34,7 @@ export function queueResult(response, head) {
   if (response?.status === 'failed') return { phase: 'failed' };
   if (response?.status === 'enqueued') return { phase: 'enqueued' };
   requireStack(response?.status === 'pending' && uuid(d?.uuid) && d.expected_head_sha === head &&
-    d.bypass_rules === false && ['rebase', 'squash', 'merge'].includes(d.merge_method) &&
+    d.bypass_rules === false && ['rebase', 'squash', 'merge', 'default'].includes(d.merge_method) &&
     d.merge_action === 'merge_queue', 'Unexpected merge queue request');
   return { phase: 'pending', uuid: d.uuid };
 }
