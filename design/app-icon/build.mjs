@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Writes the Snacklist app icon and the splash screens for iOS, Android and the web, the
-// Alexa skill's icons, the site's and the MCP page's copies and the store listing icons, from an
-// art module (art/ai1.mjs, "Soft tile", unless --art names another) and the colours in
-// design/tokens/snacklist.tokens.json. Node only, no packages and no network.
+// Alexa skill's icons, the site's and the MCP page's copies and the store listing icons.
+// App launcher and splash slots take the Market Sprig apple from design/app-icon/market/
+// (staged from design/studio/platform/). Everything else still comes from an art module
+// (art/ai1.mjs, "Soft tile", unless --art names another) and design/tokens/snacklist.tokens.json.
+// Node only, no packages and no network.
 //   node design/app-icon/build.mjs             writes every platform file
 //   node design/app-icon/build.mjs --check     writes nothing, exits 1 when a file differs
 //   node design/app-icon/build.mjs --previews  writes docs/screenshots/385/icon/ and prints the
@@ -10,8 +12,9 @@
 //   --art <module>  draws another art module (job 372's options: branch job/372-app-icon-prototypes)
 //   --out <dir>     writes under <dir> instead of the repo
 import { Buffer } from 'node:buffer';
+import { createHash } from 'node:crypto';
 import process from 'node:process';
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve as absolute } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { roundedPolygon } from './geom.mjs';
@@ -270,7 +273,28 @@ html { background: ${SPLASH.light}; }
   // full bleed (Play rounds it).
   add(`${STORE}/app-store-1024.png`, icon('light', 1024));
   add(`${STORE}/play-512.png`, icon('light', 512));
-  return out;
+
+  // Market launcher and splash replace the matching AI1 app slots. Site, email, MCP, Alexa,
+  // store listing icons and the in-app brand marks stay on the art module above.
+  const merged = new Map(out.filter(([path]) => !path.startsWith(`${IOS}/AppIcon.icon/`)));
+  for (const [path, data] of marketLaunchers()) merged.set(path, data);
+  return [...merged];
+}
+
+// Committed snapshot from design/studio/platform/stage.mjs (see design/app-icon/market/).
+function marketLaunchers() {
+  const dir = join(here, 'market');
+  return readFileSync(join(dir, 'SHA256SUMS'), 'utf8').trim().split('\n').map((line) => {
+    const sep = line.indexOf('  ');
+    if (sep < 0) throw new Error(`bad SHA256SUMS line: ${line}`);
+    const sum = line.slice(0, sep);
+    const path = line.slice(sep + 2);
+    const data = readFileSync(join(dir, path));
+    if (createHash('sha256').update(data).digest('hex') !== sum) {
+      throw new Error(`market/${path} differs from SHA256SUMS`);
+    }
+    return [`app/${path}`, data];
+  });
 }
 
 // Icon Composer (iOS 26): one SVG per layer, the fills per appearance in icon.json. Groups and
@@ -374,6 +398,7 @@ for (const g of GROUPS) for (const e of g.els) for (const [x, y] of e.shape.ring
 const checkOnly = args.includes('--check');
 const files = args.includes('--previews') ? previews() : outputs();
 let stale = 0;
+const written = new Set(files.map(([path]) => path));
 for (const [path, content] of files) {
   const file = join(outRoot ?? root, path);
   const want = Buffer.from(content);
@@ -385,6 +410,24 @@ for (const [path, content] of files) {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, want);
     console.log(`wrote ${path}`);
+  }
+}
+// Icon Composer layers change with Market (Apple/Reverse PNGs replace the AI1 SVGs).
+if (!args.includes('--previews')) {
+  const iconAssets = join(outRoot ?? root, `${IOS}/AppIcon.icon/Assets`);
+  if (existsSync(iconAssets)) {
+    for (const name of readdirSync(iconAssets)) {
+      const path = `${IOS}/AppIcon.icon/Assets/${name}`;
+      if (written.has(path)) continue;
+      const file = join(outRoot ?? root, path);
+      if (checkOnly) {
+        console.error(`${path} is leftover: run node design/app-icon/build.mjs`);
+        stale++;
+      } else {
+        unlinkSync(file);
+        console.log(`removed ${path}`);
+      }
+    }
   }
 }
 if (args.includes('--previews')) report();

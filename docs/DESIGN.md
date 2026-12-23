@@ -363,20 +363,27 @@ rounded rectangle and only buttons cast a shadow; the layout, the words and the 
 
 ## App icon and splash
 
-Icon **AI1 Soft tile** (job 385, Peter's pick from round AI, job 372): icon #5
-Wabenstapel with RD1's rounded squares in place of the hexagons. A honey ring
-tile on cobalt, inside it a white tile with a cobalt check.
-`design/app-icon/build.mjs` draws the art module `design/app-icon/art/ai1.mjs`
-in the colours of the token file and writes every platform's files. It is
-plain Node with its own rasterizer and PNG encoder (`raster.mjs`), so the
-output is the same bytes on every machine. `--art <module>` draws another
-module (round AI's five options live on branch `job/372-app-icon-prototypes`).
+The **app launcher and splash** use the Market Sprig apple (two leaves, open
+check). `design/app-icon/build.mjs` overlays the committed snapshot in
+`design/app-icon/market/` (from `design/studio/platform/stage.mjs`) onto those
+slots. Light mode shows the full-colour apple; dark mode the cream silhouette.
+The mark is not behind a feature flag: it ships with every install.
+
+The **site, email, MCP, Alexa, store listing icons and in-app brand marks**
+still come from icon **AI1 Soft tile** (job 385): a honey ring tile on cobalt
+with a white inner tile and cobalt check, drawn from
+`design/app-icon/art/ai1.mjs` and the token file. `--art <module>` draws
+another Soft tile module (round AI's five options live on branch
+`job/372-app-icon-prototypes`). The Soft tile rasterizer stays plain Node
+(`raster.mjs`).
 
 ```sh
 node design/app-icon/build.mjs             # writes the platform files
 node design/app-icon/build.mjs --check     # exits 1 when one differs (lint gate)
-node design/app-icon/build.mjs --previews   # docs/screenshots/385/icon/ plus the numbers below
+node design/app-icon/build.mjs --previews   # docs/screenshots/385/icon/ plus Soft tile numbers
 ```
+
+AI1 Soft tile (non-app slots):
 
 | | Light | Dark |
 | --- | --- | --- |
@@ -385,8 +392,9 @@ node design/app-icon/build.mjs --previews   # docs/screenshots/385/icon/ plus th
 | Inner tile | white `#ffffff` | `#9fb6ff` |
 | Check | cobalt `#1b3fae` | deep `#0b1024` |
 
-Monochrome (Android themed icons, iOS tinted): the ring and the check, without
-the inner tile.
+Monochrome Soft tile (Android themed icons when AI1 still draws them, iOS
+tinted study): the ring and the check, without the inner tile. Market's
+monochrome is the cream silhouette in `design/app-icon/market/`.
 
 | Pair | Light | Dark |
 | --- | --- | --- |
