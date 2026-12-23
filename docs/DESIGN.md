@@ -415,7 +415,7 @@ too (job 372's measurements). Small sizes side by side:
 | iOS | `Runner/AppIcon.icon` (Icon Composer bundle, the layered iOS 26 icon) and `Assets.xcassets/AppIcon.appiconset` (one 1024 icon, light, dark and tinted, for older iOS), both named `AppIcon`. The HomeWidget extension has no icon of its own |
 | Android | `mipmap-anydpi-v26/ic_launcher.xml` and `ic_launcher_round.xml` (background, foreground and monochrome vector drawables), legacy `mipmap-*/ic_launcher.png` and `ic_launcher_round.png` |
 | Web | `favicon.png`, `favicon.svg`, `icons/Icon-192.png`, `Icon-512.png`, the maskable pair, `icons/apple-touch-icon.png`; `manifest.json` colours |
-| Site and MCP page | `site/public/favicon.svg`, `favicon.png`, `apple-touch-icon.png`, `site/public/email/snacklist-icon-96.png` (the email header), `mcp-proxy/public/static/logo.svg` |
+| Site and MCP page | `site/public/favicon.svg`, `favicon.png`, `apple-touch-icon.png`, `site/public/email/snacklist-icon-96.png` (header of older mails; new mails load the Market `snacklist-apple-96.png`, docs/EMAIL.md), `mcp-proxy/public/static/logo.svg` |
 | Alexa | `alexa/skill-package/assets/images/de-DE_smallIconUri.png` (108 px) and `de-DE_largeIconUri.png` (512 px): the light icon full bleed, like the App Store icon. Should Amazon crop it to a circle, the art stays inside |
 | Stores | `marketing/store-icons/app-store-1024.png` (no alpha, for App Store Connect) and `play-512.png` (full bleed, Play rounds it), uploaded by hand; the store screenshots' Play icon reads `play-512.png` |
 

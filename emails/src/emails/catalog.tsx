@@ -5,6 +5,8 @@ import {
 } from '../components/index.ts';
 import { OnboardingLayout } from '../layouts.tsx';
 
+// TODO(market): the demo screen still shows the RD1 list with hex avatars. Regenerate it with
+// scripts/demo-screen.tsx once the homepage's add-tick scene has the Market look.
 export const DEMO_SCREEN = 'https://snacklist.app/email/demo-list-de.png' as const;
 
 export function Catalog({ unsubscribeUrl }: { unsubscribeUrl: UnsubscribeUrl }): ReactElement {

@@ -18,8 +18,8 @@
 #             is compiled by the flutter, web-prod and e2e gates already.
 #   fastlane  only when app/fastlane/, app/Gemfile*, its gate or play-listing.yml changes
 #   emails    only when the mails' sources or outputs change: emails/, supabase/templates/,
-#             supabase/config.toml, the design tokens, the mail assets in site/public/email/
-#             or its gate
+#             supabase/config.toml, the design tokens, the Market foundations, the mail assets in
+#             site/public/email/ or its gate
 # Without a range (the nightly run, a manual run) and when the CI definition itself changes
 # (this script, ci.yml, .fvmrc, the composite actions, lib.sh, the SDK reader, the e2e summary), everything
 # runs. A gate's own script is code: it runs the heavy gates, and its own gate where that has a
@@ -120,7 +120,7 @@ if [[ -n $code ]]; then
 fi
 grep -qE '^app/(ios|android)/|^app/pubspec\.(yaml|lock)$|^scripts/gates/(android|ios|ios-storekit)\.sh$|^scripts/ios/build-for-testing\.sh$|^scripts/(siri-vocabulary|app-shortcuts-bundle)\.py$|^scripts/release/(android-emulator\.sh|android-smoke\.py|ios-simulator\.sh|ios-smoke\.(rb|swift)|qualify-mac\.sh)$|^app/test_driver/update_gate_probe\.dart$|^app/lib/(more/store_updates|shell/update_gate)\.dart$|^scripts/ci/gradle-maven-mirror\.sh$|^scripts/ci/maven-central-mirror\.init\.gradle$' <<<"$files" && native=true
 grep -qE '^app/(fastlane/|Gemfile)|^scripts/gates/fastlane\.sh$|^\.github/workflows/play-listing\.yml$' <<<"$files" && fastlane=true
-grep -qE '^(emails/|supabase/templates/|supabase/config\.toml$|design/tokens/|site/public/email/|scripts/gates/emails\.sh$)' <<<"$files" && emails=true
+grep -qE '^(emails/|supabase/templates/|supabase/config\.toml$|design/tokens/|design/brand/market/foundations/|site/public/email/|scripts/gates/emails\.sh$)' <<<"$files" && emails=true
 # Only narrow a complete, known set of paths. A mixed diff keeps the union of the original
 # gates, and --no-renames above keeps a deletion from hiding a move out of production code.
 db=$stack

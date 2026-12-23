@@ -835,7 +835,7 @@ With either reduced motion or animations disabled, the retry arrows stay still. 
 
 ## App icon
 
-**What it does.** Snacklist has a new app icon for everyone from the version that carries it (planned for the 1 December release): a yellow ring with rounded corners on blue, inside it a white tile with a blue tick. It replaces the hexagon icon. The same icon shows in the browser tab, on the start, sign-in and „Willkommen bei Snacklist“ screens, in emails, in the Alexa skill and in the app stores. On iPhone it has a dark and a tinted version, on Android a themed one that takes the phone's colours.
+**What it does.** Snacklist has a new app icon for everyone from the version that carries it (planned for the 1 December release): a yellow ring with rounded corners on blue, inside it a white tile with a blue tick. It replaces the hexagon icon. The same icon shows in the browser tab, on the start, sign-in and „Willkommen bei Snacklist“ screens, in the Alexa skill and in the app stores. Emails built from this version show a yellow apple with a check and the Market colours instead; sign-in mails change only once the new templates are on the hosted project. On iPhone it has a dark and a tinted version, on Android a themed one that takes the phone's colours.
 
 **How to get there.** Nothing to do: it comes with the app update.
 
@@ -844,7 +844,7 @@ With either reduced motion or animations disabled, the retry arrows stay still. 
 - That the website's pictures, the store screenshots or the Home Screen widgets changed (they still show hexagons).
 - That users can choose between icons. There is one icon.
 
-**Last verified.** 28 November 2026, code version 15145842, from the code: the icon files match their source. Earlier: 27 November 2026, code version 72516831, from the code: the icon files match their source (not on a device). Earlier: 25 November 2026, code version 448caf1d: the generated icon files match their sources. Earlier: 23 November 2026, code version d023441d, from the generated icon files (unchanged) and the web app's icons. 22 November 2026, code version 1ea8a0ef9 with the new icon files, from the generated icon files and their previews (iOS light, dark and tinted, Android themed light and dark) and the app's goldens; not yet on a phone.
+**Last verified.** 23 December 2026, code version 8f02aacc plus the email change, from the code: the email header loads the Market apple. Earlier: 28 November 2026, code version 15145842, from the code: the icon files match their source. Earlier: 27 November 2026, code version 72516831, from the code: the icon files match their source (not on a device). Earlier: 25 November 2026, code version 448caf1d: the generated icon files match their sources. Earlier: 23 November 2026, code version d023441d, from the generated icon files (unchanged) and the web app's icons. 22 November 2026, code version 1ea8a0ef9 with the new icon files, from the generated icon files and their previews (iOS light, dark and tinted, Android themed light and dark) and the app's goldens; not yet on a phone.
 
 ## App language
 

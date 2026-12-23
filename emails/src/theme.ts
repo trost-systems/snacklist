@@ -1,7 +1,7 @@
 // Inline styles and the one <style> block, all from the tokens. Core layout lives in inline
 // styles (Gmail, Outlook); the <style> block only adds dark mode, the narrow-screen padding and
 // Outlook's font fallback, so a client that drops it still gets the light layout.
-import { border, color, depth, font, radius, space, target, typography, weight } from './tokens.ts';
+import { border, color, corners, depth, font, radius, space, target, typography, weight } from './tokens.ts';
 
 const light = color.light;
 const dark = color.dark;
@@ -55,6 +55,7 @@ export const ui = {
   dark,
   space,
   radius,
+  corners,
   border,
   depth,
   target,

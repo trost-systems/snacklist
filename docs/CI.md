@@ -343,7 +343,7 @@ The `changes` job (`scripts/ci-changes.sh`) reads the PR's changed files:
 - `fastlane` runs when `app/fastlane/`, `app/Gemfile*` or its gate script
   changed.
 - `emails` runs when `emails/`, `supabase/templates/`, `supabase/config.toml`,
-  `design/tokens/`, `site/public/email/` or its gate script changed.
+  `design/tokens/`, `design/brand/market/foundations/`, `site/public/email/` or its gate script changed.
 - A change to `ci.yml`, `.github/actions/`, `.fvmrc`, `scripts/flutter-version.sh`,
   `scripts/ci-changes.sh`, `scripts/lib.sh` or `scripts/e2e-summary.sh` runs
   everything, as does a nightly or manual run. A push to `main` mostly runs
