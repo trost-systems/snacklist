@@ -361,40 +361,44 @@ and the event id and type (90 days). No user id, e-mail or name goes to RevenueC
 
 ### What Apple and Google receive (Legal Review H-68)
 
-SDK facts checked for purchases_flutter 11.0.0 (the version `app/pubspec.lock` locks), on
-2026-10-31, from the source at the exact tags; `scripts/iap/sdk_version_test.ts` fails when the
+SDK facts checked for purchases_flutter 12.5.0 (the version `app/pubspec.lock` locks), on
+2026-12-23, from the source at the exact tags; `scripts/iap/sdk_version_test.ts` fails when the
 locked version changes until this section is checked again.
 
-- **Versions.** purchases_flutter 11.0.0 pins purchases-hybrid-common **20.0.0**
-  (`ios/purchases_flutter.podspec` and `Package.swift`: `exact: "20.0.0"`; `android/build.gradle`:
-  `common_version = '20.0.0'`). That pins **purchases-ios 5.99.0**
-  ([PurchasesHybridCommon.podspec](https://github.com/RevenueCat/purchases-hybrid-common/blob/20.0.0/PurchasesHybridCommon.podspec#L18),
-  [Package.swift](https://github.com/RevenueCat/purchases-hybrid-common/blob/20.0.0/Package.swift#L25))
-  and **purchases-android 11.0.0**
-  ([libs.versions.toml](https://github.com/RevenueCat/purchases-hybrid-common/blob/20.0.0/android/gradle/libs.versions.toml#L11)).
+- **Versions.** purchases_flutter 12.5.0 pins purchases-hybrid-common **21.12.0**
+  (`ios/purchases_flutter.podspec`: `PurchasesHybridCommon', '21.12.0'`; `android/build.gradle`:
+  `common_version = '21.12.0'`). That pins **purchases-ios 5.112.0**
+  ([PurchasesHybridCommon.podspec](https://github.com/RevenueCat/purchases-hybrid-common/blob/21.12.0/PurchasesHybridCommon.podspec#L18),
+  [Package.swift](https://github.com/RevenueCat/purchases-hybrid-common/blob/21.12.0/Package.swift#L25))
+  and **purchases-android 11.10.1**
+  ([libs.versions.toml](https://github.com/RevenueCat/purchases-hybrid-common/blob/21.12.0/android/gradle/libs.versions.toml#L11)).
 - **Apple, StoreKit 2** (the SDK's default, `StoreKitVersion.default = .storeKit2`,
-  [StoreKitVersion.swift#L36](https://github.com/RevenueCat/purchases-ios/blob/5.99.0/Sources/Misc/StoreKitVersion.swift#L36);
+  [StoreKitVersion.swift#L36](https://github.com/RevenueCat/purchases-ios/blob/5.112.0/Sources/Misc/StoreKitVersion.swift#L36);
   used on iOS 16 and later,
-  [#L55](https://github.com/RevenueCat/purchases-ios/blob/5.99.0/Sources/Misc/StoreKitVersion.swift#L55);
+  [#L55](https://github.com/RevenueCat/purchases-ios/blob/5.112.0/Sources/Misc/StoreKitVersion.swift#L55);
   the app sets no StoreKit version): when the App User ID parses as a UUID, every purchase gets
   `Product.PurchaseOption.appAccountToken(uuid)`
-  ([PurchasesOrchestrator.swift#L846-L849](https://github.com/RevenueCat/purchases-ios/blob/5.99.0/Sources/Purchasing/Purchases/PurchasesOrchestrator.swift#L846-L849)).
+  ([PurchasesOrchestrator.swift#L893](https://github.com/RevenueCat/purchases-ios/blob/5.112.0/Sources/Purchasing/Purchases/PurchasesOrchestrator.swift#L893)).
   Our App User ID is the household UUID, so **Apple receives the household id as the
   transaction's `appAccountToken`**.
 - **Apple, StoreKit 1** (iOS 15 only; since job 97 the app needs iOS 17, so no purchase takes
   this path any more; kept for the record): the SDK
   sets `SKMutablePayment.applicationUsername = appUserID` for every purchase, UUID or not
-  ([PurchasesOrchestrator.swift#L661](https://github.com/RevenueCat/purchases-ios/blob/5.99.0/Sources/Purchasing/Purchases/PurchasesOrchestrator.swift#L661)).
+  ([PurchasesOrchestrator.swift#L695](https://github.com/RevenueCat/purchases-ios/blob/5.112.0/Sources/Purchasing/Purchases/PurchasesOrchestrator.swift#L695)).
   Apple receives the household id there too. (Apple's documentation says a UUID
   `applicationUsername` also appears as the transaction's `appAccountToken`; that is Apple's
   statement, not read from source.)
 - **Google**: a one-time product's `BillingFlowParams` always get
   `setObfuscatedAccountId(appUserID.sha256())`
-  ([BillingWrapper.kt#L1031](https://github.com/RevenueCat/purchases-android/blob/11.0.0/purchases/src/main/kotlin/com/revenuecat/purchases/google/BillingWrapper.kt#L1031)),
-  where `sha256()` is the Base64 of the unsalted SHA-256 of the id's bytes
-  ([utils.kt#L33-L37](https://github.com/RevenueCat/purchases-android/blob/11.0.0/purchases/src/main/kotlin/com/revenuecat/purchases/common/utils.kt#L33-L37)).
+  ([BillingWrapper.kt#L1336](https://github.com/RevenueCat/purchases-android/blob/11.10.1/purchases/src/main/kotlin/com/revenuecat/purchases/google/BillingWrapper.kt#L1336));
+  a new subscription purchase does too when the product is not already owned and is not a
+  product change
+  ([#L1365](https://github.com/RevenueCat/purchases-android/blob/11.10.1/purchases/src/main/kotlin/com/revenuecat/purchases/google/BillingWrapper.kt#L1365)).
+  `sha256()` is the Base64 of the unsalted SHA-256 of the id's bytes
+  ([utils.kt#L33-L37](https://github.com/RevenueCat/purchases-android/blob/11.10.1/purchases/src/main/kotlin/com/revenuecat/purchases/common/utils.kt#L33-L37)).
   **Google receives a hash of the household id**, not the id. `setObfuscatedProfileId` is never
-  called in purchases-android 11.0.0 (no occurrence in the source).
+  called in purchases-android 11.10.1 (no occurrence in the source). What Apple and Google
+  receive on our Buy paths is unchanged from 11.0.0.
 - So draft 5a's sentence ("gibt RevenueCat beim Kauf die Kennung deines Haushalts an Apple
   weiter bzw. einen daraus gebildeten Hashwert an Google") matches the source. Two details for
   Legal Review (NEEDS_LEAD "Job 47"): the hash is unsalted (anyone who knows the household id can
@@ -403,38 +407,50 @@ locked version changes until this section is checked again.
 ### What the SDK keeps on the device (Legal Review H-73)
 
 Written only after a tap on Buy or Restore (job 47); before, the SDK is never configured. SDK facts
-checked for purchases_flutter 11.0.0, as above.
+checked for purchases_flutter 12.5.0, as above.
 
-- **iOS** (purchases-ios 5.99.0): the UserDefaults suite `com.revenuecat.user_defaults`
-  ([UserDefaults+Extensions.swift#L30](https://github.com/RevenueCat/purchases-ios/blob/5.99.0/Sources/FoundationExtensions/UserDefaults+Extensions.swift#L30))
+- **iOS** (purchases-ios 5.112.0): the UserDefaults suite `com.revenuecat.user_defaults`
+  ([UserDefaults+Extensions.swift#L30](https://github.com/RevenueCat/purchases-ios/blob/5.112.0/Sources/FoundationExtensions/UserDefaults+Extensions.swift#L30))
   with the App User ID (`com.revenuecat.userdefaults.appUserID.new`), the household's
   CustomerInfo JSON (`…purchaserInfo.<household id>`: purchased product ids, transaction ids,
   purchase dates, first seen, entitlements) and its timestamp, the product-to-entitlement mapping,
   and, unused by us, subscriber attributes and attribution keys
-  ([DeviceCache.swift#L622-L656](https://github.com/RevenueCat/purchases-ios/blob/5.99.0/Sources/Caching/DeviceCache.swift#L622-L656));
-  the offerings response in files under the app's `RevenueCat/device-cache` directory
-  ([DeviceCache.swift#L54](https://github.com/RevenueCat/purchases-ios/blob/5.99.0/Sources/Caching/DeviceCache.swift#L54)).
-- **Android** (purchases-android 11.0.0): the SharedPreferences file
+  ([DeviceCache.swift#L644-L671](https://github.com/RevenueCat/purchases-ios/blob/5.112.0/Sources/Caching/DeviceCache.swift#L644-L671));
+  the offerings response in files under the app's Caches directory at
+  `{bundleId}.revenuecat/device-cache` (migrated from the old Documents `RevenueCat/` path)
+  ([DeviceCache.swift#L54-L55](https://github.com/RevenueCat/purchases-ios/blob/5.112.0/Sources/Caching/DeviceCache.swift#L54-L55),
+  [DirectoryHelper.swift](https://github.com/RevenueCat/purchases-ios/blob/5.112.0/Sources/Caching/DirectoryHelper.swift)).
+- **Android** (purchases-android 11.10.1): the SharedPreferences file
   `com_revenuecat_purchases_preferences`
-  ([RevenueCatBackupAgent.kt#L33](https://github.com/RevenueCat/purchases-android/blob/11.0.0/purchases/src/main/kotlin/com/revenuecat/purchases/backup/RevenueCatBackupAgent.kt#L33))
+  ([RevenueCatBackupAgent.kt#L33](https://github.com/RevenueCat/purchases-android/blob/11.10.1/purchases/src/main/kotlin/com/revenuecat/purchases/backup/RevenueCatBackupAgent.kt#L33))
   with keys `com.revenuecat.purchases.<api key>…`: the App User ID (`.new`), CustomerInfo per user
-  and its timestamp, SHA-1 hashes of sent purchase tokens (`.tokensV2`), the storefront country,
-  the product-to-entitlement mapping and the offerings response (a file)
-  ([DeviceCache.kt#L75-L147](https://github.com/RevenueCat/purchases-android/blob/11.0.0/purchases/src/main/kotlin/com/revenuecat/purchases/common/caching/DeviceCache.kt#L75-L147)).
+  and its timestamp, SHA-1 hashes of sent purchase tokens (`.tokensV2`, now a JSON map of hash to
+  metadata), the storefront country, the product-to-entitlement mapping and the offerings
+  response (a file)
+  ([DeviceCache.kt#L75-L145](https://github.com/RevenueCat/purchases-android/blob/11.10.1/purchases/src/main/kotlin/com/revenuecat/purchases/common/caching/DeviceCache.kt#L75-L145)).
   The app declares no `android:allowBackup`, so Android's Auto Backup may copy this file (like
   the app's other SharedPreferences) to the user's Google backup (NEEDS_LEAD "Job 47").
 - **How long.** CustomerInfo counts as fresh for 5 minutes in the foreground and 25 hours in the
   background, the entitlement mapping 25 hours
-  ([iOS DeviceCache.swift#L976-L986](https://github.com/RevenueCat/purchases-ios/blob/5.99.0/Sources/Caching/DeviceCache.swift#L976-L986),
-  [Android DateExtensions.kt#L15-L16](https://github.com/RevenueCat/purchases-android/blob/11.0.0/purchases/src/main/kotlin/com/revenuecat/purchases/common/caching/DateExtensions.kt#L15-L16)).
+  ([iOS DeviceCache.swift#L1002-L1012](https://github.com/RevenueCat/purchases-ios/blob/5.112.0/Sources/Caching/DeviceCache.swift#L1002-L1012),
+  [Android DateExtensions.kt#L15-L16](https://github.com/RevenueCat/purchases-android/blob/11.10.1/purchases/src/main/kotlin/com/revenuecat/purchases/common/caching/DateExtensions.kt#L15-L16)).
   Stale entries are refreshed, not deleted: everything stays until the SDK switches to another
   App User ID (a Buy or Restore for another household, which clears the old household's
   CustomerInfo and offerings,
-  [DeviceCache.swift#L129-L149](https://github.com/RevenueCat/purchases-ios/blob/5.99.0/Sources/Caching/DeviceCache.swift#L129-L149)),
+  [DeviceCache.swift#L134-L173](https://github.com/RevenueCat/purchases-ios/blob/5.112.0/Sources/Caching/DeviceCache.swift#L134-L173)),
   `logOut`, or uninstalling the app.
-- **Device identifiers.** The app configures with `automaticDeviceIdentifierCollectionEnabled =
-  false` and diagnostics off (`revenuecat_repository_test.dart` checks both) and calls no
-  `collectDeviceIdentifiers` or attribute setter (lint `no-revenuecat-customer-data`).
+- **Device identifiers.** The app configures with
+  `deviceIdentifierCollectionMode = DeviceIdentifierCollectionMode.manualOnly` (no
+  `X-Apple-Device-Identifier` / IDFV header on iOS, no advertising or other device ids on either
+  platform; Legal Review on #932 — the live privacy policy says RevenueCat receives no device
+  identifiers) and diagnostics off (`revenuecat_repository_test.dart` checks both) and calls no
+  `collectDeviceIdentifiers` or attribute setter (lint `no-revenuecat-customer-data`). StoreKit 2
+  buy and restore do not need that header; purchases-ios 5.112.0 only requires it to validate
+  StoreKit 1 receipts from an Xcode StoreKit Configuration file
+  ([Configuration.swift](https://github.com/RevenueCat/purchases-ios/blob/5.112.0/Sources/Purchasing/Configuration.swift)
+  `DeviceIdentifierCollectionMode.manualOnly`; HTTPClient adds the header only when
+  `sendsHeader` is true,
+  [HTTPClient.swift#L173-L174](https://github.com/RevenueCat/purchases-ios/blob/5.112.0/Sources/Networking/HTTPClient/HTTPClient.swift#L173-L174)).
 - **Sign-out and account deletion (DECISIONS 47.6).** The app calls nothing at RevenueCat:
   `logOut` would create an anonymous RevenueCat customer and contact RevenueCat (forbidden, C3),
   and the SDK has no other call that clears its storage. The household id and its CustomerInfo
