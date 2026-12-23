@@ -1,5 +1,5 @@
 // List-only writes. Resolve each store once per call, before changing any items.
-import { type Tx } from '../_shared/db.ts';
+import type { Tx } from '../_shared/db.ts';
 import { addBatchRows, type Named, resolve, stores, ToolError, UUID } from '../_shared/list.ts';
 import { storedText } from '../_shared/stored_text.ts';
 import { z } from 'zod';

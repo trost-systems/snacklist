@@ -727,7 +727,7 @@ export function buildServer(
       (tool, list, body) => call(tool, once, undefined, body, list)(),
       toolAnnotations,
       (tx, h) => visibleLists(tx, auth, h, false, true),
-      switches.mcpLists == true,
+      switches.mcpLists === true,
       auth.via === 'oauth' && switches.canCreate ? auth.clientId : undefined,
     );
     return server;
