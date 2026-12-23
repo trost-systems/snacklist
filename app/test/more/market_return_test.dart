@@ -142,6 +142,12 @@ Future<More> _open(
   return run;
 }
 
+Future<void> _reveal(WidgetTester tester, Finder finder) async {
+  expect(finder, findsOneWidget);
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+}
+
 Future<void> _press(WidgetTester tester, String id) async {
   var choice = _key(id);
   // AK1's OAuth guide pushes Advanced below the first viewport; finders
@@ -423,11 +429,17 @@ void main() {
     await _open(tester, location: accessPath);
     expect(_key('access-advanced'), findsNothing);
     expect(find.textContaining('private diagnostic'), findsNothing);
+    final failedRead = find.text(
+      'Couldn’t load your access keys.',
+      skipOffstage: false,
+    );
+    await _reveal(tester, failedRead);
     expect(find.text('Couldn’t load your access keys.'), findsOneWidget);
-    expect(find.text('My laptop'), findsNothing);
+    expect(find.text('My laptop', skipOffstage: false), findsNothing);
     failed = false;
     await _press(tester, 'access-retry');
     expect(_key('access-retry'), findsNothing);
+    await _reveal(tester, find.text('My laptop', skipOffstage: false));
     expect(find.text('My laptop'), findsOneWidget);
     expect(grantReads, 1);
   });
@@ -458,9 +470,8 @@ void main() {
       });
       await _open(tester, location: accessPath);
       expect(_key('access-advanced'), findsNothing);
+      await _reveal(tester, find.text('My laptop', skipOffstage: false));
       expect(find.text('My laptop'), findsOneWidget);
-      await tester.ensureVisible(find.text('My laptop'));
-      await tester.pumpAndSettle();
       expect(find.text('My laptop').hitTestable(), findsOneWidget);
       await shoot('return-$kind');
     });
@@ -654,6 +665,10 @@ void main() {
         final settings = menuRow('more-settings');
         await tour.frame('more', {'access': access, 'settings': settings});
         await tour.beat('return-open', access);
+        await _reveal(
+          tester,
+          find.byKey(const ValueKey('app-travel'), skipOffstage: false),
+        );
         final row = find.descendant(
           of: _key('app-travel'),
           matching: find.byType(TextButton),

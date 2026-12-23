@@ -886,22 +886,27 @@ class const _TripDate({
 
 class _TripDateState() extends State<_TripDate> {
   final _form = GlobalKey<FormState>();
+  final _dateInput = GlobalKey<_TripDateInputState>();
   late DateTime _date = widget.initial;
   var _typing = false;
 
+  bool _applyTyped() {
+    final field = _dateInput.currentState;
+    if (field == null) {
+      return true;
+    }
+    return field.apply();
+  }
+
   void _confirm() {
-    final form = _form.currentState;
-    if (form != null) {
-      if (!form.validate()) {
-        // With a software keyboard up, show the error with its input.
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (_form.currentContext case final field?) {
-            Scrollable.ensureVisible(field);
-          }
-        });
-        return;
-      }
-      form.save();
+    if (_typing && !_applyTyped()) {
+      // With a software keyboard up, show the error with its input.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_form.currentContext case final field?) {
+          Scrollable.ensureVisible(field);
+        }
+      });
+      return;
     }
     popIfCurrent(context, _date);
   }
@@ -944,7 +949,9 @@ class _TripDateState() extends State<_TripDate> {
               ),
             ),
             onPressed: () {
-              _form.currentState?.save();
+              if (_typing) {
+                _applyTyped();
+              }
               setState(() => _typing = !_typing);
             },
             icon: Icon(
@@ -963,13 +970,13 @@ class _TripDateState() extends State<_TripDate> {
                     errorMaxLines: 3,
                     errorStyle: MarketType.hint.copyWith(color: c.error),
                   ),
-                  child: InputDatePickerFormField(
-                    initialDate: _date,
-                    firstDate: widget.first,
-                    lastDate: widget.last,
-                    autofocus: true,
-                    onDateSaved: (day) => _date = day,
-                    onDateSubmitted: (day) => popIfCurrent(context, day),
+                  child: _TripDateInput(
+                    key: _dateInput,
+                    initial: _date,
+                    first: widget.first,
+                    last: widget.last,
+                    onSaved: (day) => _date = day,
+                    onSubmitted: (day) => popIfCurrent(context, day),
                   ),
                 ),
               ),
@@ -1023,6 +1030,123 @@ class _TripDateState() extends State<_TripDate> {
         onPressed: _confirm,
       ),
     );
+  }
+}
+
+/// Owns the typed date so a keyboard inset cannot restore the last saved day.
+/// The Material date field rewrites its controller whenever dependencies
+/// change, which happens when the sheet rebuilds.
+class const _TripDateInput({
+  required final DateTime initial,
+  required final DateTime first,
+  required final DateTime last,
+  required final ValueChanged<DateTime> onSaved,
+  required final ValueChanged<DateTime> onSubmitted,
+  super.key,
+}) extends StatefulWidget {
+  @override
+  State<_TripDateInput> createState() => _TripDateInputState();
+}
+
+class _TripDateInputState() extends State<_TripDateInput> {
+  static const _calendar = GregorianCalendarDelegate();
+  late final TextEditingController _text;
+  var _ready = false;
+  String? _error;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_ready) {
+      return;
+    }
+    final local = MaterialLocalizations.of(context);
+    _text = TextEditingController(
+      text: _calendar.formatCompactDate(widget.initial, local),
+    );
+    _ready = true;
+  }
+
+  @override
+  void dispose() {
+    if (_ready) {
+      _text.dispose();
+    }
+    super.dispose();
+  }
+
+  DateTime? _parse(String? value) {
+    final local = MaterialLocalizations.of(context);
+    final parsed = _calendar.parseCompactDate(value, local);
+    return parsed == null ? null : _calendar.dateOnly(parsed);
+  }
+
+  bool _allowed(DateTime? date) =>
+      date != null &&
+      !date.isBefore(widget.first) &&
+      !date.isAfter(widget.last);
+
+  String? _validate(String? value) {
+    final local = MaterialLocalizations.of(context);
+    final date = _parse(value);
+    if (date == null) {
+      return local.invalidDateFormatLabel;
+    }
+    if (!_allowed(date)) {
+      return local.dateOutOfRangeLabel;
+    }
+    return null;
+  }
+
+  void _save(String? value) {
+    final date = _parse(value);
+    if (_allowed(date) && date != null) {
+      widget.onSaved(date);
+    }
+  }
+
+  bool apply() {
+    final problem = _validate(_text.text);
+    setState(() => _error = problem);
+    if (problem != null) {
+      return false;
+    }
+    _save(_text.text);
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final local = MaterialLocalizations.of(context);
+    final field = TextField(
+      key: const ValueKey('trip-date-input'),
+      controller: _text,
+      autofocus: true,
+      autofillHints: null,
+      inputFormatters: _calendar.keyboardInputFormatters(local),
+      decoration: InputDecoration(
+        hintText: local.dateHelpText,
+        errorText: _error,
+      ),
+      onChanged: (_) {
+        if (_error != null) {
+          setState(() => _error = null);
+        }
+      },
+      onSubmitted: (value) {
+        final problem = _validate(value);
+        if (problem != null) {
+          setState(() => _error = problem);
+          return;
+        }
+        _save(value);
+        final date = _parse(value);
+        if (date != null) {
+          widget.onSubmitted(date);
+        }
+      },
+    );
+    return HintNamed(controller: _text, hint: local.dateHelpText, field: field);
   }
 }
 

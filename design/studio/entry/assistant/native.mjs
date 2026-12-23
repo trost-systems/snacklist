@@ -77,7 +77,7 @@ const html = `<!doctype html>
 </nav>
 <div class="option">
   <div id="sizes" role="group" aria-label="Display">${options.map(([, label], i) => button(label, i)).join('')}</div>
-  <label hidden><input type="checkbox" checked><b>Create private lists</b></label>
+  <label hidden><input type="checkbox"><b>Create private lists</b></label>
   <span role="status"></span>
 </div>
 <main id="screens">${Object.entries(screens).map(pairs).join('')}</main>

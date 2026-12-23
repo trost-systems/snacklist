@@ -280,10 +280,7 @@ void main() {
         _focused(tester, other);
         await _press(tester, LogicalKeyboardKey.enter);
         await _tap(tester, 'trip-date-mode');
-        final input = find.descendant(
-          of: find.byType(InputDatePickerFormField),
-          matching: find.byType(TextField),
-        );
+        final input = find.byKey(const ValueKey('trip-date-input'));
         await tester.enterText(input, '13.11.2026');
         tester.view.viewInsets = const FakeViewPadding(bottom: 230);
         await tester.pumpAndSettle();

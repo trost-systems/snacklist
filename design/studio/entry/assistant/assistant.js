@@ -91,7 +91,7 @@
   const freshGrant = () => {
     state.selected = allIds().length === 1 ? allIds() : [];
     state.all = false;
-    state.create = true;
+    state.create = false;
   };
   const reset = (which = 'several') => {
     sample = which;
@@ -405,8 +405,8 @@
     if (!state.paid) return t('You left without buying. The two groceries stayed on the list.',
       'Du hast nichts gekauft. Deine Artikel bleiben auf der Liste.');
     if (view === 'request') return t(
-      'Pick one or more lists. Turning off “Create private lists” keeps the assistant on just those lists. Selecting every row still excludes lists you join later.',
-      'Wähle eine oder mehrere Listen. Deaktiviere „Private Listen erstellen“, um nur diese freizugeben. Auch alle Häkchen zusammen geben keine künftigen Listen frei.');
+      'Pick one or more lists. Leave “Create private lists” off to keep the assistant on just those lists. Selecting every row still excludes lists you join later.',
+      'Wähle eine oder mehrere Listen. Lass „Private Listen erstellen“ aus, um nur diese freizugeben. Auch alle Häkchen zusammen geben keine künftigen Listen frei.');
     if (view === 'review') return t('Check the names and the scope. Go back to change either. Only “Allow” connects the assistant.',
       'Prüfe die Namen und Rechte. Über den Pfeil kannst du beides ändern. Erst „Erlauben“ verbindet die KI.');
     if (view === 'new') return t('Name a private list for this meal. You’ll see all four groceries before creating it.',
