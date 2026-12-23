@@ -243,7 +243,7 @@ export async function refresh(number, decision, alert = true, delivery = undefin
     if (await mergeQueueEnabled(reader)) {
       // Prefer GitHub's merge queue once the ruleset enables it. The group
       // check on merge_group commits is what covers unrelated PRs together.
-      const response = await merger(stackPath(number), 'PUT', enqueueOptions(item.head, method));
+      const response = await merger(stackPath(number), 'PUT', enqueueOptions(item.head));
       const result = queueResult(response, item.head);
       if (result.phase === 'merged' && sha(response?.details?.sha)) {
         await change('Record the merged revision', s => {

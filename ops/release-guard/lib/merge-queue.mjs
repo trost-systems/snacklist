@@ -23,8 +23,11 @@ export function tipFromMergeGroup(group) {
   const match = tipPattern.exec(group.head_ref || '');
   if (!match) return null;
   const number = Number(match[1]);
-  const head = match[2];
-  return validNumber(number) && sha(head) ? { number, head, groupSha: group.head_sha, base: group.base_sha } : null;
+  // GitHub names the temporary ref gh-readonly-queue/<base>/pr-<n>-<sha>
+  // with the queue entry's base commit, not the pull request head.
+  const queueBase = match[2];
+  return validNumber(number) && sha(queueBase) ?
+    { number, queueBase, groupSha: group.head_sha, base: group.base_sha } : null;
 }
 
 const queueQuery = `query Queue($owner: String!, $name: String!) {
@@ -86,8 +89,8 @@ async function inspectMember(read, number) {
 export async function authorizeMergeGroup(read, graphql, write, group, commit = change) {
   const tip = tipFromMergeGroup(group);
   if (!tip) throw new Refusal(409, 'Unrecognized merge group');
+  requireStack(tip.queueBase === tip.base, 'Merge group base moved');
   const queued = await queueMembers(graphql, tip.number);
-  requireStack(queued.at(-1).head === tip.head, 'Merge group tip head moved');
   const members = [];
   for (const entry of queued) {
     const fresh = await inspectMember(read, entry.number);
@@ -114,8 +117,8 @@ export async function authorizeMergeGroup(read, graphql, write, group, commit = 
 export async function rejectMergeGroup(read, write, group, reason) {
   const tip = tipFromMergeGroup(group);
   if (!tip) return;
-  const body = groupCheckBody(tip.groupSha, [{ number: tip.number, head: tip.head,
-    identity: digest({ number: tip.number, head: tip.head }), contentKey: 'rejected' }], false, reason);
+  const body = groupCheckBody(tip.groupSha, [{ number: tip.number,
+    identity: digest({ number: tip.number, queueBase: tip.queueBase }), contentKey: 'rejected' }], false, reason);
   const existing = await read('/commits/' + tip.groupSha + '/check-runs?check_name=' +
     encodeURIComponent(checkName) + '&filter=latest&per_page=100');
   const current = existing.check_runs?.find(c => c.app?.id === appId && c.name === checkName);
@@ -123,11 +126,12 @@ export async function rejectMergeGroup(read, write, group, reason) {
   else await write('/check-runs', 'POST', { head_sha: tip.groupSha, ...body });
 }
 
-export function enqueueOptions(head, method) {
+export function enqueueOptions(head) {
   requireStack(sha(head), 'Missing PR head');
+  // GitHub 2026-03-10 rejects merge_method, commit_title and commit_message
+  // on the merge_queue action. The queue ruleset owns the merge method.
   return {
     sha: head,
-    merge_method: method,
     merge_action: 'merge_queue',
     bypass_rules: false,
   };

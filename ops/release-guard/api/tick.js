@@ -74,7 +74,9 @@ export const GET = restrict(async request => {
   const closed = Object.values(data.requests).filter(r => r.status !== 'closed' &&
     page.length < 100 && !open.some(p => p.number === r.number && !p.draft));
   for (const p of [...closed, ...stale].slice(0, 5)) {
-    try { await refresh(p.number, null, false); } catch { console.warn('Pending review refresh failed'); }
+    try { await refresh(p.number, null, false); } catch (error) {
+      console.warn('Pending review refresh failed', error);
+    }
   }
   if (Object.values(data.jobs || {}).some(j => overdue(j, Date.now()))) {
     await change('Return overdue repairs to manual review', s => expireRepairs(s, Date.now()));
