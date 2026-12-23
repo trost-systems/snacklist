@@ -436,9 +436,22 @@ void main() {
     await _reach(tester, 'more-feedback', parent: 'more-screen');
     await _tap(tester, 'more-feedback');
     _small.themed(tester, 'feedback-message');
+    expect(
+      find.text(
+        AppLocalizations.of(tester.element(key('report-entry')))
+            .reportEntryHintList,
+      ),
+      findsOneWidget,
+    );
     await _tap(tester, 'report-entry');
     expect(key('feedback-sheet'), findsNothing);
     _small.themed(tester, 'report-form');
+    expect(
+      find.text(
+        AppLocalizations.of(tester.element(key('report-form'))).reportIntroList,
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Empty inbox after a retry, then an unavailable reply', (

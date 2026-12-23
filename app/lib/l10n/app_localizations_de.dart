@@ -2847,6 +2847,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'Admins ernennt nur, wer den Haushalt angelegt hat.';
 
   @override
+  String get listNotOwner => 'Admins ernennt nur, wer die Liste angelegt hat.';
+
+  @override
   String get listsTitle => 'Listen';
 
   @override
@@ -2944,6 +2947,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get joinDeclinedRecently =>
       'Deine Anfrage für diesen Haushalt wurde vor Kurzem abgelehnt. Du kannst nach 24 Stunden wieder anfragen.';
+
+  @override
+  String get joinDeclinedRecentlyList =>
+      'Deine Anfrage für diese Liste wurde vor Kurzem abgelehnt. Du kannst nach 24 Stunden wieder anfragen.';
 
   @override
   String get joinRequestWithdraw => 'Anfrage zurückziehen';
@@ -3936,8 +3943,16 @@ class AppLocalizationsDe extends AppLocalizations {
       'Nur wir lesen die Meldung, niemand in deinem Haushalt.';
 
   @override
+  String get reportEntryHintList =>
+      'Nur wir lesen die Meldung, niemand auf deiner Liste.';
+
+  @override
   String get reportIntro =>
       'Hier meldest du Inhalte in Snacklist, die du für rechtswidrig hältst, zum Beispiel einen Eintrag, eine Liste, einen Haushaltsnamen oder ein Foto. Für Fragen oder Fehler nutze bitte Feedback oder support@snacklist.app. Dieses Formular ist kein Notruf: Ist jemand in akuter Gefahr, ruf sofort den örtlichen Notruf an, in der EU die 112.';
+
+  @override
+  String get reportIntroList =>
+      'Hier meldest du Inhalte in Snacklist, die du für rechtswidrig hältst, zum Beispiel einen Eintrag, eine Liste, einen Listennamen oder ein Foto. Für Fragen oder Fehler nutze bitte Feedback oder support@snacklist.app. Dieses Formular ist kein Notruf: Ist jemand in akuter Gefahr, ruf sofort den örtlichen Notruf an, in der EU die 112.';
 
   @override
   String get reportRequired => 'Pflicht';
@@ -3979,8 +3994,16 @@ class AppLocalizationsDe extends AppLocalizations {
       'Wähle den Eintrag, die Liste oder den Haushaltsnamen. Je genauer, desto schneller finden wir ihn.';
 
   @override
+  String get reportWhereChooseHelpList =>
+      'Wähle den Eintrag, die Liste oder den Listennamen. Je genauer, desto schneller finden wir ihn.';
+
+  @override
   String get reportWhereElsewhereHelp =>
       'Beschreibe, wo er ist: Name des Haushalts und der Liste und der genaue Text des Eintrags. Je genauer, desto schneller finden wir ihn.';
+
+  @override
+  String get reportWhereElsewhereHelpList =>
+      'Beschreibe, wo er ist: der Name der Liste und der genaue Text des Eintrags. Je genauer, desto schneller finden wir ihn.';
 
   @override
   String get reportWhereChoose => 'Auswählen';
@@ -4154,6 +4177,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get reportNotInNotes =>
       'Meldungen stehen nicht unter Deine Notizen, und niemand in deinem Haushalt sieht sie.';
+
+  @override
+  String get reportNotInNotesList =>
+      'Meldungen stehen nicht unter Deine Notizen, und niemand auf deiner Liste sieht sie.';
 
   @override
   String get reportDone => 'Fertig';

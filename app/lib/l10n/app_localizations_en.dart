@@ -2819,6 +2819,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Only the household\'s owner can make people admins.';
 
   @override
+  String get listNotOwner => 'Only the list\'s owner can make people admins.';
+
+  @override
   String get listsTitle => 'Lists';
 
   @override
@@ -2916,6 +2919,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get joinDeclinedRecently =>
       'Your request to join this household was declined recently. You can ask again after 24 hours.';
+
+  @override
+  String get joinDeclinedRecentlyList =>
+      'Your request to join this list was declined recently. You can ask again after 24 hours.';
 
   @override
   String get joinRequestWithdraw => 'Withdraw request';
@@ -3908,8 +3915,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Only we read the report, nobody in your household.';
 
   @override
+  String get reportEntryHintList =>
+      'Only we read the report, nobody on your list.';
+
+  @override
   String get reportIntro =>
       'Use this form to report content in Snacklist that you believe is illegal, for example an item, a list, a household name or a photo. For questions or bugs, please use feedback or support@snacklist.app. This form is not an emergency service: if someone is in immediate danger, call your local emergency number now (112 in the EU).';
+
+  @override
+  String get reportIntroList =>
+      'Use this form to report content in Snacklist that you believe is illegal, for example an item, a list, a list name or a photo. For questions or bugs, please use feedback or support@snacklist.app. This form is not an emergency service: if someone is in immediate danger, call your local emergency number now (112 in the EU).';
 
   @override
   String get reportRequired => 'required';
@@ -3951,8 +3966,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Choose the item, list or household name. The more exact, the faster we can find it.';
 
   @override
+  String get reportWhereChooseHelpList =>
+      'Choose the item or list name. The more exact, the faster we can find it.';
+
+  @override
   String get reportWhereElsewhereHelp =>
       'Describe where it is: the household and list name and the exact text of the item. The more exact, the faster we can find it.';
+
+  @override
+  String get reportWhereElsewhereHelpList =>
+      'Describe where it is: the list name and the exact text of the item. The more exact, the faster we can find it.';
 
   @override
   String get reportWhereChoose => 'Choose';
@@ -4125,6 +4148,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get reportNotInNotes =>
       'Reports don\'t appear under Your notes and nobody in your household sees them.';
+
+  @override
+  String get reportNotInNotesList =>
+      'Reports don\'t appear under Your notes and nobody on your list sees them.';
 
   @override
   String get reportDone => 'Done';

@@ -58,7 +58,7 @@ The app is called Snacklist. It used to be called Hummlist. The app, its Siri ph
 
 ## Reporting illegal content on snacklist.app
 
-> **Private Market preview.** In the app, a shopper can cover sensitive details before sending a report and keep the number from the receipt. [Check the flow](report-content.md). Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
+> **Private Market preview.** In the app, a shopper can cover sensitive details before sending a report and keep the number from the receipt. On an independent list the form talks about the list, not a household. [Check the flow](report-content.md). Last verified in Flutter tests on 23 December 2026.
 
 **What it does.** snacklist.app has a form for reporting content in Snacklist that someone believes is illegal, for example an item, a list or a household name: snacklist.app/inhalte-melden (EN: snacklist.app/en/report), linked as „Inhalte melden“ (EN: "Report content") in the footer of every page of the site and from the Impressum. No account is needed. The form asks what it is about (six kinds, such as „Beleidigung, Bedrohung oder Hetze“ / "Insults, threats or hate"), where the content is, why it is illegal (at least 20 characters), and, recommended but optional, a name and e-mail address; a box confirms the report is made in good faith. After „Meldung senden“ (EN: "Send report") the page shows a number such as M-7K3Q-9XWD; with an e-mail address a confirmation mail follows. A person, Peter, reads and decides every report, with no automated decision. Reports about child sexual abuse material can be sent without a name or address. Below the form the same page states Snacklist's rules for content and how reports are handled.
 

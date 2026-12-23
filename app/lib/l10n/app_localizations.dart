@@ -4616,6 +4616,12 @@ abstract class AppLocalizations {
   /// **'Admins ernennt nur, wer den Haushalt angelegt hat.'**
   String get householdNotOwner;
 
+  /// Only the list owner can appoint admins on an independent list
+  ///
+  /// In de, this message translates to:
+  /// **'Admins ernennt nur, wer die Liste angelegt hat.'**
+  String get listNotOwner;
+
   /// Job 169b K: household page section and the list tabs' group label
   ///
   /// In de, this message translates to:
@@ -4759,6 +4765,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Deine Anfrage für diesen Haushalt wurde vor Kurzem abgelehnt. Du kannst nach 24 Stunden wieder anfragen.'**
   String get joinDeclinedRecently;
+
+  /// Join declined recently on an independent list
+  ///
+  /// In de, this message translates to:
+  /// **'Deine Anfrage für diese Liste wurde vor Kurzem abgelehnt. Du kannst nach 24 Stunden wieder anfragen.'**
+  String get joinDeclinedRecentlyList;
 
   /// Job 169b W3 M: waiting screen
   ///
@@ -6272,11 +6284,23 @@ abstract class AppLocalizations {
   /// **'Nur wir lesen die Meldung, niemand in deinem Haushalt.'**
   String get reportEntryHint;
 
+  /// Report content entry on an independent list
+  ///
+  /// In de, this message translates to:
+  /// **'Nur wir lesen die Meldung, niemand auf deiner Liste.'**
+  String get reportEntryHintList;
+
   /// Report form (Legal B.4, verbatim): the intro at the top
   ///
   /// In de, this message translates to:
   /// **'Hier meldest du Inhalte in Snacklist, die du für rechtswidrig hältst, zum Beispiel einen Eintrag, eine Liste, einen Haushaltsnamen oder ein Foto. Für Fragen oder Fehler nutze bitte Feedback oder support@snacklist.app. Dieses Formular ist kein Notruf: Ist jemand in akuter Gefahr, ruf sofort den örtlichen Notruf an, in der EU die 112.'**
   String get reportIntro;
+
+  /// Report form intro on an independent list
+  ///
+  /// In de, this message translates to:
+  /// **'Hier meldest du Inhalte in Snacklist, die du für rechtswidrig hältst, zum Beispiel einen Eintrag, eine Liste, einen Listennamen oder ein Foto. Für Fragen oder Fehler nutze bitte Feedback oder support@snacklist.app. Dieses Formular ist kein Notruf: Ist jemand in akuter Gefahr, ruf sofort den örtlichen Notruf an, in der EU die 112.'**
+  String get reportIntroList;
 
   /// Report form (Legal B.4): tag after a required question, shown in brackets
   ///
@@ -6350,11 +6374,23 @@ abstract class AppLocalizations {
   /// **'Wähle den Eintrag, die Liste oder den Haushaltsnamen. Je genauer, desto schneller finden wir ihn.'**
   String get reportWhereChooseHelp;
 
+  /// Report form help on an independent list before anything is picked
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle den Eintrag, die Liste oder den Listennamen. Je genauer, desto schneller finden wir ihn.'**
+  String get reportWhereChooseHelpList;
+
   /// Report form (Legal N-260, verbatim): help with the text field after Somewhere else was picked
   ///
   /// In de, this message translates to:
   /// **'Beschreibe, wo er ist: Name des Haushalts und der Liste und der genaue Text des Eintrags. Je genauer, desto schneller finden wir ihn.'**
   String get reportWhereElsewhereHelp;
+
+  /// Report form Somewhere else help on an independent list
+  ///
+  /// In de, this message translates to:
+  /// **'Beschreibe, wo er ist: der Name der Liste und der genaue Text des Eintrags. Je genauer, desto schneller finden wir ihn.'**
+  String get reportWhereElsewhereHelpList;
 
   /// Report form (job 278 prototype): opens the picker for question 2
   ///
@@ -6637,6 +6673,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Meldungen stehen nicht unter Deine Notizen, und niemand in deinem Haushalt sieht sie.'**
   String get reportNotInNotes;
+
+  /// Report confirmation on an independent list
+  ///
+  /// In de, this message translates to:
+  /// **'Meldungen stehen nicht unter Deine Notizen, und niemand auf deiner Liste sieht sie.'**
+  String get reportNotInNotesList;
 
   /// Report confirmation (job 278 prototype): back to where the report was started
   ///

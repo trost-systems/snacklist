@@ -100,11 +100,13 @@ String householdProblemText(
   HouseholdProblem.tooManyAttempts => l10n.tooManyAttempts,
   HouseholdProblem.offline => l10n.householdOffline,
   HouseholdProblem.archiveDisabled => l10n.householdArchiveDisabled,
-  HouseholdProblem.declinedRecently => l10n.joinDeclinedRecently,
+  HouseholdProblem.declinedRecently =>
+    independent ? l10n.joinDeclinedRecentlyList : l10n.joinDeclinedRecently,
   HouseholdProblem.tooManyHouseholds =>
     independent ? l10n.flatLimit : l10n.tooManyHouseholds,
   HouseholdProblem.notAdmin => l10n.householdNotAdmin,
-  HouseholdProblem.notOwner => l10n.householdNotOwner,
+  HouseholdProblem.notOwner =>
+    independent ? l10n.listNotOwner : l10n.householdNotOwner,
   HouseholdProblem.cannotRemove => l10n.householdCannotRemove,
   HouseholdProblem.notMember ||
   HouseholdProblem.other => l10n.genericError(problem.name),

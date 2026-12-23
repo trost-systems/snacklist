@@ -2925,6 +2925,10 @@
   "invitePasteNothing": "In der Zwischenablage ist kein Einladungslink und kein Code.",
   "invitePasteWaiting": "Einladung gemerkt. Melde dich an, dann trittst du bei.",
   "householdNotOwner": "Admins ernennt nur, wer den Haushalt angelegt hat.",
+  "listNotOwner": "Admins ernennt nur, wer die Liste angelegt hat.",
+  "@listNotOwner": {
+    "description": "Only the list owner can appoint admins on an independent list"
+  },
   "listsTitle": "Listen",
   "@listsTitle": {
     "description": "Job 169b K: household page section and the list tabs' group label"
@@ -3069,6 +3073,10 @@
     }
   },
   "joinDeclinedRecently": "Deine Anfrage für diesen Haushalt wurde vor Kurzem abgelehnt. Du kannst nach 24 Stunden wieder anfragen.",
+  "joinDeclinedRecentlyList": "Deine Anfrage für diese Liste wurde vor Kurzem abgelehnt. Du kannst nach 24 Stunden wieder anfragen.",
+  "@joinDeclinedRecentlyList": {
+    "description": "Join declined recently on an independent list"
+  },
   "@joinDeclinedRecently": {
     "description": "Job 169b W3 M: accept_invite answered declined_recently, the user's request to this household was declined in the last 24 hours. Neutral, no blame"
   },
@@ -4359,7 +4367,15 @@
   "@reportEntryHint": {
     "description": "Job 281: under the Report content button"
   },
+  "reportEntryHintList": "Nur wir lesen die Meldung, niemand auf deiner Liste.",
+  "@reportEntryHintList": {
+    "description": "Report content entry on an independent list"
+  },
   "reportIntro": "Hier meldest du Inhalte in Snacklist, die du für rechtswidrig hältst, zum Beispiel einen Eintrag, eine Liste, einen Haushaltsnamen oder ein Foto. Für Fragen oder Fehler nutze bitte Feedback oder support@snacklist.app. Dieses Formular ist kein Notruf: Ist jemand in akuter Gefahr, ruf sofort den örtlichen Notruf an, in der EU die 112.",
+  "reportIntroList": "Hier meldest du Inhalte in Snacklist, die du für rechtswidrig hältst, zum Beispiel einen Eintrag, eine Liste, einen Listennamen oder ein Foto. Für Fragen oder Fehler nutze bitte Feedback oder support@snacklist.app. Dieses Formular ist kein Notruf: Ist jemand in akuter Gefahr, ruf sofort den örtlichen Notruf an, in der EU die 112.",
+  "@reportIntroList": {
+    "description": "Report form intro on an independent list"
+  },
   "@reportIntro": {
     "description": "Report form (Legal B.4, verbatim): the intro at the top"
   },
@@ -4411,7 +4427,15 @@
   "@reportWhereChooseHelp": {
     "description": "Report form (job 278 prototype): help under question 2 before anything is picked"
   },
+  "reportWhereChooseHelpList": "Wähle den Eintrag, die Liste oder den Listennamen. Je genauer, desto schneller finden wir ihn.",
+  "@reportWhereChooseHelpList": {
+    "description": "Report form help on an independent list before anything is picked"
+  },
   "reportWhereElsewhereHelp": "Beschreibe, wo er ist: Name des Haushalts und der Liste und der genaue Text des Eintrags. Je genauer, desto schneller finden wir ihn.",
+  "reportWhereElsewhereHelpList": "Beschreibe, wo er ist: der Name der Liste und der genaue Text des Eintrags. Je genauer, desto schneller finden wir ihn.",
+  "@reportWhereElsewhereHelpList": {
+    "description": "Report form Somewhere else help on an independent list"
+  },
   "@reportWhereElsewhereHelp": {
     "description": "Report form (Legal N-260, verbatim): help with the text field after Somewhere else was picked"
   },
@@ -4638,6 +4662,10 @@
     "description": "Report confirmation (job 278 prototype): when no e-mail address was sent"
   },
   "reportNotInNotes": "Meldungen stehen nicht unter Deine Notizen, und niemand in deinem Haushalt sieht sie.",
+  "reportNotInNotesList": "Meldungen stehen nicht unter Deine Notizen, und niemand auf deiner Liste sieht sie.",
+  "@reportNotInNotesList": {
+    "description": "Report confirmation on an independent list"
+  },
   "@reportNotInNotes": {
     "description": "Report confirmation (job 278 prototype)"
   },
