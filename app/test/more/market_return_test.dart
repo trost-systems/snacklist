@@ -143,18 +143,15 @@ Future<More> _open(
 }
 
 Future<void> _press(WidgetTester tester, String id) async {
-  final choice = _key(id);
+  var choice = _key(id);
+  // AK1's OAuth guide pushes Advanced below the first viewport; finders
+  // skip offstage widgets by default.
   if (choice.evaluate().isEmpty) {
-    final scroll = find.descendant(
-      of: _key(id.startsWith('more-') ? 'more-screen' : 'access-screen'),
-      matching: find.byType(Scrollable),
-    );
-    await tester.scrollUntilVisible(
-      choice,
-      id == 'access-advanced' ? -180 : 180,
-      scrollable: scroll.first,
-    );
+    choice = find.byKey(ValueKey(id), skipOffstage: false);
+    expect(choice, findsOneWidget);
+    await Scrollable.ensureVisible(tester.element(choice), alignment: .5);
     await tester.pumpAndSettle();
+    choice = _key(id);
   }
   if (choice.hitTestable().evaluate().isEmpty) {
     await Scrollable.ensureVisible(tester.element(choice), alignment: .5);
@@ -235,16 +232,23 @@ void main() {
       await shoot('return-$name-settings');
     });
   }
-  testWidgets('connect from an empty account and come back to the same page', (
+  testWidgets('empty account shows AK1 guide and copyable setup prompt', (
     tester,
   ) async {
     final run = await _open(tester, location: accessPath, empty: true);
     await shoot('return-empty');
-    await _press(tester, 'assistant-setup');
+    expect(_key('oauth-guide'), findsOneWidget);
+    expect(_key('assistant-setup-prompt'), findsOneWidget);
+    expect(_key('assistant-setup'), findsOneWidget);
+    expect(find.text('Copy setup instructions'), findsOneWidget);
+    expect(
+      find.textContaining('Install the Snacklist connector'),
+      findsOneWidget,
+    );
+    expect(find.text('You don’t need a key.'), findsNothing);
     await shoot('return-guide');
     _connections(broad: false);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
+    await _press(tester, 'apps-refresh');
     expect(run.router.routeInformationProvider.value.uri.path, accessPath);
     expect(_key('assistant-setup'), findsOneWidget);
     expect(_key('app-kitchen'), findsOneWidget);

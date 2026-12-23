@@ -3527,7 +3527,22 @@
   "agentAllHelp": "Your assistant can create private lists and use all current and future lists, including shared lists you join later.",
   "agentOnlyHelp": "Your assistant can only use the lists shown here.",
   "agentConnect": "Connect an AI assistant",
-  "agentInstructions": "Open Snacklist in your AI app or add this MCP server. Sign in to Snacklist and review access. You don’t need a key.",
+  "agentInstructions": "Open Snacklist in your AI app or add this MCP server. Sign in to Snacklist and review access.",
+  "agentGuideStep1Title": "Open your assistant",
+  "agentGuideStep1Body": "Open Snacklist in the AI app or add this MCP server.",
+  "agentGuideStep2Title": "Sign in to Snacklist",
+  "agentGuideStep2Body": "Sign in with this account and connect.",
+  "agentGuideStep3Title": "Review access",
+  "agentGuideStep3Body": "Check lists and permissions before you agree.",
+  "agentSetupPrompt": "Install the Snacklist connector and tell me what you can do with it. If there is no connector/plugin in the marketplace, setup the MCP using {url}",
+  "@agentSetupPrompt": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "agentCopySetup": "Copy setup instructions",
   "agentAdvanced": "Advanced · Keys and API",
   "agentChoose": "Choose lists",
   "agentChooseHelp": "Select one or more lists.",

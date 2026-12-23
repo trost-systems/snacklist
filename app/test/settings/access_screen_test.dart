@@ -11,6 +11,7 @@ import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/settings/access_repository.dart';
 import 'package:family_groceries/settings/access_screen.dart';
+import 'package:family_groceries/settings/assistant_setup.dart';
 import 'package:family_groceries/settings/chatgpt_listing.dart';
 import 'package:family_groceries/siri/siri_channel.dart';
 import 'package:flutter/services.dart';
@@ -661,7 +662,9 @@ void main() {
           ),
         ),
       );
-      final instructions = find.textContaining('You don’t need a key');
+      final instructions = find.textContaining(
+        'Open Snacklist in your AI app or add this MCP server',
+      );
       final advanced = find.text('ADVANCED · KEYS AND API');
       expect(
         tester.getTopLeft(instructions).dy,
@@ -680,43 +683,54 @@ void main() {
     },
   );
 
-  for (final listing in [false, true]) {
-    testWidgets('return to assistant setup from Access, listed $listing', (
+  testWidgets('Market AK1 copies the setup prompt from Access', (tester) async {
+    const home = Household(
+      id: 'home',
+      name: 'Trip',
+      listId: 'trip',
+      isDefault: true,
+    );
+    final session = TestSession(const InHousehold('peter', home, [home]));
+    addTearDown(session.close);
+    await pumpAccess(
       tester,
-    ) async {
-      const home = Household(
-        id: 'home',
-        name: 'Trip',
-        listId: 'trip',
-        isDefault: true,
-      );
-      final session = TestSession(const InHousehold('peter', home, [home]));
-      addTearDown(session.close);
-      await pumpAccess(
-        tester,
-        session: session,
-        language: 'en',
-        size: const Size(358, 780),
-        premium: true,
-        showChatGpt: listing,
-        flags: {...marketFlags, marketFirstTripFlag, independentListsFlag},
-      );
-      await tapText(tester, 'Connect your assistant');
-      if (listing) {
-        expect(find.byKey(const ValueKey('assistant-open')), findsOneWidget);
-        await tapText(tester, 'I use another assistant');
-      }
-      expect(find.byKey(const ValueKey('assistant-copy')), findsOneWidget);
-      expect(find.text('Back to my list'), findsNothing);
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      if (listing) {
-        await tester.tap(find.byType(BackButton));
-        await tester.pumpAndSettle();
-      }
-      expect(find.byKey(const ValueKey('access-screen')), findsOneWidget);
-    });
-  }
+      session: session,
+      language: 'en',
+      size: const Size(358, 780),
+      premium: true,
+      flags: {...marketFlags, marketFirstTripFlag, independentListsFlag},
+    );
+    expect(find.byKey(const ValueKey('oauth-guide')), findsOneWidget);
+    expect(find.text('You don’t need a key.'), findsNothing);
+    expect(find.textContaining('Install the Snacklist connector'), findsOneWidget);
+    expect(find.textContaining('connector/plugin'), findsOneWidget);
+    expect(find.byKey(const ValueKey('assistant-setup')), findsOneWidget);
+    expect(find.text('Copy setup instructions'), findsOneWidget);
+    expect(find.text('Connect your assistant'), findsNothing);
+    expect(find.byType(AssistantSetupPage), findsNothing);
+  });
+
+  testWidgets('Market AK1 German setup prompt and copy label', (tester) async {
+    const home = Household(
+      id: 'home',
+      name: 'Trip',
+      listId: 'trip',
+      isDefault: true,
+    );
+    final session = TestSession(const InHousehold('peter', home, [home]));
+    addTearDown(session.close);
+    await pumpAccess(
+      tester,
+      session: session,
+      size: const Size(358, 780),
+      premium: true,
+      flags: {...marketFlags, marketFirstTripFlag, independentListsFlag},
+    );
+    expect(find.text('Du brauchst keinen Schlüssel.'), findsNothing);
+    expect(find.textContaining('Snacklist-Connector'), findsOneWidget);
+    expect(find.text('Einrichtung kopieren'), findsOneWidget);
+    expect(find.text('Einrichtung starten'), findsNothing);
+  });
 
   for (final access in ['create', 'unknown', 'all']) {
     testWidgets('no live list never masks a $access grant', (tester) async {

@@ -5377,7 +5377,44 @@
   "agentAllHelp": "Dein Assistent darf private Listen anlegen und alle aktuellen und künftigen Listen nutzen, auch geteilte Listen, denen du später beitrittst.",
   "agentOnlyHelp": "Dein Assistent darf nur die hier angezeigten Listen nutzen.",
   "agentConnect": "KI-Assistenten verbinden",
-  "agentInstructions": "Öffne Snacklist in deiner KI-App oder füge diesen MCP-Server hinzu. Melde dich bei Snacklist an und prüfe den Zugriff. Du brauchst keinen Schlüssel.",
+  "agentInstructions": "Öffne Snacklist in deiner KI-App oder füge diesen MCP-Server hinzu. Melde dich bei Snacklist an und prüfe den Zugriff.",
+  "agentGuideStep1Title": "Assistent öffnen",
+  "@agentGuideStep1Title": {
+    "description": "Market access AK1 OAuth guide"
+  },
+  "agentGuideStep1Body": "Snacklist in der KI-App öffnen oder den MCP-Server hinzufügen.",
+  "@agentGuideStep1Body": {
+    "description": "Market access AK1 OAuth guide"
+  },
+  "agentGuideStep2Title": "Bei Snacklist anmelden",
+  "@agentGuideStep2Title": {
+    "description": "Market access AK1 OAuth guide"
+  },
+  "agentGuideStep2Body": "Mit diesem Konto anmelden und verbinden.",
+  "@agentGuideStep2Body": {
+    "description": "Market access AK1 OAuth guide"
+  },
+  "agentGuideStep3Title": "Zugriff prüfen",
+  "@agentGuideStep3Title": {
+    "description": "Market access AK1 OAuth guide"
+  },
+  "agentGuideStep3Body": "Listen und Rechte prüfen, bevor du zustimmst.",
+  "@agentGuideStep3Body": {
+    "description": "Market access AK1 OAuth guide"
+  },
+  "agentSetupPrompt": "Installiere den Snacklist-Connector und sag mir, was du damit machen kannst. Wenn es keinen Connector/Plugin im Verzeichnis gibt, richte MCP mit {url} ein.",
+  "@agentSetupPrompt": {
+    "description": "Market access AK1: prompt the user pastes into any AI",
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "agentCopySetup": "Einrichtung kopieren",
+  "@agentCopySetup": {
+    "description": "Market access AK1: copy the setup prompt"
+  },
   "agentAdvanced": "Erweitert · Schlüssel und API",
   "agentChoose": "Listen auswählen",
   "@agentChoose": {

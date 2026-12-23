@@ -7415,8 +7415,56 @@ abstract class AppLocalizations {
   /// No description provided for @agentInstructions.
   ///
   /// In de, this message translates to:
-  /// **'Öffne Snacklist in deiner KI-App oder füge diesen MCP-Server hinzu. Melde dich bei Snacklist an und prüfe den Zugriff. Du brauchst keinen Schlüssel.'**
+  /// **'Öffne Snacklist in deiner KI-App oder füge diesen MCP-Server hinzu. Melde dich bei Snacklist an und prüfe den Zugriff.'**
   String get agentInstructions;
+
+  /// Market access AK1 OAuth guide
+  ///
+  /// In de, this message translates to:
+  /// **'Assistent öffnen'**
+  String get agentGuideStep1Title;
+
+  /// Market access AK1 OAuth guide
+  ///
+  /// In de, this message translates to:
+  /// **'Snacklist in der KI-App öffnen oder den MCP-Server hinzufügen.'**
+  String get agentGuideStep1Body;
+
+  /// Market access AK1 OAuth guide
+  ///
+  /// In de, this message translates to:
+  /// **'Bei Snacklist anmelden'**
+  String get agentGuideStep2Title;
+
+  /// Market access AK1 OAuth guide
+  ///
+  /// In de, this message translates to:
+  /// **'Mit diesem Konto anmelden und verbinden.'**
+  String get agentGuideStep2Body;
+
+  /// Market access AK1 OAuth guide
+  ///
+  /// In de, this message translates to:
+  /// **'Zugriff prüfen'**
+  String get agentGuideStep3Title;
+
+  /// Market access AK1 OAuth guide
+  ///
+  /// In de, this message translates to:
+  /// **'Listen und Rechte prüfen, bevor du zustimmst.'**
+  String get agentGuideStep3Body;
+
+  /// Market access AK1: prompt the user pastes into any AI
+  ///
+  /// In de, this message translates to:
+  /// **'Installiere den Snacklist-Connector und sag mir, was du damit machen kannst. Wenn es keinen Connector/Plugin im Verzeichnis gibt, richte MCP mit {url} ein.'**
+  String agentSetupPrompt(String url);
+
+  /// Market access AK1: copy the setup prompt
+  ///
+  /// In de, this message translates to:
+  /// **'Einrichtung kopieren'**
+  String get agentCopySetup;
 
   /// No description provided for @agentAdvanced.
   ///

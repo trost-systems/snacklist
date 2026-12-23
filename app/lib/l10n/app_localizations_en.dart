@@ -4640,7 +4640,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get agentInstructions =>
-      'Open Snacklist in your AI app or add this MCP server. Sign in to Snacklist and review access. You don’t need a key.';
+      'Open Snacklist in your AI app or add this MCP server. Sign in to Snacklist and review access.';
+
+  @override
+  String get agentGuideStep1Title => 'Open your assistant';
+
+  @override
+  String get agentGuideStep1Body =>
+      'Open Snacklist in the AI app or add this MCP server.';
+
+  @override
+  String get agentGuideStep2Title => 'Sign in to Snacklist';
+
+  @override
+  String get agentGuideStep2Body => 'Sign in with this account and connect.';
+
+  @override
+  String get agentGuideStep3Title => 'Review access';
+
+  @override
+  String get agentGuideStep3Body =>
+      'Check lists and permissions before you agree.';
+
+  @override
+  String agentSetupPrompt(String url) {
+    return 'Install the Snacklist connector and tell me what you can do with it. If there is no connector/plugin in the marketplace, setup the MCP using $url';
+  }
+
+  @override
+  String get agentCopySetup => 'Copy setup instructions';
 
   @override
   String get agentAdvanced => 'Advanced · Keys and API';

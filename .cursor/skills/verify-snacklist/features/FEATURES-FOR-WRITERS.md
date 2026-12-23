@@ -897,7 +897,7 @@ With either reduced motion or animations disabled, the retry arrows stay still. 
 
 **Internal Market preview.** Account, Usage data, Notifications & Reminders and Tips now carry the shopper’s list colour. A wide window keeps the menu alongside the selected page. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter personal settings tests and the Tips page code.
 
-> **Market preview, off by default.** Choose Integrations & Access to see connected apps. Use Settings for your own colours, appearance and language. On wide screens the menu stays visible while you check a setting. Last verified in Flutter tests on 21 December 2026 at local commit `06ce69e8`.
+> **Market preview, off by default.** Choose Integrations & Access for the short OAuth guide, a copyable setup prompt (Copy setup instructions / Einrichtung kopieren) and connected apps; keys stay under Advanced. Use Settings for your own colours, appearance and language. On wide screens the menu stays visible while you check a setting. Last verified in Flutter tests on 23 December 2026.
 
 > **Independent lists pilot, off by default.** Open a list’s menu to share it, manage members, set its voice default or leave. There is no separate household to set up in More.
 >
@@ -988,7 +988,7 @@ The permission page for older clients and the screens to create and revoke acces
 >
 > **Review access** / **Zugriff prüfen** names the assistant, the selected lists, the requested abilities and the data the provider will receive. Only **Allow** / **Erlauben** connects it. **More → Integrations & Access** shows the scope and list names. Disconnect and reconnect to change them. Disconnecting leaves the lists and groceries in place. Earlier approvals and personal keys gain no new lists. A purchase never authorizes an assistant.
 >
-> **Returning to Snacklist in the Market preview.** A connection shows named lists, permission to create private lists or access to all current and future lists. Open it for details. Disconnect asks for confirmation and names the app afterwards. Existing access keys stay visible. If a read fails, try again without repeating a change.
+> **Returning to Snacklist in the Market preview.** Integrations & Access opens with a three-step OAuth guide and a copyable setup prompt (Copy setup instructions / Einrichtung kopieren; no “you don’t need a key” line). Connected apps follow; keys stay under Advanced. A connection shows named lists, permission to create private lists or access to all current and future lists. Open it for details. Disconnect asks for confirmation and names the app afterwards. Existing access keys stay visible. If a read fails, try again without repeating a change.
 >
 > **Last verified for the pilot.** 21 December 2026 at local commit `4046463e` with all seven choices in English and German Flutter tests. List selection and approval no longer overlap when moving between them. Also checked approval and revocation against an isolated compatible MCP server before the setup copy change. The server changes are separate. The existing experience is described below.
 

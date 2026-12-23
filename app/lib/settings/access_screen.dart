@@ -7,7 +7,6 @@ import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/core/legal_links.dart';
 import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/notices.dart';
-import 'package:family_groceries/core/pop_if_current.dart';
 import 'package:family_groceries/design/field_border.dart';
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/hex_radio.dart';
@@ -28,7 +27,6 @@ import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/settings/access_cubit.dart';
 import 'package:family_groceries/settings/access_repository.dart';
 import 'package:family_groceries/settings/app_permissions.dart';
-import 'package:family_groceries/settings/assistant_setup.dart';
 import 'package:family_groceries/settings/chatgpt_listing.dart';
 import 'package:family_groceries/settings/integration_lock.dart';
 import 'package:family_groceries/settings/market_access.dart';
@@ -261,7 +259,7 @@ class const _Access({
         address: address,
         keys: keys,
         tile: appTile,
-        setup: setup ? () => unawaited(_openSetup(context, market)) : null,
+        copySetup: setup,
       );
       return Align(
         alignment: Alignment.topCenter,
@@ -323,23 +321,6 @@ class const _Access({
         ),
       ),
     );
-  }
-
-  Future<void> _openSetup(BuildContext context, MarketPalette palette) async {
-    final cubit = context.read<AccessCubit>();
-    await Navigator.of(context, rootNavigator: true).push<void>(
-      MaterialPageRoute(
-        builder: (context) => AssistantSetupPage(
-          palette: palette,
-          showListing: showChatGpt ?? chatgptBrandLive,
-          fromSettings: true,
-          onFinish: () => popIfCurrent(context),
-        ),
-      ),
-    );
-    if (context.mounted && !cubit.isClosed) {
-      await cubit.refreshApps();
-    }
   }
 
   /// Job 50: whether to show the lock. The app follows the server switch

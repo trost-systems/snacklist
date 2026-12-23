@@ -4672,7 +4672,35 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get agentInstructions =>
-      'Öffne Snacklist in deiner KI-App oder füge diesen MCP-Server hinzu. Melde dich bei Snacklist an und prüfe den Zugriff. Du brauchst keinen Schlüssel.';
+      'Öffne Snacklist in deiner KI-App oder füge diesen MCP-Server hinzu. Melde dich bei Snacklist an und prüfe den Zugriff.';
+
+  @override
+  String get agentGuideStep1Title => 'Assistent öffnen';
+
+  @override
+  String get agentGuideStep1Body =>
+      'Snacklist in der KI-App öffnen oder den MCP-Server hinzufügen.';
+
+  @override
+  String get agentGuideStep2Title => 'Bei Snacklist anmelden';
+
+  @override
+  String get agentGuideStep2Body => 'Mit diesem Konto anmelden und verbinden.';
+
+  @override
+  String get agentGuideStep3Title => 'Zugriff prüfen';
+
+  @override
+  String get agentGuideStep3Body =>
+      'Listen und Rechte prüfen, bevor du zustimmst.';
+
+  @override
+  String agentSetupPrompt(String url) {
+    return 'Installiere den Snacklist-Connector und sag mir, was du damit machen kannst. Wenn es keinen Connector/Plugin im Verzeichnis gibt, richte MCP mit $url ein.';
+  }
+
+  @override
+  String get agentCopySetup => 'Einrichtung kopieren';
 
   @override
   String get agentAdvanced => 'Erweitert · Schlüssel und API';

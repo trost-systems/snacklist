@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:family_groceries/core/copy_feedback.dart';
+import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/market_menu.dart';
@@ -9,19 +11,20 @@ import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/settings/access_cubit.dart';
 import 'package:family_groceries/settings/access_repository.dart';
-import 'package:family_groceries/settings/assistant_setup.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// On the way back from an assistant, show who has access before offering
-/// another connection. An active API or MCP key always stays in sight.
+/// OAuth guide first (AK1), then connected apps, Siri and Advanced for keys.
+/// An active API or MCP key always stays in sight.
 class const MarketAccessBody({
   required final Widget? lock,
   required final List<Widget> voice,
   required final List<Widget> address,
   required final List<Widget> keys,
   required final Widget Function(ConnectedApp) tile,
-  required final VoidCallback? setup,
+
+  /// Premium + Market flags: show the copyable setup prompt (AK1).
+  required final bool copySetup,
   super.key,
 }) extends StatefulWidget {
   @override
@@ -72,6 +75,19 @@ class _MarketAccessBodyState() extends State<MarketAccessBody> {
 
   void _refresh() => unawaited(context.read<AccessCubit>().refreshApps());
 
+  String get _prompt {
+    final t = AppLocalizations.of(context);
+    return t.agentSetupPrompt(Environment.mcpUrl);
+  }
+
+  void _copyPrompt() => unawaited(
+    copyWithNotice(
+      context,
+      _prompt,
+      failure: AppLocalizations.of(context).agentCopyFailed,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
@@ -82,9 +98,6 @@ class _MarketAccessBodyState() extends State<MarketAccessBody> {
       SectionLoaded(value: []) => true,
       _ => false,
     };
-    final setup = widget.setup;
-    final ready = state.apps is SectionLoaded;
-    final inlineAddress = setup == null && widget.lock == null;
     final showKeys = switch (state.tokens) {
       SectionLoaded(:final value) => value.any(
         (key) => key.kind != AccessKind.siri,
@@ -92,13 +105,75 @@ class _MarketAccessBodyState() extends State<MarketAccessBody> {
       SectionFailed() => true,
       SectionLoading() => false,
     };
+    // Short settings page: keep Advanced and keys built so a scroll can
+    // find them after the OAuth guide and setup prompt above.
     return ListView(
       key: const ValueKey('access-screen'),
+      cacheExtent: 4000,
       padding: EdgeInsets.only(
         bottom: HlSpace.s5 + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
         if (empty) ?widget.lock,
+        MarketSectionTitle(t.agentConnect),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            HlSpace.s4,
+            HlSpace.s1,
+            HlSpace.s4,
+            HlSpace.s2,
+          ),
+          child: Column(
+            key: const ValueKey('oauth-guide'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: HlSpace.s4,
+            children: [
+              _GuideStep(1, t.agentGuideStep1Title, t.agentGuideStep1Body),
+              _GuideStep(2, t.agentGuideStep2Title, t.agentGuideStep2Body),
+              _GuideStep(3, t.agentGuideStep3Title, t.agentGuideStep3Body),
+            ],
+          ),
+        ),
+        if (widget.copySetup)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              HlSpace.s4,
+              HlSpace.s2,
+              HlSpace.s4,
+              HlSpace.s4,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: HlSpace.s3,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: c.field,
+                    borderRadius: BorderRadius.circular(
+                      MarketTokens.smallRound,
+                    ),
+                    border: Border.all(color: c.divider),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(HlSpace.s3),
+                    child: SelectionArea(
+                      child: Text(
+                        _prompt,
+                        key: const ValueKey('assistant-setup-prompt'),
+                        style: MarketType.detail.copyWith(color: c.text),
+                      ),
+                    ),
+                  ),
+                ),
+                MarketButton(
+                  key: const ValueKey('assistant-setup'),
+                  colors: c,
+                  label: t.agentCopySetup,
+                  onPressed: _copyPrompt,
+                ),
+              ],
+            ),
+          ),
         MarketSectionTitle(
           t.connectedApps,
           badge: IconButton(
@@ -133,20 +208,13 @@ class _MarketAccessBodyState() extends State<MarketAccessBody> {
               HlSpace.s5,
               HlSpace.s2,
             ),
-            child: Column(
-              spacing: HlSpace.s4,
-              children: [
-                if (setup != null && MediaQuery.sizeOf(context).height >= 540)
-                  const AssistantConnectionArt(height: 110),
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    t.noConnectedApps,
-                    textAlign: TextAlign.center,
-                    style: MarketType.row.copyWith(color: c.detail),
-                  ),
-                ),
-              ],
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                t.noConnectedApps,
+                textAlign: TextAlign.center,
+                style: MarketType.row.copyWith(color: c.detail),
+              ),
             ),
           ),
           SectionLoaded(:final value) => Column(
@@ -161,39 +229,6 @@ class _MarketAccessBodyState() extends State<MarketAccessBody> {
           SectionLoading() => const SizedBox.shrink(),
         },
         if (!empty) ?widget.lock,
-        if (setup != null && ready)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              HlSpace.s4,
-              HlSpace.s3,
-              HlSpace.s4,
-              HlSpace.s4,
-            ),
-            child: empty
-                ? MarketButton(
-                    key: const ValueKey('assistant-setup'),
-                    colors: c,
-                    label: t.agentSetupTitle,
-                    onPressed: setup,
-                  )
-                : MarketAction(
-                    key: const ValueKey('assistant-setup'),
-                    icon: Icons.add_link_rounded,
-                    label: t.agentNewConnection,
-                    onPressed: setup,
-                  ),
-          )
-        else if (inlineAddress) ...[
-          MarketSectionTitle(t.agentConnect),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: HlSpace.s4),
-            child: Text(
-              t.agentInstructions,
-              style: MarketType.body.copyWith(color: c.text),
-            ),
-          ),
-          ...widget.address,
-        ],
         ...widget.voice,
         const Divider(indent: HlSpace.s5, endIndent: HlSpace.s5),
         if (showKeys)
@@ -204,7 +239,7 @@ class _MarketAccessBodyState() extends State<MarketAccessBody> {
             child: MarketMenuRow(
               key: const ValueKey('access-advanced'),
               label: t.agentAdvanced,
-              detail: inlineAddress ? null : t.agentAdvancedHint,
+              detail: t.agentAdvancedHint,
               icon: Icons.key_outlined,
               end: Icon(
                 _expanded ? Icons.expand_less : Icons.expand_more,
@@ -220,12 +255,56 @@ class _MarketAccessBodyState() extends State<MarketAccessBody> {
           child: _expanded || showKeys
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (!inlineAddress) ...widget.address,
-                    ...widget.keys,
-                  ],
+                  children: [...widget.address, ...widget.keys],
                 )
               : const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
+}
+
+class const _GuideStep(
+  final int number,
+  final String title,
+  final String body,
+) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final c = marketColors(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox.square(
+          dimension:
+              MediaQuery.textScalerOf(context).scale(MarketTokens.body) +
+              HlSpace.s3,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: c.highlight,
+            ),
+            child: Center(
+              child: Text(
+                number.toString(),
+                style: MarketType.action.copyWith(color: c.text),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: HlSpace.s3),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              HlWordWrapText(
+                title,
+                style: MarketType.action.copyWith(color: c.text),
+              ),
+              const SizedBox(height: HlSpace.s1),
+              Text(body, style: MarketType.detail.copyWith(color: c.detail)),
+            ],
+          ),
         ),
       ],
     );
