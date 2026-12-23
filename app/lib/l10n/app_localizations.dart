@@ -284,6 +284,18 @@ abstract class AppLocalizations {
   /// **'Diktat beenden'**
   String get dictationStop;
 
+  /// No description provided for @dictationCancel.
+  ///
+  /// In de, this message translates to:
+  /// **'Diktat abbrechen'**
+  String get dictationCancel;
+
+  /// No description provided for @dictationSend.
+  ///
+  /// In de, this message translates to:
+  /// **'Gesprochenes hinzufügen'**
+  String get dictationSend;
+
   /// No description provided for @dictationListening.
   ///
   /// In de, this message translates to:

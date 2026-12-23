@@ -355,16 +355,20 @@ class const _Surface({
     final scheme = Theme.of(context).colorScheme;
     final content = child;
     final market = activeMarketColors(context);
-    final adjusting =
-        market != null && open && !context.read<AddSheetCubit>().fullHeight;
+    // Market: grow and shrink from the field (bottomCenter). topCenter pins
+    // the sheet to the top of the stack while AnimatedSize runs and shoves
+    // the add bar out of the viewport on a full-height open.
+    final fromField = market != null
+        ? Alignment.bottomCenter
+        : Alignment.topCenter;
     final sized = switch (content) {
       null => const SizedBox(width: double.infinity),
       // Closing: no height of its own, so the surface shrinks while the
-      // content keeps hanging from its top edge.
+      // content keeps hanging from its top edge (or the field, on Market).
       // Keep that parent in the tree while Market is open too. Adding
       // Align only on close would rebuild the opacity at zero immediately.
       _ when market != null || !open => Align(
-        alignment: Alignment.topCenter,
+        alignment: fromField,
         heightFactor: open ? 1 : 0,
         child: market == null
             ? content
@@ -390,9 +394,7 @@ class const _Surface({
                 duration: _sheetDuration,
                 curve: open ? HlEasing.standard : HlEasing.exit,
                 // Keep the new controls by the field as the sheet retreats.
-                alignment: adjusting
-                    ? Alignment.bottomCenter
-                    : Alignment.topCenter,
+                alignment: fromField,
                 child: sized,
               ),
       ),

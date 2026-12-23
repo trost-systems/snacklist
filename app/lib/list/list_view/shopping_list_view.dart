@@ -952,10 +952,15 @@ class ShoppingListViewState()
     final side = frame.side;
     bool folded(StoreSection s) => state.prefs.folded.contains(s.key);
     final columns = columnsOf(shown, columnCount, _weightIn(state));
-    final fresh = context.read<ListCubit>().fresh;
+    final cubit = context.read<ListCubit>();
+    // Partners: SeenMark fresh. Voice / own MCP: Market spotlight.
+    final fresh = {
+      ...cubit.fresh,
+      if (market != null) ...cubit.spotlight,
+    };
     final claims = state.claims;
     final l10n = AppLocalizations.of(context);
-    final userId = context.read<ListCubit>().userId;
+    final userId = cubit.userId;
     String? claimsOf(Item item) =>
         claimLine(l10n, claims[item.id] ?? const [], state.catalog, userId);
     final prices = context.select<Flags?, bool>(

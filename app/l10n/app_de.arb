@@ -168,6 +168,8 @@
   },
   "dictationStart": "Diktieren",
   "dictationStop": "Diktat beenden",
+  "dictationCancel": "Diktat abbrechen",
+  "dictationSend": "Gesprochenes hinzufügen",
   "dictationListening": "Ich höre zu …",
   "dictationUnavailable": "Spracheingabe ist nicht verfügbar. Erlaube Mikrofon und Spracherkennung in den Einstellungen.",
   "dictationNoOfflineSpeech": "Diktieren braucht die deutsche Offline-Spracherkennung. Lade sie in den Systemeinstellungen herunter oder tippe den Eintrag ein.",

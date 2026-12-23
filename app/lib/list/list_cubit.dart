@@ -58,6 +58,10 @@ class const ListState({
   /// resync while the flag `on-device-catalog` was on; [allItems] count on
   /// top of it.
   final HouseholdIndex householdIndex = HouseholdIndex.empty,
+
+  /// Own items just added by voice or by an AI assistant (MCP) that the
+  /// Market list still highlights; cleared with [ListCubit.markSeen].
+  final Set<String> spotlight = const {},
 }) {
   /// Every list's items, pending ops folded in.
   Map<String, Item> get allItems => visibleItems(server, pending);
@@ -108,6 +112,7 @@ class const ListState({
     ListPrefs? prefs,
     Map<ClaimKey, Claim>? claimRows,
     HouseholdIndex? householdIndex,
+    Set<String>? spotlight,
   }) => ListState(
     catalog: catalog ?? this.catalog,
     server: server ?? this.server,
@@ -121,6 +126,7 @@ class const ListState({
     prefs: prefs ?? this.prefs,
     claimRows: claimRows ?? this.claimRows,
     householdIndex: householdIndex ?? this.householdIndex,
+    spotlight: spotlight ?? this.spotlight,
   );
 }
 
@@ -599,9 +605,13 @@ class ListCubit(
     _unwatch = _repo.watch(
       onItem: (row) {
         if (current()) {
+          final spotlightOwn = _spotlightRemoteOwn(row);
           _noteDuringResyncs({row.id: row}, answered: false);
           _heardInFlight?.add(row.id);
           _setServer(mergeServerRow(state.server, row), [row.id]);
+          if (spotlightOwn) {
+            _spotlight({row.id});
+          }
           // A new member or list: reload so the list can name them.
           if ((row.addedBy != null &&
                   state.catalog.member(row.addedBy) == null) ||
@@ -813,12 +823,62 @@ class ListCubit(
     };
   }
 
+  /// Own voice or MCP adds still highlighted on the shown list.
+  Set<String> get spotlight {
+    final shown = state.items;
+    return {
+      for (final id in state.spotlight)
+        if (shown.containsKey(id)) id,
+    };
+  }
+
   /// Marks [ids] as looked at; ids that are not fresh are ignored. Every
-  /// list counts: an unseen item on another list stays news.
+  /// list counts: an unseen item on another list stays news. Also clears
+  /// those ids from [spotlight].
   void markSeen(Set<String> ids) {
-    if (state.seen case final seen?) {
-      _setSeen(seen.marking(ids, state.allItems.values, userId));
+    final nextSpotlight = state.spotlight.difference(ids);
+    final seen = state.seen;
+    if (seen != null) {
+      final marked = seen.marking(ids, state.allItems.values, userId);
+      emit(state.copyWith(seen: marked, spotlight: nextSpotlight));
+      unawaited(_cache.saveSeen(marked));
+      return;
     }
+    if (!setEquals(nextSpotlight, state.spotlight)) {
+      emit(state.copyWith(spotlight: nextSpotlight));
+    }
+  }
+
+  /// Highlights [ids] on the Market list until [markSeen].
+  void spotlightItems(Set<String> ids) => _spotlight(ids);
+
+  void _spotlight(Set<String> ids) {
+    if (ids.isEmpty) {
+      return;
+    }
+    emit(state.copyWith(spotlight: {...state.spotlight, ...ids}));
+  }
+
+  /// An AI assistant (MCP) or another of the user's own clients added a row
+  /// the local queue never held: highlight it once, like a partner's fresh
+  /// add. Partners still use [SeenMark]; own typed adds stay unhighlighted.
+  bool _spotlightRemoteOwn(Item row) {
+    if (!state.loaded || !state.resynced || _resyncsHeard.isNotEmpty) {
+      return false;
+    }
+    if (row.status != ItemStatus.active || row.addedBy != userId) {
+      return false;
+    }
+    if (state.server.containsKey(row.id) ||
+        state.pending.any((op) => op.itemId == row.id)) {
+      return false;
+    }
+    // Baseline set (also on an empty first list, with [until] null).
+    if (state.seen == null) {
+      return false;
+    }
+    final until = state.seen!.until;
+    return until == null || row.createdAt.isAfter(until);
   }
 
   void _setSeen(SeenMark seen) {

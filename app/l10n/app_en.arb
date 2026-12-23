@@ -168,6 +168,8 @@
   },
   "dictationStart": "Dictate",
   "dictationStop": "Stop dictation",
+  "dictationCancel": "Cancel dictation",
+  "dictationSend": "Add spoken items",
   "dictationListening": "Listening…",
   "dictationUnavailable": "Voice input isn't available. Allow microphone and speech recognition in Settings.",
   "dictationNoOfflineSpeech": "Dictation needs English offline speech recognition. Download it in the system settings or type the item instead.",

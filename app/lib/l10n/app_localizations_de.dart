@@ -159,6 +159,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get dictationStop => 'Diktat beenden';
 
   @override
+  String get dictationCancel => 'Diktat abbrechen';
+
+  @override
+  String get dictationSend => 'Gesprochenes hinzufügen';
+
+  @override
   String get dictationListening => 'Ich höre zu …';
 
   @override
