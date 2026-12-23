@@ -37,7 +37,7 @@ dependencies:
   intl: ^0.20.3
   material_ui: ^1.14.0
   package_info_plus: ^10.2.2
-  path_provider: ^2.1.6
+  path_provider: ^2.1.7
   posthog_flutter: 5.58.3
   purchases_flutter: ^11.0.0
   qr: ^4.0.1
@@ -64,7 +64,7 @@ dev_dependencies:
     sdk: flutter
   marionette_flutter: ^1.0.0
   mocktail: ^1.0.4
-  path_provider_linux: ^2.2.2
+  path_provider_linux: ^2.2.3
   shared_preferences_platform_interface: ^2.4.2
   speech_to_text_platform_interface: ^2.5.0
   url_launcher_platform_interface: ^2.3.2
