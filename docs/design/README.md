@@ -29,4 +29,5 @@ python3 -m http.server 8771 --directory docs/design/h-satz-final/h-dist
 
 ## Feature prototypes
 
+- **Integrations & Access (round AK, 23 Dec 2026):** [`rounds/`](rounds/) (`/access/ak/`), Today + AK1–AK5 on Market only. Progressive disclosure for OAuth connectors first; keys under Advanced. Recommendation AK1. Write-up [`docs/done/ak-access-prototypes.md`](../done/ak-access-prototypes.md).
 - **Grocery log (job 198):** [`grocery-log/`](grocery-log/), five interactive approaches behind one switcher, plus [`RECOMMENDATION.md`](grocery-log/RECOMMENDATION.md). Serve the repo root (`python3 -m http.server 4198 --bind 127.0.0.1`) and open `/docs/design/grocery-log/index.html`.

@@ -3866,3 +3866,7 @@ The two-phone local run caught a 32 px Undo button under desktop density. Both b
 Shopping recovery is approved for the draft. The [sharing review](design/studio/entry/SHARING.md) follows Peter and Lea through Cabin trip in two different themes. Opening a list, managing access and choosing a voice default are three separate actions. Keep Invite inside the selected list’s menu. Show a temporary invitation cue on the recipient’s shopping title and keep the names inside Lists. The existing independent-list pilot and the Market flag stay off.
 
 The walkthrough uses measured Flutter targets, a silent 25.2 s handoff, the alternate one-use code and the whole-household comparison. On an isolated local stack, two emulated phones and a third account confirmed the offer could be cancelled, withdrawn, declined or accepted. Only the trip became newly accessible after acceptance. The other private lists stayed private. The named and code paths have separate recovery controls. Check the native share sheet, real keyboards and screen readers before release.
+
+## Round AK: Integrations & Access progressive disclosure · 23 December 2026
+
+Five Market-only interactive options (AK1–AK5) plus Today for Mehr › Integrationen & Zugänge, in `docs/design/rounds/` at `/access/ak/`. Progressive disclosure: OAuth connectors first, keys under Advanced; K2 (no Create without Premium). Recommended **AK1**. Draft PR, `do-not-merge`. Details: [docs/done/ak-access-prototypes.md](docs/done/ak-access-prototypes.md).
