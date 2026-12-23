@@ -93,6 +93,7 @@ class const AccessScreen({
         return cubit;
       },
       child: _Access(
+        independent: independent,
         onIphone: siri != null,
         showChatGpt: showChatGpt,
         showClaude: showClaude,
@@ -116,6 +117,7 @@ final _apiDocs = Uri.parse(
 );
 
 class const _Access({
+  required final bool independent,
   required final bool onIphone,
   required final bool? showChatGpt,
   required final bool? showClaude,
@@ -181,6 +183,20 @@ class const _Access({
               : l10n.siriOtherIphone,
         ),
     ];
+    final connections = <Widget>[
+      ...siri,
+      HlSectionLabel(
+        l10n.connectedApps,
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+      ),
+      ..._section(
+        context,
+        state.apps,
+        empty: l10n.noConnectedApps,
+        tile: (app) =>
+            _AppTile(app: app, paused: paused && app.name != _alexaClientName),
+      ),
+    ];
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -195,8 +211,31 @@ class const _Access({
           children: [
             if (access case IntegrationsLocked(:final offer))
               _PremiumCard(offer: offer),
+            if (independent) ...[
+              HlSectionLabel(
+                l10n.agentConnect,
+                padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(l10n.agentInstructions),
+              ),
+              ..._assistantEndpoint(
+                context,
+                showChatGpt: showChatGpt ?? chatgptBrandLive,
+                showClaude:
+                    showClaude ?? state.claudeListing ?? claudeBrandLive,
+                claudeUrl: claudeUrl ?? claudeListingUrl,
+              ),
+              ...connections,
+              HlSectionLabel(
+                l10n.agentAdvanced,
+                padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+              ),
+            ],
             ..._mcpSection(
               context,
+              independent: independent,
               state.tokens,
               household: household,
               paused: paused,
@@ -208,6 +247,7 @@ class const _Access({
             if (apiOffered || apiKeys.isNotEmpty)
               ..._apiSection(
                 context,
+                independent: independent,
                 apiKeys: apiKeys,
                 url: apiUrl,
                 offered: apiOffered,
@@ -215,20 +255,7 @@ class const _Access({
                 household: household,
                 unified: unified,
               ),
-            ...siri,
-            HlSectionLabel(
-              l10n.connectedApps,
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-            ),
-            ..._section(
-              context,
-              state.apps,
-              empty: l10n.noConnectedApps,
-              tile: (app) => _AppTile(
-                app: app,
-                paused: paused && app.name != _alexaClientName,
-              ),
-            ),
+            if (!independent) ...connections,
           ],
         ),
       ),
@@ -349,14 +376,18 @@ Future<void> _attempt(
 /// (`create_personal_access_token`, `authenticate_key`), so a read-only one
 /// is an `api` key with `{read}`, which MCP takes and holds to its scopes
 /// while `unified_keys` is on. It is then listed under API, by its kind.
-Future<void> _createToken(BuildContext context, {required bool unified}) async {
+Future<void> _createToken(
+  BuildContext context, {
+  required bool unified,
+  required bool independent,
+}) async {
   final cubit = context.read<AccessCubit>();
   final ApiScopes scopes;
   final String name;
   if (unified) {
     final picked = await showDialog<(String, ApiScopes)>(
       context: context,
-      builder: (_) => const _ApiKeyDialog(mcp: true),
+      builder: (_) => _ApiKeyDialog(mcp: true, independent: independent),
     );
     if (picked == null) {
       return;
@@ -393,12 +424,13 @@ Future<void> _createToken(BuildContext context, {required bool unified}) async {
 
 Future<void> _createApiKey(
   BuildContext context, {
+  required bool independent,
   required bool unified,
 }) async {
   final cubit = context.read<AccessCubit>();
   final picked = await showDialog<(String, ApiScopes)>(
     context: context,
-    builder: (_) => const _ApiKeyDialog(),
+    builder: (_) => _ApiKeyDialog(independent: independent),
   );
   if (picked == null || !context.mounted) {
     return;
@@ -587,27 +619,14 @@ class const _TokenTile({
 /// carries no redirect URIs, so its name is all the app can go by.
 const _alexaClientName = 'Amazon Alexa';
 
-/// The MCP server's URL and the MCP tokens of [household], the one open
-/// now. Rows of the page's list, so screen readers get the heading and each
-/// row on their own.
-List<Widget> _mcpSection(
-  BuildContext context,
-  Section<List<AccessToken>> tokens, {
-  required String? household,
-  required bool paused,
-  required bool unified,
-  required bool showChatGpt,
+List<Widget> _assistantEndpoint(
+  BuildContext context, {
   required bool showClaude,
+  required bool showChatGpt,
   required String claudeUrl,
 }) {
   final l10n = AppLocalizations.of(context);
   return [
-    HlSectionLabel(
-      key: const ValueKey('mcp-section'),
-      l10n.mcpServer,
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-    ),
-    if (household != null) _HouseholdLine(household),
     ListTile(
       title: const SelectionArea(child: Text(Environment.mcpUrl)),
       subtitle: Text(l10n.accessKeysMcpBody),
@@ -653,6 +672,38 @@ List<Widget> _mcpSection(
           ],
         ),
       ),
+  ];
+}
+
+/// The MCP server's URL and the MCP tokens of [household], the one open
+/// now. Rows of the page's list, so screen readers get the heading and each
+/// row on their own.
+List<Widget> _mcpSection(
+  BuildContext context,
+  Section<List<AccessToken>> tokens, {
+  required bool independent,
+  required String? household,
+  required bool paused,
+  required bool unified,
+  required bool showChatGpt,
+  required bool showClaude,
+  required String claudeUrl,
+}) {
+  final l10n = AppLocalizations.of(context);
+  return [
+    HlSectionLabel(
+      key: const ValueKey('mcp-section'),
+      l10n.mcpServer,
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+    ),
+    if (household != null) _HouseholdLine(household),
+    if (!independent)
+      ..._assistantEndpoint(
+        context,
+        showChatGpt: showChatGpt,
+        showClaude: showClaude,
+        claudeUrl: claudeUrl,
+      ),
     ..._Access._section(
       context,
       switch (tokens) {
@@ -674,7 +725,9 @@ List<Widget> _mcpSection(
           key: const ValueKey('access-token-create'),
           icon: const Icon(Icons.add),
           label: Text(l10n.createToken),
-          onPressed: () => unawaited(_createToken(context, unified: unified)),
+          onPressed: () => unawaited(
+            _createToken(context, unified: unified, independent: independent),
+          ),
         ),
       ),
     ),
@@ -686,6 +739,7 @@ List<Widget> _mcpSection(
 /// while the `public-api` flag is on.
 List<Widget> _apiSection(
   BuildContext context, {
+  required bool independent,
   required List<AccessToken> apiKeys,
   required String url,
   required bool offered,
@@ -740,8 +794,13 @@ List<Widget> _apiSection(
             key: const ValueKey('api-create'),
             icon: const Icon(Icons.add),
             label: Text(l10n.createApiKey),
-            onPressed: () =>
-                unawaited(_createApiKey(context, unified: unified)),
+            onPressed: () => unawaited(
+              _createApiKey(
+                context,
+                unified: unified,
+                independent: independent,
+              ),
+            ),
           ),
         ),
       ),
@@ -862,6 +921,10 @@ class const _AppDetails({
         l10n.consentListAccess(app.name, listsStores ? 'on' : 'off')
       else if (app.grantedLists!.isNotEmpty)
         l10n.flatAgentDetails(listsStores ? 'on' : 'off', app.name),
+      if (app.listAccess == 'all')
+        l10n.agentAllHelp
+      else if (app.listAccess == 'create')
+        l10n.agentCreateHelp,
       for (final scope in app.scopes)
         ?switch (scope) {
           'email' => l10n.appCanEmail,
@@ -1067,7 +1130,10 @@ class _NameDialogState() extends State<_NameDialog> {
 
 /// A new key's name and what it may do; pops both. [mcp]: an MCP-Server
 /// key, titled and hinted as one.
-class const _ApiKeyDialog({final bool mcp = false}) extends StatefulWidget {
+class const _ApiKeyDialog({
+  required final bool independent,
+  final bool mcp = false,
+}) extends StatefulWidget {
   @override
   State<_ApiKeyDialog> createState() => _ApiKeyDialogState();
 }
@@ -1124,8 +1190,14 @@ class _ApiKeyDialogState() extends State<_ApiKeyDialog> {
                     value: scopes,
                     title: Text(_scopesLabel(l10n, scopes)),
                     subtitle: Text(switch (scopes) {
-                      ApiScopes.read => l10n.apiScopeReadBody,
-                      ApiScopes.readWrite => l10n.apiScopeReadWriteBody,
+                      ApiScopes.read =>
+                        widget.independent
+                            ? l10n.listKeyReadBody
+                            : l10n.apiScopeReadBody,
+                      ApiScopes.readWrite =>
+                        widget.independent
+                            ? l10n.listKeyReadWriteBody
+                            : l10n.apiScopeReadWriteBody,
                     }),
                   ),
               ],

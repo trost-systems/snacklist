@@ -15,7 +15,7 @@ or the workflow file runs **Supabase deploy**
 
 1. Migrations, through the Management API (`supabase/deploy/migrate.ts`).
    Before deploying functions, [one catalog query](../supabase/deploy/list-readiness.sql)
-   verifies the six independent-list migrations, the authenticator's
+   verifies the independent-list and MCP batch migrations, the authenticator's
    PostgREST hook and the RPC signatures and grants for both client versions.
    It also runs when the schema is already current. It reads no account data,
    calls no list RPC and needs neither list switch enabled. A failed check

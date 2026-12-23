@@ -35,6 +35,8 @@ import {
   usuals,
 } from '../_shared/list.ts';
 import { storedText } from '../_shared/stored_text.ts';
+import { addBatch, ref } from './batches.ts';
+import { listError, listInstructions, registerListTools } from './list_tools.ts';
 import { telemetry } from './telemetry.ts';
 
 const INSTRUCTIONS = `Snacklist: a household's shared shopping list (item content is mostly German).
@@ -54,8 +56,8 @@ suggest_items shows what the household often buys; list_recent shows what was ti
 
 /**
  * `ttlMs`/`cacheScope` on 2026-era list results (SEP-2549). The tool list and the server's
- * description change only with a deploy; an hour keeps clients from polling. Private: the answers
- * are to an authenticated caller, so no shared cache may keep them.
+ * description depend on the caller's current permissions. Discovery may be
+ * cached privately. The server still authorizes each operation at call time.
  */
 const CACHE_HINTS = {
   'tools/list': { ttlMs: 3_600_000, cacheScope: 'private' },
@@ -135,6 +137,7 @@ export const toolScopes = {
   tick_items: 'write',
   untick_items: 'write',
   move_item: 'write',
+  update_items: 'write',
   update_item: 'write',
   remove_items: 'write',
   merge_items: 'write',
@@ -240,6 +243,13 @@ export const toolAnnotations = {
     readOnlyHint: false,
     destructiveHint: true,
     idempotentHint: true,
+    openWorldHint: false,
+  },
+  update_items: {
+    title: 'Edit Items',
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: false,
     openWorldHint: false,
   },
   update_item: {
@@ -391,11 +401,14 @@ async function approvedChoices(
   tx: Tx,
   auth: Auth,
   scopes: AgentScope[],
+  listOnly: boolean,
 ): Promise<(ListEntry & { scope: string })[] | null> {
   const old = scopes.filter((s) => s.listId === null);
   // A migrated connection may retain only old groups while the user's
   // current default is private. Still list its approved targets by ID.
-  if (old.length === scopes.length && old.some((s) => s.id === auth.householdId)) return null;
+  if (!listOnly && old.length === scopes.length && old.some((s) => s.id === auth.householdId)) {
+    return null;
+  }
   const choices = scopes.flatMap((s) =>
     s.listId !== null && s.listName !== null
       ? [{
@@ -422,8 +435,14 @@ async function approvedChoices(
 }
 
 /** Match once, among approved lists only. The tool body rechecks the match in its transaction. */
-async function listScope(tx: Tx, auth: Auth, ref: string): Promise<string> {
-  const choices = await approvedChoices(tx, auth, await agentScopes(tx, auth));
+async function listScope(
+  tx: Tx,
+  auth: Auth,
+  ref: string,
+  listOnly: boolean,
+  scopes?: AgentScope[],
+): Promise<string> {
+  const choices = await approvedChoices(tx, auth, scopes ?? await agentScopes(tx, auth), listOnly);
   if (!choices) return auth.householdId;
   const wanted = ref.trim().toLowerCase();
   const byId = choices.find((l) => l.id === wanted);
@@ -446,10 +465,11 @@ async function visibleLists(
   auth: Auth,
   h: string,
   explicit: boolean,
+  listOnly = false,
 ): Promise<ListEntry[]> {
   const scopes = await agentScopes(tx, auth);
   if (!explicit) {
-    const choices = await approvedChoices(tx, auth, scopes);
+    const choices = await approvedChoices(tx, auth, scopes, listOnly);
     if (choices) {
       return choices.map(({ id, name, default: pinned }) => ({ id, name, default: pinned }));
     }
@@ -479,6 +499,7 @@ function run(
   household: string | undefined,
   body: (tx: Tx, household: string) => Promise<unknown>,
   done: (household: string, reason: CallReason) => Promise<void>,
+  listOnly = false,
 ) {
   return async (): Promise<CallToolResult> => {
     let h = auth.householdId;
@@ -494,7 +515,7 @@ function run(
       if (household !== undefined) {
         h = await asUser(auth.userId, (tx) => householdNamed(tx, auth, household));
       } else if (list !== undefined && auth.via === 'oauth') {
-        h = await asUser(auth.userId, (tx) => listScope(tx, auth, list));
+        h = await asUser(auth.userId, (tx) => listScope(tx, auth, list, listOnly));
       }
       if (gate && await gate(h) === 'locked') {
         await done(h, 'premium_required');
@@ -508,19 +529,24 @@ function run(
         };
       }
       const result = await asUser(auth.userId, async (tx) => {
-        if (tool !== 'list_households' && tool !== 'list_lists' && auth.via === 'oauth') {
-          const scope = (await agentScopes(tx, auth)).find((s) => s.id === h);
+        if (
+          tool !== 'list_households' && tool !== 'list_lists' &&
+          !(listOnly && tool === 'create_list') && auth.via === 'oauth'
+        ) {
+          const scopes = await agentScopes(tx, auth);
+          const scope = scopes.find((s) => s.id === h);
           if (!scope || (household === undefined && list === undefined && scope.capturePaused)) {
             throw noTarget();
           }
           if (
-            household === undefined && list !== undefined && await listScope(tx, auth, list) !== h
+            household === undefined && list !== undefined &&
+            await listScope(tx, auth, list, listOnly, scopes) !== h
           ) throw noTarget();
         }
-        // Catalog tools do not resolve a list in their body. Check an explicit
+        // Legacy catalog tools do not resolve a list in their body. Check an explicit
         // name/ID even for a key or when a legacy household was also supplied.
         if (
-          list !== undefined && (household !== undefined || auth.via !== 'oauth' || [
+          !listOnly && list !== undefined && (household !== undefined || auth.via !== 'oauth' || [
             'list_categories',
             'list_stores',
             'suggest_items',
@@ -532,7 +558,9 @@ function run(
         return await body(tx, h);
       });
       await done(h, 'done');
-      return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+      return {
+        content: [{ type: 'text', text: JSON.stringify(result, null, listOnly ? undefined : 2) }],
+      };
     } catch (e) {
       const slow = ranOutOfTime(e);
       const busy = rowBusy(e);
@@ -540,7 +568,12 @@ function run(
       await done(h, toolError || slow || busy ? 'tool_error' : 'server');
       if (slow) return { isError: true, content: [{ type: 'text', text: tookTooLong[lang] }] };
       if (busy) return { isError: true, content: [{ type: 'text', text: busyNow[lang] }] };
-      if (toolError) return { isError: true, content: [{ type: 'text', text: e.message }] };
+      if (toolError) {
+        return {
+          isError: true,
+          content: [{ type: 'text', text: listOnly ? listError(e) : e.message }],
+        };
+      }
       console.error('mcp: tool failed', (e as Error)?.name, (e as { code?: unknown })?.code);
       telemetry.exception(e);
       return { isError: true, content: [{ type: 'text', text: failedNow[lang] }] };
@@ -632,15 +665,22 @@ export type Switches = {
    * set_store_layout. Off until privacy section 7 names lists and stores for assistants.
    */
   listsStores: boolean;
+  /**
+   * mcp_lists: the list-only catalog for converted accounts, including
+   * create_list, rename_list, add_store and rename_store. Off until privacy
+   * section 7 names list creation, store management and future lists.
+   * Separate from mcp_lists_stores so enabling this catalog does not expose
+   * those tools to legacy connections.
+   */
+  mcpLists?: boolean;
+  listOnly?: boolean;
+  canCreate?: boolean;
 };
 
 export const SWITCHED_OFF: Switches = { listsStores: false };
 
 /** The switches a request reads, by their app_switches keys. */
-export const switchKeys = { listsStores: 'mcp_lists_stores' } as const satisfies Record<
-  keyof Switches,
-  string
->;
+export const switchKeys = { listsStores: 'mcp_lists_stores', mcpLists: 'mcp_lists' } as const;
 
 export function buildServer(
   auth: Auth,
@@ -650,8 +690,8 @@ export function buildServer(
   switches: Switches = SWITCHED_OFF,
 ): McpServer {
   const server = new McpServer(
-    { name: 'snacklist', title: 'Snacklist', version: '1.7.0' },
-    { instructions: INSTRUCTIONS, cacheHints: CACHE_HINTS },
+    { name: 'snacklist', title: 'Snacklist', version: switches.listOnly ? '2.0.0' : '1.8.0' },
+    { instructions: switches.listOnly ? listInstructions : INSTRUCTIONS, cacheHints: CACHE_HINTS },
   );
   const asked = new Map<string, Promise<Access>>();
   const once: Gate = (household) => {
@@ -678,7 +718,20 @@ export function buildServer(
       household,
       body,
       (h, reason) => report({ tool, household: h, reason }),
+      switches.listOnly,
     );
+
+  if (switches.listOnly) {
+    registerListTools(
+      server,
+      (tool, list, body) => call(tool, once, undefined, body, list)(),
+      toolAnnotations,
+      (tx, h) => visibleLists(tx, auth, h, false, true),
+      switches.mcpLists === true,
+      auth.via === 'oauth' && switches.canCreate ? auth.clientId : undefined,
+    );
+    return server;
+  }
 
   server.registerTool('list_households', {
     title: toolAnnotations.list_households.title,
@@ -740,42 +793,47 @@ export function buildServer(
     {
       title: toolAnnotations.add_items.title,
       description:
-        'Puts one or more items on the list. The name is split: "Windeln Pampers Größe 3" → ' +
-        'name "Windeln", brand "Pampers", properties "Größe 3"; "2 Gurken" → name "Gurken", ' +
-        'quantity "2". What is given in "quantity", "brand" or "properties" replaces the split ' +
-        "value. Each item is assigned a category automatically; the household's corrections " +
-        '(move_item or in the app) apply first, then a dictionary. Without "store", it gets the ' +
-        'store where it was last bought, otherwise the store of a store brand (Balea → dm), or ' +
-        'dm for drugstore items. What is already on the list ("Gurke" = "2 Gurken"; another size ' +
-        'or brand is a different item) is not added twice and is reported under "alreadyOnList". ' +
-        'If another spelling or a synonym is already on the list ("Karotten" and "Möhren"), the ' +
-        'item is still added and reported under "similarOnList" (added: the new name, onList: at ' +
-        'most three of the open items, total: how many there are); this means something similar ' +
-        'is already on the list. Nothing is merged automatically; if the user wants it, ' +
-        'merge_items (keep: the item from onList, merge: the new one) merges both like "Merge" ' +
-        'in the app.',
+        'Add up to 100. Use strings like "2 Gurken" for compact counts. Store applies to all unless overridden. Legacy object-only calls of up to 50 return full items. Similar items stay separate.',
       annotations: toolAnnotations.add_items,
       inputSchema: z.object({
-        items: z.array(z.object({
-          name: storedText.min(1).max(120).describe('What should be bought, e.g. "Milch"'),
-          quantity: storedText.max(40).optional().describe('Quantity, e.g. "2" or "500 g"'),
-          brand: storedText.max(60).optional().describe('Brand, e.g. "Pampers" or "Ja!"'),
-          properties: storedText.max(120).optional().describe(
-            'Properties, comma-separated, e.g. "Größe 3, Big Pack" or "1,5 %"',
-          ),
-          category: categoryName.optional().describe(
-            'Give only if the user explicitly names a category; it is remembered like a correction',
-          ),
-          store: storeName.optional().describe(
-            'Give only if it should be in a specific store',
-          ),
-        })).min(1).max(50),
+        items: z.array(z.union([
+          ref,
+          z.object({
+            name: storedText.min(1).max(120).describe('What should be bought, e.g. "Milch"'),
+            quantity: storedText.max(40).optional().describe('Quantity, e.g. "2" or "500 g"'),
+            brand: storedText.max(60).optional().describe('Brand, e.g. "Pampers" or "Ja!"'),
+            properties: storedText.max(120).optional().describe(
+              'Properties, comma-separated, e.g. "Größe 3, Big Pack" or "1,5 %"',
+            ),
+            category: categoryName.optional().describe(
+              'Give only if the user explicitly names a category; it is remembered like a correction',
+            ),
+            store: storeName.optional().describe(
+              'Give only if it should be in a specific store',
+            ),
+          }),
+        ])).min(1).max(100),
+        store: storeName.optional(),
         household: householdRef,
         list: listRef,
       }),
     },
-    ({ items, household, list }) =>
-      call('add_items', once, household, (tx, h) => addItems(tx, h, items, list), list)(),
+    ({ items, household, list, store }) =>
+      call('add_items', once, household, async (tx, h) => {
+        const entries = items.map((i) => typeof i === 'string' ? { name: i } : i);
+        if (
+          entries.some((i) => i.category) ||
+          (!store && items.length <= 50 && items.every((i) => typeof i !== 'string'))
+        ) {
+          return await addItems(
+            tx,
+            h,
+            entries.map((i) => ({ ...i, store: i.store ?? store })),
+            list,
+          );
+        }
+        return await addBatch(tx, h, (await listOf(tx, h, list)).id, entries, store);
+      }, list)(),
   );
 
   server.registerTool(

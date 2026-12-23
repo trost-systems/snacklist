@@ -15,6 +15,9 @@ check_list_catalog() {
 }
 check_list_catalog 'set transaction read only' 't|t|t'
 check_list_catalog "delete from supabase_migrations.schema_migrations where version='20261219090300'" 'f|t|t'
+check_list_catalog "delete from supabase_migrations.schema_migrations where version='20261220180100'" 'f|t|t'
+check_list_catalog 'revoke execute on function app_api.add_list_items(uuid,uuid,jsonb) from authenticated' 't|t|f'
+check_list_catalog 'grant execute on function app_api.create_agent_list(uuid,text,text,jsonb,text[]) to anon' 't|t|f'
 check_list_catalog 'alter role authenticator reset pgrst.db_pre_request' 't|f|t'
 check_list_catalog "alter role authenticator in database postgres set pgrst.db_pre_request='other.hook'" 't|f|t'
 check_list_catalog 'alter function public.my_households(boolean) rename to other_picker' 't|t|f'

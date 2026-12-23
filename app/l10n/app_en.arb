@@ -1687,6 +1687,8 @@
   "apiScopeReadBody": "Reads the list, categories and stores. Changes nothing.",
   "apiScopeReadWrite": "Read and write",
   "apiScopeReadWriteBody": "Can also add, change, tick off and remove items, create and rename lists and stores, and set the order in a store.",
+  "listKeyReadBody": "Reads the items and stores on this list. Changes nothing.",
+  "listKeyReadWriteBody": "Can also edit items, stores and walking order, and rename this list with permission. This key cannot create lists.",
   "apiKeyCreated": "API key created",
   "apiKeyShownOnce": "Copy the key now. It won't be shown again.",
   "revokeApiKeyTitle": "Revoke API key?",
@@ -3357,6 +3359,15 @@
       }
     }
   },
+  "agentSelected": "Selected lists only",
+  "agentCreate": "Selected lists + create new ones",
+  "agentAll": "All current and future lists",
+  "agentCreateHelp": "The assistant can read and edit the lists you select here and private lists it creates for you. It can also add and rename stores on these lists. Other lists stay private.",
+  "agentAllHelp": "The assistant can create lists and read and change all your lists, including their stores, and lists you create later or that are shared with you later.",
+  "agentOnlyHelp": "The assistant can only read and edit the lists you select here, including adding and renaming stores on them.",
+  "agentConnect": "Connect an AI assistant",
+  "agentInstructions": "Copy the address and add it as an MCP server in your assistant. Sign in to Snacklist and choose your lists. You don’t need a key.",
+  "agentAdvanced": "Advanced · Keys and API",
   "flatConsent": "This connection can use only “{name}”. New lists stay private.",
   "@flatConsent": {
     "placeholders": {
@@ -3376,7 +3387,7 @@
       }
     }
   },
-  "flatAgentDetails": "Read, add, edit, check off and remove items. Frequent purchases, quantities and store order are visible too.{listsStores, select, on{ The app can edit stores and their layout and rename lists where you have permission.} other{}} {client} and its provider receive the shared contents.",
+  "flatAgentDetails": "Read, add, edit, check off and remove items. Frequent purchases, quantities and store order are visible too.{listsStores, select, on{ The app can edit stores and the walking order and rename lists where you have permission.} other{}} {client} and its provider receive the shared contents.",
   "@flatAgentDetails": {
     "placeholders": {
       "listsStores": {

@@ -1,5 +1,9 @@
 # Categories
 
+> **Independent lists pilot, off by default.** The app hides category controls and the list-only assistant has no category tools, filters or labels. Items follow the route through each store.
+>
+> **Last verified for the pilot.** 23 December 2026, rebased onto main 7555d046; production switches stay off. Earlier: 20 December 2026, local changes based on bdfedd48, app flags and MCP discovery and read tests. The existing experience is described below.
+
 Every household starts with 11 categories (fruit and veg, bread, chilled, …, „Sonstiges“ last); a household with a Baumarkt has seven more (`cat-baumarkt`). Users do not see them today: the flag `hide-categories` is full since 2026-11-22, so the list has no category dividers, the add and edit sheets have no category chip, and „Anpassen“ has no „Ohne Laden“ row (`cat-hidden`). Categories still sort the rows underneath, and the classifier still files every item. The screens below are what a `VH_FLAGS_OFF=hide-categories` build shows (and the API and MCP still reach them): there they group the list under small dividers, and under Liste → „Anpassen“ → „Ohne Laden“ (job 78; before, Mehr → „Kategorien verwalten“) the household can add its own, rename any, delete any except „Sonstiges“, and put them in a different order. That order (the "route") sorts the „Ohne Laden“ section and the categories a store has no order for; stores have their own order too (see stores and walk order).
 
 ## Sub-features

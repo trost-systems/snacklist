@@ -50,6 +50,7 @@ void main() {
   Future<void> pumpList(
     WidgetTester tester, {
     bool flag = true,
+    bool independent = false,
     Size size = const Size(390, 1400),
     bool hintDismissed = false,
   }) async {
@@ -58,13 +59,19 @@ void main() {
       ..physicalSize = size * 3
       ..padding = const FakeViewPadding(top: 47.0 * 3, bottom: 34.0 * 3);
     addTearDown(tester.view.reset);
+    final flags = Flags(
+      forced: {
+        if (flag) learnedOrderFlag,
+        if (independent) independentListsFlag,
+      },
+    );
     list = ListCubit(
       repo,
       MemoryListCache()..prefs = ListPrefs(hintDismissed: hintDismissed),
       userId: 'peter',
-      learnedOrder: () => flag,
+      independent: () => independent,
+      learnedOrder: () => flags.isOn(learnedOrderFlag),
     )..start();
-    final flags = Flags(forced: {if (flag) learnedOrderFlag});
     addTearDown(list.close);
     addTearDown(flags.close);
     await tester.pumpWidget(
@@ -116,6 +123,27 @@ void main() {
   ];
 
   group('the sort', () {
+    testWidgets('independent lists follow the route without the trip flag', (
+      tester,
+    ) async {
+      seed();
+      await pumpList(tester, independent: true, flag: false);
+      expect(repo.orderModeAsks, isEmpty);
+      expect(order(tester), ['Seife', ...lidlWalk, 'Birnen']);
+      expect(find.byType(CategoryDivider), findsNothing);
+    });
+
+    testWidgets('an independent list never requests a second switch', (
+      tester,
+    ) async {
+      seed();
+      await pumpList(tester, independent: true);
+      await list.resync();
+      await tester.pumpAndSettle();
+      expect(repo.orderModeAsks, isEmpty);
+      expect(lidl(tester), lidlWalk);
+    });
+
     testWidgets('flag on, the server answers learned: each store one walk '
         'by sort key, no category heading; stores and No store stay', (
       tester,

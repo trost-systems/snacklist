@@ -2228,6 +2228,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Kann auch Einträge hinzufügen, ändern, abhaken und löschen, Listen und Läden anlegen und umbenennen und die Reihenfolge in einem Laden festlegen.';
 
   @override
+  String get listKeyReadBody =>
+      'Liest die Artikel und Läden dieser Liste. Ändert nichts.';
+
+  @override
+  String get listKeyReadWriteBody =>
+      'Kann auch Artikel, Läden und die Reihenfolge im Laden ändern und die Liste mit den nötigen Rechten umbenennen. Neue Listen sind mit diesem Schlüssel nicht möglich.';
+
+  @override
   String get apiKeyCreated => 'API-Schlüssel erstellt';
 
   @override
@@ -4394,6 +4402,37 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get agentSelected => 'Nur ausgewählte Listen';
+
+  @override
+  String get agentCreate => 'Ausgewählte Listen + neue Listen erstellen';
+
+  @override
+  String get agentAll => 'Alle jetzigen und künftigen Listen';
+
+  @override
+  String get agentCreateHelp =>
+      'Der Assistent kann die hier ausgewählten Listen sowie private Listen, die er für dich erstellt, lesen und bearbeiten. Er kann auf diesen Listen auch Läden anlegen und umbenennen. Andere Listen bleiben privat.';
+
+  @override
+  String get agentAllHelp =>
+      'Der Assistent kann Listen erstellen und alle deine Listen lesen und ändern, auch Läden darauf, auch Listen, die du später erstellst oder die später mit dir geteilt werden.';
+
+  @override
+  String get agentOnlyHelp =>
+      'Der Assistent kann nur die hier ausgewählten Listen lesen und bearbeiten, auch Läden auf diesen Listen anlegen und umbenennen.';
+
+  @override
+  String get agentConnect => 'KI-Assistent verbinden';
+
+  @override
+  String get agentInstructions =>
+      'Kopiere die Adresse und füge sie in deinem Assistenten als MCP-Server hinzu. Melde dich bei Snacklist an und wähle deine Listen. Du brauchst dafür keinen Schlüssel.';
+
+  @override
+  String get agentAdvanced => 'Erweitert · Schlüssel und API';
+
+  @override
   String flatConsent(String name) {
     return 'Nur die Liste „$name“ wird für diese Verbindung freigegeben. Neue Listen bleiben privat.';
   }
@@ -4413,7 +4452,7 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String flatAgentDetails(String listsStores, String client) {
     String _temp0 = intl.Intl.selectLogic(listsStores, {
-      'on': ' Die App kann Läden und ihre Reihenfolge bearbeiten und Listen mit den nötigen Rechten umbenennen.',
+      'on': ' Die App kann Läden und die Reihenfolge der Artikel bearbeiten und Listen mit den nötigen Rechten umbenennen.',
       'other': '',
     });
     return 'Artikel lesen, hinzufügen, ändern, abhaken und löschen. Auch häufige Käufe, Mengen und die Reihenfolge im Laden sind sichtbar.$_temp0 $client und sein Anbieter erhalten die freigegebenen Inhalte.';

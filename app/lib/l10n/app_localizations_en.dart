@@ -2210,6 +2210,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Can also add, change, tick off and remove items, create and rename lists and stores, and set the order in a store.';
 
   @override
+  String get listKeyReadBody =>
+      'Reads the items and stores on this list. Changes nothing.';
+
+  @override
+  String get listKeyReadWriteBody =>
+      'Can also edit items, stores and walking order, and rename this list with permission. This key cannot create lists.';
+
+  @override
   String get apiKeyCreated => 'API key created';
 
   @override
@@ -4368,6 +4376,37 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get agentSelected => 'Selected lists only';
+
+  @override
+  String get agentCreate => 'Selected lists + create new ones';
+
+  @override
+  String get agentAll => 'All current and future lists';
+
+  @override
+  String get agentCreateHelp =>
+      'The assistant can read and edit the lists you select here and private lists it creates for you. It can also add and rename stores on these lists. Other lists stay private.';
+
+  @override
+  String get agentAllHelp =>
+      'The assistant can create lists and read and change all your lists, including their stores, and lists you create later or that are shared with you later.';
+
+  @override
+  String get agentOnlyHelp =>
+      'The assistant can only read and edit the lists you select here, including adding and renaming stores on them.';
+
+  @override
+  String get agentConnect => 'Connect an AI assistant';
+
+  @override
+  String get agentInstructions =>
+      'Copy the address and add it as an MCP server in your assistant. Sign in to Snacklist and choose your lists. You don’t need a key.';
+
+  @override
+  String get agentAdvanced => 'Advanced · Keys and API';
+
+  @override
   String flatConsent(String name) {
     return 'This connection can use only “$name”. New lists stay private.';
   }
@@ -4387,7 +4426,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String flatAgentDetails(String listsStores, String client) {
     String _temp0 = intl.Intl.selectLogic(listsStores, {
-      'on': ' The app can edit stores and their layout and rename lists where you have permission.',
+      'on': ' The app can edit stores and the walking order and rename lists where you have permission.',
       'other': '',
     });
     return 'Read, add, edit, check off and remove items. Frequent purchases, quantities and store order are visible too.$_temp0 $client and its provider receive the shared contents.';

@@ -18,6 +18,7 @@ class FakeConsentApi({required final ConsentRequest details})
   /// The client and device label each approval recorded.
   final devices = <String>[];
   final listGrants = <String?>[];
+  final permissions = <(String, List<String>)>[];
   Exception? failure;
 
   /// When set, approve answers only once it completes.
@@ -37,10 +38,13 @@ class FakeConsentApi({required final ConsentRequest details})
     required String clientId,
     required String device,
     String? listId,
+    List<String> listIds = const [],
+    String access = 'selected',
   }) async {
     decisions.add('approve $authorizationId');
     devices.add('$clientId $device');
     listGrants.add(listId);
+    permissions.add((access, listIds));
     await hold?.future;
     return Uri.parse('https://client.example/cb?code=granted');
   }
@@ -146,6 +150,75 @@ void main() {
       expect(visited.single.queryParameters['code'], 'granted');
     },
   );
+
+  for (final mode in ['create', 'selected', 'all']) {
+    testWidgets('explicit agent access $mode on a compact screen', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(358, 740));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await pumpConsent(
+        tester,
+        language: 'en',
+        details: const NeedsConsent(
+          clientId: 'c',
+          clientName: 'Planner',
+          scopes: [],
+          requiresList: true,
+          listsStores: true,
+          canCreate: true,
+          lists: [
+            Household(id: 'one', name: 'Trip', listId: 'a'),
+            Household(id: 'two', name: 'Lunch', listId: 'b'),
+          ],
+        ),
+      );
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Allow'))
+            .onPressed,
+        isNull,
+      );
+      expect(find.text('Selected lists only'), findsOneWidget);
+      expect(
+        find.textContaining('only read and edit the lists you select here'),
+        findsOneWidget,
+      );
+      if (mode != 'selected') {
+        await tester.tap(find.byKey(const ValueKey('agent-access')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find
+              .text(
+                mode == 'all'
+                    ? 'All current and future lists'
+                    : 'Selected lists + create new ones',
+              )
+              .last,
+        );
+        await tester.pumpAndSettle();
+      }
+      if (mode != 'all') {
+        await tester.tap(find.text('Trip'));
+        await tester.pumpAndSettle();
+        if (mode == 'selected') {
+          await tester.tap(find.text('Lunch'));
+        }
+        await tester.pumpAndSettle();
+      } else {
+        expect(
+          find.textContaining(
+            'lists you create later or that are shared with you later',
+          ),
+          findsOneWidget,
+        );
+      }
+      await tapButton(tester, 'Allow');
+      expect(api.permissions.single.$1, mode);
+      expect(api.permissions.single.$2, mode == 'create' ? ['a'] : ['a', 'b']);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('no eligible list cannot revert to broad household consent', (
     tester,
@@ -622,6 +695,8 @@ class FlakyConsentApi({required final ConsentRequest details})
     required String clientId,
     required String device,
     String? listId,
+    List<String> listIds = const [],
+    String access = 'selected',
   }) async {
     approveCalls++;
     if (approveErrors.isNotEmpty) {

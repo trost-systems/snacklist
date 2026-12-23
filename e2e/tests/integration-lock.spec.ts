@@ -8,12 +8,14 @@
 //
 // The switch is global, so this spec runs alone after the suite (scripts/gates/e2e.sh,
 // FG_E2E_INTEGRATION_LOCK): it turns the switch on and off again.
-import type { Client } from '@modelcontextprotocol/client';
+import { Client, StreamableHTTPClientTransport, UnauthorizedError } from '@modelcontextprotocol/client';
 import { type Browser, expect, type Page, test } from './fixtures';
 import {
   adminClient,
   apiAs,
   firstOf,
+  fakeCollector,
+  typeInto,
   functionsUrl,
   itemRow,
   joinWithCode,
@@ -26,7 +28,7 @@ import {
 } from './helpers';
 import { linkAccount, registerAlexaClient, say as alexaSay } from './alexa-helpers';
 import { householdOf } from './iap';
-import { connectWithToken } from './mcp-helpers';
+import { call, callbackParams, connectWithToken, mcpUrl, openAuthorization, TestOAuthProvider, timedFetch } from './mcp-helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -237,4 +239,93 @@ test('English settings, locked', async ({ browser }) => {
   await expect(page.getByRole('heading', { name: 'Part of Snacklist Premium' })).toBeVisible();
   await expect(tile(page, 'Shortcut')).toHaveAccessibleName(/Paused: needs Snacklist Premium$/);
   await screenshot(page, 'job50-web-access-locked-en-390');
+});
+
+// This project runs alone. Changing MCP discovery while another spec has
+// a connection open would make its catalog checks race the feature switch.
+test('an assistant creates a private list of 100 items after consent', async ({ browser, baseURL }) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({ viewport: { width: 358, height: 812 } });
+  const email = newEmail('list-creator');
+  const keys = ['independent_lists', 'mcp_lists'];
+  const saved = await adminClient().from('app_switches').select('key,enabled').in('key', keys);
+  expect(saved.error).toBeNull();
+  const switches = async (enabled: boolean, names: string[]) => {
+    const { error } = await adminClient().from('app_switches').update({ enabled }).in('key', names);
+    if (error) throw error;
+  };
+  try {
+    await switches(true, keys);
+    await fakeCollector(context, { flags: { 'independent-lists': true, 'joiner-direct-list': true } });
+    const page = await context.newPage();
+    const legacyRequests: string[] = [];
+    page.on('request', request => {
+      const path = new URL(request.url()).pathname;
+      if (/^\/rest\/v1\/(categories|store_category_order|rpc\/set_order_mode)$/.test(path)) {
+        legacyRequests.push(path);
+      }
+    });
+    await signUp(page, email);
+    await page.getByRole('button', { name: /^Neue Liste/ }).click();
+    await typeInto(page.getByRole('textbox', { name: 'Name der Liste' }), 'Zuhause');
+    await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Zuhause' })).toBeVisible();
+    await promote(await userOf(email));
+    const provider = new TestOAuthProvider('Trip planner');
+    const transport = new StreamableHTTPClientTransport(mcpUrl, { authProvider: provider, fetch: timedFetch });
+    await expect(new Client({ name: 'snacklist-test', version: '2' }).connect(transport))
+      .rejects.toThrow(UnauthorizedError);
+    const consent = await context.newPage();
+    await openAuthorization(consent, must(provider.authorizationUrl, 'authorize'), must(baseURL, 'base URL'));
+    await expect(consent.getByText(/nur die hier ausgewählten Listen lesen und bearbeiten/)).toBeVisible();
+    await consent.getByRole('button', { name: 'Nur ausgewählte Listen' }).click();
+    const createOption = consent.getByText('Ausgewählte Listen + neue Listen erstellen', { exact: true })
+      .or(consent.getByRole('menuitem', { name: 'Ausgewählte Listen + neue Listen erstellen', exact: true }));
+    await expect(createOption).toBeVisible();
+    await createOption.click();
+    await expect(consent.getByText(/private Listen, die er für dich erstellt/)).toBeVisible();
+    await screenshot(consent, 'mcp-list-consent');
+    await consent.getByRole('button', { name: 'Erlauben', exact: true }).click();
+    const params = await callbackParams(consent);
+    await transport.finishAuth(must(params.get('code'), 'authorization code'));
+    await consent.close();
+    const agent = await connectWithToken(must(provider.saved, 'tokens').access_token);
+    try {
+      const tools = await agent.listTools();
+      expect(JSON.stringify(tools.tools)).not.toMatch(/household|categor/i);
+      const items = Array.from({ length: 100 }, (_, i) => 'Müslipackung ' + (i + 101));
+      const args = { name: 'Ausflug', store: 'Lidl', requestId: 'trip-1', items };
+      const created = await call<{ id: string; added: number }>(agent, 'create_list', args);
+      expect(created.added).toBe(100);
+      expect(await call(agent, 'create_list', args)).toEqual({ id: created.id, alreadyCreated: true });
+      expect(await call(agent, 'list_items')).toMatchObject({ open: 0 });
+      // All of these variants share one walking position. Keep the
+      // shopper's input order inside it, in the assistant and the app.
+      expect(await call(agent, 'list_items', { list: created.id })).toEqual({
+        open: 100, sections: [{ store: 'Lidl', count: 100, items }],
+      });
+      const session = await apiAs(email);
+      const rows = await session.from('items').select('list_id').eq('list_id', created.id);
+      expect(rows.data).toHaveLength(100);
+      // Exercise the standalone batch path through the same HTTP transport.
+      // A retry sends a count back instead of echoing another 100 rows.
+      const batch = { list: created.id, store: 'Lidl', items: items.map((item) => 'Bio ' + item) };
+      expect(await call(agent, 'add_items', batch)).toMatchObject({ added: 100 });
+      expect(await call(agent, 'add_items', batch)).toEqual({ added: 0, duplicates: 100 });
+      expect(await call(agent, 'list_items', { list: created.id })).toMatchObject({
+        open: 200, sections: [{ store: 'Lidl', count: 200 }],
+      });
+      expect(await call(agent, 'list_items')).toMatchObject({ open: 0 });
+      await page.reload();
+      await page.getByRole('button', { name: 'Zuhause' }).click();
+      await page.getByRole('button', { name: /^Ausflug/ }).first().click();
+      await expect(itemRow(page, 'Müslipackung 101')).toBeVisible();
+      expect(legacyRequests).toEqual([]);
+    } finally {
+      await agent.close();
+    }
+  } finally {
+    await context.close();
+    for (const row of saved.data ?? []) await switches(row.enabled, [row.key]);
+  }
 });

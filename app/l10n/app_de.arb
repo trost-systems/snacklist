@@ -2261,6 +2261,14 @@
   "@apiScopeReadWriteBody": {
     "description": "Create API key dialog: what the read-and-write choice allows"
   },
+  "listKeyReadBody": "Liest die Artikel und Läden dieser Liste. Ändert nichts.",
+  "listKeyReadWriteBody": "Kann auch Artikel, Läden und die Reihenfolge im Laden ändern und die Liste mit den nötigen Rechten umbenennen. Neue Listen sind mit diesem Schlüssel nicht möglich.",
+  "@listKeyReadBody": {
+    "description": "Read-only key for one independent list"
+  },
+  "@listKeyReadWriteBody": {
+    "description": "Read-and-write key for one independent list"
+  },
   "apiKeyCreated": "API-Schlüssel erstellt",
   "@apiKeyCreated": {
     "description": "Dialog title right after an API key was created"
@@ -5118,6 +5126,15 @@
       }
     }
   },
+  "agentSelected": "Nur ausgewählte Listen",
+  "agentCreate": "Ausgewählte Listen + neue Listen erstellen",
+  "agentAll": "Alle jetzigen und künftigen Listen",
+  "agentCreateHelp": "Der Assistent kann die hier ausgewählten Listen sowie private Listen, die er für dich erstellt, lesen und bearbeiten. Er kann auf diesen Listen auch Läden anlegen und umbenennen. Andere Listen bleiben privat.",
+  "agentAllHelp": "Der Assistent kann Listen erstellen und alle deine Listen lesen und ändern, auch Läden darauf, auch Listen, die du später erstellst oder die später mit dir geteilt werden.",
+  "agentOnlyHelp": "Der Assistent kann nur die hier ausgewählten Listen lesen und bearbeiten, auch Läden auf diesen Listen anlegen und umbenennen.",
+  "agentConnect": "KI-Assistent verbinden",
+  "agentInstructions": "Kopiere die Adresse und füge sie in deinem Assistenten als MCP-Server hinzu. Melde dich bei Snacklist an und wähle deine Listen. Du brauchst dafür keinen Schlüssel.",
+  "agentAdvanced": "Erweitert · Schlüssel und API",
   "flatConsent": "Nur die Liste „{name}“ wird für diese Verbindung freigegeben. Neue Listen bleiben privat.",
   "@flatConsent": {
     "description": "Independently shared shopping lists",
@@ -5139,7 +5156,7 @@
       }
     }
   },
-  "flatAgentDetails": "Artikel lesen, hinzufügen, ändern, abhaken und löschen. Auch häufige Käufe, Mengen und die Reihenfolge im Laden sind sichtbar.{listsStores, select, on{ Die App kann Läden und ihre Reihenfolge bearbeiten und Listen mit den nötigen Rechten umbenennen.} other{}} {client} und sein Anbieter erhalten die freigegebenen Inhalte.",
+  "flatAgentDetails": "Artikel lesen, hinzufügen, ändern, abhaken und löschen. Auch häufige Käufe, Mengen und die Reihenfolge im Laden sind sichtbar.{listsStores, select, on{ Die App kann Läden und die Reihenfolge der Artikel bearbeiten und Listen mit den nötigen Rechten umbenennen.} other{}} {client} und sein Anbieter erhalten die freigegebenen Inhalte.",
   "@flatAgentDetails": {
     "description": "Independently shared shopping lists",
     "placeholders": {

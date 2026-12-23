@@ -2,7 +2,26 @@
 
 Mehr → Zugänge shows the MCP server URL, the user's personal access tokens and the AI apps connected over OAuth. A token is shown once when it is created and works as a bearer token at the MCP endpoint (and the Siri endpoint). Revoking a token or disconnecting an app ends its access on its very next request, even though an OAuth access token is valid for an hour.
 
-## Sub-features
+## Independent lists pilot
+
+On an isolated local stack, run
+`scripts/verify.sh --only e2e -- tests/integration-lock.spec.ts -g "assistant creates"`.
+The test enables both list switches, signs in at 358 px, approves the
+default selected lists plus creation permission and checks discovery.
+A single `create_list` request creates a private list, a store and 100
+items. Replaying the same request returns the same ID. A single
+`add_items` call adds 100 more. Its retry reports 100 duplicates, leaving
+exactly 200 items in the new list and none on the original default.
+Open the new list and check the first product. The phone and the
+assistant keep the same order within a walking position. Opening a list
+must not request categories, store layouts or another order switch.
+Also run
+`scripts/verify.sh --only e2e -- tests/independent-lists.spec.ts -g "direct sharing"`
+for single-list consent with an adopted list. The database gate covers
+revocation, all three choices, editing 100 items, duplicate handling,
+store order and rollback. See docs/MCP.md for the compact wire format.
+
+## Sub-features for existing accounts
 
 - `mcp-consent` is the page an AI app opens to connect (`/oauth/consent?authorization_id=…`, title "Zugriff erlauben?"; an unknown or expired request shows "Verbindung abgelaufen" with "Zurück zur Liste" and no server text, job 57): "Erlauben" approves, "Ablehnen" sends `access_denied` back to the app, and a signed-out user signs in on the way and lands back on it. After the decision (job 62) the page stays up while the app's callback loads: title "Verbunden" with "Fertig, du kannst zu <app> zurückkehren." (key `consent-done`), or "Nicht verbunden" with "Abgelehnt, du kannst zu <app> zurückkehren."; an app approved before gets "Verbunden" with "Fertig, du kannst zu deiner App zurückkehren." without the question.
 - `mcp-tools` (17 tools: `list_households`, `list_lists`, `list_items`, `add_items`, `tick_items`, `untick_items`, `move_item`, `place_item`, `set_store_order`, `update_item`, `remove_items`, `get_item`, `merge_items`, `list_categories`, `list_recent`, `suggest_items`, `list_stores`; `tools/list` returned these 17 on 2026-11-23 on d023441d; five more, `create_list`, `rename_list`, `add_store`, `rename_store`, `set_store_layout`, only with the server switch `lists_stores` on). Tools take an optional `household` (`list_households` names them). A read-only access key (unified keys) calling a writing tool gets `isError` with `insufficient_scope`. `list_items` returns `counts` `{open, checkedLast24h}` for the list it reads, also with a `store` or `category` filter (job 62). `add_items` reads a count at either end of the name as the quantity ("Gurken 3", "2 Gurken"; a trailing one only 1 to 20 after a known name, so "Büroklammern 100" stays the name; job 61).

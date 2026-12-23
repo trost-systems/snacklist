@@ -75,6 +75,7 @@ class const ConnectedApp({
 
   /// List names visible to this connection, null on a legacy session.
   final List<String>? grantedLists,
+  final String listAccess = 'selected',
 
   /// Where it was approved, like `Chrome · macOS`; null for grants from
   /// before job 80 or a label that could not be recorded.
@@ -113,9 +114,9 @@ abstract interface class AccessRepository() {
   /// read.
   Future<bool> unifiedKeys();
 
-  /// Job 420: the server switch `app_switches.mcp_lists_stores`, under which
-  /// the MCP server serves the list and store tools. False when it cannot be
-  /// read.
+  /// Job 420: the server switch under which a connected app may manage lists
+  /// and stores. Independent lists read `mcp_lists`; the compatibility
+  /// catalog reads `mcp_lists_stores`. False when it cannot be read.
   Future<bool> listsStores();
 
   /// PR857-S1: `app_switches.claude_listing`. True only when the server says
@@ -196,11 +197,21 @@ class SupabaseAccessRepository(
     final grants = await _client.auth.oauth.listGrants();
     final byClient = await details;
     final approved = <String, List<String>>{};
+    final permissions = <String, String>{};
     if (grants.isNotEmpty) {
       try {
         final rows = await _client.rpc<List<Map<String, dynamic>>>(
           'my_agent_lists',
         );
+        if (rows.isNotEmpty) {
+          final modes = await _client.rpc<List<Map<String, dynamic>>>(
+            'my_agent_permissions',
+          );
+          for (final mode in modes) {
+            permissions[mode['client_id']! as String] =
+                mode['list_access']! as String;
+          }
+        }
         for (final row in rows) {
           final names = approved[row['client_id']! as String] ??= [];
           if (row['list_name'] case final String name) {
@@ -220,6 +231,7 @@ class SupabaseAccessRepository(
           name: grant.client.clientName ?? grant.client.clientId,
           grantedAt: grant.grantedAt.toLocal(),
           scopes: grant.scopes,
+          listAccess: permissions[grant.client.clientId] ?? 'selected',
           grantedLists:
               approved[grant.client.clientId] ??
               (independent ? const [] : null),
@@ -273,9 +285,11 @@ class SupabaseAccessRepository(
   @override
   Future<bool> listsStores() async {
     try {
-      return await _client.rpc<bool>('mcp_lists_stores');
+      return await _client.rpc<bool>(
+        independent ? 'mcp_lists' : 'mcp_lists_stores',
+      );
     } on Object catch (e) {
-      debugPrint('mcp_lists_stores: $e');
+      debugPrint('${independent ? 'mcp_lists' : 'mcp_lists_stores'}: $e');
       return false;
     }
   }

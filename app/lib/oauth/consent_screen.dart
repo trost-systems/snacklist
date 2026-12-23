@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:family_groceries/analytics/analytics.dart';
+import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/oauth/device_label.dart';
@@ -29,14 +30,16 @@ final class const NeedsConsent({
   final String? clientUri,
   final String? email,
 
-  /// The server switch `app_switches.mcp_lists_stores`: the list and store
-  /// tools are served, so the page may name them (job 420).
+  /// The server switch that names list and store management on this page:
+  /// `mcp_lists` for independent lists, `mcp_lists_stores` for the
+  /// compatibility catalog (job 420).
   final bool listsStores = false,
 
   /// Real sharing grants. A connection can start in a different browser
   /// from the one where the person opted into the new picker.
   final List<Household> lists = const [],
   final bool requiresList = false,
+  final bool canCreate = false,
 }) extends ConsentRequest;
 
 /// How long before expiry a consent call refreshes. [auth.Session.isExpired]
@@ -98,6 +101,8 @@ abstract interface class ConsentApi() {
     required String clientId,
     required String device,
     String? listId,
+    List<String> listIds = const [],
+    String access = 'selected',
   });
 
   Future<Uri> deny(String authorizationId);
@@ -140,11 +145,13 @@ class SupabaseConsentApi(
 
   @override
   Future<ConsentRequest> getDetails(String authorizationId) => _fresh(() async {
-    final (listsStores, details, lists) = await (
-      _listsStores(),
+    final (listsStores, mcpLists, details, lists) = await (
+      _switch('mcp_lists_stores'),
+      _switch('mcp_lists'),
       _oauth.getAuthorizationDetails(authorizationId),
       _grantChoices(),
     ).wait;
+    final independent = lists != null;
     return switch (details) {
       OAuthAuthorizationRedirectResponse(:final redirectUrl) => AlreadyApproved(
         Uri.parse(redirectUrl),
@@ -159,13 +166,29 @@ class SupabaseConsentApi(
           clientName: client.clientName ?? client.clientId,
           clientUri: client.clientUri,
           email: user.email,
-          listsStores: listsStores,
+          listsStores: independent ? mcpLists : listsStores,
           lists: lists ?? const [],
-          requiresList: lists != null,
+          requiresList: independent,
+          canCreate:
+              mcpLists &&
+              independent &&
+              lists.isNotEmpty &&
+              await _canCreate(client.clientId),
           scopes: (scope ?? '').split(' ').where((s) => s.isNotEmpty).toList(),
         ),
     };
   });
+
+  Future<bool> _canCreate(String clientId) async {
+    try {
+      return await _client.rpc<bool>(
+        'agent_creation_available',
+        params: {'p_client': clientId},
+      );
+    } on PostgrestException {
+      return false;
+    }
+  }
 
   Future<List<Household>?> _grantChoices() async {
     try {
@@ -187,11 +210,11 @@ class SupabaseConsentApi(
   }
 
   /// False when the switch cannot be read: the page then promises less.
-  Future<bool> _listsStores() async {
+  Future<bool> _switch(String name) async {
     try {
-      return await _client.rpc<bool>('mcp_lists_stores');
+      return await _client.rpc<bool>(name);
     } on Object catch (e) {
-      debugPrint('oauth consent: mcp_lists_stores: $e');
+      debugPrint('oauth consent: $name: $e');
       return false;
     }
   }
@@ -202,11 +225,18 @@ class SupabaseConsentApi(
     required String clientId,
     required String device,
     String? listId,
+    List<String> listIds = const [],
+    String access = 'selected',
   }) => _fresh(() async {
     final redirect = _redirect(
       await _oauth.approveAuthorization(authorizationId),
     );
-    if (listId != null) {
+    if (listIds.isNotEmpty) {
+      await _client.rpc<void>(
+        'grant_agent_lists',
+        params: {'p_client': clientId, 'p_lists': listIds, 'p_access': access},
+      );
+    } else if (listId != null) {
       // Fail closed. Device labels are optional, list grants are not.
       await _client.rpc<void>(
         'grant_agent_list',
@@ -343,6 +373,8 @@ class _ConsentViewState() extends State<ConsentView> {
   // Keep the displayed target fixed even if the user's default changes
   // on another device while the consent page is open.
   String? _chosen;
+  final _selected = <String>{};
+  var _access = 'selected';
   Household? _target(NeedsConsent request) =>
       request.lists.where((h) => h.listId == _chosen).firstOrNull;
 
@@ -368,6 +400,9 @@ class _ConsentViewState() extends State<ConsentView> {
               final only = request.lists.singleOrNull;
               if (only != null && only.captureDefault) {
                 _chosen = only.listId;
+                if (only.listId case final id?) {
+                  _selected.add(id);
+                }
               }
               _show(_Asking(request));
           }
@@ -382,29 +417,38 @@ class _ConsentViewState() extends State<ConsentView> {
     }
   }
 
-  Future<void> _decide(NeedsConsent request, {required bool approve}) =>
-      _guard(() async {
-        _show(_Deciding(request));
-        final id = widget.authorizationId!;
-        final redirect = await _attempt(
-          () => approve
-              ? widget.api.approve(
-                  id,
-                  clientId: request.clientId,
-                  listId: _target(request)?.listId,
-                  device: deviceLabel(
-                    platform: defaultTargetPlatform,
-                    userAgent: browserUserAgent(),
-                  ),
-                )
-              : widget.api.deny(id),
-        );
-        if (approve && mounted) {
-          context.read<Analytics?>()?.track('assistant_connected');
-        }
-        _show(_Left(request: request, approved: approve));
-        await widget.navigate(redirect);
-      });
+  Future<void> _decide(NeedsConsent request, {required bool approve}) => _guard(
+    () async {
+      _show(_Deciding(request));
+      final id = widget.authorizationId!;
+      final redirect = await _attempt(
+        () => approve
+            ? widget.api.approve(
+                id,
+                clientId: request.clientId,
+                listId: request.canCreate ? null : _target(request)?.listId,
+                listIds: request.canCreate
+                    ? [
+                        for (final h in request.lists)
+                          if (_access == 'all' || _selected.contains(h.listId))
+                            h.listId!,
+                      ]
+                    : const [],
+                access: request.canCreate ? _access : 'selected',
+                device: deviceLabel(
+                  platform: defaultTargetPlatform,
+                  userAgent: browserUserAgent(),
+                ),
+              )
+            : widget.api.deny(id),
+      );
+      if (approve && mounted) {
+        context.read<Analytics?>()?.track('assistant_connected');
+      }
+      _show(_Left(request: request, approved: approve));
+      await widget.navigate(redirect);
+    },
+  );
 
   /// One retry after a rejected access token. A dead refresh token, or a
   /// retried call that still needs a sign-in, goes through [goToSignIn]
@@ -557,7 +601,56 @@ class _ConsentViewState() extends State<ConsentView> {
       if (clientUri != null) Text(clientUri, style: theme.textTheme.bodySmall),
       const SizedBox(height: 16),
       if (email != null) Text(l10n.consentSignedInAs(email)),
-      if (lists.isNotEmpty) ...[
+      if (request.canCreate) ...[
+        const SizedBox(height: HlSpace.s3),
+        DropdownButton<String>(
+          key: const ValueKey('agent-access'),
+          isExpanded: true,
+          elevation: 0,
+          value: _access,
+          itemHeight: null,
+          onChanged: deciding
+              ? null
+              : (value) {
+                  if (value != null) {
+                    setState(() => _access = value);
+                  }
+                },
+          items: [
+            for (final option in [
+              ('selected', l10n.agentSelected),
+              ('create', l10n.agentCreate),
+              ('all', l10n.agentAll),
+            ])
+              DropdownMenuItem(value: option.$1, child: Text(option.$2)),
+          ],
+        ),
+        const SizedBox(height: HlSpace.s2),
+        Text(switch (_access) {
+          'all' => l10n.agentAllHelp,
+          'create' => l10n.agentCreateHelp,
+          _ => l10n.agentOnlyHelp,
+        }),
+        if (_access != 'all')
+          for (final h in lists)
+            FocusRingTile(
+              child: CheckboxListTile(
+                key: ValueKey('agent-list-${h.listId}'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(h.pickerLabel(l10n, lists)),
+                value: _selected.contains(h.listId),
+                onChanged: deciding
+                    ? null
+                    : (checked) => setState(() {
+                        if (checked ?? false) {
+                          _selected.add(h.listId!);
+                        } else {
+                          _selected.remove(h.listId);
+                        }
+                      }),
+              ),
+            ),
+      ] else if (lists.isNotEmpty) ...[
         DropdownButton<String>(
           key: const ValueKey('agent-list'),
           isExpanded: true,
@@ -619,7 +712,11 @@ class _ConsentViewState() extends State<ConsentView> {
           ),
           const SizedBox(width: 8),
           FilledButton(
-            onPressed: deciding || (lists.isNotEmpty && selected == null)
+            onPressed:
+                deciding ||
+                    (request.canCreate
+                        ? _access != 'all' && _selected.isEmpty
+                        : lists.isNotEmpty && selected == null)
                 ? null
                 : () => unawaited(_decide(request, approve: true)),
             child: Text(l10n.consentAllow),

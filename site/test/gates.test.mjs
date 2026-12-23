@@ -268,6 +268,46 @@ test('job 397: the privacy text follows unified-keys, the guides follow unified-
   assert.match(main(all, '/en/guides/claude'), /Create key/);
 });
 
+test('privacy section 7 names list creation, stores and future lists only after mcp-lists-stores', () => {
+  assert.equal(JSON.parse(REAL_FLAGS).holds['mcp-lists-stores'].released, false);
+  const hold = (released) => {
+    const data = JSON.parse(REAL_FLAGS);
+    data.holds['mcp-lists-stores'].released = released;
+    return JSON.stringify(data);
+  };
+  const main = (site, route) => site.page(route).querySelector('main').innerHTML;
+  const before = buildSite({ env: PROD, repo: { flags: hold(false) } });
+  const after = buildSite({ env: PROD, repo: { flags: hold(true) } });
+
+  assert.match(main(before, '/datenschutz'), /Eine erlaubte Verbindung arbeitet in deinem Standardhaushalt/);
+  assert.doesNotMatch(main(before, '/datenschutz'), /Ein Zugriffsschlüssel für eine eigene Liste kann keine Listen anlegen/);
+  assert.match(main(before, '/datenschutz'), /die Einträge, Listen, Läden und Kategorien dieses einen Haushalts/);
+  assert.doesNotMatch(main(before, '/datenschutz'), /Nach der Umstellung auf eigene Listen gilt das nur für die Liste/);
+  assert.match(main(before, '/en/privacy'), /An approved connection works in your default household/);
+  assert.doesNotMatch(main(before, '/en/privacy'), /An access key for a separate list cannot create lists/);
+  assert.match(main(before, '/en/privacy'), /the items, lists, stores and categories of that one household/);
+  assert.doesNotMatch(main(before, '/en/privacy'), /After the change to separate lists, this applies only to the list/);
+
+  assert.match(main(after, '/datenschutz'), /Ein Zugriffsschlüssel für eine eigene Liste kann keine Listen anlegen/);
+  assert.match(main(after, '/datenschutz'), /alle aktuellen und künftigen Listen/);
+  assert.match(main(after, '/datenschutz'), /Auf jeder freigegebenen Liste kann eine Verbindung auch Läden anlegen und umbenennen/);
+  assert.match(main(after, '/datenschutz'), /Eine bestehende Verbindung behält die Berechtigung/);
+  assert.match(main(after, '/datenschutz'), /Eine erlaubte Verbindung arbeitet dann in deinem Standardhaushalt/);
+  assert.match(main(after, '/datenschutz'), /Auf einer geteilten Liste erhält der Assistent auch Einträge, die andere Mitglieder eingetragen haben/);
+  assert.match(main(after, '/datenschutz'), /Diese Angaben löschen wir, wenn du die Verbindung trennst, sonst mit deinem Konto/);
+  assert.match(main(after, '/datenschutz'), /Nach der Umstellung auf eigene Listen gilt das nur für die Liste, für die du den Schlüssel erstellt hast/);
+  assert.doesNotMatch(main(after, '/datenschutz'), /sobald das Anlegen von Listen für Haushalte eingeschaltet ist/);
+  assert.match(main(after, '/en/privacy'), /An access key for a separate list cannot create lists/);
+  assert.match(main(after, '/en/privacy'), /all current and future lists/);
+  assert.match(main(after, '/en/privacy'), /On every list you approve, a connection can also add and rename stores/);
+  assert.match(main(after, '/en/privacy'), /An existing connection keeps the permission you already gave/);
+  assert.match(main(after, '/en/privacy'), /An approved connection then works in your default household/);
+  assert.match(main(after, '/en/privacy'), /On a shared list, the assistant also receives items that other members added/);
+  assert.match(main(after, '/en/privacy'), /We delete this data when you disconnect the connection, and otherwise with your account/);
+  assert.match(main(after, '/en/privacy'), /After the change to separate lists, this applies only to the list you created the key for/);
+  assert.doesNotMatch(main(after, '/en/privacy'), /once list creation for households is switched on/);
+});
+
 test('the help pages answer refund and yearly-plan questions while premium-launch stays unreleased (PS-4)', () => {
   assert.equal(JSON.parse(REAL_FLAGS).holds['premium-launch'].released, false);
   const launch = (released) => {
