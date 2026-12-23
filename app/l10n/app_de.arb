@@ -687,6 +687,7 @@
     }
   },
   "accountDeleteNone": "Du bist in keinem Haushalt, geteilte Daten gibt es nicht.",
+  "accountDeleteNoneList": "Du bist auf keiner Liste, geteilte Daten gibt es nicht.",
   "accountDeleteExportHint": "Mit „Meine Daten exportieren“ unter Konto kannst du vorher eine Kopie sichern.",
   "accountDeletePremium": "Du hast Snacklist Premium. Es gehört zu deinem Konto und endet, wenn du es löschst. Hast du ein Jahresabo, rechnen Apple bzw. Google weiter ab: Kündige es vorher im App Store oder bei Google Play.",
   "@accountDeletePremium": {

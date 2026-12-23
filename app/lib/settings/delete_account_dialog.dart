@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:family_groceries/core/environment.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/pop_if_current.dart';
 import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/design/field_border.dart';
@@ -40,11 +41,20 @@ Future<void> deleteAccount(BuildContext context) async {
   if (!context.mounted) {
     return;
   }
+  // Welcome sits above OnboardingPage's MarketScope, so capture the preview
+  // here or the root dialog falls back to Soft.
+  final palette =
+      MarketScope.maybeOf(context) ?? MarketPreference.readPreview(context);
   final deleted = await showDialog<AccountDeleted>(
     context: context,
     barrierDismissible: false,
-    builder: (_) =>
-        DeleteAccountDialog(repository: repository, archiveTexts: archiveTexts),
+    builder: (_) => MarketScope(
+      palette: palette,
+      child: DeleteAccountDialog(
+        repository: repository,
+        archiveTexts: archiveTexts,
+      ),
+    ),
   );
   if (deleted != null) {
     await session.accountDeleted(
@@ -206,7 +216,11 @@ class _DeleteAccountDialogState() extends State<DeleteAccountDialog> {
           const Center(child: CircularProgressIndicator())
         else if (fate != null) ...[
           if (fate.households.isEmpty)
-            paragraph(l10n.accountDeleteNone)
+            paragraph(
+              independentMembership(context.read<SessionCubit>().state)
+                  ? l10n.accountDeleteNoneList
+                  : l10n.accountDeleteNone,
+            )
           else
             for (final (i, household) in fate.households.indexed) ...[
               if (i > 0) const SizedBox(height: 8),

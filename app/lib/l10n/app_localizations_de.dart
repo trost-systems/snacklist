@@ -827,6 +827,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Du bist in keinem Haushalt, geteilte Daten gibt es nicht.';
 
   @override
+  String get accountDeleteNoneList =>
+      'Du bist auf keiner Liste, geteilte Daten gibt es nicht.';
+
+  @override
   String get accountDeleteExportHint =>
       'Mit „Meine Daten exportieren“ unter Konto kannst du vorher eine Kopie sichern.';
 

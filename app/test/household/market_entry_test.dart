@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/market_fixture.dart';
+import '../settings/fake_account.dart';
 import 'harness.dart';
 
 void main() {
@@ -81,5 +82,34 @@ void main() {
     );
     await tapKey(tester, 'onboarding-exit-stay');
     expect(find.byType(MarketDecision), findsNothing);
+  });
+
+  testWidgets('Market welcome delete uses MarketDecision and list wording', (
+    tester,
+  ) async {
+    final flags = Flags(forced: {...marketFlags, independentListsFlag});
+    addTearDown(flags.close);
+    await pumpOnboarding(
+      tester,
+      location: '/welcome',
+      flags: flags,
+      session: const NeedsHousehold('peter', independent: true),
+      account: FakeAccountRepository()..fateResult = const [],
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('account-delete')),
+      200,
+    );
+    await tapKey(tester, 'account-delete');
+    expect(find.byType(MarketDecision), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(
+      find.text('Du bist auf keiner Liste, geteilte Daten gibt es nicht.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Du bist in keinem Haushalt, geteilte Daten gibt es nicht.'),
+      findsNothing,
+    );
   });
 }

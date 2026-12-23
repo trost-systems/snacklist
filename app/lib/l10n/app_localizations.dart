@@ -1370,6 +1370,12 @@ abstract class AppLocalizations {
   /// **'Du bist in keinem Haushalt, geteilte Daten gibt es nicht.'**
   String get accountDeleteNone;
 
+  /// No description provided for @accountDeleteNoneList.
+  ///
+  /// In de, this message translates to:
+  /// **'Du bist auf keiner Liste, geteilte Daten gibt es nicht.'**
+  String get accountDeleteNoneList;
+
   /// No description provided for @accountDeleteExportHint.
   ///
   /// In de, this message translates to:

@@ -820,6 +820,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'You\'re not in a household, so there\'s no shared data.';
 
   @override
+  String get accountDeleteNoneList =>
+      'You\'re not on a list, so there\'s no shared data.';
+
+  @override
   String get accountDeleteExportHint =>
       'To keep a copy first, use “Export my data” under Account.';
 

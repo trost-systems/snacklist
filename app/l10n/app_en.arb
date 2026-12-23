@@ -640,6 +640,7 @@
     }
   },
   "accountDeleteNone": "You're not in a household, so there's no shared data.",
+  "accountDeleteNoneList": "You're not on a list, so there's no shared data.",
   "accountDeleteExportHint": "To keep a copy first, use “Export my data” under Account.",
   "accountDeletePremium": "You have Snacklist Premium. It belongs to your account and ends when you delete it. If you have a yearly subscription, Apple or Google keep billing you: cancel it first in the App Store or on Google Play.",
   "@accountDeletePremium": {

@@ -839,6 +839,9 @@ Future<Onboarding> pumpOnboarding(
   /// The PostHog flags; all off by default.
   Flags? flags,
 
+  /// Account fate and deletion. A fresh fake by default.
+  FakeAccountRepository? account,
+
   /// Providers the account step offers. Empty: the email form is open.
   Map<SocialProvider, SignInFlow> flows = const {},
 
@@ -1001,7 +1004,7 @@ Future<Onboarding> pumpOnboarding(
         RepositoryProvider<InviteSharer>.value(value: fakeSharer),
         RepositoryProvider.value(value: pending),
         RepositoryProvider<AccountRepository>.value(
-          value: FakeAccountRepository(),
+          value: account ?? FakeAccountRepository(),
         ),
         RepositoryProvider<PremiumServer>.value(value: server),
         RepositoryProvider<StorePriceReader>.value(
