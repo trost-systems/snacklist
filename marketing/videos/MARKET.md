@@ -15,16 +15,21 @@ for readability. Do not infer service latency from them.
 
 | Film | What to see | Loop | Poster | Largest delivery file |
 | --- | --- | ---: | ---: | ---: |
-| `add-tick` | Honey in the field, its suggestion, the new row, then the strike-through and Undo | 11 s | 4.65 s | 832,477 B |
-| `household-sync` | Anna adds oat milk. Jonas sees “1 new from Anna” and checks it off for both | 12 s | 5.52 s | 897,559 B |
+| `add-tick` | Honey in the field, its suggestion, the new row, then the strike-through and Undo | 11 s | 4.65 s | 864,436 B |
+| `household-sync` | Anna adds oat milk. Jonas sees “1 new from Anna” and checks it off for both | 12 s | 5.52 s | 884,868 B |
 | `voice-add` | The mic hears milk, eggs and butter. Stop turns the sentence into three items | 10.8 s | 7.34 s | 707,444 B |
 | `mcp-chat` | A connected assistant adds grandma's lasagna ingredients, then makes a party list and returns an invite link | 13 s | 5.00 s | 514,921 B |
 
-- **Add.** Start close on the input. Give the two suggestions a full beat before the tap. The
-  three other rows leave room to read Undo and Recently used at the same time.
-- **Share.** Keep both lists side by side on wide screens. On a phone, let Jonas’s list come
-  forward, then show two matching crops with name tags before the tap. The change on Anna’s
-  device must be visible too. The asset name is historical. The example uses one shared list.
+- **Add.** Start close on the input. After “Honig” or “Honey” is typed, ease the suggestions
+  out of the field the way the app does, without scrolling to another screen. Cross-fade the
+  caption to “Tipp auf den Vorschlag” or “Tap the suggestion”, and keep the sheet below the
+  caption. Give the two suggestions a full beat before the tap. The three other rows leave
+  room to read Undo and Recently used at the same time.
+- **Share.** Keep both lists side by side on wide screens. Keep Anna’s input inside the
+  viewport. When the field is focused, a full-screen sheet with the suggestions eases in
+  like a sheet. On a phone, let Jonas’s list come forward, then show two matching crops with
+  name tags before the tap. The change on Anna’s device must be visible too. The asset name
+  is historical. The example uses one shared list.
 - **Dictate.** The fixture supplies “Milk, Eggs and Butter” or „Milch, Eier und Butter“ through
   the speech platform. Record both states of the microphone and the actual parser result.
   The public web app does not offer a microphone.
