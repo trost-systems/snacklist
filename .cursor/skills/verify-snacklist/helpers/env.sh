@@ -53,6 +53,22 @@ vh_defines() {
 JSON
 }
 
+# 1 when this build's FLAGS_ON holds all five Market flags, else 0. The static join page
+# reads that from join/config.js (scripts/join-config.sh).
+vh_market_preview() {
+  local flags="" pair
+  if [[ ${VH_FLAGS_FULL:-1} != 0 ]]; then flags="$(vh_full_flags)" || return 1; fi
+  for pair in ${VH_DEFINES:-}; do
+    if [[ ${pair%%=*} == FLAGS_ON && -n ${pair#*=} ]]; then flags="${flags:+$flags,}${pair#*=}"; fi
+  done
+  flags=",$flags,"
+  local flag
+  for flag in market-quick-add add-feedback-list add-sheet-compact add-ae2-list-peeks add-match-rows; do
+    [[ $flags == *",$flag,"* ]] || { echo 0; return 0; }
+  done
+  echo 1
+}
+
 # The source the web build comes from: app/'s tree at HEAD plus any uncommitted change under app/,
 # and the Flutter version CI builds with (launch.sh refuses any other).
 vh_build_stamp() {

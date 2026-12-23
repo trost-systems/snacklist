@@ -181,7 +181,7 @@ From one question to the next, the title bar, the progress bar and the buttons a
 
 ## Household and invites
 
-> **Private Market preview.** A long list name in the sharing sheet can be read in full before sending an invitation. [Check the flow](household-invites.md). Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
+> **Private Market preview.** A long list name in the sharing sheet can be read in full before sending an invitation. In a Market web build the invite page `/join/<code>` uses the same Pickle look, with rounded **Im Browser beitreten** / **Join in the browser**. Soft hex stays when Market is off. [Check the flow](household-invites.md). Last verified on 23 December 2026 on the local Market web build.
 
 **Local check.** Copying a link or code shows a confirmation only after it succeeds. If the device refuses, try again on the same invitation. In the private Market household picker, the invite button beside a different household opens its invitation while you stay on your own list. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter invitation and picker tests.
 

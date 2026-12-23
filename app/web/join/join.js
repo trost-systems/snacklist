@@ -1,7 +1,7 @@
 // The join page for /join/<code> (job 169b, docs/households/W2.md "Join page"): asks
 // preview_invite_public who invites to which household, then offers the browser join
 // (/?invite=<code>, the Flutter app's join flow) and the code to type in the app.
-import { publishableKey, supabaseUrl } from './config.js';
+import { marketPreview, publishableKey, supabaseUrl } from './config.js';
 
 // Off until the listings are public (site/config/stores.mjs): then the store buttons and the
 // Smart App Banner show.
@@ -264,6 +264,17 @@ async function main() {
   const lang = language();
   const t = texts[lang];
   document.documentElement.lang = lang;
+  if (marketPreview === true) {
+    const root = document.documentElement;
+    root.dataset.market = 'whole';
+    root.dataset.theme = 'pickle';
+    const dark = window.matchMedia('(prefers-color-scheme: dark)');
+    const paint = () => {
+      root.dataset.mode = dark.matches ? 'dark' : 'light';
+    };
+    paint();
+    dark.addEventListener('change', paint);
+  }
   document.title = t.title;
   document.getElementById('title').textContent = t.loading;
   addSmartAppBanner(code);

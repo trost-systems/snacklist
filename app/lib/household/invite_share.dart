@@ -131,8 +131,12 @@ class const InviteJoinPageHint({
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    final independent = independentMembership(
+      context.watch<SessionCubit>().state,
+    );
     return Text(
-      AppLocalizations.of(context).inviteJoinPageHint,
+      independent ? l10n.flatPreview : l10n.inviteJoinPageHint,
       key: const ValueKey('invite-join-page-hint'),
       textAlign: textAlign,
       style: theme.textTheme.bodySmall?.copyWith(
