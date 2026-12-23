@@ -17,6 +17,7 @@ import 'package:family_groceries/household/pending_invite.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/onboarding/draft.dart';
 import 'package:family_groceries/onboarding/onboarding_cubit.dart';
+import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -171,7 +172,13 @@ class _JoinCodeViewState() extends State<_JoinCodeView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ProblemText(
-                householdProblemText(l10n, problem),
+                householdProblemText(
+                  l10n,
+                  problem,
+                  independent: independentMembership(
+                    context.read<SessionCubit>().state,
+                  ),
+                ),
                 key: const ValueKey('join-code-problem'),
               ),
               Align(

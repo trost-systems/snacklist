@@ -193,7 +193,7 @@ void main() {
       expect(original, isNotNull);
       final toggle = key('feedback-send-screenshot');
       final note = find.text(
-        AppLocalizations.of(tester.element(toggle)).feedbackScreenshotNote,
+        AppLocalizations.of(tester.element(toggle)).feedbackScreenshotNoteList,
       );
       expect(note, findsOneWidget);
       Future<void> capture(String state) async {

@@ -784,7 +784,13 @@ class _MembersViewState() extends State<_MembersView> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: ProblemText(
-              householdProblemText(l10n, problem),
+              householdProblemText(
+                l10n,
+                problem,
+                independent: independentMembership(
+                  context.read<SessionCubit>().state,
+                ),
+              ),
               key: const ValueKey('switcher-invites-problem'),
             ),
           ),

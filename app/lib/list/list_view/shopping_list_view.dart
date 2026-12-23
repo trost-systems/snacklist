@@ -954,10 +954,7 @@ class ShoppingListViewState()
     final columns = columnsOf(shown, columnCount, _weightIn(state));
     final cubit = context.read<ListCubit>();
     // Partners: SeenMark fresh. Voice / own MCP: Market spotlight.
-    final fresh = {
-      ...cubit.fresh,
-      if (market != null) ...cubit.spotlight,
-    };
+    final fresh = {...cubit.fresh, if (market != null) ...cubit.spotlight};
     final claims = state.claims;
     final l10n = AppLocalizations.of(context);
     final userId = cubit.userId;

@@ -324,7 +324,11 @@ class const InvitePanel({
           )
         else if (problem != null)
           ProblemText(
-            householdProblemText(l10n, problem),
+            householdProblemText(
+              l10n,
+              problem,
+              independent: household.independent,
+            ),
             key: const ValueKey('invites-problem'),
           ),
       ],

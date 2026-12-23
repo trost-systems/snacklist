@@ -521,7 +521,15 @@ Future<void> _offerWithdraw(BuildContext context, JoinRequest request) async {
     await session.withdrawJoinRequest(request.householdId);
   } on HouseholdError catch (e) {
     notices.showSnackBar(
-      SnackBar(content: Text(householdProblemText(l10n, e.problem))),
+      SnackBar(
+        content: Text(
+          householdProblemText(
+            l10n,
+            e.problem,
+            independent: independentMembership(session.state),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -552,7 +560,15 @@ class _DefaultPickerState() extends State<_DefaultPicker> {
       }
     } on HouseholdError catch (e) {
       notices.showSnackBar(
-        SnackBar(content: Text(householdProblemText(l10n, e.problem))),
+        SnackBar(
+          content: Text(
+            householdProblemText(
+              l10n,
+              e.problem,
+              independent: independentMembership(session.state),
+            ),
+          ),
+        ),
       );
       if (mounted) {
         setState(() => _picked = null);

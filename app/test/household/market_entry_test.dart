@@ -1,5 +1,9 @@
 import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
+import 'package:family_groceries/design/market_confirm.dart';
+import 'package:family_groceries/design/pointy_hex.dart';
+import 'package:family_groceries/onboarding/draft.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -45,9 +49,37 @@ void main() {
             findsOneWidget,
           );
           expect(find.byType(MarketButton), findsOneWidget);
+          expect(find.byType(MarketMark, skipOffstage: false), findsOneWidget);
+          expect(find.byType(PointyHex, skipOffstage: false), findsNothing);
           expect(tester.takeException(), isNull);
         });
       }
     }
   }
+
+  testWidgets('Market onboarding exit uses MarketDecision', (tester) async {
+    final flags = Flags(forced: {...marketFlags, independentListsFlag});
+    addTearDown(flags.close);
+    await pumpOnboarding(
+      tester,
+      location: '/',
+      flags: flags,
+      session: const SignedOut(),
+      draft: const OnboardingDraft(step: OnboardingStep.stores),
+    );
+    await tapKey(tester, 'onboarding-exit');
+    expect(find.byType(MarketDecision), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(const ValueKey('onboarding-exit-stay')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('onboarding-exit-sign-in')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('onboarding-exit-discard')),
+      findsOneWidget,
+    );
+    await tapKey(tester, 'onboarding-exit-stay');
+    expect(find.byType(MarketDecision), findsNothing);
+  });
 }

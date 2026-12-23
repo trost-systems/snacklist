@@ -4,6 +4,7 @@ import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/guides.dart';
 import 'package:family_groceries/core/legal_links.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
@@ -102,6 +103,13 @@ class const _PremiumView({
       (s) => switch (s.state) {
         InHousehold(:final household) => household,
         _ => null,
+      },
+    );
+    final independent = context.select<SessionCubit, bool>(
+      (s) => switch (s.state) {
+        InHousehold(:final independent) ||
+        NeedsHousehold(:final independent) => independent,
+        _ => false,
       },
     );
     final page = context.watch<PremiumPageCubit>().state;
@@ -205,7 +213,7 @@ class const _PremiumView({
               _Note(
                 'premium-household-only',
                 Icons.info_outline,
-                l10n.premiumHouseholdOnly,
+                independent ? l10n.premiumListOnly : l10n.premiumHouseholdOnly,
               ),
             if (mine case MyYearlyPlan(billingIssue: true, :final until?))
               _Note(
@@ -391,11 +399,13 @@ class const _Unlocked(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                PointyHex(
-                  face: t.surfaceRaised,
-                  size: 36,
-                  child: Icon(Icons.check, size: 20, color: t.text),
-                ),
+                MarketPreference.previewOf(context) == null
+                    ? PointyHex(
+                        face: t.surfaceRaised,
+                        size: 36,
+                        child: Icon(Icons.check, size: 20, color: t.text),
+                      )
+                    : const MarketMark(icon: Icons.check),
                 const SizedBox(width: HlSpace.s3),
                 Expanded(
                   child: Column(

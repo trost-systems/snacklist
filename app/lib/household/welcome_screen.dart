@@ -87,7 +87,8 @@ class const WelcomeScreen({super.key}) extends StatelessWidget {
             key: const ValueKey('account-delete'),
             style: withFocusRing(
               TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
-              focusRingColor(SnacklistColors.of(theme.brightness)),
+              MarketPreference.previewOf(context)?.of(theme.brightness).focus ??
+                  focusRingColor(SnacklistColors.of(theme.brightness)),
             ),
             onPressed: () => unawaited(deleteAccount(context)),
             child: Text(l10n.accountDelete),

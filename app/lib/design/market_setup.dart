@@ -105,6 +105,7 @@ class const MarketSetupForm({required final Widget child, super.key})
         outlinedButtonTheme: OutlinedButtonThemeData(
           style: marketSetupControl(context, c),
         ),
+        filledButtonTheme: FilledButtonThemeData(style: marketFilled(c)),
       ),
       child: child,
     );

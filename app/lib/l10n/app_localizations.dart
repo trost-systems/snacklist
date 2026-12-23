@@ -2390,6 +2390,12 @@ abstract class AppLocalizations {
   /// **'Zeigt alles, was auf dem Bildschirm war, auch Einträge und Namen aus deinem Haushalt. Verdecke vorher, was wir nicht sehen sollen.'**
   String get feedbackScreenshotNote;
 
+  /// Feedback form on an independent list: under the screenshot switch; the screenshot is not redacted automatically
+  ///
+  /// In de, this message translates to:
+  /// **'Zeigt alles, was auf dem Bildschirm war, auch Einträge und Namen von deiner Liste. Verdecke vorher, was wir nicht sehen sollen.'**
+  String get feedbackScreenshotNoteList;
+
   /// Open an attached screenshot to review and cover details.
   ///
   /// In de, this message translates to:
@@ -3404,6 +3410,12 @@ abstract class AppLocalizations {
   /// **'Dieser Haushalt hat eine frühere Freischaltung. Snacklist Premium selbst gilt für dein Konto.'**
   String get joinTargetUnlocked;
 
+  /// Join preview on an independent list: the list has an earlier unlock; Premium itself still applies to the account
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Liste hat eine frühere Freischaltung. Snacklist Premium selbst gilt für dein Konto.'**
+  String get joinTargetUnlockedList;
+
   /// No description provided for @joinRefundLink.
   ///
   /// In de, this message translates to:
@@ -3751,6 +3763,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Diese Freischaltung gilt für euren Haushalt. Snacklist Premium selbst gilt für dein Konto.'**
   String get premiumHouseholdOnly;
+
+  /// Premium page on an independent list: under a list's free unlock when the user has no Premium of their own
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Freischaltung gilt für diese Liste. Snacklist Premium selbst gilt für dein Konto.'**
+  String get premiumListOnly;
 
   /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: the yearly plan's card title, offered first
   ///
@@ -6530,6 +6548,12 @@ abstract class AppLocalizations {
   /// **'Name des Haushalts'**
   String get reportPickerHousehold;
 
+  /// Report picker on an independent list: section with the list's name
+  ///
+  /// In de, this message translates to:
+  /// **'Name der Liste'**
+  String get reportPickerListName;
+
   /// Report picker (job 278 prototype): the last row, for a place the picker does not list
   ///
   /// In de, this message translates to:
@@ -7003,6 +7027,12 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Schlüssel für „{household}“'**
   String accessHousehold(String household);
+
+  /// Integrationen & Zugänge on an independent list: the list the keys listed there belong to
+  ///
+  /// In de, this message translates to:
+  /// **'Schlüssel für „{list}“'**
+  String accessList(String list);
 
   /// Job 397: snack bar, the member already has 20 active access keys (MCP and API together)
   ///

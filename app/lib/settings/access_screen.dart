@@ -809,7 +809,7 @@ List<Widget> _mcpSection(
   final l10n = AppLocalizations.of(context);
   return [
     _keyHeading(context, const ValueKey('mcp-section'), l10n.mcpServer),
-    if (household != null) _HouseholdLine(household),
+    if (household != null) _HouseholdLine(household, independent: independent),
     if (!independent)
       ..._assistantEndpoint(
         context,
@@ -865,7 +865,7 @@ List<Widget> _apiSection(
   final l10n = AppLocalizations.of(context);
   return [
     _keyHeading(context, const ValueKey('api-section'), l10n.apiHeader),
-    if (household != null) _HouseholdLine(household),
+    if (household != null) _HouseholdLine(household, independent: independent),
     if (offered) ...[
       ListTile(
         key: const ValueKey('api-url'),
@@ -919,27 +919,35 @@ List<Widget> _apiSection(
 }
 
 /// The household a section's keys belong to, at its top (job 500).
-class const _HouseholdLine(final String household) extends StatelessWidget {
+class const _HouseholdLine(
+  final String household, {
+  required final bool independent,
+}) extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => Padding(
-    key: const ValueKey('access-keys-household'),
-    padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-    child: Row(
-      spacing: 8,
-      children: [
-        Icon(
-          Icons.home_outlined,
-          size: MediaQuery.textScalerOf(context).scale(20),
-        ),
-        Expanded(
-          child: Text(
-            AppLocalizations.of(context).accessHousehold(household),
-            style: Theme.of(context).textTheme.titleSmall,
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Padding(
+      key: const ValueKey('access-keys-household'),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      child: Row(
+        spacing: 8,
+        children: [
+          Icon(
+            independent ? Icons.list_alt : Icons.home_outlined,
+            size: MediaQuery.textScalerOf(context).scale(20),
           ),
-        ),
-      ],
-    ),
-  );
+          Expanded(
+            child: Text(
+              independent
+                  ? l10n.accessList(household)
+                  : l10n.accessHousehold(household),
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// A connected app: where it was approved and when it was connected and

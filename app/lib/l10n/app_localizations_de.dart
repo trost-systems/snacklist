@@ -1455,6 +1455,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Zeigt alles, was auf dem Bildschirm war, auch Einträge und Namen aus deinem Haushalt. Verdecke vorher, was wir nicht sehen sollen.';
 
   @override
+  String get feedbackScreenshotNoteList =>
+      'Zeigt alles, was auf dem Bildschirm war, auch Einträge und Namen von deiner Liste. Verdecke vorher, was wir nicht sehen sollen.';
+
+  @override
   String get feedbackReviewScreenshot => 'Bild prüfen';
 
   @override
@@ -2073,6 +2077,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Dieser Haushalt hat eine frühere Freischaltung. Snacklist Premium selbst gilt für dein Konto.';
 
   @override
+  String get joinTargetUnlockedList =>
+      'Diese Liste hat eine frühere Freischaltung. Snacklist Premium selbst gilt für dein Konto.';
+
+  @override
   String get joinRefundLink =>
       'Du hast Snacklist Lifetime vor Kurzem gekauft? So forderst du den Kauf zurück';
 
@@ -2287,6 +2295,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get premiumHouseholdOnly =>
       'Diese Freischaltung gilt für euren Haushalt. Snacklist Premium selbst gilt für dein Konto.';
+
+  @override
+  String get premiumListOnly =>
+      'Diese Freischaltung gilt für diese Liste. Snacklist Premium selbst gilt für dein Konto.';
 
   @override
   String get premiumYearlyTitle => 'Jährlich';
@@ -4089,6 +4101,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get reportPickerHousehold => 'Name des Haushalts';
 
   @override
+  String get reportPickerListName => 'Name der Liste';
+
+  @override
   String get reportPickerElsewhere => 'Woanders';
 
   @override
@@ -4412,6 +4427,11 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String accessHousehold(String household) {
     return 'Schlüssel für „$household“';
+  }
+
+  @override
+  String accessList(String list) {
+    return 'Schlüssel für „$list“';
   }
 
   @override

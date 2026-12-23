@@ -297,6 +297,13 @@ final class const InHousehold(
       households.where((h) => h.isDefault).firstOrNull ?? households.first;
 }
 
+/// Whether [session] is an independent list, signed in or still setting up.
+bool independentMembership(Session session) => switch (session) {
+  InHousehold(:final independent) ||
+  NeedsHousehold(:final independent) => independent,
+  _ => false,
+};
+
 /// The household of [households] with id [shown], else the default one.
 Household _pick(List<Household> households, String? shown) =>
     households.where((h) => h.id == shown).firstOrNull ??

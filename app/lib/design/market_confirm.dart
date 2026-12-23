@@ -42,12 +42,18 @@ class const MarketDecision({
   required final VoidCallback? onConfirm,
   required final VoidCallback? onCancel,
 
+  /// A third choice, such as signing in while leaving setup.
+  final String? extra,
+  final VoidCallback? onExtra,
+  final Key extraKey = const ValueKey('market-extra'),
+
   /// A long form may ask for acknowledgements first. Follow its last
   /// field with Confirm, keeping Cancel in reach while reading the form.
   final bool confirmAfterContent = false,
   final Key confirmKey = const ValueKey('market-confirm'),
   final Key cancelKey = const ValueKey('market-cancel'),
   final bool destructive = false,
+  final bool cancelDestructive = false,
   super.key,
 }) extends StatelessWidget {
   @override
@@ -93,11 +99,21 @@ class const MarketDecision({
             spacing: HlSpace.s2,
             children: [
               if (!confirmAfterContent) submit,
+              if (extra case final extra?)
+                MarketButton(
+                  key: extraKey,
+                  colors: colors,
+                  label: extra,
+                  role: MarketRole.secondary,
+                  onPressed: onExtra,
+                ).fitWidth(context, width),
               MarketButton(
                 key: cancelKey,
                 colors: colors,
                 label: cancel,
-                role: MarketRole.secondary,
+                role: cancelDestructive
+                    ? MarketRole.destructive
+                    : MarketRole.secondary,
                 onPressed: onCancel,
               ).fitWidth(context, width),
             ],

@@ -1,6 +1,6 @@
 # Household and invites
 
-An invitation that needs approval keeps the selected appearance while the guest waits. Check the return path after approval. Last verified in the private Market pilot on 21 December 2026 at `5d21b541`.
+An invitation that needs approval keeps the selected appearance while the guest waits. Check the return path after approval. On an independent list the wait uses the Market mark, and a previous unlock says the list has it. Last verified in Flutter tests on 23 December 2026 with `market_entry_test.dart`.
 
 **Market preview.** Use a long list name in the sharing sheet at 200% text. Check the full title on the first and nested screens. If the title needs scrolling, read its end by keyboard. Tab past it to the next control and check Back and Close separately. Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
 

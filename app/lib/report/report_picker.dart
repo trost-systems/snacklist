@@ -22,16 +22,19 @@ class const ReportPlaces({
   final List<ItemTarget> items = const [],
   final List<ListTarget> lists = const [],
   final HouseholdTarget? household,
+  final bool independent = false,
 }) {
   /// The shown household and its list, read from [context] above the tabs
   /// (More, the hub). Without a household there is nothing to pick but
   /// somewhere else.
   factory of(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final household = switch (context.read<SessionCubit>().state) {
+    final session = context.read<SessionCubit>().state;
+    final household = switch (session) {
       InHousehold(:final household) => household,
       _ => null,
     };
+    final independent = independentMembership(session);
     if (household == null) {
       return const ReportPlaces();
     }
@@ -60,6 +63,7 @@ class const ReportPlaces({
           ),
       ],
       household: HouseholdTarget(id: household.id, name: household.name),
+      independent: independent,
     );
   }
 }
@@ -301,12 +305,26 @@ class _PickerState() extends State<_Picker> {
                             ),
                         ],
                         if (household case final household?) ...[
-                          if (!inline) heading(l10n.reportPickerHousehold),
+                          if (!inline)
+                            heading(
+                              places.independent
+                                  ? l10n.reportPickerListName
+                                  : l10n.reportPickerHousehold,
+                            ),
                           _PickRow(
                             key: const ValueKey('report-pick-household'),
-                            leading: Icon(Icons.home_outlined, color: ink),
+                            leading: Icon(
+                              places.independent
+                                  ? Icons.list_alt
+                                  : Icons.home_outlined,
+                              color: ink,
+                            ),
                             label: household.name,
-                            detail: inline ? l10n.reportKindHousehold : null,
+                            detail: inline
+                                ? (places.independent
+                                      ? l10n.reportKindList
+                                      : l10n.reportKindHousehold)
+                                : null,
                             onTap: () => pick(household),
                           ),
                         ],

@@ -417,7 +417,10 @@ class _FormState() extends State<_Form> {
                       ),
                     ),
                   ),
-                  final ReportTarget target? => _Picked(target),
+                  final ReportTarget target? => _Picked(
+                    target,
+                    independent: widget.places.independent,
+                  ),
                   null => const SizedBox.shrink(),
                 },
                 Padding(
@@ -824,7 +827,8 @@ class const _Section({
 
 /// The picked item, list or household: its kind, its name in quotes and
 /// where it is.
-class const _Picked(final ReportTarget target) extends StatelessWidget {
+class const _Picked(final ReportTarget target, {final bool independent = false})
+    extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -849,7 +853,11 @@ class const _Picked(final ReportTarget target) extends StatelessWidget {
         name,
         household,
       ),
-      HouseholdTarget(:final name) => (l10n.reportKindHousehold, name, null),
+      HouseholdTarget(:final name) => (
+        independent ? l10n.reportKindList : l10n.reportKindHousehold,
+        name,
+        null,
+      ),
       ElsewhereTarget() => (l10n.reportPickerElsewhere, '', null),
     };
     return Container(

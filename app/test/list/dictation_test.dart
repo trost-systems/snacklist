@@ -243,7 +243,9 @@ void main() {
     expect(find.byTooltip('Diktat abbrechen'), findsOneWidget);
     expect(find.byTooltip('Gesprochenes hinzufügen'), findsOneWidget);
     expect(
-      tester.getSize(find.byKey(const ValueKey('dictation-cancel'))).shortestSide,
+      tester
+          .getSize(find.byKey(const ValueKey('dictation-cancel')))
+          .shortestSide,
       HlSize.target,
     );
     expect(

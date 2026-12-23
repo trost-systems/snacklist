@@ -8,6 +8,10 @@ Signed out, Snacklist opens on a start screen (`/start`) with „Los geht's“ /
 
 ## Market first list preview
 
+**Leave setup.** With the complete Market preview, the X „Einrichtung verlassen“ / "Leave setup" opens a Market decision: stay, sign in or sign out, and discard. Soft still uses the old dialog. Last verified in Flutter tests on 23 December 2026 with `market_entry_test.dart`.
+
+
+
 **When adding several stores.** With `open-store-app` and the complete Market preview, pick Lidl and REWE on a phone set to Germany. Continue and choose only the first app. Both stores must remain, in order, and only Lidl should have a shortcut. Compare **Skip for now**, which keeps both stores without apps, and **Skip** at the store selection itself, which keeps none. Back should keep the draft. Reopen private list settings to rename the list and check that an unchanged set of stores does not prompt again. Last verified 21 December 2026 on local commit `aff33fe8` with `stores_linked_test.dart` and `market_first_test.dart`.
 
 **Setup recovery.** On a disposable test stack, delay the first two overlapping `my_shopping_lists` reads after `create_independent_list`. Return the first successful response while the second is still out. The first read is superseded. The app should recheck membership once, save the original item and open the list. Verify one creation, one item, then reload. If membership remains unresolved, expect a retry that keeps the original request and item IDs. Check with `market-first-trip` on and off. Last verified on 20 December 2026 at local commit `66799e09` with Flutter regression tests and delayed local responses on both emulated phones.

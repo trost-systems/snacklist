@@ -113,7 +113,15 @@ class _ArchivedHouseholdsState() extends State<ArchivedHouseholds> {
           ),
           const SizedBox(height: 16),
           if (problem != null)
-            ProblemText(householdProblemText(l10n, problem))
+            ProblemText(
+              householdProblemText(
+                l10n,
+                problem,
+                independent: independentMembership(
+                  context.read<SessionCubit>().state,
+                ),
+              ),
+            )
           else if (households == null || _busy)
             const Center(child: CircularProgressIndicator())
           else if (households.isEmpty)

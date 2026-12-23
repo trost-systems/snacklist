@@ -90,10 +90,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('add-item-field')));
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('add-item-field')),
-      'mil',
-    );
+    await tester.enterText(find.byKey(const ValueKey('add-item-field')), 'mil');
     await tester.pumpAndSettle();
     await _shot('market-suggestions-sheet');
   });

@@ -113,6 +113,9 @@ class const MarketSurface({
                   selectionColor: c.highlight,
                   selectionHandleColor: c.detail,
                 ),
+                filledButtonTheme: FilledButtonThemeData(
+                  style: marketFilled(c),
+                ),
                 snackBarTheme: theme.snackBarTheme.copyWith(
                   backgroundColor: c.notice,
                   // Keep the theme's inherit value when the preview flag
@@ -276,6 +279,67 @@ class const MarketSign({
     ),
   );
 }
+
+/// A status glyph on Market paper, used where Soft still draws a hex.
+class const MarketMark({
+  required final IconData icon,
+  final double size = 36,
+  super.key,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final c = marketColors(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.field,
+        border: Border.all(color: c.boundary),
+        borderRadius: marketCorners(
+          MarketTokens.smallRound,
+          MarketTokens.smallTight,
+        ),
+      ),
+      child: SizedBox.square(
+        dimension: size,
+        child: Icon(icon, size: size * 0.55, color: c.text),
+      ),
+    );
+  }
+}
+
+/// Filled Material buttons on Market paper: rounded, no hex, no sticker
+/// shadow. Keep the 48 px target.
+ButtonStyle marketFilled(MarketColors c) => withFocusRing(
+  ButtonStyle(
+    visualDensity: VisualDensity.standard,
+    minimumSize: const WidgetStatePropertyAll(Size(0, HlSize.target)),
+    backgroundColor: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.disabled) ? c.field : c.action,
+    ),
+    foregroundColor: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.disabled) ? c.detail : c.onAction,
+    ),
+    iconColor: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.disabled) ? c.detail : c.onAction,
+    ),
+    textStyle: const WidgetStatePropertyAll(MarketType.action),
+    padding: const WidgetStatePropertyAll(
+      EdgeInsets.symmetric(horizontal: HlSpace.s3, vertical: HlSpace.s2),
+    ),
+    shape: WidgetStatePropertyAll(
+      RoundedRectangleBorder(
+        borderRadius: marketCorners(
+          MarketTokens.smallRound,
+          MarketTokens.smallTight,
+        ),
+      ),
+    ),
+    elevation: const WidgetStatePropertyAll(0),
+    shadowColor: const WidgetStatePropertyAll(Colors.transparent),
+    backgroundBuilder: _plain,
+    foregroundBuilder: _plain,
+  ),
+  c.focus,
+);
 
 /// The compact Sprig lockup for the first, empty list. Keep the two
 /// editions in sync with design/studio/lettering/signatures.mjs.

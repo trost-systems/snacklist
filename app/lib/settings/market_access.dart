@@ -264,11 +264,8 @@ class _MarketAccessBodyState() extends State<MarketAccessBody> {
   }
 }
 
-class const _GuideStep(
-  final int number,
-  final String title,
-  final String body,
-) extends StatelessWidget {
+class const _GuideStep(final int number, final String title, final String body)
+    extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = marketColors(context);

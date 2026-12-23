@@ -90,7 +90,13 @@ class _JoinApprovalSectionState() extends State<JoinApprovalSection> {
   void _tell(HouseholdProblem problem) => Notices.of(context).showSnackBar(
     SnackBar(
       content: Text(
-        householdProblemText(AppLocalizations.of(context), problem),
+        householdProblemText(
+          AppLocalizations.of(context),
+          problem,
+          independent: independentMembership(
+            context.read<SessionCubit>().state,
+          ),
+        ),
       ),
     ),
   );

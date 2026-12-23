@@ -702,7 +702,10 @@ void main() {
     );
     expect(find.byKey(const ValueKey('oauth-guide')), findsOneWidget);
     expect(find.text('You don’t need a key.'), findsNothing);
-    expect(find.textContaining('Install the Snacklist connector'), findsOneWidget);
+    expect(
+      find.textContaining('Install the Snacklist connector'),
+      findsOneWidget,
+    );
     expect(find.textContaining('connector/plugin'), findsOneWidget);
     expect(find.byKey(const ValueKey('assistant-setup')), findsOneWidget);
     expect(find.text('Copy setup instructions'), findsOneWidget);
@@ -730,6 +733,21 @@ void main() {
     expect(find.textContaining('Snacklist-Connector'), findsOneWidget);
     expect(find.text('Einrichtung kopieren'), findsOneWidget);
     expect(find.text('Einrichtung starten'), findsNothing);
+    final advancedOffstage = find.byKey(
+      const ValueKey('access-advanced'),
+      skipOffstage: false,
+    );
+    if (advancedOffstage.evaluate().isNotEmpty) {
+      final advanced = find.byKey(const ValueKey('access-advanced'));
+      await tester.scrollUntilVisible(advanced, 200);
+      await tester.tap(advanced);
+      await tester.pumpAndSettle();
+    }
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('access-keys-household')).first,
+      200,
+    );
+    expect(find.text('Schlüssel für „Trip“'), findsWidgets);
   });
 
   for (final access in ['create', 'unknown', 'all']) {

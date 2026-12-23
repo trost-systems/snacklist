@@ -1458,6 +1458,10 @@
     "description": "Feedback form (job 267): switch that sends the marked-up screenshot shown below it"
   },
   "feedbackScreenshotNote": "Zeigt alles, was auf dem Bildschirm war, auch Einträge und Namen aus deinem Haushalt. Verdecke vorher, was wir nicht sehen sollen.",
+  "feedbackScreenshotNoteList": "Zeigt alles, was auf dem Bildschirm war, auch Einträge und Namen von deiner Liste. Verdecke vorher, was wir nicht sehen sollen.",
+  "@feedbackScreenshotNoteList": {
+    "description": "Feedback form on an independent list: under the screenshot switch; the screenshot is not redacted automatically"
+  },
   "@feedbackScreenshotNote": {
     "description": "Feedback form (job 267): under the screenshot switch; the screenshot is not redacted automatically"
   },
@@ -2130,6 +2134,10 @@
     "description": "Refund help: opens the FAQ on snacklist.app/support with the refund question (H-76)"
   },
   "joinTargetUnlocked": "Dieser Haushalt hat eine frühere Freischaltung. Snacklist Premium selbst gilt für dein Konto.",
+  "joinTargetUnlockedList": "Diese Liste hat eine frühere Freischaltung. Snacklist Premium selbst gilt für dein Konto.",
+  "@joinTargetUnlockedList": {
+    "description": "Join preview on an independent list: the list has an earlier unlock; Premium itself still applies to the account"
+  },
   "joinRefundLink": "Du hast Snacklist Lifetime vor Kurzem gekauft? So forderst du den Kauf zurück",
   "joinLifetimeRefundLink": "Erstattung bei Apple oder Google anfragen",
   "archivedTitle": "Archivierte Haushalte",
@@ -2271,6 +2279,10 @@
   },
   "premiumChecking": "Wir prüfen, ob du Snacklist Premium schon hast …",
   "premiumHouseholdOnly": "Diese Freischaltung gilt für euren Haushalt. Snacklist Premium selbst gilt für dein Konto.",
+  "premiumListOnly": "Diese Freischaltung gilt für diese Liste. Snacklist Premium selbst gilt für dein Konto.",
+  "@premiumListOnly": {
+    "description": "Premium page on an independent list: under a list's free unlock when the user has no Premium of their own"
+  },
   "@premiumHouseholdOnly": {
     "description": "Job 419 (Terms §6): under a household's free unlock (beta or tester grant) when the user has no Premium of their own: the household's unlock is not the user's Snacklist Premium, so MCP and the API do not open for them"
   },
@@ -4543,6 +4555,10 @@
     "description": "Report picker (job 278 prototype): section of the household's lists"
   },
   "reportPickerHousehold": "Name des Haushalts",
+  "reportPickerListName": "Name der Liste",
+  "@reportPickerListName": {
+    "description": "Report picker on an independent list: section with the list's name"
+  },
   "@reportPickerHousehold": {
     "description": "Report picker (job 278 prototype): section with the household's name"
   },
@@ -5024,6 +5040,16 @@
     "description": "Job 397: access keys section, under the API URL (public-api flag on)"
   },
   "accessHousehold": "Schlüssel für „{household}“",
+  "accessList": "Schlüssel für „{list}“",
+  "@accessList": {
+    "description": "Integrationen & Zugänge on an independent list: the list the keys listed there belong to",
+    "placeholders": {
+      "list": {
+        "type": "String",
+        "example": "Wocheneinkauf"
+      }
+    }
+  },
   "@accessHousehold": {
     "description": "Job 500: Integrationen & Zugänge, at the top of the MCP and the API section: the household the keys listed there belong to, the one open now",
     "placeholders": {

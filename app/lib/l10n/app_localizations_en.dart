@@ -1441,6 +1441,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Shows everything that was on screen, including items and names from your household. Cover anything we shouldn\'t see first.';
 
   @override
+  String get feedbackScreenshotNoteList =>
+      'Shows everything that was on screen, including items and names from your list. Cover anything we shouldn\'t see first.';
+
+  @override
   String get feedbackReviewScreenshot => 'Review screenshot';
 
   @override
@@ -2053,6 +2057,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This household has an earlier unlock. Snacklist Premium itself applies to your account.';
 
   @override
+  String get joinTargetUnlockedList =>
+      'This list has an earlier unlock. Snacklist Premium itself applies to your account.';
+
+  @override
   String get joinRefundLink =>
       'Bought Snacklist Lifetime recently? How to request a refund';
 
@@ -2264,6 +2272,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get premiumHouseholdOnly =>
       'This unlock applies to your household. Snacklist Premium itself applies to your account.';
+
+  @override
+  String get premiumListOnly =>
+      'This unlock applies to this list. Snacklist Premium itself applies to your account.';
 
   @override
   String get premiumYearlyTitle => 'Yearly';
@@ -4060,6 +4072,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportPickerHousehold => 'Household name';
 
   @override
+  String get reportPickerListName => 'List name';
+
+  @override
   String get reportPickerElsewhere => 'Somewhere else';
 
   @override
@@ -4383,6 +4398,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String accessHousehold(String household) {
     return 'Keys for “$household”';
+  }
+
+  @override
+  String accessList(String list) {
+    return 'Keys for “$list”';
   }
 
   @override

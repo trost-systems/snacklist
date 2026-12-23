@@ -94,7 +94,7 @@ Code gaps filled while keeping Market behind its existing flags (no design-flag 
 3. **Website “See the current app” still (#933).** On `t3/market-website`, `launch.screenshot` (“Aktuelle App ansehen” / “See the current app”) shows `site/public/media/hero-*-compact*.webp` from the shipping list UI (`site/landing.mjs`, `site/scenes/capture-hero.sh`). To show Market once the app redesign ships: re-capture those hero phone screens from a Market-flagged build (add `market-quick-add` only for that capture, not into `marketing/CAPTURE_FLAGS`), update `hero.image` alt text, and keep or drop the disclosure. Wide hero assets should match. Prepare on #933; this branch does not change the site.
 4. **MCP logo** still Soft tile (`mcp-proxy/public/static/logo.svg`).
 5. **Store listing icons / Alexa** still Soft tile until those packages are updated by hand.
-6. **In-app brand mark** on login/welcome still Soft tile, so a Market splash can be followed by the old mark until that slot switches.
+6. **In-app brand mark** on login, welcome and start uses Sprig when the Market preview is on. Soft tile remains only while Market is off.
 7. **API and MCP access keys page** left alone (separate progressive-disclosure design round).
 8. **Product illustration 99.9%.** Need a frozen independent basket per market and shop type; checked-in samples are not that proof.
 9. **Email demo screenshot** in the catalog still shows the hex list.

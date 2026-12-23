@@ -4,6 +4,7 @@ import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_confirm.dart';
 import 'package:family_groceries/design/market_setup.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/tokens.g.dart';
@@ -443,43 +444,68 @@ class const OnboardingExitButton({super.key}) extends StatelessWidget {
     final signedIn = session.state is! SignedOut;
     final choice = await showDialog<_Leave>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        key: const ValueKey('onboarding-exit-dialog'),
-        title: Text(l10n.onboardingExitTitle),
-        content: Text(l10n.onboardingExitBody),
-        actionsOverflowDirection: VerticalDirection.up,
-        actionsOverflowButtonSpacing: HlSpace.s2,
-        actions: [
-          TextButton(
-            key: const ValueKey('onboarding-exit-discard'),
-            style: withFocusRing(
-              TextButton.styleFrom(
-                foregroundColor: Theme.of(dialog).colorScheme.error,
+      builder: (dialog) {
+        if (activeMarketColors(dialog) case final c?) {
+          return MarketDecision(
+            key: const ValueKey('onboarding-exit-dialog'),
+            colors: c,
+            question: l10n.onboardingExitTitle,
+            child: Text(l10n.onboardingExitBody),
+            confirm: l10n.onboardingExitStay,
+            cancel: l10n.onboardingExitDiscard,
+            extra: signedIn ? l10n.signOut : l10n.onboardingExitLogIn,
+            confirmKey: const ValueKey('onboarding-exit-stay'),
+            cancelKey: const ValueKey('onboarding-exit-discard'),
+            extraKey: ValueKey(
+              signedIn ? 'onboarding-exit-sign-out' : 'onboarding-exit-sign-in',
+            ),
+            cancelDestructive: true,
+            onConfirm: () => Navigator.pop(dialog),
+            onCancel: () => Navigator.pop(dialog, _Leave.discard),
+            onExtra: () => Navigator.pop(
+              dialog,
+              signedIn ? _Leave.signOut : _Leave.signIn,
+            ),
+          );
+        }
+        return AlertDialog(
+          key: const ValueKey('onboarding-exit-dialog'),
+          title: Text(l10n.onboardingExitTitle),
+          content: Text(l10n.onboardingExitBody),
+          actionsOverflowDirection: VerticalDirection.up,
+          actionsOverflowButtonSpacing: HlSpace.s2,
+          actions: [
+            TextButton(
+              key: const ValueKey('onboarding-exit-discard'),
+              style: withFocusRing(
+                TextButton.styleFrom(
+                  foregroundColor: Theme.of(dialog).colorScheme.error,
+                ),
+                focusRingColor(SnacklistColors.of(Theme.of(dialog).brightness)),
               ),
-              focusRingColor(SnacklistColors.of(Theme.of(dialog).brightness)),
+              onPressed: () => Navigator.pop(dialog, _Leave.discard),
+              child: Text(l10n.onboardingExitDiscard),
             ),
-            onPressed: () => Navigator.pop(dialog, _Leave.discard),
-            child: Text(l10n.onboardingExitDiscard),
-          ),
-          if (signedIn)
-            TextButton(
-              key: const ValueKey('onboarding-exit-sign-out'),
-              onPressed: () => Navigator.pop(dialog, _Leave.signOut),
-              child: Text(l10n.signOut),
-            )
-          else
-            TextButton(
-              key: const ValueKey('onboarding-exit-sign-in'),
-              onPressed: () => Navigator.pop(dialog, _Leave.signIn),
-              child: Text(l10n.onboardingExitLogIn),
+            if (signedIn)
+              TextButton(
+                key: const ValueKey('onboarding-exit-sign-out'),
+                onPressed: () => Navigator.pop(dialog, _Leave.signOut),
+                child: Text(l10n.signOut),
+              )
+            else
+              TextButton(
+                key: const ValueKey('onboarding-exit-sign-in'),
+                onPressed: () => Navigator.pop(dialog, _Leave.signIn),
+                child: Text(l10n.onboardingExitLogIn),
+              ),
+            FilledButton.tonal(
+              key: const ValueKey('onboarding-exit-stay'),
+              onPressed: () => Navigator.pop(dialog),
+              child: Text(l10n.onboardingExitStay),
             ),
-          FilledButton.tonal(
-            key: const ValueKey('onboarding-exit-stay'),
-            onPressed: () => Navigator.pop(dialog),
-            child: Text(l10n.onboardingExitStay),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
     if (!context.mounted) {
       return;

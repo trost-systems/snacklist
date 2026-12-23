@@ -21,8 +21,7 @@ void main() {
       returning: true,
     );
     final screen =
-        Offset.zero &
-        (tester.view.physicalSize / tester.view.devicePixelRatio);
+        Offset.zero & (tester.view.physicalSize / tester.view.devicePixelRatio);
     final before = tester.getRect(bar());
     expect(screen.overlaps(before), isTrue);
 

@@ -56,7 +56,15 @@ class _VoiceHouseholdsViewState() extends State<VoiceHouseholdsView> {
       go(const HouseholdsPage());
     } on HouseholdError catch (e) {
       notices.showSnackBar(
-        SnackBar(content: Text(householdProblemText(l10n, e.problem))),
+        SnackBar(
+          content: Text(
+            householdProblemText(
+              l10n,
+              e.problem,
+              independent: independentMembership(session.state),
+            ),
+          ),
+        ),
       );
     } finally {
       // Also after going on: back within the page change shows this state
@@ -165,7 +173,15 @@ class _VoiceListsViewState() extends State<VoiceListsView> {
       go(const HouseholdsPage());
     } on HouseholdError catch (e) {
       notices.showSnackBar(
-        SnackBar(content: Text(householdProblemText(l10n, e.problem))),
+        SnackBar(
+          content: Text(
+            householdProblemText(
+              l10n,
+              e.problem,
+              independent: independentMembership(session.state),
+            ),
+          ),
+        ),
       );
     } finally {
       if (mounted) {

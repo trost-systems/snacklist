@@ -1315,6 +1315,7 @@
   "feedbackScreenName": "Screen name",
   "feedbackScreenshot": "Screenshot",
   "feedbackScreenshotNote": "Shows everything that was on screen, including items and names from your household. Cover anything we shouldn't see first.",
+  "feedbackScreenshotNoteList": "Shows everything that was on screen, including items and names from your list. Cover anything we shouldn't see first.",
   "feedbackReviewScreenshot": "Review screenshot",
   "feedbackScreenshotExcluded": "This screenshot won’t be sent.",
   "feedbackScreenshotOpenFailed": "Couldn’t open the screenshot. Your attachment is unchanged.",
@@ -1649,6 +1650,7 @@
   "refundHelpGoogleLink": "Ask Google",
   "refundHelpFaqLink": "More in the FAQ",
   "joinTargetUnlocked": "This household has an earlier unlock. Snacklist Premium itself applies to your account.",
+  "joinTargetUnlockedList": "This list has an earlier unlock. Snacklist Premium itself applies to your account.",
   "joinRefundLink": "Bought Snacklist Lifetime recently? How to request a refund",
   "joinLifetimeRefundLink": "Ask Apple or Google for a refund",
   "archivedTitle": "Archived households",
@@ -1736,6 +1738,7 @@
   "premiumBetaLifetimeBody": "You pay nothing, and nothing renews automatically. It is not a purchase. The unlock applies to your account for as long as it exists and we run Snacklist. If you delete the account, it ends. There is nothing to refund, because you paid nothing.",
   "premiumChecking": "Checking whether you already have Snacklist Premium…",
   "premiumHouseholdOnly": "This unlock applies to your household. Snacklist Premium itself applies to your account.",
+  "premiumListOnly": "This unlock applies to this list. Snacklist Premium itself applies to your account.",
   "@premiumHouseholdOnly": {
     "description": "Job 419 (Terms §6): under a household's free unlock (beta or tester grant) when the user has no Premium of their own: the household's unlock is not the user's Snacklist Premium, so MCP and the API do not open for them"
   },
@@ -3025,6 +3028,7 @@
   "reportPickerItems": "Items",
   "reportPickerLists": "Lists",
   "reportPickerHousehold": "Household name",
+  "reportPickerListName": "List name",
   "reportPickerElsewhere": "Somewhere else",
   "reportKindItem": "Item",
   "reportKindList": "List",
@@ -3332,6 +3336,14 @@
   },
   "accessKeysApiBody": "For your own scripts and automations",
   "accessHousehold": "Keys for “{household}”",
+  "accessList": "Keys for “{list}”",
+  "@accessList": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
   "@accessHousehold": {
     "placeholders": {
       "household": {
