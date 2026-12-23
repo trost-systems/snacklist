@@ -268,7 +268,7 @@ async function main() {
     const root = document.documentElement;
     root.dataset.market = 'whole';
     root.dataset.theme = 'pickle';
-    const dark = window.matchMedia('(prefers-color-scheme: dark)');
+    const dark = globalThis.matchMedia('(prefers-color-scheme: dark)');
     const paint = () => {
       root.dataset.mode = dark.matches ? 'dark' : 'light';
     };
