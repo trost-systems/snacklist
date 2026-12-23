@@ -52,7 +52,7 @@ async function approveTripOnly(owner: Page, base: string, tripId: string) {
     expect(await call(agent, 'list_lists')).toEqual([{ id: tripId, name: 'Hütte', default: false }]);
     await callExpectingError(agent, 'list_items', { list: 'Geschenke' });
     await callExpectingError(agent, 'add_items', { items: [{ name: 'Kaffee' }] });
-    expect(await call(agent, 'list_items', { list: 'Hütte' })).toMatchObject({ sections: [{ items: ['Grillkohle'] }] });
+    expect(await call(agent, 'list_items', { list: 'Hütte' })).toMatchObject({ items: [{ name: 'Grillkohle' }] });
     // The same OAuth credential cannot bypass the endpoint through PostgREST.
     const raw = await deadlineFetch(`${supabaseUrl}/rest/v1/rpc/my_households`, {
       method: 'POST', headers: { apikey: publishableKey, authorization: `Bearer ${token}`, 'content-type': 'application/json' },

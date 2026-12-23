@@ -18,3 +18,11 @@ create trigger oauth_consent_revoked_agent_lists
   for each row
   when (old.revoked_at is null and new.revoked_at is not null)
   execute function public.forget_revoked_agent_lists();
+
+-- Connections revoked before this trigger existed still hold leftover rows.
+delete from public.agent_list_grants g using auth.oauth_consents c
+  where c.id = g.consent_id and c.revoked_at is not null;
+delete from public.agent_list_limits r using auth.oauth_consents c
+  where c.id = r.consent_id and c.revoked_at is not null;
+delete from app_api.list_creations l using auth.oauth_consents c
+  where c.id = l.consent_id and c.revoked_at is not null;
