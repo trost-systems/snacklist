@@ -33,7 +33,6 @@ import {
   langOf,
   type ReportCall,
   reportToolCalls,
-  SWITCHED_OFF,
   type Switches,
   switchKeys,
 } from './tools.ts';
@@ -387,16 +386,23 @@ function supabaseAuthServerMetadata(): Promise<Record<string, unknown>> {
 const requirePremium = requirePremiumWith(telemetry);
 const sendEvent = userEvents(telemetry);
 
-/** The tools' server switches, read per request; unreadable, they count as off. */
-async function readSwitches(): Promise<Switches> {
-  try {
-    const [row] = await serviceDb()<{ listsStores: boolean }[]>`
-      select public.app_switch(${switchKeys.listsStores}) as "listsStores"`;
-    return row ?? SWITCHED_OFF;
-  } catch (e) {
-    if (!rowBusy(e)) telemetry.exception(e);
-    return SWITCHED_OFF;
-  }
+// Tool names overlap between catalogs, with different meanings (e.g.
+// tick_items with undo). Never guess the catalog after a failed lookup.
+export async function readSwitches(auth: Auth): Promise<Switches> {
+  const client = auth.via === 'oauth' ? auth.clientId : null;
+  const [row] = await serviceDb()<Switches[]>`
+    select public.app_switch(${switchKeys.listsStores}) as "listsStores",
+      exists(select from public.list_access_changes a where a.user_id=${auth.userId})
+      or exists(select from public.household_members m where m.user_id=${auth.userId} and m.list_id is not null) as "listOnly",
+      public.app_switch('independent_lists') and exists(
+        select from auth.oauth_consents c join public.agent_list_limits r
+          on r.consent_id=c.id and r.consented_at=c.granted_at
+        where c.user_id=${auth.userId} and c.client_id::text=${client} and c.revoked_at is null
+          and r.list_access in ('create','all') and c.client_id not in (select public.alexa_client_ids())
+          and not exists(select from public.household_members m where m.user_id=c.user_id and m.list_id is null)
+      ) as "canCreate"`;
+  if (!row) throw new Error('Missing MCP catalog');
+  return row;
 }
 
 export const productionDeps: Deps = {
@@ -460,7 +466,11 @@ export const productionDeps: Deps = {
     }
   },
   serve: async (req, auth) => {
-    const switches = await readSwitches();
+    const switches = await readSwitches(auth).catch((e: unknown) => {
+      if (!rowBusy(e)) telemetry.exception(e);
+      return null;
+    });
+    if (!switches) return refused(503, 'Temporarily unavailable. Retry later.', 1);
     return await createMcpHandler(() =>
       buildServer(
         auth,

@@ -64,7 +64,7 @@ review as (
         order by m.user_id,m.household_id)
       from public.household_members m join shoppers s using(user_id)),
     'consents', (select jsonb_agg(jsonb_build_array(c.id,c.user_id,c.client_id,
-        c.granted_at,c.scopes, r.consented_at,
+        c.granted_at,c.scopes, r.consented_at, r.list_access,
         array(select unnest(r.legacy_scopes) order by 1)) order by c.id)
       from auth.oauth_consents c join shoppers s using(user_id)
       left join public.agent_list_limits r on r.consent_id=c.id

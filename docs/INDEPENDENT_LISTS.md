@@ -48,6 +48,14 @@ replace-on-join request or archive restoration cannot remove a list. A mixed acc
 compatibility picker until all its memberships are eligible. Limits still
 apply per partition, currently 20 per account.
 
+New and converted lists use walking order from the first read. Conversion
+preserves the store's known positions and seeds any missing ones from
+the existing item order. An unfamiliar product follows known positions
+until the shopper places it. The list-only app skips category and layout
+requests and uses the stored positions directly. It does not need to
+switch modes or reload the list to apply that order. Trip detection
+retains its own controls. Older clients can still use the original catalog.
+
 A removed shopper loses server access immediately. The user-only
 `list_access_changes` channel prompts a fresh membership read, including on
 reconnect. The device drops revoked snapshots and pending changes with
@@ -67,14 +75,21 @@ empty item array for a directed request so it cannot enqueue on the wrong
 list. Lost, conflicting or ambiguous names add nothing.
 
 Personal API and MCP keys retain their original scope and capabilities.
-A new OAuth approval names one list, even in a browser with the old picker
-or without analytics consent. Existing approvals are snapshotted
-on the first independent membership. Alexa keeps only its existing
-default group. Each remaining group ID is exchanged for specific list
-grants during adoption. A later invitation or new group never expands
-that set. Leaving removes the grant. If a browser closes after Auth
-records consent but before the new list choice is saved, the connection
-gets no list. Reconnect and choose again. A returning shopper who has
+Existing approvals are snapshotted on the first independent membership.
+Alexa keeps only its existing default group. Each remaining group ID is
+exchanged for specific list grants during adoption. An invitation or
+new group never expands those approvals. Leaving removes the grant.
+
+The original OAuth picker names one list. With both server switches on
+and all memberships converted, a new assistant approval can select
+several lists. The default also permits private lists created through
+that connection. The shopper can turn creation off, or explicitly grant
+all current and future lists, including later invitations. Only this
+last option follows future memberships. Leaving always ends access to
+that list while the shopper is away. Personal keys cannot create lists.
+The approval must match the current consent timestamp. If a browser
+closes before saving the list choice, the new connection gets no list.
+Disconnect and reconnect to choose again. A returning shopper with
 only legacy groups left needs a list converted before approving a new
 connection. OAuth tokens use the checked endpoints.
 The PostgREST hook rejects connected-app tokens on the native data API.
@@ -127,9 +142,10 @@ See [MCP](MCP.md), [API](API.md) and [backups](BACKUP.md).
 
    A rehearsal rolls back. The manifest fingerprints the exact scopes,
    retained lists, members, roles, defaults, pauses, live invitations,
-   pending joins, offers, keys, approvals and entitlement bindings. It
-   includes each affected shopper's other memberships because adoption
-   freezes existing OAuth access on the first independent membership.
+   pending joins, offers, keys, approvals, assistant permissions and
+   entitlement bindings. It includes each affected shopper's other
+   memberships because adoption freezes existing OAuth access on the
+   first independent membership.
    Changes to names or groceries do not invalidate the review. The
    converter still checks the current history and split conditions.
 

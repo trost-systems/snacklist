@@ -8,7 +8,8 @@ import postgres from 'postgres';
 import type { Auth } from '../_shared/auth.ts';
 import { databaseUrl } from '../_shared/db.ts';
 import type { Access } from '../_shared/premium.ts';
-import { buildServer, type Gate, premiumRequired } from './tools.ts';
+import { readSwitches } from './handler.ts';
+import { buildServer, type Gate, premiumRequired, type Switches } from './tools.ts';
 
 const enabled = Deno.env.get('FG_DB_TEST') === '1';
 
@@ -18,9 +19,12 @@ async function call(
   auth: Auth,
   gate: Gate,
   name: string,
-  args: Record<string, unknown> = {},
+  args?: Record<string, unknown>,
+  switches?: Switches,
 ): Promise<Result> {
-  const res = await createMcpHandler(() => buildServer(auth, gate, () => Promise.resolve())).fetch(
+  const res = await createMcpHandler(() =>
+    buildServer(auth, gate, () => Promise.resolve(), 'de', switches)
+  ).fetch(
     new Request('http://edge/mcp', {
       method: 'POST',
       headers: {
@@ -32,7 +36,7 @@ async function call(
         jsonrpc: '2.0',
         id: 1,
         method: 'tools/call',
-        params: { name, arguments: args },
+        params: { name, arguments: args ?? {} },
       }),
     }),
   );
@@ -415,3 +419,250 @@ test('a connection partway through adoption can disambiguate both sides by list 
       await sql.end();
     }
   }));
+
+test('a first independent invitation leaves every previously approved list reachable', () =>
+  withPeter(async ({ peter, ids }) => {
+    const sql = postgres(databaseUrl(), { max: 1, prepare: false, onnotice: () => {} });
+    const clientId = crypto.randomUUID();
+    try {
+      await sql`insert into auth.oauth_clients(id,registration_type,redirect_uris,grant_types,client_name,client_type,token_endpoint_auth_method)
+        values (${clientId},'dynamic','https://example.com/cb','authorization_code','List agent','public','none')`;
+      await sql`insert into auth.oauth_consents(id,user_id,client_id,scopes)
+        values (gen_random_uuid(),${peter},${clientId},'openid')`;
+      const invitation = ids['Bei Lea'] ?? '';
+      await sql`select public.adopt_shopping_lists(${invitation})`;
+      await sql`insert into public.household_members(household_id,user_id) values(${invitation},${peter})`;
+      const auth = {
+        ...oauth(peter, ids.Zuhause ?? ''),
+        via: 'oauth' as const,
+        clientId,
+        sessionId: crypto.randomUUID(),
+      };
+      const switches = await readSwitches(auth);
+      assert(switches.listOnly);
+      const rows = text(await call(auth, open, 'list_lists', {}, switches)) as {
+        id: string;
+        default: boolean;
+      }[];
+      assertEquals(rows.length, 2);
+      const second = rows.find((r) => !r.default);
+      assert(second);
+      const result = text(await call(auth, open, 'list_items', { list: second.id }, switches));
+      assertEquals(result.sections[0].items, ['Bratwurst']);
+      const [privateList] = await sql<
+        { id: string }[]
+      >`select public.first_list(${invitation}) as id`;
+      assert(privateList);
+      assertEquals(
+        (await call(auth, open, 'list_items', { list: privateList.id }, switches)).isError,
+        true,
+      );
+    } finally {
+      await sql`delete from auth.oauth_clients where id=${clientId}`;
+      await sql.end();
+    }
+  }));
+
+test('pre-conversion clients can batch 100 and existing object calls keep their item rows', () =>
+  withPeter(async ({ peter, ids }) => {
+    const auth = oauth(peter, ids.Zuhause ?? '');
+    const items = Array.from({ length: 100 }, (_, i) => 'Müslipackung ' + (101 + i));
+    const added = await call(auth, open, 'add_items', { items });
+    assertEquals(text(added).added, 100);
+    assertEquals(text(added).similar.length, 3);
+    assertEquals(text(added).moreSimilar, true);
+    const replay = await call(auth, open, 'add_items', {
+      items: [{ name: items[0] }, { name: 'Milch' }],
+    });
+    assertEquals(text(replay).alreadyOnList.map((i: NamedItem) => i.name), [items[0], 'Milch']);
+    assertEquals(text(replay).added, []);
+  }));
+
+test('list-only MCP: atomic create, add and edit 100, replay, walk order and isolation', async () => {
+  const sql = postgres(databaseUrl(), { max: 1, prepare: false, onnotice: () => {} });
+  const user = crypto.randomUUID();
+  const client = crypto.randomUUID();
+  const old = await sql<
+    { key: string; enabled: boolean }[]
+  >`select key,enabled from public.app_switches where key in ('independent_lists','mcp_lists_stores')`;
+  try {
+    await sql`update public.app_switches set enabled=true where key in ('independent_lists','mcp_lists_stores')`;
+    await sql`insert into auth.users(id,email) values (${user},${user + '@example.invalid'})`;
+    await sql`insert into auth.oauth_clients(id,registration_type,redirect_uris,grant_types,client_name,client_type,token_endpoint_auth_method)
+      values (${client},'dynamic','https://example.com/cb','authorization_code','List agent','public','none')`;
+    const claims = JSON.stringify({
+      sub: user,
+      role: 'authenticated',
+      session_id: crypto.randomUUID(),
+    });
+    const home = await sql.begin(async (tx) => {
+      await tx`select set_config('request.jwt.claims',${claims},true)`;
+      const [row] = await tx<
+        { id: string }[]
+      >`select public.create_independent_list(gen_random_uuid(),'Home') as id`;
+      await tx`select public.create_independent_list(gen_random_uuid(),'Private')`;
+      return row?.id ?? '';
+    });
+    await sql`insert into auth.oauth_consents(id,user_id,client_id,scopes) values(gen_random_uuid(),${user},${client},'openid')`;
+    const auth: Auth = {
+      via: 'oauth',
+      clientId: client,
+      userId: user,
+      householdId: home,
+      sessionId: crypto.randomUUID(),
+    };
+    const grant = async (mode: string) =>
+      await sql.begin(async (tx) => {
+        await tx`select set_config('request.jwt.claims',${claims},true)`;
+        await tx`select public.grant_agent_lists(${client},array[${home}::uuid],${mode})`;
+      });
+    await grant('selected');
+    assertEquals((await readSwitches(auth)).canCreate, false);
+    await grant('create');
+    const switches = await readSwitches(auth);
+    assertEquals(switches, { listOnly: true, listsStores: true, canCreate: true });
+    const run = async (name: string, args: Record<string, unknown> = {}) => {
+      const r = await call(auth, open, name, args, switches);
+      assert(!r.isError, r.content[0]?.text);
+      return text(r);
+    };
+    const list = 'Camping';
+    const items =
+      'Csirkemell Lazac Túró Spenót Cukkini Uborka Dió Mandula Tonhalkonzerv Paprika Brokkoli Feta Skyr Körte Káposzta Kolbász Zeller Citrom Narancs Gomba Butter Mehl Eier Salz Zucker Tee Kaffee Wasser Reis Haferflocken Äpfel Bananen Tomaten Kartoffeln Zwiebeln Knoblauch Karotten Salat Bohnen Erbsen Mais Radieschen Rucola Mango Ananas Kirschen Trauben Pflaumen Beeren Aprikosen Joghurt Sahne Käse Quark Schinken Salami Rindfleisch Lachs Thunfisch Garnelen Forelle Kabeljau Hering Hähnchenbrust Tofu Nudeln Couscous Bulgur Quinoa Linsen Kichererbsen Walnüsse Cashews Erdnüsse Sesam Mohn Zimt Ingwer Curry Pfeffer Senf Ketchup Essig Öl Honig Marmelade Kakao Schokolade Chips Kekse Saft Limonade Bier Wein Shampoo Seife Zahnpasta Spülmittel Müllbeutel Backpapier'
+        .split(' ');
+    assertEquals(items.length, 100);
+    const input = { name: list, requestId: 'trip-1', store: 'Lidl', items };
+    const start = performance.now();
+    const created = await run('create_list', input);
+    console.log('create + 100 ms', Math.round(performance.now() - start));
+    assertEquals(created.added, 100);
+    assertEquals(await run('create_list', input), { id: created.id, alreadyCreated: true });
+    assertEquals(
+      (await call(auth, open, 'create_list', { ...input, name: 'Other' }, switches)).isError,
+      true,
+    );
+    assertEquals((await run('list_lists')).length, 2);
+    assertEquals((await run('list_items')).open, 0);
+    assertEquals(await run('add_items', { list, items }), { added: 0, duplicates: 100 });
+    assertEquals(
+      (await call(auth, open, 'list_items', { list: 'Private' }, switches)).isError,
+      true,
+    );
+    const result = await run('list_items', { list });
+    assertEquals(result.sections[0].store, 'Lidl');
+    assertEquals(result.sections[0].count, 100);
+    assertEquals(result.sections[0].items, items);
+    assert(JSON.stringify(result).length < 1600);
+    const failed = await call(auth, open, 'update_items', {
+      list,
+      items: [{ item: 'Lazac', quantity: '3' }, { item: 'Csirke', name: 'Chicken' }],
+    }, switches);
+    assertEquals(failed.isError, true);
+    assertEquals(text(failed).query, 'Csirke');
+    assertEquals(await run('list_items', { list }), result);
+    const editStart = performance.now();
+    assertEquals(
+      await run('update_items', { list, items: items.map((item) => ({ item, quantity: '2' })) }),
+      { updated: 100 },
+    );
+    console.log('edit 100 ms', Math.round(performance.now() - editStart));
+    const more = items.map((i) => 'Csirkemell' + i);
+    const addStart = performance.now();
+    assertEquals(await run('add_items', { list, store: 'Lidl', items: more }), { added: 100 });
+    console.log('add 100 ms', Math.round(performance.now() - addStart));
+    assertEquals(
+      await run('add_items', { list, items: ['Milk', 'Milk', { name: 'Bread', quantity: '3' }] }),
+      { added: 2, alreadyOnList: ['Milk'] },
+    );
+    assertEquals(
+      (await call(auth, open, 'update_items', {
+        list,
+        items: [{ item: 'Milk', quantity: '7' }, { item: 'Bread', name: 'Milk' }],
+      }, switches)).isError,
+      true,
+    );
+    const full = await run('list_items', { list, details: true });
+    assert(!JSON.stringify(full).includes('category'));
+    assertEquals(
+      full.sections.flatMap((s: { items: NamedItem[] }) => s.items).find((i: NamedItem) =>
+        i.name === 'Milk'
+      ).quantity,
+      undefined,
+    );
+    assertEquals(await run('update_items', { list, items: ['Milk', 'Bread'], store: 'Lidl' }), {
+      updated: 2,
+    });
+    await run('set_store_order', { list, store: 'Lidl', items: ['Bread', 'Milk'] });
+    assertEquals((await run('list_items', { list })).sections[0].items.slice(0, 2), [
+      '3 Bread',
+      'Milk',
+    ]);
+    await run('tick_items', { list, items: ['Milk'] });
+    await run('create_list', input);
+    assertEquals((await run('list_items', { list })).open, 201);
+    assertEquals(await run('tick_items', { list, items: more }), { ticked: 100 });
+    // Milk is now older than the 100 most recent purchases.
+    assertEquals(await run('tick_items', { list, items: ['Milk'], undo: true }), { restored: 1 });
+    assertEquals(await run('tick_items', { list, items: ['Milk'], undo: true }), {
+      restored: 0,
+      notFound: ['Milk'],
+    });
+    await run('tick_items', { list, items: ['Milk'] });
+    assertEquals(await run('tick_items', { list, items: more, undo: true }), { restored: 100 });
+    assertEquals(await run('remove_items', { list, items: more }), { removed: 100 });
+    assertEquals((await run('list_items', { list })).open, 101);
+    const createOutside = (name: string) =>
+      sql.begin(async (tx) => {
+        await tx`select set_config('request.jwt.claims',${claims},true)`;
+        await tx`select public.create_independent_list(gen_random_uuid(),${name})`;
+      });
+    await createOutside('From the app');
+    assertEquals((await run('list_lists')).length, 2);
+    await grant('selected');
+    assertEquals(
+      (await call(auth, open, 'create_list', { ...input, requestId: 'stale' }, switches)).isError,
+      true,
+    );
+    assertEquals(
+      (await call(auth, open, 'add_items', { list, items: ['Wrong'] }, switches)).isError,
+      true,
+    );
+    assertEquals((await run('list_lists')).length, 1);
+    await grant('all');
+    assertEquals((await run('list_lists')).length, 4);
+    await createOutside('Joined later');
+    assertEquals((await run('list_lists')).length, 5);
+    assertEquals((await run('list_items', { list: 'Joined later' })).open, 0);
+    const empty = { name: 'Empty', requestId: 'trip-2' };
+    const { id } = await run('create_list', { ...empty, items: [] });
+    assertEquals(await run('create_list', empty), { id, alreadyCreated: true });
+    assertEquals(await run('list_items', { list: id }), { open: 0, sections: [] });
+    // A repeat shop follows the shopper's route, regardless of category or
+    // input order. Even if submitted first, a new product follows known ones.
+    const shop = { list: id, store: 'Lidl' };
+    await run('add_store', { list: id, name: shop.store });
+    const first = ['Milch', 'Salz', 'Käse'];
+    const route = ['Salz', 'Milch', 'Käse'];
+    await run('add_items', { ...shop, items: first });
+    await run('set_store_order', { ...shop, items: route });
+    await run('tick_items', { list: id, items: first });
+    await run('add_items', { ...shop, items: ['Äpfel', ...first] });
+    assertEquals((await run('list_items', shop)).sections[0].items, [...route, 'Äpfel']);
+    const variants = Array.from({ length: 10 }, (_, n) => 'Müslipackung ' + (110 - n));
+    await run('add_items', { ...shop, items: variants });
+    assertEquals((await run('list_items', shop)).sections[0].items.slice(-10), variants);
+    await sql`update auth.oauth_consents set revoked_at=now() where client_id=${client}`;
+    assertEquals(await run('list_lists'), []);
+    assertEquals((await readSwitches(auth)).canCreate, false);
+    assertEquals((await call(auth, open, 'create_list', input, switches)).isError, true);
+  } finally {
+    await sql`delete from auth.oauth_clients where id=${client}`;
+    await sql`delete from public.households where created_by=${user}`;
+    await sql`delete from auth.users where id=${user}`;
+    for (const row of old) {
+      await sql`update public.app_switches set enabled=${row.enabled} where key=${row.key}`;
+    }
+    await sql.end();
+  }
+});
+type NamedItem = { name: string; quantity?: string };

@@ -75,6 +75,7 @@ class const ConnectedApp({
 
   /// List names visible to this connection, null on a legacy session.
   final List<String>? grantedLists,
+  final String listAccess = 'selected',
 
   /// Where it was approved, like `Chrome · macOS`; null for grants from
   /// before job 80 or a label that could not be recorded.
@@ -196,11 +197,21 @@ class SupabaseAccessRepository(
     final grants = await _client.auth.oauth.listGrants();
     final byClient = await details;
     final approved = <String, List<String>>{};
+    final permissions = <String, String>{};
     if (grants.isNotEmpty) {
       try {
         final rows = await _client.rpc<List<Map<String, dynamic>>>(
           'my_agent_lists',
         );
+        if (rows.isNotEmpty) {
+          final modes = await _client.rpc<List<Map<String, dynamic>>>(
+            'my_agent_permissions',
+          );
+          for (final mode in modes) {
+            permissions[mode['client_id']! as String] =
+                mode['list_access']! as String;
+          }
+        }
         for (final row in rows) {
           final names = approved[row['client_id']! as String] ??= [];
           if (row['list_name'] case final String name) {
@@ -220,6 +231,7 @@ class SupabaseAccessRepository(
           name: grant.client.clientName ?? grant.client.clientId,
           grantedAt: grant.grantedAt.toLocal(),
           scopes: grant.scopes,
+          listAccess: permissions[grant.client.clientId] ?? 'selected',
           grantedLists:
               approved[grant.client.clientId] ??
               (independent ? const [] : null),

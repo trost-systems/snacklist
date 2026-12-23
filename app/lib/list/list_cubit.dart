@@ -267,6 +267,9 @@ class ListCubit(
   /// fetches the household's index too.
   bool Function() householdIndex = _off,
 
+  /// Independent lists already use the walking order on the server.
+  bool Function() independent = _off,
+
   /// Whether the flag `learned-order` is on (job 352): the list switches
   /// the household to the learned order once ([learnOrder]).
   bool Function() learnedOrder = _off,
@@ -280,6 +283,8 @@ class ListCubit(
 
   final _householdIndex = householdIndex;
   final _learnedOrder = learnedOrder;
+  final _independent = independent;
+  bool get independent => _independent();
 
   /// `set_order_mode` in flight or answered: asked once per list; a failed
   /// ask is tried again with the next resync.
@@ -2139,7 +2144,7 @@ class ListCubit(
   /// order (job 352), once: the list sorts by it only while the server
   /// answers learned.
   Future<void> learnOrder() async {
-    if (_learnedOrder()) {
+    if (!independent && _learnedOrder()) {
       await (_ordering ??= _askOrder());
     }
   }

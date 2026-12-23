@@ -576,6 +576,53 @@ void main() {
     lastUsedAt: lastUsedAt,
   );
 
+  testWidgets(
+    'a list puts connection instructions and permissions before keys',
+    (tester) async {
+      const home = Household(
+        id: 'home',
+        name: 'Trip',
+        listId: 'trip',
+        isDefault: true,
+      );
+      final session = TestSession(const InHousehold('peter', home, [home]));
+      addTearDown(session.close);
+      await pumpAccess(
+        tester,
+        session: session,
+        language: 'en',
+        size: const Size(358, 812),
+        flags: {'public-api'},
+        seed: (r) => r.apps.add(
+          ConnectedApp(
+            clientId: 'agent',
+            name: 'Planner',
+            grantedAt: DateTime(2026, 12),
+            scopes: const ['openid'],
+            grantedLists: const ['Trip'],
+            listAccess: 'all',
+          ),
+        ),
+      );
+      final instructions = find.textContaining('You don’t need a key');
+      final advanced = find.text('ADVANCED · KEYS AND API');
+      expect(
+        tester.getTopLeft(instructions).dy,
+        lessThan(tester.getTopLeft(find.text('Planner')).dy),
+      );
+      expect(
+        tester.getTopLeft(find.text('Planner')).dy,
+        lessThan(tester.getTopLeft(advanced).dy),
+      );
+      await tapText(tester, 'Planner');
+      expect(
+        find.textContaining('shared lists you join later'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('a connection shows the lists it can actually access', (
     tester,
   ) async {
@@ -1227,6 +1274,44 @@ void main() {
     ApiScopes picked(WidgetTester tester) => tester
         .widget<RadioGroup<ApiScopes>>(find.byType(RadioGroup<ApiScopes>))
         .groupValue!;
+
+    testWidgets('advanced keys describe access to one list only', (
+      tester,
+    ) async {
+      const home = Household(
+        id: 'home',
+        name: 'Trip',
+        listId: 'trip',
+        isDefault: true,
+      );
+      final session = TestSession(const InHousehold('peter', home, [home]));
+      addTearDown(session.close);
+      await pumpAccess(
+        tester,
+        session: session,
+        language: 'en',
+        size: const Size(358, 812),
+        seed: (r) => r.unified = true,
+        flags: {'unified-keys', 'public-api'},
+      );
+      for (final id in ['access-token-create', 'api-create']) {
+        await tester.scrollUntilVisible(key(id), 200);
+        await tester.tap(key(id));
+        await tester.pumpAndSettle();
+        expect(picked(tester), ApiScopes.read);
+        expect(
+          find.textContaining('items and stores on this list'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('This key cannot create lists'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('categories'), findsNothing);
+        await tapText(tester, 'Cancel');
+      }
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('job 500 S1: the MCP button asks what the key may do, read '
         'only by default; read only is an API key with {read}', (tester) async {

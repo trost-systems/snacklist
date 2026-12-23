@@ -3650,6 +3650,18 @@ abstract class AppLocalizations {
   /// **'Kann auch Einträge hinzufügen, ändern, abhaken und löschen, Listen und Läden anlegen und umbenennen und die Reihenfolge in einem Laden festlegen.'**
   String get apiScopeReadWriteBody;
 
+  /// Read-only key for one independent list
+  ///
+  /// In de, this message translates to:
+  /// **'Liest die Artikel und Läden dieser Liste. Ändert nichts.'**
+  String get listKeyReadBody;
+
+  /// Read-and-write key for one independent list
+  ///
+  /// In de, this message translates to:
+  /// **'Kann auch Artikel, Läden und die Reihenfolge im Laden ändern und die Liste mit den nötigen Rechten umbenennen. Neue Listen sind mit diesem Schlüssel nicht möglich.'**
+  String get listKeyReadWriteBody;
+
   /// Dialog title right after an API key was created
   ///
   /// In de, this message translates to:
@@ -6950,6 +6962,60 @@ abstract class AppLocalizations {
   /// **'{person} verliert den Zugriff auf „{name}“. Andere gemeinsame Listen bleiben unverändert.'**
   String flatRemove(String person, String name);
 
+  /// No description provided for @agentSelected.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur ausgewählte Listen'**
+  String get agentSelected;
+
+  /// No description provided for @agentCreate.
+  ///
+  /// In de, this message translates to:
+  /// **'Auswahl + Listen erstellen'**
+  String get agentCreate;
+
+  /// No description provided for @agentAll.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle jetzigen und künftigen Listen'**
+  String get agentAll;
+
+  /// No description provided for @agentCreateHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Assistent kann private Listen für dich erstellen und bearbeiten. Andere Listen bleiben privat.'**
+  String get agentCreateHelp;
+
+  /// No description provided for @agentAllHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Assistent kann Listen erstellen und alle Listen lesen und ändern, auch wenn du später einer geteilten Liste beitrittst.'**
+  String get agentAllHelp;
+
+  /// No description provided for @agentOnlyHelp.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Assistent kann nur die hier ausgewählten Listen nutzen.'**
+  String get agentOnlyHelp;
+
+  /// No description provided for @agentConnect.
+  ///
+  /// In de, this message translates to:
+  /// **'KI-Assistent verbinden'**
+  String get agentConnect;
+
+  /// No description provided for @agentInstructions.
+  ///
+  /// In de, this message translates to:
+  /// **'Kopiere die Adresse und füge sie in deinem Assistenten als MCP-Server hinzu. Melde dich bei Snacklist an und wähle deine Listen. Du brauchst dafür keinen Schlüssel.'**
+  String get agentInstructions;
+
+  /// No description provided for @agentAdvanced.
+  ///
+  /// In de, this message translates to:
+  /// **'Erweitert · Schlüssel und API'**
+  String get agentAdvanced;
+
   /// Independently shared shopping lists
   ///
   /// In de, this message translates to:
@@ -6965,7 +7031,7 @@ abstract class AppLocalizations {
   /// Independently shared shopping lists
   ///
   /// In de, this message translates to:
-  /// **'Artikel lesen, hinzufügen, ändern, abhaken und löschen. Auch häufige Käufe, Mengen und die Reihenfolge im Laden sind sichtbar.{listsStores, select, on{ Die App kann Läden und ihre Reihenfolge bearbeiten und Listen mit den nötigen Rechten umbenennen.} other{}} {client} und sein Anbieter erhalten die freigegebenen Inhalte.'**
+  /// **'Artikel lesen, hinzufügen, ändern, abhaken und löschen. Auch häufige Käufe, Mengen und die Reihenfolge im Laden sind sichtbar.{listsStores, select, on{ Die App kann Läden und die Reihenfolge der Artikel bearbeiten und Listen mit den nötigen Rechten umbenennen.} other{}} {client} und sein Anbieter erhalten die freigegebenen Inhalte.'**
   String flatAgentDetails(String listsStores, String client);
 
   /// Independently shared shopping lists

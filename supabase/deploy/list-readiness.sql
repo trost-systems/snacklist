@@ -14,8 +14,14 @@ with required(signature, params) as (values
   ('public.my_list_offers()', '{}'),
   ('public.answer_list_offer(uuid,boolean)', '{p_offer,p_accept}'),
   ('public.my_agent_lists()', '{}'),
+  ('public.my_agent_permissions()', '{}'),
+  ('public.agent_creation_available(uuid)', '{p_client}'),
   ('public.agent_scopes(text)', '{p_client}'),
   ('public.grant_agent_list(uuid,uuid)', '{p_client,p_list}'),
+  ('public.grant_agent_lists(uuid,uuid[],text)', '{p_client,p_lists,p_access}'),
+  ('app_api.create_agent_list(uuid,text,text,jsonb,text[])', '{p_client,p_request,p_name,p_items,p_stores}'),
+  ('app_api.add_list_items(uuid,uuid,jsonb)', '{p_scope,p_list,p_items}'),
+  ('app_api.edit_list_items(uuid,uuid,jsonb)', '{p_scope,p_list,p_items}'),
   ('public.adopt_shopping_lists(uuid)', '{p_household}')
 ), hook_settings as (
   select s.setrole, s.setdatabase, cfg
@@ -25,9 +31,10 @@ with required(signature, params) as (values
     and split_part(cfg, '=', 1) = 'pgrst.db_pre_request'
 )
 select
-  (select count(distinct version) = 6 from supabase_migrations.schema_migrations
+  (select count(distinct version) = 8 from supabase_migrations.schema_migrations
     where version in ('20261219090000', '20261219090100', '20261219090200',
-                      '20261219090300', '20261219090400', '20261219090500')) as migrations,
+                      '20261219090300', '20261219090400', '20261219090500',
+                      '20261220180000', '20261220180100')) as migrations,
   exists (select from hook_settings where setrole = 'authenticator'::regrole and setdatabase = 0)
     and not exists (select from hook_settings where cfg <> 'pgrst.db_pre_request=app_api.require_app_api')
     and exists (

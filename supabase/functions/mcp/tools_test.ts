@@ -132,7 +132,7 @@ Deno.test('locked: initialize and tools/list answer without asking the gate', as
   assertEquals(init.status, 200);
   const { serverInfo } = (await message(init)).result;
   assertEquals(serverInfo.name, 'snacklist');
-  assertEquals(serverInfo.version, '1.7.0', 'move_item, place_item destructive since 1.7.0');
+  assertEquals(serverInfo.version, '1.8.0', 'compact batches in the compatibility catalog');
   const list = await s.handle(rpc('tools/list'));
   assertEquals(list.status, 200);
   assertEquals(
@@ -187,7 +187,10 @@ Deno.test('job 345: with mcp_lists_stores off, a list or store write is no tool 
 Deno.test('job 195: mcp_tool_call can name every tool the server lists, no other', async () => {
   const s = serve(locked, undefined, ON);
   const { tools } = (await message(await s.handle(rpc('tools/list')))).result;
-  assertEquals(tools.map((t) => t.name).sort(), [...mcpTools].sort());
+  assertEquals(
+    tools.map((t) => t.name).sort(),
+    mcpTools.filter((t) => t !== 'update_items').sort(),
+  );
   assertEquals(s.reports, [], 'tools/list is no tool call');
 });
 
@@ -519,5 +522,69 @@ Deno.test('job 421: with the switch off, the 17 live tools each have the same ti
   for (const tool of tools) {
     assert(tool.title && tool.title.length > 0, `${tool.name}: Tool.title`);
     assertEquals(tool.annotations?.title, tool.title, tool.name);
+  }
+});
+
+const listOnly = { listOnly: true, listsStores: true, canCreate: true };
+const agent: Auth = { via: 'oauth', userId: 'u', householdId: 'h', clientId: 'c', sessionId: 's' };
+Deno.test('list-only discovery: no household or category, scoped creation and explicit safety hints', async () => {
+  for (const [caller, canCreate] of [[agent, true], [agent, false], [auth, false]] as const) {
+    const s = serve(locked, 'en', { ...listOnly, canCreate }, caller);
+    const { tools } = (await message(await s.handle(rpc('tools/list')))).result;
+    const catalog = JSON.stringify(tools);
+    assertFalse(/household|categor|aisle/i.test(catalog));
+    // A stable local proxy for the measured 2,500-token catalog budget.
+    assert(new TextEncoder().encode(catalog).length < 10_000);
+    assertEquals(tools.some((t) => t.name === 'create_list'), canCreate);
+    if (canCreate) {
+      assertEquals(tools.find((t) => t.name === 'create_list')?.annotations?.idempotentHint, true);
+    }
+    assert(tools.length <= 15);
+    for (const t of tools) {
+      assertEquals(
+        t.annotations?.readOnlyHint,
+        toolScopes[t.name as keyof typeof toolScopes] === 'read',
+      );
+      assertEquals(t.annotations?.openWorldHint, false);
+      assertEquals(typeof t.annotations?.destructiveHint, 'boolean');
+      assertEquals(typeof t.annotations?.idempotentHint, 'boolean');
+    }
+    assertEquals(s.asked(), 0);
+  }
+});
+Deno.test('list-only batch sizes, stale routing and unexpected fields fail before any write', async () => {
+  const items = Array.from({ length: 100 }, (_, i) => 'Apfel ' + i);
+  for (
+    const [name, args] of [
+      ['add_items', { items: [] }],
+      ['add_items', { items: [...items, 'extra'] }],
+      ['add_items', { items: ['Milk'], household: 'former' }],
+      ['add_items', { items: [{ name: 'Milk', category: 'cold' }] }],
+      ['update_items', { items: [{ item: 'Milk', category: 'cold' }] }],
+      ['add_items', { items: ['  '] }],
+      ['add_items', { items: ['a\0b'] }],
+      ['create_list', { name: 'Trip', requestId: 'r', items: [...items, 'extra'] }],
+    ] as const
+  ) {
+    const s = serve(locked, 'en', listOnly, agent);
+    const answer = await message(
+      await s.handle(rpc('tools/call', { name, arguments: args }, 'en')),
+    );
+    assert(answer.error || answer.result.isError, name);
+    assertEquals(s.asked(), 0, name);
+  }
+  for (const name of ['add_items', 'update_items', 'tick_items', 'remove_items', 'create_list']) {
+    const s = serve(locked, 'en', listOnly, agent);
+    const args = name === 'create_list'
+      ? { items, name: 'Trip', requestId: 'r' }
+      : name === 'update_items'
+      ? { items, store: 'Lidl' }
+      : { items };
+    const answer = await message(
+      await s.handle(rpc('tools/call', { name, arguments: args }, 'en')),
+    );
+    assertEquals(answer.result.isError, true);
+    assertEquals(s.asked(), 1, name);
+    assertEquals(answer.result.content[0]?.text, premiumRequired.en);
   }
 });

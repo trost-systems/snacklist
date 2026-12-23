@@ -552,6 +552,7 @@ void main() {
     /// (status, body); the requests land in [sent].
     SupabaseListRepository server(
       (int, Object?) Function(http.Request request) answer, {
+      bool Function()? independent,
       bool Function()? categoryStore,
       String Function()? language,
     }) {
@@ -572,6 +573,7 @@ void main() {
           }),
         ),
         'household',
+        independent: independent ?? () => false,
         categoryStore: categoryStore ?? () => false,
         language: language ?? () => 'de',
       );
@@ -587,6 +589,33 @@ void main() {
       'created_at': '2026-10-28T00:00:00Z',
       'updated_at': '2026-10-28T00:00:00Z',
     };
+
+    test('an adopted list no longer reads category or layout data', () async {
+      var independent = false;
+      final repo = server(
+        (_) => (200, <Object?>[]),
+        independent: () => independent,
+      );
+      await repo.fetchCatalog();
+      expect(
+        sent.map((r) => r.url.pathSegments.last),
+        containsAll(['categories', 'store_category_order']),
+      );
+      independent = true;
+      sent.clear();
+      final catalog = await repo.fetchCatalog();
+      expect(catalog.categories, isEmpty);
+      expect(catalog.layout, isEmpty);
+      expect(
+        sent.map((r) => r.url.pathSegments.last),
+        unorderedEquals([
+          'stores',
+          'lists',
+          'households',
+          'household_members_of',
+        ]),
+      );
+    });
 
     test(
       'the catalog is the household’s, members only with their role',
@@ -1119,6 +1148,7 @@ void main() {
       'on suggestions, parses and adds; off, no call names it (job 272)',
       () async {
         var on = false;
+        var independent = false;
         final repo = server(
           (r) => (
             200,
@@ -1131,6 +1161,7 @@ void main() {
             },
           ),
           categoryStore: () => on,
+          independent: () => independent,
         );
         final add = AddItem(
           Item(
@@ -1168,6 +1199,14 @@ void main() {
           'p_text': 'Brot',
           'p_category_store': true,
         });
+
+        independent = true;
+        await repo.suggest('Brot');
+        expect(asked().containsKey('p_category_store'), isFalse);
+        await repo.parse('Brot');
+        expect(asked().containsKey('p_category_store'), isFalse);
+        await repo.send(add);
+        expect(asked().containsKey('p_category_store'), isFalse);
       },
     );
 

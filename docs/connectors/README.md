@@ -12,6 +12,29 @@ exact click path are in `docs/done/415.md`, section "FOR OPS".
 | `demo-video.md` | Shot list for the demo recording |
 | `reviewer-account.md` | The synthetic reviewer account: what Ops creates, the seed script, the sign-in check |
 
+## Independent lists rollout
+
+The existing submissions and seed account describe the compatibility
+catalog. For an account converted to independent lists, use the
+[MCP 2.0 contract](../MCP.md#independent-lists--mcp-20) and the separate
+[review cases](test-cases.md#independent-lists). Keep the management
+switch and directory text aligned with the approved privacy wording.
+Check the tool list with the actual reviewer's permission before recording
+a demo. A personal key cannot demonstrate list creation.
+
+Suggested directory copy for the list-only version once enabled
+
+> Connect Snacklist, choose which shopping lists to share, and ask your
+> assistant to add or edit up to 100 items at once. See what you need in
+> walking order at each store. Allow list creation to plan a trip on a
+> separate private list.
+
+> Verbinde Snacklist und wähle aus, welche Einkaufslisten du freigibst.
+> Dein Assistent kann bis zu 100 Artikel auf einmal hinzufügen oder ändern.
+> Im Laden siehst du die Artikel in deiner Laufreihenfolge. Wenn du das
+> Erstellen erlaubst, kann dein Assistent zum Beispiel für einen Ausflug
+> eine eigene private Liste anlegen.
+
 ## Rules the texts follow
 
 - No listing text mentions Premium, plans, prices, free trials or discounts (OpenAI guidelines 1.3 and

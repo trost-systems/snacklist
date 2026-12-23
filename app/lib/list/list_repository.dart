@@ -240,6 +240,7 @@ Future<T> _refusable<T>(Future<T> Function() write) async {
 class SupabaseListRepository(
   final SupabaseClient _client,
   final String householdId, {
+  bool Function() independent = _off,
   bool Function() categoryStore = _off,
   String Function() language = _german,
 }) implements ListRepository {
@@ -247,6 +248,7 @@ class SupabaseListRepository(
 
   static String _german() => 'de';
 
+  final _independent = independent;
   final _categoryStore = categoryStore;
   final _language = language;
 
@@ -262,13 +264,18 @@ class SupabaseListRepository(
 
   @override
   Future<Catalog> fetchCatalog() => _answered(() async {
-    final categories = _sent(
-      _client.rest
-          .from('categories')
-          .select('id, name, sort_order, seed_key')
-          .eq('household_id', householdId)
-          .order('sort_order', ascending: true),
-    );
+    // Independent lists have a single walking order per store. There is
+    // no category picker or layout to populate, even on a cold start.
+    final independent = _independent();
+    final categories = independent
+        ? Future.value(const <Map<String, dynamic>>[])
+        : _sent(
+            _client.rest
+                .from('categories')
+                .select('id, name, sort_order, seed_key')
+                .eq('household_id', householdId)
+                .order('sort_order', ascending: true),
+          );
     final stores = _sent(
       _client.rest
           .from('stores')
@@ -276,12 +283,14 @@ class SupabaseListRepository(
           .eq('household_id', householdId)
           .order('sort_order', ascending: true),
     );
-    final layout = _sent(
-      _client.rest
-          .from('store_category_order')
-          .select('store_id, category_id, sort_order, hidden')
-          .eq('household_id', householdId),
-    );
+    final layout = independent
+        ? Future.value(const <Map<String, dynamic>>[])
+        : _sent(
+            _client.rest
+                .from('store_category_order')
+                .select('store_id, category_id, sort_order, hidden')
+                .eq('household_id', householdId),
+          );
     // Names and roles of this household's members only (job 169b): a
     // user in a club next to their family loads the family's members.
     final members = _sent(
@@ -490,7 +499,7 @@ class SupabaseListRepository(
       params: {
         'p_household': householdId,
         'p_text': text,
-        if (_categoryStore()) 'p_category_store': true,
+        if (!_independent() && _categoryStore()) 'p_category_store': true,
       },
     );
     return ParsedEntry.fromJson(_singleRow(result)!);
@@ -503,7 +512,7 @@ class SupabaseListRepository(
       params: {
         'p_household': householdId,
         'p_text': text,
-        if (_categoryStore()) 'p_category_store': true,
+        if (!_independent() && _categoryStore()) 'p_category_store': true,
         if (_language() case final language when language != 'de')
           'p_lang': language,
       },
@@ -651,7 +660,7 @@ class SupabaseListRepository(
       'p_sort_key': item.sortKey,
       'p_status': item.status.name,
       'p_no_store': noStore,
-      if (_categoryStore()) 'p_category_store': true,
+      if (!_independent() && _categoryStore()) 'p_category_store': true,
       // Job 324: next to the same open item.
       if (separate) 'p_separate': true,
       // None (an add queued before lists): the household's first list.
@@ -922,10 +931,11 @@ class SupabaseListRepository(
       value: householdId,
     );
     final channel = _client.channel('household:$householdId');
+    final independent = _independent();
     for (final table in [
-      'categories',
+      if (!independent) 'categories',
       'stores',
-      'store_category_order',
+      if (!independent) 'store_category_order',
       'lists',
     ]) {
       for (final event in [

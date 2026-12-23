@@ -10,6 +10,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'fakes.dart';
 
 void main() {
+  test(
+    'the independent picker hides categories without enabling trip detection',
+    () {
+      final flags = Flags(forced: const {independentListsFlag});
+      addTearDown(flags.close);
+      expect(flags.isOn(hideCategoriesFlag), isTrue);
+      expect(flags.isOn(learnedOrderFlag), isFalse);
+    },
+  );
+
   late NativePostHog native;
   late FlagsServer server;
   late MemoryAnalyticsStore store;
