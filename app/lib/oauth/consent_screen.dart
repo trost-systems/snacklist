@@ -30,8 +30,9 @@ final class const NeedsConsent({
   final String? clientUri,
   final String? email,
 
-  /// The server switch `app_switches.mcp_lists_stores`: the list and store
-  /// tools are served, so the page may name them (job 420).
+  /// The server switch that names list and store management on this page:
+  /// `mcp_lists` for independent lists, `mcp_lists_stores` for the
+  /// compatibility catalog (job 420).
   final bool listsStores = false,
 
   /// Real sharing grants. A connection can start in a different browser
@@ -144,11 +145,13 @@ class SupabaseConsentApi(
 
   @override
   Future<ConsentRequest> getDetails(String authorizationId) => _fresh(() async {
-    final (listsStores, details, lists) = await (
-      _listsStores(),
+    final (listsStores, mcpLists, details, lists) = await (
+      _switch('mcp_lists_stores'),
+      _switch('mcp_lists'),
       _oauth.getAuthorizationDetails(authorizationId),
       _grantChoices(),
     ).wait;
+    final independent = lists != null;
     return switch (details) {
       OAuthAuthorizationRedirectResponse(:final redirectUrl) => AlreadyApproved(
         Uri.parse(redirectUrl),
@@ -163,12 +166,12 @@ class SupabaseConsentApi(
           clientName: client.clientName ?? client.clientId,
           clientUri: client.clientUri,
           email: user.email,
-          listsStores: listsStores,
+          listsStores: independent ? mcpLists : listsStores,
           lists: lists ?? const [],
-          requiresList: lists != null,
+          requiresList: independent,
           canCreate:
-              listsStores &&
-              lists != null &&
+              mcpLists &&
+              independent &&
               lists.isNotEmpty &&
               await _canCreate(client.clientId),
           scopes: (scope ?? '').split(' ').where((s) => s.isNotEmpty).toList(),
@@ -207,11 +210,11 @@ class SupabaseConsentApi(
   }
 
   /// False when the switch cannot be read: the page then promises less.
-  Future<bool> _listsStores() async {
+  Future<bool> _switch(String name) async {
     try {
-      return await _client.rpc<bool>('mcp_lists_stores');
+      return await _client.rpc<bool>(name);
     } on Object catch (e) {
-      debugPrint('oauth consent: mcp_lists_stores: $e');
+      debugPrint('oauth consent: $name: $e');
       return false;
     }
   }

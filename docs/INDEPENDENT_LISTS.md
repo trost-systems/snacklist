@@ -80,9 +80,11 @@ Alexa keeps only its existing default group. Each remaining group ID is
 exchanged for specific list grants during adoption. An invitation or
 new group never expands those approvals. Leaving removes the grant.
 
-The original OAuth picker names one list. With both server switches on
-and all memberships converted, a new assistant approval can select
-several lists. The default also permits private lists created through
+The original OAuth picker names one list. With `independent_lists` and
+`mcp_lists` on, and all memberships converted, a new assistant approval
+can select several lists. `mcp_lists` is separate from
+`mcp_lists_stores`, so enabling the list-only catalog does not expose
+list and store tools to legacy connections. The default also permits private lists created through
 that connection. The shopper can turn creation off, or explicitly grant
 all current and future lists, including later invitations. Only this
 last option follows future memberships. Leaving always ends access to

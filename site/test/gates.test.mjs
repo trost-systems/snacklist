@@ -268,6 +268,34 @@ test('job 397: the privacy text follows unified-keys, the guides follow unified-
   assert.match(main(all, '/en/guides/claude'), /Create key/);
 });
 
+test('privacy section 7 names list creation, stores and future lists only after mcp-lists-stores', () => {
+  assert.equal(JSON.parse(REAL_FLAGS).holds['mcp-lists-stores'].released, false);
+  const hold = (released) => {
+    const data = JSON.parse(REAL_FLAGS);
+    data.holds['mcp-lists-stores'].released = released;
+    return JSON.stringify(data);
+  };
+  const main = (site, route) => site.page(route).querySelector('main').innerHTML;
+  const before = buildSite({ env: PROD, repo: { flags: hold(false) } });
+  const after = buildSite({ env: PROD, repo: { flags: hold(true) } });
+
+  assert.match(main(before, '/datenschutz'), /Eine erlaubte Verbindung arbeitet in deinem Standardhaushalt/);
+  assert.doesNotMatch(main(before, '/datenschutz'), /Ein Zugriffsschlüssel kann keine Listen anlegen/);
+  assert.match(main(before, '/en/privacy'), /An approved connection works in your default household/);
+  assert.doesNotMatch(main(before, '/en/privacy'), /An access key cannot create lists/);
+
+  assert.match(main(after, '/datenschutz'), /Ein Zugriffsschlüssel kann keine Listen anlegen/);
+  assert.match(main(after, '/datenschutz'), /alle aktuellen und künftigen Listen/);
+  assert.match(main(after, '/datenschutz'), /Läden auf diesen Listen anlegen und umbenennen/);
+  assert.match(main(after, '/datenschutz'), /Eine bestehende Verbindung behält die Berechtigung/);
+  assert.doesNotMatch(main(after, '/datenschutz'), /Eine erlaubte Verbindung arbeitet in deinem Standardhaushalt/);
+  assert.match(main(after, '/en/privacy'), /An access key cannot create lists/);
+  assert.match(main(after, '/en/privacy'), /all current and future lists/);
+  assert.match(main(after, '/en/privacy'), /adding and renaming stores on those lists/);
+  assert.match(main(after, '/en/privacy'), /An existing connection keeps the permission you already gave/);
+  assert.doesNotMatch(main(after, '/en/privacy'), /An approved connection works in your default household/);
+});
+
 test('the help pages answer refund and yearly-plan questions while premium-launch stays unreleased (PS-4)', () => {
   assert.equal(JSON.parse(REAL_FLAGS).holds['premium-launch'].released, false);
   const launch = (released) => {

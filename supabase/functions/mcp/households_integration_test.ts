@@ -425,6 +425,7 @@ test('a first independent invitation leaves every previously approved list reach
     const sql = postgres(databaseUrl(), { max: 1, prepare: false, onnotice: () => {} });
     const clientId = crypto.randomUUID();
     try {
+      await sql`update public.app_switches set enabled=true where key='mcp_lists'`;
       await sql`insert into auth.oauth_clients(id,registration_type,redirect_uris,grant_types,client_name,client_type,token_endpoint_auth_method)
         values (${clientId},'dynamic','https://example.com/cb','authorization_code','List agent','public','none')`;
       await sql`insert into auth.oauth_consents(id,user_id,client_id,scopes)
@@ -458,6 +459,7 @@ test('a first independent invitation leaves every previously approved list reach
         true,
       );
     } finally {
+      await sql`update public.app_switches set enabled=false where key='mcp_lists'`;
       await sql`delete from auth.oauth_clients where id=${clientId}`;
       await sql.end();
     }
@@ -484,9 +486,9 @@ test('list-only MCP: atomic create, add and edit 100, replay, walk order and iso
   const client = crypto.randomUUID();
   const old = await sql<
     { key: string; enabled: boolean }[]
-  >`select key,enabled from public.app_switches where key in ('independent_lists','mcp_lists_stores')`;
+  >`select key,enabled from public.app_switches where key in ('independent_lists','mcp_lists')`;
   try {
-    await sql`update public.app_switches set enabled=true where key in ('independent_lists','mcp_lists_stores')`;
+    await sql`update public.app_switches set enabled=true where key in ('independent_lists','mcp_lists')`;
     await sql`insert into auth.users(id,email) values (${user},${user + '@example.invalid'})`;
     await sql`insert into auth.oauth_clients(id,registration_type,redirect_uris,grant_types,client_name,client_type,token_endpoint_auth_method)
       values (${client},'dynamic','https://example.com/cb','authorization_code','List agent','public','none')`;
@@ -520,7 +522,7 @@ test('list-only MCP: atomic create, add and edit 100, replay, walk order and iso
     assertEquals((await readSwitches(auth)).canCreate, false);
     await grant('create');
     const switches = await readSwitches(auth);
-    assertEquals(switches, { listOnly: true, listsStores: true, canCreate: true });
+    assertEquals(switches, { listOnly: true, listsStores: false, mcpLists: true, canCreate: true });
     const run = async (name: string, args: Record<string, unknown> = {}) => {
       const r = await call(auth, open, name, args, switches);
       assert(!r.isError, r.content[0]?.text);

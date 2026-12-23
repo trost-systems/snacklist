@@ -185,6 +185,10 @@
     "unified-keys-guides": {
       "released": true,
       "note": "the Claude and Siri-Kurzbefehl guides' steps for the one Zugriffsschlüssel list (job 397); release only when the flag unified-keys reaches everyone (rollout full), since until then most apps still show Zugriffstoken and API"
+    },
+    "mcp-lists-stores": {
+      "released": false,
+      "note": "privacy section 7 for assistants creating lists, managing stores and accessing future lists. Keep unreleased until Legal clears that text. The server switches mcp_lists_stores and mcp_lists stay off; this hold does not turn them on."
     }
   }
 }

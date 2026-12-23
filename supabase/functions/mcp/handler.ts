@@ -392,9 +392,12 @@ export async function readSwitches(auth: Auth): Promise<Switches> {
   const client = auth.via === 'oauth' ? auth.clientId : null;
   const [row] = await serviceDb()<Switches[]>`
     select public.app_switch(${switchKeys.listsStores}) as "listsStores",
-      exists(select from public.list_access_changes a where a.user_id=${auth.userId})
-      or exists(select from public.household_members m where m.user_id=${auth.userId} and m.list_id is not null) as "listOnly",
-      public.app_switch('independent_lists') and exists(
+      public.app_switch(${switchKeys.mcpLists}) as "mcpLists",
+      public.app_switch(${switchKeys.mcpLists}) and (
+        exists(select from public.list_access_changes a where a.user_id=${auth.userId})
+        or exists(select from public.household_members m where m.user_id=${auth.userId} and m.list_id is not null)
+      ) as "listOnly",
+      public.app_switch(${switchKeys.mcpLists}) and public.app_switch('independent_lists') and exists(
         select from auth.oauth_consents c join public.agent_list_limits r
           on r.consent_id=c.id and r.consented_at=c.granted_at
         where c.user_id=${auth.userId} and c.client_id::text=${client} and c.revoked_at is null

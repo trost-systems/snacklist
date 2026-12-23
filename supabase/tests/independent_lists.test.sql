@@ -102,6 +102,12 @@ select throws_ok($$ select public.grant_agent_lists('00000000-0000-0000-0000-000
 reset role;
 update public.app_switches set enabled=true where key='mcp_lists_stores';
 select pg_temp.login(pg_temp.alice());
+select is(public.agent_creation_available('00000000-0000-0000-0000-0000000000cc'),false,
+  'the compatibility management switch does not unlock list creation');
+reset role;
+update public.app_switches set enabled=false where key='mcp_lists_stores';
+update public.app_switches set enabled=true where key='mcp_lists';
+select pg_temp.login(pg_temp.alice());
 select ok(public.agent_creation_available('00000000-0000-0000-0000-0000000000cc'),'eligible connection can ask to create');
 select throws_ok($$select public.grant_agent_lists('00000000-0000-0000-0000-0000000000cc',
   array[(select id from cabin),gen_random_uuid()],'create')$$,'42501','not_member','one missing choice refuses the whole grant');
@@ -132,7 +138,7 @@ select public.grant_agent_list('00000000-0000-0000-0000-0000000000cc',(select id
 select is((select list_access from public.my_agent_permissions()),'selected','fresh single-list approval resets broader access');
 select is((select count(*) from public.my_agent_lists()),1::bigint,'old grants are gone');
 reset role;
-update public.app_switches set enabled=false where key='mcp_lists_stores';
+update public.app_switches set enabled=false where key='mcp_lists';
 update public.app_switches set enabled=false where key='independent_lists';
 select pg_temp.login(pg_temp.alice());
 select is(public.my_shopping_lists(),null::jsonb,'rollback restores the old picker');

@@ -15,6 +15,7 @@ with required(signature, params) as (values
   ('public.answer_list_offer(uuid,boolean)', '{p_offer,p_accept}'),
   ('public.my_agent_lists()', '{}'),
   ('public.my_agent_permissions()', '{}'),
+  ('public.mcp_lists()', '{}'),
   ('public.agent_creation_available(uuid)', '{p_client}'),
   ('public.agent_scopes(text)', '{p_client}'),
   ('public.grant_agent_list(uuid,uuid)', '{p_client,p_list}'),

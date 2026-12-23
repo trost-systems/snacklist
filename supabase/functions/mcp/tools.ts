@@ -665,6 +665,14 @@ export type Switches = {
    * set_store_layout. Off until privacy section 7 names lists and stores for assistants.
    */
   listsStores: boolean;
+  /**
+   * mcp_lists: the list-only catalog for converted accounts, including
+   * create_list, rename_list, add_store and rename_store. Off until privacy
+   * section 7 names list creation, store management and future lists.
+   * Separate from mcp_lists_stores so enabling this catalog does not expose
+   * those tools to legacy connections.
+   */
+  mcpLists?: boolean;
   listOnly?: boolean;
   canCreate?: boolean;
 };
@@ -672,7 +680,7 @@ export type Switches = {
 export const SWITCHED_OFF: Switches = { listsStores: false };
 
 /** The switches a request reads, by their app_switches keys. */
-export const switchKeys = { listsStores: 'mcp_lists_stores' } as const;
+export const switchKeys = { listsStores: 'mcp_lists_stores', mcpLists: 'mcp_lists' } as const;
 
 export function buildServer(
   auth: Auth,
@@ -719,7 +727,7 @@ export function buildServer(
       (tool, list, body) => call(tool, once, undefined, body, list)(),
       toolAnnotations,
       (tx, h) => visibleLists(tx, auth, h, false, true),
-      switches.listsStores,
+      switches.mcpLists == true,
       auth.via === 'oauth' && switches.canCreate ? auth.clientId : undefined,
     );
     return server;

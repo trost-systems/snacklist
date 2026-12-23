@@ -247,7 +247,7 @@ test('an assistant creates a private list of 100 items after consent', async ({ 
   test.setTimeout(120_000);
   const context = await browser.newContext({ viewport: { width: 358, height: 812 } });
   const email = newEmail('list-creator');
-  const keys = ['independent_lists', 'mcp_lists_stores'];
+  const keys = ['independent_lists', 'mcp_lists'];
   const saved = await adminClient().from('app_switches').select('key,enabled').in('key', keys);
   expect(saved.error).toBeNull();
   const switches = async (enabled: boolean, names: string[]) => {

@@ -183,8 +183,10 @@ For a single correction across several products, use `update_items`.
 
 #### Approval and rollout
 
-When both `independent_lists` and `mcp_lists_stores` are enabled for a
+When both `independent_lists` and `mcp_lists` are enabled for a
 fully converted account, a new assistant connection offers three choices.
+`mcp_lists` is separate from `mcp_lists_stores`: turning the list-only
+catalog on does not expose list and store tools to legacy connections.
 
 - **Selected lists only** grants the checked lists.
 - **Selected lists + create new ones** is preselected. This also lets the
@@ -193,13 +195,16 @@ fully converted account, a new assistant connection offers three choices.
 - **All current and future lists** requires an explicit choice. It includes
   lists shared with the shopper later and permits creation.
 
-The base catalog has 11 tools. The management switch enables three more.
-Only an OAuth connection with creation permission sees the fifteenth,
-`create_list`. Existing connections receive no new permission automatically.
-Disconnect and reconnect to choose again. A new approval interrupted before
-the selection is saved grants no lists. Earlier clients and Alexa keep
-their restricted choice. Keep the existing privacy release hold on
-`mcp_lists_stores` until the permission text has been cleared for release.
+The base catalog has 11 tools. `mcp_lists` enables three more:
+`rename_list`, `add_store` and `rename_store`. Only an OAuth connection
+with creation permission sees the fifteenth, `create_list`. Existing
+connections receive no new permission automatically. Disconnect and
+reconnect to choose again. A new approval interrupted before the
+selection is saved grants no lists. Earlier clients and Alexa keep
+their restricted choice. Keep the privacy release hold on
+`mcp_lists_stores` until the permission text has been cleared for
+release. Do not turn `mcp_lists`, `mcp_lists_stores` or
+`independent_lists` on in production from this change.
 
 #### Size and latency checks
 
@@ -280,13 +285,14 @@ person's promise, not an agent's.
 | `set_store_layout` (switch) | `store`, `categories?`, `hidden?`, `household?` | A store's walk order through `public.set_store_layout`, like the store screen in the app: `categories` first in that order, the others after in their current order; `hidden`, when given, every category the store does not carry (else they stay). A category named twice is a tool error. With the learned order the walk order is only the default order for new items; the items' order in the store is what the household learned and what `place_item` and `set_store_order` set. Returns `{store, categories: [{id, name, hidden}]}`, the whole order. |
 
 The five tools marked (switch) are served only while `app_switches.mcp_lists_stores` is on (job
-345; migration `20261121222637_mcp_lists_stores_switch.sql`, seeded off). Privacy section 7 says a
-connected assistant reads and changes the entries of the list; lists and stores need its new text
-first (NEEDS_LEAD "Job 345: Legal text for A8 MCP"). The function reads the switch once per request
-(`readSwitches` in `mcp/handler.ts`; unreadable counts as off). Off, the tools are not registered:
-`tools/list` leaves them out and a call is an unknown tool. To turn them on, after Legal's yes:
-`update public.app_switches set enabled = true where key = 'mcp_lists_stores'` with the service
-role. The API's list and store routes need no switch: section 7's API paragraph names lists and
+345; migration `20261121222637_mcp_lists_stores_switch.sql`, seeded off). That switch belongs to
+the compatibility catalog. Converted accounts use the list-only catalog only while
+`app_switches.mcp_lists` is on (seeded off, separate from `mcp_lists_stores`). Privacy section 7
+says a connected assistant reads and changes the entries of the list; lists and stores need its
+new text first (NEEDS_LEAD "Job 345: Legal text for A8 MCP"). The function reads the switches once
+per request (`readSwitches` in `mcp/handler.ts`; unreadable counts as off). Off, the tools are not
+registered: `tools/list` leaves them out and a call is an unknown tool. Do not turn either switch
+on in production until Legal's yes and a separate rollout. The API's list and store routes need no switch: section 7's API paragraph names lists and
 stores.
 
 Each tool tells the client what kind it is (MCP tool annotations). Since job 415 every tool
