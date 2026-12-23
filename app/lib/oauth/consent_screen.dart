@@ -374,7 +374,7 @@ class _ConsentViewState() extends State<ConsentView> {
   // on another device while the consent page is open.
   String? _chosen;
   final _selected = <String>{};
-  var _access = 'create';
+  var _access = 'selected';
   Household? _target(NeedsConsent request) =>
       request.lists.where((h) => h.listId == _chosen).firstOrNull;
 

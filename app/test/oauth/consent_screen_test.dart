@@ -179,7 +179,12 @@ void main() {
             .onPressed,
         isNull,
       );
-      if (mode != 'create') {
+      expect(find.text('Selected lists only'), findsOneWidget);
+      expect(
+        find.textContaining('only read and edit the lists you select here'),
+        findsOneWidget,
+      );
+      if (mode != 'selected') {
         await tester.tap(find.byKey(const ValueKey('agent-access')));
         await tester.pumpAndSettle();
         await tester.tap(
@@ -187,7 +192,7 @@ void main() {
               .text(
                 mode == 'all'
                     ? 'All current and future lists'
-                    : 'Selected lists only',
+                    : 'Selected lists + create new ones',
               )
               .last,
         );
@@ -202,7 +207,9 @@ void main() {
         await tester.pumpAndSettle();
       } else {
         expect(
-          find.textContaining('shared lists you join later'),
+          find.textContaining(
+            'lists you create later or that are shared with you later',
+          ),
           findsOneWidget,
         );
       }

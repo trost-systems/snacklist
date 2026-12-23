@@ -32,8 +32,8 @@ with the metadata link, and the client starts OAuth (`scripts/mcp-smoke.sh https
 
 ## Independent lists
 
-Use synthetic lists **Home** and **Gifts**. Approve Home with the
-preselected creation permission. These cases apply when both list
+Use synthetic lists **Home** and **Gifts**. Approve Home and choose
+**Selected lists + create new ones**. These cases apply when both list
 switches are enabled.
 
 | Prompt or action | Expected result |

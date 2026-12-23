@@ -188,8 +188,8 @@ fully converted account, a new assistant connection offers three choices.
 `mcp_lists` is separate from `mcp_lists_stores`: turning the list-only
 catalog on does not expose list and store tools to legacy connections.
 
-- **Selected lists only** grants the checked lists.
-- **Selected lists + create new ones** is preselected. This also lets the
+- **Selected lists only** is preselected. It grants the checked lists.
+- **Selected lists + create new ones** also lets the
   assistant create private lists and work with the lists it creates.
   Lists created elsewhere or joined later stay private.
 - **All current and future lists** requires an explicit choice. It includes

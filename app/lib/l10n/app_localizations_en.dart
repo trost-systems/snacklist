@@ -4386,15 +4386,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get agentCreateHelp =>
-      'The assistant can create and edit private lists for you. Other lists stay private.';
+      'The assistant can read and edit the lists you select here and private lists it creates for you. It can also add and rename stores on these lists. Other lists stay private.';
 
   @override
   String get agentAllHelp =>
-      'The assistant can create lists and read and change every list, including shared lists you join later.';
+      'The assistant can create lists and read and change all your lists, including their stores, and lists you create later or that are shared with you later.';
 
   @override
   String get agentOnlyHelp =>
-      'The assistant can only use the lists you select here.';
+      'The assistant can only read and edit the lists you select here, including adding and renaming stores on them.';
 
   @override
   String get agentConnect => 'Connect an AI assistant';

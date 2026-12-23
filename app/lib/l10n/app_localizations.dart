@@ -6983,19 +6983,19 @@ abstract class AppLocalizations {
   /// No description provided for @agentCreateHelp.
   ///
   /// In de, this message translates to:
-  /// **'Der Assistent kann private Listen für dich erstellen und bearbeiten. Andere Listen bleiben privat.'**
+  /// **'Der Assistent kann die hier ausgewählten Listen sowie private Listen, die er für dich erstellt, lesen und bearbeiten. Er kann auf diesen Listen auch Läden anlegen und umbenennen. Andere Listen bleiben privat.'**
   String get agentCreateHelp;
 
   /// No description provided for @agentAllHelp.
   ///
   /// In de, this message translates to:
-  /// **'Der Assistent kann Listen erstellen und alle Listen lesen und ändern, auch wenn du später einer geteilten Liste beitrittst.'**
+  /// **'Der Assistent kann Listen erstellen und alle deine Listen lesen und ändern, auch Läden darauf, auch Listen, die du später erstellst oder die später mit dir geteilt werden.'**
   String get agentAllHelp;
 
   /// No description provided for @agentOnlyHelp.
   ///
   /// In de, this message translates to:
-  /// **'Der Assistent kann nur die hier ausgewählten Listen nutzen.'**
+  /// **'Der Assistent kann nur die hier ausgewählten Listen lesen und bearbeiten, auch Läden auf diesen Listen anlegen und umbenennen.'**
   String get agentOnlyHelp;
 
   /// No description provided for @agentConnect.

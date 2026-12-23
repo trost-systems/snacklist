@@ -616,7 +616,9 @@ void main() {
       );
       await tapText(tester, 'Planner');
       expect(
-        find.textContaining('shared lists you join later'),
+        find.textContaining(
+          'lists you create later or that are shared with you later',
+        ),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
