@@ -613,7 +613,7 @@ Runtime toggles are PostHog feature flags, read in one place: `Analytics.flags.i
 
 ### Flags from main and minimum versions (job 332)
 
-The workflow `posthog-flag-sync.yml` runs `scripts/posthog/sync-flags.ts` every 15 minutes and
+The workflow `posthog-flag-sync.yml` runs `scripts/posthog/sync-flags.ts` once daily and
 after every push to main that changes `app/lib/analytics/flags.dart`, `releases/flags.json` or
 `scripts/posthog/`. It only creates flags and adds conditions. It never deletes a flag, never switches one off and
 never changes a rollout. One exception narrows (job 498): a flag that gets a `"tester_group"` in
@@ -679,7 +679,7 @@ answered. For a feature meant for everyone, skip `min_version` and add a conditi
 properties at 100 % once the store release carrying it is out. A flag with only internal conditions gets no version condition until someone adds
 another condition in PostHog; the next run then adds the version to it. So release a version-gated
 flag in this order: add the new condition at 0 %, run the workflow by hand (or wait for its
-quarter-hourly run) and check the flag shows the version conditions, then raise the percentage.
+daily run) and check the flag shows the version conditions, then raise the percentage.
 Between the two steps no old version gets the flag. Removing `min_version` from `flags.json` leaves
 the conditions in PostHog: remove them there by hand. A group-based flag
 (`aggregation_group_type_index`) with a `min_version` fails the run and stays as it is.
@@ -690,8 +690,8 @@ value, or the version in `app/pubspec.yaml` while there is none. Every store bui
 `0.1.0` so far, so a build number (`+1420`, the TestFlight or Play build that carries the feature)
 is what tells builds apart today.
 
-**Running it.** The workflow also runs every 15 minutes, so a condition added in PostHog gets its
-version soon without a push. Actions › PostHog flag sync › Run workflow runs it by hand; tick
+**Running it.** The workflow also runs once daily, so a condition added in PostHog gets its
+version without a push. Actions › PostHog flag sync › Run workflow runs it by hand; tick
 `dry_run` to see the plan without a change. Locally, with a personal API key (scopes
 `feature_flag:read` and `feature_flag:write` on project 319492) in `POSTHOG_PERSONAL_API_KEY`:
 
@@ -704,7 +704,7 @@ deno run --allow-read=. --allow-env --allow-net=eu.posthog.com \
 The workflow reads the key from the secret `POSTHOG_PERSONAL_API_KEY` of the `ops` environment.
 Without it the run says so in a notice and passes. A plan error (a bad flag) fails a push or a
 run by hand red after the other flags are synced; a scheduled run only warns, so a bad condition
-in PostHog does not fail every 15 minutes. An HTTP error stops the run at once, and a rerun picks
+in PostHog does not fail the daily run. An HTTP error stops the run at once, and a rerun picks
 up where it stopped. Right before it changes a flag the sync reads that flag again and plans it
 anew, so an edit made in PostHog since the run started is not overwritten.
 
