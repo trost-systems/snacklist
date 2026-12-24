@@ -72,6 +72,9 @@ export async function github(purpose) {
     // key is merge_queues (read|write). Ordinary inspect must not ask for it:
     // if the App has not been granted Merge queues yet, token creation fails.
     queue: { merge_queues: 'read', pull_requests: 'read' },
+    // PUT /merge-async with merge_action merge_queue needs Merge queues: write.
+    // Direct merges keep the narrower publish token.
+    enqueue: { contents: 'write', pull_requests: 'write', merge_queues: 'write' },
     check: { checks: 'write' },
     publish: { contents: 'write', pull_requests: 'write' },
     state: { contents: 'write' },
@@ -88,6 +91,7 @@ export async function github(purpose) {
       });
     } catch (error) {
       if (purpose === 'queue') throw new Refusal(409, 'Merge queue membership unavailable');
+      if (purpose === 'enqueue') throw new Refusal(409, 'Merge queue enqueue unavailable');
       throw error;
     }
     saved = { token: data.token, until: Date.parse(data.expires_at) - 120000 };

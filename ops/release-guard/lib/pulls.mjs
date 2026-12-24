@@ -3,7 +3,7 @@ import { github, change, repoId, appId, origin, checkName, Refusal } from './git
 import { revisionSender, rememberRevision, observe, decide, validNumber, sha } from './policy.mjs';
 import { green } from './ci.mjs';
 import { checked, cleared, inspectPrefix, readDiff, requireStack, samePrefix } from './stack.mjs';
-import { queueResult, stackPath, submitStack } from './stack-merge.mjs';
+import { pendingEnqueue, queueResult, stackPath, submitStack } from './stack-merge.mjs';
 import { authorizeMergeGroup, enqueueOptions, mergeQueueEnabled, rejectMergeGroup,
   tipFromMergeGroup } from './merge-queue.mjs';
 import { requireProtection } from './protection.mjs';
@@ -170,6 +170,58 @@ async function refreshStack(read, pull, decision, alert, delivery) {
   return item;
 }
 
+async function settleQueue(number, item, current) {
+  const merger = await github('enqueue');
+  const poll = pendingEnqueue(current, item.identity, item.head);
+  let response;
+  let expected;
+  let queuedAt = Date.now();
+  if (poll) {
+    try {
+      response = await merger(stackPath(number) + '/' + current.queued.uuid);
+      expected = current.queued.uuid;
+      queuedAt = current.queued.at;
+    } catch (error) {
+      // GitHub keeps an async merge result for 24 hours. An expired UUID
+      // must not leave the inbox stuck on Merging….
+      if (!(error instanceof Refusal && error.status === 404)) throw error;
+      await change('Retire an expired merge queue request for PR #' + number, s => {
+        const row = s.requests[number];
+        if (row?.queued?.uuid === current.queued.uuid) delete row.queued;
+      });
+      response = await merger(stackPath(number), 'PUT', enqueueOptions(item.head));
+    }
+  } else {
+    response = await merger(stackPath(number), 'PUT', enqueueOptions(item.head));
+  }
+  const result = queueResult(response, item.head, expected);
+  if (result.phase === 'merged' && sha(response?.details?.sha)) {
+    await change('Record the merged revision', s => {
+      const row = s.requests[number];
+      if (row?.identity === item.identity && row.head === item.head &&
+          (row.status === item.status || row.status === 'closed' && row.previous === item.status)) {
+        Object.assign(row, { merged: response.details.sha, mergedAt: Date.now(),
+          status: 'closed', previous: item.status });
+        delete row.queued;
+      }
+    });
+  } else if (['enqueued', 'pending'].includes(result.phase)) {
+    await change('Record merge queue entry for PR #' + number, s => {
+      const row = s.requests[number];
+      if (row?.identity === item.identity && row.head === item.head && cleared(row)) {
+        row.queued = { at: queuedAt, head: item.head, identity: item.identity, phase: result.phase,
+          ...(result.uuid && { uuid: result.uuid }) };
+      }
+    });
+  } else if (result.phase === 'failed') {
+    console.warn('Merge queue enqueue failed for PR #' + number, response?.details?.message);
+    await change('Clear a failed merge queue request for PR #' + number, s => {
+      const row = s.requests[number];
+      if (row?.identity === item.identity && row.head === item.head) delete row.queued;
+    });
+  }
+}
+
 export async function refresh(number, decision, alert = true, delivery = undefined) {
   requireStack(validNumber(number), 'Missing PR number');
   const reader = await github('inspect');
@@ -238,33 +290,13 @@ export async function refresh(number, decision, alert = true, delivery = undefin
       await publishCheck(current, reader, false);
       throw new Refusal(409, 'The release authorization has changed');
     }
-    const merger = await github('publish');
     const method = item.commits === 1 ? 'rebase' : 'squash';
     if (await mergeQueueEnabled(reader)) {
       // Prefer GitHub's merge queue once the ruleset enables it. The group
       // check on merge_group commits is what covers unrelated PRs together.
-      const response = await merger(stackPath(number), 'PUT', enqueueOptions(item.head));
-      const result = queueResult(response, item.head);
-      if (result.phase === 'merged' && sha(response?.details?.sha)) {
-        await change('Record the merged revision', s => {
-          const row = s.requests[number];
-          if (row?.identity === item.identity && row.head === item.head &&
-              (row.status === item.status || row.status === 'closed' && row.previous === item.status)) {
-            Object.assign(row, { merged: response.details.sha, mergedAt: Date.now(),
-              status: 'closed', previous: item.status });
-            delete row.queued;
-          }
-        });
-      } else if (['enqueued', 'pending'].includes(result.phase)) {
-        await change('Record merge queue entry for PR #' + number, s => {
-          const row = s.requests[number];
-          if (row?.identity === item.identity && row.head === item.head && cleared(row)) {
-            row.queued = { at: Date.now(), head: item.head, identity: item.identity, phase: result.phase,
-              ...(result.uuid && { uuid: result.uuid }) };
-          }
-        });
-      }
+      await settleQueue(number, item, current);
     } else {
+      const merger = await github('publish');
       // Until the merge queue is on, Guard itself brings an approved PR onto
       // current main when only the contribution key is unchanged. Strict
       // required checks refuse a behind head; update-branch then waits for CI.
