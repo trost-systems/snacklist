@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Read-only smoke test of a deployed project's edge functions. Uses no credentials: the bad-token
 # checks send a made-up bearer token. Run after every deploy (supabase-deploy.yml) or by hand.
+# Only a push run of supabase-deploy.yml on main issues the production backend deploy receipt
+# (docs/DEPLOY.md); a manual dispatch does not.
 # Usage: scripts/smoke-remote.sh [project URL]
 #   default https://$SUPABASE_PROJECT_REF.supabase.co, else the production project.
 # Prints PASS/FAIL per check; exits 1 on any FAIL.
