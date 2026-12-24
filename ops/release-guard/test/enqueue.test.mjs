@@ -42,7 +42,7 @@ function fixture(t, options = {}) {
   const writes = [];
   const polls = [];
   const json = (body, status = 200) => Response.json(body, { status });
-  t.mock.method(globalThis, 'fetch', async (input, init = {}) => {
+  t.mock.method(globalThis, 'fetch', (input, init = {}) => {
     const url = new URL(input);
     assert.equal(url.origin, 'https://api.github.com');
     const body = init.body && JSON.parse(init.body);
