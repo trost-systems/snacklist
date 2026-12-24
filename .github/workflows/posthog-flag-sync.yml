@@ -2,7 +2,7 @@
 # versions"): a new key in app/lib/analytics/flags.dart becomes a flag for internal installs, a
 # min_version in releases/flags.json becomes version conditions on that flag.
 # scripts/posthog/sync-flags.ts only creates flags and adds conditions; it never deletes or switches
-# a flag off. It also runs every 15 minutes. Without the ops secret POSTHOG_PERSONAL_API_KEY it says
+# a flag off. It also runs once daily. Without the ops secret POSTHOG_PERSONAL_API_KEY it says
 # so in a notice and passes.
 name: PostHog flag sync
 
@@ -15,8 +15,9 @@ on:
       - scripts/posthog/**
       - .github/workflows/posthog-flag-sync.yml
   # A condition added in PostHog gets its version without waiting for a push (review 0).
+  # Once daily, off the top of the hour: 04:17 CET / 05:17 CEST.
   schedule:
-    - cron: '7,22,37,52 * * * *'
+    - cron: '17 3 * * *'
   workflow_dispatch:
     inputs:
       dry_run:
