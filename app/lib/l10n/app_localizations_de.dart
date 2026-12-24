@@ -13,6 +13,81 @@ class AppLocalizationsDe extends AppLocalizations {
   String get appTitle => 'Snacklist';
 
   @override
+  String get arcade => 'Arkade';
+
+  @override
+  String get arcadeIntro =>
+      'Wähle ein Spiel. Ein Treffer hakt deinen Artikel ab.';
+
+  @override
+  String get arcadeChoose => 'Wähle den Artikel, den du gerade einpackst.';
+
+  @override
+  String get arcadeEmpty => 'Alles abgehakt!';
+
+  @override
+  String get arcadeList => 'Zur Liste';
+
+  @override
+  String get arcadeMiss => 'Knapp daneben. Versuch es noch mal!';
+
+  @override
+  String get arcadeSling => 'Beerenschleuder';
+
+  @override
+  String get arcadeSlingGuide =>
+      'Zieh die Beere nach links unten. Lass los, wenn die Punkte den Ring kreuzen.';
+
+  @override
+  String get arcadeLoop => 'Bananenwurf';
+
+  @override
+  String get arcadeLoopGuide =>
+      'Zieh die Banane nach rechts. Lass los, wenn der Bogen durch den Ring geht.';
+
+  @override
+  String get arcadeMagnets => 'Kühlschrankmagnete';
+
+  @override
+  String get arcadeMagnetsGuide =>
+      'Zieh einen Magneten in den Korb. Antippen wählt ihn nur aus.';
+
+  @override
+  String get arcadeHook => 'Angelspaß';
+
+  @override
+  String get arcadeHookGuide =>
+      'Tipp aufs Wasser, wenn der Haken über dem Artikel ist.';
+
+  @override
+  String get arcadeSlice => 'Sticker-Schnitt';
+
+  @override
+  String get arcadeSliceGuide => 'Wisch durch die Mitte des Stickers.';
+
+  @override
+  String get arcadePour => 'Gut eingeschenkt';
+
+  @override
+  String get arcadePourGuide =>
+      'Halte den Becher gedrückt. Lass im grünen Bereich los.';
+
+  @override
+  String arcadeRemaining(int count) {
+    return '$count offen';
+  }
+
+  @override
+  String arcadeSelect(String name) {
+    return 'Zum Spielen auswählen: $name';
+  }
+
+  @override
+  String arcadeCheck(String name) {
+    return 'Abhaken: $name';
+  }
+
+  @override
   String get addFieldHint => 'Was brauchst du?';
 
   @override

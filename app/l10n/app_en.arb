@@ -1,6 +1,48 @@
 {
   "@@locale": "en",
   "appTitle": "Snacklist",
+  "arcade": "Arcade",
+  "arcadeIntro": "Pick a game. A win checks off your item.",
+  "arcadeChoose": "Choose the item you’re putting in your basket.",
+  "arcadeEmpty": "All checked off!",
+  "arcadeList": "Back to list",
+  "arcadeMiss": "So close! Give it another try.",
+  "arcadeSling": "Berry Sling",
+  "arcadeSlingGuide": "Pull the berry down and left. Release when the dots cross the ring.",
+  "arcadeLoop": "Banana Loop",
+  "arcadeLoopGuide": "Drag right from the banana. Aim the loop through the ring, then release.",
+  "arcadeMagnets": "Fridge Magnets",
+  "arcadeMagnetsGuide": "Drag a magnet into the basket. Tapping only selects it.",
+  "arcadeHook": "Hook & Reel",
+  "arcadeHookGuide": "Tap the water when the hook is above your item.",
+  "arcadeSlice": "Sticker Slice",
+  "arcadeSliceGuide": "Swipe through the middle of the sticker.",
+  "arcadePour": "Perfect Pour",
+  "arcadePourGuide": "Hold the cup to fill it. Release in the green zone.",
+  "arcadeRemaining": "{count} left",
+  "@arcadeRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "arcadeSelect": "Select to play: {name}",
+  "@arcadeSelect": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "arcadeCheck": "Check off {name}",
+  "@arcadeCheck": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "addFieldHint": "What do you need?",
   "addButton": "Add",
   "emptyList": "Your list is empty. Type what you need below.",

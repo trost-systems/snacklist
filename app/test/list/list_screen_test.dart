@@ -1444,6 +1444,9 @@ void main() {
       final edit = find.byKey(const ValueKey('list-edit'));
       final height = tester.getSize(header()).height;
       final editRect = tester.getRect(edit);
+      final arcade = find.byKey(const ValueKey('list-arcade'));
+      final arcadeRect = tester.getRect(arcade);
+      expect(arcadeRect.right, lessThan(editRect.left));
       // The list's first entry, the Erste Schritte card, stays while items
       // go: alone in the household, Peter still has the invite open.
       final card = find.byKey(const ValueKey('list-hint-dismiss'));
@@ -1455,6 +1458,7 @@ void main() {
       void same(String state) {
         expect(tester.getSize(header()).height, height, reason: state);
         expect(tester.getRect(edit), editRect, reason: state);
+        expect(tester.getRect(arcade), arcadeRect, reason: state);
         expect(tester.getTopLeft(card).dy, rowTop, reason: state);
       }
 

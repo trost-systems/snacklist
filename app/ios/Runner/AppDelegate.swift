@@ -6,6 +6,33 @@ import UIKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private var orientationBeforeArcade: UIInterfaceOrientation?
+
+  override func application(
+    _ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?
+  ) -> UIInterfaceOrientationMask {
+    // Keep iPad multitasking available. Outside Arcade these are the two
+    // supported orientation sets declared in Info.plist.
+    if UIDevice.current.userInterfaceIdiom == .pad { return .all }
+    return orientationBeforeArcade == nil ? .allButUpsideDown : .landscape
+  }
+
+  private func setArcadeActive(_ active: Bool) {
+    let previous = orientationBeforeArcade
+    if !active { orientationBeforeArcade = nil }
+    guard let scene = AppWindows.flutterScene() as? UIWindowScene else { return }
+    if active { orientationBeforeArcade = scene.effectiveGeometry.interfaceOrientation }
+    scene.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+    // Unlocking alone can leave a portrait shopper sideways. Ask for the
+    // original portrait orientation once while normal rotation is enabled.
+    if active {
+      scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscape))
+    } else if let previous, previous.isPortrait {
+      let portrait: UIInterfaceOrientationMask = previous == .portrait ? .portrait : .portraitUpsideDown
+      scene.requestGeometryUpdate(.iOS(interfaceOrientations: portrait))
+    }
+  }
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -48,6 +75,18 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ArcadeOrientation") {
+      let channel = FlutterMethodChannel(
+        name: "familygroceries/arcade_orientation", binaryMessenger: registrar.messenger())
+      channel.setMethodCallHandler { [weak self] call, result in
+        guard call.method == "setActive", let active = call.arguments as? Bool else {
+          result(FlutterMethodNotImplemented)
+          return
+        }
+        self?.setArcadeActive(active)
+        result(nil)
+      }
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "OfflineSpeech") {
       OfflineSpeech.register(with: registrar)
     }

@@ -104,6 +104,132 @@ abstract class AppLocalizations {
   /// **'Snacklist'**
   String get appTitle;
 
+  /// No description provided for @arcade.
+  ///
+  /// In de, this message translates to:
+  /// **'Arkade'**
+  String get arcade;
+
+  /// No description provided for @arcadeIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle ein Spiel. Ein Treffer hakt deinen Artikel ab.'**
+  String get arcadeIntro;
+
+  /// No description provided for @arcadeChoose.
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle den Artikel, den du gerade einpackst.'**
+  String get arcadeChoose;
+
+  /// No description provided for @arcadeEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Alles abgehakt!'**
+  String get arcadeEmpty;
+
+  /// No description provided for @arcadeList.
+  ///
+  /// In de, this message translates to:
+  /// **'Zur Liste'**
+  String get arcadeList;
+
+  /// No description provided for @arcadeMiss.
+  ///
+  /// In de, this message translates to:
+  /// **'Knapp daneben. Versuch es noch mal!'**
+  String get arcadeMiss;
+
+  /// No description provided for @arcadeSling.
+  ///
+  /// In de, this message translates to:
+  /// **'Beerenschleuder'**
+  String get arcadeSling;
+
+  /// No description provided for @arcadeSlingGuide.
+  ///
+  /// In de, this message translates to:
+  /// **'Zieh die Beere nach links unten. Lass los, wenn die Punkte den Ring kreuzen.'**
+  String get arcadeSlingGuide;
+
+  /// No description provided for @arcadeLoop.
+  ///
+  /// In de, this message translates to:
+  /// **'Bananenwurf'**
+  String get arcadeLoop;
+
+  /// No description provided for @arcadeLoopGuide.
+  ///
+  /// In de, this message translates to:
+  /// **'Zieh die Banane nach rechts. Lass los, wenn der Bogen durch den Ring geht.'**
+  String get arcadeLoopGuide;
+
+  /// No description provided for @arcadeMagnets.
+  ///
+  /// In de, this message translates to:
+  /// **'Kühlschrankmagnete'**
+  String get arcadeMagnets;
+
+  /// No description provided for @arcadeMagnetsGuide.
+  ///
+  /// In de, this message translates to:
+  /// **'Zieh einen Magneten in den Korb. Antippen wählt ihn nur aus.'**
+  String get arcadeMagnetsGuide;
+
+  /// No description provided for @arcadeHook.
+  ///
+  /// In de, this message translates to:
+  /// **'Angelspaß'**
+  String get arcadeHook;
+
+  /// No description provided for @arcadeHookGuide.
+  ///
+  /// In de, this message translates to:
+  /// **'Tipp aufs Wasser, wenn der Haken über dem Artikel ist.'**
+  String get arcadeHookGuide;
+
+  /// No description provided for @arcadeSlice.
+  ///
+  /// In de, this message translates to:
+  /// **'Sticker-Schnitt'**
+  String get arcadeSlice;
+
+  /// No description provided for @arcadeSliceGuide.
+  ///
+  /// In de, this message translates to:
+  /// **'Wisch durch die Mitte des Stickers.'**
+  String get arcadeSliceGuide;
+
+  /// No description provided for @arcadePour.
+  ///
+  /// In de, this message translates to:
+  /// **'Gut eingeschenkt'**
+  String get arcadePour;
+
+  /// No description provided for @arcadePourGuide.
+  ///
+  /// In de, this message translates to:
+  /// **'Halte den Becher gedrückt. Lass im grünen Bereich los.'**
+  String get arcadePourGuide;
+
+  /// No description provided for @arcadeRemaining.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} offen'**
+  String arcadeRemaining(int count);
+
+  /// No description provided for @arcadeSelect.
+  ///
+  /// In de, this message translates to:
+  /// **'Zum Spielen auswählen: {name}'**
+  String arcadeSelect(String name);
+
+  /// No description provided for @arcadeCheck.
+  ///
+  /// In de, this message translates to:
+  /// **'Abhaken: {name}'**
+  String arcadeCheck(String name);
+
   /// No description provided for @addFieldHint.
   ///
   /// In de, this message translates to:
