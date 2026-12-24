@@ -173,4 +173,8 @@ test('inspect tokens never request merge_queues; queue tokens do', async t => {
   assert.equal(Object.hasOwn(seen[0], 'merge_queues'), false);
   await assert.rejects(() => github('queue'), /Merge queue membership unavailable/);
   assert.equal(seen[1].merge_queues, 'read');
+  await assert.rejects(() => github('enqueue'), /Merge queue enqueue unavailable/);
+  assert.deepEqual(seen[2], { contents: 'write', 'pull_requests': 'write', 'merge_queues': 'write' });
+  await github('publish');
+  assert.deepEqual(seen[3], { contents: 'write', 'pull_requests': 'write' });
 });

@@ -6,7 +6,7 @@ import {
   authorizeMergeGroup, enqueueOptions, groupCheckBody, mergeQueueRule,
   queueMembers, tipFromMergeGroup,
 } from '../lib/merge-queue.mjs';
-import { queueResult } from '../lib/stack-merge.mjs';
+import { pendingEnqueue, queueResult } from '../lib/stack-merge.mjs';
 
 const base = 'b'.repeat(40);
 const headA = 'a'.repeat(40);
@@ -72,6 +72,10 @@ test('enqueue omits merge_method and queueResult accepts GitHub default', () => 
       'merge_action': 'merge_queue', 'merge_method': 'default', 'bypass_rules': false },
   }, headA), { phase: 'pending', uuid: uid });
   assert.deepEqual(queueResult({ status: 'enqueued' }, headA), { phase: 'enqueued' });
+  assert.equal(pendingEnqueue({ queued: { phase: 'pending', uuid: uid, identity: 'one', head: headA } },
+    'one', headA), true);
+  assert.equal(pendingEnqueue({ queued: { phase: 'enqueued', uuid: uid, identity: 'one', head: headA } },
+    'one', headA), false);
 });
 
 test('a merge group check succeeds only when every member still has a valid approval', async () => {

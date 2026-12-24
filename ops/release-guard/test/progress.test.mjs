@@ -27,6 +27,17 @@ test('only a recorded merge of an owner-approved revision confirms success in th
   check('review');
 });
 
+test('a pending merge-queue request shows merging until Guard clears it', () => {
+  const revision = { number: 43, head: 'c'.repeat(40), identity: 'queue' };
+  const row = { ...revision, title: 'Queue me', status: 'approved', approvedBy: owner,
+    queued: { identity: revision.identity, head: revision.head, phase: 'pending',
+      uuid: '534858d0-52c3-4844-a828-e62ed2bf1c4e' } };
+  const data = { requests: { 43: row } };
+  assert.equal(reviewProgress(data, [43])[0].status, 'merging');
+  delete row.queued;
+  assert.equal(reviewProgress(data, [43])[0].status, 'approved');
+});
+
 test('a queued stack merge follows only its exact members until each receipt arrives', () => {
   const revision = { number: 14, head: 'd'.repeat(40), identity: 'fourteen' };
   const row = { ...revision, title: 'Upper', status: 'approved', approvedBy: owner, layer: { id: 8 } };

@@ -621,11 +621,13 @@ store publication / rollout decisions stay as they are.
 Do this only after the Release Guard revision that posts
 `Snacklist release authorization` on `merge_group` commits is deployed.
 
-1. On the Snacklist GitHub App, grant **Merge queues: Read** (installation
-   token permission key `merge_queues`). Guard requests that scope only for
-   merge-group membership lookups; ordinary inbox and PR merges keep working
-   if the permission is not granted yet. Redeploy or restart so new
-   installation tokens pick up the permission.
+1. On the Snacklist GitHub App, grant **Merge queues: Read and write**
+   (installation token permission key `merge_queues`). Guard requests
+   `merge_queues: read` only for merge-group membership lookups, and
+   `merge_queues: write` only when enqueueing an approved PR. Ordinary
+   inbox reads and direct PR merges keep working if the permission is not
+   granted yet. Redeploy or restart so new installation tokens pick up the
+   permission.
 2. Deploy the Release Guard revision that includes merge-group
    authorization and batch approval.
 3. Confirm the App webhook subscribes to `merge_group` /
