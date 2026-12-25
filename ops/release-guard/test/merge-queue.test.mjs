@@ -3,10 +3,10 @@ import { strict as assert } from 'node:assert';
 import { owner, repoId } from '../lib/github.mjs';
 import { decide, observe, snapshot } from '../lib/policy.mjs';
 import {
-  authorizeMergeGroup, enqueueOptions, groupCheckBody, mergeQueueRule,
+  alreadyQueued, authorizeMergeGroup, enqueueOutcome, groupCheckBody, mergeQueueRule,
   queueMembers, tipFromMergeGroup,
 } from '../lib/merge-queue.mjs';
-import { pendingEnqueue, queueResult } from '../lib/stack-merge.mjs';
+import { pendingEnqueue } from '../lib/stack-merge.mjs';
 
 const base = 'b'.repeat(40);
 const headA = 'a'.repeat(40);
@@ -60,18 +60,19 @@ test('queue membership is the ordered prefix through the tip PR', async () => {
   await assert.rejects(() => queueMembers(graphql, 999), /not in the merge queue/);
 });
 
-test('enqueue omits merge_method and queueResult accepts GitHub default', () => {
-  assert.deepEqual(enqueueOptions(headA), {
-    sha: headA, 'merge_action': 'merge_queue', 'bypass_rules': false,
-  });
-  assert.equal(Object.hasOwn(enqueueOptions(headA), 'merge_method'), false);
+test('GraphQL enqueue outcomes treat success and already-queued as enqueued', () => {
   assert.equal(mergeQueueRule([{ type: 'merge_queue' }]), true);
   assert.equal(mergeQueueRule([{ type: 'required_status_checks' }]), false);
-  assert.deepEqual(queueResult({
-    status: 'pending', details: { uuid: uid, 'expected_head_sha': headA,
-      'merge_action': 'merge_queue', 'merge_method': 'default', 'bypass_rules': false },
-  }, headA), { phase: 'pending', uuid: uid });
-  assert.deepEqual(queueResult({ status: 'enqueued' }, headA), { phase: 'enqueued' });
+  assert.deepEqual(enqueueOutcome({
+    data: { enqueuePullRequest: { mergeQueueEntry: { id: 'MQE_1', position: 1, state: 'QUEUED' } } },
+  }), { phase: 'enqueued', entry: { id: 'MQE_1', position: 1, state: 'QUEUED' } });
+  const queued = { data: { enqueuePullRequest: null },
+    errors: [{ type: 'UNPROCESSABLE', message: 'Pull request is already in the queue' }] };
+  assert.equal(alreadyQueued(queued), true);
+  assert.deepEqual(enqueueOutcome(queued), { phase: 'enqueued' });
+  assert.deepEqual(enqueueOutcome({
+    errors: [{ message: 'Expected head oid does not match' }],
+  }), { phase: 'failed', message: 'Expected head oid does not match' });
   assert.equal(pendingEnqueue({ queued: { phase: 'pending', uuid: uid, identity: 'one', head: headA } },
     'one', headA), true);
   assert.equal(pendingEnqueue({ queued: { phase: 'enqueued', uuid: uid, identity: 'one', head: headA } },

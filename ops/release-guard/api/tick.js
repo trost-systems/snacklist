@@ -27,7 +27,7 @@ export const GET = restrict(async request => {
   if (!enabled()) return { ready: false };
   const { data } = await readState(await github('state'));
   // Idle repositories only need the usual four-minute maintenance pass.
-  // A pending merge-queue UUID still needs a poll on every two-minute tick.
+  // A leftover pending merge-queue UUID still needs a retry on every two-minute tick.
   const merging = Object.values(data.stackMerges || {});
   const enqueueing = Object.values(data.requests || {}).some(row =>
     pendingEnqueue(row, row.identity, row.head));

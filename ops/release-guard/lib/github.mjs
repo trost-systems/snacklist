@@ -72,8 +72,8 @@ export async function github(purpose) {
     // key is merge_queues (read|write). Ordinary inspect must not ask for it:
     // if the App has not been granted Merge queues yet, token creation fails.
     queue: { merge_queues: 'read', pull_requests: 'read' },
-    // PUT /merge-async with merge_action merge_queue needs Merge queues: write.
-    // Direct merges keep the narrower publish token.
+    // GraphQL enqueuePullRequest needs Merge queues: write. Direct merges
+    // keep the narrower publish token. Native stacks still use merge-async.
     enqueue: { contents: 'write', pull_requests: 'write', merge_queues: 'write' },
     check: { checks: 'write' },
     publish: { contents: 'write', pull_requests: 'write' },
@@ -146,6 +146,26 @@ export async function github(purpose) {
         throw new Refusal(400, 'Unexpected GraphQL request');
       }
       return api('/graphql', saved.token, 'POST', { query, variables });
+    };
+  }
+  // PUT /merge-async accepts this App token and then fails the async
+  // worker with "Enqueuer is not authorized to merge" (github/gh-stack#497).
+  // GraphQL enqueuePullRequest succeeds with the same installation token.
+  // expectedHeadOid makes GitHub refuse if the approved head moved.
+  if (purpose === 'enqueue') {
+    call.enqueuePullRequest = async (pullRequestId, expectedHeadOid) => {
+      if (typeof pullRequestId !== 'string' || !/^[A-Za-z0-9_=-]{8,200}$/.test(pullRequestId) ||
+          typeof expectedHeadOid !== 'string' || !/^(?!0{40}$)[a-f0-9]{40}$/.test(expectedHeadOid)) {
+        throw new Refusal(400, 'Invalid merge queue enqueue');
+      }
+      return api('/graphql', saved.token, 'POST', {
+        query: `mutation EnqueuePullRequest($pullRequestId: ID!, $expectedHeadOid: GitObjectID!) {
+          enqueuePullRequest(input: { pullRequestId: $pullRequestId, expectedHeadOid: $expectedHeadOid }) {
+            mergeQueueEntry { id position state }
+          }
+        }`,
+        variables: { pullRequestId, expectedHeadOid },
+      });
     };
   }
   return call;
