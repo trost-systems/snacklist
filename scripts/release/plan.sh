@@ -9,7 +9,8 @@
 # gather reads EVENT, FORCE, UPLOAD, MAIN_SHA (main's tip: now, or for a dispatch when it was
 # started), TRIGGER_SHA (the commit whose CI started a workflow_run run, else empty), BUILD_NUMBER, GITHUB_REPOSITORY, GH_TOKEN and
 # TESTFLIGHT_JSON (the `ios preflight` lane's output, absent without iOS), and runs in a clone
-# that has main's history.
+# that has main's history. NOW pins the facts' clock for tests; production leaves it unset and
+# stamps the real UTC time.
 # decide exits 1 with an ::error:: line when the run must fail instead of skipping.
 set -euo pipefail
 
@@ -87,7 +88,7 @@ gather() {
   if [[ -n ${TESTFLIGHT_JSON:-} && -s $TESTFLIGHT_JSON ]]; then testflight="$(cat "$TESTFLIGHT_JSON")"; fi
   jq -n --arg event "$EVENT" --argjson force "$FORCE" --argjson upload "$UPLOAD" \
     --arg main_sha "$MAIN_SHA" --arg trigger_sha "$trigger" --argjson trigger_shipped "$trigger_shipped" \
-    --argjson build_number "$BUILD_NUMBER" --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    --argjson build_number "$BUILD_NUMBER" --arg now "${NOW:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" \
     --argjson candidates "$candidates" --argjson last_upload "$last" --argjson testflight "$testflight" \
     '$ARGS.named'
 }
