@@ -212,7 +212,7 @@ test('enqueuePullRequest rejects a missing node id or head before calling GitHub
     ['', head], ['../pulls/12', head], ['PR_kwDOVToBNs4example', ''],
     [nodeId, 'abc'], [nodeId, '0'.repeat(40)], [null, head], [nodeId, null],
   ]) {
-    await assert.rejects(() => enqueue.enqueuePullRequest(id, oid), /Invalid merge queue enqueue/);
+    assert.throws(() => enqueue.enqueuePullRequest(id, oid), /Invalid merge queue enqueue/);
   }
   assert.deepEqual(calls, ['/app/installations/' + installation + '/access_tokens']);
 });

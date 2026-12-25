@@ -153,7 +153,7 @@ export async function github(purpose) {
   // GraphQL enqueuePullRequest succeeds with the same installation token.
   // expectedHeadOid makes GitHub refuse if the approved head moved.
   if (purpose === 'enqueue') {
-    call.enqueuePullRequest = async (pullRequestId, expectedHeadOid) => {
+    call.enqueuePullRequest = (pullRequestId, expectedHeadOid) => {
       if (typeof pullRequestId !== 'string' || !/^[A-Za-z0-9_=-]{8,200}$/.test(pullRequestId) ||
           typeof expectedHeadOid !== 'string' || !/^(?!0{40}$)[a-f0-9]{40}$/.test(expectedHeadOid)) {
         throw new Refusal(400, 'Invalid merge queue enqueue');
