@@ -13,11 +13,12 @@ const chatgptBrandLive = true;
 /// What Mehr › Integrationen & Zugänge does with Claude when
 /// `claude_listing()` cannot be read (offline, error, the read still open).
 ///
-/// Fail closed: false. `access_screen_test.dart` fails if this is true while
-/// docs/store/BRAND_LIVE.md marks Claude Live no. It is not the on switch.
-/// A successful read of `app_switches.claude_listing` decides the line, and
-/// that row stays off until the flip steps in that file. Leave this false
-/// when the row later says yes, so a failed read still hides the line.
+/// Fail closed: false. `access_screen_test.dart` fails if this is true.
+/// It is not the on switch. A successful read of
+/// `app_switches.claude_listing` decides the line. Leave this false while
+/// docs/store/BRAND_LIVE.md marks Claude Live yes for the in-app line, so a
+/// failed read still hides the line. The production switch stays off until
+/// the hand flip in that file.
 const claudeBrandLive = false;
 
 /// Public listing. A constant here, never an ARB value: the brand gate

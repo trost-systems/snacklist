@@ -123,6 +123,60 @@ class FakeAccessRepository() implements AccessRepository {
 
 const apiSecret = 'fgp_apikeyapikeyapikeyapikeyapikeyapike9876';
 
+/// The last SQL statement in `supabase/migrations`, in filename order, that
+/// inserts or updates `claude_listing`. Line comments are not statements.
+///
+/// The path is the seed file the CI map already treats as an app input
+/// (`scripts/ci-changes.sh`). Its directory is every migration.
+String lastClaudeListingStatement() {
+  final seed = File(
+    '../supabase/migrations/20261216120000_claude_listing_switch.sql',
+  );
+  final files =
+      seed.parent
+          .listSync()
+          .whereType<File>()
+          .where((file) => file.path.endsWith('.sql'))
+          .toList()
+        ..sort(
+          (a, b) => a.uri.pathSegments.last.compareTo(b.uri.pathSegments.last),
+        );
+  final sets = RegExp(
+    r'\b(?:insert\s+into|update)\b[\s\S]*\bclaude_listing\b',
+    caseSensitive: false,
+  );
+  String? last;
+  for (final file in files) {
+    final stripped = file.readAsStringSync().replaceAll(
+      RegExp(r'--[^\n]*'),
+      '',
+    );
+    for (final raw in stripped.split(';')) {
+      final statement = raw.trim();
+      if (statement.isEmpty) {
+        continue;
+      }
+      if (sets.hasMatch(statement)) {
+        last = statement;
+      }
+    }
+  }
+  if (last == null) {
+    fail('a migration seeds claude_listing');
+  }
+  return last;
+}
+
+/// True when [statement] turns `claude_listing` on.
+///
+/// The first two alternatives are PR869-O1. The third catches the hand-flip
+/// SQL in docs/store/BRAND_LIVE.md, which writes `enabled = true` before the
+/// key. That statement is not a migration; a migration that copied it must
+/// still fail this check.
+bool claudeListingStatementOn(String statement) => RegExp(
+  r"('claude_listing',\s*true)|claude_listing[\s\S]*enabled\s*=\s*true|enabled\s*=\s*true[\s\S]*claude_listing",
+).hasMatch(statement);
+
 void main() {
   late FakeAccessRepository repo;
 
@@ -214,14 +268,18 @@ void main() {
     expect(claudeListingUrl, 'https://claude.ai/directory/snacklist');
   });
 
-  test('claude_listing is seeded off while BRAND_LIVE says no', () {
-    final sql = File(
-      '../supabase/migrations/20261216120000_claude_listing_switch.sql',
-    ).readAsStringSync();
+  test('the last claude_listing statement stays off', () {
+    final on = claudeListingStatementOn(lastClaudeListingStatement());
+    // The row may say yes for the in-app line. Production is still the hand
+    // update in BRAND_LIVE.md, so no migration ships the switch on. While
+    // the row says no, the same last statement is what a later migration
+    // would have to leave off (PR869-O1).
     expect(
-      RegExp(r"\('claude_listing',\s*true\)").hasMatch(sql),
+      on,
       isFalse,
-      reason: 'the migration must not ship the switch on',
+      reason: rowLive('Claude')
+          ? 'the row may say yes, but a migration must not ship the switch on'
+          : 'while BRAND_LIVE says no the migrations must leave the switch off',
     );
     if (!rowLive('Claude')) {
       expect(claudeBrandLive, isFalse);
