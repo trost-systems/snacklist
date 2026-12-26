@@ -3,10 +3,11 @@
 // owner decision for its current contribution.
 import { appId, change, checkName, origin, Refusal, repoId } from './github.mjs';
 import { digest, observe, sha, validNumber } from './policy.mjs';
-import { cleared, inspectPrefix, readDiff, requireStack } from './stack.mjs';
+import { cleared, readDiff, requireStack } from './stack.mjs';
+import { green } from './ci.mjs';
 import { reviewHash } from '../public/review-link.js';
 
-const tipPattern = /^refs\/heads\/gh-readonly-queue\/(?:[\w.-]+(?:\/[\w.-]+)*)\/pr-([1-9]\d*)-([a-f0-9]{40})$/;
+const tipPattern = /^refs\/heads\/gh-readonly-queue\/main\/pr-([1-9]\d*)-([a-f0-9]{40})$/;
 
 export function mergeQueueRule(rules) {
   return Array.isArray(rules) && rules.some(r => r.type === 'merge_queue');
@@ -36,8 +37,8 @@ const queueQuery = `query Queue($owner: String!, $name: String!) {
       entries(first: 100) {
         nodes {
           position
-          state
           pullRequest { number headRefOid }
+          headCommit { oid parents(first: 2) { totalCount nodes { oid } } }
         }
       }
     }
@@ -49,14 +50,28 @@ export async function queueMembers(graphql, tipNumber) {
   const result = await graphql(queueQuery, { owner: 'trost-systems', name: 'snacklist' });
   const nodes = result?.data?.repository?.mergeQueue?.entries?.nodes;
   if (!Array.isArray(nodes) || result?.errors) throw new Refusal(409, 'Merge queue membership unavailable');
-  const tip = nodes.find(n => n?.pullRequest?.number === tipNumber);
-  requireStack(tip && Number.isSafeInteger(tip.position), 'Tip PR is not in the merge queue');
-  const members = nodes.filter(n => Number.isSafeInteger(n?.position) && n.position <= tip.position &&
-    validNumber(n.pullRequest?.number) && sha(n.pullRequest.headRefOid))
-    .sort((a, b) => a.position - b.position);
-  requireStack(members.length > 0 && members.at(-1).pullRequest.number === tipNumber,
+  // Never filter away an unreadable lower entry. It could be part of the
+  // candidate whose check we are about to sign.
+  requireStack(nodes.every(n => Number.isSafeInteger(n?.position) && n.position >= 0 &&
+    validNumber(n.pullRequest?.number) && sha(n.pullRequest.headRefOid)) &&
+    new Set(nodes.map(n => n.pullRequest.number)).size === nodes.length &&
+    new Set(nodes.map(n => n.position)).size === nodes.length, 'Ambiguous merge queue membership');
+  const sorted = nodes.toSorted((a, b) => a.position - b.position);
+  const index = sorted.findIndex(n => n.pullRequest.number === tipNumber);
+  requireStack(index >= 0, 'Tip PR is not in the merge queue');
+  const members = sorted.slice(0, index + 1);
+  requireStack(members[0].position <= 1 && members.every((n, i) => n.position === members[0].position + i),
     'Incomplete merge queue prefix');
-  return members.map(n => ({ number: n.pullRequest.number, head: n.pullRequest.headRefOid, position: n.position }));
+  // Only entries in this group need a built squash commit. Entries
+  // further down the queue can still be waiting for GitHub to create one.
+  return members.map((n, i) => {
+    const parents = n.headCommit?.parents;
+    const parent = parents?.nodes?.[0]?.oid;
+    requireStack(sha(n.headCommit?.oid) && parents?.totalCount === 1 && parents.nodes?.length === 1 &&
+      sha(parent) && (!i || parent === members[i - 1].headCommit.oid), 'Incomplete merge queue ancestry');
+    return { number: n.pullRequest.number, head: n.pullRequest.headRefOid, position: n.position,
+      commit: n.headCommit.oid, parent };
+  });
 }
 
 export function groupCheckBody(groupSha, members, ok, reason) {
@@ -81,8 +96,7 @@ export function groupCheckBody(groupSha, members, ok, reason) {
 async function inspectMember(read, number) {
   const pull = await read('/pulls/' + number);
   requireStack(pull.number === number && pull.base?.repo?.id === repoId, 'Unexpected queue member');
-  if (pull.stack) return (await inspectPrefix(read, pull)).at(-1);
-  requireStack(pull.base.ref === 'main', 'Queue member must target main');
+  requireStack(!pull.stack && pull.base.ref === 'main', 'Queue member must target main outside a native stack');
   return readDiff(read, pull);
 }
 
@@ -91,19 +105,36 @@ export async function authorizeMergeGroup(read, graphql, write, group, commit = 
   if (!tip) throw new Refusal(409, 'Unrecognized merge group');
   requireStack(tip.queueBase === tip.base, 'Merge group base moved');
   const queued = await queueMembers(graphql, tip.number);
-  const members = [];
+  requireStack(queued.at(-1).commit === tip.groupSha && queued.at(-1).parent === tip.queueBase,
+    'Merge group commit changed');
+  const snapshots = [];
   for (const entry of queued) {
     const fresh = await inspectMember(read, entry.number);
     requireStack(fresh.head === entry.head && fresh.open && !fresh.hold, 'Queue member changed');
-    const row = await commit('Confirm merge group member #' + entry.number, state =>
-      observe(state, fresh, Date.now()));
-    requireStack(cleared(row) && row.contentKey === fresh.contentKey && row.head === fresh.head,
-      'Missing release authorization for #' + entry.number);
-    members.push(row);
+    snapshots.push(fresh);
   }
+  for (const fresh of snapshots) {
+    requireStack(await green(read, fresh.head), 'Missing trusted ci-ok for #' + fresh.number);
+  }
+  const [existing, main, latest] = await Promise.all([
+    read('/commits/' + tip.groupSha + '/check-runs?check_name=' +
+      encodeURIComponent(checkName) + '&filter=latest&per_page=100'),
+    read('/git/ref/heads/main'), queueMembers(graphql, tip.number),
+  ]);
+  requireStack(main.object?.sha === queued[0].parent, 'Merge queue no longer starts on main');
+  requireStack(digest(queued) === digest(latest), 'Merge queue changed');
+  // Confirm all decisions against one state revision. A lower approval may
+  // have been revoked while inspecting a later entry.
+  const members = await commit('Confirm merge group through #' + tip.number, state => {
+    const now = Date.now();
+    return snapshots.map(fresh => {
+      const row = observe(state, fresh, now);
+      requireStack(cleared(row) && row.contentKey === fresh.contentKey && row.head === fresh.head,
+        'Missing release authorization for #' + fresh.number);
+      return row;
+    });
+  });
   const body = groupCheckBody(tip.groupSha, members, true);
-  const existing = await read('/commits/' + tip.groupSha + '/check-runs?check_name=' +
-    encodeURIComponent(checkName) + '&filter=latest&per_page=100');
   const current = existing.check_runs?.find(c => c.app?.id === appId && c.name === checkName);
   if (current?.external_id === body.external_id && current.conclusion === 'success') return members;
   if (current && (current.status === 'in_progress' || current.conclusion)) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Job 308 (OC1): may a push to main reuse its PR's CI run? Prints reuse=true or reuse=false for
+# Job 308 (OC1): may a push to main reuse its queue or PR run? Prints reuse=true or reuse=false for
 # $GITHUB_OUTPUT, and why on stderr.
 # merge-pr.sh rebase-merges the one commit push-pr.sh pushed, so main's new commit normally has
 # the PR head's tree and parent. A PR run tests the PR head merged into the base of that moment;
@@ -15,6 +15,32 @@ no() { echo "reuse=false"; echo "ci-main-reuse: full run: $*" >&2; exit 0; }
 commit="$(git rev-parse --verify -q "$1^{commit}")" || no "$1 is not a local commit"
 tree="$(git rev-parse "$commit^{tree}")"
 parent="$(git rev-parse -q --verify "$commit^1")" || no "$commit has no parent here"
+
+# A squash queue tests the exact commit it will push. This also covers a PR
+# whose parent is behind main. Only reuse the newest run on the identical
+# parent and tip. Never fall through to an older PR result after a red group.
+group="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/393139098/runs?event=merge_group&head_sha=$commit&per_page=100" \
+  --jq 'if .total_count != (.workflow_runs | length) then "incomplete"
+    elif .total_count == 0 then "none"
+    else .workflow_runs | max_by(.run_number) |
+      [.id,.run_attempt,.workflow_id,.path,.event,.repository.id,.head_repository.id,.head_sha,.head_branch,.status,.conclusion] |
+      map(tostring) | join(" ") end')" || no "merge group lookup failed"
+if [[ $group != none ]]; then
+  read -r run attempt rest <<<"$group"
+  [[ $run =~ ^[1-9][0-9]*$ && $attempt =~ ^[1-9][0-9]*$ &&
+    $rest == "393139098 .github/workflows/ci.yml merge_group 1429864759 1429864759 $commit "* &&
+    $rest =~ " $commit gh-readonly-queue/main/pr-"[1-9][0-9]*"-$parent completed success"$ ]] ||
+    no "latest merge group is incomplete, different or not green"
+  jobs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/attempts/$attempt/jobs?per_page=100" \
+    --jq 'if .total_count != (.jobs | length) then "incomplete" else
+      [.jobs[] | select(.name == "changes" or .name == "lint" or .name == "ci-ok")] |
+      sort_by(.name) | .[] | [.name,.head_sha,.conclusion] | join(" ") end')" || no "queue jobs unavailable"
+  [[ $jobs == "$(printf '%s %s success\n' changes "$commit" ci-ok "$commit" lint "$commit")" ]] ||
+    no "missing successful jobs for the merge group"
+  echo "reuse=true"
+  echo "ci-main-reuse: merge group run $run tested $parent..$commit" >&2
+  exit 0
+fi
 
 pr="$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit/pulls" \
   --jq '[.[] | select(.merged_at != null and .base.ref == "main")] | first | "\(.number) \(.head.sha)"' 2>&1)" \

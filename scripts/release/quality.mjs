@@ -5,8 +5,26 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
 import { requireReceipt } from './edge-inventory.mjs';
+import { guard } from './production.mjs';
 
 const required = (condition, reason) => { if (!condition) throw new Error(reason); };
+class WaitingForEvidence extends Error {
+  constructor(kind, message) {
+    super(message);
+    this.kind = kind;
+  }
+}
+
+// This signal can only retire the current preflight. The caller still fails
+// the job even on an unavailable or older Guard. Never send provider text.
+export async function reportWait(error, env = process.env, send = guard) {
+  if (error instanceof WaitingForEvidence && env.GITHUB_JOB === 'review-quality' &&
+      env.GITHUB_EVENT_NAME === 'repository_dispatch') {
+    try { await send({ action: 'review-defer', kind: error.kind }, 'signals'); }
+    catch { console.warn('Could not defer repeated qualification checks'); }
+  }
+  throw error;
+}
 const categories = ['actions', 'javascript-typescript', 'python', 'ruby'];
 const code = {
   actions: /^\.github\/(?:workflows|actions)\/.*\.ya?ml$/,
@@ -30,10 +48,13 @@ export function securityGate({ analyses, alerts, dependabot, issues, nightly, de
   required(issues.every(issue => !issue.labels.some(label =>
     /^(?:severity[: -]*(?:critical|high)|release:blocker|p[01])$/i.test(label.name))),
   'An open high-priority issue blocks release');
-  required(nightly?.conclusion === 'success' && nightly.workflow_id === 393139098 &&
-    Date.parse(nightly.created_at) > now - 36 * 3600000, 'No recent successful full native and E2E run');
-  required(deploy?.head_sha === backend && deploy?.conclusion === 'success' && deploy.workflow_id === 393205042,
-    'The backend deployment and its smoke tests have not succeeded');
+  if (!(nightly?.conclusion === 'success' && nightly.workflow_id === 393139098 &&
+      Date.parse(nightly.created_at) > now - 36 * 3600000)) {
+    throw new WaitingForEvidence('nightly', 'No recent successful full native and E2E run');
+  }
+  if (!(deploy?.head_sha === backend && deploy?.conclusion === 'success' && deploy.workflow_id === 393205042)) {
+    throw new WaitingForEvidence('backend', 'The backend deployment and its smoke tests have not succeeded');
+  }
 }
 
 export function dependencyGate(report, expected = []) {
@@ -165,10 +186,16 @@ export async function launchPricing(requiredForBuild, now, changed, read = githu
   'The signed-in price comparison did not pass on this attempt');
 }
 
+// Keep the receipt lookup aligned with the actual push trigger. Explicit
+// glob pathspecs make **/ match zero or more directories in Git as well.
+export const deployPaths = Object.freeze([
+  'supabase/**', '!supabase/tests/**', '!supabase/checks/**', '!supabase/functions/**/*_test.ts',
+  'scripts/smoke-remote.sh', 'scripts/mcp-smoke.sh', 'scripts/release/edge-inventory.mjs', '.github/workflows/supabase-deploy.yml',
+]);
+
 async function preflight() {
-  const backend = execFileSync('git', ['log', '-1', '--format=%H', 'HEAD', '--', 'supabase/',
-    ':(exclude)supabase/tests', ':(exclude)supabase/checks', ':(exclude)supabase/functions/**/*_test.ts',
-    'scripts/smoke-remote.sh', 'scripts/mcp-smoke.sh', 'scripts/release/edge-inventory.mjs', '.github/workflows/supabase-deploy.yml'], { encoding: 'utf8' }).trim();
+  const paths = deployPaths.map(path => path.startsWith('!') ? ':(exclude,glob)' + path.slice(1) : ':(glob)' + path);
+  const backend = execFileSync('git', ['log', '-1', '--format=%H', 'HEAD', '--', ...paths], { encoding: 'utf8' }).trim();
   const [analyses, alerts, dependabot, issues, nightly, deployed] = await Promise.all([
     github('code-scanning/analyses?ref=refs/heads/main&per_page=100'),
     pages('code-scanning/alerts?state=open&ref=refs/heads/main'),
@@ -193,7 +220,8 @@ async function preflight() {
   const run = deployed.workflow_runs[0];
   required(Number.isSafeInteger(run.id) && Number.isSafeInteger(run.run_attempt), 'Missing deployment attempt');
   const receipt = await github('actions/runs/' + run.id + '/attempts/' + run.run_attempt + '/jobs?per_page=100');
-  requireReceipt(backend, process.env.LIVE_EDGE, receipt.jobs);
+  try { requireReceipt(backend, process.env.LIVE_EDGE, receipt.jobs); }
+  catch (error) { throw new WaitingForEvidence('backend', error.message); }
   console.log('CodeQL, Dependabot, release blockers, nightly suite and live backend passed.');
 }
 
@@ -201,7 +229,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (process.argv[2] === 'dependencies') {
     const scanned = dependencyGate(JSON.parse(readFileSync(process.argv[3])), process.argv.slice(4));
     console.log(scanned + ' dependency records checked.');
-  } else if (process.argv[2] === 'github') await preflight();
+  } else if (process.argv[2] === 'github') await preflight().catch(error => reportWait(error));
   else if (process.argv[2] === 'advisors') {
     const [security, performance] = await advisors(process.env);
     console.log('Supabase advisors passed. Warnings to review in the dashboard (security, performance)', security, performance);

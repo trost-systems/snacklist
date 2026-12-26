@@ -199,6 +199,32 @@ async function settleQueue(number, item, current) {
   });
 }
 
+// Read the decision and record the result in one state transaction. A lost
+// response between two writes used to leave a closed PR invisible to tick.
+export function retirePull(s, fresh, pull, now, sender) {
+  if (fresh.draft && sender) rememberRevision(s, fresh, now, sender);
+  ciAlert(s, fresh, null, now);
+  const prior = s.requests[fresh.number];
+  if (!prior || prior.merged && prior.head === fresh.head) return;
+  observe(s, fresh, now);
+  const row = s.requests[fresh.number];
+  if (row.status !== 'closed' || fresh.draft || fresh.hold || pull.state !== 'closed' ||
+      pull.head?.sha !== row.head || pull.number !== row.number || pull.stack ||
+      pull.base?.repo?.id !== repoId || pull.base.ref !== 'main' ||
+      !(row.previous === 'authorized' || row.previous === 'approved' && row.approvedBy === owner)) return;
+  // GitHub can serve the closing event before the merge SHA is available.
+  // Keep the original deadline even when the response keeps lagging.
+  if (pull.merged !== true || !sha(pull.merge_commit_sha)) {
+    if (pull.merged || pull.merged_at || prior.queued) row.receiptUntil ??= now + 10 * 60000;
+    return;
+  }
+  const landed = Date.parse(pull.merged_at);
+  if (!Number.isFinite(landed) || row.previous === 'approved' &&
+      !(row.approvedAt <= landed + 999 && landed < row.approvedAt + 72 * 3600000)) return;
+  delete row.receiptUntil;
+  Object.assign(row, { merged: pull.merge_commit_sha, mergedAt: landed });
+}
+
 export async function refresh(number, decision, alert = true, delivery = undefined) {
   requireStack(validNumber(number), 'Missing PR number');
   const reader = await github('inspect');
@@ -218,25 +244,7 @@ export async function refresh(number, decision, alert = true, delivery = undefin
   const fresh = await inspectPull(number, reader, pull);
   const sender = revisionSender(fresh, delivery);
   if (!fresh.open) {
-    await change('Retire a closed review', s => {
-      if (fresh.draft && sender) rememberRevision(s, fresh, Date.now(), sender);
-      if (s.requests[number]) observe(s, fresh, Date.now());
-      ciAlert(s, fresh, null, Date.now());
-    });
-    // GraphQL enqueue returns as soon as the PR is queued. The land itself
-    // arrives later as a closed webhook, so record GitHub's merge commit
-    // here the same way the direct merge path records PUT /merge.
-    if (pull.merged === true && sha(pull.merge_commit_sha) && pull.head?.sha === fresh.head) {
-      await change('Record the merged revision', s => {
-        const row = s.requests[number];
-        if (row?.status === 'closed' && row.head === fresh.head &&
-            (row.previous === 'authorized' || row.previous === 'approved' && row.approvedBy === owner) &&
-            (!row.merged || row.merged === pull.merge_commit_sha)) {
-          Object.assign(row, { merged: pull.merge_commit_sha, mergedAt: row.mergedAt || Date.now() });
-          delete row.queued;
-        }
-      });
-    }
+    await change('Retire a review and record its merge', s => retirePull(s, fresh, pull, Date.now(), sender));
     return;
   }
   const item = await change('Review PR #' + number + ' for its current revision', state =>
@@ -334,7 +342,7 @@ export async function react(event, payload) {
     try {
       // merge_queues is requested only here. Missing App permission fails
       // closed for this group; ordinary inspect and PR merges keep working.
-      const queue = await github('queue');
+      const [queue] = await Promise.all([github('queue'), requireProtection(reader)]);
       await authorizeMergeGroup(reader, queue.graphql, writer, group);
     } catch (error) {
       await rejectMergeGroup(reader, writer, group, error instanceof Refusal ? error.message :

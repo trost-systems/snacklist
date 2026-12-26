@@ -680,3 +680,43 @@ test('a missed environment webhook can retire only the expired waiting review jo
     assert.equal(g.writes.length, 1);
   }
 });
+
+test('a deferred preflight cannot admit a store job, even when the completion webhook is late', async t => {
+  t.mock.method(Date, 'now', () => now + 3 * 60000);
+  for (const kind of ['backend', 'nightly']) {
+    const s = state();
+    assert(reserveSubmission(s, who, now));
+    const input = { action: 'review-defer', kind };
+    assert.throws(() => prepareReview(s, { ...who, 'run_id': '891' }, input, now + 1));
+    assert.throws(() => prepareReview(s, who, { ...input, kind: 'other' }, now + 1));
+    assert.deepEqual(prepareReview(s, who, input, now + 1), { deferred: true });
+    assert.throws(() => prepareReview(s, who, preflight, now + 2));
+    assert.throws(() => openSubmission(s, who, now + 3));
+    const id = kind === 'nightly' ? 393139098 : 393205042;
+    const event = kind === 'nightly' ? 'schedule' : 'push';
+    const run = { 'workflow_id': id, event, 'head_repository': { id: repoId }, 'head_branch': 'main',
+      status: 'completed', conclusion: 'success', 'updated_at': new Date(now + 60000).toISOString() };
+    let result;
+    const sends = [];
+    const client = name => name === 'dispatch' ? (...args) => sends.push(args) : path => {
+      if (path.includes('/production.yml/')) return { 'workflow_runs': [] };
+      assert.equal(path, '/actions/workflows/' + id + '/runs?branch=main&event=' + event + '&status=completed&per_page=1');
+      return { 'workflow_runs': [result] };
+    };
+    const dispatch = () => dispatchWork(structuredClone(s), client, (_, update) => update(s));
+    for (const drift of [{ 'updated_at': new Date(now - 1000).toISOString() }, { conclusion: 'failure' },
+      { status: 'in_progress' }, { event: 'workflow_dispatch' }, { 'head_repository': { id: 1 } }, { 'head_branch': 'other' }]) {
+      result = { ...run, ...drift };
+      assert.equal(await dispatch(), false);
+    }
+    assert.equal(failedSubmission(s, { ...github(s).run, conclusion: 'failure' }, now + 4), true);
+    assert.equal(await dispatch(), false);
+    result = run;
+    assert.equal(await dispatch(), true);
+    assert.equal(await dispatch(), false);
+    assert.deepEqual(sends, [['/dispatches', 'POST', { 'event_type': 'snacklist-reconcile' }]]);
+    assert.equal(s.submission.stage, 'failed');
+    assert.equal(s.incidents['blocked-617'].status, 'pending');
+    assert.equal(s.active, undefined);
+  }
+});

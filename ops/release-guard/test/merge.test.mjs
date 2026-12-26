@@ -6,7 +6,7 @@ import process from 'node:process';
 import { appId, bot, github, installation, owner, repo, repoId, resetGithubTokens,
   stateRepo } from '../lib/github.mjs';
 import { freshGrant, revisionSender, snapshot } from '../lib/policy.mjs';
-import { bringUpToDate, refresh } from '../lib/pulls.mjs';
+import { bringUpToDate, refresh, retirePull } from '../lib/pulls.mjs';
 import { gateFor } from '../lib/publication.mjs';
 import { localNotice } from '../lib/worker.mjs';
 import { settings } from './github-settings.mjs';
@@ -172,9 +172,41 @@ test('inspect tokens never request merge_queues; queue tokens do', async t => {
   await github('inspect');
   assert.equal(Object.hasOwn(seen[0], 'merge_queues'), false);
   await assert.rejects(() => github('queue'), /Merge queue membership unavailable/);
-  assert.equal(seen[1].merge_queues, 'read');
+  assert.deepEqual(seen[1], { 'merge_queues': 'read', 'pull_requests': 'read', contents: 'read' });
   await assert.rejects(() => github('enqueue'), /Merge queue enqueue unavailable/);
   assert.deepEqual(seen[2], { contents: 'write', 'pull_requests': 'write', 'merge_queues': 'write' });
   await github('publish');
   assert.deepEqual(seen[3], { contents: 'write', 'pull_requests': 'write' });
+});
+
+test('queued closure waits for an exact receipt and never lends it to another revision', () => {
+  const now = Date.parse('2026-12-26T14:00:00Z');
+  const open = { ...source, draft: false };
+  const reviewed = snapshot(open, files);
+  const closed = { ...open, state: 'closed', merged: true, 'merged_at': new Date(now).toISOString(),
+    'merge_commit_sha': landed };
+  const make = () => ({ grants: {}, incidents: {}, requests: {
+    12: { ...reviewed, status: 'approved', approvedBy: owner, approvedAt: now - 1000, queued: { head } },
+  } });
+  const state = make();
+  const close = (data, pr, at = now) => retirePull(data, snapshot(pr, files), pr, at);
+  close(state, { ...closed, merged: false, 'merge_commit_sha': null });
+  const deadline = state.requests[12].receiptUntil;
+  assert.equal(deadline, now + 600000);
+  close(state, { ...closed, 'merge_commit_sha': null }, now + 10000);
+  assert.equal(state.requests[12].receiptUntil, deadline);
+  close(state, closed, now + 20000);
+  assert.equal(state.requests[12].merged, landed);
+  assert.equal(state.requests[12].mergedAt, now);
+  assert.equal(state.requests[12].receiptUntil, undefined);
+  close(state, { ...closed, 'merge_commit_sha': base });
+  assert.equal(state.requests[12].merged, landed);
+  for (const pr of [{ ...closed, head: { ...open.head, sha: '4'.repeat(40) } },
+    { ...closed, title: 'Unreviewed change' }, { ...closed, labels: [{ name: 'do-not-merge' }] },
+    { ...closed, 'merged_at': new Date(now + 72 * 3600000).toISOString() }]) {
+    const changed = make();
+    close(changed, pr);
+    close(changed, pr);
+    assert.equal(changed.requests[12].merged, undefined);
+  }
 });

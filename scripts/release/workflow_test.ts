@@ -1,5 +1,6 @@
 import { assert, assertEquals } from '@std/assert';
 import { parse } from '@std/yaml';
+import { deployPaths } from './quality.mjs';
 
 interface Step {
   'timeout-minutes'?: number;
@@ -28,6 +29,23 @@ function read(name: string): Record<string, Job> {
   const workflow = parse(Deno.readTextFileSync(path)) as { jobs: Record<string, Job> };
   return workflow.jobs;
 }
+
+Deno.test('release looks for exactly the backend pushes that can issue a verified functions receipt', () => {
+  const path = new URL('../../.github/workflows/supabase-deploy.yml', import.meta.url);
+  const doc = parse(Deno.readTextFileSync(path)) as { on: { push: object } };
+  assertEquals(doc.on.push, { branches: ['main'], paths: deployPaths });
+  const { deploy, receipt } = read('supabase-deploy');
+  assert(deploy && receipt);
+  const before = deploy.steps.findIndex(s => s.id === 'before');
+  const smoke = deploy.steps.findIndex(s => s.run?.includes('scripts/smoke-remote.sh "https://$SUPABASE_PROJECT_REF.supabase.co"'));
+  const after = deploy.steps.findIndex(s => s.id === 'after');
+  assert(0 <= before && before < smoke && smoke < after);
+  assertEquals(deploy.steps[after]?.env?.EXPECTED_EDGE, '${{ steps.before.outputs.digest }}');
+  assertEquals(deploy.outputs?.digest, '${{ steps.after.outputs.digest }}');
+  assertEquals(receipt.needs, 'deploy');
+  assertEquals(receipt.if, "github.event_name == 'push'");
+  assertEquals(receipt.name, 'Verified functions ${{ needs.deploy.outputs.digest }}');
+});
 
 Deno.test('the manual reader rehearsal cannot request a publisher, sign a report or write to GitHub', () => {
   const path = new URL('../../.github/workflows/review-access.yml', import.meta.url);
@@ -395,4 +413,47 @@ Deno.test('review monitoring runs only on request, with no release environment, 
   assert(!JSON.stringify(health).includes('APP_STORE_CONNECT_API_KEY_P8'));
   assert(!JSON.stringify(health).includes('play-release@'));
   assertEquals(reconcile.environment, { name: 'release', deployment: false });
+});
+
+Deno.test('selected native jobs prove the actual gate ran before ci-ok can pass', () => {
+  const jobs = read('ci');
+  const stop = jobs['ci-ok']?.steps[0];
+  assert(stop);
+  assert(stop?.if?.includes("needs.changes.outputs.native != 'false'"));
+  assertEquals(stop.run, 'exit 1');
+  for (const job of ['android', 'ios', 'ios-storekit']) {
+    assertEquals(jobs[job]?.outputs?.tested, '${{ steps.native.outcome }}');
+    assertEquals(jobs[job]?.steps.find(s => s.id === 'native')?.run, 'scripts/gates/' + job + '.sh');
+    assert(stop.if?.includes('needs.' + job + ".outputs.tested != 'success'"));
+  }
+});
+
+Deno.test('runner recovery has one protected script and cannot check out a PR or access deployments', () => {
+  const path = new URL('../../.github/workflows/native-recovery.yml', import.meta.url);
+  const doc = parse(Deno.readTextFileSync(path)) as { on: object; permissions: object };
+  assertEquals(doc.on, { workflow_run: { workflows: ['CI', 'Release'], types: ['completed'] } });
+  assertEquals(doc.permissions, {});
+  const jobs = read('native-recovery');
+  assertEquals(Object.keys(jobs), ['recover']);
+  const { recover } = jobs;
+  assert(recover);
+  assertEquals(recover.permissions, { actions: 'write', checks: 'read', contents: 'read', 'pull-requests': 'read' });
+  assertEquals(recover.environment, undefined);
+  assert(recover.if?.includes("github.ref == 'refs/heads/main' && github.ref_protected"));
+  assert(recover.if?.includes('github.event.workflow_run.run_attempt == 1'));
+  assertEquals(recover.steps.length, 2);
+  const checkout = recover.steps[0];
+  assert(checkout);
+  assert(checkout.uses?.startsWith('actions/checkout@'));
+  assertEquals(checkout.with, {
+    ref: '${{ github.sha }}',
+    'persist-credentials': false,
+    'sparse-checkout': 'scripts/ci/retry-native.mjs',
+    'sparse-checkout-cone-mode': false,
+  });
+  assertEquals(recover.steps[1]?.run, 'node scripts/ci/retry-native.mjs');
+  assertEquals(recover.steps[1]?.env, {
+    GH_TOKEN: '${{ github.token }}',
+    FAILED_RUN: '${{ github.event.workflow_run.id }}',
+  });
 });

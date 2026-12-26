@@ -2,6 +2,10 @@ import { owner } from './github.mjs';
 import { sha, validNumber } from './policy.mjs';
 import { rolloutAllowed } from './rollout.mjs';
 
+export function awaitingReceipt(row, now) {
+  return row.status === 'closed' && !row.merged && row.receiptUntil > now;
+}
+
 // A closed webhook can arrive before the synchronous or per-layer merge
 // receipt. Only the guard's recorded GitHub commit confirms a merge.
 export function reviewProgress(data, numbers) {
@@ -15,7 +19,7 @@ export function reviewProgress(data, numbers) {
     const stacked = (approved || closed) && data.stackMerges?.[row.layer?.id]?.members
       ?.some(m => m.number === number && m.identity === identity && m.head === head);
     const queued = approved && row.queued?.identity === identity && row.queued.head === head;
-    const merging = stacked || queued;
+    const merging = stacked || queued || selected && closed && awaitingReceipt(row, Date.now());
     if (selected ? !selected.has(number) : !approved && !merging) continue;
     const status = closed && typeof row.merged === 'string' && sha(row.merged) ? 'merged' :
       merging ? 'merging' : approved ? 'approved' : closed ? 'closed' : 'review';

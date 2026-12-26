@@ -372,22 +372,18 @@ it.
 
 ## Main and the nightly run (job 308)
 
-`scripts/push-pr.sh` and `scripts/merge-pr.sh` land a PR as one commit,
-rebase-merged onto the `main` it was pushed on. That commit on `main` has the
-PR head's tree and parent, so the PR's run already tested exactly what `main`
-now holds. Of the 40 merges before 18 November 2026 all did (openclaw
-report; `scripts/ci-main-reuse.sh` answers `reuse=true` for the last 8), and each push to
-`main` ran a median of 19 jobs again (`ci-ok` 24:11 median over the last 9,
-an ios job last in each).
-
 On a push to `main`, the `changes` job checks how many commits landed.
+Only a single commit whose sole parent is the previous tip can reuse CI.
 
-- **Reuse.** For a single commit, `scripts/ci-main-reuse.sh` checks that
-  a merged PR into `main` has the commit, its head has the same
-  tree and the same single parent, and the newest `ci-ok` on that head
-  passed. Then only `changes`, `keepalive-schedule` and `ci-ok` run; every
-  gate is skipped (gitleaks too since job 309 moved it into the `lint` job:
-  the PR run scanned the same tree), and `ci-ok` passes in about a minute.
+- **Merge queue.** `scripts/ci-main-reuse.sh` first looks for the newest
+  `merge_group` CI run on the exact commit. The repository, workflow,
+  queue branch and parent must match. The run and its `changes`, `lint`
+  and `ci-ok` jobs must have succeeded. A failed or incomplete group
+  forces fresh checks even when the original PR passed.
+- **Direct PR.** Without a queue run, the merged PR must target `main`,
+  have the same tree and single parent, and have a green `ci-ok` from its
+  latest CI run. In either reuse case, only `changes`, `keepalive-schedule`
+  and `ci-ok` need to run on the push. The nightly suite always runs in full.
 - **Select gates for the whole push.** When several layers land together
   or a single commit cannot reuse CI, `scripts/ci-changes.sh --main-push`
   compares the previous tip from GitHub's push event with the checked-out
@@ -899,6 +895,19 @@ tools and retries what is still downloaded.
   mirror returned the list.
 
 ## Runner images
+
+When native tests are selected, `ci-ok` requires a successful step result
+from Android, iOS and StoreKit. A Mac that never starts cannot provide one.
+If GitHub explicitly reports that no hosted Mac acquired a job, the
+[recovery workflow](../.github/workflows/native-recovery.yml) can retry
+that job and its dependents once. When both Macs are missing it retries
+failed jobs together. It checks the current same-repository PR or the
+current main push or nightly, the first attempt and every job result.
+It reads only GitHub metadata and the recovery script from protected main.
+It skips stale revisions, forks, holds, manual runs, merge groups,
+deliberate cancellations and failures inside tests. A second shortage
+requires inspection. See [internal builds](RELEASE.md#failures) for the
+separate signing rules.
 
 Every Linux job runs on `ubuntu-24.04`, the iOS jobs on `xcode-27`, never on
 a `-latest` label (lint rule `runner-pinned`). GitHub's Xcode images carry one

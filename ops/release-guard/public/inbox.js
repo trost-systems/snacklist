@@ -455,7 +455,10 @@ function actionCard(row, kind) {
     release ? (github || rollout ? 'Rollout ' : 'Release ') + version : failure ? 'Release checks failed' : 'Crash report';
   const subtitle = release ? row.sha.slice(0, 12) : version;
   const summary = row.check ? 'The change cannot merge until CI passes. Inspect the failed job and retry or correct it.' :
-    release ? row.store.play.en : failure ?
+    release ? row.store.play.en :
+    failure && row.waitFor === 'nightly' ? 'Waiting for the full nightly test suite on main to pass. Release checks will resume automatically.' :
+    failure && row.waitFor === 'backend' ? 'Waiting for a verified backend deployment from a push to main. A manual deployment cannot provide this receipt.' :
+    failure ?
     'Publishing is paused. The next check runs automatically. Review the failed job for details.' :
     row.count + ' unhandled exceptions on ' + row.platform + ' across ' + row.affected + ' users. ' +
       (row.nonInternal < row.affected ? 'Automatic repair counts ' + row.nonInternal +

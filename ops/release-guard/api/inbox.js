@@ -3,7 +3,7 @@ import { keys, requireOwner, nonce, restrict, logout } from '../lib/http.mjs';
 import { register } from '../lib/notify.mjs';
 import { pair, unpair } from '../lib/worker.mjs';
 import { enroll, safeTarget } from '../lib/signals.mjs';
-import { reviewSignal } from '../lib/attention.mjs';
+import { deferred, reviewSignal } from '../lib/attention.mjs';
 import { progress, reviewProgress } from '../lib/progress.mjs';
 import { currentReview, githubOnly, pendingPlay, visibleReview } from '../lib/workflow-reviews.mjs';
 import { dispatchWork } from '../lib/dispatch.mjs';
@@ -58,7 +58,11 @@ export const GET = restrict(async request => {
   const numbers = new URL(request.url).searchParams.getAll('review');
   if (numbers.length) return { reviews: reviewProgress(data, numbers.map(Number)) };
   const now = Date.now();
-  const incidents = Object.values(data.incidents).filter(r => r.status === 'pending' && visibleReview(data, r));
+  const incidents = Object.values(data.incidents).filter(r => r.status === 'pending' && visibleReview(data, r))
+    .map(r => {
+      const task = r.kind === 'failure' && r.run && deferred(data, r);
+      return task ? { ...r, waitFor: task.waitFor, job: task.job } : r;
+    });
   const targets = [];
   if (incidents.some(r => r.kind === 'error')) {
     try {

@@ -11,7 +11,7 @@ import { reserveOwner, reserveRecovery } from '../lib/owner-rollout.mjs';
 export const POST = restrict(async request => {
   const who = await requireWorkflow(request, 'production.yml', 'ops');
   const input = await request.json();
-  if (input.action === 'review-plan' || input.action === 'review-preflight') {
+  if (['review-plan', 'review-preflight', 'review-defer'].includes(input.action)) {
     return change('Prepare store submission evidence', s => prepareReview(s, who, input, Date.now()));
   }
   if (input.action === 'observation') {

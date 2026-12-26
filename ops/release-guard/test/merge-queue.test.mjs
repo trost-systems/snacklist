@@ -29,6 +29,27 @@ function pull(number, head, branch = 'agent/pr-' + number) {
   };
 }
 
+function withCi(read, failed, trunk = base) {
+  return path => {
+    if (path === '/git/ref/heads/main') return { object: { sha: trunk } };
+    const head = /head_sha=([a-f0-9]{40})/.exec(path)?.[1];
+    if (head) return { 'workflow_runs': [{ id: head === headA ? 1 : 2, 'run_number': 1,
+      repository: { id: repoId }, 'workflow_id': 393139098, path: '.github/workflows/ci.yml',
+      event: 'pull_request', status: 'completed', 'head_sha': head, conclusion: head === failed ? 'failure' : 'success' }] };
+    if (path.startsWith('/actions/runs/')) return {
+      jobs: ['changes', 'lint', 'ci-ok'].map(name => ({ name, conclusion: 'success',
+        'head_sha': path.startsWith('/actions/runs/1/') ? headA : headB })),
+    };
+    return read(path);
+  };
+}
+
+const trunk = 'e'.repeat(40);
+const squash = (oid, parent) => ({ oid, parents: { totalCount: 1, nodes: [{ oid: parent }] } });
+const lower = { position: 1, pullRequest: { number: 930, headRefOid: headA }, headCommit: squash(base, trunk) };
+const upper = { position: 2, pullRequest: { number: 931, headRefOid: headB }, headCommit: squash(groupSha, base) };
+const single = { ...lower, headCommit: squash(groupSha, base) };
+
 function group(number, queueBase = base) {
   return {
     base_ref: 'refs/heads/main', base_sha: base, head_sha: groupSha,
@@ -51,14 +72,13 @@ test('merge group tip refs encode the PR number and queue base', () => {
 test('queue membership is the ordered prefix through the tip PR', async () => {
   const graphql = () => ({
     data: { repository: { mergeQueue: { entries: { nodes: [
-      { position: 1, state: 'AWAITING_CHECKS', pullRequest: { number: 930, headRefOid: headA } },
-      { position: 2, state: 'QUEUED', pullRequest: { number: 931, headRefOid: headB } },
+      lower, upper,
       { position: 3, state: 'QUEUED', pullRequest: { number: 932, headRefOid: 'e'.repeat(40) } },
     ] } } } },
   });
   assert.deepEqual(await queueMembers(graphql, 931), [
-    { number: 930, head: headA, position: 1 },
-    { number: 931, head: headB, position: 2 },
+    { number: 930, head: headA, position: 1, commit: base, parent: trunk },
+    { number: 931, head: headB, position: 2, commit: groupSha, parent: base },
   ]);
   await assert.rejects(() => queueMembers(graphql, 999), /not in the merge queue/);
 });
@@ -102,8 +122,7 @@ test('a merge group check succeeds only when every member still has a valid appr
   };
   const graphql = () => ({
     data: { repository: { mergeQueue: { entries: { nodes: [
-      { position: 1, state: 'AWAITING_CHECKS', pullRequest: { number: 930, headRefOid: headA } },
-      { position: 2, state: 'AWAITING_CHECKS', pullRequest: { number: 931, headRefOid: headB } },
+      lower, upper,
     ] } } } },
   });
   const write = (path, method, body) => {
@@ -114,7 +133,7 @@ test('a merge group check succeeds only when every member still has a valid appr
   assert.equal(body.conclusion, 'success');
   assert.match(body.output.title, /Approved members/);
 
-  const members = await authorizeMergeGroup(read, graphql, write, group(931),
+  const members = await authorizeMergeGroup(withCi(read, null, 'e'.repeat(40)), graphql, write, group(931),
     (_reason, apply) => apply(state));
   assert.equal(members.length, 2);
   assert.equal(writes[0].method, 'POST');
@@ -138,10 +157,10 @@ test('a merge group check still succeeds one millisecond before the 72-hour appr
   };
   const graphql = () => ({
     data: { repository: { mergeQueue: { entries: { nodes: [
-      { position: 1, state: 'AWAITING_CHECKS', pullRequest: { number: 930, headRefOid: headA } },
+      single,
     ] } } } },
   });
-  const members = await authorizeMergeGroup(read, graphql, (path, method, body) => {
+  const members = await authorizeMergeGroup(withCi(read), graphql, (path, method, body) => {
     writes.push({ path, method, body });
     return {};
   }, group(930), (_reason, apply) => apply(state));
@@ -163,10 +182,10 @@ test('a merge group check refuses an owner approval after 72 hours', async t => 
   };
   const graphql = () => ({
     data: { repository: { mergeQueue: { entries: { nodes: [
-      { position: 1, state: 'AWAITING_CHECKS', pullRequest: { number: 930, headRefOid: headA } },
+      single,
     ] } } } },
   });
-  await assert.rejects(() => authorizeMergeGroup(read, graphql, () => ({}), group(930),
+  await assert.rejects(() => authorizeMergeGroup(withCi(read), graphql, () => ({}), group(930),
     (_reason, apply) => apply(state)), /Missing release authorization for #930/);
 });
 
@@ -189,10 +208,10 @@ test('a queued member whose pull request head moved is refused', async t => {
   };
   const graphql = () => ({
     data: { repository: { mergeQueue: { entries: { nodes: [
-      { position: 1, state: 'AWAITING_CHECKS', pullRequest: { number: 930, headRefOid: headA } },
+      single,
     ] } } } },
   });
-  await assert.rejects(() => authorizeMergeGroup(read, graphql, () => ({}), group(930),
+  await assert.rejects(() => authorizeMergeGroup(withCi(read), graphql, () => ({}), group(930),
     (_reason, apply) => apply(state)), /Queue member changed/);
 });
 
@@ -211,9 +230,61 @@ test('a changed member contribution refuses the merge group', async t => {
   };
   const graphql = () => ({
     data: { repository: { mergeQueue: { entries: { nodes: [
-      { position: 1, state: 'AWAITING_CHECKS', pullRequest: { number: 930, headRefOid: headA } },
+      single,
     ] } } } },
   });
-  await assert.rejects(() => authorizeMergeGroup(read, graphql, () => ({}), group(930),
+  await assert.rejects(() => authorizeMergeGroup(withCi(read), graphql, () => ({}), group(930),
     (_reason, apply) => apply(state)), /Missing release authorization for #930/);
+});
+
+const page = nodes => ({ data: { repository: { mergeQueue: { entries: { nodes } } } } });
+
+test('unreadable, missing and repeated lower entries cannot shrink the checked prefix', async () => {
+  for (const nodes of [[null, upper], [upper], [{ ...lower, pullRequest: {} }, upper],
+    [{ ...lower, position: 2 }, upper], [{ ...upper, position: 1 }, upper],
+    [lower, { ...upper, position: 3 }], [lower, { ...upper, headCommit: null }],
+    [lower, { ...upper, headCommit: squash(groupSha, trunk) }],
+    [lower, { ...upper, headCommit: { oid: groupSha, parents: { totalCount: 2, nodes: [{ oid: base }] } } }]]) {
+    await assert.rejects(() => queueMembers(() => page(nodes), 931), /Ambiguous|Incomplete/);
+  }
+  assert.equal(tipFromMergeGroup({ ...group(930),
+    'head_ref': 'refs/heads/gh-readonly-queue/other/pr-930-' + base }), null);
+});
+
+test('a delayed webhook cannot authorize a different temporary commit on the same PR and base', async () => {
+  const unexpected = () => assert.fail('Unexpected authorization');
+  await assert.rejects(() => authorizeMergeGroup(unexpected, () => page([single]), unexpected,
+    { ...group(930), 'head_sha': headA }, unexpected), /group commit changed/);
+});
+
+test('a queue group cannot cover a failed lower run, a restack, a hold or changed membership', async t => {
+  pinNow(t);
+  const a = snapshot(pull(930, headA), files);
+  const b = snapshot(pull(931, headB), files);
+  for (const reason of ['failed', 'stack', 'hold', 'removed', 'rebuilt', 'unapproved', 'revoked', 'stale']) {
+    const state = { requests: {}, grants: {} };
+    for (const s of [a, b]) {
+      observe(state, s, now);
+      if (s === b || reason !== 'unapproved') decide(state, s, 'approve', s.identity, now);
+    }
+    const read = withCi(path => {
+      if (path === '/pulls/930') return { ...pull(930, headA),
+        stack: reason === 'stack' ? {} : null, labels: reason === 'hold' ? [{ name: 'do-not-merge' }] : [] };
+      if (path === '/pulls/931') return pull(931, headB);
+      if (path.includes('/files?')) return files;
+      if (path.includes('/check-runs?')) return { 'check_runs': [] };
+      throw new Error(path);
+    }, reason === 'failed' ? headA : null, reason === 'stale' ? base : 'e'.repeat(40));
+    let calls = 0;
+    const queue = () => {
+      if (++calls === 2) {
+        if (reason === 'removed') return page([{ ...upper, position: 1 }]);
+        if (reason === 'rebuilt') return page([lower, { ...upper, headCommit: squash(headB, base) }]);
+        if (reason === 'revoked') state.requests[930].status = 'rejected';
+      }
+      return page([lower, upper]);
+    };
+    await assert.rejects(() => authorizeMergeGroup(read, queue, () => assert.fail('Unexpected authorization'),
+      group(931), (_, apply) => apply(state)), /ci-ok|stack|member changed|queue changed|authorization for #930|starts on main/);
+  }
 });

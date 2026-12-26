@@ -188,13 +188,15 @@ export function observe(state, s, now, sender) {
   if (policy.status === 'closed') {
     // The closed webhook can arrive before GitHub returns the merge receipt.
     // Preserve the approved identity when the contribution itself is unchanged.
-    const unchanged = previous?.contentKey && previous.contentKey === s.contentKey;
+    const unchanged = previous?.head === s.head && !s.draft && !s.hold &&
+      (previous.contentKey ? previous.contentKey === s.contentKey : previous.identity === s.identity);
     state.requests[s.number] = { number: s.number, head: s.head, status: 'closed',
       identity: unchanged ? previous.identity : s.identity, contentKey: s.contentKey,
-      noticeKey: s.noticeKey, previous: previous?.previous || previous?.status || 'closed',
-      approvedBy: previous?.approvedBy,
+      noticeKey: s.noticeKey, previous: unchanged ? previous.previous || previous.status : 'closed',
+      ...(unchanged && { approvedBy: previous.approvedBy, approvedAt: previous.approvedAt,
+        receiptUntil: previous.receiptUntil }),
       // Repeated close deliveries must not transplant a receipt to another revision.
-      ...(previous?.head === s.head && previous.merged &&
+      ...(unchanged && previous.merged &&
         { merged: previous.merged, mergedAt: previous.mergedAt }) };
   } else state.requests[s.number] = item;
   return item;
