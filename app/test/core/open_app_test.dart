@@ -9,6 +9,7 @@ import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/open_app.dart';
 import 'package:family_groceries/core/store_listings.dart';
 import 'package:family_groceries/core/theme.dart';
+import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/shell/router.dart';
@@ -61,6 +62,7 @@ Future<void> _pump(
   WidgetTester tester, {
   required AppOpener opener,
   bool jh2 = true,
+  MarketPalette? palette,
   ValueNotifier<bool>? closed,
   double width = 390,
   double textScale = 1,
@@ -90,8 +92,11 @@ Future<void> _pump(
           child: child!,
         ),
         home: Scaffold(
-          body: ListView(
-            children: [OpenAppSlot(opener: opener, closed: shut)],
+          body: MarketScope(
+            palette: palette,
+            child: ListView(
+              children: [OpenAppSlot(opener: opener, closed: shut)],
+            ),
           ),
         ),
       ),
@@ -206,6 +211,57 @@ void main() {
   });
 
   group('OpenAppSlot', () {
+    for (final (language, scale, os) in [
+      ('en', 1.0, PhoneOs.ios),
+      ('de', 2.0, PhoneOs.android),
+      ('de', 3.1, PhoneOs.ios),
+    ]) {
+      testWidgets('Market separates Open and Close · $language · $scale', (
+        tester,
+      ) async {
+        final opener = _FakeOpener(os);
+        await _pump(
+          tester,
+          opener: opener,
+          width: 320,
+          palette: MarketPalette.berry,
+          textScale: scale,
+          locale: Locale(language),
+        );
+        final open = find.byKey(const ValueKey('open-app-open'));
+        final close = find.byKey(const ValueKey('open-app-close'));
+        final de = language == 'de';
+        expect(
+          find.semantics.byLabel(de ? 'In App öffnen' : 'Open in app'),
+          findsOneWidget,
+        );
+        expect(
+          find.semantics.byLabel(de ? 'Schließen' : 'Close'),
+          findsOneWidget,
+        );
+        expect(
+          tester.getRect(open).right,
+          lessThan(tester.getRect(close).left),
+        );
+        for (final target in [open, close]) {
+          expect(tester.getSize(target).shortestSide, greaterThanOrEqualTo(48));
+        }
+        if (scale == 1) {
+          expect(tester.getSize(_card).height, 48);
+        }
+        await tester.tap(open);
+        await tester.pumpAndSettle();
+        expect(
+          opener.opened.single,
+          appOpening(os, page: Uri.base, listings: storeListings),
+        );
+        await tester.tap(close);
+        await tester.pumpAndSettle();
+        expect(_card, findsNothing);
+        expect(opener.opened, hasLength(1));
+      });
+    }
+
     testWidgets('shows in a phone browser with JH2', (tester) async {
       await _pump(tester, opener: _FakeOpener(PhoneOs.ios));
       expect(_card, findsOneWidget);

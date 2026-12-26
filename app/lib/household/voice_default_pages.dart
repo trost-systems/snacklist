@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/design/focus_ring.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/household_switcher.dart';
 import 'package:family_groceries/household/invite_repository.dart';
@@ -54,7 +56,15 @@ class _VoiceHouseholdsViewState() extends State<VoiceHouseholdsView> {
       go(const HouseholdsPage());
     } on HouseholdError catch (e) {
       notices.showSnackBar(
-        SnackBar(content: Text(householdProblemText(l10n, e.problem))),
+        SnackBar(
+          content: Text(
+            householdProblemText(
+              l10n,
+              e.problem,
+              independent: independentMembership(session.state),
+            ),
+          ),
+        ),
       );
     } finally {
       // Also after going on: back within the page change shows this state
@@ -76,7 +86,10 @@ class _VoiceHouseholdsViewState() extends State<VoiceHouseholdsView> {
       shrinkWrap: true,
       padding: const EdgeInsets.only(bottom: HlSpace.s3),
       children: [
-        HouseholdSheetTitle(l10n.voiceDefaultTitle),
+        if (activeMarketColors(context) != null)
+          const SizedBox(height: HlSpace.s4)
+        else
+          HouseholdSheetTitle(l10n.voiceDefaultTitle),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Text(l10n.voiceDefaultBody),
@@ -160,7 +173,15 @@ class _VoiceListsViewState() extends State<VoiceListsView> {
       go(const HouseholdsPage());
     } on HouseholdError catch (e) {
       notices.showSnackBar(
-        SnackBar(content: Text(householdProblemText(l10n, e.problem))),
+        SnackBar(
+          content: Text(
+            householdProblemText(
+              l10n,
+              e.problem,
+              independent: independentMembership(session.state),
+            ),
+          ),
+        ),
       );
     } finally {
       if (mounted) {
@@ -176,7 +197,10 @@ class _VoiceListsViewState() extends State<VoiceListsView> {
       shrinkWrap: true,
       padding: const EdgeInsets.only(bottom: HlSpace.s3),
       children: [
-        HouseholdSheetTitle(l10n.defaultListTitle),
+        if (activeMarketColors(context) != null)
+          const SizedBox(height: HlSpace.s4)
+        else
+          HouseholdSheetTitle(l10n.defaultListTitle),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Text(l10n.voiceDefaultListBody(widget.household.name)),
@@ -218,6 +242,23 @@ Widget _voiceRow(
   required VoidCallback onTap,
 }) {
   final t = SnacklistColors.of(Theme.of(context).brightness);
+  if (activeMarketColors(context) != null) {
+    return MarketMenuRow(
+      key: key,
+      selected: current,
+      checkKey: const ValueKey('voice-current'),
+      label: name,
+      icon: icon,
+      chevron: more && !busy,
+      action: busy
+          ? const SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : null,
+      onTap: onTap,
+    );
+  }
   return FocusRingTile(
     key: key,
     child: ListTile(

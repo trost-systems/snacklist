@@ -1,11 +1,14 @@
 import 'dart:async';
 
 import 'package:family_groceries/analytics/analytics.dart';
+import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/device_cache.dart';
 import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/core/theme.dart';
+import 'package:family_groceries/design/market_confirm.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/invite_share.dart';
@@ -30,6 +33,7 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import '../design/fonts.dart';
+import '../design/market_fixture.dart';
 import '../list/fake_repository.dart';
 import '../more/more_harness.dart';
 import '../purchases/fakes.dart';
@@ -63,6 +67,7 @@ Future<_Shell> _pumpShell(
   List<JoinRequest> requests = const [],
   List<Member>? members,
   List<HouseholdList> lists = const [],
+  Set<String> flags = const {},
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -151,6 +156,8 @@ Future<_Shell> _pumpShell(
           BlocProvider<SessionCubit>.value(value: session),
           BlocProvider.value(value: language),
           BlocProvider.value(value: Analytics.off(cache)),
+          if (flags.isNotEmpty)
+            BlocProvider(create: (_) => Flags(forced: flags)),
           BlocProvider.value(value: purchases.entitlements),
           BlocProvider.value(value: purchases.purchases),
         ],
@@ -255,6 +262,110 @@ void main() {
       reason: 'inviting switches nothing',
     );
   });
+
+  testWidgets('Market keeps a separate invite on each household', (
+    tester,
+  ) async {
+    final s = await _pumpShell(tester, flags: marketFlags);
+    await _openSheet(tester);
+    expect(tester.widget(_key('household-row-home')), isA<MarketMenuRow>());
+    expect(_key('household-current'), findsOneWidget);
+    expect(_key('household-default-list-row'), findsNothing);
+    for (final id in ['home', 'club']) {
+      expect(_key('household-invite-$id').hitTestable(), findsOneWidget);
+    }
+    await tester.tap(_key('household-invite-club'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: _key('invite-sheet'),
+        matching: find.text('Sommerfest'),
+      ),
+      findsOneWidget,
+    );
+    expect((s.session.state as InHousehold).household.id, 'home');
+  });
+
+  testWidgets('legacy memberships keep the two-step voice fallback', (
+    tester,
+  ) async {
+    final s = await _pumpShell(
+      tester,
+      flags: {...marketFlags, defaultListFlag},
+    );
+    s.session.householdLists['home'] = const [
+      HouseholdList(id: 'weekly', name: 'Wocheneinkauf', position: 0),
+      HouseholdList(id: 'party', name: 'Grillabend', position: 1),
+    ];
+    await _openSheet(tester);
+    await tester.tap(_key('household-default-list-row'));
+    await tester.pumpAndSettle();
+    await tester.tap(_key('default-list-party'));
+    await tester.pumpAndSettle();
+    expect(s.session.listPicks, ['party']);
+    expect(find.text('Liste: Grillabend'), findsOneWidget);
+    await tester.tap(_key('household-default-row'));
+    await tester.pumpAndSettle();
+    await tester.tap(_key('household-default-club'));
+    await tester.pumpAndSettle();
+    expect(s.session.defaults, ['club']);
+    expect(_key('household-default-list-row'), findsNothing);
+    expect((s.session.state as InHousehold).household.id, 'home');
+  });
+
+  for (final (mode, flags) in const [
+    ('ordinary', <String>{}),
+    ('Market', marketFlags),
+  ]) {
+    testWidgets('$mode household dialogs at 320 px and 310% text', (
+      tester,
+    ) async {
+      final s = await _pumpShell(
+        tester,
+        flags: flags,
+        size: const Size(320, 568),
+        textScale: 3.1,
+        requests: const [
+          JoinRequest(id: 'r1', householdId: 'verein', householdName: 'Verein'),
+        ],
+      );
+      await _openSheet(tester);
+
+      Future<void> openRow(String key) async {
+        final row = _key(key);
+        await tester.scrollUntilVisible(
+          row.hitTestable(),
+          180,
+          scrollable: find
+              .descendant(
+                of: _key('household-sheet'),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+      }
+
+      await openRow('household-request-verein');
+      expect(
+        find.byType(MarketConfirm),
+        flags.isEmpty ? findsNothing : findsOneWidget,
+      );
+      await tester.tap(_key('join-request-withdraw-confirm').hitTestable());
+      await tester.pumpAndSettle();
+      expect(s.session.withdrawn, ['verein']);
+
+      await openRow('household-default-row');
+      final other = _key('household-default-club');
+      await tester.ensureVisible(other);
+      await tester.pumpAndSettle();
+      await tester.tap(other.hitTestable());
+      await tester.pumpAndSettle();
+      expect(s.session.defaults, ['club']);
+      expect((s.session.state as InHousehold).household.id, 'home');
+    });
+  }
 
   testWidgets('a row switches the list to that household', (tester) async {
     final s = await _pumpShell(tester);

@@ -1,5 +1,7 @@
 # App language
 
+**Internal Market preview.** In More → Settings → Language check that the current language appears in Settings and exactly one option is selected in the picker. Try device language, German and English. On a wide screen, Back returns to Settings in the detail pane. On a small phone check the full row and the focus outline. Use the [same preview flags as Quick Add](quick-add.md#market-preview). Last verified in Flutter tests on 21 December 2026 at local commit `06ce69e8`.
+
 The app speaks German or English. By default it follows the device's preferred languages (English when the device prefers neither, job 245; a French phone with German further down its list reads German). Under Mehr → Einstellungen → Sprache the user can pick „Deutsch“ or „English“ instead. The switch applies live to the whole UI (labels, snackbars, and the default categories' names where categories show, which on the users' build is nowhere: `hide-categories`) without a restart and is stored on the device, also across sign-out. The account keeps only the mail language: the language the app shows is saved as `mail_locale`, so sign-in and confirmation mails follow it (sign-in, `mail-language`).
 
 ## Sub-features

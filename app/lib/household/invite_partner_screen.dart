@@ -74,7 +74,11 @@ class const _InvitePartnerView(final Household household)
           ),
         if (problem != null)
           ProblemText(
-            householdProblemText(l10n, problem),
+            householdProblemText(
+              l10n,
+              problem,
+              independent: household.independent,
+            ),
             key: const ValueKey('invite-problem'),
           ),
         const SizedBox(height: 16),

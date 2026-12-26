@@ -1,10 +1,14 @@
-# Shopping reminders SR1 (flag `push-shopping-reminders`, full since 2026-11-29, Peter E4-A; job 472)
+# Shopping reminders
+
+**Market preview.** In dark Berry, choose a day, open the dial and switch to typing. Check the selected hour, minutes and AM/PM control use the current colours. Enter 6:30 PM. Check that OK returns to the editor and only Save writes the reminder.
 
 > **Independent lists pilot, off by default.** If a shopper loses their default list, reminders pause. Choosing a new default resumes the saved schedule for that list. A list they were invited to never takes over automatically.
 >
 > **Last verified for the pilot.** 19 December 2026, code version 98c82a5a, database and picker tests. The existing experience is described below.
 
-Under Mehr → „Benachrichtigungen & Erinnerungen“ / "Notifications & Reminders", in iPhone and Android builds with push, a card lists the person's reminders; its first row is the title „Einkaufserinnerungen“ / "Shopping reminders" (a heading for screen readers, key `reminders-title`; inside the card since job 500, a section label above it before). Each is a shopping day, „Am Tag davor“ / "The day before" or „Am Einkaufstag“ / "On the day", and a time; at that local time the push „Morgen ist Einkaufstag“ / "Shopping day tomorrow" (the day before) or „Heute ist Einkaufstag“ / "Shopping day today" (on the day) comes with the count of open items. Reminders are per person; other household members never see them. No reminder means off, everyone's start. Today nobody sees it: the flag is off for everyone, its privacy text waits behind the hold `shopping-reminders`, and sending needs the server switch `push_shopping_day` (off). With the flag on it replaces the [weekday chips](./shopping-day-reminder.md).
+Under Mehr → „Benachrichtigungen & Erinnerungen“ / "Notifications & Reminders", in iPhone and Android builds with push, a card lists the person's reminders; its first row is the title „Einkaufserinnerungen“ / "Shopping reminders" (a heading for screen readers, key `reminders-title`; inside the card since job 500, a section label above it before). Each is a shopping day, „Am Tag davor“ / "The day before" or „Am Einkaufstag“ / "On the day", and a time; the scheduled local time determines when the notification „Morgen ist Einkaufstag“ / "Shopping day tomorrow" (the day before) or „Heute ist Einkaufstag“ / "Shopping day today" (on the day) is due. It can include the count of open items. Reminders are per person; other household members never see them. No reminder means off, everyone's start. The [release settings](../../../../releases/flags.json) mark `push-shopping-reminders` as full and the policy hold as released. Sending needs the server switch `push_shopping_day` and phone permission. Where available this section replaces the [weekday chips](./shopping-day-reminder.md).
+
+**Internal Market preview.** Simulate a failed first read in the Flutter test. Expect „Deine Einkaufserinnerungen konnten nicht geladen werden.“ / “Couldn’t load your shopping reminders.” and no Add button. Tap „Erneut versuchen“ / “Try again” before the automatic retry after ten seconds. Check only one retry runs. On success add a reminder. Save stays disabled until you choose a weekday. Select „Samstag“ / “Saturday” and „Am Einkaufstag“ / “On the day”. Check the accessible label is the full weekday and the button is selected. The time stays on one line. The first write comes after „Speichern“ / “Save”. Reopen the row and delete it. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter widgets with a simulated reminder service.
 
 ## Sub-features
 
@@ -22,15 +26,17 @@ Under Mehr → „Benachrichtigungen & Erinnerungen“ / "Notifications & Remind
 
 - Mehr → „Benachrichtigungen & Erinnerungen“ (`/more/notifications`, below Einstellungen) → the card „Einkaufserinnerungen“, below the household-add switches and the name switch. Phone apps only, only with the flag on.
 
-## Driving it
+## Driving it with Playwright
 
-- Not on the web: the web build has no push service, so the section never shows, even with `FLAGS_ON=push-shopping-reminders`.
-- Widget tests: `app/test/settings/shopping_reminders_test.dart` (every case above) and `app/test/more/notifications_page_test.dart` (flag switching, the name switch on the same page, the alert switch alone creates no reminder). Goldens: `app/test/design/notifications_label_golden_test.dart`.
+Preconditions: the web build has no push service. Use it to check the absence of controls. Use the Flutter fixtures for editing.
+
+- Open `/more/notifications` on the web. Check that the name switch appears and `getByText('Einkaufserinnerungen')` finds nothing, even with `FLAGS_ON=push-shopping-reminders`.
+- Widget tests: `app/test/more/market_personal_test.dart` (Market, including the manual retry), `app/test/settings/shopping_reminders_test.dart` (the ordinary editor) and `app/test/more/notifications_page_test.dart` (flag switching, the name switch on the same page, the alert switch alone creates no reminder). Goldens: `app/test/design/notifications_label_golden_test.dart`.
 - SQL: `supabase/tests/shopping_reminders.test.sql` (one store, isolation, cap, duplicates, due times, DST, saved late, the 12 texts, export).
 
 ## Gotchas
 
 - Saving the old weekday chips (flag off, or an old build) replaces every reminder of the person with day-before 19:00 ones.
-- The cron runs every 10 minutes: a reminder at 19:05 arrives with the 19:10 run.
+- The scheduler checks every ten minutes. A 19:05 reminder can first be sent on the 19:10 run. Device delivery may be later.
 - The wheel and the dial are widget-tested only (goldens `sr1-sheet-ios-*`, `sr1-time-dial-*`, `sr1-time-input-ios-*`): the web build never shows the section, and VoiceOver and TalkBack were not tried on a device.
 - The push itself is unverified on a device (needs Firebase in the build, docs/PUSH.md).

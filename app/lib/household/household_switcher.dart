@@ -4,6 +4,9 @@ import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/core/pop_if_current.dart';
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/hex_radio.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_confirm.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/pointy_hex.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/default_list.dart';
@@ -43,6 +46,7 @@ class const HouseholdSheet({super.key}) extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final t = SnacklistColors.of(theme.brightness);
+    final market = activeMarketColors(context);
     final session = context.watch<SessionCubit>().state;
     if (session is! InHousehold) {
       return const SizedBox.shrink();
@@ -60,10 +64,11 @@ class const HouseholdSheet({super.key}) extends StatelessWidget {
               context,
               household: household,
               shown: household.id == shown.id,
+              hasInvite: true,
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (household.id == shown.id)
+                  if (market == null && household.id == shown.id)
                     Icon(
                       Icons.check,
                       key: const ValueKey('household-current'),
@@ -72,6 +77,7 @@ class const HouseholdSheet({super.key}) extends StatelessWidget {
                     ),
                   IconButton(
                     key: ValueKey('household-invite-${household.id}'),
+                    style: market == null ? null : marketMenuIcon(market),
                     tooltip: l10n.inviteSheetOpen(household.name),
                     icon: const Icon(Icons.person_add_outlined),
                     onPressed: () => unawaited(
@@ -129,10 +135,43 @@ Widget householdTile(
   required bool shown,
   required Widget trailing,
   required VoidCallback onTap,
+  bool hasInvite = false,
   String? title,
+  String? pickerDetail,
 }) {
   final l10n = AppLocalizations.of(context);
   final t = SnacklistColors.of(Theme.of(context).brightness);
+  if (activeMarketColors(context) != null) {
+    // The standalone sheet switches directly and has its own invite. The
+    // combined sheet opens household details or manages a single list.
+    final hasAction = hasInvite || household.independent;
+    final audience = household.memberCount == 1
+        ? l10n.flatPrivate
+        : l10n.flatPeople(household.memberCount);
+    return MarketMenuRow(
+      key: ValueKey('household-row-${household.id}'),
+      stackActionAtLargeText: household.independent && household.captureDefault,
+      label: household.label(l10n),
+      selected: shown,
+      checkKey: const ValueKey('household-current'),
+      icon: !household.independent
+          ? Icons.home_outlined
+          : household.memberCount == 1
+          ? Icons.lock_outline
+          : Icons.group_outlined,
+      detail: household.independent
+          ? [
+              if (pickerDetail != null && pickerDetail != audience)
+                pickerDetail,
+              audience,
+              if (household.captureDefault) l10n.flatDefault,
+            ].join(MarketSign.compact(context) ? '\n' : ' · ')
+          : l10n.householdMembers(household.memberCount),
+      action: hasAction ? trailing : null,
+      chevron: !hasAction,
+      onTap: onTap,
+    );
+  }
   return FocusRingTile(
     key: ValueKey('household-row-${household.id}'),
     child: ListTile(
@@ -190,6 +229,75 @@ List<Widget> householdSheetTail(
     router.go(path);
   }
 
+  if (activeMarketColors(context) case final c?) {
+    return [
+      for (final request in session.requests)
+        MarketMenuRow(
+          key: ValueKey('household-request-${request.householdId}'),
+          label: request.householdName,
+          detail: l10n.joinRequestPending,
+          icon: Icons.hourglass_top_outlined,
+          onTap: () => unawaited(_offerWithdraw(context, request)),
+        ),
+      Divider(height: HlSpace.s5, indent: 24, endIndent: 24, color: c.divider),
+      MarketMenuRow(
+        key: const ValueKey('household-new'),
+        label: session.independent ? l10n.listNew : l10n.newHousehold,
+        icon: Icons.add,
+        onTap: () => go(newHouseholdPath),
+      ),
+      MarketMenuRow(
+        key: const ValueKey('household-join'),
+        label: l10n.joinWithCode,
+        icon: Icons.tag,
+        onTap: () => go(joinCodePath),
+      ),
+      if (session.independent) ...[
+        if (session.defaultHousehold.capturePaused)
+          Padding(
+            padding: const EdgeInsets.all(HlSpace.s4),
+            child: Text(
+              l10n.flatPaused,
+              style: MarketType.detail.copyWith(color: c.pending),
+            ),
+          ),
+      ] else ...[
+        const Divider(indent: 24, endIndent: 24),
+        MarketMenuRow(
+          key: const ValueKey('household-default-row'),
+          label: l10n.voiceDefaultLabel,
+          icon: Icons.record_voice_over_outlined,
+          detail: session.defaultHousehold.name,
+          onTap: voiceDefault ?? () => unawaited(showDefaultPicker(context)),
+          chevron: true,
+          // The combined picker chooses household and list in one flow.
+          extra: voiceDefault == null
+              ? null
+              : DefaultListPicker(
+                  householdId: session.defaultHousehold.id,
+                  single: true,
+                  builder: (context, list, _) => Text(
+                    list,
+                    semanticsLabel: l10n.defaultListRow(list),
+                    key: const ValueKey('household-default-list-name'),
+                    style: MarketType.detail.copyWith(color: c.detail),
+                  ),
+                ),
+        ),
+        if (voiceDefault == null)
+          DefaultListPicker(
+            householdId: session.defaultHousehold.id,
+            builder: (context, list, pick) => MarketMenuRow(
+              key: const ValueKey('household-default-list-row'),
+              label: l10n.defaultListRow(list),
+              icon: Icons.checklist,
+              chevron: true,
+              onTap: pick,
+            ),
+          ),
+      ],
+    ];
+  }
   return [
     // Asked to join, not in it yet (job 169b W3 M): greyed, no switching
     // into it; a tap offers to withdraw.
@@ -388,23 +496,38 @@ Future<void> _offerWithdraw(BuildContext context, JoinRequest request) async {
   final session = context.read<SessionCubit>();
   final notices = Notices.of(context);
   final l10n = AppLocalizations.of(context);
+  final colors = activeMarketColors(context);
+  const dialogKey = ValueKey('join-request-withdraw-dialog');
+  const confirmKey = ValueKey('join-request-withdraw-confirm');
+  final question = l10n.joinRequestWithdrawFor(request.householdName);
   final withdraw = await showDialog<bool>(
     context: context,
-    builder: (dialog) => AlertDialog(
-      key: const ValueKey('join-request-withdraw-dialog'),
-      title: Text(l10n.joinRequestWithdrawFor(request.householdName)),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialog).pop(false),
-          child: Text(l10n.cancel),
-        ),
-        FilledButton(
-          key: const ValueKey('join-request-withdraw-confirm'),
-          onPressed: () => Navigator.of(dialog).pop(true),
-          child: Text(l10n.joinRequestWithdraw),
-        ),
-      ],
-    ),
+    builder: (dialog) => colors != null
+        ? MarketConfirm(
+            key: dialogKey,
+            colors: colors,
+            question: question,
+            confirmKey: confirmKey,
+            confirm: l10n.joinRequestWithdraw,
+            cancel: l10n.cancel,
+            destructive: true,
+          )
+        : AlertDialog(
+            key: dialogKey,
+            scrollable: true,
+            title: Text(question),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialog).pop(false),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton(
+                key: confirmKey,
+                onPressed: () => Navigator.of(dialog).pop(true),
+                child: Text(l10n.joinRequestWithdraw),
+              ),
+            ],
+          ),
   );
   if (withdraw != true) {
     return;
@@ -413,7 +536,15 @@ Future<void> _offerWithdraw(BuildContext context, JoinRequest request) async {
     await session.withdrawJoinRequest(request.householdId);
   } on HouseholdError catch (e) {
     notices.showSnackBar(
-      SnackBar(content: Text(householdProblemText(l10n, e.problem))),
+      SnackBar(
+        content: Text(
+          householdProblemText(
+            l10n,
+            e.problem,
+            independent: independentMembership(session.state),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -444,7 +575,15 @@ class _DefaultPickerState() extends State<_DefaultPicker> {
       }
     } on HouseholdError catch (e) {
       notices.showSnackBar(
-        SnackBar(content: Text(householdProblemText(l10n, e.problem))),
+        SnackBar(
+          content: Text(
+            householdProblemText(
+              l10n,
+              e.problem,
+              independent: independentMembership(session.state),
+            ),
+          ),
+        ),
       );
       if (mounted) {
         setState(() => _picked = null);
@@ -461,41 +600,40 @@ class _DefaultPickerState() extends State<_DefaultPicker> {
     }
     return AlertDialog(
       key: const ValueKey('household-default-picker'),
+      scrollable: true,
       title: Text(l10n.voiceDefaultTitle),
       contentPadding: const EdgeInsets.fromLTRB(0, HlSpace.s4, 0, 0),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Text(l10n.voiceDefaultBody),
-            ),
-            const SizedBox(height: HlSpace.s2),
-            IgnorePointer(
-              ignoring: _picked != null,
-              child: RadioGroup<String>(
-                groupValue: _picked ?? session.defaultHousehold.id,
-                onChanged: (id) {
-                  if (id != null && id != session.defaultHousehold.id) {
-                    unawaited(_pick(id));
-                  }
-                },
-                child: Column(
-                  children: [
-                    for (final household in session.households)
-                      HexRadioTile<String>(
-                        key: ValueKey('household-default-${household.id}'),
-                        value: household.id,
-                        title: Text(household.name),
-                      ),
-                  ],
-                ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(l10n.voiceDefaultBody),
+          ),
+          const SizedBox(height: HlSpace.s2),
+          IgnorePointer(
+            ignoring: _picked != null,
+            child: RadioGroup<String>(
+              groupValue: _picked ?? session.defaultHousehold.id,
+              onChanged: (id) {
+                if (id != null && id != session.defaultHousehold.id) {
+                  unawaited(_pick(id));
+                }
+              },
+              child: Column(
+                children: [
+                  for (final household in session.households)
+                    HexRadioTile<String>(
+                      key: ValueKey('household-default-${household.id}'),
+                      value: household.id,
+                      title: Text(household.name),
+                    ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
       actions: [
         TextButton(

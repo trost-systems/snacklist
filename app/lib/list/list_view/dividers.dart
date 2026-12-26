@@ -1,3 +1,5 @@
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -7,8 +9,10 @@ import 'package:family_groceries/list/list_view/item_icon.dart';
 import 'package:family_groceries/list/list_view/item_row.dart';
 import 'package:family_groceries/list/list_view/leaving_rows.dart';
 import 'package:family_groceries/list/list_view/sections.dart';
+import 'package:family_groceries/list/list_view/store_app_shortcut.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/list/retailer.dart';
+import 'package:family_groceries/list/store_app.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A section's divider, laid out like „Zuletzt verwendet“'s header: the
@@ -25,13 +29,13 @@ class const StoreDivider({
   required final LeavingRows leaving,
   required final VoidCallback onToggle,
   final RetailerApp? app,
-  final VoidCallback? onOpenApp,
   super.key,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final name = section.store?.name ?? l10n.noStore;
+    final store = section.store;
+    final name = store?.name ?? l10n.noStore;
     final app = this.app;
     final fold = Semantics(
       container: true,
@@ -41,8 +45,7 @@ class const StoreDivider({
       hint: folded ? l10n.expandSection : l10n.collapseSection,
       onTap: onToggle,
       excludeSemantics: true,
-      // A hold, as long as a row's, claims the press, so its release is no
-      // tap: a hold does nothing.
+      // A hold claims the press so releasing it does not fold the store.
       child: Hold(
         onHold: () {},
         child: GestureDetector(
@@ -60,23 +63,43 @@ class const StoreDivider({
     return _ClosesWithRows(
       items: [for (final block in section.blocks) ...block.items],
       leaving: leaving,
-      child: app == null
+      child: app == null || store == null
           ? fold
-          : Row(
-              children: [
-                Expanded(child: fold),
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    start: 10,
-                    end: HlSpace.s1,
+          : storeAppShortcut(
+              context,
+              store: store,
+              app: app,
+              source: StoreAppSource.header,
+              builder: (open, failure) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: fold),
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          start: 10,
+                          end: HlSpace.s1,
+                        ),
+                        child: _AppKey(
+                          key: ValueKey('store-app-${section.key}'),
+                          app: app,
+                          retry: failure != null,
+                          onOpen: open,
+                        ),
+                      ),
+                    ],
                   ),
-                  child: _AppKey(
-                    key: ValueKey('store-app-${section.key}'),
-                    app: app,
-                    onOpen: onOpenApp ?? () {},
-                  ),
-                ),
-              ],
+                  if (failure != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: HlSpace.s4,
+                        vertical: HlSpace.s1,
+                      ),
+                      child: failure,
+                    ),
+                ],
+              ),
             ),
     );
   }
@@ -87,18 +110,22 @@ class const StoreDivider({
 /// opens nothing.
 class const _AppKey({
   required final RetailerApp app,
+  required final bool retry,
   required final VoidCallback onOpen,
   super.key,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = SnacklistColors.of(Theme.of(context).brightness);
+    final market = activeMarketColors(context);
+    final l10n = AppLocalizations.of(context);
+    final open = l10n.storeAppOpen(app.name);
     // A label, not a tooltip: on the web a showing tooltip moves the
     // route's semantics.
     return Semantics(
       container: true,
       button: true,
-      label: AppLocalizations.of(context).storeAppOpen(app.name),
+      label: retry ? '${l10n.marketRetry} · $open' : open,
       excludeSemantics: true,
       onTap: onOpen,
       child: Hold(
@@ -108,7 +135,11 @@ class const _AppKey({
           child: IconButton(
             onPressed: onOpen,
             padding: EdgeInsets.zero,
-            icon: Icon(Icons.open_in_new, size: 22, color: t.brand),
+            icon: Icon(
+              retry ? Icons.refresh : Icons.open_in_new,
+              size: 22,
+              color: market?.text ?? t.brand,
+            ),
           ),
         ),
       ),
@@ -125,67 +156,68 @@ class const _Head({
   required final bool keyed,
 }) extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minHeight: 52),
-    padding: EdgeInsetsDirectional.fromSTEB(18, 2, keyed ? 0 : 24, 2),
-    child: _row(context),
-  );
+  Widget build(BuildContext context) {
+    // At 200% keep just the number. Screen readers still hear the word.
+    // In Market the rule and its margins also give way to the store name.
+    // The fold control is still the entire row.
+    final numberOnly = MediaQuery.textScalerOf(context).scale(1) >= 2;
+    final compact = numberOnly && MarketScope.maybeOf(context) != null;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 52),
+      padding: EdgeInsetsDirectional.fromSTEB(
+        18,
+        2,
+        keyed ? 0 : (compact ? HlSpace.s3 : 24),
+        2,
+      ),
+      child: _row(context, numberOnly: numberOnly, compact: compact),
+    );
+  }
 
-  Widget _row(BuildContext context) {
+  Widget _row(
+    BuildContext context, {
+    required bool numberOnly,
+    required bool compact,
+  }) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final store = section.store;
     final t = SnacklistColors.of(scheme.brightness);
-    final tint = store == null ? scheme.outline : t.brand;
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    // From 200 % the word would take the room the name needs; the
-    // screen reader label keeps it.
-    final numberOnly = MediaQuery.textScalerOf(context).scale(1) >= 2;
-    return LayoutBuilder(
-      builder: (context, outer) => Row(
-        spacing: 10,
-        children: [
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) => Row(
-                spacing: 10,
-                children: [
-                  // The name as „Zuletzt verwendet“ shows its title (Peter,
-                  // job 313): plain text in ListTile's title style. It comes
-                  // before the line, which may shrink to nothing at large
-                  // text, and wraps once before it is cut.
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: (constraints.maxWidth - 10).clamp(0, 1e9),
-                    ),
-                    child: Text(
-                      name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: store == null
-                            ? scheme.onSurfaceVariant
-                            : scheme.onSurface,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Container(
-                      height: 3,
-                      decoration: BoxDecoration(
-                        color: tint,
-                        borderRadius: BorderRadius.circular(HlRadius.full),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+    final market = activeMarketColors(context);
+    final tint = market?.divider ?? (store == null ? scheme.outline : t.brand);
+    final reduce = hlReduceMotion(context);
+    final title = Text(
+      name,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: market != null
+          ? MarketType.section.copyWith(color: market.text)
+          : Theme.of(context).textTheme.bodyLarge?.copyWith(
+              color: store == null ? scheme.onSurfaceVariant : scheme.onSurface,
             ),
-          ),
-          // At most half the row, so large text wraps the count instead of
-          // squeezing the store's name to nothing.
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: outer.maxWidth / 2),
+    );
+    return LayoutBuilder(
+      builder: (context, outer) {
+        // At most half the row, so large text wraps the count instead of
+        // squeezing the store's name to nothing.
+        final count = ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: outer.maxWidth / 2),
+          child: Container(
+            decoration: market == null
+                ? null
+                : BoxDecoration(
+                    color: market.selection,
+                    borderRadius: marketCorners(
+                      MarketTokens.smallRound,
+                      MarketTokens.smallTight,
+                    ),
+                  ),
+            padding: market == null
+                ? EdgeInsets.zero
+                : const EdgeInsets.symmetric(
+                    horizontal: HlSpace.s2,
+                    vertical: HlSpace.s1,
+                  ),
             child: Text.rich(
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -197,7 +229,7 @@ class const _Head({
                       fontFamily: HlFont.display,
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
-                      color: scheme.onSurface,
+                      color: market?.onSelection ?? scheme.onSurface,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -205,54 +237,120 @@ class const _Head({
                     TextSpan(text: ' ${l10n.itemsWord(section.count)}'),
                 ],
               ),
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: scheme.onSurfaceVariant,
+              style: market != null
+                  ? MarketType.hint.copyWith(color: market.onSelection)
+                  : TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: scheme.onSurfaceVariant,
+                    ),
+            ),
+          ),
+        );
+        // ExpansionTile's caret: plain, in its collapsed colour. The whole
+        // row taps.
+        final caret = AnimatedRotation(
+          turns: folded ? -0.25 : 0,
+          duration: reduce ? Duration.zero : HlDuration.short,
+          curve: HlEasing.standard,
+          child: Icon(
+            Icons.expand_more,
+            size: 24,
+            color: scheme.onSurfaceVariant,
+          ),
+        );
+        if (compact) {
+          // Keep the number next to the caret. If the pair would split the
+          // store name, let it flow below and give the name the full width.
+          return OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
+            spacing: HlSpace.s2,
+            children: [
+              title,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: HlSpace.s2,
+                children: [count, caret],
+              ),
+            ],
+          );
+        }
+        const gap = 10.0;
+        return Row(
+          spacing: gap,
+          children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) => Row(
+                  spacing: gap,
+                  children: [
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: (constraints.maxWidth - gap).clamp(0, 1e9),
+                      ),
+                      child: title,
+                    ),
+                    Expanded(
+                      child: Container(
+                        height: market == null ? 3 : 1,
+                        decoration: BoxDecoration(
+                          color: tint,
+                          borderRadius: BorderRadius.circular(HlRadius.full),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          // ExpansionTile's caret: plain, in its collapsed colour. The whole
-          // row taps.
-          AnimatedRotation(
-            turns: folded ? -0.25 : 0,
-            duration: reduce ? Duration.zero : HlDuration.short,
-            curve: HlEasing.standard,
-            child: Icon(
-              Icons.expand_more,
-              size: 24,
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
+            count,
+            caret,
+          ],
+        );
+      },
     );
   }
 }
 
-/// The one-time tip under the first header with an app key (job 313):
-/// the key's icon, what it does, and a close X. A line outside the
-/// header, not a pill.
-class const StoreAppTip({required final VoidCallback onClose, super.key})
-    extends StatelessWidget {
+/// The one-time tip under the first header with an app key (job 313).
+/// Market names the app and leaves just one arrow, the actual button.
+class const StoreAppTip({
+  required final VoidCallback onClose,
+  final RetailerApp? app,
+  super.key,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final t = SnacklistColors.of(scheme.brightness);
+    final market = activeMarketColors(context);
+    final hint = switch ((market, app)) {
+      (final MarketColors colors, final RetailerApp target) => Text(
+        l10n.marketStoreAppHint(target.name),
+        style: MarketType.detail.copyWith(color: colors.detail),
+      ),
+      _ => null,
+    };
     return Padding(
       padding: const EdgeInsetsDirectional.only(start: 18, end: HlSpace.s1),
       child: Row(
         spacing: HlSpace.s2,
         children: [
-          ExcludeSemantics(
-            child: Icon(Icons.open_in_new, size: 18, color: t.brand),
-          ),
-          Expanded(
-            child: Text(
-              l10n.storeAppTip,
-              style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+          if (hint == null)
+            ExcludeSemantics(
+              child: Icon(Icons.open_in_new, size: 18, color: t.brand),
             ),
+          Expanded(
+            child:
+                hint ??
+                Text(
+                  l10n.storeAppTip,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
           ),
           Semantics(
             container: true,

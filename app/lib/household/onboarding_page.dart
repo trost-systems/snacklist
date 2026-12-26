@@ -1,3 +1,5 @@
+import 'package:family_groceries/core/market_preference.dart';
+import 'package:family_groceries/design/market_setup.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/shell/router.dart';
@@ -37,42 +39,54 @@ class const OnboardingPage({
   super.key,
 }) extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => PopScope(
-    // A page gone to (the household sheet's join and create, job 206) is
-    // its navigator's only one: Android's back would close the app. Always
-    // there, since a wrapper that comes and goes with [onBack] would build
-    // the page anew and lose what was typed.
-    canPop: onBack == null,
-    onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) {
-        onBack?.call();
-      }
-    },
-    child: Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-        automaticallyImplyLeading: false,
-        leading: onBack == null ? null : BackButton(onPressed: onBack),
-        actions: actions,
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: ListView(
-            key: listKey,
-            controller: controller,
-            // Clear of the home indicator, and in the More tab of the
-            // floating tab pill.
-            padding: const EdgeInsets.all(24).add(
-              EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-            ),
-            shrinkWrap: true,
-            children: children,
-          ),
+  Widget build(BuildContext context) {
+    final palette = MarketPreference.previewOf(context);
+    final list = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: ListView(
+          key: listKey,
+          controller: controller,
+          // Clear of the home indicator, and in the More tab of the
+          // floating tab pill.
+          padding: const EdgeInsets.all(
+            24,
+          ).add(EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom)),
+          shrinkWrap: true,
+          children: children,
         ),
       ),
-    ),
-  );
+    );
+    return PopScope(
+      // A page gone to (the household sheet's join and create, job 206) is
+      // its navigator's only one: Android's back would close the app. Always
+      // there, since a wrapper that comes and goes with [onBack] would build
+      // the page anew and lose what was typed.
+      canPop: onBack == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          onBack?.call();
+        }
+      },
+      child: palette != null
+          ? MarketSetupPage(
+              palette: palette,
+              title: title,
+              onBack: onBack,
+              actions: actions ?? const [],
+              body: list,
+            )
+          : Scaffold(
+              appBar: AppBar(
+                title: Text(title),
+                automaticallyImplyLeading: false,
+                leading: onBack == null ? null : BackButton(onPressed: onBack),
+                actions: actions,
+              ),
+              body: list,
+            ),
+    );
+  }
 }
 
 /// What the user reads for [problem].
@@ -86,11 +100,13 @@ String householdProblemText(
   HouseholdProblem.tooManyAttempts => l10n.tooManyAttempts,
   HouseholdProblem.offline => l10n.householdOffline,
   HouseholdProblem.archiveDisabled => l10n.householdArchiveDisabled,
-  HouseholdProblem.declinedRecently => l10n.joinDeclinedRecently,
+  HouseholdProblem.declinedRecently =>
+    independent ? l10n.joinDeclinedRecentlyList : l10n.joinDeclinedRecently,
   HouseholdProblem.tooManyHouseholds =>
     independent ? l10n.flatLimit : l10n.tooManyHouseholds,
   HouseholdProblem.notAdmin => l10n.householdNotAdmin,
-  HouseholdProblem.notOwner => l10n.householdNotOwner,
+  HouseholdProblem.notOwner =>
+    independent ? l10n.listNotOwner : l10n.householdNotOwner,
   HouseholdProblem.cannotRemove => l10n.householdCannotRemove,
   HouseholdProblem.notMember ||
   HouseholdProblem.other => l10n.genericError(problem.name),

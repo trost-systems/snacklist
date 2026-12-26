@@ -8,6 +8,7 @@ import 'package:family_groceries/list/entry.dart';
 import 'package:family_groceries/list/list_repository.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/onboarding/draft.dart';
+import 'package:family_groceries/onboarding/first_trip.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -115,6 +116,25 @@ class OnboardingCubit(
   /// sign-out, not a start signed out, parks the draft.
   var _signedIn = false;
 
+  FirstTrip? _firstTrip;
+  FirstTrip? get firstTrip => _firstTrip;
+  DinnerReceipt? _receipt;
+  DinnerReceipt? get receipt => _receipt;
+
+  /// A free exit never opens the offer. A late sheet result cannot
+  /// follow a switch to another list or another signed-in user.
+  void endFirstTrip(FirstTrip trip, {DinnerReceipt? showPlans}) {
+    if (trip != _firstTrip || trip.dismissed) {
+      return;
+    }
+    trip.dismissed = true;
+    if (showPlans != null && showPlans.added.isNotEmpty) {
+      _receipt = showPlans;
+      _offerPaywall = true;
+      paywallOfferListenable.notify();
+    }
+  }
+
   /// Set by [finish] until the onboarding paywall is left or skipped.
   /// Not saved: a restart does not offer it again.
   var _offerPaywall = false;
@@ -135,6 +155,7 @@ class OnboardingCubit(
       return;
     }
     _offerPaywall = false;
+    _receipt = null;
     paywallOfferListenable.notify();
   }
 
@@ -179,7 +200,7 @@ class OnboardingCubit(
 
   /// Adds [text] as a thing the user needs, unless it is there already (any
   /// case or spacing).
-  void addItem(String text) {
+  void addItem(String text, {bool privateList = false}) {
     final trimmed = text.trim().replaceAll(RegExp(r'\s+'), ' ');
     if (trimmed.isEmpty) {
       return;
@@ -188,6 +209,9 @@ class OnboardingCubit(
       (d) => d.items.any((i) => _same(i.text, trimmed))
           ? d
           : d.copyWith(
+              // Mark an early private choice in the same persisted update as
+              // its item. A changed pilot must never send it to a group.
+              privateList: privateList || d.privateList,
               items: [
                 ...d.items,
                 DraftItem(id: const Uuid().v4(), text: trimmed),
@@ -209,6 +233,14 @@ class OnboardingCubit(
   /// The user dropped the guided start, or it is done.
   void discard() => emit(null);
 
+  static String? _account(Session session) => switch (session) {
+    NeedsHousehold(:final userId) || InHousehold(:final userId) => userId,
+    _ => null,
+  };
+
+  static bool _knowsList(Session session, String id) =>
+      session is InHousehold && session.households.any((h) => h.id == id);
+
   /// Makes the draft the user's household: creates it with the name and
   /// stores (signed in without one), sets its kind and adds the items. A
   /// user who turns out to be in a household already (they signed in to an
@@ -221,11 +253,21 @@ class OnboardingCubit(
     SessionCubit session,
     OnboardingBackend backend, {
     required String defaultName,
+    bool firstTrip = false,
   }) async {
     var draft = state;
     if (draft == null) {
       return;
     }
+    // A legacy draft may be moved to private storage during this call.
+    // Enrollment depends on the choice at the start of setup.
+    final personal = firstTrip && draft.privateList;
+    final actor = _account(session.state);
+    if (actor == null) {
+      return;
+    }
+    bool stillCurrent(OnboardingDraft request) =>
+        !isClosed && state == request && _account(session.state) == actor;
     final listMode = switch (session.state) {
       NeedsHousehold(:final independent) ||
       InHousehold(:final independent) => independent,
@@ -261,10 +303,25 @@ class OnboardingCubit(
         kind: draft.kind?.name,
         requestId: draft.requestId,
       );
-      if (session.state case InHousehold(:final userId)) {
-        draft = draft.copyWith(userId: userId, householdId: id);
-        emit(draft);
+      if (!stillCurrent(draft)) {
+        return;
       }
+      // A realtime access notification can supersede the create's refresh.
+      // Its successful reply then arrives before the session knows the list.
+      // Re-read once, without changing the shopper's current selection.
+      if (listMode && !_knowsList(session.state, id)) {
+        await householdCall(session.refresh);
+        if (!stillCurrent(draft)) {
+          return;
+        }
+      }
+      // Keep the original request and item ids for the setup retry. A quiet
+      // return here would leave the shopper watching the spinner forever.
+      if (!_knowsList(session.state, id)) {
+        throw const HouseholdError(HouseholdProblem.other);
+      }
+      draft = draft.copyWith(userId: actor, householdId: id);
+      emit(draft);
     }
     final current = session.state;
     if (current is! InHousehold) {
@@ -304,8 +361,11 @@ class OnboardingCubit(
         }
       }
     }
+    if (!stillCurrent(draft)) {
+      return;
+    }
     await backend.addItems(household.id, draft.items);
-    if (state == null) {
+    if (!stillCurrent(draft)) {
       return;
     }
     if (!ours) {
@@ -313,8 +373,22 @@ class OnboardingCubit(
       return;
     }
     if (current.independent) {
+      if (household.listId case final listId?
+          when personal &&
+              draft.items.isNotEmpty &&
+              draft.userId == current.userId) {
+        final trip = FirstTrip(
+          userId: current.userId,
+          householdId: household.id,
+          listId: listId,
+          itemIds: {for (final item in draft.items) item.id},
+        );
+        if (trip.matches(session.state)) {
+          _firstTrip = trip;
+        }
+      }
       emit(draft);
-      finish(invited: false);
+      finish(invited: false, offer: !personal);
       return;
     }
     if (draft.laterKinds.isNotEmpty) {
@@ -332,7 +406,7 @@ class OnboardingCubit(
   /// The invite step is left, or „Nur ich“ had no one to invite: the
   /// guided start is done, and the Premium offer may follow. [discard]
   /// does not offer it (a sign-in to an existing household, a join).
-  void finish({required bool invited}) {
+  void finish({required bool invited, bool offer = true}) {
     if (state case final draft?) {
       analytics?.track('onboarding_completed', {
         'kind': draft.kind?.name ?? 'skipped',
@@ -343,7 +417,7 @@ class OnboardingCubit(
       });
     }
     final quiet = state == null;
-    _offerPaywall = true;
+    _offerPaywall = offer;
     discard();
     if (quiet) {
       paywallOfferListenable.notify();
@@ -363,6 +437,12 @@ class OnboardingCubit(
     final draft = state;
     final signedOut = _signedIn && session is SignedOut;
     _signedIn = session is NeedsHousehold || session is InHousehold;
+    if (_firstTrip case final trip?
+        when session is! SessionLoading && !trip.matches(session)) {
+      _firstTrip = null;
+      _receipt = null;
+      _offerPaywall = false;
+    }
     if (signedOut) {
       _offerPaywall = false;
     }

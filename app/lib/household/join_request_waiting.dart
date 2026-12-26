@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/core/market_preference.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_setup.dart';
 import 'package:family_groceries/design/pointy_hex.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/invite_repository.dart';
@@ -121,15 +124,20 @@ class _JoinRequestWaitingState() extends State<JoinRequestWaiting> {
         children: [
           const SizedBox(height: HlSpace.s4),
           Center(
-            child: PointyHex(
-              face: t.honey,
-              size: 72,
-              child: Icon(
-                Icons.hourglass_top_outlined,
-                size: 28,
-                color: t.onHoney,
-              ),
-            ),
+            child: MarketPreference.previewOf(context) == null
+                ? PointyHex(
+                    face: t.honey,
+                    size: 72,
+                    child: Icon(
+                      Icons.hourglass_top_outlined,
+                      size: 28,
+                      color: t.onHoney,
+                    ),
+                  )
+                : const MarketMark(
+                    icon: Icons.hourglass_top_outlined,
+                    size: 72,
+                  ),
           ),
           const SizedBox(height: HlSpace.s5),
           Semantics(
@@ -145,25 +153,23 @@ class _JoinRequestWaitingState() extends State<JoinRequestWaiting> {
           ),
           if (problem != null)
             ProblemText(
-              householdProblemText(l10n, problem),
+              householdProblemText(l10n, problem, independent: independent),
               key: const ValueKey('join-request-problem'),
             ),
           const SizedBox(height: HlSpace.s6),
           if (inHousehold)
-            FilledButton(
+            setupAction(
               key: const ValueKey('join-request-go-on'),
               onPressed: () => leaveStep(context),
-              child: Text(l10n.joinRequestToList),
+              label: l10n.joinRequestToList,
             )
           else if (!jh2)
-            FilledButton(
+            setupAction(
               key: const ValueKey('join-request-go-on'),
               onPressed: _ownHousehold,
-              child: Text(
-                independent
-                    ? l10n.jh2JoinRequestOwnList
-                    : l10n.joinRequestCreateOwn,
-              ),
+              label: independent
+                  ? l10n.jh2JoinRequestOwnList
+                  : l10n.joinRequestCreateOwn,
             ),
           const SizedBox(height: HlSpace.s2),
           TextButton(

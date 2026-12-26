@@ -13,6 +13,8 @@ import 'package:snacklist_widgetbook/src/hex_controls.dart';
 import 'package:snacklist_widgetbook/src/hex_segmented_stories.dart';
 import 'package:snacklist_widgetbook/src/hex_shapes.dart';
 import 'package:snacklist_widgetbook/src/home.dart';
+import 'package:snacklist_widgetbook/src/market/app_art.dart';
+import 'package:snacklist_widgetbook/src/market/stories.dart';
 import 'package:snacklist_widgetbook/src/stickers.dart';
 import 'package:snacklist_widgetbook/src/story.dart';
 import 'package:snacklist_widgetbook/src/surfaces.dart';
@@ -35,6 +37,7 @@ final components = [
   ...fieldComponents,
   ...appComponents,
   ...tokenComponents,
+  ...marketComponents,
 ];
 
 /// Puts the story on the theme's surface, centred with a gutter, on a
@@ -54,6 +57,7 @@ Config catalogConfig({ScenarioCallback? setUp}) => Config(
   home: const CatalogHome(),
   appBuilder: (context, child) => MaterialApp(
     debugShowCheckedModeBanner: false,
+    builder: withMarketArt,
     localizationsDelegates: appLocalizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     locale: const Locale('de'),

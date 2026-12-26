@@ -6,6 +6,7 @@ import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/device_cache.dart';
 import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/feedback/feedback_context.dart';
@@ -28,6 +29,7 @@ import 'package:family_groceries/push/household_add_alert.dart';
 import 'package:family_groceries/report/report_repository.dart';
 import 'package:family_groceries/review/store_review.dart';
 import 'package:family_groceries/session/session_cubit.dart';
+import 'package:family_groceries/session/your_name.dart';
 import 'package:family_groceries/settings/account_repository.dart';
 import 'package:family_groceries/settings/integration_lock.dart';
 import 'package:family_groceries/settings/shopping_day.dart';
@@ -94,6 +96,13 @@ final serverTokens = <Map<String, Object?>>[];
 /// The OAuth grants (connected apps) the fake auth server answers.
 final serverGrants = <Map<String, Object?>>[];
 
+/// Optional independent-list replies for the same OAuth connections.
+final serverAccess = <String, Object>{};
+
+/// A test can model a changed permission or a failed response without
+/// replacing the navigator or the production access repository.
+http.Response? Function(http.Request request)? accessResponse;
+
 /// A [Text] showing [label], also when a word too wide for its line was
 /// hyphenated onto more lines (the test font's glyphs are wide:
 /// „Datenschutzerklärung“ does not fit a 390 px row): its screen-reader
@@ -128,23 +137,30 @@ Future<void> fakeSupabase() async {
     url: 'http://localhost:54321',
     publishableKey: 'test',
     httpClient: MockClient(
-      (request) async => http.Response(
-        jsonEncode(switch (request.url.path) {
-          final p when p.endsWith('personal_access_tokens') => serverTokens,
-          final p when p.endsWith('/user/oauth/grants') => serverGrants,
-          final p when p.endsWith('/rpc/trip_history') => const {
-            'trips': <Object>[],
-            'premium': true,
-            'since': null,
-            'locked': 0,
-          },
-          _ => const <Object>[],
-        }),
-        200,
-        headers: {'content-type': 'application/json'},
-        // postgrest reads the method back from the response.
-        request: request,
-      ),
+      (request) async =>
+          accessResponse?.call(request) ??
+          http.Response(
+            jsonEncode(switch (request.url.path) {
+              final p when p.endsWith('personal_access_tokens') => serverTokens,
+              final p when p.endsWith('/user/oauth/grants') => serverGrants,
+              final p when serverAccess.containsKey(p) => serverAccess[p],
+              '/rest/v1/rpc/unified_keys' ||
+              '/rest/v1/rpc/claude_listing' ||
+              '/rest/v1/rpc/mcp_lists' ||
+              '/rest/v1/rpc/mcp_lists_stores' => false,
+              final p when p.endsWith('/rpc/trip_history') => const {
+                'trips': <Object>[],
+                'premium': true,
+                'since': null,
+                'locked': 0,
+              },
+              _ => const <Object>[],
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+            // postgrest reads the method back from the response.
+            request: request,
+          ),
     ),
     authOptions: const FlutterAuthClientOptions(
       localStorage: EmptyLocalStorage(),
@@ -178,6 +194,13 @@ Future<More> pumpMore(
   Size size = const Size(390, 844),
   AppLanguage? language,
   ThemeMode theme = ThemeMode.system,
+  InHousehold? initial,
+  MarketPreference? preference,
+  YourNameCubit? names,
+  AccountRepository? account,
+  bool showDebugBanner = true,
+  double pixelRatio = 1,
+  EdgeInsets? padding,
 
   /// The device's light or dark setting.
   Brightness deviceBrightness = Brightness.light,
@@ -230,6 +253,7 @@ Future<More> pumpMore(
   /// The feedback server: the notes and ideas Feedback & Ideen reads (job
   /// 268); an empty one by default.
   FakeFeedbackRepository? feedback,
+  FeedbackDevice? feedbackDevice,
 
   /// The `report` function (job 281); one without a prefill by default.
   FakeReportRepository? report,
@@ -255,8 +279,20 @@ Future<More> pumpMore(
   ShoppingReminders? shoppingReminders,
 }) async {
   tester.view
-    ..devicePixelRatio = 1
-    ..physicalSize = size;
+    ..devicePixelRatio = pixelRatio
+    ..physicalSize = size * pixelRatio;
+  // Some existing device fixtures set their own OS insets before pumpMore.
+  if (padding != null) {
+    final safeArea = FakeViewPadding(
+      top: padding.top * pixelRatio,
+      bottom: padding.bottom * pixelRatio,
+      left: padding.left * pixelRatio,
+      right: padding.right * pixelRatio,
+    );
+    tester.view
+      ..padding = safeArea
+      ..viewPadding = safeArea;
+  }
   addTearDown(tester.view.reset);
   tester.platformDispatcher.localesTestValue = device;
   addTearDown(tester.platformDispatcher.clearLocalesTestValue);
@@ -275,11 +311,11 @@ Future<More> pumpMore(
   whenListen(
     session,
     sessions,
-    initialState: const InHousehold(
-      'peter',
-      Household(id: 'home', name: 'Zuhause'),
-      [Household(id: 'home', name: 'Zuhause')],
-    ),
+    initialState:
+        initial ??
+        const InHousehold('peter', Household(id: 'home', name: 'Zuhause'), [
+          Household(id: 'home', name: 'Zuhause'),
+        ]),
   );
   // The household sheet asks for fresh counts as it opens.
   when(session.refresh).thenAnswer((_) async {});
@@ -350,11 +386,13 @@ Future<More> pumpMore(
       providers: [
         RepositoryProvider.value(value: cache),
         RepositoryProvider<AccountRepository>.value(
-          value: FakeAccountRepository(),
+          value: account ?? FakeAccountRepository(),
         ),
         RepositoryProvider.value(value: screens),
         RepositoryProvider.value(value: capture),
-        RepositoryProvider<FeedbackDevice>.value(value: FakeFeedbackDevice()),
+        RepositoryProvider<FeedbackDevice>.value(
+          value: feedbackDevice ?? FakeFeedbackDevice(),
+        ),
         RepositoryProvider<ReportRepository>.value(value: reports),
         RepositoryProvider<InviteRepository>.value(
           value: invites ?? FakeInvites(),
@@ -379,6 +417,8 @@ Future<More> pumpMore(
           BlocProvider<SessionCubit>.value(value: session),
           BlocProvider.value(value: languageCubit),
           BlocProvider.value(value: themeCubit),
+          if (preference != null) BlocProvider.value(value: preference),
+          if (names != null) BlocProvider.value(value: names),
           BlocProvider.value(value: shownAnalytics),
           BlocProvider.value(value: feedbackCubit),
           BlocProvider.value(value: inbox),
@@ -391,6 +431,7 @@ Future<More> pumpMore(
         ],
         child: Builder(
           builder: (context) => MaterialApp.router(
+            debugShowCheckedModeBanner: showDebugBanner,
             theme: appTheme(Brightness.light),
             darkTheme: appTheme(Brightness.dark),
             themeMode: context.watch<ThemeCubit>().state,

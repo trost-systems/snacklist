@@ -1,0 +1,102 @@
+[
+  {
+    "name": "Magic Keyboard 2",
+    "code": "T6",
+    "user": "MinecraftM153",
+    "uid": 634107,
+    "strikes": [
+      [
+        144,
+        189
+      ],
+      [
+        1814,
+        188
+      ]
+    ],
+    "source": "https://freesound.org/people/MinecraftM153/sounds/634107/",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "preview": "https://cdn.freesound.org/previews/634/634107_6839300-hq.mp3",
+    "sha256": "fb3c41ce5915b8d39b2a56a98327806739870d03ce92526d795479cf77c785f0"
+  },
+  {
+    "name": "MacBook Pro 2018",
+    "code": "T7",
+    "user": "khenshom",
+    "uid": 565645,
+    "strikes": [
+      [
+        3744,
+        93
+      ],
+      [
+        24813,
+        94
+      ]
+    ],
+    "source": "https://freesound.org/people/khenshom/sounds/565645/",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "preview": "https://cdn.freesound.org/previews/565/565645_6652872-hq.mp3",
+    "sha256": "83423e46d3ba602474a758aa768272174e0e3e100f1febdad753b8c99841e916"
+  },
+  {
+    "name": "Cherry Red",
+    "code": "T8",
+    "user": "handygaber",
+    "uid": 499773,
+    "strikes": [
+      [
+        843,
+        144
+      ],
+      [
+        1190,
+        139
+      ]
+    ],
+    "source": "https://freesound.org/people/handygaber/sounds/499773/",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "preview": "https://cdn.freesound.org/previews/499/499773_3236898-hq.mp3",
+    "sha256": "0c5d95cc046dfc52dcf88a956019b4d77a220999f0412bb3b6ef25484028980c"
+  },
+  {
+    "name": "Cherry MX Brown",
+    "code": "T9",
+    "user": "majod",
+    "uid": 400167,
+    "strikes": [
+      [
+        43979,
+        180
+      ],
+      [
+        45080,
+        175
+      ]
+    ],
+    "source": "https://freesound.org/people/majod/sounds/400167/",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "preview": "https://cdn.freesound.org/previews/400/400167_7690632-hq.mp3",
+    "sha256": "a175c98b1d4561d5b8ac8439269bf79443c9b48770ad9ded371f0d23234b8521"
+  },
+  {
+    "name": "Cherry Blue",
+    "code": "T10",
+    "user": "EricsSoundschmiede",
+    "uid": 382057,
+    "strikes": [
+      [
+        2999,
+        143
+      ],
+      [
+        3774,
+        112
+      ]
+    ],
+    "source": "https://freesound.org/people/EricsSoundschmiede/sounds/382057/",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "preview": "https://cdn.freesound.org/previews/382/382057_1106446-hq.mp3",
+    "sha256": "6eca964304efd04cc7a6c4e75cfcfde86f7a2435240b8d5d3a84e77a7380f8d9"
+  }
+]

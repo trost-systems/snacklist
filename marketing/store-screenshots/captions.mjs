@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
-import { LOCALES, SETS, SHOTS, plan } from './sets.mjs';
+import { LOCALES, MARKET_SETS, MARKET_SHOTS, SETS, SHOTS, plan } from './sets.mjs';
 
 const FILE = join(import.meta.dirname, 'captions.yaml');
 const ALT_MAX = 140;
@@ -39,6 +39,25 @@ export function textProblems(text, { store, premium = false } = {}) {
 
 const strings = (value) => (typeof value === 'string' ? [value] : Object.values(value ?? {}).flatMap(strings));
 
+const STATUSES = ['draft', 'approved', 'blocked', 'on-hold'];
+const twoLines = (value) => Array.isArray(value) && value.length === 2 && value.every(Boolean);
+
+function marketProblems(locale) {
+  const words = marketCaptionsFor(locale);
+  const ids = Object.keys(words);
+  if (ids.join() !== MARKET_SHOTS.join()) return [`${locale}: market shots are ${ids.join(', ')}, sets.mjs has ${MARKET_SHOTS.join(', ')} (store order)`];
+  return Object.entries(words).flatMap(([id, c]) => {
+    const where = `${locale} market ${id}`;
+    return [
+      !(twoLines(c.h) && twoLines(c.s)) && `${where}: needs h and s as two lines each`,
+      (!c.alt || c.alt.length > ALT_MAX) && `${where}: alt text missing or over ${ALT_MAX} characters`,
+      !STATUSES.includes(c.status) && `${where}: status must be draft, approved, blocked or on-hold`,
+      // The four covers go to both stores, so every word has to pass both stores' rules.
+      ...['play', 'appstore'].flatMap((store) => strings({ h: c.h, s: c.s, alt: c.alt }).flatMap((t) => textProblems(t, { store }).map((p) => `${where} (${store}): "${t}" ${p}`))),
+    ].filter(Boolean);
+  });
+}
+
 /** Every problem in captions.yaml, for every locale, store and variant. */
 export function captionProblems() {
   const problems = [];
@@ -56,13 +75,14 @@ export function captionProblems() {
         const where = `${locale} ${id} (${store})`;
         if (id !== 'feature' && (!Array.isArray(c.h) || c.h.length !== 2 || !c.s)) problems.push(`${where}: needs h as two lines and s`);
         if (!c.alt || c.alt.length > ALT_MAX) problems.push(`${where}: alt text missing or over ${ALT_MAX} characters`);
-        if (!['draft', 'approved', 'blocked', 'on-hold'].includes(c.status)) problems.push(`${where}: status must be draft, approved, blocked or on-hold`);
+        if (!STATUSES.includes(c.status)) problems.push(`${where}: status must be draft, approved, blocked or on-hold`);
         for (const t of strings({ h: c.h, s: c.s, alt: c.alt, tagline: c.tagline })) problems.push(...textProblems(t, { store }).map((p) => `${where}: "${t}" ${p}`));
         if (c.premium) problems.push(...textProblems(c.premium, { store, premium: true }).map((p) => `${where} premium label: "${c.premium}" ${p}`));
         if (c.sticker && Object.values(c.sticker).some((v) => v === null || v === undefined)) problems.push(`${where}: a sticker key without a value (quote text with commas)`);
         for (const t of strings(c.sticker)) problems.push(...textProblems(t, { store }).map((p) => `${where} sticker: "${t}" ${p}`));
       }
     }
+    problems.push(...marketProblems(locale));
   }
   return [...new Set(problems)];
 }
@@ -76,6 +96,11 @@ export function captionsFor(locale, { store }) {
   for (const [id, { appstore, play, ...base }] of Object.entries(all[locale].shots)) out[id] = { ...base, ...(store === 'appstore' ? appstore : play) };
   out.feature = { ...all[locale].feature };
   return out;
+}
+
+/** The words of a locale's Market covers (`--market`), the same for both stores. */
+export function marketCaptionsFor(locale) {
+  return all[locale].market ?? {};
 }
 
 const HELD = {
@@ -102,6 +127,18 @@ export function captionsDoc({ locales, stores, premiumLabel = false }) {
   return `${[
     '# Every caption per frame and locale', '',
     'Siri appears on the App Store voice frame only; no Alexa, API, automations, free, AI brand, alcohol or tobacco anywhere (Legal N-187 to N-195, job 252).', '',
+    '| Locale | Set | Frame | Caption (headline / subline) | Alt text | Status |', '| --- | --- | --- | --- | --- | --- |',
+    ...rows.map((r) => `| ${r.join(' | ')} |`),
+  ].join('\n')}\n`;
+}
+
+/** CAPTIONS.md of a `--market` run. */
+export function marketCaptionsDoc({ locales, stores }) {
+  const rows = locales.flatMap((locale) => MARKET_SETS.filter((set) => stores.includes(SETS[set].store)).flatMap((set) =>
+    Object.entries(marketCaptionsFor(locale)).map(([shot, c]) => [locale, set, shot, [...c.h, ...c.s].join(' / '), c.alt, c.status])));
+  return `${[
+    '# Every Market caption per frame and locale', '',
+    'The Market preview: the flag market-quick-add is off, so none of these go to a store yet.', '',
     '| Locale | Set | Frame | Caption (headline / subline) | Alt text | Status |', '| --- | --- | --- | --- | --- | --- |',
     ...rows.map((r) => `| ${r.join(' | ')} |`),
   ].join('\n')}\n`;

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="connection" fill="none" viewBox="0 0 296 154" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" stroke="var(--on-cover)">
+  <g class="rays" stroke="var(--text)" stroke-width="2.3">
+    <path d="m31 49-13-4m21-6-9-13m233 65 15-2m-13 12 11 6M45 134l-7 6m14-3-1 7"/>
+  </g>
+  <g class="slip" transform="rotate(10 202 79)">
+    <path fill="#fffbed" d="M155 18q-1-8 9-8h77q9 0 9 9v116l-9-5-8 6-8-6-9 6-9-6-8 6-9-6-9 6-9-6-8 6-9-6Z"/>
+    <path d="M169 25h43m-43 5h26" stroke-width="3.1"/>
+    <g fill="#fffbed" stroke-width="2">
+      <rect x="169" y="46" width="12" height="12" rx="3"/>
+      <rect x="169" y="74" width="12" height="12" rx="3"/>
+      <rect x="169" y="102" width="12" height="12" rx="3"/>
+    </g>
+    <path d="M191 52h18m-18 28h36m-36 28h32" stroke-width="3.4"/>
+    <g transform="translate(213 34) scale(.63)"><!--TOMATO--></g>
+  </g>
+  <g class="bubble" transform="rotate(-9 92 77)">
+    <path fill="var(--action)" d="M54 38h75q18 0 18 18v34q0 17-17 17H84l-24 17 4-17H54q-17 0-17-17V56q0-18 17-18Z"/>
+    <g fill="var(--on-action)" stroke="none">
+      <circle cx="70" cy="72" r="6"/><circle cx="92" cy="72" r="6"/><circle cx="114" cy="72" r="6"/>
+    </g>
+  </g>
+  <g class="fruit" transform="translate(97 91) rotate(-8 33 30)">
+    <path d="M64 34c13-23 27-22 35-22-1 14-7 26-35 22Zm0 0C48 11 63 2 63 2c9 4 16 17 1 32Z" fill="#aee76e"/>
+    <path d="m66 33 21-14m-21 14L64 13" stroke-width="1.7"/>
+    <path fill="#ff543d" d="M10 26Q8 9 26 10q8-1 13 3 13-7 21 5c10 14-6 36-19 35l-5-1C23 56 10 41 10 26Z"/>
+    <path d="m36 13-12-5 9-1 6-7-1 8 11 2-9 3 2 7-7-5-9 4Z" fill="#b9eb6e" stroke-width="2.2"/>
+    <path d="M17 25q0-5 6-7" stroke="#fffbed" stroke-width="3.2"/>
+  </g>
+</svg>

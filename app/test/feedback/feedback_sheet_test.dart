@@ -5,10 +5,24 @@ import 'package:family_groceries/design/hex_checkbox.dart';
 import 'package:family_groceries/feedback/feedback_context.dart';
 import 'package:family_groceries/feedback/feedback_repository.dart';
 import 'package:family_groceries/feedback/feedback_sheet.dart';
+import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../more/more_harness.dart';
+import 'fakes.dart';
+
+class _WaitingDevice() implements FeedbackDevice {
+  final ready = Completer<void>();
+  var calls = 0;
+
+  @override
+  Future<DeviceFacts> read() async {
+    calls++;
+    await ready.future;
+    return await FakeFeedbackDevice().read();
+  }
+}
 
 void main() {
   setUpAll(fakeSupabase);
@@ -26,9 +40,17 @@ void main() {
   Future<More> openForm(
     WidgetTester tester, {
     AppLanguage? language,
+    FeedbackDevice? device,
+    Stream<Session> sessions = const Stream.empty(),
     Size size = const Size(390, 844),
   }) async {
-    final more = await pumpMore(tester, language: language, size: size);
+    final more = await pumpMore(
+      tester,
+      language: language,
+      size: size,
+      feedbackDevice: device,
+      sessions: sessions,
+    );
     more.screens
       ..visit(Uri.parse('/'))
       ..visit(Uri.parse('/more'));
@@ -180,6 +202,93 @@ void main() {
     final row = more.feedback.rows.values.single;
     expect(row.category, FeedbackCategory.idea);
     expect(row.contactOk, isTrue);
+  });
+
+  testWidgets(
+    'Send freezes the message and attachments before the device responds',
+    (tester) async {
+      final device = _WaitingDevice();
+      final more = await openForm(tester, device: device);
+      await tester.enterText(key('feedback-message'), 'Send only this');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(key('feedback-send'));
+      await tester.pumpAndSettle();
+      await tester.tap(key('feedback-send'));
+      await tester.tap(key('feedback-send'));
+      await tester.pump();
+      expect(device.calls, 1);
+      expect(more.feedback.calls, isEmpty);
+      expect(
+        tester.widget<TextField>(key('feedback-message')).readOnly,
+        isTrue,
+      );
+      expect(find.bySemanticsLabel('Wird gesendet …'), findsOneWidget);
+      device.ready.complete();
+      await tester.pumpAndSettle();
+      expect(more.feedback.calls.single.message, 'Send only this');
+      expect(key('feedback-sheet'), findsNothing);
+    },
+  );
+
+  testWidgets('A new account cannot inherit an open message', (tester) async {
+    final sessions = StreamController<Session>.broadcast();
+    addTearDown(sessions.close);
+    final more = await openForm(tester, sessions: sessions.stream);
+    await tester.enterText(key('feedback-message'), 'Private first draft');
+    sessions.add(const SessionLoading());
+    await tester.pump();
+    expect(key('feedback-sheet'), findsOneWidget);
+    const home = Household(id: 'home', name: 'Zuhause');
+    sessions.add(const InHousehold('peter', home, [home]));
+    await tester.pumpAndSettle();
+    expect(find.text('Private first draft'), findsOneWidget);
+    sessions.add(const InHousehold('lea', home, [home]));
+    await tester.pumpAndSettle();
+    expect(key('feedback-sheet'), findsNothing);
+    expect(find.text('Private first draft'), findsNothing);
+    await tapKey(tester, 'more-feedback');
+    expect(
+      tester.widget<TextField>(key('feedback-message')).controller!.text,
+      isEmpty,
+    );
+    expect(more.feedback.calls, isEmpty);
+  });
+
+  testWidgets('a pending send cannot be reopened as a second editable form', (
+    tester,
+  ) async {
+    final more = await openForm(tester);
+    final waiting = more.feedback.hold = Completer<void>();
+    await tester.enterText(key('feedback-message'), 'Original draft');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(key('feedback-send'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('feedback-send'));
+    await tester.pump();
+    await tester.ensureVisible(key('feedback-close'));
+    await tester.pump();
+    await tester.tap(key('feedback-close'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(key('more-feedback'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('more-feedback'));
+    await tester.pump();
+    expect(key('feedback-sheet'), findsNothing);
+    expect(find.text('Wird gesendet …'), findsOneWidget);
+    waiting.complete();
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'more-feedback');
+    expect(
+      tester.widget<TextField>(key('feedback-message')).controller!.text,
+      isEmpty,
+    );
+    await tester.enterText(key('feedback-message'), 'New draft');
+    await tester.pump();
+    expect(more.feedback.calls.single.message, 'Original draft');
+    expect(
+      tester.widget<TextField>(key('feedback-message')).controller!.text,
+      'New draft',
+    );
   });
 
   testWidgets('a double tap on Send sends once', (tester) async {

@@ -5,9 +5,11 @@ import 'dart:ui' show Tristate;
 
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/theme.dart';
+import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/feedback/annotator.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -74,6 +76,8 @@ Future<({Future<Uint8List?> result, Size size})> open(
   WidgetTester tester, {
   Brightness brightness = Brightness.light,
   Locale locale = const Locale('de'),
+  Size size = const Size(390, 844),
+  MarketPalette? palette,
   void Function(Canvas, Size) screen = blank,
 
   /// Opened for a report (job 281).
@@ -81,9 +85,8 @@ Future<({Future<Uint8List?> result, Size size})> open(
 }) async {
   tester.view
     ..devicePixelRatio = 1
-    ..physicalSize = const Size(390, 844);
+    ..physicalSize = size;
   addTearDown(tester.view.reset);
-  final size = tester.view.physicalSize;
   final image = await paintScreen(tester, size, screen);
   late Future<Uint8List?> result;
   await tester.pumpWidget(
@@ -92,17 +95,20 @@ Future<({Future<Uint8List?> result, Size size})> open(
       locale: locale,
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: Builder(
-        builder: (context) => Scaffold(
-          body: Center(
-            child: TextButton(
-              key: const ValueKey('go'),
-              onPressed: () => result = annotateScreenshot(
-                context,
-                image,
-                forReport: forReport,
+      home: MarketScope(
+        palette: palette,
+        child: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                key: const ValueKey('go'),
+                onPressed: () => result = annotateScreenshot(
+                  context,
+                  image,
+                  forReport: forReport,
+                ),
+                child: const SizedBox.square(dimension: 48),
               ),
-              child: const SizedBox.square(dimension: 48),
             ),
           ),
         ),
@@ -551,6 +557,176 @@ void main() {
     ];
     expect(labels.toSet(), hasLength(1), reason: 'no label shrinks: $labels');
   }, variant: TargetPlatformVariant.all());
+
+  for (final report in [true, false]) {
+    final first = report ? 'cover' : 'pen';
+    testWidgets(
+      'At 200% the $first tool, hint and actions fit above the home bar',
+      (tester) async {
+        await tester.runAsync(loadAppFonts);
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        tester.view
+          ..viewPadding = const FakeViewPadding(bottom: 34)
+          ..padding = const FakeViewPadding(bottom: 34);
+        final semantics = tester.ensureSemantics();
+        final brightness = report ? Brightness.light : Brightness.dark;
+        final (:result, :size) = await open(
+          tester,
+          forReport: report,
+          size: const Size(320, 568),
+          brightness: brightness,
+          screen: checkered,
+          palette: MarketPalette.berry,
+        );
+        expect(
+          activeMarketColors(tester.element(key('annotator-done'))),
+          MarketPalette.berry.of(brightness),
+        );
+        final canvas = tester.getRect(key('annotator-canvas'));
+        expect(canvas.height, greaterThan(size.height * .44));
+        for (final name in [
+          'close',
+          'undo',
+          'done',
+          'tool-pen',
+          'tool-rectangle',
+          'tool-text',
+          'tool-cover',
+        ]) {
+          final target = key('annotator-$name');
+          final rect = tester.getRect(target);
+          expect(rect.top, greaterThanOrEqualTo(canvas.bottom), reason: name);
+          expect(
+            rect.bottom,
+            lessThanOrEqualTo(size.height - 34),
+            reason: name,
+          );
+          expect(rect.shortestSide, greaterThanOrEqualTo(48), reason: name);
+        }
+        for (final (id, label) in [
+          ('pen', 'Stift'),
+          ('cover', 'Verdecken'),
+          ('rectangle', 'Rechteck'),
+          ('text', 'Text'),
+        ]) {
+          final item = key('annotator-tool-$id');
+          expect(item.hitTestable(), findsOneWidget);
+          expect(find.bySemanticsLabel(label), findsOneWidget);
+          final data = tester.getSemantics(item).getSemanticsData();
+          expect(data.flagsCollection.isInMutuallyExclusiveGroup, isTrue);
+          expect(
+            data.flagsCollection.isChecked,
+            id == first ? ui.CheckedState.isTrue : ui.CheckedState.isFalse,
+          );
+        }
+        semantics.dispose();
+        final firstIcon = find.descendant(
+          of: key('annotator-tool-$first'),
+          matching: find.byType(Icon),
+        );
+        Focus.of(tester.element(firstIcon)).requestFocus();
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+        expect(find.text(report ? 'Stift' : 'Rechteck'), findsOneWidget);
+        await tester.tap(key('annotator-tool-cover'));
+        await tester.pumpAndSettle();
+        expect(find.text('Verdecken'), findsOneWidget);
+        expect(
+          tester.getRect(key('annotator-canvas')),
+          canvas,
+          reason: 'changing tools keeps the image still',
+        );
+        await drag(tester, const [Offset(.1, .1), Offset(.3, .3)]);
+        await tester.tap(key('annotator-undo'));
+        await tester.pumpAndSettle();
+        await drag(tester, const [
+          Offset(.4, .4),
+          Offset(.55, .55),
+          Offset(.8, .8),
+        ]);
+        final png = await done(tester, result);
+        final (:width, :height, :pixels) = await decode(tester, png!);
+        Color sample(Offset at) {
+          final x = (at.dx / size.width * width).round();
+          final y = (at.dy / size.height * height).round();
+          final i = (y * width + x) * 4;
+          return Color.fromARGB(
+            pixels.getUint8(i + 3),
+            pixels.getUint8(i),
+            pixels.getUint8(i + 1),
+            pixels.getUint8(i + 2),
+          );
+        }
+
+        const undone = Offset(70, 110);
+        expect(sample(undone), checkeredAt(undone));
+        expect(
+          sample(const Offset(190, 330)),
+          SnacklistColors.of(brightness).ink,
+        );
+      },
+    );
+  }
+
+  testWidgets(
+    'Covering words hides earlier text and keeps later text in the PNG',
+    (tester) async {
+      final (:result, size: _) = await open(tester, forReport: true);
+      Future<void> label(double y, String word) async {
+        await tester.tap(key('annotator-tool-text'));
+        await tester.pumpAndSettle();
+        await tester.tapAt(at(tester, Offset(.32, y)));
+        await tester.pumpAndSettle();
+        await tester.enterText(key('annotator-text'), word);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(find.text(word), findsOneWidget);
+      }
+
+      await label(.33, 'TEST');
+      await tester.tap(key('annotator-tool-cover'));
+      await tester.pumpAndSettle();
+      await drag(tester, [
+        for (final t in const [0.0, 0.03, 0.33, 0.66, 1.0])
+          Offset.lerp(const Offset(.15, .21), const Offset(.83, .79), t)!,
+      ]);
+      await label(.60, 'OK');
+      final png = await done(tester, result);
+      final (:width, :height, :pixels) = await decode(tester, png!);
+      final ink = SnacklistColors.of(Brightness.light).ink;
+      int visible(double top, double bottom) {
+        var count = 0;
+        for (var y = (top * height).round(); y < bottom * height; y++) {
+          for (var x = (.25 * width).round(); x < .70 * width; x++) {
+            final i = (y * width + x) * 4;
+            final color = Color.fromARGB(
+              pixels.getUint8(i + 3),
+              pixels.getUint8(i),
+              pixels.getUint8(i + 1),
+              pixels.getUint8(i + 2),
+            );
+            if (color != ink) {
+              count++;
+            }
+          }
+        }
+        return count;
+      }
+
+      expect(
+        visible(.30, .49),
+        0,
+        reason: 'The cover must hide the earlier label',
+      );
+      expect(
+        visible(.55, .74),
+        isPositive,
+        reason: 'The later label stays on top',
+      );
+    },
+  );
 
   testWidgets('one set of tools, every word from the ARB, in English too', (
     tester,

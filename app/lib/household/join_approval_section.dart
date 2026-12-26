@@ -5,6 +5,9 @@ import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/core/screen_reader.dart';
 import 'package:family_groceries/design/count_badge.dart';
 import 'package:family_groceries/design/hex_switch.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_menu.dart';
+import 'package:family_groceries/design/market_selection.dart';
 import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/invite_repository.dart';
@@ -87,7 +90,13 @@ class _JoinApprovalSectionState() extends State<JoinApprovalSection> {
   void _tell(HouseholdProblem problem) => Notices.of(context).showSnackBar(
     SnackBar(
       content: Text(
-        householdProblemText(AppLocalizations.of(context), problem),
+        householdProblemText(
+          AppLocalizations.of(context),
+          problem,
+          independent: independentMembership(
+            context.read<SessionCubit>().state,
+          ),
+        ),
       ),
     ),
   );
@@ -156,33 +165,53 @@ class _JoinApprovalSectionState() extends State<JoinApprovalSection> {
     final t = SnacklistColors.of(theme.brightness);
     final requests = _requests;
     final on = _turning ?? widget.household.joinApproval;
+    final market = activeMarketColors(context);
+    final badge = switch (requests?.length) {
+      final int n when n > 0 => HlCountBadge(
+        n,
+        key: const ValueKey('join-requests-count'),
+        label: l10n.joinRequestsCount(n),
+      ),
+      _ => null,
+    };
+    void toggle(bool value) => unawaited(_turn(value));
     return Column(
       key: const ValueKey('join-approval'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        HlSectionLabel(
-          l10n.joinRequestsTitle,
-          badge: switch (requests?.length) {
-            final int n when n > 0 => HlCountBadge(
-              n,
-              key: const ValueKey('join-requests-count'),
-              label: l10n.joinRequestsCount(n),
+        if (market != null) ...[
+          MarketSectionTitle(l10n.joinRequestsTitle, badge: badge),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: HlSpace.s3),
+            child: MarketToggleRow(
+              key: const ValueKey('join-approval-switch'),
+              colors: market,
+              label: l10n.joinApprovalToggle,
+              subtitle: Text(
+                widget.household.independent
+                    ? l10n.marketJoinApproval
+                    : l10n.joinApprovalHint,
+              ),
+              kind: MarketToggleKind.switchTrack,
+              value: on,
+              onChanged: _turning == null ? toggle : null,
             ),
-            _ => null,
-          },
-        ),
-        // The explainer is the switch's subtitle: one stop that reads both
-        // (job 474).
-        HexSwitchTile(
-          key: const ValueKey('join-approval-switch'),
-          title: Text(l10n.joinApprovalToggle),
-          subtitle: Text(
-            l10n.joinApprovalHint,
-            style: theme.textTheme.bodySmall?.copyWith(color: t.textMuted),
           ),
-          value: on,
-          onChanged: _turning == null ? (on) => unawaited(_turn(on)) : null,
-        ),
+        ] else ...[
+          HlSectionLabel(l10n.joinRequestsTitle, badge: badge),
+          // The explainer is the switch's subtitle: one stop that reads both
+          // (job 474).
+          HexSwitchTile(
+            key: const ValueKey('join-approval-switch'),
+            title: Text(l10n.joinApprovalToggle),
+            subtitle: Text(
+              l10n.joinApprovalHint,
+              style: theme.textTheme.bodySmall?.copyWith(color: t.textMuted),
+            ),
+            value: on,
+            onChanged: _turning == null ? toggle : null,
+          ),
+        ],
         if (_failed)
           ListTile(
             key: const ValueKey('join-requests-failed'),
@@ -194,7 +223,7 @@ class _JoinApprovalSectionState() extends State<JoinApprovalSection> {
             leading: const Icon(Icons.inbox_outlined),
             title: Text(
               l10n.joinRequestsNone,
-              style: TextStyle(color: t.textMuted),
+              style: TextStyle(color: market?.detail ?? t.textMuted),
             ),
           )
         else if (requests != null)
@@ -205,23 +234,56 @@ class _JoinApprovalSectionState() extends State<JoinApprovalSection> {
 
   Widget _row(AppLocalizations l10n, PendingJoin request) {
     final busy = _deciding.contains(request.id);
+    final name = request.displayName.isEmpty
+        ? l10n.householdMemberUnnamed
+        : request.displayName;
+    final hint = _full.contains(request.id)
+        ? Text(
+            l10n.joinRequestInviteFull,
+            key: ValueKey('join-request-full-${request.id}'),
+          )
+        : null;
+    void approve() => unawaited(_decide(request, approve: true));
+    void decline() => unawaited(_decide(request, approve: false));
+    if (activeMarketColors(context) case final c?) {
+      return Padding(
+        key: ValueKey('join-request-${request.id}'),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 24,
+          vertical: HlSpace.s2,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: HlSpace.s2,
+          children: [
+            Text(name, style: MarketType.row.copyWith(color: c.text)),
+            ?hint,
+            Wrap(
+              spacing: HlSpace.s2,
+              runSpacing: HlSpace.s2,
+              children: [
+                MarketAction(
+                  key: ValueKey('join-request-approve-${request.id}'),
+                  label: l10n.joinRequestApprove,
+                  onPressed: busy ? null : approve,
+                ),
+                MarketAction(
+                  key: ValueKey('join-request-decline-${request.id}'),
+                  label: l10n.joinRequestDecline,
+                  onPressed: busy ? null : decline,
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
     return ListTile(
       key: ValueKey('join-request-${request.id}'),
       horizontalTitleGap: HlSpace.s3,
       leading: const Icon(Icons.person_outline),
-      title: Text(
-        request.displayName.isEmpty
-            ? l10n.householdMemberUnnamed
-            : request.displayName,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: _full.contains(request.id)
-          ? Text(
-              l10n.joinRequestInviteFull,
-              key: ValueKey('join-request-full-${request.id}'),
-            )
-          : null,
+      title: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: hint,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: HlSpace.s1,
@@ -232,9 +294,7 @@ class _JoinApprovalSectionState() extends State<JoinApprovalSection> {
               minimumSize: const Size(0, _rowButton),
               padding: const EdgeInsets.symmetric(horizontal: HlSpace.s2),
             ),
-            onPressed: busy
-                ? null
-                : () => unawaited(_decide(request, approve: false)),
+            onPressed: busy ? null : decline,
             child: Text(l10n.joinRequestDecline),
           ),
           FilledButton(
@@ -246,9 +306,7 @@ class _JoinApprovalSectionState() extends State<JoinApprovalSection> {
                 horizontal: HlHex.tip * _rowButton + HlSpace.s2,
               ),
             ),
-            onPressed: busy
-                ? null
-                : () => unawaited(_decide(request, approve: true)),
+            onPressed: busy ? null : approve,
             child: Text(l10n.joinRequestApprove),
           ),
         ],

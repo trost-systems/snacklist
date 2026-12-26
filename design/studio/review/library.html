@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Snacklist · Market asset library</title>
+  <style>/*STYLE*/</style>
+</head>
+<body>
+  <main>
+    <div class="top">
+      <b>Snacklist <span>· Market</span></b>
+      <nav aria-label="Asset library">
+        <a href="#mark">Logo</a>
+        <a href="#art">Artwork</a>
+        <a href="#colour">Colour</a>
+        <a href="#type">Type</a>
+      </nav>
+    </div>
+
+    <section id="mark">
+      <div class="stage">
+        <div id="mark-image"></div>
+      </div>
+      <div class="selects">
+        <label>Lettering<select id="family"><option value="sprig">B · Sprig</option><option value="market">A · Market</option></select></label>
+        <label>Placement<select id="placement"></select></label>
+        <label>Version<select id="finish"></select></label>
+      </div>
+      <div class="action">
+        <p id="usage" aria-live="polite"></p>
+        <a class="save" id="save-logo">Save SVG</a>
+      </div>
+      <details>
+        <summary>Spacing, contrast and motion</summary>
+        <p>Leave at least a quarter of the apple’s width free on all sides. For lettering alone, use the height of the lowercase n. Keep the fruit and the ink the same across themes. On a dark background, use the light version.</p>
+        <p>Use Sprig for the name and the silent Orchard ending. The three lines meet at the check’s first point. Keep the check still as the apple appears. Use the stacked still when motion is reduced.</p>
+      </details>
+    </section>
+
+    <section id="art">
+      <h2>Artwork</h2>
+      <p>Tap a drawing to save its SVG. The characters belong on the sign. Leave the space beside an item for a useful product reference.</p>
+      <div class="portraits" id="characters"></div>
+      <div class="rack" id="faces"></div>
+      <div class="rack" id="goods"></div>
+      <div class="scenes" id="scenes"></div>
+    </section>
+
+    <section id="colour">
+      <h2>Colour</h2>
+      <p>Keep the apple constant. Give each shopper a personal theme. Use colour alongside words or a change of shape to show what happened.</p>
+      <div class="paints" id="brand"></div>
+      <div class="selects">
+        <label>Theme<select id="theme"></select></label>
+        <label>Extent<select id="extent"><option value="whole">B · Whole list</option><option value="sign">A · Sign only</option></select></label>
+        <label>Mode<select id="mode"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+      </div>
+      <div id="theme-example">
+        <div class="market-type-cover">Groceries</div>
+        <div class="market-type-detail"><i></i><span id="oil"></span><div><b class="market-type-row">Olive oil</b><div>Added by Mia</div></div><b>500 ml</b></div>
+      </div>
+      <div class="action">
+        <p id="palette-name"></p>
+        <a class="save" id="save-theme">Save CSS</a>
+      </div>
+      <details>
+        <summary>Inspect all 20 roles</summary>
+        <p>Use the role name in code. The hex values below follow the selected combination. Use the separate ink for focus on a bright sign.</p>
+        <dl id="roles"></dl>
+      </details>
+    </section>
+
+    <section id="type">
+      <h2>Typography</h2>
+      <p>Put the character in the headline. Use Inter for the details people need to recognise quickly. The sizes below assume a 16 px base. Allow the reader to enlarge the text.</p>
+      <div id="specimen"></div>
+      <details>
+        <summary>Spacing, shape and timing</summary>
+        <p>Use a 4 px grid. Keep touch targets at least 48 × 48 logical pixels. Pair 17 and 6 px corners on a large action, 12 and 5 on a smaller one, 8 and 3 on a checkbox. Only the primary action gets a 4 px edge.</p>
+        <p>For a press use 70 ms down and 160 ms on release. Respond immediately with reduced motion. A switch moves to show the new value. The focus ring remains a separate cue.</p>
+      </details>
+    </section>
+    <footer>For design review. The published Snacklist assets remain in the brand folder.</footer>
+  </main>
+  <template><!--LICENSES--></template>
+  <script>/*REVIEW*/</script>
+</body>
+</html>

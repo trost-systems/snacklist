@@ -1,5 +1,13 @@
 # Several lists and „Ich bringe“
 
+Rename, leave and remove-member confirmations follow the selected appearance. If members fail to load, Retry reads them again without closing the list. Last verified in the private Market pilot on 21 December 2026 at `5d21b541`.
+
+**Internal Market first list preview.** A new [private list](onboarding.md#market-first-list-preview) can start with one item, a typed quantity or no items. The name and stores are optional before sign-up. On an empty signed-in list a single suggested item opens compact details. If the list changes during a press, cancel that add. Last verified on 20 December 2026 at local commit `3040b025` with Flutter tests and local phone browser emulation.
+
+**Market picker and list details.** Tap a row to open the list or its separate menu to manage it without switching. Verify the second action with Tab and Enter as well. A check identifies the selected list. „Standard für Spracheingaben“ / “Voice default” identifies the separate destination for an unnamed voice request. Drag to reorder, leaving both unchanged. Check that a member can choose a default but cannot invite to an independent list. On [joining a second list](household-invites.md#market-sharing-preview), keep the picker stable until it closes. Confirm that the trip opens and Groceries is still the default. Last verified 20 December 2026 at local commit `d610cb55` with Flutter tests and two signed-in web sessions.
+
+**Market with independent lists.** In the [Market preview](quick-add.md#market-preview), two independently shared lists with the same title show their distinguishing text above the list name. Check “Only you”, “2 people” and the existing short identifier when both counts match. A unique name needs no qualifier. The switcher keeps the full accessible title and “Switch list” hint. Neither flag enables the other. Last verified on 20 December 2026 at local commit `b0a1a1ce` in the 320 px Flutter fixture, including double-size text and offline status.
+
 > **Independent lists pilot, off by default.** „Liste wechseln“ / “Switch list” shows all your lists together. „Nur du“ / “Only you” marks a private one. A shared one shows a head count. The menu beside a list opens its members, sharing options and voice setting. Opening a list leaves the voice default alone. Claiming an item still belongs to that list.
 >
 > **Last verified for the pilot.** 19 December 2026, code version 74f0b85f, switcher tests and two web sessions. The existing experience is described below.
@@ -23,7 +31,7 @@ A household can keep several lists (job 169b K): „Wocheneinkauf“ next to „
 ## How to get to it (user POV)
 
 - Lists: tab „Liste“ → the switcher top left → the household's page, section „Listen“ ([list-declutter](./list-declutter.md)). `/more/household` still opens the old page by link.
-- Claims and moving: press and hold a row (or right-click), the edit sheet.
+- To claim or move an item, tap its name to open the edit sheet.
 
 ## Driving it with Playwright
 

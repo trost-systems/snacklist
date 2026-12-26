@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Snacklist • Symbol and lettering study</title>
+  <style>/*STYLE*/</style>
+</head>
+<body>
+  <main aria-label="Snacklist identity study">
+    <div class="shelf" id="symbols" role="group" aria-label="Try a symbol"></div>
+    <div id="views" class="tabs" role="group" aria-label="Compare">
+      <button data-view="use" aria-pressed="true">In use</button>
+      <button data-view="list" aria-pressed="false">App</button>
+      <button data-view="sizes" aria-pressed="false">Sizes</button>
+      <button data-view="type" aria-pressed="false">Lettering</button>
+      <button data-view="close" aria-pressed="false">Motion</button>
+    </div>
+
+    <section id="use" aria-label="Campaign, mobile website and app icon studies">
+      <div class="tools">
+        <div class="flavours" id="flavours" role="group" aria-label="Market theme"></div>
+        <div class="options">
+          <button id="mask" title="Hide name" aria-label="Hide name">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>
+              <path class="slash" d="M3 3L21 21"/>
+            </svg><span>Hide name</span>
+          </button>
+          <div class="language" role="group" aria-label="Example language">
+            <button data-lang="en" aria-pressed="true">EN</button>
+            <button data-lang="de" aria-pressed="false">DE</button>
+          </div>
+        </div>
+      </div>
+      <div class="applications">
+        <figure>
+          <div class="poster" role="img">
+            <div class="lock brand"></div>
+            <div class="tube"><!--ART--></div>
+            <strong class="posterHeadline"></strong>
+            <div class="receipt"><span class="product"></span><span class="item"></span><span class="added"></span></div>
+          </div>
+          <figcaption>Social post · 4∶5</figcaption>
+        </figure>
+        <div class="right">
+          <figure>
+            <div class="site" role="img">
+              <div class="bar"><div class="lock brand"></div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M3 8h18M3 16h18"/></svg></div>
+              <div class="hero">
+                <strong class="promise"></strong>
+                <span class="runner"></span>
+                <span class="cta"></span>
+              </div>
+            </div>
+            <figcaption>Mobile site</figcaption>
+          </figure>
+          <figure>
+            <div class="dock" role="img">
+              <div class="app"><div class="launcher"></div><span>Snacklist</span></div>
+              <div class="lock reverse"></div>
+            </div>
+            <figcaption>App icon · Reversed logo</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="list" aria-label="Same list, two themes" hidden>
+      <div class="tools">
+        <div class="buttons" role="group" aria-label="List appearance">
+          <button data-mode="light">Light</button>
+          <button data-mode="split">Both</button>
+          <button data-mode="dark">Dark</button>
+        </div>
+        <div class="language" role="group" aria-label="List language"></div>
+      </div>
+      <div class="pair"></div>
+      <p class="caption">One shared list in two personal themes. These are sample screens from the Market study.</p>
+    </section>
+
+    <section id="sizes" aria-label="Actual display sizes and silhouettes" hidden>
+      <div class="mode tools">
+        <div class="buttons" role="group" aria-label="Artwork">
+          <button data-ink="color" aria-pressed="true">Colour</button>
+          <button data-ink="mono" aria-pressed="false">One ink</button>
+          <button data-ink="reverse" aria-pressed="false">Reversed</button>
+        </div>
+      </div>
+      <div class="ruler"></div>
+      <p class="caption">At 100% zoom, each box shows its actual CSS size. The last row tests a round profile crop.</p>
+    </section>
+
+    <section id="type" aria-label="Choose the lettering for every example" hidden>
+      <div class="words" role="group" aria-label="Lettering"></div>
+      <p class="caption">The lettering you choose follows the mark into the examples and the animation.</p>
+    </section>
+
+    <section id="close" aria-label="One-shot motion studies" hidden>
+      <div class="film">
+        <div class="stage">
+          <svg id="screen" role="img" aria-label="Three strokes meet in a check. The symbol settles above Snacklist." viewBox="0 0 256 256"></svg>
+        </div>
+        <div class="transport">
+          <button class="play" id="play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4Q6 1 9 3L21 11Q22 12 21 13L9 21Q6 23 6 20Z"/></svg><span>Play</span></button>
+          <input type="range" min="0" max="72" value="72" step="1" id="seek" aria-label="Animation frame">
+          <button id="sound" aria-label="Sound" aria-pressed="false"></button>
+        </div>
+      </div>
+      <div class="caption filmNote"><span id="filmNote"></span><span>2.4 s</span></div>
+      <audio id="chime" preload="auto" src="data:audio/mpeg;base64,/*LISTEN*/"></audio>
+    </section>
+    <div id="status" role="status" class="sr"></div>
+  </main>
+  <template id="font-notices"><!--LICENSES--></template>
+  <script>
+    'use strict';
+    const kit = /*DATA*/;
+    /*MOTION*/
+    /*REVIEW*/
+  </script>
+</body>
+</html>

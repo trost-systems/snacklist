@@ -1,5 +1,7 @@
 # Sign-in
 
+**Market first list preview.** In Market start with the existing-account action. Try a late flag change while typing, then the [guided start](onboarding.md). Both sign-in and account creation keep the typed email. A first display name lookup rejected solely because the API clock is behind Auth retries once, including in the regular UI. An expired session still fails immediately. Last verified on 20 December 2026 at local commit `3040b025` with Flutter tests and local phone browser emulation.
+
 A user signs in with email and password, creates an account with "Registrieren", or asks for a sign-in link by email ("Anmeldelink per E-Mail senden"). A signed-out app opens on the start screen (`start-screen`: „Los geht's“, „Ich habe schon ein Konto“, and in fg's flag-off app „Einladung einfügen“); the login screen comes from „Ich habe schon ein Konto“, after a sign-out or an account deletion, and for an invite or a `next` link. Signing out from the More tab returns to the login screen.
 
 ## Sub-features

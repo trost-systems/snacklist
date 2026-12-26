@@ -106,6 +106,11 @@ reasons are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
   restraint, framing, motion, loops, poster frames, the 358 px compact design and
   the film/contact-sheet review loop, for homepage scenes, demo videos, goldens
   and app screens. Its `film.mjs` films HTML/CSS scenes with Playwright.
+- Use the snacklist-brand-assets skill (`.agents/skills/snacklist-brand-assets/`,
+  also under `.claude/skills/` and `.cursor/skills/`) when choosing or applying
+  Snacklist marks, sound cues or the animated close. It maps the masters in
+  `design/brand/` to app, site, video, ad and still-image uses. In-app audio
+  remains a separate product decision.
 - Run `scripts/verify.sh` before pushing. It runs the same
   `scripts/gates/<gate>.sh` scripts the CI jobs run (gitleaks, lint, changelog, site,
   site-agent, emails, db, functions, nexus, fg-cli, flutter, web-prod, fastlane, e2e); `--only <gate>` runs

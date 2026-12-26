@@ -22,6 +22,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 
 import '../core/screen_reader_harness.dart';
 import 'fake_repository.dart';
+import 'item_targets.dart';
 import 'memory_cache.dart';
 
 const _lidl = Retailer(
@@ -156,7 +157,7 @@ void main() {
       repo.rows.values.firstWhere((i) => i.name == name).id;
 
   Future<void> tick(WidgetTester tester, String name) async {
-    await tester.tap(row(name));
+    await tester.tap(itemCheckbox(row(name)));
     await tester.pumpAndSettle();
   }
 
@@ -211,7 +212,7 @@ void main() {
     await tick(tester, 'Milch');
     await tester.pump(announceSettle);
     final log = screenReaderLog(tester);
-    await tester.tap(row('Butter'));
+    await tester.tap(itemCheckbox(row('Butter')));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
     expect(card(), findsOneWidget);

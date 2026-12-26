@@ -31,7 +31,7 @@ void main() {
         ..remoteAdd('Milch')
         ..remoteAdd('Brot'),
     );
-    await tester.longPress(row('Brot'));
+    await tester.tap(row('Brot'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('edit-sheet')), findsOneWidget);
 

@@ -17,6 +17,8 @@
 #         premium:         the label --premium-label puts on the frame once AI assistants are paid
 #                          (Apple 2.3.2, N-193; no price, 2.3.7)
 #     feature: { status, tagline, alt }    the Play feature graphic
+#     market:              `--market` only: one entry per MARKET_SHOTS id of sets.mjs, in store order,
+#                          with status, h, s (two lines) and alt
 #
 # The words a sticker shows are what the capture really sends: the voice sentence goes to the
 # local voice function, the assist items to the local mcp function.
@@ -74,6 +76,29 @@ de-DE:
     status: approved
     tagline: Gemeinsam einkaufen, ohne Werbung.
     alt: Gemeinsame Einkaufsliste ohne Werbung; zwei neue Einträge von Anna sind gelb markiert.
+  # `--market` (market.mjs): the Market preview's phone covers, words from design/studio/listing
+  # (copy.json), h and s two lines each. On hold while the flag market-quick-add is off.
+  market:
+    squeeze:
+      status: on-hold
+      h: ["Fast leer?", "Notiert."]
+      s: ["Noch im Bad setz ich’s", "auf unsere Liste."]
+      alt: "Der letzte Klecks aus der Tube. Zahnpasta mit Minze steht auf der Einkaufsliste. Das Kästchen ist noch leer."
+    suggestion:
+      status: on-hold
+      h: ["Minze?", "Wie immer."]
+      s: ["Ich tippe „zahn“ und", "wähle meine Sorte."]
+      alt: "Nach „zahn“ schlägt Snacklist die Zahnpasta mit Minze von einem früheren Einkauf in der Drogerie vor."
+    stops:
+      status: on-hold
+      h: ["Eine Liste.", "Zwei Läden."]
+      s: ["Ich wähle den Laden", "für jeden Artikel."]
+      alt: "Eine Liste mit Zahnpasta unter Drogerie und Brot unter Markt. Beide Artikel sind noch offen."
+    share:
+      status: on-hold
+      h: ["Wer bringt", "was mit?"]
+      s: ["Lea bringt zwei", "Bananen mit."]
+      alt: "Beim Bearbeiten der Bananen sehe ich, dass Lea zwei mitbringt. Ich kann meinen Anteil angeben."
 
 en-US:
   shots:
@@ -123,3 +148,26 @@ en-US:
     status: approved
     tagline: Shop together, no ads.
     alt: A shared shopping list without ads; the two items Anna just added are highlighted in yellow.
+  # `--market` (market.mjs): the Market preview's phone covers, words from design/studio/listing
+  # (copy.json), h and s two lines each. On hold while the flag market-quick-add is off.
+  market:
+    squeeze:
+      status: on-hold
+      h: ["Almost out?", "On our list."]
+      s: ["I add it while I’m", "still at the sink."]
+      alt: "A tube gives up its last drop. Mint toothpaste is on the shopping list, still unchecked."
+    suggestion:
+      status: on-hold
+      h: ["Mint?", "As usual."]
+      s: ["I type “tooth” and pick", "the one I bought before."]
+      alt: "Typing “tooth” brings up mint toothpaste from a previous purchase at the chemist."
+    stops:
+      status: on-hold
+      h: ["One list.", "Two stops."]
+      s: ["I pick a store", "for each item."]
+      alt: "The same list groups mint toothpaste under Chemist and bread under Market. Both items are unchecked."
+    share:
+      status: on-hold
+      h: ["Who brings", "what?"]
+      s: ["Lea’s bringing", "two bananas."]
+      alt: "The banana editor shows that Lea’s bringing two. My “I’ll bring it” box is still empty."

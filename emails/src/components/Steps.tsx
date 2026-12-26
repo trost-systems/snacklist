@@ -8,7 +8,7 @@ export type StepList = [Step, Step] | [Step, Step, Step] | [Step, Step, Step, St
 const BADGE = ui.space[6];
 
 /**
- * Numbered steps: a yellow number badge with the navy contour, a bold title, then the step's
+ * Numbered steps: an action-coloured number badge with an ink contour, a bold title, then the step's
  * content (paragraphs, at most one PrimaryButton in the whole mail). Plain text: "1. Title".
  */
 export function Steps({ steps }: { steps: StepList }): ReactElement {

@@ -48,6 +48,30 @@ void main() {
     expect(await cache.hasPendingListWrites(), isTrue);
   });
 
+  test(
+    'the list colour survives sign-out and never blocks an update',
+    () async {
+      await cache.saveListTheme('lemon');
+      expect(await cache.hasPendingListWrites(), isFalse);
+      await cache.forget();
+      expect(await DeviceCache(SharedPreferencesAsync()).listTheme(), 'lemon');
+    },
+  );
+
+  test(
+    'the list colour survives a restart independently of light and dark',
+    () async {
+      expect(await cache.listTheme(), isNull);
+      await cache.saveTheme('dark');
+      await cache.saveListTheme('berry');
+      final reopened = DeviceCache(SharedPreferencesAsync());
+      expect(await reopened.theme(), 'dark');
+      expect(await reopened.listTheme(), 'berry');
+      await reopened.saveTheme(null);
+      expect(await cache.listTheme(), 'berry');
+    },
+  );
+
   test('a list is kept per user and household', () async {
     await cache.remember('peter', households: [home], shown: home.id);
     await cache.list('peter', 'home').save(snapshot);

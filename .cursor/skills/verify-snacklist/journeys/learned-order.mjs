@@ -18,7 +18,7 @@
 //   node journeys/learned-order.mjs <evidence dir>
 import process from 'node:process';
 import { execFileSync } from 'node:child_process';
-import { answerShopAsk, apiAs, capture, instance, itemRow, logger, member, openApp, openTab, reveal, signIn } from '../helpers/lib.mjs';
+import { answerShopAsk, apiAs, capture, instance, itemName, itemRow, logger, member, openApp, openTab, reveal, signIn } from '../helpers/lib.mjs';
 
 const [dir] = process.argv.slice(2);
 if (!dir) throw new Error('usage: learned-order.mjs <evidence dir>');
@@ -128,7 +128,7 @@ try {
 
   const item = before[5];
   await reveal(page, itemRow(page, item));
-  await itemRow(page, item).click({ button: 'right' });
+  await itemName(page, L, item).click();
   const sheet = page.getByRole('group', { name: L('editSheet'), exact: true });
   await sheet.waitFor({ timeout: 10_000 });
   const chip = sheet.getByRole('button', { name: L('chipPlace', { place: L('placeNextTo', { name: before[4] }) }) });

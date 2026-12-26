@@ -1,0 +1,24 @@
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.steps button{min-width:0;padding-inline:0}
+#note{min-height:5.6em}
+#second{width:100%;margin-top:7px}
+#second[hidden]{display:none}
+#capture img{object-fit:fill}
+@media(max-width:654px){
+  #note{min-height:0}
+  #second{order:5;margin:0}
+  .meta{order:6}
+}
+@media(max-width:310px){
+  .steps{grid-template-columns:repeat(6,1fr)}
+  .steps button{grid-column:span 2}
+  .steps button:nth-child(n+4){grid-column:span 3}
+}
+.paired .modes{display:none}
+.paired .themes{grid-template-columns:repeat(2,minmax(0,1fr))}
+.paired .themes .theme-label{height:auto;width:auto;text-align:left;display:flex;flex-direction:column;gap:2px}
+.paired .themes .theme-label small{font-weight:500;line-height:1.1}
+.paired .themes button{height:auto;min-height:60px;flex-direction:row;gap:8px}
+.paired .themes button,.paired .themes button[aria-pressed=true]{padding:6px}
+.paired .themes button[aria-pressed=true]{padding:5px}
+@media (max-width:654px){.paired .themes button{font-size:14px;min-height:51px}}

@@ -1,0 +1,500 @@
+[
+  {
+    "file": "goods-fruit-0.webp",
+    "count": 44,
+    "source": "90f73b4cd0e66e7440e26d31c0021a22554b98bb1e608df95f6113e7a49796ab",
+    "pixels": "dff2cb05b8fde387fb02bf5c8dcb1e6625fba67f5a0bec73a3c75d1c312c4266"
+  },
+  {
+    "file": "goods-vegetables-0.webp",
+    "count": 50,
+    "source": "2452abca4254472b3f2570b8bae6b2e368ad21e1b857dc111d360ac0fa42f11f",
+    "pixels": "eee02aa4efd3219d812858306557ee4c86a216bfb5af50ff239120b0a734586c"
+  },
+  {
+    "file": "goods-herbs-0.webp",
+    "count": 20,
+    "source": "4517ec6d3d538dc122fb826c622f996d698f182d62fa383f5cc2021ffb12e63a",
+    "pixels": "f4e9b05010a4819e4458e437cb74789f10ce5ae88ab5821433ad1e0fe7ffd201"
+  },
+  {
+    "file": "goods-greens-0.webp",
+    "count": 28,
+    "source": "2e566fbc31c8d53581fd942856acadb76c0e4bc201b0b3ba18caa45c20566629",
+    "pixels": "7e107f1e43351d848bfd43c541fcccbf11fa8409566b7002e63c4e9757a25e99"
+  },
+  {
+    "file": "goods-bread-0.webp",
+    "count": 30,
+    "source": "7a101a59f784abb7b523ac9c387ef635d85bf5ed9e8cd23cb962bdfe7134d349",
+    "pixels": "68be3f1b1435b09f61baf29df12489c39aea8f7bf0d11824ba6c80cffd768ed0"
+  },
+  {
+    "file": "goods-pastries-0.webp",
+    "count": 26,
+    "source": "f4c3faf96e9cf75c1a232efe5ad135608daf08c613706812dc3428230a5c1742",
+    "pixels": "17ab90163f3f229da13f4e4d151b0a4d48599046d4f2196db43f0fd217268ceb"
+  },
+  {
+    "file": "goods-dairy-0.webp",
+    "count": 30,
+    "source": "223833e1938d6aeb1c19fefd9656f9331ec524a37616868cdb01d6f0f166b3f6",
+    "pixels": "f91667eb87e834ed224f7e27c7c33d06c8ec4e356bcbb465773cca8f8cef93e0"
+  },
+  {
+    "file": "goods-tea-0.webp",
+    "count": 14,
+    "source": "88af6b71616c2c8eb205357f62325152d576dc5eb4bc13ac2377a2f011831f4c",
+    "pixels": "43e995e55dc817916fa2d3de9cfdf97a9adacff4afeeee836fc50dbab15855a4"
+  },
+  {
+    "file": "goods-cheeses-0.webp",
+    "count": 37,
+    "source": "7f35554eae8a87a724ce4a2eb7f0fb83d967e9734c5ac3e551431b4e8322bfe1",
+    "pixels": "bf5e6d7717b1f852b51346ce5bcfdbf7569ec8b9151a7811058ecab211fc3242"
+  },
+  {
+    "file": "goods-deli-0.webp",
+    "count": 39,
+    "source": "9721cfe29a318f7a2553426274a1bba57497672f6d3cd5edeeba6b21019509b4",
+    "pixels": "4419526816857313f72edeced733d64a0cbafb0687e7399124561d9306c5a79b"
+  },
+  {
+    "file": "goods-seafood-0.webp",
+    "count": 26,
+    "source": "fd6c32ae7dbbd09f28535ca17ce763dbbe880b77f4312d506e38247a5de73bca",
+    "pixels": "172451346a0208ae2dfe9a54da7e37f5e08b69b30365a363728b9bd6a8cde0ef"
+  },
+  {
+    "file": "goods-poultry-0.webp",
+    "count": 14,
+    "source": "7bda711ca2ad62211b9bc2e877588581a1db584cf7e47c310a01e5987d6c2c67",
+    "pixels": "57af0d09a8d84d5b922b14554f0e715dfbe357cdcd45eabe2e5e8c6d062079e6"
+  },
+  {
+    "file": "goods-staples-0.webp",
+    "count": 6,
+    "source": "698ef2394617fa8cdf53e00e722115f757055d7d028f22200a05894445549aa4",
+    "pixels": "d70e7685075ae10e5ba4aa01d5c3f976e549b8c62595f81cd7f6fec83cefdd57"
+  },
+  {
+    "file": "goods-cuts-0.webp",
+    "count": 38,
+    "source": "cbcb1bd7867cac4b5382b9a4efa887cd8420336d7fe7b0fdb0c44e396f719f29",
+    "pixels": "1f3dc1b66c88ba09e672c0b7711cba3e9f5524484146f3e8c4d19d8eada8742d"
+  },
+  {
+    "file": "goods-sausages-0.webp",
+    "count": 34,
+    "source": "f91088e4aa6079ecab2b239337294a2df97a3ce9c19b9e4c920992ec1f32cd83",
+    "pixels": "003827f21e083a0d8196438d1a71fe376c3b4a05e20bdbf3e7fdedd1f21694be"
+  },
+  {
+    "file": "goods-grains-0.webp",
+    "count": 32,
+    "source": "645cfdb2a815f892d5b7d73af5779a421735298b205a94dd793b0e397be081f4",
+    "pixels": "2d372adc4af143d051e73e8ac7a31341f436dcbc7bc9c132b600f9c88429e9f1"
+  },
+  {
+    "file": "goods-breakfast-0.webp",
+    "count": 27,
+    "source": "cd233532981db2beda1c8b032d9943b97013b53cbefef3c780cab50e6e6b58ef",
+    "pixels": "e83072a05b7c89fa2ae5d73756cb97b8479d78e282d7292bc17c73a8d188b5b8"
+  },
+  {
+    "file": "goods-nuts-0.webp",
+    "count": 24,
+    "source": "23542f934672ef1ba30f1a3419308e6bfc87a2451603ed90f34a57d45c0ce1fc",
+    "pixels": "64bbcfa6d9b71dce4193335929e4f9f867c29235b16cb5ab24d1042b851a18c8"
+  },
+  {
+    "file": "goods-tins-0.webp",
+    "count": 41,
+    "source": "97d8605e751218629b7368f09f6f79fad75c90d5ee3a362fccff1d4cc31d726e",
+    "pixels": "77b6e771eab200b738a8eb661134420eb8b445866382b76ccc234355897822c6"
+  },
+  {
+    "file": "goods-sauces-0.webp",
+    "count": 39,
+    "source": "58527097f265b03445042cbae4896151fefed1aef7ad745d518250654d5d4245",
+    "pixels": "55b4efd824b5ad2fcf6e315154a459885117f7dfbe979050f01f3aef15f58726"
+  },
+  {
+    "file": "goods-baking-0.webp",
+    "count": 45,
+    "source": "e06cdf7373c1399174f40ee39ee3bce3a37a477edb30e56f5e0ba0c626b78350",
+    "pixels": "9b9b7e7fc989068583b215f32e5cd4c0ce510df89985d15a2c0d459056778e84"
+  },
+  {
+    "file": "goods-snacks-0.webp",
+    "count": 29,
+    "source": "add527533734355575b2b1f91fd85b9de547d1e0195f866564b2f91d3d907da7",
+    "pixels": "2a47496557426cc9298f21fece1ac4a1520b7c734921d7079df38a866da687b2"
+  },
+  {
+    "file": "goods-candy-0.webp",
+    "count": 28,
+    "source": "2c4bbb56430336f972d010ddec77bddc120c9ae0a42de449e920049a24783658",
+    "pixels": "79566f70a91ade62efe5dbb371affec18daa34c9565864c6eefe341480fd7ec4"
+  },
+  {
+    "file": "goods-chocolate-0.webp",
+    "count": 41,
+    "source": "7b56e33dff1f988591b24f8c3409286ef523218562e3db73b198aa1fadc512de",
+    "pixels": "b74076b62bf6ddc96ad262a5c781924efb2324baf9a651513eb300654529dfe7"
+  },
+  {
+    "file": "goods-drinks-0.webp",
+    "count": 54,
+    "source": "4acb1d59f88f7c092d8b1d8824378bc54c6d5ab508da80ce337e81c290c717bf",
+    "pixels": "f68dc2143b3a947effccf15f0f045bdbc607b9fc2c5a0caf3d86d78262ecb9b1"
+  },
+  {
+    "file": "goods-frozen-0.webp",
+    "count": 46,
+    "source": "46479e2ef2ea80e61ad6b6bb20bd1a119e06932824f39e86cfd29bfad3eb2335",
+    "pixels": "a81ce4d74779ab7467adf3c39a57c5ca7b1f61a087f6645151b939a12c2a77ef"
+  },
+  {
+    "file": "goods-kitchen-0.webp",
+    "count": 49,
+    "source": "9195f148b957fddca0405ad94ec331ef6dac97b3c437aa7d96d95878133b36d1",
+    "pixels": "e0bfd92830b1c229387d38e280ae68e8672cc0a02b07b6b9844c4c3bbc21dd7f"
+  },
+  {
+    "file": "goods-storage-0.webp",
+    "count": 25,
+    "source": "f76316cb2fe54369a9012944d3426cd6dc330baf2dd5b493b62f6e5ed09c6b33",
+    "pixels": "bf3f5f37998376e518b3d575f7ff7c9d59d89febe1b7d5cb913eec7caab5bc3b"
+  },
+  {
+    "file": "goods-cleaning-0.webp",
+    "count": 30,
+    "source": "89c5993bda6ede68a74b003c103a595a344b6363f69e433e00aa07a34c64b76a",
+    "pixels": "73767d147cc36a147c4762fc01e85309039567e7605b3214bf48bf41abc6fd19"
+  },
+  {
+    "file": "goods-laundry-0.webp",
+    "count": 25,
+    "source": "136df4901bbdf5036a131d08613db91f0731b282939dafc0b986e45ef57433cb",
+    "pixels": "94e34e13a0c7727f394a9f0c5875949e6534b460f298559e51dc05227b9b589a"
+  },
+  {
+    "file": "goods-household-0.webp",
+    "count": 25,
+    "source": "1a19cab435d079e0ba76b46d6da1969718633b71952ebb6d8b9aa12aecd46a38",
+    "pixels": "59fb4b50b27762f6c9883f3716ee3a942af9a2cf36cd3dc4d4738d416ec1ecb4"
+  },
+  {
+    "file": "goods-fireside-0.webp",
+    "count": 20,
+    "source": "a15cdbaf616bd17b79899d2aeb8dd51b0ffc0b2afcdb1e675459a043ff947044",
+    "pixels": "6851dc5d740293f4d1a9777c09560307609d43f649b2c1578dd6be779c35a845"
+  },
+  {
+    "file": "goods-pets-0.webp",
+    "count": 22,
+    "source": "52ca69fcf1c3c5cf1cc082bfbf02b215e5f539e145ea7587119842f5563c071f",
+    "pixels": "5ffdb676876c6341dbde5e519103467b65aab8d929ad4e34aa951ed427163340"
+  },
+  {
+    "file": "goods-stationery-0.webp",
+    "count": 23,
+    "source": "6f680b4276ba8eb70f34031786626291e78fa58a44935316c5f1acd52b892ea6",
+    "pixels": "3977627319d0f855e9fe554aeae8acde1ec74069251d7ca6983859b4a35551dc"
+  },
+  {
+    "file": "goods-celebrate-0.webp",
+    "count": 19,
+    "source": "6b535eff0d62084c5e700ba79874b7e83b72e43e0071db49b8674539ddf21a17",
+    "pixels": "ad32593ddc73f622db600e1cec4caa90531b28c99b2f008c876a90bc0633bf85"
+  },
+  {
+    "file": "goods-bath-0.webp",
+    "count": 27,
+    "source": "088dcb22bf02d4b4287b0247c8235f3c4830a985a35192239f8f4c7c454e2dcc",
+    "pixels": "c2d7ce3e589cb21b76de4d8dce371dc6bcd72b17aa2c6907a8a3228587a6379b"
+  },
+  {
+    "file": "goods-hair-0.webp",
+    "count": 24,
+    "source": "29371f0984f91186ef54ea22a1d1d990a915645211e68b9cf0d6ced44cfca6c6",
+    "pixels": "7d54aa9509ce9baa2a44604611a61abe84782cbb47dd40c10a1f144d514af97d"
+  },
+  {
+    "file": "goods-dental-0.webp",
+    "count": 19,
+    "source": "89105b1ccf71049f19c87df01a9473a3589c2a73523f693231db34fd10b3cb2b",
+    "pixels": "0a1ff6f6b5296ab67845bb39107cc68eb8759b6b50ad9bd18beda1a3ce824618"
+  },
+  {
+    "file": "goods-skincare-0.webp",
+    "count": 26,
+    "source": "279e56526e4bc721b546c62031bc567740d0b65c9f7e4162fa55f3a5228f7e9c",
+    "pixels": "ef26e5e8d56bdeb65c173f9284f5fa96a937c776947f1ddd52c623b9aed0e22f"
+  },
+  {
+    "file": "goods-makeup-0.webp",
+    "count": 30,
+    "source": "3e8595afe6450361a18aebb7576e3a1ee9c3201e234b4a3d286fbf428aceb620",
+    "pixels": "c1cc80a2e416bd648079678b909fe0fd3b540565c3ebbdffd3f665b66ef7dd34"
+  },
+  {
+    "file": "goods-manicure-0.webp",
+    "count": 28,
+    "source": "7fc73df3f02f536187ee6afdd0ec2e99cae61ff07ba7b3df4cbe159168e82ecc",
+    "pixels": "2f0d4c65f61d089687c72168251659734db811fdc657170f68f3573fd1f09634"
+  },
+  {
+    "file": "goods-baby-0.webp",
+    "count": 27,
+    "source": "4ddb141e54107f88f19276b4a18599dbc13f7609ab2428be46d321f437ed5ec5",
+    "pixels": "cb51cc78b37b496a58cdd31f5da8449fc372a37e09e73e85eed9b629ccf9c9d3"
+  },
+  {
+    "file": "goods-hygiene-0.webp",
+    "count": 25,
+    "source": "9f1099615287d2ae356e691e96d2acca622c334daa80da7c6f5a75eee6cc3eed",
+    "pixels": "94af7fc270fefd1d93b0c47311b835a58f1a08ed7a3dc1867289127356f69a74"
+  },
+  {
+    "file": "goods-health-0.webp",
+    "count": 31,
+    "source": "b9eb08d2243b4f69016e9f70adc5ce3c7df7403995acbceefb6c3f107f3332d1",
+    "pixels": "55f0e0aced71238815658501e5773502f07088749d1499ed76fcc36fab407255"
+  },
+  {
+    "file": "goods-paint-0.webp",
+    "count": 35,
+    "source": "a09a793f228a655b18382bc3109e3305b43c29991f8b47433c58f4d3987af9aa",
+    "pixels": "4d2e67e0326e12ad34ef132f9370d192deb0c681ebe8de061f76cb51891f3eea"
+  },
+  {
+    "file": "goods-plumbing-0.webp",
+    "count": 29,
+    "source": "b7914f1c25b510f88a46fb45755db7b1d262a842b33aaa5ceb4f5cba810f3537",
+    "pixels": "04b64c8a1cc97da76b6d20bbfde81282b16d309dc39a3a8dd702f1c3fc7d8a1e"
+  },
+  {
+    "file": "goods-electrical-0.webp",
+    "count": 36,
+    "source": "00bf240da2d28e37d1c70ea205240961c11c88407bfcb5d87f5a20bfa2168f78",
+    "pixels": "a5d0a1f1996119b97114324cc3fccebe507061f60ea8b02c3c0700d8e6eba00d"
+  },
+  {
+    "file": "goods-tools-0.webp",
+    "count": 41,
+    "source": "4f4748c96e3a884699d5510c793ec143f479d8d29f19cfd9fb362b643ec6ada3",
+    "pixels": "ca069a04ac856f3f05949a93d991d4b175f045bc224328f258f5b5f4ccbd4c42"
+  },
+  {
+    "file": "goods-fasteners-0.webp",
+    "count": 34,
+    "source": "77a20ad9db142062483e7733029604ff5af42513c2846920bbef0067e9dd9fb3",
+    "pixels": "7fb31dc1f668fa0aac847a7d8d13f4ad1bd97f15cbf0261ec5544b1030a5e36f"
+  },
+  {
+    "file": "goods-building-0.webp",
+    "count": 38,
+    "source": "362e762f0120b21e308dff1a8a28f343eda5a529b6a47243cf8cb8ecbf304432",
+    "pixels": "725be682e380484bd449d581b6989aefa1d2937b5ca92517eb93843734914f1a"
+  },
+  {
+    "file": "goods-garden-0.webp",
+    "count": 45,
+    "source": "8d74cd3d8c04637798b0c19cc9021041eb77063b8fe56c2f993e9b4b6cb68f62",
+    "pixels": "5c5553e855624b09b38d000e53cc64fb4ef1ac7995f1e243f188535d1202888b"
+  },
+  {
+    "file": "goods-tableware-0.webp",
+    "count": 30,
+    "source": "c844c9e5b97d4e30dc8afb74d6b958e3d3e262acc1e305cbcc39c2553122022c",
+    "pixels": "80964e46e375009bcd54571e2d330d75da9a14f4100bac0ded56b36a8971c7a9"
+  },
+  {
+    "file": "goods-cupboard-0.webp",
+    "count": 23,
+    "source": "da4f2f7301fc695c82e2c7879b962062f247040d63f93a8ecdfe9d341370762d",
+    "pixels": "7034b990701fe89d077c3d8a343261f4979b9dbbbfb4ed4a3b196aea53db5309"
+  },
+  {
+    "file": "goods-care-0.webp",
+    "count": 32,
+    "source": "db1972fdfe07d7a67e3552aa6e372aac4bb8b34ef80b209c443d5bf762167ee3",
+    "pixels": "ff9cb3298655246732139ed41cef485ac8f8e0c1fda6e3a91d655789ce712113"
+  },
+  {
+    "file": "goods-closet-0.webp",
+    "count": 28,
+    "source": "52755270b45fbcaccd78dbceb1a4442b01546bc5170796e0984946b0b977bb2e",
+    "pixels": "bf861aec039ce557f8c60a2ae0ee80f6a5fba562b568efe2563a3c7d01bdbaa8"
+  },
+  {
+    "file": "goods-wheels-0.webp",
+    "count": 27,
+    "source": "631684ca9a1a3bbf2a83dd30d4cc186569544bbddd500082e7389f8c0de19bfa",
+    "pixels": "03e4b84348fd7d01967577ea4a9b3ddbc13e31e2094fce2e194a90ccd29397f8"
+  },
+  {
+    "file": "goods-electronics-0.webp",
+    "count": 27,
+    "source": "36505907a404e6d8d799b4aff116053fe971c339e1843c0b45db0d1c72dee0e7",
+    "pixels": "dbc73f65a4b7f9a017a78236be21591b5b7f92a488ee68832e1fb496d421e7e8"
+  },
+  {
+    "file": "goods-mill-0.webp",
+    "count": 32,
+    "source": "61697a789a59b10ffe775886a66820f8bc43f61ccfb77456bf0cae07892d39a7",
+    "pixels": "d89bd4e96bb5631e2c63bd5e3596cc34579dca2ff6bfe55c7c53e4e3e067d516"
+  },
+  {
+    "file": "goods-pasta-0.webp",
+    "count": 26,
+    "source": "89d298c21b2d032c5d1da2ae3e6b185aaac26a24cc5b6d8c679602d29b86c548",
+    "pixels": "fe78b0dfd40db369be81ae7de5a4a1e7151c2e7930deaaaccf31952cf4326fe4"
+  },
+  {
+    "file": "goods-butcher-0.webp",
+    "count": 33,
+    "source": "aca56f782de6bfd26c6cd20cf715a90c92e70f2c9f6f7df6686d8cb538548c87",
+    "pixels": "196412ebd973262ed76f01cda95e7ace2193acc9f44be8d6684f93f69aed7893"
+  },
+  {
+    "file": "goods-counter-0.webp",
+    "count": 36,
+    "source": "597402f73bf5fd8a415ca624a04eedf0a1a71323766b1d4c0a04f5a528176ba6",
+    "pixels": "57275dc4af3a98c9d878c57ccee1d289e25b20344f3a9697a7da06b8c7853fec"
+  },
+  {
+    "file": "goods-seasoning-0.webp",
+    "count": 33,
+    "source": "bbec26ea0e344608e8f057fdb91572c4eeb5983bf6f94064265dfe9be49db9be",
+    "pixels": "4f0fd3ce5c4c25ecc7e858ff99b1d8132cddacbc0cd16b1ba0ef78cac3ba143e"
+  },
+  {
+    "file": "goods-larder-0.webp",
+    "count": 23,
+    "source": "63fbda8b2961c44397cdc3d902ccb69759e764525300b5f28be2047b9d55c7da",
+    "pixels": "6cfcb3bb49184c86f3e64a2d6cd59784285e638a24ec33e034412c42594de18b"
+  },
+  {
+    "file": "goods-lunch-0.webp",
+    "count": 23,
+    "source": "fd526a44be2c31ef18169b84ae78fd9717de3e626e7705f7ac408284e026b99a",
+    "pixels": "458dffef132354df810fa7e4b7a69e9c41afb0b202b8aa43ed1474e70565944b"
+  },
+  {
+    "file": "goods-pastrycase-0.webp",
+    "count": 19,
+    "source": "5fb98032f1ffe812386283e621ac59565349681f9b0a9b382d557ef5110337a6",
+    "pixels": "0288302e0bca50ad0ff8c3a3b4be51c462c6169929ca1d127b665363f86ed14c"
+  },
+  {
+    "file": "goods-snacking-0.webp",
+    "count": 17,
+    "source": "ae7b09532c8673412f3415a0644ca724471c5b5d8dcc3eab148fc22f0da4d856",
+    "pixels": "6bddb9f653babc8ebfea36e4ebb2b32b1d51b0751afca203104691f37c7f2e17"
+  },
+  {
+    "file": "goods-outdoors-0.webp",
+    "count": 24,
+    "source": "0b04a807d35e3ff252968f6db8af5b880387c0e018cb248e4147eeee45317145",
+    "pixels": "f57ad117b779b0aef66c23dc670f243efdd261443af9889db41261faa9e82eab"
+  },
+  {
+    "file": "goods-festive-0.webp",
+    "count": 21,
+    "source": "c69f52c923994a9bf59d6b0fb40f4d5ea4328a4e1fac21cbadef4be45017952b",
+    "pixels": "33fc80d56d92120f988ea33c4153c885dbb7582db5c272ed0ee5b03ab8d155d2"
+  },
+  {
+    "file": "goods-patisserie-0.webp",
+    "count": 26,
+    "source": "c3d61cd583803aa7d228638f094dfeb2b52260a08b711a1f70fc182c0b5ae8aa",
+    "pixels": "53ded65f907fa39506c61c97e0c0461f276e2b563026ffac620b55694f9a6cec"
+  },
+  {
+    "file": "goods-coldcase-0.webp",
+    "count": 19,
+    "source": "5b26f3c084b13d7d18956094ca654b62b423352ecc232dfce7e46ab87a789b91",
+    "pixels": "319ed6e0fe72bf0458ff46b3a4a096b939b45307495089ca629076f5470aa36c"
+  },
+  {
+    "file": "goods-grocer-0.webp",
+    "count": 44,
+    "source": "3188a320af6b11b17688c2f1c594e8337b493762cdddbff977a0ab4ef82a6068",
+    "pixels": "b55e05b2e351351c6267a7d0d6ba30c7c753f2590679ed866ce65a1443b21c3d"
+  },
+  {
+    "file": "goods-offlicence-0.webp",
+    "count": 29,
+    "source": "e0484f5b40c45d7699e65e769e2dc4caca09e637b4f7f22c5b20c068c792e292",
+    "pixels": "efc75e9716472384df2ad1dbc87deea7ff2d28390e1e92453652ea3fc9c97093"
+  },
+  {
+    "file": "goods-homewares-0.webp",
+    "count": 19,
+    "source": "880e6f03464e21796428c74125f28abd3a06c51478b377f9677b8f7351cd2b4a",
+    "pixels": "71650a2c4991cbe5cfdf134edd91cf6f8f365ef39dc4d15bd90e545880693119"
+  },
+  {
+    "file": "goods-personal-0.webp",
+    "count": 23,
+    "source": "ecdaf67cb0d5556a9aaebd671824fbf2fab2ff2c478e74bc2292da4708af00f6",
+    "pixels": "79b05bee2b494515d62b071049e09822f3a572ea5984d5d3a1dfe4990020d765"
+  },
+  {
+    "file": "goods-refills-0.webp",
+    "count": 25,
+    "source": "05b978107b0aa61f94233a1de1bec0816811c3a48dff0cd4180d5d4354fe2bbe",
+    "pixels": "dea3d8aae696e70929bf315e614149a9d7b64d793f55ce351b424cc69be8bb33"
+  },
+  {
+    "file": "goods-provisions-0.webp",
+    "count": 23,
+    "source": "493d987ee304c0b9b32b46876af030f077809532e5891b66c0fcdcb6956b96af",
+    "pixels": "7b87d6daa72702c44b6ae9e426a4eacbd597d666415193312e7130519e942e86"
+  },
+  {
+    "file": "goods-dietary-0.webp",
+    "count": 33,
+    "source": "bb60da3bc313403e2360a4d474cdc792993b431206ea0031db98a931c031487b",
+    "pixels": "019b1eab6c6f83b03da19ecd623059a09256f430b842baf27a196f7b81a1b550"
+  },
+  {
+    "file": "goods-nutrition-0.webp",
+    "count": 22,
+    "source": "cd48a4456e0b86fa63e3f6de1b2fb9f0c3bfb770ff9e0aa4d7978cbf05e1e813",
+    "pixels": "ca74e98c9dfc4c6d196b9fc1169de4e476f2d3f8b038daf6537d88518897edea"
+  },
+  {
+    "file": "goods-essentials-0.webp",
+    "count": 39,
+    "source": "8bb665b428fd911c349414c647cbe1e48e06c1fa75e6385573da246660f9823f",
+    "pixels": "910f8e6a931fb6f6c07acaa6c7ec83d6a75adb9a1584bd64e2abe7d58e610a93"
+  },
+  {
+    "file": "goods-petgear-0.webp",
+    "count": 64,
+    "source": "e4d4a8744a65a60295573de475fbfab1324199df7d7160e272a2c221d6ab2a59",
+    "pixels": "5fa1b8a49082ac09ad2f36d60e926d6cf24ba1e16fb7f431e58f5f13a867c12b"
+  },
+  {
+    "file": "goods-workshop-0.webp",
+    "count": 22,
+    "source": "c5b72c6b614dc82e64a9cb4053acfa137cbb6f1a5df4b92eee6fb1a2c7f2487d",
+    "pixels": "9523547752a7eb5ee8487c9dd32ca1381b00a2880d938604cf3126fe1a6dd7e3"
+  },
+  {
+    "file": "goods-planting-0.webp",
+    "count": 21,
+    "source": "afe9367a1d42cb52adbf98a8e220d3f2b433803dd9e7da88e889c4ec9f974e52",
+    "pixels": "ccaecc124ef0ce82660ccf6d8844cc974826d92c9b98288cb19a487323aa3c8f"
+  },
+  {
+    "file": "goods-retail-0.webp",
+    "count": 10,
+    "source": "0497116242c1ee0bce1e69183e54b84f39bafe141b474420e2f6385c35d1aef8",
+    "pixels": "92429b078affbdf8d26f84cd365556dffb8446bc25a79981777022bc32e2336b"
+  }
+]

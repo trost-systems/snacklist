@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/dictation.dart';
 import 'package:family_groceries/list/list_cubit.dart';
@@ -9,6 +11,7 @@ import 'package:family_groceries/list/model.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 import 'fake_repository.dart';
 import 'memory_cache.dart';
@@ -39,6 +42,13 @@ class FakeDictation({final DictationProblem? problem}) implements Dictation {
 
   @override
   Future<void> stop() async {}
+
+  @override
+  Future<void> cancel() async {
+    if (!finish.isCompleted) {
+      finish.complete(Cancelled());
+    }
+  }
 }
 
 /// Reports words as the test says them, like a recognizer's partial
@@ -47,6 +57,7 @@ class SpeakingDictation() implements Dictation {
   final finish = Completer<void>();
   void Function(String words)? say;
   var _said = '';
+  var _cancelled = false;
 
   @override
   Future<DictationProblem?> prepare(SpokenLanguage language) async => null;
@@ -57,11 +68,19 @@ class SpeakingDictation() implements Dictation {
   }) async {
     say = (words) => onWords(_said = words);
     await finish.future;
-    return Heard(_said);
+    return _cancelled ? Cancelled() : Heard(_said);
   }
 
   @override
   Future<void> stop() async {}
+
+  @override
+  Future<void> cancel() async {
+    _cancelled = true;
+    if (!finish.isCompleted) {
+      finish.complete();
+    }
+  }
 }
 
 /// Gets ready only when the test completes `ready`, as the recognizer
@@ -92,6 +111,13 @@ class SlowDictation() implements Dictation {
 
   @override
   Future<void> stop() async {}
+
+  @override
+  Future<void> cancel() async {
+    if (!finish.isCompleted) {
+      finish.complete(Cancelled());
+    }
+  }
 }
 
 void main() {
@@ -101,6 +127,7 @@ void main() {
     WidgetTester tester,
     Dictation? dictation, {
     Locale locale = const Locale('de'),
+    bool market = false,
   }) async {
     // A phone: the microphone is a phone feature.
     tester.view
@@ -108,14 +135,31 @@ void main() {
       ..physicalSize = const Size(390 * 3, 844 * 3);
     addTearDown(tester.view.reset);
     repo = FakeRepository();
+    final flags = Flags(
+      forced: {
+        if (market) ...[
+          marketQuickAddFlag,
+          addFeedbackListFlag,
+          addSheetCompactFlag,
+          addAe2ListPeeksFlag,
+          addMatchRowsFlag,
+        ],
+      },
+    );
+    addTearDown(flags.close);
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: locale,
-        home: BlocProvider(
-          create: (_) =>
-              ListCubit(repo, MemoryListCache(), userId: 'peter')..start(),
+        home: MultiBlocProvider(
+          providers: [
+            BlocProvider.value(value: flags),
+            BlocProvider(
+              create: (_) =>
+                  ListCubit(repo, MemoryListCache(), userId: 'peter')..start(),
+            ),
+          ],
           child: ShoppingList(dictation: dictation),
         ),
       ),
@@ -185,6 +229,60 @@ void main() {
     expect(tester.widget<TextField>(addField()).focusNode!.hasFocus, isTrue);
     expect(dictation.prepared, [SpokenLanguage.de]);
     expect(repo.spokenLanguages, [SpokenLanguage.de]);
+  });
+
+  testWidgets('Market: stop cancels, up-arrow sends, both 48 px', (
+    tester,
+  ) async {
+    final dictation = SpeakingDictation();
+    await pumpList(tester, dictation, market: true);
+    await tester.tap(find.byTooltip('Diktieren'));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('dictation-cancel')), findsOneWidget);
+    expect(find.byKey(const ValueKey('dictation-send')), findsOneWidget);
+    expect(find.byTooltip('Diktat abbrechen'), findsOneWidget);
+    expect(find.byTooltip('Gesprochenes hinzufügen'), findsOneWidget);
+    expect(
+      tester
+          .getSize(find.byKey(const ValueKey('dictation-cancel')))
+          .shortestSide,
+      HlSize.target,
+    );
+    expect(
+      tester.getSize(find.byKey(const ValueKey('dictation-send'))).shortestSide,
+      HlSize.target,
+    );
+
+    dictation.say!('Milch');
+    await tester.pump();
+    expect(fieldText(tester), 'Milch');
+    await tester.tap(find.byKey(const ValueKey('dictation-cancel')));
+    await tester.pumpAndSettle();
+    expect(fieldText(tester), isEmpty);
+    expect(repo.rows, isEmpty);
+    expect(find.byTooltip('Diktieren'), findsOneWidget);
+  });
+
+  testWidgets('Market: send highlights spoken adds on the list', (
+    tester,
+  ) async {
+    final detector = VisibilityDetectorController.instance;
+    final previous = detector.updateInterval;
+    detector.updateInterval = Duration.zero;
+    addTearDown(() => detector.updateInterval = previous);
+
+    final dictation = FakeDictation();
+    await pumpList(tester, dictation, market: true);
+    await tester.tap(find.byTooltip('Diktieren'));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('dictation-send')));
+    dictation.finish.complete(Heard('Milch und Brot'));
+    await tester.pumpAndSettle();
+    final cubit = tester.element(addField()).read<ListCubit>();
+    expect(cubit.spotlight, cubit.state.items.keys.toSet());
+    expect(find.text('Hinzugefügt: Milch, Brot.'), findsOneWidget);
+    // markSeen's delayed clear after the row is on screen.
+    await tester.pump(const Duration(milliseconds: 1300));
   });
 
   testWidgets('in the English app the user dictates in English and the '

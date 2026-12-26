@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/design/brand_block.dart';
 import 'package:family_groceries/design/focus_ring.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/onboarding_page.dart';
@@ -39,7 +42,14 @@ class const WelcomeScreen({super.key}) extends StatelessWidget {
         ),
       ],
       children: [
-        const BrandBlock(),
+        if (MarketPreference.previewOf(context) != null)
+          Semantics(
+            label: l10n.appTitle,
+            header: true,
+            child: const MarketSignature(),
+          )
+        else
+          const BrandBlock(),
         const SizedBox(height: 16),
         Text(
           independent ? l10n.flatStart : l10n.onboardingBody,
@@ -77,7 +87,8 @@ class const WelcomeScreen({super.key}) extends StatelessWidget {
             key: const ValueKey('account-delete'),
             style: withFocusRing(
               TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
-              focusRingColor(SnacklistColors.of(theme.brightness)),
+              MarketPreference.previewOf(context)?.of(theme.brightness).focus ??
+                  focusRingColor(SnacklistColors.of(theme.brightness)),
             ),
             onPressed: () => unawaited(deleteAccount(context)),
             child: Text(l10n.accountDelete),
@@ -106,19 +117,27 @@ class const _Choice({
   super.key,
 }) extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => HlSticker(
-    child: Material(
-      type: MaterialType.transparency,
-      child: FocusRingTile(
-        child: ListTile(
-          minTileHeight: 72,
-          leading: Icon(icon),
-          title: Text(label),
-          subtitle: Text(hint),
-          trailing: const Icon(Icons.chevron_right),
+  Widget build(BuildContext context) => activeMarketColors(context) != null
+      ? MarketMenuRow(
+          label: label,
+          detail: hint,
+          chevron: true,
+          icon: icon,
           onTap: onTap,
-        ),
-      ),
-    ),
-  );
+        )
+      : HlSticker(
+          child: Material(
+            type: MaterialType.transparency,
+            child: FocusRingTile(
+              child: ListTile(
+                minTileHeight: 72,
+                leading: Icon(icon),
+                title: Text(label),
+                subtitle: Text(hint),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: onTap,
+              ),
+            ),
+          ),
+        );
 }

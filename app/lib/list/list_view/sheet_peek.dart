@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 enum PeekMark() {
   added,
   match,
+  inSheet,
 }
 
 /// The marks of the list behind the open AE2 sheet, as the add sheet's state
@@ -39,8 +40,8 @@ final class const PeekMarks({
 
 /// The list behind the open AE2 sheet: the whole list, its rows [marks]ed,
 /// its end padded by the sheet, [sheetExtent] tall; a tap on it [onTap]s.
-/// Only the match takes its own taps (job 498): a tap ticks it off through
-/// the sheet ([onTickMatch]), a hold closes the sheet and edits it.
+/// Only the match takes its own taps (job 498): its checkbox ticks through
+/// the sheet ([onTickMatch]), its name closes the sheet and opens the editor.
 @immutable
 final class const SheetPeek({
   required final PeekMarks marks,

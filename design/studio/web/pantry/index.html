@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Snacklist · What’s in the bag?</title>
+  <style>/*STYLE*/</style>
+</head>
+<body data-market="whole" data-theme="pickle" data-mode="light">
+  <main>
+    <header class="market-sign">
+      <div>
+        <img id="brand" alt="Snacklist">
+        <button id="lang" class="market-btn" data-kind="quiet"></button>
+        <button id="mode" class="market-btn" data-kind="icon"></button>
+      </div>
+    </header>
+    <div class="content">
+      <h1 class="market-type-story"></h1>
+      <p class="intro"></p>
+      <div id="rack"></div>
+      <div id="controls">
+        <button id="names" class="market-btn" data-kind="primary"></button>
+        <button id="swap" class="market-btn" data-kind="quiet"></button>
+      </div>
+      <div id="summary" role="status"></div>
+    </div>
+    <dialog aria-labelledby="product">
+      <header class="market-sign">
+        <button id="close" class="market-btn" data-kind="icon" autofocus></button>
+        <strong id="product" class="market-type-sheet"></strong>
+      </header>
+      <div class="inspect">
+        <div class="turn">
+          <button id="previous" class="market-btn" data-kind="icon"></button>
+          <img id="large" alt="">
+          <button id="next" class="market-btn" data-kind="icon"></button>
+        </div>
+        <div id="line" aria-live="polite"></div>
+        <button class="market-btn" id="flag" aria-pressed="false"></button>
+        <a id="save" class="market-btn" data-kind="quiet"></a>
+      </div>
+    </dialog>
+  </main>
+  <template id="licences"><!--LICENSES--></template>
+  <script>/*REVIEW*/</script>
+</body>
+</html>

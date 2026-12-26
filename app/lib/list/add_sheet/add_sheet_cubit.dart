@@ -60,7 +60,7 @@ class const AddSheetState({
   final List<MatchRow> matches = const [],
   final ParsedEntry? matched,
 
-  /// The match row just taken, said in the note until the next letter.
+  /// The last match action. A tick keeps its own brief Undo window.
   final MatchRow? taken,
 }) {
   /// Whether [suggestions] answer what is typed now.
@@ -122,10 +122,18 @@ class AddSheetCubit(
   bool Function() compact = _off,
   bool Function() matchRows = _off,
   bool Function() listPeeks = _off,
+  bool Function() market = _off,
   Duration detailsPause = const Duration(milliseconds: 500),
 }) extends Cubit<AddSheetState> {
   this : super(const AddSheetState()) {
-    _listChanges = _list.stream.listen((_) => _rematch());
+    _listChanges = _list.stream.listen((list) {
+      // A refused tick or a partner putting it back ends the offer too.
+      if (state.taken case TickRow(:final item)
+          when list.allItems[item.id]?.status != ItemStatus.bought) {
+        _clearTick();
+      }
+      _rematch();
+    });
   }
 
   /// The list's changes while text is typed: another member adds, ticks or
@@ -145,6 +153,7 @@ class AddSheetCubit(
   final _compact = compact;
   final _matchRows = matchRows;
   final _listPeeks = listPeeks;
+  final _market = market;
   final _detailsPause = detailsPause;
 
   /// The catalog the device parses and guesses with: the bundled one with
@@ -182,6 +191,12 @@ class AddSheetCubit(
   /// builds on [compact] and counts only with it.
   bool get listPeeks => compact && _listPeeks();
 
+  /// The illustrated picker uses the same adds, ranking and recently used
+  /// actions as the compact sheet. Only a successful add exposes the list.
+  bool get market => listPeeks && matchRows && _market();
+
+  bool get fullHeight => market && detailsItem == null;
+
   ItemMatcher? _matcher;
 
   /// The items of the shown list that are the same thing as [key], as
@@ -207,6 +222,11 @@ class AddSheetCubit(
       _ => _matcher = ItemMatcher(catalog),
     };
     final (:open, :ticked) = matcher.matches(typed.name, _list.state.items);
+    if (market && open.isNotEmpty) {
+      // One real row per saved variant, including items whose quantities
+      // cannot be merged. The three-action cap belongs to the old picker.
+      return (typed: typed, rows: open.map(TickRow.new).toList());
+    }
     return (typed: typed, rows: matchRowsFor(open, ticked, typed.quantity));
   }
 
@@ -261,8 +281,52 @@ class AddSheetCubit(
         outcome = MatchOutcome.readd;
     }
     _list.matchTaken(outcome);
-    _forget();
-    emit(AddSheetState(open: state.open, session: state.session, taken: done));
+    _tickTimer?.cancel();
+    if (done is TickRow &&
+        listPeeks &&
+        !state.matches.any((m) => m.item.id == done.item.id)) {
+      // The shopper already started the next entry during the strike.
+      emit(_with(taken: () => done));
+    } else {
+      _forget();
+      emit(
+        AddSheetState(open: state.open, session: state.session, taken: done),
+      );
+    }
+    if (done is TickRow) {
+      focusUndo(done, focused: false);
+    }
+    return true;
+  }
+
+  Timer? _tickTimer;
+
+  /// Never remove a keyboard user's focused action.
+  void focusUndo(TickRow row, {required bool focused}) {
+    if (isClosed || !identical(state.taken, row)) {
+      return;
+    }
+    _tickTimer?.cancel();
+    if (!focused) {
+      _tickTimer = Timer(const Duration(seconds: 4), _clearTick);
+    }
+  }
+
+  void _clearTick() {
+    _tickTimer?.cancel();
+    if (state.taken is TickRow) {
+      emit(_with(taken: () => null));
+    }
+  }
+
+  /// Undo this exact check-off, keeping any new text and the keyboard.
+  bool undoTick(TickRow row) {
+    if (!identical(state.taken, row) ||
+        _list.state.allItems[row.item.id]?.status != ItemStatus.bought) {
+      return false;
+    }
+    _clearTick();
+    _list.untick(row.item.id);
     return true;
   }
 
@@ -905,6 +969,7 @@ class AddSheetCubit(
   (ListState, Map<String, String>)? _known;
 
   AddSheetState _with({
+    MatchRow? Function()? taken,
     bool? open,
     String? text,
     SetTo<String?>? Function()? store,
@@ -936,12 +1001,17 @@ class AddSheetCubit(
     fetching: fetching ?? (text == null && state.fetching),
     matches: matches ?? state.matches,
     matched: matched == null ? state.matched : matched(),
-    // The next letter ends the note on the last match row taken.
-    taken: text == null ? state.taken : null,
+    // Keep Undo reachable when the shopper starts typing another item.
+    taken: taken != null
+        ? taken()
+        : text == null || state.taken is TickRow
+        ? state.taken
+        : null,
   );
 
   @override
   Future<void> close() {
+    _tickTimer?.cancel();
     _typing?.cancel();
     unawaited(_listChanges.cancel());
     saveDetails();

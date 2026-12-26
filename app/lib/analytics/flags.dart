@@ -116,6 +116,28 @@ const addMatchRowsFlag = 'add-match-rows';
 /// and whose tick button ticks it off.
 const addAe2ListPeeksFlag = 'add-ae2-list-peeks';
 
+/// Market preview on top of AE2. Keep the existing rollout as the control.
+const marketQuickAddFlag = 'market-quick-add';
+
+/// Optional first trip after saving a private list, before any store offer.
+const marketFirstTripFlag = 'market-first-trip';
+
+bool firstTripEnabled(Flags? flags) =>
+    marketEnabled(flags) &&
+    flags != null &&
+    flags.isOn(independentListsFlag) &&
+    flags.isOn(marketFirstTripFlag);
+
+/// Keep the theme control, the resting list and the full-height picker
+/// together. A partially rolled-out stack stays on the regular list.
+bool marketEnabled(Flags? flags) =>
+    flags != null &&
+    flags.isOn(marketQuickAddFlag) &&
+    flags.isOn(addFeedbackListFlag) &&
+    flags.isOn(addSheetCompactFlag) &&
+    flags.isOn(addAe2ListPeeksFlag) &&
+    flags.isOn(addMatchRowsFlag);
+
 /// The flag that asks for the user's name (job 297, DN3 and DE1): right
 /// after the sign-in a screen asks „Wie sollen wir dich nennen?“, prefilled
 /// with a Google or Apple name and required without one (once, with „Jetzt

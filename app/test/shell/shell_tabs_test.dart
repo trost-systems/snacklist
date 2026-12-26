@@ -3,12 +3,15 @@ import 'dart:ui' show SemanticsHitTestBehavior, Tristate;
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:family_groceries/analytics/analytics.dart';
+import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/device_cache.dart';
 import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/design/look.dart';
+import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/list_cubit.dart';
@@ -35,6 +38,7 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import '../design/fonts.dart';
+import '../design/market_fixture.dart';
 import '../design/tab_focus_ring.dart';
 import '../list/fake_repository.dart';
 import '../more/more_harness.dart';
@@ -52,6 +56,8 @@ Future<void> pumpShell(
   Locale locale = const Locale('de'),
   double textScale = 1,
   Brightness brightness = Brightness.light,
+  Flags? flags,
+  MarketPreference? preference,
 
   /// The rating prompt the list's trigger feeds, if any.
   ReviewPrompt? reviewPrompt,
@@ -131,6 +137,8 @@ Future<void> pumpShell(
         providers: [
           BlocProvider<SessionCubit>.value(value: session),
           BlocProvider.value(value: language),
+          if (flags != null) BlocProvider.value(value: flags),
+          if (preference != null) BlocProvider.value(value: preference),
           BlocProvider.value(value: Analytics.off(cache)),
           BlocProvider.value(value: purchases.entitlements),
           BlocProvider.value(value: purchases.purchases),
@@ -329,6 +337,119 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(tabs, findsOneWidget, reason: 'back with the keyboard gone');
+  });
+
+  for (final mode in Brightness.values) {
+    testWidgets(
+      'Market navigation follows the device, with the same tabs · $mode',
+      (tester) async {
+        final preference = MarketPreference(PaletteCache());
+        final flags = Flags(forced: const {listDeclutterFlag});
+        addTearDown(preference.close);
+        addTearDown(flags.close);
+        await pumpShell(
+          tester,
+          flags: flags,
+          preference: preference,
+          brightness: mode,
+          size: const Size(320, 720),
+          textScale: 2,
+          rows: 4,
+        );
+        final band = tester.getRect(tabs);
+        MarketPalette? selection() => MarketScope.maybeOf(tester.element(tabs));
+        expect(selection(), isNull);
+        flags.replace({
+          for (final key in marketFlags) key: key != addMatchRowsFlag,
+        });
+        await tester.pumpAndSettle();
+        expect(selection(), isNull);
+        flags.replace({for (final key in marketFlags) key: true});
+        await tester.pumpAndSettle();
+        final input = tester.getRect(field);
+        expect(input.bottom, lessThanOrEqualTo(band.top));
+        for (final palette in MarketPalette.values) {
+          await preference.pick(palette);
+          await tester.pumpAndSettle();
+          expect(selection(), palette);
+          expect(tester.getRect(tabs).top, band.top);
+          expect(tester.getRect(field).bottom, input.bottom);
+          for (final tab in [tabs, more]) {
+            expect(tester.getSize(tab).shortestSide, greaterThanOrEqualTo(48));
+            expect(
+              tester.getSemantics(tab).getSemanticsData().role,
+              SemanticsRole.tab,
+            );
+          }
+          final face = find.descendant(
+            of: tabs,
+            matching: find.byWidgetPredicate(
+              (w) => w is Container && w.decoration is ShapeDecoration,
+            ),
+          );
+          final selected =
+              tester.widget<Container>(face).decoration! as ShapeDecoration;
+          expect(selected.color, palette.of(mode).selection);
+          expect(selected.shape, isA<RoundedRectangleBorder>());
+        }
+        Focus.of(
+          tester.element(
+            find.descendant(of: more, matching: find.byType(Center)).first,
+          ),
+        ).requestFocus();
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: more,
+            matching: find.byWidgetPredicate(
+              (w) => w is Container && w.foregroundDecoration is BoxDecoration,
+            ),
+          ),
+          findsOneWidget,
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .getSemantics(more)
+              .getSemanticsData()
+              .flagsCollection
+              .isSelected,
+          Tristate.isTrue,
+        );
+        MarketColors? menuColors() => activeMarketColors(
+          tester.element(find.byKey(const ValueKey('more-screen'))),
+        );
+        expect(menuColors(), preference.state.of(mode));
+        flags.replace({});
+        await tester.pumpAndSettle();
+        expect(menuColors(), isNull);
+        await tester.tap(tabs);
+        await tester.pumpAndSettle();
+        expect(field, findsOneWidget);
+        expect(selection(), isNull);
+        expect(tester.getRect(tabs), band);
+      },
+    );
+  }
+
+  testWidgets('Market keeps navigation on the rail on wide screens', (
+    tester,
+  ) async {
+    final flags = Flags(forced: marketFlags);
+    addTearDown(flags.close);
+    await pumpShell(tester, flags: flags, size: const Size(1024, 780), rows: 3);
+    final rail = find.byType(NavigationRail);
+    final nav = tester.widget<NavigationRail>(rail);
+    expect(nav.indicatorColor, MarketPalette.pickle.light.selection);
+    expect(nav.indicatorShape, isA<RoundedRectangleBorder>());
+    await tester.tap(find.descendant(of: rail, matching: find.text('Mehr')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<NavigationRail>(rail).selectedIndex, 1);
+    await tester.tap(find.descendant(of: rail, matching: find.text('Liste')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<NavigationRail>(rail).selectedIndex, 0);
+    expect(field, findsOneWidget);
   });
 
   testWidgets('screen readers hear a tab bar with the selected tab', (

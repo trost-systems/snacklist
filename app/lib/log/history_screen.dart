@@ -3,10 +3,17 @@ import 'dart:math' as math;
 
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/device_cache.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/design/focus_ring.dart';
-import 'package:family_groceries/design/group_card.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_button.dart';
+import 'package:family_groceries/design/market_menu.dart';
+import 'package:family_groceries/design/market_setup.dart';
+import 'package:family_groceries/design/motion.dart';
+import 'package:family_groceries/design/preferences.dart';
 import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/design/tokens.g.dart';
+import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/list/model.dart' show Store;
@@ -24,6 +31,7 @@ import 'package:family_groceries/purchases/purchase_repository.dart'
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/shell/router.dart'
     show historyTripPath, premiumPath;
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -130,11 +138,7 @@ class _HistoryState() extends State<_History> {
       (list) => list.state.catalog.stores,
     );
     final journal = state.view == LogView.journal;
-    void open({
-      Trip? trip,
-      StorePick store = const NotPicked(),
-      DateTime? day,
-    }) => unawaited(_open(context, trip: trip, store: store, day: day));
+    final palette = MarketPreference.previewOf(context);
     final hint = state.locked > 0
         ? _LockedHint(
             locked: state.locked,
@@ -143,42 +147,23 @@ class _HistoryState() extends State<_History> {
             ),
           )
         : null;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.tabHistory),
-        actions: [
-          IconButton(
-            key: const ValueKey('log-view-toggle'),
-            tooltip: journal ? l10n.historyShowByStore : l10n.historyShowByDate,
-            onPressed: context.read<LogCubit>().toggleView,
-            icon: Icon(
-              journal ? Icons.storefront_outlined : Icons.event_note_outlined,
-            ),
+    // Use the surface below the sign for the editor so its palette is
+    // captured when the sheet opens over the root navigator.
+    Widget content(BuildContext context) {
+      void open({
+        Trip? trip,
+        StorePick store = const NotPicked(),
+        DateTime? day,
+      }) => unawaited(_open(context, trip: trip, store: store, day: day));
+      return switch (state.load) {
+        LogLoad.loading => Center(
+          child: CircularProgressIndicator(
+            key: const ValueKey('log-loading'),
+            semanticsLabel: palette != null ? l10n.loading : null,
+            value: palette != null && MediaQuery.disableAnimationsOf(context)
+                ? .75
+                : null,
           ),
-          // Large text still leaves the title room at 358 px.
-          MediaQuery.withClampedTextScaling(
-            maxScaleFactor: 1.3,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(end: HlSpace.s2),
-              child: Semantics(
-                label: l10n.tripAdd,
-                button: true,
-                onTap: open,
-                excludeSemantics: true,
-                child: TextButton.icon(
-                  key: const ValueKey('log-add'),
-                  onPressed: open,
-                  icon: const Icon(Icons.add),
-                  label: Text(l10n.tripAddShort),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-      body: switch (state.load) {
-        LogLoad.loading => const Center(
-          child: CircularProgressIndicator(key: ValueKey('log-loading')),
         ),
         LogLoad.failed => _Failed(onRetry: context.read<LogCubit>().retry),
         LogLoad.ready when state.trips.isEmpty && hint == null => _Empty(
@@ -198,7 +183,81 @@ class _HistoryState() extends State<_History> {
           onOpen: (trip) => open(trip: trip),
           onAddAt: (storeId) => open(store: presetStore(storeId)),
         ),
-      },
+      };
+    }
+
+    final toggle = IconButton(
+      key: const ValueKey('log-view-toggle'),
+      tooltip: journal ? l10n.historyShowByStore : l10n.historyShowByDate,
+      onPressed: context.read<LogCubit>().toggleView,
+      icon: Icon(
+        journal ? Icons.storefront_outlined : Icons.event_note_outlined,
+      ),
+    );
+    Widget add(BuildContext context) {
+      void open() => unawaited(_open(context));
+      final c = activeMarketColors(context);
+      if (c != null && MarketSign.compact(context)) {
+        return IconButton(
+          key: const ValueKey('log-add'),
+          tooltip: l10n.tripAdd,
+          onPressed: open,
+          icon: const Icon(Icons.add),
+        );
+      }
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(end: HlSpace.s2),
+        child: Semantics(
+          label: l10n.tripAdd,
+          button: true,
+          onTap: open,
+          excludeSemantics: true,
+          child: TextButton.icon(
+            key: const ValueKey('log-add'),
+            onPressed: open,
+            style: c == null
+                ? null
+                : marketControl(c, title: true, onCover: true).copyWith(
+                    textStyle: const WidgetStatePropertyAll(MarketType.row),
+                  ),
+            icon: const Icon(Icons.add),
+            label: Text(l10n.tripAddShort),
+          ),
+        ),
+      );
+    }
+
+    if (palette != null) {
+      return MarketSetupPage(
+        palette: palette,
+        title: l10n.tabHistory,
+        actions: [
+          toggle,
+          Builder(builder: add),
+        ],
+        body: SafeArea(
+          top: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Builder(builder: content),
+            ),
+          ),
+        ),
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.tabHistory),
+        actions: [
+          toggle,
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.3,
+            child: add(context),
+          ),
+        ],
+      ),
+      body: content(context),
     );
   }
 }
@@ -212,6 +271,32 @@ class const _Failed({required final VoidCallback onRetry})
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    if (activeMarketColors(context) case final c?) {
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(HlSpace.s5),
+          child: Semantics(
+            liveRegion: true,
+            child: Column(
+              spacing: HlSpace.s4,
+              children: [
+                HlWordWrapText(
+                  l10n.historyLoadFailed,
+                  textAlign: TextAlign.center,
+                  style: MarketType.section.copyWith(color: c.text),
+                ),
+                MarketButton(
+                  key: const ValueKey('log-retry'),
+                  colors: c,
+                  label: l10n.retry,
+                  onPressed: onRetry,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(HlSpace.s5),
@@ -238,6 +323,7 @@ class const _Empty({required final VoidCallback onAdd})
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = SnacklistColors.of(Theme.of(context).brightness);
+    final c = activeMarketColors(context);
     return Center(
       child: SingleChildScrollView(
         key: const ValueKey('log-empty'),
@@ -251,24 +337,43 @@ class const _Empty({required final VoidCallback onAdd})
           mainAxisSize: MainAxisSize.min,
           spacing: HlSpace.s3,
           children: [
-            Icon(Icons.shopping_basket_outlined, size: 40, color: t.textMuted),
-            Text(
-              l10n.historyEmptyTitle,
-              textAlign: TextAlign.center,
-              style: HlType.title.copyWith(color: t.text),
+            Icon(
+              Icons.shopping_basket_outlined,
+              size: 40,
+              color: c?.detail ?? t.textMuted,
+            ),
+            Semantics(
+              header: true,
+              child: Text(
+                l10n.historyEmptyTitle,
+                textAlign: TextAlign.center,
+                style: c == null
+                    ? HlType.title.copyWith(color: t.text)
+                    : MarketType.section.copyWith(color: c.text),
+              ),
             ),
             Text(
               l10n.historyEmptyBody,
               textAlign: TextAlign.center,
-              style: HlType.body.copyWith(color: t.textMuted),
+              style: c == null
+                  ? HlType.body.copyWith(color: t.textMuted)
+                  : MarketType.detail.copyWith(color: c.detail),
             ),
             const SizedBox(height: HlSpace.s2),
-            FilledButton.icon(
-              key: const ValueKey('log-empty-add'),
-              onPressed: onAdd,
-              icon: const Icon(Icons.add),
-              label: Text(l10n.tripAdd),
-            ),
+            if (c != null)
+              MarketButton(
+                key: const ValueKey('log-empty-add'),
+                colors: c,
+                label: l10n.tripAdd,
+                onPressed: onAdd,
+              )
+            else
+              FilledButton.icon(
+                key: const ValueKey('log-empty-add'),
+                onPressed: onAdd,
+                icon: const Icon(Icons.add),
+                label: Text(l10n.tripAdd),
+              ),
           ],
         ),
       ),
@@ -298,6 +403,8 @@ String _dayLabel(BuildContext context, DateTime day, DateTime today) {
   return switch (daysBetween(day, today)) {
     0 => l10n.dayToday,
     1 => l10n.dayYesterday,
+    _ when activeMarketColors(context) != null && day.year != today.year =>
+      DateFormat.yMMMEd(_locale(context)).format(day),
     _ => DateFormat.MMMEd(_locale(context)).format(day),
   };
 }
@@ -353,6 +460,13 @@ class const _Journal({
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = SnacklistColors.of(Theme.of(context).brightness);
+    final c = activeMarketColors(context);
+    Widget section(String text) => c == null
+        ? HlSectionLabel(
+            text,
+            padding: const EdgeInsets.fromLTRB(20, HlSpace.s5, 20, 0),
+          )
+        : MarketSectionTitle(text);
     final log = context.read<LogCubit>();
     final day = state.day;
     final locale = _locale(context);
@@ -367,35 +481,54 @@ class const _Journal({
       key: const ValueKey('log-journal'),
       padding: _listPadding(context),
       children: [
-        _Calendar(state: state, stores: stores),
-        if (hint != null &&
-            state.window.locks(DateTime(state.month.year, state.month.month)))
-          Padding(
-            key: const ValueKey('log-calendar-locked'),
-            padding: const EdgeInsets.only(top: HlSpace.s2),
-            child: hint,
-          ),
-        if (day != null) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, HlSpace.s4, HlSpace.s2, 0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    l10n.historyDayFilter(day),
-                    key: const ValueKey('log-day-filter'),
-                    style: HlType.label.copyWith(color: t.text),
+        _Calendar(
+          state: state,
+          stores: stores,
+          hint: hint != null && state.window.locks(state.month)
+              ? Padding(
+                  key: const ValueKey('log-calendar-locked'),
+                  padding: const EdgeInsets.only(top: HlSpace.s2),
+                  child: hint,
+                )
+              : null,
+          filter: day == null
+              ? null
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    20,
+                    HlSpace.s4,
+                    HlSpace.s2,
+                    0,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          [
+                            l10n.historyDayFilter(day),
+                            if (c != null && day.year != state.today.year)
+                              DateFormat.y(locale).format(day),
+                          ].join(' · '),
+                          key: const ValueKey('log-day-filter'),
+                          style: c == null
+                              ? HlType.label.copyWith(color: t.text)
+                              : MarketType.row.copyWith(color: c.text),
+                        ),
+                      ),
+                      IconButton(
+                        key: const ValueKey('log-day-clear'),
+                        tooltip: l10n.historyDayClear,
+                        style: c == null
+                            ? null
+                            : marketMenuIcon(c, quiet: true),
+                        onPressed: log.clearDay,
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
                   ),
                 ),
-                IconButton(
-                  key: const ValueKey('log-day-clear'),
-                  tooltip: l10n.historyDayClear,
-                  onPressed: log.clearDay,
-                  icon: const Icon(Icons.close),
-                ),
-              ],
-            ),
-          ),
+        ),
+        if (day != null) ...[
           if (state.shown.isEmpty)
             Padding(
               key: const ValueKey('log-day-empty'),
@@ -406,19 +539,29 @@ class const _Journal({
                 children: [
                   Text(
                     l10n.historyDayEmpty,
-                    style: HlType.body.copyWith(color: t.textMuted),
+                    style: c == null
+                        ? HlType.body.copyWith(color: t.textMuted)
+                        : MarketType.detail.copyWith(color: c.detail),
                   ),
-                  TextButton.icon(
-                    key: const ValueKey('log-day-add'),
-                    onPressed: () => onAddOn(day),
-                    icon: const Icon(Icons.add),
-                    label: Text(l10n.tripAdd),
-                  ),
+                  if (c != null)
+                    MarketAction(
+                      key: const ValueKey('log-day-add'),
+                      label: l10n.tripAdd,
+                      onPressed: () => onAddOn(day),
+                      icon: Icons.add,
+                    )
+                  else
+                    TextButton.icon(
+                      key: const ValueKey('log-day-add'),
+                      onPressed: () => onAddOn(day),
+                      icon: const Icon(Icons.add),
+                      label: Text(l10n.tripAdd),
+                    ),
                 ],
               ),
             )
           else
-            HlGroup(
+            PreferenceGroup(
               top: HlSpace.s2,
               children: [for (final trip in state.shown) card(trip)],
             ),
@@ -427,14 +570,14 @@ class const _Journal({
             state.trips,
             state.today,
           )) ...[
-            HlSectionLabel(switch (period) {
+            section(switch (period) {
               ThisWeek() => l10n.historyThisWeek,
               LastWeek() => l10n.historyLastWeek,
               InMonth(:final year, :final month) => DateFormat.yMMMM(
                 locale,
               ).format(DateTime(year, month)),
-            }, padding: const EdgeInsets.fromLTRB(20, HlSpace.s5, 20, 0)),
-            HlGroup(
+            }),
+            PreferenceGroup(
               top: HlSpace.s2,
               children: [for (final trip in trips) card(trip)],
             ),
@@ -465,6 +608,7 @@ class const _StoreTimeline({
     final l10n = AppLocalizations.of(context);
     final brightness = Theme.of(context).brightness;
     final t = SnacklistColors.of(brightness);
+    final c = activeMarketColors(context);
     return ListView(
       key: const ValueKey('log-stores'),
       padding: _listPadding(context),
@@ -489,18 +633,24 @@ class const _StoreTimeline({
                       storeColourIndex(storeId, stores),
                     ),
                     size: 12,
+                    ring: c?.paper,
                   ),
                   Expanded(
                     child: Semantics(
                       // Its own node, apart from the + next to it.
                       container: true,
                       header: true,
-                      child: Text(
-                        name ?? l10n.noStore,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: HlType.title.copyWith(color: t.text),
-                      ),
+                      child: c != null
+                          ? HlWordWrapText(
+                              name ?? l10n.noStore,
+                              style: MarketType.section.copyWith(color: c.text),
+                            )
+                          : Text(
+                              name ?? l10n.noStore,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: HlType.title.copyWith(color: t.text),
+                            ),
                     ),
                   ),
                   // A gone store can't be picked any more.
@@ -508,6 +658,7 @@ class const _StoreTimeline({
                     IconButton(
                       key: ValueKey('log-store-add-${storeId ?? 'none'}'),
                       tooltip: l10n.tripAddAt(name ?? l10n.noStore),
+                      style: c == null ? null : marketMenuIcon(c),
                       onPressed: () => onAddAt(storeId),
                       icon: const Icon(Icons.add),
                     ),
@@ -520,11 +671,13 @@ class const _StoreTimeline({
               padding: const EdgeInsets.fromLTRB(20, HlSpace.s1, 20, 0),
               child: Text(
                 l10n.historyStoreEmpty,
-                style: HlType.body.copyWith(color: t.textMuted),
+                style: c == null
+                    ? HlType.body.copyWith(color: t.textMuted)
+                    : MarketType.detail.copyWith(color: c.detail),
               ),
             )
           else
-            HlGroup(
+            PreferenceGroup(
               top: HlSpace.s2,
               children: [
                 for (final trip in trips)
@@ -576,6 +729,7 @@ class const _LockedHint({
           offer: snapshot.data,
           noSale: noSale,
         );
+        final c = activeMarketColors(context);
         final row = Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: 20,
@@ -585,7 +739,11 @@ class const _LockedHint({
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: HlSpace.s3,
             children: [
-              Icon(Icons.lock_outline, size: 20, color: t.textMuted),
+              Icon(
+                Icons.lock_outline,
+                size: 20,
+                color: c?.detail ?? t.textMuted,
+              ),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -593,16 +751,19 @@ class const _LockedHint({
                   children: [
                     Text(
                       l10n.historyLockedTitle,
-                      style: HlType.label.copyWith(color: t.text),
+                      style: (c == null ? HlType.label : MarketType.row)
+                          .copyWith(color: c?.text ?? t.text),
                     ),
                     Text(
                       l10n.historyLockedCount(locked),
-                      style: HlType.body.copyWith(color: t.textMuted),
+                      style: (c == null ? HlType.body : MarketType.detail)
+                          .copyWith(color: c?.detail ?? t.textMuted),
                     ),
                   ],
                 ),
               ),
-              if (opens) Icon(Icons.chevron_right, color: t.textMuted),
+              if (opens)
+                Icon(Icons.chevron_right, color: c?.detail ?? t.textMuted),
             ],
           ),
         );
@@ -614,6 +775,7 @@ class const _LockedHint({
             button: true,
             child: FocusRingInkWell(
               outline: _rectOutline,
+              color: c?.focus,
               key: const ValueKey('log-locked-premium'),
               onTap: () => context.go(
                 Uri(
@@ -654,6 +816,34 @@ class const _TripTile({
         _ => l10n.claimSomeone,
       },
     );
+    if (activeMarketColors(context) case final c?) {
+      return MarketMenuRow(
+        key: ValueKey('log-trip-${trip.id}'),
+        label: title,
+        illustration: switch (dot) {
+          final colour? => StoreDot(colour, size: 12, ring: c.paper),
+          null => null,
+        },
+        detail: _summary(l10n, trip.items),
+        extra: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: HlSpace.s1,
+          children: [
+            Text(
+              [?date, count].join(' · '),
+              style: MarketType.detail.copyWith(color: c.detail),
+            ),
+            if (detected != null)
+              HlWordWrapText(
+                detected,
+                key: ValueKey('log-trip-detected-${trip.id}'),
+                style: MarketType.detail.copyWith(color: c.detail),
+              ),
+          ],
+        ),
+        onTap: onTap,
+      );
+    }
     return MergeSemantics(
       child: Semantics(
         button: true,
@@ -727,16 +917,65 @@ class const _TripTile({
 }
 
 /// The journal's month: a row per week from Monday, each day with up to
-/// [maxDayDots] overlapping dots, one per trip in its store's colour. A day
+/// [maxDayDots] store marks, quieted inside a selected Market cell. A day
 /// up to today narrows the journal to it; later days are not buttons.
 class const _Calendar({
   required final LogState state,
   required final List<Store> stores,
-}) extends StatelessWidget {
+  required final Widget? hint,
+  required final Widget? filter,
+}) extends StatefulWidget {
   static const _cellHeight = 44.0;
 
   @override
+  State<_Calendar> createState() => _CalendarState();
+}
+
+class _CalendarState() extends State<_Calendar> {
+  final _filter = GlobalKey();
+  final _nodes = <int, FocusNode>{};
+
+  @override
+  void dispose() {
+    for (final node in _nodes.values) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  void _showFilter() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_filter.currentContext case final target?) {
+        Scrollable.ensureVisible(
+          target,
+          curve: HlEasing.standard,
+          duration: MediaQuery.reduceMotionOf(target)
+              ? Duration.zero
+              : hlMotion(target, HlDuration.short),
+        );
+      }
+    });
+  }
+
+  // A single tab stop, at the selected day or the latest available day.
+  // Arrows move within this month. The month buttons turn the page.
+  void _move(int delta) {
+    for (final entry in _nodes.entries) {
+      if (entry.value.hasPrimaryFocus) {
+        final next = _nodes[entry.key + delta];
+        if (next != null && next.parent != null) {
+          entry.value.skipTraversal = true;
+          next.skipTraversal = false;
+          revealFocus(next);
+        }
+        return;
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final _Calendar(:state, :stores) = widget;
     final l10n = AppLocalizations.of(context);
     final brightness = Theme.of(context).brightness;
     final t = SnacklistColors.of(brightness);
@@ -754,98 +993,174 @@ class const _Calendar({
     final days = DateTime(month.year, month.month + 1, 0).day;
     final weeks = ((lead + days) / 7).ceil();
     final monday = mondayOf(state.today);
-    return Padding(
-      key: const ValueKey('log-calendar'),
-      padding: const EdgeInsets.fromLTRB(HlSpace.s3, HlSpace.s2, HlSpace.s3, 0),
-      // Large text still fits the day cells; screen readers get the full
-      // label anyway.
-      child: MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.4,
-        child: Column(
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  key: const ValueKey('log-month-previous'),
-                  tooltip: l10n.previousMonth,
-                  onPressed: state.canGoBack ? () => log.showMonth(-1) : null,
-                  icon: const Icon(Icons.chevron_left),
-                ),
+    final c = activeMarketColors(context);
+    final compact = c != null && MarketSign.compact(context);
+    String weekday(int offset) {
+      final label = DateFormat.E(locale)
+          .format(DateTime(monday.year, monday.month, monday.day + offset))
+          .replaceAll('.', '');
+      return compact ? label.characters.first : label;
+    }
+
+    final entry =
+        state.day?.year == month.year && state.day?.month == month.month
+        ? state.day?.day
+        : state.canGoForward
+        ? days
+        : state.today.day;
+
+    Widget dayCell(int n) {
+      final day = DateTime(month.year, month.month, n);
+      final locked = state.window.locks(day);
+      FocusNode? node;
+      if (c != null && !locked && !day.isAfter(state.today)) {
+        node = _nodes.putIfAbsent(n, FocusNode.new)..skipTraversal = n != entry;
+      }
+      return _Day(
+        day: day,
+        today: state.today,
+        picked: state.day,
+        locked: locked,
+        mark: marks[n],
+        focusNode: node,
+        onTap: (day) {
+          log.pickDay(day);
+          // Keep the focused date on screen for arrow keys. On tap, bring
+          // the selected date and the beginning of its entries into view.
+          if (c != null && state.day != day && node?.hasPrimaryFocus != true) {
+            _showFilter();
+          }
+        },
+      );
+    }
+
+    final dates = Column(
+      children: [
+        for (var week = 0; week < weeks; week++)
+          Row(
+            children: [
+              for (var weekday = 0; weekday < 7; weekday++)
                 Expanded(
-                  child: Semantics(
-                    // Its own node: otherwise the whole calendar under it
-                    // becomes the header.
-                    container: true,
-                    header: true,
-                    child: Text(
-                      DateFormat.yMMMM(locale).format(month),
-                      key: const ValueKey('log-month'),
-                      textAlign: TextAlign.center,
-                      style: HlType.title.copyWith(color: t.text),
+                  child: switch (week * 7 + weekday - lead + 1) {
+                    final n when n < 1 || n > days => const SizedBox(
+                      height: _Calendar._cellHeight,
                     ),
-                  ),
+                    final n => dayCell(n),
+                  },
                 ),
-                IconButton(
-                  key: const ValueKey('log-month-next'),
-                  tooltip: l10n.nextMonth,
-                  onPressed: state.canGoForward ? () => log.showMonth(1) : null,
-                  icon: const Icon(Icons.chevron_right),
-                ),
-              ],
+            ],
+          ),
+      ],
+    );
+    final grid = Column(
+      children: [
+        Row(
+          children: [
+            IconButton(
+              key: const ValueKey('log-month-previous'),
+              tooltip: l10n.previousMonth,
+              style: c == null ? null : marketMenuIcon(c, quiet: true),
+              onPressed: state.canGoBack ? () => log.showMonth(-1) : null,
+              icon: const Icon(Icons.chevron_left),
             ),
-            ExcludeSemantics(
-              child: Row(
-                children: [
-                  for (var i = 0; i < 7; i++)
-                    Expanded(
-                      child: Text(
-                        DateFormat.E(locale)
-                            .format(
-                              DateTime(
-                                monday.year,
-                                monday.month,
-                                monday.day + i,
-                              ),
-                            )
-                            .replaceAll('.', ''),
-                        textAlign: TextAlign.center,
-                        style: HlType.caption.copyWith(color: t.textMuted),
-                      ),
-                    ),
-                ],
+            Expanded(
+              child: Semantics(
+                // Its own node: otherwise the whole calendar under it
+                // becomes the header.
+                container: true,
+                header: true,
+                child: Text(
+                  DateFormat.yMMMM(locale).format(month),
+                  key: const ValueKey('log-month'),
+                  textAlign: TextAlign.center,
+                  style: c == null
+                      ? HlType.title.copyWith(color: t.text)
+                      : (compact ? MarketType.row : MarketType.section)
+                            .copyWith(color: c.text),
+                ),
               ),
             ),
-            for (var week = 0; week < weeks; week++)
-              Row(
-                children: [
-                  for (var weekday = 0; weekday < 7; weekday++)
-                    Expanded(
-                      child: switch (week * 7 + weekday - lead + 1) {
-                        final n when n < 1 || n > days => const SizedBox(
-                          height: _cellHeight,
-                        ),
-                        final n => _Day(
-                          day: DateTime(month.year, month.month, n),
-                          today: state.today,
-                          picked: state.day,
-                          locked: state.window.locks(
-                            DateTime(month.year, month.month, n),
-                          ),
-                          mark: marks[n],
-                          onTap: log.pickDay,
-                        ),
-                      },
-                    ),
-                ],
-              ),
+            IconButton(
+              key: const ValueKey('log-month-next'),
+              tooltip: l10n.nextMonth,
+              style: c == null ? null : marketMenuIcon(c, quiet: true),
+              onPressed: state.canGoForward ? () => log.showMonth(1) : null,
+              icon: const Icon(Icons.chevron_right),
+            ),
           ],
         ),
-      ),
+        ExcludeSemantics(
+          child: Row(
+            children: [
+              for (var i = 0; i < 7; i++)
+                Expanded(
+                  child: Text(
+                    weekday(i),
+                    textAlign: TextAlign.center,
+                    style: c == null
+                        ? HlType.caption.copyWith(color: t.textMuted)
+                        : MarketType.hint.copyWith(color: c.detail),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (c == null)
+          dates
+        else
+          CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+                  _move(-1),
+              const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+                  _move(1),
+              const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                  _move(-7),
+              const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                  _move(7),
+            },
+            child: dates,
+          ),
+      ],
+    );
+    return Column(
+      children: [
+        Padding(
+          key: const ValueKey('log-calendar'),
+          padding: EdgeInsets.fromLTRB(
+            c == null ? HlSpace.s3 : 0,
+            HlSpace.s2,
+            c == null ? HlSpace.s3 : 0,
+            0,
+          ),
+          child: c == null
+              ? MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.4,
+                  child: grid,
+                )
+              : grid,
+        ),
+        ?widget.hint,
+        if (widget.filter case final filter?)
+          if (c == null)
+            filter
+          else
+            Focus(
+              canRequestFocus: false,
+              onFocusChange: (focused) {
+                if (focused) {
+                  _showFilter();
+                }
+              },
+              child: Semantics(key: _filter, liveRegion: true, child: filter),
+            ),
+      ],
     );
   }
 }
 
 class const _Day({
+  required final FocusNode? focusNode,
   required final DateTime day,
   required final DateTime today,
   required final DateTime? picked,
@@ -855,75 +1170,94 @@ class const _Day({
   required final DayMark<Color>? mark,
   required final ValueChanged<DateTime> onTap,
 }) extends StatelessWidget {
-  /// Each dot's step right of the one before: they overlap by half.
-  static const _dotStep = 6.0;
-  static const _dotSize = 9.0;
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = SnacklistColors.of(Theme.of(context).brightness);
+    final c = activeMarketColors(context);
     final future = day.isAfter(today);
     final muted = future || locked;
     final isToday = day == today;
     final isPicked = day == picked;
     final wire = wireDay(day);
     final colours = locked ? const <Color>[] : mark?.colours ?? const <Color>[];
-    const dot = _dotSize + 2 * StoreDot.ringWidth;
+    final step = c == null ? 6.0 : 8.0;
+    final size = c == null ? 9.0 : 7.0;
+    final dot = size + 2 * StoreDot.ringWidth;
     final dots = SizedBox(
       height: dot,
-      width: colours.isEmpty ? dot : dot + (colours.length - 1) * _dotStep,
+      width: colours.isEmpty ? dot : dot + (colours.length - 1) * step,
       child: Stack(
         children: [
           if (locked)
             Icon(
               Icons.lock_outline,
               size: dot,
-              color: t.textMuted.withValues(alpha: 0.5),
+              color: c?.detail ?? t.textMuted.withValues(alpha: 0.5),
             ),
           // Painted last, the newest (left) dot lies on top.
           for (final (i, colour) in colours.indexed.toList().reversed)
             Positioned(
-              left: i * _dotStep,
+              left: i * step,
               child: StoreDot(
-                colour,
+                c != null && isPicked ? c.onSelection : colour,
                 key: ValueKey('log-dot-$wire-$i'),
-                size: _dotSize,
-                ring: isPicked ? t.honey : t.surface,
+                size: size,
+                ring: isPicked
+                    ? c?.selection ?? t.honey
+                    : c?.paper ?? t.surface,
               ),
             ),
         ],
       ),
     );
+    final numberStyle = c == null ? HlType.label : MarketType.detail;
+    final side = c == null
+        ? 30.0
+        : math.max<double>(
+            30,
+            MediaQuery.textScalerOf(context).scale(MarketTokens.detail) * 1.4,
+          );
     final number = Container(
-      width: 30,
-      height: 30,
+      width: side,
+      height: side,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: isToday
+        border: isToday && c == null
             ? Border.all(color: t.border, width: HlBorder.width)
             : null,
       ),
       child: Text(
         '${day.day}',
-        style: HlType.label.copyWith(
+        style: numberStyle.copyWith(
           color: muted
-              ? t.textMuted.withValues(alpha: 0.5)
+              ? c?.detail ?? t.textMuted.withValues(alpha: 0.5)
               : isPicked
-              ? t.onHoney
-              : t.text,
+              ? c?.onSelection ?? t.onHoney
+              : c?.text ?? t.text,
+          decoration: c != null && isToday && !isPicked
+              ? TextDecoration.underline
+              : null,
+          decorationColor: c?.text,
           fontWeight: isToday || isPicked ? FontWeight.w800 : FontWeight.w500,
         ),
       ),
     );
     final cell = Container(
-      height: _Calendar._cellHeight,
+      height: c == null
+          ? _Calendar._cellHeight
+          : math.max(HlSize.target - 2, side + dot + 4),
       margin: const EdgeInsets.all(1),
       decoration: isPicked
           ? BoxDecoration(
-              color: t.honey,
-              borderRadius: BorderRadius.circular(HlRadius.s),
+              color: c?.selection ?? t.honey,
+              borderRadius: c == null
+                  ? BorderRadius.circular(HlRadius.s)
+                  : marketCorners(
+                      MarketTokens.smallRound,
+                      MarketTokens.smallTight,
+                    ),
             )
           : null,
       child: Column(
@@ -931,9 +1265,11 @@ class const _Day({
         children: [number, dots],
       ),
     );
-    final date = DateFormat.MMMMEEEEd(
-      Localizations.localeOf(context).toLanguageTag(),
-    ).format(day);
+    final date =
+        (c == null
+                ? DateFormat.MMMMEEEEd(_locale(context))
+                : DateFormat.yMMMMEEEEd(_locale(context)))
+            .format(day);
     final count = locked ? 0 : mark?.count ?? 0;
     final label = locked
         ? l10n.historyDayLocked(date)
@@ -953,11 +1289,13 @@ class const _Day({
       key: ValueKey('log-day-$wire'),
       button: true,
       selected: isPicked,
-      label: label,
+      label: c != null && isToday ? '${l10n.dayToday}, $label' : label,
       excludeSemantics: true,
       onTap: () => onTap(day),
       child: FocusRingInkWell(
-        outline: _dayOutline,
+        outline: c != null && isPicked ? _selectionOutline : _dayOutline,
+        focusNode: focusNode,
+        color: isPicked ? c?.focusOnCover : c?.focus,
         customBorder: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(HlRadius.s)),
         ),
@@ -979,4 +1317,13 @@ Path _dayOutline(Rect rect, double outset) => Path()
       rect.inflate(outset),
       Radius.circular(math.max(0, HlRadius.s + outset)),
     ),
+  );
+
+// Trace the inset, asymmetric selected face, including its 1 px margin.
+Path _selectionOutline(Rect rect, double outset) => Path()
+  ..addRRect(
+    marketCorners(
+      MarketTokens.smallRound,
+      MarketTokens.smallTight,
+    ).toRRect(rect.deflate(1)).inflate(outset),
   );

@@ -13,6 +13,8 @@ import 'package:family_groceries/list/list_link.dart';
 import 'package:family_groceries/onboarding/onboarding_cubit.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/shell/router.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -191,6 +193,43 @@ void main() {
       expect(a.runtimeType, d.runtimeType, reason: 'the same weight');
       expect(a.style, d.style);
       expect(analytics.state.consent, isNull, reason: 'nothing pre-selected');
+    });
+
+    testWidgets('Privacy link scales once and works with Enter · $locale', (
+      tester,
+    ) async {
+      final launcher = fakeLauncher();
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpApp(
+        tester,
+        const NeedsHousehold('u'),
+        locale: locale,
+        size: const Size(320, 568),
+      );
+      final policy = find.byKey(const ValueKey('analytics-consent-privacy'));
+      await reach(tester, policy);
+      final words = tester.renderObject<RenderParagraph>(
+        find.descendant(of: policy, matching: find.byType(RichText)),
+      );
+      // Measure the rendered link, including the scale on its inline box.
+      final size = words.textScaler.scale(16);
+      final pixels =
+          words.localToGlobal(Offset(0, size)) -
+          words.localToGlobal(Offset.zero);
+      expect(pixels.dy, closeTo(32, .1));
+      await reach(tester, decline);
+      Focus.of(tester.element(find.text(no))).requestFocus();
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(policy.hitTestable(), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(launcher.opened, [(url, PreferredLaunchMode.externalApplication)]);
+      expect(analytics.state.consent, isNull);
     });
 
     testWidgets('$locale: the text names Peter Trost and links the policy', (

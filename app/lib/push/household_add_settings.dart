@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/notices.dart';
-import 'package:family_groceries/design/group_card.dart';
-import 'package:family_groceries/design/hex_switch.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_menu.dart';
+import 'package:family_groceries/design/preferences.dart';
 import 'package:family_groceries/design/tokens.g.dart';
-import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/push/household_add_alert.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -138,6 +138,20 @@ class _HouseholdAddSettingsState() extends State<HouseholdAddSettings> {
       // The name switch must not go missing unseen (N-425); it is never
       // drawn from a guess, which could show off for an objection on file.
       // A retry keeps the failure line, so the page is never blank.
+      final retry = _loading ? null : () => unawaited(_load(alert));
+      const messageKey = ValueKey('settings-push-load-failed');
+      const retryKey = ValueKey('settings-push-retry');
+      if (_loadFailed && activeMarketColors(context) != null) {
+        return Padding(
+          padding: const EdgeInsets.all(HlSpace.s4),
+          child: MarketRetryLine(
+            message: l10n.pushNameLoadFailed,
+            messageKey: messageKey,
+            retryKey: retryKey,
+            retry: retry,
+          ),
+        );
+      }
       return Padding(
         padding: const EdgeInsets.fromLTRB(
           HlSpace.s5,
@@ -150,13 +164,10 @@ class _HouseholdAddSettingsState() extends State<HouseholdAddSettings> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: HlSpace.s2,
                 children: [
-                  Text(
-                    l10n.feedbackLoadFailed,
-                    key: const ValueKey('settings-push-load-failed'),
-                  ),
+                  Text(l10n.feedbackLoadFailed, key: messageKey),
                   TextButton(
-                    key: const ValueKey('settings-push-retry'),
-                    onPressed: _loading ? null : () => unawaited(_load(alert)),
+                    key: retryKey,
+                    onPressed: retry,
                     child: Text(l10n.retry),
                   ),
                 ],
@@ -177,19 +188,21 @@ class _HouseholdAddSettingsState() extends State<HouseholdAddSettings> {
       );
     }
     // The page's title says Mitteilungen; the group needs no label.
-    return HlGroup(
+    return PreferenceGroup(
       children: [
         if (flag && alert.canNotify)
-          HexSwitchTile(
+          preferenceSwitch(
+            context,
             key: const ValueKey('settings-push-household-add'),
-            title: HlWordWrapText(l10n.pushHouseholdAdd),
-            subtitle: HlWordWrapText(l10n.pushHouseholdAddHint),
+            title: l10n.pushHouseholdAdd,
+            hint: l10n.pushHouseholdAddHint,
             value: _on ?? choice.on,
             onChanged: (value) => _setOn(alert, on: value),
           ),
-        HexSwitchTile(
+        preferenceSwitch(
+          context,
           key: const ValueKey('settings-push-name-hidden'),
-          title: HlWordWrapText(l10n.pushNameHidden),
+          title: l10n.pushNameHidden,
           value: _nameHidden ?? choice.nameHidden,
           onChanged: (value) => _setNameHidden(alert, hidden: value),
         ),
