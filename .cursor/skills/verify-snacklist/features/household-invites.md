@@ -1,6 +1,6 @@
 # Household and invites
 
-**Market preview.** Accept a single-use invitation. Check the destination and who joined, with no QR code or copy controls remaining. Cancel revocation of an older group link, then confirm it. Check the message distinguishes list and household access. Also cancel a pending request from the switcher.
+**Market preview.** Accept a single-use invitation. Check the destination and who joined, with no QR code or copy controls remaining. Cancel revocation of an older group link, then confirm it. Check the message says existing list members retain access. Also cancel a pending request from the switcher.
 
 An invitation that needs approval keeps the selected appearance while the guest waits. Check the return path after approval. On an independent list the wait uses the Market mark, and a previous unlock says the list has it. Last verified in Flutter tests on 23 December 2026 with `market_entry_test.dart`.
 
@@ -10,7 +10,9 @@ An invitation that needs approval keeps the selected appearance while the guest 
 
 ## Market sharing preview
 
-**Household layout.** With [Market](quick-add.md#market-preview) enabled, switch off both independent lists and `list-declutter` to exercise the separate household sheet. Choose „Leute in Sommerfest einladen“ / “Invite people to Sommerfest” while another household is active. The invitation must name Sommerfest and leave the active household alone. With `default-list-voice-target` on, check the default household and its list separately. At 320 px with German text at 310%, withdraw a pending join request and select a voice default. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter switcher tests.
+**Lists.** Open Lists with two independent memberships. Confirm that each list has a menu, only one has the Voice default label and no household selector appears. Use the menu on the other list to change the default without switching lists.
+
+**Legacy compatibility test only.** In a local fixture with legacy memberships, turn off both independent lists and `list-declutter` to exercise the separate household sheet. Choose „Leute in Sommerfest einladen“ / “Invite people to Sommerfest” while another household is active. The invitation must name Sommerfest and leave the active household alone. With `default-list-voice-target` on, check the default household and its list separately. At 320 px with German text at 310%, withdraw a pending join request and select a voice default. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter switcher tests.
 
 **Private draft and code.** Try [joining from a new list](onboarding.md#market-first-list-preview) before signing in. The public code preview names the destination before a changed draft can be discarded. Cancel, return and reload. The original items must remain. On a second try select Discard and continue. The shared list must still have its original contents before sign-in. Last verified on 20 December 2026 at local commit `3040b025` with Flutter tests and local phone browser emulation.
 
