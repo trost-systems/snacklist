@@ -1,10 +1,10 @@
 import process from 'node:process';
-import { github, change, repoId, appId, origin, checkName, Refusal } from './github.mjs';
+import { github, change, repoId, appId, origin, checkName, owner, Refusal } from './github.mjs';
 import { revisionSender, rememberRevision, observe, decide, validNumber, sha } from './policy.mjs';
 import { green } from './ci.mjs';
 import { checked, cleared, inspectPrefix, readDiff, requireStack, samePrefix } from './stack.mjs';
-import { pendingEnqueue, queueResult, stackPath, submitStack } from './stack-merge.mjs';
-import { authorizeMergeGroup, enqueueOptions, mergeQueueEnabled, rejectMergeGroup,
+import { submitStack } from './stack-merge.mjs';
+import { authorizeMergeGroup, enqueueOutcome, mergeQueueEnabled, rejectMergeGroup,
   tipFromMergeGroup } from './merge-queue.mjs';
 import { requireProtection } from './protection.mjs';
 import { queue } from './publication.mjs';
@@ -171,55 +171,32 @@ async function refreshStack(read, pull, decision, alert, delivery) {
 }
 
 async function settleQueue(number, item, current) {
+  const reader = await github('inspect');
+  const pull = await reader('/pulls/' + number);
+  requireStack(pull.number === number && pull.base?.repo?.id === repoId &&
+    pull.base.ref === 'main' && !pull.stack && pull.head?.sha === item.head &&
+    pull.state === 'open' && !pull.draft, 'Revision changed, refresh the review');
   const merger = await github('enqueue');
-  const poll = pendingEnqueue(current, item.identity, item.head);
-  let response;
-  let expected;
-  let queuedAt = Date.now();
-  if (poll) {
-    try {
-      response = await merger(stackPath(number) + '/' + current.queued.uuid);
-      expected = current.queued.uuid;
-      queuedAt = current.queued.at;
-    } catch (error) {
-      // GitHub keeps an async merge result for 24 hours. An expired UUID
-      // must not leave the inbox stuck on Merging….
-      if (!(error instanceof Refusal && error.status === 404)) throw error;
-      await change('Retire an expired merge queue request for PR #' + number, s => {
-        const row = s.requests[number];
-        if (row?.queued?.uuid === current.queued.uuid) delete row.queued;
-      });
-      response = await merger(stackPath(number), 'PUT', enqueueOptions(item.head));
-    }
-  } else {
-    response = await merger(stackPath(number), 'PUT', enqueueOptions(item.head));
-  }
-  const result = queueResult(response, item.head, expected);
-  if (result.phase === 'merged' && sha(response?.details?.sha)) {
-    await change('Record the merged revision', s => {
-      const row = s.requests[number];
-      if (row?.identity === item.identity && row.head === item.head &&
-          (row.status === item.status || row.status === 'closed' && row.previous === item.status)) {
-        Object.assign(row, { merged: response.details.sha, mergedAt: Date.now(),
-          status: 'closed', previous: item.status });
-        delete row.queued;
-      }
-    });
-  } else if (['enqueued', 'pending'].includes(result.phase)) {
+  // GraphQL enqueue is synchronous: GitHub either returns the queue entry
+  // or an error. A leftover merge-async UUID from the previous transport
+  // is recovered here by enqueueing again or treating already-queued as done.
+  const outcome = enqueueOutcome(await merger.enqueuePullRequest(pull.node_id, item.head));
+  if (outcome.phase === 'enqueued') {
+    const queuedAt = current?.queued?.identity === item.identity && current.queued.head === item.head &&
+      Number.isFinite(current.queued.at) ? current.queued.at : Date.now();
     await change('Record merge queue entry for PR #' + number, s => {
       const row = s.requests[number];
       if (row?.identity === item.identity && row.head === item.head && cleared(row)) {
-        row.queued = { at: queuedAt, head: item.head, identity: item.identity, phase: result.phase,
-          ...(result.uuid && { uuid: result.uuid }) };
+        row.queued = { at: queuedAt, head: item.head, identity: item.identity, phase: 'enqueued' };
       }
     });
-  } else if (result.phase === 'failed') {
-    console.warn('Merge queue enqueue failed for PR #' + number, response?.details?.message);
-    await change('Clear a failed merge queue request for PR #' + number, s => {
-      const row = s.requests[number];
-      if (row?.identity === item.identity && row.head === item.head) delete row.queued;
-    });
+    return;
   }
+  console.warn('Merge queue enqueue failed for PR #' + number, outcome.message);
+  await change('Clear a failed merge queue request for PR #' + number, s => {
+    const row = s.requests[number];
+    if (row?.identity === item.identity && row.head === item.head) delete row.queued;
+  });
 }
 
 export async function refresh(number, decision, alert = true, delivery = undefined) {
@@ -246,6 +223,20 @@ export async function refresh(number, decision, alert = true, delivery = undefin
       if (s.requests[number]) observe(s, fresh, Date.now());
       ciAlert(s, fresh, null, Date.now());
     });
+    // GraphQL enqueue returns as soon as the PR is queued. The land itself
+    // arrives later as a closed webhook, so record GitHub's merge commit
+    // here the same way the direct merge path records PUT /merge.
+    if (pull.merged === true && sha(pull.merge_commit_sha) && pull.head?.sha === fresh.head) {
+      await change('Record the merged revision', s => {
+        const row = s.requests[number];
+        if (row?.status === 'closed' && row.head === fresh.head &&
+            (row.previous === 'authorized' || row.previous === 'approved' && row.approvedBy === owner) &&
+            (!row.merged || row.merged === pull.merge_commit_sha)) {
+          Object.assign(row, { merged: pull.merge_commit_sha, mergedAt: row.mergedAt || Date.now() });
+          delete row.queued;
+        }
+      });
+    }
     return;
   }
   const item = await change('Review PR #' + number + ' for its current revision', state =>

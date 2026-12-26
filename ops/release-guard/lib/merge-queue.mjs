@@ -126,13 +126,21 @@ export async function rejectMergeGroup(read, write, group, reason) {
   else await write('/check-runs', 'POST', { head_sha: tip.groupSha, ...body });
 }
 
-export function enqueueOptions(head) {
-  requireStack(sha(head), 'Missing PR head');
-  // GitHub 2026-03-10 rejects merge_method, commit_title and commit_message
-  // on the merge_queue action. The queue ruleset owns the merge method.
-  return {
-    sha: head,
-    merge_action: 'merge_queue',
-    bypass_rules: false,
-  };
+export function enqueueMessages(result) {
+  return Array.isArray(result?.errors) ? result.errors.map(e => e?.message).filter(Boolean) : [];
+}
+
+export function alreadyQueued(result) {
+  return enqueueMessages(result).some(message =>
+    /already in the (?:merge )?queue|already queued/i.test(message));
+}
+
+export function enqueueOutcome(result) {
+  const entry = result?.data?.enqueuePullRequest?.mergeQueueEntry;
+  if (typeof entry?.id === 'string' && entry.id && !result?.errors?.length) {
+    return { phase: 'enqueued', entry };
+  }
+  if (alreadyQueued(result)) return { phase: 'enqueued' };
+  const message = enqueueMessages(result).join('; ') || 'Merge queue enqueue failed';
+  return { phase: 'failed', message };
 }
