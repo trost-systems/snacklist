@@ -1,5 +1,7 @@
 # Feedback
 
+For the private Market preview, also run the [current keyboard and recovery checks](../../verify-snacklist/features/feedback.md).
+
 Mehr → "Feedback senden" (`more-feedback`) opens a sheet where the user writes a short note (1 to 2,000 characters), optionally picks Bug, Idee or Sonstiges and ticks "Snacklist Support darf mich dazu kontaktieren", and sends it. The note goes into `public.feedback` with the app version, build, platform, OS version, app language (no screen name since job 259), and nothing from the list. Clients insert, and since FB4 the sender reads their own notes (policy `feedback_select_own`, only the columns the app shows: id, created_at, message, category, status, fixed_in, reply, replied_at, answered_at, seen_at; not over an OAuth app's token); nobody updates or deletes (`docs/FEEDBACK.md`). On success the sheet closes and "Danke!" shows; on a failure the note stays with "Erneut senden".
 
 This is the sheet fg's debug app shows: it builds with every PostHog flag off. Users have `feedback-fb4` (full), so More's row reads „Feedback & Ideen“ and opens a page with their notes, replies and ideas (`more-feedback-badge` for new answers): `.cursor/skills/verify-snacklist/features/feedback.md`.

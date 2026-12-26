@@ -1,11 +1,18 @@
 import 'dart:async';
 
 import 'package:family_groceries/core/legal_links.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/group_card.dart';
+import 'package:family_groceries/design/inline_link.dart';
 import 'package:family_groceries/design/look.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_button.dart';
+import 'package:family_groceries/design/market_menu.dart';
+import 'package:family_groceries/design/market_setup.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/tokens.g.dart';
+import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/guides/model.dart';
 import 'package:family_groceries/guides/source.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -115,6 +122,27 @@ class _GuidePageState() extends State<GuidePage> {
     final l10n = AppLocalizations.of(context);
     final canPop = GoRouter.of(context).canPop();
     final isGuide = widget.ref.slug != null;
+    final palette = MarketPreference.previewOf(context);
+    final close = CloseButton(
+      key: const ValueKey('guide-close'),
+      onPressed: _close,
+    );
+    Widget frame({required Widget body}) => palette == null
+        ? Scaffold(
+            appBar: AppBar(leading: canPop ? null : close),
+            body: body,
+          )
+        : MarketSetupPage(
+            palette: palette,
+            title: switch (_answer) {
+              GuideLoaded(content: final GuideIndex index) => index.title,
+              _ => l10n.guidesAll,
+            },
+            leading: canPop ? const BackButton() : close,
+            body: SafeArea(top: false, child: body),
+          );
+    void openEntry(GuideIndex index, GuideEntry entry) =>
+        unawaited(context.push(GuideRef(index.locale, entry.slug).path));
     return PopScope(
       canPop: canPop,
       onPopInvokedWithResult: (didPop, _) {
@@ -122,19 +150,13 @@ class _GuidePageState() extends State<GuidePage> {
           _close();
         }
       },
-      child: Scaffold(
-        appBar: AppBar(
-          leading: canPop
-              ? null
-              : CloseButton(
-                  key: const ValueKey('guide-close'),
-                  onPressed: _close,
-                ),
-        ),
+      child: frame(
         body: switch (_answer) {
-          null => const Center(
-            key: ValueKey('guide-loading'),
-            child: CircularProgressIndicator(),
+          null => Center(
+            key: const ValueKey('guide-loading'),
+            child: CircularProgressIndicator(
+              semanticsLabel: palette == null ? null : l10n.loading,
+            ),
           ),
           GuideFailed() => _Problem(
             key: const ValueKey('guide-failed'),
@@ -165,25 +187,42 @@ class _GuidePageState() extends State<GuidePage> {
             title: index.title,
             flush: true,
             children: [
-              HlGroup(
-                top: 0,
-                children: [
-                  for (final entry in index.guides)
-                    FocusRingTile(
-                      key: ValueKey('guide-entry-${entry.slug}'),
-                      child: ListTile(
-                        title: Text(entry.title),
-                        subtitle: entry.description.isEmpty
-                            ? null
-                            : Text(entry.description),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => unawaited(
-                          context.push(GuideRef(index.locale, entry.slug).path),
+              if (palette != null)
+                for (final (i, entry) in index.guides.indexed) ...[
+                  if (i > 0)
+                    const Divider(
+                      height: 1,
+                      indent: HlSpace.s5,
+                      endIndent: HlSpace.s5,
+                    ),
+                  MarketMenuRow(
+                    key: ValueKey('guide-entry-${entry.slug}'),
+                    label: entry.title,
+                    detail: entry.description.isEmpty
+                        ? null
+                        : entry.description,
+                    chevron: !MarketSign.compact(context),
+                    onTap: () => openEntry(index, entry),
+                  ),
+                ]
+              else
+                HlGroup(
+                  top: 0,
+                  children: [
+                    for (final entry in index.guides)
+                      FocusRingTile(
+                        key: ValueKey('guide-entry-${entry.slug}'),
+                        child: ListTile(
+                          title: Text(entry.title),
+                          subtitle: entry.description.isEmpty
+                              ? null
+                              : Text(entry.description),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => openEntry(index, entry),
                         ),
                       ),
-                    ),
-                ],
-              ),
+                  ],
+                ),
             ],
           ),
         },
@@ -200,23 +239,50 @@ class const _Problem({
   super.key,
 }) extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(HlSpace.s5),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: HlSpace.s4,
-        children: [
-          Text(
-            text,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyLarge,
+  Widget build(BuildContext context) {
+    final c = activeMarketColors(context);
+    if (c != null) {
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(HlSpace.s5),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Semantics(
+              liveRegion: true,
+              child: Column(
+                spacing: HlSpace.s5,
+                children: [
+                  HlWordWrapText(
+                    text,
+                    textAlign: TextAlign.center,
+                    style: MarketType.section.copyWith(color: c.text),
+                  ),
+                  MarketButton(colors: c, label: action, onPressed: onPressed),
+                ],
+              ),
+            ),
           ),
-          FilledButton(onPressed: onPressed, child: Text(action)),
-        ],
+        ),
+      );
+    }
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(HlSpace.s5),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: HlSpace.s4,
+          children: [
+            Text(
+              text,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
+            FilledButton(onPressed: onPressed, child: Text(action)),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// The page's title over its blocks, in a reading column. Not a lazy list:
@@ -233,36 +299,51 @@ class const _Article({
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final t = SnacklistColors.of(theme.brightness);
+    final c = activeMarketColors(context);
     return SelectionArea(
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           flush ? 0 : HlSpace.s4,
-          HlSpace.s2,
+          c != null && !flush ? HlSpace.s5 : HlSpace.s2,
           flush ? 0 : HlSpace.s4,
           HlSpace.s7,
         ),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
+            constraints: BoxConstraints(maxWidth: c == null ? 680 : 520),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: HlSpace.s3,
+              spacing: c != null && flush ? HlSpace.s1 : HlSpace.s3,
               children: [
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: flush ? HlSpace.s4 : 0,
-                  ),
-                  child: Semantics(
+                if (c != null && !flush)
+                  Semantics(
                     header: true,
-                    child: Text(
+                    child: HlWordWrapText(
                       title,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        color: t.text,
+                      style:
+                          (MarketSign.compact(context)
+                                  ? MarketType.item
+                                  : MarketType.cover)
+                              .copyWith(color: c.text),
+                    ),
+                  ),
+                if (c == null) ...[
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: flush ? HlSpace.s4 : 0,
+                    ),
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          color: t.text,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: HlSpace.s1),
+                  const SizedBox(height: HlSpace.s1),
+                ],
                 ...children,
               ],
             ),
@@ -282,7 +363,10 @@ class const _BlockView(
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final t = SnacklistColors.of(theme.brightness);
-    final body = theme.textTheme.bodyLarge?.copyWith(color: t.text);
+    final c = activeMarketColors(context);
+    final body = c == null
+        ? theme.textTheme.bodyLarge?.copyWith(color: t.text)
+        : MarketType.body.copyWith(color: c.text);
     Widget blocks(List<GuideBlock> children) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HlSpace.s2,
@@ -299,11 +383,14 @@ class const _BlockView(
           header: true,
           child: _Spans(
             text,
-            style: switch (level) {
-              2 => theme.textTheme.titleLarge,
-              3 => theme.textTheme.titleMedium,
-              _ => theme.textTheme.titleSmall,
-            }?.copyWith(color: t.text),
+            style: c != null
+                ? (level == 2 ? MarketType.section : MarketType.action)
+                      .copyWith(color: c.text)
+                : switch (level) {
+                    2 => theme.textTheme.titleLarge,
+                    3 => theme.textTheme.titleMedium,
+                    _ => theme.textTheme.titleSmall,
+                  }?.copyWith(color: t.text),
             onLink: onLink,
           ),
         ),
@@ -318,7 +405,9 @@ class const _BlockView(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  width: HlSpace.s5,
+                  width: c != null && ordered
+                      ? MediaQuery.textScalerOf(context).scale(HlSpace.s5)
+                      : HlSpace.s5,
                   child: ExcludeSemantics(
                     excluding: !ordered,
                     child: Text(ordered ? '${i + 1}.' : '•', style: body),
@@ -332,9 +421,22 @@ class const _BlockView(
       QuoteBlock(blocks: final children) => Container(
         padding: const EdgeInsets.only(left: HlSpace.s3),
         decoration: BoxDecoration(
-          border: Border(left: BorderSide(color: t.honey, width: 4)),
+          border: Border(
+            left: BorderSide(color: c?.cover ?? t.honey, width: 4),
+          ),
         ),
         child: blocks(children),
+      ),
+      CodeBlock(:final text) when c != null => Container(
+        padding: const EdgeInsets.all(HlSpace.s3),
+        decoration: BoxDecoration(
+          color: c.field,
+          borderRadius: marketCorners(MarketTokens.round, MarketTokens.tight),
+        ),
+        child: Text(
+          text,
+          style: _code(MarketType.detail.copyWith(color: c.text)),
+        ),
       ),
       CodeBlock(:final text) => DecoratedBox(
         decoration: BoxDecoration(
@@ -376,10 +478,17 @@ class const _Table({
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final t = SnacklistColors.of(theme.brightness);
-    final body = theme.textTheme.bodyMedium?.copyWith(color: t.text);
-    final label = theme.textTheme.labelLarge?.copyWith(color: t.textMuted);
-    final edge = BorderSide(color: t.divider);
-    final radius = BorderRadius.circular(cardRadius);
+    final c = activeMarketColors(context);
+    final body = c == null
+        ? theme.textTheme.bodyMedium?.copyWith(color: t.text)
+        : MarketType.body.copyWith(color: c.text);
+    final label = c == null
+        ? theme.textTheme.labelLarge?.copyWith(color: t.textMuted)
+        : MarketType.detail.copyWith(color: c.detail);
+    final edge = BorderSide(color: c?.divider ?? t.divider);
+    final radius = c == null
+        ? BorderRadius.circular(cardRadius)
+        : marketCorners(MarketTokens.round, MarketTokens.tight);
     Widget cell(List<Span> spans, TextStyle? style) => Padding(
       padding: const EdgeInsets.all(HlSpace.s3),
       child: _Spans(spans, style: style, onLink: onLink),
@@ -394,9 +503,11 @@ class const _Table({
     ];
     return LayoutBuilder(
       builder: (context, constraints) =>
-          columns > 0 && constraints.maxWidth >= _gridFrom
+          columns > 0 &&
+              constraints.maxWidth >= _gridFrom &&
+              (c == null || !MarketSign.compact(context))
           ? Table(
-              border: TableBorder.all(color: t.divider, borderRadius: radius),
+              border: TableBorder.all(color: edge.color, borderRadius: radius),
               children: [
                 if (header.isNotEmpty) TableRow(children: cells(header, label)),
                 for (final row in rows) TableRow(children: cells(row, body)),
@@ -472,16 +583,29 @@ class _SpansState() extends State<_Spans> {
   Widget build(BuildContext context) {
     _disposeRecognizers();
     final t = SnacklistColors.of(Theme.of(context).brightness);
+    final c = activeMarketColors(context);
     return Text.rich(
       TextSpan(
         style: widget.style,
         children: [
           for (final span in widget.spans)
-            TextSpan(
-              text: span.text,
-              style: _style(span, t),
-              recognizer: _recognizer(span.link),
-            ),
+            if ((c, span.link) case (final colors?, final link?))
+              WidgetSpan(
+                alignment: PlaceholderAlignment.baseline,
+                baseline: TextBaseline.alphabetic,
+                child: InlineLink(
+                  color: colors.focus,
+                  text: span.text,
+                  style: widget.style?.merge(_style(span, t, colors)),
+                  onTap: () => widget.onLink(link),
+                ),
+              )
+            else
+              TextSpan(
+                text: span.text,
+                style: _style(span, t, c),
+                recognizer: _recognizer(span.link),
+              ),
         ],
       ),
     );
@@ -497,7 +621,7 @@ class _SpansState() extends State<_Spans> {
     return recognizer;
   }
 
-  TextStyle? _style(Span span, SnacklistColors t) {
+  TextStyle? _style(Span span, SnacklistColors t, MarketColors? c) {
     var style = const TextStyle();
     if (span.strong) {
       style = style.copyWith(fontWeight: FontWeight.w700);
@@ -506,13 +630,14 @@ class _SpansState() extends State<_Spans> {
       style = style.copyWith(fontStyle: FontStyle.italic);
     }
     if (span.code) {
-      style = _code(style)!.copyWith(backgroundColor: t.surfaceSunken);
+      style = _code(style)!
+          .copyWith(backgroundColor: c?.field ?? t.surfaceSunken);
     }
     if (span.link != null) {
       style = style.copyWith(
-        color: t.accent,
+        color: c?.focus ?? t.accent,
         decoration: TextDecoration.underline,
-        decorationColor: t.accent,
+        decorationColor: c?.focus ?? t.accent,
       );
     }
     return style;

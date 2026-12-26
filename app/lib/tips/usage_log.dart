@@ -21,7 +21,7 @@ enum Signal(final String wire) {
   /// A change saved in an item's edit sheet, or in the add sheet's details.
   itemEdited('item_edited'),
 
-  /// The edit sheet opened: a hold, a right click, or the screen reader's
+  /// The edit sheet opened by name, right click, F2 or the screen reader's
   /// edit. Cancelling still counts. A saved change is [itemEdited].
   editOpened('edit_opened'),
 

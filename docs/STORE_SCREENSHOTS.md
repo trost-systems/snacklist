@@ -16,6 +16,7 @@ scripts/store-screenshots.sh --premium-label          # „Mit Snacklist Premium
 scripts/store-screenshots.sh --compose-only --premium-label  # reframe the last captures
 scripts/store-screenshots.sh --keep                   # leave stack, server and seeded runs up
 scripts/store-screenshots.sh --videos                 # then marketing/videos/remake.sh add-tick household-sync
+scripts/store-screenshots.sh --market                 # the Market preview's phone covers (below)
 ```
 
 It needs what the verify-snacklist skill needs (Docker, the Supabase CLI, CI's Flutter, Node,
@@ -45,9 +46,45 @@ ffmpeg) and uses this checkout's port block in `supabase/config.toml` (CI uses t
 needs no new capture.
 
 On GitHub: Actions, workflow "Store screenshots" (`.github/workflows/store-screenshots.yml`), "Run
-workflow" with a locale, a store and the Premium label. The set is the run's
-artifact `store-screenshots-<sha>` (`-premium-label` added with the label). The workflow runs only when someone starts it, and never
+workflow" with a locale, a store, the Premium label and `market`. The set is the run's
+artifact `store-screenshots-<sha>` (`-premium-label` added with the label, `-market` for the Market
+covers). The workflow runs only when someone starts it, and never
 uploads to a store.
+
+## Market preview
+
+The default run shows the launch build (the old design). `--market` makes the phone screenshots of
+the Market preview, German and English, for both stores. The flag `market-quick-add` stays off for
+users, so every file is held as `.ON-HOLD.png`.
+
+```bash
+scripts/store-screenshots.sh --market                 # capture and compose, about 30 s after flutter pub get
+scripts/store-screenshots.sh --market --locale de-DE --store play
+scripts/store-screenshots.sh --market --compose-only  # new words or covers over the last frames
+```
+
+It needs CI's Flutter, Node, ffmpeg and Playwright's Chromium: no Docker, stack or web build.
+
+- **Frames.** The Flutter widget tests `app/test/list/market_history_test.dart` and
+  `market_editor_test.dart` write them into `out/market/raw/{squeeze,editor}`
+  (design/studio/listing/README.md), not the web build. The tests force `market-quick-add` and its
+  prerequisites on themselves (`app/test/design/market_fixture.dart`), so `marketing/CAPTURE_FLAGS`
+  stays as it is and the hero and demo videos keep their look. Each frame needs its `.products`
+  receipt for the current product drawings. To film the web build with Market instead (not wired
+  here), launch verify-snacklist with `VH_DEFINES="FLAGS_ON=market-quick-add"`
+  (its `features/quick-add.md`, "Market preview").
+- **Covers.** `marketing/store-screenshots/market.mjs` draws each one with the listing study's
+  cover and art (`design/studio/listing/draw.mjs`) and puts the Flutter crop of `scenes.mjs` under it.
+- **Words.** `captions.yaml`, `market:` per locale, `status: on-hold`. They started as a copy of
+  `design/studio/listing/copy.json`; the store files read `captions.yaml`, the listing study reads
+  `copy.json`, so change both while the two should match.
+- **Output.** `out/market/<locale>/<set>/<n>-<shot>.ON-HOLD.png` with a contact sheet per locale,
+  `manifest.json`, `summary.md` and `CAPTIONS.md`. A run without `--market` empties `out/`,
+  `out/market/` included.
+- **Shots.** `squeeze`, `suggestion`, `stops`, `share`, for `play-phone` and `appstore-iphone69`.
+- **Not covered.** The tablet sets, the Play feature graphic and the icon have no Market version
+  (App Store Connect asks for 13" iPad shots of an app that runs on iPad). Do that, check the frames
+  against the shipping app and have Peter and Legal approve the words before any upload.
 
 ## Output
 

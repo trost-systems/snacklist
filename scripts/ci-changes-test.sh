@@ -189,6 +189,7 @@ expect "heavy stack app emails" emails/src/welcome.tsx
 expect "heavy stack emails" supabase/templates/invite.html
 expect "heavy stack emails" supabase/config.toml
 expect "heavy stack app emails" design/tokens/tokens.json
+expect "heavy stack app emails" design/brand/market/foundations/market.tokens.json
 expect "heavy emails" site/public/email/logo.png
 expect "heavy stack app native emails" app/ios/Podfile emails/package.json
 

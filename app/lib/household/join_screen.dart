@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/design/field_border.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_setup.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/join_cubit.dart';
 import 'package:family_groceries/household/join_request_waiting.dart';
@@ -138,24 +141,61 @@ class _JoinViewState() extends State<_JoinView> {
             if (state.independent) Text(l10n.flatJoinHint),
             if (previewed && state.household != null) ...[
               const SizedBox(height: 16),
-              Card.outlined(
-                key: const ValueKey('invite-household'),
-                margin: EdgeInsets.zero,
-                child: ListTile(
-                  leading: Icon(
-                    state.independent ? Icons.checklist : Icons.home_outlined,
-                  ),
-                  title: Text(
-                    state.independent
-                        ? l10n.flatJoinPreview
-                        : l10n.invitePreview,
-                  ),
-                  subtitle: Text(
-                    state.household!,
-                    style: theme.textTheme.titleLarge,
+              if (MarketPreference.previewOf(context) case final palette?)
+                Builder(
+                  builder: (context) {
+                    final c = palette.of(theme.brightness);
+                    return DecoratedBox(
+                      key: const ValueKey('invite-household'),
+                      decoration: BoxDecoration(
+                        color: c.field,
+                        border: Border.all(color: c.boundary),
+                        borderRadius: marketCorners(
+                          MarketTokens.round,
+                          MarketTokens.tight,
+                        ),
+                      ),
+                      child: ListTile(
+                        leading: Icon(
+                          state.independent
+                              ? Icons.checklist
+                              : Icons.home_outlined,
+                          color: c.text,
+                        ),
+                        title: Text(
+                          state.independent
+                              ? l10n.flatJoinPreview
+                              : l10n.invitePreview,
+                        ),
+                        subtitle: Text(
+                          state.household!,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            color: c.text,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                )
+              else
+                Card.outlined(
+                  key: const ValueKey('invite-household'),
+                  margin: EdgeInsets.zero,
+                  child: ListTile(
+                    leading: Icon(
+                      state.independent ? Icons.checklist : Icons.home_outlined,
+                    ),
+                    title: Text(
+                      state.independent
+                          ? l10n.flatJoinPreview
+                          : l10n.invitePreview,
+                    ),
+                    subtitle: Text(
+                      state.household!,
+                      style: theme.textTheme.titleLarge,
+                    ),
                   ),
                 ),
-              ),
               if (lifetime.targetUnlocked) ...[
                 const SizedBox(height: 8),
                 Semantics(
@@ -167,7 +207,11 @@ class _JoinViewState() extends State<_JoinView> {
                       Icons.check_circle,
                       color: theme.colorScheme.primary,
                     ),
-                    title: Text(l10n.joinTargetUnlocked),
+                    title: Text(
+                      state.independent
+                          ? l10n.joinTargetUnlockedList
+                          : l10n.joinTargetUnlocked,
+                    ),
                   ),
                 ),
               ],
@@ -194,14 +238,12 @@ class _JoinViewState() extends State<_JoinView> {
             // JH2 joins a link without asking: no Join while it does.
             if (!cubit.joiningLink) ...[
               const SizedBox(height: 24),
-              FilledButton(
+              setupAction(
                 key: ValueKey(previewed ? 'join-confirm' : 'invite-check'),
                 onPressed: join,
-                child: Text(
-                  previewed
-                      ? (state.independent ? l10n.flatJoin : l10n.joinHousehold)
-                      : l10n.inviteCheck,
-                ),
+                label: previewed
+                    ? (state.independent ? l10n.flatJoin : l10n.joinHousehold)
+                    : l10n.inviteCheck,
               ),
             ],
             const SizedBox(height: 8),

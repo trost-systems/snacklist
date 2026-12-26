@@ -1,7 +1,11 @@
 # Snacklist mails
 
-Every mail Snacklist sends is built from one React Email source in `emails/`, with the RD1 tokens
-from `design/tokens/snacklist.tokens.json`. The same components make the Supabase Auth
+Every mail Snacklist sends is built from one React Email source in `emails/`, in the Market look.
+Emails use the Market tokens (`design/brand/market/foundations/market.tokens.json`, Whole list,
+Pickle, light and dark) for colour, space and corners, and `design/tokens/snacklist.tokens.json` for
+type and the radii Market does not define. This does not depend on the app's Market feature flags.
+The header logo, `site/public/email/snacklist-apple-96.png`, is
+`design/brand/market/lettering/symbol/avatar.svg` rendered at 96 px. The same components make the Supabase Auth
 templates (`supabase/templates/`), the onboarding mails Snacklist PM writes, and the service
 notices. Job 55 built it, job 177 brought it to Snacklist and to AL4's German and English auth
 mails. The six Auth templates and the sender name `Snacklist` went live on the hosted project on 2026-11-24 (job 434, `auth_mail.ts`).
@@ -15,7 +19,7 @@ mails. The six Auth templates and the sender name `Snacklist` went live on the h
 
 | Part | Where | What |
 | --- | --- | --- |
-| Tokens | `emails/src/tokens.ts` | Reads the token JSON at render time; no colour or size is copied by hand. |
+| Tokens | `emails/src/tokens.ts` | Reads both token files at render time; no colour or size is copied by hand. |
 | Theme | `emails/src/theme.ts` | Inline styles, the dark-mode and narrow-screen `<style>`, Outlook's head. |
 | Components | `emails/src/components/` | Header, Heading, Greeting, Paragraph, TextLink, Steps, TipBox, CodeBox, PrimaryButton, PhoneScreenshot, Signature, Draft, TransactionalFooter, OnboardingFooter. |
 | Layouts | `emails/src/layouts.tsx` | `AuthLayout` (transactional) and `OnboardingLayout`. |
@@ -35,7 +39,8 @@ flock /tmp/fg-e2e.lock npm run preview -- --out /tmp/fg-email-previews   # PNGs,
 ```
 
 The CI job `emails` runs `scripts/gates/emails.sh` (`npm ci && npm test`) whenever `emails/`,
-`supabase/templates/`, `supabase/config.toml`, the design tokens or `site/public/email/` change.
+`supabase/templates/`, `supabase/config.toml`, the design tokens, the Market foundations or
+`site/public/email/` change.
 The `Generated from emails/ ..., do not edit` Go comment heads every built template.
 
 Previews render with Playwright's Chromium. Requests to `https://snacklist.app/` are answered from
@@ -163,10 +168,10 @@ draft README). Building them is copying `WelcomeAndroidDe` with the iOS wording.
   Email Hook would avoid all three (DECISIONS job 55, 8).
 - **Dark mode:** `color-scheme` and `supported-color-schemes` meta, `prefers-color-scheme` overrides
   with the dark tokens (Apple Mail, iOS, Outlook for Mac), `[data-ogsc]`/`[data-ogsb]` for
-  Outlook.com. Gmail's apps invert on their own; the light palette survives that (navy on white,
-  navy on yellow). The logo is a square PNG with its own cobalt ground, so no client inverts dark
+  Outlook.com. Gmail's apps invert on their own; the light palette survives that (dark text on pale
+  paper, ink on mint). The logo is a square PNG with its own paper ground, so no client inverts dark
   ink on a transparent background.
-- **Images blocked:** the logo cell keeps its size and cobalt ground beside the live "Snacklist"
+- **Images blocked:** the logo cell keeps its size and the apple's yellow beside the live "Snacklist"
   wordmark (the image's alt is empty, because the wordmark already says the name). A screenshot
   shows its alt text inside the frame.
 - **Fonts:** no web fonts (next section). Bricolage Grotesque and Inter render only where installed;

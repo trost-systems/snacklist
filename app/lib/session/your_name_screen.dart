@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:family_groceries/design/field_border.dart';
+import 'package:family_groceries/design/market_setup.dart';
 import 'package:family_groceries/household/onboarding_page.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/onboarding/onboarding_frame.dart';
@@ -9,6 +10,22 @@ import 'package:family_groceries/session/your_name.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// Reflect the active membership, including during setup and a staged rollout.
+String nameAudience(BuildContext context, {required bool editing}) {
+  final l10n = AppLocalizations.of(context);
+  final independent = context.select<SessionCubit?, bool>(
+    (s) => switch (s?.state) {
+      NeedsHousehold(:final independent) ||
+      InHousehold(:final independent) => independent,
+      _ => false,
+    },
+  );
+  if (independent) {
+    return editing ? l10n.flatYourNameEditBody : l10n.flatYourNameBody;
+  }
+  return editing ? l10n.yourNameEditBody : l10n.yourNameBody;
+}
 
 /// What the user reads when saving the name failed for [error], other than
 /// an invalid name, which the field shows.
@@ -168,7 +185,10 @@ class _YourNameScreenState() extends State<YourNameScreen> {
         children: [
           OnboardingHeading(l10n.yourNameTitle),
           const SizedBox(height: 12),
-          Text(l10n.yourNameBody, style: theme.textTheme.bodyMedium),
+          Text(
+            nameAudience(context, editing: false),
+            style: theme.textTheme.bodyMedium,
+          ),
           const SizedBox(height: 24),
           ...switch (name) {
             NameUnread(failed: true) => [
@@ -211,17 +231,13 @@ class _YourNameScreenState() extends State<YourNameScreen> {
           key: const ValueKey('your-name-problem'),
         ),
       const SizedBox(height: 16),
-      FilledButton(
+      setupAction(
         key: const ValueKey('your-name-save'),
         onPressed: _busy || !validDisplayName(_name.text)
             ? null
             : () => unawaited(_save()),
-        child: _busy
-            ? const SizedBox.square(
-                dimension: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : Text(confirms ? l10n.yourNameConfirm : l10n.onboardingNext),
+        busyLabel: _busy ? l10n.loading : null,
+        label: confirms ? l10n.yourNameConfirm : l10n.onboardingNext,
       ),
       if (member) ...[
         const SizedBox(height: 8),

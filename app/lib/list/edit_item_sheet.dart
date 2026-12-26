@@ -2,6 +2,11 @@ import 'dart:math' as math;
 
 import 'package:family_groceries/design/field_border.dart';
 import 'package:family_groceries/design/hex_checkbox.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_button.dart';
+import 'package:family_groceries/design/market_form.dart';
+import 'package:family_groceries/design/market_selection.dart';
+import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/add_sheet/compact_details.dart'
@@ -157,21 +162,12 @@ Future<ItemEdit?> showEditItemSheet(
   /// order, the item among them. The place chip („Neben …“) then stands
   /// where the category chip would; null without it.
   List<Item>? placeRun,
-}) => showModalBottomSheet<ItemEdit>(
-  context: context,
-  // Over the whole app, tabs included: the sheet stands on the bottom edge.
-  useRootNavigator: true,
-  isScrollControlled: true,
-  useSafeArea: true,
-  sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
-      ? AnimationStyle.noAnimation
-      : const AnimationStyle(
-          curve: HlEasing.standard,
-          reverseCurve: HlEasing.exit,
-          duration: HlDuration.medium,
-          reverseDuration: HlDuration.short,
-        ),
-  builder: (_) => _EditItemSheet(
+}) {
+  // The root navigator is outside the list. Carry its current preview
+  // palette across once, so a flag refresh cannot reset an open draft.
+  final palette = MarketScope.maybeOf(context);
+  final sheet = EditItemSheet(
+    onClose: Navigator.of(context, rootNavigator: true).pop,
     item: item,
     catalog: catalog,
     onCreateStore: onCreateStore,
@@ -182,10 +178,33 @@ Future<ItemEdit?> showEditItemSheet(
     hexQuantity: hexQuantity,
     categories: categories,
     placeRun: placeRun,
-  ),
-);
+  );
+  return showModalBottomSheet<ItemEdit>(
+    context: context,
+    // Over the whole app, tabs included: the sheet stands on the bottom edge.
+    useRootNavigator: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    sheetAnimationStyle: hlReduceMotion(context)
+        ? AnimationStyle.noAnimation
+        : const AnimationStyle(
+            curve: HlEasing.standard,
+            reverseCurve: HlEasing.exit,
+            duration: HlDuration.medium,
+            reverseDuration: HlDuration.short,
+          ),
+    backgroundColor: activeMarketColors(context)?.paper,
+    // Clip the coloured sign to the same corners as the add sheet.
+    clipBehavior: palette == null ? null : Clip.antiAlias,
+    builder: (_) =>
+        palette == null ? sheet : MarketSurface(palette: palette, child: sheet),
+  );
+}
 
-class const _EditItemSheet({
+/// The draft shared by the modal route and the interactive catalogue.
+/// A null result means cancellation or a save with no changes.
+class const EditItemSheet({
+  required final ValueChanged<ItemEdit?> onClose,
   required final Item item,
   required final Catalog catalog,
   required final Future<Store?> Function(String name) onCreateStore,
@@ -196,12 +215,14 @@ class const _EditItemSheet({
   required final bool hexQuantity,
   required final bool categories,
   required final List<Item>? placeRun,
+  super.key,
 }) extends StatefulWidget {
   @override
-  State<_EditItemSheet> createState() => _EditItemSheetState();
+  State<EditItemSheet> createState() => _EditItemSheetState();
 }
 
-class _EditItemSheetState() extends State<_EditItemSheet> {
+class _EditItemSheetState() extends State<EditItemSheet> {
+  final _claimRow = GlobalKey();
   late final _name = TextEditingController(text: widget.item.name);
   late final _brand = TextEditingController(text: widget.item.brand);
   late final _quantity = TextEditingController(text: widget.item.quantity);
@@ -282,8 +303,7 @@ class _EditItemSheetState() extends State<_EditItemSheet> {
     );
   }
 
-  /// The claim as the user left it, if it differs from [_EditItemSheet.
-  /// myClaim].
+  /// The claim as the user left it, if it differs from [EditItemSheet.myClaim].
   ClaimChange? _claim() {
     final amount = _claimAmount.text.trim();
     final quantity = amount.isEmpty ? null : amount;
@@ -307,7 +327,7 @@ class _EditItemSheetState() extends State<_EditItemSheet> {
       // there.
       place: _storeId == _originalStore && _place != _placedAt ? _place : null,
     );
-    Navigator.of(context).pop(edit.isEmpty ? null : edit);
+    widget.onClose(edit.isEmpty ? null : edit);
   }
 
   /// The place chip and its options, in the item's section as opened; none
@@ -345,172 +365,247 @@ class _EditItemSheetState() extends State<_EditItemSheet> {
     final scheme = theme.colorScheme;
     final media = MediaQuery.of(context);
     final keyboard = media.viewInsets.bottom;
-    return Padding(
-      padding: EdgeInsets.only(bottom: keyboard),
-      child: Semantics(
-        container: true,
-        explicitChildNodes: true,
-        label: l10n.editSheet,
-        child: SingleChildScrollView(
-          child: Column(
-            key: const ValueKey('edit-sheet'),
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    final market = activeMarketColors(context);
+    final gap = keyboard > 0 || widget.catalog.lists.length > 1
+        ? HlSpace.s2
+        : HlSpace.s3;
+    final name = _Field(
+      fieldKey: 'edit-name',
+      label: l10n.fieldName,
+      controller: _name,
+      maxLength: 120,
+      bold: true,
+      onSubmitted: _save,
+    );
+    final details = ItemDetailFields(
+      brand: _brand,
+      quantity: _quantity,
+      properties: _properties,
+      onSubmitted: _save,
+      hexQuantity: widget.hexQuantity,
+      spacing: market == null ? 10 : gap,
+    );
+    final pickers = FoldoutChips(
+      catalog: _catalog,
+      storeId: _storeId,
+      categoryId: _categoryId,
+      storeLabel: l10n.noStore,
+      categoryLabel: l10n.categoryAuto,
+      chipIcons: market != null,
+      storeChanged: _storeId != _originalStore,
+      categoryChanged: _categoryId != widget.item.categoryId,
+      onCreateStore: _createStore,
+      chains: _chains,
+      onStore: (id) => setState(() => _storeId = id),
+      onCategory: widget.categories && widget.placeRun == null
+          ? (id) => setState(() => _categoryId = id)
+          : null,
+      fold: _placeFold(l10n),
+    );
+    final lists = widget.catalog.lists.length > 1
+        ? Wrap(
+            key: const ValueKey('edit-list'),
+            spacing: 6,
+            runSpacing: 6,
             children: [
-              SizedBox(
-                height: 16,
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: Container(
-                    margin: const EdgeInsets.only(top: 7),
-                    width: 32,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: scheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(HlRadius.full),
-                    ),
+              for (final list in widget.catalog.lists)
+                OptionChip(
+                  key: ValueKey('edit-list-${list.id}'),
+                  label: listName(list, l10n),
+                  selected: list.id == _listId,
+                  onTap: () => setState(() => _listId = list.id),
+                ),
+            ],
+          )
+        : null;
+    final claim = widget.item.status == ItemStatus.active
+        ? _ClaimArea(
+            key: _claimRow,
+            claiming: _claiming,
+            amount: _claimAmount,
+            othersBring: widget.othersBring,
+            onClaiming: (on) {
+              setState(() => _claiming = on);
+              if (on && market != null) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (_claimRow.currentContext case final row?) {
+                    revealMarketChoice(row);
+                  }
+                });
+              }
+            },
+            onSubmitted: _save,
+          )
+        : null;
+    final Widget body;
+    if (market == null) {
+      body = SingleChildScrollView(
+        child: Column(
+          key: const ValueKey('edit-sheet'),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: 16,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: Container(
+                  margin: const EdgeInsets.only(top: 7),
+                  width: 32,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: scheme.outlineVariant,
+                    borderRadius: BorderRadius.circular(HlRadius.full),
                   ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 10,
-                  children: [
-                    _Field(
-                      fieldKey: 'edit-name',
-                      label: l10n.fieldName,
-                      controller: _name,
-                      maxLength: 120,
-                      bold: true,
-                      onSubmitted: _save,
-                    ),
-                    ItemDetailFields(
-                      brand: _brand,
-                      quantity: _quantity,
-                      properties: _properties,
-                      onSubmitted: _save,
-                      hexQuantity: widget.hexQuantity,
-                    ),
-                  ],
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 10,
+                children: [name, details],
+              ),
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: scheme.outlineVariant),
                 ),
               ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(color: scheme.outlineVariant),
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    HlSpace.s4,
-                    HlSpace.s2,
-                    HlSpace.s4,
-                    10,
-                  ),
-                  child: FoldoutChips(
-                    catalog: _catalog,
-                    storeId: _storeId,
-                    categoryId: _categoryId,
-                    storeLabel: l10n.noStore,
-                    categoryLabel: l10n.categoryAuto,
-                    chipIcons: false,
-                    storeChanged: _storeId != _originalStore,
-                    categoryChanged: _categoryId != widget.item.categoryId,
-                    onCreateStore: _createStore,
-                    chains: _chains,
-                    onStore: (id) => setState(() => _storeId = id),
-                    onCategory: widget.categories && widget.placeRun == null
-                        ? (id) => setState(() => _categoryId = id)
-                        : null,
-                    fold: _placeFold(l10n),
-                  ),
-                ),
-              ),
-              if (widget.catalog.lists.length > 1)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                  child: LabeledField(
-                    label: l10n.editList,
-                    field: Wrap(
-                      key: const ValueKey('edit-list'),
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final list in widget.catalog.lists)
-                          OptionChip(
-                            key: ValueKey('edit-list-${list.id}'),
-                            label: listName(list, l10n),
-                            selected: list.id == _listId,
-                            onTap: () => setState(() => _listId = list.id),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              if (widget.item.status == ItemStatus.active)
-                _ClaimArea(
-                  claiming: _claiming,
-                  amount: _claimAmount,
-                  othersBring: widget.othersBring,
-                  onClaiming: (on) => setState(() => _claiming = on),
-                  onSubmitted: _save,
-                ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  HlSpace.s4,
+                  HlSpace.s2,
                   HlSpace.s4,
                   10,
-                  HlSpace.s4,
-                  HlSpace.s4 + math.max(0, media.padding.bottom - keyboard),
                 ),
-                // Large text stacks Fertig over Abbrechen.
-                child: OverflowBar(
-                  alignment: MainAxisAlignment.spaceBetween,
-                  overflowAlignment: OverflowBarAlignment.end,
-                  overflowDirection: VerticalDirection.up,
-                  children: [
-                    TextButton(
-                      key: const ValueKey('edit-cancel'),
-                      style: TextButton.styleFrom(
-                        // Desktop defaults to compact density, which
-                        // shrinks targets under 44 px.
+                child: pickers,
+              ),
+            ),
+            if (lists != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: LabeledField(label: l10n.editList, field: lists),
+              ),
+            ?claim,
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                HlSpace.s4,
+                10,
+                HlSpace.s4,
+                HlSpace.s4 + math.max(0, media.padding.bottom - keyboard),
+              ),
+              // Large text stacks Fertig over Abbrechen.
+              child: OverflowBar(
+                alignment: MainAxisAlignment.spaceBetween,
+                overflowAlignment: OverflowBarAlignment.end,
+                overflowDirection: VerticalDirection.up,
+                children: [
+                  TextButton(
+                    key: const ValueKey('edit-cancel'),
+                    style: TextButton.styleFrom(
+                      // Desktop defaults to compact density, which
+                      // shrinks targets under 44 px.
+                      visualDensity: VisualDensity.standard,
+                      minimumSize: const Size(0, 52),
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      textStyle: const TextStyle(
+                        fontFamily: HlFont.sans,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    onPressed: () => widget.onClose(null),
+                    child: Text(l10n.cancel),
+                  ),
+                  ValueListenableBuilder(
+                    valueListenable: _name,
+                    builder: (context, value, _) => FilledButton(
+                      key: const ValueKey('edit-done'),
+                      style: FilledButton.styleFrom(
                         visualDensity: VisualDensity.standard,
-                        minimumSize: const Size(0, 52),
-                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        minimumSize: const Size(132, 52),
+                        padding: const EdgeInsets.symmetric(horizontal: 28),
                         textStyle: const TextStyle(
                           fontFamily: HlFont.sans,
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: Text(l10n.cancel),
+                      onPressed: value.text.trim().isEmpty ? null : _save,
+                      child: Text(l10n.done),
                     ),
-                    ValueListenableBuilder(
-                      valueListenable: _name,
-                      builder: (context, value, _) => FilledButton(
-                        key: const ValueKey('edit-done'),
-                        style: FilledButton.styleFrom(
-                          visualDensity: VisualDensity.standard,
-                          minimumSize: const Size(132, 52),
-                          padding: const EdgeInsets.symmetric(horizontal: 28),
-                          textStyle: const TextStyle(
-                            fontFamily: HlFont.sans,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        onPressed: value.text.trim().isEmpty ? null : _save,
-                        child: Text(l10n.done),
-                      ),
-                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      body = ValueListenableBuilder(
+        valueListenable: _name,
+        builder: (context, value, form) => MarketFormSheet(
+          key: const ValueKey('edit-sheet'),
+          header: name,
+          form: form!,
+          cancel: MarketButton(
+            key: const ValueKey('edit-cancel'),
+            label: l10n.cancel,
+            colors: market,
+            role: MarketRole.secondary,
+            onPressed: () => widget.onClose(null),
+          ),
+          done: MarketButton(
+            key: const ValueKey('edit-done'),
+            label: l10n.done,
+            colors: market,
+            onPressed: value.text.trim().isEmpty ? null : _save,
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            HlSpace.s1,
+            HlSpace.s2,
+            HlSpace.s1,
+            HlSpace.s3,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: gap,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: HlSpace.s3),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: gap,
+                  children: [
+                    details,
+                    pickers,
+                    if (lists != null)
+                      MarketLabel(label: l10n.editList, child: lists),
+                    if (claim != null)
+                      Divider(height: 1, color: market.divider),
                   ],
                 ),
               ),
+              ?claim,
             ],
           ),
         ),
+      );
+    }
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        label: l10n.editSheet,
+        child: body,
       ),
     );
   }
@@ -529,6 +624,7 @@ class const ItemDetailFields({
   required final TextEditingController properties,
   required final VoidCallback onSubmitted,
   final VoidCallback? onStep,
+  final double spacing = 10,
 
   /// Menge as the compact add sheet's hex group instead of the field with
   /// side steppers (job 340).
@@ -582,41 +678,50 @@ class _ItemDetailFieldsState() extends State<ItemDetailFields> {
       identifier: '$keyPrefix-quantity-stepper',
       child: child,
     );
+    final market = activeMarketColors(context);
+    final brandInput = _Field(
+      fieldKey: '$keyPrefix-brand',
+      label: l10n.fieldBrand,
+      hint: l10n.brandNone,
+      controller: brand,
+      maxLength: 60,
+      onSubmitted: onSubmitted,
+    );
+    final group = QuantityGroup(
+      keyPrefix: keyPrefix,
+      controller: quantity,
+      onStep: widget.onStep ?? () {},
+      onSubmitted: onSubmitted,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 10,
+      spacing: widget.spacing,
       children: [
-        if (hexQuantity) ...[
-          _Field(
-            fieldKey: '$keyPrefix-brand',
-            label: l10n.fieldBrand,
-            hint: l10n.brandNone,
-            controller: brand,
-            maxLength: 60,
-            onSubmitted: onSubmitted,
-          ),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: QuantityGroup(
-              keyPrefix: keyPrefix,
-              controller: quantity,
-              onStep: widget.onStep ?? () {},
-              onSubmitted: onSubmitted,
-            ),
-          ),
+        if (market != null)
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: HlSpace.s2,
+            runSpacing: HlSpace.s1,
+            children: [
+              ExcludeSemantics(
+                child: Text(
+                  l10n.itemQuantity,
+                  style: MarketType.row.copyWith(color: market.text),
+                ),
+              ),
+              group,
+            ],
+          )
+        else if (hexQuantity) ...[
+          brandInput,
+          Align(alignment: AlignmentDirectional.centerStart, child: group),
         ] else
           LayoutBuilder(
             builder: (context, constraints) {
               final brandField = KeyedSubtree(
                 key: _brandField,
-                child: _Field(
-                  fieldKey: '$keyPrefix-brand',
-                  label: l10n.fieldBrand,
-                  hint: l10n.brandNone,
-                  controller: brand,
-                  maxLength: 60,
-                  onSubmitted: onSubmitted,
-                ),
+                child: brandInput,
               );
               final quantityField = KeyedSubtree(
                 key: _quantityField,
@@ -709,6 +814,7 @@ class _ItemDetailFieldsState() extends State<ItemDetailFields> {
           maxLength: 120,
           onSubmitted: onSubmitted,
         ),
+        if (market != null) brandInput,
       ],
     );
   }
@@ -807,6 +913,7 @@ class _ItemDetailFieldsState() extends State<ItemDetailFields> {
 /// "Ich bringe das" with who else brings it under it, and once ticked, how
 /// much the user brings (optional).
 class const _ClaimArea({
+  super.key,
   required final bool claiming,
   required final TextEditingController amount,
   required final String? othersBring,
@@ -816,6 +923,42 @@ class const _ClaimArea({
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final market = activeMarketColors(context);
+    final others = switch (othersBring) {
+      final text? => Text(text, key: const ValueKey('edit-claim-others')),
+      null => null,
+    };
+    final field = _Field(
+      fieldKey: 'edit-claim-amount',
+      label: l10n.claimAmount,
+      hint: l10n.claimAmountHint,
+      controller: amount,
+      maxLength: 40,
+      narrow: true,
+      onSubmitted: onSubmitted,
+    );
+    if (market != null) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HlSpace.s2,
+        children: [
+          MarketToggleRow(
+            key: const ValueKey('edit-claim'),
+            colors: market,
+            value: claiming,
+            label: l10n.claimMine,
+            subtitle: others,
+            onChanged: onClaiming,
+          ),
+          if (claiming)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: HlSpace.s3),
+              child: field,
+            ),
+        ],
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 4, 16, 0),
       child: Row(
@@ -831,13 +974,7 @@ class const _ClaimArea({
               value: claiming,
               onChanged: onClaiming,
               title: Text(l10n.claimMine),
-              subtitle: switch (othersBring) {
-                final others? => Text(
-                  others,
-                  key: const ValueKey('edit-claim-others'),
-                ),
-                null => null,
-              },
+              subtitle: others,
             ),
           ),
           if (claiming)
@@ -845,15 +982,7 @@ class const _ClaimArea({
               width: 112,
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 4),
-                child: _Field(
-                  fieldKey: 'edit-claim-amount',
-                  label: l10n.claimAmount,
-                  hint: l10n.claimAmountHint,
-                  controller: amount,
-                  maxLength: 40,
-                  narrow: true,
-                  onSubmitted: onSubmitted,
-                ),
+                child: field,
               ),
             ),
         ],
@@ -918,35 +1047,75 @@ class const _Field({
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return LabeledField(
-      label: label,
-      field: TextField(
-        autofillHints: null,
-        key: ValueKey(fieldKey),
-        controller: controller,
-        textInputAction: TextInputAction.done,
-        textCapitalization: TextCapitalization.sentences,
-        inputFormatters: [LengthLimitingTextInputFormatter(maxLength)],
-        style: TextStyle(
-          fontSize: 18,
-          fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
-          color: scheme.onSurface,
-        ),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: TextStyle(
-            color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
-          ),
-          constraints: const BoxConstraints.tightFor(height: HlSize.target),
-          contentPadding: narrow
-              ? const EdgeInsets.symmetric(
-                  horizontal: HlSpace.s3,
-                  vertical: HlSpace.s2,
-                )
-              : null,
-        ),
-        onSubmitted: (_) => onSubmitted(),
+    final market = activeMarketColors(context);
+    final field = TextField(
+      autofillHints: null,
+      key: ValueKey(fieldKey),
+      controller: controller,
+      textInputAction: TextInputAction.done,
+      textCapitalization: TextCapitalization.sentences,
+      inputFormatters: [LengthLimitingTextInputFormatter(maxLength)],
+      style: market != null
+          ? (bold ? MarketType.section : MarketType.row).copyWith(
+              color: market.text,
+            )
+          : TextStyle(
+              fontSize: 18,
+              fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
+              color: scheme.onSurface,
+            ),
+      decoration: market != null
+          ? InputDecoration(
+              hintText: hint,
+              prefixIcon:
+                  bold &&
+                      MediaQuery.textScalerOf(context)
+                              .scale(MarketTokens.body) <=
+                          24
+                  ? ValueListenableBuilder(
+                      valueListenable: controller,
+                      builder: (_, value, _) => Padding(
+                        padding: const EdgeInsets.all(HlSpace.s2),
+                        child: MarketProduct(
+                          value.text,
+                          draft: value.text.trim().isEmpty,
+                        ),
+                      ),
+                    )
+                  : null,
+            )
+          : InputDecoration(
+              hintText: hint,
+              hintStyle: TextStyle(
+                color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+              ),
+              constraints: const BoxConstraints.tightFor(height: HlSize.target),
+              contentPadding: narrow
+                  ? const EdgeInsets.symmetric(
+                      horizontal: HlSpace.s3,
+                      vertical: HlSpace.s2,
+                    )
+                  : null,
+            ),
+      onSubmitted: (_) => onSubmitted(),
+    );
+    if (market == null) {
+      return LabeledField(label: label, field: field);
+    }
+    if (!bold) {
+      return MarketLabel(label: label, child: field);
+    }
+    return ValueListenableBuilder(
+      valueListenable: controller,
+      builder: (context, value, child) => MarketLabel(
+        label: label,
+        onCover: true,
+        message: value.text.trim().isEmpty
+            ? AppLocalizations.of(context).editNameRequired
+            : null,
+        child: child!,
       ),
+      child: field,
     );
   }
 }

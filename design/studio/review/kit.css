@@ -1,0 +1,114 @@
+/* Single feed and shopping examples in the combined Kit view. */
+.top,
+.routes,
+#note,
+figure p,
+figcaption,
+.themes,
+.options,
+.versions,
+.states,
+details {
+  display: none!important;
+}
+main,
+.samples,
+.proof {
+  display: block!important;
+  max-width: none!important;
+  margin: 0!important;
+}
+.proof[data-which=a] [data-route=b],
+.proof[data-which=b] [data-route=a],
+.samples[data-show=sign] [data-market=whole],
+.samples[data-show=whole] [data-market=sign] {
+  display: none!important;
+}
+.list[data-fill] {
+  --face: var(--market-selection);
+  --mark: var(--market-on-selection);
+}
+.list[data-fill=ink] {
+  --face: var(--market-text);
+  --mark: var(--market-paper);
+}
+.row input {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: -6px -13px;
+  cursor: pointer;
+  touch-action: manipulation;
+  border: none;
+  padding: 0;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+}
+.row input::before {
+  content: "";
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--market-text);
+  background: var(--market-paper);
+  border-radius: var(--market-checkRound) var(--market-checkTight);
+  grid-area: 1/1;
+  box-sizing: border-box;
+}
+.row input:checked::before {
+  background: var(--face);
+}
+.row input:checked::after {
+  content: "";
+  grid-area: 1/1;
+  transform: translateY(-2px) rotate(-45deg);
+  width: 11px;
+  height: 6px;
+  border: solid var(--mark);
+  border-width: 0 0 2.5px 2.5px;
+}
+.row input:focus-visible {
+  outline: none;
+}
+.row input:focus-visible::before {
+  outline: 3px solid var(--market-focus);
+  outline-offset: 3px;
+}
+.row input:active::before {
+  transform: scale(.91);
+}
+.row .label {
+  position: relative;
+  width: fit-content;
+}
+.row .label::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -1px;
+  right: -1px;
+  background: currentColor;
+  height: 2px;
+  border-radius: 1px;
+  transform-origin: left;
+  transform: scaleX(0);
+  transition: transform 160ms ease-out;
+}
+.row:has(:checked) .label::after {
+  transform: scaleX(1);
+}
+@media (prefers-reduced-motion:reduce) {
+  .row .label::after {
+    transition: none;
+  }
+}
+@media (forced-colors:active) {
+  .row input {
+    appearance: auto;
+  }
+  .row input::before,
+  .row input::after {
+    display: none;
+  }
+}

@@ -1,10 +1,18 @@
 import 'dart:async';
 
 import 'package:family_groceries/core/environment.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/pop_if_current.dart';
 import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/design/field_border.dart';
 import 'package:family_groceries/design/focus_ring.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_confirm.dart';
+import 'package:family_groceries/design/market_form.dart';
+import 'package:family_groceries/design/market_selection.dart';
+import 'package:family_groceries/design/market_setup.dart';
+import 'package:family_groceries/design/tokens.g.dart';
+import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/purchases/premium_dialogs.dart';
 import 'package:family_groceries/purchases/premium_server.dart';
@@ -33,11 +41,20 @@ Future<void> deleteAccount(BuildContext context) async {
   if (!context.mounted) {
     return;
   }
+  // Welcome sits above OnboardingPage's MarketScope, so capture the preview
+  // here or the root dialog falls back to Soft.
+  final palette =
+      MarketScope.maybeOf(context) ?? MarketPreference.readPreview(context);
   final deleted = await showDialog<AccountDeleted>(
     context: context,
     barrierDismissible: false,
-    builder: (_) =>
-        DeleteAccountDialog(repository: repository, archiveTexts: archiveTexts),
+    builder: (_) => MarketScope(
+      palette: palette,
+      child: DeleteAccountDialog(
+        repository: repository,
+        archiveTexts: archiveTexts,
+      ),
+    ),
   );
   if (deleted != null) {
     await session.accountDeleted(
@@ -88,6 +105,7 @@ class const DeleteAccountDialog({
 
 class _DeleteAccountDialogState() extends State<DeleteAccountDialog> {
   final _confirmation = TextEditingController();
+  final _problem = GlobalKey();
   _Step _step = const _LoadingFate();
 
   /// The user ticked that Snacklist Premium is not refunded.
@@ -105,6 +123,18 @@ class _DeleteAccountDialogState() extends State<DeleteAccountDialog> {
     super.dispose();
   }
 
+  void _showProblem() {
+    if (activeMarketColors(context) == null) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final anchor = _problem.currentContext;
+      if (anchor != null && (ModalRoute.of(anchor)?.isCurrent ?? true)) {
+        revealMarketChoice(anchor);
+      }
+    });
+  }
+
   Future<void> _loadFate() async {
     final server = context.read<PremiumServer>();
     _Step next;
@@ -116,6 +146,9 @@ class _DeleteAccountDialogState() extends State<DeleteAccountDialog> {
     }
     if (mounted) {
       setState(() => _step = next);
+      if (next is _FateFailed) {
+        _showProblem();
+      }
     }
   }
 
@@ -129,6 +162,7 @@ class _DeleteAccountDialogState() extends State<DeleteAccountDialog> {
     } on AccountError catch (e) {
       if (mounted) {
         setState(() => _step = _Confirming(fate, premium, e));
+        _showProblem();
       }
     }
   }
@@ -158,95 +192,131 @@ class _DeleteAccountDialogState() extends State<DeleteAccountDialog> {
       _Deleting(:final fate, :final premium) => (fate, premium),
       _LoadingFate() || _FateFailed() => (null, MyPremium.none),
     };
-    return PopScope(
-      canPop: !deleting,
-      child: AlertDialog(
-        key: const ValueKey('account-delete-dialog'),
-        title: Text(l10n.accountDeleteTitle),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(l10n.accountDeleteWhat),
-              const SizedBox(height: 12),
-              if (fate == null && error == null)
-                const Center(child: CircularProgressIndicator())
-              else if (fate != null) ...[
-                if (fate.households.isEmpty)
-                  Text(l10n.accountDeleteNone)
-                else
-                  for (final (i, household) in fate.households.indexed) ...[
-                    if (i > 0) const SizedBox(height: 8),
-                    Text(_fateText(l10n, household)),
-                  ],
-                if (widget.archiveTexts && fate.archived.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    key: const ValueKey('account-delete-archived'),
-                    _archivedText(l10n, fate.archived),
-                  ),
-                ],
-                if (premium != MyPremium.none) ...[
-                  const SizedBox(height: 12),
-                  _PremiumWarning(
-                    billed: premium == MyPremium.billed,
-                    acknowledged: _premiumAcknowledged,
-                    onChanged: deleting
-                        ? null
-                        : (ack) => setState(() => _premiumAcknowledged = ack),
-                  ),
-                ],
-                if (fate.households.isNotEmpty || fate.archived.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Text(l10n.accountDeleteExportHint),
-                ],
-                const SizedBox(height: 16),
-                LabeledField(
-                  label: l10n.accountDeleteConfirmLabel,
-                  field: TextField(
-                    autofillHints: null,
-                    key: const ValueKey('account-delete-confirm-field'),
-                    controller: _confirmation,
-                    enabled: !deleting,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    textCapitalization: TextCapitalization.characters,
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-              ],
-              if (error != null) ...[
-                const SizedBox(height: 12),
-                Text(error, style: TextStyle(color: theme.colorScheme.error)),
-              ],
-              if (deleting) ...[
-                const SizedBox(height: 16),
-                const LinearProgressIndicator(),
-              ],
+    const dialogKey = ValueKey('account-delete-dialog');
+    const cancelKey = ValueKey('account-delete-cancel');
+    const confirmKey = ValueKey('account-delete-confirm');
+    final confirm = switch (step) {
+      _Confirming(:final fate, :final premium)
+          when isDeleteConfirmation(_confirmation.text) &&
+              (_premiumAcknowledged || premium == MyPremium.none) =>
+        () => unawaited(_delete(fate, premium)),
+      _ => null,
+    };
+    final cancel = deleting ? null : () => Navigator.of(context).pop();
+    final c = activeMarketColors(context);
+    Widget paragraph(String text) =>
+        c == null ? Text(text) : HlWordWrapText(text);
+    final body = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        paragraph(l10n.accountDeleteWhat),
+        const SizedBox(height: 12),
+        if (fate == null && error == null)
+          const Center(child: CircularProgressIndicator())
+        else if (fate != null) ...[
+          if (fate.households.isEmpty)
+            paragraph(
+              independentMembership(context.read<SessionCubit>().state)
+                  ? l10n.accountDeleteNoneList
+                  : l10n.accountDeleteNone,
+            )
+          else
+            for (final (i, household) in fate.households.indexed) ...[
+              if (i > 0) const SizedBox(height: 8),
+              paragraph(_fateText(l10n, household)),
             ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            key: const ValueKey('account-delete-cancel'),
-            onPressed: deleting ? null : () => Navigator.of(context).pop(),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            key: const ValueKey('account-delete-confirm'),
-            style: dangerButtonStyle(context),
-            onPressed: switch (step) {
-              _Confirming(:final fate, :final premium)
-                  when isDeleteConfirmation(_confirmation.text) &&
-                      (_premiumAcknowledged || premium == MyPremium.none) =>
-                () => unawaited(_delete(fate, premium)),
-              _ => null,
-            },
-            child: Text(l10n.accountDeleteConfirm),
+          if (widget.archiveTexts && fate.archived.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              key: const ValueKey('account-delete-archived'),
+              _archivedText(l10n, fate.archived),
+            ),
+          ],
+          if (premium != MyPremium.none) ...[
+            const SizedBox(height: 12),
+            _PremiumWarning(
+              billed: premium == MyPremium.billed,
+              acknowledged: _premiumAcknowledged,
+              onChanged: deleting
+                  ? null
+                  : (ack) => setState(() => _premiumAcknowledged = ack),
+            ),
+          ],
+          if (fate.households.isNotEmpty || fate.archived.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            paragraph(l10n.accountDeleteExportHint),
+          ],
+          const SizedBox(height: 16),
+          LabeledField(
+            label: l10n.accountDeleteConfirmLabel,
+            field: TextField(
+              autofillHints: null,
+              key: const ValueKey('account-delete-confirm-field'),
+              controller: _confirmation,
+              enabled: !deleting,
+              autocorrect: false,
+              enableSuggestions: false,
+              textCapitalization: TextCapitalization.characters,
+              onChanged: (_) => setState(() {}),
+            ),
           ),
         ],
-      ),
+        if (error != null) ...[
+          const SizedBox(height: 12),
+          Semantics(
+            key: _problem,
+            liveRegion: true,
+            child: c == null
+                ? Text(error, style: TextStyle(color: theme.colorScheme.error))
+                : HlWordWrapText(
+                    error,
+                    key: const ValueKey('account-delete-problem'),
+                    style: MarketType.row.copyWith(color: c.error),
+                  ),
+          ),
+        ],
+        if (deleting) ...[
+          const SizedBox(height: 16),
+          const LinearProgressIndicator(),
+        ],
+      ],
+    );
+    return PopScope(
+      canPop: !deleting,
+      child: c == null
+          ? AlertDialog(
+              key: dialogKey,
+              title: Text(l10n.accountDeleteTitle),
+              content: SingleChildScrollView(child: body),
+              actions: [
+                TextButton(
+                  key: cancelKey,
+                  onPressed: cancel,
+                  child: Text(l10n.cancel),
+                ),
+                FilledButton(
+                  key: confirmKey,
+                  style: dangerButtonStyle(context),
+                  onPressed: confirm,
+                  child: Text(l10n.accountDeleteConfirm),
+                ),
+              ],
+            )
+          : MarketDecision(
+              key: dialogKey,
+              colors: c,
+              question: l10n.accountDeleteTitle,
+              confirmKey: confirmKey,
+              confirmAfterContent: true,
+              cancelKey: cancelKey,
+              confirm: l10n.accountDeleteConfirm,
+              cancel: l10n.cancel,
+              onConfirm: confirm,
+              onCancel: cancel,
+              destructive: true,
+              child: MarketSetupForm(child: body),
+            ),
     );
   }
 }
@@ -287,8 +357,43 @@ class const _PremiumWarning({
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
+    final c = activeMarketColors(context);
+    final manage = TextButton(
+      key: const ValueKey('account-delete-manage'),
+      onPressed: () => unawaited(openManageSubscriptions(context)),
+      child: Text(l10n.premiumManageSubscription),
+    );
+    final refund = RefundHelpLink(
+      key: const ValueKey('account-delete-refund-help'),
+      label: l10n.joinLifetimeRefundLink,
+    );
+    const premiumKey = ValueKey('account-delete-premium');
+    const ackKey = ValueKey('account-delete-premium-ack');
+    if (c != null) {
+      return Column(
+        key: premiumKey,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        spacing: HlSpace.s2,
+        children: [
+          HlWordWrapText(
+            l10n.accountDeletePremium,
+            style: MarketType.row.copyWith(color: c.error),
+          ),
+          if (billed) manage,
+          refund,
+          MarketToggleRow(
+            key: ackKey,
+            colors: c,
+            label: l10n.accountDeletePremiumAck,
+            value: acknowledged,
+            onChanged: onChanged,
+          ),
+        ],
+      );
+    }
     return Card(
-      key: const ValueKey('account-delete-premium'),
+      key: premiumKey,
       margin: EdgeInsets.zero,
       color: scheme.errorContainer,
       child: Padding(
@@ -304,20 +409,10 @@ class const _PremiumWarning({
               ),
             ),
             if (billed)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton(
-                  key: const ValueKey('account-delete-manage'),
-                  onPressed: () => unawaited(openManageSubscriptions(context)),
-                  child: Text(l10n.premiumManageSubscription),
-                ),
-              ),
-            RefundHelpLink(
-              key: const ValueKey('account-delete-refund-help'),
-              label: l10n.joinLifetimeRefundLink,
-            ),
+              Align(alignment: AlignmentDirectional.centerStart, child: manage),
+            refund,
             FocusRingTile(
-              key: const ValueKey('account-delete-premium-ack'),
+              key: ackKey,
               child: CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,

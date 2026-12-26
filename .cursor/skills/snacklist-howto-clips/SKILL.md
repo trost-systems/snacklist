@@ -9,7 +9,10 @@ A clip is a few seconds of the real app doing one thing, filmed from the web bui
 
 ## Make a clip
 
+Check the [illustration inventory](../../../design/studio/products/README.md) before recording. Every product needs a dedicated drawing. Include the items behind the main action, suggestions shown while typing and any item mentioned in voice or captions. Check both languages, then verify the visible suggestions on the contact sheet. Add any omissions and check again before delivering.
+
 ```bash
+node .cursor/skills/snacklist-howto-clips/clip.mjs quick-add --check-art
 .cursor/skills/verify-snacklist/helpers/launch.sh            # once: stack, web build, server (READY ...)
 node .cursor/skills/snacklist-howto-clips/clip.mjs quick-add                 # DE + EN into the default out dir
 node .cursor/skills/snacklist-howto-clips/clip.mjs quick-add --lang en --out /tmp/clips --keep-frames
@@ -38,6 +41,7 @@ Add `scripts/<feature-id>.mjs`, named after a feature id from `.cursor/skills/ve
 | Export | Meaning |
 | --- | --- |
 | `scenario` | `{ de: 'demo-familie', en: 'demo-family-en' }` or other scenarios with the state the journey needs |
+| `products` | `{ de: ['Joghurt'], en: ['Cheddar'] }` with every scripted or suggested item beyond the scenario. Reuse the names in the script. The recorder checks seeded items automatically and saves the drawing IDs in `meta.json`. |
 | `play({ page, L, lang, tap, pause })` | The journey, from the signed-in list to the finished result. `tap(locator)` taps with the dot, `pause(ms)` waits, `L(key)` gives the UI text in the clip's language |
 | `prepare({ page, L, lang })` | Optional: steps before filming starts (open a tab, scroll) |
 | `hold`, `posterHold` | How long the end state holds at the loop's end, and as GIF frame 1 (ms) |

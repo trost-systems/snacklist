@@ -25,7 +25,7 @@ Every new item gets a category without the user choosing one: the server looks a
 ## How to get to it (user POV)
 
 - Type an item in the floating add field at the bottom (the list scrolls on under it) and add it: it appears in the guessed store's section (see `cl-store`, otherwise under „Ohne Laden“), placed by its category, with no category heading.
-- Users cannot correct or choose the category in the app today. With `hide-categories` off (`VH_FLAGS_OFF=hide-categories`): hold the item (or right click it) to open „Bearbeiten“, tap the chip „Kategorie: …“, pick a category, tap „Fertig“; or right after adding, tap the category in the item's details (without `add-feedback-list`: the category chip before adding).
+- Users cannot correct or choose the category in the app today. With `hide-categories` off (`VH_FLAGS_OFF=hide-categories`): tap the item name (or right click it) to open „Bearbeiten“, tap the chip „Kategorie: …“, pick a category, tap „Fertig“; or right after adding, tap the category in the item's details (without `add-feedback-list`: the category chip before adding).
 
 ## Driving it with Playwright
 

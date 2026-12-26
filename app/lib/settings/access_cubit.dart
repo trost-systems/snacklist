@@ -16,6 +16,7 @@ final class const SectionFailed<T>(final String message) extends Section<T>;
 class const AccessState({
   final Section<List<AccessToken>> tokens = const SectionLoading(),
   final Section<List<ConnectedApp>> apps = const SectionLoading(),
+  final bool refreshingApps = false,
 
   /// The Siri credential in this iPhone's keychain, which the list calls
   /// "this iPhone".
@@ -43,12 +44,15 @@ class AccessCubit(
 }) extends Cubit<AccessState> {
   this : super(const AccessState());
 
+  var _tokensRead = 0;
+  var _appsRead = 0;
+  var _toolsRead = 0;
+
   Future<void> load() => Future.wait([
-    _loadTokens(),
-    _loadApps(),
+    refreshTokens(),
+    refreshApps(),
     _loadSiri(),
     _loadUnified(),
-    _loadListsStores(),
     _loadClaude(),
   ]);
 
@@ -57,10 +61,11 @@ class AccessCubit(
   void _emit({
     Section<List<AccessToken>>? tokens,
     Section<List<ConnectedApp>>? apps,
+    bool? refreshingApps,
     String? siriHere,
     bool? unified,
     bool setUnified = false,
-    bool listsStores = false,
+    bool? listsStores,
     bool? claudeListing,
     bool setClaude = false,
   }) {
@@ -71,9 +76,10 @@ class AccessCubit(
       AccessState(
         tokens: tokens ?? state.tokens,
         apps: apps ?? state.apps,
+        refreshingApps: refreshingApps ?? state.refreshingApps,
         siriHere: siriHere ?? state.siriHere,
         unified: setUnified ? unified : state.unified,
-        listsStores: listsStores || state.listsStores,
+        listsStores: listsStores ?? state.listsStores,
         claudeListing: setClaude ? claudeListing : state.claudeListing,
       ),
     );
@@ -82,33 +88,52 @@ class AccessCubit(
   /// Throws [AccessError], e.g. `too_many_tokens`.
   Future<NewToken> create(String name) async {
     final token = await _repo.createToken(name);
-    await _loadTokens();
+    await refreshTokens();
     return token;
   }
 
   /// Throws [AccessError], e.g. `too_many_tokens` or `session_required`.
   Future<NewToken> createApi(String name, ApiScopes scopes) async {
     final token = await _repo.createApiToken(name, scopes);
-    await _loadTokens();
+    await refreshTokens();
     return token;
   }
 
   Future<void> revoke(String id) async {
     await _repo.revokeToken(id);
-    await _loadTokens();
+    await refreshTokens();
   }
 
   Future<void> disconnect(String clientId) async {
     await _repo.disconnect(clientId);
-    await _loadApps();
+    if (!isClosed) {
+      await _loadApps();
+    }
   }
 
-  Future<void> _loadTokens() async {
-    _emit(tokens: await _section(_repo.fetchTokens));
+  Future<void> refreshTokens() async {
+    final read = ++_tokensRead;
+    // Keep an open retry action in place while resolving the current keys.
+    final tokens = await _section(_repo.fetchTokens);
+    if (read == _tokensRead) {
+      _emit(tokens: tokens);
+    }
   }
+
+  /// Approval happens in another app or tab. Refresh just the grants and
+  /// their capabilities, without touching key forms or reloading this page.
+  Future<void> refreshApps() => Future.wait([_loadApps(), _loadListsStores()]);
 
   Future<void> _loadApps() async {
-    _emit(apps: await _section(_repo.fetchApps));
+    final read = ++_appsRead;
+    if (state.apps is! SectionLoading && !state.refreshingApps) {
+      _emit(refreshingApps: true);
+    }
+    final apps = await _section(_repo.fetchApps);
+    // A slow response from before a disconnect must never revive the row.
+    if (read == _appsRead) {
+      _emit(apps: apps, refreshingApps: false);
+    }
   }
 
   Future<void> _loadSiri() async {
@@ -129,8 +154,10 @@ class AccessCubit(
   }
 
   Future<void> _loadListsStores() async {
-    if (await _repo.listsStores()) {
-      _emit(listsStores: true);
+    final read = ++_toolsRead;
+    final enabled = await _repo.listsStores();
+    if (read == _toolsRead) {
+      _emit(listsStores: enabled);
     }
   }
 

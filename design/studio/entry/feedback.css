@@ -1,0 +1,12 @@
+.steps{display:flex;flex-wrap:wrap;gap:5px}
+.steps button{min-width:max-content;padding-inline:5px}
+#second{width:100%;margin-top:7px}
+#second[hidden]{display:none}
+#note{min-height:5.6em}
+@media(max-width:654px){
+  #state{order:4}
+  #note{min-height:0}
+  #second{order:5;margin:0}
+  .meta{order:6}
+}
+@media(max-width:340px){.steps{display:grid;grid-template-columns:repeat(6,1fr)}.steps button{grid-column:span 2}.steps button:nth-child(n+4){grid-column:span 3}}

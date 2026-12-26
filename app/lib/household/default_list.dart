@@ -133,7 +133,15 @@ class _PickerState() extends State<_Picker> {
     } on HouseholdError catch (e) {
       failed = true;
       notices.showSnackBar(
-        SnackBar(content: Text(householdProblemText(l10n, e.problem))),
+        SnackBar(
+          content: Text(
+            householdProblemText(
+              l10n,
+              e.problem,
+              independent: independentMembership(session.state),
+            ),
+          ),
+        ),
       );
     } finally {
       _saving--;

@@ -10,6 +10,8 @@ const sameInBothLanguages = {
   'premiumTitle': 'product name',
   'premiumStatusLifetime': 'product name',
   'premiumLifetimeTitle': 'product name (Lifetime)',
+  'firstPasta': 'Italian pasta name in both languages',
+  'firstSpeaker': 'name of the voice assistant',
   'premiumDemoRecipe': 'Italian recipe name in both languages',
   'premiumDemoCheese': 'Mozzarella has the same spelling in both languages',
   'premiumShortEula': 'standard licence abbreviation in both languages',
@@ -18,6 +20,10 @@ const sameInBothLanguages = {
   'premiumManageGoogle': 'store name',
   'inviteCodeLabel': '"Code" is English too',
   'themeSystem': '"System" is the word in both (job 57 theme control)',
+  'marketPickle': 'Pickle is the name of the character and its theme',
+  'marketBerry': 'Berry is the name of the character and its theme',
+  'marketLemon': 'Lemon is the name of the character and its theme',
+  'marketTomato': 'Tomato is the name of the character and its theme',
   'inviteLinkLabel': '"Link" is English too',
   'householdRoleAdmin': '"Admin" is the German role name too (job 169b W2)',
   'shopPause': '"Pause" is the German word too (job 234 strip)',
@@ -46,6 +52,7 @@ const sameInBothLanguages = {
   'feedbackWhen':
       'only the date and the time, formatted per language (job 268)',
   'feedbackReplyFrom': 'the name Snacklist Support and a date (job 268)',
+  'marketSupportTeam': 'the same team name above the message and its reply',
 };
 
 Map<String, Object?> readArb(String path) =>

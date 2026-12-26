@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:family_groceries/design/field_border.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/model.dart';
@@ -74,6 +76,7 @@ class _StoreNameFieldState() extends State<StoreNameField> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
+    final market = activeMarketColors(context);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -132,33 +135,50 @@ class _StoreNameFieldState() extends State<StoreNameField> {
                     hintText: l10n.storeNameHint,
                     hintStyle: TextStyle(color: scheme.onSurfaceVariant),
                     counterText: '',
-                    constraints: const BoxConstraints.tightFor(
-                      height: HlSize.target,
-                    ),
+                    constraints: market == null
+                        ? const BoxConstraints.tightFor(height: HlSize.target)
+                        : const BoxConstraints(minHeight: HlSize.target),
                   ),
                 ),
               ),
             ),
           ),
-          // The theme's main tactile button: on its edge like the chips
-          // beside it (job 148).
-          IconButton.filled(
-            key: ValueKey(widget.confirmKey),
-            style: Theme.of(context).filledButtonTheme.style?.copyWith(
-              visualDensity: VisualDensity.standard,
-              minimumSize: const WidgetStatePropertyAll(Size(56, 48)),
-              padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+          if (market != null) ...[
+            MarketButton(
+              key: ValueKey(widget.confirmKey),
+              colors: market,
+              role: MarketRole.secondary,
+              label: widget.confirmLabel,
+              icon: Icons.check,
+              onPressed: _busy || _empty ? null : () => unawaited(_confirm()),
             ),
-            tooltip: widget.confirmLabel,
-            onPressed: _busy || _empty ? null : () => unawaited(_confirm()),
-            icon: const Icon(Icons.check),
-          ),
-          IconButton(
-            key: ValueKey(widget.cancelKey),
-            tooltip: l10n.cancel,
-            onPressed: widget.onCancel,
-            icon: const Icon(Icons.close),
-          ),
+            MarketButton(
+              key: ValueKey(widget.cancelKey),
+              colors: market,
+              role: MarketRole.secondary,
+              label: l10n.cancel,
+              icon: Icons.close,
+              onPressed: widget.onCancel,
+            ),
+          ] else ...[
+            IconButton.filled(
+              key: ValueKey(widget.confirmKey),
+              style: Theme.of(context).filledButtonTheme.style?.copyWith(
+                visualDensity: VisualDensity.standard,
+                minimumSize: const WidgetStatePropertyAll(Size(56, 48)),
+                padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+              ),
+              tooltip: widget.confirmLabel,
+              onPressed: _busy || _empty ? null : () => unawaited(_confirm()),
+              icon: const Icon(Icons.check),
+            ),
+            IconButton(
+              key: ValueKey(widget.cancelKey),
+              tooltip: l10n.cancel,
+              onPressed: widget.onCancel,
+              icon: const Icon(Icons.close),
+            ),
+          ],
         ],
       ),
     );

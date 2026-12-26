@@ -103,7 +103,7 @@ onboarding/steps.dart -> household/household_kind.dart
 onboarding/steps.dart -> household/invite_repository.dart
 onboarding/steps.dart -> household/join_code_screen.dart
 onboarding/steps.dart -> household/onboarding_page.dart
-onboarding/steps.dart -> list/new_stores_picker.dart
+onboarding/steps.dart -> list/first_list.dart
 report/report_page.dart -> feedback/annotator.dart
 report/report_page.dart -> feedback/screen_capture.dart
 report/report_picker.dart -> list/list_cubit.dart

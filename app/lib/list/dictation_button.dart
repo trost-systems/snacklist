@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/dictation.dart';
 import 'package:family_groceries/list/list_cubit.dart';
@@ -53,6 +55,7 @@ class _DictationButtonState() extends State<DictationButton> {
     final l10n = AppLocalizations.of(context);
     final cubit = context.read<ListCubit>();
     final language = SpokenLanguage.of(Localizations.localeOf(context));
+    final before = widget.input.text;
     _preparing = true;
     final DictationProblem? problem;
     try {
@@ -81,6 +84,9 @@ class _DictationButtonState() extends State<DictationButton> {
     switch (dictated) {
       case Heard(text: final heard):
         text = heard;
+      case Cancelled():
+        widget.input.text = before;
+        return;
       case NothingHeard():
         widget.onMessage(l10n.dictationNothingHeard);
         return;
@@ -130,6 +136,12 @@ class _DictationButtonState() extends State<DictationButton> {
       } else {
         if (widget.input.text == text) {
           widget.input.clear();
+        }
+        if (marketEnabled(context.read<Flags?>())) {
+          cubit.spotlightItems({
+            for (final result in results)
+              if (result case Added(:final item)) item.id,
+          });
         }
         widget.onMessage(
           [
@@ -189,9 +201,40 @@ class _DictationButtonState() extends State<DictationButton> {
     ].join(' ');
   }
 
+  static const _marketTarget = BoxConstraints.tightFor(
+    width: HlSize.target,
+    height: HlSize.target,
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final market = marketEnabled(context.watch<Flags?>());
+    if (market && _listening) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            key: const ValueKey('dictation-cancel'),
+            tooltip: l10n.dictationCancel,
+            icon: const Icon(Icons.stop),
+            color: Theme.of(context).colorScheme.error,
+            constraints: _marketTarget,
+            // A colour brings its own focus fill; the theme's ring shows focus.
+            focusColor: Colors.transparent,
+            onPressed: () => unawaited(widget.dictation.cancel()),
+          ),
+          IconButton(
+            key: const ValueKey('dictation-send'),
+            tooltip: l10n.dictationSend,
+            icon: const Icon(Icons.arrow_upward),
+            constraints: _marketTarget,
+            focusColor: Colors.transparent,
+            onPressed: () => unawaited(widget.dictation.stop()),
+          ),
+        ],
+      );
+    }
     return IconButton(
       key: const ValueKey('dictation-button'),
       tooltip: _listening ? l10n.dictationStop : l10n.dictationStart,

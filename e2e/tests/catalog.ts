@@ -87,8 +87,8 @@ export type Section ={ store: string; headings: string[]; items: string[] };
 
 /**
  * The list as a screen reader reads it: each store section (and 'Ohne Laden') in order, with its
- * category headings and rows (checkboxes since job 57). Rows are named by item, quantity, then
- * Marke · Eigenschaften. On wide screens the columns are read one after the other.
+ * category headings and rows (checkboxes since job 57). Rows are named by item, then Marke ·
+ * Eigenschaften and quantity. On wide screens the columns are read one after the other.
  */
 export async function outline(page: Page): Promise<Section[]> {
   const sections: Section[] = [];
@@ -104,7 +104,7 @@ export async function outline(page: Page): Promise<Section[]> {
       current = undefined;
     } else if (current && role === 'heading') {
       current.headings.push(name);
-    } else if (current) {
+    } else if (current && role === 'checkbox') {
       current.items.push(name);
     }
   }

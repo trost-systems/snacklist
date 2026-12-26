@@ -6,7 +6,7 @@ import { text, ui } from '../theme.ts';
 export type SnacklistImage = `https://snacklist.app/${string}.png`;
 
 /**
- * A phone screen in the RD1 navy frame, centred, fixed width. Demo data only (fixture households,
+ * A phone screen in an ink frame, centred, fixed width. Demo data only (fixture households,
  * never real lists). `alt` is required and shown in the frame when images are blocked, so say
  * what the screen shows. `src` is a PNG at 2x of `width` x `height`.
  */

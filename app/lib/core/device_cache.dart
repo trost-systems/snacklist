@@ -83,6 +83,10 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
   /// follows the device. Kept across sign-outs like the language.
   static const _themeKey = 'theme';
 
+  /// Keep this device preference outside the list snapshot namespace.
+  /// Sign-out clears snapshots and the update gate parses every one.
+  static const _listThemeKey = 'market.palette';
+
   /// The last value of the `redesign-rd1` flag (job 368), which the next
   /// start draws its look from; absent is off. Kept across sign-outs like
   /// the theme: it belongs to the device.
@@ -212,6 +216,12 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
 
   /// `light`, `dark`, or null for the device's setting.
   Future<String?> theme() => _readString(_themeKey);
+
+  Future<String?> listTheme() => _readString(_listThemeKey);
+
+  /// Let the picker restore the previous colour and report a failed write.
+  Future<void> saveListTheme(String name) =>
+      _prefs.setString(_listThemeKey, name);
 
   Future<void> saveTheme(String? name) => _write(
     () => name == null

@@ -1,0 +1,512 @@
+/* A single surface in the space above the keyboard. The input stays mounted. */
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 358px) minmax(0, 1fr);
+  grid-template-areas: 'phone controls' 'phone foot';
+  column-gap: clamp(22px, 4vw, 36px);
+  grid-template-rows: 1fr auto;
+  align-items: center;
+  max-width: 714px;
+}
+#phones {
+  grid-area: phone;
+  grid-template-columns: minmax(0, 1fr);
+}
+#phones .person {
+  display: none;
+}
+nav {
+  grid-area: controls;
+  display: grid;
+  border: 0;
+  grid-template-columns: 1fr auto;
+  margin: 0;
+  gap: 0 6px;
+}
+#study {
+  font: 800 31px/1.05 Bricolage, sans-serif;
+  letter-spacing: -1px;
+  margin: 0 0 18px;
+  grid-column: 1/-1;
+}
+nav button {
+  margin: 0;
+  border: 0;
+  color: var(--fg);
+  border-radius: 12px 5px;
+}
+nav #play, nav #restart {
+  margin: 0 0 18px;
+  min-height: 46px;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 680;
+}
+nav #play {
+  background: var(--fg);
+  color: var(--bg);
+}
+nav #restart, nav [data-example='empty'] {
+  border: 1px solid var(--hair);
+}
+nav #restart {
+  grid-area: 2/2;
+  width: 48px;
+}
+nav [data-example] {
+  grid-column: 1/-1;
+  justify-content: start;
+  text-align: left;
+  padding: 13px 10px;
+  gap: 13px;
+  min-height: 78px;
+}
+nav [data-example='empty'] {
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 14px;
+  padding: 6px;
+}
+nav button:hover:not(#play), nav [data-example][aria-pressed='true'] {
+  background: var(--wash);
+}
+.stepNumber {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 10px 4px;
+  flex: none;
+  border: 1px solid var(--hair);
+  align-self: start;
+}
+nav [aria-pressed='true'] .stepNumber {
+  background: var(--fg);
+  color: var(--bg);
+  border-color: var(--fg);
+}
+.explain {
+  display: block;
+  min-width: 0;
+}
+.explain b {
+  display: block;
+  font-size: 16px;
+  font-weight: 690;
+  margin: 3px 0 5px;
+}
+.explain small {
+  display: block;
+  text-wrap: pretty;
+  font-size: 14px;
+  font-weight: 480;
+  color: color-mix(in srgb, var(--fg) 36%, var(--low));
+  line-height: 1.4;
+  letter-spacing: -0.24px;
+}
+.compact {
+  display: none;
+}
+.foot {
+  grid-area: foot;
+  display: block;
+  margin-top: 12px;
+}
+#guide {
+  display: none;
+}
+.prefs {
+  gap: 5px;
+}
+.prefs button, .prefs select {
+  min-width: 44px;
+  padding-inline: 6px;
+  font-size: 13px;
+}
+.prefs select {
+  flex: 1;
+  min-width: 70px;
+}
+.device, .device.night {
+  --room: 586px;
+  --cover-height: 88px;
+  height: var(--room);
+}
+:is(.short, .compactViewport) .device {
+  --room: 376px;
+  --cover-height: 58px;
+}
+.device .composer {
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.device .composer form {
+  position: relative;
+  flex: none;
+  z-index: 2;
+}
+.device .departing {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  background: var(--paper);
+  padding: 0 12px;
+  pointer-events: none;
+}
+.device .departing .grip {
+  margin-block: 0;
+}
+.device .departing .formerOptions {
+  overflow: hidden;
+}
+.device .departing .typed {
+  background: color-mix(in srgb, var(--ink) 3%, var(--paper));
+  outline: 1.5px solid var(--rule);
+  outline-offset: -1.5px;
+}
+.device .picks {
+  isolation: isolate;
+  overflow: visible;
+}
+.device .picks::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -600px;
+  z-index: -1;
+  background: var(--paper);
+  pointer-events: none;
+}
+.device .picks:has(.options) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 0;
+}
+.device .picks .options,
+.device:has(.notice) .picks .options {
+  max-height: none;
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+.device .picks .options::-webkit-scrollbar {
+  display: none;
+}
+.device .suggestion {
+  min-height: 62px !important;
+}
+.device .suggestion .pickTitle {
+  display: block;
+}
+.device .pickerTop {
+  display: flex;
+  align-items: center;
+  position: relative;
+  flex: none;
+  height: 66px;
+  padding: 0 10px 8px;
+  margin: 0 -12px 4px;
+  background: var(--cover);
+  color: var(--edge);
+}
+.pickerTop::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  bottom: -1px;
+  inset-inline: 0;
+  height: 10px;
+  background: radial-gradient(ellipse at 50% 100%, var(--paper) 69%, transparent 73%) left bottom/5% 10px
+    repeat-x;
+}
+.pickerTop strong {
+  font: 800 25px/1 Bricolage, sans-serif;
+  letter-spacing: -0.75px;
+}
+.pickerTop .buddy {
+  position: absolute;
+  right: 12px;
+  height: 51px;
+  width: 70px;
+  bottom: 10px;
+}
+.pickerTop .grip {
+  width: 48px;
+  margin: 0 2px 0 -6px;
+}
+.pickerTop .grip .icon {
+  width: 26px;
+  height: 26px;
+}
+.device:has(.options) .composer {
+  flex: 1;
+}
+.device:has(.options) > header,
+.device:has(.options) > .rows {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  width: 100%;
+}
+.device:has(.options) > .rows {
+  top: var(--cover-height);
+  bottom: 82px;
+}
+.device .composer > .notice {
+  position: relative;
+  z-index: 2;
+}
+.device .options:has(.onList) {
+  scroll-snap-type: none;
+  overflow-anchor: none;
+}
+/* Saved items participate in the same scroll as the add choices. The
+   tinted section and separate targets distinguish edits from additions. */
+.onList {
+  padding: 4px 0 12px;
+  overflow: clip;
+}
+.onList > strong {
+  display: block;
+  padding: 6px 6px 8px;
+  font: 750 17px/1.2 Bricolage, sans-serif;
+  letter-spacing: -0.4px;
+}
+.device .onList .matched {
+  margin: 0;
+  padding: 4px 10px 4px 8px;
+  min-height: 66px;
+  border: 0;
+  outline: none;
+  border-radius: var(--smallRound) var(--smallTight);
+  background: var(--tint);
+}
+.device .onList .matched + .matched {
+  margin-top: 5px;
+}
+.device .onList .buy {
+  margin-left: -8px;
+  justify-content: center;
+  padding: 0;
+}
+.device .onList .openRow {
+  gap: 9px;
+}
+.onList .text {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 6px;
+  align-items: center;
+}
+.onList .text > .matchHint:not([hidden]) {
+  grid-area: 1/2/3/3;
+  color: var(--ink);
+  margin: 0;
+}
+.onList .text small:not(.matchHint) {
+  color: var(--ink);
+  margin-top: 2px;
+  font-weight: 600;
+}
+.onList .editHint {
+  gap: 4px;
+  white-space: nowrap;
+}
+.device .picks:not(.navigated) .onList ~ [role='listbox'] .typed[aria-selected='true']:not(:active) {
+  outline: 0;
+  box-shadow: none;
+  background: transparent;
+  border-radius: 0;
+  border-bottom: 1px solid var(--rule);
+}
+.device .onList ~ [role='listbox'] .typed > .icon {
+  width: 32px;
+  height: 24px;
+}
+.device .picks:has(.adjust) {
+  flex-shrink: 1;
+  max-height: calc(var(--room) - 174px);
+  overflow: visible;
+  scrollbar-width: thin;
+}
+.device .picks:has(.adjust) .grip {
+  justify-content: space-between;
+  padding-inline: 4px;
+  gap: 8px;
+}
+.device .picks:has(.adjust) .grip b {
+  font-size: 14px;
+  letter-spacing: -0.24px;
+  font-weight: 670;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.device .fresh:not(.adjusting):not(.matched) {
+  background: var(--paper);
+}
+.device .fresh:not(.adjusting) .newTag {
+  color: var(--muted);
+  background: var(--paper);
+}
+.device .picks:is(:has(.inlineInput), :has(.storeOptions)) {
+  overflow: auto;
+}
+.device .picks:is(:has(.inlineInput), :has(.storeOptions))::before {
+  display: none;
+}
+.device .composer:has(.adjust) {
+  max-height: calc(var(--room) - 94px);
+}
+.device .picks .inlineInput {
+  display: block;
+  margin: 8px 0 0;
+  width: 100%;
+}
+.device .picks .storeOptions {
+  margin-block: 0;
+  padding-block: 8px 0;
+}
+.device .rows:has(.fresh) {
+  padding-top: 0;
+}
+.device .previewTap,
+.device .picks .suggestion.previewTap,
+.device .picks .previewTap small,
+.device .picks .previewTap small b {
+  background: var(--action);
+  color: var(--edge);
+}
+.device .entry:has(.previewTap) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.device .stepper .previewTap {
+  border-radius: 10px 4px;
+}
+.device .entry input.previewTap {
+  background: var(--paper);
+}
+:is(.short, .compactViewport) .device .pickerTop {
+  height: 50px;
+  padding-block: 0 6px;
+}
+:is(.short, .compactViewport) .device .pickerTop strong {
+  font-size: 21px;
+}
+:is(.short, .compactViewport) .device .pickerTop .grip {
+  margin-bottom: -4px;
+}
+:is(.short, .compactViewport) .device .pickerTop .buddy {
+  height: 39px;
+  bottom: 9px;
+}
+:is(.short, .compactViewport) .device .options .suggestion {
+  min-height: 60px !important;
+}
+:is(.short, .compactViewport) .device:has(.picks .inlineInput, .picks .storeOptions) > header {
+  display: none;
+}
+:is(.short, .compactViewport) .device:has(.picks .adjust) > .rows {
+  padding-block: 0;
+}
+:is(.short, .compactViewport) .device:has(.picks .adjust) > .rows .store {
+  height: 55px;
+}
+:is(.short, .compactViewport)
+  .device:has(.picks .adjust):not(:has(.storeOptions, .inlineInput))
+  > header {
+  height: 75px;
+}
+:is(.short, .compactViewport) .device:has(.picks .adjust) > header .buddy {
+  height: 60px;
+}
+@container (max-width: 320px) {
+  .device .departing {
+    padding-inline: 8px;
+  }
+  .device .pickerTop {
+    margin-inline: -8px;
+  }
+  .pickerTop .buddy {
+    right: 6px;
+    width: 60px;
+  }
+  .pickerTop strong {
+    font-size: 22px;
+  }
+  .device .onList .openRow {
+    gap: 6px;
+  }
+  .onList .openRow .print {
+    width: 27px;
+    height: 27px;
+  }
+  .onList .text .matchHint:not([hidden]) {
+    font-size: 12px;
+  }
+}
+@media (max-width: 665px) {
+  main {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    max-width: 390px;
+  }
+  nav {
+    display: flex;
+    order: -1;
+    margin: 0 0 8px;
+    gap: 4px;
+  }
+  nav #play, nav #restart, nav [data-example] {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 6px;
+    margin: 0;
+    font-size: 13px;
+    justify-content: center;
+  }
+  nav #play {
+    flex: 1.5;
+  }
+  nav [data-example] {
+    flex: 1;
+  }
+  nav #restart {
+    flex: none;
+    margin-left: auto;
+  }
+  nav [data-example='empty'], nav [data-example='long'], #study, .stepNumber, .explain {
+    display: none;
+  }
+  .compact {
+    display: block;
+    white-space: nowrap;
+  }
+  #guide {
+    display: block;
+    margin: 0 0 8px;
+    line-height: 1.4;
+  }
+  .foot {
+    margin-top: 10px;
+  }
+}
+@media (max-width: 335px) {
+  nav [data-example], nav #play {
+    font-size: 12px;
+    padding: 0 3px;
+  }
+  .prefs select {
+    min-width: 64px;
+  }
+}
+.compactViewport .device:has(.picks .adjust) > header {
+  display: none;
+}

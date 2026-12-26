@@ -6,7 +6,6 @@
 import 'dart:io';
 
 import 'package:family_groceries/core/language.dart';
-import 'package:family_groceries/list/list_view/item_row.dart';
 import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +13,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 
 import '../design/fonts.dart';
 import '../more/more_harness.dart';
+import 'item_targets.dart';
 
 final _dir = Platform.environment['SCREENSHOT_DIR'];
 
@@ -44,11 +44,7 @@ void main() {
         language: language,
         seed: (repo) => items.forEach(repo.remoteAdd),
       );
-      await tester.tap(
-        find.byWidgetPredicate(
-          (w) => w is ItemRow && w.item.name == items.first,
-        ),
-      );
+      await tester.tap(checkboxForItem(items.first));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
       await expectLater(

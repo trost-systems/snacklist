@@ -1,9 +1,12 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:family_groceries/analytics/analytics.dart';
+import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/device_cache.dart';
 import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/core/theme.dart';
+import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/list/model.dart';
@@ -76,13 +79,17 @@ Future<History> pumpHistory(
   Size size = const Size(358, 760),
   Brightness brightness = Brightness.light,
   double textScale = 1,
+  Locale locale = const Locale('de'),
+  Set<String> flags = const {},
+  bool settle = true,
+  double pixelRatio = 1,
 
   /// Whether the tab is on screen; the shell keeps it alive behind others.
   ValueListenable<bool>? shown,
 }) async {
   tester.view
-    ..devicePixelRatio = 1
-    ..physicalSize = size;
+    ..devicePixelRatio = pixelRatio
+    ..physicalSize = size * pixelRatio;
   addTearDown(tester.view.reset);
   final device = cache ?? emptyCache();
   final fake = server ?? FakeTrips(trips, premium);
@@ -145,25 +152,37 @@ Future<History> pumpHistory(
           value: premiumServer ?? FakePremiumServer(),
         ),
       ],
-      child: BlocProvider.value(
-        value: list,
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider.value(value: list),
+          BlocProvider(create: (_) => Flags(forced: flags)),
+          BlocProvider(create: (_) => MarketPreference(device)),
+        ],
         child: purchasesFor(
           MaterialApp.router(
             routerConfig: router,
             theme: appTheme(brightness),
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            locale: const Locale('de'),
+            locale: locale,
+            debugShowCheckedModeBanner: false,
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(context)
                   .copyWith(textScaler: TextScaler.linear(textScale)),
-              child: NoticesHost(popups: popups, child: child!),
+              child: FocusTraversalGroup(
+                policy: ReadingOrderTraversalPolicy(
+                  requestFocusCallback: revealFocus,
+                ),
+                child: NoticesHost(popups: popups, child: child!),
+              ),
             ),
           ),
         ),
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  }
   return (trips: fake, cache: device, analytics: analytics, router: router);
 }

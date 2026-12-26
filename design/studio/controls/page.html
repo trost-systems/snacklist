@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Snacklist · Market controls</title>
+  <style>/*CSS*/</style>
+</head>
+<body>
+<main>
+  <nav aria-label="Preview settings">
+    <div id="themes" role="group" aria-label="Theme"></div>
+    <div id="tools">
+      <button id="language"></button>
+      <button id="mode"></button>
+      <button id="reset"></button>
+    </div>
+  </nav>
+  <div id="choose" role="group" aria-label="Button depth">
+    <button id="tab-a" aria-controls="a"></button>
+    <button id="tab-b" aria-controls="b"></button>
+  </div>
+  <div id="pair">
+    <section id="a" aria-labelledby="label-a"></section>
+    <section id="b" aria-labelledby="label-b"></section>
+  </div>
+  <footer>
+    <span id="hint"></span>
+    <label id="failure"><input type="checkbox" id="simulate"><span></span></label>
+  </footer>
+  <span class="sr" id="status" role="status"></span>
+</main>
+<template id="editor">
+  <h2></h2>
+  <article>
+    <header><h3></h3><div class="art"></div></header>
+    <div class="body">
+      <div class="item"><div class="fruit-icon"></div><div><h4></h4><p></p></div></div>
+      <div class="editing">
+        <div class="quantity">
+          <span></span>
+          <div class="stepper">
+            <button class="step minus" data-act="minus"><span></span></button>
+            <strong></strong>
+            <button class="step plus" data-act="plus"><span></span></button>
+          </div>
+        </div>
+        <label class="claim"><span></span><input type="checkbox"><i></i></label>
+        <div class="error" hidden></div>
+        <div class="actions">
+          <button class="cancel" data-act="cancel"><span></span></button>
+          <button class="done raised" data-act="done"><span></span></button>
+        </div>
+      </div>
+      <div class="closed" hidden>
+        <div class="summary"></div>
+        <button class="edit raised" data-act="edit"><span></span></button>
+      </div>
+    </div>
+  </article>
+</template>
+<script>
+const pack = /*DATA*/;
+/*ART*/
+/*JS*/
+</script>
+</body>
+</html>

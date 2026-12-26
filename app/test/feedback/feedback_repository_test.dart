@@ -106,14 +106,16 @@ void main() {
   }
 
   final png = Uint8List.fromList([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
-  FeedbackSubmission withShot(Uint8List shot) => FeedbackSubmission(
-    id: note.id,
-    message: note.message,
-    category: note.category,
-    contactOk: note.contactOk,
-    context: note.context,
-    screenshot: shot,
-  );
+  FeedbackSubmission withShot(Uint8List shot, {String author = userId}) =>
+      FeedbackSubmission(
+        author: author,
+        id: note.id,
+        message: note.message,
+        category: note.category,
+        contactOk: note.contactOk,
+        context: note.context,
+        screenshot: shot,
+      );
   bool isUpload(http.Request r) => r.url.path.startsWith('/functions/');
   http.Response json(Object body, int status) => http.Response(
     jsonEncode(body),
@@ -121,6 +123,18 @@ void main() {
     headers: {'content-type': 'application/json'},
   );
   final stored = '$userId/${note.id}.png';
+
+  test(
+    'an attachment from a different account starts no upload or insert',
+    () async {
+      final repo = await signedIn((_) => http.Response('', 201));
+      await expectLater(
+        repo.submit(withShot(png, author: 'different')),
+        throwsA(isA<FeedbackRefused>()),
+      );
+      expect(requests, isEmpty);
+    },
+  );
 
   test('the function stores the screenshot with the session, then the row '
       'names what it stored', () async {
@@ -141,6 +155,7 @@ void main() {
     expect(upload.bodyBytes, png);
     expect(insert.url.path, '/rest/v1/feedback');
     expect(jsonDecode(insert.body), containsPair('screenshot', stored));
+    expect(jsonDecode(insert.body), isNot(contains('author')));
   });
 
   test('the upload sends only headers the functions answer a CORS preflight '

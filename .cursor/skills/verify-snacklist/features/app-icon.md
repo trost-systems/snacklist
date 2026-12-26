@@ -9,7 +9,7 @@ Snacklist's icon on the Home Screen, in the app drawer, the browser tab, the sto
 - `icon-web` web app: favicon (SVG follows the browser's light or dark scheme, PNG fallback), PWA icons with a maskable pair, Apple touch icon.
 - `icon-splash` the splash screens (iOS launch screen, Android 12 splash and older, the web's `#splash`): the icon on a rounded tile, centred on the surface colour.
 - `icon-brand-block` the brand block on the start, login and welcome screens: the icon at 56 dp over the wordmark.
-- `icon-elsewhere` the site's favicon and touch icon, the MCP page's logo, the email header, the Alexa skill's icons, and the store listing files `marketing/store-icons/app-store-1024.png` and `play-512.png`.
+- `icon-elsewhere` the site's favicon and touch icon, the MCP page's logo, the Alexa skill's icons, and the store listing files `marketing/store-icons/app-store-1024.png` and `play-512.png`.
 
 ## How to get to it (user POV)
 

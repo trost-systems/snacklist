@@ -1,0 +1,313 @@
+@font-face{font-family:Bric;src:url("data:font/woff2;base64,/*BRICO*/") format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:Inter;src:url("data:font/woff2;base64,/*INTER*/") format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:light dark}
+*{box-sizing:border-box}
+body{margin:0;padding:clamp(6px,2vw,20px);color:var(--foreground,CanvasText);font:440 15px/1.45 var(--font-sans,Inter,system-ui,sans-serif);letter-spacing:-.012em}
+main{width:min(100%,734px);margin:auto;display:grid;grid-template-columns:minmax(0,358px) minmax(270px,1fr);grid-template-rows:auto 1fr;gap:21px 28px;align-items:start}
+main>*{min-width:0}
+[hidden]{display:none!important}
+button,select,input{font:inherit;color:inherit;background:transparent;letter-spacing:inherit;border:0;min-width:0}
+button,select,summary{cursor:pointer;min-height:44px;touch-action:manipulation}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 6px;line-height:1.26;font-weight:650;transition:box-shadow .16s,translate .16s;text-align:center}
+button:hover:not(:disabled,.hit){background-color:color-mix(in srgb,currentColor 6%,transparent)}
+button:disabled{cursor:default}
+button:active:not(:disabled,.hit){translate:0 1px;transition-duration:70ms}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{
+  outline:3px solid var(--ring,Highlight);outline-offset:2px
+}
+[tabindex="-1"]:focus{outline:none}
+h1,h2,p,form,ol,ul{margin:0}
+:is(h1,h2,strong,b,span,p,small,button,summary){overflow-wrap:anywhere}
+h1,h2,.cap strong,.issuer,#guide strong{font-family:Bric,Inter,sans-serif;font-weight:800;letter-spacing:-.033em;line-height:1.1;text-wrap:pretty}
+h1{font-size:30px}
+h2{font-size:21px}
+p{text-wrap:pretty}
+b{font-weight:710}
+img{display:block;max-width:100%;height:auto;object-fit:contain}
+small{font-size:14px;line-height:1.4;display:block;font-weight:490}
+.icon{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#variants,#tools{--line:var(--border,color-mix(in srgb,CanvasText 23%,Canvas))}
+#variants,.language,.controls{display:flex;align-items:stretch;gap:6px}
+#variants{grid-column:2}
+.variant,.tool,.language button,#tools select{border:1px solid var(--line);border-radius:13px 5px}
+.variant{flex:1;font-size:14px;gap:6px;min-height:50px}
+.variant .icon{width:18px;height:18px}
+#variants [aria-pressed=true],.language [aria-pressed=true],.tool[aria-pressed=true]{
+  background:var(--foreground,CanvasText);color:var(--background,Canvas);border-color:transparent
+}
+#studio{grid-column:2;align-self:start}
+#guide strong{display:block;font-size:27px}
+#guide p{line-height:1.48;margin:10px 0 0}
+#guide .confirm{justify-content:flex-start;padding:0;text-decoration:underline;text-underline-offset:3px}
+#tools{margin:22px 0 18px;display:grid;gap:13px;font-size:14px}
+.tool,.language button{flex:1;min-height:45px;padding:6px 10px}
+.tool .icon{width:18px;height:18px}
+#tools label{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(128px,57%);align-items:center;gap:8px;font-weight:600}
+#tools select{font-size:14px;text-overflow:ellipsis;background:var(--background,Canvas);width:100%;padding:0 24px 0 9px;appearance:none;height:48px}
+#tools label:after{content:"";position:absolute;right:13px;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;rotate:45deg;translate:0 -2px;pointer-events:none}
+#disclosure{font-size:13px;line-height:1.45;color:var(--muted-foreground,color-mix(in srgb,CanvasText 73%,Canvas));text-wrap:pretty}
+
+/* The same paper, sign, type and control roles as the gated list. */
+#phone{
+  grid-column:1;grid-row:1 / 3;--ring:var(--focus);--cut:17px 6px;--small:12px 5px;--pad:clamp(16px,5cqi,20px);
+  position:relative;container:handset / inline-size;isolation:isolate;
+  color:var(--text);background:var(--paper);outline:1px solid color-mix(in srgb,var(--foreground,CanvasText) 22%,transparent);
+  border-radius:20px 8px;overflow:hidden;font:460 16px/1.41 Inter,system-ui,sans-serif;letter-spacing:-.016em
+}
+#stage{min-width:0;display:flex;flex-direction:column;height:699px}
+.cap{
+  background:var(--cover);color:var(--on-cover);--ring:var(--focus-on-cover);
+  display:flex;gap:6px;min-height:66px;align-items:center;padding:3px 12px 10px 5px;position:relative;flex:none
+}
+.cap strong{font-size:23px;flex:1;min-width:0}
+.cap strong:first-child{margin-left:11px}
+.cap .buddy{width:63px;height:51px;align-self:flex-end;margin-bottom:-2px}
+.cap:after{
+  content:"";position:absolute;bottom:-1px;left:0;right:0;height:10px;
+  background:radial-gradient(circle at 50% 100%,var(--paper) 8.6px,transparent 9.2px) center bottom / 18px 10px repeat-x
+}
+#phone button{min-height:48px}
+.round{padding:0;min-width:48px;border-radius:var(--small)}
+.scroll{overflow:auto;min-height:0;flex:1;scrollbar-width:thin;overscroll-behavior:contain}
+.inner{padding:18px var(--pad) 14px}
+footer{flex:none;padding:7px var(--pad) 12px;max-height:48%;overflow:auto}
+#phone .primary{border-radius:var(--cut);font-size:17px;min-height:53px;padding:11px 12px;
+  width:100%;font-weight:750;border:2px solid var(--on-action);background:var(--action);color:var(--on-action);
+  box-shadow:0 4px var(--on-action);margin:4px 0 6px
+}
+#phone .primary:active:not(:disabled){box-shadow:0 1px var(--on-action);translate:0 3px}
+#phone .primary:disabled{box-shadow:none;background:var(--field);color:var(--detail);border-color:var(--divider)}
+#phone .link{display:flex;width:100%;font-weight:680;padding:9px 3px}
+#phone .danger{display:flex;width:100%;margin:12px 0 0;border-radius:var(--cut);padding:10px 8px;border:2px solid var(--error);color:var(--error)}
+.food{width:35px;height:35px;flex:none}
+.status,.connected{color:var(--success);display:flex;align-items:center;font-size:15px;gap:6px;font-weight:660;margin-bottom:8px}
+.status .icon,.connected .icon{width:19px;height:19px}
+#phone h2{margin:22px 0 8px}
+#phone .inner>h2:first-child{margin-top:0}
+.muted,.lead,.privacy,.scope{color:var(--detail)}
+.lead{margin:14px 0;font-size:16px;line-height:1.5}
+.hero{margin:10px auto 25px;max-width:288px}
+.connection{display:block;width:100%;overflow:visible}
+ol{list-style:none;padding:0;margin-top:22px;display:grid;gap:16px}
+ol li{display:flex;gap:11px}
+.num{flex:0 0 30px;height:30px;display:grid;place-items:center;font:800 18px/1 Bric;background:var(--highlight);border:1.5px solid var(--boundary);border-radius:10px 4px}
+li p{font-size:15px;line-height:1.44;margin-top:3px;color:var(--detail)}
+.address{padding:6px 13px;border:1.5px solid var(--boundary);border-radius:var(--cut);background:var(--field);margin:22px 0}
+summary{font-weight:680;padding:11px 0}
+.address p{font-size:15px;line-height:1.42}
+.address code{display:block;margin:10px 0 12px;font-size:15px;overflow-wrap:anywhere;user-select:all}
+.plan-frame{position:relative;width:100%;aspect-ratio:358/699}
+.plan-frame img{display:block;width:100%;height:100%}
+#phone .hit{position:absolute;padding:0;min-height:0;border-radius:10px 4px}
+#phone .hit:hover{outline:2px dashed var(--ring);outline-offset:1px}
+#phone[data-page=plans] #stage{height:auto;min-height:0}
+#phone[data-page=plans] .hit:focus-visible{outline-offset:-3px}
+
+/* List, navigation and access management */
+#phone[data-page=list] .inner{padding:6px 14px 8px}
+#phone[data-page=list] .cap strong{font-size:21px}
+.category{display:flex;align-items:center;gap:8px;width:100%;padding:0 3px;margin:0;text-align:left;border-radius:var(--small)}
+.category .icon{width:20px;height:20px;margin:0 5px;color:var(--detail)}
+.category[aria-expanded=false] .icon{rotate:-90deg}
+.category b{font:800 21px/1.15 Bric;letter-spacing:-.03em}
+.category span{height:1px;background:var(--divider);flex:1}
+.category small{border-radius:8px 3px;white-space:nowrap;color:var(--on-selection);background:var(--selection);font-weight:730;font-size:13px;padding:4px 7px}
+.grocery{display:flex;align-items:center;gap:8px;min-height:60px;font-size:16px;font-weight:650}
+.grocery span{margin-left:3px}
+#phone .checkbox{width:48px;flex:none;margin-left:-10px}
+.checkbox i,.ingredient i{display:grid;place-items:center;width:24px;height:24px;border:2px solid currentColor;border-radius:8px 3px}
+#phone .switch-list{font:inherit;text-align:left;letter-spacing:inherit;padding:0 6px 0 0}
+.invite,.grant,.account{position:relative;background:var(--field);border-radius:var(--cut);border:1.5px solid var(--boundary);padding:16px;margin-top:12px}
+#phone .invite h2{margin:0 32px 5px 0}
+.invite p{font-size:15px;line-height:1.4;margin-right:5px}
+.invite .round{position:absolute;right:2px;top:2px}
+.invite .round .icon{width:19px;height:19px}
+#phone .inline{width:100%;margin-top:13px;border-radius:var(--small);padding:8px;background:var(--action);color:var(--on-action);border:1.5px solid var(--on-action)}
+.account,.grant{margin-bottom:20px}
+.grant small{color:var(--detail);margin-top:5px}
+.grant strong{font:800 21px Bric}
+.row,.ingredient{width:100%;display:flex;align-items:center;text-align:left;gap:10px;padding:11px 3px;min-height:56px;border-bottom:1px solid var(--divider)}
+.row span,.ingredient span{flex:1;min-width:0}
+.row small,.ingredient small{color:var(--detail);margin-top:4px}
+.row:hover,.ingredient:hover,.checkbox:hover{border-radius:var(--small)}
+#quick{display:flex;align-items:center;gap:6px;border-radius:var(--cut);min-height:56px;background:var(--field);border:2px solid var(--boundary);padding:0 4px}
+#quick input{padding:0 11px;flex:1;height:52px;font-weight:510;border-radius:var(--small)}
+#quick button{min-width:48px}
+#quick input::placeholder{opacity:1;color:var(--detail)}
+#quick:focus-within{outline:3px solid var(--ring);outline-offset:2px}
+#quick input:focus{outline:none}
+nav{display:flex;justify-content:center;gap:6px;padding:14px 0 1px}
+nav button{min-width:100px;border-radius:var(--small);padding:0 13px;font-size:15px}
+nav [aria-pressed=true],.meals [aria-pressed=true],.ingredient[aria-pressed=true] i{
+  color:var(--on-selection);background:var(--selection);border-color:var(--on-selection)
+}
+#phone nav [aria-pressed=true]:hover,#phone .meals [aria-pressed=true]:hover{background:var(--selection)}
+.notice{display:flex;align-items:center;background:var(--notice);color:var(--on-notice);margin-bottom:10px;border-radius:var(--cut);gap:10px;padding:5px 12px;font-size:14px;font-weight:570}
+.notice span{flex:1;min-width:0}
+.notice button{min-width:48px;padding:0 4px;text-decoration:underline;text-underline-offset:3px}
+.notice button:focus-visible{outline-color:var(--on-notice)}
+/* Mirrors the two Flutter steps. Review and Allow never share a screen. */
+#phone:is([data-page=request],[data-page=review]) .inner{padding:12px 16px}
+.recipient{margin-bottom:15px}
+.issuer{display:block;font-size:23px}
+.issuer+p{font-size:13px;line-height:1.35;color:var(--text)}
+.permission{width:100%;display:flex;align-items:center;text-align:left;gap:12px;border-radius:var(--small);padding:8px 12px}
+.permission span{flex:1}
+.permission small{margin-top:4px;color:var(--detail);font-weight:490;line-height:1.32}
+.permission i{flex:none;display:grid;place-items:center;inline-size:24px;block-size:24px;border:2px solid currentColor}
+.mode i{border-radius:100%}
+.mode[aria-checked=true] i:after{content:"";width:10px;height:10px;border-radius:100%;background:var(--on-selection)}
+:is(.mode,.pick)[aria-checked=true] i{background:var(--selection);color:var(--on-selection)}
+.pick i{border-radius:7px 3px}
+.pick .icon{width:18px;height:18px;stroke-width:2.6}
+.pick[aria-checked=false] .icon{visibility:hidden}
+.pick{background:var(--field);margin-top:8px}
+[role=radiogroup]{border-bottom:1px solid var(--divider);padding-bottom:8px;margin-bottom:8px}
+.scope-options>small:first-child{color:var(--text);font-size:13px}
+.pick+.creation{margin-top:12px;border-top:1px solid var(--divider);padding-top:3px}
+.creation+small{border-top:1px solid var(--divider);padding-top:10px;margin-top:12px;font-size:13px}
+[data-page=request] footer,.decision{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;align-items:center;padding-top:5px}
+#phone[data-page=request] footer button,#phone .decision button{font-size:16px;padding-inline:5px}
+.scope,.privacy{font-size:14px;line-height:1.4;margin-top:10px}
+.scope{color:var(--text);font-size:15px;margin:6px 0 7px}
+#phone:is([data-page=review],[data-page=request]) h2{margin:12px 0 7px;font-size:20px}
+.access-name,.right{display:flex;align-items:flex-start;gap:8px;font-size:15px;line-height:1.35;padding-block:2px}
+:is(.access-name,.right) .icon{width:20px;height:20px}
+#phone .grant h2{font-size:16px;font-family:Inter;letter-spacing:-.02em;margin-top:12px;font-weight:690}
+#phone .destination,.switch-list{display:flex;align-items:center;padding:0;gap:7px;text-align:left;line-height:1.2}
+#phone .destination{width:100%;border:1.5px solid var(--boundary);background:var(--field);border-radius:var(--small);padding:9px 13px}
+.destination span{flex:1}
+.switch-list{font:inherit;max-width:100%}
+.manage{margin-top:22px}
+#title-form{margin-top:24px}
+#title-form label{display:block;font-weight:660;margin-bottom:7px}
+#title-form input{width:100%;min-height:54px;padding:12px;border-radius:var(--cut);border:2px solid var(--boundary);background:var(--field)}
+#phone[data-page=setup] :is(.status,h1){justify-content:center;text-align:center}
+#phone[data-page=setup] .hero{max-width:252px;margin:5px auto 16px}
+#phone[data-page=setup] .num{border-radius:50%;border:0;flex-basis:25px;height:25px}
+#phone[data-page=setup] .inner{padding-top:12px}
+#phone[data-page=setup] ol{gap:16px;margin-top:20px}
+#guide .experiment{margin-top:17px;border-top:1px solid color-mix(in srgb,CanvasText 18%,Canvas);padding-top:4px}
+#guide .experiment p{font-weight:600}
+/* The chat is a simulation. The assistant has no hidden access to other lists. */
+.chat-cap{color:var(--on-notice);background:var(--notice);--ring:var(--on-notice)}
+.chat-cap strong,.connected{display:flex;align-items:center;gap:7px}
+.chat-cap small{font-size:13px;font-weight:640}
+.connected{color:var(--detail);flex-wrap:wrap;font-size:14px;margin-bottom:18px}
+.connected b{color:var(--text)}
+.dish{display:flex;justify-content:center;gap:0;margin:20px 2px 28px}
+.dish .food{width:min(24%,72px);height:auto;aspect-ratio:1;rotate:-6deg}
+.dish .food:nth-child(even){rotate:8deg;translate:0 5px}
+.meals{margin:18px 0 32px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.meals button{min-width:0;line-height:1.24;background:var(--field);border:1.5px solid var(--boundary);padding:10px 6px;border-radius:var(--small);font-size:15px}
+.message{background:var(--highlight);color:var(--text);padding:14px 16px 16px;margin:9px 0 6px auto;border:1px solid var(--boundary);font-size:16px;font-weight:540;border-radius:18px 18px 4px 18px;line-height:1.42}
+#phone .ingredient{padding-right:7px;min-height:58px}
+.ingredient i .icon{visibility:hidden;width:18px;height:18px;stroke-width:3}
+.ingredient[aria-pressed=true] i .icon{visibility:visible}
+.ingredient+small{margin-top:12px}
+#phone[data-page=reply] .inner{padding-top:14px}
+
+@media(prefers-reduced-motion:no-preference) {
+  .enter .added{animation:appear .24s cubic-bezier(.2,0,0,1) calc(var(--order)*55ms) backwards}
+  .enter .notice{animation:appear .2s .15s backwards}
+  .enter .bubble{animation:arrive .32s ease-out backwards}
+  .enter .slip{animation:arrive .36s .08s ease-out backwards}
+}
+@keyframes arrive{from{opacity:0;translate:0 8px}}
+@keyframes appear{from{opacity:0;translate:0 -6px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(max-width:654px){
+  main{display:flex;flex-direction:column;align-items:stretch;width:min(100%,358px);gap:12px}
+  .variant{padding:4px 5px;line-height:1.24;min-height:46px;font-size:13px}
+  #tools{margin:13px 0 10px;gap:9px}
+  #guide strong{font-size:23px}
+  #guide p{margin-top:6px;font-size:14px}
+  #disclosure{font-size:12px}
+  #studio{padding-bottom:10px}
+  #tools select{font-size:14px}
+}
+@media(max-width:300px){
+  #tools label{grid-template-columns:1fr;gap:4px}
+  #tools label:after{bottom:20px}
+  #tools select{font-size:16px}
+  .controls{gap:4px}
+  #studio .tool{padding:5px 4px;gap:4px}
+  .language button{padding-inline:3px}
+  .variant{font-size:12px}
+  .variant .icon{display:none}
+}
+@container handset (max-width:326px){
+  #phone .inner{padding-top:14px}
+  .cap strong{font-size:21px}
+  .cap .buddy{width:54px}
+  .hero{max-width:238px;margin-bottom:12px}
+  #phone h1{font-size:27px}
+  ol{gap:12px;margin-top:18px}
+  ol li{gap:8px}
+  .status{font-size:14px}
+  .chat-cap strong .icon{display:none}
+}
+@container handset (max-width:274px){
+  .cap .buddy{display:none}
+  .cap strong{font-size:19px}
+  .dish .food{width:22%}
+  #phone .meals{grid-template-columns:1fr}
+  nav button{min-width:0;flex:1;padding-inline:4px;font-size:14px}
+  #phone h1{font-size:24px}
+  #phone .primary{font-size:16px}
+  .notice{flex-wrap:wrap;gap:2px}
+}
+
+.working{position:absolute;display:flex;align-items:center;gap:7px;opacity:0;padding:16px 2px;pointer-events:none}
+.working i{display:block;width:7px;height:7px;background:var(--detail);border-radius:8px}
+.grocery.ghost{position:absolute;pointer-events:none;z-index:1}
+.grocery.ghost span{position:relative}
+.grocery.struck i{color:var(--on-selection);background:var(--selection)}
+.grocery.struck .icon{width:18px;height:18px;stroke-width:3}
+.grocery.struck span:before{content:'';position:absolute;top:50%;height:2px;left:-2px;right:-2px;background:currentColor;transform-origin:left;animation:mark .16s ease-out}
+@keyframes mark{from{transform:scaleX(0)}}
+@media(max-width:654px){
+  #stage{height:clamp(435px,calc(100svh - 77px),699px)}
+  #phone[data-page=plans] #stage{overflow:auto;max-height:calc(100svh - 77px)}
+  #phone[data-page=plans] .plan-frame{flex-shrink:0}
+}
+@media(max-width:654px) and (max-height:750px){
+  .hero{max-width:202px;margin:0 auto 10px}
+  .inner{padding-block:12px}
+  .cap{min-height:60px}
+  footer{padding-block:4px 7px}
+  ol{gap:10px;margin-top:12px}
+  #phone h2{margin:12px 0 6px}
+  #phone[data-page=request] .inner{padding-block:9px}
+  .scope,.privacy{margin-top:7px}
+  .dish{margin:12px 0 18px}
+  .dish .food{width:min(20%,60px)}
+  .meals{margin:10px 0 16px}
+  .notice{margin-bottom:5px}
+  nav{padding-top:6px}
+}
+@media(max-width:654px) and (max-height:650px){
+  .hero{display:none}
+  #phone h1{font-size:25px}
+  .status{margin-bottom:5px}
+  li p{font-size:14px}
+  .invite{margin-top:6px;padding:12px 12px 7px}
+  .invite p{font-size:14px}
+  #phone .inline{margin-top:6px}
+  .grocery{min-height:50px}
+  .dish{display:none}
+  #phone:is([data-page=request],[data-page=review]) .inner{padding:8px 14px}
+  .recipient{margin-bottom:8px}
+  .recipient .issuer{font-size:19px}
+  .scope,.privacy{margin-top:9px;line-height:1.33}
+  #phone[data-page=request] footer .primary{padding-block:2px}
+  #phone[data-page=request] footer{padding-block:2px 6px}
+  #phone[data-page=list] .inner{padding-block:3px}
+  #phone[data-page=list] footer{padding-top:2px}
+  .connected{margin-bottom:10px}
+  .message{padding:10px 12px;font-size:15px}
+  #phone .ingredient{min-height:50px;padding-block:6px}
+  .meals button{min-height:48px;padding:4px 5px}
+  #phone .primary{padding-block:9px;min-height:48px}
+}

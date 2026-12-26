@@ -4,6 +4,8 @@ import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/design/group_card.dart';
 import 'package:family_groceries/design/hex_switch.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_selection.dart';
 import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
@@ -263,6 +265,15 @@ class _DetectTripsSettingsState() extends State<DetectTripsSettings> {
         unawaited(detection.refresh());
       }
       return const SizedBox.shrink();
+    }
+    if (activeMarketColors(context) != null) {
+      return MarketPreferenceToggle(
+        controlKey: const ValueKey('settings-detect-trips'),
+        section: l10n.settingsTrips,
+        label: l10n.detectTrips,
+        value: on,
+        onChanged: (on) => unawaited(_set(detection, on: on)),
+      );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

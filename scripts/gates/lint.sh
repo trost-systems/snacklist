@@ -46,8 +46,14 @@ node --test e2e/budget.test.mjs
 node e2e/budget.mjs
 scripts/lint.sh
 node design/tokens/build.mjs --check
+# The app and Widgetbook share Market colours and type with the web kit.
+node design/studio/type/build.mjs --check
+python3 design/brand/market/check.py
 node design/app-icon/build.mjs --check
 node design/widget/build.mjs --check
+# Market product names, drawings, generated Flutter assets and film receipts.
+node design/studio/products/build.mjs --check
+node --test design/studio/products/products.test.mjs
 node --test tool/item_icons/build.test.mjs
 # CI checks out depth 1 without origin/main; the REVISION rule compares the table with main's.
 git rev-parse --verify --quiet 'origin/main^{commit}' >/dev/null ||

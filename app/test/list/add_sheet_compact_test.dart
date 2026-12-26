@@ -867,4 +867,11 @@ class _HearsOnce() implements Dictation {
 
   @override
   Future<void> stop() async {}
+
+  @override
+  Future<void> cancel() async {
+    if (!heard.isCompleted) {
+      heard.complete(Cancelled());
+    }
+  }
 }

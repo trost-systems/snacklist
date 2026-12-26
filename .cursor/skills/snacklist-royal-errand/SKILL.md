@@ -27,6 +27,8 @@ A calibration example from *One Lemon, by Air* — a raised bridge makes a lemon
 
 ## Produce or revise a film
 
+Before a new shoot or edit, list every shopping item in the story, captions, dialogue and phone, including neighbouring rows and suggestions. Each needs its own illustration. See the [product checklist](references/studio.md#check-the-products) and check the actual art at phone size.
+
 Read [Snacklist behaviour](references/product.md) and [Studio workflow](references/studio.md). Use the pose and contact checks in the workflow before exporting. Read [Soundboard and timing](references/soundboard.md) when scoring, editing or reviewing audio. Use the approved action WAVs in the studio, matching each sound to its visible result. Use [the film checker](scripts/check_film.py) for the exported media. The checker cannot judge the gag, contact between objects, readability or sound separation.
 
 ## Draft a companion post

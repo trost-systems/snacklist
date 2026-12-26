@@ -4,6 +4,7 @@ import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/events.dart';
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/household/create_household_screen.dart';
 import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/household/household_page.dart';
@@ -25,6 +26,7 @@ import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/purchases/premium_server.dart';
 import 'package:family_groceries/purchases/purchase_cubit.dart';
 import 'package:family_groceries/purchases/store_prices.dart';
+import 'package:family_groceries/session/login_screen.dart';
 import 'package:family_groceries/session/new_store.dart';
 import 'package:family_groceries/session/onboarding_paywall_seen.dart';
 import 'package:family_groceries/session/session_cubit.dart';
@@ -404,7 +406,14 @@ class FakeSharer({final bool available = true}) implements InviteSharer {
   Future<void> share(String text, {Rect? origin}) async => shared.add(text);
 
   @override
-  Future<void> copy(String text) async => copied.add(text);
+  Future<void> copy(String text) async {
+    if (denyCopy) {
+      throw StateError('Cannot copy $text');
+    }
+    copied.add(text);
+  }
+
+  var denyCopy = false;
 }
 
 /// A session the test drives: [join], [createHousehold] and the other
@@ -499,6 +508,7 @@ class TestSession(super.initialState)
             id: household.id,
             name: household.name,
             listId: household.listId,
+            role: household.role,
             isDefault: true,
             kind: household.kind,
           )
@@ -580,6 +590,7 @@ class TestSession(super.initialState)
         id: id,
         name: name,
         listId: list,
+        role: list != null ? HouseholdRole.owner : HouseholdRole.member,
         kind: HouseholdKind.parse(kind),
       ),
     );
@@ -776,17 +787,20 @@ typedef Onboarding = ({
   FakeAuth auth,
 });
 
-/// The onboarding routes as `buildRouter` has them, the list a stub, with
-/// the app's redirect.
+/// The onboarding routes and the app's redirect. Most tests use a stub list.
 Future<Onboarding> pumpOnboarding(
   WidgetTester tester, {
   required String location,
+  WidgetBuilder? listBuilder,
+  List<RouteBase> extraRoutes = const [],
   Session session = const NeedsHousehold('peter'),
   String? pendingCode,
   Locale locale = const Locale('de'),
 
   /// The app's theme, for screenshots. The widget tests leave it unset.
   ThemeData? theme,
+  MarketPreference? preference,
+  bool realLogin = false,
   FakeSharer? sharer,
   FakeInvites? invites,
 
@@ -824,6 +838,9 @@ Future<Onboarding> pumpOnboarding(
 
   /// The PostHog flags; all off by default.
   Flags? flags,
+
+  /// Account fate and deletion. A fresh fake by default.
+  FakeAccountRepository? account,
 
   /// Providers the account step offers. Empty: the email form is open.
   Map<SocialProvider, SignInFlow> flows = const {},
@@ -913,18 +930,25 @@ Future<Onboarding> pumpOnboarding(
       );
     },
     routes: [
-      GoRoute(path: listPath, builder: (_, _) => const Text('LIST')),
+      GoRoute(
+        path: listPath,
+        builder: (context, _) =>
+            listBuilder?.call(context) ?? const Text('LIST'),
+      ),
+      ...extraRoutes,
       GoRoute(path: morePath, builder: (_, _) => const Text('MORE')),
       GoRoute(
         path: loginPath,
-        builder: (_, state) => Scaffold(
-          body: Column(
-            children: [
-              const Text('LOGIN'),
-              PasteInvite(waiting: state.uri.queryParameters['invite']),
-            ],
-          ),
-        ),
+        builder: (_, state) => realLogin
+            ? LoginScreen(invite: state.uri.queryParameters['invite'])
+            : Scaffold(
+                body: Column(
+                  children: [
+                    const Text('LOGIN'),
+                    PasteInvite(waiting: state.uri.queryParameters['invite']),
+                  ],
+                ),
+              ),
       ),
       GoRoute(path: consentPath, builder: (_, _) => const Text('CONSENT')),
       GoRoute(path: yourNamePath, builder: (_, _) => const Text('YOUR NAME')),
@@ -980,7 +1004,7 @@ Future<Onboarding> pumpOnboarding(
         RepositoryProvider<InviteSharer>.value(value: fakeSharer),
         RepositoryProvider.value(value: pending),
         RepositoryProvider<AccountRepository>.value(
-          value: FakeAccountRepository(),
+          value: account ?? FakeAccountRepository(),
         ),
         RepositoryProvider<PremiumServer>.value(value: server),
         RepositoryProvider<StorePriceReader>.value(
@@ -1001,8 +1025,10 @@ Future<Onboarding> pumpOnboarding(
           BlocProvider.value(value: rows),
           BlocProvider.value(value: purchases),
           BlocProvider.value(value: flags ?? Flags()),
+          if (preference != null) BlocProvider.value(value: preference),
         ],
         child: MaterialApp.router(
+          debugShowCheckedModeBanner: false,
           theme: theme,
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,

@@ -2,12 +2,17 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_setup.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/oauth/consent_screen.dart';
 import 'package:family_groceries/session/session_cubit.dart' hide Session;
 import 'package:family_groceries/shell/router.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -46,6 +51,9 @@ class FakeConsentApi({required final ConsentRequest details})
     listGrants.add(listId);
     permissions.add((access, listIds));
     await hold?.future;
+    if (failure case final failure?) {
+      throw failure;
+    }
     return Uri.parse('https://client.example/cb?code=granted');
   }
 
@@ -75,6 +83,8 @@ void main() {
     Exception? failure,
     String language = 'de',
     List<Household> lists = const [],
+    bool market = false,
+    double scale = 1,
   }) async {
     api = FakeConsentApi(
       details: lists.isEmpty
@@ -93,12 +103,20 @@ void main() {
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: Locale(language),
-        home: ConsentView(
-          authorizationId: id,
-          // Simulate consent in a browser with the old picker.
-          household: const Household(id: 'h', name: 'Trost'),
-          api: api,
-          navigate: (url) async => visited.add(url),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        ),
+        home: MarketScope(
+          palette: market ? MarketPalette.pickle : null,
+          child: ConsentView(
+            authorizationId: id,
+            // Simulate consent in a browser with the old picker.
+            household: const Household(id: 'h', name: 'Trost'),
+            api: api,
+            navigate: (url) async => visited.add(url),
+          ),
         ),
       ),
     );
@@ -116,6 +134,130 @@ void main() {
     await tester.tap(button);
     await tester.pumpAndSettle();
   }
+
+  for (final width in [320.0, 358.0, 1000.0]) {
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('Market OAuth single list ${width}x$scale', (tester) async {
+        tester.view.physicalSize = Size(width, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await pumpConsent(
+          tester,
+          market: true,
+          scale: scale,
+          language: 'en',
+          lists: const [
+            Household(
+              id: 'a',
+              name: 'Groceries',
+              listId: 'home',
+              isDefault: true,
+            ),
+          ],
+        );
+        expect(find.byType(MarketSetupPage), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        final field = find.byKey(const ValueKey('agent-list'));
+        await tester.ensureVisible(field);
+        await tester.tap(field);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Groceries').last);
+        await tester.pumpAndSettle();
+        await tapButton(tester, 'Deny');
+        expect(api.decisions, ['deny auth-1']);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+  testWidgets('Market OAuth failure is visible', (tester) async {
+    await pumpConsent(
+      tester,
+      market: true,
+      language: 'en',
+      failure: const AuthException('invalid'),
+    );
+    expect(find.byType(MarketSetupPage), findsOneWidget);
+    expect(find.byKey(const ValueKey('consent-back-to-list')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final language in ['de', 'en']) {
+    testWidgets('Market older client grants one independent list $language', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpConsent(
+        tester,
+        market: true,
+        scale: 2,
+        language: language,
+        lists: const [
+          Household(
+            id: 'a',
+            name: 'Groceries',
+            listId: 'home',
+            isDefault: true,
+          ),
+          Household(id: 'b', name: 'Cabin', listId: 'trip'),
+        ],
+      );
+      expect(find.byType(MarketSetupPage), findsOneWidget);
+      final field = find.byKey(const ValueKey('agent-list'));
+      await tester.ensureVisible(field);
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cabin').last);
+      await tester.pumpAndSettle();
+      await tapButton(tester, language == 'de' ? 'Erlauben' : 'Allow');
+      expect(api.listGrants, ['trip']);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('Market older client approval is keyboard accessible', (
+    tester,
+  ) async {
+    await pumpConsent(
+      tester,
+      market: true,
+      language: 'en',
+      lists: const [
+        Household(id: 'a', name: 'Groceries', listId: 'home', isDefault: true),
+      ],
+    );
+    final field = find.byKey(const ValueKey('agent-list'));
+    await tester.ensureVisible(field);
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Groceries').last);
+    await tester.pumpAndSettle();
+    final allow = find.widgetWithText(TextButton, 'Allow');
+    await tester.ensureVisible(allow);
+    bool focused() {
+      var inside = false;
+      final target = tester.element(allow);
+      FocusManager.instance.primaryFocus?.context?.visitAncestorElements((
+        node,
+      ) {
+        if (node == target) {
+          inside = true;
+        }
+        return !inside;
+      });
+      return inside;
+    }
+
+    for (var i = 0; i < 20 && !focused(); i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    expect(focused(), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(api.listGrants, ['home']);
+  });
 
   testWidgets(
     'independent lists grant only the target chosen, never a fallback',
@@ -151,74 +293,121 @@ void main() {
     },
   );
 
+  Future<void> tapPermission(WidgetTester tester, String name) async {
+    final field = find.byKey(ValueKey('agent-$name'));
+    await tester.ensureVisible(field);
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+  }
+
+  const expanded = NeedsConsent(
+    clientId: 'c',
+    clientName: 'Planner',
+    email: 'alex@example.org',
+    clientUri: 'https://planner.example',
+    scopes: ['email', 'offline_access', 'custom:thing'],
+    requiresList: true,
+    listsStores: true,
+    canCreate: true,
+    lists: [
+      Household(id: 'one', name: 'Trip', listId: 'a', isDefault: true),
+      Household(id: 'two', name: 'Lunch', listId: 'b', memberCount: 3),
+    ],
+  );
+
   for (final mode in ['create', 'selected', 'all']) {
     testWidgets('explicit agent access $mode on a compact screen', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(358, 740));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      await pumpConsent(
-        tester,
-        language: 'en',
-        details: const NeedsConsent(
-          clientId: 'c',
-          clientName: 'Planner',
-          scopes: [],
-          requiresList: true,
-          listsStores: true,
-          canCreate: true,
-          lists: [
-            Household(id: 'one', name: 'Trip', listId: 'a'),
-            Household(id: 'two', name: 'Lunch', listId: 'b'),
-          ],
-        ),
-      );
+      await pumpConsent(tester, language: 'en', details: expanded);
       expect(
         tester
-            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Allow'))
+            .widget<FilledButton>(find.byKey(const ValueKey('agent-review')))
             .onPressed,
         isNull,
       );
-      expect(find.text('Selected lists only'), findsOneWidget);
-      expect(
-        find.textContaining('only read and edit the lists you select here'),
-        findsOneWidget,
-      );
-      if (mode != 'selected') {
-        await tester.tap(find.byKey(const ValueKey('agent-access')));
-        await tester.pumpAndSettle();
-        await tester.tap(
-          find
-              .text(
-                mode == 'all'
-                    ? 'All current and future lists'
-                    : 'Selected lists + create new ones',
-              )
-              .last,
-        );
-        await tester.pumpAndSettle();
-      }
-      if (mode != 'all') {
-        await tester.tap(find.text('Trip'));
-        await tester.pumpAndSettle();
-        if (mode == 'selected') {
-          await tester.tap(find.text('Lunch'));
-        }
-        await tester.pumpAndSettle();
-      } else {
+      expect(find.byKey(const ValueKey('agent-allow')), findsNothing);
+      if (mode == 'all') {
+        await tapPermission(tester, 'all');
         expect(
-          find.textContaining(
-            'lists you create later or that are shared with you later',
-          ),
+          find.textContaining('shared lists you join later'),
           findsOneWidget,
         );
+        expect(find.byKey(const ValueKey('agent-create')), findsNothing);
+      } else {
+        await tapPermission(tester, 'list-a');
+        if (mode == 'create') {
+          await tapPermission(tester, 'create');
+        }
+        if (mode == 'selected') {
+          await tapPermission(tester, 'list-b');
+        }
       }
-      await tapButton(tester, 'Allow');
+      await tapPermission(tester, 'review');
+      expect(api.decisions, isEmpty);
+      expect(find.textContaining('custom:thing'), findsOneWidget);
+      expect(find.textContaining('Planner and its provider'), findsOneWidget);
+      expect(find.textContaining('Trip'), findsOneWidget);
+      expect(
+        find.textContaining('Lunch'),
+        mode == 'create' ? findsNothing : findsOneWidget,
+      );
+      await tester.pump(const Duration(milliseconds: 450));
+      await tapPermission(tester, 'allow');
       expect(api.permissions.single.$1, mode);
       expect(api.permissions.single.$2, mode == 'create' ? ['a'] : ['a', 'b']);
+      expect(api.listGrants.single, isNull);
+      expect(visited.single.queryParameters['code'], 'granted');
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets(
+    'back restores the narrow choice and denial sends no list grant',
+    (tester) async {
+      await pumpConsent(tester, details: expanded);
+      await tapPermission(tester, 'list-b');
+      await tapPermission(tester, 'all');
+      await tapPermission(tester, 'review');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tapPermission(tester, 'selected');
+      await tapPermission(tester, 'review');
+      expect(find.textContaining('Trip'), findsNothing);
+      expect(find.textContaining('Lunch'), findsOneWidget);
+      expect(find.textContaining('sieht keine neuen Listen'), findsOneWidget);
+      await tapPermission(tester, 'deny');
+      expect(api.permissions, isEmpty);
+      expect(visited.single.queryParameters['error'], 'access_denied');
+    },
+  );
+
+  testWidgets(
+    'missing list grant keeps the callback private and explains recovery',
+    (tester) async {
+      await pumpConsent(tester, details: expanded, language: 'en');
+      api.failure = const ConsentGrantFailed();
+      await tapPermission(tester, 'all');
+      await tapPermission(tester, 'review');
+      await tester.pump(const Duration(milliseconds: 450));
+      await tapPermission(tester, 'allow');
+      expect(api.decisions, hasLength(1));
+      expect(visited, isEmpty);
+      expect(find.text('Access not confirmed'), findsOneWidget);
+      expect(
+        find.textContaining('couldn’t confirm your list permissions'),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('consent-check-access')),
+        findsOneWidget,
+      );
+      expect(find.text('Integrations & Access'), findsOneWidget);
+      expect(find.byKey(const ValueKey('agent-allow')), findsNothing);
+    },
+  );
 
   testWidgets('no eligible list cannot revert to broad household consent', (
     tester,
@@ -595,6 +784,230 @@ void main() {
       expect(flaky.getDetailsCalls, 2);
     },
   );
+
+  group('Supabase consent and list grants', () {
+    late List<http.Request> calls;
+    late Set<String> missing;
+    late bool available;
+    late bool independentTools;
+    late bool alreadyApproved;
+    late bool reject;
+    late SupabaseConsentApi consent;
+    const clientId = 'c';
+    const list = {
+      'id': 'a',
+      'name': 'Home',
+      'list_id': 'aa',
+      'is_default': true,
+    };
+    const redirect = {'redirect_url': 'https://client.example/callback'};
+
+    setUp(() {
+      calls = [];
+      missing = {};
+      available = true;
+      independentTools = true;
+      alreadyApproved = false;
+      reject = false;
+      final client = SupabaseClient(
+        'http://localhost:54321',
+        'test',
+        httpClient: MockClient((req) async {
+          calls.add(req);
+          final call = req.url.pathSegments.last;
+          http.Response reply(Object? body, [int status = 200]) =>
+              http.Response(
+                jsonEncode(body),
+                status,
+                request: req,
+                headers: const {'content-type': 'application/json'},
+              );
+          if (missing.contains(call)) {
+            return reply({'code': 'PGRST202', 'message': 'absent'}, 404);
+          }
+          return switch (call) {
+            'request' => reply(
+              alreadyApproved
+                  ? redirect
+                  : {
+                      'client': {'id': clientId, 'name': 'App'},
+                      'authorization_id': 'request',
+                      'user': {
+                        'id': 'user-1',
+                        'aud': 'authenticated',
+                        'app_metadata': <String, Object?>{},
+                        'created_at': '2026-01-01T00:00:00Z',
+                      },
+                      'scope': 'openid email',
+                      'redirect_uri': 'https://client.example',
+                    },
+            ),
+            'consent' => reply(redirect),
+            'mcp_lists_stores' => reply(!independentTools),
+            'mcp_lists' => reply(independentTools),
+            'my_list_grants' => reply([list]),
+            'agent_creation_available' => reply(available),
+            'grant_agent_lists' when reject => reply({
+              'code': '42501',
+              'message': 'not_member',
+            }, 403),
+            'grant_agent_lists' ||
+            'grant_agent_list' ||
+            'record_oauth_device' => reply(null),
+            _ => throw StateError('unexpected RPC $call'),
+          };
+        }),
+      );
+      addTearDown(client.dispose);
+      consent = SupabaseConsentApi(
+        client,
+        session: () => _sessionAt(DateTime.now().add(const Duration(hours: 1))),
+      );
+    });
+
+    test('the legacy switch cannot enable independent list tools', () async {
+      independentTools = false;
+      for (final absent in [false, true]) {
+        if (absent) {
+          missing.add('mcp_lists');
+        }
+        final request = await consent.getDetails('request') as NeedsConsent;
+        expect(request.requiresList, isTrue);
+        expect(request.listsStores, isFalse);
+        expect(request.canCreate, isFalse);
+      }
+      expect(
+        calls.map((r) => r.url.pathSegments.last),
+        isNot(contains('agent_creation_available')),
+      );
+    });
+
+    test(
+      'only a positive client-specific response enables the chooser',
+      () async {
+        final request = await consent.getDetails('request') as NeedsConsent;
+        expect(request.lists.single.listId, 'aa');
+        expect(request.canCreate, isTrue);
+        expect(
+          jsonDecode(
+            calls
+                .singleWhere(
+                  (r) => r.url.path.endsWith('/agent_creation_available'),
+                )
+                .body,
+          ),
+          {'p_client': clientId},
+        );
+        available = false;
+        expect(
+          (await consent.getDetails('request') as NeedsConsent).canCreate,
+          isFalse,
+        );
+        missing.add('agent_creation_available');
+        expect(
+          (await consent.getDetails('request') as NeedsConsent).canCreate,
+          isFalse,
+        );
+        await consent.approve(
+          'request',
+          clientId: clientId,
+          device: 'Browser',
+          listId: 'aa',
+        );
+        expect(
+          calls.map((r) => r.url.pathSegments.last),
+          contains('grant_agent_list'),
+        );
+        expect(
+          calls.map((r) => r.url.pathSegments.last),
+          isNot(contains('grant_agent_lists')),
+        );
+      },
+    );
+
+    test('an existing approval never upgrades or rewrites a grant', () async {
+      alreadyApproved = true;
+      expect(await consent.getDetails('request'), isA<AlreadyApproved>());
+      expect(
+        calls.map((r) => r.url.pathSegments.last),
+        unorderedEquals([
+          'request',
+          'mcp_lists_stores',
+          'mcp_lists',
+          'my_list_grants',
+        ]),
+      );
+    });
+
+    test(
+      'approve the precise scope before recording the device or returning',
+      () async {
+        const ids = ['aa', 'bb'];
+        final url = await consent.approve(
+          'request',
+          clientId: clientId,
+          device: 'Browser',
+          listIds: ids,
+          access: 'create',
+        );
+        expect(calls.map((r) => r.url.pathSegments.last), [
+          'consent',
+          'grant_agent_lists',
+          'record_oauth_device',
+        ]);
+        expect(jsonDecode(calls[1].body), {
+          'p_client': clientId,
+          'p_lists': ids,
+          'p_access': 'create',
+        });
+        expect(url.toString(), redirect['redirect_url']);
+      },
+    );
+
+    test(
+      'loss of membership stops the handoff without a wider fallback',
+      () async {
+        reject = true;
+        await expectLater(
+          consent.approve(
+            'request',
+            clientId: clientId,
+            device: 'Browser',
+            listIds: const ['aa', 'bb'],
+            access: 'all',
+          ),
+          throwsA(isA<ConsentGrantFailed>()),
+        );
+        expect(calls.map((r) => r.url.pathSegments.last), [
+          'consent',
+          'grant_agent_lists',
+        ]);
+      },
+    );
+
+    test('bad inputs fail before OAuth approval', () async {
+      for (final (mode, ids) in [
+        ('all', <String>[]),
+        ('create', <String>[]),
+        ('unknown', ['aa']),
+        ('selected', ['aa', 'aa']),
+        ('create', ['']),
+        ('all', List.generate(21, (i) => 'id-$i')),
+      ]) {
+        await expectLater(
+          consent.approve(
+            'request',
+            clientId: clientId,
+            device: 'Browser',
+            listIds: ids,
+            access: mode,
+          ),
+          throwsA(isA<AuthException>()),
+        );
+      }
+      expect(calls, isEmpty);
+    });
+  });
 
   test('an expired session is refreshed before the consent call', () async {
     final now = DateTime.now();

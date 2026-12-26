@@ -1,6 +1,8 @@
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/hex_border.dart';
 import 'package:family_groceries/design/look.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_selection.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,6 +22,7 @@ class const HexCheckbox({
   required final bool value,
   required final ValueChanged<bool>? onChanged,
   final bool autofocus = false,
+  final Color? outline,
   super.key,
 }) extends StatefulWidget {
   /// The hex itself, pointy-top: [height] tall and `0.866 * height` wide.
@@ -54,6 +57,17 @@ class _HexCheckboxState()
 
   @override
   Widget build(BuildContext context) {
+    final market = activeMarketColors(context);
+    if (market != null) {
+      return Semantics(
+        checked: widget.value,
+        child: buildToggleableWithChild(
+          autofocus: widget.autofocus,
+          mouseCursor: WidgetStateMouseCursor.clickable,
+          child: marketCheck(context, this, market),
+        ),
+      );
+    }
     positionController.duration = hlMotion(context, HlDuration.short);
     reactionController.duration = hlMotion(context, HlDuration.press);
     final t = SnacklistColors.of(Theme.of(context).brightness);
@@ -67,7 +81,7 @@ class _HexCheckboxState()
         painter: _HexCheckboxPainter(
           checked: position,
           face: t.surfaceRaised,
-          contour: enabled ? t.border : t.divider,
+          contour: enabled ? widget.outline ?? t.border : t.divider,
           checkedFace: enabled ? t.honey : t.honeySoft,
           checkedContour: enabled ? t.edge : t.divider,
           check: enabled ? t.onHoney : t.textMuted,

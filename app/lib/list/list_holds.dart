@@ -37,7 +37,7 @@ String rejectionText(AppLocalizations l10n, Rejected rejection) =>
 /// Where the List tab tells refused writes while it shows; elsewhere
 /// `ListScope` tells them in the app's messenger, above the tabs.
 class RejectionNotices() {
-  /// Shows `text` in the List tab and returns true, or returns false when
-  /// the tab is not on screen.
-  bool Function(String text)? listTab;
+  /// The visible list chooses the message in its own theme. Return false
+  /// to let the app handle it when the tab is not on screen.
+  bool Function(Rejected rejection)? listTab;
 }

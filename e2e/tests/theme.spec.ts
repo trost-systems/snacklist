@@ -146,8 +146,9 @@ async function tour(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await page.getByRole('button', { name: 'Zurück' }).click();
 }
 
-test('Dunkel switches every screen at once and survives a reload; System follows the device live', async ({ page }) => {
+test('Dunkel switches every screen at once and survives a reload; System follows the device live', async ({ page, context }) => {
   test.setTimeout(240_000);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const email = newEmail('theme');
   await page.goto('/login');
   await expect(page.getByRole('button', { name: 'Weiter mit E-Mail' })).toBeVisible();

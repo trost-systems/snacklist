@@ -17,6 +17,8 @@ function member(c: Clients, name: string): Client {
 
 export interface Shot {
   scenario: Record<Lang, string>;
+  /** All scripted products, on top of the items in the fixture. */
+  products: Record<Lang, readonly string[]>;
   members: string[];
   /** The sentence each member's microphone hears (empty: it hears nothing). */
   dictation?: Record<Lang, string>;
@@ -110,6 +112,7 @@ const now = () => performance.timeOrigin + performance.now();
 
 export const shots: Record<string, Shot> = {
   'add-tick': {
+    products: items.addTick,
     scenario: { de: 'demo-haushalt', en: 'demo-household-en' },
     members: ['anna'],
     async prepare(s, c, lang) {
@@ -142,6 +145,7 @@ export const shots: Record<string, Shot> = {
     },
   },
   'household-sync': {
+    products: { de: [items.sync.de], en: [items.sync.en] },
     scenario: { de: 'demo-haushalt', en: 'demo-household-en' },
     members: ['anna', 'jonas'],
     async prepare(s, c, lang) {
@@ -176,6 +180,7 @@ export const shots: Record<string, Shot> = {
     },
   },
   'voice-add': {
+    products: items.voice.rows,
     scenario: { de: 'demo-familie', en: 'demo-family-en' },
     members: ['mia'],
     dictation: items.voice.said,
@@ -220,6 +225,7 @@ export const shots: Record<string, Shot> = {
     },
   },
   'mcp-chat': {
+    products: items.mcp,
     scenario: { de: 'solo-long-list', en: 'solo-long-list' },
     members: ['sam'],
     async prepare(s, c) {

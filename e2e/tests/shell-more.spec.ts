@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, type Locator, test, type Page } from './fixtures';
 import { openStores, storeRow } from './catalog';
 import {
-  addField, addedNote, addItem, addSheet, boxOf, itemRow, newEmail, password, screenshot, signUpWithHousehold, typeInto, inviteCodeLabel, wheelTo,
+  addField, addedNote, addItem, addSheet, boxOf, itemName, itemRow, newEmail, password, screenshot, signUpWithHousehold, typeInto, inviteCodeLabel, wheelTo,
   openEmailSignIn,
   ensurePasswordAccount,
   onboardingChip,
@@ -224,6 +224,8 @@ function germanTexts(): string[] {
   const pieces = new Set<string>();
   for (const [key, value] of Object.entries(de)) {
     if (key.startsWith('@') || typeof value !== 'string' || value === en[key]) continue;
+    // Starter grocery names can appear as typed items; they are not UI chrome.
+    if (key.startsWith('marketStarter')) continue;
     // Placeholders and plural forms (nested braces) split a message into the literal text around them.
     let depth = 0;
     let outside = '';
@@ -315,7 +317,7 @@ test.describe('with an English browser', () => {
     await expectNoGerman(page, 'list', german);
     await screenshot(page, 'en-02-list');
 
-    await itemRow(page, 'Milch').click({ button: 'right' });
+    await itemName(page, 'Milch').click();
     await expect(page.getByRole('group', { name: 'Edit', exact: true })).toBeVisible();
     await expectNoGerman(page, 'edit sheet', german);
     await page.getByRole('button', { name: 'Cancel' }).click();

@@ -1,14 +1,17 @@
 import 'dart:async';
 
-import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/screen_reader.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
+import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/add_sheet/add_sheet_cubit.dart';
 import 'package:family_groceries/list/list_cubit.dart';
+import 'package:family_groceries/list/list_view/store_app_shortcut.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/list/retailer.dart';
 import 'package:family_groceries/list/store_app.dart';
@@ -112,14 +115,11 @@ class _StoreDoneCardState() extends State<StoreDoneCard> {
     _expireAt(done, cubit.now);
     final shown = behindSheet ? null : done;
     _tell(done, hidden: behindSheet);
-    final switcher = AnimatedSwitcher(
-      duration: hlMotion(context, HlDuration.short),
-      switchInCurve: HlEasing.standard,
-      switchOutCurve: HlEasing.exit,
-      layoutBuilder: (current, previous) => Stack(
-        alignment: Alignment.topCenter,
-        children: [...previous, ?current],
-      ),
+    // A changed store must never leave the old and new Market actions
+    // on screen together. Keep the existing cross-fade elsewhere.
+    final switcher = HlFadeSwitch(
+      alignment: Alignment.topCenter,
+      fadeInOnly: activeMarketColors(context) != null,
       child: switch ((shown, shown?.store.app)) {
         (final done?, final app?) => Padding(
           key: ValueKey('store-done-${done.store.id}'),
@@ -127,18 +127,18 @@ class _StoreDoneCardState() extends State<StoreDoneCard> {
             horizontal: HlSpace.s3,
             vertical: HlSpace.s2,
           ),
-          child: StoreDoneView(
+          child: storeAppShortcut(
+            context,
             store: done.store,
             app: app,
-            onOpen: () => unawaited(
-              openStoreApp(
-                done.store,
-                opener: context.read<StoreAppOpener>(),
-                analytics: context.read<Analytics?>(),
-                source: StoreAppSource.card,
-              ),
+            source: StoreAppSource.card,
+            builder: (open, failure) => StoreDoneView(
+              store: done.store,
+              app: app,
+              onOpen: open,
+              failure: failure,
+              onDismiss: () => cubit.dismissStoreDone(done),
             ),
-            onDismiss: () => cubit.dismissStoreDone(done),
           ),
         ),
         _ => const SizedBox(width: double.infinity),
@@ -161,18 +161,89 @@ class _StoreDoneCardState() extends State<StoreDoneCard> {
 /// The card's `Semantics.identifier`, where the focus goes as it comes.
 const storeDoneSemanticsId = 'store-done';
 
-/// The card itself: „Lidl ist erledigt“, „App öffnen“ below it, an X.
-/// Flat like a tip card: only the button and the X are tappable.
+/// The card names the completed store. Market also shows the name of the
+/// selected app on the button. Only that button and the X are tappable.
 class const StoreDoneView({
   required final Store store,
   required final RetailerApp app,
   required final VoidCallback onOpen,
   required final VoidCallback onDismiss,
+  final Widget? failure,
   super.key,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    if (activeMarketColors(context) case final c?) {
+      // Put both controls above a long name at large type. The Undo
+      // notice can cover the lower part of the list after the last tick.
+      final compact = MarketSign.compact(context);
+      final title = HlWordWrapText(
+        l10n.storeDoneTitle(store.name),
+        key: const ValueKey('store-done-title'),
+        style: (compact ? MarketType.detail : MarketType.section).copyWith(
+          color: c.text,
+        ),
+      );
+      final action = MarketAction(
+        key: const ValueKey('store-done-open'),
+        label: failure == null ? l10n.storeAppOpen(app.name) : l10n.marketRetry,
+        semanticsLabel: failure == null
+            ? null
+            : '${l10n.marketRetry} · ${l10n.storeAppOpen(app.name)}',
+        onPressed: onOpen,
+      );
+      final close = IconButton(
+        key: const ValueKey('store-done-close'),
+        style: marketMenuIcon(c, quiet: true),
+        onPressed: onDismiss,
+        tooltip: l10n.close,
+        icon: const Icon(Icons.close),
+      );
+      final heading = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: HlSpace.s1,
+        children: compact ? [?failure, title] : [title, ?failure],
+      );
+      return Semantics(
+        container: true,
+        identifier: storeDoneSemanticsId,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: c.field,
+            border: Border.all(color: c.boundary),
+            borderRadius: marketCorners(MarketTokens.round, MarketTokens.tight),
+          ),
+          child: Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              HlSpace.s3,
+              compact ? HlSpace.s2 : HlSpace.s1,
+              0,
+              HlSpace.s3,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: compact ? HlSpace.s1 : 0,
+              children: [
+                Row(
+                  crossAxisAlignment: compact || failure != null
+                      ? CrossAxisAlignment.start
+                      : CrossAxisAlignment.center,
+                  children: [
+                    Expanded(child: compact ? action : heading),
+                    close,
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: HlSpace.s3),
+                  child: compact ? heading : action,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final t = SnacklistColors.of(Theme.of(context).brightness);
     return Semantics(
       container: true,

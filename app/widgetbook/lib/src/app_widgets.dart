@@ -289,7 +289,7 @@ class _ListExcerptState() extends State<_ListExcerpt> {
   }
 }
 
-/// Three rows of the list; a synthetic finger taps the middle one, its line
+/// A synthetic finger taps the middle row's checkbox, its line
 /// draws, the row closes and the row below moves up; after a pause it is
 /// back and the loop starts again. [still] shows the struck row instead:
 /// reduced motion, so it stays struck and never leaves.
@@ -333,7 +333,16 @@ class _TickLoopState() extends State<_TickLoop> {
     if (!mounted || box is! RenderBox || !box.hasSize) {
       return;
     }
-    final at = box.localToGlobal(box.size.center(Offset.zero));
+    // The rest of the row opens the editor. Aim at the leading check target.
+    const center = HlSize.target / 2;
+    final at = box.localToGlobal(
+      Offset(
+        Directionality.of(context) == TextDirection.ltr
+            ? center
+            : box.size.width - center,
+        box.size.height / 2,
+      ),
+    );
     final view = View.of(context).viewId;
     GestureBinding.instance
       ..handlePointerEvent(

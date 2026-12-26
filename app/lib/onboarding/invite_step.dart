@@ -192,7 +192,13 @@ class const _InviteStepView(final Household household) extends StatelessWidget {
           ),
         if (problem != null)
           ProblemText(
-            householdProblemText(l10n, problem),
+            householdProblemText(
+              l10n,
+              problem,
+              independent: independentMembership(
+                context.read<SessionCubit>().state,
+              ),
+            ),
             key: const ValueKey('invite-problem'),
           ),
       ],

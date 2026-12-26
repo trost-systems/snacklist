@@ -138,6 +138,8 @@ grant and membership again when it writes. Personal keys still have their
 original list and scope. The [rollout guide](INDEPENDENT_LISTS.md) also
 covers accounts partway through conversion.
 
+See [Independent list approval](#independent-list-approval) for the picker and grant checks.
+
 #### Create and fill a private list
 
 When a shopper asks for a new list, call `create_list` once. The request
@@ -188,7 +190,7 @@ fully converted account, a new assistant connection offers three choices.
 `mcp_lists` is separate from `mcp_lists_stores`: turning the list-only
 catalog on does not expose list and store tools to legacy connections.
 
-- **Selected lists only** is preselected. It grants the checked lists.
+- **Choose lists** grants only the checked lists by default. Private list creation starts unchecked.
 - **Selected lists + create new ones** also lets the
   assistant create private lists and work with the lists it creates.
   Lists created elsewhere or joined later stay private.
@@ -368,6 +370,28 @@ URL works the same way. Two ways to authenticate:
   for MCP and the API switched on, it is **Zugänge → Zugriffsschlüssel →
   Schlüssel erstellen**, with "Lesen und schreiben" for an assistant that
   should change the list ([Scopes](#scopes-one-key-for-mcp-and-the-api)).
+
+### Independent list approval
+
+The expanded Flutter client is a compatibility change. This design branch does not install the new MCP server, migrate a shopper, enable list or store management, or change the publishing and privacy holds. A first-trip Premium purchase may offer [instructions](../design/studio/entry/assistant/README.md) but does not itself approve an assistant.
+
+For a new OAuth request the authorizing browser loads the shopper’s current choices from `my_list_grants()`. Use the expanded picker only with nonempty, valid independent lists, `mcp_lists` available and a positive `agent_creation_available(p_client)` for this client. That server check also requires the independent-list rollout and excludes Alexa. Do not decide from the appearance of the browser. Missing capability keeps the existing one-list path through `grant_agent_list`. Legacy accounts retain their existing flow. If a list is required and none is valid, there is no Allow button.
+
+With support, approve the authorization, then persist `grant_agent_lists(p_client, p_lists, p_access)` before returning the authorization code. The request names one to twenty distinct list IDs. The server validates current membership. Failure to confirm a grant withholds the callback. Auth may already have recorded an approval. Review that connection under **Integrations & Access** and remove it before retrying.
+
+| `p_access` | Ask the shopper for | Later changes |
+| --- | --- | --- |
+| `selected` | One or more named lists | Checking all visible boxes still grants only those lists. |
+| `create` | Selected lists and permission to create private lists | Only private lists created through this connection are added automatically. |
+| `all` | Explicit access to all current and future lists, with creation | Follows lists the user creates or joins, including shared lists. Pass the IDs reviewed at approval. |
+
+Show existing names from `my_agent_lists()` and the effective mode from `my_agent_permissions()`. If the second RPC is absent on an older server, the visible lists are a fixed selection. If a permissions read fails, keep disconnect available and identify the uncertainty. Earlier grants and personal keys are never upgraded by the picker. Changing access requires disconnecting and approving again.
+
+**Local contract check.** Use disposable accounts on an isolated compatible server. Approve a client per mode. Verify `list_lists`, create a private list and initial groceries with one `create_list` request, repeat its `requestId`, rename the list and check the original default. Only a client with creation may see that tool. Check `add_items` on the second selected list. Join a shared list and create another private one outside the client. Only the broad approval sees both. A non-admin still cannot rename another person’s shared list. Revoke that connection and verify the other two clients and the saved groceries. Also turn management off between review and approval on a test account. No callback or additional list grant should result.
+
+**Checking the combined changes.** Keep the separate review step in the consent test. For a German single default, verify that **Private Listen erstellen** is unchecked, tap **Zugriff prüfen**, read the selected name, then tap **Erlauben**. No callback should precede that final tap. Check creation separately and confirm the review names that permission. The previous one-screen test remains appropriate for the old server.
+
+In the same isolated build, leave the legacy category and learned-order experiments off. Send 100 different entries in one new private list with a store. Replay the request and verify its original list ID. Submit a second 100 with `add_items` and replay that batch. The second replay should add zero. Open the list in Flutter and compare the first two entries and the count with `list_items`. An independent list uses its walking positions without reading the old category catalogue or changing order mode. Verify the default list is unchanged. Check the [store prompt](../design/studio/entry/STORES.md#when-a-shop-comes-from-somewhere-else) separately from granting access.
 
 ### Scopes: one key for MCP and the API
 

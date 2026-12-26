@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Snacklist · 01 · Tick off</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: light dark;
+        --ink: var(--foreground, light-dark(#111a39, #f7f7f2));
+        --dim: var(--muted-foreground, light-dark(#59657d, #b0bbd2));
+        --rule: var(--border, light-dark(#dce1ed, #3e485f));
+        --soft: var(--secondary, light-dark(#eef1f8, #262e46));
+        --blue: #193faf;
+        --gold: #ffe24a;
+        --navy: #101a37;
+        --accent: light-dark(#2048bf, #92afff);
+        --curve: var(--radius, 12px);
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        font: 14px/1.45 var(--font-sans, system-ui, sans-serif);
+      }
+      main,
+      #choices,
+      #scene {
+        display: grid;
+        min-width: 0;
+        gap: 8px;
+      }
+      main {
+        max-width: 820px;
+        margin: auto;
+        gap: 12px;
+      }
+      header,
+      footer,
+      .mix,
+      .actions,
+      .modes,
+      .pair {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+      }
+      header,
+      footer {
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      button,
+      select {
+        min-width: 0;
+        border: 1px solid var(--rule);
+        border-radius: var(--curve);
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        min-height: 38px;
+        cursor: pointer;
+        padding: 8px 12px;
+      }
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        white-space: nowrap;
+        line-height: 1.2;
+      }
+      button svg {
+        width: 17px;
+        height: 17px;
+        flex-shrink: 0;
+      }
+      button:hover,
+      select:hover {
+        border-color: var(--dim);
+      }
+      button:focus-visible,
+      select:focus-visible {
+        outline: 3px solid var(--ring, #3ab881);
+        outline-offset: -3px;
+      }
+      button:active {
+        transform: translateY(1px);
+      }
+      button[aria-pressed='true'],
+      #again {
+        color: white;
+        background: var(--blue);
+        border-color: var(--blue);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #body {
+        display: grid;
+        gap: 14px;
+        align-items: start;
+      }
+      #body.show {
+        grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+      }
+      #stage {
+        aspect-ratio: 4/5;
+        width: 100%;
+        display: block;
+        position: relative;
+        background: #f7f7f2;
+        overflow: hidden;
+        padding: 0;
+        border: 0;
+      }
+      #film {
+        width: 100%;
+        height: 100%;
+        position: absolute;
+        inset: 0;
+        object-fit: contain;
+      }
+      #shots {
+        width: 100%;
+      }
+      option {
+        background: var(--background, Canvas);
+        color: var(--ink);
+      }
+      #choices {
+        gap: 7px;
+      }
+      .take {
+        width: 100%;
+        padding: 9px 13px;
+        gap: 16px;
+        justify-content: flex-start;
+        min-height: 56px;
+      }
+      .take b {
+        display: grid;
+        place-items: center;
+        min-width: 32px;
+        height: 32px;
+        background: var(--soft);
+        border-radius: 9px;
+        font-size: 14px;
+        font-weight: 720;
+      }
+      .take span {
+        flex: 1;
+        min-width: 44px;
+        color: var(--accent);
+      }
+      .take span svg {
+        width: 100%;
+        height: 30px;
+        display: block;
+      }
+      .take small {
+        color: var(--dim);
+        font-size: 12px;
+        font-weight: 500;
+        min-width: 46px;
+        font-variant-numeric: tabular-nums;
+      }
+      .take em {
+        font-size: 13px;
+        font-style: normal;
+        text-align: left;
+        min-width: 0;
+        white-space: normal;
+      }
+      .take.selected {
+        border-color: var(--accent);
+        box-shadow: inset 0 0 0 0.4px var(--accent);
+      }
+      .selected b {
+        background: var(--blue);
+        color: white;
+      }
+      .take.playing {
+        color: white;
+        background: var(--blue);
+        border-color: var(--blue);
+      }
+      .playing b {
+        background: var(--gold);
+        color: var(--navy);
+      }
+      .playing span,
+      .playing small {
+        color: white;
+      }
+      .actions button {
+        flex: 1;
+      }
+      #all {
+        background: var(--gold);
+        border-color: var(--gold);
+        color: var(--navy);
+        flex: 1.35;
+      }
+      #note {
+        margin: 0;
+        font-size: 13px;
+        color: var(--dim);
+      }
+      #note strong {
+        color: var(--ink);
+      }
+      .show .take {
+        gap: 9px;
+        padding-inline: 9px;
+      }
+      .show .take small {
+        display: none;
+      }
+      footer {
+        align-items: center;
+      }
+      footer button {
+        font-size: 12px;
+        min-height: 32px;
+        padding: 5px 8px;
+      }
+      footer small {
+        color: var(--dim);
+        font-size: 12px;
+      }
+      #text {
+        font-size: 12px;
+        color: var(--dim);
+        line-height: 1.5;
+        margin: 0;
+      }
+      @media (max-width: 570px) {
+        main {
+          gap: 9px;
+        }
+        button,
+        select {
+          font-size: 12px;
+          padding: 6px 9px;
+        }
+        header {
+          gap: 5px;
+        }
+        .modes {
+          flex: 1;
+        }
+        .mix,
+        .modes,
+        .actions {
+          gap: 5px;
+        }
+        .modes button {
+          flex: 1;
+        }
+        .take {
+          min-height: 49px;
+          gap: 9px;
+          padding: 7px 10px;
+        }
+        .take b {
+          min-width: 27px;
+          height: 27px;
+          font-size: 13px;
+        }
+        .take span svg {
+          height: 25px;
+        }
+        .take em {
+          font-size: 12px;
+        }
+        .named .take small {
+          display: none;
+        }
+        #body.show {
+          grid-template-columns: 1fr;
+          gap: 8px;
+        }
+        #scene {
+          width: min(225px, 100%);
+          margin: auto;
+          gap: 4px;
+        }
+        #shots {
+          font-size: 11px;
+          min-height: 32px;
+        }
+        .actions button {
+          gap: 5px;
+          padding: 6px 5px;
+        }
+        #note {
+          font-size: 12px;
+        }
+        footer small {
+          font-size: 11px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="modes" role="group" aria-label="Playback mode">
+          <button id="sound" aria-pressed="true">Sound only</button>
+          <button id="video" aria-pressed="false">With video</button>
+        </div>
+        <div class="mix"><button id="quiet" aria-pressed="false">App level</button></div>
+      </header>
+      <div id="body">
+        <section id="scene" hidden>
+          <button id="stage" aria-label="Play or stop the scene">
+            <video id="film" playsinline muted preload="auto"></video>
+          </button>
+          <select id="shots" aria-label="Choose a scene"></select>
+        </section>
+        <section id="choices" aria-label="Five new tick sounds"></section>
+      </div>
+      <div class="actions">
+        <button id="all">Play F–J</button><button id="again">Play F</button
+        ><button id="repeat">Repeat 3×</button>
+      </div>
+      <footer>
+        <small id="state" role="status">01 · Tick off</small><button id="reveal">Show names</button>
+      </footer>
+      <p id="note" hidden></p>
+    </main>
+    <script>
+      const data = TICK_DATA;
+      const $ = (s) => document.querySelector(s),
+        film = $('#film'),
+        shots = $('#shots');
+      const { options, shots: scenes } = data;
+      const playIcon =
+        '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4l13 8L6 20z"/></svg>';
+      const stopIcon =
+        '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>';
+      let context,
+        selected = 0,
+        quiet = false,
+        names = false,
+        video = false,
+        token = 0,
+        running = '',
+        source,
+        timer,
+        step = 0;
+      const bank = [];
+      const shot = () => scenes[+shots.value];
+      const button = (selector, on) => $(selector).setAttribute('aria-pressed', String(on));
+      function getSound(i) {
+        if (!bank[i]) {
+          const bytes = Uint8Array.from(atob(options[i].audio), (c) => c.charCodeAt(0));
+          const samples = new Int16Array(bytes.buffer);
+          const buffer = context.createBuffer(1, samples.length, 48000);
+          buffer.copyToChannel(
+            Float32Array.from(samples, (n) => n / 32768),
+            0,
+          );
+          bank[i] = buffer;
+        }
+        return bank[i];
+      }
+      function draw() {
+        const selectedOption = options[selected];
+        Array.from($('#choices').children).forEach((el, i) => {
+          const active = selected === i;
+          el.classList.toggle('selected', active);
+          el.classList.toggle('playing', active && !!running);
+          el.setAttribute('aria-current', String(active));
+          el.querySelector('em').hidden = !names;
+        });
+        $('#choices').classList.toggle('named', names);
+        $('#reveal').textContent = names ? 'Hide names' : 'Show names';
+        $('#note').hidden = !names;
+        $('#note').innerHTML =
+          '<strong>' +
+          selectedOption.letter +
+          ' · ' +
+          selectedOption.name +
+          '</strong>  ' +
+          selectedOption.detail;
+        $('#again').innerHTML = running ? stopIcon + 'Stop' : playIcon + 'Play ' + selectedOption.letter;
+        $('#all').innerHTML = playIcon + (running === 'all' ? 'Restart' : 'Play F–J');
+        $('#repeat').textContent = running === 'repeat' ? 'Restart' : 'Repeat 3×';
+        $('#state').textContent =
+          '01 · Tick off' +
+          (quiet ? ' · −9 dB' : '') +
+          (running === 'all' ? ' · ' + step + ' of 5' : running === 'repeat' ? ' · ' + step + ' of 3' : '');
+        button('#quiet', quiet);
+        button('#sound', !video);
+        button('#video', video);
+      }
+      function stop() {
+        token++;
+        running = '';
+        clearTimeout(timer);
+        film.onended = null;
+        film.pause();
+        if (source) {
+          source.stop();
+          source = null;
+        }
+        draw();
+      }
+      function loadFilm() {
+        if (film.dataset.file !== shot().file) {
+          film.dataset.file = shot().file;
+          film.src = 'data:video/mp4;base64,' + shot().video;
+        }
+        film.currentTime = shot().hits[0] + 0.15;
+      }
+      function start(i, at) {
+        source = context.createBufferSource();
+        source.buffer = getSound(i);
+        const gain = context.createGain();
+        gain.gain.value = quiet ? 10 ** (-9 / 20) : 1;
+        source.connect(gain).connect(context.destination);
+        source.start(Math.max(0, at));
+      }
+      function run(mode, pick = selected) {
+        stop();
+        running = mode;
+        step = 0;
+        const ticket = token;
+        const queue = mode === 'all' ? [0, 1, 2, 3, 4] : mode === 'repeat' ? [pick, pick, pick] : [pick];
+        async function next() {
+          if (ticket !== token) return;
+          if (!queue.length) {
+            stop();
+            return;
+          }
+          selected = queue.shift();
+          step++;
+          draw();
+          try {
+            context ??= new AudioContext({ latencyHint: 'interactive' });
+            await context.resume();
+            if (ticket !== token) return;
+            if (video) {
+              film.currentTime = 0;
+              await film.play();
+              if (ticket !== token) return;
+              start(
+                selected,
+                context.currentTime - film.currentTime + shot().hits[0] - options[selected].anchor / 1000,
+              );
+              film.onended = () => {
+                timer = setTimeout(next, 80);
+              };
+            } else {
+              start(selected, context.currentTime + 0.008);
+              timer = setTimeout(next, !queue.length ? 355 : mode === 'all' ? 1080 : 414);
+            }
+          } catch (err) {
+            if (ticket === token) {
+              stop();
+              $('#state').textContent = 'Open the offline player to listen.';
+              console.warn(err);
+            }
+          }
+        }
+        next();
+      }
+      function mode(on) {
+        stop();
+        video = on;
+        $('#body').classList.toggle('show', on);
+        $('#scene').hidden = !on;
+        if (on) loadFilm();
+        draw();
+      }
+      for (const [i, o] of options.entries()) {
+        const row = document.createElement('button');
+        const path = o.bars.map((h, k) => 'M' + (1 + k * 3) + ' ' + (50 - h / 2) + 'v' + h).join('');
+        row.className = 'take';
+        row.setAttribute('aria-label', 'Play ' + o.letter);
+        row.innerHTML =
+          '<b>' +
+          o.letter +
+          '</b><em hidden>' +
+          o.name +
+          '</em><span><svg aria-hidden="true" viewBox="0 0 192 100" preserveAspectRatio="none"><path d="' +
+          path +
+          '" stroke="currentColor" stroke-width="1.85"/></svg></span><small>' +
+          o.duration +
+          ' ms</small>' +
+          playIcon;
+        row.onclick = () => run('one', i);
+        $('#choices').append(row);
+      }
+      scenes.forEach((s, i) => shots.add(new Option(s.label, i)));
+      $('#again').onclick = $('#stage').onclick = () => (running ? stop() : run('one'));
+      $('#all').onclick = () => run('all');
+      $('#repeat').onclick = () => run('repeat');
+      $('#video').onclick = () => mode(true);
+      $('#sound').onclick = () => mode(false);
+      $('#quiet').onclick = () => {
+        quiet = !quiet;
+        run(running || 'one');
+      };
+      $('#reveal').onclick = () => {
+        names = !names;
+        draw();
+      };
+      shots.onchange = () => {
+        stop();
+        loadFilm();
+        run('one');
+      };
+      window.addEventListener('keydown', (e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey || e.target.tagName === 'SELECT') return;
+        if (e.key === 'Escape') stop();
+        if (/^[f-j]$/i.test(e.key)) {
+          e.preventDefault();
+          run('one', 'FGHIJ'.indexOf(e.key.toUpperCase()));
+        }
+      });
+      window.addEventListener('pagehide', stop);
+      draw();
+    </script>
+  </body>
+</html>

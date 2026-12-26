@@ -1,6 +1,14 @@
 # Household
 
+Use two independent lists and share only one. Make the first member request fail, tap Retry without closing the list, then rename it and check the leave or delete wording. Exercise a pending join before approval. Check through 200% text. Last verified in the private Market pilot on 21 December 2026 at `5d21b541`.
+
 A list belongs to a household. A new user goes through onboarding (`features/onboarding.md`): signed out, the guided start ends with the account and creates the household from its answers; signed in without a household, "Willkommen bei Snacklist" offers "Haushalt erstellen" (the same guided start from "Mit wem") and "Einladung annehmen". Under Mehr, "Leute einladen" opens the Einladungen page (make an invite, see the open ones, revoke one), and the household sheet's "Mit Code beitreten" (the chip top left of the list) opens the join screen (titled "Haushalt beitreten" since job 57, route `/join`); its back arrow and "Abbrechen" return to the list. More has no join row since job 206. Since job 169b a user can be in several households (up to 20 created or joined, job 200): joining adds one, the household chip top left of the list switches between them, and More's household row opens the household page (rename, members, the default for Siri, Alexa & KI, leave).
+
+## Market preview
+
+The opt-in [Market sharing recipe](../../verify-snacklist/features/household-invites.md#market-sharing-preview) covers the title, picker, members, Invite, the named offer and the one-use code. Use `scripts/fg seed demo-family-en` on an isolated local stack and `scripts/fg teardown <run>` afterward. Keep the independent-list pilot separate from Market. Only use the [pilot setup](../../../../docs/INDEPENDENT_LISTS.md) on suitable disposable data. Keep Groceries shared and a second list private while exercising cancel, send, withdraw, decline and join on two signed-in phones. Confirm the other person sees the selected trip only after accepting. Neither person’s private list nor their chosen voice destination changes. Repeat with a grouped household and check the whole-household warning. See the [Flutter scenarios](../../../../app/test/household/market_sharing_test.dart). Last verified 20 December 2026 at local commit `d610cb55`.
+
+If First steps is still open, check the completed first step on a list with groceries. Expect “Joined the list” for a single-list invitation and “Joined the household” for a group. [Tips recipe](../../verify-snacklist/features/tips.md). Last verified 20 December 2026 at local commit `1216c08d`.
 
 ## Sub-features
 

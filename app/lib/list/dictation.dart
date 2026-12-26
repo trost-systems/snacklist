@@ -54,6 +54,9 @@ final class NothingHeard() extends Dictated;
 
 final class Refused(final DictationProblem problem) extends Dictated;
 
+/// The user discarded the recording; nothing is added.
+final class Cancelled() extends Dictated;
+
 /// Speech to text for the add field.
 abstract interface class Dictation() {
   /// Null when [listen] can start in [language], otherwise why it can't.
@@ -64,6 +67,10 @@ abstract interface class Dictation() {
 
   /// Ends listening early; [listen] completes with what was heard.
   Future<void> stop();
+
+  /// Ends listening and discards what was heard; [listen] completes with
+  /// [Cancelled].
+  Future<void> cancel();
 }
 
 /// The platform recognizer (Siri's on iOS, Google's on Android), in the
@@ -103,6 +110,7 @@ class DeviceDictation({
   Completer<Dictated>? _done;
   var _heard = '';
   DictationProblem? _problem;
+  var _cancelled = false;
   var _localeId = SpokenLanguage.de.fallbackLocale;
 
   void _finish() {
@@ -110,6 +118,7 @@ class DeviceDictation({
     if (done != null && !done.isCompleted) {
       done.complete(switch (_problem) {
         final problem? => Refused(problem),
+        _ when _cancelled => Cancelled(),
         null when _heard.trim().isEmpty => NothingHeard(),
         null => Heard(_heard),
       });
@@ -162,6 +171,7 @@ class DeviceDictation({
   }) async {
     _heard = '';
     _problem = null;
+    _cancelled = false;
     final done = _done = Completer<Dictated>();
     try {
       await _speech.listen(
@@ -191,6 +201,14 @@ class DeviceDictation({
   @override
   Future<void> stop() async {
     await _speech.stop();
+    _finish();
+  }
+
+  @override
+  Future<void> cancel() async {
+    _cancelled = true;
+    _heard = '';
+    await _speech.cancel();
     _finish();
   }
 }

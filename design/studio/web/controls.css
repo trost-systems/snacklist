@@ -1,0 +1,250 @@
+/* Reusable parts for the opt-in Market web studies. The scope carries
+   the same 20 colour roles as the corresponding MarketSurface in Flutter. */
+[data-market="whole"] {
+  --corners: var(--market-radius-round) var(--market-radius-tight);
+  --control-corners: var(--market-radius-small-round) var(--market-radius-small-tight);
+  --check-corners: var(--market-radius-check-round) var(--market-radius-check-tight);
+  --target: var(--market-size-target);
+  --edge: var(--market-border-width);
+  --focus-role: var(--market-focus);
+  color: var(--market-text);
+  background: var(--market-paper);
+  font: var(--market-type-body);
+  overflow-wrap: anywhere;
+  color-scheme: light;
+}
+[data-market][data-mode="dark"] {color-scheme: dark}
+[data-market], [data-market] *, [data-market] ::before, [data-market] ::after {box-sizing:border-box}
+[data-market] :is(button,input,textarea,select) {
+  font:inherit;letter-spacing:inherit;color:inherit;
+  min-width:0;max-width:100%;
+}
+[data-market] :is(button,a,select,input[type="checkbox"]) {touch-action:manipulation}
+[data-market] :is(button,select,a) {cursor:pointer}
+[data-market] button {border:0;background:transparent;padding:0;min-height:var(--target)}
+[data-market] button:disabled {cursor:default}
+[data-market] :is(button,a,input,select,textarea,[tabindex]):focus-visible {
+  outline:var(--market-focus-width) solid var(--focus-role);
+  outline-offset:var(--market-focus-gap);
+}
+.market-icon {width:23px;height:23px;flex:none;display:inline-block;vertical-align:middle}
+[data-market] .market-btn {
+  display:inline-flex;align-items:center;justify-content:center;gap:var(--market-space-2);
+  padding:10px 16px;
+  min-height:var(--target);
+  border:1.5px solid var(--market-boundary);
+  border-radius:var(--corners);
+  color:var(--market-text);
+  text-align:center;
+  text-decoration:none;
+  font:var(--market-type-action);
+  background:var(--market-field);
+  transition:transform var(--market-duration-release) var(--market-easing-standard),
+    box-shadow var(--market-duration-release) var(--market-easing-standard);
+}
+[data-market] .market-btn[data-kind="primary"] {
+  background:var(--market-action);color:var(--market-on-action);
+  border:var(--edge) solid var(--market-on-action);
+  box-shadow:0 var(--market-depth-edge) var(--market-on-action);
+  min-height:calc(var(--target) + 4px);
+  margin-bottom:var(--market-depth-edge);
+}
+[data-market] .market-btn[data-kind="quiet"] {background:transparent;border-color:transparent}
+[data-market] .market-btn[data-kind="danger"] {color:var(--market-error);border-color:currentColor;background:transparent}
+[data-market] .market-btn[data-kind="icon"] {
+  width:var(--target);padding:0;flex:none;border-radius:var(--control-corners);
+  background:transparent;border:0
+}
+[data-market] .market-btn:disabled {
+  color:var(--market-detail);border-color:var(--market-divider);background:var(--market-field);box-shadow:none
+}
+@media (hover:hover) {
+  [data-market] .market-btn:hover:not(:disabled) {
+    background:color-mix(in srgb,var(--market-text) 7%,var(--market-field))
+  }
+  [data-market] .market-btn[data-kind="primary"]:hover:not(:disabled) {
+    background:color-mix(in srgb,var(--market-action) 90%,white)
+  }
+}
+[data-market] .market-btn:active:not(:disabled) {
+  transform:translateY(1px);transition-duration:var(--market-duration-press);
+}
+[data-market] .market-btn[data-kind="primary"]:active:not(:disabled) {
+  transform:translateY(calc(var(--market-depth-press) - 1px));
+  box-shadow:0 1px var(--market-on-action)
+}
+[data-market] .market-input {
+  min-height:var(--target);width:100%;padding:10px 12px;color:var(--market-text);
+  border:1.5px solid var(--market-boundary);border-radius:var(--control-corners);
+  background:var(--market-field);font:var(--market-type-body);
+}
+/* A native pop-up keeps keyboard and mobile pickers intact. WebKit's
+   default select appearance can cap the entire target at 25 px. */
+[data-market] .market-select {display:grid;align-items:center;min-width:0}
+[data-market] .market-select select {
+  grid-area:1/1;appearance:none;-webkit-appearance:none;
+  padding:8px 36px 8px 12px;width:100%;min-height:var(--target);
+  background:var(--market-field);color:var(--market-text);
+  border:1.5px solid var(--market-boundary);border-radius:var(--control-corners)
+}
+[data-market] .market-select::after {
+  content:"";grid-area:1/1;justify-self:end;pointer-events:none;
+  width:10px;height:10px;margin:0 16px 5px 0;
+  border:solid currentColor;border-width:0 var(--edge) var(--edge) 0;
+  transform:rotate(45deg)
+}
+[data-market] .market-input::placeholder {color:var(--market-detail);opacity:1}
+[data-market] .market-input:focus {border-color:var(--market-text)}
+[data-market] .market-check {
+  flex:none;display:grid;place-items:center;
+  width:var(--target);height:var(--target);border-radius:var(--control-corners)
+}
+.market-check > span {
+  width:24px;height:24px;display:grid;place-content:center;
+  border:var(--edge) solid var(--market-text);border-radius:var(--check-corners)
+}
+.market-check svg {display:none;width:21px;height:21px}
+.market-check[aria-checked="true"] span {background:var(--market-selection);color:var(--market-on-selection)}
+.market-check[aria-checked="true"] svg {display:block}
+.market-sign {
+  --focus-role:var(--market-focus-on-cover);
+  position:relative;display:flex;align-items:center;gap:4px;
+  color:var(--market-on-cover);background:var(--market-cover);
+  padding:3px 12px 10px 6px;min-height:66px
+}
+.market-sign::after {
+  content:"";position:absolute;inset:auto 0 -1px;height:10px;pointer-events:none;
+  background:radial-gradient(circle at 50% 100%,var(--market-paper) 8.6px,transparent 9.2px) center bottom / 18px 10px repeat-x;
+}
+.market-sign strong {flex:1;min-width:0}
+.market-sign strong:first-child {margin-left:14px}
+.market-sign img {flex:none;width:65px;height:54px;align-self:flex-end;margin-bottom:-2px;object-fit:contain}
+[data-market] .market-sign .market-btn {color:var(--market-on-cover)}
+@media(hover:hover) {
+  [data-market] .market-sign .market-btn:hover:not(:disabled) {
+    background:color-mix(in srgb,var(--market-on-cover) 11%,var(--market-cover))
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  [data-market] .market-btn {transition:none}
+  [data-market] .market-btn:active:not(:disabled),
+  [data-market] .market-btn[data-kind]:active:not(:disabled) {transform:none}
+}
+@media(forced-colors:active) {
+  [data-market] :is(button,a,select,input,textarea):focus-visible {outline-color:Highlight}
+  [data-market] .market-btn, [data-market] .market-btn[data-kind] {box-shadow:none;border:2px solid ButtonText}
+  .market-sign::after {display:none}
+}
+
+/* A preference or a radio choice is one native target, including the text.
+   Keep the purchase checkbox separate from its editable grocery name. */
+[data-market] .market-choice {
+  --choice-edge:var(--market-text);
+  --choice-face:var(--market-selection);
+  --choice-mark:var(--market-on-selection);
+  --choice-motion:var(--market-duration-short);
+  position:relative;display:flex;align-items:center;
+  gap:var(--market-space-3);padding:var(--market-space-2) var(--market-space-3);
+  min-height:var(--target);border-radius:var(--control-corners);
+  font:var(--market-type-row);color:var(--market-text);
+}
+[data-market] .market-choice > input {
+  position:absolute;inset:0;width:100%;height:100%;margin:0;
+  opacity:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+}
+[data-market] .market-choice > input[role="switch"] {touch-action:pan-y pinch-zoom}
+.market-choice > span {min-width:0}
+.market-choice small {
+  display:block;margin-top:var(--market-space-1);
+  font:var(--market-type-detail);color:var(--market-detail)
+}
+.market-choice:has(> input:focus-visible) {
+  outline:var(--market-focus-width) solid var(--focus-role);
+  outline-offset:calc(-1 * var(--market-focus-width));
+}
+.market-choice:has(> input:disabled) {
+  --choice-edge:var(--market-divider);
+  --choice-face:var(--market-highlight);
+  --choice-mark:var(--market-detail);
+  color:var(--market-detail);
+}
+[data-market] .market-choice > input:disabled {cursor:default}
+.market-choice > .market-indicator {
+  display:grid;place-items:center;flex:none;margin-inline-start:auto;
+  width:24px;height:24px;border:var(--edge) solid var(--choice-edge);border-radius:50%;
+  background:var(--market-paper);pointer-events:none;
+}
+.market-choice > .market-indicator::after {
+  content:"";width:10px;height:10px;border-radius:50%;
+  background:var(--choice-mark);transform:scale(0);
+}
+.market-choice > input:checked ~ .market-indicator {background:var(--choice-face)}
+.market-choice > input:checked ~ .market-indicator::after {transform:scale(1)}
+.market-choice > input[role="switch"] ~ .market-indicator {
+  --choice-motion:var(--market-duration-medium);
+  width:52px;height:30px;border-radius:15px;justify-items:start;padding:3px;
+}
+.market-choice > input[role="switch"] ~ .market-indicator::after {
+  width:20px;height:20px;transform:translateX(var(--drag,0px));
+}
+.market-choice > input[role="switch"]:enabled:not(:checked) ~ .market-indicator::after {
+  background:var(--market-text);
+}
+.market-choice > input[role="switch"]:checked ~ .market-indicator::after {
+  transform:translateX(var(--drag,22px));
+}
+[data-market] .market-input:disabled, [data-market] .market-select select:disabled {
+  border-color:var(--market-divider);color:var(--market-detail);opacity:1;cursor:default;
+  -webkit-text-fill-color:currentColor;
+}
+[data-market] .market-input[aria-invalid="true"] {border:var(--edge) solid var(--market-error)}
+[data-market] .market-btn[data-kind="primary"][aria-disabled="true"]:not(:disabled) {
+  cursor:progress;transform:none;background:var(--market-action);box-shadow:none;
+}
+
+@media(hover:hover) {
+  .market-choice:has(> input:enabled:hover) {
+    background:color-mix(in srgb,var(--market-text) 6%,var(--market-paper));
+  }
+}
+.market-choice:has(> input:enabled:active) {
+  background:color-mix(in srgb,var(--market-text) 12%,var(--market-paper));
+}
+@media(prefers-reduced-motion:no-preference) {
+  .market-choice {transition:background-color var(--market-duration-release) var(--market-easing-standard)}
+  .market-choice:has(> input:enabled:active) {
+    transition-duration:var(--market-duration-press);transition-timing-function:var(--market-easing-press);
+  }
+  .market-indicator:not([data-dragging])::after {
+    transition:transform var(--choice-motion) var(--market-easing-standard);
+  }
+}
+@media(forced-colors:active) {
+  /* Use system colour pairs throughout the opt-in form, including engines
+     that expose the media query without recolouring author styles. */
+  [data-market][data-theme][data-mode].market-form {
+    color-scheme:light dark;
+    --market-cover:Canvas;--market-on-cover:CanvasText;
+    --market-paper:Canvas;--market-text:CanvasText;--market-detail:CanvasText;
+    --market-divider:GrayText;--market-highlight:Canvas;
+    --market-field:Field;--market-boundary:ButtonText;
+    --market-selection:Highlight;--market-on-selection:HighlightText;
+    --market-action:ButtonFace;--market-on-action:ButtonText;
+    --market-success:CanvasText;--market-error:CanvasText;--market-focus:Highlight;
+  }
+  .market-form .market-btn:disabled, .market-form .market-input:disabled,
+  .market-form .market-select select:disabled, .market-choice:has(> input:disabled) {
+    color:GrayText;border-color:GrayText;
+  }
+  .market-choice:has(> input:enabled:is(:active,:hover)) {background:Canvas}
+  .market-choice:has(> input:focus-visible) {outline-color:Highlight}
+  .market-choice > .market-indicator {
+    forced-color-adjust:none;background:Canvas;border-color:CanvasText;
+  }
+  .market-choice > input:checked ~ .market-indicator {background:Highlight}
+  .market-choice > input:checked ~ .market-indicator::after {background:HighlightText}
+  .market-choice > input[role="switch"]:enabled:not(:checked) ~ .market-indicator::after {background:CanvasText}
+  .market-choice > input:disabled ~ .market-indicator {background:Canvas;border-color:GrayText}
+  .market-choice > input:disabled ~ .market-indicator::after {background:GrayText}
+  [data-market] .market-input[aria-invalid="true"] {border:var(--edge) dashed CanvasText}
+}

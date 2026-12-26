@@ -8,6 +8,7 @@ import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../design/market_fixture.dart';
 import '../household/harness.dart';
 
 Finder key(String k) => find.byKey(ValueKey(k));
@@ -85,6 +86,34 @@ const germany = [
 ];
 
 void main() {
+  for (final (label, switches, preview) in [
+    ('classic with hidden categories', {hideCategoriesFlag}, false),
+    ('Market with category editor', marketFlags, false),
+    ('Market with stores only', {...marketFlags, hideCategoriesFlag}, true),
+  ]) {
+    testWidgets('the skip hint names the destination in $label', (
+      tester,
+    ) async {
+      final flags = Flags(forced: switches);
+      addTearDown(flags.close);
+      await pumpOnboarding(
+        tester,
+        location: '/start/stores',
+        draft: const OnboardingDraft(step: OnboardingStep.stores),
+        flags: flags,
+      );
+      final hint = find.text(
+        preview ? de.marketSkipStoresHint : de.skipStoresHint,
+      );
+      await scrollTo(tester, hint);
+      expect(hint, findsOneWidget);
+      expect(
+        find.text(preview ? de.skipStoresHint : de.marketSkipStoresHint),
+        findsNothing,
+      );
+    });
+  }
+
   testWidgets('flag off: the fixed chips and both hints; picks are plain', (
     tester,
   ) async {
@@ -220,6 +249,46 @@ void main() {
       await tapKey(tester, 'chain-suggestion-lidl-DE');
       expect(o.onboarding.state?.stores, const [
         NewStore('Lidl', chain: (chain: 'lidl', country: 'DE')),
+      ]);
+    });
+
+    testWidgets('Market separates skipping an app from skipping stores', (
+      tester,
+    ) async {
+      region(tester, const Locale('de', 'DE'));
+      final o = await pumpOnboarding(
+        tester,
+        location: '/start/stores',
+        draft: const OnboardingDraft(step: OnboardingStep.stores),
+        flags: Flags(forced: {...marketFlags, openStoreAppFlag}),
+      );
+      await tapKey(tester, 'onboarding-store-Lidl');
+      await tapKey(tester, 'onboarding-next');
+      await tapKey(tester, 'store-app-back');
+      expect(o.onboarding.state?.step, OnboardingStep.stores);
+      await tapKey(tester, 'onboarding-next');
+      await tapKey(tester, 'store-app-skip');
+      expect(o.onboarding.state?.stores, const [NewStore('Lidl')]);
+      expect(o.onboarding.state?.step, OnboardingStep.need);
+    });
+
+    testWidgets('Market asks before saving stores on a further list', (
+      tester,
+    ) async {
+      region(tester, const Locale('de', 'DE'));
+      final o = await pumpOnboarding(
+        tester,
+        location: newHouseholdPath,
+        session: const InHousehold('peter', home, [home]),
+        flags: Flags(forced: {...marketFlags, openStoreAppFlag}),
+      );
+      await tester.enterText(key('household-name'), 'Ferienhaus');
+      await tapKey(tester, 'onboarding-store-Kaufland');
+      await tapKey(tester, 'create-household');
+      expect(o.session.createStores, isEmpty);
+      await tapKey(tester, 'store-app-connect');
+      expect(o.session.createStores, [
+        const [NewStore('Kaufland', chain: (chain: 'kaufland', country: 'DE'))],
       ]);
     });
 

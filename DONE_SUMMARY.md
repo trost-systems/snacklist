@@ -3740,3 +3740,129 @@ working.
 
 The three phrases already verified on build 1625 must still work: "Snacklist what's on the list",
 "Snacklist add" then the item, and "Open my Snacklist".
+
+## Market button study · 19 December 2026
+
+The Widgetbook trial isolates button depth while editing four bananas on a shared list. Change the count to six, claim them and save. Both versions use a 20 px content gutter and keep the hit area still while the button travels 4 px in 70 ms. The two 358 px examples share a draft in the browser review. At phone width a switch selects one at a time. Larger text stacks Done above Cancel in Flutter. This is a user-driven interaction with no timed loop.
+
+The contact sheet in `design/studio/out/controls-sheet.png` compares the initial state, mid-press, full press and saved state. [Review notes and reproduction](design/studio/controls/REVIEW.md) cover the light and dark captures, reduced motion and keyboard checks. An independent visual review preferred A because Cancel draws attention in B while Done is pressed. Both remain available for review. The shorter German error takes two lines at 200% and the retry ring stays clear. The check-off demos now tap the leading checkbox. All 418 Widgetbook tests and 144 browser layouts passed. No physical device, platform screen reader or real save was tested in this study.
+
+## Market Quick Add study · 19 December 2026
+
+**Button choice recorded.** Raise only the primary action, as in controls A. The [next study](design/studio/entry/REVIEW.md) keeps Quick Add flat and compares the item and action labels for an exact input. Start with “2 oat”, choose a previous purchase or the typed reading, then inspect the name, quantity and detail. Try an existing item and a correction. The two independent lists become switchable views at phone width. The field has a 12 px side inset at 358 px. The study is user-driven with no timed loop.
+
+Review sheets are generated under `design/studio/out` as `quick-add-paired.png`, `quick-add-mobile.png` and `quick-add-native.png`. A fresh review identified three issues. The default row now has a quiet outline distinct from the filled New state. An existing match shows a pencil and Edit within the name target. The German prompt specifies two cartons. Flutter frames include light, dark and large text. Browser checks cover normal and reduced motion. Sound is off initially. The optional add, check and restore use 03-E1, 01-G1 and 02-C.
+
+Widgetbook passed analysis, 454 tests and a web build. The studio passed 448 paired layouts plus 240 previous layouts. No production styling or live list data changed. Neither physical keyboards and touch ergonomics on phones nor screen readers, audio reproduction or live prediction were verified.
+
+## Market mobile suggestions · 19 December 2026
+
+Peter chose A for Quick Add. Use matching product rows so someone scanning on a phone can tap their own wording or a familiar product. The [mobile study](design/studio/entry/MOBILE.md) asks for two cartons of unsweetened oat milk. Start with two visible results, reach the right variety by swiping or tapping More, then see the quantity and variety on the list. The 358 px view shows one list with 12 px side insets around the field. A wider screen shows both starting states independently. This is an interactive study with no timed loop. The 48 px disclosure strip is still a proposal.
+
+The independent review found two hidden paths. A slim scroll indicator now shows when more options remain and the 320 px German example at 200% offers a Next action when expansion would obscure the field. The reviewer also suggested moving the variety into the title. Keeping it bold at the start of the second line preserves alignment and avoids pushing a long German product onto a third line. The quiet outline still previews Enter. Watch for unintended partial additions when testing with shoppers.
+
+The light and dark contact sheets are `design/studio/out/mobile-options-sheet.png` and `design/studio/out/mobile-native-sheet.png`. Widgetbook passed analysis, 476 tests and a release web build. The 160 simulated touch layouts at 304–430 px and the earlier 448 paired and 240 list layouts passed. No live data or production UI changed in this round. Physical devices, screen readers, the mobile keyboard itself, reduced motion in this new example and audio playback were outside this review.
+
+## Market full-height suggestions · 19 December 2026
+
+The [interactive prototype](design/studio/entry/FOCUS.md) gives suggestions the space above the keyboard and removes More. Pick unsweetened oat milk, adjust two cartons to three and type the name again. The same field stays mounted as the real list row comes into view. At 358 px the controls above the example replace the wider guide beside it. The field keeps its 12 px side insets. The 10.5 second silent demo plays once on request. The still at 8.58 seconds shows the existing item.
+
+The independent review found ambiguity about which product the controls changed. The controls now name the product and only that item has the active fill. Exact matches reveal every saved variety with that name. Partial input keeps the full sheet open. The typed option still adds separately to preserve the established editing behavior. The previous header and the new controls no longer crossfade over each other. Short screens prioritize the complete matching row over the illustrated header.
+
+Review sheets in `design/studio/out` are `focus-review-sheet.png`, `focus-add-sheet.png` and `focus-match-sheet.png`. Browser checks passed at 304–728 px across 224 layouts including German, dark mode and simulated touch. Checks include reduced motion, a keyboard-sized viewport change, a real touch pan in Chromium and the guided demo. Earlier studies passed their 160, 448 and 240 layout checks. This is a local HTML experiment. Physical keyboards, screen readers, sound reproduction and live list updates were outside the review.
+
+## Quick Add · matches inside Suggestions · 19 December 2026
+
+The [Market prototype](design/studio/entry/FOCUS.md) opens on three cartons of unsweetened oat milk already on the list. The illustrated header and close chevron stay fixed as a matching item joins the scrollable choices. The saved row offers editing and check-off. Add separately stays below it. Only adding an item brings up compact controls. At 358 px the field keeps its 12 px side insets. The 12-second silent walkthrough plays once on request and ends back on the list. A still at 8.6 seconds shows the match.
+
+Independent review caught a hidden section label on short screens, overlapping rows during dismissal and sample labels that stayed in the previous language. Matching rows now scroll without snapping, the departing sheet stays opaque on dismissal, and the sample varieties follow the language choice. Undo sits by the input to keep the chevron still.
+
+The review, add, match and close contact sheets are in `design/studio/out` as `focus-*-sheet.png`. Browser tests passed across 224 layouts at 304–728 px including English, German, dark mode, simulated touch and reduced motion. The previous studies passed 160, 448 and 240 layouts. This prototype changes no live app behavior. Real phone keyboards, assistive technology and live sync remain untested here.
+
+## Market Quick Add in Flutter · 19 December 2026
+
+Keep Suggestions full height until someone chooses an item. Saved varieties share the same scroll area as new suggestions, leaving the illustrated header, 48 px close target and input in place. At 358 px the field has 12 px side insets. The saved row supports Edit and check-off. Add separately makes the duplicate choice explicit. A single tap on a suggestion saves the item and reveals the list and its compact correction controls. Typing again restores the full sheet. There is no More button or confirmation step.
+
+The opt-in `market-quick-add` preview shares its palette and suggestion row with Widgetbook. The existing list handles edits, check-off and Undo. Transitions respect reduced motion through `hlMotion`. The app adds no sound or looping animation. The independent visual review led to clearer separate-add wording at 200% text, more room around the controls and a stable input during the transition.
+
+See `design/studio/entry/FOCUS.md` for the capture recipe. The Flutter review in `design/studio/out/quick-add-flutter.html` includes the 358 px flow and a German dark-mode example at 320 px with double-size text. The contact sheet `quick-add-flutter-motion.png` samples the transition every 50 ms. Six Market interaction tests and 476 Widgetbook tests passed. App and Widgetbook analysis passed. All 89 tests in the two Quick Add suites passed on Linux with Flutter 3.50.0, including the 36 screenshot checks that differed on macOS. The reference images were unchanged. The captures use simulated keyboard insets and fixture data. Physical keyboard behavior, assistive technology on a phone and live sync still need device review.
+
+## Snacklist identity study · 19 December 2026
+
+[Compare three symbols and two wordmarks](design/studio/identity/README.md) with one repeated story. The last squeeze of toothpaste leads to an addition on the shared list. Pickle and Berry change the colours and the runner. The mark stays fixed. The app samples share the first Market study’s illustrated header and leave the input clear. The paired post and site use a 20 px gutter at 712 px. At 358 px each is a full-width composition.
+
+The three strokes enter at frames 4, 8 and 12 and turn into a check at 17. The last letters settle by 50. All three 2.4 s films use the existing stereo cue once. Each preview plays on request and holds at the end. There is no loop seam. The first four frames preserve the master’s lead-in.
+
+The offline check covers 528 campaign and website combinations across 11 widths plus app comparisons, size tests, keyboard, touch and 438 animation positions. The build instructions reproduce the 358 and 712 px light, dark and reduced-motion stills under `design/studio/out/identity-frames/` and all-frame sheets under `identity-films/`. An independent review caught the tight round crop and crowded small face on the bag. The avatar now has more clearance, and the 16 and 24 px versions use a simpler cut. The apple is the first direction to test with shoppers. Recognition, physical-device review and a production decision remain open.
+
+## Snacklist apple close · 19 December 2026
+
+[B is the working symbol](design/studio/identity/README.md#apple-motion). Three quick strokes arrive at the first point of the finished check. The apple grows around it and the name rises underneath. The smiling bag stays in the archive. The stroke palette and lettering are still proposals. Published assets are unchanged.
+
+The four 1080 × 1350 drafts use the same centred 1080 px stage, with 135 px above and below. A square comparison plays the same marimba track once. The desktop review has a 16 px gap between artwork and choices. At 358 px, controls sit below the stage with two choices per row. Taps land at frames 4, 8 and 12. The check starts at 17 and the leaves appear after the rim closes at 37. The name settles by 50. The 2.4 s one-shot opens on its end poster, including with reduced motion.
+
+Chromium, WebKit and Firefox each checked 1,156 quarter-frame samples across four palettes. Measured check drift was 0.000 px at the export size. The final uncompressed artwork matched the previous poster pixel for pixel. Both audio channels aligned with the master on all five exports. An independent frame review caught a fleck of gold at the join and an early leaf in the gap at the top. The colour now resolves by frame 17 and the rim closes before the leaves open. Rebuild the 358 and 712 px review captures in `design/studio/out/identity-frames/` and the full sheets in `design/studio/out/apple-motion/` with the study instructions. Phone playback, lettering and palette approval remain open.
+
+## Snacklist Market design review · 20 December 2026
+
+The [offline review](design/studio/review/README.md) pairs each design question with a real use. Try Market and Sprig lettering, theme scope, selected controls and two ways to introduce the last bottle of olive oil. The kit combines all four choices in a campaign and a list. A second page lets the reviewer save a logo, drawing or theme. The writing guide and bilingual drafts cover LinkedIn, X, a mobile landing page and a vertical ad. The shopper who notices the last drop adds a bottle. It stays unchecked for the next person at the shop.
+
+At 712 px the lettering pair has a 14 px gutter and the combined story and list have a 16 px gutter. At 358 px compare both names side by side, swap the larger studies in place and scroll from the story to the list. The [Orchard close](design/studio/lettering/README.md) keeps the two-leaf apple and green, gold and ink. The 1080 px transparent square sits between 135 px cream margins in the 4∶5 MP4. At 30 fps frames 0–3 are clear, 4, 8 and 12 start the strokes, 17–27 draw the check in place, 25–43 form the apple and leaves, and 35–50 lift the name. The last pose holds through 71 and supplies the poster. Play once on request, including with reduced motion. Sound is deferred.
+
+Independent reviews caught an outline flash at the join, an ambiguous small i, cramped headline spacing, and confusion between previewing a choice and recording it on a phone. The new silent proofs blend directly into ink on frames 14–17, round the small Sprig dot, loosen headline tracking and separate Preview from Pick. The older motion studies keep their original frames. The site example now includes the same unchecked item as the post.
+
+Run `bash design/studio/review/make.sh` for the portable kit, frame sheets and phone and desktop captures in `design/studio/out/review-frames/`. Widgetbook passed 566 tests, analysis and a release web build. Chromium, Firefox and WebKit each checked 2,312 motion positions with zero measured drift, 1,600 colour states and all 16 combinations in the review. The flat colour tests cover 416 pairs. Decoded MOV samples preserved alpha. The desktop and phone layouts use fixture data. Physical devices, assistive technology and recognition with real shoppers remain open. No production theme, audio, list behaviour or publishing change is part of this round.
+
+## Last drop · silent campaign film · 20 December 2026
+
+The [motion study](design/studio/campaign/film/README.md) starts at the pan and ends back at dinner. An explicit tap carries the same bottle and name to an unchecked item on the shared list. This is an illustrated edit of Quick Add. Leave the real correction controls in a product walkthrough. The four English and German 1080 px drafts fill 4∶5 and 9∶16. The player has a 24 px gutter beside the controls. At 358 px the controls move below. The vertical version keeps the attribution under the product and clear space below for placement controls.
+
+Play once on request. The still cover includes Snacklist and Mia’s addition. The film opens on the reluctant drop for two seconds, cuts to the query and tap at frames 60–111, and carries the name into the shared result over 112–136. The fork lifts and the cook settles. The four transparent lead frames of Orchard overlap the held dinner. The first green stroke arrives at 232. Each export lasts 300 frames at 30 fps. There is no audio or loop.
+
+Independent review found an ambiguous poster, a collision between the bottle and the list title, and four blank frames before the closing stroke. The campaign stills now serve as covers, the title waits for the bottle to clear, and the transparent master supplies the closing frames directly. This also keeps letter edges stable in the final hold. Chromium, Firefox and WebKit checked all 1,200 poses per engine, both names against Orchard, controls and seek behaviour. Inspect `out/review-frames/kitchen-*` for decoded sheets and `movie-*` for the light, dark and reduced-motion player at 358 and 712 px. Device playback, placement overlays and audience comprehension still need field checks.
+
+## Sprig and the Market list · 20 December 2026
+
+The [selected kit](design/studio/review/SPRIG.md) carries Sprig, Whole list, Colour and Last drop. Its 96 files include silent work in English and German. The comparison archive keeps the previous choices. Both builds passed in Chromium, Firefox and WebKit. Neither one changes a shipped mark or sound.
+
+### Last drop in Flutter
+
+**Plan.** Notice the last pour, tap the bottle from history and keep cooking. The [walkthrough](design/studio/entry/FIELD.md) uses actual widgets and a fixture list. Keep the keyboard inset, device chrome and audio out of the picture.
+
+**Layout.** A 358 px column holds the phone capture next to the instructions with a 26 px gap. On narrow screens the theme and chapter sit above the crop and the next step below. The in-app picker can use one, two or four columns.
+
+**Beats.** Type three letters, choose the oil, adjust the quantity, find the existing row, check it off and undo. The 3.1 s add replay begins with suggestions and ends on the compact controls. The 5.2 s shopping replay starts and ends with the same unchecked row. Both start on the first frame and run on demand with reading holds.
+
+**Captured.** All four themes in both brightness modes at 358 px, match and correction at 320 px with German at double text size, reduced motion and a 700 px layout check. The walkthrough uses 64 main frames and ten supplementary views. The restored image matches the pre-tick image in each theme. Keep captures in `design/studio/out/market-frames/` and rebuild them with the linked recipe.
+
+**Review.** The previous row could peek out beneath the header. Align a fitting section and pin the stepper by the input during the reveal. Show the variant in the chip without repeating it in the heading. Smooth the returning row and use an outline alongside the selected theme’s dot. At large type, prioritise the name and allow a long note to wrap. A two-client check exposed a notice covering the first store. Let the sign show the shopper’s name when there is room and a compact count at large sizes. Keep the full label for assistive technology.
+
+**Mobile web.** A tap on + left the iPhone web editor disconnected. The next name reached the browser but the previous controls stayed in Flutter. Reuse the store pick’s focus recovery for touch on the Market web stepper. Verify the suggestion itself in the iPhone test. The regular list and keyboard traversal retain their behaviour.
+
+**Still to check.** Real keyboard behaviour, assistive technology on phones, shared edits on physical devices and first-time recognition by shoppers. Keep the draft and preview flags in place.
+
+## Market item editor · 20 December 2026
+
+The [Quick Add](design/studio/entry/FIELD.md) handoff is selected. In the [editor preview](design/studio/entry/EDITOR.md), use the item itself as the heading and keep quantity within reach. Done saves the changed fields. Cancel leaves the row alone. The regular sheet remains available with the preview off. The button from the control study now lives in the app. Widgetbook uses the same form and the real list row.
+
+The local two-shopper test saved six bananas and “Two ripe” while preserving a simultaneous brand change. Cancel, reload and touch focus passed in local checks. The short and full offline reviews each cover 48 Flutter frames. Sharing, landscape, large German text, keyboard navigation, units and an interrupted flag rollout have widget coverage. The existing Quick Add pages and clips rebuilt byte for byte.
+
+Keep the editor behind `market-quick-add`. Review the field order and test on physical phones with assistive technology before rollout.
+
+## Market field order · 20 December 2026
+
+The [editor](design/studio/entry/EDITOR.md) now puts Details directly under Quantity and Brand below the note. Tab follows the fields. The saved row still shows Brand first. The regular editor and the rollout setting are unchanged.
+
+The silent 8.5 s replay opens the editor, steps from four bananas to six, adds “Two ripe” and returns to a single unchecked row. At 358 px the 16 px gutters stay fixed and the note moves up 82 px. The full review includes the 320 px German layout. The visual review caught a hidden leading digit in “600 g” and a press too brief to show the button moving. The Market stepper now allows room for its focus outline. The replay holds Done through its 4 px press. All 160 Quick Add captures still match. Physical phone and assistive technology checks remain open.
+
+## Market shopping recovery · 20 December 2026
+
+The editor order is approved for the draft. The [next review](design/studio/entry/RECOVERY.md) follows olive oil through a mistaken check-off, Undo, Recently used, waiting offline, retry and refusal. Market gives the notices and navigation the device colour and keeps Open in app compact. When independent lists share a name, their existing distinguishing text has a line of its own. Both previews remain off by default.
+
+The two-phone local run caught a 32 px Undo button under desktop density. Both browser profiles now report 48 px. An immediate refusal could leave a zero-height active row in either layout. Both now restore it, with a second tap covered. Tests also cover a shared update during connection loss, the in-sheet action while typing, German at 310% and the compact header on 320 px. The standalone review and silent clip use Flutter frames. Recheck with physical devices and assistive technology before release.
+
+## Market list switching and invitations · 20 December 2026
+
+Shopping recovery is approved for the draft. The [sharing review](design/studio/entry/SHARING.md) follows Peter and Lea through Cabin trip in two different themes. Opening a list, managing access and choosing a voice default are three separate actions. Keep Invite inside the selected list’s menu. Show a temporary invitation cue on the recipient’s shopping title and keep the names inside Lists. The existing independent-list pilot and the Market flag stay off.
+
+The walkthrough uses measured Flutter targets, a silent 25.2 s handoff, the alternate one-use code and the whole-household comparison. On an isolated local stack, two emulated phones and a third account confirmed the offer could be cancelled, withdrawn, declined or accepted. Only the trip became newly accessible after acceptance. The other private lists stayed private. The named and code paths have separate recovery controls. Check the native share sheet, real keyboards and screen readers before release.

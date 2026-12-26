@@ -1,0 +1,50 @@
+{
+  "squeeze": {
+    "en": {
+      "title": ["Almost out?", "On our list."],
+      "line": ["I add it while I’m", "still at the sink."],
+      "alt": "A tube gives up its last drop. Mint toothpaste is on the shopping list, still unchecked."
+    },
+    "de": {
+      "title": ["Fast leer?", "Notiert."],
+      "line": ["Noch im Bad setz ich’s", "auf unsere Liste."],
+      "alt": "Der letzte Klecks aus der Tube. Zahnpasta mit Minze steht auf der Einkaufsliste. Das Kästchen ist noch leer."
+    }
+  },
+  "suggestion": {
+    "en": {
+      "title": ["Mint?", "As usual."],
+      "line": ["I type “tooth” and pick", "the one I bought before."],
+      "alt": "Typing “tooth” brings up mint toothpaste from a previous purchase at the chemist."
+    },
+    "de": {
+      "title": ["Minze?", "Wie immer."],
+      "line": ["Ich tippe „zahn“ und", "wähle meine Sorte."],
+      "alt": "Nach „zahn“ schlägt Snacklist die Zahnpasta mit Minze von einem früheren Einkauf in der Drogerie vor."
+    }
+  },
+  "stops": {
+    "en": {
+      "title": ["One list.", "Two stops."],
+      "line": ["I pick a store", "for each item."],
+      "alt": "The same list groups mint toothpaste under Chemist and bread under Market. Both items are unchecked."
+    },
+    "de": {
+      "title": ["Eine Liste.", "Zwei Läden."],
+      "line": ["Ich wähle den Laden", "für jeden Artikel."],
+      "alt": "Eine Liste mit Zahnpasta unter Drogerie und Brot unter Markt. Beide Artikel sind noch offen."
+    }
+  },
+  "share": {
+    "en": {
+      "title": ["Who brings", "what?"],
+      "line": ["Lea’s bringing", "two bananas."],
+      "alt": "The banana editor shows that Lea’s bringing two. My “I’ll bring it” box is still empty."
+    },
+    "de": {
+      "title": ["Wer bringt", "was mit?"],
+      "line": ["Lea bringt zwei", "Bananen mit."],
+      "alt": "Beim Bearbeiten der Bananen sehe ich, dass Lea zwei mitbringt. Ich kann meinen Anteil angeben."
+    }
+  }
+}

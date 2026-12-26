@@ -11,7 +11,6 @@ import 'package:family_groceries/list/list_cache.dart';
 import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/list/list_holds.dart';
 import 'package:family_groceries/list/list_screen.dart';
-import 'package:family_groceries/list/list_view/item_row.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/shell/list_scope.dart';
@@ -25,6 +24,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 import '../household/harness.dart';
 import 'dictation_test.dart' show FakeDictation;
 import 'fake_repository.dart';
+import 'item_targets.dart';
 
 const _home = Household(id: 'home', name: 'Zuhause', isDefault: true);
 const _club = Household(id: 'club', name: 'Sommerfest');
@@ -158,9 +158,7 @@ void main() {
       for (final row in home.rows.values)
         if (row.status == ItemStatus.bought) row.name,
     ];
-    await tester.tap(
-      find.byWidgetPredicate((w) => w is ItemRow && w.item.name == 'Bohnen'),
-    );
+    await tester.tap(checkboxForItem('Bohnen'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(home.sent, isEmpty, reason: 'the row still closes');

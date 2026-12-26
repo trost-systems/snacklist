@@ -5,7 +5,7 @@
 //
 //   node journeys/tips-first-shop.mjs <evidence dir> [--lang de|en]
 import process from 'node:process';
-import { answerShopAsk, apiAs, capture, instance, itemRow, logger, member, openApp, reveal, signIn, typeInto } from '../helpers/lib.mjs';
+import { answerShopAsk, apiAs, capture, instance, itemName, itemRow, logger, member, openApp, reveal, signIn, typeInto } from '../helpers/lib.mjs';
 
 const [dir, ...rest] = process.argv.slice(2);
 const lang = rest.includes('--lang') ? rest[rest.indexOf('--lang') + 1] : 'de';
@@ -68,7 +68,7 @@ try {
   const edited = afterTick[0];
   const sheet = b.page.getByRole('group', { name: b.L('editSheet'), exact: true });
   await reveal(b.page, itemRow(b.page, edited).first());
-  await itemRow(b.page, edited).first().click({ button: 'right' });
+  await itemName(b.page, b.L, edited).first().click();
   await sheet.waitFor({ timeout: 10_000 });
   await typeInto(sheet.getByRole('textbox', { name: b.L('fieldName') }), `${edited} Bio`);
   await sheet.getByRole('button', { name: b.L('done'), exact: true }).click();

@@ -63,6 +63,79 @@ void main() {
     },
   );
 
+  for (final failure in [
+    null,
+    const FeedbackOffline(),
+    const FeedbackIdTaken(),
+    const FeedbackScreenshotRefused('quota'),
+  ]) {
+    test(
+      'a late response cannot touch another account · ${failure.runtimeType}',
+      () async {
+        await start();
+        cubit.edit('For the first account');
+        final ready = repo.hold = Completer<void>();
+        if (failure != null) {
+          repo
+            ..error = failure
+            ..failNext = 1;
+        }
+        final first = cubit.send(sampleContext);
+        expect(repo.calls, hasLength(1));
+        cubit
+          ..open(userId: 'other')
+          ..edit('Keep this');
+        final id = cubit.id;
+        ready.complete();
+        expect(await first, isFalse);
+        cubit.open(userId: 'other');
+        expect(cubit.state.status, FeedbackStatus.editing);
+        expect(cubit.id, id);
+        expect(cubit.state.message, 'Keep this');
+        expect(await sent(), isEmpty);
+      },
+    );
+  }
+
+  test('device information cannot move a draft to a different user', () async {
+    await start();
+    cubit.edit('Not for another account');
+    final ready = Completer<FeedbackContext>();
+    final waiting = cubit.sendWith(() => ready.future);
+    expect(cubit.state.status, FeedbackStatus.sending);
+    cubit.accountChanged('max');
+    expect(cubit.state.message, 'Not for another account');
+    cubit
+      ..accountChanged(null)
+      ..open(userId: 'new')
+      ..edit('Another draft');
+    ready.complete(sampleContext);
+    expect(await waiting, isFalse);
+    expect(cubit.state.message, 'Another draft');
+    expect(repo.calls, isEmpty);
+    expect(await sent(), isEmpty);
+  });
+
+  test(
+    'a device read failure is retryable and does not lose the message',
+    () async {
+      await start();
+      cubit.edit('Try again');
+      final before = cubit.id;
+      expect(
+        await cubit.sendWith(() => throw StateError('unavailable')),
+        isFalse,
+      );
+      expect(cubit.state.status, FeedbackStatus.failed);
+      expect(cubit.state.message, 'Try again');
+      expect(repo.calls, isEmpty);
+      expect(await cubit.send(sampleContext), isTrue);
+      expect(repo.calls.single.id, before);
+      expect(repo.calls.single.author, 'max');
+      expect(cubit.state.canSend, isFalse);
+    },
+  );
+
   test('a double tap sends once', () async {
     await start();
     cubit.edit('Doppelt');
@@ -161,6 +234,36 @@ void main() {
     expect(await cubit.send(sampleContext), isFalse);
     expect(cubit.id, isNot(first));
     expect(await cubit.send(sampleContext), isTrue);
+  });
+
+  test('a screenshot revision follows its draft and consent', () async {
+    await start();
+    final original = Uint8List.fromList([1]);
+    final other = Uint8List.fromList([2]);
+    final edited = Uint8List.fromList([3]);
+    cubit
+      ..edit('Original text')
+      ..attach(original)
+      ..setSendScreenshot(on: false);
+    repo.failNext = 1;
+    final id = cubit.id;
+    expect(await cubit.send(sampleContext), isFalse);
+    cubit.revise(other, edited);
+    expect(cubit.state.screenshot, same(original));
+    expect(cubit.id, id);
+    cubit.revise(original, edited);
+    expect(cubit.state.screenshot, same(edited));
+    expect(cubit.state.sentScreenshot, isNull);
+    expect(cubit.id, isNot(id));
+    cubit
+      ..setSendScreenshot(on: true)
+      ..revise(original, other);
+    expect(await cubit.send(sampleContext), isTrue);
+    expect(repo.calls.last.screenshot, same(edited));
+    cubit
+      ..open(userId: 'other', screenshot: other)
+      ..revise(edited, original);
+    expect(cubit.state.screenshot, same(other));
   });
 
   test('after a send, or for another account, the form starts blank', () async {

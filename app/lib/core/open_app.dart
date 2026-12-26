@@ -1,6 +1,7 @@
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/open_app_platform.dart';
 import 'package:family_groceries/core/store_listings.dart';
+import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -133,6 +134,61 @@ class const OpenAppCard({
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = SnacklistColors.of(Theme.of(context).brightness);
+    if (activeMarketColors(context) case final colors?) {
+      // The list is already useful in the browser. Keep the optional
+      // hand-off to the installed app on one line at ordinary sizes.
+      final style = marketControl(
+        colors,
+        title: true,
+      ).copyWith(textStyle: const WidgetStatePropertyAll(MarketType.row));
+      return Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: HlSpace.s3,
+          vertical: HlSpace.s2,
+        ),
+        child: DecoratedBox(
+          key: const ValueKey('open-app-card'),
+          decoration: BoxDecoration(
+            color: colors.field,
+            borderRadius: marketCorners(
+              MarketTokens.smallRound,
+              MarketTokens.smallTight,
+            ),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextButton(
+                  key: const ValueKey('open-app-open'),
+                  onPressed: onOpen,
+                  style: style,
+                  child: Row(
+                    spacing: HlSpace.s2,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsetsDirectional.only(start: HlSpace.s2),
+                        child: Icon(Icons.phone_iphone_outlined, size: 20),
+                      ),
+                      Flexible(child: Text(l10n.marketOpenInApp)),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: HlSpace.s1),
+              SizedBox.square(
+                dimension: HlSize.target,
+                child: IconButton(
+                  key: const ValueKey('open-app-close'),
+                  onPressed: onClose,
+                  style: style,
+                  icon: Icon(Icons.close, size: 22, semanticLabel: l10n.close),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: HlSpace.s3,

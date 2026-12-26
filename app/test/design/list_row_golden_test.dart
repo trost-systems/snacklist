@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
+import '../list/item_targets.dart';
 import 'fonts.dart';
 
 final _at = DateTime.utc(2026, 11);
@@ -82,11 +83,11 @@ void main() {
       );
       Finder row(Item item) => find.byKey(ValueKey(item.id));
       // Brot and the long name struck, Vollmilch a quarter into its draw.
-      await tester.tap(row(_rows[2]));
-      await tester.tap(row(_rows[3]));
+      await tester.tap(itemCheckbox(row(_rows[2])));
+      await tester.tap(itemCheckbox(row(_rows[3])));
       await tester.pump();
       await tester.pump(HlDuration.short * 3 ~/ 4);
-      await tester.tap(row(_rows[1]));
+      await tester.tap(itemCheckbox(row(_rows[1])));
       await tester.pump();
       await tester.pump(HlDuration.short ~/ 4);
       await expectLater(

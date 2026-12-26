@@ -1,0 +1,30 @@
+/* Mobile comparison has one preview bar and keeps votes in the same place. */
+.versions,
+.routes {
+  display: none!important;
+}
+button,
+summary {
+  -webkit-tap-highlight-color: transparent;
+}
+button:active,
+summary:active {
+  filter: brightness(.91);
+}
+button:focus-visible,
+summary:focus-visible {
+  outline-offset: -3px!important;
+}
+@media (max-width:599px) {
+  main:has(.samples) {
+    grid-template-areas: 'themes' 'options' 'samples' 'states' 'notes'!important;
+  }
+}
+@media (max-width:619px) {
+  #caption,
+  figure p,
+  #note,
+  #metrics {
+    padding-inline: 12px;
+  }
+}

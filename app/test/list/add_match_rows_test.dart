@@ -357,7 +357,7 @@ void main() {
       await tester.tap(key('match-1'));
       await tester.pumpAndSettle();
       expect(named(tester, 'Nudeln').single.status, ItemStatus.bought);
-      expect(inSheet(find.text('Nudeln abgehakt')), findsOneWidget);
+      expect(inSheet(find.text('Abgehakt: Nudeln')), findsOneWidget);
       expect(typed(tester), isEmpty);
       expect(matchEvents().last, 'add_match_outcome:tick');
     });

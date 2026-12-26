@@ -52,6 +52,36 @@ void revealFocus(
   if (context == null) {
     return;
   }
+  final scroll = Scrollable.maybeOf(context, axis: Axis.vertical);
+  final target = context.findRenderObject();
+  if (scroll != null &&
+      scroll.axisDirection == AxisDirection.down &&
+      scroll.position.hasViewportDimension &&
+      target is RenderBox &&
+      target.hasSize) {
+    final inset = MediaQuery.maybePaddingOf(context)?.bottom ?? 0;
+    final height = target.size.height;
+    if (height + inset > scroll.position.viewportDimension) {
+      // A long entry can be taller than the viewport. Start at its heading
+      // so the shopper can tell which entry has focus.
+      Scrollable.ensureVisible(
+        context,
+        duration: duration ?? Duration.zero,
+        curve: curve ?? Curves.ease,
+      );
+      return;
+    }
+    if (inset > 0) {
+      // A list can extend behind a floating bar. Reveal the focused box
+      // together with the obscured part of its viewport.
+      target.showOnScreen(
+        rect: Rect.fromLTWH(0, 0, target.size.width, height + inset),
+        duration: duration ?? Duration.zero,
+        curve: curve ?? Curves.ease,
+      );
+      return;
+    }
+  }
   // Each moves only when the node is past its edge, so one of them at most.
   for (final edge in [
     ScrollPositionAlignmentPolicy.keepVisibleAtStart,
@@ -110,12 +140,17 @@ class const HexFocusRingPainter(
   final Color color, {
   final double contour = 0,
   final double inset = 0,
+
+  /// A segmented control may supply the same radii as its selection face.
+  final BorderRadius? radius,
 }) extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final hex = Rect.fromLTRB(0, inset, size.width, size.height - inset);
-    Path outline(double outset) =>
-        const HexBorder().pathFor(hex, outset: outset);
+    Path outline(double outset) => switch (radius) {
+      final corners? => Path()..addRRect(corners.toRRect(hex).inflate(outset)),
+      null => const HexBorder().pathFor(hex, outset: outset),
+    };
     if (contour > 0) {
       canvas.drawPath(
         outline(-contour / 2),
@@ -132,7 +167,8 @@ class const HexFocusRingPainter(
   bool shouldRepaint(HexFocusRingPainter oldDelegate) =>
       oldDelegate.color != color ||
       oldDelegate.contour != contour ||
-      oldDelegate.inset != inset;
+      oldDelegate.inset != inset ||
+      oldDelegate.radius != radius;
 }
 
 /// A [HexBorder] whose side may carry the focus ring (a chip's): only the

@@ -407,6 +407,19 @@ void main() {
   });
 
   group('the account page (More: Konto)', () {
+    void mockCopy(WidgetTester tester, Future<void> Function(MethodCall) copy) {
+      final messenger = tester.binding.defaultBinaryMessenger
+        ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.setData') {
+            await copy(call);
+          }
+          return null;
+        });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+    }
+
     testWidgets('shows who is signed in, export and deletion only', (
       tester,
     ) async {
@@ -422,21 +435,9 @@ void main() {
       tester,
     ) async {
       final copied = <Object?>[];
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (call) async {
-          if (call.method == 'Clipboard.setData') {
-            copied.add((call.arguments as Map<Object?, Object?>)['text']);
-          }
-          return null;
-        },
-      );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
-          null,
-        ),
-      );
+      mockCopy(tester, (call) async {
+        copied.add((call.arguments as Map<Object?, Object?>)['text']);
+      });
       await pump(tester, settings());
       final email = find.text('peter@fg.test');
       expect(
@@ -456,6 +457,61 @@ void main() {
       await tester.pump();
       expect(copied, ['peter@fg.test']);
       expect(find.text('Kopiert'), findsOneWidget);
+    });
+
+    testWidgets('a denied copy stays private and can be retried', (
+      tester,
+    ) async {
+      final write = Completer<void>();
+      var attempts = 0;
+      mockCopy(tester, (_) async {
+        attempts++;
+        if (attempts == 1) {
+          await write.future;
+          throw PlatformException(code: 'denied', message: 'peter@fg.test');
+        }
+      });
+      await pump(tester, settings());
+      final copy = find.byKey(const ValueKey('account-email-copy'));
+      await tester.tap(copy);
+      await tester.pump();
+      expect(find.byType(SnackBar), findsNothing);
+      write.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Kopiert'), findsNothing);
+      expect(
+        find.text('Kopieren fehlgeschlagen. Versuch es erneut.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('peter@fg.test'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.tap(copy);
+      await tester.pumpAndSettle();
+      expect(find.text('Kopiert'), findsOneWidget);
+      expect(attempts, 2);
+    });
+
+    testWidgets('a late clipboard result stays off the next route', (
+      tester,
+    ) async {
+      final write = Completer<void>();
+      mockCopy(tester, (_) => write.future);
+      await pump(tester, settings());
+      final copy = find.byKey(const ValueKey('account-email-copy'));
+      await tester.tap(copy);
+      await tester.pump();
+      final nav = Navigator.of(tester.element(copy))
+        ..push<void>(
+          MaterialPageRoute(builder: (_) => const Scaffold(body: Text('Next'))),
+        );
+      await tester.pumpAndSettle();
+      write.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+      nav.pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     testWidgets('a sign-in without an email shows no address row', (

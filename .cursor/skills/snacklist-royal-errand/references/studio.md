@@ -10,6 +10,12 @@ Extract the studio archive into an empty directory such as `build/royal-errand/`
 
 If inputs are missing, identify what the requested shot needs. Continue any story work or checks that the available files support. Keep working files, review renders and private links out of the public repository.
 
+## Check the products
+
+From the repository root, `node design/studio/products/check.mjs --scene royal` checks the existing series vocabulary. For a new episode put its exact names, one per line without notes, in a local shot list. Run `node design/studio/products/check.mjs --file items.txt --out take-art` with a fresh target. Use that [illustration kit](../../../../design/studio/products/README.md) to check the phone against the matching object in the tapestry. Keep its silhouette and distinguishing detail even in a woven treatment. Popping corn is still kernels when it goes on the list.
+
+Include quiet props that are shopping items, neighbours behind a popup, suggestions, food named by the assistant, checked items, the poster and crops. Require a dedicated illustration even for a photographed product. Fix any missing or wrong drawing before filming. A shared set of words or a passing media check can't prove a new script or frame was covered. Compare the actual frames with the shot list at phone size. Keep the approved studio source intact and make a separate revision when changing a film.
+
 ## Find the closest reference
 
 | Need | Look at |

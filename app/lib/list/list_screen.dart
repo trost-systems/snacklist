@@ -3,12 +3,15 @@ import 'dart:math' show max;
 import 'dart:ui' show SemanticsHitTestBehavior;
 
 import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/core/scroll_through.dart';
 import 'package:family_groceries/design/bottom_scroll_edge.dart';
 import 'package:family_groceries/design/field_border.dart';
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/hex_border.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_feedback.dart';
 import 'package:family_groceries/design/measured_width.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/sticker.dart';
@@ -93,6 +96,7 @@ class const ShoppingList({
     // (joining or restoring one from More): the sheet and the screen start
     // over with it, or adds would go to the household that was left.
     final list = context.select<ListCubit, ListCubit>((cubit) => cubit);
+    final palette = MarketPreference.previewOf(context);
     return MultiBlocProvider(
       key: ObjectKey(list),
       providers: [
@@ -123,6 +127,8 @@ class const ShoppingList({
                   context.read<Flags?>()?.isOn(addSheetCompactFlag) ?? false,
               matchRows: () =>
                   context.read<Flags?>()?.isOn(addMatchRowsFlag) ?? false,
+              market: () =>
+                  context.read<Flags?>()?.isOn(marketQuickAddFlag) ?? false,
               listPeeks: () =>
                   context.read<Flags?>()?.isOn(addAe2ListPeeksFlag) ?? false,
             );
@@ -134,7 +140,12 @@ class const ShoppingList({
         // The list's snackbars float above the add bar, not above the tabs.
         child: ScaffoldMessenger(
           // Job 234: the question after a tick, the summary after Beenden.
-          child: listParts(context).around(_ShoppingList(dictation: dictation)),
+          child: listParts(context).around(
+            MarketSurface(
+              palette: palette,
+              child: _ShoppingList(dictation: dictation),
+            ),
+          ),
         ),
       ),
     );
@@ -157,6 +168,7 @@ class _ShoppingListState() extends State<_ShoppingList> {
 
   /// The page under the add bar, which takes the wheel over the bar.
   final _page = GlobalKey(debugLabel: 'list-page');
+  final _listView = GlobalKey<ShoppingListViewState>();
 
   /// The item whose price editor is open (job 190): the add bar steps
   /// aside for it, so the editor and the total fit above the keyboard.
@@ -168,8 +180,7 @@ class _ShoppingListState() extends State<_ShoppingList> {
   final _chipWidth = ValueNotifier<double>(0);
   final _anpassenWidth = ValueNotifier<double>(0);
 
-  /// The bar's room for the partner's new adds, null until laid out:
-  /// narrower than their line, it shows below the household chip instead.
+  /// Room for a partner's additions, null until the header has laid out.
   final _statusRoom = ValueNotifier<double?>(null);
 
   /// The open add sheet's height: the list behind it ends above it.
@@ -207,6 +218,10 @@ class _ShoppingListState() extends State<_ShoppingList> {
       defaultTargetPlatform != TargetPlatform.iOS &&
       defaultTargetPlatform != TargetPlatform.android;
 
+  /// The add bar is rebuilt after pricing. Autofocus only on its first
+  /// mount: a later one would open the sheet over the saved price.
+  var _addBarCreated = false;
+
   @override
   void initState() {
     super.initState();
@@ -222,6 +237,9 @@ class _ShoppingListState() extends State<_ShoppingList> {
     _links = context.read<ListLinks?>()?..changes.addListener(_linked);
     // A cold start's `/add` came before this list was built.
     _linked();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _addBarCreated = true;
+    });
   }
 
   /// A Home Screen widget's Add: the sheet opens, ready for typing.
@@ -395,13 +413,23 @@ class _ShoppingListState() extends State<_ShoppingList> {
 
   /// A refused write, in the list's own messenger while the list is on
   /// screen; false sends it to the app's (More, screens opened on top).
-  bool _rejected(String text) {
+  bool _rejected(Rejected rejection) {
     if (!mounted ||
         !TickerMode.valuesOf(context).enabled ||
         !(ModalRoute.of(context)?.isCurrent ?? true)) {
       return false;
     }
-    _snack(text);
+    final l10n = AppLocalizations.of(context);
+    final colors = activeMarketColors(context);
+    if (colors != null && rejection is ItemRejected) {
+      Notices.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          marketRejection(colors, l10n.marketChangeFailed(rejection.itemName)),
+        );
+    } else {
+      _snack(rejectionText(l10n, rejection));
+    }
     return true;
   }
 
@@ -432,6 +460,30 @@ class _ShoppingListState() extends State<_ShoppingList> {
     _openOnFocus = true;
   }
 
+  void _firstAdd(String name, String? listId) {
+    final current = context.read<ListCubit>().state;
+    final sheet = context.read<AddSheetCubit>();
+    // A switch or a remote change between touch-down and release may
+    // have replaced the empty list. Never add to a new destination.
+    if (!current.resynced ||
+        current.shownList?.id != listId ||
+        current.items.isNotEmpty ||
+        sheet.state.open ||
+        !sheet.market) {
+      return;
+    }
+    // A suggested starter is a complete action. Leave the input unfocused
+    // until the shopper actually asks for the keyboard.
+    sheet
+      ..show()
+      ..take(
+        Suggestion(
+          SuggestionSource.catalog,
+          ParsedEntry(name: name, deviceParsed: true),
+        ),
+      );
+  }
+
   void _take(Suggestion suggestion) {
     _afterAdd(context.read<AddSheetCubit>().take(suggestion));
     _refocusAfterTap();
@@ -439,7 +491,8 @@ class _ShoppingListState() extends State<_ShoppingList> {
 
   /// A match row's tap (job 324): the input clears for the next item.
   void _takeMatch(MatchRow row) {
-    if (context.read<AddSheetCubit>().takeMatch(row)) {
+    final sheet = context.read<AddSheetCubit>();
+    if (sheet.takeMatch(row) && sheet.state.text.isEmpty) {
       _input.clear();
     }
     _refocusAfterTap();
@@ -523,6 +576,14 @@ class _ShoppingListState() extends State<_ShoppingList> {
     final prices = context.select<Flags?, bool>(
       (flags) => flags?.isOn(pricesFlag) ?? false,
     );
+    // A tall pinned total can cover the entire editor above the keyboard.
+    // Calculate this once, before the scaffold changes the body's insets.
+    final inlineTotal =
+        prices &&
+        !declutter &&
+        activeMarketColors(context) != null &&
+        (MarketSign.compact(context) ||
+            MediaQuery.sizeOf(context).height < 500);
     final hasItems = context.select<ListCubit, bool>(
       (c) => c.state.items.isNotEmpty,
     );
@@ -546,8 +607,25 @@ class _ShoppingListState() extends State<_ShoppingList> {
         context.select<Flags?, bool>(
           (flags) => flags?.isOn(addAe2ListPeeksFlag) ?? false,
         );
+    final marketList = MarketScope.maybeOf(context) != null;
+    final market = peeks && marketList;
+    final listId = context.select<ListCubit, String?>(
+      (c) => c.state.shownList?.id,
+    );
+    final adjusted = context.select<AddSheetCubit, String?>(
+      (c) => switch (c.state.added) {
+        Added(:final item) when market => item.id,
+        _ => null,
+      },
+    );
+    final covered =
+        market &&
+        (adjusted == null ||
+            !context.select<ListCubit, bool>(
+              (c) => c.state.items[adjusted]?.status == ItemStatus.active,
+            ));
     final marks = context.select<AddSheetCubit, PeekMarks?>(
-      (c) => peeks ? c.state.peekMarks : null,
+      (c) => peeks && !covered ? c.state.peekMarks : null,
     );
     // The bar and the new adds below it go behind the sheet, but not AE2's.
     final barAway = session != null && open && !peeks;
@@ -620,17 +698,18 @@ class _ShoppingListState() extends State<_ShoppingList> {
                   excluding: open,
                   child: ExcludeSemantics(
                     // AE2's list stays readable, its actions blocked.
-                    excluding: open && !peeks,
+                    excluding: open && (!peeks || covered),
                     child: SyncIndicator(
                       rowTop: _Header._gap,
                       rowHeight: _Header.height,
                       cardTop: _Header.extentFor(tabs: tabs),
                       pillInset: _chipWidth,
+                      editWidth: _anpassenWidth,
                       barAway: barAway,
                       // A screen reader reads the new adds below the chip
                       // before the list, not after its last row: one node, so
                       // the sync shell beside it doesn't split their order.
-                      child: Semantics(
+                      builder: (inlineStatus) => Semantics(
                         container: true,
                         explicitChildNodes: true,
                         child: Stack(
@@ -641,12 +720,18 @@ class _ShoppingListState() extends State<_ShoppingList> {
                               child: BottomScrollEdge(
                                 clear: declutter,
                                 child: ShoppingListView(
+                                  key: _listView,
+                                  declutter: declutter,
+                                  inlineTotal: inlineTotal,
                                   onInteract: _leaveField,
+                                  onFirstAdd: marketList && !open
+                                      ? (name) => _firstAdd(name, listId)
+                                      : null,
                                   pricing: _pricing,
-                                  peek: marks == null
+                                  peek: !peeks
                                       ? null
                                       : SheetPeek(
-                                          marks: marks,
+                                          marks: marks ?? const PeekMarks(),
                                           sheetExtent: _sheetExtent,
                                           onTap: _close,
                                           onTickMatch: (item) =>
@@ -660,6 +745,7 @@ class _ShoppingListState() extends State<_ShoppingList> {
                                         )
                                       : null,
                                   header: _Header(
+                                    inlineStatus: inlineStatus,
                                     chipWidth: _chipWidth,
                                     anpassenWidth: _anpassenWidth,
                                     statusRoom: _statusRoom,
@@ -671,19 +757,20 @@ class _ShoppingListState() extends State<_ShoppingList> {
                             ),
                             // With the bar, behind the add sheet; with AE2's
                             // a tap goes through to the list, which closes it.
-                            IgnorePointer(
-                              ignoring: session != null && open,
-                              child: AnimatedOpacity(
-                                opacity: barAway ? 0 : 1,
-                                duration: hlMotion(context, glideDuration),
-                                curve: HlEasing.standard,
-                                child: _StatusBelow(
-                                  room: _statusRoom,
-                                  anpassenWidth: _anpassenWidth,
-                                  tabs: tabs,
+                            if (activeMarketColors(context) == null)
+                              IgnorePointer(
+                                ignoring: session != null && open,
+                                child: AnimatedOpacity(
+                                  opacity: barAway ? 0 : 1,
+                                  duration: hlMotion(context, glideDuration),
+                                  curve: HlEasing.standard,
+                                  child: _StatusBelow(
+                                    room: _statusRoom,
+                                    anpassenWidth: _anpassenWidth,
+                                    tabs: tabs,
+                                  ),
                                 ),
                               ),
-                            ),
                           ],
                         ),
                       ),
@@ -714,6 +801,9 @@ class _ShoppingListState() extends State<_ShoppingList> {
                         onClose: _close,
                         onPicked: _refocusAfterTap,
                         extent: _sheetExtent,
+                        savedRow: (item) =>
+                            _listView.currentState?.savedRow(item) ??
+                            const SizedBox.shrink(),
                       ),
                     ),
                   ),
@@ -730,7 +820,7 @@ class _ShoppingListState() extends State<_ShoppingList> {
                   // field; away while typing or pricing.
                   listParts(context).tripStrip(hidden: open || pricing != null),
                   // Decluttered, the total is a row of the list.
-                  if (prices && hasItems && !declutter)
+                  if (prices && hasItems && !declutter && !inlineTotal)
                     // In the add bar's place, it keeps clear of the shell's
                     // tab pill as the add bar does.
                     SafeArea(
@@ -738,11 +828,10 @@ class _ShoppingListState() extends State<_ShoppingList> {
                       bottom: pricing != null,
                       child: const TotalBar(),
                     ),
-                  Visibility(
-                    visible: pricing == null,
-                    maintainState: true,
-                    child: addBar!,
-                  ),
+                  // Recreate the bar after pricing. Keeping its state while
+                  // hidden left the web add field disconnected: the DOM took
+                  // the next item's text, and the sheet never saw it.
+                  if (pricing == null) addBar!,
                 ],
               ),
               child: ScrollThrough(
@@ -753,7 +842,7 @@ class _ShoppingListState() extends State<_ShoppingList> {
                     inputScroll: _inputScroll,
                     focus: _inputFocus,
                     barFocus: _barFocus,
-                    autofocus: _autofocus,
+                    autofocus: _autofocus && !_addBarCreated,
                     listening: _listening,
                     onSubmit: () => unawaited(_submit()),
                     onClose: _close,
@@ -822,7 +911,42 @@ class const _AddBar({
     final list = context.watch<ListCubit>();
     final open = sheet.open;
     final t = SnacklistColors.of(Theme.of(context).brightness);
+    final market = cubit.market;
+    final colors = marketColors(context);
+    const regularSize = 18.0;
+    final scaler = MediaQuery.textScalerOf(context);
+    final largeText = market
+        ? scaler.scale(MarketTokens.body) > 22
+        : scaler.scale(regularSize) > _composeHeight / 2;
     final hint = listening ? l10n.dictationListening : l10n.addFieldHint;
+    final hintStyle = market
+        ? MarketType.body.copyWith(color: colors.detail)
+        : TextStyle(fontSize: regularSize, color: scheme.onSurfaceVariant);
+
+    // When the whole question would shrink, use the existing item-name
+    // placeholder at full size. Keep the question as the accessible name.
+    Widget prompt(BuildContext context, BoxConstraints space) {
+      final fullWidth = TextPainter.computeWidth(
+        text: TextSpan(
+          text: hint,
+          style: DefaultTextStyle.of(context).style.merge(hintStyle),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+        maxLines: 1,
+      );
+      return FittedBox(
+        alignment: AlignmentDirectional.centerStart,
+        fit: BoxFit.scaleDown,
+        child: Text(
+          !listening && fullWidth > space.maxWidth ? l10n.tripItemName : hint,
+          semanticsLabel: hint,
+          maxLines: 1,
+          style: hintStyle,
+        ),
+      );
+    }
+
     void show() {
       cubit.show();
       // Text the microphone left behind.
@@ -833,22 +957,51 @@ class const _AddBar({
 
     // The hex is the container's, never the field's: an InputBorder on the
     // field changes its padding when focused (DECISIONS, Job 52 item 7).
-    final compose = Container(
-      key: const ValueKey('add-bar-hex'),
-      height: _composeHeight,
-      // The text starts clear of the tip; the buttons' own padding keeps
-      // their icons clear of the other one.
-      padding: const EdgeInsetsDirectional.only(
-        start: HlHex.tip * _composeHeight + HlSpace.s1,
-        end: HlHex.tip * _composeHeight - HlSpace.s1,
-      ),
-      decoration: ShapeDecoration(
-        color: t.surfaceRaised,
-        shape: HexBorder(
-          side: BorderSide(color: t.border, width: HlBorder.width),
+    final compose = ListenableBuilder(
+      listenable: focus,
+      builder: (context, child) => Container(
+        key: const ValueKey('add-bar-hex'),
+        // Keep the bar stable when the hint gives way to typed text.
+        // Leave room for a full line and caret at larger text scales.
+        constraints: BoxConstraints(
+          minHeight: _composeHeight,
+          maxHeight: largeText ? double.infinity : _composeHeight,
         ),
-        // Lifted off the list that scrolls under it, like a sticker.
-        shadows: HlSticker.shadow(Theme.of(context).brightness, StickerDepth.s),
+        // The text starts clear of the tip; the buttons' own padding keeps
+        // their icons clear of the other one.
+        padding: const EdgeInsetsDirectional.only(
+          start: HlHex.tip * _composeHeight + HlSpace.s1,
+          end: HlHex.tip * _composeHeight - HlSpace.s1,
+        ),
+        decoration: market
+            ? BoxDecoration(
+                borderRadius: marketCorners(
+                  MarketTokens.round,
+                  MarketTokens.tight,
+                ),
+                border: Border.all(
+                  color:
+                      focus.hasFocus &&
+                          FocusManager.instance.highlightMode ==
+                              FocusHighlightMode.traditional
+                      ? colors.focus
+                      : colors.boundary,
+                  width: HlBorder.width,
+                ),
+                color: colors.field,
+              )
+            : ShapeDecoration(
+                color: t.surfaceRaised,
+                shape: HexBorder(
+                  side: BorderSide(color: t.border, width: HlBorder.width),
+                ),
+                // Lifted off the list that scrolls under it, like a sticker.
+                shadows: HlSticker.shadow(
+                  Theme.of(context).brightness,
+                  StickerDepth.s,
+                ),
+              ),
+        child: child,
       ),
       child: Row(
         spacing: HlSpace.s2,
@@ -905,13 +1058,20 @@ class const _AddBar({
                       maxLengthEnforcement: MaxLengthEnforcement.enforced,
                       textInputAction: TextInputAction.send,
                       textCapitalization: TextCapitalization.sentences,
-                      style: TextStyle(fontSize: 18, color: scheme.onSurface),
+                      style: market
+                          ? MarketType.row.copyWith(color: colors.text)
+                          : TextStyle(
+                              fontSize: regularSize,
+                              color: scheme.onSurface,
+                            ),
                       decoration: InputDecoration(
-                        hintText: hint,
-                        hintStyle: TextStyle(
-                          fontSize: 18,
-                          color: scheme.onSurfaceVariant,
-                        ),
+                        hintText: largeText ? null : hint,
+                        hint: largeText ? LayoutBuilder(builder: prompt) : null,
+                        isDense: market || largeText ? true : null,
+                        contentPadding: market || largeText
+                            ? EdgeInsets.zero
+                            : null,
+                        hintStyle: hintStyle,
                         border: InputBorder.none,
                         counterText: '',
                       ),
@@ -941,6 +1101,12 @@ class const _AddBar({
               order: const NumericFocusOrder(5),
               child: IconButton(
                 key: const ValueKey('add-clear'),
+                style: market
+                    ? withFocusRing(
+                        IconButton.styleFrom(foregroundColor: colors.detail),
+                        colors.focus,
+                      )
+                    : null,
                 tooltip: l10n.clearInput,
                 icon: const Icon(Icons.close),
                 onPressed: () {
@@ -982,7 +1148,9 @@ class const _AddBar({
                     child: AnimatedContainer(
                       duration: hlMotion(context, HlDuration.short),
                       curve: HlEasing.standard,
-                      color: open
+                      color: market
+                          ? colors.paper
+                          : open
                           ? t.surfaceRaised
                           : t.surfaceRaised.withValues(alpha: 0),
                     ),
@@ -1008,13 +1176,16 @@ class const _AddBar({
                           onRefocus();
                         },
                         child: Container(
-                          height: addBarHeight,
-                          // The rows' own inset (item_row.dart).
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: HlSpace.s4,
+                          // Use the bar's spare space before taking any
+                          // height from the suggestions above the keyboard.
+                          constraints: const BoxConstraints(
+                            minHeight: addBarHeight,
                           ),
-                          alignment: Alignment.center,
-                          child: compose,
+                          padding: EdgeInsets.symmetric(
+                            vertical: HlSpace.s1,
+                            horizontal: market ? HlSpace.s3 : HlSpace.s4,
+                          ),
+                          child: Center(heightFactor: 1, child: compose),
                         ),
                       ),
                     ),
@@ -1029,7 +1200,7 @@ class const _AddBar({
   }
 }
 
-/// The compose field's height: the site's `.compose`.
+/// The compose field's minimum height: the site's `.compose`.
 const _composeHeight = 52.0;
 
 /// The bar above the list: the household chip (the switcher, job 169b),
@@ -1045,6 +1216,7 @@ const _composeHeight = 52.0;
 /// (job 229) the [ListSwitcherButton] takes the chip's place, and the list
 /// draws the bar and the status bar as one see-through layer.
 class const _Header({
+  required final Widget? inlineStatus,
   required final ValueNotifier<double> chipWidth,
   required final ValueNotifier<double> anpassenWidth,
   required final ValueNotifier<double?> statusRoom,
@@ -1074,14 +1246,21 @@ class const _Header({
     final t = SnacklistColors.of(Theme.of(context).brightness);
     final state = context.watch<ListCubit>().state;
     final top = MediaQuery.paddingOf(context).top;
-    return Column(
+    final colors = activeMarketColors(context);
+    // Name the destination when it has just one job. Editing a grocery
+    // remains a tap on its name, independent of store management.
+    final storesOnly = context.select<Flags?, bool>(
+      (flags) => flags?.isOn(hideCategoriesFlag) ?? false,
+    );
+    final content = Column(
       key: const ValueKey('list-header'),
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // The status bar keeps the page behind it, not passing rows; the
         // decluttered layer covers both.
         ColoredBox(
-          color: declutter ? Colors.transparent : t.surface,
+          color: colors?.cover ?? (declutter ? Colors.transparent : t.surface),
           child: SizedBox(height: top),
         ),
         LayoutBuilder(
@@ -1102,7 +1281,13 @@ class const _Header({
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: HlSpace.s2,
                 children: [
-                  _bar(context, l10n, state, row),
+                  _bar(
+                    context,
+                    l10n,
+                    state,
+                    row,
+                    stores: colors != null && storesOnly,
+                  ),
                   if (tabs)
                     MediaQuery.withClampedTextScaling(
                       // Large text still fits the 32 high tab hex.
@@ -1119,84 +1304,166 @@ class const _Header({
         ),
       ],
     );
+    if (colors == null) {
+      return content;
+    }
+    return ColoredBox(
+      color: colors.paper,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Stack(
+            children: [
+              MarketSign(colors: colors, child: content),
+              ?inlineStatus,
+            ],
+          ),
+          // A partner can add something just as the connection drops.
+          // When the name doesn't fit beside the compact status, let
+          // both messages take their own line above the first store.
+          if (context.read<ListCubit>().fresh.isNotEmpty)
+            LayoutBuilder(
+              builder: (context, constraints) => Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal:
+                      ShoppingListView.frameFor(
+                        constraints.maxWidth,
+                        state,
+                      ).side +
+                      HlSpace.s4,
+                ),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: SyncPillSpace.maxTextScale,
+                    child: _Status(room: statusRoom, below: true),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   Widget _bar(
     BuildContext context,
     AppLocalizations l10n,
     ListState state,
-    double row,
-  ) => SizedBox(
+    double row, {
+    required bool stores,
+  }) => SizedBox(
     height: height,
     child: MediaQuery.withClampedTextScaling(
       // Large text still fits the 52 high bar.
       maxScaleFactor: SyncPillSpace.maxTextScale,
-      child: ListenableBuilder(
-        listenable: Listenable.merge([chipWidth, anpassenWidth]),
-        builder: (context, _) => Row(
-          children: [
-            if (declutter)
-              ListSwitcherButton(
-                maxWidth: HouseholdChip.widest(
+      child: Row(
+        children: [
+          // Lay out Edit first. A theme or text change can swap its
+          // 48 px icon for the full label in a single frame.
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, space) {
+                final edit = row - space.maxWidth;
+                final limit = HouseholdChip.widest(
                   row,
-                  anpassen: anpassenWidth.value,
+                  anpassen: edit,
                   trouble: state.trouble != null,
-                ),
-                onWidth: (width) => chipWidth.value = width,
-              )
-            else
-              HouseholdChip(
-                maxWidth: HouseholdChip.widest(
-                  row,
-                  anpassen: anpassenWidth.value,
-                  trouble: state.trouble != null,
-                ),
-                onWidth: (width) => chipWidth.value = width,
-              ),
-            SyncPillSpace(row: row - chipWidth.value),
-            const SizedBox(width: HlSpace.s2),
-            Expanded(
-              child: MeasuredWidth(
-                onWidth: (width) => statusRoom.value = width,
-                child: Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: _Status(room: statusRoom),
-                ),
-              ),
+                );
+                return Row(
+                  children: [
+                    if (declutter)
+                      ListSwitcherButton(
+                        maxWidth: limit,
+                        onWidth: (width) => chipWidth.value = width,
+                      )
+                    else
+                      HouseholdChip(
+                        maxWidth: limit,
+                        onWidth: (width) => chipWidth.value = width,
+                      ),
+                    Expanded(child: _middle(edit, state.trouble != null)),
+                  ],
+                );
+              },
             ),
-            const SizedBox(width: HlSpace.s2),
-            // On the web the rows under the button keep their
-            // tappable semantics elements, which take a browser
-            // click before the framework sees it; the opaque node
-            // blocks them. Rows beside it stay tappable: they show
-            // in full.
-            Semantics(
-              container: true,
-              hitTestBehavior: SemanticsHitTestBehavior.opaque,
-              // Large text shrinks the label rather than the bar.
-              child: MeasuredWidth(
-                onWidth: (width) => anpassenWidth.value = width,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 160),
-                  child: OutlinedButton(
-                    key: const ValueKey('list-edit'),
-                    // Desktop's compact density would shrink it
-                    // under 48 px.
-                    style: OutlinedButton.styleFrom(
+          ),
+          // On the web the rows under the button keep their
+          // tappable semantics elements, which take a browser
+          // click before the framework sees it; the opaque node
+          // blocks them. Rows beside it stay tappable: they show
+          // in full.
+          Semantics(
+            container: true,
+            hitTestBehavior: SemanticsHitTestBehavior.opaque,
+            // Large text shrinks the label rather than the bar.
+            child: MeasuredWidth(
+              onWidth: (width) => anpassenWidth.value = width,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 160),
+                child: OutlinedButton(
+                  key: const ValueKey('list-edit'),
+                  // Desktop's compact density would shrink it
+                  // under 48 px.
+                  style: switch (activeMarketColors(context)) {
+                    final c? => marketControl(c, onCover: true),
+                    null => OutlinedButton.styleFrom(
                       visualDensity: VisualDensity.standard,
                     ),
-                    onPressed: () => context.go(editPath),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(l10n.listEdit),
-                    ),
-                  ),
+                  },
+                  onPressed: () => context.go(editPath),
+                  child:
+                      activeMarketColors(context) != null &&
+                          row < 360 &&
+                          MarketSign.compact(context)
+                      ? Tooltip(
+                          message: stores ? l10n.storesTitle : l10n.listEdit,
+                          excludeFromSemantics: true,
+                          child: Icon(
+                            stores ? Icons.storefront_outlined : Icons.tune,
+                            size: 24,
+                            semanticLabel: stores
+                                ? l10n.storesTitle
+                                : l10n.listEdit,
+                          ),
+                        )
+                      : FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            stores ? l10n.storesTitle : l10n.listEdit,
+                          ),
+                        ),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
+    ),
+  );
+
+  // The floating sync indicator uses the measured insets. Its slot can
+  // use the actual gap between the switcher and Edit during this layout.
+  Widget _middle(double edit, bool trouble) => LayoutBuilder(
+    builder: (context, space) => Row(
+      children: [
+        SyncPillSpace(row: space.maxWidth + edit, editWidth: edit),
+        // The Market switcher already ends with an 8 px gap. Keep
+        // another one only when there is a sync pill between them.
+        if (activeMarketColors(context) == null || trouble)
+          const SizedBox(width: HlSpace.s2),
+        Expanded(
+          child: MeasuredWidth(
+            onWidth: (width) => statusRoom.value = width,
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: _Status(room: statusRoom),
+            ),
+          ),
+        ),
+        const SizedBox(width: HlSpace.s2),
+      ],
     ),
   );
 }
@@ -1265,13 +1532,14 @@ class const _Status({
 }) extends StatelessWidget {
   static const _inset = HlHex.tip * HlSize.target + HlSpace.s1;
 
-  /// The capsule's width with [text] whole on one line, and that line's
-  /// height.
-  static ({double width, double line}) _measure(
+  /// Measure the same label in both candidate slots before placing it.
+  static ({double width, double height, bool clipped}) _measure(
     BuildContext context,
     String text,
-    TextStyle style,
-  ) {
+    TextStyle style, {
+    double maxWidth = double.infinity,
+    int lines = 1,
+  }) {
     final painter = TextPainter(
       text: TextSpan(
         text: text,
@@ -1279,12 +1547,13 @@ class const _Status({
       ),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final width = painter.width.ceilToDouble() + 2 * _inset;
-    final line = painter.height;
+      maxLines: lines,
+    )..layout(maxWidth: maxWidth);
+    final width = painter.width.ceilToDouble();
+    final height = painter.height;
+    final clipped = painter.didExceedMaxLines;
     painter.dispose();
-    return (width: width, line: line);
+    return (width: width, height: height, clipped: clipped);
   }
 
   @override
@@ -1297,7 +1566,17 @@ class const _Status({
     final fresh = cubit.fresh;
     final by = {for (final id in fresh) state.items[id]?.addedBy};
     final partner = by.length == 1 ? state.catalog.member(by.single) : null;
+    final palette = MarketScope.maybeOf(context);
+    final market = palette?.of(brightness);
     if (fresh.isEmpty) {
+      // The character uses spare space only. Status and sync always win.
+      if (!below && state.trouble == null && palette != null) {
+        return LayoutBuilder(
+          builder: (_, box) => box.maxWidth >= 76
+              ? MarketCharacter(palette)
+              : const SizedBox.shrink(),
+        );
+      }
       return const SizedBox.shrink();
     }
     final text = partner == null
@@ -1305,7 +1584,7 @@ class const _Status({
         : l10n.newItemsFrom(fresh.length, partner.displayName);
     final style = TextStyle(
       fontSize: 13,
-      color: t.success,
+      color: market?.success ?? t.success,
       fontWeight: FontWeight.w700,
     );
     return ValueListenableBuilder(
@@ -1314,43 +1593,92 @@ class const _Status({
         if (room == null) {
           return const SizedBox.shrink();
         }
-        // One line decides the place: below the chip it may wrap within
-        // its own width.
-        final (:width, :line) = _measure(context, text, style);
-        if (below == (width <= room)) {
+        final measured = _measure(context, text, style);
+        var inset = market == null ? _inset : HlSpace.s2;
+        var fits = measured.width + 2 * inset <= room;
+        var label = text;
+        var lines = 1;
+        const height = HlSize.target - 2 * HlBorder.width;
+        // Use the character's space before obscuring the first store.
+        // Allow two lines, then try the count with the full spoken label.
+        if (market != null && !fits && room > 2 * inset) {
+          // Keep the first and last name on the same line.
+          final split = partner == null
+              ? text
+              : text.replaceFirst(
+                  ' ${partner.displayName}',
+                  '\n${partner.displayName}',
+                );
+          final wrapped = _measure(
+            context,
+            split,
+            style,
+            maxWidth: room - 2 * inset,
+            lines: 2,
+          );
+          if (!wrapped.clipped && wrapped.height <= height) {
+            lines = 2;
+            label = split;
+            fits = true;
+          } else {
+            final count = l10n.newItems(fresh.length);
+            if (_measure(context, count, style).width + 2 * HlSpace.s1 <=
+                room) {
+              inset = HlSpace.s1;
+              label = count;
+              fits = true;
+            }
+          }
+        }
+        if (below == fits) {
           return const SizedBox.shrink();
         }
         // A long name takes a second line below the chip while two fit
         // inside the contour; large text keeps one, ellipsized.
-        final lines = below && 2 * line <= HlSize.target - 2 * HlBorder.width
-            ? 2
-            : 1;
+        if (below && 2 * measured.height <= height) {
+          lines = 2;
+        }
         return Semantics(
           key: const ValueKey('list-status'),
           container: true,
           sortKey: below ? const OrdinalSortKey(0) : null,
           hitTestBehavior: SemanticsHitTestBehavior.opaque,
-          child: DecoratedBox(
-            decoration: ShapeDecoration(
-              shape: const HexBorder(),
-              shadows: HlSticker.shadow(brightness, StickerDepth.s),
-            ),
+          child: Container(
+            margin: market != null && below
+                ? const EdgeInsets.only(top: HlSpace.s2)
+                : null,
+            decoration: market != null
+                ? const BoxDecoration()
+                : ShapeDecoration(
+                    shape: const HexBorder(),
+                    shadows: HlSticker.shadow(brightness, StickerDepth.s),
+                  ),
             child: Material(
-              color: t.surfaceRaised,
-              shape: HexBorder(
-                side: BorderSide(color: t.border, width: HlBorder.width),
-              ),
+              color: market?.highlight ?? t.surfaceRaised,
+              shape: market != null
+                  ? RoundedRectangleBorder(
+                      borderRadius: marketCorners(
+                        MarketTokens.smallRound,
+                        MarketTokens.smallTight,
+                      ),
+                      side: BorderSide(color: market.boundary),
+                    )
+                  : HexBorder(
+                      side: BorderSide(color: t.border, width: HlBorder.width),
+                    ),
               child: SizedBox(
                 height: HlSize.target,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: _inset),
+                  padding: EdgeInsets.symmetric(horizontal: inset),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Flexible(
                         child: Text(
-                          text,
+                          label,
                           key: const ValueKey('new-items-subtitle'),
+                          semanticsLabel: label == text ? null : text,
+                          textAlign: market == null ? null : TextAlign.center,
                           maxLines: lines,
                           textWidthBasis: TextWidthBasis.longestLine,
                           overflow: TextOverflow.ellipsis,

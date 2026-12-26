@@ -9,7 +9,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
-import { addField, addSheet, apiAs, capture, instance, itemRow, logger, member, openApp, openTab, signIn, typeInto } from '../helpers/lib.mjs';
+import { addField, addSheet, apiAs, capture, instance, itemName, logger, member, openApp, openTab, signIn, typeInto } from '../helpers/lib.mjs';
 
 const [dir, ...rest] = process.argv.slice(2);
 const opt = (name, def) => (rest.includes(`--${name}`) ? rest[rest.indexOf(`--${name}`) + 1] : def);
@@ -78,8 +78,8 @@ try {
   await page.waitForTimeout(500);
 
   const sheet = page.getByRole('group', { name: L('editSheet'), exact: true });
-  const first = itemRow(page, order[0]).first();
-  await first.click({ button: 'right' });
+  const first = itemName(page, L, order[0]).first();
+  await first.click();
   await sheet.waitFor({ timeout: 10_000 });
   await page.waitForTimeout(500);
   await capture(page, dir, '04-edit-sheet');

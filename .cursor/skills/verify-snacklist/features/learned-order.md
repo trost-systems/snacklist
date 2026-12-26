@@ -22,7 +22,7 @@ Behind the PostHog flag `learned-order` (full for everyone since 2026-11-29, Pet
 
 - A build with the flag: `VH_DEFINES="FLAGS_ON=learned-order,trip-mode,grocery-log" helpers/launch.sh`. A plain launch is the users' build and has `learned-order` on (full since 2026-11-29, Peter E4-A); `trip-mode` and `grocery-log` stay off for users (Peter HP2).
 - Tab „Liste“ / "List": the sections without category dividers.
-- Hold or right-click a row → the edit sheet → „Neben …“ / "Next to …" → „Ganz vorne“ or an item → „Fertig“.
+- Tap or right-click the item name → the edit sheet → „Neben …“ / "Next to …" → „Ganz vorne“ or an item → „Fertig“.
 - Tick items in a store as you walk; the card „Einkauf bei Lidl erkannt“ shows on the list once the server has detected the trip (within about 15 minutes of the last tick) and the app reloads or comes back to the front.
 - Tab „Verlauf“ / "History" → a trip with „Aus deinen Häkchen erkannt“ → its page (route `/history/trip/<id>`) → „Kein Einkauf“.
 - Tab „Mehr“ / "More" → „Einstellungen“ / "Settings" → „Einkäufe aus meinen Häkchen erkennen“.

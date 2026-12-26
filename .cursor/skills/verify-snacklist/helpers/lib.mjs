@@ -63,6 +63,9 @@ export const addSheet = (page) => page.locator('[flt-semantics-identifier="add-s
 /** A list row by item name: a checkbox (since job 57) named by the item, then the quantity. */
 export const itemRow = (page, name) => page.getByRole('checkbox', { name: new RegExp(`^${escape(name)}( |$)`) });
 
+export const itemName = (page, L, name) =>
+  page.getByRole('button', { name: new RegExp(`^${escape(L('editSheet'))} · ${escape(name)}(?: · |$)`) });
+
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Resolves once Flutter has drawn the frame it had scheduled. */

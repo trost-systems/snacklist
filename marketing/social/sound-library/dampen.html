@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Snacklist · T10 typing comparison</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --fg: var(--foreground, light-dark(#0f1530, #f7f7f2));
+        --sub: var(--muted-foreground, light-dark(#525b71, #b6bdcc));
+        --line: var(--border, light-dark(#cdd2de, #495266));
+        --soft: var(--secondary, light-dark(#f0f3f9, #252c37));
+        --navy: #0f1530;
+        --blue: #1b3fae;
+        --sun: #ffe24a;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--fg);
+        font: 15px/1.35 var(--font-sans, system-ui, sans-serif);
+      }
+      main {
+        margin: auto;
+        max-width: 640px;
+        container-type: inline-size;
+      }
+      header,
+      footer,
+      .mode,
+      .take,
+      .play {
+        display: flex;
+        align-items: center;
+      }
+      header {
+        justify-content: space-between;
+        margin-bottom: 12px;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      h1 {
+        font-size: 19px;
+        letter-spacing: -0.03em;
+        line-height: 1.2;
+        font-weight: 750;
+        margin: 0;
+      }
+      small {
+        font-size: 13px;
+        font-weight: 500;
+        display: block;
+        margin-top: 3px;
+        color: var(--sub);
+      }
+      button {
+        cursor: pointer;
+        appearance: none;
+        color: inherit;
+        font: inherit;
+        font-weight: 640;
+        background: transparent;
+        border-radius: var(--radius, 12px);
+        border: 1px solid var(--line);
+        min-height: 44px;
+        padding: 0 12px;
+        touch-action: manipulation;
+      }
+      button:hover {
+        background: var(--soft);
+      }
+      button:focus-visible {
+        outline: 3px solid var(--ring, #668eff);
+        outline-offset: 2px;
+      }
+      .mode {
+        padding: 3px;
+        border-radius: var(--radius, 12px);
+        background: var(--soft);
+        gap: 2px;
+      }
+      .mode button {
+        border: 0;
+        min-height: 36px;
+        font-size: 14px;
+        border-radius: calc(var(--radius, 12px) - 3px);
+      }
+      .mode button[aria-pressed='true'] {
+        background: var(--blue);
+        color: white;
+      }
+      .workspace {
+        display: grid;
+        grid-template-columns: 264px minmax(0, 1fr);
+        gap: 16px;
+        align-items: stretch;
+      }
+      .scene {
+        position: relative;
+        overflow: hidden;
+        border-radius: var(--radius, 12px);
+        border: 1px solid var(--line);
+        background: #fff;
+      }
+      video,
+      .still {
+        display: block;
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: 50% 82%;
+      }
+      .takes {
+        display: grid;
+        gap: 7px;
+        grid-template-rows: repeat(6, 1fr);
+        min-height: 330px;
+      }
+      .take {
+        width: 100%;
+        gap: 10px;
+        text-align: left;
+        line-height: 1.15;
+        justify-content: flex-start;
+        position: relative;
+      }
+      .take.current {
+        background: var(--blue);
+        border-color: var(--blue);
+        color: white;
+      }
+      .take[data-playing] {
+        background: var(--navy);
+        color: var(--sun);
+        border-color: var(--navy);
+      }
+      .code {
+        width: 32px;
+        text-align: center;
+        font-size: 14px;
+        font-weight: 740;
+        font-variant-numeric: tabular-nums;
+      }
+      .icon {
+        display: inline-block;
+        width: 12px;
+        height: 14px;
+        margin-left: 2px;
+        clip-path: polygon(0 0, 100% 50%, 0 100%);
+        background: currentColor;
+        flex: none;
+      }
+      .take[data-playing] .icon,
+      .play.busy .icon {
+        clip-path: none;
+        border-radius: 2px;
+        height: 12px;
+      }
+      .ticks {
+        margin-left: auto;
+        display: flex;
+        gap: 3px;
+        align-items: center;
+      }
+      .ticks i {
+        display: block;
+        background: currentColor;
+        width: 4px;
+        height: 13px;
+        opacity: 0.19;
+        border-radius: 2px;
+      }
+      .ticks i.on {
+        opacity: 0.9;
+      }
+      footer {
+        gap: 9px;
+        margin-top: 12px;
+      }
+      footer button {
+        flex: 1;
+      }
+      .play {
+        justify-content: center;
+        gap: 9px;
+        background: var(--sun);
+        border: 2px solid var(--navy);
+        color: var(--navy);
+      }
+      .play:hover {
+        background: #ffed88;
+      }
+      #note {
+        text-align: center;
+        color: var(--sub);
+        font-size: 13px;
+        margin: 9px 0 0;
+        min-height: 1.35em;
+      }
+      @container (max-width:550px) {
+        .workspace {
+          grid-template-columns: 1fr;
+          gap: 10px;
+        }
+        .scene {
+          height: 63cqw;
+        }
+        video,
+        .still {
+          object-position: center 94%;
+        }
+        .takes {
+          grid-template-rows: repeat(3, 1fr);
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          min-height: 0;
+          gap: 6px;
+        }
+        .take {
+          padding: 0 9px;
+          min-height: 50px;
+          gap: 6px;
+          font-size: 14px;
+        }
+        .code {
+          width: auto;
+          font-size: 13px;
+        }
+        .ticks {
+          display: none;
+        }
+        .mode {
+          width: 100%;
+        }
+        .mode button {
+          flex: 1;
+          min-height: 38px;
+        }
+        header {
+          margin-bottom: 10px;
+        }
+        footer {
+          margin-top: 10px;
+          gap: 6px;
+        }
+        footer button {
+          font-size: 14px;
+          padding: 0 5px;
+        }
+      }
+      @container (max-width:312px) {
+        .take {
+          font-size: 13px;
+          padding: 0 5px;
+        }
+        .take .icon {
+          display: none;
+        }
+        .mode button {
+          padding: 0 4px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <h1>T10 · Cherry Blue</h1>
+          <small>Same two keys, from crisp to muted</small>
+        </div>
+        <div class="mode" role="group" aria-label="Playback mode">
+          <button id="sceneMode" aria-pressed="true">With F8 focus</button>
+          <button id="dryMode" aria-pressed="false">Keys only</button>
+        </div>
+      </header>
+      <section class="workspace" aria-label="Try a sound">
+        <div class="scene">
+          <img class="still" alt="" />
+          <video
+            id="shot"
+            muted
+            playsinline
+            preload="auto"
+            aria-label="Entering 12 in the quantity field for paper plates"
+          ></video>
+        </div>
+        <div class="takes"></div>
+      </section>
+      <footer>
+        <button class="play" id="all">
+          <span class="icon" aria-hidden="true"></span><span id="action">Play all six</span>
+        </button>
+        <button id="compare">Original → B</button>
+      </footer>
+      <p id="note" role="status">Volume matched · Pick an edit to compare with T10.</p>
+    </main>
+    <script>
+      const data = PANEL_DATA;
+      const $ = (s) => document.querySelector(s);
+      const video = $('video'),
+        all = $('#all'),
+        compare = $('#compare'),
+        note = $('#note');
+      const caption = note.textContent;
+      let chosen = 2,
+        dry = false,
+        generation = 0,
+        ctx,
+        buffers,
+        timer,
+        sources = [],
+        running = false;
+      video.muted = true;
+      $('.still').src = 'data:image/png;base64,' + data.poster;
+      video.style.opacity = '0';
+      video.src = 'data:video/mp4;base64,' + data.video;
+      const buttons = data.takes.map(({ code, name }, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'take';
+        btn.innerHTML =
+          '<span class="icon" aria-hidden="true"></span><span class="code">' +
+          code +
+          '</span><span>' +
+          name +
+          '</span><span class="ticks" aria-hidden="true">' +
+          Array.from({ length: 5 }, (_, k) => '<i class="' + (k < i ? 'on' : '') + '"></i>').join('') +
+          '</span>';
+        btn.onclick = () => {
+          if (btn.hasAttribute('data-playing')) {
+            stop();
+            return;
+          }
+          if (i > 0) {
+            chosen = i;
+            select();
+          }
+          play([i]);
+        };
+        $('.takes').append(btn);
+        return btn;
+      });
+      function select() {
+        highlight(-1);
+        compare.textContent = 'Original → ' + data.takes[chosen].code;
+      }
+      function highlight(active) {
+        buttons.forEach((b, j) => {
+          b.toggleAttribute('data-playing', active === j);
+          b.classList.toggle('current', active === -1 && j === chosen);
+          const take = data.takes[j];
+          b.setAttribute('aria-label', (active === j ? 'Stop ' : 'Play ') + take.code + ' · ' + take.name);
+        });
+      }
+      function stop() {
+        generation++;
+        clearTimeout(timer);
+        sources.forEach((s) => s.stop());
+        sources = [];
+        video.pause();
+        video.style.opacity = '0';
+        running = false;
+        highlight(-1);
+        all.classList.remove('busy');
+        $('#action').textContent = 'Play all six';
+        note.textContent = dry ? 'Just the two keystrokes, 300 ms apart.' : caption;
+      }
+      function mode(keysOnly) {
+        stop();
+        dry = keysOnly;
+        $('#sceneMode').setAttribute('aria-pressed', String(!dry));
+        $('#dryMode').setAttribute('aria-pressed', String(dry));
+        video.style.opacity = '0';
+        note.textContent = dry ? 'Just the two keystrokes, 300 ms apart.' : caption;
+      }
+      async function play(queue) {
+        stop();
+        const ticket = generation;
+        running = true;
+        all.classList.add('busy');
+        $('#action').textContent = 'Stop';
+        try {
+          ctx ??= new AudioContext({ latencyHint: 'interactive' });
+          const resumed = ctx.resume();
+          buffers ??= Promise.all(
+            [...data.takes.map((t) => t.wav), data.focus].map((str) =>
+              ctx.decodeAudioData(Uint8Array.from(atob(str), (c) => c.charCodeAt(0)).buffer),
+            ),
+          );
+          const bank = await buffers;
+          await resumed;
+          if (generation !== ticket) return;
+          const cue = (buffer, time) => {
+            const node = ctx.createBufferSource();
+            node.buffer = buffer;
+            node.connect(ctx.destination);
+            node.start(time);
+            sources.push(node);
+          };
+          const next = async () => {
+            if (ticket !== generation) return;
+            if (!queue.length) {
+              stop();
+              return;
+            }
+            const i = queue.shift(),
+              take = data.takes[i];
+            highlight(i);
+            note.textContent = 'Playing ' + take.code + ' · ' + take.name + (dry ? '' : ' with F8');
+            if (!dry) {
+              video.pause();
+              video.style.opacity = '0';
+              video.currentTime = 0;
+              try {
+                await video.play();
+                const reveal = () => {
+                  if (ticket === generation) video.style.opacity = '1';
+                };
+                if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(reveal);
+                else requestAnimationFrame(reveal);
+              } catch (err) {
+                if (ticket !== generation) return;
+                note.textContent = 'Playing ' + take.code + ' with F8 · Video unavailable here.';
+              }
+            }
+            if (ticket !== generation) return;
+            const elapsed = dry || video.paused ? 0 : video.currentTime;
+            const start = ctx.currentTime - elapsed;
+            if (!dry) cue(bank.at(-1), start + data.focusAt);
+            cue(bank[i], start + (dry ? 0.035 : data.typeAt));
+            timer = setTimeout(
+              next,
+              1000 * ((dry ? (queue.length ? 0.95 : 0.53) : data.duration) - elapsed),
+            );
+          };
+          await next();
+        } catch (err) {
+          if (ticket === generation) {
+            stop();
+            note.textContent = 'Playback unavailable. Open the downloadable MP4 to listen.';
+          }
+        }
+      }
+      select();
+      $('#sceneMode').onclick = () => mode(false);
+      $('#dryMode').onclick = () => mode(true);
+      all.onclick = () => (running ? stop() : play([0, 1, 2, 3, 4, 5]));
+      compare.onclick = () => play([0, chosen]);
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') stop();
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) stop();
+      });
+    </script>
+  </body>
+</html>

@@ -11,6 +11,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 import '../design/fonts.dart';
 import '../trip/list_trip_widget_test.dart' show pumpList;
 import 'fake_repository.dart';
+import 'item_targets.dart';
 
 const _nbsp = '\u00A0';
 const _off = {listDeclutterFlag, pricesFlag, tripModeFlag};
@@ -88,7 +89,7 @@ void main() {
   Future<void> tick(WidgetTester tester, String name) async {
     await tester.ensureVisible(row(name));
     await tester.pumpAndSettle();
-    await tester.tap(row(name));
+    await tester.tap(itemCheckbox(row(name)));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
   }

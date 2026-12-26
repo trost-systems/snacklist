@@ -1,0 +1,33 @@
+<svg viewBox="0 0 400 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The last drop of olive oil">
+  <g fill="none" stroke="var(--art-line,#0f1530)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <!-- The open spout, the shoulder and the heavy glass base share one axis. -->
+    <g transform="translate(94 249) rotate(44)">
+      <path d="M-26 -21V-64Q-26 -76 -44 -84Q-68 -96 -68 -123V-248Q-68 -266 -50 -266H50Q68 -266 68 -248V-123Q68 -96 44 -84Q26 -76 26 -64V-21Z" fill="var(--glass,#1b3fae)"/>
+      <path d="M-49 -245Q-50 -251 -43 -251H43Q49 -251 49 -245" stroke="var(--gleam,#9fb6ff)" stroke-width="6"/>
+      <path d="M-56 -232V-193M-56 -131V-122Q-56 -105 -38 -97" stroke="var(--gleam,#9fb6ff)" stroke-width="7"/>
+      <path d="M-68 -223Q0 -230 68 -223V-116Q0 -110 -68 -116Z" fill="var(--label,#fff2a8)"/>
+      <path d="M-67 -211Q0 -218 67 -211M-67 -127Q0 -121 67 -127" stroke-width="2"/>
+      <g transform="translate(0 -168) rotate(-90)">
+        <path d="M-28 33Q-17 1 19 -28M-10 5Q-4 -1 22 -2M-2 -7L-10 -25" stroke-width="3"/>
+        <path d="M-2 -7Q-34 0 -29 -47Q-3 -38 -2 -7ZM8 -18Q9 -43 36 -53Q36 -24 8 -18Z" fill="var(--leaf,#7fe3b8)"/>
+        <path d="M-25 -38L-7 -14M15 -24L29 -43" stroke-width="2.5"/>
+        <ellipse cx="-18" cy="21" rx="14" ry="19" transform="rotate(32 -18 21)" fill="var(--berry,#0f1530)"/>
+        <ellipse cx="16" cy="16" rx="14" ry="19" transform="rotate(-20 16 16)" fill="var(--berry,#0f1530)"/>
+        <path d="M-24 19Q-20 11 -16 11M11 8Q10 10 11 15" stroke="#fff" stroke-width="3.5"/>
+        <path d="M-18 50H18M-9 57H9" stroke-width="2.5"/>
+      </g>
+      <path d="M-26 -59H26V-32H-26Z" fill="var(--band,#ffe24a)"/>
+      <path d="M-15 -57V-35" stroke="#fff" stroke-width="6"/>
+      <path d="M-31 -26H31V-7Q0 3 -31 -7Z" fill="var(--glass,#1b3fae)"/>
+      <path d="M-20 -20V-12" stroke="var(--gleam,#9fb6ff)" stroke-width="5"/>
+      <ellipse cx="0" cy="-6" rx="31" ry="6" fill="var(--art-line,#0f1530)"/>
+      <path d="M-15 -5H10" stroke="var(--band,#ffe24a)" stroke-width="3"/>
+    </g>
+    <path d="M94 264C92 277 75 293 75 306A19 19 0 0 0 113 306C113 293 98 277 94 264Z" fill="var(--drop,#ffe24a)"/>
+    <path d="M84 303Q82 310 89 314" stroke="#fff" stroke-width="5"/>
+    <path d="M52 316L28 324M50 295L33 289M135 302L157 296M132 319L144 329" stroke="var(--ray,#1b3fae)" stroke-width="5"/>
+    <path d="M320 202L324 219L340 225L324 229L320 247L315 229L300 225L315 219Z" fill="var(--band,#ffe24a)" stroke-width="3"/>
+    <path d="M104 72Q113 87 134 88Q113 90 107 109Q104 90 85 89Q103 85 104 72Z" fill="var(--leaf,#7fe3b8)" stroke-width="3"/>
+    <path d="M345 186L346 202M337 195L354 194" stroke="var(--ray,#1b3fae)" stroke-width="3"/>
+  </g>
+</svg>

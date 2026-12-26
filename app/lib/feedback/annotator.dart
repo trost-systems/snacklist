@@ -3,11 +3,17 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/pop_if_current.dart';
+import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/hex_segmented.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_button.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/feedback/screen_capture.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
+import 'package:family_groceries/session/account_popup.dart';
 import 'package:feedback/feedback.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -25,12 +31,120 @@ Future<Uint8List?> annotateScreenshot(
   BuildContext context,
   ui.Image image, {
   bool forReport = false,
-}) =>
-    // A popup route: the shake stays quiet while it shows (`Popups`).
-    showGeneralDialog<Uint8List>(
-      context: context,
-      pageBuilder: (_, _, _) => Annotator(image: image, forReport: forReport),
+}) => _openAnnotator(context, Annotator(image: image, forReport: forReport));
+
+/// Review exactly the attached PNG. Earlier covers are part of the image
+/// and cannot be undone. Only a confirmed edit returns replacement bytes.
+Future<Uint8List?> reviewScreenshot(
+  BuildContext context,
+  Uint8List png, {
+  bool forReport = false,
+}) {
+  if (!(ModalRoute.of(context)?.isCurrent ?? true)) {
+    return Future.value();
+  }
+  // A touch on the thumbnail can leave a text field focused. Restoring it
+  // would reopen the keyboard and scroll the attachment out of view.
+  if (FocusManager.instance.highlightMode == FocusHighlightMode.touch) {
+    FocusManager.instance.primaryFocus?.unfocus();
+  }
+  return _openAnnotator(context, _Review(png, forReport: forReport));
+}
+
+Future<Uint8List?> _openAnnotator(BuildContext context, Widget child) {
+  // A shake can start above the tab's theme. Use the same preference
+  // as the form and keep shake quiet while the popup is open.
+  final palette =
+      MarketScope.maybeOf(context) ?? MarketPreference.readPreview(context);
+  final editor = accountPopup(
+    context,
+    (_) => MarketSurface(palette: palette, child: child),
+  );
+  return showGeneralDialog<Uint8List>(
+    context: context,
+    pageBuilder: (popup, _, _) => editor(popup),
+  );
+}
+
+/// Decode inside the popup so the underlying form cannot change while the
+/// image loads. Never fall back to the original, unmarked screen.
+class const _Review(final Uint8List png, {required final bool forReport})
+    extends StatefulWidget {
+  @override
+  State<_Review> createState() => _ReviewState();
+}
+
+class _ReviewState() extends State<_Review> {
+  ui.Image? _image;
+  var _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_open());
+  }
+
+  Future<void> _open() async {
+    ui.Codec? codec;
+    try {
+      codec = await ui.instantiateImageCodec(widget.png);
+      final image = (await codec.getNextFrame()).image;
+      if (mounted) {
+        setState(() => _image = image);
+      } else {
+        image.dispose();
+      }
+    } on Object {
+      if (mounted) {
+        setState(() => _failed = true);
+      }
+    } finally {
+      codec?.dispose();
+    }
+  }
+
+  @override
+  void dispose() {
+    _image?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    if (_failed) {
+      final c = activeMarketColors(context);
+      return AlertDialog(
+        scrollable: true,
+        insetPadding: const EdgeInsets.all(HlSpace.s4),
+        contentPadding: EdgeInsets.zero,
+        content: Padding(
+          padding: const EdgeInsets.all(HlSpace.s4),
+          child: Text(t.feedbackScreenshotOpenFailed),
+        ),
+        actions: [
+          TextButton(
+            style: c == null ? null : marketControl(c, borderless: true),
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(t.close),
+          ),
+        ],
+      );
+    }
+    if (_image case final image?) {
+      return Annotator(
+        image: image,
+        forReport: widget.forReport,
+        reviewing: true,
+      );
+    }
+    return Center(
+      child: CircularProgressIndicator(
+        semanticsLabel: t.feedbackReviewScreenshot,
+      ),
     );
+  }
+}
 
 /// What the user can do on the screenshot.
 enum AnnotateTool() {
@@ -75,6 +189,9 @@ class const Annotator({
 
   /// Starts with [AnnotateTool.cover], first among the tools.
   final bool forReport = false,
+
+  /// An unchanged review keeps the original attachment byte for byte.
+  final bool reviewing = false,
   super.key,
 }) extends StatefulWidget {
   @override
@@ -102,6 +219,8 @@ class _AnnotatorState() extends State<Annotator> {
   final _typingLink = LayerLink();
 
   Uint8List? _result;
+  var _cancelled = false;
+  var _saving = false;
   FeedbackController? _controller;
 
   /// BetterFeedback's capture: hands the PNG to [_start]'s callback and hides.
@@ -161,7 +280,7 @@ class _AnnotatorState() extends State<Annotator> {
     // Its animation starts on the next frame.
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _closing = Timer(_hideAnimation, () {
-        popIfCurrent(context, _result);
+        popIfCurrent(context, _cancelled ? null : _result);
       }),
     );
   }
@@ -179,13 +298,39 @@ class _AnnotatorState() extends State<Annotator> {
   }
 
   void _done() {
+    if (_saving || _cancelled) {
+      return;
+    }
     _commitText();
+    if (widget.reviewing && _marks.isEmpty) {
+      _close();
+      return;
+    }
     if (_submit case final submit?) {
-      unawaited(submit(''));
+      unawaited(_save(submit));
     }
   }
 
-  void _close() => _controller?.hide();
+  Future<void> _save(OnSubmit submit) async {
+    _saving = true;
+    try {
+      await submit('');
+    } finally {
+      _saving = false;
+      if (_cancelled && mounted && (_controller?.isVisible ?? false)) {
+        _controller?.hide();
+      }
+    }
+  }
+
+  void _close() {
+    // A close during the deferred capture still cancels. Keep the canvas
+    // mounted until BetterFeedback has finished rendering the PNG.
+    _cancelled = true;
+    if (!_saving) {
+      _controller?.hide();
+    }
+  }
 
   void _drawFrom(Offset at) => setState(() {
     _anchor = at;
@@ -246,6 +391,8 @@ class _AnnotatorState() extends State<Annotator> {
     final l10n = AppLocalizations.of(context);
     final t = SnacklistColors.of(Theme.of(context).brightness);
     final media = MediaQuery.of(context);
+    final c = activeMarketColors(context);
+    final ground = c?.field ?? t.surfaceSunken;
     final tools = _Tools(
       tool: _tool,
       forReport: widget.forReport,
@@ -258,7 +405,7 @@ class _AnnotatorState() extends State<Annotator> {
     final measured = _toolsHeight;
     if (measured == null) {
       return ColoredBox(
-        color: t.surfaceSunken,
+        color: ground,
         // Loose: the tools' own height, not the screen's.
         child: Align(
           alignment: Alignment.bottomCenter,
@@ -275,15 +422,14 @@ class _AnnotatorState() extends State<Annotator> {
         ),
       );
     }
-    final sheetHeight = math.min(
-      0.5 * media.size.height,
-      measured + media.padding.bottom,
-    );
+    // The measured tools include their safe-area padding. Reserve it
+    // once, keeping the rest available for the frozen image.
+    final sheetHeight = math.min(.5 * media.size.height, measured);
     // A new theme on every build: BetterFeedback's overlay rebuilds (and so
     // shows our new marks) only when its theme changes.
     final feedbackTheme = FeedbackThemeData(
-      background: t.surfaceSunken,
-      feedbackSheetColor: t.surfaceRaised,
+      background: ground,
+      feedbackSheetColor: c?.paper ?? t.surfaceRaised,
       feedbackSheetHeight: sheetHeight / media.size.height,
       activeFeedbackModeColor: t.brand,
       drawColors: [t.tomato],
@@ -326,7 +472,7 @@ class _AnnotatorState() extends State<Annotator> {
         children: [
           _Framed(
             canvas: _canvas,
-            color: t.surfaceSunken,
+            color: ground,
             sheetHeight: sheetHeight,
             // Its covered column, and the canvas with nothing to read.
             child: ExcludeSemantics(child: feedback),
@@ -376,50 +522,64 @@ class _AnnotatorState() extends State<Annotator> {
     );
   }
 
+  /// Group adjacent strokes, keeping text in drawing order so a later
+  /// cover hides it both here and in the captured PNG.
+  Iterable<Widget> _layers(SnacklistColors t) sync* {
+    var lines = <_Mark>[];
+    for (final mark in [..._marks, ?_drawing]) {
+      if (mark case _Words(:final at, :final text)) {
+        if (lines.isNotEmpty) {
+          yield CustomPaint(painter: _Lines(lines, t.tomato, t.ink));
+          lines = <_Mark>[];
+        }
+        yield Positioned(
+          left: at.dx,
+          top: at.dy,
+          child: Text(text, style: _words(t)),
+        );
+      } else {
+        lines.add(mark);
+      }
+    }
+    if (lines.isNotEmpty) {
+      yield CustomPaint(painter: _Lines(lines, t.tomato, t.ink));
+    }
+  }
+
   /// The screenshot, our marks and the gestures that make them; what
   /// BetterFeedback captures. Its scaling applies to the gestures too, so
   /// their positions are the screenshot's own.
-  Widget _layer(SnacklistColors t) {
-    final words = _words(t);
-    return KeyedSubtree(
-      key: const ValueKey('annotator-canvas'),
-      child: Stack(
-        key: _canvas,
-        fit: StackFit.expand,
-        children: [
-          RawImage(image: _image, fit: BoxFit.fill),
-          CustomPaint(painter: _Lines([..._marks, ?_drawing], t.tomato, t.ink)),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onPanStart: _tool == AnnotateTool.text
-                ? null
-                : (d) => _drawFrom(d.localPosition),
-            onPanUpdate: _tool == AnnotateTool.text
-                ? null
-                : (d) => _drawTo(d.localPosition),
-            onPanEnd: _tool == AnnotateTool.text ? null : (_) => _drawEnd(),
-            onTapUp: _tool == AnnotateTool.text
-                ? (d) => _typeAt(d.localPosition)
-                : null,
+  Widget _layer(SnacklistColors t) => KeyedSubtree(
+    key: const ValueKey('annotator-canvas'),
+    child: Stack(
+      key: _canvas,
+      fit: StackFit.expand,
+      children: [
+        RawImage(image: _image, fit: BoxFit.fill),
+        ..._layers(t),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onPanStart: _tool == AnnotateTool.text
+              ? null
+              : (d) => _drawFrom(d.localPosition),
+          onPanUpdate: _tool == AnnotateTool.text
+              ? null
+              : (d) => _drawTo(d.localPosition),
+          onPanEnd: _tool == AnnotateTool.text ? null : (_) => _drawEnd(),
+          onTapUp: _tool == AnnotateTool.text
+              ? (d) => _typeAt(d.localPosition)
+              : null,
+        ),
+        // Where the field being typed in shows, scaled down with this.
+        if (_typingAt case final at?)
+          Positioned(
+            left: at.dx,
+            top: at.dy,
+            child: CompositedTransformTarget(link: _typingLink),
           ),
-          for (final mark in _marks)
-            if (mark case _Words(:final at, :final text))
-              Positioned(
-                left: at.dx,
-                top: at.dy,
-                child: Text(text, style: words),
-              ),
-          // Where the field being typed in shows, scaled down with this.
-          if (_typingAt case final at?)
-            Positioned(
-              left: at.dx,
-              top: at.dy,
-              child: CompositedTransformTarget(link: _typingLink),
-            ),
-        ],
-      ),
-    );
-  }
+      ],
+    ),
+  );
 }
 
 /// A text mark's style, in the screenshot's own coordinates.
@@ -593,103 +753,183 @@ class const _Tools({
       label: l10n.feedbackToolCover,
       icon: Icons.rectangle,
     );
+    final segments = [
+      if (forReport) coverSegment,
+      HexSegment(
+        key: const ValueKey('annotator-tool-pen'),
+        value: AnnotateTool.pen,
+        label: l10n.feedbackToolPen,
+        icon: Icons.edit_outlined,
+      ),
+      HexSegment(
+        key: const ValueKey('annotator-tool-rectangle'),
+        value: AnnotateTool.rectangle,
+        label: l10n.feedbackToolRectangle,
+        icon: Icons.crop_square,
+      ),
+      HexSegment(
+        key: const ValueKey('annotator-tool-text'),
+        value: AnnotateTool.text,
+        label: l10n.feedbackToolText,
+        icon: Icons.title,
+      ),
+      if (!forReport) coverSegment,
+    ];
+    final c = activeMarketColors(context);
+    final media = MediaQuery.of(context);
+    // Four long translated tool names cannot share a narrow toolbar.
+    // Keep the selected tool's full name beside Done and expose the
+    // others through the radio labels and tooltips.
+    final compact =
+        media.size.width < 15 * media.textScaler.scale(16) ||
+        c != null && media.size.width < 480;
+    final help = forReport
+        ? l10n.reportScreenshotHelp
+        : l10n.feedbackAnnotateHint;
+    final hintStyle = compact
+        ? MarketType.hint.copyWith(color: c?.detail ?? t.textMuted)
+        : TextStyle(fontSize: 15, color: c?.detail ?? t.textMuted);
+    // Keep the tools and image still as the selected tool's hint changes.
+    final hint = c == null
+        ? Text(help, style: hintStyle)
+        : IndexedStack(
+            index: tool == AnnotateTool.cover ? 1 : 0,
+            alignment: AlignmentDirectional.centerStart,
+            children: [
+              Text(help, style: hintStyle),
+              Text(l10n.feedbackCoverGesture, style: hintStyle),
+            ],
+          );
+    final iconStyle = c == null ? null : marketMenuIcon(c, quiet: true);
+    const target = BoxConstraints.tightFor(
+      width: HlSize.target,
+      height: HlSize.target,
+    );
     return Material(
-      color: t.surfaceRaised,
+      color: c?.paper ?? t.surfaceRaised,
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              HlSpace.s4,
-              HlSpace.s3,
-              HlSpace.s4,
-              HlSpace.s3,
-            ),
+            padding: compact
+                ? const EdgeInsets.all(HlSpace.s2)
+                : const EdgeInsets.symmetric(
+                    horizontal: HlSpace.s4,
+                    vertical: HlSpace.s3,
+                  ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
+              spacing: compact ? HlSpace.s2 : HlSpace.s3,
               children: [
                 Row(
                   children: [
                     IconButton(
                       key: const ValueKey('annotator-close'),
+                      style: iconStyle,
                       tooltip: l10n.close,
-                      constraints: const BoxConstraints.tightFor(
-                        width: HlSize.target,
-                        height: HlSize.target,
-                      ),
+                      constraints: target,
                       onPressed: onClose,
                       icon: const Icon(Icons.close),
                     ),
                     const SizedBox(width: HlSpace.s1),
-                    Expanded(
-                      child: Text(
-                        forReport
-                            ? l10n.reportScreenshotHelp
-                            : l10n.feedbackAnnotateHint,
-                        style: TextStyle(fontSize: 15, color: t.textMuted),
-                      ),
-                    ),
-                    const SizedBox(width: HlSpace.s3),
-                    FilledButton(
-                      key: const ValueKey('annotator-done'),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(96, 52),
-                        visualDensity: VisualDensity.standard,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: HlSpace.s5,
+                    if (compact)
+                      Expanded(
+                        child: ExcludeSemantics(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Text(
+                              segments
+                                  .singleWhere((s) => s.value == tool)
+                                  .label,
+                              key: const ValueKey('annotator-active-tool'),
+                              style: MarketType.detail.copyWith(
+                                color: c?.text ?? t.text,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
                         ),
-                        textStyle: const TextStyle(
-                          fontFamily: HlFont.sans,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
+                      )
+                    else
+                      Expanded(child: hint),
+                    SizedBox(width: compact ? HlSpace.s2 : HlSpace.s3),
+                    if (c != null)
+                      MarketButton(
+                        key: const ValueKey('annotator-done'),
+                        colors: c,
+                        label: l10n.feedbackAnnotateDone,
+                        onPressed: onDone,
+                      )
+                    else
+                      FilledButton(
+                        key: const ValueKey('annotator-done'),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(96, 52),
+                          visualDensity: VisualDensity.standard,
+                          padding: EdgeInsets.symmetric(
+                            horizontal: compact ? HlSpace.s2 : HlSpace.s5,
+                          ),
+                          textStyle: const TextStyle(
+                            fontFamily: HlFont.sans,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
+                        onPressed: onDone,
+                        child: Text(l10n.feedbackAnnotateDone),
                       ),
-                      onPressed: onDone,
-                      child: Text(l10n.feedbackAnnotateDone),
-                    ),
                   ],
                 ),
-                const SizedBox(height: HlSpace.s3),
+                if (compact)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: HlSpace.s1),
+                    child: hint,
+                  ),
                 Row(
                   children: [
                     Expanded(
-                      child: HexSegmented<AnnotateTool>(
-                        label: l10n.feedbackAnnotateTools,
-                        value: tool,
-                        onChanged: onPick,
-                        segments: [
-                          if (forReport) coverSegment,
-                          HexSegment(
-                            key: const ValueKey('annotator-tool-pen'),
-                            value: AnnotateTool.pen,
-                            label: l10n.feedbackToolPen,
-                            icon: Icons.edit_outlined,
-                          ),
-                          HexSegment(
-                            key: const ValueKey('annotator-tool-rectangle'),
-                            value: AnnotateTool.rectangle,
-                            label: l10n.feedbackToolRectangle,
-                            icon: Icons.crop_square,
-                          ),
-                          HexSegment(
-                            key: const ValueKey('annotator-tool-text'),
-                            value: AnnotateTool.text,
-                            label: l10n.feedbackToolText,
-                            icon: Icons.title,
-                          ),
-                          if (!forReport) coverSegment,
-                        ],
-                      ),
+                      child: compact
+                          ? Semantics(
+                              label: l10n.feedbackAnnotateTools,
+                              container: true,
+                              child: RadioGroup<AnnotateTool>(
+                                groupValue: tool,
+                                onChanged: (next) {
+                                  if (next != null) {
+                                    onPick(next);
+                                  }
+                                },
+                                child: Row(
+                                  spacing: HlSpace.s2,
+                                  children: [
+                                    for (final segment in segments)
+                                      Expanded(
+                                        child: _ToolIcon(
+                                          key: segment.key,
+                                          segment: segment,
+                                          selected: segment.value == tool,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            )
+                          : HexSegmented<AnnotateTool>(
+                              label: l10n.feedbackAnnotateTools,
+                              colors: c,
+                              value: tool,
+                              onChanged: onPick,
+                              segments: segments,
+                            ),
                     ),
-                    const SizedBox(width: HlSpace.s1),
+                    SizedBox(width: compact ? HlSpace.s2 : HlSpace.s1),
                     IconButton(
                       key: const ValueKey('annotator-undo'),
+                      style: iconStyle,
                       tooltip: l10n.feedbackAnnotateUndo,
-                      constraints: const BoxConstraints.tightFor(
-                        width: HlSize.target,
-                        height: HlSize.target,
-                      ),
+                      constraints: target,
                       onPressed: canUndo ? onUndo : null,
                       icon: const Icon(Icons.undo),
                     ),
@@ -698,6 +938,79 @@ class const _Tools({
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One full-size radio target. The same keyboard and checked semantics
+/// as the segmented control, without reducing the four labels to fit.
+class const _ToolIcon({
+  required final HexSegment<AnnotateTool> segment,
+  required final bool selected,
+  super.key,
+}) extends StatefulWidget {
+  @override
+  State<_ToolIcon> createState() => _ToolIconState();
+}
+
+class _ToolIconState() extends State<_ToolIcon> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = SnacklistColors.of(Theme.of(context).brightness);
+    final c = activeMarketColors(context);
+    final segment = widget.segment;
+    final selected = widget.selected;
+    final shape = c == null
+        ? BorderRadius.circular(HlRadius.m)
+        : marketCorners(MarketTokens.smallRound, MarketTokens.smallTight);
+    final ink = selected ? c?.onSelection ?? t.onHoney : c?.text ?? t.text;
+    return MergeSemantics(
+      child: RawRadio<AnnotateTool>(
+        value: segment.value,
+        groupRegistry: RadioGroup.maybeOf<AnnotateTool>(context),
+        enabled: true,
+        toggleable: false,
+        autofocus: false,
+        focusNode: _focus,
+        mouseCursor: WidgetStateMouseCursor.clickable,
+        builder: (context, state) => Tooltip(
+          message: segment.label,
+          excludeFromSemantics: true,
+          child:
+              Container(
+                height: HlSize.target,
+                decoration: BoxDecoration(
+                  color: selected
+                      ? c?.selection ?? t.honey
+                      : c?.field ?? t.surfaceSunken,
+                  borderRadius: shape,
+                  border: Border.all(
+                    width: selected ? HlBorder.width : 1,
+                    color: selected
+                        ? c?.text ?? t.edge
+                        : c?.boundary ?? t.border,
+                  ),
+                ),
+                child: Icon(
+                  segment.icon,
+                  semanticLabel: segment.label,
+                  color: ink,
+                ),
+              ).withMarketFocus(
+                state.states.contains(WidgetState.focused),
+                shape,
+                c?.focus ?? focusRingColor(t),
+              ),
         ),
       ),
     );

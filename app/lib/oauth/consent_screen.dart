@@ -1,10 +1,13 @@
 import 'dart:async';
 
 import 'package:family_groceries/analytics/analytics.dart';
-import 'package:family_groceries/design/focus_ring.dart';
+import 'package:family_groceries/core/market_preference.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_setup.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/oauth/device_label.dart';
+import 'package:family_groceries/oauth/list_permission_page.dart';
 import 'package:family_groceries/oauth/user_agent.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/shell/router.dart';
@@ -39,6 +42,9 @@ final class const NeedsConsent({
   /// from the one where the person opted into the new picker.
   final List<Household> lists = const [],
   final bool requiresList = false,
+
+  /// Only after the server confirms the expanded grant contract for this
+  /// specific OAuth client and account. Do not infer this from feature flags.
   final bool canCreate = false,
 }) extends ConsentRequest;
 
@@ -52,6 +58,10 @@ const consentRefreshMargin = Duration(seconds: 60);
 /// The consent page sends the user to sign in and back, instead of the
 /// expired-request page.
 final class const ConsentSignInRequired() implements Exception;
+
+/// Auth accepted the request but the list restriction could not be confirmed.
+/// Do not pass the callback to the client or retry the Auth approval.
+final class const ConsentGrantFailed() implements Exception;
 
 /// A missing session, one [auth.Session.isExpired] already rejects, or one
 /// that expires within [consentRefreshMargin].
@@ -196,10 +206,12 @@ class SupabaseConsentApi(
       if (rows == null) {
         return null;
       }
-      return [
+      final choices = [
         for (final row in rows.whereType<Map<String, dynamic>>())
           if (Household.fromJson(row) case final h? when h.independent) h,
       ];
+      // Never offer "all" after silently dropping a malformed membership.
+      return choices.length == rows.length ? choices : const [];
     } on PostgrestException catch (e) {
       // Only a backend from before this API can omit the grant check.
       if (e.code == 'PGRST202') {
@@ -228,20 +240,35 @@ class SupabaseConsentApi(
     List<String> listIds = const [],
     String access = 'selected',
   }) => _fresh(() async {
+    if ((listId != null && listIds.isNotEmpty) ||
+        (listIds.isEmpty && access != 'selected') ||
+        !AgentListAccess.values.any((mode) => mode.name == access) ||
+        listIds.length > 20 ||
+        listIds.toSet().length != listIds.length ||
+        listIds.any((id) => id.isEmpty)) {
+      throw const AuthException('invalid list grant');
+    }
     final redirect = _redirect(
       await _oauth.approveAuthorization(authorizationId),
     );
-    if (listIds.isNotEmpty) {
-      await _client.rpc<void>(
-        'grant_agent_lists',
-        params: {'p_client': clientId, 'p_lists': listIds, 'p_access': access},
-      );
-    } else if (listId != null) {
-      // Fail closed. Device labels are optional, list grants are not.
-      await _client.rpc<void>(
-        'grant_agent_list',
-        params: {'p_client': clientId, 'p_list': listId},
-      );
+    try {
+      if (listIds.isNotEmpty) {
+        await _client.rpc<void>(
+          'grant_agent_lists',
+          params: {
+            'p_client': clientId,
+            'p_lists': listIds,
+            'p_access': access,
+          },
+        );
+      } else if (listId != null) {
+        await _client.rpc<void>(
+          'grant_agent_list',
+          params: {'p_client': clientId, 'p_list': listId},
+        );
+      }
+    } on Object {
+      throw const ConsentGrantFailed();
     }
     try {
       await _client.rpc<void>(
@@ -291,10 +318,21 @@ class const ConsentScreen({
   Widget build(BuildContext context) {
     final session = context.watch<SessionCubit>().state;
     if (session is! InHousehold) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      const loading = Center(child: CircularProgressIndicator());
+      final palette =
+          MarketScope.maybeOf(context) ?? MarketPreference.previewOf(context);
+      if (palette != null) {
+        return MarketSetupPage(
+          palette: palette,
+          title: AppLocalizations.of(context).consentTitle,
+          body: loading,
+        );
+      }
+      return const Scaffold(body: loading);
     }
     final client = Supabase.instance.client;
     return ConsentView(
+      key: ValueKey((session.userId, authorizationId)),
       authorizationId: authorizationId,
       // Only legacy approvals use the default household.
       household: session.defaultHousehold,
@@ -335,7 +373,10 @@ sealed class const _Phase();
 
 final class const _Loading() extends _Phase;
 
-final class const _Failed({final bool needsList = false}) extends _Phase;
+final class const _Failed({
+  final bool needsList = false,
+  final bool grantFailed = false,
+}) extends _Phase;
 
 /// The consent call stopped because the user is on the way to sign in.
 final class const _Halted() implements Exception;
@@ -373,8 +414,6 @@ class _ConsentViewState() extends State<ConsentView> {
   // Keep the displayed target fixed even if the user's default changes
   // on another device while the consent page is open.
   String? _chosen;
-  final _selected = <String>{};
-  var _access = 'selected';
   Household? _target(NeedsConsent request) =>
       request.lists.where((h) => h.listId == _chosen).firstOrNull;
 
@@ -387,22 +426,31 @@ class _ConsentViewState() extends State<ConsentView> {
     } else {
       unawaited(
         _guard(() async {
-          switch (await _attempt(() => widget.api.getDetails(id))) {
+          final details = await _attempt(() => widget.api.getDetails(id));
+          if (!mounted) {
+            return;
+          }
+          switch (details) {
             case AlreadyApproved(:final redirect):
               _show(const _Left(request: null, approved: true));
               await widget.navigate(redirect);
             case final NeedsConsent request:
-              if (request.lists.isEmpty &&
-                  (request.requiresList || widget.household.independent)) {
+              final lists = request.lists;
+              if ((lists.isEmpty &&
+                      (request.requiresList ||
+                          widget.household.independent ||
+                          request.canCreate)) ||
+                  lists.any((list) => list.listId?.isNotEmpty != true) ||
+                  lists.map((list) => list.listId).toSet().length !=
+                      lists.length ||
+                  (request.canCreate &&
+                      (!request.listsStores || lists.length > 20))) {
                 _show(const _Failed(needsList: true));
                 return;
               }
-              final only = request.lists.singleOrNull;
-              if (only != null && only.captureDefault) {
+              final only = lists.singleOrNull;
+              if (!request.canCreate && only != null && only.captureDefault) {
                 _chosen = only.listId;
-                if (only.listId case final id?) {
-                  _selected.add(id);
-                }
               }
               _show(_Asking(request));
           }
@@ -417,38 +465,41 @@ class _ConsentViewState() extends State<ConsentView> {
     }
   }
 
-  Future<void> _decide(NeedsConsent request, {required bool approve}) => _guard(
-    () async {
-      _show(_Deciding(request));
-      final id = widget.authorizationId!;
-      final redirect = await _attempt(
-        () => approve
-            ? widget.api.approve(
-                id,
-                clientId: request.clientId,
-                listId: request.canCreate ? null : _target(request)?.listId,
-                listIds: request.canCreate
-                    ? [
-                        for (final h in request.lists)
-                          if (_access == 'all' || _selected.contains(h.listId))
-                            h.listId!,
-                      ]
-                    : const [],
-                access: request.canCreate ? _access : 'selected',
-                device: deviceLabel(
-                  platform: defaultTargetPlatform,
-                  userAgent: browserUserAgent(),
-                ),
-              )
-            : widget.api.deny(id),
-      );
-      if (approve && mounted) {
-        context.read<Analytics?>()?.track('assistant_connected');
-      }
-      _show(_Left(request: request, approved: approve));
-      await widget.navigate(redirect);
-    },
-  );
+  Future<void> _decide(
+    NeedsConsent request, {
+    required bool approve,
+    ListGrant? grant,
+  }) => _guard(() async {
+    if (_phase is! _Asking ||
+        (approve && request.canCreate != (grant != null))) {
+      return;
+    }
+    _show(_Deciding(request));
+    final id = widget.authorizationId!;
+    final redirect = await _attempt(
+      () => approve
+          ? widget.api.approve(
+              id,
+              clientId: request.clientId,
+              listId: grant == null ? _target(request)?.listId : null,
+              listIds: grant?.ids ?? const [],
+              access: grant?.access.name ?? 'selected',
+              device: deviceLabel(
+                platform: defaultTargetPlatform,
+                userAgent: browserUserAgent(),
+              ),
+            )
+          : widget.api.deny(id),
+    );
+    if (!mounted) {
+      return;
+    }
+    if (approve) {
+      context.read<Analytics?>()?.track('assistant_connected');
+    }
+    _show(_Left(request: request, approved: approve));
+    await widget.navigate(redirect);
+  });
 
   /// One retry after a rejected access token. A dead refresh token, or a
   /// retried call that still needs a sign-in, goes through [goToSignIn]
@@ -472,6 +523,9 @@ class _ConsentViewState() extends State<ConsentView> {
         } on Object {
           _signIn();
         }
+      }
+      if (!mounted) {
+        throw const _Halted();
       }
       try {
         return await call();
@@ -507,7 +561,9 @@ class _ConsentViewState() extends State<ConsentView> {
     try {
       await action();
     } on _Halted {
-      // Sign-in is already the next page.
+      // Sign-in is already the next page or this request was replaced.
+    } on ConsentGrantFailed {
+      _show(const _Failed(grantFailed: true));
     } on AuthException catch (e) {
       debugPrint('oauth consent: ${e.message}');
       _show(const _Failed());
@@ -521,14 +577,43 @@ class _ConsentViewState() extends State<ConsentView> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final body = switch (_phase) {
+    final active = switch (_phase) {
+      _Asking(:final request) || _Deciding(:final request) => request,
+      _ => null,
+    };
+    if (active != null && active.canCreate) {
+      return ListPermissionPage(
+        client: active.clientName,
+        uri: active.clientUri,
+        email: active.email,
+        lists: active.lists,
+        scopes: [for (final scope in active.scopes) scopeLabel(l10n, scope)],
+        deciding: _phase is _Deciding,
+        onDeny: () => unawaited(_decide(active, approve: false)),
+        onAllow: (grant) =>
+            unawaited(_decide(active, approve: true, grant: grant)),
+      );
+    }
+    List<Widget> body(BuildContext context) => switch (_phase) {
       _Loading() => const [Center(child: CircularProgressIndicator())],
-      _Failed(:final needsList) => [
+      _Failed(:final needsList, :final grantFailed) => [
         Text(
-          needsList ? l10n.flatNoGrant : l10n.consentInvalid,
+          needsList
+              ? l10n.flatNoGrant
+              : grantFailed
+              ? l10n.agentGrantFailed
+              : l10n.consentInvalid,
           style: theme.textTheme.bodyMedium,
         ),
         const SizedBox(height: HlSpace.s5),
+        if (grantFailed) ...[
+          setupAction(
+            key: const ValueKey('consent-check-access'),
+            label: l10n.accessTitle,
+            onPressed: () => context.go(accessPath),
+          ),
+          const SizedBox(height: HlSpace.s2),
+        ],
         OutlinedButton(
           key: const ValueKey('consent-back-to-list'),
           onPressed: () => context.go(listPath),
@@ -559,29 +644,36 @@ class _ConsentViewState() extends State<ConsentView> {
         ),
       ],
     };
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(switch (_phase) {
-          _Failed(needsList: true) => l10n.flatNoGrantTitle,
-          _Failed() => l10n.consentErrorTitle,
-          _Left(approved: true) => l10n.consentConnectedTitle,
-          _Left(approved: false) => l10n.consentDeclinedTitle,
-          _ => l10n.consentTitle,
-        }),
-        automaticallyImplyLeading: false,
-      ),
-      body: SingleChildScrollView(
+    final title = switch (_phase) {
+      _Failed(needsList: true) => l10n.flatNoGrantTitle,
+      _Failed(grantFailed: true) => l10n.agentGrantTitle,
+      _Failed() => l10n.consentErrorTitle,
+      _Left(approved: true) => l10n.consentConnectedTitle,
+      _Left(approved: false) => l10n.consentDeclinedTitle,
+      _ => l10n.consentTitle,
+    };
+    final content = Builder(
+      builder: (context) => SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: body,
+              children: body(context),
             ),
           ),
         ),
       ),
+    );
+    final palette =
+        MarketScope.maybeOf(context) ?? MarketPreference.previewOf(context);
+    if (palette != null) {
+      return MarketSetupPage(palette: palette, title: title, body: content);
+    }
+    return Scaffold(
+      appBar: AppBar(title: Text(title), automaticallyImplyLeading: false),
+      body: content,
     );
   }
 
@@ -601,73 +693,49 @@ class _ConsentViewState() extends State<ConsentView> {
       if (clientUri != null) Text(clientUri, style: theme.textTheme.bodySmall),
       const SizedBox(height: 16),
       if (email != null) Text(l10n.consentSignedInAs(email)),
-      if (request.canCreate) ...[
-        const SizedBox(height: HlSpace.s3),
-        DropdownButton<String>(
-          key: const ValueKey('agent-access'),
-          isExpanded: true,
-          elevation: 0,
-          value: _access,
-          itemHeight: null,
-          onChanged: deciding
-              ? null
-              : (value) {
-                  if (value != null) {
-                    setState(() => _access = value);
-                  }
-                },
-          items: [
-            for (final option in [
-              ('selected', l10n.agentSelected),
-              ('create', l10n.agentCreate),
-              ('all', l10n.agentAll),
-            ])
-              DropdownMenuItem(value: option.$1, child: Text(option.$2)),
-          ],
-        ),
-        const SizedBox(height: HlSpace.s2),
-        Text(switch (_access) {
-          'all' => l10n.agentAllHelp,
-          'create' => l10n.agentCreateHelp,
-          _ => l10n.agentOnlyHelp,
-        }),
-        if (_access != 'all')
-          for (final h in lists)
-            FocusRingTile(
-              child: CheckboxListTile(
-                key: ValueKey('agent-list-${h.listId}'),
-                contentPadding: EdgeInsets.zero,
-                title: Text(h.pickerLabel(l10n, lists)),
-                value: _selected.contains(h.listId),
-                onChanged: deciding
-                    ? null
-                    : (checked) => setState(() {
-                        if (checked ?? false) {
-                          _selected.add(h.listId!);
-                        } else {
-                          _selected.remove(h.listId);
-                        }
-                      }),
-              ),
-            ),
-      ] else if (lists.isNotEmpty) ...[
-        DropdownButton<String>(
-          key: const ValueKey('agent-list'),
-          isExpanded: true,
-          elevation: 0,
-          hint: Text(l10n.flatChooseList),
-          value: selected?.listId,
-          onChanged: deciding ? null : (id) => setState(() => _chosen = id),
-          items: [
-            for (final list in lists)
-              DropdownMenuItem(
-                value: list.listId,
-                child: Text(
-                  list.pickerLabel(l10n, lists),
-                  overflow: TextOverflow.ellipsis,
+      if (lists.isNotEmpty) ...[
+        Builder(
+          builder: (context) {
+            final colors = activeMarketColors(context);
+            final picker = DropdownButton<String>(
+              key: const ValueKey('agent-list'),
+              isExpanded: true,
+              elevation: 0,
+              itemHeight: colors == null ? kMinInteractiveDimension : null,
+              dropdownColor: colors?.field,
+              style: colors == null
+                  ? null
+                  : MarketType.body.copyWith(color: colors.text),
+              hint: Text(l10n.flatChooseList),
+              value: selected?.listId,
+              onChanged: deciding ? null : (id) => setState(() => _chosen = id),
+              items: [
+                for (final list in lists)
+                  DropdownMenuItem(
+                    value: list.listId,
+                    child: Text(
+                      list.pickerLabel(l10n, lists),
+                      overflow: colors == null ? TextOverflow.ellipsis : null,
+                    ),
+                  ),
+              ],
+            );
+            if (colors == null) {
+              return picker;
+            }
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: HlSpace.s3),
+              decoration: BoxDecoration(
+                color: colors.field,
+                border: Border.all(color: colors.boundary),
+                borderRadius: marketCorners(
+                  MarketTokens.round,
+                  MarketTokens.tight,
                 ),
               ),
-          ],
+              child: DropdownButtonHideUnderline(child: picker),
+            );
+          },
         ),
         if (selected case final target?)
           Text(l10n.flatConsent(target.pickerLabel(l10n, lists))),
@@ -701,8 +769,10 @@ class _ConsentViewState() extends State<ConsentView> {
           title: Text(permission),
         ),
       const SizedBox(height: 24),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.end,
+      Wrap(
+        alignment: WrapAlignment.end,
+        spacing: 8,
+        runSpacing: 8,
         children: [
           TextButton(
             onPressed: deciding
@@ -710,16 +780,11 @@ class _ConsentViewState() extends State<ConsentView> {
                 : () => unawaited(_decide(request, approve: false)),
             child: Text(l10n.consentDeny),
           ),
-          const SizedBox(width: 8),
-          FilledButton(
-            onPressed:
-                deciding ||
-                    (request.canCreate
-                        ? _access != 'all' && _selected.isEmpty
-                        : lists.isNotEmpty && selected == null)
+          setupAction(
+            label: l10n.consentAllow,
+            onPressed: deciding || (lists.isNotEmpty && selected == null)
                 ? null
                 : () => unawaited(_decide(request, approve: true)),
-            child: Text(l10n.consentAllow),
           ),
         ],
       ),

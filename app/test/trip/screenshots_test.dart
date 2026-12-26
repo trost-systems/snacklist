@@ -16,6 +16,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../design/fonts.dart';
+import '../list/item_targets.dart';
 import 'list_trip_widget_test.dart' show pumpList;
 import 'parts_widget_test.dart'
     show catalog, finished, line, pumpPart, rewe, running;
@@ -75,7 +76,7 @@ void main() {
             ..remoteAdd('Vollkornbrot', storeId: 'lidl')
             ..remoteAdd('Spülmittel', storeId: 'dm'),
         );
-        await tester.tap(find.text('Vollkornbrot'));
+        await tester.tap(checkboxForItem('Vollkornbrot'));
         await tester.pump(const Duration(milliseconds: 500));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('trip-ask-yes')));

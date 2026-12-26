@@ -1,0 +1,292 @@
+{
+  "en": {
+    "title": "Snacklist · A closer look",
+    "aria": "Three app moments",
+    "lang": "Deutsch",
+    "level": "Try the other theme",
+    "scheme": [
+      "Pickle · Light",
+      "Berry · Dark"
+    ],
+    "name": [
+      "Reminders",
+      "Prices",
+      "Names"
+    ],
+    "hint": "Take a look at the screen, then pick your answer.",
+    "pre": "Your first impression",
+    "true": "Yes.",
+    "false": "Take another look.",
+    "skip": "Show me",
+    "next": "Next",
+    "back": "Back to the question",
+    "view": "View the screen at full size",
+    "exit": "Close",
+    "variants": "Compare screens",
+    "ask": "Was this easy to spot?",
+    "ease": [
+      "Clear",
+      "I had to look",
+      "Confusing"
+    ],
+    "notes": "Review notes",
+    "hintNotes": "What made you pause?",
+    "download": "Save notes",
+    "local": "Your choices stay on this page. Save a copy before closing.",
+    "empty": "No verdict",
+    "initial": "First answer",
+    "license": "Font licences",
+    "preview": "Private draft",
+    "prompt": "A closer look",
+    "stories": [
+      {
+        "q": "What day will Lea get the reminder?",
+        "sub": "She’s going shopping on Saturday.",
+        "answers": [
+          "Friday",
+          "Saturday"
+        ],
+        "answer": 0,
+        "steps": [
+          "Day before",
+          "On the day",
+          "Saved for Sat"
+        ],
+        "alt": [
+          "Saturday shopping. The day before is selected. The next reminder is Friday at 7 pm.",
+          "Saturday and On the day are selected. The next reminder is Saturday at 7 pm.",
+          "Notifications shows the saved Saturday reminder at 7 pm."
+        ],
+        "result": [
+          [
+            "Friday at 7 pm.",
+            "Lea shops on Saturday. She chose “The day before”, so Snacklist will remind her on Friday evening."
+          ],
+          [
+            "Saturday at 7 pm.",
+            "Choose “On the day” and the reminder moves to Saturday. The time stays the same."
+          ],
+          [
+            "Saved for Saturday.",
+            "Lea switched to “On the day” before saving. She can check Saturday’s reminder here or tap to change it."
+          ]
+        ]
+      },
+      {
+        "q": "What will the bananas cost?",
+        "sub": "Lea weighed them instead of counting them. She’s about to tap Done.",
+        "answers": [
+          "€1.40",
+          "€1.29"
+        ],
+        "answer": 1,
+        "steps": [
+          "By weight",
+          "Saved",
+          "By item"
+        ],
+        "alt": [
+          "Price editor with 0.65 kg at €1.98 per kg. It previews €1.29. The current total is €1.40.",
+          "The list now shows 650 g of bananas and a shopping total of €1.29. The box is empty.",
+          "Opening the original four bananas shows €0.35 per item and a total of €1.40."
+        ],
+        "result": [
+          [
+            "€1.29 for 650 g.",
+            "At €1.98 a kilo, 650 g costs €1.29. The total below still shows €1.40 until Lea taps Done."
+          ],
+          [
+            "The total is now €1.29.",
+            "The weight and total have changed. The bananas stay unchecked until Lea picks them up."
+          ],
+          [
+            "€1.40 for four.",
+            "Here’s the original price. Four bananas at €0.35 each come to €1.40."
+          ]
+        ]
+      },
+      {
+        "q": "When can a friend see Lea’s name?",
+        "sub": "He opens her invite link.",
+        "answers": [
+          "Before joining",
+          "Only after joining"
+        ],
+        "answer": 0,
+        "steps": [
+          "Name",
+          "Account",
+          "Alerts"
+        ],
+        "alt": [
+          "What should we call you? The field contains Lea. People sharing lists and anyone with an invite link or code can see the name.",
+          "Lea’s name, email and account controls.",
+          "The separate notification setting can leave the name out of alerts."
+        ],
+        "result": [
+          [
+            "It’s on the invite.",
+            "Someone with the invite link or code can see Lea’s name before they join."
+          ],
+          [
+            "Lea can edit her name.",
+            "She can change it under Your name. Her email address is separate."
+          ],
+          [
+            "A choice for alerts.",
+            "Lea can leave her name out of notifications. People with the invite can still see it."
+          ]
+        ]
+      }
+    ],
+    "zoom": "Full screen",
+    "detail": "Zoom in",
+    "fit": "Fit to width",
+    "compare": "Compare"
+  },
+  "de": {
+    "title": "Snacklist · Genauer hinsehen",
+    "aria": "Drei Momente in der App",
+    "lang": "English",
+    "level": "Anderes Design ausprobieren",
+    "scheme": [
+      "Pickle · Hell",
+      "Berry · Dunkel"
+    ],
+    "name": [
+      "Erinnerung",
+      "Preise",
+      "Name"
+    ],
+    "hint": "Schau dir das Bild an und wähl eine Antwort.",
+    "pre": "Dein erster Eindruck",
+    "true": "Genau.",
+    "false": "Schau noch mal hin.",
+    "skip": "Auflösen",
+    "next": "Weiter",
+    "back": "Zurück zur Frage",
+    "view": "Ansicht vergrößern",
+    "exit": "Schließen",
+    "variants": "Ansichten vergleichen",
+    "ask": "War das leicht zu erkennen?",
+    "ease": [
+      "Sofort",
+      "Erst beim Suchen",
+      "Unklar"
+    ],
+    "notes": "Deine Notizen",
+    "hintNotes": "Wo hast du gestutzt?",
+    "download": "Notizen speichern",
+    "local": "Deine Antworten bleiben auf dieser Seite. Speichere sie, bevor du die Seite schließt.",
+    "empty": "Noch offen",
+    "initial": "Erste Antwort",
+    "license": "Schriftlizenzen",
+    "preview": "Privater Entwurf",
+    "prompt": "Genauer hinsehen",
+    "stories": [
+      {
+        "q": "Wann bekommt Lea die Erinnerung?",
+        "sub": "Sie geht am Samstag einkaufen.",
+        "answers": [
+          "Freitag",
+          "Samstag"
+        ],
+        "answer": 0,
+        "steps": [
+          "Am Tag davor",
+          "Am Einkaufstag",
+          "Für Sa. gespeichert"
+        ],
+        "alt": [
+          "Einkaufstag Samstag. Am Tag davor ist ausgewählt. Die nächste Erinnerung kommt Freitag um 19 Uhr.",
+          "Samstag und Am Einkaufstag sind ausgewählt. Die nächste Erinnerung kommt am Samstag um 19 Uhr.",
+          "Unter den Benachrichtigungen steht die gespeicherte Erinnerung für Samstag um 19 Uhr."
+        ],
+        "result": [
+          [
+            "Freitag um 19 Uhr.",
+            "Lea kauft am Samstag ein. Sie hat „Am Tag davor“ gewählt. Die Erinnerung kommt also am Freitagabend."
+          ],
+          [
+            "Samstag um 19 Uhr.",
+            "Mit „Am Einkaufstag“ verschiebt sich die Erinnerung auf Samstag. Die Uhrzeit bleibt gleich."
+          ],
+          [
+            "Samstag ist gespeichert.",
+            "Lea hat vor dem Speichern „Am Einkaufstag“ gewählt. Jetzt sieht sie den Termin für Samstag."
+          ]
+        ]
+      },
+      {
+        "q": "Wie viel kosten die Bananen?",
+        "sub": "Lea hat die Bananen gewogen. Sie tippt gleich auf „Fertig“.",
+        "answers": [
+          "1,40 €",
+          "1,29 €"
+        ],
+        "answer": 1,
+        "steps": [
+          "Nach Gewicht",
+          "Gespeichert",
+          "Pro Stück"
+        ],
+        "alt": [
+          "Preiseingabe für 0,65 kg zu 1,98 € pro Kilo. Die Vorschau zeigt 1,29 €, die bisherige Summe 1,40 €.",
+          "Auf der Liste stehen 650 g Bananen für 1,29 €. Das Kästchen ist leer.",
+          "Vor dem Wiegen waren es vier Bananen zu je 0,35 €, zusammen 1,40 €."
+        ],
+        "result": [
+          [
+            "1,29 € für 650 g.",
+            "Ein Kilo kostet 1,98 €. Für 650 g sind das 1,29 €. Unten steht bis zum Tippen auf „Fertig“ noch 1,40 €."
+          ],
+          [
+            "Jetzt sind es 1,29 €.",
+            "Gewicht und Einkaufssumme sind aktualisiert. Die Bananen bleiben auf der Liste, bis Lea sie abhakt."
+          ],
+          [
+            "Vier für 1,40 €.",
+            "So sah es ursprünglich aus. Vier Bananen zu je 0,35 € kosten 1,40 €."
+          ]
+        ]
+      },
+      {
+        "q": "Wann sieht ihr Freund Leas Namen?",
+        "sub": "Er öffnet Leas Einladungslink.",
+        "answers": [
+          "Vor dem Beitritt",
+          "Erst danach"
+        ],
+        "answer": 0,
+        "steps": [
+          "Name",
+          "Konto",
+          "Mitteilungen"
+        ],
+        "alt": [
+          "Im Namensfeld steht Lea. Wer eine Liste mit ihr teilt oder den Einladungslink oder Code hat, sieht den Namen.",
+          "Leas Name, E-Mail und Kontoeinstellungen.",
+          "Eine eigene Einstellung blendet den Namen in Mitteilungen aus."
+        ],
+        "result": [
+          [
+            "Er steht in der Einladung.",
+            "Wer den Einladungslink oder den Code hat, sieht Leas Namen schon vor dem Beitritt."
+          ],
+          [
+            "Lea kann den Namen ändern.",
+            "Das geht unter „Dein Name“. Ihre E-Mail-Adresse ist davon unabhängig."
+          ],
+          [
+            "Nur für Mitteilungen.",
+            "Lea kann ihren Namen in Mitteilungen weglassen. In der Einladung bleibt er sichtbar."
+          ]
+        ]
+      }
+    ],
+    "zoom": "Vollbild",
+    "detail": "Vergrößern",
+    "fit": "Einpassen",
+    "compare": "Zum Vergleich"
+  }
+}

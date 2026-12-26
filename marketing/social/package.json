@@ -1,0 +1,37 @@
+{
+  "name": "snacklist-social",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sounds": "node sound-options.mjs && node sound-review.mjs",
+    "sounds:checks": "node sound-options.mjs --pencil && node sound-review.mjs --pencil",
+    "sounds:confirm": "node sound-options.mjs --confirm && node sound-review.mjs --confirm",
+    "sounds:notes": "python3 musical-notes.py",
+    "sounds:duet": "python3 musical-notes.py --duet",
+    "sounds:sustain": "python3 musical-notes.py --sustain",
+    "sounds:legato": "python3 musical-notes.py --legato",
+    "sounds:marimba": "python3 musical-notes.py --marimba && node marimba.mjs",
+    "sounds:marimba-mix": "python3 musical-notes.py --marimba-mix && node marimba.mjs --mix",
+    "sounds:auditions": "python3 -B sound-library/auditions.py",
+    "sounds:ink": "python3 -B sound-library/auditions.py --ink && python3 -B sound-library/ink_reel.py && python3 -B sound-library/check_auditions.py --ink",
+    "sounds:retakes": "python3 -B sound-library/workbench.py",
+    "sounds:focus": "python3 -B sound-library/workbench.py --focus",
+    "sounds:dampen": "python3 -B sound-library/dampen.py",
+    "sounds:library": "python3 -B sound-library/build.py",
+    "motion:sync": "node tap-sync.mjs",
+    "connection": "python3 musical-notes.py --connection && node connection.mjs",
+    "motion": "node render-motion.mjs",
+    "trio": "node render.mjs --cut=call && node render.mjs --cut=camping && node render.mjs --cut=yogurt && node review.mjs",
+    "render": "node render.mjs",
+    "review": "node review.mjs"
+  },
+  "dependencies": {
+    "@elevenlabs/elevenlabs-js": "2.85.0"
+  },
+  "description": "Local voice and video production for Snacklist social posts",
+  "devDependencies": {
+    "lottie-web": "5.13.0",
+    "opentype.js": "1.3.4",
+    "svgpath": "2.6.0"
+  }
+}

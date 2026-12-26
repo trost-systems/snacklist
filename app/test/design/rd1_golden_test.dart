@@ -129,18 +129,20 @@ void main() {
             flags: _usersFlags,
             seed: _groceries,
           );
-          // Zahnpasta, the first row, struck off and still leaving. At 310 %
-          // the „Erste Schritte“ card fills the screen: scroll the row in.
-          if (find.text('Zahnpasta').evaluate().isEmpty) {
-            await tester.dragUntilVisible(
-              find.text('Zahnpasta'),
-              find.byType(Scrollable).first,
-              const Offset(0, -100),
+          // At large type the checklist fills the viewport. The cached
+          // first item may exist well below it. Keep this initial screen.
+          if (tester.platformDispatcher.textScaleFactor > 1) {
+            expect(
+              find.byKey(const ValueKey('list-hint-dismiss')).hitTestable(),
+              findsOneWidget,
             );
+            return;
           }
-          await tester.tap(find.text('Zahnpasta'));
+          // Tapping the name opens the editor. Its checkbox buys the item.
+          await tester.tap(find.text('Zahnpasta').hitTestable());
           await tester.pump();
           await tester.pump(HlDuration.short);
+          expect(find.byKey(const ValueKey('edit-name')), findsOneWidget);
         },
         'add-sheet': (tester, brightness, lang) async {
           await pumpShell(

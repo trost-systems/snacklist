@@ -3,10 +3,12 @@ import 'dart:math' as math;
 import 'dart:ui' show SemanticsHitTestBehavior, SemanticsRole;
 
 import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/screen_reader.dart';
 import 'package:family_groceries/core/scroll_through.dart';
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/hex_border.dart';
+import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
@@ -194,6 +196,7 @@ class _AppShellState() extends State<AppShell> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final branch = widget.shell.currentIndex;
+    final palette = MarketPreference.previewOf(context);
     final shown = _Destination.shown(context);
     if (!shown.any((d) => d.branch == branch)) {
       // The flag behind the current tab went off: the list takes over.
@@ -224,6 +227,8 @@ class _AppShellState() extends State<AppShell> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 if (constraints.maxWidth >= wideLayout) {
+                  final theme = Theme.of(context);
+                  final c = palette?.of(theme.brightness);
                   return Scaffold(
                     body: Row(
                       children: [
@@ -237,9 +242,36 @@ class _AppShellState() extends State<AppShell> {
                           onDestinationSelected: (i) =>
                               unawaited(_select(shown[i])),
                           labelType: NavigationRailLabelType.all,
-                          backgroundColor: Theme.of(context)
-                              .colorScheme
-                              .surfaceContainerLow,
+                          backgroundColor:
+                              c?.field ?? theme.colorScheme.surfaceContainerLow,
+                          indicatorColor: c?.selection,
+                          indicatorShape: c == null
+                              ? null
+                              : RoundedRectangleBorder(
+                                  borderRadius: marketCorners(
+                                    MarketTokens.smallRound,
+                                    MarketTokens.smallTight,
+                                  ),
+                                  side: BorderSide(
+                                    color: c.onSelection,
+                                    width: 1.5,
+                                  ),
+                                ),
+                          selectedIconTheme: c == null
+                              ? null
+                              : IconThemeData(color: c.onSelection),
+                          unselectedIconTheme: c == null
+                              ? null
+                              : IconThemeData(color: c.detail),
+                          selectedLabelTextStyle: c == null
+                              ? null
+                              : MarketType.detail.copyWith(
+                                  color: c.text,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          unselectedLabelTextStyle: c == null
+                              ? null
+                              : MarketType.detail.copyWith(color: c.detail),
                           destinations: [
                             for (final destination in shown)
                               NavigationRailDestination(
@@ -252,7 +284,7 @@ class _AppShellState() extends State<AppShell> {
                               ),
                           ],
                         ),
-                        const VerticalDivider(width: 1),
+                        VerticalDivider(width: 1, color: c?.divider),
                         Expanded(child: widget.shell),
                       ],
                     ),
@@ -297,11 +329,14 @@ class _AppShellState() extends State<AppShell> {
                       ? null
                       : ScrollThrough(
                           under: _page,
-                          child: _TabBand(
-                            band: band,
-                            shown: shown,
-                            branch: branch,
-                            onSelect: (d) => unawaited(_select(d)),
+                          child: MarketScope(
+                            palette: palette,
+                            child: _TabBand(
+                              band: band,
+                              shown: shown,
+                              branch: branch,
+                              onSelect: (d) => unawaited(_select(d)),
+                            ),
                           ),
                         ),
                 );
@@ -383,9 +418,14 @@ class const _TabBand({
     final scheme = Theme.of(context).colorScheme;
     final t = SnacklistColors.of(Theme.of(context).brightness);
     final open = band == _Band.hint;
+    final market = activeMarketColors(context);
+    final surface = market?.paper ?? t.surfaceRaised;
     final short = hlMotion(context, HlDuration.short);
-    final hint = DefaultTextStyle.of(context).style
-        .merge(TextStyle(fontSize: 13, color: scheme.onSurfaceVariant));
+    final hint = DefaultTextStyle.of(context).style.merge(
+      market == null
+          ? TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)
+          : MarketType.hint.copyWith(color: market.detail),
+    );
     final height = _bandHeight(context);
     // On the web the rows under the band keep their tappable semantics
     // elements, which take a browser click before the framework sees it;
@@ -401,7 +441,7 @@ class const _TabBand({
           height: open ? _openHeight(context, hint, height) : height,
           duration: short,
           curve: HlEasing.standard,
-          color: open ? t.surfaceRaised : t.surfaceRaised.withValues(alpha: 0),
+          color: open ? surface : surface.withValues(alpha: 0),
           child: Stack(
             children: [
               Positioned.fill(
@@ -519,7 +559,7 @@ class const _Pill({
     final l10n = AppLocalizations.of(context);
     // As the pill's Material sets it for the tabs.
     final style = Theme.of(context).textTheme.bodyMedium!
-        .merge(_Tab.labelStyle);
+        .merge(_Tab.labelStyle(context));
     double widthOf(String label) {
       final painter = TextPainter(
         text: TextSpan(text: label, style: style),
@@ -546,7 +586,9 @@ class const _Pill({
     // as each label (three tabs on a small phone); and when not even that
     // fits (large text), the other tabs keep their icon only and their name
     // for screen readers, the selected one the room for its label.
-    final room = maxWidth - 2 * _pillInset;
+    final market = activeMarketColors(context);
+    final inset = market == null ? _pillInset : HlSpace.s1;
+    final room = maxWidth - 2 * inset;
     bool fits(List<double> widths) => widths.reduce((a, b) => a + b) <= room;
     var widths = _labelled(context, _Tab.chrome);
     // Decluttered (job 229), a pill about to drop labels first narrows its
@@ -579,6 +621,31 @@ class const _Pill({
         ],
       ),
     );
+    final tabs = Semantics(
+      role: SemanticsRole.tabBar,
+      explicitChildNodes: true,
+      container: true,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: _pillMinWidth),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: equal
+              ? IntrinsicWidth(child: row)
+              : SizedBox(width: room, child: row),
+        ),
+      ),
+    );
+    if (market != null) {
+      return Material(
+        color: market.field,
+        shape: RoundedRectangleBorder(
+          borderRadius: marketCorners(MarketTokens.round, MarketTokens.tight),
+          side: BorderSide(color: market.boundary, width: _Tab._contour),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: tabs,
+      );
+    }
     return DecoratedBox(
       decoration: ShapeDecoration(
         shape: const HexBorder(),
@@ -590,21 +657,7 @@ class const _Pill({
           side: BorderSide(color: t.border, width: HlBorder.width),
         ),
         clipBehavior: Clip.antiAlias,
-        child: Semantics(
-          role: SemanticsRole.tabBar,
-          explicitChildNodes: true,
-          container: true,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: _pillMinWidth),
-            child: Padding(
-              // The face's inset inside the contour.
-              padding: const EdgeInsets.symmetric(horizontal: _pillInset),
-              child: equal
-                  ? IntrinsicWidth(child: row)
-                  : SizedBox(width: room, child: row),
-            ),
-          ),
-        ),
+        child: tabs,
       ),
     );
   }
@@ -650,10 +703,10 @@ class const _Tab({
   /// The selected hex's contour.
   static const _contour = 1.5;
 
-  static const labelStyle = TextStyle(
-    fontSize: 13,
-    fontWeight: FontWeight.w700,
-  );
+  static TextStyle labelStyle(BuildContext context) =>
+      MarketScope.maybeOf(context) == null
+      ? const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)
+      : MarketType.detail.copyWith(fontWeight: FontWeight.w700);
 
   /// A labelled tab's width beside its label: the indicator's insets, the
   /// selected hex's contour, the icon and the gap.
@@ -689,7 +742,20 @@ class _TabState() extends State<_Tab> {
       :label,
       :tight,
     ) = widget;
-    final color = selected ? t.onHoney : t.text;
+    final market = activeMarketColors(context);
+    final color = selected
+        ? market?.onSelection ?? t.onHoney
+        : market?.text ?? t.text;
+    final side = selected
+        ? BorderSide(
+            color: market?.onSelection ?? t.border,
+            width: _Tab._contour,
+          )
+        : BorderSide.none;
+    final corners = marketCorners(
+      MarketTokens.smallRound,
+      MarketTokens.smallTight,
+    );
     final indicator = Container(
       height: _Tab._indicatorHeight,
       padding: tight
@@ -697,16 +763,23 @@ class _TabState() extends State<_Tab> {
           : const EdgeInsetsDirectional.only(start: 11, end: 14),
       decoration: ShapeDecoration(
         color: selected
-            ? t.honey
+            ? market?.selection ?? t.honey
             : _hovered || _pressed
-            ? t.surfaceSunken
+            ? market?.highlight ?? t.surfaceSunken
             : null,
-        shape: HexBorder(
-          side: selected
-              ? BorderSide(color: t.border, width: _Tab._contour)
-              : BorderSide.none,
-        ),
+        shape: market == null
+            ? HexBorder(side: side)
+            : RoundedRectangleBorder(borderRadius: corners, side: side),
       ),
+      foregroundDecoration: _focused && market != null
+          ? BoxDecoration(
+              borderRadius: corners,
+              border: Border.all(
+                color: selected ? market.focusOnCover : market.focus,
+                width: HlFocus.ringWidth + (selected ? _Tab._contour : 0),
+              ),
+            )
+          : null,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: 6,
@@ -722,7 +795,7 @@ class _TabState() extends State<_Tab> {
                 destination.label(l10n),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: _Tab.labelStyle.copyWith(color: color),
+                style: _Tab.labelStyle(context).copyWith(color: color),
               ),
             ),
         ],
@@ -748,7 +821,7 @@ class _TabState() extends State<_Tab> {
               onFocusChange: (focused) => setState(() => _focused = focused),
               child: Center(
                 child: CustomPaint(
-                  foregroundPainter: _focused
+                  foregroundPainter: _focused && market == null
                       ? HexFocusRingPainter(
                           focusRingColor(t, honey: selected ? 1 : 0),
                           contour: selected ? _Tab._contour : 0,

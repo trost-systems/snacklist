@@ -1,0 +1,470 @@
+@font-face {
+  font-family: Brico;
+  src: url(data:font/woff2;base64,/*BRICO*/) format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: Inter;
+  src: url(data:font/woff2;base64,/*INTER*/) format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+* {
+  box-sizing: border-box;
+}
+:root {
+  /*TOKENS*/
+  color-scheme: light dark;
+  --fg: var(--foreground,CanvasText);
+  --quiet: var(--muted-foreground,light-dark(#5a595e,#c0bcc1));
+  --line: var(--border,light-dark(#dad9d7,#515156));
+  --soft: var(--secondary,light-dark(#f0f0ef,#28292c));
+}
+body {
+  margin: 0;
+  color: var(--fg);
+  font: 500 14px/1.35 Inter,var(--font-sans,system-ui),sans-serif;
+  font-optical-sizing: auto;
+  -webkit-text-size-adjust: 100%;
+}
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+main {
+  max-width: 760px;
+  margin: auto;
+}
+figure,
+p {
+  margin: 0;
+  min-width: 0;
+}
+.top,
+.top > div,
+.routes {
+  display: flex;
+  align-items: center;
+}
+.top {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 13px;
+}
+button {
+  background: transparent;
+  color: inherit;
+  position: relative;
+  cursor: pointer;
+  border: 0;
+  min-width: 48px;
+  min-height: 48px;
+  font: 670 14px/1.3 Inter,system-ui,sans-serif;
+  letter-spacing: -.02em;
+  padding: 0 12px;
+  touch-action: manipulation;
+}
+button:focus-visible {
+  outline: 3px solid var(--ring,Highlight);
+  outline-offset: 2px;
+  z-index: 1;
+}
+button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.surfaces button[aria-pressed=true]:after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 3px;
+  background: currentColor;
+  border-radius: 4px;
+}
+.language button:before {
+  content: "";
+  position: absolute;
+  inset: 7px 1px;
+  border-radius: 10px;
+  z-index: -1;
+}
+.language button[aria-pressed=true] {
+  color: light-dark(#fff,#171619);
+}
+.language button[aria-pressed=true]:before {
+  background: var(--fg);
+}
+.routes {
+  display: none;
+  margin-bottom: 12px;
+  gap: 6px;
+}
+.routes button {
+  flex: 1;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: var(--round) var(--small);
+}
+.routes button[aria-pressed=true] {
+  border: 2px solid currentColor;
+}
+.proof {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 16px;
+}
+figcaption {
+  font-weight: 690;
+  font-size: 15px;
+  letter-spacing: -.02em;
+  margin-bottom: 8px;
+}
+figure p {
+  white-space: pre-line;
+  font-size: 14px;
+  letter-spacing: -.01em;
+  line-height: 1.45;
+  margin: 14px 0 0;
+  font-weight: 470;
+}
+#note {
+  margin-top: 14px;
+  color: var(--quiet);
+  font-size: 12px;
+  letter-spacing: .01em;
+}
+@media (max-width:600px) {
+  .routes {
+    display: flex;
+  }
+  .proof {
+    display: block;
+  }
+  figcaption,
+  [data-which=a] [data-route=b],
+  [data-which=b] [data-route=a] {
+    display: none;
+  }
+  .frame {
+    max-width: 410px;
+    margin: auto;
+  }
+  figure p {
+    max-width: 410px;
+    margin: 12px auto 0;
+  }
+  .top {
+    margin-bottom: 9px;
+  }
+}
+@media (max-width:405px) {
+  button {
+    padding: 0 6px;
+    font-size: 13px;
+  }
+  .top {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width:312px) {
+  .top {
+    border-bottom: 0;
+  }
+  .top button {
+    padding: 0 2px;
+  }
+  .surfaces button[aria-pressed=true]:after {
+    bottom: 0;
+  }
+  .routes button {
+    padding: 0 2px;
+    font-size: 12px;
+  }
+}
+@media (max-width:287px) {
+  .surfaces {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .language {
+    margin-left: auto;
+  }
+}
+
+/* Brand artwork. Each placement is a separate composition on a 360-unit grid. */
+.frame {
+  container-type: inline-size;
+  color: var(--ink);
+  overflow: hidden;
+  border-radius: var(--radius,14px);
+}
+.creative {
+  --gutter: 5.5556cqw;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--cover);
+  color: var(--ink);
+}
+.picture {
+  position: relative;
+  height: 100cqw;
+}
+.art {
+  position: absolute;
+  width: 100%;
+  inset: 0 auto auto 0;
+}
+svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.art > svg {
+  overflow: visible;
+}
+.brand {
+  width: 36.67cqw;
+}
+.picture .brand {
+  position: absolute;
+  top: 4.7cqw;
+  left: var(--gutter);
+}
+.headline {
+  position: absolute;
+  left: var(--gutter);
+  font: 800 11cqw/1 Brico, sans-serif;
+  letter-spacing: -.019em;
+  word-spacing: .018em;
+}
+.headline span {
+  display: block;
+  white-space: nowrap;
+  position: relative;
+}
+[data-route=a] .headline {
+  top: 17.65cqw;
+}
+[data-route=a]:lang(de) .headline {
+  font-size: 9.4cqw;
+  line-height: .99;
+}
+[data-route=b] .art {
+  top: 6cqw;
+  width: 96%;
+  left: 2%;
+}
+[data-route=b] .headline {
+  top: 74cqw;
+  font-size: 11.85cqw;
+}
+[data-route=b]:lang(de) .headline {
+  font-size: 11.2cqw;
+}
+.scallop {
+  position: relative;
+  background: var(--sheet);
+}
+.scallop:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% - 1px);
+  height: 3.3cqw;
+  background: radial-gradient(ellipse at 50% 100%,var(--sheet) 69%,transparent 71%) repeat-x;
+  background-size: 6.25% 100%;
+}
+.receipt {
+  margin-top: 6cqw;
+}
+.result {
+  display: flex;
+  align-items: center;
+  gap: 2.5cqw;
+  height: 19cqw;
+  padding: 0 var(--gutter);
+  font-size: 4cqw;
+  letter-spacing: -.03em;
+}
+.result i {
+  display: block;
+  width: 5.6cqw;
+  height: 5.6cqw;
+  border: .6cqw solid currentColor;
+  border-radius: 2cqw .75cqw;
+}
+.result svg {
+  width: 9.1cqw;
+}
+.result b {
+  font-weight: 720;
+  font-size: 5.35cqw;
+  letter-spacing: -.045em;
+  white-space: nowrap;
+}
+.result span {
+  margin-left: auto;
+  color: var(--muted);
+  font-weight: 570;
+  white-space: nowrap;
+}
+
+/* A wide post keeps the type and the action clear of each other. */
+[data-placement=x] .picture {
+  height: 43.75cqw;
+}
+[data-placement=x] .picture .brand {
+  width: 27.5cqw;
+  top: 3.1cqw;
+}
+[data-placement=x] .creative {
+  --gutter: 4.5cqw;
+}
+[data-placement=x] [data-route=a] .art {
+  width: 50%;
+  left: 50%;
+  top: -6.9cqw;
+}
+[data-placement=x] [data-route=a] .headline {
+  font-size: 7.45cqw;
+  top: 13.6cqw;
+}
+[data-placement=x] [data-route=a]:lang(de) .headline {
+  font-size: 5.9cqw;
+}
+[data-placement=x] [data-route=b] .art {
+  width: 50%;
+  left: 50%;
+  top: 4.5cqw;
+}
+[data-placement=x] [data-route=b] .headline {
+  font-size: 6.3cqw;
+  top: 17.2cqw;
+}
+[data-placement=x] [data-route=b]:lang(de) .headline {
+  font-size: 5.9cqw;
+}
+[data-placement=x] .scallop:before {
+  height: 2.5cqw;
+  background-size: 5% 100%;
+}
+[data-placement=x] .receipt {
+  margin-top: 1.5cqw;
+}
+[data-placement=x] .result {
+  height: 11cqw;
+  font-size: max(10px,3.75cqw);
+  gap: 1.8cqw;
+}
+[data-placement=x] .result i {
+  width: 4.4cqw;
+  height: 4.4cqw;
+  border-width: .47cqw;
+  border-radius: 1.55cqw .6cqw;
+}
+[data-placement=x] .result svg {
+  width: 6.5cqw;
+}
+[data-placement=x] .result b {
+  font-size: 4.5cqw;
+}
+
+/* Upper and lower margins keep the vertical artwork clear of playback controls. */
+[data-placement=paid] {
+  max-width: 620px;
+  margin: auto;
+}
+[data-placement=paid] + #note {
+  max-width: 620px;
+  margin-inline: auto;
+}
+[data-placement=paid] .creative {
+  height: 177.77778cqw;
+  padding-top: 13cqw;
+}
+[data-placement=paid] .receipt {
+  height: 60cqw;
+  padding: 1.3cqw 0 0;
+}
+[data-placement=paid] .url {
+  font: 800 5.2cqw/1 Brico,sans-serif;
+  letter-spacing: -.03em;
+  text-align: center;
+  margin-top: 3.3cqw;
+}
+[data-placement=paid] .url span {
+  display: inline-block;
+}
+[data-placement=paid] .receipt:after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 22cqw;
+  background: conic-gradient(var(--cover) 25%,var(--sheet) 25% 50%,var(--cover) 50% 75%,var(--sheet) 75%) 0
+    0/14.2857cqw 14.2857cqw;
+}
+
+/* Static mobile landing study. The painted CTA has no interactive semantics. */
+.nav {
+  height: 16cqw;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--gutter);
+  z-index: 1;
+}
+.nav span {
+  font-size: max(14px,4cqw);
+  font-weight: 660;
+  letter-spacing: -.025em;
+}
+.nav:before {
+  bottom: auto;
+  top: calc(100% - 1px);
+  transform: rotate(180deg);
+}
+[data-placement=site] .headline {
+  top: 12cqw;
+}
+[data-placement=site] [data-route=a]:lang(en) .headline {
+  font-size: 11.3cqw;
+  top: 16.5cqw;
+}
+[data-placement=site] [data-route=b] .headline {
+  top: 74cqw;
+}
+[data-placement=site] [data-route=b] .art {
+  top: 8cqw;
+  left: 3%;
+  width: 94%;
+}
+[data-placement=site] .receipt {
+  margin-top: 3cqw;
+}
+[data-placement=site] .result {
+  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+.pitch {
+  text-wrap: balance;
+  padding: 4cqw var(--gutter) 7cqw;
+  font: 540 max(16px,4.7cqw)/1.34 Inter,sans-serif;
+  letter-spacing: -.021em;
+}
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+  background: var(--action);
+  border: 2px solid;
+  box-shadow: 0 4px var(--ink);
+  border-radius: var(--round) var(--small);
+  min-height: 48px;
+  font-weight: 720;
+  padding: 0 20px;
+  margin-top: 4.8cqw;
+}

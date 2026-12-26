@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:ui' show SemanticsHitTestBehavior;
 
+import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/measured_width.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -79,9 +80,12 @@ class const HouseholdChip({
                   child: OutlinedButton.icon(
                     key: const ValueKey('household-chip'),
                     // Desktop's compact density would shrink it under 48 px.
-                    style: OutlinedButton.styleFrom(
-                      visualDensity: VisualDensity.standard,
-                    ),
+                    style: switch (activeMarketColors(context)) {
+                      final c? => marketControl(c, onCover: true, title: true),
+                      null => OutlinedButton.styleFrom(
+                        visualDensity: VisualDensity.standard,
+                      ),
+                    },
                     iconAlignment: IconAlignment.end,
                     icon: const Icon(Icons.expand_more, size: 18),
                     label: Text(

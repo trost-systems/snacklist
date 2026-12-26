@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/core/theme.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_confirm.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/onboarding_page.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -141,10 +144,25 @@ class const MemberTiles({
     HouseholdMember member,
   ) async {
     final name = _memberName(AppLocalizations.of(context), member);
+    final market = household.independent ? activeMarketColors(context) : null;
     return await showDialog<bool>(
           context: context,
           builder: (dialog) {
             final l10n = AppLocalizations.of(dialog);
+            if (market != null) {
+              return MarketDecision(
+                key: const ValueKey('member-remove-dialog'),
+                colors: market,
+                question: l10n.memberRemoveTitle(name),
+                confirm: l10n.memberRemoveConfirm,
+                cancel: l10n.cancel,
+                confirmKey: const ValueKey('member-remove-confirm'),
+                onConfirm: () => Navigator.of(dialog).pop(true),
+                onCancel: () => Navigator.of(dialog).pop(false),
+                destructive: true,
+                child: Text(l10n.flatRemove(name, household.label(l10n))),
+              );
+            }
             return AlertDialog(
               key: const ValueKey('member-remove-dialog'),
               title: Text(l10n.memberRemoveTitle(name)),
@@ -184,32 +202,44 @@ class const MemberTiles({
       HouseholdRole.admin => l10n.householdRoleAdmin,
       HouseholdRole.member => null,
     };
+    final market = activeMarketColors(context);
+    final menu = actions.isEmpty
+        ? null
+        : PopupMenuButton<_MemberAction>(
+            key: ValueKey('member-actions-${member.userId}'),
+            tooltip: l10n.memberActions(name),
+            style: market == null ? null : marketMenuIcon(market),
+            useRootNavigator: true,
+            enabled: enabled,
+            onSelected: (action) => unawaited(_act(context, member, action)),
+            itemBuilder: (_) => [
+              for (final action in actions)
+                PopupMenuItem(
+                  key: ValueKey('member-${action.name}'),
+                  value: action,
+                  child: Text(switch (action) {
+                    _MemberAction.makeAdmin => l10n.memberMakeAdmin,
+                    _MemberAction.removeAdmin => l10n.memberRemoveAdmin,
+                    _MemberAction.remove => l10n.memberRemove,
+                  }),
+                ),
+            ],
+          );
+    if (market != null) {
+      return MarketMenuRow(
+        key: ValueKey('member-${member.userId}'),
+        label: name,
+        detail: role,
+        icon: Icons.person_outline,
+        action: menu,
+      );
+    }
     return ListTile(
       key: ValueKey('member-${member.userId}'),
       leading: const Icon(Icons.person_outline),
       title: Text(name),
       subtitle: role == null ? null : Text(role),
-      trailing: actions.isEmpty
-          ? null
-          : PopupMenuButton<_MemberAction>(
-              key: ValueKey('member-actions-${member.userId}'),
-              tooltip: l10n.memberActions(name),
-              useRootNavigator: true,
-              enabled: enabled,
-              onSelected: (action) => unawaited(_act(context, member, action)),
-              itemBuilder: (_) => [
-                for (final action in actions)
-                  PopupMenuItem(
-                    key: ValueKey('member-${action.name}'),
-                    value: action,
-                    child: Text(switch (action) {
-                      _MemberAction.makeAdmin => l10n.memberMakeAdmin,
-                      _MemberAction.removeAdmin => l10n.memberRemoveAdmin,
-                      _MemberAction.remove => l10n.memberRemove,
-                    }),
-                  ),
-              ],
-            ),
+      trailing: menu,
     );
   }
 

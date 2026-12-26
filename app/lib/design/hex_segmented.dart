@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/hex_border.dart';
 import 'package:family_groceries/design/hex_radio.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_selection.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/design/word_wrap.dart';
@@ -37,6 +39,7 @@ class const HexSegmented<T>({
   required final T value,
   required final ValueChanged<T>? onChanged,
   final String? label,
+  final MarketColors? colors,
 
   /// Whether the options stack when a label does not fit; without it the
   /// labels shrink to fit the track, for a toolbar with no room to grow.
@@ -53,17 +56,35 @@ class const HexSegmented<T>({
     assert(segments.isNotEmpty, 'a segmented control needs options');
     final t = SnacklistColors.of(Theme.of(context).brightness);
     final enabled = onChanged != null;
+    final c = colors;
+    ShapeBorder outline(Color line, {bool track = false}) {
+      final side = BorderSide(color: line, width: HlBorder.width);
+      if (c == null) {
+        return HexBorder(side: side);
+      }
+      return RoundedRectangleBorder(
+        side: side,
+        borderRadius: track
+            ? marketCorners(MarketTokens.round, MarketTokens.tight)
+            : _selectionRadius(),
+      );
+    }
+
     final picked = segments.indexWhere((s) => s.value == value);
     // The indicator's sides sit [_gap] from the track's.
-    final along = HexBorder.alongFor(_gap);
-    final slide = hlMotion(context, HlDuration.medium);
+    final along = c == null ? HexBorder.alongFor(_gap) : _gap;
+    // On dark paper an unselected label is light. A light selection
+    // sliding underneath it would make it unreadable until the slide ends.
+    final slide = c != null && Theme.of(context).brightness == Brightness.dark
+        ? Duration.zero
+        : hlMotion(context, HlDuration.medium);
     final scaler = MediaQuery.textScalerOf(context);
     // The picked weight, the widest a label gets.
     final style = DefaultTextStyle.of(context).style.merge(
       Theme.of(context).textTheme.labelLarge!
           .copyWith(fontWeight: FontWeight.w800),
     );
-    final inset = hexLabelInset(style, scaler);
+    final inset = c == null ? hexLabelInset(style, scaler) : HlSpace.s2;
     double labelWidth(HexSegment<T> segment) {
       final text = TextPainter(
         text: TextSpan(text: segment.label, style: style),
@@ -102,12 +123,21 @@ class const HexSegmented<T>({
                 child: Column(
                   children: [
                     for (final segment in segments)
-                      HexRadioTile<T>(
-                        key: segment.key,
-                        value: segment.value,
-                        enabled: enabled,
-                        title: HlWordWrapText(segment.label),
-                      ),
+                      if (c != null)
+                        MarketRadioRow<T>(
+                          key: segment.key,
+                          colors: c,
+                          label: segment.label,
+                          value: segment.value,
+                          enabled: enabled,
+                        )
+                      else
+                        HexRadioTile<T>(
+                          key: segment.key,
+                          value: segment.value,
+                          enabled: enabled,
+                          title: HlWordWrapText(segment.label),
+                        ),
                   ],
                 ),
               );
@@ -119,12 +149,12 @@ class const HexSegmented<T>({
                   Positioned.fill(
                     child: DecoratedBox(
                       decoration: ShapeDecoration(
-                        color: t.surfaceSunken,
-                        shape: HexBorder(
-                          side: BorderSide(
-                            color: enabled ? t.border : t.divider,
-                            width: HlBorder.width,
-                          ),
+                        color: c?.field ?? t.surfaceSunken,
+                        shape: outline(
+                          enabled
+                              ? c?.boundary ?? t.border
+                              : c?.divider ?? t.divider,
+                          track: true,
                         ),
                       ),
                     ),
@@ -136,6 +166,8 @@ class const HexSegmented<T>({
                         vertical: _gap,
                       ),
                       child: AnimatedAlign(
+                        // A brightness change can interrupt a running slide.
+                        key: ValueKey(c),
                         duration: slide,
                         curve: HlEasing.standard,
                         alignment: Alignment(
@@ -149,12 +181,13 @@ class const HexSegmented<T>({
                           heightFactor: 1,
                           child: DecoratedBox(
                             decoration: ShapeDecoration(
-                              color: enabled ? t.honey : t.honeySoft,
-                              shape: HexBorder(
-                                side: BorderSide(
-                                  color: enabled ? t.edge : t.divider,
-                                  width: HlBorder.width,
-                                ),
+                              color: enabled
+                                  ? c?.selection ?? t.honey
+                                  : c?.highlight ?? t.honeySoft,
+                              shape: outline(
+                                enabled
+                                    ? c?.text ?? t.edge
+                                    : c?.divider ?? t.divider,
                               ),
                             ),
                           ),
@@ -171,6 +204,7 @@ class const HexSegmented<T>({
                             Expanded(
                               child: _Segment<T>(
                                 key: segment.key,
+                                colors: c,
                                 segment: segment,
                                 picked: segment.value == value,
                                 enabled: enabled,
@@ -194,7 +228,11 @@ class const HexSegmented<T>({
   }
 }
 
+BorderRadius _selectionRadius() =>
+    marketCorners(MarketTokens.smallRound, MarketTokens.smallTight);
+
 class const _Segment<T>({
+  required final MarketColors? colors,
   required final HexSegment<T> segment,
   required final bool picked,
   required final bool enabled,
@@ -234,11 +272,12 @@ class _SegmentState<T>() extends State<_Segment<T>> {
       widget.enabled,
       widget.slide,
     );
+    final c = widget.colors;
     final color = !enabled
-        ? t.textMuted
+        ? c?.detail ?? t.textMuted
         : picked
-        ? t.onHoney
-        : t.text;
+        ? c?.onSelection ?? t.onHoney
+        : c?.text ?? t.text;
     return MergeSemantics(
       child: RawRadio<T>(
         value: segment.value,
@@ -259,13 +298,20 @@ class _SegmentState<T>() extends State<_Segment<T>> {
             // On the honey indicator the ring takes its contour along.
             foregroundPainter: focused
                 ? HexFocusRingPainter(
-                    focusRingColor(t, honey: picked ? 1 : 0),
+                    c == null
+                        ? focusRingColor(t, honey: picked ? 1 : 0)
+                        : picked
+                        ? c.focusOnCover
+                        : c.focus,
+                    radius: c == null ? null : _selectionRadius(),
                     contour: picked ? HlBorder.width : 0,
                     inset: HexSegmented._gap,
                   )
                 : null,
             child: Center(
               child: TweenAnimationBuilder<Color?>(
+                // A theme swap changes the track and its ink together.
+                key: ValueKey(c),
                 tween: ColorTween(end: color),
                 duration: slide,
                 builder: (context, color, _) => IconTheme.merge(

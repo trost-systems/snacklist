@@ -15,6 +15,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkTake } from '../../design/studio/products/recording.mjs';
 import { vtt } from './lib.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -147,6 +148,7 @@ for (const video of videos.length ? videos : VIDEOS) {
   for (const lang of langs) {
     const fdir = join(here, video, 'footage', lang);
     const take = JSON.parse(readFileSync(join(fdir, 'take.json'), 'utf8'));
+    checkTake(take);
     const events = JSON.parse(readFileSync(join(fdir, 'events.json'), 'utf8'));
     const p = scene.plan(take, events, lang);
     for (const fmt of fmts) {

@@ -12,6 +12,9 @@ abstract interface class ListParts() {
   /// Opens the switcher sheet (flag `list-declutter`).
   Future<void> openSwitcher(BuildContext context);
 
+  /// In place of the first-time checklist under a new private list.
+  Widget? firstTrip(BuildContext context);
+
   /// Wraps the [list] in what trip mode asks and shows around it.
   Widget around(Widget list);
 
@@ -39,6 +42,9 @@ final class const _NoParts() implements ListParts {
 
   @override
   Future<void> openSwitcher(BuildContext context) async {}
+
+  @override
+  Widget? firstTrip(BuildContext context) => null;
 
   @override
   Widget around(Widget list) => list;

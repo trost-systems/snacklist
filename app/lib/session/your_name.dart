@@ -182,6 +182,25 @@ class YourNameCubit(
     }
   }
 
+  // Right after sign-up the API clock can still be one tick behind Auth.
+  // Repeat only this read, once, and only for the same request. The server
+  // still validates the session on both attempts. Other errors go straight
+  // to the existing manual retry.
+  Future<NameRow?> _currentName(int read) async {
+    try {
+      return await _repository.read();
+    } on PostgrestException catch (error) {
+      if (error.code != 'PGRST303' || error.message != 'JWT issued at future') {
+        rethrow;
+      }
+      await Future<void>.delayed(const Duration(seconds: 1));
+      if (isClosed || read != _reads) {
+        return null;
+      }
+      return await _repository.read();
+    }
+  }
+
   Future<void> _read(String userId) async {
     final read = ++_reads;
     if (state case NameRead(userId: final shown) when shown == userId) {
@@ -192,7 +211,7 @@ class YourNameCubit(
     YourName next;
     try {
       final (row, postponed) = await (
-        _repository.read(),
+        _currentName(read),
         _postponements.postponedNameFor(userId),
       ).wait;
       next = row == null

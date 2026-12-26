@@ -1,4 +1,7 @@
+import 'package:family_groceries/design/focus_ring.dart';
+import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/tokens.g.dart';
+import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/list/list_view/price_views.dart'
@@ -118,9 +121,13 @@ class const _Line({
     return LayoutBuilder(
       builder: (context, constraints) {
         final share = constraints.maxWidth * _amountShare;
+        // A short amount can still leave too little room for a title
+        // like Einkaufssumme. Preserve its full reading width at large text.
+        final large =
+            (stacks || activeMarketColors(context) != null) &&
+            MarketSign.compact(context);
         if (!sum.empty &&
-            stacks &&
-            _width(context, span, amountStyle) > share) {
+            (large || (stacks && _width(context, span, amountStyle) > share))) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [name, amount],
@@ -158,6 +165,7 @@ class const SummaryBlock({
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = SnacklistColors.of(Theme.of(context).brightness);
+    final market = activeMarketColors(context);
     if (summary.total.priced > 0) {
       final cubit = context.read<ListCubit>();
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -172,7 +180,9 @@ class const SummaryBlock({
       margin: const EdgeInsets.fromLTRB(HlSpace.s4, HlSpace.s3, HlSpace.s4, 0),
       padding: const EdgeInsets.symmetric(horizontal: HlSpace.s1),
       decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: t.text, width: 2)),
+        border: Border(
+          top: BorderSide(color: market?.text ?? t.text, width: 2),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -189,12 +199,17 @@ class const SummaryBlock({
                 excludeSemantics: true,
                 child: Text(
                   l10n.tripTotal.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.2,
-                    color: t.textMuted,
-                  ),
+                  style: market == null
+                      ? TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.2,
+                          color: t.textMuted,
+                        )
+                      : MarketType.hint.copyWith(
+                          color: market.detail,
+                          fontWeight: FontWeight.w800,
+                        ),
                 ),
               ),
             ),
@@ -266,6 +281,7 @@ class const _StoreLine({
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = SnacklistColors.of(Theme.of(context).brightness);
+    final market = activeMarketColors(context);
     final name = tally.store?.name ?? l10n.noStore;
     List<String> details({bool spoken = false}) => _details(
       context,
@@ -285,22 +301,26 @@ class const _StoreLine({
         amountKey: ValueKey('subtotal-amount-${tally.key}'),
         sum: tally.sum,
         currency: currency,
-        style: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w800,
-          color: t.text,
-        ),
+        style: market == null
+            ? TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: t.text,
+              )
+            : MarketType.row.copyWith(color: market.text),
         name: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               name,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: t.text,
-              ),
+              style: market == null
+                  ? TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: t.text,
+                    )
+                  : MarketType.row.copyWith(color: market.text),
             ),
             if (shown.isNotEmpty)
               Text.rich(
@@ -314,19 +334,24 @@ class const _StoreLine({
                           child: Icon(
                             Icons.check,
                             size: 14,
-                            color: t.textMuted,
+                            color: market?.detail ?? t.textMuted,
                           ),
                         ),
                       ),
                     TextSpan(text: shown.join(' · ')),
                   ],
                 ),
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: t.textMuted,
-                  fontFeatures: _figures,
-                ),
+                style:
+                    (market == null
+                            ? const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                              )
+                            : MarketType.hint)
+                        .copyWith(
+                          color: market?.detail ?? t.textMuted,
+                          fontFeatures: _figures,
+                        ),
               ),
           ],
         ),
@@ -344,11 +369,15 @@ class const _StoreLine({
       hint: onJump == null ? null : l10n.subtotalsJump,
       onTap: onJump,
       excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onJump,
-        child: line,
-      ),
+      child: onJump == null
+          ? line
+          : FocusRingInkWell(
+              color: market?.focus,
+              outline: (rect, outset) => Path()..addRect(rect.inflate(outset)),
+              excludeFromSemantics: true,
+              onTap: onJump,
+              child: line,
+            ),
     );
   }
 }
@@ -361,6 +390,7 @@ class const _TotalLine({
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = SnacklistColors.of(Theme.of(context).brightness);
+    final market = activeMarketColors(context);
     final total = summary.total;
     final title = summary.perStore ? l10n.subtotalsTotal : l10n.tripTotal;
     // TE1 counts a price in another currency as none (TE-Q10).
@@ -408,36 +438,50 @@ class const _TotalLine({
               amountKey: const ValueKey('total-amount'),
               sum: total,
               currency: currency,
-              style: TextStyle(
-                fontFamily: HlFont.display,
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-                color: t.text,
-              ),
-              marks: TextStyle(
-                fontFamily: HlFont.sans,
-                fontSize: 15,
-                color: t.textMuted,
-              ),
-              name: Text(
-                title,
-                style: TextStyle(
-                  fontSize: summary.perStore ? 17 : 15,
-                  fontWeight: FontWeight.w800,
-                  color: t.text,
-                ),
-              ),
+              style: market == null
+                  ? TextStyle(
+                      fontFamily: HlFont.display,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: t.text,
+                    )
+                  : MarketType.item.copyWith(color: market.text),
+              marks: market == null
+                  ? TextStyle(
+                      fontFamily: HlFont.sans,
+                      fontSize: 15,
+                      color: t.textMuted,
+                    )
+                  : MarketType.detail.copyWith(color: market.detail),
+              name: market == null
+                  ? Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: summary.perStore ? 17 : 15,
+                        fontWeight: FontWeight.w800,
+                        color: t.text,
+                      ),
+                    )
+                  : HlWordWrapText(
+                      title,
+                      style: MarketType.row.copyWith(color: market.text),
+                    ),
             ),
             if (details() case final shown when shown.isNotEmpty)
               Text(
                 shown.join(' · '),
                 key: const ValueKey('total-counts'),
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: t.textMuted,
-                  fontFeatures: _figures,
-                ),
+                style:
+                    (market == null
+                            ? const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                              )
+                            : MarketType.hint)
+                        .copyWith(
+                          color: market?.detail ?? t.textMuted,
+                          fontFeatures: _figures,
+                        ),
               ),
           ],
         ),

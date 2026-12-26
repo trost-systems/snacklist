@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data:; font-src data:; form-action 'none'; base-uri 'none'">
+  <title>Snacklist · Market</title>
+  <style>/*STYLE*/</style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Scenarios">
+      <button data-tab="quick">Quick add</button>
+      <button data-tab="edit">Edit item</button>
+      <button data-tab="photo">Photo</button>
+      <button data-tab="lists">My lists</button>
+      <button id="restart" aria-label="Reset demo" title="Reset demo"></button>
+    </nav>
+    <div id="compareUser" hidden>
+      <button data-view="Anna" aria-pressed="true">Anna</button>
+      <button data-view="Ben" aria-pressed="false">Ben</button>
+    </div>
+    <div id="phones"></div>
+    <div class="foot">
+      <p id="guide"></p>
+      <div class="prefs">
+        <select id="theme" aria-label="Anna’s theme"><option value="Berry">Anna · Berry</option><option value="Lemon">Anna · Lemon</option></select>
+        <button id="lang" aria-label="Change app language">DE</button>
+        <button id="night" aria-label="Dark mode"></button>
+        <button id="audio" aria-label="Sound"></button>
+      </div>
+    </div>
+    <div id="announce" role="status" class="sr"></div>
+    <input id="file" type="file" hidden accept="image/png,image/jpeg,image/webp,image/avif">
+  </main>
+  <script>const pack=/*KIT*/;/*SCRIPT*/</script>
+</body>
+</html>

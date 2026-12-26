@@ -11,6 +11,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 
 import '../core/screen_reader_harness.dart';
 import '../more/more_harness.dart';
+import 'item_targets.dart';
 
 /// A tick shows `Abgehakt: <name>` with Rückgängig, which puts back only
 /// the last tick, at its place (Peter's CP1, job 471).
@@ -48,7 +49,7 @@ void main() {
       more.repo.rows.values.singleWhere((i) => i.name == name).status;
 
   Future<void> tick(WidgetTester tester, String name) async {
-    await tester.tap(row(name));
+    await tester.tap(itemCheckbox(row(name)));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
   }
@@ -107,6 +108,10 @@ void main() {
     expect(undo(), findsNothing);
     expect(rowOrder(tester), ['Erbsen', 'Bohnen', 'Linsen']);
     expect(status(more, 'Bohnen'), ItemStatus.active);
+    expect(tester.getSize(row('Bohnen')).height, greaterThanOrEqualTo(48));
+    expect(itemCheckbox(row('Bohnen')).hitTestable(), findsOneWidget);
+    await tick(tester, 'Bohnen');
+    expect(status(more, 'Bohnen'), ItemStatus.bought);
   });
 
   testWidgets('a refused undo ticks the item off again and says so', (

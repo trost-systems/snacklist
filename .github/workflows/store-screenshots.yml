@@ -2,7 +2,7 @@
 # build against a local stack with the demo household „Unser Haushalt“ (scripts/store-screenshots.sh,
 # docs/STORE_SCREENSHOTS.md). Uploads the set as an artifact; nothing goes to any store. By hand only.
 name: Store screenshots
-run-name: "store screenshots ${{ inputs.locale }} ${{ inputs.store }} ${{ inputs.premium_label && ' premium-label' || '' }} on ${{ github.ref_name }}"
+run-name: "store screenshots ${{ inputs.locale }} ${{ inputs.store }} ${{ inputs.premium_label && ' premium-label' || '' }}${{ inputs.market && ' market' || '' }} on ${{ github.ref_name }}"
 
 on:
   workflow_dispatch:
@@ -19,9 +19,13 @@ on:
         description: „Mit Snacklist Premium“ on the AI-assistants shot, only once AI assistants are paid (Apple 2.3.2)
         type: boolean
         default: false
+      market:
+        description: Market preview covers instead, phone sets only, files held .ON-HOLD (not with premium_label)
+        type: boolean
+        default: false
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.locale }}-${{ inputs.store }}-${{ inputs.premium_label }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.locale }}-${{ inputs.store }}-${{ inputs.premium_label }}-${{ inputs.market }}
   cancel-in-progress: true
 
 permissions:
@@ -42,20 +46,24 @@ jobs:
         with:
           supabase-cli-version: ${{ env.SUPABASE_CLI_VERSION }}
           ffmpeg: 'true'
-      - run: scripts/store-screenshots.sh --locale "$LOCALE" --store "$STORE" ${PREMIUM_LABEL:+--premium-label}
+      - run: scripts/store-screenshots.sh --locale "$LOCALE" --store "$STORE" ${PREMIUM_LABEL:+--premium-label} ${MARKET:+--market}
         env:
           LOCALE: ${{ inputs.locale }}
           STORE: ${{ inputs.store }}
           PREMIUM_LABEL: ${{ inputs.premium_label && '1' || '' }}
+          MARKET: ${{ inputs.market && '1' || '' }}
       - name: Summary
         if: ${{ !cancelled() }}
-        run: cat marketing/store-screenshots/out/summary.md >>"$GITHUB_STEP_SUMMARY" || true
+        run: cat "marketing/store-screenshots/out/${MARKET:+market/}summary.md" >>"$GITHUB_STEP_SUMMARY" || true
+        env:
+          MARKET: ${{ inputs.market && '1' || '' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: store-screenshots-${{ github.sha }}${{ inputs.premium_label && '-premium-label' || '' }}
+          name: store-screenshots-${{ github.sha }}${{ inputs.premium_label && '-premium-label' || '' }}${{ inputs.market && '-market' || '' }}
           path: |
             marketing/store-screenshots/out/
             !marketing/store-screenshots/out/runs.txt
             !marketing/store-screenshots/out/raw/
+            !marketing/store-screenshots/out/market/raw/
           if-no-files-found: error

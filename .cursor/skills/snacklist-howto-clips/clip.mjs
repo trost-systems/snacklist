@@ -3,7 +3,7 @@
 // feature id, per language, and exports an email GIF, MP4 + WebM for the site and a PNG fallback.
 //
 //   node .cursor/skills/snacklist-howto-clips/clip.mjs <feature-id> [--lang de|en|both] [--out dir]
-//        [--dark] [--keep-frames]
+//        [--dark] [--keep-frames] [--check-art]
 //
 // Writes <out>/<feature-id>/<lang>.gif|.mp4|.webm|.png and <out>/<feature-id>/meta.json.
 // Needs helpers/launch.sh of verify-snacklist to have run (stack, build, web server); each language
@@ -14,6 +14,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { preflight, readScenario } from '../../../design/studio/products/check.mjs';
 import { commit, instance, openApp, repo, signIn } from '../verify-snacklist/helpers/lib.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -29,6 +30,16 @@ if (!feature || !existsSync(scriptFile)) {
 const langs = opt('lang', 'both') === 'both' ? ['de', 'en'] : [opt('lang')];
 const out = resolve(opt('out', '/workspace/hummlist/research/60-feature-map/clips'), feature);
 const story = await import(scriptFile);
+// Do this before creating anything. A missing DE or EN drawing stops both takes.
+const art = {};
+for (const lang of langs) {
+  const scripted = story.products?.[lang];
+  if (!Array.isArray(scripted)) throw new Error(`Declare the scripted product names for ${feature} / ${lang}.`);
+  const items = preflight([...readScenario(story.scenario[lang]), ...scripted]);
+  art[lang] = items.map((p) => p.id);
+  if (flag('check-art')) console.log(feature, lang, art[lang].join(', '));
+}
+if (flag('check-art')) process.exit(0);
 
 // Email budget (job 60): 480-600 px wide, at most 1.5 MB, 10-15 fps. Tried in order until one fits.
 const GIF_BUDGET = 1.5 * 1024 * 1024;
@@ -47,7 +58,7 @@ const gifsicle = spawnSync('gifsicle', ['--version']).status === 0;
 
 mkdirSync(out, { recursive: true });
 const inst = instance();
-const meta = { feature, commit: commit(), recorded: new Date().toISOString(), source: `Snacklist web build ${inst.commit} on a local test stack`, scenario: {}, clips: {} };
+const meta = { feature, art, commit: commit(), recorded: new Date().toISOString(), source: `Snacklist web build ${inst.commit} on a local test stack`, scenario: {}, clips: {} };
 for (const lang of langs) meta.clips[lang] = await record(lang);
 writeFileSync(join(out, 'meta.json'), `${JSON.stringify(meta, null, 2)}\n`);
 console.log(`meta: ${join(out, 'meta.json')}`);

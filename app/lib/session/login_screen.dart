@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/core/legal_links.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/design/brand_block.dart';
 import 'package:family_groceries/design/field_border.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_setup.dart';
 import 'package:family_groceries/design/status_bar_backdrop.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/paste_invite.dart';
@@ -38,6 +41,8 @@ class const LoginScreen({
 class _LoginScreenState() extends State<LoginScreen> {
   /// What the invite sheet chose; today's sign-in without one.
   var _intent = SignInIntent.signIn;
+  // Reparent the existing form if the preview arrives while typing.
+  final _panel = GlobalKey();
 
   /// The invite sheet shows once per visit, also when the flag comes on
   /// after the first frame (flags arrive after the start).
@@ -75,7 +80,22 @@ class _LoginScreenState() extends State<LoginScreen> {
       SignedOut(:final deleted) => deleted,
       _ => null,
     };
+    final palette = MarketPreference.previewOf(context);
+    final inlineLegal = palette != null && marketScrollsLegal(context);
+    final listInvite =
+        palette != null &&
+        context.select<Flags?, bool>(
+          (f) => f?.isOn(independentListsFlag) ?? false,
+        );
+    final brand = palette == null
+        ? const BrandBlock()
+        : Semantics(
+            label: l10n.appTitle,
+            header: true,
+            child: const MarketSignature(),
+          );
     final panel = SignInPanel(
+      key: _panel,
       returnPath: switch (next) {
         final next? when Uri.parse(next).path == consentPath => next,
         // Back at the root, which the apps don't claim: a claimed link
@@ -99,19 +119,21 @@ class _LoginScreenState() extends State<LoginScreen> {
       header: joinerWhy && invite != null
           ? Column(
               children: [
-                const BrandBlock(),
+                brand,
                 const SizedBox(height: HlSpace.s3),
                 Text(
-                  l10n.joinerAccountWhy,
+                  listInvite ? l10n.marketInviteSync : l10n.joinerAccountWhy,
                   key: const ValueKey('joiner-account-why'),
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyLarge?.copyWith(
-                    color: SnacklistColors.of(theme.brightness).textMuted,
+                    color:
+                        palette?.of(theme.brightness).detail ??
+                        SnacklistColors.of(theme.brightness).textMuted,
                   ),
                 ),
               ],
             )
-          : const BrandBlock(),
+          : brand,
       // Job 168b: back to the guided start (resumed if under way), a link
       // along (job 486); for an invite JH2's sheet asks instead. Inside the
       // form, so it never takes the form's height (a phone turned sideways).
@@ -128,10 +150,11 @@ class _LoginScreenState() extends State<LoginScreen> {
           // JH2 (job 271) has no Einladung einfügen; the line that an
           // invite waits stays.
           if (!jh2 || invite != null) PasteInvite(waiting: invite),
+          if (inlineLegal) const SafeArea(top: false, child: LegalFooter()),
         ],
       ),
     );
-    return Scaffold(
+    final page = Scaffold(
       body: StatusBarBackdrop(
         fade: HlSpace.s7,
         child: SafeArea(
@@ -154,13 +177,19 @@ class _LoginScreenState() extends State<LoginScreen> {
                   ),
                 ),
               Expanded(child: Center(child: panel)),
-              // Outside the scrolling form: visible without scrolling.
-              const SafeArea(top: false, child: LegalFooter()),
+              if (!inlineLegal)
+                const SafeArea(top: false, child: LegalFooter()),
             ],
           ),
         ),
       ),
     );
+    return palette == null
+        ? page
+        : MarketSurface(
+            palette: palette,
+            child: MarketSetupForm(child: page),
+          );
   }
 }
 
@@ -184,7 +213,14 @@ Future<SignInIntent?> showInviteSignInSheet(BuildContext context) =>
       builder: (sheet) {
         final l10n = AppLocalizations.of(sheet);
         final theme = Theme.of(sheet);
-        return SingleChildScrollView(
+        final palette = MarketPreference.previewOf(sheet);
+        final c = palette?.of(theme.brightness);
+        final flat =
+            palette != null &&
+            sheet.select<Flags?, bool>(
+              (f) => f?.isOn(independentListsFlag) ?? false,
+            );
+        final form = SingleChildScrollView(
           key: const ValueKey('invite-sign-in-sheet'),
           padding: const EdgeInsets.all(HlSpace.s5),
           child: Column(
@@ -194,17 +230,19 @@ Future<SignInIntent?> showInviteSignInSheet(BuildContext context) =>
               Semantics(
                 header: true,
                 child: Text(
-                  l10n.jh2InvitedToHousehold,
-                  style: theme.textTheme.titleLarge,
+                  flat ? l10n.flatJoinPreview : l10n.jh2InvitedToHousehold,
+                  style: c == null
+                      ? theme.textTheme.titleLarge
+                      : MarketType.sheet.copyWith(color: c.text),
                 ),
               ),
               const SizedBox(height: HlSpace.s2),
               Text(l10n.jh2InviteSheetBody),
               const SizedBox(height: HlSpace.s5),
-              FilledButton(
+              setupAction(
                 key: const ValueKey('invite-sheet-create'),
                 onPressed: () => Navigator.pop(sheet, SignInIntent.create),
-                child: Text(l10n.jh2InviteSheetCreate),
+                label: l10n.jh2InviteSheetCreate,
               ),
               const SizedBox(height: HlSpace.s2),
               OutlinedButton(
@@ -215,6 +253,18 @@ Future<SignInIntent?> showInviteSignInSheet(BuildContext context) =>
             ],
           ),
         );
+        return c == null
+            ? form
+            : MarketSurface(
+                palette: palette,
+                child: Material(
+                  color: c.paper,
+                  child: SafeArea(
+                    top: false,
+                    child: MarketSetupForm(child: form),
+                  ),
+                ),
+              );
       },
     );
 
@@ -501,15 +551,13 @@ class _SignInPanelState() extends State<SignInPanel> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                FilledButton(
+                setupAction(
                   onPressed: widget.intent == SignInIntent.create
                       ? signUp
                       : signIn,
-                  child: Text(
-                    widget.intent == SignInIntent.create
-                        ? l10n.signUp
-                        : l10n.signIn,
-                  ),
+                  label: widget.intent == SignInIntent.create
+                      ? l10n.signUp
+                      : l10n.signIn,
                 ),
                 const SizedBox(height: 8),
                 TextButton(

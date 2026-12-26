@@ -116,7 +116,7 @@ void main() {
     await open(tester);
     expect(
       find.text(
-        'Everyone in your household and the people you invite sees this name',
+        'Everyone in your household and anyone you invite can see this name',
       ),
       findsOneWidget,
     );

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Snacklist · Selection controls</title>
+  <style>
+    * { box-sizing:border-box }
+    :root {
+      color-scheme:light dark;
+      --fg:var(--foreground,CanvasText);
+      --line:var(--border,light-dark(#d5d4ce,#55535a));
+      --soft:var(--secondary,light-dark(#f0f0ef,#28292c));
+      --ink:#29151c;
+    }
+    body { margin:0; color:var(--fg); font:550 14px/1.35 var(--font-sans,system-ui),sans-serif }
+    main { max-width:732px; margin:auto }
+    button, summary {
+      font:inherit; font-weight:650; color:inherit; cursor:pointer;
+      min-height:48px; min-width:48px; display:flex; align-items:center;
+      justify-content:center; gap:7px; border-radius:14px 5px;
+      border:1px solid var(--line); background:none; padding:0 12px;
+      touch-action:manipulation;
+    }
+    button:hover, summary:hover { background:var(--soft) }
+    button[aria-pressed=true] {
+      border-color:currentColor; box-shadow:inset 0 0 0 1px;
+      background:var(--soft);
+    }
+    button:focus-visible, summary:focus-visible {
+      outline:3px solid var(--ring,#103be6); outline-offset:-3px;
+      box-shadow:inset 0 0 0 5px #fff;
+    }
+    .tools, .group, .grid { display:grid; gap:8px }
+    .tools { grid-template-columns: 1fr max-content; gap:16px }
+    #flavours { grid-template-columns:repeat(4,1fr) }
+    #flavours button { padding:0 5px }
+    #flavours button::before {
+      content:""; height:12px; width:12px; flex:none;
+      border-radius:50%; border:1px solid var(--ink); background:var(--cover);
+    }
+    #flavours [aria-pressed=true] { color:var(--ink); background:var(--cover) }
+    #flavours [aria-pressed=true]::before {
+      border:0; background:var(--ink); border-radius:0;
+      clip-path:polygon(0 53%,15% 38%,41% 65%,86% 9%,100% 23%,41% 93%);
+    }
+    #controls { grid-template-columns:repeat(2,1fr) }
+    #options { display:none }
+    .grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
+    figure { min-width:0; margin:0 }
+    figcaption { padding:14px 0 9px; font-size:15px; font-weight:700 }
+    img { display:block; width:100%; height:auto; margin:auto }
+    .frame { aspect-ratio:auto 358/485; max-width:358px }
+    details { margin-top:12px }
+    summary { justify-content:space-between; border:0; border-top:1px solid var(--line); border-radius:0; padding:0 3px; list-style:none }
+    summary::-webkit-details-marker { display:none }
+    summary span { display:flex; align-items:center; gap:7px }
+    summary span::before {
+      content:""; display:block; width:7px; height:7px;
+      border:solid currentColor; border-width:0 2px 2px 0;
+      transform:rotate(-45deg);
+    }
+    details[open] summary span::before { transform:rotate(45deg) translateY(-2px) }
+    small, p { font:500 12px/1.4 var(--font-sans,system-ui),sans-serif; color:var(--muted-foreground,light-dark(#58595a,#c4c4c5)) }
+    #states { grid-template-columns:repeat(5,1fr); margin:4px 0 0 }
+    #large { max-width:320px; aspect-ratio:auto 320/702 }
+    p { margin:10px 0 }
+    .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+    @media(max-width:619px) {
+      main { max-width:358px }
+      .tools { grid-template-columns:1fr max-content; gap:8px }
+      #flavours { grid-column:1/-1 }
+      #options { display:grid; grid-template-columns:repeat(2,1fr) }
+      .group,.tools { gap:5px }
+      button { padding:0 4px; font-size:13px }
+      #flavours button { gap:5px; font-size:12px; padding:0 2px }
+      .grid { grid-template-columns:minmax(0,1fr); gap:4px }
+      #compare { margin-top:10px }
+      #compare figcaption { display:none }
+      #compare[data-active=colour] #ink, #compare[data-active=ink] #colour { display:none }
+      #states { gap:3px; grid-template-columns:repeat(3,1fr) }
+      #states button { font-size:12px }
+      summary { font-size:13px }
+    }
+    @media(max-width:322px) {
+      #flavours button::before { display:none }
+      button { font-size:12px; padding:0 2px }
+      small { font-size:11px }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="tools">
+      <div id="flavours" class="group" role="group" aria-label="Theme"></div>
+      <div id="options" class="group" role="group" aria-label="Selected control colour">
+        <button data-fill="ink">A · Ink</button>
+        <button data-fill="colour">B · Colour</button>
+      </div>
+      <div id="controls" class="group" role="group" aria-label="Appearance and language">
+        <button id="mode" aria-label="Dark mode">Dark</button>
+        <button id="lang" aria-label="German" lang="de">DE</button>
+      </div>
+    </div>
+    <div id="compare" class="grid">
+      <figure id="ink"><figcaption>A · Ink</figcaption><img class="frame" alt=""></figure>
+      <figure id="colour"><figcaption>B · Colour</figcaption><img class="frame" alt=""></figure>
+    </div>
+    <span role="status" id="status" class="sr"></span>
+    <details>
+      <summary><span>Inspect states</span><small>Flutter captures · 358 dp</small></summary>
+      <div id="states" class="group" role="group" aria-label="Control state">
+        <button data-state="focus">Focus</button>
+        <button data-state="hover">Hover</button>
+        <button data-state="press">Pressed</button>
+        <button data-state="off">Switch off</button>
+        <button data-state="disabled">Disabled</button>
+      </div>
+      <div class="grid">
+        <figure>
+          <figcaption>B · Pickle · <span id="state-name"></span></figcaption>
+          <img id="sample" class="frame" alt="">
+          <p>These are stills from the Flutter controls in Widgetbook. The choices in this example only affect the preview.</p>
+        </figure>
+        <figure>
+          <figcaption>B · 320 dp · 2× text</figcaption>
+          <img id="large" alt="The German labels wrap at double size. The character and product pictures give way to the text.">
+        </figure>
+      </div>
+    </details>
+  </main>
+  <script>
+    'use strict';
+    const selection = /*DATA*/;
+    /*LOGIC*/
+  </script>
+</body>
+</html>

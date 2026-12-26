@@ -4,6 +4,7 @@
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/theme.dart';
+import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/invite_share.dart';
 import 'package:family_groceries/household/invite_sheet.dart';
@@ -35,6 +36,7 @@ Future<void> _pump(
   Brightness brightness = Brightness.light,
   Locale locale = const Locale('de'),
   String? joinedBy,
+  MarketPalette? palette,
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -54,7 +56,9 @@ Future<void> _pump(
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context)
                 .copyWith(textScaler: TextScaler.linear(textScale)),
-            child: child!,
+            child: palette == null
+                ? child!
+                : MarketSurface(palette: palette, child: child!),
           ),
           home: Scaffold(
             body: ListView(
@@ -99,6 +103,24 @@ void main() {
   testWidgets('once someone joined the QR code goes', (tester) async {
     await _pump(tester, jh2: true, joinedBy: 'Lea');
     expect(find.byType(InviteQr), findsNothing);
+  });
+
+  testWidgets('Market replaces the invitation with a receipt after joining', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      jh2: true,
+      joinedBy: 'Lea',
+      palette: MarketPalette.berry,
+      textScale: 2,
+      width: 320,
+    );
+    expect(find.byKey(const ValueKey('invite-joined')), findsOneWidget);
+    expect(find.textContaining('Lea'), findsOneWidget);
+    expect(find.byType(InviteQr), findsNothing);
+    expect(find.text(_invite.code), findsNothing);
+    expect(find.byKey(const ValueKey('invite-copy-code')), findsNothing);
   });
 
   testWidgets('the English label', (tester) async {

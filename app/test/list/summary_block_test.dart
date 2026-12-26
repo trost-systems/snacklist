@@ -4,6 +4,7 @@ import 'package:family_groceries/list/list_view/price_views.dart';
 import 'package:family_groceries/list/list_view/summary_block.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/list/pricing.dart';
+import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/shell/router.dart' show listPath;
 import 'package:family_groceries/trip/trip_cubit.dart';
 import 'package:flutter/rendering.dart';
@@ -12,8 +13,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../design/fonts.dart';
+import '../design/market_fixture.dart';
 import '../trip/list_trip_widget_test.dart' show pumpList;
 import 'fake_repository.dart';
+import 'item_targets.dart';
+import 'list_preview.dart';
 
 const _nbsp = ' ';
 const _flags = {listDeclutterFlag, pricesFlag, tripModeFlag};
@@ -74,9 +78,144 @@ void main() {
   Future<void> tick(WidgetTester tester, String name) async {
     await tester.ensureVisible(row(name));
     await tester.pumpAndSettle();
-    await tester.tap(row(name));
+    await tester.tap(itemCheckbox(row(name)));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
+  }
+
+  for (final independent in [true, false]) {
+    for (final market in [true, false]) {
+      for (final declutter in [true, false]) {
+        testWidgets(
+          'a single total for independent=$independent, Market=$market, '
+          'declutter=$declutter',
+          (tester) async {
+            final home = Household(
+              id: 'home',
+              name: 'Groceries',
+              listId: independent ? 'groceries' : null,
+              memberCount: 2,
+              isDefault: true,
+            );
+            final fixture = ListPreview();
+            await fixture.pumpList(
+              tester,
+              size: const Size(358, 780),
+              statusBar: 0,
+              market: market,
+              session: signedIn(membership: InHousehold('peter', home, [home])),
+              previewFlags: Flags(
+                forced: {
+                  if (market) ...marketFlags,
+                  if (independent) independentListsFlag,
+                  if (declutter) listDeclutterFlag,
+                  pricesFlag,
+                  hideCategoriesFlag,
+                },
+              ),
+              returning: true,
+              seed: (repo) {
+                repo
+                  ..lists = [
+                    const HouseholdList(
+                      id: 'groceries',
+                      name: 'Groceries',
+                      position: 1,
+                    ),
+                  ]
+                  ..rows.clear()
+                  ..remoteAdd('Milch', storeId: 'lidl', price: _price(119))
+                  ..remoteAdd('Seife', storeId: 'dm', price: _price(95));
+              },
+            );
+            final inList = independent || declutter;
+            expect(block, inList ? findsOneWidget : findsNothing);
+            expect(
+              find.byType(TotalBar),
+              inList ? findsNothing : findsOneWidget,
+            );
+            expect(find.byType(PriceChip).hitTestable(), findsNWidgets(2));
+            expect(key('total-amount'), findsOneWidget);
+            expect(text(tester, 'total-amount'), '2,14$_nbsp€');
+          },
+        );
+      }
+    }
+  }
+
+  for (final scale in [1.0, 2.0, 3.1]) {
+    for (final market in [true, false]) {
+      testWidgets(
+        'price keeps its text and target at 320 px × $scale, Market=$market',
+        (tester) async {
+          const home = Household(
+            id: 'home',
+            name: 'Groceries',
+            listId: 'groceries',
+            memberCount: 2,
+            isDefault: true,
+          );
+          final fixture = ListPreview();
+          await fixture.pumpList(
+            tester,
+            size: const Size(320, 568),
+            statusBar: 24,
+            textScale: scale,
+            market: market,
+            returning: true,
+            session: signedIn(
+              membership: const InHousehold('peter', home, [home]),
+            ),
+            previewFlags: Flags(
+              forced: {
+                if (market) ...marketFlags,
+                independentListsFlag,
+                hideCategoriesFlag,
+                totalPricedOnlyFlag,
+                pricesFlag,
+              },
+            ),
+            seed: (repo) {
+              repo
+                ..lists = [
+                  const HouseholdList(
+                    id: 'groceries',
+                    name: 'Groceries',
+                    position: 1,
+                  ),
+                ]
+                ..rows.clear()
+                ..remoteAdd('Milch', storeId: 'lidl', price: _price(119));
+            },
+          );
+          final price = find.byType(PriceChip);
+          expect(price, findsOneWidget);
+          expect(price.hitTestable(), findsOneWidget);
+          final line = find.descendant(
+            of: price,
+            matching: find.byType(RichText),
+          );
+          final amount = tester.renderObject<RenderParagraph>(line);
+          expect(amount.didExceedMaxLines, isFalse);
+          expect(
+            amount.size.height,
+            greaterThanOrEqualTo(
+              amount.getMaxIntrinsicHeight(amount.size.width) - .5,
+            ),
+          );
+          final bounds = tester.getRect(price);
+          expect(bounds.height, greaterThanOrEqualTo(48));
+          expect(bounds.width, greaterThanOrEqualTo(48));
+          expect(bounds.right, lessThanOrEqualTo(320));
+          expect(
+            tester.getRect(itemCheckbox(row('Milch'))).overlaps(bounds),
+            isFalse,
+          );
+          expect(text(tester, 'total-amount'), '1,19$_nbsp€');
+          await shoot('price-${market ? "market" : "regular"}-$scale');
+        },
+      );
+    }
   }
 
   testWidgets('a line per store with its subtotal, „Ohne Laden“ its own, '

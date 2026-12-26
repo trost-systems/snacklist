@@ -2547,6 +2547,23 @@ void main() {
       expect(cubit.fresh, {tea.id});
     });
 
+    test('a live own MCP insert is spotlighted, not fresh', () {
+      final milk = repo.remoteAdd('Milch', addedBy: 'peter');
+      repo.emitItem!(milk);
+      expect(cubit.fresh, isEmpty);
+      expect(cubit.spotlight, {milk.id});
+      cubit.markSeen({milk.id});
+      expect(cubit.spotlight, isEmpty);
+    });
+
+    test('spotlighted own adds clear with markSeen', () {
+      final added = cubit.addEntry(parseEntry('Brot')) as Added;
+      cubit.spotlightItems({added.item.id});
+      expect(cubit.spotlight, {added.item.id});
+      cubit.markSeen({added.item.id});
+      expect(cubit.spotlight, isEmpty);
+    });
+
     test('marking seen clears and survives a restart', () async {
       final tea = repo.remoteAdd('Tee').id;
       final apples = repo.remoteAdd('Äpfel').id;

@@ -2,6 +2,8 @@
 
 Mehr → Einstellungen (`/more/settings`) holds what belongs to the device, not the account: the theme ("Darstellung": one segmented control, hexagonal in fg's flag-off app and rounded for users (`redesign-rd1`), System / Hell / Dunkel) and the language ("Sprache", a row that opens a list of languages). Both apply at once, are kept on the device and outlive restarts and sign-out. Both default to the device's own setting. Light and dark are the 6b Hex Frische palette (job 52, `docs/DESIGN.md`): every screen, sheet, dialog and snackbar follows it, yellow buttons sink when pressed, the theme picker, switches and radio rows are hex controls (`HexSegmented`, `HexSwitch`, `HexRadio`, job 57), and the store dividers keep their store colour, lightened where it would not read on dark (Aldi, Edeka).
 
+**Market preview, 21 December 2026, local commit `06ce69e8`.** The debug default below stays the same. With the [preview gates](../../verify-snacklist/features/theme.md#market-preview), List theme appears between Appearance and Language. Switch from Pickle to Berry, leave Settings and check the same shared list with the new personal colours. Check that the brightness setting and list contents have stayed the same. Switch appearance at large text, then open Language. Verify the selected language and go back on both the phone and the wide layout.
+
 ## Sub-features
 
 - `st-open` opens Einstellungen from More (`more-settings`, "Einstellungen", one line since job 85) → `settings-screen`. Back returns to More. From 840 px it opens beside More's list.

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/feedback/feedback_context.dart';
 import 'package:family_groceries/feedback/feedback_repository.dart';
@@ -46,7 +48,10 @@ class const FeedbackState({
   bool get tooLong => length > maxFeedbackLength;
 
   bool get canSend =>
-      length > 0 && !tooLong && status != FeedbackStatus.sending;
+      length > 0 &&
+      !tooLong &&
+      status != FeedbackStatus.sending &&
+      status != FeedbackStatus.sent;
 
   /// The screen name that goes along: offered and switched on.
   String? get sentScreen => sendScreen ? screen : null;
@@ -94,6 +99,19 @@ class FeedbackCubit(
   /// The id the next send uses; for tests.
   String get id => _id;
 
+  bool sendingFor(String? userId) =>
+      _owner == userId && state.status == FeedbackStatus.sending;
+
+  /// A pending submit belongs to the account that confirmed its contents.
+  /// Leaving the form does not discard the draft. Leaving the account does.
+  void accountChanged(String? userId) {
+    if (userId != _owner) {
+      _owner = userId;
+      _id = _newId();
+      emit(const FeedbackState());
+    }
+  }
+
   /// The form opens for [userId] with this opening's attachments: the
   /// [screen] a shake offers and the marked-up [screenshot]. A sent note,
   /// or one of another account, gives way to a blank one.
@@ -121,6 +139,14 @@ class FeedbackCubit(
   /// Attaches [png], the marked-up screenshot, and switches it on.
   void attach(Uint8List png) =>
       _change(state.copyWith(screenshot: png, sendScreenshot: true));
+
+  /// Edits change only these bytes. An excluded attachment stays excluded,
+  /// and a stale editor cannot replace a different draft's picture.
+  void revise(Uint8List original, Uint8List revised) {
+    if (!isClosed && identical(state.screenshot, original)) {
+      _change(state.copyWith(screenshot: revised));
+    }
+  }
 
   void setSendScreen({required bool on}) {
     if (on != state.sendScreen) {
@@ -153,60 +179,69 @@ class FeedbackCubit(
     }
   }
 
-  /// Sends the note with [facts], the screen name and the screenshot when
-  /// they are switched on. True once the server has it.
-  Future<bool> send(FeedbackContext facts) async {
-    if (!state.canSend || state.status == FeedbackStatus.sent) {
+  Future<bool> send(FeedbackContext facts) => sendWith(() => facts);
+
+  /// Freeze the exact draft before reading device information. The user can
+  /// leave the sheet or switch accounts while either operation is pending.
+  Future<bool> sendWith(FutureOr<FeedbackContext> Function() prepare) async {
+    if (isClosed || !state.canSend) {
       return false;
     }
     final id = _id;
-    final sending = state;
-    final context = facts.screen == sending.sentScreen
-        ? facts
-        : facts.withScreen(sending.sentScreen);
-    final screenshot = sending.sentScreenshot;
-    emit(sending.copyWith(status: FeedbackStatus.sending));
+    final author = _owner;
+    final pending = state.copyWith(status: FeedbackStatus.sending);
+    emit(pending);
+    bool current() => !isClosed && identical(state, pending);
+
+    final FeedbackContext facts;
     try {
+      final result = prepare();
+      facts = result is Future<FeedbackContext> ? await result : result;
+      if (!current()) {
+        return false;
+      }
       await _repository.submit(
         FeedbackSubmission(
           id: id,
-          message: sending.message.trim(),
-          category: sending.category,
-          contactOk: sending.contactOk,
-          context: context,
-          screenshot: screenshot,
+          author: author,
+          message: pending.message.trim(),
+          category: pending.category,
+          contactOk: pending.contactOk,
+          context: facts.screen == pending.sentScreen
+              ? facts
+              : facts.withScreen(pending.sentScreen),
+          screenshot: pending.sentScreenshot,
         ),
       );
-    } on FeedbackIdTaken {
-      _id = _newId();
-      _fail();
+    } on Object catch (error) {
+      if (current()) {
+        if (error is FeedbackIdTaken) {
+          _id = _newId();
+        }
+        emit(
+          pending.copyWith(
+            status: error is FeedbackScreenshotRefused
+                ? FeedbackStatus.screenshotRefused
+                : FeedbackStatus.failed,
+          ),
+        );
+      }
       return false;
-    } on FeedbackScreenshotRefused {
-      _fail(FeedbackStatus.screenshotRefused);
-      return false;
-    } on Object {
-      _fail();
+    }
+    if (!current()) {
       return false;
     }
     if (_tracked.add(id)) {
       analytics?.track('feedback_submitted', {
-        'category': sending.category?.name ?? 'none',
-        'entry_point': context.entryPoint.name,
-        'screen': ?context.screen,
-        'contact_ok': sending.contactOk,
-        'screenshot': screenshot != null,
+        'category': pending.category?.name ?? 'none',
+        'entry_point': facts.entryPoint.name,
+        'screen': ?pending.sentScreen,
+        'contact_ok': pending.contactOk,
+        'screenshot': pending.sentScreenshot != null,
       });
     }
-    if (!isClosed) {
-      emit(state.copyWith(status: FeedbackStatus.sent));
-    }
+    emit(pending.copyWith(status: FeedbackStatus.sent));
     return true;
-  }
-
-  void _fail([FeedbackStatus status = FeedbackStatus.failed]) {
-    if (!isClosed) {
-      emit(state.copyWith(status: status));
-    }
   }
 
   /// A change after a failure is a different note: it gets its own id, so

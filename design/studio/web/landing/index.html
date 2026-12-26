@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Snacklist · Last drop? Add it now.</title>
+  <style>/*STYLE*/</style>
+</head>
+<body data-market="whole" data-theme="berry" data-mode="light">
+  <main>
+    <a class="skip market-btn" href="#example" data-text="skip"></a>
+    <header id="top">
+      <nav class="wrap">
+        <picture><source media="(max-width: 700px)"><img alt="Snacklist"></picture>
+        <a href="#answers" data-text="nav" class="learn"></a>
+        <button id="lang" data-kind="quiet" class="market-btn"></button>
+      </nav>
+    </header>
+
+    <section class="pitch">
+      <div class="wrap">
+        <h1 class="market-type-display"><span data-text="intro"></span> <span data-text="refrain"></span></h1>
+        <div class="scene" role="img" aria-label="<!--ART-->"><!--STORY--></div>
+        <div class="ask">
+          <p data-text="lead"></p>
+          <a class="market-btn" data-kind="primary" href="#example">
+            <span data-text="cta"></span><span class="down"></span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section id="example" tabindex="-1" aria-labelledby="what">
+      <div class="wrap">
+        <h2 class="market-type-story" id="what" data-text="example"></h2>
+        <p data-text="instructions" id="guide"></p>
+        <!--STATIC-->
+        <div class="pair">
+          <section aria-labelledby="at-home" id="home" data-market="whole" data-theme="berry" data-mode="light">
+            <header class="market-sign">
+              <strong class="market-type-item" data-text="first" id="at-home"></strong>
+              <img alt="" data-art="berry">
+            </header>
+            <div class="kitchen">
+              <div id="options"></div>
+              <div class="field" role="group">
+                <input id="need" maxlength="64" autocomplete="off" type="text" enterkeyhint="done">
+                <button id="clear" class="market-btn" data-kind="icon"></button>
+              </div>
+            </div>
+          </section>
+          <div class="path" aria-hidden="true"></div>
+          <section aria-labelledby="at-shop" id="shop" data-market="whole" data-theme="pickle" data-mode="light">
+            <header class="market-sign">
+              <strong class="market-type-item" data-text="second" id="at-shop"></strong>
+              <img alt="" data-art="pickle">
+            </header>
+            <div id="groceries"></div>
+            <div id="notice"></div>
+          </section>
+        </div>
+        <div class="control">
+          <button id="reset" class="market-btn" data-kind="quiet"></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="answers wrap" aria-labelledby="answers">
+      <h2 class="market-type-story" id="answers" data-text="questions" tabindex="-1"></h2>
+      <div id="more"><!--ANSWERS--></div>
+    </section>
+    <footer>
+      <div class="wrap">
+        <img alt="Snacklist">
+        <a href="#top" data-text="top"></a>
+      </div>
+    </footer>
+    <div id="status" role="status" aria-atomic="true"></div>
+    <dialog aria-labelledby="edit-title">
+      <header class="market-sign">
+        <button type="button" class="market-btn" id="exit" data-kind="icon"></button>
+        <strong class="market-type-sheet" id="edit-title" data-text="editSheet"></strong>
+      </header>
+      <form novalidate>
+        <label><span data-text="fieldName"></span><input id="name" class="market-input" type="text" maxlength="64" autocomplete="off"></label>
+        <label><span data-text="itemQuantity"></span><input id="count" class="market-input" inputmode="numeric" maxlength="2" autocomplete="off"></label>
+        <label><span data-text="fieldProperties"></span><input id="note" class="market-input" type="text" maxlength="80" autocomplete="off"></label>
+        <p role="alert" id="error"></p>
+        <div>
+          <button id="cancel" type="button" class="market-btn" data-kind="quiet" data-text="cancel"></button>
+          <button type="submit" class="market-btn" data-kind="primary" data-text="done"></button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+  <template id="licences"><!--LICENSES--></template>
+  <script>/*REVIEW*/</script>
+</body>
+</html>

@@ -5,8 +5,11 @@ import 'package:family_groceries/core/guides.dart';
 import 'package:family_groceries/core/legal_links.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/design/focus_ring.dart';
-import 'package:family_groceries/design/group_card.dart';
 import 'package:family_groceries/design/hex_border.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_button.dart';
+import 'package:family_groceries/design/market_menu.dart';
+import 'package:family_groceries/design/preferences.dart';
 import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
@@ -46,6 +49,10 @@ class _FeedbackHubPageState() extends State<FeedbackHubPage> {
       (flags) => flags?.isOn(reportContentEntryFlag) ?? false,
     );
     const side = EdgeInsets.symmetric(horizontal: HlSpace.s4);
+    final c = activeMarketColors(context);
+    Widget heading(String text) =>
+        c == null ? HlSectionLabel(text) : MarketSectionTitle(text);
+    void write() => unawaited(_write());
     return InboxLoader(
       child: ListView(
         key: const ValueKey('feedback-hub'),
@@ -56,12 +63,19 @@ class _FeedbackHubPageState() extends State<FeedbackHubPage> {
         children: [
           Padding(
             padding: side,
-            child: FilledButton.icon(
-              key: const ValueKey('feedback-write'),
-              onPressed: () => unawaited(_write()),
-              icon: const Icon(Icons.edit_outlined),
-              label: Text(l10n.feedbackWrite),
-            ),
+            child: c == null
+                ? FilledButton.icon(
+                    key: const ValueKey('feedback-write'),
+                    onPressed: write,
+                    icon: const Icon(Icons.edit_outlined),
+                    label: Text(l10n.feedbackWrite),
+                  )
+                : MarketButton(
+                    key: const ValueKey('feedback-write'),
+                    colors: c,
+                    label: l10n.marketSupportAction,
+                    onPressed: write,
+                  ),
           ),
           if (report)
             Padding(
@@ -70,7 +84,7 @@ class _FeedbackHubPageState() extends State<FeedbackHubPage> {
                 onPressed: () => unawaited(openReportForm(context)),
               ),
             ),
-          HlSectionLabel(l10n.feedbackYourNotes),
+          heading(l10n.feedbackYourNotes),
           if (state.failed)
             _Retry(onRetry: () => unawaited(refreshInbox(context)))
           else if (state.notes == null)
@@ -90,7 +104,9 @@ class _FeedbackHubPageState() extends State<FeedbackHubPage> {
               child: Text(
                 l10n.feedbackNoNotes,
                 key: const ValueKey('feedback-no-notes'),
-                style: HlType.body.copyWith(color: t.textMuted),
+                style: c == null
+                    ? HlType.body.copyWith(color: t.textMuted)
+                    : MarketType.body.copyWith(color: c.detail),
               ),
             ),
             final notes => Column(
@@ -110,8 +126,8 @@ class _FeedbackHubPageState() extends State<FeedbackHubPage> {
             ),
           },
           if (state.ideas.isNotEmpty) ...[
-            HlSectionLabel(l10n.feedbackIdeas),
-            HlGroup(
+            heading(l10n.feedbackIdeas),
+            PreferenceGroup(
               top: HlSpace.s2,
               children: [
                 for (final idea in state.ideas)
@@ -128,8 +144,10 @@ class _FeedbackHubPageState() extends State<FeedbackHubPage> {
               child: Text(
                 l10n.feedbackIdeasNote,
                 key: const ValueKey('feedback-ideas-note'),
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: t.textMuted),
+                style: c == null
+                    ? Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: t.textMuted)
+                    : MarketType.detail.copyWith(color: c.detail),
               ),
             ),
           ],
@@ -147,18 +165,28 @@ class const _Retry({required final VoidCallback onRetry})
     final l10n = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(HlSpace.s5, 0, HlSpace.s4, 0),
-      child: Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: HlSpace.s2,
-        children: [
-          Text(l10n.feedbackLoadFailed, key: const ValueKey('feedback-failed')),
-          TextButton(
-            key: const ValueKey('feedback-retry-load'),
-            onPressed: onRetry,
-            child: Text(l10n.retry),
-          ),
-        ],
-      ),
+      child: activeMarketColors(context) != null
+          ? MarketRetryLine(
+              message: l10n.feedbackLoadFailed,
+              messageKey: const ValueKey('feedback-failed'),
+              retry: onRetry,
+              retryKey: const ValueKey('feedback-retry-load'),
+            )
+          : Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: HlSpace.s2,
+              children: [
+                Text(
+                  l10n.feedbackLoadFailed,
+                  key: const ValueKey('feedback-failed'),
+                ),
+                TextButton(
+                  key: const ValueKey('feedback-retry-load'),
+                  onPressed: onRetry,
+                  child: Text(l10n.retry),
+                ),
+              ],
+            ),
     );
   }
 }
@@ -170,43 +198,58 @@ class const _NoteCard(final FeedbackNote note) extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = SnacklistColors.of(Theme.of(context).brightness);
+    final c = activeMarketColors(context);
+    final key = ValueKey('feedback-note-${note.id}');
+    void open() => context.go(feedbackNotePath(note.id));
+    final summary = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: HlSpace.s2,
+      children: [
+        Wrap(
+          spacing: HlSpace.s2,
+          runSpacing: HlSpace.s1,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            NoteStatusChip(note),
+            if (note.unread)
+              _NewMarker(
+                note.reply == null
+                    ? l10n.feedbackNewStatus
+                    : l10n.feedbackNewReply,
+              ),
+          ],
+        ),
+        Text(
+          note.message,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: c == null
+              ? HlType.body.copyWith(color: t.text, height: 1.4)
+              : MarketType.body.copyWith(color: c.text),
+        ),
+      ],
+    );
+    const padding = EdgeInsets.all(HlSpace.s3);
+    if (c != null) {
+      return TextButton(
+        key: key,
+        style: marketControl(c).copyWith(
+          padding: const WidgetStatePropertyAll(padding),
+          alignment: AlignmentDirectional.centerStart,
+        ),
+        onPressed: open,
+        child: summary,
+      );
+    }
     return HlSticker(
-      key: ValueKey('feedback-note-${note.id}'),
+      key: key,
       depth: StickerDepth.s,
       child: Material(
         type: MaterialType.transparency,
         child: FocusRingInkWell(
           outline: HlSticker.innerOutline,
-          onTap: () => context.go(feedbackNotePath(note.id)),
-          child: Padding(
-            padding: const EdgeInsets.all(HlSpace.s3),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: HlSpace.s2,
-              children: [
-                Wrap(
-                  spacing: HlSpace.s2,
-                  runSpacing: HlSpace.s1,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    NoteStatusChip(note),
-                    if (note.unread)
-                      _NewMarker(
-                        note.reply == null
-                            ? l10n.feedbackNewStatus
-                            : l10n.feedbackNewReply,
-                      ),
-                  ],
-                ),
-                Text(
-                  note.message,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: HlType.body.copyWith(color: t.text, height: 1.4),
-                ),
-              ],
-            ),
-          ),
+          onTap: open,
+          child: Padding(padding: padding, child: summary),
         ),
       ),
     );
@@ -218,6 +261,7 @@ class const _NewMarker(final String text) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = SnacklistColors.of(Theme.of(context).brightness);
+    final c = activeMarketColors(context);
     return Row(
       key: const ValueKey('feedback-note-new'),
       mainAxisSize: MainAxisSize.min,
@@ -226,15 +270,26 @@ class const _NewMarker(final String text) extends StatelessWidget {
         Container(
           width: 10,
           height: 10,
-          decoration: ShapeDecoration(
-            color: t.honey,
-            shape: HexBorder(side: BorderSide(color: t.edge)),
-          ),
+          decoration: c == null
+              ? ShapeDecoration(
+                  color: t.honey,
+                  shape: HexBorder(side: BorderSide(color: t.edge)),
+                )
+              : BoxDecoration(
+                  color: c.selection,
+                  border: Border.all(color: c.text),
+                  borderRadius: marketCorners(MarketTokens.checkTight, 1),
+                ),
         ),
         Flexible(
           child: Text(
             text,
-            style: HlType.label.copyWith(color: t.text, fontSize: 13),
+            style: c == null
+                ? HlType.label.copyWith(color: t.text, fontSize: 13)
+                : MarketType.detail.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: c.text,
+                  ),
           ),
         ),
       ],
@@ -242,13 +297,14 @@ class const _NewMarker(final String text) extends StatelessWidget {
   }
 }
 
-/// Where a note stands, on a small hex.
+/// Keep the same status, symbol and label in the summary and thread.
 class const NoteStatusChip(final FeedbackNote note, {super.key})
     extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = SnacklistColors.of(Theme.of(context).brightness);
+    final c = activeMarketColors(context);
     final (text, icon, face) = switch (note) {
       FeedbackNote(status: NoteStatus.sent) => (
         l10n.feedbackStatusSent,
@@ -256,7 +312,7 @@ class const NoteStatusChip(final FeedbackNote note, {super.key})
         t.surfaceSunken,
       ),
       FeedbackNote(status: NoteStatus.read) => (
-        l10n.feedbackStatusRead,
+        c == null ? l10n.feedbackStatusRead : l10n.marketSupportRead,
         Icons.visibility_outlined,
         t.accentSoft,
       ),
@@ -281,22 +337,35 @@ class const NoteStatusChip(final FeedbackNote note, {super.key})
       key: const ValueKey('feedback-status'),
       constraints: const BoxConstraints(minHeight: height),
       padding: EdgeInsets.symmetric(
-        horizontal: hexTextInset(height),
+        horizontal: c == null ? hexTextInset(height) : HlSpace.s2,
         vertical: 2,
       ),
-      decoration: ShapeDecoration(
-        color: face,
-        shape: HexBorder(side: BorderSide(color: t.border)),
-      ),
+      decoration: c == null
+          ? ShapeDecoration(
+              color: face,
+              shape: HexBorder(side: BorderSide(color: t.border)),
+            )
+          : BoxDecoration(
+              color: c.highlight,
+              borderRadius: marketCorners(
+                MarketTokens.smallRound,
+                MarketTokens.smallTight,
+              ),
+            ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: HlSpace.s1,
         children: [
-          Icon(icon, size: 16, color: t.text),
+          Icon(icon, size: 16, color: c?.text ?? t.text),
           Flexible(
             child: Text(
               text,
-              style: HlType.label.copyWith(color: t.text, fontSize: 13),
+              style: c == null
+                  ? HlType.label.copyWith(color: t.text, fontSize: 13)
+                  : MarketType.detail.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: c.text,
+                    ),
             ),
           ),
         ],
@@ -327,17 +396,83 @@ class const _IdeaRow(final FeedbackIdea idea, {required final String title})
     final l10n = AppLocalizations.of(context);
     final t = SnacklistColors.of(Theme.of(context).brightness);
     void onPressed() => unawaited(_vote(context));
-    final style = ButtonStyle(
-      minimumSize: const WidgetStatePropertyAll(Size(72, HlSize.target)),
-      padding: WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: hexTextInset(HlSize.target)),
-      ),
-    );
+    final c = activeMarketColors(context);
+    final style = c == null
+        ? ButtonStyle(
+            minimumSize: const WidgetStatePropertyAll(Size(72, HlSize.target)),
+            padding: WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: hexTextInset(HlSize.target)),
+            ),
+          )
+        : marketControl(c, selected: idea.voted);
     final icon = Icon(
       idea.voted ? Icons.thumb_up : Icons.thumb_up_outlined,
       size: 18,
     );
     final count = Text('${idea.votes}');
+    final caption = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 2,
+      children: [
+        Text(
+          title,
+          style: c == null
+              ? HlType.label.copyWith(color: t.text)
+              : MarketType.row.copyWith(color: c.text),
+        ),
+        Text(
+          switch (idea.status) {
+            IdeaStatus.considering => l10n.feedbackIdeaConsidering,
+            IdeaStatus.planned => l10n.feedbackStatusPlanned,
+          },
+          style: c == null
+              ? Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: t.textMuted)
+              : MarketType.detail.copyWith(color: c.detail),
+        ),
+      ],
+    );
+    final vote = Semantics(
+      key: ValueKey('feedback-vote-${idea.id}'),
+      container: true,
+      button: true,
+      toggled: idea.voted,
+      label: l10n.feedbackVote(title, idea.votes),
+      excludeSemantics: true,
+      onTap: onPressed,
+      child: c != null
+          ? TextButton(
+              style: style,
+              onPressed: onPressed,
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: HlSpace.s2,
+                children: [
+                  icon,
+                  Text(
+                    idea.voted
+                        ? l10n.marketSupportVoted
+                        : l10n.marketSupportVote,
+                  ),
+                  count,
+                ],
+              ),
+            )
+          : idea.voted
+          ? FilledButton.icon(
+              style: style,
+              onPressed: onPressed,
+              icon: icon,
+              label: count,
+            )
+          : OutlinedButton.icon(
+              style: style,
+              onPressed: onPressed,
+              icon: icon,
+              label: count,
+            ),
+    );
     return Padding(
       key: ValueKey('feedback-idea-${idea.id}'),
       padding: const EdgeInsets.fromLTRB(
@@ -346,50 +481,15 @@ class const _IdeaRow(final FeedbackIdea idea, {required final String title})
         HlSpace.s3,
         HlSpace.s3,
       ),
-      child: Row(
-        spacing: HlSpace.s3,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 2,
+      child: c == null
+          ? Row(
+              spacing: HlSpace.s3,
               children: [
-                Text(title, style: HlType.label.copyWith(color: t.text)),
-                Text(
-                  switch (idea.status) {
-                    IdeaStatus.considering => l10n.feedbackIdeaConsidering,
-                    IdeaStatus.planned => l10n.feedbackStatusPlanned,
-                  },
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: t.textMuted),
-                ),
+                Expanded(child: caption),
+                vote,
               ],
-            ),
-          ),
-          Semantics(
-            key: ValueKey('feedback-vote-${idea.id}'),
-            container: true,
-            button: true,
-            toggled: idea.voted,
-            label: l10n.feedbackVote(title, idea.votes),
-            excludeSemantics: true,
-            onTap: onPressed,
-            child: idea.voted
-                ? FilledButton.icon(
-                    style: style,
-                    onPressed: onPressed,
-                    icon: icon,
-                    label: count,
-                  )
-                : OutlinedButton.icon(
-                    style: style,
-                    onPressed: onPressed,
-                    icon: icon,
-                    label: count,
-                  ),
-          ),
-        ],
-      ),
+            )
+          : MarketActionLine(label: caption, action: vote),
     );
   }
 }
@@ -410,16 +510,29 @@ class _FeedbackNotePageState() extends State<FeedbackNotePage> {
     unawaited(_open());
   }
 
+  @override
+  void didUpdateWidget(FeedbackNotePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.id != oldWidget.id) {
+      unawaited(_open());
+    }
+  }
+
   Future<void> _open() async {
+    final id = widget.id;
     final inbox = context.read<FeedbackInbox>();
     if (inbox.state.notes == null) {
       await refreshInbox(context);
+      if (!mounted ||
+          widget.id != id ||
+          ModalRoute.isCurrentOf(context) == false) {
+        return;
+      }
     }
-    final unread =
-        inbox.state.notes?.any((n) => n.id == widget.id && n.unread) ?? false;
-    if (unread && mounted) {
-      await inbox.markSeen(widget.id);
-      if (mounted) {
+    final unread = inbox.state.notes?.any((n) => n.id == id && n.unread);
+    if (unread ?? false) {
+      await inbox.markSeen(id);
+      if (mounted && widget.id == id) {
         await refreshInbox(context);
       }
     }
@@ -429,6 +542,7 @@ class _FeedbackNotePageState() extends State<FeedbackNotePage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final state = context.watch<FeedbackInbox>().state;
+    final c = activeMarketColors(context);
     final note = state.notes?.where((n) => n.id == widget.id).firstOrNull;
     return switch ((note, state.notes)) {
       (final note?, _) => _Thread(note),
@@ -436,7 +550,7 @@ class _FeedbackNotePageState() extends State<FeedbackNotePage> {
         alignment: AlignmentDirectional.topStart,
         child: Padding(
           padding: const EdgeInsets.only(top: HlSpace.s4),
-          child: _Retry(onRetry: () => unawaited(refreshInbox(context))),
+          child: _Retry(onRetry: () => unawaited(_open())),
         ),
       ),
       (null, null) => const Center(child: CircularProgressIndicator()),
@@ -444,6 +558,7 @@ class _FeedbackNotePageState() extends State<FeedbackNotePage> {
         padding: const EdgeInsets.all(HlSpace.s5),
         child: Text(
           l10n.feedbackNoteMissing,
+          style: c == null ? null : MarketType.body.copyWith(color: c.text),
           key: const ValueKey('feedback-note-missing'),
         ),
       ),
@@ -459,6 +574,8 @@ class const _Thread(final FeedbackNote note) extends StatelessWidget {
     String when(DateTime time) =>
         l10n.feedbackWhen(time.toLocal(), time.toLocal());
     final written = when(note.createdAt);
+    final replied = when(note.repliedAt ?? note.answeredAt ?? note.createdAt);
+    final c = activeMarketColors(context);
     return ListView(
       key: ValueKey('feedback-thread-${note.id}'),
       padding: EdgeInsets.fromLTRB(
@@ -477,7 +594,7 @@ class const _Thread(final FeedbackNote note) extends StatelessWidget {
           key: const ValueKey('feedback-note-message'),
           mine: true,
           text: note.message,
-          footer: note.status == NoteStatus.sent
+          footer: c != null || note.status == NoteStatus.sent
               ? written
               : l10n.feedbackWhenRead(written),
         ),
@@ -487,9 +604,7 @@ class const _Thread(final FeedbackNote note) extends StatelessWidget {
             key: const ValueKey('feedback-note-reply'),
             mine: false,
             text: reply,
-            footer: l10n.feedbackReplyFrom(
-              when(note.repliedAt ?? note.answeredAt ?? note.createdAt),
-            ),
+            footer: c == null ? l10n.feedbackReplyFrom(replied) : replied,
           ),
         ],
         if (note case FeedbackNote(
@@ -503,6 +618,7 @@ class const _Thread(final FeedbackNote note) extends StatelessWidget {
               key: const ValueKey('feedback-whats-new'),
               url: changelogUrl(language, version),
               builder: (context, open) => TextButton.icon(
+                style: c == null ? null : marketControl(c),
                 onPressed: open,
                 icon: const Icon(Icons.open_in_new, size: 18),
                 label: Text(l10n.feedbackWhatsNew(version)),
@@ -526,25 +642,51 @@ class const _Bubble({
   @override
   Widget build(BuildContext context) {
     final t = SnacklistColors.of(Theme.of(context).brightness);
+    final c = activeMarketColors(context);
+    final roomy = c != null && MarketSign.compact(context);
     return LayoutBuilder(
       builder: (context, constraints) => Align(
         alignment: mine
             ? AlignmentDirectional.centerEnd
             : AlignmentDirectional.centerStart,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.85),
+          constraints: BoxConstraints(
+            maxWidth: constraints.maxWidth * (roomy ? 1 : 0.85),
+          ),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: mine ? t.honeySoft : t.surfaceRaised,
-              border: Border.all(color: t.border, width: HlBorder.width),
-              borderRadius: BorderRadiusDirectional.only(
-                topStart: const Radius.circular(HlRadius.m),
-                topEnd: const Radius.circular(HlRadius.m),
-                bottomStart: Radius.circular(
-                  mine ? HlRadius.m : HlRadius.s / 3,
-                ),
-                bottomEnd: Radius.circular(mine ? HlRadius.s / 3 : HlRadius.m),
+              color: c == null
+                  ? mine
+                        ? t.honeySoft
+                        : t.surfaceRaised
+                  : mine
+                  ? c.highlight
+                  : c.field,
+              border: Border.all(
+                color: c?.divider ?? t.border,
+                width: HlBorder.width,
               ),
+              borderRadius: c != null
+                  ? BorderRadiusDirectional.only(
+                      topStart: const Radius.circular(MarketTokens.round),
+                      topEnd: const Radius.circular(MarketTokens.round),
+                      bottomStart: Radius.circular(
+                        mine ? MarketTokens.round : MarketTokens.tight,
+                      ),
+                      bottomEnd: Radius.circular(
+                        mine ? MarketTokens.tight : MarketTokens.round,
+                      ),
+                    )
+                  : BorderRadiusDirectional.only(
+                      topStart: const Radius.circular(HlRadius.m),
+                      topEnd: const Radius.circular(HlRadius.m),
+                      bottomStart: Radius.circular(
+                        mine ? HlRadius.m : HlRadius.s / 3,
+                      ),
+                      bottomEnd: Radius.circular(
+                        mine ? HlRadius.s / 3 : HlRadius.m,
+                      ),
+                    ),
             ),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -557,11 +699,26 @@ class const _Bubble({
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: HlSpace.s1,
                 children: [
-                  Text(text, style: HlType.body.copyWith(color: t.text)),
+                  if (c != null && !mine)
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        AppLocalizations.of(context).marketSupportTeam,
+                        style: MarketType.row.copyWith(color: c.text),
+                      ),
+                    ),
+                  Text(
+                    text,
+                    style: c == null
+                        ? HlType.body.copyWith(color: t.text)
+                        : MarketType.body.copyWith(color: c.text),
+                  ),
                   Text(
                     footer,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: t.textMuted),
+                    style: c == null
+                        ? Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: t.textMuted)
+                        : MarketType.detail.copyWith(color: c.detail),
                   ),
                 ],
               ),

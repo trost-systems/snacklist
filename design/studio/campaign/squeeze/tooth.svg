@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="172" height="164" viewBox="0 0 172 164" fill="none" stroke="#29151c" stroke-width="4.3" stroke-linecap="round" stroke-linejoin="round">
+  <title>One very pleased tooth</title>
+  <g data-art="tooth">
+    <g data-part="enamel">
+      <path d="M75 26C51 13 29 24 24 47C18 72 29 82 34 95C40 111 33 141 49 145C67 151 66 112 78 112C89 112 84 148 105 145C119 143 114 125 120 102C124 87 139 77 136 53C134 32 118 18 98 21Q88 22 82 27" fill="#fffdf3"/>
+      <path d="M118 29C130 39 131 57 123 71Q106 93 106 115Q106 138 97 139Q116 155 116 116Q117 97 130 80Q144 47 118 29ZM29 75Q37 89 47 94Q54 99 53 114Q50 138 59 139Q46 150 41 130L39 108Q39 95 29 75Z" fill="#c7e4ff" stroke="none"/>
+      <path d="M68 23Q87 30 93 29M36 51Q36 38 51 35" stroke-width="3.1"/>
+      <g data-part="delight">
+        <ellipse cx="57" cy="62" rx="6.1" ry="9.3" fill="#29151c" stroke="none"/>
+        <ellipse cx="97" cy="58.5" rx="6.1" ry="9.3" fill="#29151c" stroke="none"/>
+        <path d="M68 74Q78 85 91 72" stroke-width="4.6"/>
+        <g fill="#ff9d86" stroke="none">
+          <ellipse cx="44" cy="75" rx="8" ry="4.3"/>
+          <ellipse cx="111" cy="69" rx="8" ry="4.3"/>
+        </g>
+      </g>
+    </g>
+    <path data-part="spark" d="M130 6Q132 22 147 23Q132 26 132 42Q127 25 113 25Q127 22 130 6Z" fill="#ffe473" stroke-width="3.5"/>
+    <path data-part="shine" d="M146 47Q148 56 156 56Q148 58 147 68Q145 59 137 58Q145 56 146 47Z" fill="#fffdf3" stroke-width="2.9"/>
+    <path data-part="hello" d="M37 9L46 16M14 18L28 29M8 41L18 43" stroke-width="3.6"/>
+  </g>
+</svg>

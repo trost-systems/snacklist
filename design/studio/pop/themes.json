@@ -1,0 +1,78 @@
+{
+  "Tomato": {
+    "cover": "#ff6441",
+    "action": "#ffef7a",
+    "kicks": "#79b3ff",
+    "light": {
+      "paper": "#fff8e9",
+      "ink": "#29151c",
+      "muted": "#765552",
+      "rule": "#ebd9c3",
+      "tint": "#ffe1cd"
+    },
+    "dark": {
+      "paper": "#291a22",
+      "ink": "#fff3df",
+      "muted": "#e4c4bf",
+      "rule": "#5f4347",
+      "tint": "#583334"
+    }
+  },
+  "Pickle": {
+    "cover": "#b3e976",
+    "action": "#a4f3d9",
+    "kicks": "#ff8356",
+    "light": {
+      "paper": "#f8fbe9",
+      "ink": "#182e25",
+      "muted": "#465e52",
+      "rule": "#d3e2be",
+      "tint": "#d5f7c7"
+    },
+    "dark": {
+      "paper": "#112922",
+      "ink": "#f1fbdd",
+      "muted": "#bad9c6",
+      "rule": "#385948",
+      "tint": "#324e32"
+    }
+  },
+  "Berry": {
+    "cover": "#ffadd0",
+    "action": "#ffdc96",
+    "kicks": "#84e5ce",
+    "light": {
+      "paper": "#fff4f5",
+      "ink": "#411730",
+      "muted": "#744c64",
+      "rule": "#eed2dc",
+      "tint": "#ffd9e7"
+    },
+    "dark": {
+      "paper": "#321729",
+      "ink": "#fff4f7",
+      "muted": "#edc4d2",
+      "rule": "#6c394e",
+      "tint": "#642342"
+    }
+  },
+  "Lemon": {
+    "cover": "#90caff",
+    "action": "#ffed59",
+    "kicks": "#ff8ca3",
+    "light": {
+      "paper": "#f3f8ff",
+      "ink": "#142749",
+      "muted": "#415174",
+      "rule": "#ccdbed",
+      "tint": "#d6ecff"
+    },
+    "dark": {
+      "paper": "#101d37",
+      "ink": "#f3f8ff",
+      "muted": "#bfd4ef",
+      "rule": "#3c506f",
+      "tint": "#254174"
+    }
+  }
+}

@@ -1,9 +1,14 @@
 import 'dart:async';
 
+import 'package:family_groceries/core/pop_if_current.dart';
 import 'package:family_groceries/design/field_border.dart';
 import 'package:family_groceries/design/focus_ring.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_form.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
+import 'package:family_groceries/list/chain_suggestions.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/list/retailer.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,14 +22,29 @@ Future<Retailer?> showChainPicker(
   required Future<List<Retailer>> Function() list,
   required Future<List<RetailerMatch>> Function(String name) match,
   Retailer? current,
-}) => showModalBottomSheet<Retailer>(
-  context: context,
-  useRootNavigator: true,
-  isScrollControlled: true,
-  useSafeArea: true,
-  showDragHandle: true,
-  builder: (_) => _ChainPicker(list: list, match: match, current: current),
-);
+}) {
+  final palette = MarketScope.maybeOf(context);
+  final picker = _ChainPicker(list: list, match: match, current: current);
+  if (palette != null) {
+    return showMarketForm<Retailer>(
+      context,
+      MarketMenuSheet(
+        palette: palette,
+        title: AppLocalizations.of(context).storeChainPickerTitle,
+        closeKey: const ValueKey('chain-picker-close'),
+        child: picker,
+      ),
+    );
+  }
+  return showModalBottomSheet<Retailer>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (_) => picker,
+  );
+}
 
 class const _ChainPicker({
   required final Future<List<Retailer>> Function() list,
@@ -98,6 +118,80 @@ class _ChainPickerState() extends State<_ChainPicker> {
     final t = SnacklistColors.of(Theme.of(context).brightness);
     final all = _all;
     final shown = all == null ? null : _shown(all);
+    final c = activeMarketColors(context);
+    final search = Padding(
+      padding: const EdgeInsets.all(HlSpace.s4),
+      child: HintNamed(
+        controller: _search,
+        hint: l10n.storeChainPickerSearch,
+        field: TextField(
+          autofillHints: null,
+          key: const ValueKey('chain-picker-search'),
+          controller: _search,
+          style: c == null ? null : MarketType.row.copyWith(color: c.text),
+          autofocus: true,
+          textInputAction: TextInputAction.search,
+          onChanged: _changed,
+          decoration: InputDecoration(
+            hintText: l10n.storeChainPickerSearch,
+            prefixIcon: const Icon(Icons.search, size: 20),
+          ),
+        ),
+      ),
+    );
+    if (c != null) {
+      // The field stays at the top, unless a landscape keyboard or very
+      // large text needs the whole sheet to scroll.
+      return InputDecorationTheme(
+        data: marketInputs(c),
+        child: LayoutBuilder(
+          builder: (context, bounds) {
+            final pin =
+                bounds.maxHeight >
+                160 + MediaQuery.textScalerOf(context).scale(52);
+            final rows = ListView(
+              key: const ValueKey('chain-picker-list'),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: EdgeInsets.only(
+                bottom: HlSpace.s4 + MediaQuery.paddingOf(context).bottom,
+              ),
+              children: [
+                if (!pin) search,
+                if (shown == null)
+                  const Padding(
+                    padding: EdgeInsets.all(HlSpace.s5),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (shown.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(HlSpace.s4),
+                    child: Text(
+                      l10n.storeChainPickerEmpty,
+                      key: const ValueKey('chain-picker-empty'),
+                      style: MarketType.row.copyWith(color: c.detail),
+                    ),
+                  )
+                else
+                  for (final r in shown)
+                    MarketChainChoice(
+                      r,
+                      key: ValueKey('chain-pick-${r.chain}-${r.country}'),
+                      current: widget.current?.key == r.key,
+                      onTap: () => popIfCurrent(context, r),
+                    ),
+              ],
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (pin) search,
+                Expanded(child: rows),
+              ],
+            );
+          },
+        ),
+      );
+    }
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
@@ -114,25 +208,7 @@ class _ChainPickerState() extends State<_ChainPicker> {
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(HlSpace.s4),
-            child: HintNamed(
-              controller: _search,
-              hint: l10n.storeChainPickerSearch,
-              field: TextField(
-                autofillHints: null,
-                key: const ValueKey('chain-picker-search'),
-                controller: _search,
-                autofocus: true,
-                textInputAction: TextInputAction.search,
-                onChanged: _changed,
-                decoration: InputDecoration(
-                  hintText: l10n.storeChainPickerSearch,
-                  prefixIcon: const Icon(Icons.search, size: 20),
-                ),
-              ),
-            ),
-          ),
+          search,
           Flexible(
             child: switch (shown) {
               null => const Padding(

@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { expect, type Page, test } from './fixtures';
 import { outline, sectionHeadings, sectionItems, setStore, storeOf } from './catalog';
 import {
-  apiAs, boxOf, chainStores, createInviteCode, editSheet, firstOf, itemRow, joinWithCode, must, newEmail, reveal, screenshot, signUp,
+  apiAs, boxOf, chainStores, createInviteCode, editSheet, firstOf, itemName, itemRow, joinWithCode, must, newEmail, reveal, screenshot, signUp,
   signUpWithHousehold, storeDivider, putBack, tick, settledBox,
 } from './helpers';
 
@@ -50,7 +50,7 @@ async function householdOf(api: SupabaseClient): Promise<string> {
 test('stores and categories are dividers that scroll away, stores fold for good, the explainer goes for good', async ({ page }) => {
   const email = newEmail('walk-dividers');
   await signUpWithHousehold(page, email, { stores: chainStores });
-  const hint = 'Tippen hakt ab · Halten bearbeitet';
+  const hint = 'Kästchen zum Abhaken · Name zum Bearbeiten';
   await seed(page, email, lidl);
   // The Erste Schritte card waits for the first open item: an empty list stays clean.
   await expect(page.getByText(hint)).toBeVisible();
@@ -113,7 +113,7 @@ test('stores and categories are dividers that scroll away, stores fold for good,
   await screenshot(page, 'walk-08-after-move-into-empty-store');
 });
 
-test('nothing on the list drags: a hold on a row edits, a hold or right click on a divider does nothing, a tap folds', async ({ page }) => {
+test('nothing on the list drags: holding a row does nothing, a hold or right click on a divider does nothing, a tap folds', async ({ page }) => {
   const email = newEmail('walk-hold');
   await signUpWithHousehold(page, email, { stores: chainStores });
   await seed(page, email, lidl);
@@ -122,15 +122,14 @@ test('nothing on the list drags: a hold on a row edits, a hold or right click on
   await expect(hideSetup).toHaveCount(0);
   // Dismissing setup moves every row. Use the settled position for the
   // raw pointer event so the hold lands on the row we intend to exercise.
-  const g = await settledBox(itemRow(page, 'Gurke'));
+  const g = await settledBox(itemName(page, 'Gurke'));
   const before = await outline(page);
   await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
   await page.mouse.down();
   await page.waitForTimeout(700);
-  await expect(editSheet(page), 'the hold edits while the button is still down').toBeVisible();
+  await expect(editSheet(page), 'no edit while the button is still down').toHaveCount(0);
   await page.mouse.move(g.x + g.width / 2, g.y - 150, { steps: 10 });
   await page.mouse.up();
-  await editSheet(page).getByRole('button', { name: 'Abbrechen' }).click();
   await expect(editSheet(page)).toHaveCount(0);
   expect(await outline(page), 'a hold that moves on moves nothing').toEqual(before);
 
@@ -155,7 +154,7 @@ test('nothing on the list drags: a hold on a row edits, a hold or right click on
   await screenshot(page, 'walk-tap-divider-folds');
 });
 
-test('a tap ticks, a tap under Zuletzt verwendet puts it back in place, a hold or right click edits, names wrap, no added-by badge', async ({ browser }) => {
+test('the box ticks, Zuletzt verwendet restores, tapping or right-clicking the name edits, names wrap, no added-by badge', async ({ browser }) => {
   const peter = await (await browser.newContext()).newPage();
   const email = newEmail('walk-rows');
   await signUpWithHousehold(peter, email, { stores: chainStores });
@@ -168,16 +167,12 @@ test('a tap ticks, a tap under Zuletzt verwendet puts it back in place, a hold o
   await expect.poll(() => sectionItems(peter, 'Lidl'), { message: 'putting it back puts it where it was' })
     .toEqual([long, 'Äpfel Elstar 1 kg', 'Bananen Bio 6', 'Gurke', 'Milch Milbona · 1,5 % 2 l', 'Joghurt']);
 
-  await itemRow(peter, 'Gurke').click({ button: 'right' });
+  await itemName(peter, 'Gurke').click({ button: 'right' });
   await expect(editSheet(peter), 'a right click edits').toBeVisible();
   await editSheet(peter).getByRole('button', { name: 'Abbrechen' }).click();
   await expect(editSheet(peter)).toHaveCount(0);
-  const g = await boxOf(itemRow(peter, 'Gurke'));
-  await peter.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
-  await peter.mouse.down();
-  await peter.waitForTimeout(700);
-  await peter.mouse.up();
-  await expect(editSheet(peter), 'a hold that stays put edits').toBeVisible();
+  await itemName(peter, 'Gurke').click();
+  await expect(editSheet(peter), 'the name edits').toBeVisible();
   await editSheet(peter).getByRole('button', { name: 'Abbrechen' }).click();
 
   const longRow = await boxOf(itemRow(peter, long));
@@ -216,7 +211,7 @@ test('wide screens put the stores in columns, and an item moves across them', as
   const columns = async (names: string[]) =>
     new Set(await Promise.all(names.map(async (n) => (await storeDivider(page, n).boundingBox())?.x ?? NaN))).size;
   await expect.poll(() => columns(['dm', 'Lidl', 'EDEKA', 'Ohne Laden']), { message: 'three columns at 1366 px' }).toBe(3);
-  expect((await boxOf(itemRow(page, 'Gurke'))).width, 'a readable row width').toBeLessThanOrEqual(560);
+  expect((await boxOf(storeDivider(page, 'Lidl'))).width, 'a readable row width').toBeLessThanOrEqual(560);
   await screenshot(page, 'walk-05-wide-1366');
 
   expect(await stores(page), 'a screen reader reads column by column').toEqual(['dm', 'Lidl', 'EDEKA', 'Ohne Laden']);
@@ -225,8 +220,8 @@ test('wide screens put the stores in columns, and an item moves across them', as
 
   await page.setViewportSize({ width: 820, height: 1180 });
   await expect.poll(() => columns(['dm', 'Lidl']), { message: 'one column at 820 px' }).toBe(1);
-  const row = await boxOf(itemRow(page, 'Gurke'));
-  expect(row.width, 'centred at its max width').toBe(640);
-  expect(row.x).toBeCloseTo((820 - 640) / 2, 0);
+  const column = await boxOf(storeDivider(page, 'Lidl'));
+  expect(column.width, 'centred at its max width').toBe(640);
+  expect(column.x).toBeCloseTo((820 - 640) / 2, 0);
   await screenshot(page, 'walk-06-wide-820');
 });

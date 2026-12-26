@@ -1,5 +1,15 @@
 # Onboarding
 
+**When adding several stores.** With `open-store-app` and the complete Market preview, pick Lidl and REWE on a phone set to Germany. Continue and choose only the first app. Both stores must remain, in order, and only Lidl should have a shortcut. Compare **Skip for now**, which keeps both stores without apps, and **Skip** at the store selection itself, which keeps none. Back should keep the draft. Reopen private list settings to rename the list and check that an unchanged set of stores does not prompt again. Last verified 21 December 2026 on local commit `aff33fe8` with `stores_linked_test.dart` and `market_first_test.dart`.
+
+With the complete Market preview and `hide-categories`, an older or household setup that still offers **Skip** and the store hint directs the shopper to **Liste → Läden** / **List → Stores**. With category editing or the usual design, the hint keeps **Anpassen** / **Edit**. With `open-store-app` the hint is absent. Last verified on 21 December 2026 at 23d45e46 in `stores_linked_test.dart`.
+
+**Optional first trip, internal and off.** Follow the [first trip recipe](../../verify-snacklist/features/onboarding.md#market-first-trip-preview). On a new list with olive oil, open tomato pasta and mark spaghetti and salt as already at home. Only tomatoes should be proposed. Check that declining keeps only the oil, confirming keeps both after reload, and having all ingredients skips the offer. Try a second fresh start with toothpaste and check the free voice instructions. Last verified on 20 December 2026 at local commit `66799e09` with Flutter and local mobile browser tests. Test a delayed membership response too. Setup should recover the same list and starter item once.
+
+The guided offer can lead to optional assistant setup after a confirmed personal purchase. Follow the [purchase checks](purchases.md) and [MCP access checks](mcp-access.md). Last verified on 21 December 2026 at local commit `4046463e` with simulated store results.
+
+**Market first list preview.** Follow the [Market verification recipe](../../verify-snacklist/features/onboarding.md#market-first-list-preview). On a new private list add oil before naming the list or choosing a store. Reload, then sign up with a disposable user. Verify the items appear once. Try a local invitation code with a changed draft, cancel, then reload. The code must not send your draft to the other person. Check the household path separately. Last verified on 20 December 2026 at local commit `3040b025` with Flutter tests and local phone browser emulation.
+
 Signed out, the app opens on the start screen (job 168b): „Los geht's“ starts the guided start,
 „Ich habe schon ein Konto“ opens the sign-in. The guided start asks, one step each: the
 usage-data question (builds with a PostHog key, once per install), "Mit wem kaufst du ein?",

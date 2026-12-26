@@ -9,6 +9,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'item_targets.dart';
+
 Item _item(String name, {String? quantity}) {
   final at = DateTime.utc(2026, 11);
   return Item(
@@ -105,19 +107,19 @@ void main() {
       tester.getSemantics(find.bySemanticsLabel('Milch')),
       isSemantics(
         label: 'Milch',
-        isButton: true,
+        isButton: false,
         hasCheckedState: true,
         isChecked: false,
         hasTapAction: true,
       ),
     );
-    await tester.tap(row('Milch'));
+    await tester.tap(itemCheckbox(row('Milch')));
     await tester.pump();
     expect(
       tester.getSemantics(find.bySemanticsLabel('Milch')),
       isSemantics(
         label: 'Milch',
-        isButton: true,
+        isButton: false,
         hasCheckedState: true,
         isChecked: true,
         hasTapAction: true,
@@ -139,7 +141,7 @@ void main() {
   testWidgets('English announces "ticked off"', (tester) async {
     final handle = tester.ensureSemantics();
     await pumpRows(tester, [_item('Milk')], locale: const Locale('en'));
-    await tester.tap(row('Milk'));
+    await tester.tap(itemCheckbox(row('Milk')));
     await tester.pumpAndSettle();
     expect(tester.takeAnnouncements(), [
       isAccessibilityAnnouncement('Milk ticked off'),
@@ -155,7 +157,7 @@ void main() {
     expect(height, greaterThanOrEqualTo(48), reason: 'a full tap target');
     expect(strike(tester, 'Milch'), isNull, reason: 'no line while open');
 
-    await tester.tap(row('Milch'));
+    await tester.tap(itemCheckbox(row('Milch')));
     await tester.pump();
     await tester.pump(HlDuration.short ~/ 2);
     final half = strike(tester, 'Milch')!.progress;
@@ -176,7 +178,13 @@ void main() {
     );
     expect(ticked, isEmpty, reason: 'the tick waits for the close');
 
-    await tester.tap(row('Milch'), warnIfMissed: false);
+    // During collapse the checkbox's unclipped centre can already be
+    // over the next item. Tap the visible part of this checkbox again.
+    final visible = tester
+        .getRect(row('Milch'))
+        .intersect(tester.getRect(itemCheckbox(row('Milch'))));
+    expect(visible.isEmpty, isFalse);
+    await tester.tapAt(visible.center);
     await tester.pumpAndSettle();
     expect(ticked.map((i) => i.name), ['Milch'], reason: 'once');
     expect(tester.getSize(row('Milch')).height, 0, reason: 'gap closed');
@@ -190,7 +198,27 @@ void main() {
     await pumpRows(tester, [_item('Milch'), _item('Brot')]);
     final height = tester.getSize(row('Milch')).height;
 
-    await tester.tap(row('Milch'));
+    await tester.tap(itemCheckbox(row('Milch')));
+    await tester.pump();
+    expect(strike(tester, 'Milch')!.progress, 1, reason: 'struck at once');
+    expect(tester.getSize(row('Milch')).height, height, reason: 'no close');
+    expect(ticked, isEmpty, reason: 'the struck row is seen first');
+
+    await tester.pump(HlDuration.medium);
+    expect(ticked.map((i) => i.name), ['Milch']);
+    expect(tester.getSize(row('Milch')).height, height);
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('with reduceMotion alone the struck row shows at once, holds, '
+      'then ticks without a close', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(reduceMotion: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await pumpRows(tester, [_item('Milch'), _item('Brot')]);
+    final height = tester.getSize(row('Milch')).height;
+
+    await tester.tap(itemCheckbox(row('Milch')));
     await tester.pump();
     expect(strike(tester, 'Milch')!.progress, 1, reason: 'struck at once');
     expect(tester.getSize(row('Milch')).height, height, reason: 'no close');
@@ -219,12 +247,12 @@ void main() {
           reducedMotion(tester);
         }
         await pumpRows(tester, [_item('Milch'), _item('Brot')]);
-        await tester.tap(row('Milch'));
+        await tester.tap(itemCheckbox(row('Milch')));
         expect(started.map((i) => i.name), ['Milch']);
         expect(ticked, isEmpty, reason: 'the row is seen first');
 
         await tester.pump();
-        await tester.tap(row('Milch'), warnIfMissed: false);
+        await tester.tap(itemCheckbox(row('Milch')), warnIfMissed: false);
         await tester.pumpAndSettle();
         await tester.pump(rowLeaveDuration);
         expect(started, hasLength(1), reason: 'once');
@@ -260,7 +288,7 @@ void main() {
           reducedMotion(tester);
         }
         await pumpRows(tester, [_item('Milch'), _item('Brot')]);
-        await tester.tap(row('Milch'));
+        await tester.tap(itemCheckbox(row('Milch')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
         expect(ticked, isEmpty);
@@ -280,7 +308,7 @@ void main() {
           reducedMotion(tester);
         }
         await pumpRows(tester, [_item('Milch'), _item('Brot')]);
-        await tester.tap(row('Milch'));
+        await tester.tap(itemCheckbox(row('Milch')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
         expect(ticked, isEmpty);
@@ -298,7 +326,7 @@ void main() {
     testWidgets('an app that is only inactive (the app switcher, a call) '
         'commits nothing yet: its frames go on', (tester) async {
       await pumpRows(tester, [_item('Milch'), _item('Brot')]);
-      await tester.tap(row('Milch'));
+      await tester.tap(itemCheckbox(row('Milch')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
@@ -322,7 +350,7 @@ void main() {
       hide(tester);
       expect(ticked, isEmpty);
       show(tester);
-      await tester.tap(row('Milch'));
+      await tester.tap(itemCheckbox(row('Milch')));
       await tester.pumpAndSettle();
       expect(ticked.map((i) => i.name), ['Milch']);
       hide(tester);
@@ -333,7 +361,7 @@ void main() {
     testWidgets('the tick comes while the row draws no frames (another tab '
         'in front): twice the close after the tap', (tester) async {
       await pumpRows(tester, [_item('Milch'), _item('Brot')]);
-      await tester.tap(row('Milch'));
+      await tester.tap(itemCheckbox(row('Milch')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
@@ -353,7 +381,7 @@ void main() {
     testWidgets('a first frame that comes late cuts nothing off the close: '
         "the tick waits for the row's end", (tester) async {
       await pumpRows(tester, [_item('Milch'), _item('Brot')]);
-      await tester.tap(row('Milch'));
+      await tester.tap(itemCheckbox(row('Milch')));
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(rowLeaveDuration - const Duration(milliseconds: 1));
       expect(ticked, isEmpty, reason: 'still closing');
@@ -390,14 +418,14 @@ void main() {
       final rows = [_item('Milch'), _item('Brot'), _item('Eier')];
       await pumpRows(tester, rows);
 
-      await tester.tap(row('Milch'));
+      await tester.tap(itemCheckbox(row('Milch')));
       await tester.pump();
       expect(listening, hasLength(1));
       await tester.pump(rowLeaveDuration + const Duration(milliseconds: 1));
       expect(ticked, hasLength(1));
       expect(listening, isEmpty, reason: "the row's end");
 
-      await tester.tap(row('Brot'));
+      await tester.tap(itemCheckbox(row('Brot')));
       await tester.pump();
       expect(listening, hasLength(1));
       hide(tester);
@@ -405,7 +433,7 @@ void main() {
       expect(listening, isEmpty, reason: 'the background');
       show(tester);
 
-      await tester.tap(row('Eier'));
+      await tester.tap(itemCheckbox(row('Eier')));
       await tester.pump();
       expect(listening, hasLength(1));
       await pumpRows(tester, rows.sublist(0, 2));
@@ -419,7 +447,7 @@ void main() {
   testWidgets('the line is as wide as the name with its quantity, not the '
       'row', (tester) async {
     await pumpRows(tester, [_item('Milch', quantity: '2')]);
-    await tester.tap(row('Milch'));
+    await tester.tap(itemCheckbox(row('Milch')));
     await tester.pump();
     await tester.pump(HlDuration.short);
     final text = tester.getSize(nameText('Milch'));
@@ -440,7 +468,7 @@ void main() {
       'width', (tester) async {
     const name = 'Laktosefreie Vollmilch extra lange Haltbarkeit Bio';
     await pumpRows(tester, [_item(name)], width: 260);
-    await tester.tap(row(name));
+    await tester.tap(itemCheckbox(row(name)));
     await tester.pump();
     await tester.pump(HlDuration.short);
     final text = tester.getSize(nameText(name));

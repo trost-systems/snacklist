@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:ui' show lerpDouble;
 
-import 'package:family_groceries/design/motion.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/household_switcher.dart';
 import 'package:family_groceries/household/list_contacts.dart';
 import 'package:family_groceries/household/member_tiles.dart';
+import 'package:family_groceries/household/sharing_sheet.dart';
 import 'package:family_groceries/household/switcher_household.dart';
 import 'package:family_groceries/household/voice_default_pages.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -28,13 +30,9 @@ Future<void> showSwitcherSheet(BuildContext context, {SwitcherPage? initial}) {
   // Fresh counts while the sheet opens; offline it shows the last ones.
   unawaited(context.read<SessionCubit>().refresh().catchError((Object _) {}));
   final holds = context.read<ListHolds>();
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    useRootNavigator: true,
-    showDragHandle: true,
-    builder: (_) => RepositoryProvider<ListHolds>.value(
+  return showSharingSheet(
+    context,
+    RepositoryProvider<ListHolds>.value(
       value: holds,
       child: SwitcherSheet(initial: initial),
     ),
@@ -100,6 +98,10 @@ class _SwitcherSheetState() extends State<SwitcherSheet> {
         InHousehold(:final household) => HouseholdListsPage(household.id),
         _ => const HouseholdsPage(),
       };
+
+  // Accepting switches the list underneath the modal. Hold the outgoing
+  // picker in place while it closes, instead of reflowing it mid-dismissal.
+  InHousehold? _joining;
 
   @override
   void initState() {
@@ -174,7 +176,7 @@ class _SwitcherSheetState() extends State<SwitcherSheet> {
       VoiceHouseholdsPage() => l10n.switcherHouseholds,
       VoiceListsPage() => l10n.voiceDefaultBack,
     };
-    final duration = hlMotion(context, HlDuration.short);
+    final market = activeMarketColors(context);
     // The system back goes a page back; a tap beside the sheet, Escape, a
     // drag down or ✕ closes it from any page.
     final view = BackButtonListener(
@@ -192,79 +194,113 @@ class _SwitcherSheetState() extends State<SwitcherSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: switch ((previous, backTo)) {
-                    (final back?, final label?) => SwitcherBackRow(
-                      label,
-                      onBack: () => _go(back),
-                    ),
-                    _ => const SizedBox.shrink(),
-                  },
-                ),
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: HlSpace.s2),
-                  child: IconButton(
-                    key: const ValueKey('switcher-close'),
-                    style: IconButton.styleFrom(
-                      visualDensity: VisualDensity.standard,
-                    ),
-                    tooltip: l10n.close,
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.of(context).pop(),
+            if (market != null)
+              SharingHeader(
+                title: switch (page) {
+                  HouseholdsPage() =>
+                    session.independent
+                        ? l10n.listsTitle
+                        : l10n.householdsTitle,
+                  HouseholdListsPage() => l10n.listsTitle,
+                  MembersPage(:final householdId) =>
+                    session.independent
+                        ? householdOf(householdId)!
+                              .pickerLabel(l10n, session.households)
+                        : l10n.householdMembersTitle,
+                  InvitePage() => l10n.switcherInvite,
+                  VoiceHouseholdsPage() => l10n.voiceDefaultBack,
+                  VoiceListsPage() => l10n.defaultListTitle,
+                },
+                back: switch ((previous, backTo)) {
+                  (final back?, final label?) => (
+                    label: label,
+                    go: () => _go(back),
                   ),
-                ),
-              ],
-            ),
-            Flexible(
-              child: AnimatedSize(
-                duration: duration,
-                alignment: Alignment.topCenter,
-                child: AnimatedSwitcher(
-                  duration: duration,
-                  layoutBuilder: _topAligned,
-                  child: switch (page) {
-                    HouseholdsPage() => _HouseholdsView(
-                      key: const ValueKey('switcher-households'),
-                      session: session,
-                      open: (id) => _go(HouseholdListsPage(id)),
-                      voiceDefault: () => _go(const VoiceHouseholdsPage()),
+                  _ => null,
+                },
+              )
+            else
+              Row(
+                children: [
+                  Expanded(
+                    child: switch ((previous, backTo)) {
+                      (final back?, final label?) => SwitcherBackRow(
+                        label,
+                        onBack: () => _go(back),
+                      ),
+                      _ => const SizedBox.shrink(),
+                    },
+                  ),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: HlSpace.s2),
+                    child: IconButton(
+                      key: const ValueKey('switcher-close'),
+                      style: IconButton.styleFrom(
+                        visualDensity: VisualDensity.standard,
+                      ),
+                      tooltip: l10n.close,
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.of(context).pop(),
                     ),
-                    // A visit of its own: back and forth within the page
-                    // change gets a fresh step, not the one fading out.
-                    VoiceHouseholdsPage() => KeyedSubtree(
+                  ),
+                ],
+              ),
+            Flexible(
+              child: SharingPages(
+                resize: true,
+                page: switch (page) {
+                  HouseholdsPage() => AbsorbPointer(
+                    absorbing: _joining != null,
+                    child: ExcludeFocus(
+                      excluding: _joining != null,
+                      child: _HouseholdsView(
+                        key: const ValueKey('switcher-households'),
+                        session: _joining ?? session,
+                        onJoining: market == null
+                            ? null
+                            : (pending) {
+                                setState(
+                                  () => _joining = pending ? session : null,
+                                );
+                              },
+                        open: (id) => _go(HouseholdListsPage(id)),
+                        voiceDefault: () => _go(const VoiceHouseholdsPage()),
+                      ),
+                    ),
+                  ),
+                  // A visit of its own: back and forth within the page
+                  // change gets a fresh step, not the one fading out.
+                  VoiceHouseholdsPage() => KeyedSubtree(
+                    key: ValueKey(('voice', _visit)),
+                    child: VoiceHouseholdsView(
+                      key: const ValueKey('switcher-voice-households'),
+                      session: session,
+                      go: _goFrom(_visit),
+                    ),
+                  ),
+                  VoiceListsPage(:final householdId, :final lists) =>
+                    KeyedSubtree(
                       key: ValueKey(('voice', _visit)),
-                      child: VoiceHouseholdsView(
-                        key: const ValueKey('switcher-voice-households'),
-                        session: session,
+                      child: VoiceListsView(
+                        key: ValueKey('switcher-voice-lists-$householdId'),
+                        household: session.households.firstWhere(
+                          (h) => h.id == householdId,
+                        ),
+                        lists: lists,
                         go: _goFrom(_visit),
                       ),
                     ),
-                    VoiceListsPage(:final householdId, :final lists) =>
-                      KeyedSubtree(
-                        key: ValueKey(('voice', _visit)),
-                        child: VoiceListsView(
-                          key: ValueKey('switcher-voice-lists-$householdId'),
-                          household: session.households.firstWhere(
-                            (h) => h.id == householdId,
-                          ),
-                          lists: lists,
-                          go: _goFrom(_visit),
-                        ),
-                      ),
-                    HouseholdPage(:final householdId) => SwitcherHousehold(
-                      key: ValueKey('switcher-household-$householdId'),
-                      userId: session.userId,
-                      household: session.households.firstWhere(
-                        (h) => h.id == householdId,
-                      ),
-                      shown: session.household.id == householdId,
-                      page: page,
-                      go: _go,
+                  HouseholdPage(:final householdId) => SwitcherHousehold(
+                    key: ValueKey('switcher-household-$householdId'),
+                    userId: session.userId,
+                    household: session.households.firstWhere(
+                      (h) => h.id == householdId,
                     ),
-                  },
-                ),
+                    shown: session.household.id == householdId,
+                    page: page,
+                    go: _go,
+                  ),
+                },
               ),
             ),
           ],
@@ -278,17 +314,13 @@ class _SwitcherSheetState() extends State<SwitcherSheet> {
   }
 }
 
-/// AnimatedSwitcher's layout with the pages at the top: the sheet grows
-/// and shrinks at its top edge, not around its middle.
-Widget _topAligned(Widget? current, List<Widget> previous) =>
-    Stack(alignment: Alignment.topCenter, children: [...previous, ?current]);
-
 /// The first page: today's household sheet, where a row opens the
 /// household's page instead of switching to it, and long-press then drag
 /// orders the households.
 class const _HouseholdsView({
   required final InHousehold session,
   required final ValueChanged<String> open,
+  required final ValueChanged<bool>? onJoining,
 
   /// Opens the pages for Siri, Alexa and AI.
   required final VoidCallback voiceDefault,
@@ -298,21 +330,27 @@ class const _HouseholdsView({
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = SnacklistColors.of(Theme.of(context).brightness);
+    final market = activeMarketColors(context);
     final households = session.households;
     final shown = session.household.id;
     return CustomScrollView(
       shrinkWrap: true,
       slivers: [
-        SliverToBoxAdapter(
-          child: HouseholdSheetTitle(
-            session.independent ? l10n.listsTitle : l10n.householdsTitle,
+        if (market != null)
+          const SliverPadding(padding: EdgeInsets.only(top: HlSpace.s3))
+        else
+          SliverToBoxAdapter(
+            child: HouseholdSheetTitle(
+              session.independent ? l10n.listsTitle : l10n.householdsTitle,
+            ),
           ),
-        ),
         if (session.independent)
-          SliverToBoxAdapter(child: ListOffers(session: session)),
+          SliverToBoxAdapter(
+            child: ListOffers(session: session, onJoining: onJoining),
+          ),
         SliverReorderableList(
           itemCount: households.length,
-          proxyDecorator: liftedRow,
+          proxyDecorator: liftedRow(context),
           onReorderItem: (from, to) {
             final ids = [for (final h in households) h.id];
             ids.insert(to, ids.removeAt(from));
@@ -335,6 +373,7 @@ class const _HouseholdsView({
                 context,
                 household: household,
                 title: title,
+                pickerDetail: household.pickerDetail(l10n, households),
                 shown: isShown,
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -343,18 +382,22 @@ class const _HouseholdsView({
                       IconButton(
                         key: ValueKey('manage-list-${household.listId}'),
                         tooltip: l10n.flatListInfo(title),
+                        style: market == null ? null : marketMenuIcon(market),
                         icon: const Icon(Icons.more_horiz),
                         onPressed: () => open(household.id),
                       )
                     else ...[
-                      if (isShown)
+                      if (market == null && isShown)
                         Icon(
                           Icons.check,
                           key: const ValueKey('household-current'),
                           color: t.text,
                           semanticLabel: l10n.householdCurrent,
                         ),
-                      Icon(Icons.chevron_right, color: t.textMuted),
+                      Icon(
+                        Icons.chevron_right,
+                        color: market?.detail ?? t.textMuted,
+                      ),
                     ],
                   ],
                 ),
@@ -418,23 +461,34 @@ class const ReorderableRow({
 
 /// A row while it is dragged: lifted off the sheet on the sheet's own
 /// surface.
-Widget liftedRow(Widget child, int index, Animation<double> animation) =>
-    AnimatedBuilder(
-      animation: animation,
-      builder: (context, child) {
-        final theme = Theme.of(context);
-        final lift = Curves.easeOut.transform(animation.value);
-        return Material(
-          elevation: HlSticker.elevation(lerpDouble(0, 6, lift) ?? 0),
-          color:
-              theme.bottomSheetTheme.backgroundColor ??
-              theme.colorScheme.surface,
-          borderRadius: const BorderRadius.all(Radius.circular(HlRadius.s)),
-          child: child,
-        );
-      },
-      child: child,
+ReorderItemProxyDecorator liftedRow(BuildContext context) {
+  // The overlay is above the sheet's MarketScope.
+  final palette = MarketScope.maybeOf(context);
+  if (palette != null) {
+    return (child, _, _) => MarketSurface(
+      palette: palette,
+      child: Material(
+        color: palette.of(Theme.of(context).brightness).paper,
+        child: child,
+      ),
     );
+  }
+  return (child, _, animation) => AnimatedBuilder(
+    animation: animation,
+    builder: (context, child) {
+      final theme = Theme.of(context);
+      final lift = Curves.easeOut.transform(animation.value);
+      return Material(
+        elevation: HlSticker.elevation(lerpDouble(0, 6, lift) ?? 0),
+        color:
+            theme.bottomSheetTheme.backgroundColor ?? theme.colorScheme.surface,
+        borderRadius: const BorderRadius.all(Radius.circular(HlRadius.s)),
+        child: child,
+      );
+    },
+    child: child,
+  );
+}
 
 /// "‹ Haushalte", "‹ Zuhause" and "‹ Mitglieder": back to [label]'s page.
 class const SwitcherBackRow(

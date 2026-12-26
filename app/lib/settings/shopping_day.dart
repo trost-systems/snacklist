@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/notices.dart';
-import 'package:family_groceries/design/focus_ring.dart';
-import 'package:family_groceries/design/group_card.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_menu.dart';
+import 'package:family_groceries/design/preferences.dart';
 import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -383,11 +384,14 @@ class _ShoppingDaySettingsState() extends State<ShoppingDaySettings> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        HlSectionLabel(
-          l10n.shoppingDayTitle,
-          padding: const EdgeInsets.fromLTRB(20, HlSpace.s5, 20, 0),
-        ),
-        HlGroup(
+        if (activeMarketColors(context) != null)
+          MarketSectionTitle(l10n.shoppingDayTitle)
+        else
+          HlSectionLabel(
+            l10n.shoppingDayTitle,
+            padding: const EdgeInsets.fromLTRB(20, HlSpace.s5, 20, 0),
+          ),
+        PreferenceGroup(
           top: HlSpace.s2,
           children: [
             Padding(
@@ -397,31 +401,17 @@ class _ShoppingDaySettingsState() extends State<ShoppingDaySettings> {
                 children: [
                   Text(l10n.shoppingDayHint),
                   const SizedBox(height: HlSpace.s3),
-                  Wrap(
-                    spacing: HlSpace.s2,
-                    runSpacing: HlSpace.s2,
-                    children: [
-                      for (var weekday = 1; weekday <= 7; weekday++)
-                        FocusRingChip(
-                          chip: FilterChip(
-                            key: ValueKey('shopping-day-$weekday'),
-                            // The chip keeps its own button and selected
-                            // semantics; only its words are the full name.
-                            label: Semantics(
-                              label: DateFormat.EEEE(tag).format(day(weekday)),
-                              excludeSemantics: true,
-                              child: Text(
-                                DateFormat.E(tag)
-                                    .format(day(weekday))
-                                    .replaceAll('.', ''),
-                              ),
-                            ),
-                            selected: days.contains(weekday),
-                            onSelected: (_) =>
-                                unawaited(_toggle(service, weekday)),
-                          ),
-                        ),
-                    ],
+                  WeekdayChoices(
+                    keyPrefix: 'shopping-day',
+                    short: (weekday) =>
+                        DateFormat.E(tag)
+                            .format(day(weekday))
+                            .replaceAll('.', ''),
+                    long: (weekday) =>
+                        DateFormat.EEEE(tag).format(day(weekday)),
+                    selected: days.contains,
+                    multiple: true,
+                    choose: (weekday) => unawaited(_toggle(service, weekday)),
                   ),
                 ],
               ),

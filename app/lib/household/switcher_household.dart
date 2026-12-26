@@ -4,9 +4,11 @@ import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/core/pop_if_current.dart';
 import 'package:family_groceries/design/focus_ring.dart';
-import 'package:family_groceries/design/motion.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/design/tokens.g.dart';
+import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/household/currency_section.dart';
 import 'package:family_groceries/household/household_actions.dart';
 import 'package:family_groceries/household/household_switcher.dart';
@@ -18,6 +20,7 @@ import 'package:family_groceries/household/join_approval_section.dart';
 import 'package:family_groceries/household/lists_section.dart';
 import 'package:family_groceries/household/member_tiles.dart';
 import 'package:family_groceries/household/onboarding_page.dart';
+import 'package:family_groceries/household/sharing_sheet.dart';
 import 'package:family_groceries/household/switcher_sheet.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/list_cubit.dart';
@@ -137,13 +140,8 @@ class _SwitcherHouseholdState() extends State<SwitcherHousehold> {
       BlocProvider.value(value: _list),
       BlocProvider.value(value: _invites),
     ],
-    child: AnimatedSwitcher(
-      duration: hlMotion(context, HlDuration.short),
-      layoutBuilder: (current, previous) => Stack(
-        alignment: Alignment.topCenter,
-        children: [...previous, ?current],
-      ),
-      child: switch (widget.page) {
+    child: SharingPages(
+      page: switch (widget.page) {
         MembersPage() => _MembersView(
           key: const ValueKey('switcher-members-page'),
           userId: widget.userId,
@@ -153,6 +151,7 @@ class _SwitcherHouseholdState() extends State<SwitcherHousehold> {
         ),
         InvitePage() => InviteSheet(
           key: const ValueKey('switcher-invite-page'),
+          nested: true,
           household: widget.household,
           origin: InviteContext.switcher,
         ),
@@ -190,6 +189,7 @@ class const _ListsView({
     final openInvites = context.select<InvitesCubit, int>(
       (c) => c.state.people.length,
     );
+    final market = activeMarketColors(context);
     final lists = state.catalog.lists;
     final items = state.allItems;
     int open(HouseholdList list) => state
@@ -206,78 +206,129 @@ class const _ListsView({
       unawaited(session.switchTo(household.id));
     }
 
+    void rename() => unawaited(
+      renameHousehold(
+        context,
+        household,
+        run: (call) => tellRefusal(context, call),
+      ),
+    );
+    final members = [
+      l10n.householdMembers(household.memberCount),
+      if (openInvites > 0) l10n.switcherOpenInvites(openInvites),
+    ].join(' · ');
+    void showMembers() => go(MembersPage(household.id));
+
     return CustomScrollView(
       shrinkWrap: true,
       slivers: [
         SliverList.list(
           children: [
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                24,
-                HlSpace.s2,
-                HlSpace.s4,
-                HlSpace.s2,
-              ),
-              child: Row(
-                spacing: HlSpace.s3,
-                children: [
-                  Expanded(
-                    // No count of open items for the household: it read
-                    // like pending invites (job 474); each list has its own.
-                    child: Semantics(
-                      key: const ValueKey('switcher-household-name'),
-                      header: true,
-                      child: Text(
-                        household.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleLarge,
+            if (market != null) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  24,
+                  HlSpace.s3,
+                  HlSpace.s4,
+                  HlSpace.s1,
+                ),
+                child: Row(
+                  spacing: HlSpace.s2,
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        key: const ValueKey('switcher-household-name'),
+                        header: true,
+                        child: HlWordWrapText(
+                          household.name,
+                          style: MarketType.item.copyWith(color: market.text),
+                        ),
                       ),
                     ),
-                  ),
-                  IconButton(
-                    key: const ValueKey('switcher-rename'),
-                    tooltip: l10n.householdRenameTitle,
-                    icon: const Icon(Icons.edit_outlined),
-                    onPressed: () => unawaited(
-                      renameHousehold(
-                        context,
-                        household,
-                        run: (call) => tellRefusal(context, call),
+                    IconButton(
+                      key: const ValueKey('switcher-rename'),
+                      tooltip: l10n.householdRenameTitle,
+                      style: marketMenuIcon(market),
+                      icon: const Icon(Icons.edit_outlined),
+                      onPressed: rename,
+                    ),
+                  ],
+                ),
+              ),
+              MarketMenuRow(
+                key: const ValueKey('switcher-members'),
+                label: members,
+                icon: Icons.group_outlined,
+                chevron: true,
+                onTap: showMembers,
+              ),
+              if (!household.sharesOneList || household.role.manages)
+                MarketMenuRow(
+                  key: const ValueKey('switcher-invite'),
+                  label: l10n.switcherInvite,
+                  icon: Icons.person_add_outlined,
+                  chevron: true,
+                  onTap: invite,
+                ),
+              const Divider(indent: 24, endIndent: 24),
+            ] else ...[
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  24,
+                  HlSpace.s2,
+                  HlSpace.s4,
+                  HlSpace.s2,
+                ),
+                child: Row(
+                  spacing: HlSpace.s3,
+                  children: [
+                    Expanded(
+                      // No count of open items for the household: it read
+                      // like pending invites (job 474); each list has its own.
+                      child: Semantics(
+                        key: const ValueKey('switcher-household-name'),
+                        header: true,
+                        child: Text(
+                          household.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleLarge,
+                        ),
                       ),
                     ),
-                  ),
-                  OutlinedButton.icon(
-                    key: const ValueKey('switcher-invite'),
-                    style: OutlinedButton.styleFrom(
-                      visualDensity: VisualDensity.standard,
+                    IconButton(
+                      key: const ValueKey('switcher-rename'),
+                      tooltip: l10n.householdRenameTitle,
+                      icon: const Icon(Icons.edit_outlined),
+                      onPressed: rename,
                     ),
-                    icon: const Icon(Icons.person_add_outlined),
-                    label: Text(l10n.switcherInvite),
-                    onPressed: invite,
+                    OutlinedButton.icon(
+                      key: const ValueKey('switcher-invite'),
+                      style: OutlinedButton.styleFrom(
+                        visualDensity: VisualDensity.standard,
+                      ),
+                      icon: const Icon(Icons.person_add_outlined),
+                      label: Text(l10n.switcherInvite),
+                      onPressed: invite,
+                    ),
+                  ],
+                ),
+              ),
+              FocusRingTile(
+                key: const ValueKey('switcher-members'),
+                child: ListTile(
+                  leading: sheetHex(
+                    context,
+                    Icons.group_outlined,
+                    t.surfaceSunken,
                   ),
-                ],
-              ),
-            ),
-            FocusRingTile(
-              key: const ValueKey('switcher-members'),
-              child: ListTile(
-                leading: sheetHex(
-                  context,
-                  Icons.group_outlined,
-                  t.surfaceSunken,
+                  title: Text(members),
+                  trailing: Icon(Icons.chevron_right, color: t.textMuted),
+                  onTap: showMembers,
                 ),
-                title: Text(
-                  [
-                    l10n.householdMembers(household.memberCount),
-                    if (openInvites > 0) l10n.switcherOpenInvites(openInvites),
-                  ].join(' · '),
-                ),
-                trailing: Icon(Icons.chevron_right, color: t.textMuted),
-                onTap: () => go(MembersPage(household.id)),
               ),
-            ),
-            HlSectionLabel(l10n.listsTitle),
+              HlSectionLabel(l10n.listsTitle),
+            ],
             if (!state.loaded)
               const Padding(
                 padding: EdgeInsets.all(HlSpace.s4),
@@ -287,106 +338,133 @@ class const _ListsView({
         ),
         SliverReorderableList(
           itemCount: lists.length,
-          proxyDecorator: liftedRow,
+          proxyDecorator: liftedRow(context),
           onReorderItem: (from, to) =>
               unawaited(cubit.moveList(lists[from].id, to)),
           itemBuilder: (context, i) {
             final list = lists[i];
             final name = listName(list, l10n);
             final on = list.id == showing;
+            final menu = PopupMenuButton<_ListAction>(
+              key: ValueKey('switcher-list-actions-${list.id}'),
+              tooltip: l10n.listActions(name),
+              style: market == null ? null : marketMenuIcon(market),
+              useRootNavigator: true,
+              onSelected: (action) => unawaited(switch (action) {
+                _ListAction.rename => renameList(context, cubit, list),
+                _ListAction.delete => deleteList(
+                  context,
+                  cubit,
+                  list,
+                  open: open(list),
+                ),
+              }),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  key: const ValueKey('list-rename'),
+                  value: _ListAction.rename,
+                  child: Text(l10n.householdRename),
+                ),
+                if (lists.length > 1)
+                  PopupMenuItem(
+                    key: const ValueKey('list-delete'),
+                    value: _ListAction.delete,
+                    child: Text(l10n.delete),
+                  ),
+              ],
+            );
+            void select() => pick(list);
             return ReorderableRow(
               key: ValueKey(list.id),
               index: i,
               count: lists.length,
               move: (to) => unawaited(cubit.moveList(list.id, to)),
-              child: FocusRingTile(
-                key: ValueKey('switcher-list-${list.id}'),
-                child: ListTile(
-                  minTileHeight: 56,
-                  leading: sheetHex(
-                    context,
-                    Icons.checklist,
-                    on ? t.honeySoft : t.surfaceSunken,
-                  ),
-                  title: Text(
-                    name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text(l10n.householdOpenItems(open(list))),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (on)
-                        Icon(
-                          Icons.check,
-                          key: const ValueKey('switcher-list-current'),
-                          color: t.text,
-                          semanticLabel: l10n.householdCurrent,
+              child: market != null
+                  ? MarketMenuRow(
+                      key: ValueKey('switcher-list-${list.id}'),
+                      label: name,
+                      detail: l10n.householdOpenItems(open(list)),
+                      selected: on,
+                      checkKey: const ValueKey('switcher-list-current'),
+                      icon: Icons.checklist,
+                      action: menu,
+                      onTap: select,
+                    )
+                  : FocusRingTile(
+                      key: ValueKey('switcher-list-${list.id}'),
+                      child: ListTile(
+                        minTileHeight: 56,
+                        leading: sheetHex(
+                          context,
+                          Icons.checklist,
+                          on ? t.honeySoft : t.surfaceSunken,
                         ),
-                      PopupMenuButton<_ListAction>(
-                        key: ValueKey('switcher-list-actions-${list.id}'),
-                        tooltip: l10n.listActions(name),
-                        useRootNavigator: true,
-                        onSelected: (action) => unawaited(switch (action) {
-                          _ListAction.rename => renameList(
-                            context,
-                            cubit,
-                            list,
-                          ),
-                          _ListAction.delete => deleteList(
-                            context,
-                            cubit,
-                            list,
-                            open: open(list),
-                          ),
-                        }),
-                        itemBuilder: (_) => [
-                          PopupMenuItem(
-                            key: const ValueKey('list-rename'),
-                            value: _ListAction.rename,
-                            child: Text(l10n.householdRename),
-                          ),
-                          if (lists.length > 1)
-                            PopupMenuItem(
-                              key: const ValueKey('list-delete'),
-                              value: _ListAction.delete,
-                              child: Text(l10n.delete),
-                            ),
-                        ],
+                        title: Text(
+                          name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(l10n.householdOpenItems(open(list))),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (on)
+                              Icon(
+                                Icons.check,
+                                key: const ValueKey('switcher-list-current'),
+                                color: t.text,
+                                semanticLabel: l10n.householdCurrent,
+                              ),
+                            menu,
+                          ],
+                        ),
+                        selected: on,
+                        onTap: select,
                       ),
-                    ],
-                  ),
-                  selected: on,
-                  onTap: () => pick(list),
-                ),
-              ),
+                    ),
             );
           },
         ),
         SliverList.list(
           children: [
-            FocusRingTile(
-              key: const ValueKey('switcher-list-new'),
-              child: ListTile(
-                leading: sheetHex(context, Icons.add, t.surfaceSunken),
-                title: Text(l10n.listNew),
+            if (market != null)
+              MarketMenuRow(
+                key: const ValueKey('switcher-list-new'),
+                icon: Icons.add,
+                label: l10n.listNew,
                 onTap: () => unawaited(addList(context)),
+              )
+            else
+              FocusRingTile(
+                key: const ValueKey('switcher-list-new'),
+                child: ListTile(
+                  leading: sheetHex(context, Icons.add, t.surfaceSunken),
+                  title: Text(l10n.listNew),
+                  onTap: () => unawaited(addList(context)),
+                ),
               ),
-            ),
             const CurrencySection(),
             JoinApprovalSection(household: household),
             const SizedBox(height: HlSpace.s3),
-            FocusRingTile(
-              key: const ValueKey('switcher-leave'),
-              child: ListTile(
-                leading: const Icon(Icons.logout),
-                iconColor: theme.colorScheme.error,
-                textColor: theme.colorScheme.error,
-                title: Text(l10n.leaveHousehold),
+            if (market != null)
+              MarketMenuRow(
+                key: const ValueKey('switcher-leave'),
+                label: l10n.leaveHousehold,
+                icon: Icons.logout,
+                destructive: true,
                 onTap: () => unawaited(leave()),
+              )
+            else
+              FocusRingTile(
+                key: const ValueKey('switcher-leave'),
+                child: ListTile(
+                  leading: const Icon(Icons.logout),
+                  iconColor: theme.colorScheme.error,
+                  textColor: theme.colorScheme.error,
+                  title: Text(l10n.leaveHousehold),
+                  onTap: () => unawaited(leave()),
+                ),
               ),
-            ),
             const SizedBox(height: HlSpace.s3),
           ],
         ),
@@ -439,16 +517,55 @@ class _MembersViewState() extends State<_MembersView> {
     final t = SnacklistColors.of(theme.brightness);
     final invites = context.watch<InvitesCubit>();
     final household = widget.household;
+    final market = activeMarketColors(context);
+    final canInvite = !household.sharesOneList || household.role.manages;
+    void rename() => unawaited(renameHousehold(context, household, run: _run));
+    final pin = _busy || household.captureDefault
+        ? null
+        : () {
+            final session = context.read<SessionCubit>();
+            unawaited(_run(() => session.pinCapture(household)));
+          };
+    final pinTitle = household.captureDefault ? l10n.flatDefault : l10n.flatPin;
     return ListView(
       shrinkWrap: true,
       padding: const EdgeInsets.only(bottom: HlSpace.s3),
       children: [
-        HouseholdSheetTitle(
-          household.independent
-              ? household.label(l10n)
-              : l10n.householdMembersTitle,
-        ),
-        if (household.independent) ...[
+        if (market != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              24,
+              HlSpace.s3,
+              HlSpace.s4,
+              HlSpace.s1,
+            ),
+            child: MarketActionLine(
+              label: Semantics(
+                header: true,
+                child: HlWordWrapText(
+                  household.independent
+                      ? l10n.householdMembersTitle
+                      : household.name,
+                  style: MarketType.section.copyWith(color: market.text),
+                ),
+              ),
+              action: canInvite
+                  ? MarketAction(
+                      key: const ValueKey('switcher-members-invite'),
+                      label: l10n.switcherInvite,
+                      icon: Icons.person_add_outlined,
+                      onPressed: _busy ? null : widget.invite,
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          )
+        else
+          HouseholdSheetTitle(
+            household.independent
+                ? household.label(l10n)
+                : l10n.householdMembersTitle,
+          ),
+        if (market == null && household.independent) ...[
           FocusRingTile(
             key: const ValueKey('pin-list'),
             child: ListTile(
@@ -457,19 +574,12 @@ class _MembersViewState() extends State<_MembersView> {
                 Icons.record_voice_over_outlined,
                 t.accentSoft,
               ),
-              title: Text(
-                household.captureDefault ? l10n.flatDefault : l10n.flatPin,
-              ),
+              title: Text(pinTitle),
               subtitle: Text(l10n.flatPinHint),
               trailing: household.captureDefault
                   ? const Icon(Icons.check)
                   : null,
-              onTap: _busy || household.captureDefault
-                  ? null
-                  : () {
-                      final session = context.read<SessionCubit>();
-                      unawaited(_run(() => session.pinCapture(household)));
-                    },
+              onTap: pin,
             ),
           ),
           if (household.role.manages)
@@ -478,11 +588,7 @@ class _MembersViewState() extends State<_MembersView> {
               child: ListTile(
                 leading: const Icon(Icons.edit_outlined),
                 title: Text(l10n.listRenameTitle),
-                onTap: _busy
-                    ? null
-                    : () => unawaited(
-                        renameHousehold(context, household, run: _run),
-                      ),
+                onTap: _busy ? null : rename,
               ),
             ),
           const Divider(),
@@ -500,17 +606,33 @@ class _MembersViewState() extends State<_MembersView> {
                 _members = _load();
               }),
             ),
-            AsyncSnapshot(hasError: true) => ListTile(
-              key: const ValueKey('household-members-failed'),
-              title: Text(l10n.householdMembersFailed),
-            ),
+            AsyncSnapshot(hasError: true, connectionState: ConnectionState.done)
+                when household.independent && market != null =>
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: HlSpace.s4),
+                child: MarketRetryLine(
+                  message: l10n.householdMembersFailed,
+                  messageKey: const ValueKey('household-members-failed'),
+                  retryKey: const ValueKey('household-members-retry'),
+                  retry: () => setState(() {
+                    _members = _load();
+                  }),
+                ),
+              ),
+            AsyncSnapshot(hasError: true)
+                when !household.independent || market == null =>
+              ListTile(
+                key: const ValueKey('household-members-failed'),
+                title: Text(l10n.householdMembersFailed),
+              ),
             _ => const Padding(
               padding: EdgeInsets.all(HlSpace.s4),
               child: Center(child: CircularProgressIndicator()),
             ),
           },
         ),
-        if (!household.independent || household.role.manages)
+        if (market == null &&
+            (!household.independent || household.role.manages))
           FocusRingTile(
             key: const ValueKey('switcher-members-invite'),
             child: ListTile(
@@ -526,65 +648,149 @@ class _MembersViewState() extends State<_MembersView> {
               onTap: widget.invite,
             ),
           ),
-        if (invites.state.people case final people when people.isNotEmpty) ...[
-          HlSectionLabel(l10n.switcherOpenInvitesTitle),
+        if (invites.state.people case final people
+            when people.isNotEmpty && (market == null || canInvite)) ...[
+          if (market != null)
+            MarketSectionTitle(l10n.switcherOpenInvitesTitle)
+          else
+            HlSectionLabel(l10n.switcherOpenInvitesTitle),
           for (final invite in people)
-            ListTile(
-              key: ValueKey('switcher-open-invite-${invite.id}'),
-              leading: sheetHex(context, Icons.mail_outline, t.surfaceSunken),
-              title: Text('${l10n.inviteCodeLabel} ${invite.code}'),
-              subtitle: Text(
-                l10n.inviteValidUntil(
-                  invite.expiresAt.toLocal(),
-                  invite.expiresAt.toLocal(),
+            if (market != null)
+              Padding(
+                key: ValueKey('switcher-open-invite-${invite.id}'),
+                padding: const EdgeInsets.fromLTRB(
+                  24,
+                  HlSpace.s2,
+                  HlSpace.s4,
+                  HlSpace.s2,
                 ),
-              ),
-              trailing: TextButton(
-                key: ValueKey('switcher-invite-revoke-${invite.id}'),
-                style: withFocusRing(
-                  TextButton.styleFrom(
-                    foregroundColor: theme.colorScheme.error,
-                    visualDensity: VisualDensity.standard,
+                child: MarketActionLine(
+                  label: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: HlSpace.s1,
+                    children: [
+                      Text(
+                        '${l10n.inviteCodeLabel} ${invite.code}',
+                        style: MarketType.row.copyWith(color: market.text),
+                      ),
+                      Text(
+                        l10n.inviteValidUntil(
+                          invite.expiresAt.toLocal(),
+                          invite.expiresAt.toLocal(),
+                        ),
+                        style: MarketType.detail.copyWith(color: market.detail),
+                      ),
+                    ],
                   ),
-                  focusRingColor(SnacklistColors.of(theme.brightness)),
+                  action: MarketAction(
+                    key: ValueKey('switcher-invite-revoke-${invite.id}'),
+                    label: l10n.inviteRevoke,
+                    semanticsLabel: l10n.inviteRevokeLabel(invite.code),
+                    destructive: true,
+                    onPressed: invites.state.busy
+                        ? null
+                        : () => unawaited(invites.revoke(invite)),
+                  ),
                 ),
-                onPressed: invites.state.busy
-                    ? null
-                    : () => unawaited(invites.revoke(invite)),
-                child: Semantics(
-                  label: l10n.inviteRevokeLabel(invite.code),
-                  excludeSemantics: true,
-                  child: Text(l10n.inviteRevoke),
+              )
+            else
+              ListTile(
+                key: ValueKey('switcher-open-invite-${invite.id}'),
+                leading: sheetHex(context, Icons.mail_outline, t.surfaceSunken),
+                title: Text('${l10n.inviteCodeLabel} ${invite.code}'),
+                subtitle: Text(
+                  l10n.inviteValidUntil(
+                    invite.expiresAt.toLocal(),
+                    invite.expiresAt.toLocal(),
+                  ),
+                ),
+                trailing: TextButton(
+                  key: ValueKey('switcher-invite-revoke-${invite.id}'),
+                  style: withFocusRing(
+                    TextButton.styleFrom(
+                      foregroundColor: theme.colorScheme.error,
+                      visualDensity: VisualDensity.standard,
+                    ),
+                    focusRingColor(SnacklistColors.of(theme.brightness)),
+                  ),
+                  onPressed: invites.state.busy
+                      ? null
+                      : () => unawaited(invites.revoke(invite)),
+                  child: Semantics(
+                    label: l10n.inviteRevokeLabel(invite.code),
+                    excludeSemantics: true,
+                    child: Text(l10n.inviteRevoke),
+                  ),
                 ),
               ),
-            ),
         ],
         if (household.independent) ...[
+          if (market != null) ...[
+            const Divider(height: HlSpace.s5, indent: 24, endIndent: 24),
+            if (household.role.manages)
+              MarketMenuRow(
+                key: const ValueKey('switcher-rename'),
+                icon: Icons.edit_outlined,
+                label: l10n.listRenameTitle,
+                onTap: _busy ? null : rename,
+              ),
+            MarketMenuRow(
+              key: const ValueKey('pin-list'),
+              icon: Icons.record_voice_over_outlined,
+              label: pinTitle,
+              detail: l10n.flatPinHint,
+              action: household.captureDefault
+                  ? Icon(Icons.check_rounded, color: market.success)
+                  : null,
+              onTap: pin,
+            ),
+          ],
           const CurrencySection(),
           if (household.role.manages) JoinApprovalSection(household: household),
-          const Divider(),
-          FocusRingTile(
-            key: const ValueKey('switcher-leave'),
-            child: ListTile(
-              leading: Icon(
-                household.memberCount == 1
-                    ? Icons.delete_outline
-                    : Icons.logout,
-              ),
-              iconColor: theme.colorScheme.error,
-              textColor: theme.colorScheme.error,
-              title: Text(
-                household.memberCount == 1 ? l10n.flatDelete : l10n.flatLeave,
-              ),
+          if (market != null) ...[
+            const Divider(height: HlSpace.s5, indent: 24, endIndent: 24),
+            MarketMenuRow(
+              key: const ValueKey('switcher-leave'),
+              label: household.memberCount == 1
+                  ? l10n.flatDelete
+                  : l10n.flatLeave,
+              destructive: true,
+              icon: household.memberCount == 1
+                  ? Icons.delete_outline
+                  : Icons.logout,
               onTap: _busy ? null : () => unawaited(widget.leave()),
             ),
-          ),
+          ] else ...[
+            const Divider(),
+            FocusRingTile(
+              key: const ValueKey('switcher-leave'),
+              child: ListTile(
+                leading: Icon(
+                  household.memberCount == 1
+                      ? Icons.delete_outline
+                      : Icons.logout,
+                ),
+                iconColor: theme.colorScheme.error,
+                textColor: theme.colorScheme.error,
+                title: Text(
+                  household.memberCount == 1 ? l10n.flatDelete : l10n.flatLeave,
+                ),
+                onTap: _busy ? null : () => unawaited(widget.leave()),
+              ),
+            ),
+          ],
         ],
         if (invites.state.problem case final problem?)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: ProblemText(
-              householdProblemText(l10n, problem),
+              householdProblemText(
+                l10n,
+                problem,
+                independent: independentMembership(
+                  context.read<SessionCubit>().state,
+                ),
+              ),
               key: const ValueKey('switcher-invites-problem'),
             ),
           ),

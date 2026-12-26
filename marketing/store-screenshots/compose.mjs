@@ -2,6 +2,10 @@
 // Frames the raw captures (capture.mjs) into the store files and checks them:
 //
 //   node compose.mjs --locales de-DE,en-US --stores play,appstore [--premium-label]
+//   node compose.mjs --market --locales de-DE,en-US --stores play,appstore
+//
+// --market frames and checks the Market preview's phone covers instead (market.mjs), from and
+// into out/market/.
 //
 // out/<locale>/<set>/<n>-<shot>.png      FR2 Großschrift: headline, subline, the app as a card on
 //                                        the canvas foot, the cobalt Wabenband behind (sets.mjs)
@@ -19,11 +23,13 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join, relative } from 'node:path';
 import process from 'node:process';
 import { chromium, repo } from '../../.claude/skills/verify-snacklist/helpers/lib.mjs';
-import { captionProblems, captionsDoc, captionsFor, textProblems } from './captions.mjs';
+import { captionProblems, captionsDoc, captionsFor, marketCaptionsDoc, textProblems } from './captions.mjs';
 import { C, avatar, band, crop, cutBelow, esc, hexIcon, page, pixelAt, url, windowFor } from './kit.mjs';
+import { marketFrames } from './market.mjs';
 import { FEATURE_GRAPHIC, ICON, LOCALES, SETS, layout, plan, sizeProblems } from './sets.mjs';
 
-const OUT = process.env.STORE_SHOTS_OUT ?? join(import.meta.dirname, 'out');
+const market = process.argv.includes('--market');
+const OUT = join(process.env.STORE_SHOTS_OUT ?? join(import.meta.dirname, 'out'), market ? 'market' : '');
 const WORK = join(OUT, 'work');
 const arg = (name, fallback) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : fallback);
 const locales = arg('locales', Object.keys(LOCALES).join(',')).split(',');
@@ -217,7 +223,7 @@ async function render(html, [w, h], file) {
 const sha = (f) => createHash('sha256').update(readFileSync(f)).digest('hex');
 const probe = (f) => JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height,pix_fmt', '-of', 'json', f], { encoding: 'utf8' })).streams[0];
 
-const manifest = { premiumLabel, files: [] };
+const manifest = { premiumLabel, market, files: [] };
 const failures = [];
 
 /** Checks a written file and records it in the manifest. */
@@ -239,7 +245,7 @@ try {
   for (const locale of locales) {
     const made = [];
     const byStore = Object.fromEntries(stores.map((store) => [store, captionsFor(locale, { store })]));
-    for (const { set, shot, n } of plan({ locales: [locale], stores }).filter((p) => sets.includes(p.set) && (!only.length || only.includes(p.shot)))) {
+    for (const { set, shot, n } of plan({ locales: [locale], stores }).filter((p) => !market && sets.includes(p.set) && (!only.length || only.includes(p.shot)))) {
       const s = SETS[set];
       const rawDir = join(OUT, 'raw', locale, set);
       if (!existsSync(join(rawDir, 'meta.json'))) throw new Error(`no captures in ${relative(OUT, rawDir)}: run capture.mjs first`);
@@ -272,7 +278,7 @@ try {
       });
       made.push(file);
     }
-    if (stores.includes('play')) {
+    if (!market && stores.includes('play')) {
       const words = byStore.play;
       const fg = join(OUT, locale, 'play', 'feature-graphic.png');
       const found = await render(featureHtml(locale, words), FEATURE_GRAPHIC.size, fg);
@@ -286,6 +292,12 @@ try {
         '-filter_complex', '[0][1]overlay=format=auto,format=rgb24', '-frames:v', '1', icon]);
       record(icon, { size: ICON.size, store: 'play', locale, set: 'play-icon' });
       made.push(fg, icon);
+    }
+    if (market) {
+      for (const { file, ...found } of await marketFrames({ browser, locale, stores, sets, only, out: OUT, work: WORK })) {
+        record(file, found);
+        made.push(file);
+      }
     }
     const sheet = join(OUT, locale, 'contact-sheet.png');
     await render(contactSheet(locale, made), [3200, 400], join(WORK, 'sheet-probe.png'));
@@ -305,19 +317,19 @@ function contactSheet(locale, files) {
 h1{font:800 44px "Bricolage Grotesque";margin-bottom:24px}h2{font:700 28px Inter;margin:28px 0 12px}
 .row{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-end}figure{display:flex;flex-direction:column;gap:8px}
 figure img{height:560px;display:block;box-shadow:0 0 0 2px ${C.ink}}figcaption{font:500 18px Inter}`;
-  return page({ w: 3200, h: 400, lang: 'en', css: `${css}\nhtml,body{overflow:visible}`, body: `<h1>Snacklist store screenshots, ${esc(locale)} ${premiumLabel ? '(Premium label)' : ''}</h1>${rows}` });
+  return page({ w: 3200, h: 400, lang: 'en', css: `${css}\nhtml,body{overflow:visible}`, body: `<h1>Snacklist store screenshots, ${esc(locale)} ${premiumLabel ? '(Premium label)' : ''}${market ? '(Market preview, not for upload)' : ''}</h1>${rows}` });
 }
 
 writeFileSync(join(OUT, 'manifest.json'), `${JSON.stringify(manifest, null, 1)}\n`);
 const drafts = [...new Set(manifest.files.filter((f) => f.status === 'draft').map((f) => `${f.locale} ${f.shot ?? 'feature'}`))];
 writeFileSync(join(OUT, 'summary.md'), `${[
-  `Premium label: ${premiumLabel ? 'on' : 'off'}`, '',
+  market ? 'Market preview: phone sets only, the flag market-quick-add is off.' : `Premium label: ${premiumLabel ? 'on' : 'off'}`, '',
   '| File | Size | Pixels | Text | Caption | Status |', '| --- | --- | --- | --- | --- | --- |',
   ...manifest.files.map((f) => `| \`${f.file}\` | ${f.width} x ${f.height} | ${f.pixFmt} | ${f.text ?? ''}${f.text === undefined ? '' : ' %'} | ${f.caption ?? ''} | ${f.status ?? ''} |`),
-  '', drafts.length ? `Draft captions: ${drafts.join(', ')}` : 'Every caption is approved.',
+  '', market ? 'Files with .ON-HOLD (or .BLOCKED) in their name are held back from upload.' : drafts.length ? `Draft captions: ${drafts.join(', ')}` : 'Every caption is approved.',
   '', failures.length ? `Checks FAILED:\n${failures.map((f) => `- ${f}`).join('\n')}` : 'All checks pass.',
 ].join('\n')}\n`);
-writeFileSync(join(OUT, 'CAPTIONS.md'), captionsDoc({ locales, stores, premiumLabel }));
+writeFileSync(join(OUT, 'CAPTIONS.md'), market ? marketCaptionsDoc({ locales, stores }) : captionsDoc({ locales, stores, premiumLabel }));
 if (failures.length) {
   console.error(`checks failed:\n${failures.join('\n')}`);
   process.exit(1);

@@ -199,8 +199,11 @@ async function shopAt(/** @type {import('@playwright/test').Page} */ page, /** @
   }
 }
 
+const escapeItem = (/** @type {string} */ name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const row = (/** @type {any} */ page, /** @type {string} */ name) =>
-  page.getByRole('checkbox', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`) });
+  page.getByRole('checkbox', { name: new RegExp(`^${escapeItem(name)}(\\s|$)`) });
+const editButton = (/** @type {any} */ page, /** @type {string} */ name) =>
+  page.getByRole('button', { name: new RegExp(`^Bearbeiten · ${escapeItem(name)}(?: · |$)`) });
 
 /**
  * Flutter swaps in its own editor on focus: wait for focus, then select all
@@ -293,11 +296,9 @@ async function act(/** @type {any} */ c, /** @type {any} */ s) {
       return at;
     }
     case 'tick':
-      // Design H: a tap on the row ticks it.
       return await issue(() => row(page, s.item).first().click());
     case 'edit': {
-      // A right click opens the edit sheet (a tap would tick).
-      await row(page, s.item).first().click({ button: 'right' });
+      await editButton(page, s.item).first().click();
       const sheet = page.getByRole('group', { name: 'Bearbeiten', exact: true });
       const field = sheet.getByRole('textbox', { name: s.field === 'name' ? 'Bezeichnung' : 'Menge', exact: true });
       await typeInto(field, s.value);

@@ -1,0 +1,60 @@
+{
+  "en": {
+    "shared": {
+      "product": "Olive oil",
+      "list": "Shopping list",
+      "added": "Added by Mia",
+      "visit": "Web app",
+      "cta": "Start a list"
+    },
+    "a": {
+      "feed": ["Last drop.", "Already on", "the list."],
+      "site": ["Last drop?", "Add it now."],
+      "paid": ["Out of oil?", "Put it on", "the list."],
+      "intro": "Whoever shops next sees it on your shared shopping list.",
+      "linkedin": "Try one kitchen rule this week. Before you recycle an empty bottle, put the next one on your shared shopping list.\n\nIt works for olive oil, dish soap and that one hot sauce you thought would last forever.\n\nWhat always runs out at your place?",
+      "x": "Every empty bottle gets one last job. Before you recycle it, put the next one on your shared shopping list. What always runs out at your place?",
+      "ad": "Add olive oil to your shared shopping list as you finish the bottle. Whoever shops next will see it.",
+      "alt": "A green bottle squeezes its last golden drop into a sizzling pan."
+    },
+    "b": {
+      "feed": ["Oil on the list.", "Pasta al dente."],
+      "site": ["Add it now.", "Back to dinner."],
+      "paid": ["Oil on the list.", "Back to dinner."],
+      "intro": "While the pasta cooks, add oil to your shared shopping list.",
+      "linkedin": "“Can you grab olive oil on the way home?” is a great text until it disappears under 14 photos of the cat.\n\nAdd it to the shared shopping list while the pasta cooks. Whoever shops next sees it there.\n\nKeep the cat photos coming.",
+      "x": "“Grab olive oil” just got buried under 14 photos of the cat. Put the oil on your shared shopping list while the pasta cooks. Keep the photos coming.",
+      "ad": "Add olive oil to the shared shopping list while the pasta cooks. Now whoever shops next knows.",
+      "alt": "Pickle, wearing a chef’s hat, twirls spaghetti on a fork."
+    }
+  },
+  "de": {
+    "shared": {
+      "product": "Olivenöl",
+      "list": "Einkaufsliste",
+      "added": "Von Mia hinzugefügt",
+      "visit": "Web-App",
+      "cta": "Liste starten"
+    },
+    "a": {
+      "feed": ["Letzter", "Tropfen.", "Schon drauf."],
+      "site": ["Öl alle?", "Gleich auf", "die Liste."],
+      "paid": ["Öl alle?", "Ab auf", "die Liste."],
+      "intro": "Wer einkauft, sieht auf eurer gemeinsamen Liste, dass Öl fehlt.",
+      "linkedin": "Eine kleine Küchenregel für diese Woche. Bevor die leere Flasche im Altglas landet, kommt die nächste auf die gemeinsame Einkaufsliste.\n\nKlappt auch mit Spülmittel und der scharfen Soße, die eigentlich ewig reichen sollte.\n\nWas ist bei euch ständig alle?",
+      "x": "Jede leere Flasche hat noch einen letzten Job. Bevor du sie wegbringst, schreib die nächste auf eure Einkaufsliste. Was ist bei euch ständig alle?",
+      "ad": "Trag Olivenöl gleich beim Kochen in eure gemeinsame Einkaufsliste ein. Wer einkauft, sieht es sofort.",
+      "alt": "Eine grüne Flasche quetscht den letzten goldenen Tropfen in die heiße Pfanne."
+    },
+    "b": {
+      "feed": ["Öl auf der Liste.", "Pasta al dente."],
+      "site": ["Kurz eintragen.", "Weiterkochen."],
+      "paid": ["Öl auf der Liste.", "Weiterkochen."],
+      "intro": "Setz Öl auf eure gemeinsame Liste, während die Nudeln kochen.",
+      "linkedin": "„Bringst du bitte Olivenöl mit?“ Geht im Chat zwischen 14 Katzenfotos schon mal unter.\n\nSetz das Öl auf eure gemeinsame Einkaufsliste, während die Pasta kocht. Wer einkauft, sieht es dort.\n\nUnd bitte mehr Katzenfotos.",
+      "x": "„Bring Öl mit“ ist zwischen 14 Katzenfotos im Chat untergegangen. Setz das Öl gleich beim Kochen auf eure gemeinsame Einkaufsliste. Und bitte mehr Katzenfotos.",
+      "ad": "Setz Olivenöl auf die gemeinsame Einkaufsliste, während die Pasta kocht. Wer einkauft, weiß Bescheid.",
+      "alt": "Mit Kochmütze auf dem Kopf dreht die Gurke Spaghetti auf die Gabel."
+    }
+  }
+}

@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/hex_border.dart';
+import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/add_sheet/add_sheet_cubit.dart';
@@ -129,13 +131,27 @@ class _CompactDetailsState() extends State<CompactDetails> {
         before: [
           QuantityGroup(
             controller: _quantity,
-            onStep: sheet.saveDetails,
+            onStep: () {
+              // A touch on a web stepper can blur the DOM editor while
+              // Flutter still thinks the add field has focus. On iOS the
+              // next name then reaches only the DOM. Reconnect as after a
+              // store pick, keeping keyboard traversal on its own control.
+              if (sheet.market &&
+                  kIsWeb &&
+                  FocusManager.instance.highlightMode ==
+                      FocusHighlightMode.touch) {
+                submitted();
+              } else {
+                sheet.saveDetails();
+              }
+            },
             onSubmitted: submitted,
           ),
         ],
         after: const [],
         side: 12,
         wrap: true,
+        runSpacing: sheet.market ? HlSpace.s2 : 3,
       ),
     );
   }
@@ -160,13 +176,39 @@ class const QuantityGroup({
     final scheme = Theme.of(context).colorScheme;
     final t = SnacklistColors.of(Theme.of(context).brightness);
     final scaler = MediaQuery.textScalerOf(context);
+    final market = activeMarketColors(context);
+    final target = market == null ? _stepperWidth : HlSize.target;
+    final corners = marketCorners(
+      MarketTokens.smallRound,
+      MarketTokens.smallTight,
+    );
     const size = 16.0;
     final height = math.max(HlSize.target, scaler.scale(size) * 1.2 + 8);
-    final style = TextStyle(
-      fontSize: size,
-      fontWeight: FontWeight.w600,
-      color: scheme.onSurface,
-    );
+    final style = market != null
+        ? MarketType.row.copyWith(color: market.text)
+        : TextStyle(
+            fontSize: size,
+            fontWeight: FontWeight.w600,
+            color: scheme.onSurface,
+          );
+    // Measure the Market input with its Material 3 letter spacing. Count
+    // the focus outline inside the minimum width so single digits stay compact.
+    final textTheme = Theme.of(context).textTheme;
+    final base = market == null ? textTheme.titleMedium : textTheme.bodyLarge;
+    final measurement = base?.merge(style) ?? style;
+    final focusBorder = market == null
+        ? null
+        : OutlineInputBorder(
+            borderSide: BorderSide(
+              color: market.focus,
+              width: HlFocus.ringWidth,
+            ),
+            borderRadius: marketCorners(
+              MarketTokens.checkRound,
+              MarketTokens.checkTight,
+            ),
+          );
+
     void step({required bool up}) {
       if (stepQuantity(controller.text, up: up) case final next?) {
         controller.text = next;
@@ -174,6 +216,13 @@ class const QuantityGroup({
       }
     }
 
+    final styleStep = IconButton.styleFrom(
+      visualDensity: VisualDensity.standard,
+      minimumSize: Size(target, height),
+      fixedSize: Size(target, height),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
     // Stepped with the group's adjust actions, not focused one by one; on
     // the web they stay buttons (QuantitySemantics).
     Widget stepper(Key key, IconData icon, String label, VoidCallback? tap) =>
@@ -182,13 +231,9 @@ class const QuantityGroup({
           child: IconButton(
             key: key,
             onPressed: tap,
-            style: IconButton.styleFrom(
-              visualDensity: VisualDensity.standard,
-              minimumSize: Size(_stepperWidth, height),
-              fixedSize: Size(_stepperWidth, height),
-              padding: EdgeInsets.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
+            style: market == null
+                ? styleStep
+                : withFocusRing(styleStep, market.focus),
             // No tooltip: its overlay moves the web semantics tree (job 122).
             icon: Icon(icon, size: 20, semanticLabel: label),
           ),
@@ -201,12 +246,21 @@ class const QuantityGroup({
         key: ValueKey('$keyPrefix-quantity-group'),
         height: height,
         padding: const EdgeInsets.symmetric(horizontal: HlSpace.s1),
-        decoration: ShapeDecoration(
-          color: t.surfaceRaised,
-          shape: HexBorder(
-            side: BorderSide(color: t.border, width: HlBorder.width),
-          ),
-        ),
+        // Paint the edge over the stepper so its full 48 dp remain tappable.
+        foregroundDecoration: market == null
+            ? null
+            : BoxDecoration(
+                borderRadius: corners,
+                border: Border.all(color: market.boundary, width: 1.5),
+              ),
+        decoration: market != null
+            ? BoxDecoration(color: market.field, borderRadius: corners)
+            : ShapeDecoration(
+                color: t.surfaceRaised,
+                shape: HexBorder(
+                  side: BorderSide(color: t.border, width: HlBorder.width),
+                ),
+              ),
         child: ValueListenableBuilder(
           valueListenable: controller,
           builder: (context, value, field) => Row(
@@ -220,10 +274,28 @@ class const QuantityGroup({
                     ? null
                     : () => step(up: false),
               ),
-              SizedBox(
-                width: _fieldWidth(context, value.text, style),
-                child: field,
-              ),
+              if (focusBorder == null)
+                SizedBox(
+                  width: _fieldWidth(context, value.text, measurement),
+                  child: field,
+                )
+              else
+                // Long units scroll inside the field so both 48 dp targets
+                // stay intact at the edges of a narrow Market sheet.
+                Flexible(
+                  child: SizedBox(
+                    width: math.max(
+                      HlSize.target,
+                      _fieldWidth(
+                        context,
+                        value.text,
+                        measurement,
+                        gapPadding: focusBorder.gapPadding,
+                      ),
+                    ),
+                    child: field,
+                  ),
+                ),
               stepper(
                 ValueKey('$keyPrefix-quantity-plus'),
                 Icons.add,
@@ -256,6 +328,7 @@ class const QuantityGroup({
                   hintText: '1',
                   hintStyle: TextStyle(color: scheme.onSurfaceVariant),
                   border: InputBorder.none,
+                  focusedBorder: focusBorder,
                   isDense: true,
                   contentPadding: EdgeInsets.zero,
                 ),
@@ -330,14 +403,15 @@ class const QuantitySemantics({
 
 /// Menge's width: as wide as its text, so "2" keeps the chips on one line
 /// and "500 g" still shows whole; longer text scrolls in the field.
-double _fieldWidth(BuildContext context, String text, TextStyle style) {
+double _fieldWidth(
+  BuildContext context,
+  String text,
+  TextStyle style, {
+  double gapPadding = 0,
+}) {
   final scaler = MediaQuery.textScalerOf(context);
   final painter = TextPainter(
-    text: TextSpan(
-      text: text.isEmpty ? '1' : text,
-      // The field's own: the theme's input text under [style].
-      style: Theme.of(context).textTheme.titleMedium?.merge(style) ?? style,
-    ),
+    text: TextSpan(text: text.isEmpty ? '1' : text, style: style),
     textDirection: Directionality.of(context),
     textScaler: scaler,
     maxLines: 1,
@@ -345,7 +419,7 @@ double _fieldWidth(BuildContext context, String text, TextStyle style) {
   final width = painter.width;
   painter.dispose();
   final em = scaler.scale(style.fontSize ?? 16);
-  return width.clamp(1.7 * em, 5 * em) + 4;
+  return (width + 2 * gapPadding).clamp(1.7 * em, 5 * em) + 4;
 }
 
 /// A stepper's width: narrower than a target, so Menge, the store, the

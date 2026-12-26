@@ -26,6 +26,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import 'fake_repository.dart';
+import 'item_targets.dart';
 import 'memory_cache.dart';
 
 void main() {
@@ -137,7 +138,7 @@ void main() {
       .descendant(
         of: row(name),
         matching: find.byWidgetPredicate(
-          (w) => w is Semantics && (w.properties.button ?? false),
+          (w) => w is Semantics && w.properties.checked != null,
         ),
       )
       .first;
@@ -230,9 +231,9 @@ void main() {
       tester.getSemantics(rowNode('Vollmilch')),
       isSemantics(
         label: 'Vollmilch',
-        isButton: true,
+        hasCheckedState: true,
         hasTapAction: true,
-        hasLongPressAction: true,
+        hasLongPressAction: false,
       ),
     );
   });
@@ -353,7 +354,7 @@ void main() {
         ..remoteAdd('Bohnen', categoryId: 'produce')
         ..remoteAdd('Linsen', categoryId: 'produce'),
     );
-    await tester.tap(row('Bohnen'));
+    await tester.tap(itemCheckbox(row('Bohnen')));
     await tester.pump();
     expect(row('Bohnen'), findsOneWidget, reason: 'it leaves first');
     await tester.pump(const Duration(milliseconds: 300));
@@ -383,7 +384,7 @@ void main() {
           ..remoteAdd('Erbsen', categoryId: 'produce')
           ..remoteAdd('Bohnen', categoryId: 'produce'),
       );
-      await tester.tap(row('Bohnen'));
+      await tester.tap(itemCheckbox(row('Bohnen')));
       expect(cache.saved!.pending, [
         isA<SetStatus>().having((op) => op.status, 'status', ItemStatus.bought),
       ], reason: 'on the device from the tap on: the page may go any time');
@@ -449,7 +450,7 @@ void main() {
       (w) => w is CategoryDivider && w.block.category?.id == 'chilled',
     );
     final full = tester.getSize(chilled()).height;
-    await tester.tap(row('Milch'));
+    await tester.tap(itemCheckbox(row('Milch')));
     await tester.pump();
     await tester.pump(HlDuration.short);
     expect(
@@ -483,7 +484,7 @@ void main() {
     final listed = tester.widget<ItemRow>(row('Bananen'));
     final icon = ItemIcons.bundled.emojiFor(listed.item.name)!;
     for (final name in ['Bananen', 'Brot']) {
-      await tester.tap(row(name));
+      await tester.tap(itemCheckbox(row(name)));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
     }
@@ -515,7 +516,7 @@ void main() {
       'does nothing, a hold puts it back too', (tester) async {
     final handle = tester.ensureSemantics();
     await pumpList(tester, seed: (repo) => repo.remoteAdd('Brot'));
-    await tester.tap(row('Brot'));
+    await tester.tap(itemCheckbox(row('Brot')));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
     await showUsed(tester, 'Brot');
@@ -542,7 +543,7 @@ void main() {
     expect(itemNamed('Brot').status, ItemStatus.active);
     expect(row('Brot'), findsOneWidget);
 
-    await tester.tap(row('Brot'));
+    await tester.tap(itemCheckbox(row('Brot')));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
     await showUsed(tester, 'Brot');
@@ -561,7 +562,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await tester.pump();
     final height = tester.getSize(row('Brot')).height;
-    await tester.tap(row('Brot'));
+    await tester.tap(itemCheckbox(row('Brot')));
     await tester.pump();
     expect(itemNamed('Brot').status, ItemStatus.active, reason: 'seen first');
     for (var t = 0; t < 4; t++) {
@@ -677,10 +678,10 @@ void main() {
     expect(top(), open, reason: 'the open sheet covers the list');
   });
 
-  testWidgets('Abbrechen in the held-open sheet writes nothing and shows '
+  testWidgets('Abbrechen in the edit sheet writes nothing and shows '
       'no message', (tester) async {
     await pumpList(tester, seed: (repo) => repo.remoteAdd('Brot'));
-    await tester.longPress(row('Brot'));
+    await tester.tap(row('Brot'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('edit-name')), 'Toast');
     await tester.tap(find.byKey(const ValueKey('chip-category')));
@@ -697,7 +698,7 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
-  testWidgets('an item still being sorted opens the sheet on a hold too', (
+  testWidgets('an item still being sorted can be edited by tapping its name', (
     tester,
   ) async {
     phone(tester);
@@ -709,7 +710,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('add-sheet-close')));
     await tester.pumpAndSettle();
     expect(tester.widget<ItemRow>(row('Brot')).item.categoryId, isNull);
-    await tester.longPress(row('Brot'));
+    await tester.tap(row('Brot'));
     await tester.pumpAndSettle();
     expect(editing('Brot'), findsOneWidget);
     expect(row('Brot'), findsOneWidget);
@@ -724,7 +725,7 @@ void main() {
         ..remoteAdd('Seife'),
     );
     // Tick: a tap.
-    await tester.tap(row('Seife'));
+    await tester.tap(itemCheckbox(row('Seife')));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
     expect(itemNamed('Seife').status, ItemStatus.bought);
@@ -749,8 +750,45 @@ void main() {
     );
   });
 
-  testWidgets('a hold opens the edit sheet while the finger is still down, '
-      'also when the finger drifts a little', (tester) async {
+  testWidgets('F2 edits from the name without checking off the item', (
+    tester,
+  ) async {
+    await pumpList(tester, seed: (repo) => repo.remoteAdd('Milch'));
+    Focus.of(tester.element(find.text('Milch'))).requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.f2);
+    await tester.pumpAndSettle();
+    expect(editing('Milch'), findsOneWidget);
+    expect(itemNamed('Milch').status, ItemStatus.active);
+    expect(repo.sent, isEmpty);
+  });
+
+  testWidgets('a full-height checkbox, details to edit, drag to scroll', (
+    tester,
+  ) async {
+    phone(tester);
+    await pumpList(
+      tester,
+      seed: (repo) =>
+          repo.remoteAdd('Milch', properties: 'Laktosefrei', quantity: '2'),
+    );
+    final box = itemCheckbox(row('Milch'));
+    final rect = tester.getRect(box);
+    expect(rect.width, greaterThanOrEqualTo(48));
+    expect(rect.height, tester.getSize(row('Milch')).height);
+    await tester.drag(box, const Offset(0, -70));
+    await tester.pumpAndSettle();
+    expect(editSheet(), findsNothing);
+    expect(repo.sent, isEmpty);
+    await tester.tap(find.text('Laktosefrei'));
+    await tester.pumpAndSettle();
+    expect(editing('Milch'), findsOneWidget);
+    expect(itemNamed('Milch').status, ItemStatus.active);
+    expect(repo.sent, isEmpty);
+  });
+
+  testWidgets('holding the name does nothing until release, '
+      'even with slight movement', (tester) async {
     await pumpList(tester, seed: (repo) => repo.remoteAdd('Milch'));
     final start = tester.getCenter(row('Milch'));
     final finger = await tester.startGesture(start);
@@ -758,14 +796,14 @@ void main() {
     await finger.moveTo(start + const Offset(4, 12));
     await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();
-    expect(editing('Milch'), findsOneWidget);
+    expect(editSheet(), findsNothing);
     await finger.up();
     await tester.pumpAndSettle();
-    expect(editSheet(), findsOneWidget, reason: 'the lift does not close it');
+    expect(editSheet(), findsOneWidget, reason: 'release is a normal tap');
     expect(repo.sent, isEmpty);
   });
 
-  testWidgets('nothing on the list drags: a hold that moves on edits, '
+  testWidgets('a drag after a pause never edits, '
       'shows no empty store and moves nothing', (tester) async {
     await pumpList(
       tester,
@@ -783,9 +821,7 @@ void main() {
       expect(storeDivider('none'), findsNothing, reason: 'no drop targets');
       await gesture.up();
       await tester.pumpAndSettle();
-      expect(editing('Milch'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('edit-cancel')));
-      await tester.pumpAndSettle();
+      expect(editSheet(), findsNothing);
     }
     expect(repo.sent, isEmpty);
     expect(itemNamed('Milch').storeId, 'lidl');
@@ -802,7 +838,7 @@ void main() {
       isSemantics(
         label: 'Brot',
         hasTapAction: true,
-        hasLongPressAction: true,
+        hasLongPressAction: false,
         customActions: [edit, delete],
       ),
     );
@@ -875,7 +911,7 @@ void main() {
         ..remoteAdd('Seife', storeId: 'dm')
         ..remoteAdd('Milch', storeId: 'lidl'),
     );
-    await tester.tap(row('Seife'));
+    await tester.tap(itemCheckbox(row('Seife')));
     await tester.pump();
     expect(storeDivider('dm'), findsOneWidget, reason: 'while it leaves');
     await tester.pump(const Duration(milliseconds: 300));
@@ -888,7 +924,7 @@ void main() {
     expect(storeDivider('dm'), findsOneWidget);
 
     for (final name in ['Seife', 'Milch']) {
-      await tester.tap(row(name));
+      await tester.tap(itemCheckbox(row(name)));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
     }
@@ -967,7 +1003,10 @@ void main() {
   testWidgets('the Erste Schritte card is dismissed for good', (tester) async {
     await pumpList(tester, seed: (repo) => repo.remoteAdd('Brot'));
     expect(find.text('Erste Schritte'), findsOneWidget);
-    expect(find.text('Tippen hakt ab · Halten bearbeitet'), findsOneWidget);
+    expect(
+      find.text('Kästchen zum Abhaken · Name zum Bearbeiten'),
+      findsOneWidget,
+    );
     await tester.tap(find.byTooltip('Erste Schritte ausblenden'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('list-hint')), findsNothing);
@@ -1001,7 +1040,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 350));
       await press.up();
-    }, 'a hold as long as a row edit');
+    }, 'a sustained press');
     await inert(
       () => tester.tap(storeDivider('dm'), buttons: kSecondaryButton),
       'store right click',

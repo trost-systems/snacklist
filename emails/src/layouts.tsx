@@ -8,7 +8,7 @@ import { CONTAINER, css, msoHead, ui } from './theme.ts';
 type ShellProps = { lang: Lang; title: string; preview?: string; footer: ReactNode; children: ReactNode };
 
 /**
- * The frame every Snacklist mail shares: surface page, header, one raised card with the navy
+ * The frame every Snacklist mail shares: surface page, header, one paper card with a
  * contour, footer. Fluid up to 600 px; Outlook gets a fixed 600 px ghost table.
  */
 function Shell({ lang, title, preview, footer, children }: ShellProps) {
@@ -33,7 +33,7 @@ function Shell({ lang, title, preview, footer, children }: ShellProps) {
                 <div style={{ maxWidth: CONTAINER, margin: '0 auto', textAlign: 'left' }}>
                   <Header />
                   <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} border={0} className="hl-card" bgcolor={ui.light['surface-raised']}
-                    style={{ backgroundColor: ui.light['surface-raised'], border: `${ui.border.width}px solid ${ui.light.border}`, borderRadius: ui.radius.lg }}>
+                    style={{ backgroundColor: ui.light['surface-raised'], border: `${ui.border.width}px solid ${ui.light.border}`, borderRadius: ui.corners.card }}>
                     <tbody>
                       <tr>
                         <td className="hl-card-pad" style={{ padding: `${ui.space[6]}px ${ui.space[6]}px ${ui.space[2]}px ${ui.space[6]}px` }}>{children}</td>

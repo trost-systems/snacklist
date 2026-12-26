@@ -3,15 +3,19 @@ import 'dart:async';
 import 'package:family_groceries/analytics/consent_screen.dart';
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/legal_links.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/design/field_border.dart';
 import 'package:family_groceries/design/focus_ring.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_button.dart';
+import 'package:family_groceries/design/market_setup.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/join_code_screen.dart';
 import 'package:family_groceries/household/onboarding_page.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
-import 'package:family_groceries/list/new_stores_picker.dart';
+import 'package:family_groceries/list/first_list.dart';
 import 'package:family_groceries/onboarding/draft.dart';
 import 'package:family_groceries/onboarding/invite_step.dart';
 import 'package:family_groceries/onboarding/onboarding_cubit.dart';
@@ -97,10 +101,10 @@ class const _NextAndSkip({
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: HlSpace.s2,
     children: [
-      FilledButton(
+      setupAction(
         key: const ValueKey('onboarding-next'),
         onPressed: onNext,
-        child: Text(nextLabel),
+        label: nextLabel,
       ),
       if (onSkip != null)
         OutlinedButton(
@@ -165,6 +169,9 @@ class _WhoStepState() extends State<_WhoStep> {
     final independent = context.select<Flags?, bool>(
       (flags) => flags?.isOn(independentListsFlag) ?? false,
     );
+    if (activeMarketColors(context) != null && privateStart(context)) {
+      return const _FirstGroceries(private: true);
+    }
     if (independent) {
       // Preserve the draft step across old installs and flag changes.
       return OnboardingStepPage(
@@ -220,17 +227,25 @@ class _WhoStepState() extends State<_WhoStep> {
           runSpacing: HlSpace.s2,
           children: [
             for (final kind in HouseholdKind.values)
-              FocusRingChip(
-                chip: FilterChip(
+              if (activeMarketColors(context) != null)
+                MarketSetupChoice(
                   key: ValueKey('onboarding-kind-${kind.name}'),
-                  label: Text(kindLabel(l10n, kind)),
-                  labelStyle: theme.chipTheme.labelStyle?.copyWith(
-                    color: draft.kinds.contains(kind) ? t.onHoney : t.text,
-                  ),
+                  label: kindLabel(l10n, kind),
                   selected: draft.kinds.contains(kind),
-                  onSelected: (_) => _toggle(kind),
+                  onPressed: () => _toggle(kind),
+                )
+              else
+                FocusRingChip(
+                  chip: FilterChip(
+                    key: ValueKey('onboarding-kind-${kind.name}'),
+                    label: Text(kindLabel(l10n, kind)),
+                    labelStyle: theme.chipTheme.labelStyle?.copyWith(
+                      color: draft.kinds.contains(kind) ? t.onHoney : t.text,
+                    ),
+                    selected: draft.kinds.contains(kind),
+                    onSelected: (_) => _toggle(kind),
+                  ),
                 ),
-              ),
           ],
         ),
         if (draft.kinds.contains(HouseholdKind.other)) ...[
@@ -424,6 +439,9 @@ class _StoresStepState() extends State<_StoresStep> {
     final linked = context.select<Flags?, bool>(
       (f) => f?.isOn(openStoreAppFlag) ?? false,
     );
+    final storesOnly = context.select<Flags?, bool>(
+      (flags) => flags?.isOn(hideCategoriesFlag) ?? false,
+    );
     return OnboardingStepPage(
       step: OnboardingStep.stores,
       title: l10n.storesStepTitle,
@@ -433,9 +451,22 @@ class _StoresStepState() extends State<_StoresStep> {
         children: [
           _NextAndSkip(
             nextLabel: l10n.onboardingNext,
-            onNext: () {
+            onNext: () async {
               _picker.currentState?.addTyped();
-              onboarding.at(OnboardingStep.need);
+              final names = onboarding.state?.stores;
+              if (names == null) {
+                return;
+              }
+              final reviewed = await NewStoresPicker.reviewApps(context, names);
+              if (mounted &&
+                  !onboarding.isClosed &&
+                  reviewed != null &&
+                  onboarding.state?.step == OnboardingStep.stores) {
+                onboarding.update(
+                  (d) =>
+                      d.copyWith(stores: reviewed, step: OnboardingStep.need),
+                );
+              }
             },
             onSkip: () => onboarding.update(
               (d) => d.copyWith(stores: const [], step: OnboardingStep.need),
@@ -443,7 +474,9 @@ class _StoresStepState() extends State<_StoresStep> {
           ),
           if (!linked)
             Text(
-              l10n.skipStoresHint,
+              storesOnly && activeMarketColors(context) != null
+                  ? l10n.marketSkipStoresHint
+                  : l10n.skipStoresHint,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -464,6 +497,77 @@ class _StoresStepState() extends State<_StoresStep> {
           linked: linked,
         ),
       ],
+    );
+  }
+}
+
+/// Start with the list itself when the account can have a private list.
+/// Returning to an older or household setup keeps its other questions.
+class const _FirstGroceries({required final bool private})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final c = marketColors(context);
+    final draft = _draft(context);
+    final onboarding = context.read<OnboardingCubit>();
+    final items = draft.items;
+    final name = draft.name?.trim();
+    final listName = name == null || name.isEmpty ? t.listMain : name;
+    void proceed() {
+      final signedIn = context.read<SessionCubit>().state is! SignedOut;
+      onboarding.update(
+        (d) => d.copyWith(
+          privateList: private || d.privateList,
+          step: signedIn ? OnboardingStep.setup : OnboardingStep.account,
+        ),
+      );
+    }
+
+    return OnboardingStepLayout(
+      body: FirstList(
+        key: ValueKey(private ? 'onboarding-who' : 'onboarding-need'),
+        items: [for (final item in items) item.text],
+        add: (value) => onboarding.addItem(value, privateList: private),
+        remove: onboarding.removeItem,
+        options: private ? (name: listName, stores: draft.stores) : null,
+        configure: private
+            ? (changed) => onboarding.update(
+                (d) => d.copyWith(
+                  name: () => changed.name == t.listMain ? null : changed.name,
+                  stores: changed.stores,
+                  privateList: true,
+                ),
+              )
+            : null,
+        actions: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: HlSpace.s3,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MarketButton(
+              key: ValueKey(
+                private ? 'onboarding-private-list' : 'onboarding-next',
+              ),
+              colors: c,
+              label: items.isEmpty
+                  ? t.marketStartEmpty
+                  : t.needNext(items.length),
+              // A resumed draft made with the household model can have a
+              // longer name than a list accepts. Keep it editable.
+              onPressed: private && listName.runes.length > 60 ? null : proceed,
+            ),
+            if (private)
+              MarketButton(
+                key: const ValueKey('onboarding-join-existing'),
+                colors: c,
+                role: MarketRole.secondary,
+                label: t.joinWithCode,
+                onPressed: () => onboarding.at(OnboardingStep.join),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -525,6 +629,9 @@ class _NeedStepState() extends State<_NeedStep> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final t = SnacklistColors.of(theme.brightness);
+    if (activeMarketColors(context) != null) {
+      return const _FirstGroceries(private: false);
+    }
     final items = _draft(context).items;
     final onboarding = context.read<OnboardingCubit>();
     final staples = [
@@ -622,9 +729,14 @@ class const _AccountStep() extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final inlineLegal =
+        activeMarketColors(context) != null && marketScrollsLegal(context);
     return OnboardingStepLayout(
       body: Center(
         child: SignInPanel(
+          footer: inlineLegal
+              ? const SafeArea(top: false, child: LegalFooter())
+              : null,
           key: const ValueKey('onboarding-account'),
           intent: SignInIntent.create,
           // Back at the root, where the router finds the draft (a web
@@ -645,12 +757,16 @@ class const _AccountStep() extends StatelessWidget {
             children: [
               OnboardingHeading(l10n.accountStepTitle),
               const SizedBox(height: HlSpace.s3),
-              Text(l10n.accountStepBody),
+              Text(
+                activeMarketColors(context) != null && privateStart(context)
+                    ? l10n.marketAccountSave
+                    : l10n.accountStepBody,
+              ),
             ],
           ),
         ),
       ),
-      footer: const LegalFooter(),
+      footer: inlineLegal ? null : const LegalFooter(),
     );
   }
 }
@@ -690,6 +806,7 @@ class _SetupStepState() extends State<_SetupStep> {
       await onboarding.setUp(
         context.read<SessionCubit>(),
         context.read<OnboardingBackend>(),
+        firstTrip: firstTripEnabled(context.read<Flags?>()),
         defaultName: switch (context.read<SessionCubit>().state) {
           NeedsHousehold(independent: true) || InHousehold(independent: true) =>
             AppLocalizations.of(context).listMain,
@@ -711,25 +828,34 @@ class _SetupStepState() extends State<_SetupStep> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final problem = _problem;
+    final personal =
+        MarketPreference.previewOf(context) != null &&
+        (privateStart(context) || _draft(context).privateList);
     return OnboardingPage(
       title: l10n.appTitle,
       listKey: const ValueKey('onboarding-setup'),
       actions: const [OnboardingExitButton()],
       children: [
-        OnboardingHeading(l10n.setupBusy),
+        OnboardingHeading(
+          !personal
+              ? l10n.setupBusy
+              : problem == null
+              ? l10n.marketSetUp
+              : l10n.marketSetupPaused,
+        ),
         const SizedBox(height: HlSpace.s5),
         if (problem == null)
           const Center(child: CircularProgressIndicator())
         else ...[
           ProblemText(
-            householdProblemText(l10n, problem),
+            householdProblemText(l10n, problem, independent: personal),
             key: const ValueKey('onboarding-setup-problem'),
           ),
           const SizedBox(height: HlSpace.s4),
-          FilledButton(
+          setupAction(
             key: const ValueKey('onboarding-setup-retry'),
             onPressed: _running ? null : () => unawaited(_run()),
-            child: Text(l10n.retry),
+            label: l10n.retry,
           ),
         ],
       ],

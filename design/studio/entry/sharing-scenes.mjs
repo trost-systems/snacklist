@@ -1,0 +1,110 @@
+export const chapters = {
+  picker: 'Lists', invite: 'Invite', ticket: 'Code', receive: 'Lea', shared: 'Joined',
+};
+export const viewers = [
+  { name: 'Peter', theme: 'pickle', mode: 'light' },
+  { name: 'Lea', theme: 'berry', mode: 'dark' },
+];
+export const start = 'picker';
+
+export const scenes = {
+  list: {
+    chapter: 'picker',
+    title: 'Start with the list name.',
+    note: 'Peter and Lea already share Groceries. Peter has a second list for their trip. Tap Groceries to find it.',
+    alt: 'Peter has six groceries. The current list name opens Lists.',
+    next: ['Open Lists', 'picker', 'list'],
+  },
+  picker: {
+    title: 'Who’s coming to the cabin?',
+    note: 'The lock means only Peter can see Cabin trip. Tap the three dots beside it to invite Lea without leaving Groceries.',
+    alt: 'Groceries is selected and is the voice default. Cabin trip is private. Both have a three-dot menu.',
+    next: ['Manage Cabin trip', 'details', 'picker'],
+    other: ['See where Lists opens', 'list'],
+  },
+  details: {
+    chapter: 'picker',
+    title: 'Start with the members.',
+    note: 'Peter is the only one here. Invite sits beside Members. Changing where voice commands go is a separate choice.',
+    alt: 'Cabin trip. Peter owns the list. Invite is beside Members, above the list settings.',
+    next: ['Open Invite', 'invite', 'details'],
+    other: ['Back to Lists', 'picker'],
+  },
+  invite: {
+    title: 'Invite Lea by name.',
+    note: 'Lea appears here because she and Peter share Groceries. For someone new, Peter can create a single-use invitation.',
+    alt: 'Sharing Cabin trip includes history, quantities, store order and photos. Peter’s other lists stay private. Lea is listed above the link option.',
+    next: ['Invite Lea', 'confirm', 'invite'],
+    other: ['Create a link and code', 'ticket', 'create'],
+  },
+  confirm: {
+    chapter: 'invite',
+    title: 'Right person, right list?',
+    note: 'This is Peter’s last check. Lea still has to accept before she can see the items.',
+    alt: 'The confirmation names Lea and Cabin trip. Invite or cancel.',
+    next: ['Confirm the invite', 'sent', 'confirm'],
+    other: ['Cancel', 'invite', 'cancel'],
+  },
+  sent: {
+    chapter: 'invite',
+    title: 'Waiting for Lea.',
+    note: 'The check beside Lea means the invitation was sent. Peter can still withdraw it. Switch phones to see what Lea gets.',
+    alt: 'Lea is marked Invited with the option to revoke.',
+    next: ['Switch to Lea’s phone', 'receive'],
+    other: ['Withdraw the invitation', 'invite', 'sent'],
+  },
+  ticket: {
+    title: 'One invite, three ways.',
+    note: 'The QR, link and code all open the same invitation. One person can use it within seven days. The example here can’t be redeemed.',
+    alt: 'Cabin trip, one-time code, expiry, QR and sharing controls.',
+    next: ['Try Copy code', 'copied', 'ticket'],
+    other: ['Revoke this invite', 'invite', 'revoke'],
+  },
+  copied: {
+    chapter: 'ticket',
+    title: 'A quiet confirmation.',
+    note: 'The app confirms the copy in the current theme. This walkthrough leaves your clipboard untouched.',
+    alt: 'A Code copied message appears below the ticket.',
+    next: ['Back to the invite', 'ticket'],
+    other: ['Try inviting Lea by name', 'invite'],
+  },
+  receive: {
+    viewer: 1,
+    title: 'Now on Lea’s phone.',
+    note: '“Invite waiting” appears above Groceries. Lea can keep shopping or open Lists to see who invited her.',
+    alt: 'The current list is still Groceries. A small invitation cue appears above its name.',
+    next: ['See who invited Lea', 'offer', 'receive'],
+    other: ['Back to Peter’s phone', 'sent'],
+  },
+  offer: {
+    viewer: 1, chapter: 'receive',
+    title: 'Lea decides.',
+    note: 'Lea sees who invited her and which list they want to share. The trip items stay private until she joins.',
+    alt: 'Peter invited Lea to Cabin trip. Join list and Decline are separate choices.',
+    next: ['Join Cabin trip', 'arrived', 'offer'],
+    other: ['Decline', 'declined', 'decline'],
+  },
+  declined: {
+    viewer: 1, chapter: 'receive',
+    title: 'Still just Groceries.',
+    note: 'The invitation and its cue disappear. Lea never sees Peter’s trip items.',
+    alt: 'Groceries remains Lea’s only list and voice default.',
+    next: ['Replay the invitation', 'receive'],
+    other: ['Back to Peter’s phone', 'picker'],
+  },
+  arrived: {
+    viewer: 1, chapter: 'shared',
+    title: 'Ready for the trip.',
+    note: 'Cabin trip opens with Peter’s quantities and notes. Lea keeps her theme. Tap the title to check where a voice request will go.',
+    alt: 'Cabin trip opens with five items, including two litres of oat milk and pitted olives.',
+    next: ['Check both lists', 'shared', 'arrived'],
+  },
+  shared: {
+    viewer: 1,
+    title: 'Two people. Same list.',
+    note: 'Cabin trip is selected. Groceries still says Voice default. If Lea asks for toothpaste on the way out, it goes to Groceries.',
+    alt: 'Cabin trip now has two people. The check marks the open list. Groceries remains the default for voice.',
+    next: ['Back to the trip', 'arrived', 'shared'],
+    other: ['Start over with Peter', 'list'],
+  },
+};

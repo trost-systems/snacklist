@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/core/copy_feedback.dart';
 import 'package:family_groceries/core/environment.dart';
-import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/design/focus_ring.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/tokens.g.dart';
+import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/invite_sheet.dart';
 import 'package:family_groceries/household/web_share.dart';
@@ -79,11 +82,15 @@ class PlatformInviteSharer() implements InviteSharer {
       Clipboard.setData(ClipboardData(text: text));
 }
 
+String get _linkBase => kIsWeb ? webRoot : Environment.appUrl;
+
+bool get canInviteByLink => _linkBase.isNotEmpty;
+
 /// The link of invite [code]: the page's origin on the web, APP_URL in the
 /// apps (https://app.snacklist.app, which opens the installed app through
 /// universal links and App Links). Null in a build without APP_URL.
 String? inviteLink(String code) {
-  final base = kIsWeb ? webRoot : Environment.appUrl;
+  final base = _linkBase;
   return base.isEmpty ? null : '$base${joinPath(code)}';
 }
 
@@ -124,12 +131,18 @@ class const InviteJoinPageHint({
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    final independent = independentMembership(
+      context.watch<SessionCubit>().state,
+    );
     return Text(
-      AppLocalizations.of(context).inviteJoinPageHint,
+      independent ? l10n.flatPreview : l10n.inviteJoinPageHint,
       key: const ValueKey('invite-join-page-hint'),
       textAlign: textAlign,
       style: theme.textTheme.bodySmall?.copyWith(
-        color: SnacklistColors.of(theme.brightness).textMuted,
+        color:
+            activeMarketColors(context)?.detail ??
+            SnacklistColors.of(theme.brightness).textMuted,
       ),
     );
   }
@@ -161,6 +174,29 @@ class const InviteCard({
     final qr = context.select<Flags?, bool>(
       (f) => f?.isOn(joinHouseholdJh2Flag) ?? false,
     );
+    if (activeMarketColors(context) != null) {
+      final group = invite.kind == InviteKind.group;
+      return _MarketInviteTicket(
+        key: ValueKey(
+          group ? 'invite-group-${invite.code}' : 'invite-${invite.code}',
+        ),
+        invite: invite,
+        destination: household.inviteTitle(l10n),
+        link: link,
+        joinedBy: joinedBy,
+        showQr: group || qr || household.sharesOneList,
+        onCopyCode: () =>
+            unawaited(_copy(context, invite.code, InviteChannel.copyCode)),
+        onCopyLink: link == null
+            ? null
+            : () => unawaited(_copy(context, link, InviteChannel.copyLink)),
+        onShare: sharer.canShare
+            ? (button) =>
+                  unawaited(shareInvite(button, invite, household, origin))
+            : null,
+        onRevoke: onRevoke,
+      );
+    }
     return Card.outlined(
       key: ValueKey('invite-${invite.code}'),
       margin: EdgeInsets.zero,
@@ -308,14 +344,184 @@ class const InviteCard({
     InviteChannel channel,
   ) async {
     final l10n = AppLocalizations.of(context);
-    final messenger = Notices.of(context);
-    trackInviteSent(context.read<Analytics>(), channel, origin, invite.kind);
-    await context.read<InviteSharer>().copy(text);
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          channel == InviteChannel.copyLink ? l10n.linkCopied : l10n.codeCopied,
+    final analytics = context.read<Analytics>();
+    await copyWithNotice(
+      context,
+      text,
+      write: context.read<InviteSharer>().copy,
+      success: channel == InviteChannel.copyLink
+          ? l10n.linkCopied
+          : l10n.codeCopied,
+      onCopied: () => trackInviteSent(analytics, channel, origin, invite.kind),
+    );
+  }
+}
+
+/// The QR, code and link are ways to pass on ONE invitation. Keep the
+/// expiry and revoke control on that same ticket, even with multiple codes.
+class const _MarketInviteTicket({
+  required final Invite invite,
+  required final String destination,
+  required final String? link,
+  required final bool showQr,
+  required final String? joinedBy,
+  required final VoidCallback onCopyCode,
+  required final VoidCallback? onCopyLink,
+  required final ValueChanged<BuildContext>? onShare,
+  required final VoidCallback? onRevoke,
+  super.key,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final c = marketColors(context);
+    final l10n = AppLocalizations.of(context);
+    final group = invite.kind == InviteKind.group;
+    final prefix = group ? 'invite-group' : 'invite';
+    final until = invite.expiresAt.toLocal();
+    final qr = InviteQr(
+      link ?? invite.code,
+      size: 128,
+      semanticLabel: group ? l10n.inviteGroupQr : l10n.inviteQrPerson,
+    );
+    final detail = MarketType.detail.copyWith(color: c.detail);
+    final info = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: HlSpace.s1,
+      children: [
+        if (group)
+          Text(
+            l10n.inviteGroupUses(invite.useCount, invite.maxUses),
+            key: const ValueKey('invite-group-uses'),
+            style: MarketType.row.copyWith(color: c.text),
+          ),
+        Semantics(
+          container: true,
+          label: '${l10n.inviteCodeLabel} ${invite.code}',
+          excludeSemantics: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l10n.inviteCodeLabel, style: detail),
+              Text(
+                invite.code,
+                style: MarketType.section.copyWith(
+                  color: c.text,
+                  letterSpacing: 1.2,
+                ),
+              ),
+            ],
+          ),
         ),
+        Text(
+          invite.full
+              ? l10n.inviteGroupFull
+              : l10n.inviteValidUntil(until, until),
+          key: invite.full ? const ValueKey('invite-group-full') : null,
+          style: detail,
+        ),
+      ],
+    );
+    return Container(
+      padding: const EdgeInsets.all(HlSpace.s3),
+      decoration: BoxDecoration(
+        borderRadius: marketCorners(MarketTokens.round, MarketTokens.tight),
+        color: c.field,
+        border: Border.all(color: c.boundary),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HlSpace.s3,
+        children: [
+          // The name above the explanation can have scrolled out of view.
+          HlWordWrapText(
+            destination,
+            style: MarketType.section.copyWith(color: c.text),
+          ),
+          if (joinedBy case final name?)
+            Semantics(
+              key: const ValueKey('invite-joined'),
+              container: true,
+              liveRegion: true,
+              child: Row(
+                spacing: HlSpace.s2,
+                children: [
+                  Icon(Icons.check_circle, color: c.success),
+                  Expanded(
+                    child: HlWordWrapText(
+                      name.trim().isEmpty
+                          ? l10n.inviteJoined
+                          : l10n.inviteJoinedName(name.trim()),
+                      style: MarketType.row.copyWith(color: c.text),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else if (showQr)
+            LayoutBuilder(
+              builder: (context, bounds) {
+                final size = MediaQuery.textScalerOf(context)
+                    .scale(MarketType.section.fontSize!);
+                if (bounds.maxWidth < 140 + 8 * size) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: HlSpace.s2,
+                    children: [
+                      Center(child: qr),
+                      info,
+                    ],
+                  );
+                }
+                return Row(
+                  spacing: HlSpace.s3,
+                  children: [
+                    qr,
+                    Expanded(child: info),
+                  ],
+                );
+              },
+            )
+          else
+            info,
+          if (link case final url? when !group && joinedBy == null)
+            Text(url, key: const ValueKey('invite-link'), style: detail),
+          if (!invite.full && joinedBy == null) ...[
+            const Divider(height: 1),
+            MarketActionGrid(
+              actions: [
+                if (onShare case final share?)
+                  Builder(
+                    builder: (button) => MarketAction(
+                      key: ValueKey('$prefix-share'),
+                      label: l10n.share,
+                      icon: Icons.ios_share,
+                      onPressed: () => share(button),
+                    ),
+                  ),
+                if (onCopyLink case final copy?)
+                  MarketAction(
+                    key: ValueKey('$prefix-copy-link'),
+                    label: l10n.copyLink,
+                    onPressed: copy,
+                  ),
+                MarketAction(
+                  key: ValueKey('$prefix-copy-code'),
+                  label: l10n.copyCode,
+                  onPressed: onCopyCode,
+                ),
+                if (!group && onRevoke != null)
+                  MarketAction(
+                    key: const ValueKey('invite-revoke'),
+                    label: l10n.inviteRevoke,
+                    semanticsLabel: l10n.inviteRevokeLabel(invite.code),
+                    destructive: true,
+                    onPressed: onRevoke,
+                  ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }

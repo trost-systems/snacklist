@@ -13,6 +13,8 @@ import 'package:visibility_detector/visibility_detector.dart';
 import 'package:widgetbook/test.dart';
 import 'package:widgetbook/widgetbook.dart';
 
+import 'catalog_fonts.dart';
+
 /// Lets the stories' synthetic hover, focus and press land and the faces
 /// move; a busy story's spinner never settles, so this pumps a fixed time.
 Future<void> _settle(WidgetTester tester, Scenario _) async {
@@ -27,7 +29,7 @@ Map<String, dynamic> _tokens() => jsonDecode(
 Future<void> main() async {
   setUpAll(() async {
     VisibilityDetectorController.instance.updateInterval = Duration.zero;
-    await loadAppFonts();
+    await loadCatalogFonts();
   });
 
   // One snapshot per scenario under build/.widgetbook; a story that throws

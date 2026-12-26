@@ -6,7 +6,7 @@ const HEIGHT = ui.target;
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /**
- * The mail's one call to action: a yellow button with the navy contour, 48 px tall, and the raw
+ * The mail's one call to action: an action-coloured button with an ink contour, 48 px tall, and the raw
  * link printed under it for clients that break buttons. Outlook on Windows gets a VML button of
  * the same size. `fallbackLabel` leads the raw link ("Falls der Knopf nicht geht, öffne diesen
  * Link:"); without it the link stands alone. render.ts refuses a mail with two of these.
@@ -27,14 +27,14 @@ export function PrimaryButton({ href, children, fallbackLabel }: { href: string;
           <tr>
             <td align="center" bgcolor={ui.light.honey} className="hl-honey"
               style={{
-                backgroundColor: ui.light.honey, border: `${border}px solid ${ui.light.ink}`, borderRadius: ui.radius.md,
+                backgroundColor: ui.light.honey, border: `${border}px solid ${ui.light.ink}`, borderRadius: ui.corners.control,
                 boxShadow: `0 ${ui.depth.edge}px 0 ${ui.light.ink}`,
               }}>
               <a href={href} target="_blank" className="hl-honey"
                 style={{
                   display: 'block', padding: `0 ${ui.space[6]}px`, lineHeight: `${HEIGHT - 2 * border}px`, minHeight: HEIGHT - 2 * border,
                   fontFamily: ui.font.body, fontSize: `${ui.typography.body.size}px`, fontWeight: ui.weight.bold,
-                  color: ui.light['on-honey'], textDecoration: 'none', textAlign: 'center', borderRadius: ui.radius.md,
+                  color: ui.light['on-honey'], textDecoration: 'none', textAlign: 'center', borderRadius: ui.corners.control,
                 }}>
                 {children}
               </a>

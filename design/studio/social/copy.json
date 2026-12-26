@@ -1,0 +1,38 @@
+{
+  "oil": {
+    "en": {
+      "headline": "Last\ndrop?",
+      "action": "Add oil to your list.",
+      "linkedin": "That last drop of olive oil has two jobs. It goes in the pan. It reminds you to put the next bottle on your shared shopping list.\n\nTry it tonight. Add the oil in Snacklist while you’re still holding the empty bottle. Whoever shops next will see it.",
+      "x": "Give the empty olive oil bottle one last job. Before you set it down, put the next one on your shared list in Snacklist.",
+      "ad": "Add olive oil to your shared list in Snacklist while you cook. Whoever shops next sees it.",
+      "description": "A green bottle squeezes its last drop into a hot pan. An unchecked row in Snacklist reads “Olive oil, Added by Mia”."
+    },
+    "de": {
+      "headline": "Öl\nalle?",
+      "action": "Gleich auf die Liste.",
+      "linkedin": "Der letzte Tropfen Olivenöl hat zwei Aufgaben. Er kommt in die Pfanne. Und er erinnert dich an die nächste Flasche.\n\nProbier’s heute Abend aus. Setz Olivenöl in Snacklist auf eure gemeinsame Einkaufsliste, solange du die leere Flasche noch in der Hand hast. Wer als Nächstes einkauft, sieht’s.",
+      "x": "Die leere Ölflasche hat noch einen Job. Bevor du sie wegstellst, setz die nächste in Snacklist auf eure gemeinsame Einkaufsliste.",
+      "ad": "Trag Olivenöl gleich beim Kochen in Snacklist ein. Wer einkauft, sieht es auf eurer gemeinsamen Liste.",
+      "description": "Der letzte Tropfen Öl fällt aus einer grünen Flasche in die heiße Pfanne. In Snacklist steht „Olivenöl, Von Mia hinzugefügt“. Das Kästchen ist noch leer."
+    }
+  },
+  "paste": {
+    "en": {
+      "headline": "Enough\nfor one\ntooth.",
+      "action": "Add a tube to the list.",
+      "linkedin": "Roll the tube. Flatten it. Squeeze with both hands. Just enough toothpaste for one tooth.\n\nBefore you leave the bathroom, put the next tube on your shared list in Snacklist. Whoever shops next knows what to bring home.",
+      "x": "That last squeeze got you enough toothpaste for one tooth. Add the next tube to your shared list in Snacklist before you leave the bathroom.",
+      "ad": "Add toothpaste to your shared list in Snacklist while you brush. Whoever shops next sees it.",
+      "description": "A rolled-up tube squeezes a tiny dot of toothpaste onto a brush. An unchecked row in Snacklist reads “Toothpaste, Added by Mia”."
+    },
+    "de": {
+      "headline": "Reicht\nfür einen\nZahn.",
+      "action": "Tube auf die Liste.",
+      "linkedin": "Aufrollen, glatt streichen, mit beiden Händen drücken. Die Zahnpasta reicht noch für einen Zahn.\n\nSetz die nächste Tube in Snacklist auf eure gemeinsame Einkaufsliste, bevor du aus dem Bad gehst. Wer einkauft, weiß Bescheid.",
+      "x": "Noch einmal drücken. Reicht für einen Zahn. Setz Zahnpasta in Snacklist auf eure gemeinsame Einkaufsliste, bevor du aus dem Bad gehst.",
+      "ad": "Trag Zahnpasta gleich beim Zähneputzen in Snacklist ein. Wer einkauft, sieht sie auf eurer gemeinsamen Liste.",
+      "description": "Aus einer aufgerollten Tube fällt ein winziger Klecks Zahnpasta auf eine Bürste. In Snacklist steht „Zahnpasta, Von Mia hinzugefügt“. Das Kästchen ist noch leer."
+    }
+  }
+}

@@ -135,6 +135,12 @@ class FakeRepository() implements ListRepository {
   /// Each unsubscribe waits for the next of these, if any.
   final unwatchGates = <Completer<void>>[];
 
+  /// Hold a store move open before saving it or returning a rejection.
+  Completer<void>? storeOrderGate;
+
+  /// Hold a chain answer past a refresh of the questions.
+  Completer<void>? retailerAnswerGate;
+
   /// Holds catalog fetches until completed.
   Completer<void>? catalogGate;
 
@@ -267,6 +273,9 @@ class FakeRepository() implements ListRepository {
 
   @override
   Future<void> reorderStores(List<String> ids) async {
+    if (storeOrderGate case final gate?) {
+      await gate.future;
+    }
     _writeCatalog('reorderStores(${ids.join(', ')})');
     stores = Catalog(stores: stores).withStoreOrder(ids).stores;
   }
@@ -385,6 +394,9 @@ class FakeRepository() implements ListRepository {
     Retailer? retailer, {
     String? app,
   }) async {
+    if (retailerAnswerGate case final gate?) {
+      await gate.future;
+    }
     final entry = retailers.where((r) => r.key == retailer?.key).firstOrNull;
     if (retailer != null &&
         (entry == null ||

@@ -10,6 +10,20 @@ against a local Supabase stack seeded with fictional test households. Nothing in
 What is drawn (captions, name tags, touch dots, the phone body and the generic AI chat) follows
 the snacklist-ui-craft skill (`.claude/skills/snacklist-ui-craft/`).
 
+## Check the illustrations
+
+Each video needs a [dedicated illustration](../../design/studio/products/README.md) for every product. Declare any extra names in `products` on the shot, using the same strings as the actual take. The recorder also checks the list and previous trips from the scenario. It saves the checked image references with the take. Both the video and App Store previews require current references. Record again after changing the illustration or script. Check anything that appeared incidentally, especially suggestions, in both languages and sizes against the [film checklist](../../.agents/skills/snacklist-brand-assets/references/video.md#product-art). Flagged design studies stay out of public releases.
+
+Check all current takes without starting a stack or writing footage from the repository root.
+
+```bash
+for film in add-tick household-sync voice-add mcp-chat; do
+  for lang in de en; do
+    deno run --allow-read --allow-env --allow-run=node marketing/videos/capture/take.ts "$film" "$lang" --check-art
+  done
+done
+```
+
 ## Make them again
 
 Needs the verify-family-groceries toolchain on a Linux host with Docker (`scripts/fg`, Xvfb,

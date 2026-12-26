@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fake_repository.dart';
+import 'item_targets.dart';
 import 'memory_cache.dart';
 
 RetailerApp _app(String name) =>
@@ -239,7 +240,7 @@ void main() {
     expect(card(), findsOneWidget, reason: 'the sheet closed');
 
     repo.online = false;
-    await tester.tap(find.text('Milch'));
+    await tester.tap(checkboxForItem('Milch'));
     await tester.pump(const Duration(seconds: 10));
     expect(
       tester

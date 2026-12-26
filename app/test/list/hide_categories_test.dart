@@ -263,7 +263,7 @@ void main() {
       testWidgets('${hidden ? 'hidden' : 'shown'}: the store chip, '
           '${hidden ? 'no' : 'and the'} category chip', (tester) async {
         await pumpList(tester, hidden: hidden);
-        await tester.longPress(row('Joghurt'));
+        await tester.tap(row('Joghurt'));
         await tester.pumpAndSettle();
         expect(key('edit-sheet'), findsOneWidget);
         expect(key('chip-store'), findsOneWidget);
@@ -276,7 +276,7 @@ void main() {
 
     testWidgets('hidden, a save keeps the category', (tester) async {
       await pumpList(tester, hidden: true);
-      await tester.longPress(row('Joghurt'));
+      await tester.tap(row('Joghurt'));
       await tester.pumpAndSettle();
       await tester.tap(key('chip-store'));
       await tester.pumpAndSettle();

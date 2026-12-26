@@ -1,0 +1,4 @@
+interface:
+  display_name: "Snacklist Brand Assets"
+  short_description: "Use Snacklist sounds, logos and motion across channels"
+  default_prompt: "Use $snacklist-brand-assets to choose and apply the approved Snacklist marks, motion and sound cues for this project."

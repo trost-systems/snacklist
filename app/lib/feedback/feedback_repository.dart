@@ -27,6 +27,9 @@ class const FeedbackSubmission({
 
   /// The marked-up screenshot, a PNG; null sends none (job 267).
   final Uint8List? screenshot,
+
+  /// Local session check only. The server determines the author.
+  final String? author,
 });
 
 /// The note did not arrive (or the app could not tell): the form keeps it
@@ -77,8 +80,17 @@ class SupabaseFeedbackRepository(
   final SupabaseClient _client, {
   final Duration timeout = const Duration(seconds: 15),
 }) implements FeedbackRepository {
+  // A screenshot upload and a duplicate-key retry both cross an await.
+  // Never continue a request chain on a different signed-in account.
+  void _checkAuthor(FeedbackSubmission note) {
+    if (note.author != null && note.author != _client.auth.currentUser?.id) {
+      throw const FeedbackRefused('account_changed');
+    }
+  }
+
   @override
   Future<void> submit(FeedbackSubmission note) async {
+    _checkAuthor(note);
     final screenshot = switch (note.screenshot) {
       final png? => await _upload(note.id, png),
       null => null,
@@ -209,6 +221,7 @@ class SupabaseFeedbackRepository(
   }
 
   Future<void> _insert(FeedbackSubmission note, String? screenshot) async {
+    _checkAuthor(note);
     final context = note.context;
     try {
       await _client.rest

@@ -5,7 +5,7 @@
 //
 //   node journeys/hex-surfaces.mjs <evidence dir> [--lang de|en] [--dark]
 import process from 'node:process';
-import { apiAs, capture, instance, itemRow, logger, member, openApp, reveal, signIn } from '../helpers/lib.mjs';
+import { apiAs, capture, instance, itemName, logger, member, openApp, reveal, signIn } from '../helpers/lib.mjs';
 
 const [dir, ...rest] = process.argv.slice(2);
 const lang = rest.includes('--lang') ? rest[rest.indexOf('--lang') + 1] : 'de';
@@ -56,9 +56,9 @@ try {
   await back();
   await back();
 
-  const row = itemRow(page, lang === 'de' ? 'Vollmilch' : 'Milk').first();
+  const row = itemName(page, L, lang === 'de' ? 'Vollmilch' : 'Milk').first();
   await reveal(page, row);
-  await row.click({ button: 'right' });
+  await row.click();
   await page.waitForTimeout(700);
   await capture(page, dir, '05-edit-sheet');
   if (errors.length) throw new Error(`page errors: ${errors.join('; ')}`);

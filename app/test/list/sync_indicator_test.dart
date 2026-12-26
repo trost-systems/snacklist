@@ -165,7 +165,7 @@ void main() {
       WidgetTester tester, {
       Locale locale = const Locale('de'),
       Brightness brightness = Brightness.light,
-      bool reduceMotion = false,
+      FakeAccessibilityFeatures? preference,
       Stream<Network>? network,
     }) async {
       repo = FakeRepository();
@@ -191,9 +191,13 @@ void main() {
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: locale,
+          // Exercise the app preference without speeding up the test clock
+          // for every AnimationController in the binding.
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(disableAnimations: reduceMotion),
+            data: MediaQuery.of(context).copyWith(
+              disableAnimations: preference?.disableAnimations,
+              reduceMotion: preference?.reduceMotion,
+            ),
             child: child!,
           ),
           home: BlocProvider(
@@ -554,6 +558,42 @@ void main() {
       ]);
     });
 
+    testWidgets('changing the motion preference during a slow retry', (
+      tester,
+    ) async {
+      phone(tester);
+      await pumpList(tester);
+      await goFailing(tester);
+      final held = repo.itemsGate = Completer<void>();
+      repo.fetchTrouble = false;
+      await tester.tap(card());
+      await tester.pump(const Duration(seconds: 1));
+      final turning = find.ancestor(
+        of: find.byIcon(Icons.sync),
+        matching: find.byType(RotationTransition),
+      );
+      expect(turning, findsOneWidget);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(reduceMotion: true);
+      await tester.pumpAndSettle(
+        const Duration(milliseconds: 50),
+        EnginePhase.sendSemanticsUpdate,
+        const Duration(seconds: 2),
+      );
+      expect(find.byIcon(Icons.sync), findsOneWidget);
+      expect(turning, findsNothing);
+      tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+      await tester.pump();
+      expect(turning, findsOneWidget);
+      held.complete();
+      repo.itemsGate = null;
+      await tester.pumpAndSettle();
+      expect(shell(), findsNothing);
+    });
+
     testWidgets('a retry that fails again settles in the pill and says '
         '"Immer noch gestört"', (tester) async {
       phone(tester);
@@ -580,11 +620,12 @@ void main() {
       await recover(tester);
     });
 
-    testWidgets('reduced motion only fades: no morph, scale, slide or turn', (
-      tester,
+    Future<void> checkReducedRetry(
+      WidgetTester tester,
+      FakeAccessibilityFeatures preference,
     ) async {
       phone(tester);
-      await pumpList(tester, reduceMotion: true);
+      await pumpList(tester, preference: preference);
 
       /// Anything between the indicator and [of] that moves it. Inside the
       /// shell only turns count: its face moves when pressed, as every
@@ -635,15 +676,41 @@ void main() {
         expect(
           moving(find.byIcon(Icons.sync), transforms: false),
           findsNothing,
-          reason: 'the arrows pulse instead of turning',
+          reason: 'the arrows stay still',
         );
       }
+      expect(
+        find.ancestor(
+          of: find.byIcon(Icons.sync),
+          matching: find.descendant(
+            of: shell(),
+            matching: find.byType(FadeTransition),
+          ),
+        ),
+        findsNothing,
+        reason: 'the busy arrows do not pulse',
+      );
       held.complete();
       repo.itemsGate = null;
       await tester.pumpAndSettle();
       expect(shell(), findsNothing);
       await recover(tester);
-    });
+    }
+
+    testWidgets(
+      'reduced motion only fades: no morph, scale, slide or turn',
+      (tester) => checkReducedRetry(
+        tester,
+        const FakeAccessibilityFeatures(disableAnimations: true),
+      ),
+    );
+    testWidgets(
+      'reduceMotion alone keeps the retry still',
+      (tester) => checkReducedRetry(
+        tester,
+        const FakeAccessibilityFeatures(reduceMotion: true),
+      ),
+    );
 
     for (final (locale, offline, failing, retry, details) in [
       (

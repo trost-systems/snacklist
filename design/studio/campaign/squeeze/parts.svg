@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" fill="none" stroke="#29151c" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round">
+  <title>A crumpled mint toothpaste tube gives up its last little bit</title>
+  <!-- All the brush artwork stays in this coordinate system. The bead
+       lands on the bristles at 232,220. The neck turns around its lip. -->
+  <g data-art="brush">
+    <g data-brush="bristles">
+      <path d="M183 264L179 230Q177 223 182 222L192 222Q195 223 196 227Q196 221 201 220L214 220Q216 221 217 224Q217 221 221 220L283 220Q291 220 290 227L286 260Z" fill="#fffdf3"/>
+      <path d="M182 242Q203 251 219 249L252 242L276 239L287 235L285 258L184 259Z" fill="#d2edff" stroke="none"/>
+      <path d="M217 221Q219 219 224 220H236L236 256L218 260ZM266 220L284 220Q291 220 290 227L286 259L265 259Z" fill="#63e2c3" stroke-width="3.6"/>
+      <path d="M196 227L199 254M203 226L204 235M211 239L212 254M225 229V249M244 221L243 238M251 230V249M258 239V250M275 221L274 237M281 233L280 250" stroke-width="2.45"/>
+      <path d="M186 242L188 255" stroke-width="2.2"/>
+    </g>
+    <!-- Soft grip, stiffer neck and a protective rim around the brush head. -->
+    <path d="M-26 285C39 282 66 256 124 257Q145 256 167 250Q178 247 195 248L284 248Q299 248 300 263Q301 280 282 281L205 281C147 281 90 325 31 330L-27 332Z" fill="#ff714c"/>
+    <path d="M-24 318Q56 315 101 293C149 270 186 269 213 270L280 270Q294 269 298 258Q304 279 285 281H207C150 281 89 324 28 330L-23 331Z" fill="#e94527" stroke="none"/>
+    <path d="M-26 285C39 282 66 256 124 257Q145 256 167 250Q178 247 195 248L284 248Q299 248 300 263Q301 280 282 281L205 281C147 281 90 325 31 330L-27 332Z"/>
+    <path d="M-17 300Q37 295 75 280Q108 268 128 270Q142 272 134 281Q129 287 98 296C68 308 40 315-18 315Z" fill="#ffe473" stroke-width="3.5"/>
+    <path d="M34 294l5 14M50 291l5 13M66 286l4 14M82 282l4 12M98 277l4 12M114 274l3 10" stroke-width="2.6"/>
+    <path d="M169 259Q186 256 193 257H271M280 257h5" stroke="#fff1ce" stroke-width="4.2"/>
+    <path d="M282 273Q290 273 292 266" stroke-width="2.3"/>
+  </g>
+
+  <g data-art="tube" transform="translate(249 172) rotate(23)">
+    <!-- Rolled-up top and crinkles. The fold stays independent of the face. -->
+    <g data-part="roll">
+      <path d="M-36 -141Q-40 -149 -50 -156L-62 -163L-41 -173Q-39 -180 -45 -195L48 -194Q42 -184 47 -178L67 -161Q56 -158 41 -149L37 -134Z" fill="#d5edff"/>
+      <path d="M-51 -163L-9 -169L43 -166L17 -152L2 -151L34 -164Z" fill="#91bdfd" stroke-width="3.2"/>
+      <path d="M-40 -185Q-73 -184 -74 -202Q-75 -221 -52 -221L53 -221Q74 -221 73 -200Q72 -181 46 -183Z" fill="#fff9ed"/>
+      <path d="M-71 -202L45 -199Q48 -184 59 -185L-46 -186Q-69 -185 -71 -202Z" fill="#63e2c3" stroke-width="3"/>
+      <path d="M60 -220C42 -220 36 -186 53 -184C73 -180 82 -214 62 -218Q47 -218 49 -198Q53 -190 59 -197L61 -204" fill="#d5edff" stroke-width="3.6"/>
+      <path d="M-57 -212L-7 -210M4 -210L22 -210" stroke="#fff" stroke-width="5"/>
+    </g>
+    <g data-part="pack">
+      <path data-tube="outline" d="M-27 -25L-44 -37Q-62 -44 -62 -59L-66 -101L-49 -116L-68 -135L-47 -144L-55 -158Q0 -148 56 -159L52 -141L68 -128L46 -115L66 -95L62 -55Q61 -44 45 -37L27 -25Z" fill="#fff9ed"/>
+      <path data-tube="shadow" d="M36 -40Q53 -46 53 -62L54 -98L34 -115L58 -127L47 -136L12 -121L45 -98Q39 -71 41 -58Q43 -44 30 -39Z" fill="#c6e1ff" stroke="none"/>
+      <path data-tube="stripe" d="M-63 -103Q-18 -106 21 -94Q41 -89 66 -91L62 -56Q62 -50 58 -47Q29 -46 -13 -57Q-40 -62 -62 -59Z" fill="#63e2c3"/>
+      <path data-tube="folds" d="M-55 -131L-21 -121L-38 -114M-29 -141Q11 -130 25 -143M11 -118L47 -134M45 -115L28 -112" stroke-width="3.15"/>
+      <path d="M-48 -40L-11 -31L37 -34M-24 -44L-34 -40" stroke-width="2.7"/>
+      <g data-part="face" transform="translate(0 -79) rotate(10)">
+        <path data-part="eyes" d="M-37 -12L-24 -5L-34 2M29 -10L19 -3L32 2" stroke-width="5.6"/>
+        <ellipse data-part="mouth" cx="-2" cy="3" rx="5.5" ry="7.5" fill="#29151c" stroke="none"/>
+        <g fill="#ff835b" stroke="none">
+          <ellipse cx="-46" cy="8" rx="7" ry="4.4"/>
+          <ellipse cx="41" cy="8" rx="7" ry="4.4"/>
+        </g>
+      </g>
+    </g>
+    <path d="M-21 -25H21V-7Q17 1 0 0Q-20 1 -21 -7Z" fill="#91bdfd"/>
+    <path d="M-23 -19Q-2 -15 23 -19M-23 -12Q-8 -8 19 -12" stroke-width="3"/>
+    <ellipse cx="0" cy="-3.5" rx="18" ry="4.5" fill="#29151c" stroke-width="3"/>
+    <path d="M-24 -27Q-7 -24 22 -26" stroke-width="6.4"/>
+  </g>
+  <g data-art="effort" stroke-width="4">
+    <path d="M215 61L199 49M225 47L218 28M311 175L331 174M307 187L318 192"/>
+  </g>
+  <g data-art="emphasis">
+    <path d="M215 188L201 183M225 178L220 168M264 185L276 176M266 195L283 193" stroke-width="3.8"/>
+  </g>
+  <g data-art="bead" transform="translate(245 187)">
+    <path d="M-10 -1Q-9 -10 -3 -12Q-3 -7 5 -4Q14 0 10 8Q6 16 -4 13Q-13 10 -10 -1Z" fill="#63e2c3" stroke-width="3.95"/>
+    <path d="M-5 0Q-3 -3 2 -1" stroke="#fff" stroke-width="3.8"/>
+  </g>
+</svg>

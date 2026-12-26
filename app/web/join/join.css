@@ -401,6 +401,166 @@ h1 {
   }
 }
 
+/* Market preview: rounded controls, Pickle paper, no hex caps or sticker edge.
+   Soft stays the default; join.js sets data-market only when config.marketPreview is true. */
+html[data-market="whole"][data-theme="pickle"][data-mode="light"] {
+  --market-cover: #b3e976;
+  --market-on-cover: #29151c;
+  --market-paper: #f8fbe9;
+  --market-text: #182e25;
+  --market-detail: #465e52;
+  --market-divider: #d3e2be;
+  --market-field: #f1f5e3;
+  --market-boundary: #465e52;
+  --market-action: #a4f3d9;
+  --market-on-action: #29151c;
+  --market-focus: #243cd0;
+}
+
+html[data-market="whole"][data-theme="pickle"][data-mode="dark"] {
+  --market-cover: #b3e976;
+  --market-on-cover: #29151c;
+  --market-paper: #112922;
+  --market-text: #f1fbdd;
+  --market-detail: #bad9c6;
+  --market-divider: #385948;
+  --market-field: #182f28;
+  --market-boundary: #bad9c6;
+  --market-action: #a4f3d9;
+  --market-on-action: #29151c;
+  --market-focus: #a7cfff;
+}
+
+html[data-market="whole"] {
+  background: var(--market-paper);
+  color: var(--market-text);
+}
+
+html[data-market="whole"] body {
+  background: var(--market-paper);
+  color: var(--market-text);
+}
+
+html[data-market="whole"] .brand,
+html[data-market="whole"] h1,
+html[data-market="whole"] .code__value {
+  color: var(--market-text);
+  font-family: "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
+}
+
+html[data-market="whole"] .facts,
+html[data-market="whole"] .body,
+html[data-market="whole"] .code__label,
+html[data-market="whole"] .code__hint {
+  color: var(--market-detail);
+}
+
+html[data-market="whole"] .sheet {
+  border: 2px solid var(--market-boundary);
+  border-radius: 17px 6px;
+  background: var(--market-field);
+  box-shadow: none;
+}
+
+html[data-market="whole"] .sheet[data-state="loading"] h1 {
+  color: var(--market-detail);
+}
+
+html[data-market="whole"] .open-app a {
+  color: var(--market-text);
+}
+
+html[data-market="whole"] .code {
+  border-top-color: var(--market-divider);
+}
+
+html[data-market="whole"] .brand:focus-visible,
+html[data-market="whole"] .code__value:focus-visible {
+  outline-color: var(--market-focus);
+}
+
+html[data-market="whole"] .hex {
+  padding: 0 0 4px;
+  color: var(--market-on-action);
+  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+html[data-market="whole"] .hex::before,
+html[data-market="whole"] .hex::after,
+html[data-market="whole"] .hex .face::before,
+html[data-market="whole"] .hex .face::after {
+  content: none;
+  mask-image: none;
+}
+
+html[data-market="whole"] .hex .face {
+  height: 52px;
+  padding-inline: 16px;
+  border: 2px solid var(--market-on-action);
+  border-radius: 17px 6px;
+  background: var(--market-action);
+  box-shadow: 0 4px var(--market-on-action);
+  transform: none;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-weight: 700;
+  color: var(--market-on-action);
+}
+
+html[data-market="whole"] .hex--quiet .face {
+  border-color: var(--market-boundary);
+  background: var(--market-field);
+  box-shadow: none;
+  color: var(--market-text);
+}
+
+html[data-market="whole"] .hex--small .face {
+  height: 48px;
+  font-size: 1rem;
+}
+
+@media (hover: hover) {
+  html[data-market="whole"] .hex:hover {
+    --y: 0px;
+  }
+
+  html[data-market="whole"] .hex:hover .face {
+    background: color-mix(in srgb, var(--market-action) 90%, white);
+  }
+
+  html[data-market="whole"] .hex--quiet:hover .face {
+    background: color-mix(in srgb, var(--market-text) 7%, var(--market-field));
+  }
+}
+
+html[data-market="whole"] .hex:active .face {
+  transform: translateY(3px);
+  box-shadow: 0 1px var(--market-on-action);
+}
+
+html[data-market="whole"] .hex--quiet:active .face {
+  box-shadow: none;
+}
+
+html[data-market="whole"] .hex:focus-visible {
+  filter: none;
+  outline: 3px solid var(--market-focus);
+  outline-offset: 2px;
+}
+
+html[data-market="whole"] .hxp,
+html[data-market="whole"] .hxp::before {
+  mask: none;
+  border-radius: 8px 3px;
+}
+
+html[data-market="whole"] .hxp {
+  background: var(--market-on-action);
+}
+
+html[data-market="whole"] .hxp::before {
+  background: var(--market-cover);
+}
+
 @media (forced-colors: active) {
   .hex::before,
   .hex::after,

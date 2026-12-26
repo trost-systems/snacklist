@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data:; font-src data:; form-action 'none'; base-uri 'none'">
+  <title>Snacklist · Quick Add</title>
+  <style>/*STYLE*/</style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Examples">
+      <button data-example="usual"></button>
+      <button data-example="duplicate"></button>
+      <button data-example="long"></button>
+      <button data-example="empty"></button>
+      <button id="restart"></button>
+    </nav>
+    <div id="compareUser" role="group" aria-label="Compare">
+      <button data-view="Anna" aria-pressed="true"></button>
+      <button data-view="Ben" aria-pressed="false"></button>
+    </div>
+    <div id="phones" data-view="Anna"></div>
+    <div class="foot">
+      <p id="guide"></p>
+      <div class="prefs">
+        <select id="theme" aria-label="Theme">
+          <option>Pickle</option><option>Berry</option><option>Lemon</option><option>Tomato</option>
+        </select>
+        <button id="lang"></button>
+        <button id="night"></button>
+        <button id="audio"></button>
+      </div>
+    </div>
+    <div id="announce" role="status" class="sr"></div>
+    <input id="file" type="file" hidden accept="image/png,image/jpeg,image/webp,image/avif">
+  </main>
+  <script>const pack=/*KIT*/;/*SCRIPT*/</script>
+</body>
+</html>

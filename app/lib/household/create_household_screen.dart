@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/design/field_border.dart';
+import 'package:family_groceries/design/market_setup.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/onboarding_page.dart';
@@ -87,10 +88,20 @@ class _CreateHouseholdScreenState() extends State<CreateHouseholdScreen> {
       }
       return;
     }
+    final session = context.read<SessionCubit>();
+    var stores = const <NewStore>[];
     if (!skip) {
       _picker.currentState?.addTyped();
+      final choices = await NewStoresPicker.reviewApps(context, _stores);
+      if (!mounted ||
+          choices == null ||
+          session.isClosed ||
+          context.read<SessionCubit>() != session ||
+          _busy) {
+        return;
+      }
+      stores = choices;
     }
-    final session = context.read<SessionCubit>();
     final independent = _independent;
     setState(() {
       _busy = true;
@@ -98,11 +109,7 @@ class _CreateHouseholdScreenState() extends State<CreateHouseholdScreen> {
       _problem = null;
     });
     try {
-      await session.createHousehold(
-        name,
-        stores: skip ? const [] : _stores,
-        from: widget.from,
-      );
+      await session.createHousehold(name, stores: stores, from: widget.from);
       // Onboarding's router moves on by itself once there is a household.
       if (mounted && independent) {
         leaveStep(context);
@@ -198,15 +205,11 @@ class _CreateHouseholdScreenState() extends State<CreateHouseholdScreen> {
             key: const ValueKey('create-problem'),
           ),
         const SizedBox(height: 24),
-        FilledButton(
+        setupAction(
           key: const ValueKey('create-household'),
           onPressed: _busy ? null : () => unawaited(_create()),
-          child: _busy
-              ? const SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text(independent ? l10n.create : l10n.createHousehold),
+          busyLabel: _busy ? l10n.loading : null,
+          label: independent ? l10n.create : l10n.createHousehold,
         ),
         const SizedBox(height: 8),
         TextButton(

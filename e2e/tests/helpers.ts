@@ -74,12 +74,14 @@ export const addField = (page: Page): Locator => page.getByRole('textbox', { nam
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * A list row, a checkbox (unchecked while open, checked while it leaves); its accessible name is
- * the item name, a space, then the quantity. A row under "Zuletzt verwendet" is a button ending in
- * "Wieder auf die Liste" and is not one (`usedRow`).
+ * The checkbox is checked as the row leaves. Its name starts with the item, followed
+ * by any details and quantity. The edit button and the restore button have separate locators.
  */
 export const itemRow = (page: Page, name: string): Locator =>
   page.getByRole('checkbox', { name: new RegExp(`^(?!.* ${usedAction}$)${escape(name)}( |$)`) });
+
+export const itemName = (page: Page, name: string): Locator =>
+  page.getByRole('button', { name: new RegExp(`^(?:Bearbeiten|Edit) · ${escape(name)}(?: · |$)`) });
 
 const usedAction = 'Wieder auf die Liste';
 
@@ -119,8 +121,8 @@ export const actionSnackBar = (page: Page, text: string): Locator => page.getByR
  * The list's sync indicator (job 161), card or pill: one button whose name starts with the state.
  * On web its text is the button's name, not page text, so getByText would never find it.
  */
-export const offlineIndicator = (page: Page): Locator => page.getByRole('button', { name: /^Offline:/ });
-export const failingIndicator = (page: Page): Locator => page.getByRole('button', { name: /^Sync gestört:/ });
+export const offlineIndicator = (page: Page): Locator => page.getByRole('button', { name: /^Offline[:.]/ });
+export const failingIndicator = (page: Page): Locator => page.getByRole('button', { name: /^Sync (?:gestört:|pausiert\.)/ });
 
 export const listBarHeight = 68;
 
@@ -243,10 +245,10 @@ export async function within(ms: number, check: (timeout: number) => Promise<unk
   }
 }
 
-/** Opens an item's edit sheet with a right click, the web's long-press, scrolling to it first. */
+/** Opens the editor by tapping the item name, scrolling to it first. */
 export async function openEdit(page: Page, name: string): Promise<void> {
-  await reveal(page, itemRow(page, name));
-  await itemRow(page, name).click({ button: 'right' });
+  await reveal(page, itemName(page, name));
+  await itemName(page, name).click();
   await expect(editSheet(page)).toBeVisible();
 }
 
@@ -344,12 +346,6 @@ export async function finger(
   await onMove?.();
   await page.waitForTimeout(pause);
   await send('pointerup', last);
-}
-
-/** A finger held still on the middle of [target] for 700 ms, then lifted. */
-export async function fingerHold(page: Page, target: Locator): Promise<void> {
-  const b = await boxOf(target);
-  await finger(page, [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }], { hold: 700 });
 }
 
 /** A finger swipe to the left across most of [target]'s width, along its middle. */

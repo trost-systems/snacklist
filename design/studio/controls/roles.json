@@ -1,0 +1,7 @@
+{
+  "onBright": "#29151c",
+  "light": { "danger": "#9e1d32", "focus": "#243cd0" },
+  "dark": { "danger": "#ffacb3", "focus": "#a7cfff" },
+  "shape": { "round": 17, "tight": 6, "smallRound": 12, "smallTight": 5, "checkRound": 8, "checkTight": 3 },
+  "type": { "title": 30, "item": 23, "button": 17, "body": 16, "detail": 14 }
+}

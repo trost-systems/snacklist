@@ -1,0 +1,824 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Snacklist · Sound review 7</title>
+    <style>
+      /* SHARED */
+      main {
+        max-width: 780px;
+      }
+      #meter {
+        display: flex;
+        gap: 4px;
+      }
+      #meter button {
+        min-height: 33px;
+        font-size: 12px;
+      }
+      #menu {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      #meter {
+        flex: 1;
+      }
+      #switch {
+        font-size: 12px;
+        min-height: 33px;
+      }
+      #intro {
+        margin: 0;
+        color: var(--sub);
+        font-size: 13px;
+        line-height: 1.45;
+      }
+      .sound .title {
+        font-weight: 600;
+        white-space: normal;
+        text-align: left;
+        overflow-wrap: anywhere;
+      }
+      .sound b {
+        min-width: 36px;
+      }
+      #refs {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        flex-wrap: wrap;
+        font-size: 12px;
+        color: var(--sub);
+      }
+      #refs button {
+        min-height: 34px;
+        font-size: 12px;
+        color: var(--ink);
+      }
+      #refs button.playing {
+        color: white;
+        background: var(--blue);
+      }
+      #refs button:focus-visible {
+        outline-offset: 0;
+      }
+      #pair,
+      #more {
+        flex: 1;
+        min-width: 0;
+      }
+      #info {
+        min-height: 1.45em;
+      }
+      #rack {
+        align-content: start;
+      }
+      #rack .take {
+        min-width: 0;
+      }
+      #display.scene {
+        grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
+      }
+      .scene #rack .sound time {
+        display: none;
+      }
+      .scene .sound .title {
+        max-width: 48%;
+      }
+      #stage {
+        align-self: start;
+        gap: 7px;
+      }
+      #frame {
+        max-height: 405px;
+        background: var(--soft);
+      }
+      #stage select {
+        width: 100%;
+        margin: auto;
+      }
+      #feedback {
+        gap: 7px;
+      }
+      footer small {
+        font-size: 12px;
+      }
+      #voice {
+        font-size: 12px;
+        color: var(--sub);
+        margin: 0;
+      }
+      @media (min-width: 621px) {
+        #stage {
+          width: min(100%, 324px);
+          margin: auto;
+        }
+        .toolbar button {
+          font-size: 13px;
+          padding: 8px;
+        }
+      }
+      @media (max-width: 620px) {
+        #display.scene {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        #stage {
+          width: min(100%, 212px);
+        }
+        #meter button {
+          font-size: 11px;
+        }
+        #menu {
+          gap: 5px;
+        }
+        #switch {
+          font-size: 11px;
+          padding-inline: 6px;
+        }
+        #intro {
+          font-size: 12px;
+        }
+        #rack .sound .title {
+          max-width: 47%;
+          font-size: 12px;
+        }
+        #refs {
+          gap: 4px;
+        }
+        #refs button {
+          font-size: 11px;
+          min-height: 33px;
+        }
+        .toolbar {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .toolbar.three {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .toolbar button {
+          font-size: 12px;
+          padding: 7px 3px;
+        }
+        #rack .sound time {
+          font-size: 10px;
+          display: inline;
+        }
+      }
+      @media (max-width: 480px) {
+        #menu {
+          display: grid;
+          grid-template-columns: 1fr;
+        }
+        #switch {
+          min-height: 25px;
+          color: var(--accent);
+          padding: 2px 0;
+        }
+        #meter button {
+          min-height: 30px;
+        }
+        #rack .sound time {
+          display: none;
+        }
+        #rack .sound b {
+          min-width: 31px;
+        }
+        .toolbar button svg {
+          display: none;
+        }
+        #intro {
+          font-size: 12px;
+        }
+        #meter button {
+          font-size: 11px;
+        }
+        footer {
+          flex-wrap: wrap;
+        }
+      }
+      #sourceTake {
+        font-size: 12px;
+        min-height: 34px;
+      }
+      #refs .refgroup {
+        display: inline-flex;
+        gap: 3px;
+      }
+      #refs button[aria-pressed='true'] {
+        background: var(--gold);
+        color: var(--navy);
+        border-color: var(--gold);
+      }
+      #refs button[aria-pressed='true'] svg {
+        fill: currentColor;
+      }
+      #refs .short {
+        padding: 5px 8px;
+      }
+      #sourceTake.active {
+        color: white;
+        background: var(--blue);
+      }
+      @media (max-width: 480px) {
+        #sourceTake {
+          font-size: 11px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <nav aria-label="Select action">
+        <button id="back" aria-label="Previous action">←</button
+        ><select aria-label="Choose action" id="action"></select
+        ><button id="next" aria-label="Next action">→</button>
+      </nav>
+      <div id="menu">
+        <div id="meter" aria-label="Actions"></div>
+        <button id="switch">Current picks</button>
+      </div>
+      <p id="intro"></p>
+      <div class="strip">
+        <div class="modes">
+          <button id="solo" aria-pressed="true">Sound only</button
+          ><button id="picture" aria-pressed="false">With video</button>
+        </div>
+        <div class="controls">
+          <button id="app" aria-pressed="false">App level</button
+          ><button id="music" hidden aria-pressed="false">Music</button>
+        </div>
+      </div>
+      <div id="display">
+        <section id="stage" hidden>
+          <button id="frame" aria-label="Play or stop clip">
+            <video muted playsinline preload="auto" id="video"></video>
+            <div id="timeline"></div></button
+          ><select id="shot" aria-label="Choose scene"></select>
+        </section>
+        <section id="rack" aria-label="Sound options"></section>
+      </div>
+      <div id="refs"></div>
+      <button id="sourceTake" hidden>Source audio</button>
+      <div class="toolbar">
+        <button id="compare">Play all</button><button id="again">Play</button><button id="pair">Pair</button
+        ><button id="more">Repeat 3×</button>
+      </div>
+      <div id="info" role="status" aria-live="polite"></div>
+      <section id="feedback">
+        <div class="choice">
+          <input id="note" aria-label="Notes for this action" /><button id="none" aria-pressed="false">
+            Prefer silence
+          </button>
+        </div>
+        <footer><span id="storage"></span><button id="copy">Copy picks</button></footer>
+        <pre id="output" tabindex="0" hidden></pre>
+      </section>
+      <p id="voice">04 will follow 03. For 16, each object gets its own landing sound.</p>
+    </main>
+    <script>
+      const data = PANEL_DATA;
+      const $ = (s) => document.querySelector(s),
+        video = $('#video'),
+        pages = data.pages,
+        samples = data.sounds;
+      const list = data.order.filter((k) => !pages[k].fixed),
+        kept = data.order.filter((k) => pages[k].fixed);
+      const focus = data.version === 8;
+      const keyName = 'snacklist.sound.review' + (data.version || 7);
+      if (focus) {
+        document.title = 'Snacklist · Sound review 8';
+        $('#voice').textContent =
+          '04 follows E1. Choose 12 with 11. Each object in 16 keeps its own landing sound.';
+      }
+      let prefs = {},
+        saved = false;
+      try {
+        prefs = JSON.parse(localStorage.getItem(keyName) || '{}') || {};
+        saved = true;
+      } catch {}
+      let key = focus ? '09T' : '03',
+        current,
+        film = false,
+        music = false,
+        quiet = false,
+        shotIndex = 0,
+        ctx,
+        pool,
+        bed;
+      let timer,
+        raf,
+        token = 0,
+        sources = [],
+        playing = false;
+      const remembered = {};
+      const page = () => pages[key],
+        group = () => (page().fixed ? kept : list);
+      const choices = () => page().options;
+      const info = (t) => ($('#info').textContent = t);
+      const sid = (k) => (quiet && pages[k].gain !== null ? 'app-' : 'film-') + k;
+      const pref = (k) => prefs[sid(k)] || {};
+      const chosen = (k) =>
+        remembered[sid(k)] || pages[k].options.find((uid) => uid === pref(k).pick) || pages[k].options[0];
+      const sel = (id, on) => $(id).setAttribute('aria-pressed', String(on));
+      const push = (el, text, fn) => {
+        const b = document.createElement('button');
+        b.textContent = text;
+        b.onclick = fn;
+        el.append(b);
+        return b;
+      };
+      const shotFor = (k) => data.scenes[pages[k].num][k === key ? shotIndex : 0];
+      const glyph =
+        '<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l13 8L6 20z"/></svg>';
+      const star =
+        '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.7"><path d="M12 2.5l2.95 6 6.61.96-4.78 4.65 1.13 6.57L12 17.57l-5.91 3.11 1.13-6.57-4.78-4.65 6.61-.96z"/></svg>';
+      function wave(o) {
+        const bars = o.bars.map((h, i) => 'M' + (1 + 3 * i) + ' ' + (50 - h / 2) + 'v' + h).join('');
+        return (
+          '<span class="wave" aria-hidden="true"><svg viewBox="0 0 180 100" preserveAspectRatio="none"><path stroke="currentColor" stroke-width="1.9" d="' +
+          bars +
+          '"/></svg></span>'
+        );
+      }
+      function pairs(uid = current) {
+        const o = samples[uid];
+        if (focus) {
+          if (key === '04' || key === '03') return [['03-E1'], [key === '04' ? uid : chosen('04')]];
+          if (key === '15') return [];
+          if (key === '10') return [['10-C-old'], [uid]];
+          if (key === '13') return [['13-B-old'], [uid]];
+        }
+        if (key === '03') return [['03-' + o.label[0] + '-old'], [uid]];
+        if (key === '06') return [['05-A'], [uid]];
+        if (key === '09F' || key === '09T') return [[chosen('09F'), chosen('09T')]];
+        if (key === '11' || key === '12') return [['11-' + o.label], ['12-' + o.label]];
+        if (key === '15') return [['15-D-old'], [uid]];
+        if (key === '01' || key === '02') return [['01-G1'], ['02-C']];
+        if (key === '05') return [['05-A'], ['06-A2']];
+        return [];
+      }
+      function named(uid) {
+        const s = samples[uid];
+        if (s.status === 'Reference') return s.key === '17' ? '17C' : 'Old ' + s.label;
+        if (s.key === '17') return 'Original';
+        if (s.key === '01' || s.key.startsWith('09')) return s.label;
+        return s.key + s.label;
+      }
+      function status() {
+        const c = page(),
+          rows = $('#rack').children,
+          pair = pairs();
+        for (const [j, row] of Array.from(rows).entries()) {
+          const uid = c.options[j];
+          row.classList.toggle('selected', current === uid);
+          row.querySelector('.sound').setAttribute('aria-pressed', String(current === uid));
+          row.querySelector('.pin')?.setAttribute('aria-pressed', String(pref(key).pick === uid));
+        }
+        for (const pin of document.querySelectorAll('[data-refpin]'))
+          pin.setAttribute('aria-pressed', String(pref(key).pick === pin.dataset.refpin));
+        $('#sourceTake').hidden = !(focus && key === '09T');
+        $('#sourceTake').textContent = 'Source audio · ' + samples[current].name;
+        for (const b of $('#meter').children) {
+          b.classList.toggle('saved', !!pref(b.dataset.key).pick || c.fixed);
+          b.classList.toggle('current', key === b.dataset.key);
+          b.setAttribute('aria-current', key === b.dataset.key ? 'true' : 'false');
+        }
+        $('#compare').hidden = c.fixed && key !== '17';
+        $('#compare').textContent =
+          key === '06' ? 'Old → new' : key === '17' ? 'Original → C' : 'Play all 5';
+        $('#again').textContent = playing
+          ? 'Stop'
+          : key === '17'
+            ? 'Play original'
+            : 'Play ' + samples[current].label;
+        $('#pair').hidden = !pair.length;
+        $('#pair').textContent = key.startsWith('09')
+          ? 'Mix ' + pair.flat().map(named).join(' + ')
+          : pair.flat().map(named).join(' → ');
+        $('#pair').title = key.startsWith('09')
+          ? 'Play both sounds on the quantity scene'
+          : 'Play the two sounds in order';
+        $('#more').textContent = ['11', '12'].includes(key) ? 'Play 5 pairs' : 'Repeat 3×';
+        $('.toolbar').classList.toggle('three', !pair.length || $('#compare').hidden);
+        sel('#none', pref(key).pick === '-');
+        $('#storage').textContent =
+          list.filter((k) => pref(k).pick).length +
+          ' of ' +
+          list.length +
+          ' reviewed · ' +
+          (saved ? 'Saved here' : 'Session only');
+        if (!playing)
+          info(
+            c.fixed
+              ? 'Current choice · ' + named(current) + ' · ' + samples[current].name
+              : pref(key).pick
+                ? 'Your choice · ' +
+                  (pref(key).pick === '-'
+                    ? 'Silence'
+                    : samples[pref(key).pick].label + ' · ' + samples[pref(key).pick].name)
+                : quiet
+                  ? 'App level · ' + c.gain + ' dB · Separate app picks'
+                  : 'Star a favorite or add a note.',
+          );
+      }
+      function save() {
+        try {
+          localStorage.setItem(keyName, JSON.stringify(prefs));
+        } catch {
+          saved = false;
+        }
+        $('#output').hidden = true;
+        status();
+      }
+      function vote(uid) {
+        const entry = (prefs[sid(key)] ??= {});
+        entry.pick = entry.pick === uid ? '' : uid;
+        if (uid !== '-' && choices().includes(uid)) current = remembered[sid(key)] = uid;
+        save();
+      }
+      function loadFilm(k, poster) {
+        if (!film) return;
+        const shot = shotFor(k);
+        if (video.dataset.file !== shot.file) {
+          video.src = 'data:video/mp4;base64,' + shot.video;
+          video.dataset.file = shot.file;
+        }
+        video.currentTime = poster
+          ? k === '17'
+            ? 1.76
+            : k.startsWith('09')
+              ? 0.94
+              : shot.hits[0] + 0.13
+          : 0;
+      }
+      function clear() {
+        clearTimeout(timer);
+        cancelAnimationFrame(raf);
+        $('#sourceTake').classList.remove('active');
+        video.onended = null;
+        video.pause();
+        for (const s of sources) {
+          try {
+            s.stop();
+          } catch {}
+        }
+        sources = [];
+        $('#timeline').style.transform = 'scaleX(0)';
+        for (const b of document.querySelectorAll('.playing')) {
+          b.classList.remove('playing');
+          b.style.removeProperty('--fill');
+        }
+      }
+      function stop() {
+        token++;
+        clear();
+        playing = false;
+        if (film && video.dataset.file !== shotFor(key).file) loadFilm(key, true);
+        if (current) status();
+      }
+      function select(k, scene = 0) {
+        stop();
+        key = k;
+        shotIndex = scene;
+        const c = page();
+        if (c.gain === null) quiet = false;
+        current = chosen(k);
+        $('#action').value = k;
+        $('#intro').textContent = c.tip;
+        $('#switch').textContent = c.fixed ? 'Back to review' : 'Current picks';
+        $('#meter').replaceChildren();
+        for (const id of group()) {
+          const b = push($('#meter'), id, () => select(id));
+          b.dataset.key = id;
+          b.title = pages[id].title;
+          b.setAttribute('aria-label', id + ' · ' + pages[id].title);
+        }
+        $('#rack').replaceChildren();
+        for (const uid of choices()) {
+          const o = samples[uid],
+            row = document.createElement('div');
+          row.className = 'take';
+          row.dataset.uid = uid;
+          const b = push(row, '', () => {
+            current = remembered[sid(key)] = uid;
+            play([[uid]]);
+          });
+          b.className = 'sound';
+          b.innerHTML =
+            '<b>' +
+            o.label +
+            '</b><span class="title">' +
+            o.name +
+            '</span>' +
+            wave(o) +
+            '<time>' +
+            o.length +
+            ' ms</time>' +
+            glyph;
+          b.setAttribute('aria-label', 'Play ' + o.label + ' ' + o.name);
+          if (!c.fixed) {
+            const pin = push(row, '', () => vote(uid));
+            pin.className = 'pin';
+            pin.innerHTML = star;
+            pin.setAttribute('aria-label', 'Favorite ' + o.label + ' ' + o.name);
+          }
+          $('#rack').append(row);
+        }
+        $('#refs').hidden = !c.refs.length;
+        $('#refs').replaceChildren(document.createTextNode(k === '17' ? 'Alternative' : 'Previous'));
+        for (const uid of c.refs) {
+          const cell = document.createElement('span');
+          cell.className = 'refgroup';
+          $('#refs').append(cell);
+          const b = push(cell, '', () => play([[uid]]));
+          b.dataset.uid = uid;
+          b.innerHTML = glyph + samples[uid].label + ' · ' + samples[uid].name;
+          if (focus && (k === '13' || uid === '11-10E-old')) {
+            const pin = push(cell, '', () => vote(uid));
+            pin.innerHTML = star;
+            pin.className = 'short';
+            pin.dataset.refpin = uid;
+            pin.setAttribute('aria-label', 'Favorite previous ' + samples[uid].label);
+          }
+        }
+        $('#app').hidden = c.gain === null;
+        sel('#app', quiet);
+        $('#music').hidden = !film || quiet || k === '17';
+        sel('#music', music);
+        $('#shot').replaceChildren(...data.scenes[c.num].map((s, i) => new Option(s.label, i)));
+        $('#shot').value = String(shotIndex);
+        $('#shot').hidden = data.scenes[c.num].length === 1;
+        $('#note').placeholder = 'Notes for ' + k + ' · ' + c.title;
+        $('#note').value = pref(k).note || '';
+        $('#none').hidden = c.fixed;
+        $('#output').hidden = true;
+        $('#display').classList.toggle('scene', film);
+        $('#stage').hidden = !film;
+        sel('#picture', film);
+        sel('#solo', !film);
+        loadFilm(k, true);
+        status();
+      }
+      function decode(str) {
+        return ctx.decodeAudioData(Uint8Array.from(atob(str), (ch) => ch.charCodeAt(0)).buffer);
+      }
+      function source(buffer, level) {
+        const src = ctx.createBufferSource(),
+          gain = ctx.createGain();
+        src.buffer = buffer;
+        gain.gain.value = level;
+        src.connect(gain).connect(ctx.destination);
+        sources.push(src);
+        return [src, gain.gain];
+      }
+      $('#sourceTake').onclick = async () => {
+        stop();
+        const stamp = token;
+        playing = true;
+        status();
+        try {
+          ctx ??= new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
+          await ctx.resume();
+          const clip = await decode(data.excerpts[current]);
+          if (stamp !== token) return;
+          const [src] = source(clip, 1);
+          $('#sourceTake').classList.add('active');
+          info(samples[current].name + ' · Original timing · Freesound CC0');
+          src.onended = () => {
+            if (token === stamp) stop();
+          };
+          src.start();
+        } catch (e) {
+          if (token === stamp) {
+            stop();
+            info('Open listen.html offline to play the recording.');
+          }
+        }
+      };
+      async function play(queue) {
+        stop();
+        const stamp = token;
+        playing = true;
+        status();
+        try {
+          ctx ??= new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
+          const resumed = ctx.resume();
+          pool ??= decode(data.audio);
+          const score = film && music && !quiet && key !== '17';
+          if (score) bed ??= decode(data.bed);
+          const [pcm, mix] = await Promise.all([pool, score ? bed : null, resumed]);
+          if (token !== stamp) return;
+          let index = 0;
+          async function step() {
+            if (stamp !== token) return;
+            clear();
+            if (index >= queue.length) {
+              stop();
+              return;
+            }
+            const part = queue[index++],
+              o = samples[part[0]],
+              k = o.key,
+              c = pages[k],
+              shot = shotFor(k);
+            const tags = part
+              .map((uid) => document.querySelector('[data-uid="' + uid + '"]'))
+              .filter(Boolean);
+            tags.forEach((r) => r.classList.add('playing'));
+            info(
+              part.map((uid) => named(uid) + ' · ' + samples[uid].name).join('  +  ') +
+                (queue.length > 1 ? '    ·    ' + index + ' / ' + queue.length : ''),
+            );
+            let start = ctx.currentTime + 0.018;
+            if (film) {
+              loadFilm(k, false);
+              await video.play();
+              if (stamp !== token) return;
+              start = ctx.currentTime - video.currentTime;
+            }
+            let end = 0;
+            const field = k.startsWith('09'),
+              both = part.length > 1;
+            for (const uid of part) {
+              const x = samples[uid],
+                times = field ? x.hits : shot.hits;
+              for (const [j, at] of times.entries()) {
+                const event = film ? at - x.lead / 1000 : both ? at - 0.11 - x.lead / 1000 : at - times[0];
+                const vol = (quiet ? 10 ** (c.gain / 20) : 1) * (j ? 0.92 : 1);
+                const [src] = source(pcm, vol);
+                src.start(Math.max(0, start + event), x.start / 48000, x.length / 1000);
+                end = Math.max(end, event + x.length / 1000);
+              }
+            }
+            if (mix) {
+              const [bg, g] = source(mix, 0);
+              g.setValueAtTime(0, start);
+              g.linearRampToValueAtTime(0.48, start + 0.08);
+              g.setValueAtTime(0.48, start + shot.time - 0.12);
+              g.linearRampToValueAtTime(0, start + shot.time);
+              bg.start(start, c.musicAt, shot.time);
+            }
+            const next = () => step().catch(failure);
+            if (film)
+              video.onended = () => {
+                timer = setTimeout(next, 85);
+              };
+            else
+              timer = setTimeout(
+                next,
+                1000 * (index === queue.length ? Math.max(0.32, end + 0.08) : Math.max(0.79, end + 0.31)),
+              );
+            function draw() {
+              if (stamp !== token) return;
+              const f = Math.min(
+                1,
+                Math.max(0, film ? video.currentTime / shot.time : (ctx.currentTime - start) / end),
+              );
+              for (const r of tags) r.style.setProperty('--fill', f);
+              if (film) $('#timeline').style.transform = 'scaleX(' + f + ')';
+              if (f < 1) raf = requestAnimationFrame(draw);
+            }
+            draw();
+          }
+          await step();
+        } catch (e) {
+          failure(e);
+        }
+        function failure(e) {
+          if (token === stamp) {
+            stop();
+            console.warn(e);
+            info('Open listen.html in a current browser to play this clip.');
+          }
+        }
+      }
+      function move(step) {
+        const a = group();
+        select(a[(a.indexOf(key) + step + a.length) % a.length]);
+      }
+      for (const [label, keys] of [
+        ['Review', list],
+        ['Current picks', kept],
+      ]) {
+        const row = document.createElement('optgroup');
+        row.label = label;
+        for (const k of keys) row.append(new Option(k + '  ·  ' + pages[k].title, k));
+        $('#action').append(row);
+      }
+      $('#action').onchange = (e) => select(e.target.value);
+      $('#back').onclick = () => move(-1);
+      $('#next').onclick = () => move(1);
+      let lastOpen = key;
+      $('#switch').onclick = () => {
+        if (page().fixed) select(lastOpen);
+        else {
+          lastOpen = key;
+          select('01');
+        }
+      };
+      $('#shot').onchange = (e) => {
+        select(key, +e.target.value);
+        play([[current]]);
+      };
+      $('#solo').onclick = () => {
+        film = false;
+        select(key, shotIndex);
+      };
+      $('#picture').onclick = () => {
+        film = true;
+        select(key, shotIndex);
+      };
+      $('#app').onclick = () => {
+        quiet = !quiet;
+        music = false;
+        select(key, shotIndex);
+        play([[current]]);
+      };
+      $('#music').onclick = () => {
+        music = !music;
+        sel('#music', music);
+        play([[current]]);
+      };
+      $('#frame').onclick = $('#again').onclick = () => (playing ? stop() : play([[current]]));
+      $('#compare').onclick = () =>
+        play(
+          (key === '06'
+            ? [...page().refs, ...choices()]
+            : key === '17'
+              ? [...choices(), ...page().refs]
+              : choices()
+          ).map((u) => [u]),
+        );
+      $('#more').onclick = () =>
+        play(
+          ['11', '12'].includes(key)
+            ? choices().flatMap((uid) => pairs(uid))
+            : [[current], [current], [current]],
+        );
+      $('#pair').onclick = () => play(pairs());
+      $('#none').onclick = () => vote('-');
+      $('#note').oninput = (e) => {
+        (prefs[sid(key)] ??= {}).note = e.target.value;
+        save();
+      };
+      $('#copy').onclick = async () => {
+        const lines = ['Snacklist · Review ' + (data.version || 7)];
+        for (const [id, p] of Object.entries(prefs)) {
+          if (!p.pick && !p.note) continue;
+          const [mode, k] = id.split('-'),
+            x = samples[p.pick];
+          lines.push(
+            [
+              mode + ' ' + k + ' ' + pages[k].title,
+              p.pick === '-' ? 'Silence' : x ? x.label + ' · ' + x.name : '',
+              p.note,
+            ]
+              .filter(Boolean)
+              .join(' — '),
+          );
+        }
+        if (lines.length === 1) {
+          info('Star a favorite or add a note first.');
+          return;
+        }
+        const text = lines.join('\n');
+        try {
+          await navigator.clipboard.writeText(text);
+          info('Picks and notes copied.');
+        } catch {
+          const out = $('#output');
+          out.textContent = text;
+          out.hidden = false;
+          out.focus();
+          const range = document.createRange();
+          range.selectNodeContents(out);
+          const sel = getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+          info('Copy the selected text below.');
+        }
+      };
+      window.addEventListener('keydown', (e) => {
+        if (
+          e.altKey ||
+          e.ctrlKey ||
+          e.metaKey ||
+          ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)
+        )
+          return;
+        if (e.key === 'Escape') stop();
+        else if (e.key === 'ArrowRight') move(1);
+        else if (e.key === 'ArrowLeft') move(-1);
+        else if (/^[1-5]$/.test(e.key) && choices()[Number(e.key) - 1])
+          $('#rack').children[Number(e.key) - 1].querySelector('.sound').click();
+        else return;
+        e.preventDefault();
+      });
+      window.addEventListener('pagehide', stop);
+      select(key);
+    </script>
+  </body>
+</html>
