@@ -118,6 +118,13 @@ test('reading an alert, changing head/base/notes and rejections never become app
   assert.equal(decide(s, next, 'reject', next.identity, now).status, 'rejected');
   assert.equal(observe(s, next, now).status, 'rejected');
 });
+test('an owner approval lasts 72 hours and then needs a fresh decision', () => {
+  const s = state();
+  s.grants = {};
+  decide(s, snap, 'approve', observe(s, snap, now).identity, now);
+  assert.equal(observe(s, snap, now + 72 * 3600000 - 1).status, 'approved');
+  assert.equal(observe(s, snap, now + 72 * 3600000).status, 'pending');
+});
 test('only the App can propose an incident repair even with a test in its own feature', () => {
   const s = state();
   s.grants.one = { ...grant, origin: 'incident', feature: 'list' };

@@ -35,7 +35,7 @@ const _guest = Household(
 
 void _connections({bool empty = false, bool broad = true}) {
   serverAccess.addAll({
-    '/rest/v1/rpc/mcp_lists_stores': true,
+    '/rest/v1/rpc/mcp_lists': true,
     '/rest/v1/rpc/claude_listing': false,
     '/rest/v1/rpc/unified_keys': true,
   });

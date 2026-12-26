@@ -23,8 +23,11 @@ export function tipFromMergeGroup(group) {
   const match = tipPattern.exec(group.head_ref || '');
   if (!match) return null;
   const number = Number(match[1]);
-  const head = match[2];
-  return validNumber(number) && sha(head) ? { number, head, groupSha: group.head_sha, base: group.base_sha } : null;
+  // GitHub names the temporary ref gh-readonly-queue/<base>/pr-<n>-<sha>
+  // with the queue entry's base commit, not the pull request head.
+  const queueBase = match[2];
+  return validNumber(number) && sha(queueBase) ?
+    { number, queueBase, groupSha: group.head_sha, base: group.base_sha } : null;
 }
 
 const queueQuery = `query Queue($owner: String!, $name: String!) {
@@ -86,8 +89,8 @@ async function inspectMember(read, number) {
 export async function authorizeMergeGroup(read, graphql, write, group, commit = change) {
   const tip = tipFromMergeGroup(group);
   if (!tip) throw new Refusal(409, 'Unrecognized merge group');
+  requireStack(tip.queueBase === tip.base, 'Merge group base moved');
   const queued = await queueMembers(graphql, tip.number);
-  requireStack(queued.at(-1).head === tip.head, 'Merge group tip head moved');
   const members = [];
   for (const entry of queued) {
     const fresh = await inspectMember(read, entry.number);
@@ -114,8 +117,8 @@ export async function authorizeMergeGroup(read, graphql, write, group, commit = 
 export async function rejectMergeGroup(read, write, group, reason) {
   const tip = tipFromMergeGroup(group);
   if (!tip) return;
-  const body = groupCheckBody(tip.groupSha, [{ number: tip.number, head: tip.head,
-    identity: digest({ number: tip.number, head: tip.head }), contentKey: 'rejected' }], false, reason);
+  const body = groupCheckBody(tip.groupSha, [{ number: tip.number,
+    identity: digest({ number: tip.number, queueBase: tip.queueBase }), contentKey: 'rejected' }], false, reason);
   const existing = await read('/commits/' + tip.groupSha + '/check-runs?check_name=' +
     encodeURIComponent(checkName) + '&filter=latest&per_page=100');
   const current = existing.check_runs?.find(c => c.app?.id === appId && c.name === checkName);
@@ -123,12 +126,21 @@ export async function rejectMergeGroup(read, write, group, reason) {
   else await write('/check-runs', 'POST', { head_sha: tip.groupSha, ...body });
 }
 
-export function enqueueOptions(head, method) {
-  requireStack(sha(head), 'Missing PR head');
-  return {
-    sha: head,
-    merge_method: method,
-    merge_action: 'merge_queue',
-    bypass_rules: false,
-  };
+export function enqueueMessages(result) {
+  return Array.isArray(result?.errors) ? result.errors.map(e => e?.message).filter(Boolean) : [];
+}
+
+export function alreadyQueued(result) {
+  return enqueueMessages(result).some(message =>
+    /already in the (?:merge )?queue|already queued/i.test(message));
+}
+
+export function enqueueOutcome(result) {
+  const entry = result?.data?.enqueuePullRequest?.mergeQueueEntry;
+  if (typeof entry?.id === 'string' && entry.id && !result?.errors?.length) {
+    return { phase: 'enqueued', entry };
+  }
+  if (alreadyQueued(result)) return { phase: 'enqueued' };
+  const message = enqueueMessages(result).join('; ') || 'Merge queue enqueue failed';
+  return { phase: 'failed', message };
 }

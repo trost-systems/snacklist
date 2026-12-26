@@ -5433,13 +5433,13 @@
     }
   },
   "agentSelected": "Nur ausgewählte Listen",
-  "agentCreate": "Ausgewählte Listen und neue private Listen",
-  "agentAll": "Alle aktuellen und künftigen Listen",
-  "agentCreateHelp": "Dein Assistent darf private Listen anlegen und nutzen. Andere Listen, die du erstellst oder denen du beitrittst, sieht er nicht.",
-  "agentAllHelp": "Dein Assistent darf private Listen anlegen und alle aktuellen und künftigen Listen nutzen, auch geteilte Listen, denen du später beitrittst.",
-  "agentOnlyHelp": "Dein Assistent darf nur die hier angezeigten Listen nutzen.",
-  "agentConnect": "KI-Assistenten verbinden",
-  "agentInstructions": "Öffne Snacklist in deiner KI-App oder füge diesen MCP-Server hinzu. Melde dich bei Snacklist an und prüfe den Zugriff.",
+  "agentCreate": "Ausgewählte Listen + neue Listen erstellen",
+  "agentAll": "Alle jetzigen und künftigen Listen",
+  "agentCreateHelp": "Der Assistent kann die hier ausgewählten Listen sowie private Listen, die er für dich erstellt, lesen und bearbeiten. Er kann auf diesen Listen auch Läden anlegen und umbenennen. Andere Listen bleiben privat.",
+  "agentAllHelp": "Der Assistent kann Listen erstellen und alle deine Listen lesen und ändern, auch Läden darauf, auch Listen, die du später erstellst oder die später mit dir geteilt werden.",
+  "agentOnlyHelp": "Der Assistent kann nur die hier ausgewählten Listen lesen und bearbeiten, auch Läden auf diesen Listen anlegen und umbenennen.",
+  "agentConnect": "KI-Assistent verbinden",
+  "agentInstructions": "Kopiere die Adresse und füge sie in deinem Assistenten als MCP-Server hinzu. Melde dich bei Snacklist an und wähle deine Listen. Du brauchst dafür keinen Schlüssel.",
   "agentGuideStep1Title": "Assistent öffnen",
   "@agentGuideStep1Title": {
     "description": "Market access AK1 OAuth guide"

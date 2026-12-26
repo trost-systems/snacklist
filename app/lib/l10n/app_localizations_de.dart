@@ -4715,29 +4715,29 @@ class AppLocalizationsDe extends AppLocalizations {
   String get agentSelected => 'Nur ausgewählte Listen';
 
   @override
-  String get agentCreate => 'Ausgewählte Listen und neue private Listen';
+  String get agentCreate => 'Ausgewählte Listen + neue Listen erstellen';
 
   @override
-  String get agentAll => 'Alle aktuellen und künftigen Listen';
+  String get agentAll => 'Alle jetzigen und künftigen Listen';
 
   @override
   String get agentCreateHelp =>
-      'Dein Assistent darf private Listen anlegen und nutzen. Andere Listen, die du erstellst oder denen du beitrittst, sieht er nicht.';
+      'Der Assistent kann die hier ausgewählten Listen sowie private Listen, die er für dich erstellt, lesen und bearbeiten. Er kann auf diesen Listen auch Läden anlegen und umbenennen. Andere Listen bleiben privat.';
 
   @override
   String get agentAllHelp =>
-      'Dein Assistent darf private Listen anlegen und alle aktuellen und künftigen Listen nutzen, auch geteilte Listen, denen du später beitrittst.';
+      'Der Assistent kann Listen erstellen und alle deine Listen lesen und ändern, auch Läden darauf, auch Listen, die du später erstellst oder die später mit dir geteilt werden.';
 
   @override
   String get agentOnlyHelp =>
-      'Dein Assistent darf nur die hier angezeigten Listen nutzen.';
+      'Der Assistent kann nur die hier ausgewählten Listen lesen und bearbeiten, auch Läden auf diesen Listen anlegen und umbenennen.';
 
   @override
-  String get agentConnect => 'KI-Assistenten verbinden';
+  String get agentConnect => 'KI-Assistent verbinden';
 
   @override
   String get agentInstructions =>
-      'Öffne Snacklist in deiner KI-App oder füge diesen MCP-Server hinzu. Melde dich bei Snacklist an und prüfe den Zugriff.';
+      'Kopiere die Adresse und füge sie in deinem Assistenten als MCP-Server hinzu. Melde dich bei Snacklist an und wähle deine Listen. Du brauchst dafür keinen Schlüssel.';
 
   @override
   String get agentGuideStep1Title => 'Assistent öffnen';

@@ -250,8 +250,8 @@ void main() {
             find.text(
               create
                   ? (german
-                        ? 'Ausgewählte Listen und neue private Listen'
-                        : 'Selected lists and list creation')
+                        ? 'Ausgewählte Listen + neue Listen erstellen'
+                        : 'Selected lists + create new ones')
                   : (german ? 'Nur ausgewählte Listen' : 'Selected lists only'),
             ),
             findsOneWidget,

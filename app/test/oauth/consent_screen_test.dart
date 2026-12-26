@@ -789,6 +789,7 @@ void main() {
     late List<http.Request> calls;
     late Set<String> missing;
     late bool available;
+    late bool independentTools;
     late bool alreadyApproved;
     late bool reject;
     late SupabaseConsentApi consent;
@@ -805,6 +806,7 @@ void main() {
       calls = [];
       missing = {};
       available = true;
+      independentTools = true;
       alreadyApproved = false;
       reject = false;
       final client = SupabaseClient(
@@ -841,7 +843,8 @@ void main() {
                     },
             ),
             'consent' => reply(redirect),
-            'mcp_lists_stores' => reply(true),
+            'mcp_lists_stores' => reply(!independentTools),
+            'mcp_lists' => reply(independentTools),
             'my_list_grants' => reply([list]),
             'agent_creation_available' => reply(available),
             'grant_agent_lists' when reject => reply({
@@ -859,6 +862,23 @@ void main() {
       consent = SupabaseConsentApi(
         client,
         session: () => _sessionAt(DateTime.now().add(const Duration(hours: 1))),
+      );
+    });
+
+    test('the legacy switch cannot enable independent list tools', () async {
+      independentTools = false;
+      for (final absent in [false, true]) {
+        if (absent) {
+          missing.add('mcp_lists');
+        }
+        final request = await consent.getDetails('request') as NeedsConsent;
+        expect(request.requiresList, isTrue);
+        expect(request.listsStores, isFalse);
+        expect(request.canCreate, isFalse);
+      }
+      expect(
+        calls.map((r) => r.url.pathSegments.last),
+        isNot(contains('agent_creation_available')),
       );
     });
 
@@ -910,9 +930,13 @@ void main() {
       expect(await consent.getDetails('request'), isA<AlreadyApproved>());
       expect(
         calls.map((r) => r.url.pathSegments.last),
-        isNot(contains('agent_creation_available')),
+        unorderedEquals([
+          'request',
+          'mcp_lists_stores',
+          'mcp_lists',
+          'my_list_grants',
+        ]),
       );
-      expect(calls, hasLength(3));
     });
 
     test(

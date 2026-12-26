@@ -216,10 +216,15 @@ test('an offline household add survives adoption, a lost reply and an app upgrad
   test.setTimeout(120_000);
   const admin = adminClient();
   const host = await browser.newContext({ viewport: phone });
-  const guest = await browser.newContext({ viewport: phone });
+  // With both devices in one Chromium process, emulating offline for
+  // the guest can delay the owner's otherwise fast responses by seconds.
+  const guestBrowser = await browser.browserType().launch();
   const alice = newEmail('upgrade-owner');
   const bob = newEmail('upgrade-guest');
   try {
+    const guest = await guestBrowser.newContext({
+      baseURL: must(baseURL, 'base URL'), viewport: phone, locale: 'de-DE', timezoneId: 'Europe/Berlin',
+    });
     await toggle(true);
     await fakeCollector(host, { flags });
     const guestFlags: Record<string, boolean> = {};
@@ -292,9 +297,7 @@ test('an offline household add survives adoption, a lost reply and an app upgrad
       .eq('household_id', scope).eq('action', 'added').eq('item_name', 'Brot')).data)
       .toEqual([{ item_id: id, list_id: trip }]);
   } finally {
-    await toggle(false);
-    await host.close();
-    await guest.close();
+    await Promise.all([toggle(false), host.close(), guestBrowser.close()]);
   }
 });
 

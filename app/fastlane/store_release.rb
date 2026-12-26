@@ -12,9 +12,10 @@ module StoreRelease
     message.match?(/Invalid Pre-Release Train|train version .* is closed|CFBundleShortVersionString|(?:ITMS-|\b)90186\b|(?:ITMS-|\b)90062\b/i)
   end
 
-  # An uploaded build can still be queued for publication before the
-  # first review submission appears in App Store Connect. Keep its train
-  # reserved so two consecutive candidates cannot race for the same version.
+  # Inventory includes TestFlight-only uploads (state TESTFLIGHT) so the
+  # plan can raise the build number. They do not consume the marketing
+  # version: Apple closes a pre-release train only after that version is
+  # submitted for review or released (ITMS-90186 / ITMS-90062).
   def versions(app, builds)
     versions = app.get_app_store_versions(filter: { platform: "IOS" }, includes: nil).map do |v|
       { version: v.version_string, state: v.app_version_state || v.app_store_state }

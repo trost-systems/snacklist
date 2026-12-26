@@ -146,6 +146,7 @@ Future<void> fakeSupabase() async {
               final p when serverAccess.containsKey(p) => serverAccess[p],
               '/rest/v1/rpc/unified_keys' ||
               '/rest/v1/rpc/claude_listing' ||
+              '/rest/v1/rpc/mcp_lists' ||
               '/rest/v1/rpc/mcp_lists_stores' => false,
               final p when p.endsWith('/rpc/trip_history') => const {
                 'trips': <Object>[],

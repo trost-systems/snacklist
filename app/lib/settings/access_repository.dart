@@ -117,9 +117,9 @@ abstract interface class AccessRepository() {
   /// read.
   Future<bool> unifiedKeys();
 
-  /// Job 420: the server switch `app_switches.mcp_lists_stores`, under which
-  /// the MCP server serves the list and store tools. False when it cannot be
-  /// read.
+  /// Job 420: the server switch under which a connected app may manage lists
+  /// and stores. Independent lists read `mcp_lists`; the compatibility
+  /// catalog reads `mcp_lists_stores`. False when it cannot be read.
   Future<bool> listsStores();
 
   /// PR857-S1: `app_switches.claude_listing`. True only when the server says
@@ -212,7 +212,9 @@ class SupabaseAccessRepository(
             names.add(name);
           }
         }
-        if (rows.isNotEmpty) {
+        // A grant can still cover future or assistant-created lists even
+        // after the last currently shared list has been removed.
+        if (independent || rows.isNotEmpty) {
           permissions = await _permissions();
         }
       } on Object catch (error) {
@@ -306,9 +308,11 @@ class SupabaseAccessRepository(
   @override
   Future<bool> listsStores() async {
     try {
-      return await _client.rpc<bool>('mcp_lists_stores');
+      return await _client.rpc<bool>(
+        independent ? 'mcp_lists' : 'mcp_lists_stores',
+      );
     } on Object catch (e) {
-      debugPrint('mcp_lists_stores: $e');
+      debugPrint('${independent ? 'mcp_lists' : 'mcp_lists_stores'}: $e');
       return false;
     }
   }

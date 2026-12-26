@@ -658,6 +658,29 @@ export async function addItemIds(
     }
   }
   inTime();
+  return await withSimilar(tx, added, existing);
+}
+
+/** Shared by the two MCP response formats during independent list rollout. */
+export async function addBatchRows(
+  tx: Tx,
+  scope: string,
+  list: string,
+  entries: readonly NewItem[],
+): Promise<{ item_id: string; already_open: boolean }[]> {
+  const shops = entries.some((i) => i.store) ? await stores(tx, scope) : [];
+  const batch = entries.map((i) => ({
+    ...i,
+    store: i.store ? resolve(shops, i.store, 'store').id : null,
+    quantity: i.quantity || null,
+    brand: i.brand || null,
+    properties: i.properties || null,
+  }));
+  return await tx<{ item_id: string; already_open: boolean }[]>`
+    select * from app_api.add_list_items(${scope},${list},${JSON.stringify(batch)}::text::jsonb)`;
+}
+
+async function withSimilar(tx: Tx, added: string[], existing: string[]): Promise<Added> {
   const near = await tx<{ added: string; id: string; total: number }[]>`
     select a.id as added, s.id, s.total
     from unnest(${added}::uuid[]) with ordinality as a (id, position)
@@ -688,7 +711,21 @@ export async function addItems(
   alreadyOnList: (Item | undefined)[];
   similarOnList: { added: string; onList: (Item | undefined)[]; total: number }[];
 }> {
-  const { added, existing, similar } = await addItemIds(tx, household, wanted, list);
+  // The legacy wire format still returns full rows. Only its explicit
+  // corrections need the old update path. REST keeps its own time budget.
+  let ids: Added;
+  if (wanted.length > 1 && !wanted.some((i) => i.category)) {
+    const target = await listOf(tx, household, list);
+    const batch = await addBatchRows(tx, household, target.id, wanted);
+    ids = await withSimilar(
+      tx,
+      batch.filter((i) => !i.already_open).map((i) => i.item_id),
+      batch.filter((i) => i.already_open).map((i) => i.item_id),
+    );
+  } else {
+    ids = await addItemIds(tx, household, wanted, list);
+  }
+  const { added, existing, similar } = ids;
   const rows = await itemsById(tx, household, [
     ...added,
     ...existing,

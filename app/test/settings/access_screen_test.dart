@@ -667,20 +667,20 @@ void main() {
         language: 'en',
         size: const Size(358, 812),
         flags: {'public-api'},
-        seed: (r) => r.apps.add(
-          ConnectedApp(
-            clientId: 'agent',
-            name: 'Planner',
-            grantedAt: DateTime(2026, 12),
-            scopes: const ['openid'],
-            grantedLists: const ['Trip'],
-            listAccess: 'all',
+        seed: (r) => r
+          ..listsStoresOn = true
+          ..apps.add(
+            ConnectedApp(
+              clientId: 'agent',
+              name: 'Planner',
+              grantedAt: DateTime(2026, 12),
+              scopes: const ['openid'],
+              grantedLists: const ['Trip'],
+              listAccess: 'all',
+            ),
           ),
-        ),
       );
-      final instructions = find.textContaining(
-        'Open Snacklist in your AI app or add this MCP server',
-      );
+      final instructions = find.textContaining('You don’t need a key');
       final advanced = find.text('ADVANCED · KEYS AND API');
       expect(
         tester.getTopLeft(instructions).dy,
@@ -692,7 +692,9 @@ void main() {
       );
       await tapText(tester, 'Planner');
       expect(
-        find.textContaining('shared lists you join later'),
+        find.textContaining(
+          'lists you create later or that are shared with you later',
+        ),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
@@ -786,8 +788,8 @@ void main() {
       expect(find.textContaining('No lists shared'), findsNothing);
       expect(
         find.textContaining(switch (access) {
-          'create' => 'create private lists',
-          'all' => 'shared lists you join later',
+          'create' => 'create and use private lists',
+          'all' => 'every list you create or join later',
           _ => 'Couldn’t load all permissions',
         }),
         findsOneWidget,

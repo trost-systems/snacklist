@@ -7481,43 +7481,43 @@ abstract class AppLocalizations {
   /// No description provided for @agentCreate.
   ///
   /// In de, this message translates to:
-  /// **'Ausgewählte Listen und neue private Listen'**
+  /// **'Ausgewählte Listen + neue Listen erstellen'**
   String get agentCreate;
 
   /// No description provided for @agentAll.
   ///
   /// In de, this message translates to:
-  /// **'Alle aktuellen und künftigen Listen'**
+  /// **'Alle jetzigen und künftigen Listen'**
   String get agentAll;
 
   /// No description provided for @agentCreateHelp.
   ///
   /// In de, this message translates to:
-  /// **'Dein Assistent darf private Listen anlegen und nutzen. Andere Listen, die du erstellst oder denen du beitrittst, sieht er nicht.'**
+  /// **'Der Assistent kann die hier ausgewählten Listen sowie private Listen, die er für dich erstellt, lesen und bearbeiten. Er kann auf diesen Listen auch Läden anlegen und umbenennen. Andere Listen bleiben privat.'**
   String get agentCreateHelp;
 
   /// No description provided for @agentAllHelp.
   ///
   /// In de, this message translates to:
-  /// **'Dein Assistent darf private Listen anlegen und alle aktuellen und künftigen Listen nutzen, auch geteilte Listen, denen du später beitrittst.'**
+  /// **'Der Assistent kann Listen erstellen und alle deine Listen lesen und ändern, auch Läden darauf, auch Listen, die du später erstellst oder die später mit dir geteilt werden.'**
   String get agentAllHelp;
 
   /// No description provided for @agentOnlyHelp.
   ///
   /// In de, this message translates to:
-  /// **'Dein Assistent darf nur die hier angezeigten Listen nutzen.'**
+  /// **'Der Assistent kann nur die hier ausgewählten Listen lesen und bearbeiten, auch Läden auf diesen Listen anlegen und umbenennen.'**
   String get agentOnlyHelp;
 
   /// No description provided for @agentConnect.
   ///
   /// In de, this message translates to:
-  /// **'KI-Assistenten verbinden'**
+  /// **'KI-Assistent verbinden'**
   String get agentConnect;
 
   /// No description provided for @agentInstructions.
   ///
   /// In de, this message translates to:
-  /// **'Öffne Snacklist in deiner KI-App oder füge diesen MCP-Server hinzu. Melde dich bei Snacklist an und prüfe den Zugriff.'**
+  /// **'Kopiere die Adresse und füge sie in deinem Assistenten als MCP-Server hinzu. Melde dich bei Snacklist an und wähle deine Listen. Du brauchst dafür keinen Schlüssel.'**
   String get agentInstructions;
 
   /// Market access AK1 OAuth guide

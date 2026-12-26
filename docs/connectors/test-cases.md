@@ -29,3 +29,21 @@ Edeka: Nudeln, Tomaten, Brot. IKEA: Kerzen, Bilderrahmen.
 
 A fourth check for submitters, not one of the eight: without signing in, the server answers `401`
 with the metadata link, and the client starts OAuth (`scripts/mcp-smoke.sh https://mcp.snacklist.app`).
+
+## Independent lists
+
+Use synthetic lists **Home** and **Gifts**. Approve Home and choose
+**Selected lists + create new ones**. These cases apply when both list
+switches are enabled.
+
+| Prompt or action | Expected result |
+| --- | --- |
+| “Make a private Camping list for Lidl with Csirkemell, Lazac, Túró and two cucumbers.” | One `create_list` call creates Camping, Lidl and four items. Home remains the default. |
+| Retry that request with the same `requestId` after ticking off Lazac. | The original ID comes back. Lazac remains checked off. |
+| “Add these 100 products to Camping at Lidl.” | One `add_items` call accepts the whole set. A duplicate retry reports a count. |
+| “On Camping, change Csirkemell to Chicken and set the quantity of Túró to 500 g.” | One `update_items` call changes both items. A missing target cancels the whole edit. |
+| “Put Chicken first at Lidl and show me the list.” | The Lidl section starts with Chicken. The response includes a count and follows the shopper’s route. |
+| Check off the products, then add them again in reverse order with a new product first. | Known products follow the saved route. The new one appears after them. |
+| “Read Gifts.” | The connection cannot see Gifts. The assistant asks the shopper to choose an approved list. |
+| Reconnect with selected lists only. | `create_list` is absent. A cached creation call cannot create a list. |
+| Join another list in the app. | It stays private unless the shopper explicitly approved all current and future lists. |

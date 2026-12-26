@@ -62,6 +62,7 @@ export const mcpTools = [
   'tick_items',
   'move_item',
   'update_item',
+  'update_items',
   'remove_items',
   'untick_items',
   'get_item',

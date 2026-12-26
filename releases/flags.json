@@ -106,8 +106,9 @@
       "note": "The Market preview carries a personal colour through the list, full-height suggestions with saved matches, editor, notices, navigation, list picker and invitations. Independent sharing has its own pilot. It requires add-feedback-list, add-sheet-compact, add-match-rows and add-ae2-list-peeks. Keep these notes out of the public changelog until the preview is available to everyone."
     },
     "market-first-trip": {
+      "tester_group": "market-first-trip",
       "rollout": "off",
-      "note": "Try a recipe or see voice setup on a new private list before any Premium offer. After a confirmed purchase, the guided offer opens optional assistant setup. Requires independent lists and the full Market preview. No change for invitations. Keep off during design review."
+      "note": "Try a recipe or see voice setup on a new private list before any Premium offer. After a confirmed purchase, the guided offer opens optional assistant setup. Requires independent lists and the full Market preview. No change for invitations. Keep the onboarding experiment separate from the internal Market preview. Only opt in the market-first-trip tester group."
     },
     "total-priced-only": {
       "rollout": "off",
@@ -198,6 +199,10 @@
     "unified-keys-guides": {
       "released": true,
       "note": "the Claude and Siri-Kurzbefehl guides' steps for the one Zugriffsschlüssel list (job 397); release only when the flag unified-keys reaches everyone (rollout full), since until then most apps still show Zugriffstoken and API"
+    },
+    "mcp-lists-stores": {
+      "released": false,
+      "note": "privacy section 7 for assistants creating lists, managing stores and accessing future lists. Keep unreleased until Legal clears that text. The server switches mcp_lists_stores and mcp_lists stay off; this hold does not turn them on."
     }
   }
 }

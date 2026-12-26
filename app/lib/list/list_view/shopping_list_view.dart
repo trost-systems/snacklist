@@ -590,11 +590,12 @@ class ShoppingListViewState()
     );
   }
 
-  /// Flag `learned-order`, and the server switched the household to it
-  /// (job 352): each store's items in one walk order, no category headings.
+  /// Independent lists already carry walking positions. The legacy
+  /// experiment needs the server to confirm the switch first.
   bool _learned(ListState state) =>
+      _cubit.independent ||
       (context.read<Flags?>()?.isOn(learnedOrderFlag) ?? false) &&
-      state.prefs.learnedOrder;
+          state.prefs.learnedOrder;
 
   List<StoreSection> _sectionsOf(ListState state) =>
       sectionsOf(state.items.values, state.catalog, learned: _learned(state));
@@ -940,10 +941,13 @@ class ShoppingListViewState()
     final usedFolded = state.prefs.folded.contains(recentlyUsedFoldKey);
     // Never more columns than sections: one store with items reads as one
     // centred column.
-    final learned = context.select<Flags?, bool>(
-      (flags) =>
-          (flags?.isOn(learnedOrderFlag) ?? false) && state.prefs.learnedOrder,
-    );
+    final learned =
+        _cubit.independent ||
+        context.select<Flags?, bool>(
+          (flags) =>
+              (flags?.isOn(learnedOrderFlag) ?? false) &&
+              state.prefs.learnedOrder,
+        );
     final shown = shownSections(
       sectionsOf(state.items.values, state.catalog, learned: learned),
     );

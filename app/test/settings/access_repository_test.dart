@@ -7,6 +7,29 @@ import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
+  for (final independent in [true, false]) {
+    test('read the catalog switch for independent=$independent', () async {
+      final calls = <String>[];
+      final client = SupabaseClient(
+        'http://localhost:54321',
+        'test',
+        httpClient: MockClient((req) async {
+          calls.add(req.url.pathSegments.last);
+          return http.Response(
+            'true',
+            200,
+            request: req,
+            headers: const {'content-type': 'application/json'},
+          );
+        }),
+      );
+      addTearDown(client.dispose);
+      final repo = SupabaseAccessRepository(client, independent: independent);
+      expect(await repo.listsStores(), isTrue);
+      expect(calls.single, independent ? 'mcp_lists' : 'mcp_lists_stores');
+    });
+  }
+
   for (final outcome in [
     'all',
     'create',
@@ -14,6 +37,7 @@ void main() {
     'old',
     'unknown',
     'no names',
+    'no current lists',
   ]) {
     test(
       'list names and disconnect survive the mode lookup, $outcome',
@@ -47,6 +71,7 @@ void main() {
                 'code': '42501',
                 'message': 'unavailable',
               }, 403),
+              'my_agent_lists' when outcome == 'no current lists' => reply([]),
               'my_agent_lists' => reply([
                 {'client_id': 'c', 'list_name': 'Home'},
                 {'client_id': 'c', 'list_name': 'Trip'},
@@ -60,7 +85,12 @@ void main() {
                 'message': 'unavailable',
               }, 403),
               'my_agent_permissions' => reply([
-                {'client_id': 'c', 'list_access': outcome},
+                {
+                  'client_id': 'c',
+                  'list_access': outcome == 'no current lists'
+                      ? 'all'
+                      : outcome,
+                },
               ]),
               _ => throw StateError('unexpected RPC ${req.url.path}'),
             };
@@ -71,10 +101,13 @@ void main() {
         final app = (await repository.fetchApps()).single;
         expect(
           app.grantedLists,
-          outcome == 'no names' ? isEmpty : ['Home', 'Trip'],
+          outcome == 'no names' || outcome == 'no current lists'
+              ? isEmpty
+              : ['Home', 'Trip'],
         );
         expect(app.listAccess, switch (outcome) {
           'old' => 'selected',
+          'no current lists' => 'all',
           'unknown' || 'no names' => null,
           _ => outcome,
         });

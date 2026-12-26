@@ -4683,29 +4683,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get agentSelected => 'Selected lists only';
 
   @override
-  String get agentCreate => 'Selected lists and list creation';
+  String get agentCreate => 'Selected lists + create new ones';
 
   @override
   String get agentAll => 'All current and future lists';
 
   @override
   String get agentCreateHelp =>
-      'Your assistant can create private lists and use them. It won’t see other lists you create or join later.';
+      'The assistant can read and edit the lists you select here and private lists it creates for you. It can also add and rename stores on these lists. Other lists stay private.';
 
   @override
   String get agentAllHelp =>
-      'Your assistant can create private lists and use all current and future lists, including shared lists you join later.';
+      'The assistant can create lists and read and change all your lists, including their stores, and lists you create later or that are shared with you later.';
 
   @override
   String get agentOnlyHelp =>
-      'Your assistant can only use the lists shown here.';
+      'The assistant can only read and edit the lists you select here, including adding and renaming stores on them.';
 
   @override
   String get agentConnect => 'Connect an AI assistant';
 
   @override
   String get agentInstructions =>
-      'Open Snacklist in your AI app or add this MCP server. Sign in to Snacklist and review access.';
+      'Copy the address and add it as an MCP server in your assistant. Sign in to Snacklist and choose your lists. You don’t need a key.';
 
   @override
   String get agentGuideStep1Title => 'Open your assistant';

@@ -163,6 +163,15 @@ expect_eq "unchanged for 61 days: ships before TestFlight expires it" "$(field s
 expect_eq "a periodic refresh cannot become a public release" "$(field refresh "$out")" true
 expect_match "61 days: reason" "$(field reason "$out")" '61 days old'
 
+facts '.candidates = [] | .last_upload.created_at = "2026-09-03T03:00:05Z"'
+out="$(decide)"
+expect_eq "unchanged for 60 days: ships before TestFlight expires it" "$(field ship "$out")" true
+expect_eq "a 60-day refresh cannot become a public release" "$(field refresh "$out")" true
+expect_match "60 days: reason" "$(field reason "$out")" '60 days old'
+
+facts '.candidates = [] | .last_upload.created_at = "2026-09-03T03:00:06Z"'
+expect_eq "unchanged for 59 days 23 hours: skips" "$(field ship "$(decide)")" false
+
 facts '.candidates = [] | .last_upload.created_at = "2026-09-04T03:00:00Z"'
 expect_eq "unchanged for 59 days: skips" "$(field ship "$(decide)")" false
 
@@ -206,6 +215,9 @@ WASM
 done
 
 # --- plan.sh gather: main's history, CI per commit, the last upload ---------------------------
+# Pin gather's clock to the decide fixtures' now, so skip cases stay skips after the
+# fixture upload (2026-10-26T03:20:00Z) is 60 days old on the wall clock.
+now=2026-11-02T03:00:05Z
 mkdir -p "$tmp/bin"
 cat >"$tmp/bin/gh" <<'GH'
 #!/usr/bin/env bash
@@ -254,9 +266,12 @@ echo '{"max_build": 1009, "installable": true}' >"$tmp/testflight.json"
 gather() {
   (cd "$hist" && env PATH="$tmp/bin:$PATH" FAKE_API="$api" GITHUB_REPOSITORY=o/r EVENT=workflow_run \
     FORCE=false UPLOAD=true MAIN_SHA="$c3" TRIGGER_SHA="$c2" BUILD_NUMBER=1010 \
-    TESTFLIGHT_JSON="$tmp/testflight.json" "$@" "$here/plan.sh" gather)
+    TESTFLIGHT_JSON="$tmp/testflight.json" NOW="$now" "$@" "$here/plan.sh" gather)
 }
 gathered="$(gather)"
+expect_eq "gather: tests pin now" "$(jq -r .now <<<"$gathered")" "$now"
+expect_eq "gather: without NOW, stamps a UTC clock" \
+  "$(gather NOW= | jq -r '.now | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")')" true
 expect_eq "gather: the last upload is the commit in its Uploaded job's name" \
   "$(jq -c .last_upload <<<"$gathered")" "{\"sha\":\"$c0\",\"created_at\":\"2026-10-26T03:20:00Z\",\"url\":\"https://release/40\"}"
 expect_eq "gather: candidates from main's tip down to the first green commit" \
@@ -273,7 +288,8 @@ expect_eq "gather + decide: ships the newest green commit, not the running tip" 
 review_plan() {
   (cd "$hist" && env PATH="$tmp/bin:$PATH" FAKE_API="$api" GITHUB_REPOSITORY=o/r EVENT=workflow_run \
     GITHUB_SHA="$c3" TARGET="$c2" TRIGGER_SHA="$c2" FORCE=false UPLOAD=true BUILD_NUMBER=1010 \
-    RUNNER_TEMP="$tmp" GITHUB_OUTPUT="$tmp/selection" GITHUB_STEP_SUMMARY="$tmp/summary" "$here/plan.sh" "$1")
+    RUNNER_TEMP="$tmp" GITHUB_OUTPUT="$tmp/selection" GITHUB_STEP_SUMMARY="$tmp/summary" NOW="$now" \
+    "$here/plan.sh" "$1")
 }
 expect_eq "review: pin the newest green ancestor" "$(field sha "$(review_plan select)")" "$c2"
 review_ci="$r/actions/workflows/393139098/runs?event=push&branch=main&head_sha=$c2&per_page=1"
@@ -324,6 +340,20 @@ expect_eq "gather: a release record commit is no app change" "$(jq -c '[.candida
 "$here/plan.sh" decide <(echo "$gathered") >"$tmp/out"
 expect_eq "gather + decide: a release record commit skips, the testers are current" \
   "$(field ship "$(cat "$tmp/out")"),$(field current "$(cat "$tmp/out")")" "false,true"
+
+# Same skip facts, clock pinned on both sides of the 60-day TestFlight refresh.
+# Fixture upload is 2026-10-26T03:20:00Z: floor(days) is 59 until 2026-12-25T03:20:00Z.
+gathered="$(gather MAIN_SHA="$c4" TRIGGER_SHA="$c4" NOW=2026-12-25T03:19:59Z)"
+expect_eq "gather: pins now just before the 60-day boundary" "$(jq -r .now <<<"$gathered")" 2026-12-25T03:19:59Z
+"$here/plan.sh" decide <(echo "$gathered") >"$tmp/out"
+expect_eq "gather + decide: a release record still skips at 59 days" \
+  "$(field ship "$(cat "$tmp/out")"),$(field current "$(cat "$tmp/out")")" "false,true"
+gathered="$(gather MAIN_SHA="$c4" TRIGGER_SHA="$c4" NOW=2026-12-25T03:20:00Z)"
+expect_eq "gather: pins now on the 60-day boundary" "$(jq -r .now <<<"$gathered")" 2026-12-25T03:20:00Z
+"$here/plan.sh" decide <(echo "$gathered") >"$tmp/out"
+expect_eq "gather + decide: a 60-day-old upload refreshes TestFlight" \
+  "$(field ship "$(cat "$tmp/out")"),$(field refresh "$(cat "$tmp/out")")" "true,true"
+expect_match "gather + decide: 60-day refresh names the age" "$(field reason "$(cat "$tmp/out")")" '60 days old'
 
 meta="$(hcommit "Change Play copy" app/fastlane/metadata/en-US/description.txt)"
 ci_fixture "$meta" '{"workflow_runs": [{"status": "completed", "conclusion": "success"}]}'

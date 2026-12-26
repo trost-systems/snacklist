@@ -40,7 +40,7 @@ class StoreReleaseTest < Minitest::Test
     end
   end
 
-  def test_reserve_active_ios_uploads_even_before_an_app_store_version_exists
+  def test_inventory_includes_active_ios_uploads_before_an_app_store_version_exists
     app = Object.new
     def app.get_app_store_versions(filter:, includes:)
       raise "Unexpected platform" unless filter == { platform: "IOS" } && includes.nil?

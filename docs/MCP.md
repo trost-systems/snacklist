@@ -16,10 +16,11 @@ function `mcp` and speaks MCP over streamable HTTP.
 | Authorization server, 2025-11-25 and older | Supabase Auth (dynamic client registration) |
 | Authorization server, 2026-07-28 | `<endpoint>/oauth`, Supabase Auth behind a front that adds Client ID Metadata Documents ([below](#protocol-2026-07-28-client-id-metadata-documents)); dynamic registration works there too |
 
-The app shows the endpoint under **Mehr → Zugänge → MCP-Server**, with a copy
-button: `https://mcp.snacklist.app` in builds for the production project, the
-function URL `<project>/functions/v1/mcp` in builds for any other project
-(the local stack).
+Open **More → Integrations & Access**. For independent lists,
+**Connect an AI assistant** comes first. Copy the address, add it as
+an MCP server in the assistant and sign in to Snacklist. OAuth needs no
+personal key. Production builds show `https://mcp.snacklist.app` and
+local builds show `<project>/functions/v1/mcp`.
 
 ## Public URL (mcp.snacklist.app)
 
@@ -127,31 +128,115 @@ job 336, 60 concurrent calls with one token were all served (job 331 F5).
 
 ## Tools
 
-### Independent lists during rollout
+### Independent lists · MCP 2.0
 
-This section covers the baseline server. For the extended picker see
-[Independent list approval](#independent-list-approval).
+A converted account sees a list-only catalog. Use `list_lists` to see the
+approved names, IDs and default. An unqualified action requires an approved
+default. If a name is missing or ambiguous, ask the shopper for a choice.
+Never retry against another destination. The server checks the current
+grant and membership again when it writes. Personal keys still have their
+original list and scope. The [rollout guide](INDEPENDENT_LISTS.md) also
+covers accounts partway through conversion.
 
-Start with `list_lists` and pass the approved list ID. An unqualified action
-requires an approved, marked default. If a name is missing or ambiguous,
-ask the shopper to choose. Never retry against another destination.
-`suggest_items`, category and store tools accept `list` too. A household
-argument remains available for compatibility. It cannot grant access,
-create a sibling in a sealed list or override a mismatched list reference.
-The old household rules below apply to unconverted groups.
+See [Independent list approval](#independent-list-approval) for the picker and grant checks.
 
-The native consent page offers one list. Reconnecting and choosing a
-different list replaces the grant. An existing broad approval keeps its
-effective list set at conversion. A new list or changed default never
-extends that set. Access requires an active matching consent and live
-membership. Leaving erases the grant even if the person later rejoins.
-During partial conversion only previously approved groups stay connected.
-If the browser closes before a new choice reaches the server, no list
-is granted. Disconnect the client and start again to choose a list.
-An API or MCP key is fixed to its original partition. See the
-[rollout and recovery guide](INDEPENDENT_LISTS.md).
+#### Create and fill a private list
+
+When a shopper asks for a new list, call `create_list` once. The request
+can omit items, provide an empty array or supply up to 100 items.
+Mix plain strings and objects as needed. A store is optional. The store
+on an item overrides the shared store. The new list includes the stores
+named in the request.
+
+```json
+{"name":"Camping","requestId":"trip-2026-12-20-1","store":"Lidl","items":["Csirkemell","Lazac","2 Gurken",{"name":"Skyr","quantity":"500 g","store":"Edeka"}]}
+```
+
+Generate a fresh `requestId` (1–64 characters) for each intentional creation.
+Reuse it with the same arguments after a timeout. The list, its grant, the
+stores, items and retry record commit together. A replay returns the same
+`id` and `alreadyCreated: true`, even if the shopper has since ticked items.
+Conflicting reuse fails. The receipt contains hashes, list ID and consent
+reference. It is scoped to the current approval. Creation leaves the default
+and sharing settings of other lists untouched.
+
+#### Shop and edit in batches
+
+| Tool | Arguments and result |
+| --- | --- |
+| `list_items` | `list?`, `store?`, `details?`. Returns `open` and `sections` in store order. Each section has `store`, `count` and `items` in walking order. Unassigned items come last even with a store filter. Counts cover the returned items. Set `details:true` for IDs and individual fields. |
+| `add_items` | `list?`, `store?`, `items` (1–100). Supply strings or objects with `name`, optional `quantity`, `brand`, `properties` and `store`. Existing lists require existing stores. A clean success returns only `{"added":100}`. Up to three exact duplicates appear under `alreadyOnList`. Larger repeats return a `duplicates` count. Similar names stay separate. Up to three pairs appear under `similar`, with `moreSimilar` if needed. |
+| `update_items` | `list?`, `store?`, `items` (1–100). Use names or IDs for a shared move, or objects with `item` and the fields to change. Omit unchanged fields. Use `null` to clear store, quantity, brand or properties. A missing, ambiguous or conflicting edit cancels the batch. Returns `updated`. |
+| `tick_items`, `remove_items` | `list?`, `items` (1–100 names or IDs). Use `tick_items` with `undo:true` to restore. Returns a count, up to three `notFound` entries and the number of additional misses in `moreNotFound`. |
+| `suggest_items` | `list?`, optional `prefix`, `due`, `recent` and `limit` (1–50, default 10). Recent purchases include IDs for undo. |
+| `merge_items` | `list?`, `keep`, `merge`. Ask the shopper before merging two open items. |
+| `place_item`, `set_store_order` | `list?` and either `item` with one of `before` or `after` in the same store, or `store` and `items` in route order. New products follow known positions until the shopper teaches the route. |
+| `list_stores`, `add_store`, `rename_store`, `rename_list` | List stores by name. Add by `name`, rename a `store` or `list` with `name`. Management requires the server switch described below. |
+
+Products with a known place return to that position on the next shop.
+New products follow them. Variants added together at the same position
+keep their input order, including on the phone.
+
+For a single correction across several products, use `update_items`.
+
+```json
+{"list":"Camping","store":"Lidl","items":["Skyr",{"item":"Lazac","name":"Lazacfilé","quantity":"400 g"}]}
+```
+
+#### Approval and rollout
+
+When both `independent_lists` and `mcp_lists` are enabled for a
+fully converted account, a new assistant connection offers three choices.
+`mcp_lists` is separate from `mcp_lists_stores`: turning the list-only
+catalog on does not expose list and store tools to legacy connections.
+
+- **Choose lists** grants only the checked lists by default. Private list creation starts unchecked.
+- **Selected lists + create new ones** also lets the
+  assistant create private lists and work with the lists it creates.
+  Lists created elsewhere or joined later stay private.
+- **All current and future lists** requires an explicit choice. It includes
+  lists shared with the shopper later and permits creation.
+
+The base catalog has 11 tools. `mcp_lists` enables three more:
+`rename_list`, `add_store` and `rename_store`. Only an OAuth connection
+with creation permission sees the fifteenth, `create_list`. Existing
+connections receive no new permission automatically. Disconnect and
+reconnect to choose again. A new approval interrupted before the
+selection is saved grants no lists. Earlier clients and Alexa keep
+their restricted choice. Keep the privacy release hold on
+`mcp_lists_stores` until the permission text has been cleared for
+release. Do not turn `mcp_lists`, `mcp_lists_stores` or
+`independent_lists` on in production from this change.
+
+#### Size and latency checks
+
+The local SDK integration test in
+`supabase/functions/mcp/households_integration_test.ts` uses 100 Hungarian
+and German products, then edits all 100 and adds a second batch. The
+test logs each duration. Use a disposable local stack and run the test
+serially because it changes the two rollout switches for its duration.
+The target is under two seconds at p95 per operation. In 20 local runs
+on 20 December 2026, p95 was 452 ms for creating a list with 100 items,
+553 ms for adding 100 more and 50 ms for editing 100 quantities.
+These timings cover the in-process MCP handler and the local database.
+They exclude sign-in, plan checks, the hosted gateway and network latency.
+
+The catalog target is 2,500 tokens including schemas and safety hints.
+The clean add result should stay below 30 tokens and the simple 100-item
+read below 1,000. Measure the minified `tools/list` result's `tools` array
+and each tool's text payload separately, without JSON-RPC or transport
+headers. On 20 December 2026 the full catalog measured 2,416 tokens
+with `o200k_base` and 2,326 with `cl100k_base`. The 100-item read measured
+383 and 412 respectively. A clean add used five tokens with either
+encoding. The tests also check compact payload lengths without requiring
+a tokenizer in the deployed function.
 
 ### Compatibility mode
+
+Accounts without independent lists retain the original catalog below.
+Their `add_items` also accepts strings, a shared store and batches of up
+to 100. Original object-only calls of up to 50 keep their full response.
+Explicit legacy category corrections also keep the original response.
 
 A user can be in several households (job 169b). Without the optional
 `household` argument every list tool acts in the default household: for an
@@ -181,7 +266,7 @@ person's promise, not an agent's.
 | `list_households` | none | The user's households as `[{id, name, members, default}]` in joining order; `default` marks where calls without `household` go. A personal access token sees only its own household. Not behind the Premium lock: it lists only the user's own households, so a locked default can find an unlocked one. |
 | `list_lists` | `household?` | The household's lists as `[{id, name, default}]` in their order; `default` marks the caller's default list (chosen in the app, else the first), where calls without `list` go. |
 | `list_items` | `store?`, `category?`, `household?`, `list?` | Open items of one list (`list` in the answer names it). `order` in the answer says how they are sorted. A household with the learned order (`households.order_mode` `learned`, job 352) gets `"walk"`: store by store in the stores' order, then the items without a store, each in its walk order (`sort_key`, the store's learned and hand-set places). Every other household gets `"aisle"`, as before: aisle order of the categories, inside a category the household's walk order (`sort_key`), then by age. With `store`: that store's items plus untagged ones, in that store's order. Next to `items`, `counts: {open, checkedLast24h}` counts that whole list whatever the filter: open items, and items ticked in the last 24 hours (one query on `items_household_status_idx`). |
-| `add_items` | `items: [{name, quantity?, brand?, properties?, category?, store?}]` (1–50), `household?`, `list?` | Adds items to the list through `public.add_list_item`, the add path Siri shares. The name is split by the parser (`public.parse_item`): "Windeln Pampers Größe 3" becomes name "Windeln", brand "Pampers", properties "Größe 3"; "2 Gurken" becomes name "Gurken", quantity "2". A non-blank `quantity` (max 40), `brand` (max 60) or `properties` (max 120, comma-separated) replaces the parsed value. The category comes from the household's learned corrections, then the German dictionary. The store comes from where the item was last bought, else a store brand's store (Balea: dm), else dm for drugstore items. Items already on the list come back under `alreadyOnList` instead of being duplicated: name, brand and properties are compared, so "Gurke" is "2 Gurken" but "Windeln Größe 5" is not "Windeln Größe 4". An explicit `category` is learned like a correction. A new item whose spelling variant or synonym is already open ("Karotten" with "Möhren", `public.similar_items`, job 32b) is still added and reported under `similarOnList: [{added, onList: [item], total}]`: `onList` holds at most three of the similar open items, oldest first, `total` says how many there are. Nothing is merged by itself: on the user's word, `merge_items` with `keep` the `onList` item and `merge` the new one does what the app's „Zusammenführen“ does. A call whose adds take longer than 5 seconds ends with a tool error and adds nothing. Calls of one user wait for each other; one that waited 5 seconds ends with the same tool error. |
+| `add_items` | `items: [{name, quantity?, brand?, properties?, category?, store?}]` (1–100), `household?`, `list?` | Adds items to the list through `public.add_list_item`, the add path Siri shares. The name is split by the parser (`public.parse_item`): "Windeln Pampers Größe 3" becomes name "Windeln", brand "Pampers", properties "Größe 3"; "2 Gurken" becomes name "Gurken", quantity "2". A non-blank `quantity` (max 40), `brand` (max 60) or `properties` (max 120, comma-separated) replaces the parsed value. The category comes from the household's learned corrections, then the German dictionary. The store comes from where the item was last bought, else a store brand's store (Balea: dm), else dm for drugstore items. Items already on the list come back under `alreadyOnList` instead of being duplicated: name, brand and properties are compared, so "Gurke" is "2 Gurken" but "Windeln Größe 5" is not "Windeln Größe 4". An explicit `category` is learned like a correction. A new item whose spelling variant or synonym is already open ("Karotten" with "Möhren", `public.similar_items`, job 32b) is still added and reported under `similarOnList: [{added, onList: [item], total}]`: `onList` holds at most three of the similar open items, oldest first, `total` says how many there are. Nothing is merged by itself: on the user's word, `merge_items` with `keep` the `onList` item and `merge` the new one does what the app's „Zusammenführen“ does. A call whose adds take longer than 5 seconds ends with a tool error and adds nothing. Calls of one user wait for each other; one that waited 5 seconds ends with the same tool error. |
 | `tick_items` | `items: [name or id]` (1–50), `household?`, `list?` | Ticks items off; they move to "Zuletzt verwendet". Unresolvable or already ticked names come back under `notFound` with the reason, so a repeated call changes nothing. |
 | `move_item` | `item`, `category?`, `store?` (`null` removes the store), `household?`, `list?` | Changes category and/or store through `public.move_item`. With the learned order the item takes its place in the new store (the place that store learned for it, else where its category starts); otherwise it goes to the end of its new group in the walk order. The household remembers both: the next `add_items` (or app add) of that item uses them. `store: null` removes the item's store and deletes every store the household remembered for it, with how often (`item_store_memory`, by the `items_learn` trigger): the next add of that item gets no remembered store. The item itself keeps its name, brand, properties and quantity. Moving it back to a store restores that store's remembered place, not the other stores or the counts. |
 | `place_item` | `item`, `before?` or `after?` (exactly one, a name or id), `household?`, `list?` | Puts an open item right before or after another ("die Eier hinter das Mehl") through `public.place_item`. With the learned order it is a place in the store set by hand, kept until three trips in a row disagree; the other item must be in the same store, else a tool error naming `move_item`. With the categories order the item takes the other's store and category, like a drag in the app. Placing next to the same item again changes nothing. Names resolve like `move_item`'s. |
@@ -202,13 +287,14 @@ person's promise, not an agent's.
 | `set_store_layout` (switch) | `store`, `categories?`, `hidden?`, `household?` | A store's walk order through `public.set_store_layout`, like the store screen in the app: `categories` first in that order, the others after in their current order; `hidden`, when given, every category the store does not carry (else they stay). A category named twice is a tool error. With the learned order the walk order is only the default order for new items; the items' order in the store is what the household learned and what `place_item` and `set_store_order` set. Returns `{store, categories: [{id, name, hidden}]}`, the whole order. |
 
 The five tools marked (switch) are served only while `app_switches.mcp_lists_stores` is on (job
-345; migration `20261121222637_mcp_lists_stores_switch.sql`, seeded off). Privacy section 7 says a
-connected assistant reads and changes the entries of the list; lists and stores need its new text
-first (NEEDS_LEAD "Job 345: Legal text for A8 MCP"). The function reads the switch once per request
-(`readSwitches` in `mcp/handler.ts`; unreadable counts as off). Off, the tools are not registered:
-`tools/list` leaves them out and a call is an unknown tool. To turn them on, after Legal's yes:
-`update public.app_switches set enabled = true where key = 'mcp_lists_stores'` with the service
-role. The API's list and store routes need no switch: section 7's API paragraph names lists and
+345; migration `20261121222637_mcp_lists_stores_switch.sql`, seeded off). That switch belongs to
+the compatibility catalog. Converted accounts use the list-only catalog only while
+`app_switches.mcp_lists` is on (seeded off, separate from `mcp_lists_stores`). Privacy section 7
+says a connected assistant reads and changes the entries of the list; lists and stores need its
+new text first (NEEDS_LEAD "Job 345: Legal text for A8 MCP"). The function reads the switches once
+per request (`readSwitches` in `mcp/handler.ts`; unreadable counts as off). Off, the tools are not
+registered: `tools/list` leaves them out and a call is an unknown tool. Do not turn either switch
+on in production until Legal's yes and a separate rollout. The API's list and store routes need no switch: section 7's API paragraph names lists and
 stores.
 
 Each tool tells the client what kind it is (MCP tool annotations). Since job 415 every tool
@@ -226,7 +312,7 @@ user typed or replaces a store's whole order, or overwrites an item's store, cat
 `set_store_order` and `set_store_layout` (repeatable, `idempotentHint: true`), and `merge_items`
 (not repeatable). A client may ask the user before a destructive call.
 
-The server names itself `snacklist` with `serverInfo.version` `1.7.0` (job 432: 1.6.0 made the descriptions English, 1.7.0 made move_item and place_item destructive; job 421 added the titles; job 415 made every annotation explicit; job 344 added five tools,
+The server names itself `snacklist` with `serverInfo.version` `1.8.0` for compact batches in compatibility mode and `2.0.0` for independent lists (job 432: 1.6.0 made the descriptions English, 1.7.0 made move_item and place_item destructive; job 421 added the titles; job 415 made every annotation explicit; job 344 added five tools,
 job 345 seven, job 352 two).
 Clients cache `tools/list` for an hour; the version moves whenever the tools change, so a new
 version says the list is worth fetching again.
@@ -289,7 +375,7 @@ URL works the same way. Two ways to authenticate:
 
 The expanded Flutter client is a compatibility change. This design branch does not install the new MCP server, migrate a shopper, enable list or store management, or change the publishing and privacy holds. A first-trip Premium purchase may offer [instructions](../design/studio/entry/assistant/README.md) but does not itself approve an assistant.
 
-For a new OAuth request the authorizing browser loads the shopper’s current choices from `my_list_grants()`. Use the expanded picker only with nonempty, valid independent lists, `mcp_lists_stores` available and a positive `agent_creation_available(p_client)` for this client. That server check also requires the independent-list rollout and excludes Alexa. Do not decide from the appearance of the browser. Missing capability keeps the existing one-list path through `grant_agent_list`. Legacy accounts retain their existing flow. If a list is required and none is valid, there is no Allow button.
+For a new OAuth request the authorizing browser loads the shopper’s current choices from `my_list_grants()`. Use the expanded picker only with nonempty, valid independent lists, `mcp_lists` available and a positive `agent_creation_available(p_client)` for this client. That server check also requires the independent-list rollout and excludes Alexa. Do not decide from the appearance of the browser. Missing capability keeps the existing one-list path through `grant_agent_list`. Legacy accounts retain their existing flow. If a list is required and none is valid, there is no Allow button.
 
 With support, approve the authorization, then persist `grant_agent_lists(p_client, p_lists, p_access)` before returning the authorization code. The request names one to twenty distinct list IDs. The server validates current membership. Failure to confirm a grant withholds the callback. Auth may already have recorded an approval. Review that connection under **Integrations & Access** and remove it before retrying.
 
@@ -301,9 +387,9 @@ With support, approve the authorization, then persist `grant_agent_lists(p_clien
 
 Show existing names from `my_agent_lists()` and the effective mode from `my_agent_permissions()`. If the second RPC is absent on an older server, the visible lists are a fixed selection. If a permissions read fails, keep disconnect available and identify the uncertainty. Earlier grants and personal keys are never upgraded by the picker. Changing access requires disconnecting and approving again.
 
-**Local contract check.** Use disposable accounts on an isolated compatible server. Approve a client per mode. Verify `list_lists`, create a private list and initial groceries with one `create_list` request, repeat its `requestId`, rename the list and check the original default. Only a client with creation may see that tool. Check `add_items` on the second selected list. Join a shared list and create another private one outside the client. Only the broad approval sees both. A non-admin still cannot rename another person’s shared list. Revoke that connection and verify the other two clients and the saved groceries. Also turn management off between review and approval on a test account. No callback or additional list grant should result. The ordinary tool list documented elsewhere here remains the baseline until the server ships.
+**Local contract check.** Use disposable accounts on an isolated compatible server. Approve a client per mode. Verify `list_lists`, create a private list and initial groceries with one `create_list` request, repeat its `requestId`, rename the list and check the original default. Only a client with creation may see that tool. Check `add_items` on the second selected list. Join a shared list and create another private one outside the client. Only the broad approval sees both. A non-admin still cannot rename another person’s shared list. Revoke that connection and verify the other two clients and the saved groceries. Also turn management off between review and approval on a test account. No callback or additional list grant should result.
 
-**Checking the combined changes.** When combining the list-management tools with this client, keep the separate review step in the consent test. For a German single default, verify that **Private Listen erstellen** is unchecked, tap **Zugriff prüfen**, read the selected name, then tap **Erlauben**. No callback should precede that final tap. Check creation separately and confirm the review names that permission. The previous one-screen test remains appropriate for the old server.
+**Checking the combined changes.** Keep the separate review step in the consent test. For a German single default, verify that **Private Listen erstellen** is unchecked, tap **Zugriff prüfen**, read the selected name, then tap **Erlauben**. No callback should precede that final tap. Check creation separately and confirm the review names that permission. The previous one-screen test remains appropriate for the old server.
 
 In the same isolated build, leave the legacy category and learned-order experiments off. Send 100 different entries in one new private list with a store. Replay the request and verify its original list ID. Submit a second 100 with `add_items` and replay that batch. The second replay should add zero. Open the list in Flutter and compare the first two entries and the count with `list_items`. An independent list uses its walking positions without reading the old category catalogue or changing order mode. Verify the default list is unchanged. Check the [store prompt](../design/studio/entry/STORES.md#when-a-shop-comes-from-somewhere-else) separately from granting access.
 

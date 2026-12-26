@@ -5,7 +5,7 @@ import { restrict } from '../lib/http.mjs';
 import { change, github, readState, Refusal } from '../lib/github.mjs';
 import { expireRepairs, overdue } from '../lib/worker.mjs';
 import { enabled, publishCheck, refresh } from '../lib/pulls.mjs';
-import { reconcileStack } from '../lib/stack-merge.mjs';
+import { pendingEnqueue, reconcileStack } from '../lib/stack-merge.mjs';
 import { notify } from '../lib/notify.mjs';
 import { protection, protectionIncident } from '../lib/protection.mjs';
 import { dispatchWork } from '../lib/dispatch.mjs';
@@ -27,8 +27,12 @@ export const GET = restrict(async request => {
   if (!enabled()) return { ready: false };
   const { data } = await readState(await github('state'));
   // Idle repositories only need the usual four-minute maintenance pass.
+  // A leftover pending merge-queue UUID still needs a retry on every two-minute tick.
   const merging = Object.values(data.stackMerges || {});
-  if (!data.queued && !data.active && !merging.length && Math.floor(Date.now() / 120000) % 2) return { ready: true };
+  const enqueueing = Object.values(data.requests || {}).some(row =>
+    pendingEnqueue(row, row.identity, row.head));
+  if (!data.queued && !data.active && !merging.length && !enqueueing &&
+      Math.floor(Date.now() / 120000) % 2) return { ready: true };
   // Catch missed webhook deliveries. Bound fan-out and refresh oldest first.
   const read = await github('inspect');
   const area = await protection(read);
@@ -61,9 +65,13 @@ export const GET = restrict(async request => {
   }
   const page = await read('/pulls?state=open&per_page=100');
   const open = page.filter(p => p.base.ref === 'main' || p.stack?.base?.ref === 'main');
+  const waiting = open.filter(p => {
+    const row = data.requests[p.number];
+    return !p.draft && pendingEnqueue(row, row?.identity, p.head.sha);
+  });
   const stale = open.filter(p => {
     const row = data.requests[p.number];
-    return !p.draft && (!row || !row.noticeKey || !row.checked || row.head !== p.head.sha ||
+    return !p.draft && !waiting.includes(p) && (!row || !row.noticeKey || !row.checked || row.head !== p.head.sha ||
       row.base !== p.base.sha || row.layer?.id !== p.stack?.id || row.layer?.position !== p.stack?.position ||
       row.layer?.size !== p.stack?.size || row.layer?.trunk !== p.stack?.base?.sha ||
       (row.layer?.parent ?? 'main') !== p.base.ref ||
@@ -73,8 +81,10 @@ export const GET = restrict(async request => {
   stale.sort((a, b) => (data.requests[a.number]?.checked || 0) - (data.requests[b.number]?.checked || 0));
   const closed = Object.values(data.requests).filter(r => r.status !== 'closed' &&
     page.length < 100 && !open.some(p => p.number === r.number && !p.draft));
-  for (const p of [...closed, ...stale].slice(0, 5)) {
-    try { await refresh(p.number, null, false); } catch { console.warn('Pending review refresh failed'); }
+  for (const p of [...waiting, ...closed, ...stale].slice(0, 5)) {
+    try { await refresh(p.number, null, false); } catch (error) {
+      console.warn('Pending review refresh failed', error);
+    }
   }
   if (Object.values(data.jobs || {}).some(j => overdue(j, Date.now()))) {
     await change('Return overdue repairs to manual review', s => expireRepairs(s, Date.now()));

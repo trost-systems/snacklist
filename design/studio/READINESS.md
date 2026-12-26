@@ -29,6 +29,20 @@ On 21 December 2026, `independent-lists` had a limited audience. The flag invent
 
 The four inactive flags were `prices-and-trip-total`, `total-priced-only`, `trip-mode` and `grocery-log`. Neither `market-quick-add` nor `market-first-trip` was present in the project. The Market preview still requires the separate opt-in described below.
 
+## TestFlight review
+
+Use the signed build from [Release](../../.github/workflows/release.yml) after green CI on the protected main branch. Match the TestFlight version and build number to the workflow run containing the Market changes. The launcher and splash change for every install of this build. Use the list colour setting to confirm that the in-app preview is active.
+
+Check the [PostHog sync](../../.github/workflows/posthog-flag-sync.yml) for the same change. The four Quick Add dependencies were active at 100% on 26 December. Both Market keys were absent. Sync should create `market-quick-add` for `is_internal = true`. The separate guided first trip targets only the `market-first-trip` tester group. Confirm the actual definitions after sync, especially if the job skipped or a flag already existed.
+
+TestFlight counts as internal with current analytics consent. **More → Usage data** shows the choice. Without consent the shared experience is expected. Keep that path available and do not widen the rollout to troubleshoot a missing preview. See [flag targeting](../../docs/ANALYTICS.md#flags-from-main-and-minimum-versions).
+
+- [ ] **Launch and Lists.** Open a converted account. Check the apple icon, splash, Lists and the current list. Check there is no household picker. Choose a colour, relaunch and confirm it persists on this device.
+- [ ] **Shop and sync.** Add a new item, edit a match and tick and undo it. Try a real keyboard and dictation. Go offline, make a change, reconnect and check that another shopper sees it once.
+- [ ] **Default list and sharing.** Use two test lists. Set the default from the menu beside a list, switch the visible list and check the voice destination. Join a test invitation and confirm which list is shared.
+- [ ] **More.** Set a reminder, inspect name privacy, open Siri setup and review connected apps and keys. If expanded consent is available, check that creation is off and review precedes Allow. The single-list flow remains valid when the backend switch is off.
+- [ ] **Accessibility and billing.** Repeat at 200% text in dark mode with VoiceOver. Use a sandbox account for Premium purchase and restore. Record the build, iOS version, language and steps for any failure.
+
 ## What changes for whom
 
 - **Default paths.** On an [active row](../../app/lib/list/list_view/item_row.dart) the name and details edit the item, F2 edits from the keyboard, the checkbox checks it off. Recently used returns an item to the list. This interaction reaches both visual styles. Also review [who can see the shopper’s name](../../app/lib/session/your_name_screen.dart), [clipboard feedback](../../app/lib/core/copy_feedback.dart) and shared [price layout](../../app/lib/list/list_view/price_views.dart) with Market off. In both themes, the titles scroll with the choices when picking a voice destination or withdrawing a join request.
@@ -59,7 +73,7 @@ The four inactive flags were `prices-and-trip-total`, `total-priced-only`, `trip
 | [Analytics question](../../app/lib/analytics/consent_screen.dart) `/analytics-consent`, `/start/usage` and `/more/usage-data` | **Pilot**. The first question and the returning sheet use the same choice with equal action styling. | Decline or dismiss the returning sheet. Both must leave data collection off. Then allow it and switch it off again. |
 | [Welcome and joining](../../app/lib/household/onboarding_page.dart) `/welcome`, `/welcome/waiting`, `/join` and `/join/:code` | **Pilot**. Joining by code, [waiting](../../app/lib/household/join_request_waiting.dart) and invitations use Market. | Check an expired code, a pending request, approval on another device and a link opened before login. Verify the destination after Back. |
 | [Premium](../../app/lib/purchases/premium_screen.dart) `/more/lifetime` | **Pilot**. The conventional page and its billing and refund dialogs use Market styling when eligible. The guided first trip and offer remain outside this launch scope. | Check store unavailability, pending purchase, restore, cancel, expiry and return to the right account on both platforms. |
-| [OAuth](../../app/lib/oauth/consent_screen.dart) `/oauth/consent` | **Pilot**. The older-client, loading, failure and completion screens receive Market styling. [List access review](../../app/lib/oauth/list_permission_page.dart) retains its client and server eligibility checks. Private list creation starts enabled when supported. | Compare selected lists with all present and future lists. Turn creation off, change the selection, review, double tap, deny and retry. |
+| [OAuth](../../app/lib/oauth/consent_screen.dart) `/oauth/consent` | **Pilot**. The older-client, loading, failure and completion screens receive Market styling. [List access review](../../app/lib/oauth/list_permission_page.dart) retains its client and server eligibility checks. Private list creation starts unchecked and requires both `mcp_lists` and client eligibility. | Compare selected lists with all present and future lists. Opt into creation, change the selection, review, double tap, deny and retry. |
 
 ## More, help and settings
 
@@ -110,7 +124,7 @@ Code gaps filled while keeping Market behind its existing flags (no design-flag 
 
 ### Code / product (not physical devices)
 
-1. **Market flags stay off.** `market-quick-add` and `market-first-trip` remain `off` in `releases/flags.json`. PostHog has no `market-quick-add` flag yet. Do not turn Market on for everyone from this PR. `independent-lists` is 100% in PostHog while `releases/flags.json` still says `off`.
+1. **Keep the public rollout closed.** The `rollout` values in `releases/flags.json` govern changelog visibility. The [flag sync](../../scripts/posthog/plan.ts) creates missing keys on main. Verify internal targeting before reviewing a build. Leave the audience and separate launch holds unchanged.
 2. **Flag dependencies for a Market pilot.** `marketEnabled` still needs all five of `market-quick-add`, `add-feedback-list`, `add-sheet-compact`, `add-ae2-list-peeks` and `add-match-rows`. Useful product flags for the release paths: `hide-categories` (Stores), `input-stable-rows` and `on-device-catalog` (Quick Add), `list-declutter`, `open-store-app`, `display-name`, `public-api` / `unified-keys`. `market-first-trip` stays a separate product flag. Soft look when Market is off still uses `redesign-rd1`.
 3. **Website “See the current app” still (#933).** On `t3/market-website`, `launch.screenshot` (“Aktuelle App ansehen” / “See the current app”) shows `site/public/media/hero-*-compact*.webp` from the shipping list UI (`site/landing.mjs`, `site/scenes/capture-hero.sh`). To show Market once the app redesign ships: re-capture those hero phone screens from a Market-flagged build (add `market-quick-add` only for that capture, not into `marketing/CAPTURE_FLAGS`), update `hero.image` alt text, and keep or drop the disclosure. Wide hero assets should match. Prepare on #933; this branch does not change the site.
 4. **MCP logo** still Soft tile (`mcp-proxy/public/static/logo.svg`).

@@ -234,7 +234,10 @@ class Flags({
   this : super(const {});
 
   /// Whether the flag [key] is on for this install; off when unknown.
-  bool isOn(String key) => forced.contains(key) || (state[key] ?? false);
+  bool isOn(String key) =>
+      forced.contains(key) ||
+      (state[key] ?? false) ||
+      (key == hideCategoriesFlag && isOn(independentListsFlag));
 
   /// The values PostHog served; `Analytics` only.
   void replace(Map<String, bool> values) => emit(Map.unmodifiable(values));

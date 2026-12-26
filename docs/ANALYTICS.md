@@ -199,7 +199,7 @@ property and `$lib: hummlist-app`; no query reads them.
 | `siri_add` | server only (job 51): a Siri add reached the `voice` function, signed in with the app's Siri credential or a Shortcut's PAT; once per request, after authentication, for a user whose newest consent answer is yes (the Alexa lookup) | `result` (`success`, `fail`), `reason` (`added`, `nothing_added`, `no_text`, `too_long`, `nothing_understood`, `server`; `no_household` is allowed but not sent yet; `premium_required` (job 50) is refused since job 184, Siri is free), `language` (`en`, `de`), `source` (`native`: the Siri credential, `shortcut`: a PAT), `count` (items understood, 0 to 30). Never a name or the text |
 | `siri_read` | server only (job 51): "What's on my Snacklist?" (`mode: read`) through the `voice` function, same rules as `siri_add` | `result`, `reason` (`read`, `server`; `no_household` allowed, not sent yet; `premium_required` refused since job 184), `language`, `source`, `count` (open items). Never a name |
 | `integration_blocked` | server only (job 50): a household without Snacklist Premium used MCP or the API (job 73) while the server's `integration_lock` switch is on and was refused; at most once an hour per household and integration (`integration_blocks`), for a caller whose newest consent answer is yes (the Alexa lookup). Off while the switch is off | `integration` (`mcp`, `api`; Alexa stays free since job 72 and Siri since job 184, so `alexa` and `siri` are refused) and the household id. Never what was said, a tool name or its arguments |
-| `mcp_tool_call` | server only (job 195, F5): one per MCP `tools/call` the `mcp` function answered, for a caller whose newest consent answer is yes (the Alexa lookup); also a locked or failed call. Not for `initialize`, `tools/list` or a request refused before a tool ran | `tool`: the tool's name from the fixed list `mcpTools` in `telemetry.ts` (`list_households`, `list_lists`, `list_items`, `add_items`, `tick_items`, `move_item`, `update_item`, `remove_items`, `untick_items`, `get_item`, `merge_items`, `place_item`, `set_store_order`, `list_categories`, `list_stores`, `list_recent`, `suggest_items`, `create_list`, `rename_list`, `add_store`, `rename_store`, `set_store_layout`); `result` (`success`, `fail`); `reason` (`done`, `tool_error`: a tool-level error such as an unknown item or store, `premium_required`, `server`); the household the call acted in. Never the arguments, an item, store, list or household name, or the client. Like every server event, nothing for a user without a default household |
+| `mcp_tool_call` | server only (job 195, F5): one per MCP `tools/call` the `mcp` function answered, for a caller whose newest consent answer is yes (the Alexa lookup); also a locked or failed call. Not for `initialize`, `tools/list` or a request refused before a tool ran | `tool`: the tool's name from the fixed list `mcpTools` in `telemetry.ts` (`list_households`, `list_lists`, `list_items`, `add_items`, `tick_items`, `move_item`, `update_item`, `update_items`, `remove_items`, `untick_items`, `get_item`, `merge_items`, `place_item`, `set_store_order`, `list_categories`, `list_stores`, `list_recent`, `suggest_items`, `create_list`, `rename_list`, `add_store`, `rename_store`, `set_store_layout`); `result` (`success`, `fail`); `reason` (`done`, `tool_error`: a tool-level error such as an unknown item or store, `premium_required`, `server`); the household the call acted in. Never the arguments, an item, store, list or household name, or the client. Like every server event, nothing for a user without a default household |
 | `api_key_used` | server only (job 195, F5): one per REST API request whose key, scope and household access let it through, before the operation runs (also when it then fails), for a key owner whose newest consent answer is yes. Not for a missing, unknown or rate-limited key, a missing scope, a locked household or an unknown path. At most 1000 a day per household (the API's day limit) | `scope` (`read`, `write`: the route's scope); the key's household. Never the token, its hint or id, the route or the body |
 | `shop_started` | job 195 (F2): a shopping trip began. Sent since job 234, only with the flag `trip-mode` on (`TripCubit`): once per trip, when „Ja, Einkauf starten“ answers the question after a tick or Mehr's „Einkauf starten“ is tapped; not for „Weiter einkaufen“ or „Doch weiter“ (the same trip) | `source` (`ask`: the question after a tick, `manual`: Mehr). Never the store, the list or an item |
 | `shop_asked` | job 234 (flag `trip-mode`): the answer to „Kaufst du gerade ein?“, the sheet after each own tick while no trip runs; once per sheet (a dismissed sheet counts as `no`) | `answer` (`yes`, `no`, `take_back`: „Zurücknehmen“ put the item back). Never the item |
@@ -623,7 +623,7 @@ Runtime toggles are PostHog feature flags, read in one place: `Analytics.flags.i
 
 ### Flags from main and minimum versions (job 332)
 
-The workflow `posthog-flag-sync.yml` runs `scripts/posthog/sync-flags.ts` every 15 minutes and
+The workflow `posthog-flag-sync.yml` runs `scripts/posthog/sync-flags.ts` once daily and
 after every push to main that changes `app/lib/analytics/flags.dart`, `releases/flags.json` or
 `scripts/posthog/`. It only creates flags and adds conditions. It never deletes a flag, never switches one off and
 never changes a rollout. One exception narrows (job 498): a flag that gets a `"tester_group"` in
@@ -689,7 +689,7 @@ answered. For a feature meant for everyone, skip `min_version` and add a conditi
 properties at 100 % once the store release carrying it is out. A flag with only internal conditions gets no version condition until someone adds
 another condition in PostHog; the next run then adds the version to it. So release a version-gated
 flag in this order: add the new condition at 0 %, run the workflow by hand (or wait for its
-quarter-hourly run) and check the flag shows the version conditions, then raise the percentage.
+daily run) and check the flag shows the version conditions, then raise the percentage.
 Between the two steps no old version gets the flag. Removing `min_version` from `flags.json` leaves
 the conditions in PostHog: remove them there by hand. A group-based flag
 (`aggregation_group_type_index`) with a `min_version` fails the run and stays as it is.
@@ -700,8 +700,8 @@ value, or the version in `app/pubspec.yaml` while there is none. Every store bui
 `0.1.0` so far, so a build number (`+1420`, the TestFlight or Play build that carries the feature)
 is what tells builds apart today.
 
-**Running it.** The workflow also runs every 15 minutes, so a condition added in PostHog gets its
-version soon without a push. Actions › PostHog flag sync › Run workflow runs it by hand; tick
+**Running it.** The workflow also runs once daily, so a condition added in PostHog gets its
+version without a push. Actions › PostHog flag sync › Run workflow runs it by hand; tick
 `dry_run` to see the plan without a change. Locally, with a personal API key (scopes
 `feature_flag:read` and `feature_flag:write` on project 319492) in `POSTHOG_PERSONAL_API_KEY`:
 
@@ -714,7 +714,7 @@ deno run --allow-read=. --allow-env --allow-net=eu.posthog.com \
 The workflow reads the key from the secret `POSTHOG_PERSONAL_API_KEY` of the `ops` environment.
 Without it the run says so in a notice and passes. A plan error (a bad flag) fails a push or a
 run by hand red after the other flags are synced; a scheduled run only warns, so a bad condition
-in PostHog does not fail every 15 minutes. An HTTP error stops the run at once, and a rerun picks
+in PostHog does not fail the daily run. An HTTP error stops the run at once, and a rerun picks
 up where it stopped. Right before it changes a flag the sync reads that flag again and plans it
 anew, so an edit made in PostHog since the run started is not overwritten.
 

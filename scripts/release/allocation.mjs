@@ -5,6 +5,11 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
+// Draft and TestFlight-only trains stay open for more builds of the same
+// marketing version. Only a version that has been submitted for review or
+// released raises the floor to the next patch (ITMS-90186 / ITMS-90062).
+const openTrain = new Set(['PREPARE_FOR_SUBMISSION', 'READY_FOR_REVIEW', 'TESTFLIGHT']);
+
 function triple(value) {
   if (typeof value !== 'string' || !/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(value)) {
     throw new Error('Invalid marketing version');
@@ -31,8 +36,10 @@ export function allocate({ requested, firstBuild, apple, play, last }) {
       // The App Store calls our first release 1.0 and TestFlight calls it 1.0.0.
       // Keep the pubspec and ledger on strict three-part versions.
       const normalized = typeof version === 'string' && /^\d+\.\d+$/.test(version) ? version + '.0' : version;
-      // A draft becomes reserved too as soon as TestFlight has its own row for that version.
-      versions.push(state === 'PREPARE_FOR_SUBMISSION' ? triple(normalized) : next(normalized));
+      // An open train (editable draft or TestFlight-only) does not consume the
+      // marketing version. A higher TestFlight-only upload must not skip past
+      // the next unpublished public version.
+      if (!openTrain.has(state)) versions.push(next(normalized));
     }
   }
   if (play) {

@@ -26,7 +26,8 @@ insert into public.items(household_id,name,quantity) select id,'Milk','2' from o
 create temp table invite as select * from public.create_invite((select id from old));
 reset role;
 insert into public.item_order_memory(household_id,store_id,item_key,position,seed_position,source)
-  select id,null,'milk',42,1,'learned' from old;
+  select household_id,store_id,public.item_order_key(canonical_key,name),42,1,'learned'
+  from public.items where household_id=(select id from old) and name='Milk';
 insert into auth.oauth_clients(id,registration_type,redirect_uris,grant_types,client_name,client_type,token_endpoint_auth_method)
 values ('00000000-0000-0000-0000-0000000000cc','dynamic','https://example.com/cb','authorization_code','List agent','public','none');
 insert into auth.oauth_consents(id,user_id,client_id,scopes) values
@@ -37,8 +38,12 @@ select throws_ok($$ select public.adopt_shopping_lists((select id from old)) $$,
 update public.invites set revoked_at=now() where id=(select id from invite);
 select is(public.adopt_shopping_lists((select id from old)),2,'split keeps both lists');
 select is(public.adopt_shopping_lists((select id from old)),0,'adoption is idempotent');
-select is((select position from public.item_order_memory where household_id=(select id from old)
-  and item_key='milk'),42::double precision,'the populated list keeps its learned order');
+select is((select order_mode from public.households where id=(select id from old)),
+  'learned','a converted list uses walking order before the app next opens');
+select is((select sort_key from public.items where household_id=(select id from old) and name='Milk'),
+  42::double precision,'the stored walking position is reflected in the converted row');
+select is((select position from public.item_order_memory where household_id=(select id from old)),
+  42::double precision,'the populated list keeps its learned order');
 select is((select count(*) from public.item_order_memory where household_id=(select id from more)),
   0::bigint,'the empty second list inherits no learned shopping order');
 select pg_temp.login(pg_temp.alice());
@@ -89,7 +94,51 @@ select is((select list_id from public.agent_scopes('00000000-0000-0000-0000-0000
 select is((select list_name from public.my_agent_lists()),'Cabin','the owner sees only the currently approved list in Connected apps');
 select is(public.export_my_data() #>> '{list_access,connected_apps,0,list}', 'Cabin',
   'an account export includes the exact list the user approved');
+-- A consent version must explicitly choose a wider grant. A key, a stale
+-- request or a regular app approval cannot silently acquire that permission.
+select is((select list_access from public.my_agent_permissions()),'selected','old approval stays limited');
+select throws_ok($$ select public.grant_agent_lists('00000000-0000-0000-0000-0000000000cc',
+  array[(select id from cabin)],'all') $$,'42501','lists_unavailable','wider consent is held');
 reset role;
+update public.app_switches set enabled=true where key='mcp_lists_stores';
+select pg_temp.login(pg_temp.alice());
+select is(public.agent_creation_available('00000000-0000-0000-0000-0000000000cc'),false,
+  'the compatibility management switch does not unlock list creation');
+reset role;
+update public.app_switches set enabled=false where key='mcp_lists_stores';
+update public.app_switches set enabled=true where key='mcp_lists';
+select pg_temp.login(pg_temp.alice());
+select ok(public.agent_creation_available('00000000-0000-0000-0000-0000000000cc'),'eligible connection can ask to create');
+select throws_ok($$select public.grant_agent_lists('00000000-0000-0000-0000-0000000000cc',
+  array[(select id from cabin),gen_random_uuid()],'create')$$,'42501','not_member','one missing choice refuses the whole grant');
+select public.grant_agent_lists('00000000-0000-0000-0000-0000000000cc',
+  array[(select id from cabin),(select id from gifts)],'create');
+select is((select count(*) from public.my_agent_lists()),2::bigint,'two choices are exact');
+select is((select list_access from public.my_agent_permissions()),'create','creation permission shown in Connected apps');
+select throws_ok($$select * from app_api.create_agent_list('00000000-0000-0000-0000-0000000000cc',
+  'r','Trip','[]','{}')$$,'42501','creation_denied','native session cannot impersonate the assistant');
+-- A write fails after the list, grant, store and first item exist, all
+-- within the same transaction the checked worker uses.
+select set_config('request.jwt.claims',json_build_object(
+  'sub',pg_temp.alice(),'role','authenticated')::text,true);
+select throws_ok($test$
+  with made as materialized (
+    select id from app_api.create_agent_list('00000000-0000-0000-0000-0000000000cc',
+      'rollback','Unfinished','[]',array['Lidl'])
+  )
+  select * from made m cross join lateral app_api.add_list_items(
+    m.id,m.id,'[{"name":"First"},{"name":""}]'::jsonb)
+$test$,'22023','empty_item','a failed item aborts a populated creation');
+select is((select count(*) from public.lists where name='Unfinished'),0::bigint,'no empty or partial list survives');
+select is((select count(*) from public.my_agent_lists()),2::bigint,'no grant survives the failed creation');
+select pg_temp.login(pg_temp.alice());
+select public.grant_agent_lists('00000000-0000-0000-0000-0000000000cc',array[(select id from cabin)],'all');
+select is((select count(*) from public.my_agent_lists()),4::bigint,'all is an explicit choice');
+select public.grant_agent_list('00000000-0000-0000-0000-0000000000cc',(select id from cabin));
+select is((select list_access from public.my_agent_permissions()),'selected','fresh single-list approval resets broader access');
+select is((select count(*) from public.my_agent_lists()),1::bigint,'old grants are gone');
+reset role;
+update public.app_switches set enabled=false where key='mcp_lists';
 update public.app_switches set enabled=false where key='independent_lists';
 select pg_temp.login(pg_temp.alice());
 select is(public.my_shopping_lists(),null::jsonb,'rollback restores the old picker');

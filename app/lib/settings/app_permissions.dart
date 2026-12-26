@@ -122,6 +122,10 @@ class const AppPermissions({
               }),
               if (!unknown) ...[
                 Text(switch (access) {
+                  'all' when !listsStores => l10n.agentReviewAll,
+                  'create' when !listsStores => l10n.agentReviewCreate,
+                  'selected' when !listsStores && lists.isNotEmpty =>
+                    l10n.agentReviewOnly,
                   'all' => l10n.agentAllHelp,
                   'create' => l10n.agentCreateHelp,
                   _ => lists.isEmpty ? l10n.flatAgentEmpty : l10n.agentOnlyHelp,

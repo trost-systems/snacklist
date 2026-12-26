@@ -151,7 +151,7 @@ async function main(): Promise<void> {
     if (result.errors.length === 0) return;
     const message = `${result.errors.length} flag(s) could not be planned`;
     // A bad condition in PostHog stays until someone fixes it there: a scheduled run only warns,
-    // so it does not fail every 15 minutes; a push or a run by hand still fails.
+    // so the daily run does not fail on it; a push or a run by hand still fails.
     if (Deno.env.get('GITHUB_EVENT_NAME') === 'schedule') console.log(`::warning::${message}`);
     else fail(message);
   };

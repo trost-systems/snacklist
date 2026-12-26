@@ -131,6 +131,20 @@ select (select count(*) from public.items where household_id=:'keep_household')=
 \else
   do $$begin raise exception 'list migration rehearsal failed'; end$$;
 \endif
+-- The same rows can grant a different permission to create new lists.
+-- A stale approval must be caught even when all list IDs stay put.
+\set apply false
+\ir adopt.sql
+\set prior_manifest :review_manifest
+\set prior_count :review_grants
+update public.agent_list_limits r set list_access='create'
+  from auth.oauth_consents c where c.id=r.consent_id and c.client_id=:'client_id';
+\ir adopt.sql
+select :'review_manifest'<>:'prior_manifest' and :review_grants=:prior_count as mode_detected \gset
+\if :mode_detected
+\else
+  do $$begin raise exception 'review missed a change of assistant permissions'; end$$;
+\endif
 -- Both pickers must see the same usable store-review fixture. Walk through
 -- ordinary reviewer actions under the app role, rolling the entire probe back.
 begin;
