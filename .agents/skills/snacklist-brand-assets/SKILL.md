@@ -1,6 +1,6 @@
 ---
 name: snacklist-brand-assets
-description: Choose and apply Snacklist marks, lettering, sound effects and motion across the app, site, videos, ads and stills. Covers the published identity and Market design studies, including the silent Orchard ending.
+description: Choose and apply Snacklist marks, lettering, sound effects and motion across the app, site, videos, ads and stills. Covers the Market pilot, public rollout and silent Orchard ending.
 ---
 
 # Snacklist brand assets
@@ -15,7 +15,7 @@ For the **Market redesign**, use the [design system](../../../design/studio/SYST
 
 For a **private handoff**, use the [versioned design kit](../../../design/studio/handoff/README.md). Select both input revisions explicitly and verify the resulting archive. Preserve the previous ZIPs and their checksums. The [release map](../../../design/studio/READINESS.md) distinguishes working features, private previews and ideas that still need a decision.
 
-For **published work**, use the existing nested squares and the relevant reference below. Paths in commands start at the repository root.
+For **public product guidance**, show the experience the viewer can actually open. During the TestFlight pilot, keep Market web assets in the held website change. App launcher and splash assets ship with the binary. Release the website when shoppers have public access to Market. Paths in commands start at the repository root.
 
 | Task | Guide | Starting point |
 | --- | --- | --- |

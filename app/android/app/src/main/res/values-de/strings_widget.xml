@@ -8,6 +8,9 @@
     <string name="widget_all_done">Alles erledigt</string>
     <string name="widget_signed_out">Melde dich in Snacklist an</string>
     <string name="widget_no_household">Richte deinen Haushalt in Snacklist ein</string>
+    <string name="widget_market_no_list">Richte deine Liste in Snacklist ein</string>
+    <string name="widget_market_sign_in_short">Zum Login</string>
+    <string name="widget_market_open_short">Liste öffnen</string>
     <string name="widget_no_data">Öffne Snacklist, um deine Liste zu sehen</string>
     <string-array name="widget_preview_names">
         <item>Hafermilch</item>

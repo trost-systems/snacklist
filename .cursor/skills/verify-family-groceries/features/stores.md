@@ -1,5 +1,7 @@
 # Stores
 
+**Market pilot.** Type a store name, change it and type the original name again before the first search completes. In both store pickers, only the newest results may appear or be chosen. After creating a store, keep the skippable store-app step when a supported app is available. Last verified locally on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
+
 At 320 px with German and English labels, check that the store name can use the full row. Fold the section and launch the store shortcut independently. Check through 200% text. Last verified in the private Market pilot on 21 December 2026 at `5d21b541`.
 
 For the private Market preview, also run the [current keyboard and recovery checks](../../verify-snacklist/features/store-apps.md).

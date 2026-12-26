@@ -19,22 +19,6 @@ final _next = find.byKey(const ValueKey('onboarding-next'));
 double _barValue(WidgetTester tester) =>
     tester.widget<LinearProgressIndicator>(_bar).value ?? 0;
 
-/// How opaque [finder] is drawn: the product of the fades above it.
-double _opacity(WidgetTester tester, Finder finder) {
-  var opacity = 1.0;
-  for (final e
-      in find
-          .ancestor(of: finder, matching: find.byType(FadeTransition))
-          .evaluate()) {
-    opacity *= (e.widget as FadeTransition).opacity.value;
-  }
-  for (final e
-      in find.ancestor(of: finder, matching: find.byType(Opacity)).evaluate()) {
-    opacity *= (e.widget as Opacity).opacity;
-  }
-  return opacity;
-}
-
 /// The chrome that must not move: the bar and the app bar's title.
 ({Rect bar, Rect title}) _chrome(WidgetTester tester) =>
     (bar: tester.getRect(_bar), title: tester.getRect(_title));
@@ -175,7 +159,9 @@ void main() {
               const FakeAccessibilityFeatures(reduceMotion: true),
     ),
   ]) {
-    testWidgets('$flag: a 120 ms fade, nothing slides', (tester) async {
+    testWidgets('$flag: the new step and progress appear at once', (
+      tester,
+    ) async {
       set(tester);
       addTearDown(
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
@@ -186,33 +172,36 @@ void main() {
         draft: answered(OnboardingStep.who),
       );
       final before = _chrome(tester);
-      final valueBefore = _barValue(tester);
-      final outgoing = find.text(_l10n.whoTitle);
-      final incoming = find.text(_l10n.nameTitle);
-      final outgoingRest = tester.getRect(outgoing);
-
       await tester.tap(_next);
       await tester.pump();
-      final incomingStart = tester.getRect(incoming);
-      for (final ms in [0, 30, 60, 90, 120]) {
-        await tester.pump(Duration(milliseconds: ms == 0 ? 0 : 30));
-        final at = 'at $ms ms';
-        expect(tester.getRect(outgoing), outgoingRest, reason: at);
-        expect(tester.getRect(incoming), incomingStart, reason: at);
-        _expectChromeStill(tester, before, at);
-        if (ms == 60) {
-          expect(_opacity(tester, incoming), inExclusiveRange(0, 1));
-          expect(_opacity(tester, outgoing), inExclusiveRange(0, 1));
-        }
-      }
-      expect(_opacity(tester, incoming), 1, reason: 'in at 120 ms');
-      expect(_opacity(tester, outgoing), 0, reason: 'out at 120 ms');
+      expect(find.text(_l10n.whoTitle), findsNothing);
+      expect(find.text(_l10n.nameTitle), findsOneWidget);
+      expect(_barValue(tester), closeTo(3 / 7, 0.0001));
+      _expectChromeStill(tester, before, 'at once');
+      expect(tester.hasRunningAnimations, isFalse);
+    });
 
-      await tester.pump(const Duration(milliseconds: 16));
-      expect(outgoing, findsNothing, reason: 'gone a frame later');
-      expect(tester.getRect(incoming), incomingStart);
-      expect(_barValue(tester), greaterThan(valueBefore));
-      _expectChromeStill(tester, before, 'after');
+    testWidgets('$flag: enabling it finishes an active transition', (
+      tester,
+    ) async {
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await pumpOnboarding(
+        tester,
+        location: '/start/who',
+        draft: answered(OnboardingStep.who),
+      );
+      await tester.tap(_next);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text(_l10n.whoTitle), findsOneWidget);
+      expect(_barValue(tester), lessThan(3 / 7));
+      set(tester);
+      await tester.pump();
+      expect(find.text(_l10n.whoTitle), findsNothing);
+      expect(find.text(_l10n.nameTitle), findsOneWidget);
+      expect(_barValue(tester), closeTo(3 / 7, 0.0001));
       expect(tester.hasRunningAnimations, isFalse);
     });
   }

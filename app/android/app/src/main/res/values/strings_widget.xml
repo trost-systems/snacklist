@@ -10,6 +10,9 @@
     <string name="widget_all_done">All done</string>
     <string name="widget_signed_out">Sign in to Snacklist</string>
     <string name="widget_no_household">Set up your household in Snacklist</string>
+    <string name="widget_market_no_list">Set up your list in Snacklist</string>
+    <string name="widget_market_sign_in_short">Sign in</string>
+    <string name="widget_market_open_short">Open list</string>
     <string name="widget_no_data">Open Snacklist to see your list</string>
     <!-- The picker's preview list: name, quantity (empty: none) and store (empty: none) per row. -->
     <string-array name="widget_preview_names">

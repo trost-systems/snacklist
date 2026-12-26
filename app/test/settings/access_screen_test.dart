@@ -701,7 +701,9 @@ void main() {
     },
   );
 
-  testWidgets('Market AK1 copies the setup prompt from Access', (tester) async {
+  testWidgets('Market AK1 works without first trip or the Claude listing', (
+    tester,
+  ) async {
     const home = Household(
       id: 'home',
       name: 'Trip',
@@ -716,19 +718,51 @@ void main() {
       language: 'en',
       size: const Size(358, 780),
       premium: true,
-      flags: {...marketFlags, marketFirstTripFlag, independentListsFlag},
+      showChatGpt: true,
+      showClaude: false,
+      flags: {...marketFlags, independentListsFlag},
     );
     expect(find.byKey(const ValueKey('oauth-guide')), findsOneWidget);
     expect(find.text('You don’t need a key.'), findsNothing);
-    expect(
-      find.textContaining('Install the Snacklist connector'),
-      findsOneWidget,
+    final link = find.ancestor(
+      of: find.byKey(const ValueKey('assistant-open-listing')),
+      matching: find.byType(Link),
     );
-    expect(find.textContaining('connector/plugin'), findsOneWidget);
-    expect(find.byKey(const ValueKey('assistant-setup')), findsOneWidget);
+    expect(tester.widget<Link>(link).uri, Uri.parse(chatgptListingUrl));
+    expect(find.text('Open ChatGPT'), findsOneWidget);
+    expect(find.textContaining('Claude'), findsNothing);
+    final prompt = tester
+        .widget<Text>(find.byKey(const ValueKey('assistant-setup-prompt')))
+        .data;
+    expect(prompt, contains('Install the Snacklist plugin or connector'));
+    expect(prompt, contains('https://mcp.snacklist.app'));
+    expect(prompt, isNot(contains('ChatGPT')));
+    expect(prompt, isNot(contains('Trip')));
+    final copy = find.byKey(const ValueKey('assistant-setup'));
     expect(find.text('Copy setup instructions'), findsOneWidget);
     expect(find.text('Connect your assistant'), findsNothing);
     expect(find.byType(AssistantSetupPage), findsNothing);
+    final writes = <Object?>[];
+    final messenger = tester.binding.defaultBinaryMessenger
+      ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          writes.add(call.arguments);
+        }
+        return null;
+      });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await tester.ensureVisible(copy);
+    await tester.pumpAndSettle();
+    await tester.tap(copy);
+    await tester.pumpAndSettle();
+    expect(writes, [
+      {'text': prompt},
+    ]);
+    expect(find.text('Copied'), findsOneWidget);
+    expect(repo.tokens, isEmpty);
+    expect(repo.apps, isEmpty);
   });
 
   testWidgets('Market AK1 German setup prompt and copy label', (tester) async {
@@ -745,11 +779,13 @@ void main() {
       session: session,
       size: const Size(358, 780),
       premium: true,
-      flags: {...marketFlags, marketFirstTripFlag, independentListsFlag},
+      showChatGpt: false,
+      flags: {...marketFlags, independentListsFlag},
     );
     expect(find.text('Du brauchst keinen Schlüssel.'), findsNothing);
+    expect(find.byKey(const ValueKey('assistant-open-listing')), findsNothing);
     expect(find.textContaining('Snacklist-Connector'), findsOneWidget);
-    expect(find.text('Einrichtung kopieren'), findsOneWidget);
+    expect(find.text('Anleitung kopieren'), findsOneWidget);
     expect(find.text('Einrichtung starten'), findsNothing);
     final advancedOffstage = find.byKey(
       const ValueKey('access-advanced'),

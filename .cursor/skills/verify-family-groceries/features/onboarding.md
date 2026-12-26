@@ -1,5 +1,7 @@
 # Onboarding
 
+**Market pilot.** Turn on Reduce Motion during a guided step. The progress bar immediately shows the current step. Turn it off again and progress should animate normally. This applies to the existing start flow independently of the first-trip experiment. Last verified locally on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
+
 **When adding several stores.** With `open-store-app` and the complete Market preview, pick Lidl and REWE on a phone set to Germany. Continue and choose only the first app. Both stores must remain, in order, and only Lidl should have a shortcut. Compare **Skip for now**, which keeps both stores without apps, and **Skip** at the store selection itself, which keeps none. Back should keep the draft. Reopen private list settings to rename the list and check that an unchanged set of stores does not prompt again. Last verified 21 December 2026 on local commit `aff33fe8` with `stores_linked_test.dart` and `market_first_test.dart`.
 
 With the complete Market preview and `hide-categories`, an older or household setup that still offers **Skip** and the store hint directs the shopper to **Liste → Läden** / **List → Stores**. With category editing or the usual design, the hint keeps **Anpassen** / **Edit**. With `open-store-app` the hint is absent. Last verified on 21 December 2026 at 23d45e46 in `stores_linked_test.dart`.

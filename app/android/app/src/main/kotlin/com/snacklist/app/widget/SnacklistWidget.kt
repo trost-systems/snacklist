@@ -44,15 +44,16 @@ import es.antonborri.home_widget.HomeWidgetGlanceStateDefinition
 import es.antonborri.home_widget.actionStartActivity
 
 /** The links lib/home_widget/widget_launch.dart maps (docs/HOME_WIDGETS.md, "Taps"). */
-private val OPEN_URI = Uri.parse("snacklist-widget://open/?homeWidget")
-private val ADD_URI = Uri.parse("snacklist-widget://add/?homeWidget")
+internal val OPEN_URI = Uri.parse("snacklist-widget://open/?homeWidget")
+internal val ADD_URI = Uri.parse("snacklist-widget://add/?homeWidget")
 
-private val MEDIUM_WIDTH = 250.dp
+internal val MEDIUM_WIDTH = 250.dp
 
-/** Two widths (2 cells, 4 cells) times three heights, so the row count follows the height. */
+/** A host can reserve 8 dp on each edge of a 110 dp tall widget. Without
+ * the short, wide size Android falls back to the narrowest view and loses Add. */
 private val SIZES = setOf(110.dp, MEDIUM_WIDTH).flatMap { w ->
     listOf(110.dp, 160.dp, 210.dp).map { h -> DpSize(w, h) }
-}.toSet()
+}.toSet() + DpSize(MEDIUM_WIDTH, 94.dp)
 
 // Heights the row budget is counted from: the padding, the count (or the count and Add), the
 // "+N more" line and one item row.
@@ -77,7 +78,9 @@ class SnacklistWidget : GlanceAppWidget() {
             val preferences = currentState<HomeWidgetGlanceState>().preferences
             val payload = preferences.getString(WidgetPayload.KEY, null)
                 ?: preferences.getString(WidgetPayload.LEGACY_KEY, null)
-            Content(WidgetPayload.parse(payload))
+            val parsed = WidgetPayload.parse(payload)
+            val market = WidgetMarket.parse(payload)
+            if (market == null) Content(parsed) else MarketContent(parsed, market)
         }
     }
 
@@ -105,7 +108,8 @@ private fun color(id: Int) = ColorProvider(id)
 private fun Content(payload: WidgetPayload) {
     val context = LocalContext.current
     val size = LocalSize.current
-    val medium = size.width >= MEDIUM_WIDTH
+    // Keep the original fallback layout on the new, shorter Market size.
+    val medium = size.width >= MEDIUM_WIDTH && size.height >= 110.dp
     Box(
         modifier = GlanceModifier
             .fillMaxSize()

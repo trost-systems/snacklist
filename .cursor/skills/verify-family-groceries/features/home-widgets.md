@@ -1,5 +1,7 @@
 # Home Screen widgets
 
+**Market pilot.** Change the personal colour without touching a grocery. The Home Screen widget should change too. Check both system appearances, small and medium sizes, large text, sign-out and a switch back out of the pilot. With little space the count and available actions come first. The list and Add links still open the app. No grocery can be checked off from the widget. Run the payload and refresh tests in `app/test/home_widget` and check both native parsers. Last verified locally on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
+
 The iOS and Android apps put the list last shown in the app (its household and list) on the Home Screen: the open count, the next items with their quantity, and (medium size) the store's name in a hex pill and an Add button. A tap on the widget opens the list; Add opens the list with the add sheet ready for typing. Signed out or without a household the widget asks the user to open Snacklist. The widget reads only what the app last wrote (docs/HOME_WIDGETS.md): nothing native talks to the server, and nothing is ticked from the widget.
 
 ## Sub-features

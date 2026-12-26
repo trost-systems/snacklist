@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/dictation.dart';
 import 'package:family_groceries/list/list_cubit.dart';
@@ -106,6 +107,21 @@ void main() {
     await _shot('market-voice-listening');
     await speaking.cancel();
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('Market dictation failure uses the list palette', (tester) async {
+    await _pumpDictation(
+      tester,
+      FakeDictation(problem: DictationProblem.unavailable),
+    );
+    await tester.tap(find.byTooltip('Dictate'));
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.byType(SnackBar)))
+          .snackBarTheme
+          .backgroundColor,
+      MarketPalette.pickle.of(Brightness.light).notice,
+    );
   });
 
   testWidgets('spotlighted voice add on the list', (tester) async {

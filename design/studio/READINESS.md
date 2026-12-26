@@ -1,16 +1,16 @@
 # Market release readiness
 
-Flutter app review, 21 December 2026. [SYSTEM.md](SYSTEM.md) records the design decisions. This inventory follows the [router](../../app/lib/shell/router.dart), the widgets it builds and their callers. The integrated list-only review started at `5d21b541`. The large-text switcher and motion corrections followed that build. The library tree for the final test pass is `da27156c014d`.
+Flutter app review, updated 26 December 2026. [SYSTEM.md](SYSTEM.md) records the design decisions. This inventory follows the [router](../../app/lib/shell/router.dart), the widgets it builds and their callers. The integrated list-only review started at `5d21b541`. The large-text switcher and motion corrections followed that build. The 26 December follow-up tested the `app/` tree `561694f23cda` on top of `82fbe761` (#885).
 
 **Release scope.** Launch after the move to independent lists. Cover the live list, sharing and joining, Stores, account, Premium, connected apps and support. Exclude household-only routes, disabled features and the separate guided first trip and offer. Keep the pilot limited until the checks below pass. Some interaction changes also affect shoppers with Market off.
 
-On 21 December 2026, `independent-lists` had a limited audience. The flag inventory had no entries for `market-quick-add` or `market-first-trip`. The two price flags, `grocery-log` and `trip-mode` were off. Verify current targeting and dependencies before rollout.
+The store price experiments, `grocery-log` and `trip-mode` remain out of scope. Verify targeting and dependencies before rollout.
 
 **Required text range.** Support through 200% inclusive. Try compact and wider layouts, a keyboard, long words and both languages. A control may reflow or scroll. Check that the selected value, typed line, primary action and way out still work. Results above 200%, including 3.1× examples below, are additional stress checks. Keep system settings available.
 
 ## PostHog flag audit · 26 December 2026
 
-[Project 319492](https://eu.posthog.com/project/319492/feature-flags) listed 31 flags. Of the 27 active flags, 13 had targeting conditions. An active flag does not imply access for every shopper. This review followed the enabled paths in Flutter and used local fixtures for the Market preview. No rollout settings changed.
+[Project 319492](https://eu.posthog.com/project/319492/feature-flags) listed 33 flags after the merge of #885. Of the 29 active flags, 15 had targeting conditions. An active flag does not imply access for every shopper. This review followed the enabled paths in Flutter and used local fixtures for the Market preview. No rollout settings changed.
 
 | Area | Active flags | Review |
 | --- | --- | --- |
@@ -27,13 +27,13 @@ On 21 December 2026, `independent-lists` had a limited audience. The flag invent
 | Ratings | `rating-triggers-v2` | The flag controls when the native review prompt is requested. The platform draws the prompt. |
 | Appearance | `redesign-rd1` | This selects the existing fallback appearance. The Market preview takes precedence when eligible. |
 
-The four inactive flags were `prices-and-trip-total`, `total-priced-only`, `trip-mode` and `grocery-log`. Neither `market-quick-add` nor `market-first-trip` was present in the project. The Market preview still requires the separate opt-in described below.
+The four inactive flags were `prices-and-trip-total`, `total-priced-only`, `trip-mode` and `grocery-log`. The remaining two flags, `market-quick-add` and `market-first-trip`, have separate audiences as described below.
 
 ## TestFlight review
 
 Use the signed build from [Release](../../.github/workflows/release.yml) after green CI on the protected main branch. Match the TestFlight version and build number to the workflow run containing the Market changes. The launcher and splash change for every install of this build. Use the list colour setting to confirm that the in-app preview is active.
 
-Check the [PostHog sync](../../.github/workflows/posthog-flag-sync.yml) for the same change. The four Quick Add dependencies were active at 100% on 26 December. Both Market keys were absent. Sync should create `market-quick-add` for `is_internal = true`. The separate guided first trip targets only the `market-first-trip` tester group. Confirm the actual definitions after sync, especially if the job skipped or a flag already existed.
+Check the [PostHog sync](../../.github/workflows/posthog-flag-sync.yml) for the same change. The four Quick Add dependencies were active at 100% on 26 December. The sync after #885 created [market-quick-add](https://eu.posthog.com/project/319492/feature-flags/435824) for `is_internal = true`. [The guided first trip](https://eu.posthog.com/project/319492/feature-flags/435825) requires the separate `market-first-trip` tester group. Keep pilot testers outside that group. Confirm the actual definitions after sync, especially if the job skipped or a flag already existed.
 
 TestFlight counts as internal with current analytics consent. **More → Usage data** shows the choice. Without consent the shared experience is expected. Keep that path available and do not widen the rollout to troubleshoot a missing preview. See [flag targeting](../../docs/ANALYTICS.md#flags-from-main-and-minimum-versions).
 
@@ -41,6 +41,7 @@ TestFlight counts as internal with current analytics consent. **More → Usage d
 - [ ] **Shop and sync.** Add a new item, edit a match and tick and undo it. Try a real keyboard and dictation. Go offline, make a change, reconnect and check that another shopper sees it once.
 - [ ] **Default list and sharing.** Use two test lists. Set the default from the menu beside a list, switch the visible list and check the voice destination. Join a test invitation and confirm which list is shared.
 - [ ] **More.** Set a reminder, inspect name privacy, open Siri setup and review connected apps and keys. If expanded consent is available, check that creation is off and review precedes Allow. The single-list flow remains valid when the backend switch is off.
+- [ ] **Home Screen.** Place both widget sizes and switch list colour. Confirm count, Add on medium, a change on the list, sign-out and older-widget fallback.
 - [ ] **Accessibility and billing.** Repeat at 200% text in dark mode with VoiceOver. Use a sandbox account for Premium purchase and restore. Record the build, iOS version, language and steps for any failure.
 
 ## What changes for whom
@@ -91,7 +92,18 @@ Test the menu, feedback inbox and detail, guides and required update screen whil
 
 ## Evidence and remaining release checks
 
-The final library tree passed 6,206 Linux tests with 137 skipped on 21 December. Flutter and Widgetbook passed analysis. All 716 Widgetbook tests and four iPhone WebKit tests passed. Repeat the checks if the release candidate changes.
+### 26 December · TestFlight preparation
+
+- On the isolated local stack, the browser suite passed 305 tests plus four separate integration-lock cases. The six optional screenshot jobs were skipped. The two-client add and check-off smoke test passed, including cleanup on interruption.
+- [Quick Add in mobile WebKit](../../e2e/tests/iphone.spec.ts) holds back screen updates while timers run. Before the fix a quantity step could leave the next item in the browser's input, missing from Suggestions. The focus change now reaches the browser before the editor reconnects. Repeat with a real iPhone keyboard, including a fast second tap and closing the sheet.
+- The [invitation checks](../../e2e/tests/join-page.spec.ts) cover both browser designs. The Market cases exercise the production content policy, keyboard navigation, link fallback, 200% text and reduced motion.
+- [The production web gate](../../scripts/gates/web-prod.sh) runs the same local archive checks as Release. During TestFlight the invitation build must keep `marketPreview = false`. Older archives have only the public URL and publishable key.
+- Widget payloads, theme changes and screen layout were checked in Flutter, SwiftUI renders and an Android emulator with a launcher host. The iOS simulator and Android emulator passed the update, retry and sign-in paths. The Home Screen checks above still need a signed candidate on real devices.
+- Flutter and Widgetbook passed analysis. On Linux, 6,251 Flutter tests passed, including the reference image checks. The runner skipped 137 tests. All 716 Widgetbook tests passed.
+
+### Earlier verification
+
+The 21 December library tree passed 6,206 Linux tests with 137 skipped. Flutter and Widgetbook passed analysis. All 716 Widgetbook tests and four iPhone WebKit tests passed. Repeat the checks if the release candidate changes.
 
 **Native review.** Scratch builds paired [the 39 launcher and startup files](platform/STAGE.md) with the app library tree `ed6d41549d1f`. The iOS simulator passed 63 native tests. Android passed six JVM tests. Both passed the required-update, retry, welcome and sign-in checks. We repeated the journey with the Market flag and the locally enabled features from the 21 December snapshot. iOS used dark mode and Android used light mode. The simulator tests stop at the sign-in form. They do not prove a real purchase, a signed store build or a shop between physical phones.
 
@@ -117,25 +129,24 @@ Code gaps filled while keeping Market behind its existing flags (no design-flag 
 
 - **Launcher and splash.** `design/app-icon/build.mjs` writes the Market Sprig apple into the real iOS, Android and web launcher and splash slots from `design/app-icon/market/`. Site, MCP, Alexa, store listing icons and the in-app brand mark stay on Soft tile. The launcher is not behind a UI flag.
 - **Store screenshots.** `scripts/store-screenshots.sh --market` produces German and English phone covers for Play and the App Store (on-hold while `market-quick-add` is off). Tablets, the feature graphic and the Play icon are unchanged.
-- **Emails.** Auth and product mails use Market Pickle colours and `snacklist-apple-96.png`. Hosted auth templates change only after `auth_mail.ts` runs with the new logo live. The catalog demo screenshot still shows the hex list.
+- **Emails.** Auth and product mails use Market Pickle colours and `snacklist-apple-96.png`. Hosted auth templates change only after `auth_mail.ts` runs with the new logo live. The follow-up uses a real Market list capture for the catalogue example.
 - **Product art.** Catalog DE/EN and the checked-in samples still match. The 99.9% across-stores target is not demonstrated on an independent release basket.
 
-## Still open
+## Follow-up for the pilot
 
-### Code / product (not physical devices)
+- **Assistants.** Check [Integrations & Access](../../app/lib/settings/market_access.dart) with active Premium and the separate first trip off. The copyable setup prompt carries only public instructions and the MCP address. Opening the directory listing leaves installation and authorization with the shopper. Check the exact lists and rights on the review screen before allowing. Creation on selected lists is opt-in. Confirm revocation from the same settings screen.
+- **Home Screen.** The [widget payload](../../docs/HOME_WIDGETS.md) carries the current Market palette in both appearances. Confirm older data and accounts outside the pilot still use the original layout. Test a compact widget at 200% in both languages.
+- **Invitations.** Check accepted, declined, revoked and pending requests, including a removed list. Run the signed-out web page in both languages at 200% with the real store links. [The static join page](../../scripts/join-config.sh) reads a build setting. For a local Market build, run the script with the matching Supabase URL and publishable key and `MARKET_PREVIEW=1`. Its default remains unchanged during TestFlight.
+- **Shopping.** Search chains quickly, then clear the field or choose a result while an earlier request is outstanding. Check that only the latest query controls results and suggestions. Test reduced motion on first use.
 
-1. **Keep the public rollout closed.** The `rollout` values in `releases/flags.json` govern changelog visibility. The [flag sync](../../scripts/posthog/plan.ts) creates missing keys on main. Verify internal targeting before reviewing a build. Leave the audience and separate launch holds unchanged.
-2. **Flag dependencies for a Market pilot.** `marketEnabled` still needs all five of `market-quick-add`, `add-feedback-list`, `add-sheet-compact`, `add-ae2-list-peeks` and `add-match-rows`. Useful product flags for the release paths: `hide-categories` (Stores), `input-stable-rows` and `on-device-catalog` (Quick Add), `list-declutter`, `open-store-app`, `display-name`, `public-api` / `unified-keys`. `market-first-trip` stays a separate product flag. Soft look when Market is off still uses `redesign-rd1`.
-3. **Website “See the current app” still (#933).** On `t3/market-website`, `launch.screenshot` (“Aktuelle App ansehen” / “See the current app”) shows `site/public/media/hero-*-compact*.webp` from the shipping list UI (`site/landing.mjs`, `site/scenes/capture-hero.sh`). To show Market once the app redesign ships: re-capture those hero phone screens from a Market-flagged build (add `market-quick-add` only for that capture, not into `marketing/CAPTURE_FLAGS`), update `hero.image` alt text, and keep or drop the disclosure. Wide hero assets should match. Prepare on #933; this branch does not change the site.
-4. **MCP logo** still Soft tile (`mcp-proxy/public/static/logo.svg`).
-5. **Store listing icons / Alexa** still Soft tile until those packages are updated by hand.
-6. **In-app brand mark** on login, welcome and start uses Sprig when the Market preview is on. Soft tile remains only while Market is off.
-7. **API and MCP access keys** now use Market. Any change to when Advanced expands is a separate product decision.
-8. **Product illustration 99.9%.** Need a frozen independent basket per market and shop type; checked-in samples are not that proof.
-9. **Email demo screenshot** in the catalog still shows the hex list.
-10. Removing the design-switch flags and the old design waits until next week (Peter, 23 December).
+## Before public availability
 
-### Physical-device and store checks (cannot do here)
+1. Confirm TestFlight results on a signed candidate first. Keep the release and the website on their own approval paths. Check the actual PostHog audience, the five flags above and the independent-list backend. Changelog visibility in `releases/flags.json` cannot widen that audience.
+2. At public cutover, review [the static join-page setting](../../app/web/join/config.js), [the permitted release setting](../../scripts/release/web.mjs) and [its tests](../../scripts/release/quality.test.mjs) together. Verify the served page before announcing the change. Release the Market website and MCP browser help together under #933 once shoppers can open Market. Its films and stills must match the released app. The [capture fixture](../../app/test/list/market_site_screenshot_test.dart) produces both sizes, locales and appearances for the list still.
+3. Review the store listing icons, tablet art and Alexa package separately. Retire fallback styles only after rollout and a recovery window.
+4. Measure the 99.9% illustration goal against an independent, frozen basket per market and store type. Keep mandatory per-film artwork checks regardless of catalogue coverage.
+
+### Physical-device and store checks
 
 1. Two physical phones with real connectivity loss and a shared shop.
 2. A real purchase and restore on signed iOS and Android store builds (RevenueCat).

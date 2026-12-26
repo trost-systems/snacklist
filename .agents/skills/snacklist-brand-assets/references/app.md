@@ -6,7 +6,7 @@ Support text sizes **through 200%**. Verify the small phone with the keyboard up
 
 ## Market preview
 
-For a [device preview](../../../../design/studio/platform/STAGE.md), stage the selected two-leaf apple, including launch images, into a disposable build. Check a fresh launch in both modes. Keep shipping icons under the existing generator until the native change has its own approval.
+The [launcher masters](../../../../design/app-icon/market/) supply the apple and splash for iOS, Android and web. Check a cold launch in light and dark modes. An installed launcher icon changes with the binary. Flag changes affect the in-app screens and the next [Home Screen widget](../../../../docs/HOME_WIDGETS.md) update. Check that the widget follows the chosen colour and the system appearance. Preserve signed-out and older-client fallbacks.
 
 Use [release readiness](../../../../design/studio/READINESS.md) to check active features on independent lists. Cover invitation, pending approval, member retry and leaving, the standard Premium screen and OAuth consent. Keep a member lookup failure recoverable in the same list. Turn a permission choice into access only after confirmation.
 

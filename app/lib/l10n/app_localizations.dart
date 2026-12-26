@@ -7529,7 +7529,7 @@ abstract class AppLocalizations {
   /// Market access AK1 OAuth guide
   ///
   /// In de, this message translates to:
-  /// **'Snacklist in der KI-App öffnen oder den MCP-Server hinzufügen.'**
+  /// **'Suche in deiner KI-App nach Snacklist oder bitte sie, Snacklist zu verbinden.'**
   String get agentGuideStep1Body;
 
   /// Market access AK1 OAuth guide
@@ -7541,7 +7541,7 @@ abstract class AppLocalizations {
   /// Market access AK1 OAuth guide
   ///
   /// In de, this message translates to:
-  /// **'Mit diesem Konto anmelden und verbinden.'**
+  /// **'Melde dich mit dem Konto an, das du für diese Liste nutzt.'**
   String get agentGuideStep2Body;
 
   /// Market access AK1 OAuth guide
@@ -7559,13 +7559,13 @@ abstract class AppLocalizations {
   /// Market access AK1: prompt the user pastes into any AI
   ///
   /// In de, this message translates to:
-  /// **'Installiere den Snacklist-Connector und sag mir, was du damit machen kannst. Wenn es keinen Connector/Plugin im Verzeichnis gibt, richte MCP mit {url} ein.'**
+  /// **'Installiere das Snacklist-Plugin oder den Snacklist-Connector. Falls beides fehlt, nutze den MCP-Server unter\n{url}\nHilf mir bei der Einrichtung und zeig mir dann, was du tun kannst.'**
   String agentSetupPrompt(String url);
 
   /// Market access AK1: copy the setup prompt
   ///
   /// In de, this message translates to:
-  /// **'Einrichtung kopieren'**
+  /// **'Anleitung kopieren'**
   String get agentCopySetup;
 
   /// No description provided for @agentAdvanced.

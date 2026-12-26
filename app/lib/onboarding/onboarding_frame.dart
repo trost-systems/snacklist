@@ -58,8 +58,7 @@ const countedSteps = [
 /// progress („Schritt 3 von 7“, which always fits the bar), the bar under
 /// it, and the step's [body]. Only the body changes between steps: the old
 /// one slides out and fades as the new one comes in, from the right going
-/// on and from the left going back; a 120 ms fade instead with reduced
-/// motion.
+/// on and from the left going back; reduced motion changes steps at once.
 class const OnboardingSteps({
   required final OnboardingStep step,
 
@@ -74,15 +73,13 @@ class const OnboardingSteps({
 class _OnboardingStepsState()
     extends State<OnboardingSteps>
     with SingleTickerProviderStateMixin {
-  // Preserve: with the platform's reduced motion a normal controller would
-  // run the 120 ms fade at 5 %.
   late final _transition =
       AnimationController(
         vsync: this,
         value: 1,
         animationBehavior: AnimationBehavior.preserve,
       )..addStatusListener((status) {
-        if (status == AnimationStatus.completed) {
+        if (status == AnimationStatus.completed && _outgoing != null) {
           setState(() => _outgoing = null);
         }
       });
@@ -94,7 +91,20 @@ class _OnboardingStepsState()
   final _layers = GlobalKey();
   ({OnboardingStep step, int visit})? _outgoing;
   var _back = false;
-  var _reduced = false;
+
+  void _finishTransition() {
+    _transition.stop();
+    _outgoing = null;
+    _transition.value = 1;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (hlReduceMotion(context) && _outgoing != null) {
+      _finishTransition();
+    }
+  }
 
   @override
   void didUpdateWidget(OnboardingSteps old) {
@@ -104,12 +114,16 @@ class _OnboardingStepsState()
     }
     // The keyboard closes as the step leaves, not after (OB-Q1).
     FocusManager.instance.primaryFocus?.unfocus();
-    _outgoing = (step: old.step, visit: _visit);
+    final outgoing = (step: old.step, visit: _visit);
     _visit++;
     _back = countedSteps.indexOf(widget.step) < countedSteps.indexOf(old.step);
-    _reduced = hlReduceMotion(context);
-    _transition.duration = Duration(milliseconds: _reduced ? 120 : 300);
-    _transition.forward(from: 0);
+    if (hlReduceMotion(context)) {
+      _finishTransition();
+    } else {
+      _outgoing = outgoing;
+      _transition.duration = const Duration(milliseconds: 300);
+      _transition.forward(from: 0);
+    }
   }
 
   @override
@@ -125,17 +139,14 @@ class _OnboardingStepsState()
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final distance = 28.0 * (_back ? -1 : 1) * (rtl ? -1 : 1);
     final standard = _transition.drive(CurveTween(curve: HlEasing.standard));
-    final (Animation<double> opacity, Animation<double> x) = switch ((
-      incoming,
-      _reduced,
-    )) {
-      (true, false) => (
+    final (Animation<double> opacity, Animation<double> x) = switch (incoming) {
+      true => (
         _transition.drive(
           CurveTween(curve: const Interval(0.3, 1, curve: Cubic(0, 0, 0, 1))),
         ),
         standard.drive(Tween<double>(begin: distance, end: 0)),
       ),
-      (false, false) => (
+      false => (
         _transition.drive(
           Tween<double>(begin: 1, end: 0).chain(
             CurveTween(
@@ -144,11 +155,6 @@ class _OnboardingStepsState()
           ),
         ),
         standard.drive(Tween<double>(begin: 0, end: -distance)),
-      ),
-      (true, true) => (_transition, const AlwaysStoppedAnimation<double>(0)),
-      (false, true) => (
-        ReverseAnimation(_transition),
-        const AlwaysStoppedAnimation<double>(0),
       ),
     };
     // The same widgets in and out, so the outgoing screen keeps its state.
@@ -377,19 +383,22 @@ class const OnboardingProgress({required final OnboardingStep step, super.key})
     extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final reduced = hlReduceMotion(context);
+    final value = (countedSteps.indexOf(step) + 1) / countedSteps.length;
     return ExcludeSemantics(
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(
-          end: (countedSteps.indexOf(step) + 1) / countedSteps.length,
-        ),
-        duration: Duration(milliseconds: reduced ? 120 : 300),
-        curve: reduced ? Curves.linear : HlEasing.standard,
-        builder: (_, value, _) => LinearProgressIndicator(
-          value: value,
-          borderRadius: BorderRadius.circular(HlRadius.s),
-        ),
-      ),
+      child: hlReduceMotion(context)
+          ? LinearProgressIndicator(
+              value: value,
+              borderRadius: BorderRadius.circular(HlRadius.s),
+            )
+          : TweenAnimationBuilder<double>(
+              tween: Tween(end: value),
+              duration: const Duration(milliseconds: 300),
+              curve: HlEasing.standard,
+              builder: (_, value, _) => LinearProgressIndicator(
+                value: value,
+                borderRadius: BorderRadius.circular(HlRadius.s),
+              ),
+            ),
     );
   }
 }

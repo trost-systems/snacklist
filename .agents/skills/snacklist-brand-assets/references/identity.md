@@ -4,32 +4,30 @@ For the redesign, use [Market 01](../../../../design/brand/market/README.md). Fo
 
 For private design deliveries, use the [handoff guide](../../../../design/studio/handoff/README.md) and its manifest. Use [the launcher exports](../../../../design/studio/platform/README.md) for device proofs and the [localized listing kit](../../../../design/studio/listing/README.md) for store proofs. Keep system-tinted and masked variants out of the social avatar.
 
-## Published identity
-
-Use the full name **Snacklist**. The app tile has a cobalt ground, yellow ring, white inner tile and cobalt check in light mode. Preserve the nested rounded squares and the check geometry. Use the existing dark variant for dark UI. Keep the edges clear and scale proportionally.
+## Match the release stage
 
 | Destination | Use this source |
 | --- | --- |
-| Flutter login or welcome | `BrandBlock` in `app/lib/design/brand_block.dart` handles a 56 dp mark, 28 dp wordmark, theme, spacing and semantics. |
-| Flutter mark alone | `app/assets/brand/mark-light.png` or `mark-dark.png`. Flutter selects the 2× and 3× variants. |
-| Fixed light or dark artwork | `app/web/splash/mark-light.svg` or `mark-dark.svg`. Choose explicitly for a fixed-color export. |
-| Site header | Reuse `.brand` and `.mark` in `site/public/styles.css`. The generated `site/public/favicon.svg` follows the viewer’s color scheme. |
-| Email | `site/public/email/snacklist-icon-96.png`. Include the name in text or alt text once. |
-| Store icon artwork | `marketing/store-icons/app-store-1024.png` and `marketing/store-icons/play-512.png`. Keep platform masking separate from marketing layouts. |
-| Stacked mark and name on light paper | `design/brand/motion/on-the-taps-still.svg`, the settled final frame. Also use it for reduced motion. |
-| Still social post, thumbnail or ad | Show one recognizable result. Use the stacked still in clear space, or the tile alone if the name is already present. Keep headlines clear of the mark. |
+| App launcher, web installation and splash | The [staged apple masters](../../../../design/app-icon/market/) and `design/app-icon/build.mjs`. These files ship with the build. |
+| Flutter screens | Reuse the Market lockup supplied by the app when the five design flags apply. Keep `BrandBlock` and the existing tile for the fallback. |
+| Marketing and MCP browser pages | In the held website change, use the Sprig lockup suited to its width and background. Keep existing public pages until the app rollout. |
+| Login and product mail | Use `site/public/email/snacklist-apple-96.png` with the name once in text or alt text. Check the hosted image before installing the mail template. |
+| Store listing and Alexa packages | Check the separately approved package files. Launcher generation does not release a new listing or skill. |
+| Social stills, thumbnail or ad | Use the [stacked signature](../../../../design/brand/market/lettering/sprig/stacked-full.svg) in clear space, or the apple where the name is present. Use the avatar PNG for square profiles. |
+| Existing square-tile campaign | Preserve the full legacy lockup, light or dark version and original brand colours for that placement. Keep artwork from the two campaigns separate. |
 
 The screen should communicate its purpose before the branding draws attention. For example, on a yogurt detail card expose the highlighted fat percentage and size at reading scale. In a film, leave the name for the separate close. In a still, move the mark away from the detail.
 
 ## Color and type
 
-Use `design/tokens/snacklist.tokens.json` through the generated Flutter or CSS tokens. For light artwork start with paper #f7f7f2, navy #0f1530, cobalt #1b3fae and lemon #ffe24a. Mint and tomato draw attention to a change. Use navy on yellow. Give a yellow control on light paper the 2 px navy contour.
+For Market use the [semantic palette](../../../../design/brand/market/foundations/market.tokens.json), its CSS or `app/lib/design/market.g.dart`. Pair text with paper, on-cover with cover and on-action with action. Pickle is the default. Keep `design/tokens/snacklist.tokens.json` for the older screens and shared tokens.
 
-Use Bricolage Grotesque for headings and the wordmark, Inter for UI. Local fonts live in `app/assets/fonts/` and `site/public/fonts/`. For a static image, check contrast on the actual background. For a live component, check both themes and accessible naming. Hide decorative duplicates from screen readers.
+Use Bricolage Grotesque for headings and Inter for UI. Preserve the outlined Sprig lettering. Local fonts live in `app/assets/fonts/` and `site/public/fonts/`. For a static image, check contrast on the actual background. For a live component, check both themes and accessible naming. Hide decorative duplicates from screen readers.
 
-The icon source lives in `design/app-icon/art/ai1.mjs`. For an intentional source change, regenerate with the corresponding build script. These commands only check consistency.
+The older tile comes from `design/app-icon/art/ai1.mjs`. Verify shared tokens, generated platform files and the Market kit before exporting.
 
 ```sh
 node design/app-icon/build.mjs --check
 node design/tokens/build.mjs --check
+python3 design/brand/market/check.py
 ```

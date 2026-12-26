@@ -77,4 +77,4 @@ headers for an onboarding send; `renderEmail(element, { production })` (`src/ren
 | --- | --- |
 | `scripts/build.tsx` | Writes `supabase/templates/` (each auth mail's German and English render in one Go template, AL4's pick) and config.toml's template block; `--check`, `--production`. |
 | `scripts/preview.tsx` | Renders every mail, German and English, to PNG (600 and 375 px, dark for magic link and welcome, images blocked, both footers) plus a contact sheet and `index.html`, one review page with each mail's subject, PNGs, HTML and plain text. |
-| `scripts/demo-screen.tsx` | Writes `site/public/email/demo-list-de.png` from the homepage's add-tick scene, for the catalog's `PhoneScreenshot`. |
+| `scripts/demo-screen.tsx` | Run `npx tsx scripts/demo-screen.tsx` in this directory with the pinned Flutter on PATH and app dependencies installed. The Market list fixture supplies the catalog’s `PhoneScreenshot` at `site/public/email/demo-list-de.png`. |

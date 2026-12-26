@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:family_groceries/core/copy_feedback.dart';
 import 'package:family_groceries/core/environment.dart';
+import 'package:family_groceries/core/legal_links.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/market_menu.dart';
@@ -11,6 +12,7 @@ import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/settings/access_cubit.dart';
 import 'package:family_groceries/settings/access_repository.dart';
+import 'package:family_groceries/settings/chatgpt_listing.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,8 +25,8 @@ class const MarketAccessBody({
   required final List<Widget> keys,
   required final Widget Function(ConnectedApp) tile,
 
-  /// Premium + Market flags: show the copyable setup prompt (AK1).
-  required final bool copySetup,
+  required final bool canSetUp,
+  required final bool showChatGpt,
   super.key,
 }) extends StatefulWidget {
   @override
@@ -80,13 +82,7 @@ class _MarketAccessBodyState() extends State<MarketAccessBody> {
     return t.agentSetupPrompt(Environment.mcpUrl);
   }
 
-  void _copyPrompt() => unawaited(
-    copyWithNotice(
-      context,
-      _prompt,
-      failure: AppLocalizations.of(context).agentCopyFailed,
-    ),
-  );
+  void _copyPrompt() => unawaited(copyWithNotice(context, _prompt));
 
   @override
   Widget build(BuildContext context) {
@@ -128,13 +124,29 @@ class _MarketAccessBodyState() extends State<MarketAccessBody> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: HlSpace.s4,
             children: [
-              _GuideStep(1, t.agentGuideStep1Title, t.agentGuideStep1Body),
+              _GuideStep(
+                1,
+                t.agentGuideStep1Title,
+                t.agentGuideStep1Body,
+                action: widget.canSetUp && widget.showChatGpt
+                    ? LegalLink(
+                        url: Uri.parse(chatgptListingUrl),
+                        builder: (context, open) => MarketButton(
+                          key: const ValueKey('assistant-open-listing'),
+                          colors: c,
+                          role: MarketRole.secondary,
+                          label: t.agentOpen(t.accessChatGptLink),
+                          onPressed: open,
+                        ),
+                      )
+                    : null,
+              ),
               _GuideStep(2, t.agentGuideStep2Title, t.agentGuideStep2Body),
               _GuideStep(3, t.agentGuideStep3Title, t.agentGuideStep3Body),
             ],
           ),
         ),
-        if (widget.copySetup)
+        if (widget.canSetUp)
           Padding(
             padding: const EdgeInsets.fromLTRB(
               HlSpace.s4,
@@ -264,8 +276,12 @@ class _MarketAccessBodyState() extends State<MarketAccessBody> {
   }
 }
 
-class const _GuideStep(final int number, final String title, final String body)
-    extends StatelessWidget {
+class const _GuideStep(
+  final int number,
+  final String title,
+  final String body, {
+  final Widget? action,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = marketColors(context);
@@ -300,6 +316,10 @@ class const _GuideStep(final int number, final String title, final String body)
               ),
               const SizedBox(height: HlSpace.s1),
               Text(body, style: MarketType.detail.copyWith(color: c.detail)),
+              if (action case final link?) ...[
+                const SizedBox(height: HlSpace.s2),
+                link,
+              ],
             ],
           ),
         ),

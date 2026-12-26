@@ -346,10 +346,22 @@ test('every served byte and path is bound before testing and survives map deleti
 test('the public join page names only the exact production project and a publishable key', () => {
   const origin = 'https://jdwqrallbpdbshrdhenk.supabase.co';
   const lines = "export const supabaseUrl = '" + origin + "';\nexport const publishableKey = 'sb_publishable_fixture';";
-  assert(productionJoinConfig('// public config\n' + lines));
-  assert(!productionJoinConfig(lines.replace(origin, origin + '.example.org')));
-  assert(!productionJoinConfig(lines.replace('publishable', 'secret')));
-  assert(!productionJoinConfig(lines + '\nextra()'));
+  const off = '\nexport const marketPreview = false;';
+  for (const config of [lines, lines + off]) {
+    assert(productionJoinConfig('// public config\n' + config));
+    assert(!productionJoinConfig(config.replace(origin, origin + '.example.org')));
+    assert(!productionJoinConfig(config.replace('publishable', 'secret')));
+    assert(!productionJoinConfig(config + '\nextra()'));
+  }
+  assert(!productionJoinConfig(lines + off + off));
+  assert(!productionJoinConfig(lines + '\nexport const marketPreview = true;'));
+  assert(!productionJoinConfig(lines + '\nexport const marketPreview = getPreview();'));
+});
+
+test('the checked-in join page can ship with the Market preview off', () => {
+  const config = readFileSync(new URL('../../app/web/join/config.js', import.meta.url), 'utf8');
+  assert.match(config, /^export const marketPreview = false;\r?$/m);
+  assert(productionJoinConfig(config));
 });
 
 test('Supabase error-level or incomplete production assessments stop release without logging details', async () => {

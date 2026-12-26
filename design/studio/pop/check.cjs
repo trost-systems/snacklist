@@ -139,8 +139,12 @@ const run = async () => {
     await p.locator('#entry').press('Enter');
     assert.equal((await names()).length, 7);
     await p.fill('#entry', '<b>test</b>');
+    assert.equal(await p.locator('[data-typed] span').textContent(), '<b>test</b>');
+    assert.equal(await p.locator('[data-typed] b').count(), 0);
     await p.locator('#entry').press('Enter');
     assert.equal((await names())[0], '<b>test</b>');
+    assert.equal(await p.locator('.row .name b').count(), 0);
+    assert.equal(await p.locator('.row').first().getAttribute('aria-label'), 'Check off <b>test</b> ');
     await press('#reset');
     await press('[data-group="0"]');
     assert.equal((await names()).length, 1);

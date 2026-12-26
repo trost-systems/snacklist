@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/notices.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/shell/router.dart';
@@ -8,6 +11,41 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// A membership outcome can be longer than a standard result notice. Keep
+/// its full text and reading time while applying the current Market palette.
+SnackBar membershipNotice(
+  BuildContext context, {
+  required Key key,
+  required Duration duration,
+  required String text,
+  bool positive = false,
+}) {
+  final palette = MarketPreference.readPreview(context);
+  if (palette == null) {
+    return SnackBar(key: key, duration: duration, content: Text(text));
+  }
+  final c = palette.of(Theme.of(context).brightness);
+  final ink = positive ? c.success : c.error;
+  return SnackBar(
+    key: key,
+    duration: duration,
+    backgroundColor: c.field,
+    shape: RoundedRectangleBorder(
+      side: BorderSide(color: ink, width: 1.5),
+      borderRadius: marketCorners(MarketTokens.round, MarketTokens.tight),
+    ),
+    content: Row(
+      spacing: HlSpace.s3,
+      children: [
+        Icon(positive ? Icons.check_rounded : Icons.error_outline, color: ink),
+        Expanded(
+          child: Text(text, style: MarketType.row.copyWith(color: ink)),
+        ),
+      ],
+    ),
+  );
+}
 
 /// Tells the user when they are no longer in a household (job 169b W2):
 /// removed in the last 30 days, that old invites won't bring them back
@@ -98,21 +136,20 @@ class _RemovedNoticesState() extends State<RemovedNotices> {
     _held.clear();
     for (final lost in told) {
       notices.showSnackBar(
-        lost.removal == null
-            ? SnackBar(
-                key: const ValueKey('household-gone'),
-                duration: RemovedNotices.goneDuration,
-                content: Text(l10n.householdGoneNotice(lost.name)),
-              )
-            : SnackBar(
-                key: const ValueKey('household-removed'),
-                duration: RemovedNotices.duration,
-                content: Text(
-                  lists
-                      ? l10n.flatRemoved(lost.name)
-                      : l10n.householdRemovedNotice(lost.name),
-                ),
-              ),
+        membershipNotice(
+          context,
+          key: ValueKey(
+            lost.removal == null ? 'household-gone' : 'household-removed',
+          ),
+          duration: lost.removal == null
+              ? RemovedNotices.goneDuration
+              : RemovedNotices.duration,
+          text: lost.removal == null
+              ? l10n.householdGoneNotice(lost.name)
+              : lists
+              ? l10n.flatRemoved(lost.name)
+              : l10n.householdRemovedNotice(lost.name),
+        ),
       );
     }
     if (userId != null) {

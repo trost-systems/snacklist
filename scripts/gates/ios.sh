@@ -11,6 +11,8 @@ set -euo pipefail
 source "$(dirname "$0")/../lib.sh"
 require_ci_flutter
 cd "$REPO_ROOT/app"
+log "phase widget payload compatibility"
+sh ios/HomeWidget/Tests/run.sh
 source "$REPO_ROOT/scripts/ios/build-for-testing.sh"
 log "phase checks"
 app="$derived/Build/Products/Debug-iphonesimulator/Runner.app"

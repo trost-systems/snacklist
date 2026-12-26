@@ -1,5 +1,7 @@
 # Quick add
 
+**Quick Add on iPhone.** In the Market preview, pick Milk, increase the quantity to two, then tap the field once and type Eggs. Eggs must appear in Suggestions. Close the sheet and verify that only the milk was added. The WebKit case in `e2e/tests/iphone.spec.ts` holds the frame after the stepper tap. Also check a store pick, Undo and Escape in a desktop browser. Checked on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
+
 For the private Market preview, also run the [current keyboard and recovery checks](../../verify-snacklist/features/quick-add.md).
 
 **Market illustrations · 21 December 2026 · local commit `2bbb8544`.** Use the [Market preview](../../verify-snacklist/features/quick-add.md#market-preview). Enter Milk, Oat milk and an unknown name. Keep the written item visible in each case. The first two need different drawings and the last should show the bag on the list. For media the [illustration check](../../../../design/studio/products/README.md) must pass for every item.

@@ -1,5 +1,7 @@
 # Household and invites
 
+**Market pilot.** Use a local build with the five Market flags for the browser invite fallback. Check loading, an expired or full invitation, a valid code and a retry at 320 px with 200% text. Use keyboard focus, light and dark modes and reduced motion. In the app, check a join approval, a decline and removal from the open list. The notices retain the chosen colour and remain readable after navigation. Last verified locally on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
+
 **Market preview.** Accept a single-use invitation. Check the destination and who joined, with no QR code or copy controls remaining. Cancel revocation of an older group link, then confirm it. Check the message says existing list members retain access. Also cancel a pending request from the switcher.
 
 An invitation that needs approval keeps the selected appearance while the guest waits. Check the return path after approval. On an independent list the wait uses the Market mark, and a previous unlock says the list has it. Last verified in Flutter tests on 23 December 2026 with `market_entry_test.dart`.

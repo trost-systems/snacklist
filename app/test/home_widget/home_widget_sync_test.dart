@@ -1,15 +1,20 @@
 import 'dart:convert';
 
 import 'package:fake_async/fake_async.dart';
+import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/core/market_preference.dart';
+import 'package:family_groceries/design/market.g.dart';
 import 'package:family_groceries/home_widget/home_widget_sync.dart';
 import 'package:family_groceries/list/entry.dart';
 import 'package:family_groceries/list/list_cache.dart';
 import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/session/session_cubit.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../design/market_fixture.dart';
 import '../list/fake_repository.dart';
 import '../list/memory_cache.dart';
 import 'widget_payload_test.dart' show item, listOf;
@@ -50,6 +55,123 @@ const home = Household(id: 'home', name: 'Zuhause');
 const inHome = InHousehold('peter', home, [home]);
 
 void main() {
+  testWidgets('a device colour change and rollback redraw an unchanged list', (
+    tester,
+  ) async {
+    final publisher = FakePublisher();
+    final flags = Flags();
+    final sessions = Sessions(inHome);
+    final lists = Lists()..set(listOf([item('Brot')]));
+    final sync = HomeWidgetSync(publisher)
+      ..follow(sessions)
+      ..followList('home', lists);
+    addTearDown(sync.close);
+    addTearDown(sessions.close);
+    addTearDown(lists.close);
+    addTearDown(flags.close);
+    var reads = 0;
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider.value(value: flags),
+          BlocProvider(
+            create: (_) {
+              reads++;
+              return MarketPreference(PaletteCache(name: 'lemon'));
+            },
+          ),
+        ],
+        child: HomeWidgetAppearance(sync: sync, child: const SizedBox()),
+      ),
+    );
+    Future<void> flush() async {
+      await tester.pumpAndSettle();
+      await tester.pump(sync.debounce);
+      await sync.idle;
+    }
+
+    await flush();
+    expect(reads, 0);
+    expect(publisher.published.single, isNot(contains('market')));
+    flags.replace({for (final flag in marketFlags) flag: true});
+    await flush();
+    expect(reads, 1);
+    expect(publisher.published, hasLength(2));
+    expect(
+      publisher.published.last['market'],
+      containsPair(
+        'light',
+        containsPair(
+          'cover',
+          0xffffff & MarketPalette.lemon.light.cover.toARGB32(),
+        ),
+      ),
+    );
+    final preference = tester
+        .element(find.byType(SizedBox))
+        .read<MarketPreference>();
+    for (final palette in MarketPalette.values) {
+      await preference.pick(palette);
+      await flush();
+      final market =
+          publisher.published.last['market']! as Map<String, Object?>;
+      expect(market.keys, unorderedEquals(['light', 'dark']));
+      for (final (mode, c) in [
+        ('light', palette.light),
+        ('dark', palette.dark),
+      ]) {
+        expect(market[mode], {
+          for (final entry in {
+            'paper': c.paper,
+            'text': c.text,
+            'detail': c.detail,
+            'cover': c.cover,
+            'onCover': c.onCover,
+            'action': c.action,
+            'onAction': c.onAction,
+            'highlight': c.highlight,
+            'success': c.success,
+            'boundary': c.boundary,
+          }.entries)
+            entry.key: entry.value.toARGB32() & 0xffffff,
+        });
+      }
+      expect(publisher.names(), ['Brot']);
+    }
+    final count = publisher.published.length;
+    await preference.pick(preference.state);
+    await flush();
+    expect(publisher.published, hasLength(count));
+    flags.replace({
+      for (final flag in marketFlags) flag: flag != addMatchRowsFlag,
+    });
+    await flush();
+    expect(publisher.published, hasLength(count + 1));
+    expect(publisher.published.last, isNot(contains('market')));
+    expect(publisher.names(), ['Brot']);
+  });
+
+  test('themed signed-out and no-list snapshots contain no list data', () {
+    fakeAsync((async) {
+      final publisher = FakePublisher();
+      final sessions = Sessions(inHome);
+      final sync = HomeWidgetSync(publisher)
+        ..follow(sessions)
+        ..followList('home', Lists()..set(listOf([item('Brot')])))
+        ..setPalette(MarketPalette.berry);
+      async.elapse(sync.debounce);
+      for (final state in [const SignedOut(), const NeedsHousehold('peter')]) {
+        sessions.set(state);
+        async.elapse(sync.debounce);
+        expect(
+          publisher.published.last.keys,
+          unorderedEquals(['version', 'state', 'market']),
+        );
+      }
+      expect(publisher.states, ['ready', 'signedOut', 'noHousehold']);
+    });
+  });
+
   group('with a fake list', () {
     test('signed out, without a household, then the list', () {
       fakeAsync((async) {

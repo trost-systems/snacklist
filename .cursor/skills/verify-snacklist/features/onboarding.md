@@ -1,5 +1,7 @@
 # Onboarding: the guided start, from the first screen to the list
 
+**Market pilot.** Turn on Reduce Motion during a guided step. The progress bar immediately shows the current step. Turn it off again and progress should animate normally. This applies to the existing start flow independently of the first-trip experiment. Last verified locally on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
+
 > **Independent lists pilot, off by default.** „Deine erste Liste“ / “Your first list” starts a private list. You can also join by code. Back takes you to the choice between creating a list and joining one. If an admin needs to approve your request, you can start a private list while waiting. A signed-out private draft stays on this device if the account cannot create a private list yet. Joining a list never publishes that draft.
 >
 > **Last verified for the pilot.** 19 December 2026, code version 866b5ad6, guided start, code entry, approval and session tests. The existing experience is described below.

@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/theme.dart';
+import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/add_sheet/add_sheet_cubit.dart';
 import 'package:family_groceries/list/add_sheet/suggestion.dart';
 import 'package:family_groceries/list/dictation.dart';
+import 'package:family_groceries/list/entry.dart';
 import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/list/list_screen.dart';
 import 'package:family_groceries/list/list_view/item_row.dart';
@@ -20,6 +22,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/screen_reader_harness.dart';
 import '../design/fonts.dart';
+import '../design/market_fixture.dart';
 import 'fake_repository.dart';
 import 'memory_cache.dart';
 
@@ -39,6 +42,7 @@ void main() {
   Future<void> pumpList(
     WidgetTester tester, {
     bool compact = true,
+    bool market = false,
     Size size = phone,
     double textScale = 1,
     double keyboard = 0,
@@ -69,6 +73,7 @@ void main() {
         addFeedbackListFlag,
         inputStableRowsFlag,
         if (compact) addSheetCompactFlag,
+        if (market) ...marketFlags,
       },
     );
     addTearDown(list.close);
@@ -107,6 +112,34 @@ void main() {
   Finder rowOf(String name) =>
       find.byWidgetPredicate((w) => w is ItemRow && w.item.name == name);
   Finder suggestionFor(String name) => key('suggestion-${foldName(name)}||');
+
+  testWidgets('Market merge bars use the list palette', (tester) async {
+    await pumpList(
+      tester,
+      market: true,
+      seed: (repo) => repo.remoteAdd('Möhren', quantity: '500 g'),
+    );
+    tester
+        .element(field())
+        .read<ListCubit>()
+        .addEntry(parseEntry('1 kg Karotten'));
+    await tester.pumpAndSettle();
+    final c = MarketPalette.pickle.of(Brightness.light);
+    expect(
+      Theme.of(tester.element(find.byType(SnackBar)))
+          .snackBarTheme
+          .backgroundColor,
+      c.notice,
+    );
+    await tester.tap(find.text('Zusammenführen'));
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.byType(SnackBar)))
+          .snackBarTheme
+          .backgroundColor,
+      c.notice,
+    );
+  });
 
   AddSheetCubit sheetCubit(WidgetTester tester) =>
       tester.element(field()).read<AddSheetCubit>();

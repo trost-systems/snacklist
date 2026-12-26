@@ -4712,13 +4712,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get agentGuideStep1Body =>
-      'Open Snacklist in the AI app or add this MCP server.';
+      'Find Snacklist in your AI app or ask your assistant to help you connect.';
 
   @override
   String get agentGuideStep2Title => 'Sign in to Snacklist';
 
   @override
-  String get agentGuideStep2Body => 'Sign in with this account and connect.';
+  String get agentGuideStep2Body =>
+      'Use the same account you use for this list.';
 
   @override
   String get agentGuideStep3Title => 'Review access';
@@ -4729,7 +4730,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String agentSetupPrompt(String url) {
-    return 'Install the Snacklist connector and tell me what you can do with it. If there is no connector/plugin in the marketplace, setup the MCP using $url';
+    return 'Install the Snacklist plugin or connector. If neither is available, use the MCP server at\n$url\nHelp me finish setup, then show me what you can do.';
   }
 
   @override
