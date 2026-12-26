@@ -1,5 +1,7 @@
 # Shopping reminders
 
+**Market preview.** In dark Berry, choose a day, open the dial and switch to typing. Check the selected hour, minutes and AM/PM control use the current colours. Enter 6:30 PM. Check that OK returns to the editor and only Save writes the reminder.
+
 > **Independent lists pilot, off by default.** If a shopper loses their default list, reminders pause. Choosing a new default resumes the saved schedule for that list. A list they were invited to never takes over automatically.
 >
 > **Last verified for the pilot.** 19 December 2026, code version 98c82a5a, database and picker tests. The existing experience is described below.

@@ -1,5 +1,7 @@
 # AI assistants (MCP) and access keys
 
+**Market preview.** In Advanced, check that each Copy button matches the address beside it. Try both API hosts. With an existing read-only key, turn off the API offer in the fixture. The name, scope and revoke control must remain reachable at 320 px and 200% text. Cancel and check the key stays put.
+
 Consent for an older client now uses the same appearance as Access. Check list selection, approval, denial and key management in the independent-list fixtures. On an independent list the keys line reads „Schlüssel für „<Liste>““ / "Keys for “<list>”". Last verified in Flutter tests on 23 December 2026 with `access_screen_test.dart`.
 
 > **Independent lists pilot, off by default.** Keep this out of published copy. Ordinary independent-list approvals cover one specific list. With the new server support, **List access** / **Listenzugriff** lets the shopper choose one or more lists. **Create private lists** / **Private Listen erstellen** is unchecked initially. Check it to let this connection create private lists and use those too. Leave it off to share just the chosen lists. Even checking every individual list excludes later lists. Only **All current and future lists** / **Alle aktuellen und künftigen Listen** includes shared lists the shopper joins later. List creation is included in that choice.

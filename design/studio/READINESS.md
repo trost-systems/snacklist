@@ -8,6 +8,27 @@ On 21 December 2026, `independent-lists` had a limited audience. The flag invent
 
 **Required text range.** Support through 200% inclusive. Try compact and wider layouts, a keyboard, long words and both languages. A control may reflow or scroll. Check that the selected value, typed line, primary action and way out still work. Results above 200%, including 3.1× examples below, are additional stress checks. Keep system settings available.
 
+## PostHog flag audit · 26 December 2026
+
+[Project 319492](https://eu.posthog.com/project/319492/feature-flags) listed 31 flags. Of the 27 active flags, 13 had targeting conditions. An active flag does not imply access for every shopper. This review followed the enabled paths in Flutter and used local fixtures for the Market preview. No rollout settings changed.
+
+| Area | Active flags | Review |
+| --- | --- | --- |
+| Lists and voice | `independent-lists`, `list-declutter`, `default-list-voice-target` | The independent list switcher already offers a voice default. Migrated the separate list and household pickers that remain available to household members. Choosing a voice destination keeps the current list open. |
+| Sharing and joining | `join-household-jh2`, `joiner-direct-list` | The direct join and approval routes already use Market. Migrated the accepted invite, group-link decisions, join history and withdrawal confirmation. Revoking a link leaves existing members on the list. |
+| Identity | `display-name` | Name entry, account editing and member names already use Market. |
+| Quick Add | `add-feedback-list`, `add-sheet-compact`, `add-ae2-list-peeks`, `add-match-rows` | The picker, list peeks, matching rows and compact details already use Market. All four flags are required for the preview. |
+| Search | `on-device-catalog`, `input-stable-rows` | The Market picker uses the catalog and stable ranking. Neither flag adds another screen. |
+| Shopping and Stores | `open-store-app`, `hide-categories`, `learned-order`, `recently-used-open` | The store shortcut, category controls, learned order setting and recently used rows already have Market layouts. |
+| Support | `feedback-fb2`, `feedback-fb4`, `report-content-entry` | The feedback entry points, attachment review, inbox and report picker already use Market. |
+| Add alerts | `push-household-add` | Migrated the error and retry controls for loading name privacy. Retry is unavailable during the request. |
+| Reminders | `push-shopping-day`, `push-shopping-reminders` | Day chips already use Market when scheduled reminders are unavailable. Migrated the time dial, AM/PM controls and typed entry. A change is saved only after Save. |
+| Integrations and access | `public-api`, `api-snacklist-app`, `unified-keys` | Migrated selectable addresses, copy controls, key details and empty states, plus Siri help and phrases. An existing key can still be revoked if the API offer is off. Kept the server check for unified limits. |
+| Ratings | `rating-triggers-v2` | The flag controls when the native review prompt is requested. The platform draws the prompt. |
+| Appearance | `redesign-rd1` | This selects the existing fallback appearance. The Market preview takes precedence when eligible. |
+
+The four inactive flags were `prices-and-trip-total`, `total-priced-only`, `trip-mode` and `grocery-log`. Neither `market-quick-add` nor `market-first-trip` was present in the project. The Market preview still requires the separate opt-in described below.
+
 ## What changes for whom
 
 - **Default paths.** On an [active row](../../app/lib/list/list_view/item_row.dart) the name and details edit the item, F2 edits from the keyboard, the checkbox checks it off. Recently used returns an item to the list. This interaction reaches both visual styles. Also review [who can see the shopper’s name](../../app/lib/session/your_name_screen.dart), [clipboard feedback](../../app/lib/core/copy_feedback.dart) and shared [price layout](../../app/lib/list/list_view/price_views.dart) with Market off. In both themes, the titles scroll with the choices when picking a voice destination or withdrawing a join request.
@@ -95,7 +116,7 @@ Code gaps filled while keeping Market behind its existing flags (no design-flag 
 4. **MCP logo** still Soft tile (`mcp-proxy/public/static/logo.svg`).
 5. **Store listing icons / Alexa** still Soft tile until those packages are updated by hand.
 6. **In-app brand mark** on login, welcome and start uses Sprig when the Market preview is on. Soft tile remains only while Market is off.
-7. **API and MCP access keys page** left alone (separate progressive-disclosure design round).
+7. **API and MCP access keys** now use Market. Any change to when Advanced expands is a separate product decision.
 8. **Product illustration 99.9%.** Need a frozen independent basket per market and shop type; checked-in samples are not that proof.
 9. **Email demo screenshot** in the catalog still shows the hex list.
 10. Removing the design-switch flags and the old design waits until next week (Peter, 23 December).

@@ -1,5 +1,7 @@
 # Siri (Shortcut and native Siri)
 
+**Market preview.** With two households and two lists in the default household, change the voice list and then the household. Check the active shopping list stays open. With the iPhone fixture, open Show Siri phrases and check both languages and the close button at 320 px.
+
 > **Independent lists pilot, off by default.** „Als Standard für Spracheingaben festlegen“ / “Set as voice default” chooses where an unnamed request goes. You can name a different list, for example “Add milk to Groceries”. If the name is missing from your lists or ambiguous, nothing is added. Losing the default pauses unnamed requests. A key for a Shortcut stays limited to its own list. A change or loss of the pin clears old item name suggestions from Siri. A request to choose a list never counts as a successful add.
 >
 > **Last verified for the pilot.** 19 December 2026, code version 31ae44c6, voice endpoint tests in English and German, without device audio. The existing experience is described below.

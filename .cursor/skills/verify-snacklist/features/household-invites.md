@@ -1,5 +1,7 @@
 # Household and invites
 
+**Market preview.** Accept a single-use invitation. Check the destination and who joined, with no QR code or copy controls remaining. Cancel revocation of an older group link, then confirm it. Check the message distinguishes list and household access. Also cancel a pending request from the switcher.
+
 An invitation that needs approval keeps the selected appearance while the guest waits. Check the return path after approval. On an independent list the wait uses the Market mark, and a previous unlock says the list has it. Last verified in Flutter tests on 23 December 2026 with `market_entry_test.dart`.
 
 **Market preview.** A web build with all five Market flags serves `/join/<code>` in Pickle: paper, rounded mint **Im Browser beitreten** / **Join in the browser**, and no hex caps or sticker edge. Soft hex remains when Market is off. On an independent list the invite hint names the list. Last verified on 23 December 2026 on the local Market web build.
