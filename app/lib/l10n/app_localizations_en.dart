@@ -4473,6 +4473,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pushNameHidden => 'Leave my name out of notifications';
 
   @override
+  String get pushNameLoadFailed =>
+      'Couldn’t load your name preference for notifications.';
+
+  @override
   String get shoppingDayTitle => 'Shopping-day reminder';
 
   @override

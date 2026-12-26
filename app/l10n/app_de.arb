@@ -5130,6 +5130,10 @@
   "@pushNameHidden": {
     "description": "Job 377 (N-401, Art. 21): Einstellungen switch under Mitteilungen; on, the user's display name is left out of other members' pushes"
   },
+  "pushNameLoadFailed": "Die Einstellung für deinen Namen in Mitteilungen konnte nicht geladen werden.",
+  "@pushNameLoadFailed": {
+    "description": "Shown beside Retry in place of the name privacy switch when its saved value is unavailable."
+  },
   "shoppingDayTitle": "Einkaufstag-Erinnerung",
   "@shoppingDayTitle": {
     "description": "Job 378: Mitteilungen page (job 463), section label over the weekday chips of the shopping-day reminder"

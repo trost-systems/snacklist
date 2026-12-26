@@ -422,7 +422,10 @@ void main() {
       await _small.open(tester, notificationsPath, prefs: prefs);
       const hidden = 'settings-push-name-hidden';
       expect(_key(hidden), findsNothing);
-      expect(find.byType(MarketRetryLine), findsOneWidget);
+      expect(
+        tester.widget<MarketRetryLine>(find.byType(MarketRetryLine)).message,
+        contains('deinen Namen in Mitteilungen'),
+      );
       final read = Completer<void>();
       prefs
         ..loadHold = read

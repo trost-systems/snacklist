@@ -145,7 +145,7 @@ class _HouseholdAddSettingsState() extends State<HouseholdAddSettings> {
         return Padding(
           padding: const EdgeInsets.all(HlSpace.s4),
           child: MarketRetryLine(
-            message: l10n.feedbackLoadFailed,
+            message: l10n.pushNameLoadFailed,
             messageKey: messageKey,
             retryKey: retryKey,
             retry: retry,

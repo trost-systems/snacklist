@@ -7142,6 +7142,12 @@ abstract class AppLocalizations {
   /// **'Meinen Namen in Mitteilungen weglassen'**
   String get pushNameHidden;
 
+  /// Shown beside Retry in place of the name privacy switch when its saved value is unavailable.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Einstellung für deinen Namen in Mitteilungen konnte nicht geladen werden.'**
+  String get pushNameLoadFailed;
+
   /// Job 378: Mitteilungen page (job 463), section label over the weekday chips of the shopping-day reminder
   ///
   /// In de, this message translates to:

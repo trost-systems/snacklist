@@ -4502,6 +4502,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get pushNameHidden => 'Meinen Namen in Mitteilungen weglassen';
 
   @override
+  String get pushNameLoadFailed =>
+      'Die Einstellung für deinen Namen in Mitteilungen konnte nicht geladen werden.';
+
+  @override
   String get shoppingDayTitle => 'Einkaufstag-Erinnerung';
 
   @override
