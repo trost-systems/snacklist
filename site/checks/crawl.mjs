@@ -105,6 +105,18 @@ async function check(path, run) {
   await settle(page);
   const r = (check, selector, message) => report(path, run, check, selector, message);
 
+  // A launch visitor opens a recording on demand. Leave disclosures expanded
+  // so the controls also get the keyboard, target size and accessibility checks.
+  for (const watch of await page.locator('details.watch').all()) {
+    if (await watch.evaluate((node) => node.open || node.querySelector('video')?.paused === false)) {
+      r('motion', 'details.watch', 'recording revealed or playing before the visitor opens it');
+    }
+    await watch.locator('summary').click();
+  }
+  // Open the secondary mobile links as well, so they get the same focus and size
+  // checks as the wide navigation. Scripted clicks in the press test happen later.
+  const navigation = page.locator('.site-header .nav-toggle');
+  if (await navigation.isVisible()) await navigation.click();
   // Scroll every demo into view so demo.js gets to start (or not start) its video, and read the
   // video's state there: in view it plays only with motion allowed, out of view it pauses.
   for (const demo of await page.locator('[data-demo], video').all()) {
@@ -142,7 +154,7 @@ async function check(path, run) {
       else if (!check || !faces.includes('loaded')) r('fonts', 'document', `${f} not loaded (${faces.join(', ')})`);
     }
 
-    const over = await page.evaluate(() => {
+    const measureOverflow = () => page.evaluate(() => {
       const out = [];
       const sw = document.documentElement.scrollWidth - innerWidth;
       if (sw > 0) out.push({ selector: 'html', message: `page scrolls sideways by ${sw}px` });
@@ -161,7 +173,7 @@ async function check(path, run) {
       }
       return out;
     });
-    for (const o of over) r('overflow', o.selector, o.message);
+    for (const o of await measureOverflow()) r('overflow', o.selector, o.message);
 
     const axe = await page.evaluate(async (tags) => {
       const res = await globalThis.axe.run(document, { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations'] });
@@ -199,6 +211,13 @@ async function check(path, run) {
 
     for (const f of await focusProblems(page)) r('focus', f.selector, f.message);
     for (const p of await pressProblems(page)) r('press', p.selector, p.message);
+    // Measure again after all other checks so zoom cannot affect their geometry.
+    if (run.width === 390 && run.scheme === 'dark') {
+      await page.setViewportSize({ width: 320, height: 720 });
+      await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+      await settle(page);
+      for (const o of await measureOverflow()) r('overflow', o.selector, `320px at 200% text: ${o.message}`);
+    }
   }
   await ctx.close();
 }

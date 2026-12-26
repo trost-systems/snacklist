@@ -7,6 +7,7 @@ import { buildSite, publicWith, alternates, meta, serve, stageBuild, SITE_DIR, C
 import { chatgptListed } from '../config/brand-live.mjs';
 import { CHATGPT_LISTING_URL, CLAUDE_LISTING_URL } from '../config/stores.mjs';
 import { parseCopy } from '../landing.mjs';
+import { kitchenCopy } from '../kitchen.mjs';
 import { checkHtml } from '../build.mjs';
 import { copyNeeded, readVideoCopy } from '../scripts/copy-needed.mjs';
 
@@ -46,7 +47,17 @@ test('/de and /en are the landing pages, paired with each other', () => {
     assert.equal(doc.querySelector('html').getAttribute('lang'), locale);
     assert.equal(doc.querySelector('title').text, COPY.get('meta.title')[locale]);
     assert.equal(meta(doc, 'description'), COPY.get('meta.description')[locale]);
-    assert.equal(doc.querySelector('h1').text, COPY.get('hero.title-launch')[locale]);
+    assert.equal(doc.querySelector('meta[property="og:title"]').getAttribute('content'), COPY.get('meta.title')[locale]);
+    assert.equal(doc.querySelector('meta[property="og:url"]').getAttribute('content'), `${SITE}${route}`);
+    const preview = doc.querySelector('meta[property="og:image"]').getAttribute('content');
+    assert.ok(preview.startsWith(`${SITE}/market/preview-${locale}-`));
+    assert.equal(doc.querySelector('meta[name="twitter:image"]').getAttribute('content'), preview);
+    assert.equal(doc.querySelector('meta[name="twitter:card"]').getAttribute('content'), 'summary_large_image');
+    assert.equal(doc.querySelector('section.pitch h1[data-copy-id="hero.title-launch"]').text, COPY.get('hero.title-launch')[locale]);
+    assert.ok(doc.querySelector('.pitch .scene svg [data-part="drop"]'));
+    assert.equal(doc.querySelector('.pitch a[href="#example"]').getAttribute('href'), '#example');
+    assert.ok(doc.querySelector('section#example'));
+    assert.equal(doc.querySelector('.hero-visual'), null);
     assert.deepEqual(alternates(doc), expected, route);
     assert.equal(doc.querySelector('link[rel="canonical"]').getAttribute('href'), `${SITE}${route}`);
     assert.equal(doc.querySelector('header nav.lang a').getAttribute('href'), other);
@@ -81,9 +92,15 @@ test('every copy id is on a landing page of some stage or a mail-link page with 
         const shown = el.querySelector('img')?.getAttribute('alt') ?? el.text;
         assert.equal(shown.trim(), plain, el.getAttribute('data-copy-id'));
       }
+      for (const el of doc.querySelectorAll('[data-kitchen-copy]')) {
+        const key = el.getAttribute('data-kitchen-copy');
+        assert.ok(el.closest('section#example'), `kitchen text outside example: ${key}`);
+        assert.ok(Object.hasOwn(kitchenCopy, key), `unknown kitchen copy: ${key}`);
+        assert.equal(el.text.trim(), kitchenCopy[key][locale], `kitchen copy: ${key}`);
+      }
       const text = (el) => el.childNodes.filter((n) => n.nodeType === 3).map((n) => n.text).join('').trim();
       // Legal's consent texts come from content/legal/consent/ (data-legal names the version).
-      const loose = doc.querySelectorAll('main *').filter((el) => text(el) !== '' && !el.closest('[data-copy-id], [data-legal]'));
+      const loose = doc.querySelectorAll('main *').filter((el) => text(el) !== '' && !el.closest('[data-copy-id], [data-legal], [data-kitchen-copy]'));
       assert.deepEqual(loose.map((el) => `${el.tagName} ${text(el)}`), [], `${locale}: text without a copy id`);
     }
   }
@@ -91,7 +108,9 @@ test('every copy id is on a landing page of some stage or a mail-link page with 
 
 test('copy.yml must give both languages, a status and a source, and every id must be used', () => {
   const broken = (text, pattern) => assert.throws(() => buildSite({ files: { 'landing/copy.yml': text } }), pattern);
-  broken(COPY_TEXT.replace('  en: "Quick to add, quick to tick off"\n', ''), /feature\.list\.title: "en" must be a non-empty string/);
+  const withoutEnglish = COPY_TEXT.replace(/(feature\.stores\.more:\n(?: {2}(?!en:).*(?:\n))*) {2}en:.*\n/, '$1');
+  assert.notEqual(withoutEnglish, COPY_TEXT, 'fixture removed the English translation');
+  broken(withoutEnglish, /feature\.stores\.more: "en" must be a non-empty string/);
   broken(COPY_TEXT.replace(/(hero\.title:\n(?: {2}.*\n)*?) {2}status: draft/, '$1  status: final'), /hero\.title: "status" must be draft or reused/);
   broken(`${COPY_TEXT}\nhero.extra:\n  de: "x"\n  en: "x"\n  status: draft\n  source: "x"\n`, /copy ids not used on the landing page: hero\.extra/);
   broken(COPY_TEXT.replace(/hero\.lead:\n(?: {2}.*\n)*/, ''), /copy id "hero\.lead" is used by the landing page but missing/);
@@ -172,7 +191,10 @@ test('the landing pages hold no date but the badge\'s beta month, no app instruc
     for (const locale of ['de', 'en']) {
       const doc = page(`/${locale}`);
       const badge = doc.querySelector('[data-copy-id="hero.badge"]');
-      if (stage === 'launch') assert.equal(badge, null);
+      if (stage === 'launch') {
+        assert.equal(badge, null);
+        assert.equal(doc.querySelector('.hero-actions .chip[data-copy-id="hero.badge-launch"], .hero-actions .chip [data-copy-id="hero.badge-launch"]').text, COPY.get('hero.badge-launch')[locale]);
+      }
       else assert.equal(badge.text, { de: 'Jetzt in der Beta', en: 'Now in beta' }[locale]);
       const text = `${doc.querySelector('head').toString()} ${doc.querySelector('body').text.replace(badge?.text ?? '', '')}`;
       assert.doesNotMatch(text, /januar|februar|märz|april|\bmai\b|juni|juli|august|september|oktober|november|dezember|january|february|march|\bmay\b|june|july|october|december/i, `${stage} ${locale}: a month`);
@@ -211,7 +233,11 @@ test('no call to action links the web app, the hero leads to the form, and the p
   assert.equal(on.querySelector('header nav.nav a[href="https://app.snacklist.app"]').text, 'Web-App');
   assert.equal(on.querySelector('.hero-actions .web-app a').getAttribute('href'), 'https://app.snacklist.app');
   assert.equal(on.querySelector('#app .web-app a').getAttribute('href'), 'https://app.snacklist.app');
-  assert.equal(on.querySelectorAll('form').length, 0);
+  for (const form of on.querySelectorAll('form')) {
+    assert.equal(form.getAttribute('method'), 'dialog');
+    assert.ok(form.closest('#example'));
+    assert.equal(form.getAttribute('action') ?? null, null);
+  }
   assert.equal(on.querySelector('a[href="#warteliste"]'), null);
   assert.ok(on.querySelector('main a[href="/datenschutz"]'));
   assert.ok(on.querySelector('main a[href="/support"]'));
@@ -223,7 +249,7 @@ test('no call to action links the web app, the hero leads to the form, and the p
 });
 
 test('the illustrations are responsive pictures with their size, light and dark, wide and compact', () => {
-  const { page } = buildSite();
+  const { page } = stageBuild('beta');
   for (const locale of ['de', 'en']) {
     const doc = page(`/${locale}`);
     const hero = doc.querySelector('.hero-visual picture');
@@ -288,12 +314,12 @@ test('with its video files a demo slot is a muted, looped, captioned video that 
   }
 });
 
-test('every demo slot names where its play button sits, wide and compact, off the add field (job 150)', () => {
+test('play controls use the space reserved above the phones or beside the action', () => {
   const doc = buildSite().page('/de');
   for (const slot of SLOTS) {
     const figure = doc.querySelector(`figure[data-copy-id="demo.${slot}"]`);
-    assert.match(figure.getAttribute('data-toggle-wide') ?? '', /^(br|bl|tr)$/, `${slot} wide`);
-    assert.match(figure.getAttribute('data-toggle-compact') ?? '', /^(br|bl|ur|mr)$/, `${slot} compact`);
+    assert.equal(figure.getAttribute('data-toggle-wide'), slot === 'household-sync' ? 'tr' : 'br', `${slot} wide`);
+    assert.equal(figure.getAttribute('data-toggle-compact'), 'tr', `${slot} compact`);
   }
 });
 
@@ -321,7 +347,7 @@ test('half a video set, a missing poster or a poster of the wrong shape fails th
 });
 
 test('a poster without a dark variant shows the light one in dark mode', () => {
-  const { page } = buildSite({ publicDir: publicWith({ 'media/hero-de-wide-dark.webp': null }) });
+  const { page } = buildSite({ stage: 'beta', publicDir: publicWith({ 'media/hero-de-wide-dark.webp': null }) });
   const sources = page('/de').querySelectorAll('.hero-visual source').map((s) => s.getAttribute('srcset'));
   assert.ok(!sources.includes('/media/hero-de-wide-dark.webp'));
   assert.ok(sources.includes('/media/hero-de-compact-dark.webp'));

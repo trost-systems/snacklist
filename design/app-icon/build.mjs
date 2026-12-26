@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Writes the Snacklist app icon and the splash screens for iOS, Android and the web, the
-// Alexa skill's icons, the site's and the MCP page's copies and the store listing icons, from an
+// Alexa skill's icons, the email and MCP page icons and the store listing icons, from an
 // art module (art/ai1.mjs, "Soft tile", unless --art names another) and the colours in
 // design/tokens/snacklist.tokens.json. Node only, no packages and no network.
 //   node design/app-icon/build.mjs             writes every platform file
@@ -233,10 +233,7 @@ function outputs() {
 
   add(`${WEB}/favicon.svg`, faviconSvg());
   add(`${WEB}/favicon.png`, icon('light', 48, { mask: 'rounded' }));
-  // The site's and the MCP page's copies of the web icons.
-  add('site/public/favicon.svg', faviconSvg());
-  add('site/public/favicon.png', icon('light', 48, { mask: 'rounded' }));
-  add('site/public/apple-touch-icon.png', icon('light', 180));
+  // MCP still uses the app icon. site/scripts/market-assets.mjs owns the public site's icons.
   add('mcp-proxy/public/static/logo.svg', faviconSvg());
   add(`${WEB}/icons/Icon-192.png`, icon('light', 192, { mask: 'rounded' }));
   add(`${WEB}/icons/Icon-512.png`, icon('light', 512, { mask: 'rounded' }));

@@ -132,7 +132,11 @@ describe('waitlist form on the built site', { concurrency: false, skip: consent 
       const page = await ctx.newPage();
       try {
         await page.goto(`${launchSite.origin}/${locale}`, { waitUntil: 'networkidle' });
-        assert.equal(await page.locator('form').count(), 0, `/${locale}`);
+        // The example can edit an item locally. Only a native dialog form
+        // without any submission target or method override belongs on launch.
+        assert.equal(await page.locator('form').count(), 1, `/${locale}`);
+        assert.equal(await page.locator('#example dialog > form[method="dialog"]:not([action])').count(), 1, `/${locale}`);
+        assert.equal(await page.locator('[formaction], [formmethod], form input[type="email"]').count(), 0, `/${locale}`);
         assert.equal(await page.locator('[data-waitlist="signup"]').count(), 0, `/${locale}`);
       } finally {
         await ctx.close();

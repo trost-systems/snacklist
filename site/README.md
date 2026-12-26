@@ -1,42 +1,86 @@
 # snacklist.app
 
-The landing pages, guides, changelog and legal pages: static HTML from Markdown and YAML.
-`build.mjs` (markdown-it, gray-matter) writes `dist/`; it is its own Vercel project, separate from
-the app on app.snacklist.app. The JavaScript is `public/demo.js`, which starts and pauses the
-landing pages' demo videos, `public/stores.js`, which switches the stores card's route when a
-store button is pressed, `public/waitlist.js`, the sign-up form and the pages behind the
-waitlist mails (below), `public/report.js`, the report form (below), and `public/open-in-app.js`,
-the guides' hand-off to the app (Data for the app, App links).
+The landing pages, guides, changelog and legal pages are static HTML built from Markdown and
+YAML. `build.mjs` writes `dist/`. The site is a separate Vercel project from the app on
+app.snacklist.app. Its scripts are local files in `public/`. `navigation.js` handles the shared
+compact menu, `kitchen.js` runs the launch example, `demo.js` controls recorded videos and
+`stores.js` switches the stores card. The waitlist, report and guide hand-off have their own
+scripts described below.
+
+From `site/` run
 
 ```bash
 npm ci
 npm run build                          # dist/ in the stage of config/stage.ts
-VERCEL_ENV=production npm run build    # fails on [PETER: placeholders, like the production deploy
+VERCEL_ENV=production npm run build    # rejects unresolved [PETER: ...] placeholders
 npm test                               # builds real content and fixtures, checks the output
-npm run preview                        # http://127.0.0.1:55990 with vercel.json's redirects and headers
+npm run preview                        # local preview with vercel.json redirects and headers
 ```
 
-`scripts/gates/site.sh` (the `site` CI gate, `scripts/verify.sh --only site`) runs the tests and a
-production build. The browser checks (axe, contrast, Lighthouse, CSP crawl) live in `checks/`
-(`checks/README.md`).
+`scripts/gates/site.sh` runs the site tests and a build as the `site` CI gate. The optional
+browser checks are described in [checks/README.md](checks/README.md).
 
 ## Landing pages
 
-`/de` and `/en` (job 53) are built by `landing.mjs` from one copy file and the media folder:
+`/de` and `/en` use `landing.mjs` and the stage in `config/stage.ts`. The current `launch` stage
+uses `market-home.mjs` for the Market story. The last drop of oil leads to the local `#example`
+link and the shared-list exercise with Mia and Sam. The download links follow the example. The
+`waitlist` and `beta` stages retain their separate prelaunch layout, copy and sign-up form.
 
-- `content/landing/copy.yml`: every string, with `de`, `en`, `status` (`draft` or `reused`) and
-  `source`. A string missing in one language, an unknown field or an id the page doesn't use fails
-  the build. In the page every string carries `data-copy-id="<id>"`. After a change run
-  `node scripts/copy-needed.mjs`, which writes `COPY_NEEDED.md` (the list for Snacklist PM; a
-  test fails while it is stale).
-- `public/media/`: the illustrations' posters (light and dark, wide and compact) and the demo
-  videos' files; `public/media/README.md` names them. A missing poster, a poster of the wrong
-  shape or half a video set fails the build. The illustrations are filmed from the HTML scenes in
-  `scenes/` (`scenes/README.md`), which are not part of the build.
-- Styles: `public/tokens.css` is generated from `design/tokens/snacklist.tokens.json`
-  (`node design/tokens/build.mjs`, never edit it); `public/styles.css` (every page: fonts, hex
-  controls, header, footer, prose) and `public/landing.css` use its `--hl-*` variables. Fonts
-  (Bricolage Grotesque, Inter, OFL texts beside them) are in `public/fonts/`.
+The example is rendered by `kitchen.mjs` with a localized static result for visitors without
+JavaScript. `public/kitchen.js` adds the local interactive exercise and `public/kitchen.css` styles
+it. Visitors can add, edit, check off and undo items, then restart. The two shoppers and their list
+are an in-memory example in one browser. Typed text is not sent, tracked or saved. The local
+product drawings are in `public/kitchen/`, with a bag used for an unknown typed item. The demo has
+no sound. `test/kitchen.test.mjs` checks the bilingual fallback, local assets and privacy contract.
+`checks/kitchen.mjs` exercises the built landing pages and their CSP in a browser.
+
+Landing copy has two sources. Most page strings live in `content/landing/copy.yml` with `de`,
+`en`, `status` and `source`, and appear with `data-copy-id`. Missing translations, unknown fields
+and unused ids fail the build. The example's fixed bilingual strings and `kitchenCopy` live in
+`kitchen.mjs`, with `data-kitchen-copy` on static text. The landing tests check both contracts.
+`COPY_NEEDED.md` is generated from `copy.yml` and the other sources named in its generator. It
+does not inventory the kitchen dictionary. After editing the YAML run, from the repository root,
+`node site/scripts/copy-needed.mjs`. Use `--check` to verify it without writing.
+
+The launch page offers four Market app recordings under disclosure controls. The two cuts of
+each film share a timeline, so rotating a phone keeps the current action in view. Reduced motion
+starts on a still and a manual pause holds the current frame. The recordings are separate from
+the interactive example. With JavaScript unavailable,
+recordings retain native controls and the example shows its static result. `public/media/README.md`
+describes the poster and video files. Missing or malformed required posters, incomplete video sets
+and missing captions fail the build. The `waitlist` and `beta` pages keep their existing media
+layout. The app screenshot in the launch download block is optional to open and is shown inside a
+collapsed disclosure.
+
+The shared site styles are `public/styles.css` and `public/market-site.css`. Landing layout lives
+in `public/landing.css`, `public/market-home.css`, `public/prelaunch.css` and `public/kitchen.css`.
+The last two serve different stage or feature scopes. `public/tokens.css` is generated from
+`design/tokens/snacklist.tokens.json` and should not be edited by hand. Fonts and their licences
+are in `public/fonts/`.
+
+The selected Market marks and automatic light and dark palette come from
+`design/brand/market/`. From the repository root run `node site/scripts/market-assets.mjs` to
+refresh the local marks, `public/market.css` and `public/market-controls.css`. The latter wraps
+the complete shared controls in a CSS layer for the launch page. The script also composes
+`public/market/dinner.svg` from `site/art/dinner.svg` and the selected Pickle face. The launch
+hero uses `site/art/last-drop.svg`. These two site-local doodles are the editable scene inputs.
+`node site/scripts/market-assets.mjs --check` verifies the
+copied and composed files and the pinned preview images without writing. Review the rendered pages
+at compact and wide sizes after changing the artwork. This script owns the site's root favicons
+and touch icon. The separate app icon generator still supplies the email header and MCP page.
+
+`social-preview.mjs` supplies separate German and English launch social images and alt text. The
+reviewed 1200 by 630 images are in `public/market/` with their digests recorded in
+`scripts/market-assets.mjs`. When replacing them, review the exports and update the filenames,
+digests and matching metadata together, then run the asset check. The check verifies the exported images.
+
+The shared header uses `public/navigation.js` for its compact menu on all pages. At small widths
+it exposes the menu when the script is ready, supports Escape and retains focus on resize. When
+JavaScript is unavailable the navigation and language links remain visible. Publication gates still
+apply to the redesign. `config.json` controls the App Store badge and Alexa card, and
+`docs/store/BRAND_LIVE.md` controls the assistant listing card. Do not infer publication from the
+new visual design.
 
 ## Data for the app
 
@@ -250,8 +294,7 @@ petertrost-bot and AI co-authors such as Claude, plus any `[bot]` login like dep
 named, never counted as a contributor and never in the top list; `stats.automated_commits` is
 their one line. Before the first public release both pages show an empty state. All strings are
 `HISTORY_COPY` in `history.mjs`; `COPY_NEEDED.md` lists them under "Release timeline" until the
-copy review approves them. The footer of every page links the history of its language; like
-every page it is served with `X-Robots-Tag: noindex` until the launch.
+copy review approves them. The footer of every page links the history of its language.
 
 To look at the page with releases, build against the fixture record
 `test/fixtures/history-record.json` (three releases, the first in the format from before job 105):
@@ -286,7 +329,7 @@ The Snacklist skill for Alexa follows Legal N-366 (job 402):
 - `config/stores.mjs` `ALEXA_SKILL_URLS` holds the skill's page per language, the one place for
   them. Markdown links them as `[Alexa Skill Store](alexa-skill:de)` (or `:en`); another locale
   fails the build.
-- `config.json` `alexaPublished` (on) shows the landing page's Alexa card next to Siri's and turns
+- `config.json` `alexaPublished` (currently off) shows the landing page's Alexa card next to Siri's and turns
   those links into links; off, the card is gone and the link text stays as plain text.
 - Every page whose text names Alexa gets Amazon's trademark line in its language in the footer and
   its Markdown twin (`MARKS` in `build.mjs`); no page needs to carry it in its own text.
@@ -340,29 +383,26 @@ link to a draft fails the production build.
 
 ## Stages and the waitlist
 
-`config/stage.ts` holds the site's stage in one line, `export const stage: Stage = 'waitlist';`
-(the build reads that line as text; job 93's launch guard reads it too). Switching the stage is a
-one-line PR. It decides every call to action; only `launch` links the browser app, as „Web-App“ /
-"Web app" in the top nav (job 370) and as „Snacklist im Browser öffnen“ / "Open Snacklist in your
-browser" under the store badges (job 402). A preview or local build can pick a stage without touching the
-file: `SITE_STAGE=launch npm run build` (ignored when `VERCEL_ENV=production`, and it skips the
-launch guard, so it never ships):
+`config/stage.ts` holds the site's stage in one line. The current value is `launch`. Preview and
+local builds can select another stage with `SITE_STAGE`, for example `SITE_STAGE=waitlist npm run
+build` from `site/`. Production ignores that override. A stage change remains a separate release
+decision and the launch guard checks the applicable indexing rules.
 
-| Stage | Header button, hero button | Closing block (`#test`) |
+| Stage | Header action | Landing and closing block |
 | --- | --- | --- |
-| `waitlist` (now) | „Auf die Warteliste“ / "Join the waitlist", to `#warteliste` / `#waitlist` | the sign-up form |
-| `beta` | „Zur Beta anmelden“ / "Join the beta", same anchor | the sign-up form |
-| `launch` | „App laden“ / "Get the app", to `#app`; the hero shows the chip „Jetzt verfügbar“, the store badges and the web app link | both badges, and on a wide screen one QR code of snacklist.app/app beside them; a phone hides the QR; the web app link under the badges |
+| `waitlist` | Join the waitlist | Prelaunch story and sign-up form |
+| `beta` | Join the beta | Prelaunch story and sign-up form |
+| `launch` | Get the app | Market story and `#example`, followed by download links and the `#app` block |
 
-In `launch` the QR code is drawn at build time (`qrSvg` in `landing.mjs`, no service): one code of
-snacklist.app/app beside the badges on a wide screen, hidden below 720 px. `checks/get-app.mjs` proves
-the badges and that code in Chromium. The waitlist
-form and script are not rendered; `/api/waitlist*` stays up for old mail links.
+At launch the download block includes the store badges and browser app link. The App Store badge
+is conditional on `appStorePublished`. A wide layout also shows one locally generated QR code for
+`snacklist.app/app`, and a phone hides it. The optional existing app screenshot is behind a
+collapsed disclosure. `checks/get-app.mjs` checks the download links and QR code. The waitlist form
+and script are absent from launch pages, while `/api/waitlist*` and the mail-link pages remain
+available for earlier sign-ups.
 
-On other pages the header button links the landing page's anchor (`/de#warteliste`). The rest of
-the landing page is the same in every stage. The copy ids are `waitlist.cta`, `beta.cta` and
-`launch.*` in `content/landing/copy.yml`; the build renders all three stages to check that every id
-is used. `launch` also needs the `X-Robots-Tag` header gone from `vercel.json` (job 93's guard).
+On other pages the header action points to the appropriate anchor on the landing page. The copy
+ids are `waitlist.cta`, `beta.cta` and `launch.*` in `content/landing/copy.yml`.
 
 - The form (`waitlist.mjs`) asks for the email (with the Apple ID / Google hint) and iPhone or
   Android. Under the button stands the newest `content/legal/consent/waitlist-<locale>-v<n>.md`,
@@ -417,8 +457,8 @@ WAITLIST_UPSTREAM_URL=http://127.0.0.1:54321/functions/v1/waitlist WAITLIST_PROX
 
 ### Noindex
 
-Every response carries `X-Robots-Tag: noindex` (`vercel.json`) until the launch; the pages behind
-the mail links also say it in the page and keep it after the launch.
+The launch guard requires the site-wide noindex header to be absent. Waitlist mail-link pages and
+other explicitly unlisted or draft content keep their own noindex metadata where applicable.
 
 ## Placeholders
 
@@ -459,10 +499,5 @@ Project settings: Root Directory `site`, "Include files outside the root directo
 Step" on; everything else comes from `vercel.json` (install
 `npm ci`, build `npm run build`, output `dist`). `/` redirects by `Accept-Language`: `de…` to
 `/de`, any other language to `/en`, no header to `/de` (the landing pages).
-`dist/index.html` (meta refresh) only serves hosts without these redirects. Every response
-carries `X-Robots-Tag: noindex` until the launch; with the stage `launch` in `config/stage.ts`
-the build fails until that header is gone.
-
-`dist/index.html` (meta refresh) only serves hosts without these redirects. Every response but
-`/de` and `/en` carries `X-Robots-Tag: noindex` until the public launch; the landing pages follow
-the waitlist (Noindex, above).
+`dist/index.html` provides a meta refresh for hosts without these redirects. Indexing for draft,
+unlisted and waitlist mail-link pages follows the rules above.

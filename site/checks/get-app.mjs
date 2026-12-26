@@ -48,7 +48,8 @@ for (const locale of ['de', 'en']) {
     }
     const qr = await page.$$eval('#app .store-qr svg', (svgs) => svgs.filter((s) => s.getBoundingClientRect().width > 0).length);
     expect(qr === device.qr, `${at}: ${qr} visible QR codes, want ${device.qr}`);
-    expect(await page.locator('form').count() === 0, `${at}: a form is on the page`);
+    const forms = await page.locator('form').evaluateAll((nodes) => nodes.map((form) => ({ method: form.getAttribute('method'), action: form.getAttribute('action'), example: Boolean(form.closest('#example')) })));
+    expect(forms.every((form) => form.method === 'dialog' && form.action === null && form.example), `${at}: unexpected form ${JSON.stringify(forms)}`);
     const nav = await page.$$eval('header .nav a', (as) => as.map((a) => [a.textContent, a.href]));
     expect(nav.some(([text, href]) => text === (locale === 'de' ? 'Web-App' : 'Web app') && href === 'https://app.snacklist.app/'), `${at}: nav has no web app link: ${JSON.stringify(nav)}`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${at}: horizontal scroll`);

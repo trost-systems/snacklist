@@ -7,21 +7,20 @@ import yaml from 'js-yaml';
 import MarkdownIt from 'markdown-it';
 import QRCode from 'qrcode';
 import { ALEXA_SKILL_URLS, APP_LINK, CHATGPT_LISTING_URL, STORE_URLS, WEB_APP_URL } from './config/stores.mjs';
+import { marketHome } from './market-home.mjs';
 import { signupForm } from './waitlist.mjs';
 
 const LOCALES = ['de', 'en'];
 const STATUSES = ['draft', 'reused'];
 const COMPACT = '(max-width: 37.5rem)';
 
-// Where each video's play button sits, wide and compact: over empty space or list filler, never
-// on the add field and its microphone (job 150). `br` bottom right, `bl` bottom left, `tr` top
-// right, `ur` right edge at 30 % (above the open add sheet), `mr` right edge below the middle.
-// Each was checked against every second of its videos at 1440 and 390 px.
+// The compact cuts reserve the top right. On wide screens only the two-list
+// comparison needs the lower right for the app itself.
 const TOGGLE = {
-  'add-tick': { wide: 'br', compact: 'ur' },
-  'household-sync': { wide: 'bl', compact: 'br' },
-  'voice-add': { wide: 'bl', compact: 'ur' },
-  'mcp-chat': { wide: 'tr', compact: 'mr' },
+  'add-tick': { wide: 'br', compact: 'tr' },
+  'household-sync': { wide: 'tr', compact: 'tr' },
+  'voice-add': { wide: 'br', compact: 'tr' },
+  'mcp-chat': { wide: 'br', compact: 'tr' },
 };
 const DARK = '(prefers-color-scheme: dark)';
 
@@ -145,14 +144,19 @@ const HOME_ORDER = ['market', 'bakery', 'supermarket', 'drugstore'];
 export const STORE_ROUTES = Object.fromEntries(HOME_ORDER.map((store) => [store, [store, ...HOME_ORDER.filter((s) => s !== store)]]));
 const SELECTED_STORE = 'supermarket';
 
-function storeRoutes({ el }) {
+const PRODUCTS = { market: 'tomatoes', bakery: 'bread', supermarket: 'milk', drugstore: 'paste' };
+
+function storeRoutes({ el }, launch) {
   const route = STORE_ROUTES[SELECTED_STORE];
   const chips = Object.entries(STORE_ROUTES).map(([store, stops]) => {
     const pressed = store === SELECTED_STORE;
     return `<button type="button" class="hex hex--small store-chip" aria-pressed="${pressed}" data-route="${stops.join(' ')}"><span class="face">${el('span', `feature.stores.store.${store}`, `id="store-${store}"`)}</span></button>`;
   });
-  const rows = route.map((c) => `<li class="hx" data-store="${c}"><span class="hxp step" aria-hidden="true"></span>${el('span', `feature.stores.store.${c}`)}</li>`);
-  return `<div class="media-frame stores-demo" data-stores>
+  const rows = route.map((c) => {
+    const food = launch ? `<img src="/kitchen/${PRODUCTS[c]}.svg" aria-hidden="true" alt="" width="44" height="44" loading="lazy">` : '';
+    return `<li class="hx" data-store="${c}"><span class="hxp step" aria-hidden="true"></span>${el('span', `feature.stores.store.${c}`)}${food}</li>`;
+  });
+  return `<div class="${launch ? '' : 'media-frame '}stores-demo" data-stores>
 <div class="stores-layout">
 <div class="store-pick" role="group" aria-labelledby="store-pick">
 ${el('p', 'feature.stores.pick', 'id="store-pick"')}
@@ -230,7 +234,7 @@ function getApp(locale, { text, el }, { qr, appStorePublished }) {
   return `<div class="get-app-pair">\n${badges}\n<figure class="store-qr">${qrSvg(APP_LINK, text('launch.qr'))}${el('figcaption', 'launch.qr')}</figure>\n</div>`;
 }
 
-// The landing page as it was before the waitlist; only its calls to action follow the stage.
+// Reuse store links, feature flags, privacy text, and media across the three layouts.
 // `consent` is the form's text under the button, { version, markdown }.
 export function renderLanding({ locale, copy, config, publicDir, stage, consent }) {
   const reader = copyReader(copy, locale);
@@ -294,29 +298,44 @@ ${el('p', 'voice.listing.body')}
 </article>
 `
     : (listingIds.forEach(text), '');
-  const badgeId = launch ? 'hero.badge-launch' : 'hero.badge';
-  const heroTitleId = launch ? 'hero.title-launch' : 'hero.title';
-  const heroLeadId = launch ? 'hero.lead-launch' : 'hero.lead';
-  const aiBodyId = launch ? 'voice.ai.body-launch' : 'voice.ai.body';
-
+  const siri = `<article class="assistant assistant--siri" aria-labelledby="voice-siri">
+<div class="assistant-head">
+${el('h3', 'voice.siri.title', 'class="title" id="voice-siri"')}
+</div>
+${el('p', 'voice.siri.now')}
+</article>
+`;
+  const privacy = `<div class="section-head">
+${el('h2', 'privacy.title', 'class="headline" id="privacy-title"')}
+${el('p', 'privacy.lead', 'class="lead"')}
+${privacyMore}
+</div>
+<ul class="checklist">
+${privacyItems.map((id) => `<li>${tick}<span data-copy-id="${id}">${md(id)}</span></li>`).join('\n')}
+</ul>`;
+  const stores = storeRoutes(reader, launch);
   const heroMedia = mediaFor(publicDir, 'hero', locale, { shape: 'hero' });
   const heroAction = launch
     ? getApp(locale, reader, { qr: false, appStorePublished: config.appStorePublished })
     : `<a class="hex" href="#${anchor}"><span class="face" data-copy-id="${cta.id}">${md(cta.id)}</span></a>`;
   const closing = launch
-    ? `<div class="wrap block block--honey cta get-app" id="${anchor}">
+    ? `<div class="wrap cta get-app" id="${anchor}">
 <div class="get-app-copy">
+<img class="apple-sign" src="/market/apple-full.svg" width="72" height="72" alt="" aria-hidden="true" loading="lazy">
 ${el('h2', 'launch.title', 'class="headline" id="test-title"')}
 ${el('p', 'launch.lead')}
+</div>
 ${getApp(locale, reader, { qr: true, appStorePublished: config.appStorePublished })}
 <div class="get-app-foot">
 ${webAppLine(reader)}
 <div class="cta-actions">
+<details class="get-app-visual">
+${el('summary', 'launch.screenshot')}
+${picture({ posters: { wide: heroMedia.posters.compact, compact: heroMedia.posters.compact } }, text('hero.image'))}
+</details>
 ${helpLink}
 </div>
 </div>
-</div>
-<div class="get-app-visual">${picture({ posters: { wide: heroMedia.posters.compact, compact: heroMedia.posters.compact } }, text('hero.image'))}</div>
 </div>`
     : `<div class="wrap block block--honey cta">
 ${signupForm({ locale, reader, consent, anchor, ctaId: cta.id })}
@@ -325,12 +344,17 @@ ${helpLink}
 </div>
 </div>`;
 
+  if (launch) {
+    const html = marketHome({ locale, reader, demo, heroAction, stores, siri, alexa, listing, privacy, closing });
+    return { html, used };
+  }
+
   const html = `<section class="hero" aria-labelledby="hero-title">
 <div class="wrap block block--cobalt hero-block">
 <div class="hero-copy">
-<p class="chip hx"><span class="dot hxp" aria-hidden="true">${icon('check')}</span><span data-copy-id="${badgeId}">${md(badgeId)}</span></p>
-${el('h1', heroTitleId, 'class="display" id="hero-title"')}
-${el('p', heroLeadId, 'class="lead"')}
+<p class="chip hx"><span class="dot hxp" aria-hidden="true">${icon('check')}</span><span data-copy-id="hero.badge">${md('hero.badge')}</span></p>
+${el('h1', 'hero.title', 'class="display" id="hero-title"')}
+${el('p', 'hero.lead', 'class="lead"')}
 <div class="hero-actions">
 ${heroAction}
 </div>
@@ -365,7 +389,7 @@ ${el('h3', 'feature.stores.title', 'class="title-l" id="feature-stores"')}
 ${el('p', 'feature.stores.body')}
 ${el('p', 'feature.stores.more')}
 </div>
-${storeRoutes(reader)}
+${stores}
 </article>
 </div>
 </section>
@@ -386,38 +410,25 @@ ${demo('voice-add')}
 <article class="assistant assistant--ai" aria-labelledby="voice-ai">
 <div class="assistant-copy">
 ${el('h3', 'voice.ai.title', 'class="title" id="voice-ai"')}
-${el('p', aiBodyId)}
+${el('p', 'voice.ai.body')}
 </div>
 ${demo('mcp-chat')}
 </article>
-${listing}<article class="assistant assistant--siri" aria-labelledby="voice-siri">
-<div class="assistant-head">
-${el('h3', 'voice.siri.title', 'class="title" id="voice-siri"')}
-</div>
-${el('p', 'voice.siri.now')}
-</article>
-${alexa}</div>
+${listing}${siri}${alexa}</div>
 </div>
 </section>
 <section class="section privacy-section" id="privacy" aria-labelledby="privacy-title">
 <div class="wrap block block--cobalt privacy">
-<div class="section-head">
-${el('h2', 'privacy.title', 'class="headline" id="privacy-title"')}
-${el('p', 'privacy.lead', 'class="lead"')}
-${privacyMore}
-</div>
-<ul class="checklist">
-${privacyItems.map((id) => `<li>${tick}<span data-copy-id="${id}">${md(id)}</span></li>`).join('\n')}
-</ul>
+${privacy}
 </div>
 </section>
-${launch ? '' : `<section class="section founder-section" aria-labelledby="founder-title">
+<section class="section founder-section" aria-labelledby="founder-title">
 <div class="wrap block block--mist founder">
 ${el('h2', 'founder.title', 'class="title-l" id="founder-title"')}
 ${el('p', 'founder.body', 'class="lead"')}
 </div>
 </section>
-`}<section class="section test-section" id="test" aria-labelledby="${launch ? 'test-title' : 'wl-title'}">
+<section class="section test-section" id="test" aria-labelledby="wl-title">
 ${closing}
 </section>
 `;

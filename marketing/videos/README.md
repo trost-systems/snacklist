@@ -1,5 +1,12 @@
 # Demo videos for snacklist.app
 
+The landing page uses the [Market recordings](MARKET.md). Start there for the current
+shots, project, edit timings and verification. The Linux takes, reviews and commands below
+belong to the earlier interface. Running their encoder writes the old cuts over the same files,
+including when invoked through `scripts/store-screenshots.sh --videos`.
+
+## Earlier Linux recordings
+
 The four silent, captioned loops on the landing pages `/de` and `/en`: `add-tick`,
 `household-sync` and `mcp-chat` (job 54) and `voice-add` (job 150), each in German and English, wide (1920 × 1080) and compact
 (1080 × 1350). The finished files live in `site/public/media/` under the names
@@ -10,7 +17,7 @@ against a local Supabase stack seeded with fictional test households. Nothing in
 What is drawn (captions, name tags, touch dots, the phone body and the generic AI chat) follows
 the snacklist-ui-craft skill (`.claude/skills/snacklist-ui-craft/`).
 
-## Make them again
+## Reproduce the earlier Linux recordings
 
 Needs the verify-family-groceries toolchain on a Linux host with Docker (`scripts/fg`, Xvfb,
 ffmpeg, Deno, Node 22+), xdotool, and the Flutter version CI uses (`FLUTTER_DIR`, else

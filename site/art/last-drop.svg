@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360" fill="none" stroke="#29151c" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round">
+  <title>One last drop over a hot pan of tomatoes and garlic</title>
+  <!-- Bottle neck is the pivot. The pour and type share the space under the shoulder. -->
+  <g data-part="bottle" transform="translate(261 167) rotate(25)">
+    <path d="M-21 -15L-22 -49Q-22 -55 -32 -57C-56 -61 -73 -81 -72 -110L-69 -237Q-68 -252 -51 -252L52 -251Q70 -250 70 -230L72 -111Q75 -70 36 -57Q23 -55 23 -48L22 -9H-21Z" fill="#93cc5a"/>
+    <path d="M-66 -218L-57 -236 59 -234 68 -210 68 -113C70 -83 58 -66 30 -60Q16 -55 18 -45V-10H11V-53Q10 -60 24 -65C54 -76 57 -91 56 -113L52 -221Z" stroke="none" fill="#548737"/>
+    <path d="M-70 -219Q-2 -210 70 -218L72 -121Q5 -109 -72 -121Z" fill="#fff5c3"/>
+    <path d="M-59 -216L-61 -120M61 -215L62 -122" stroke-width="2.6"/>
+    <g transform="rotate(-12 0 -162)" stroke-width="3.5">
+      <path d="M-23 -125Q-19 -167 30 -200M-14 -151Q26 -151 32 -171M9 -178Q11 -208 -15 -214" stroke="#3d673d" stroke-width="4.8"/>
+      <path d="M-15 -147Q-51 -153 -52 -185Q-17 -182 -15 -147ZM3 -177Q0 -195 18 -216Q33 -187 3 -177Z" fill="#8fc94b"/>
+      <path d="M-38 -174Q-28 -170 -22 -157" stroke-width="2.4"/>
+      <path d="M-3 -153C-7 -164 4 -183 14 -180C30 -176 18 -148 4 -149Q-1 -149 -3 -153Z" fill="#406943"/>
+      <path d="M20 -141C13 -156 36 -172 44 -162C55 -148 26 -129 20 -141Z" fill="#324735"/>
+      <path d="M4 -165Q6 -170 11 -171M27 -151L32 -155" stroke="#e4f9bd"/>
+    </g>
+    <path d="M-58 -106Q-59 -92 -50 -84" stroke-width="5.6" stroke="#ebffbc"/>
+    <path d="M-31 -103L-20 -95L-33 -91M23 -104L12 -96L25 -93" stroke-width="5"/>
+    <ellipse cx="-4" cy="-85" rx="4.8" ry="6.6" fill="#29151c" transform="rotate(-12 -4 -85)"/>
+    <path d="M-39 -83L-31 -81M21 -82L29 -85" stroke="#ff8d58" stroke-width="7.5"/>
+    <path d="M-23 -42Q-3 -38 23 -42L22 -31Q-3 -27 -22 -31Z" fill="#ffdf4a"/>
+    <path d="M-26 -21Q-3 -16 26 -21L27 -7Q-1 -2 -27 -7Z" fill="#83b949"/>
+    <path d="M-27 -8Q-4 -3 27 -8C31 4 -31 5 -27 -8Z" fill="#41643b"/>
+  </g>
+  <!-- A bead hanging on the lip, then the drop itself. -->
+  <path data-part="bead" d="M244 155Q249 160 254 162Q252 170 247 169Q241 168 244 155Z" fill="#ffe548" stroke-width="3.2"/>
+  <g data-part="drop">
+  <path d="M248 182C244 194 230 203 232 213C235 230 265 228 265 211C265 202 255 193 248 182Z" fill="#ffde3d" stroke-width="4.4"/>
+  <path d="M239 211Q239 206 244 201" stroke="#fff9cc" stroke-width="4.5"/>
+  </g>
+  <path data-part="rays" d="M222 196L207 188M221 207L207 209M277 195L296 184M281 208L305 213" stroke-width="4.1"/>
+  <path data-part="effort" d="M216 48L203 32M228 40L224 15" stroke-width="3.5"/>
+  <!-- Sauté pan. -->
+  <g data-part="pan" transform="rotate(-5 186 291)">
+    <path d="M96 276L32 261L31 290L87 300Z" fill="#e1dcf0"/>
+    <path d="M42 260L55 267L54 295L-22 281C-48 277 -44 235 -14 244Z" fill="#ff6a42"/>
+    <path d="M-9 254L35 265" stroke="#ffb980" stroke-width="5.7"/>
+    <path d="M70 282Q76 345 196 345C283 346 320 316 316 279Z" fill="#ff6541"/>
+    <path d="M103 319Q136 336 186 335" stroke="#ffb980" stroke-width="6.5"/>
+    <ellipse cx="193" cy="279" rx="123" ry="34" fill="#fff4e6"/>
+    <ellipse cx="193" cy="280" rx="106" ry="24" fill="#50313b" stroke-width="3.1"/>
+    <path d="M96 280L116 274M102 286L119 280M205 298Q219 299 230 296M266 269L281 274" stroke="#a26769" stroke-width="2.5"/>
+    <g stroke-width="3.65">
+      <path d="M177 288C167 256 178 221 209 214Q219 266 177 288Z" fill="#86c743"/>
+      <path d="M201 231C184 251 180 266 177 281M197 250L188 256" stroke-width="2.8"/>
+      <path d="M168 287Q188 242 136 229Q123 273 168 287Z" fill="#b0ed54"/>
+      <path d="M144 241Q160 256 166 274M151 261L159 262" stroke-width="2.8"/>
+      <path d="M129 288Q152 274 143 254C164 263 169 286 146 293Q128 296 129 288Z" fill="#fff1ba"/>
+      <path d="M174 289C163 271 203 259 197 237Q218 241 221 257Q230 289 174 289Z" fill="#fff7d1"/>
+      <path d="M193 282Q213 275 212 258" stroke="#eeb363" stroke-width="3"/>
+      <path d="M230 292Q212 281 226 263C230 242 262 245 268 257Q290 282 267 290Q254 295 230 292Z" fill="#fe462b"/>
+      <path d="M244 255Q235 254 230 263M234 252L231 242L243 247L250 240L250 250L263 248L259 255L270 260L253 258L248 265L243 259L232 260Z" fill="#91d96e" stroke-width="3.2"/>
+      <path d="M235 267Q231 268 232 275" stroke="#ffb589" stroke-width="4.8"/>
+      <path d="M99 270C93 248 122 236 136 252C151 268 119 287 99 270Z" fill="#ff5437"/>
+      <path d="M109 256Q104 259 106 265" stroke="#ffb589" stroke-width="4.5"/>
+    </g>
+    <path d="M285 303L286 307M274 309L275 314M297 297L298 300" stroke-width="2.9"/>
+  </g>
+  <path data-part="steam" d="M86 236Q72 227 81 218T76 201M108 225C101 217 111 214 110 208M305 247Q297 241 307 234" stroke="#fff8e9" stroke-width="6.4"/>
+  <path data-part="sizzle" d="M50 233L39 229M57 224L42 212M319 259L333 251M322 270L343 272" stroke-width="3.65"/>
+</svg>

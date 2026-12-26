@@ -18,14 +18,14 @@ size or a half-finished set fails the build and names the file.
 
 | File | Shape | Size | Notes |
 | --- | --- | --- | --- |
-| `hero-<locale>-wide[-dark].webp` | free | 1000 × 1080 | Sits on the cobalt hero block, runs off its bottom edge |
+| `hero-<locale>-wide[-dark].webp` | free | 1000 × 1080 | Current app still in the download section at launch |
 | `hero-<locale>-compact[-dark].webp` | free | 716 × 800 | Phone column, full block width |
-| `<slot>-<locale>-wide[-dark].webp` | 16:9 (checked) | 1152 × 648 | Inside a framed card (radius 28 px, 2 px navy contour) |
-| `<slot>-<locale>-compact[-dark].webp` | 4:5 (checked) | 716 × 896 | Flush to the card's sides and bottom |
+| `<slot>-<locale>-wide[-dark].webp` | 16:9 (checked) | 1152 × 648 | Wide recording poster |
+| `<slot>-<locale>-compact[-dark].webp` | 4:5 (checked) | 716 × 896 | Phone recording poster |
 
 WebP only, at twice the shown size, under 120 KB each. The hero is a still of `site/scenes/hero.html`
 around a capture of the real app (`site/scenes/capture-hero.sh`); the demo slots' posters are frames of their
-videos (`marketing/videos/build.mjs`). A demo slot's
+videos (see the Market shot list in `marketing/videos/MARKET.md`). A demo slot's
 poster stays the reduced-motion and before-play picture once its video exists: replace it with a
 calm frame of the video (the beat that tells the story alone), same names and shapes.
 
@@ -40,9 +40,10 @@ poster. Some but not all of them fail the build.
 | `<slot>-<locale>-wide.mp4` | 1920 × 1080, H.264 `yuv420p`, `+faststart`, 30 fps, no audio |
 | `<slot>-<locale>-compact.webm` | 1080 × 1350 (4:5), VP9, no audio |
 | `<slot>-<locale>-compact.mp4` | 1080 × 1350, H.264 `yuv420p`, `+faststart`, no audio |
-| `<slot>-<locale>.vtt` | WebVTT captions for both widths; the placeholders here have no cues, and a video whose captions have none fails the build |
+| `<slot>-<locale>.vtt` | WebVTT captions shared by both widths. Missing cues fail the build. |
 
-Silent loops of 10 to 16 s whose last frame equals the first, about 1.5 to 3 MB per file. The
+Silent loops of 10 to 16 s with identical first and last source frames. The Market cuts are
+under 900 KB per video file. The
 page plays a video muted and looped, only while half of it is in view and the visitor has not
 asked for reduced motion (`site/public/demo.js`); it loads nothing before that (`preload="none"`).
 With reduced motion the poster shows with a play button.
@@ -51,12 +52,15 @@ Every slot also has a text alternative in `site/content/landing/copy.yml` (`demo
 it to say what the video shows, and list the change in `site/COPY_NEEDED.md`
 (`node site/scripts/copy-needed.mjs`).
 
-| Slot | Story | Where |
+| Slot | Story | Play control on wide screens |
 | --- | --- | --- |
-| `add-tick` | Add items in the add sheet, tick one off | Feature card "Eine Liste für alle" |
-| `household-sync` | One household, several members, live sync | Feature card "Der ganze Haushalt" |
-| `mcp-chat` | A generic AI chat adds items through MCP, they appear in the app | Voice block, card "Mit KI-Assistenten" |
-| `voice-add` | Tap the mic in the add field, say a sentence, the items land on the list | Voice block, card "In der App" |
+| `add-tick` | Select Honey, tick it off and see Undo | Bottom right |
+| `household-sync` | Anna adds oat milk and Jonas checks it off for both | Top right |
+| `mcp-chat` | A connected assistant adds grandma's lasagna ingredients, then makes a party list and returns an invite link | Bottom right |
+| `voice-add` | Dictate milk, eggs and butter and see three separate rows | Bottom right |
+
+Every compact cut reserves the top right for playback. Keep both layouts on the same timeline.
+The player changes files on rotation and preserves the playhead.
 
 Siri, Alexa and Google Assistant have no slot (Peter, 2026-10-31: no videos for them for now; job
 150 kept it so).

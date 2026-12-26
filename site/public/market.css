@@ -1,0 +1,403 @@
+/* Generated from design/brand/market/foundations/market.css. */
+:root {
+  --market-brand-ink: #29151c;
+  --market-brand-paper: #fff8e9;
+  --market-brand-apple: #ffe473;
+  --market-brand-leaf: #ace577;
+  --market-brand-stroke-leaf: #62a539;
+  --market-brand-stroke-gold: #e7a722;
+  --market-brand-stroke-ink: #29151c;
+  --market-space-1: 4px;
+  --market-space-2: 8px;
+  --market-space-3: 12px;
+  --market-space-4: 16px;
+  --market-space-5: 24px;
+  --market-space-6: 32px;
+  --market-space-7: 48px;
+  --market-space-8: 64px;
+  --market-space-9: 96px;
+  --market-border-width: 2px;
+  --market-border-width-thin: 1px;
+  --market-radius-round: 17px;
+  --market-radius-tight: 6px;
+  --market-radius-small-round: 12px;
+  --market-radius-small-tight: 5px;
+  --market-radius-check-round: 8px;
+  --market-radius-check-tight: 3px;
+  --market-depth-edge: 4px;
+  --market-depth-edge-l: 6px;
+  --market-depth-lift: 2px;
+  --market-depth-press: var(--market-depth-edge);
+  --market-size-target: 48px;
+  --market-focus-width: 3px;
+  --market-focus-gap: 2px;
+  --market-duration-short: 180ms;
+  --market-duration-medium: 260ms;
+  --market-duration-long: 360ms;
+  --market-duration-press: 70ms;
+  --market-duration-release: 160ms;
+  --market-easing-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --market-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --market-easing-exit: cubic-bezier(0.4, 0, 1, 1);
+  --market-easing-press: cubic-bezier(0.3, 0, 0.6, 1);
+}
+
+:root {
+  --market-type-display: 800 4.5rem/0.94 "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
+  --market-type-display-tracking: 0em;
+  --market-type-story: 800 3rem/0.98 "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
+  --market-type-story-tracking: -0.01em;
+  --market-type-cover: 800 1.875rem/1.05 "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
+  --market-type-cover-tracking: -0.0333333em;
+  --market-type-sheet: 800 1.5625rem/1.1 "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
+  --market-type-sheet-tracking: 0em;
+  --market-type-item: 800 1.4375rem/1.1 "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
+  --market-type-item-tracking: 0em;
+  --market-type-section: 800 1.25rem/1.18 "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
+  --market-type-section-tracking: 0em;
+  --market-type-action: 700 1.0625rem/1.2 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --market-type-action-tracking: 0em;
+  --market-type-row: 600 1rem/1.3 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --market-type-row-tracking: 0em;
+  --market-type-body: 400 1rem/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --market-type-body-tracking: 0em;
+  --market-type-detail: 500 0.875rem/1.3 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --market-type-detail-tracking: 0em;
+  --market-type-hint: 500 0.8125rem/1.3 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --market-type-hint-tracking: 0em;
+}
+
+.market-type-display {
+  font: var(--market-type-display);
+  letter-spacing: var(--market-type-display-tracking);
+}
+
+.market-type-story {
+  font: var(--market-type-story);
+  letter-spacing: var(--market-type-story-tracking);
+}
+
+.market-type-cover {
+  font: var(--market-type-cover);
+  letter-spacing: var(--market-type-cover-tracking);
+}
+
+.market-type-sheet {
+  font: var(--market-type-sheet);
+  letter-spacing: var(--market-type-sheet-tracking);
+}
+
+.market-type-item {
+  font: var(--market-type-item);
+  letter-spacing: var(--market-type-item-tracking);
+}
+
+.market-type-section {
+  font: var(--market-type-section);
+  letter-spacing: var(--market-type-section-tracking);
+}
+
+.market-type-action {
+  font: var(--market-type-action);
+  letter-spacing: var(--market-type-action-tracking);
+}
+
+.market-type-row {
+  font: var(--market-type-row);
+  letter-spacing: var(--market-type-row-tracking);
+}
+
+.market-type-body {
+  font: var(--market-type-body);
+  letter-spacing: var(--market-type-body-tracking);
+}
+
+.market-type-detail {
+  font: var(--market-type-detail);
+  letter-spacing: var(--market-type-detail-tracking);
+}
+
+.market-type-hint {
+  font: var(--market-type-hint);
+  letter-spacing: var(--market-type-hint-tracking);
+}
+
+
+[data-market="whole"][data-theme="pickle"][data-mode="light"],
+[data-market="whole"][data-theme="pickle"]:not([data-mode]) {
+  --market-cover: #b3e976;
+  --market-on-cover: #29151c;
+  --market-paper: #f8fbe9;
+  --market-text: #182e25;
+  --market-detail: #465e52;
+  --market-divider: #d3e2be;
+  --market-highlight: #d5f7c7;
+  --market-field: #f1f5e3;
+  --market-boundary: #465e52;
+  --market-selection: #b3e976;
+  --market-on-selection: #29151c;
+  --market-action: #a4f3d9;
+  --market-on-action: #29151c;
+  --market-notice: #182e25;
+  --market-on-notice: #f8fbe9;
+  --market-success: #116c47;
+  --market-pending: #8a5300;
+  --market-error: #9e1d32;
+  --market-focus: #243cd0;
+  --market-focus-on-cover: #29151c;
+}
+
+[data-market="whole"][data-theme="pickle"][data-mode="dark"] {
+  --market-cover: #b3e976;
+  --market-on-cover: #29151c;
+  --market-paper: #112922;
+  --market-text: #f1fbdd;
+  --market-detail: #bad9c6;
+  --market-divider: #385948;
+  --market-highlight: #324e32;
+  --market-field: #182f28;
+  --market-boundary: #bad9c6;
+  --market-selection: #b3e976;
+  --market-on-selection: #29151c;
+  --market-action: #a4f3d9;
+  --market-on-action: #29151c;
+  --market-notice: #f1fbdd;
+  --market-on-notice: #112922;
+  --market-success: #78d0a8;
+  --market-pending: #ffd25a;
+  --market-error: #ffacb3;
+  --market-focus: #a7cfff;
+  --market-focus-on-cover: #29151c;
+}
+
+[data-market="whole"][data-theme="berry"][data-mode="light"],
+[data-market="whole"][data-theme="berry"]:not([data-mode]) {
+  --market-cover: #ffadd0;
+  --market-on-cover: #29151c;
+  --market-paper: #fff4f5;
+  --market-text: #411730;
+  --market-detail: #744c64;
+  --market-divider: #eed2dc;
+  --market-highlight: #ffd9e7;
+  --market-field: #f9edef;
+  --market-boundary: #744c64;
+  --market-selection: #ffadd0;
+  --market-on-selection: #29151c;
+  --market-action: #ffdc96;
+  --market-on-action: #29151c;
+  --market-notice: #411730;
+  --market-on-notice: #fff4f5;
+  --market-success: #116c47;
+  --market-pending: #8a5300;
+  --market-error: #9e1d32;
+  --market-focus: #243cd0;
+  --market-focus-on-cover: #29151c;
+}
+
+[data-market="whole"][data-theme="berry"][data-mode="dark"] {
+  --market-cover: #ffadd0;
+  --market-on-cover: #29151c;
+  --market-paper: #321729;
+  --market-text: #fff4f7;
+  --market-detail: #edc4d2;
+  --market-divider: #6c394e;
+  --market-highlight: #642342;
+  --market-field: #381e2f;
+  --market-boundary: #edc4d2;
+  --market-selection: #ffadd0;
+  --market-on-selection: #29151c;
+  --market-action: #ffdc96;
+  --market-on-action: #29151c;
+  --market-notice: #fff4f7;
+  --market-on-notice: #321729;
+  --market-success: #78d0a8;
+  --market-pending: #ffd25a;
+  --market-error: #ffacb3;
+  --market-focus: #a7cfff;
+  --market-focus-on-cover: #29151c;
+}
+
+[data-market="whole"][data-theme="lemon"][data-mode="light"],
+[data-market="whole"][data-theme="lemon"]:not([data-mode]) {
+  --market-cover: #90caff;
+  --market-on-cover: #29151c;
+  --market-paper: #f3f8ff;
+  --market-text: #142749;
+  --market-detail: #415174;
+  --market-divider: #ccdbed;
+  --market-highlight: #d6ecff;
+  --market-field: #ecf2fa;
+  --market-boundary: #415174;
+  --market-selection: #90caff;
+  --market-on-selection: #29151c;
+  --market-action: #ffed59;
+  --market-on-action: #29151c;
+  --market-notice: #142749;
+  --market-on-notice: #f3f8ff;
+  --market-success: #116c47;
+  --market-pending: #8a5300;
+  --market-error: #9e1d32;
+  --market-focus: #243cd0;
+  --market-focus-on-cover: #29151c;
+}
+
+[data-market="whole"][data-theme="lemon"][data-mode="dark"] {
+  --market-cover: #90caff;
+  --market-on-cover: #29151c;
+  --market-paper: #101d37;
+  --market-text: #f3f8ff;
+  --market-detail: #bfd4ef;
+  --market-divider: #3c506f;
+  --market-highlight: #254174;
+  --market-field: #17243d;
+  --market-boundary: #bfd4ef;
+  --market-selection: #90caff;
+  --market-on-selection: #29151c;
+  --market-action: #ffed59;
+  --market-on-action: #29151c;
+  --market-notice: #f3f8ff;
+  --market-on-notice: #101d37;
+  --market-success: #78d0a8;
+  --market-pending: #ffd25a;
+  --market-error: #ffacb3;
+  --market-focus: #a7cfff;
+  --market-focus-on-cover: #29151c;
+}
+
+[data-market="whole"][data-theme="tomato"][data-mode="light"],
+[data-market="whole"][data-theme="tomato"]:not([data-mode]) {
+  --market-cover: #ff6441;
+  --market-on-cover: #29151c;
+  --market-paper: #fff8e9;
+  --market-text: #29151c;
+  --market-detail: #765552;
+  --market-divider: #ebd9c3;
+  --market-highlight: #ffe1cd;
+  --market-field: #f9f1e3;
+  --market-boundary: #765552;
+  --market-selection: #ff6441;
+  --market-on-selection: #29151c;
+  --market-action: #ffef7a;
+  --market-on-action: #29151c;
+  --market-notice: #29151c;
+  --market-on-notice: #fff8e9;
+  --market-success: #116c47;
+  --market-pending: #8a5300;
+  --market-error: #9e1d32;
+  --market-focus: #243cd0;
+  --market-focus-on-cover: #29151c;
+}
+
+[data-market="whole"][data-theme="tomato"][data-mode="dark"] {
+  --market-cover: #ff6441;
+  --market-on-cover: #29151c;
+  --market-paper: #291a22;
+  --market-text: #fff3df;
+  --market-detail: #e4c4bf;
+  --market-divider: #5f4347;
+  --market-highlight: #583334;
+  --market-field: #2f2128;
+  --market-boundary: #e4c4bf;
+  --market-selection: #ff6441;
+  --market-on-selection: #29151c;
+  --market-action: #ffef7a;
+  --market-on-action: #29151c;
+  --market-notice: #fff3df;
+  --market-on-notice: #291a22;
+  --market-success: #78d0a8;
+  --market-pending: #ffd25a;
+  --market-error: #ffacb3;
+  --market-focus: #a7cfff;
+  --market-focus-on-cover: #29151c;
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-market="whole"][data-theme="pickle"]:not([data-mode]) {
+  --market-cover: #b3e976;
+  --market-on-cover: #29151c;
+  --market-paper: #112922;
+  --market-text: #f1fbdd;
+  --market-detail: #bad9c6;
+  --market-divider: #385948;
+  --market-highlight: #324e32;
+  --market-field: #182f28;
+  --market-boundary: #bad9c6;
+  --market-selection: #b3e976;
+  --market-on-selection: #29151c;
+  --market-action: #a4f3d9;
+  --market-on-action: #29151c;
+  --market-notice: #f1fbdd;
+  --market-on-notice: #112922;
+  --market-success: #78d0a8;
+  --market-pending: #ffd25a;
+  --market-error: #ffacb3;
+  --market-focus: #a7cfff;
+  --market-focus-on-cover: #29151c;
+}
+  [data-market="whole"][data-theme="berry"]:not([data-mode]) {
+  --market-cover: #ffadd0;
+  --market-on-cover: #29151c;
+  --market-paper: #321729;
+  --market-text: #fff4f7;
+  --market-detail: #edc4d2;
+  --market-divider: #6c394e;
+  --market-highlight: #642342;
+  --market-field: #381e2f;
+  --market-boundary: #edc4d2;
+  --market-selection: #ffadd0;
+  --market-on-selection: #29151c;
+  --market-action: #ffdc96;
+  --market-on-action: #29151c;
+  --market-notice: #fff4f7;
+  --market-on-notice: #321729;
+  --market-success: #78d0a8;
+  --market-pending: #ffd25a;
+  --market-error: #ffacb3;
+  --market-focus: #a7cfff;
+  --market-focus-on-cover: #29151c;
+}
+  [data-market="whole"][data-theme="lemon"]:not([data-mode]) {
+  --market-cover: #90caff;
+  --market-on-cover: #29151c;
+  --market-paper: #101d37;
+  --market-text: #f3f8ff;
+  --market-detail: #bfd4ef;
+  --market-divider: #3c506f;
+  --market-highlight: #254174;
+  --market-field: #17243d;
+  --market-boundary: #bfd4ef;
+  --market-selection: #90caff;
+  --market-on-selection: #29151c;
+  --market-action: #ffed59;
+  --market-on-action: #29151c;
+  --market-notice: #f3f8ff;
+  --market-on-notice: #101d37;
+  --market-success: #78d0a8;
+  --market-pending: #ffd25a;
+  --market-error: #ffacb3;
+  --market-focus: #a7cfff;
+  --market-focus-on-cover: #29151c;
+}
+  [data-market="whole"][data-theme="tomato"]:not([data-mode]) {
+  --market-cover: #ff6441;
+  --market-on-cover: #29151c;
+  --market-paper: #291a22;
+  --market-text: #fff3df;
+  --market-detail: #e4c4bf;
+  --market-divider: #5f4347;
+  --market-highlight: #583334;
+  --market-field: #2f2128;
+  --market-boundary: #e4c4bf;
+  --market-selection: #ff6441;
+  --market-on-selection: #29151c;
+  --market-action: #ffef7a;
+  --market-on-action: #29151c;
+  --market-notice: #fff3df;
+  --market-on-notice: #291a22;
+  --market-success: #78d0a8;
+  --market-pending: #ffd25a;
+  --market-error: #ffacb3;
+  --market-focus: #a7cfff;
+  --market-focus-on-cover: #29151c;
+}
+}
