@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:family_groceries/analytics/flags.dart';
+import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/design/field_border.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_confirm.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/session/session_cubit.dart';
@@ -231,7 +233,12 @@ void main() {
       tester,
       session: session,
       language: 'en',
-      flags: {...marketFlags, 'unified-keys', 'public-api'},
+      flags: {
+        ...marketFlags,
+        unifiedKeysFlag,
+        publicApiFlag,
+        apiSnacklistAppFlag,
+      },
       seed: (r) => r.unified = true,
       size: const Size(358, 812),
     );
@@ -241,6 +248,15 @@ void main() {
       await tester.tap(advanced);
       await tester.pumpAndSettle();
     }
+    final endpoint = find.byKey(const ValueKey('api-url'));
+    await tester.scrollUntilVisible(endpoint, 160);
+    expect(
+      find.descendant(
+        of: endpoint,
+        matching: find.text(Environment.proxiedApiUrl),
+      ),
+      findsOneWidget,
+    );
     final create = find.byKey(const ValueKey('api-create'));
     await tester.scrollUntilVisible(create, 200);
     await tester.pumpAndSettle();
@@ -837,6 +853,55 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Market keeps a scoped key revocable with the API offer off', (
+    tester,
+  ) async {
+    const home = Household(
+      id: 'home',
+      name: 'Trip',
+      listId: 'trip',
+      isDefault: true,
+    );
+    final session = TestSession(const InHousehold('peter', home, [home]));
+    addTearDown(session.close);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpAccess(
+      tester,
+      session: session,
+      language: 'en',
+      flags: {...marketFlags, unifiedKeysFlag, apiSnacklistAppFlag},
+      seed: (r) => r.tokens.add(
+        AccessToken(
+          id: 'key-1',
+          name: 'Kitchen display',
+          kind: AccessKind.api,
+          scopes: ApiScopes.read,
+          hint: '0001',
+          createdAt: DateTime(2026, 10, 12),
+        ),
+      ),
+      size: const Size(320, 568),
+    );
+    final revoke = find.byTooltip('Revoke Kitchen display');
+    await tester.scrollUntilVisible(revoke, 300);
+    await tester.pumpAndSettle();
+    final row = tester.widget<MarketMenuRow>(
+      find.byKey(const ValueKey('api-key-tile')),
+    );
+    expect(row.detail, contains('Read only'));
+    expect(find.byKey(const ValueKey('api-create')), findsNothing);
+    expect(find.byKey(const ValueKey('api-url')), findsNothing);
+    await tester.tap(revoke);
+    await tester.pumpAndSettle();
+    final cancel = find.byKey(const ValueKey('market-cancel'));
+    await tester.ensureVisible(cancel);
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    expect(repo.revoked, isEmpty);
+    expect(revoke, findsOneWidget);
+  });
+
   testWidgets('Market independent list key revoke requires confirmation', (
     tester,
   ) async {
@@ -1242,6 +1307,38 @@ void main() {
       token('here-id', 'Siri', kind: .siri),
       token('else-id', 'Siri', kind: .siri),
     ]);
+
+    testWidgets('Market keeps both languages in the Siri sheet', (
+      tester,
+    ) async {
+      const home = Household(
+        id: 'home',
+        name: 'Trip',
+        listId: 'trip',
+        isDefault: true,
+      );
+      final session = TestSession(const InHousehold('peter', home, [home]));
+      addTearDown(session.close);
+      await pumpAccess(
+        tester,
+        session: session,
+        flags: marketFlags,
+        siri: thisIphone('here-id'),
+        seed: twoIphones,
+        size: const Size(320, 568),
+      );
+      final phrases = find.byKey(const ValueKey('siri-phrases'));
+      await tester.scrollUntilVisible(phrases.hitTestable(), 150);
+      await tester.pumpAndSettle();
+      await tester.tap(phrases);
+      await tester.pumpAndSettle();
+      expect(find.byType(MarketMenuSheet), findsOneWidget);
+      expect(find.text('„Snacklist, füge etwas hinzu“'), findsOneWidget);
+      expect(find.text('„Snacklist add“'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('siri-phrases-close')));
+      await tester.pumpAndSettle();
+      expect(find.byType(MarketMenuSheet), findsNothing);
+    });
 
     testWidgets('the card and rows on this iPhone, in German', (tester) async {
       await pumpAccess(tester, siri: thisIphone('here-id'), seed: twoIphones);

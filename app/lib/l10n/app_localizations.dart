@@ -4472,6 +4472,12 @@ abstract class AppLocalizations {
   /// **'Mit dem Link kann dann niemand mehr beitreten. Wer schon dabei ist, bleibt im Haushalt.'**
   String get inviteGroupRevokeBody;
 
+  /// No description provided for @marketListRevokeBody.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit diesem Link kann niemand mehr beitreten. Wer schon dabei ist, behält Zugriff auf die Liste.'**
+  String get marketListRevokeBody;
+
   /// No description provided for @inviteGroupRevokeConfirm.
   ///
   /// In de, this message translates to:

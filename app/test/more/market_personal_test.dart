@@ -8,6 +8,7 @@ import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/market_selection.dart';
 import 'package:family_groceries/purchases/premium_server.dart';
 import 'package:family_groceries/push/household_add_alert.dart';
@@ -369,6 +370,37 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Reminder dial and typed time keep the dark list palette until Save',
+    (tester) async {
+      const study = _Case(MarketPalette.berry, Brightness.dark);
+      final server = FakeRemindersServer();
+      await study.open(tester, notificationsPath, reminders: server);
+      await _press(tester, 'reminder-add');
+      await _press(tester, 'reminder-day-6');
+      await _press(tester, 'reminder-time-button');
+      final clock = find.byType(TimePickerDialog);
+      final theme = Theme.of(tester.element(clock));
+      final colors = study.palette.of(study.mode);
+      expect(theme.timePickerTheme.backgroundColor, colors.paper);
+      expect(theme.colorScheme.primaryContainer, colors.selection);
+      await shoot('reminder-clock');
+      await tester.tap(find.byIcon(Icons.keyboard_outlined));
+      await tester.pumpAndSettle();
+      final fields = find.descendant(
+        of: clock,
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(fields.first, '6');
+      await tester.enterText(fields.last, '30');
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(server.rows, isEmpty);
+      await _press(tester, 'reminder-save');
+      expect(server.rows.single.slot.minute, 18 * 60 + 30);
+    },
+  );
+
   testWidgets('A first read can be retried before the automatic attempt', (
     tester,
   ) async {
@@ -390,8 +422,18 @@ void main() {
       await _small.open(tester, notificationsPath, prefs: prefs);
       const hidden = 'settings-push-name-hidden';
       expect(_key(hidden), findsNothing);
-      prefs.offline = false;
+      expect(find.byType(MarketRetryLine), findsOneWidget);
+      final read = Completer<void>();
+      prefs
+        ..loadHold = read
+        ..offline = false;
       await _press(tester, 'settings-push-retry');
+      expect(
+        tester.widget<MarketAction>(_key('settings-push-retry')).onPressed,
+        isNull,
+      );
+      read.complete();
+      await tester.pumpAndSettle();
       bool value() => tester.widget<MarketToggleRow>(_key(hidden)).value;
       expect(value(), isFalse);
       final gate = Completer<void>();

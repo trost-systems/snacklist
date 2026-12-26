@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/notices.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_form.dart';
+import 'package:family_groceries/design/market_menu.dart';
+import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/onboarding_page.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -152,14 +156,50 @@ class _PickerState() extends State<_Picker> {
   }
 
   Future<void> _open(BuildContext anchor, HouseholdList current) async {
+    final chosen = await _pickList(anchor, current);
+    if (chosen != null && chosen != current.id && mounted) {
+      await _choose(chosen);
+    }
+  }
+
+  Future<String?> _pickList(BuildContext anchor, HouseholdList current) {
+    final l10n = AppLocalizations.of(anchor);
+    if (MarketScope.maybeOf(anchor) case final palette?) {
+      return showMarketForm<String>(
+        anchor,
+        MarketMenuSheet(
+          title: l10n.defaultListTitle,
+          palette: palette,
+          closeKey: const ValueKey('voice-list-close'),
+          child: SafeArea(
+            top: false,
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.symmetric(vertical: HlSpace.s3),
+              children: [
+                for (final list in _lists)
+                  Builder(
+                    builder: (sheet) => MarketMenuRow(
+                      key: ValueKey('default-list-${list.id}'),
+                      label: listName(list, l10n),
+                      selected: list.id == current.id,
+                      icon: Icons.checklist,
+                      onTap: () => Navigator.of(sheet).pop(list.id),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final overlay = Navigator.of(
       anchor,
       rootNavigator: true,
     ).overlay?.context.findRenderObject();
     if (anchor.findRenderObject() case final RenderBox row
         when overlay is RenderBox) {
-      final l10n = AppLocalizations.of(anchor);
-      final chosen = await showMenu<String>(
+      return showMenu<String>(
         context: anchor,
         useRootNavigator: true,
         position: RelativeRect.fromRect(
@@ -186,10 +226,8 @@ class _PickerState() extends State<_Picker> {
             ),
         ],
       );
-      if (chosen != null && chosen != current.id && mounted) {
-        await _choose(chosen);
-      }
     }
+    return Future.value();
   }
 
   @override

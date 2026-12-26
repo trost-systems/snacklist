@@ -174,7 +174,7 @@ class const InviteCard({
     final qr = context.select<Flags?, bool>(
       (f) => f?.isOn(joinHouseholdJh2Flag) ?? false,
     );
-    if (activeMarketColors(context) != null && joinedBy == null) {
+    if (activeMarketColors(context) != null) {
       final group = invite.kind == InviteKind.group;
       return _MarketInviteTicket(
         key: ValueKey(
@@ -183,6 +183,7 @@ class const InviteCard({
         invite: invite,
         destination: household.inviteTitle(l10n),
         link: link,
+        joinedBy: joinedBy,
         showQr: group || qr || household.sharesOneList,
         onCopyCode: () =>
             unawaited(_copy(context, invite.code, InviteChannel.copyCode)),
@@ -363,6 +364,7 @@ class const _MarketInviteTicket({
   required final String destination,
   required final String? link,
   required final bool showQr,
+  required final String? joinedBy,
   required final VoidCallback onCopyCode,
   required final VoidCallback? onCopyLink,
   required final ValueChanged<BuildContext>? onShare,
@@ -436,7 +438,27 @@ class const _MarketInviteTicket({
             destination,
             style: MarketType.section.copyWith(color: c.text),
           ),
-          if (showQr)
+          if (joinedBy case final name?)
+            Semantics(
+              key: const ValueKey('invite-joined'),
+              container: true,
+              liveRegion: true,
+              child: Row(
+                spacing: HlSpace.s2,
+                children: [
+                  Icon(Icons.check_circle, color: c.success),
+                  Expanded(
+                    child: HlWordWrapText(
+                      name.trim().isEmpty
+                          ? l10n.inviteJoined
+                          : l10n.inviteJoinedName(name.trim()),
+                      style: MarketType.row.copyWith(color: c.text),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else if (showQr)
             LayoutBuilder(
               builder: (context, bounds) {
                 final size = MediaQuery.textScalerOf(context)
@@ -462,9 +484,9 @@ class const _MarketInviteTicket({
             )
           else
             info,
-          if (link case final url? when !group)
+          if (link case final url? when !group && joinedBy == null)
             Text(url, key: const ValueKey('invite-link'), style: detail),
-          if (!invite.full) ...[
+          if (!invite.full && joinedBy == null) ...[
             const Divider(height: 1),
             MarketActionGrid(
               actions: [
@@ -488,7 +510,7 @@ class const _MarketInviteTicket({
                   label: l10n.copyCode,
                   onPressed: onCopyCode,
                 ),
-                if (!group)
+                if (!group && onRevoke != null)
                   MarketAction(
                     key: const ValueKey('invite-revoke'),
                     label: l10n.inviteRevoke,

@@ -2742,6 +2742,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Mit dem Link kann dann niemand mehr beitreten. Wer schon dabei ist, bleibt im Haushalt.';
 
   @override
+  String get marketListRevokeBody =>
+      'Mit diesem Link kann niemand mehr beitreten. Wer schon dabei ist, behält Zugriff auf die Liste.';
+
+  @override
   String get inviteGroupRevokeConfirm => 'Widerrufen';
 
   @override

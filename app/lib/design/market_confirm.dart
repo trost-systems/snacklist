@@ -9,9 +9,10 @@ import 'package:material_ui/material_ui.dart';
 class const MarketConfirm({
   required final MarketColors colors,
   required final String question,
-  required final String explanation,
   required final String confirm,
   required final String cancel,
+  final String? explanation,
+  final Key confirmKey = const ValueKey('market-confirm'),
   final bool destructive = false,
   super.key,
 }) extends StatelessWidget {
@@ -20,14 +21,18 @@ class const MarketConfirm({
     colors: colors,
     question: question,
     confirm: confirm,
+    confirmKey: confirmKey,
     cancel: cancel,
     destructive: destructive,
     onConfirm: () => Navigator.of(context).pop(true),
     onCancel: () => Navigator.of(context).pop(false),
-    child: HlWordWrapText(
-      explanation,
-      style: MarketType.body.copyWith(color: colors.text),
-    ),
+    child: switch (explanation) {
+      final text? => HlWordWrapText(
+        text,
+        style: MarketType.body.copyWith(color: colors.text),
+      ),
+      null => null,
+    },
   );
 }
 
@@ -36,7 +41,7 @@ class const MarketConfirm({
 class const MarketDecision({
   required final MarketColors colors,
   required final String question,
-  required final Widget child,
+  required final Widget? child,
   required final String confirm,
   required final String cancel,
   required final VoidCallback? onConfirm,
@@ -151,10 +156,11 @@ class const MarketDecision({
                                   .copyWith(color: colors.text),
                         ),
                       ),
-                      DefaultTextStyle(
-                        style: MarketType.body.copyWith(color: colors.text),
-                        child: child,
-                      ),
+                      if (child case final body?)
+                        DefaultTextStyle(
+                          style: MarketType.body.copyWith(color: colors.text),
+                          child: body,
+                        ),
                     ],
                   ),
                 ),

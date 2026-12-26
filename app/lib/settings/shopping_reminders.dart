@@ -874,8 +874,48 @@ class _ReminderSheetState() extends State<_ReminderSheet> {
   /// Typed entry (WCAG 2.5.7): the keyboard at once beside the wheel, the
   /// dial with its keyboard toggle where there is no wheel.
   Future<void> _type({required bool wheel}) async {
+    final c = activeMarketColors(context);
     final picked = await showTimePicker(
       context: context,
+      builder: c == null
+          ? null
+          : (context, child) {
+              final theme = Theme.of(context);
+              // The Material dial and typed fields use container colours that
+              // aren't part of the surrounding form's theme.
+              return Theme(
+                data: theme.copyWith(
+                  colorScheme: theme.colorScheme.copyWith(
+                    primaryContainer: c.selection,
+                    onPrimaryContainer: c.onSelection,
+                    tertiaryContainer: c.selection,
+                    onTertiaryContainer: c.onSelection,
+                    surfaceContainerHighest: c.field,
+                  ),
+                  timePickerTheme: TimePickerThemeData(
+                    backgroundColor: c.paper,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: marketCorners(
+                        MarketTokens.round,
+                        MarketTokens.tight,
+                      ),
+                      side: BorderSide(color: c.boundary),
+                    ),
+                    hourMinuteShape: RoundedRectangleBorder(
+                      borderRadius: marketCorners(
+                        MarketTokens.smallRound,
+                        MarketTokens.smallTight,
+                      ),
+                    ),
+                    dialBackgroundColor: c.highlight,
+                    cancelButtonStyle: marketControl(c, borderless: true),
+                    confirmButtonStyle: marketControl(c, selected: true),
+                  ),
+                ),
+                child: child!,
+              );
+            },
       initialTime: TimeOfDay(hour: _minute ~/ 60, minute: _minute % 60),
       initialEntryMode: wheel
           ? TimePickerEntryMode.inputOnly

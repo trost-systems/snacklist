@@ -8,6 +8,7 @@ import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
+import 'package:family_groceries/design/market_confirm.dart';
 import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/section_label.dart';
@@ -637,7 +638,7 @@ class const GroupLinkSection({
     );
   }
 
-  static Future<void> _revoke(
+  Future<void> _revoke(
     BuildContext context,
     InvitesCubit cubit,
     Invite invite,
@@ -647,7 +648,9 @@ class const GroupLinkSection({
       context,
       key: 'invite-group-revoke-dialog',
       title: l10n.inviteGroupRevokeTitle,
-      body: l10n.inviteGroupRevokeBody,
+      body: household.sharesOneList && activeMarketColors(context) != null
+          ? l10n.marketListRevokeBody
+          : l10n.inviteGroupRevokeBody,
       action: l10n.inviteGroupRevokeConfirm,
       danger: true,
     )) {
@@ -684,23 +687,37 @@ class const GroupLinkSection({
   }) async =>
       await showDialog<bool>(
         context: context,
-        builder: (dialog) => AlertDialog(
-          key: ValueKey(key),
-          title: Text(title),
-          content: Text(body),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialog).pop(false),
-              child: Text(AppLocalizations.of(dialog).cancel),
-            ),
-            FilledButton(
-              key: ValueKey('$key-confirm'),
-              style: danger ? dangerButtonStyle(dialog) : null,
-              onPressed: () => Navigator.of(dialog).pop(true),
-              child: Text(action),
-            ),
-          ],
-        ),
+        builder: (dialog) {
+          if (activeMarketColors(dialog) case final colors?) {
+            return MarketConfirm(
+              key: ValueKey(key),
+              colors: colors,
+              question: title,
+              explanation: body,
+              confirmKey: ValueKey('$key-confirm'),
+              confirm: action,
+              cancel: AppLocalizations.of(dialog).cancel,
+              destructive: danger,
+            );
+          }
+          return AlertDialog(
+            key: ValueKey(key),
+            title: Text(title),
+            content: Text(body),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialog).pop(false),
+                child: Text(AppLocalizations.of(dialog).cancel),
+              ),
+              FilledButton(
+                key: ValueKey('$key-confirm'),
+                style: danger ? dangerButtonStyle(dialog) : null,
+                onPressed: () => Navigator.of(dialog).pop(true),
+                child: Text(action),
+              ),
+            ],
+          );
+        },
       ) ??
       false;
 }
@@ -923,11 +940,12 @@ class const InviteJoinsList({super.key}) extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final joins = state.joins;
+    final c = activeMarketColors(context);
     return Column(
       key: const ValueKey('invite-joins'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (activeMarketColors(context) != null)
+        if (c != null)
           MarketSectionTitle(l10n.inviteJoinsTitle, inset: false)
         else
           HlSectionLabel(l10n.inviteJoinsTitle, padding: _labelPadding),
@@ -937,34 +955,45 @@ class const InviteJoinsList({super.key}) extends StatelessWidget {
           Text(
             l10n.inviteJoinsEmpty,
             key: const ValueKey('invite-joins-empty'),
-            style: theme.textTheme.bodyMedium?.copyWith(color: t.textMuted),
+            style: c == null
+                ? theme.textTheme.bodyMedium?.copyWith(color: t.textMuted)
+                : MarketType.detail.copyWith(color: c.detail),
           )
         else
           for (final join in joins)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: HlSpace.s2),
-              child: Row(
-                spacing: HlSpace.s3,
-                children: [
-                  Icon(Icons.person_outline, size: 20, color: t.textMuted),
-                  Expanded(
-                    child: Text(
-                      join.displayName.isEmpty
-                          ? l10n.householdMemberUnnamed
-                          : join.displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+            if (c != null)
+              MarketMenuRow(
+                icon: Icons.person_outline,
+                label: join.displayName.isEmpty
+                    ? l10n.householdMemberUnnamed
+                    : join.displayName,
+                detail: l10n.inviteJoinedOn(join.joinedAt.toLocal()),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: HlSpace.s2),
+                child: Row(
+                  spacing: HlSpace.s3,
+                  children: [
+                    Icon(Icons.person_outline, size: 20, color: t.textMuted),
+                    Expanded(
+                      child: Text(
+                        join.displayName.isEmpty
+                            ? l10n.householdMemberUnnamed
+                            : join.displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                  Text(
-                    l10n.inviteJoinedOn(join.joinedAt.toLocal()),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: t.textMuted,
+                    Text(
+                      l10n.inviteJoinedOn(join.joinedAt.toLocal()),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: t.textMuted,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
       ],
     );
   }

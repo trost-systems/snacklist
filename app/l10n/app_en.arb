@@ -2021,6 +2021,7 @@
   "inviteGroupRenew": "Create new link",
   "inviteGroupRevokeTitle": "Revoke the group link?",
   "inviteGroupRevokeBody": "No one can join with the link any more. Everyone who joined stays in the household.",
+  "marketListRevokeBody": "No one else can join with this link. People already on the list keep their access.",
   "inviteGroupRevokeConfirm": "Revoke",
   "inviteGroupRenewTitle": "Create a new link?",
   "inviteGroupRenewBody": "The current link stops working. Everyone who joined stays in the household.",

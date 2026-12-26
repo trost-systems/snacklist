@@ -6,6 +6,7 @@ import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_confirm.dart';
 import 'package:family_groceries/design/market_selection.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/invite_share.dart';
@@ -909,6 +910,15 @@ void main() {
     expect(_key('invite-group-revoke'), findsOneWidget);
     expect(_key('invite-group-create'), findsNothing);
     expect(_key('invite-group-renew'), findsNothing);
+    await _tap(tester, 'invite-group-revoke');
+    expect(find.byType(MarketConfirm), findsOneWidget);
+    expect(find.textContaining('People already on the list'), findsOneWidget);
+    await shoot('sharing-revoke-link');
+    await _tap(tester, 'market-cancel');
+    expect(app.invites.revoked, isEmpty);
+    await _tap(tester, 'invite-group-revoke');
+    await _tap(tester, 'invite-group-revoke-dialog-confirm');
+    expect(app.invites.revoked, [app.invites.created.single.id]);
   });
 
   testWidgets('a household invite spells out access to every list', (

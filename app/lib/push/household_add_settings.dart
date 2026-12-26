@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/notices.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/preferences.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -136,6 +138,20 @@ class _HouseholdAddSettingsState() extends State<HouseholdAddSettings> {
       // The name switch must not go missing unseen (N-425); it is never
       // drawn from a guess, which could show off for an objection on file.
       // A retry keeps the failure line, so the page is never blank.
+      final retry = _loading ? null : () => unawaited(_load(alert));
+      const messageKey = ValueKey('settings-push-load-failed');
+      const retryKey = ValueKey('settings-push-retry');
+      if (_loadFailed && activeMarketColors(context) != null) {
+        return Padding(
+          padding: const EdgeInsets.all(HlSpace.s4),
+          child: MarketRetryLine(
+            message: l10n.feedbackLoadFailed,
+            messageKey: messageKey,
+            retryKey: retryKey,
+            retry: retry,
+          ),
+        );
+      }
       return Padding(
         padding: const EdgeInsets.fromLTRB(
           HlSpace.s5,
@@ -148,13 +164,10 @@ class _HouseholdAddSettingsState() extends State<HouseholdAddSettings> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: HlSpace.s2,
                 children: [
-                  Text(
-                    l10n.feedbackLoadFailed,
-                    key: const ValueKey('settings-push-load-failed'),
-                  ),
+                  Text(l10n.feedbackLoadFailed, key: messageKey),
                   TextButton(
-                    key: const ValueKey('settings-push-retry'),
-                    onPressed: _loading ? null : () => unawaited(_load(alert)),
+                    key: retryKey,
+                    onPressed: retry,
                     child: Text(l10n.retry),
                   ),
                 ],

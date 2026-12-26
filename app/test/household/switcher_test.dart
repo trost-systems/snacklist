@@ -7,7 +7,9 @@ import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/core/theme.dart';
+import 'package:family_groceries/design/market_confirm.dart';
 import 'package:family_groceries/design/market_menu.dart';
+import 'package:family_groceries/design/market_selection.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/invite_share.dart';
@@ -299,12 +301,17 @@ void main() {
     await _openSheet(tester);
     await tester.tap(_key('household-default-list-row'));
     await tester.pumpAndSettle();
+    expect(tester.widget(_key('default-list-party')), isA<MarketMenuRow>());
     await tester.tap(_key('default-list-party'));
     await tester.pumpAndSettle();
     expect(s.session.listPicks, ['party']);
     expect(find.text('Liste: Grillabend'), findsOneWidget);
     await tester.tap(_key('household-default-row'));
     await tester.pumpAndSettle();
+    expect(
+      tester.widget(_key('household-default-club')),
+      isA<MarketRadioRow<String>>(),
+    );
     await tester.tap(_key('household-default-club'));
     await tester.pumpAndSettle();
     expect(s.session.defaults, ['club']);
@@ -347,6 +354,10 @@ void main() {
       }
 
       await openRow('household-request-verein');
+      expect(
+        find.byType(MarketConfirm),
+        flags.isEmpty ? findsNothing : findsOneWidget,
+      );
       await tester.tap(_key('join-request-withdraw-confirm').hitTestable());
       await tester.pumpAndSettle();
       expect(s.session.withdrawn, ['verein']);

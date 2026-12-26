@@ -387,7 +387,7 @@ class const MarketAction({
 /// the user's last write. Name the problem on the retry target as well.
 class const MarketRetryLine({
   required final String message,
-  required final VoidCallback retry,
+  required final VoidCallback? retry,
   required final Key retryKey,
   final Key? messageKey,
   super.key,

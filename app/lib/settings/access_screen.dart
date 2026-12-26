@@ -14,6 +14,7 @@ import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/market_confirm.dart';
 import 'package:family_groceries/design/market_feedback.dart';
+import 'package:family_groceries/design/market_form.dart';
 import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/market_selection.dart';
 import 'package:family_groceries/design/market_setup.dart';
@@ -80,6 +81,17 @@ class const AccessScreen({
             _ => (null, null, false),
           },
         );
+    // Let headings, empty states and retries read the palette even when
+    // this page is opened outside the More shell.
+    final market = independent ? MarketPreference.previewOf(context) : null;
+    final page = _Access(
+      independent: independent,
+      market: market,
+      onIphone: siri != null,
+      showChatGpt: showChatGpt,
+      showClaude: showClaude,
+      claudeUrl: claudeUrl,
+    );
     return BlocProvider(
       key: ValueKey((account, household, independent)),
       create: (_) {
@@ -97,13 +109,9 @@ class const AccessScreen({
         unawaited(context.read<IntegrationLockCubit?>()?.refresh());
         return cubit;
       },
-      child: _Access(
-        independent: independent,
-        onIphone: siri != null,
-        showChatGpt: showChatGpt,
-        showClaude: showClaude,
-        claudeUrl: claudeUrl,
-      ),
+      child: market != null && MarketScope.maybeOf(context) == null
+          ? MarketSurface(palette: market, child: page)
+          : page,
     );
   }
 }
@@ -123,6 +131,7 @@ final _apiDocs = Uri.parse(
 
 class const _Access({
   required final bool independent,
+  required final MarketPalette? market,
   required final bool onIphone,
   required final bool? showChatGpt,
   required final bool? showClaude,
@@ -165,7 +174,6 @@ class const _Access({
         (state.unified ?? false);
     final access = _accessOf(context);
     final paused = access is IntegrationsLocked;
-    final market = independent ? MarketPreference.previewOf(context) : null;
     final setup =
         market != null &&
         !paused &&
@@ -181,10 +189,7 @@ class const _Access({
     );
     final siri = [
       if (onIphone || siriTokens.isNotEmpty)
-        HlSectionLabel(
-          l10n.siriHeader,
-          padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-        ),
+        _keyHeading(context, const ValueKey('siri-section'), l10n.siriHeader),
       if (onIphone) _SiriCard(shortcutTokens: shortcutTokens),
       for (final token in siriTokens)
         _TokenTile(
@@ -232,13 +237,13 @@ class const _Access({
     // Wait for the details sheet to pop and use the owning page's messenger.
     void receipt(ConnectedApp app) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (market != null &&
-            context.mounted &&
-            TickerMode.valuesOf(context).enabled &&
-            ModalRoute.isCurrentOf(context) == true) {
+        if (market case final palette?
+            when context.mounted &&
+                TickerMode.valuesOf(context).enabled &&
+                ModalRoute.isCurrentOf(context) == true) {
           Notices.of(context).showSnackBar(
             marketConfirmation(
-              market.of(Theme.of(context).brightness),
+              palette.of(Theme.of(context).brightness),
               l10n.agentDisconnected(app.name),
             ),
           );
@@ -265,9 +270,7 @@ class const _Access({
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
-          child: MarketScope.maybeOf(context) == null
-              ? MarketSurface(palette: market, child: panel)
-              : panel,
+          child: panel,
         ),
       );
     }
@@ -368,7 +371,7 @@ class const _Access({
           ),
         ),
     ],
-    SectionLoaded(value: []) => [ListTile(title: Text(empty))],
+    SectionLoaded(value: []) => [_emptyKeys(context, empty)],
     SectionLoaded(:final value) => [for (final v in value) tile(v)],
   };
 }
@@ -541,43 +544,69 @@ String _scopesLabel(AppLocalizations l10n, ApiScopes scopes) =>
       ApiScopes.readWrite => l10n.apiScopeReadWrite,
     };
 
-/// The list's category label, for a settings group: 11 px heavy caps,
-/// 0.12 em tracking, muted, and a hairline rule after it.
-
 class const _SiriCard({required final List<AccessToken> shortcutTokens})
     extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final c = activeMarketColors(context);
+    void phrases() {
+      if (c != null) {
+        unawaited(showMarketForm<void>(context, const _SiriPhrases()));
+      } else {
+        showDialog<void>(
+          context: context,
+          builder: (_) => const _SiriPhrases(),
+        );
+      }
+    }
+
+    const key = ValueKey('siri-card');
+    const action = ValueKey('siri-phrases');
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: c == null ? 0 : HlSpace.s2,
+      children: [
+        Text(
+          l10n.siriSayHint,
+          style: c == null ? null : MarketType.row.copyWith(color: c.text),
+        ),
+        const _SiriTip(),
+        for (final token in shortcutTokens)
+          Padding(
+            key: const ValueKey('siri-legacy-hint'),
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(l10n.siriOldShortcutHint(token.name)),
+          ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: c == null
+              ? TextButton(
+                  key: action,
+                  onPressed: phrases,
+                  child: Text(l10n.siriShowPhrases),
+                )
+              : MarketAction(
+                  key: action,
+                  label: l10n.siriShowPhrases,
+                  onPressed: phrases,
+                ),
+        ),
+      ],
+    );
+    if (c != null) {
+      return Padding(
+        key: key,
+        padding: const EdgeInsets.symmetric(horizontal: HlSpace.s4),
+        child: content,
+      );
+    }
     return Card(
-      key: const ValueKey('siri-card'),
+      key: key,
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l10n.siriSayHint),
-            const _SiriTip(),
-            for (final token in shortcutTokens)
-              Padding(
-                key: const ValueKey('siri-legacy-hint'),
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(l10n.siriOldShortcutHint(token.name)),
-              ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                key: const ValueKey('siri-phrases'),
-                onPressed: () => showDialog<void>(
-                  context: context,
-                  builder: (_) => const _SiriPhrasesDialog(),
-                ),
-                child: Text(l10n.siriShowPhrases),
-              ),
-            ),
-          ],
-        ),
+        child: content,
       ),
     );
   }
@@ -601,7 +630,7 @@ class const _SiriTip() extends StatelessWidget {
 }
 
 /// Both languages: Siri listens in the iPhone's, not the app's.
-class const _SiriPhrasesDialog() extends StatelessWidget {
+class const _SiriPhrases() extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -610,14 +639,18 @@ class const _SiriPhrasesDialog() extends StatelessWidget {
     final languages = l10n.localeName == 'en'
         ? [english, german]
         : [german, english];
-    return AlertDialog(
-      title: Text(l10n.siriPhrasesTitle),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final (language, phrases) in languages) ...[
+    final c = activeMarketColors(context);
+    final content = SingleChildScrollView(
+      padding: c == null ? null : const EdgeInsets.all(HlSpace.s4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: c == null ? 0 : HlSpace.s2,
+        children: [
+          for (final (language, phrases) in languages) ...[
+            if (c != null)
+              MarketSectionTitle(language, inset: false)
+            else
               Padding(
                 padding: const EdgeInsets.only(top: 8, bottom: 4),
                 child: Text(
@@ -625,11 +658,28 @@ class const _SiriPhrasesDialog() extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
               ),
-              for (final phrase in phrases) Text(l10n.siriPhrase(phrase)),
-            ],
+            for (final phrase in phrases)
+              Text(
+                l10n.siriPhrase(phrase),
+                style: c == null
+                    ? null
+                    : MarketType.row.copyWith(color: c.text),
+              ),
           ],
-        ),
+        ],
       ),
+    );
+    if (c != null) {
+      return MarketMenuSheet(
+        title: l10n.siriPhrasesTitle,
+        closeKey: const ValueKey('siri-phrases-close'),
+        palette: marketPalette(context),
+        child: SafeArea(top: false, child: content),
+      );
+    }
+    return AlertDialog(
+      title: Text(l10n.siriPhrasesTitle),
+      content: content,
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
@@ -653,30 +703,51 @@ class const _TokenTile({
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final lastUsed = token.lastUsedAt;
+    final c = activeMarketColors(context);
+    final key = token.kind == AccessKind.api
+        ? const ValueKey('api-key-tile')
+        : null;
+    final icon = switch (token.kind) {
+      AccessKind.pat => Icons.key,
+      AccessKind.siri => Icons.mic_none,
+      AccessKind.api => Icons.api,
+    };
+    final details = [
+      l10n.tokenHint(token.hint),
+      if (token.scopes case final scopes? when token.kind == AccessKind.api)
+        _scopesLabel(l10n, scopes),
+      l10n.createdOn(token.createdAt),
+      if (lastUsed == null) l10n.neverUsed else l10n.lastUsedOn(lastUsed),
+    ].join(' · ');
+    final revoke = IconButton(
+      tooltip: l10n.revokeToken(label),
+      style: c == null ? null : marketMenuIcon(c, quiet: true),
+      icon: Icon(Icons.delete_outline, color: c?.error),
+      onPressed: () => unawaited(_revoke(context)),
+    );
+    if (c != null) {
+      return MarketMenuRow(
+        key: key,
+        label: label,
+        icon: icon,
+        detail: details,
+        extra: paused
+            ? Text(
+                l10n.integrationPaused,
+                key: const ValueKey('access-paused'),
+                style: MarketType.row.copyWith(color: c.pending),
+              )
+            : null,
+        action: revoke,
+        stackActionAtLargeText: true,
+      );
+    }
     return ListTile(
-      key: token.kind == AccessKind.api ? const ValueKey('api-key-tile') : null,
-      leading: Icon(switch (token.kind) {
-        AccessKind.pat => Icons.key,
-        AccessKind.siri => Icons.mic_none,
-        AccessKind.api => Icons.api,
-      }),
+      key: key,
+      leading: Icon(icon),
       title: Text(label),
-      subtitle: _Subtitle(
-        [
-          l10n.tokenHint(token.hint),
-          // An MCP token is always read-and-write.
-          if (token.scopes case final scopes? when token.kind == AccessKind.api)
-            _scopesLabel(l10n, scopes),
-          l10n.createdOn(token.createdAt),
-          if (lastUsed == null) l10n.neverUsed else l10n.lastUsedOn(lastUsed),
-        ].join(' · '),
-        paused: paused,
-      ),
-      trailing: IconButton(
-        tooltip: l10n.revokeToken(label),
-        icon: const Icon(Icons.delete_outline),
-        onPressed: () => unawaited(_revoke(context)),
-      ),
+      subtitle: _Subtitle(details, paused: paused),
+      trailing: revoke,
     );
   }
 
@@ -713,15 +784,7 @@ List<Widget> _assistantEndpoint(
 }) {
   final l10n = AppLocalizations.of(context);
   return [
-    ListTile(
-      title: const SelectionArea(child: Text(Environment.mcpUrl)),
-      subtitle: Text(l10n.accessKeysMcpBody),
-      trailing: IconButton(
-        tooltip: l10n.copy,
-        icon: const Icon(Icons.copy),
-        onPressed: () => unawaited(copyWithNotice(context, Environment.mcpUrl)),
-      ),
-    ),
+    _Endpoint(url: Environment.mcpUrl, description: l10n.accessKeysMcpBody),
     // The sentence names both brands, and there is no one-brand sentence,
     // so the line shows only when both rows are live. The Claude button
     // also stays hidden while its address is empty.
@@ -759,6 +822,66 @@ List<Widget> _assistantEndpoint(
         ),
       ),
   ];
+}
+
+/// Keep the URL selectable as written, even when it wraps. Copy always
+/// uses the same address that is displayed, including the proxy flag.
+class const _Endpoint({
+  required final String url,
+  required final String description,
+  super.key,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final c = activeMarketColors(context);
+    final copy = IconButton(
+      tooltip: AppLocalizations.of(context).copy,
+      style: c == null ? null : marketMenuIcon(c),
+      icon: const Icon(Icons.copy),
+      onPressed: () => unawaited(copyWithNotice(context, url)),
+    );
+    final address = SelectionArea(
+      child: Text(
+        url,
+        style: c == null ? null : MarketType.row.copyWith(color: c.text),
+      ),
+    );
+    if (c == null) {
+      return ListTile(
+        title: address,
+        subtitle: Text(description),
+        trailing: copy,
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: HlSpace.s4,
+        vertical: HlSpace.s2,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HlSpace.s2,
+        children: [
+          MarketActionLine(label: address, action: copy),
+          Text(description, style: MarketType.detail.copyWith(color: c.detail)),
+        ],
+      ),
+    );
+  }
+}
+
+Widget _emptyKeys(BuildContext context, String text) {
+  final c = activeMarketColors(context);
+  if (c == null) {
+    return ListTile(title: Text(text));
+  }
+  return Padding(
+    padding: const EdgeInsets.symmetric(
+      horizontal: HlSpace.s4,
+      vertical: HlSpace.s2,
+    ),
+    child: Text(text, style: MarketType.detail.copyWith(color: c.detail)),
+  );
 }
 
 Widget _keyHeading(BuildContext context, Key key, String title) =>
@@ -867,15 +990,10 @@ List<Widget> _apiSection(
     _keyHeading(context, const ValueKey('api-section'), l10n.apiHeader),
     if (household != null) _HouseholdLine(household, independent: independent),
     if (offered) ...[
-      ListTile(
+      _Endpoint(
         key: const ValueKey('api-url'),
-        title: SelectionArea(child: Text(url)),
-        subtitle: Text(l10n.accessKeysApiBody),
-        trailing: IconButton(
-          tooltip: l10n.copy,
-          icon: const Icon(Icons.copy),
-          onPressed: () => unawaited(copyWithNotice(context, url)),
-        ),
+        url: url,
+        description: l10n.accessKeysApiBody,
       ),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -895,7 +1013,7 @@ List<Widget> _apiSection(
     ],
     for (final apiKey in apiKeys)
       _TokenTile(token: apiKey, label: apiKey.name, paused: paused),
-    if (offered && apiKeys.isEmpty) ListTile(title: Text(l10n.noApiKeys)),
+    if (offered && apiKeys.isEmpty) _emptyKeys(context, l10n.noApiKeys),
     if (offered)
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),

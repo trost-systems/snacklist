@@ -2715,6 +2715,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'No one can join with the link any more. Everyone who joined stays in the household.';
 
   @override
+  String get marketListRevokeBody =>
+      'No one else can join with this link. People already on the list keep their access.';
+
+  @override
   String get inviteGroupRevokeConfirm => 'Revoke';
 
   @override
