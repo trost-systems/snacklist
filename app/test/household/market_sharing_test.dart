@@ -732,6 +732,56 @@ void main() {
     );
   });
 
+  testWidgets(
+    'a list-only account has one default even with the legacy voice flag',
+    (tester) async {
+      final app = await _pump(
+        tester,
+        flags: const {
+          ...marketFlags,
+          independentListsFlag,
+          listDeclutterFlag,
+          defaultListFlag,
+          hideCategoriesFlag,
+        },
+      );
+
+      void expectLists(String defaultRow) {
+        expect(find.text('Lists'), findsOneWidget);
+        expect(find.text('New list'), findsOneWidget);
+        expect(
+          find.textContaining(RegExp('household', caseSensitive: false)),
+          findsNothing,
+        );
+        expect(_key('household-default-row'), findsNothing);
+        expect(_key('household-default-list-row'), findsNothing);
+        expect(find.textContaining('Voice default'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: _key(defaultRow),
+            matching: find.textContaining('Voice default'),
+          ),
+          findsOneWidget,
+        );
+      }
+
+      await _open(tester);
+      expectLists('household-row-home');
+      await shoot('lists');
+      await _tap(tester, 'manage-list-weekend');
+      expect(find.text('Set as default list'), findsOneWidget);
+      await shoot('list-details');
+      await _tap(tester, 'pin-list');
+      await _tap(tester, 'switcher-back');
+      expectLists('household-row-club');
+      await shoot('list-default');
+      final state = app.session.state as InHousehold;
+      expect(state.defaultHousehold.listId, 'weekend');
+      expect(state.household.listId, 'weekly');
+      expect(app.session.listPicks, isEmpty);
+    },
+  );
+
   testWidgets('a member can change their own default, but cannot invite', (
     tester,
   ) async {

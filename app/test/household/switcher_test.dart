@@ -9,7 +9,6 @@ import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/design/market_confirm.dart';
 import 'package:family_groceries/design/market_menu.dart';
-import 'package:family_groceries/design/market_selection.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/invite_share.dart';
@@ -287,7 +286,7 @@ void main() {
     expect((s.session.state as InHousehold).household.id, 'home');
   });
 
-  testWidgets('Market keeps both voice targets in the household sheet', (
+  testWidgets('legacy memberships keep the two-step voice fallback', (
     tester,
   ) async {
     final s = await _pumpShell(
@@ -301,17 +300,12 @@ void main() {
     await _openSheet(tester);
     await tester.tap(_key('household-default-list-row'));
     await tester.pumpAndSettle();
-    expect(tester.widget(_key('default-list-party')), isA<MarketMenuRow>());
     await tester.tap(_key('default-list-party'));
     await tester.pumpAndSettle();
     expect(s.session.listPicks, ['party']);
     expect(find.text('Liste: Grillabend'), findsOneWidget);
     await tester.tap(_key('household-default-row'));
     await tester.pumpAndSettle();
-    expect(
-      tester.widget(_key('household-default-club')),
-      isA<MarketRadioRow<String>>(),
-    );
     await tester.tap(_key('household-default-club'));
     await tester.pumpAndSettle();
     expect(s.session.defaults, ['club']);

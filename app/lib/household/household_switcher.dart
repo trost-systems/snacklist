@@ -6,9 +6,7 @@ import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/hex_radio.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_confirm.dart';
-import 'package:family_groceries/design/market_form.dart';
 import 'package:family_groceries/design/market_menu.dart';
-import 'package:family_groceries/design/market_selection.dart';
 import 'package:family_groceries/design/pointy_hex.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/default_list.dart';
@@ -553,9 +551,7 @@ Future<void> _offerWithdraw(BuildContext context, JoinRequest request) async {
 
 /// Picks the household Siri, Alexa and AI assistants use.
 Future<void> showDefaultPicker(BuildContext context) =>
-    activeMarketColors(context) == null
-    ? showDialog<void>(context: context, builder: (_) => const _DefaultPicker())
-    : showMarketForm<void>(context, const _DefaultPicker());
+    showDialog<void>(context: context, builder: (_) => const _DefaultPicker());
 
 class const _DefaultPicker() extends StatefulWidget {
   @override
@@ -602,70 +598,43 @@ class _DefaultPickerState() extends State<_DefaultPicker> {
     if (session is! InHousehold) {
       return const SizedBox.shrink();
     }
-    final colors = activeMarketColors(context);
-    const key = ValueKey('household-default-picker');
-    final content = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Text(l10n.voiceDefaultBody),
-        ),
-        const SizedBox(height: HlSpace.s2),
-        IgnorePointer(
-          ignoring: _picked != null,
-          child: RadioGroup<String>(
-            groupValue: _picked ?? session.defaultHousehold.id,
-            onChanged: (id) {
-              if (id != null && id != session.defaultHousehold.id) {
-                unawaited(_pick(id));
-              }
-            },
-            child: Column(
-              children: [
-                for (final household in session.households)
-                  if (colors != null)
-                    MarketRadioRow<String>(
-                      key: ValueKey('household-default-${household.id}'),
-                      colors: colors,
-                      label: household.name,
-                      value: household.id,
-                      enabled: _picked == null,
-                    )
-                  else
+    return AlertDialog(
+      key: const ValueKey('household-default-picker'),
+      scrollable: true,
+      title: Text(l10n.voiceDefaultTitle),
+      contentPadding: const EdgeInsets.fromLTRB(0, HlSpace.s4, 0, 0),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(l10n.voiceDefaultBody),
+          ),
+          const SizedBox(height: HlSpace.s2),
+          IgnorePointer(
+            ignoring: _picked != null,
+            child: RadioGroup<String>(
+              groupValue: _picked ?? session.defaultHousehold.id,
+              onChanged: (id) {
+                if (id != null && id != session.defaultHousehold.id) {
+                  unawaited(_pick(id));
+                }
+              },
+              child: Column(
+                children: [
+                  for (final household in session.households)
                     HexRadioTile<String>(
                       key: ValueKey('household-default-${household.id}'),
                       value: household.id,
                       title: Text(household.name),
                     ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-      ],
-    );
-    if (colors != null) {
-      return MarketMenuSheet(
-        key: key,
-        title: l10n.voiceDefaultTitle,
-        palette: marketPalette(context),
-        closeKey: const ValueKey('voice-household-close'),
-        child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(vertical: HlSpace.s4),
-            child: content,
-          ),
-        ),
-      );
-    }
-    return AlertDialog(
-      key: key,
-      scrollable: true,
-      title: Text(l10n.voiceDefaultTitle),
-      contentPadding: const EdgeInsets.fromLTRB(0, HlSpace.s4, 0, 0),
-      content: content,
+        ],
+      ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
