@@ -4,7 +4,27 @@
 # checks read the built app; both gates test it with xcodebuild test-without-building.
 # Expects lib.sh sourced and the working directory app/.
 log "phase config"
-flutter build ios --config-only --simulator --debug
+# Flutter can return empty Xcode settings on a cold runner after fetching
+# Swift packages (52016517998). Retry only that config-only invocation on
+# the same Mac. A compiler diagnostic or a failed test must stay red.
+configure_simulator() (
+  local config_log config_status
+  config_log=$(mktemp)
+  trap 'rm -f "$config_log"' EXIT
+  set -- build ios --config-only --simulator --debug
+  if flutter "$@" 2>&1 | tee "$config_log"; then
+    return 0
+  else
+    config_status=("${PIPESTATUS[@]}")
+  fi
+  ((config_status[1] == 0)) || return "${config_status[1]}"
+  [[ ${config_status[0]} == 1 && $(tail -n 3 "$config_log") == 'Building com.snacklist.app for simulator (ios)...
+No Xcode build settings have been found. Please check possible errors above.
+Encountered error while building for simulator.' ]] || return "${config_status[0]}"
+  log "Xcode returned no simulator settings. Retrying configuration once."
+  flutter "$@"
+)
+configure_simulator
 # The newest iPhone, never on a one-device runtime such as Xcode 27's iOS-27-2-iPhone19-4 (job 306).
 udid="${SNACKLIST_SIMULATOR_UDID:-$(xcrun simctl list devices available -j | python3 -c '
 import json, re, sys

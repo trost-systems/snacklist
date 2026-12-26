@@ -20,7 +20,8 @@ shellcheck "${shell_files[@]}"
 deno run --allow-all tool/lint/ts/strict.ts
 scripts/check-gates.sh
 scripts/ci-changes-test.sh
-node --test scripts/ci/impact.test.mjs scripts/ci/retry-native.test.mjs
+scripts/ios/build-for-testing-test.sh
+node --test scripts/ci/impact.test.mjs scripts/ci/retry-native.test.mjs scripts/ci/queue-reuse.test.mjs
 scripts/ci-main-reuse-test.sh
 scripts/landing-test.sh
 scripts/stack-pr-test.sh

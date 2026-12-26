@@ -231,15 +231,13 @@ test('after a chip pick or Undo, typing goes on in the input without a click', a
   await typeInto(addField(page), 'Butter');
   await sheet(page).getByRole('button', { name: /^Laden: / }).click();
   await sheet(page).getByRole('button', { name: 'Supermarkt', exact: true }).click();
-  // On web the input gets its focus back 50 ms after a tap (list_screen.dart, _refocusAfterTap).
-  await page.waitForTimeout(150);
+  // The field regains focus after the bar's focus reaches the browser.
   await expect(addField(page)).toBeFocused();
   await page.keyboard.insertText(' Kerrygold');
   await expect(rows(page).first(), 'the text was kept and extended').toHaveAccessibleName(/^Butter, Wie getippt, Kerrygold/);
   await page.keyboard.press('Enter');
   await sheet(page).getByRole('button', { name: 'Rückgängig' }).click();
   await expect(sheet(page).getByRole('button', { name: 'Rückgängig' })).toHaveCount(0);
-  await page.waitForTimeout(150);
   await expect(addField(page)).toBeFocused();
   await page.keyboard.insertText('Milch');
   await expect(rows(page).first(), 'Undo hands the input back').toHaveAccessibleName(/^Milch, Wie getippt/);

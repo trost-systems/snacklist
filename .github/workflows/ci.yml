@@ -94,13 +94,23 @@ jobs:
           GROUP_BASE: ${{ github.event.merge_group.base_sha }}
         run: |
           case "${{ github.event_name }}" in
-            pull_request) scripts/ci-changes.sh HEAD^1 HEAD | tee -a "$GITHUB_OUTPUT" ;;
+            pull_request)
+              scripts/ci-changes.sh HEAD^1 HEAD | tee -a "$GITHUB_OUTPUT"
+              # Record the checked-out merge parents and tree, not the
+              # mutable base reported by a later pull request lookup.
+              echo "range=$(git show -s --format='%P %T' HEAD)" >> "$GITHUB_OUTPUT"
+              ;;
             merge_group)
               # A group can contain multiple commits. Compare the entire queue candidate to
               # the actual main base. A shallow checkout can lack that object.
               if [[ "$GROUP_BASE" =~ ^[0-9a-f]{40}$ ]] &&
                 { git cat-file -e "$GROUP_BASE^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$GROUP_BASE"; }; then
-                scripts/ci-changes.sh "$GROUP_BASE" HEAD | tee -a "$GITHUB_OUTPUT"
+                # Lint, site, ci-ok and Release Guard still check this group.
+                if node scripts/ci/queue-reuse.mjs; then
+                  printf 'heavy=false\nstack=false\napp=false\nnative=false\nfastlane=false\nemails=false\ndb=false\n' | tee -a "$GITHUB_OUTPUT"
+                else
+                  scripts/ci-changes.sh "$GROUP_BASE" HEAD | tee -a "$GITHUB_OUTPUT"
+                fi
               else
                 scripts/ci-changes.sh | tee -a "$GITHUB_OUTPUT"
               fi
@@ -121,6 +131,9 @@ jobs:
               ;;
             *) scripts/ci-changes.sh | tee -a "$GITHUB_OUTPUT" ;;
           esac
+      - name: PR range ${{ github.event.pull_request.number }} ${{ steps.filter.outputs.range }}
+        if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && !github.event.pull_request.stack
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
   # Job 309: a job may run several gates (docs/CI.md, Jobs and gates). Each gate is its own step,
   # and a later gate runs after an earlier one failed, so one run reports every failure.

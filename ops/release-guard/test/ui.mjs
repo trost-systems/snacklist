@@ -80,6 +80,7 @@ try {
       peer(41, 'Check prices in both stores', fixture.head), fixture, peer(43, 'Improve the release notes', 'c'.repeat(40))];
     await page.goto(inbox + hash);
     await page.getByText('Sign in with GitHub').waitFor();
+    assert.equal(await page.locator('#notice').textContent(), '');
     const login = new URL(await page.locator('#login').getAttribute('href'), inbox);
     assert.equal(login.pathname, '/api/login');
     assert.equal(login.searchParams.get('review'), hash);
@@ -439,7 +440,28 @@ try {
     await page.clock.fastForward(3100);
     await result.getByText(/Merging…/).waitFor();
     await finish();
+    watched[0].queue = { position: 1, since: await page.evaluate(() => Date.now()) - 11 * 60000 };
+    watched[0].checks = { run: 311, waiting: ['iOS', 'StoreKit'], running: ['Android'] };
+    await page.clock.fastForward(3100);
+    await result.getByText(/First in queue · 11 min · Waiting for a Mac \(iOS, StoreKit\) · Android in progress/).waitFor();
+    const ciLink = result.getByRole('link', { name: 'View CI' });
+    assert.equal(await ciLink.getAttribute('href'), 'https://github.com/trost-systems/snacklist/actions/runs/311');
+    assert(await ciLink.evaluate(link => link.getBoundingClientRect().right <= innerWidth &&
+      link.getBoundingClientRect().height >= 24));
+    await shot('waiting-mac');
+    await ciLink.focus();
+    watched[0].checks = { run: 311, running: ['iOS'] };
+    await page.clock.fastForward(3100);
+    await result.getByText(/iOS in progress/).waitFor();
+    assert(await ciLink.evaluate(link => link === document.activeElement));
+    await shot('in-queue');
+    watched[0].checks = { run: 312, passed: true };
+    await page.clock.fastForward(3100);
+    await result.getByText(/Checks passed. Waiting for merge/).waitFor();
+    assert.equal(await ciLink.getAttribute('href'), 'https://github.com/trost-systems/snacklist/actions/runs/312');
     watched[0].status = 'closed';
+    delete watched[0].queue;
+    delete watched[0].checks;
     const read = page.waitForResponse(r => r.url().endsWith('?review=42'));
     await page.clock.fastForward(3100);
     await read;

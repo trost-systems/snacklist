@@ -319,6 +319,8 @@ You can retry a failed member lookup without closing the list. Renaming a list, 
 
 ## Quick add
 
+> **Market pilot.** After changing the quantity, a shopper can tap the field once and enter the next item. The next suggestion appears even on a slow screen update. Checked on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
+
 With reduced motion or animations disabled, the line through an item appears at once. The shopper can still see what they checked off before the item leaves the list.
 
 **Last verified for check-off motion.** 21 December 2026 on `9be289f9` in Flutter tests.

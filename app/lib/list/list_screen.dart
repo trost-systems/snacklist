@@ -322,7 +322,6 @@ class _ShoppingListState() extends State<_ShoppingList> {
     }
     unawaited(_hints?.cancel());
     unawaited(_renameMerges?.cancel());
-    _refocus?.cancel();
     _input.dispose();
     _inputScroll.dispose();
     _inputFocus.dispose();
@@ -438,19 +437,21 @@ class _ShoppingListState() extends State<_ShoppingList> {
     ..showSnackBar(SnackBar(content: Text(text), persist: false));
 
   void _close() {
-    _refocus?.cancel();
+    _focusRequest++;
     context.read<AddSheetCubit>().dismiss();
     _barFocus.requestFocus();
     unawaited(_settleClose());
   }
 
-  /// The web engine defers a semantics focus raised during a frame to a
-  /// `Timer.run` after that frame, so a refocus just before a close can
-  /// reach the framework after it. A zero-delay timer started after the next
-  /// frame runs after that one.
-  Future<void> _settleClose() async {
+  /// Let the engine publish the focus change to the semantics tree and
+  /// process the focus or blur it can defer with Timer.run in that frame.
+  Future<void> _afterFocusFrame() async {
     await WidgetsBinding.instance.endOfFrame;
     await Future<void>.delayed(Duration.zero);
+  }
+
+  Future<void> _settleClose() async {
+    await _afterFocusFrame();
     if (!mounted || context.read<AddSheetCubit>().state.open) {
       return;
     }
@@ -524,25 +525,29 @@ class _ShoppingListState() extends State<_ShoppingList> {
     _inputFocus.requestFocus();
   }
 
-  /// On web a tap outside the field blurs its DOM input while Flutter keeps
-  /// the field focused, so requestFocus does nothing. A fresh focus gives the
-  /// input back; it waits for the engine's deferred blur of the closed
-  /// connection (a zero-delay timer) to run first, or that blur wins.
+  /// A web tap outside the input can blur the DOM editor while Flutter
+  /// keeps focus. Publish one frame with focus on the bar so the engine
+  /// sees a real transition back to the editor, even on a slow frame.
   void _refocusAfterTap() {
     if (!kIsWeb) {
       _inputFocus.requestFocus();
       return;
     }
     _barFocus.requestFocus();
-    _refocus?.cancel();
-    _refocus = Timer(const Duration(milliseconds: 50), () {
-      if (mounted) {
-        _inputFocus.requestFocus();
-      }
-    });
+    unawaited(_returnToInput(++_focusRequest));
   }
 
-  Timer? _refocus;
+  var _focusRequest = 0;
+
+  Future<void> _returnToInput(int request) async {
+    await _afterFocusFrame();
+    if (mounted &&
+        request == _focusRequest &&
+        _barFocus.hasPrimaryFocus &&
+        context.read<AddSheetCubit>().state.open) {
+      _inputFocus.requestFocus();
+    }
+  }
 
   /// Acting on the list ends typing, which also drops the soft keyboard
   /// while ticking things off in the store. A tick commits 440 ms after

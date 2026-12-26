@@ -83,6 +83,34 @@ push_step_output() {
   [[ "$(git rev-parse --is-shallow-repository)" == true ]] &&
   [[ "$(push_step_output "$base")" == "reuse=false $expected" && $expected != "$all_on" ]]
 ) || fail "a shallow main push must select the whole stack"
+
+# Run the workflow's actual PR and queue branches. A lookup error must
+# leave the original range intact. Queue reuse never sets main's reuse=true.
+pr_step="$(awk '/^            pull_request\)$/ {show=1; next} show && /^              ;;$/ {exit} show' "$ci")"
+queue_step="$(awk '/^            merge_group\)$/ {show=1; next} show && /^              ;;$/ {exit} show' "$ci")"
+queue_output() {
+  GROUP_BASE="$1" GITHUB_OUTPUT="$tmp/queue-results" bash -euo pipefail -c "$queue_step" >/dev/null
+  tr '\n' ' ' <"$tmp/queue-results"
+}
+(
+  cd "$tmp/push" &&
+  tip="$(git rev-parse HEAD)" &&
+  tree="$(git rev-parse 'HEAD^{tree}')" &&
+  merge="$(git -c user.name=t -c user.email=t@t commit-tree "$tree" -p "$base" -p "$tip" -m pr)" &&
+  git checkout -q --detach "$merge" &&
+  GITHUB_OUTPUT="$tmp/pr-results" bash -euo pipefail -c "$pr_step" >/dev/null &&
+  grep -qxF "range=$base $tip $tree" "$tmp/pr-results" &&
+  git checkout -q --detach "$tip" &&
+  mkdir -p scripts/ci &&
+  echo 'process.exit(1)' >scripts/ci/queue-reuse.mjs &&
+  [[ "$(queue_output "$base")" == "$expected" ]] &&
+  : >"$tmp/queue-results" &&
+  echo 'process.exit(0)' >scripts/ci/queue-reuse.mjs &&
+  [[ "$(queue_output "$base")" == "${all_on//true/false}" ]] &&
+  : >"$tmp/queue-results" &&
+  [[ "$(queue_output '')" == "$all_on" ]]
+) || fail "queue reuse must preserve PR range, group fallback, lint and site"
+
 git clone -q --depth=2 "file://$tmp/repo" "$tmp/offline"
 git -C "$tmp/offline" remote remove origin
 [[ "$(cd "$tmp/offline" && push_gates "$base" 2>/dev/null)" == "$all_on" ]] || fail "unavailable push history"
