@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import process from 'node:process';
-import { dispatchWork, reserve } from '../lib/dispatch.mjs';
+import { dispatchWork, reserve, retryReady } from '../lib/dispatch.mjs';
 import { releaseDecision } from '../lib/publication.mjs';
 
 const identity = 'c'.repeat(64);
@@ -53,4 +53,20 @@ test('a stale cron observation cannot start a paused or replaced release', () =>
   releaseDecision(state, { identity, action: 'pause' }, now);
   assert.equal(reserve(state, old, now), false);
   assert.equal(state.dispatched, undefined);
+});
+
+test('a stale backend wait cannot wake a later failure or delay a replacement build', async () => {
+  const state = pending();
+  approve(state);
+  const now = Date.parse('2026-12-26T14:00:00Z');
+  const task = { run: '78', job: '610', stage: 'failed', waitFor: 'backend', at: now };
+  state.submission = task;
+  state.incidents['blocked-78'] = { status: 'pending' };
+  const read = () => ({ 'workflow_runs': [] });
+  assert.equal(await retryReady(task, read, now + 6 * 3600000 - 1), false);
+  assert.equal(await retryReady(task, read, now + 6 * 3600000), true);
+  assert.equal(reserve(state, state.releases[78], now, '609'), false);
+  state.active = '79';
+  state.releases[79] = { ...state.releases[78], run: '79', identity: 'new' };
+  assert.equal(reserve(state, state.releases[79], now), true);
 });

@@ -16,6 +16,8 @@ if [[ "$(pg_major)" != 17 ]] || ! command -v age >/dev/null; then
     sudo install -d /usr/share/postgresql-common/pgdg
     sudo install -m 644 "$key" /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
     rm -f "$key"
+    # Supplied by the Linux runner. The Mac running ShellCheck has no os-release.
+    # shellcheck source=/dev/null
     . /etc/os-release
     echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
       | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null

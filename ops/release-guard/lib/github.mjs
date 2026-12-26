@@ -71,7 +71,7 @@ export async function github(purpose) {
     // Requested only for merge-group membership. GitHub's installation token
     // key is merge_queues (read|write). Ordinary inspect must not ask for it:
     // if the App has not been granted Merge queues yet, token creation fails.
-    queue: { merge_queues: 'read', pull_requests: 'read' },
+    queue: { merge_queues: 'read', pull_requests: 'read', contents: 'read' },
     // GraphQL enqueuePullRequest needs Merge queues: write. Direct merges
     // keep the narrower publish token. Native stacks still use merge-async.
     enqueue: { contents: 'write', pull_requests: 'write', merge_queues: 'write' },

@@ -214,6 +214,16 @@ public promotion and links to the affected run.
 A red CI on `main` starts no release and opens no issue here: CI itself is
 the signal, and the next green commit ships.
 
+If GitHub could not assign an Apple runner on the first automatic build
+from a green push, [runner recovery](CI.md#runner-images) can request one
+complete rerun. It checks that the build still targets the current main
+tip, the iOS job ran zero steps, the other jobs passed and the candidate
+job was skipped. Play internal may already have the first build. The new
+plan checks both stores again and allocates a fresh number. Only a
+matched set from one attempt can reach review. Never retry just the
+signing job or carry an earlier artifact into a new attempt.
+Manual, weekly and Production runs are excluded from this retry.
+
 What to do, by failing job:
 
 - `plan`, "CI concluded failure" (dispatch only): fix `main`; the merge that

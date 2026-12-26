@@ -160,7 +160,7 @@ test('a later refresh retries a failed GraphQL enqueue', async t => {
 test('a closed merged pull request records the receipt after enqueue', async t => {
   const f = fixture(t);
   await f.approve();
-  Object.assign(f.pull, { state: 'closed', merged: true, 'merge_commit_sha': landed });
+  Object.assign(f.pull, { state: 'closed', merged: true, 'merged_at': new Date().toISOString(), 'merge_commit_sha': landed });
   await refresh(12, null, false);
   assert.equal(f.data.requests[12].merged, landed);
   assert.equal(f.data.requests[12].queued, undefined);
@@ -215,4 +215,23 @@ test('enqueuePullRequest rejects a missing node id or head before calling GitHub
     assert.throws(() => enqueue.enqueuePullRequest(id, oid), /Invalid merge queue enqueue/);
   }
   assert.deepEqual(calls, ['/app/installations/' + installation + '/access_tokens']);
+});
+
+test('tick recovers a delayed merge commit even on the idle half of the schedule', async t => {
+  const f = fixture(t);
+  const slot = Math.floor(Date.now() / 120000);
+  const odd = (slot % 2 ? slot + 2 : slot + 1) * 120000;
+  t.mock.method(Date, 'now', () => odd);
+  await f.approve();
+  Object.assign(f.pull, { state: 'closed', merged: true, 'merged_at': new Date(odd).toISOString() });
+  await refresh(12, null, false);
+  assert.equal(reviewProgress(f.data, [12])[0].status, 'merging');
+  f.pull.merge_commit_sha = landed;
+  const response = await GET(new Request('https://snacklist-release-guard.vercel.app/api/tick', {
+    headers: { authorization: 'Bearer ' + secret },
+  }));
+  assert.equal(response.status, 200);
+  assert.equal(f.writes.length, 1);
+  assert.equal(f.data.requests[12].merged, landed);
+  assert.equal(reviewProgress(f.data, [12])[0].status, 'merged');
 });

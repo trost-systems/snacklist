@@ -150,6 +150,13 @@ function session(s, who, stage, now) {
 export function prepareReview(s, who, input, now) {
   const { c, t } = session(s, who, 'reserved', now);
   if (input.action === 'review-plan') return { candidate: c, previous: s.last || null };
+  if (input.action === 'review-defer') {
+    insist(['nightly', 'backend'].includes(input.kind), 'Unknown release prerequisite');
+    t.stage = 'deferred';
+    t.waitFor = input.kind;
+    blocked(s, t.run, t.job, now);
+    return { deferred: true };
+  }
   insist(input.action === 'review-preflight' && c.run === input.run && input.quality === true &&
     input.evidence?.commits?.at(-1) === c.sha && JSON.stringify(input.evidence).length <= 100000,
     'Missing submission evidence');

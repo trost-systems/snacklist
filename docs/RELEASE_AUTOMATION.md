@@ -62,6 +62,15 @@ needs a GitHub merge receipt for that revision, even if the PR has
 already closed. A changed revision goes back to review. If the connection
 drops, the inbox checks progress without submitting the approval again.
 
+The squash queue checks every entry from the protected trunk through the
+selected PR. Each temporary commit must have the preceding commit as
+its only parent. The tip must match the webhook. A gap, changed membership,
+failed PR run or native stack blocks the group. When GitHub reports a
+closure before the merge commit is readable, Guard checks again for
+up to ten minutes. It records a receipt only for the reviewed head and
+contribution. A missing historical receipt remains visible in the release
+decision.
+
 The GitHub authorization check asks for action only while an owner
 decision is missing. Once approved, it stays **In progress** until CI
 and any lower layers pass. If CI fails, fix or rerun it. An unchanged
@@ -535,6 +544,14 @@ Each publication run compares its digest with the receipt on the exact
 deployment attempt that passed the smoke test. Missing functions, changed
 authentication settings and older or replaced bundles stop publication.
 See [backend recovery](DEPLOY.md#roll-back-edge-functions) to restore it.
+
+If the automatic review preflight lacks this receipt or a recent green
+nightly, the failed run stays visible in the inbox. Guard watches for a
+new successful Supabase push or scheduled CI run on main. A manual backend
+deployment cannot supply a push receipt. A new success wakes a full
+preflight, which rechecks the exact backend commit, smoke result, live
+inventory and all other gates. A six-hour fallback covers missed updates.
+No retry grants access to the stores or changes a publication decision.
 
 Before promotion the protected ops job also checks both Supabase
 [security](https://supabase.com/docs/reference/api/v1-get-security-advisors)

@@ -63,6 +63,13 @@ export function reviewSignal(s, body, now) {
   item.seen = now;
   return { status: item.status };
 }
+export function deferred(s, candidate) {
+  const task = s.submission;
+  if (task && task.run === candidate.run && ['deferred', 'failed'].includes(task.stage) &&
+      ['nightly', 'backend'].includes(task.waitFor) && s.incidents['blocked-' + task.run]?.status === 'pending') {
+    return task;
+  }
+}
 export function nextDispatch(s, now) {
   const pending = ownerTarget(s, now) || currentWork(s);
   if (!pending) return false;
@@ -71,7 +78,7 @@ export function nextDispatch(s, now) {
   // review. Allow scheduler jitter without overlapping active runs.
   const reviewing = pending.observed?.apple === 'review' || pending.observed?.play === 'review';
   const slow = reviewing && pending.attemptedAt <= now - 20 * 60000;
-  const seconds = failure?.status === 'pending' ? 900 : slow ? 215 : 100;
+  const seconds = failure?.status === 'pending' && !deferred(s, pending) ? 900 : slow ? 215 : 100;
   return !s.dispatched || s.dispatched.run !== pending.run || s.dispatched.at <= now - seconds * 1000;
 }
 export function markDispatch(s, run, now) {

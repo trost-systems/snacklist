@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import process from 'node:process';
 import { strict as assert } from 'node:assert';
-import { advisorGate, advisors, dependabotAlerts, dependencyGate, launchPricing, priceInputs, securityGate } from './quality.mjs';
+import { advisorGate, advisors, dependabotAlerts, dependencyGate, launchPricing, priceInputs, reportWait, securityGate } from './quality.mjs';
 import { edgeDigest, liveInventory, requireReceipt } from './edge-inventory.mjs';
 import { healthRows, watchPlan, watchResult } from './health.mjs';
 import { budgets, checkTransfer } from './performance.mjs';
@@ -496,4 +496,21 @@ test('only enabling purchases needs fresh evidence from the current protected pr
     { steps: [{ ...job.steps[0], conclusion: 'skipped' }] }]) {
     await assert.rejects(check({}, change), /comparison did not pass/);
   }
+});
+
+test('only the protected review preflight can report a missing dependency and it still fails', async () => {
+  const calls = [];
+  const send = (...args) => calls.push(args);
+  const env = { GITHUB_JOB: 'review-quality', GITHUB_EVENT_NAME: 'repository_dispatch' };
+  for (const [kind, changes] of [['nightly', { nightly: undefined }], ['backend', { deploy: undefined }]]) {
+    let reason;
+    try { securityGate({ ...evidence, ...changes }, now); } catch (error) { reason = error; }
+    assert(reason instanceof Error);
+    await assert.rejects(reportWait(reason, env, send), error => error === reason);
+    assert.deepEqual(calls.pop(), [{ action: 'review-defer', kind }, 'signals']);
+    await assert.rejects(reportWait(reason, { ...env, GITHUB_JOB: 'reconcile' }, send));
+    await assert.rejects(reportWait(reason, { ...env, GITHUB_EVENT_NAME: 'pull_request' }, send));
+  }
+  await assert.rejects(reportWait(new Error('private data'), env, send), /private data/);
+  assert.deepEqual(calls, []);
 });
