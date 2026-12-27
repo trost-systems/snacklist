@@ -141,12 +141,13 @@ export function progress(data, now) {
     const wallMs = Math.max(0, (row.verifiedWebAt || now) - row.started);
     const reviewMs = Math.min(row.reviewMs || 0, wallMs);
     const ownedMs = wallMs - reviewMs;
-    const canPause = ['approved', 'authorized'].includes(row.status) &&
+    const canPause = ['approved', 'authorized', 'checking'].includes(row.status) &&
       !['record', 'complete'].includes(row.phase);
     rows.push({ version: row.version, build: row.build, sha: row.sha, run: row.run,
       ...(row.phase === 'submit-play' && row.observed?.play === 'managed' && rolloutAllowed(row) &&
         { publishOnPlay: true }),
       phase: row.phase || 'queued', observed: row.observed, verified: Boolean(row.verifiedWebAt),
+      ...(row.status === 'checking' && { nextRead: row.reader.due }),
       status: row.pausedAt ? 'paused' : row.status, wallMs, reviewMs, ownedMs,
       overBudget: ownedMs > 30 * minute, ...(canPause ? { pause: row.identity } : {}) });
   }

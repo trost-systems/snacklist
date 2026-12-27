@@ -1,13 +1,12 @@
 import { change, github, repoId } from './github.mjs';
-import { currentWork, liveMode } from './publication.mjs';
-import { deferred, nextDispatch, markDispatch } from './attention.mjs';
+import { liveMode } from './publication.mjs';
+import { deferred, dispatchTarget, nextDispatch, markDispatch } from './attention.mjs';
 import { waitingForHold } from './submission.mjs';
-import { ownerTarget } from './owner-rollout.mjs';
 
 // The owner action and the cron race for the same reservation. A dispatch
 // carries no approval, artifact, store operation, ref or user-provided data.
 export function reserve(s, candidate, now, deferredJob) {
-  const current = ownerTarget(s, now) || currentWork(s);
+  const current = dispatchTarget(s, now);
   if (!current || candidate.run !== current.run || candidate.identity !== current.identity ||
       !nextDispatch(s, now) || waitingForHold(s, now) || deferred(s, current)?.job !== deferredJob) return false;
   markDispatch(s, current.run, now);
@@ -30,7 +29,7 @@ export async function retryReady(task, read, now) {
 
 export async function dispatchWork(data, client = github, update = change) {
   if (!liveMode() || !nextDispatch(data, Date.now()) || waitingForHold(data, Date.now())) return false;
-  const candidate = ownerTarget(data, Date.now()) || currentWork(data);
+  const candidate = dispatchTarget(data, Date.now());
   if (!candidate) return false;
   const read = await client('inspect');
   const task = deferred(data, candidate);

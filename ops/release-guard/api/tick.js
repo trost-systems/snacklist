@@ -15,6 +15,7 @@ import { recoverRelease } from '../lib/publication.mjs';
 import { alertMissingHold, expireSubmission, waitingForHold } from '../lib/submission.mjs';
 import { reconcileRecord } from '../lib/record.mjs';
 import { ownerExpired, stopOwner } from '../lib/owner-rollout.mjs';
+import { expireRead, readExpired } from '../lib/review-watch.mjs';
 
 export function tickAuth(header, key) {
   const given = Buffer.from(header || '');
@@ -47,6 +48,8 @@ export const GET = restrict(async request => {
   const pending = data.releases[data.active];
   if (ownerExpired(pending, Date.now())) {
     await change('Retire a stale rollout review', s => stopOwner(s, Date.now()));
+  } else if (readExpired(data, Date.now())) {
+    await change('Retire a missing store check', s => expireRead(s, Date.now()));
   }
   if (waitingForHold(data, Date.now())) {
     await change('Request the missing Play hold check', s => alertMissingHold(s, Date.now()));

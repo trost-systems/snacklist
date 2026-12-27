@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { unzipSync } from 'fflate';
 import { github, change, repoId, owner, Refusal, readState } from './github.mjs';
 import { observeStores } from './progress.mjs';
+import { readTicket } from './review-watch.mjs';
 import { confirmPlay, heldByPlay, requestPlayCheck, requestRollout, confirmRollout, renewRollout, rolloutAllowed } from './rollout.mjs';
 import { sha } from './policy.mjs';
 
@@ -146,8 +147,10 @@ export function releaseDecision(state, body, now, observation) {
   const item = state.releases[state.active];
   insist(item && item.identity === body.identity, 'Review the current candidate');
   if (body.action === 'pause') {
-    insist(['approved', 'authorized'].includes(item.status) && !['record', 'complete'].includes(item.phase),
+    insist(['approved', 'authorized', 'checking'].includes(item.status) && !['record', 'complete'].includes(item.phase),
       'No active release to pause');
+    delete item.reader;
+    delete item.readFailure;
     item.pausedAt = now;
     if (item.retryAllowed === 'submit-apple' || item.retryAllowed === 'submit-play') {
       item.retryRequired = true;
@@ -171,11 +174,14 @@ export function releaseDecision(state, body, now, observation) {
       // visible and paused until the owner explicitly resumes this identity.
       item.seen = now;
       item.pausedAt = now;
+      delete item.readFailure;
       renewRollout(item);
     }
   } else if (body.action === 'approve') {
+    insist(!readTicket(state), 'Use Retry store checks for a reader outage');
     confirmPlay(item, observation, now);
     confirmRollout(item, body, now);
+    delete item.readFailure;
     delete item.holdNeededAt;
     if (item.retryRequired) {
       item.retryAllowed = item.phase;
@@ -315,11 +321,12 @@ export function advance(data, input, now, submitOnly = false) {
     // distribution the exact rollout and full Play release must still match.
     const distributing = row.phase === 'release-apple' && rolloutAllowed(row) &&
       input.apple === 'processing' && input.play === 'live';
-    if ((heldPair || distributing) && (row.watchFailures >= 2 || timedOut) && row.probe?.done &&
+    if ((heldPair || distributing) && (row.watchFailures >= 2 || row.probe?.readFailed || timedOut) && row.probe?.done &&
         row.probe.phase === row.phase && row.probe.rolloutAt === row.rollout?.at &&
         row.probe.attempt === row.attemptedAt && row.approvedBy === owner &&
         row.approvedAt > row.probe.at && now >= row.approvedAt) {
       row.watchApproval = row.approvedAt;
+      delete row.probe.readFailed;
       delete row.watchFailures;
     }
     return { step };

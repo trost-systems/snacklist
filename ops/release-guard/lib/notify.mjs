@@ -7,6 +7,7 @@ import { keys, hash } from './http.mjs';
 import { validNumber } from './policy.mjs';
 import { reviewHash } from '../public/review-link.js';
 import { playCheckNeeded } from './rollout.mjs';
+import { legacyReadPause, readTicket } from './review-watch.mjs';
 import { githubOnly, pendingPlay, retireFailures, rolloutReview, syncReviews, visibleReview } from './workflow-reviews.mjs';
 
 export function subscription(value) {
@@ -50,6 +51,7 @@ async function push(device, { expires, ...message }) {
 
 export function nextNotice(row, now) {
   if (row.status !== 'pending' || row.seen || row.lease > now) return null;
+  if (row.readFailure || legacyReadPause(row)) return row.pushed || row.fallback ? null : 'push';
   if (!row.pushed) return 'push';
   const age = now - (row.ownerReview?.at ?? row.firstSeen);
   if (!row.fallback && age >= 15 * 60000) return 'fallback';
@@ -88,7 +90,9 @@ export function fallbackNotice(batch) {
   const messages = [];
   const rollout = due.find(x => reviewed(x.github))?.github;
   const check = due.find(x => validBuild(x.playCheck));
-  if (rollout) messages.push('Snacklist build ' + rollout.build + ' (' + rollout.source + ') needs one GitHub approval.');
+  const reader = due.find(x => validBuild(x.reader));
+  if (reader) messages.push('Store checks paused for Snacklist build ' + reader.reader + '. ' + readerAction(reader));
+  else if (rollout) messages.push('Snacklist build ' + rollout.build + ' (' + rollout.source + ') needs one GitHub approval.');
   else if (check) messages.push('Snacklist build ' + check.playCheck +
     (check.appleSent ? ' reached Apple. Play review is waiting.' : ' needs a Play Console check before store review.'));
   else if (due.some(x => validBuild(x.stopped))) messages.push('Snacklist rollout paused. Check the private inbox.');
@@ -108,6 +112,12 @@ export function fallbackNotice(batch) {
 // Never imply that one of several decisions is the only one to review.
 export function singleReview(rows) {
   return rows.length === 1 && !rows[0].publication ? reviewHash(rows[0]) : '';
+}
+
+function readerAction(release) {
+  const reason = release.denied ? 'Check reader permissions. ' :
+    release.quota ? 'Check Play quota. ' : 'Store status is unavailable. ';
+  return reason + (release.retryRead ? 'Retry store checks in the private inbox.' : 'Inspect both stores before resuming.');
 }
 
 // Keep a real publication request visible even if a public PR arrives immediately afterwards.
@@ -132,6 +142,12 @@ export function notices(batch) {
     if (validBuild(release.build)) messages.push({
       title: 'Build ' + release.build + ' · Check Play',
       body: 'Open Publishing overview. Publish only if the batch contains just the reviewed changes for this build.',
+      tag: 'snacklist-publication',
+    });
+  } else if (validBuild(release?.reader)) {
+    messages.push({
+      title: 'Build ' + release.reader + ' · Store checks paused',
+      body: readerAction(release),
       tag: 'snacklist-publication',
     });
   } else if (validBuild(release?.playCheck)) {
@@ -180,6 +196,10 @@ export function reserveNotices(s, reviews, now) {
   const pending = rows.filter(row => nextNotice(row, now));
   const batch = pending.map(row => ({
     id: row.identity, type: nextNotice(row, now), publication: publications.has(row),
+    ...(publications.has(row) && row === s.releases[s.active] && (row.readFailure || legacyReadPause(row)) && {
+      reader: row.build, denied: row.readFailure?.kind === 'access', quota: row.readFailure?.kind === 'quota',
+      retryRead: Boolean(readTicket(s)),
+    }),
     ...(publications.has(row) && row === s.releases[s.active] && playCheckNeeded(row, now) && {
       playCheck: row.build, appleSent: ['review', 'ready'].includes(row.observed?.apple) && row.observed.play === 'absent',
     }),
@@ -210,19 +230,33 @@ export function recordNotices(s, batch, failed, now) {
   }
   s.devices = s.devices.filter(d => !failed.includes(d.id));
 }
+export async function deliverPush(batch, devices, send = push) {
+  const failed = [];
+  for (const message of notices(batch)) {
+    let delivered = false;
+    await Promise.all(devices.map(async d => {
+      try {
+        await send(d, message);
+        delivered = true;
+      } catch (e) {
+        if ([404, 410].includes(e.statusCode)) failed.push(d.id);
+      }
+    }));
+    // A reader outage has no reminders. Use the private fallback once if
+    // no device accepted this particular alert.
+    if (!delivered && message.tag === 'snacklist-publication') {
+      const reader = batch.find(x => x.type === 'push' && validBuild(x.reader));
+      if (reader) reader.type = 'fallback';
+    }
+  }
+  return failed;
+}
 export async function notify(reviews) {
   const now = Date.now();
   const work = await change('Reserve pending approval alerts', s => reserveNotices(s, reviews, now));
   if (!work) return;
   const { batch, devices } = work;
-  const failed = [];
-  for (const message of notices(batch)) {
-    await Promise.all(devices.map(async d => {
-      try { await push(d, message); } catch (e) {
-        if ([404, 410].includes(e.statusCode)) failed.push(d.id);
-      }
-    }));
-  }
+  const failed = await deliverPush(batch, devices);
   const fallback = batch.filter(x => x.type === 'fallback');
   if (fallback.length) {
     // The state repository is private with an audience of one. No PR text,

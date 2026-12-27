@@ -52,7 +52,7 @@ export function reserveOwner(s, who, protocol, now) {
 function outstanding(row) {
   if (!row || row.pausedAt) return;
   if (row.rolloutRequest?.github && row.status === 'pending') return row.ownerReview || row.rolloutRequest;
-  if (row.status !== 'approved' || !row.rollout?.github) return;
+  if (!['approved', 'checking'].includes(row.status) || !row.rollout?.github) return;
   if (row.recoveryReview && !row.recoveryReview.consumed) return row.recoveryReview;
   if (row.phase === 'submit-play' && row.playBatchPendingAt) {
     return { job: row.rollout.github, head: row.rollout.head, at: row.rollout.reservedAt };
@@ -77,6 +77,7 @@ export function stopOwner(s, now, run) {
         !['failure', 'timed_out', 'cancelled', 'action_required'].includes(run.conclusion)) return false;
   } else if (!ownerExpired(row, now)) return false;
   row.status = 'pending';
+  delete row.reader;
   row.pausedAt = now;
   row.firstSeen = now;
   row.attention = ['The GitHub rollout review stopped. Check both stores and close any old run before rechecking.'];

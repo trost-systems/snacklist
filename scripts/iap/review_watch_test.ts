@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertRejects } from 'jsr:@std/assert@^1';
-import { access, checkAccess, inspect, monitor } from './review_watch.ts';
+import { access, checkAccess, inspect, monitor, readFailure } from './review_watch.ts';
 
 const target = { version: '1.0.6', build: 1717, notes: { de: 'Verbessert', en: 'Improved' } };
 function release(versionCode: number, state: string) {
@@ -237,6 +237,14 @@ Deno.test('store read failures identify the reader without exposing response or 
       Error,
     );
     assertEquals(error.message, 'Review status unavailable (' + store + ', ' + reason + ')');
+    const expected = ['transport', 'provider', 'rate limit'].includes(reason)
+      ? 'temporary'
+      : reason === 'HTTP 403'
+      ? 'forbidden'
+      : ['access', 'HTTP 401'].includes(reason)
+      ? 'access'
+      : 'invalid';
+    assertEquals(readFailure(error), expected);
     assertEquals(attempts, 1);
   }
 });
@@ -287,6 +295,10 @@ Deno.test('Play 403 logs fixed categories only, without retrying or trusting the
       Error,
     );
     assertEquals(error.message, 'Review status unavailable (Play, ' + label + ')');
+    assertEquals(
+      readFailure(error),
+      label === 'HTTP 403' ? 'forbidden' : label === 'HTTP 403 quota' ? 'quota' : 'access',
+    );
     assertEquals([attempts, refreshes], [1, 0]);
   }
 });
@@ -313,6 +325,27 @@ Deno.test('oversized Play denials cancel the stream without waiting for another 
   );
   assertEquals(error.message, 'Review status unavailable (Play, HTTP 403)');
   assert(cancelled);
+});
+
+Deno.test('a temporary outage cannot conceal an access denial or a mismatched build', async () => {
+  for (const mismatch of [true, false]) {
+    const f = fixture();
+    f.build.attributes.version = '1700';
+    const request: typeof fetch = (path, init) => {
+      if (String(path).includes('/tracks/')) {
+        return Promise.resolve(
+          mismatch ? new Response(null, { status: 503 }) : Response.json({
+            error: { code: 403, errors: [{ reason: 'insufficientPermissions' }] },
+          }, { status: 403 }),
+        );
+      }
+      if (mismatch) return f.request(path, init);
+      return Promise.reject(new Error('private response'));
+    };
+    const error = await assertRejects(() => inspect(target, 'apple-read', 'play-read', request));
+    assertEquals(readFailure(error), mismatch ? 'invalid' : 'access');
+  }
+  assertEquals(readFailure({ problem: 'transport' }), undefined);
 });
 
 Deno.test('only a Play 401 gets one confirmation for the same held build', async () => {
@@ -463,7 +496,10 @@ Deno.test('fail closed on untrusted paths, missing credentials, redirects and in
       }),
     ]
   ) {
-    assertEquals(await monitor(target, () => value, unexpected), { unavailable: true });
+    assertEquals(await monitor(target, () => value, unexpected), {
+      unavailable: true,
+      failure: 'access',
+    });
   }
   assertEquals(requests, 0);
 });

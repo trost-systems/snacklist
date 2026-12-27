@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { Refusal } from './github.mjs';
 import { currentWork } from './publication.mjs';
 import { ownerTarget } from './owner-rollout.mjs';
+import { readDue, watching } from './review-watch.mjs';
 
 const valid = n => typeof n === 'string' && /^[1-9]\d{0,16}$/.test(n);
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -70,9 +71,18 @@ export function deferred(s, candidate) {
     return task;
   }
 }
+export function dispatchTarget(s, now) {
+  if (s.releases[s.active]?.status === 'checking') return watching(s);
+  return ownerTarget(s, now) || currentWork(s);
+}
 export function nextDispatch(s, now) {
-  const pending = ownerTarget(s, now) || currentWork(s);
+  const pending = dispatchTarget(s, now);
   if (!pending) return false;
+  if (pending.status === 'checking') {
+    // The tick retires lost dispatches after the signed probe window.
+    return readDue(pending, now) && (!s.dispatched || s.dispatched.run !== pending.run ||
+      s.dispatched.at < pending.reader.due);
+  }
   const failure = s.incidents['blocked-' + pending.run];
   // Two-minute probes around store transitions. Slow down for a long
   // review. Allow scheduler jitter without overlapping active runs.

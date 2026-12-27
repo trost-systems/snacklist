@@ -64,6 +64,7 @@ for (const [inline, github] of scenarios) test('signed main → review → store
   const git = '/repos/' + repo;
   const policy = settings();
   const storage = { id: 1503200288, private: true, 'default_branch': 'main' };
+  const readerAlerts = [];
   t.mock.method(globalThis, 'fetch', (input, options = {}) => Promise.resolve(handle(input, options)));
   function handle(input, options) {
     const url = new URL(input instanceof Request ? input.url : input);
@@ -93,6 +94,16 @@ for (const [inline, github] of scenarios) test('signed main → review → store
         return json({});
       }
       return json({ content: base64(data), sha: String(seq), encoding: 'base64' });
+    }
+    if (p === '/repos/' + stateRepo + '/git/ref/heads/main') {
+      assert.equal(options.headers.Authorization, 'Bearer test-1503200288');
+      return json({ object: { sha } });
+    }
+    if (p === '/repos/' + stateRepo + '/commits/' + sha + '/comments') {
+      assert.equal(method, 'POST');
+      assert.equal(options.headers.Authorization, 'Bearer test-1503200288');
+      readerAlerts.push(body.body);
+      return json({});
     }
     assert.equal(options.headers.Authorization, 'Bearer test-' + repoId);
     if (p === '/graphql') {
@@ -322,6 +333,34 @@ for (const [inline, github] of scenarios) test('signed main → review → store
       await send(observation, 409, 'ops', { ...bot, 'event_name': 'schedule' });
       assert.deepEqual(await send(observation, 200, 'ops', bot), { received: true, paused: false });
       await send(observation, 409, 'ops', bot);
+      // Exercise the real session, job identity and private fallback. A
+      // retry can only restore the old review, including its timestamp.
+      const approval = data.releases[data.active].approvedAt;
+      const denied = { ...bot, 'run_attempt': String(attempt + 1) };
+      const recovery = { ...bot, 'run_attempt': String(attempt + 2) };
+      const health = { rows: [], protocol: 'watch-v1' };
+      assert.equal((await send(health, 200, 'ops', denied)).watch.build, build);
+      const outage = { action: 'observation', identity, unavailable: true, failure: 'access' };
+      assert.deepEqual(await send(outage, 200, 'ops', denied), { received: true, paused: true });
+      assert.equal(readerAlerts.length, 1);
+      assert.match(readerAlerts[0], /Store checks paused for Snacklist build 1702.*Retry store checks/);
+      const [paused] = await inboxReleases(data, () => assert.fail('Unexpected rollout'));
+      const retry = { action: 'retry-read', ticket: paused.readTicket, play: undefined };
+      assert.equal(await approve(retry, { cookie: '' }), 401);
+      assert.equal(await approve(retry, { origin: 'https://example.org' }), 403);
+      assert.equal(await approve({ play: undefined }), 409);
+      assert.equal(await approve(retry), 200);
+      assert.equal(await approve(retry), 409);
+      await send(draft, 409);
+      const checking = await send(health, 200, 'ops', recovery);
+      assert.equal(checking.requestReview, false);
+      assert.equal(checking.submission, undefined);
+      assert.equal(checking.watch.identity, identity);
+      await send(observation, 409, 'ops', denied);
+      await send(observation, 200, 'ops', recovery);
+      assert.equal(readerAlerts.length, 1);
+      assert.equal(data.releases[data.active].approvedAt, approval);
+      assert.equal(data.releases[data.active].rollout, undefined);
       assert.equal(data.releases[data.active].phase, 'submit-play');
       assert.equal(publishes.length, 0);
       delete process.env.STORE_REVIEW_WATCH;

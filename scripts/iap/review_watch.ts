@@ -151,6 +151,7 @@ type Problem =
   | 'provider'
   | 'request'
   | 'transport'
+  | 'unexpected build'
   | 'invalid JSON';
 
 // Only these fixed labels may reach the diagnostic log. Never include a
@@ -160,6 +161,34 @@ class ReadFailure extends Error {
   constructor(store: Reader, problem: Problem) {
     super('Review status unavailable (' + store + ', ' + problem + ')');
     this.problem = problem;
+  }
+}
+
+// Only these fixed categories cross the job boundary. A generic Play 403
+// warrants a later observation, never a second request in this job.
+type Failure = 'temporary' | 'forbidden' | 'access' | 'quota' | 'invalid';
+export function readFailure(error: unknown): Failure | undefined {
+  if (!(error instanceof ReadFailure)) return;
+  switch (error.problem) {
+    case 'HTTP 403':
+      return 'forbidden';
+    case 'HTTP 403 quota':
+      return 'quota';
+    case 'transport':
+    case 'provider':
+    case 'rate limit':
+      return 'temporary';
+    case 'access':
+    case 'HTTP 401':
+    case 'HTTP 403 permission':
+    case 'HTTP 403 OAuth scope':
+    case 'HTTP 403 API disabled':
+    case 'OAuth exchange':
+    case 'invalid OAuth token':
+    case 'unchanged OAuth token':
+      return 'access';
+    default:
+      return 'invalid';
   }
 }
 
@@ -293,14 +322,31 @@ export async function inspect(
   }
   const selection = { ...target, notes: { ...target.notes } };
   const readPlay = (token: string) => playReview(selection, reader('Play', token, request));
-  const [a, p] = await Promise.all([
+  const [ios, android] = await Promise.allSettled([
     appleReview(selection, reader('Apple', apple, request)),
-    readPlay(play).catch((error: unknown) => {
-      if (error instanceof ReadFailure && error.problem === 'HTTP 401') return error;
-      throw error;
-    }),
+    readPlay(play),
   ]);
-  if (!(p instanceof ReadFailure)) return { apple: a, play: p };
+  // An access denial or a mismatch on one store must not be hidden by
+  // a faster network failure on the other one.
+  if (ios.status === 'rejected') {
+    if (android.status === 'fulfilled' && android.value === 'blocked') {
+      throw new ReadFailure('Play', 'unexpected build');
+    }
+    if (android.status === 'rejected') {
+      for (const kind of ['access', 'quota', 'invalid', 'forbidden']) {
+        if (readFailure(ios.reason) === kind) throw ios.reason;
+        if (readFailure(android.reason) === kind) throw android.reason;
+      }
+    }
+    throw ios.reason;
+  }
+  const a = ios.value;
+  if (android.status === 'fulfilled') return { apple: a, play: android.value };
+  const p: unknown = android.reason;
+  if (!(p instanceof ReadFailure) || p.problem !== 'HTTP 401') {
+    if (a === 'blocked') throw new ReadFailure('Apple', 'unexpected build');
+    throw p;
+  }
   // Only a rejected bearer on this GET can trigger a single confirmation.
   // Wait for the Apple evidence first. A 403 never requests another token.
   if (!refreshPlay || a === 'blocked') throw p;
@@ -323,14 +369,26 @@ async function tokens(env: Env, request: typeof fetch) {
     env('ASC_ISSUER_ID') || '',
   );
   const issue = async () => {
-    const play = await playAccessToken(account, (url, opts) =>
-      request(url, {
-        ...opts,
-        redirect: 'error',
-        signal: AbortSignal.timeout(15000),
-      })).catch(() => {
-        throw new ReadFailure('Play', 'OAuth exchange');
-      });
+    const play = await playAccessToken(account, async (url, opts) => {
+      let response: Response;
+      try {
+        response = await request(url, {
+          ...opts,
+          redirect: 'error',
+          signal: AbortSignal.timeout(15000),
+        });
+      } catch {
+        throw new ReadFailure('Play', 'transport');
+      }
+      if (response.status === 429 || response.status >= 500) {
+        await response.body?.cancel().catch(() => undefined);
+        throw new ReadFailure('Play', response.status === 429 ? 'rate limit' : 'provider');
+      }
+      return response;
+    }).catch((error: unknown) => {
+      if (error instanceof ReadFailure) throw error;
+      throw new ReadFailure('Play', 'OAuth exchange');
+    });
     if (typeof play !== 'string' || !play || /\s/.test(play)) {
       throw new ReadFailure('Play', 'invalid OAuth token');
     }
@@ -349,13 +407,16 @@ export async function monitor(
   target: Target,
   env: Env,
   request = fetch,
-): Promise<Snapshot | { unavailable: true }> {
+): Promise<Snapshot | { unavailable: true; failure: Failure }> {
+  let credentials = false;
   try {
     const { apple, play, refreshPlay } = await tokens(env, request);
+    credentials = true;
     return await inspect(target, apple, play, request, refreshPlay);
   } catch (error) {
     unverified(error);
-    return { unavailable: true };
+    const failure = readFailure(error) ?? (credentials ? 'invalid' : 'access');
+    return { unavailable: true, failure };
   }
 }
 
