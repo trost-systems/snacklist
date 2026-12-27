@@ -1,5 +1,6 @@
 import { bot, owner, change, github, readState, Refusal } from '../lib/github.mjs';
-import { keys, requireOwner, nonce, restrict, logout } from '../lib/http.mjs';
+import { keys, requireOwner, nonce, restrict, logout, playForm, readPlayForm } from '../lib/http.mjs';
+import { playCheckNeeded, playContext } from '../lib/rollout.mjs';
 import { register } from '../lib/notify.mjs';
 import { pair, unpair } from '../lib/worker.mjs';
 import { enroll, safeTarget } from '../lib/signals.mjs';
@@ -16,8 +17,13 @@ export async function inboxReleases(data, inspect, clock = Date.now) {
   let review;
   try { review = await currentReview(data, inspect, clock); }
   catch { /* Keep the evidence and stop action available without a review link. */ }
-  return Object.values(data.releases).filter(r => r.status === 'pending').map(row => {
-    if (!githubOnly(row)) return row;
+  return Promise.all(Object.values(data.releases).filter(r => r.status === 'pending').map(async row => {
+    if (!githubOnly(row)) {
+      if (row.run !== data.active) return row;
+      const now = clock();
+      if (!playCheckNeeded(row, now)) return row;
+      return { ...row, playForm: await playForm(playContext(row), now) };
+    }
     // The rollout challenge and controller binding stay on the server.
     const { identity, run, version, build, sha, from, store, firstSeen, seen, phase, pausedAt } = row;
     const active = row === data.releases[data.active] && row.run === data.active;
@@ -27,7 +33,7 @@ export async function inboxReleases(data, inspect, clock = Date.now) {
       pausedAt: pausedAt || (recheck ? firstSeen : undefined),
       rolloutRequest: { github: true, ...(active && review && { job: review.job }) },
       ...(recheck && { resume: row.resume }) };
-  });
+  }));
 }
 
 // A push may outlive its approval. Resolve its numeric ID again on tap
@@ -163,9 +169,13 @@ export const POST = restrict(async request => {
   if (['approve', 'reject', 'acknowledge'].includes(body.action)) {
     if (body.kind === 'release') {
       const rollout = body.action === 'approve' && (body.rollout !== undefined || body.resume !== undefined);
+      if (body.play !== undefined && (body.action !== 'approve' || rollout)) {
+        throw new Refusal(409, 'A Play check is only for store review');
+      }
+      const observation = body.play !== undefined ? await readPlayForm(body.play) : undefined;
       if (rollout) await requireProtection(await github('inspect'));
       const decision = await change(rollout ? 'Owner reviewed the held build' : 'Owner reviewed the release', state => {
-        const result = releaseDecision(state, body, Date.now());
+        const result = releaseDecision(state, body, Date.now(), observation);
         return { result, state };
       });
       if (body.action === 'approve') {

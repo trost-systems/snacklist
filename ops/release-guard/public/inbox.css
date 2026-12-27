@@ -79,6 +79,13 @@ article ul { color: var(--hl-color-text-muted); margin: 8px 0; padding-left: 20p
 #locked p { margin: 16px 0 28px; }
 label { display: block; margin-bottom: 18px; font-weight: 600; }
 input,select { display: block; margin-top: 6px; font-size: 16px; font-weight: 450; width: min(390px,100%); min-width: 0; max-width: 100%; }
+.review-summary { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.play-check { margin: 20px 0 0; min-width: 0; border: 2px solid var(--hl-color-border, #c8cde0); border-radius: 14px; padding: 14px; }
+.play-check legend { padding: 0 6px; font-weight: 750; }
+.play-check p { margin: 8px 0; }
+.play-check label { display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 10px 0; cursor: pointer; }
+.play-check input { flex: 0 0 22px; width: 22px; height: 22px; min-height: 0; margin: 1px 0 0; padding: 0; accent-color: var(--hl-color-accent); }
+.play-check + .actions button:disabled { cursor: not-allowed; }
 /* Solid fallbacks: public/assets tokens are not shipped in the repo, so a
    bare var(--hl-color-surface-raised) would leave the dialog transparent and
    the inbox would show through the confirmation (especially on phone width). */

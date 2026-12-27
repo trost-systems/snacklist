@@ -9,8 +9,7 @@ import { matchesRehearsal, rehearsalPath } from './review-gate.mjs';
 import { requireProtection, environment } from './protection.mjs';
 import { healthy } from './signals.mjs';
 import { blocked, clearBlocked } from './attention.mjs';
-import { heldByPlay } from './rollout.mjs';
-import { observeStores } from './progress.mjs';
+import { heldByPlay, requestPlayCheck } from './rollout.mjs';
 import { advance, liveMode, offer, planWork, verifyObservation } from './publication.mjs';
 
 const path = '.github/workflows/production.yml';
@@ -37,24 +36,15 @@ export function reviewLane(s) {
   return c;
 }
 
-// Once Apple has accepted the submission, no runner can establish
-// Managed publishing on our behalf. Resume as soon as the check arrives.
+// Older deployments could leave a live reservation waiting after Apple.
+// Turn that into the same actionable inbox decision as new candidates.
 export function waitingForHold(s, now) {
   const c = reviewLane(s);
   return Boolean(c?.holdNeededAt && c.phase === 'submit-apple' && !heldByPlay(c, now));
 }
 
-export function overdueHold(s, now) {
-  return waitingForHold(s, now) && now - s.releases[s.active].holdNeededAt >= 10 * 60000;
-}
-
 export function alertMissingHold(s, now) {
-  if (!overdueHold(s, now)) return;
-  const row = s.releases[s.active];
-  row.status = 'pending';
-  row.firstSeen = now;
-  row.attention = ['Verify Managed publishing is on and the Play batch is empty before resuming this review.'];
-  for (const k of ['pushed', 'seen', 'fallback', 'reminded', 'lease']) delete row[k];
+  if (waitingForHold(s, now)) requestPlayCheck(s.releases[s.active], now);
 }
 
 function source(who) {
@@ -339,17 +329,12 @@ export function submitOnly(s, who, input, now) {
   t.stage = 'used';
   delete t.evidence;
   if (row.status === 'pending') return { step: 'wait' };
-  if (row.phase === 'submit-apple' && ['review', 'ready'].includes(report.apple) &&
-      report.play === 'absent' && !heldByPlay(row, now)) {
-    observeStores(row, report, now);
-    row.holdNeededAt ||= now;
-    return { step: 'wait' };
-  }
-  delete row.holdNeededAt;
+  // advance consumes the check with the Play grant, never with an observation.
+  const held = heldByPlay(row, now);
   const result = advance(s, { ...report, identity: row.identity, notes: row.notes }, now, true);
   insist(['submit-apple', 'submit-play', 'wait', 'blocked'].includes(result.step),
     'A submission cannot release a build');
-  if (result.step === 'submit-play') insist(heldByPlay(row, now), 'Verify Managed publishing');
+  if (result.step === 'submit-play') insist(held && row.playUsedAt === now, 'Verify Managed publishing');
   if (!result.identity) return { step: result.step === 'blocked' ? 'wait' : result.step };
   return { step: result.step, identity: row.identity, store: row.store };
 }

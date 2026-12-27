@@ -6,6 +6,7 @@ import { change, github, origin, Refusal } from './github.mjs';
 import { keys, hash } from './http.mjs';
 import { validNumber } from './policy.mjs';
 import { reviewHash } from '../public/review-link.js';
+import { playCheckNeeded } from './rollout.mjs';
 import { githubOnly, pendingPlay, retireFailures, rolloutReview, syncReviews, visibleReview } from './workflow-reviews.mjs';
 
 export function subscription(value) {
@@ -86,7 +87,10 @@ export function fallbackNotice(batch) {
   const numbers = reviewNumbers(due.filter(x => !x.publication && !x.workflow)).slice(0, 3);
   const messages = [];
   const rollout = due.find(x => reviewed(x.github))?.github;
+  const check = due.find(x => validBuild(x.playCheck));
   if (rollout) messages.push('Snacklist build ' + rollout.build + ' (' + rollout.source + ') needs one GitHub approval.');
+  else if (check) messages.push('Snacklist build ' + check.playCheck +
+    (check.appleSent ? ' reached Apple. Play review is waiting.' : ' needs a Play Console check before store review.'));
   else if (due.some(x => validBuild(x.stopped))) messages.push('Snacklist rollout paused. Check the private inbox.');
   else if (due.some(x => x.publication)) messages.push('A Snacklist release is waiting for approval.');
   for (const { workflow } of due) {
@@ -130,6 +134,13 @@ export function notices(batch) {
       body: 'Open Publishing overview. Publish only if the batch contains just the reviewed changes for this build.',
       tag: 'snacklist-publication',
     });
+  } else if (validBuild(release?.playCheck)) {
+    messages.push({
+      title: 'Build ' + release.playCheck + (release.appleSent ? ' · Play review waiting' : ' · Check Play before review'),
+      body: (release.appleSent ? 'Apple has this build. ' : '') +
+        'Confirm Managed publishing is on and the batch is empty. Nothing will publish.',
+      tag: 'snacklist-publication',
+    });
   } else if (validBuild(release?.stopped)) {
     messages.push({ title: 'Build ' + release.stopped + ' · Rollout paused',
       body: 'Check the stores and the latest run in the private inbox before resuming.',
@@ -169,6 +180,9 @@ export function reserveNotices(s, reviews, now) {
   const pending = rows.filter(row => nextNotice(row, now));
   const batch = pending.map(row => ({
     id: row.identity, type: nextNotice(row, now), publication: publications.has(row),
+    ...(publications.has(row) && row === s.releases[s.active] && playCheckNeeded(row, now) && {
+      playCheck: row.build, appleSent: ['review', 'ready'].includes(row.observed?.apple) && row.observed.play === 'absent',
+    }),
     ...(publications.has(row) && githubOnly(row) && row.pausedAt && { stopped: row.build }),
     ...(publications.has(row) && (!row.pausedAt || !githubOnly(row)) && row.rolloutRequest && row.observed?.apple === 'ready' &&
       row.observed.play === 'managed' && (row.rolloutRequest.github === true ? { github } : { rollout: row.build })),

@@ -70,7 +70,7 @@ test('a successful Release job, exact attempt, repository and matching web artif
   }
 });
 
-test('owner decisions bind exact scope, store notes, revision and build with no approval on read', () => {
+test('owner decisions bind exact scope, store notes, revision and build with no approval on read', t => {
   const s = state();
   delete s.firstRelease;
   const row = offer(s, build, evidence, clock);
@@ -80,6 +80,7 @@ test('owner decisions bind exact scope, store notes, revision and build with no 
   releaseDecision(s, decision, clock);
   assert.equal(row.status, 'pending');
   assert.throws(() => releaseDecision(s, { ...decision, identity: 'old', action: 'approve' }, clock));
+  hold(t, row);
   releaseDecision(s, { ...decision, action: 'approve' }, clock);
   assert.equal(row.approvedBy, owner);
   assert.throws(() => offer(s, build, { ...evidence, notes: '0'.repeat(64) }, clock));
@@ -125,17 +126,21 @@ test('only a fresh private observation on the owner-approved candidate can overl
   const s = state();
   delete s.firstRelease;
   const row = offer(s, build, evidence, clock);
-  releaseDecision(s, { action: 'approve', identity: row.identity }, clock);
   const check = input(row, 'review', 'absent');
   const proof = row.identity + ':' + clock;
   t.after(() => { delete process.env.MANAGED_PLAY_REVIEW; });
   process.env.MANAGED_PLAY_REVIEW = proof;
-  assert.equal(advance(s, check, clock).step, 'wait');
+  releaseDecision(s, { action: 'approve', identity: row.identity }, clock);
+  for (const apple of ['review', 'ready']) {
+    assert.equal(advance(structuredClone(s), { ...check, apple }, clock).step, 'blocked');
+  }
   assert.equal(advance(s, input(row, 'draft', 'absent'), clock).step, 'submit-apple');
   for (const invalid of ['', 'true', 'a'.repeat(64) + ':' + clock, proof + '0',
     row.identity + ':' + (clock + 1), row.identity + ':' + (clock - 30 * 60000)]) {
     process.env.MANAGED_PLAY_REVIEW = invalid;
-    assert.equal(advance(s, { ...check, parallel: true, managed: proof }, clock).step, 'wait');
+    const copy = structuredClone(s);
+    assert.equal(advance(copy, { ...check, parallel: true, managed: proof }, clock).step, 'blocked');
+    assert.equal(copy.releases[copy.active].status, 'pending');
   }
   process.env.MANAGED_PLAY_REVIEW = proof;
   row.approvedBy++;
@@ -162,11 +167,12 @@ test('only a fresh private observation on the owner-approved candidate can overl
   assert.equal(advance(s, input(row, 'live', 'live'), clock + 8).step, 'web');
 });
 
-test('an unexpected Play review, early publication or rejection never releases Apple or web', () => {
-  for (const [apple, play] of [['review', 'review'], ['review', 'managed'], ['ready', 'managed'],
+test('an unexpected Play review, early publication or rejection never releases Apple or web', t => {
+  for (const [apple, play] of [['review', 'review'], ['ready', 'review'], ['review', 'managed'], ['ready', 'managed'],
     ['review', 'live'], ['blocked', 'managed'], ['ready', 'blocked'], ['draft', 'managed']]) {
     const s = state();
     const row = offer(s, build, evidence, clock);
+    hold(t, row);
     advance(s, input(row, 'draft', 'absent'), clock);
     assert.equal(advance(s, input(row, apple, play), clock + 1).step, 'blocked');
     assert.equal(row.status, 'pending');
@@ -174,10 +180,11 @@ test('an unexpected Play review, early publication or rejection never releases A
   }
 });
 
-test('a missing acknowledgement, managed publishing, partial rollout or rejection pauses instead of replaying', () => {
+test('a missing acknowledgement, managed publishing, partial rollout or rejection pauses instead of replaying', t => {
   const s = state();
   const row = offer(s, build, evidence, clock);
   const grant = input(row, 'draft', 'absent');
+  hold(t, row);
   advance(s, grant, clock);
   assert.equal(advance(s, grant, clock + 31 * 60000).step, 'blocked');
   assert.throws(() => advance(s, grant, clock + 32 * 60000));
@@ -186,10 +193,11 @@ test('a missing acknowledgement, managed publishing, partial rollout or rejectio
     assert.equal(nextStep(a, p), 'blocked');
   }
 });
-test('new candidates only replace work which has not been submitted', () => {
+test('new candidates only replace work which has not been submitted', t => {
   const s = state();
   const row = offer(s, build, evidence, clock);
   const newer = { ...build, run: '23457', build: 1801 };
+  hold(t, row);
   advance(s, input(row, 'draft', 'absent'), clock);
   assert.equal(offer(s, newer, evidence, clock).run, build.run);
   assert.equal(s.queued.build, 1801);
@@ -284,7 +292,7 @@ test('stopping an unsubmitted release retires it, a submitted build stays paused
   assert.equal(advance(next, input(live, 'ready', 'absent'), clock + 5).step, 'submit-play');
 });
 
-test('enabling purchases needs a fresh launch check and an explicit decision before the first submission', () => {
+test('enabling purchases needs a fresh launch check and an explicit decision before the first submission', t => {
   const s = state();
   const paid = { ...build, purchases: true };
   s.queued = build;
@@ -296,6 +304,7 @@ test('enabling purchases needs a fresh launch check and an explicit decision bef
   assert.equal(proposed.status, 'pending');
   assert.match(proposed.attention.join(' '), /Enable purchase support/);
   assert.throws(() => offer(s, build, evidence, clock));
+  hold(t, proposed);
   releaseDecision(s, { action: 'approve', identity: proposed.identity }, clock + 1);
   assert.equal(planWork(s).launchPrices, true);
   advance(s, input(proposed, 'draft', 'absent'), clock + 2);

@@ -35,7 +35,8 @@ an installation token, an approval link with a token, or a store credential.
 5. The first publication, missing commit approvals, sensitive release
    ranges and unexpected store conditions also require a decision before
    submission. Read the build log, range and English and German wording for
-   each store. **Approve for review** permits held submissions only.
+   each store. [Check Play Console](#submit-to-both-stores-for-review)
+   before either submission. **Approve for review** permits held submissions only.
 6. Every public build needs **Approve rollout** after both stores accept it.
    PR approval, GitHub environment access and submission retries grant no
    rollout permission. See [the rollout checklist](#approve-a-rollout).
@@ -222,11 +223,44 @@ releases, sensitive changes and gaps in approval history still stop
 for review. A missing protection webhook can only expire a waiting
 `submit-review` job. Inspect the failed job and restore the rule.
 
-After Apple accepts the submission, a fresh Play hold check allows the
-two reviews to overlap. While the check is missing, the guard stops
-dispatching runners and asks for help after ten minutes. Follow the
-[rollout checklist](#approve-a-rollout). A lost store response requires
-inspection before retrying. To stop new grants, switch to `gate`, remove
+### Submit to both stores for review
+
+The [Play release API](https://developers.google.com/android-publisher/api-ref/rest/v3/applications.tracks.releases)
+shows the lifecycle of a release. It cannot certify the publishing switch
+or the whole batch. Guard therefore needs a fresh check for the exact
+candidate **before Apple gets the build**. A missing check pauses the
+pair and sends a build-specific alert immediately.
+
+1. In the private inbox, compare the version, build, commit range and both
+   store listings. Open [Play Console](https://play.google.com/console/),
+   choose Snacklist (`com.snacklist.app`) and open **Publishing overview**.
+   Check **Managed publishing on** and an empty batch. There must be no
+   unsent changes, changes in review or changes ready to publish. If any
+   condition fails, stop and investigate. Never clear another submission.
+2. Confirm both items on the current card and choose **Approve for review**.
+   The signed form expires in ten minutes. Refresh and check again after a
+   timeout. The observation is bound to the exact candidate, notes and
+   decision. Apple must start within 20 minutes of the observation. Play
+   must start within 30 minutes. Guard checks again before the Play write
+   and consumes the observation with that grant.
+3. The first job submits Apple for manual release. The next one reads both
+   stores, confirms Apple is reviewing or holding that build, and submits
+   the verified internal bundle to Play. It does not wait for Apple approval.
+   If the check expires between jobs, confirm the empty batch again and use
+   **Continue to Play review**. Guard never repeats Apple just to start Play.
+4. Verify the matching production version in **Changes in review** and
+   both store statuses in the private inbox. A successful job may only
+   have read the stores. A missing reply does not authorize another write.
+   After 30 minutes without Play confirmation, inspect the consoles and
+   use **Recheck stores**. Only a protected check can request an explicit
+   retry. A late acknowledgement supersedes that retry.
+
+The existing private operator setting remains available for a verified
+candidate. Set `MANAGED_PLAY_REVIEW` to
+`<candidate identity>:<Unix time checked in milliseconds>` on Guard only.
+The same time limits apply. Remove the setting and redeploy Guard once
+Play accepts the build. The owner inbox path needs no environment change.
+Neither path permits publication. To stop new grants, switch to `gate`, remove
 the controller setting and redeploy the guard. Check outstanding runs
 and the store consoles before resuming.
 
@@ -352,9 +386,9 @@ decision cancels the existing consent.
 
 | Evidence | Next permitted action |
 | --- | --- |
-| Both stores match the ledger and the new version is still editable | Select the exact valid TestFlight build, verify both localizations and submit it for **manual release** |
-| Apple is reviewing a manual release | Wait unless the guard has a fresh confirmation of Managed publishing for this exact candidate. With confirmation, submit the verified Play build for review |
-| Apple has approved and is holding the build | Verify Managed publishing and the internal AAB digest, then submit that AAB to Play for review under the hold |
+| Both stores match the ledger, Apple is editable and Play is absent | Require a fresh Managed publishing and empty batch check. Select the exact TestFlight build, verify both localizations and submit Apple for **manual release** |
+| Apple is reviewing or holding the exact build and Play has no submission | Recheck the Play confirmation and internal bundle digest, then submit Play under the hold. Prompt immediately if the check expired |
+| Play has a submission grant but no acknowledgement | Wait for a matching read. Inspect any timeout before explicitly retrying |
 | Play is reviewing | Wait |
 | Play has approved a held build while Apple is reviewing | Keep both stores on hold |
 | Both stores approve and hold this build | Stop and notify Peter. Request a separate owner decision for this specific rollout |
@@ -388,17 +422,9 @@ returns the work to the protected publisher for a fresh check.
 
 ### Approve a rollout
 
-The Play track API reports lifecycle states. It cannot confirm that a new
-submission will be held. To overlap the reviews, confirm Managed publishing
-while Apple reviews the manual release. If either store rejects the build,
-leave the other held. Never infer permission from a track or from a timeout.
-
-1. Before **any** Play submission or retry, open Publishing overview for
-   `com.snacklist.app`. Require **Managed publishing on** and an empty batch.
-   Record the observation in the private guard's production setting
-   `MANAGED_PLAY_REVIEW` as `<candidate identity>:<Unix time checked in milliseconds>`.
-   The proof expires after 30 minutes. Remove it once Play accepts the build.
-   A missing or expired proof stops a new Play write even if Apple has approved.
+1. Verify [both submissions](#submit-to-both-stores-for-review). If either
+   store rejects the build, leave the other held. Never infer permission
+   from a track or from a timeout.
 2. Leave Apple's release set to manual and keep Managed publishing on.
    Wait for the matching Apple build to be ready and the Play release to be
    approved but unpublished. The guard stops the publisher and sends a
@@ -575,9 +601,10 @@ review during the move to list sharing.
 The private inbox tracks the active build and the last live build. The
 30-minute clock starts at the main CI event. It stops once both stores
 are live and the production origin independently confirms the exact build.
-The public record PR has its own completion timestamp. Only intervals of
-up to eight minutes following a store review observation are subtracted.
-A missing worker, a slow poll or processing after approval counts toward
+The public record PR has its own completion timestamp. Subtract an interval
+of up to eight minutes only after both stores acknowledge the build and
+at least one is reviewing it. A missing submission, a missing worker,
+a slow poll or processing after approval counts toward
 the target. Timings are estimates based on provider observations.
 Queue delays, signing, processing, owner decisions, network outages and
 store propagation can exceed the target. Investigate long steps in Actions.

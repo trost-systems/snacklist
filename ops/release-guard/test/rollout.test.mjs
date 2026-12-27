@@ -2,7 +2,7 @@ import process from 'node:process';
 import { strict as assert } from 'node:assert';
 import { test, afterEach } from 'node:test';
 import { owner } from '../lib/github.mjs';
-import { heldByPlay, requestRollout, rolloutAllowed } from '../lib/rollout.mjs';
+import { heldByPlay, playContext, requestRollout, rolloutAllowed } from '../lib/rollout.mjs';
 import { advance, offer, releaseDecision, pushWeb } from '../lib/publication.mjs';
 import { progress } from '../lib/progress.mjs';
 import { notices } from '../lib/notify.mjs';
@@ -34,7 +34,9 @@ function fixture() {
   process.env.GUARD_MODE = 'ship';
   assert.equal(row.status, 'authorized');
   assert.equal(row.reviewOnly, true);
+  process.env.MANAGED_PLAY_REVIEW = row.identity + ':' + now;
   assert.equal(advance(s, input(row, 'draft', 'absent'), now).step, 'submit-apple');
+  delete process.env.MANAGED_PLAY_REVIEW;
   return { s, row };
 }
 
@@ -70,7 +72,7 @@ test('neither a review, generic retry, forged input nor already public builds al
     row.approvedBy = owner;
     const forged = { ...input(row, apple, 'live'), rollout: { by: owner, at: now } };
     assert.equal(advance(s, forged, now + 1).step, 'blocked');
-    releaseDecision(s, choice(row), now + 2);
+    releaseDecision(s, choice(row), now + 2, { at: now + 2, context: playContext(row) });
     assert.equal(advance(s, forged, now + 3).step, 'blocked');
     assert.equal(s.web, undefined);
     await assert.rejects(pushWeb({ ...row, phase: 'web', status: 'approved' }), /disabled/);

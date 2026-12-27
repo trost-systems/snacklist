@@ -329,6 +329,28 @@ test('only a fresh protected wait after an outage can restore observation for th
   assert.equal(row.retryAllowed, undefined);
 });
 
+test('a late Play confirmation on a protected recheck returns to observation without a retry', () => {
+  const s = state();
+  const row = s.releases[101];
+  row.notes = 'd'.repeat(64);
+  const at = now + 30 * 60000;
+  startWatch(s, who, protocol, at);
+  assert.equal(finishWatch(s, who, { identity, apple: 'review', play: 'absent' }, at).paused, true);
+  releaseDecision(s, { action: 'approve', identity }, at + 1);
+  assert.equal(watching(s), null);
+  assert.equal(row.retryAllowed, undefined);
+  const report = { identity, notes: row.notes, quality: true, apple: 'review', play: 'review' };
+  const absent = structuredClone(s);
+  assert.equal(advance(absent, { ...report, play: 'absent' }, at + 2).step, 'blocked');
+  assert.equal(absent.releases[101].retryRequired, true);
+  assert.equal(absent.releases[101].retryAllowed, undefined);
+  assert.equal(advance(s, report, at + 2).step, 'wait');
+  assert.equal(watching(s), row);
+  assert.equal(row.attemptedAt, now - 50);
+  assert.equal(row.retryAllowed, undefined);
+  assert.equal(row.rollout, undefined);
+});
+
 test('an unconfirmed Play write or either store blocking never arms a retry', () => {
   for (const change of [{ apple: 'blocked' }, { play: 'blocked' }, { play: 'absent' }]) {
     const s = state();
