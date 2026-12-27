@@ -283,3 +283,130 @@ test("vercel.json's CSP lets the production join page reach its Supabase project
   expect(url).toMatch(/^https:\/\/[a-z0-9]+\.supabase\.co$/);
   expect(csp.split(';').find((d) => d.trim().startsWith('connect-src'))).toContain(url);
 });
+
+// The static page is built separately from Flutter's remote flags. Exercise the
+// opted-in Market build without changing the shipped default or contacting Supabase.
+test('Market invite states reflow at large text, with keyboard and reduced motion', async ({ browser, baseURL }, testInfo) => {
+  for (const locale of ['de-DE', 'en-US']) {
+    for (const colorScheme of ['light', 'dark'] as const) {
+      const context = await browser.newContext({
+        baseURL: baseURL ?? '', locale, colorScheme, reducedMotion: 'reduce',
+        viewport: { width: 320, height: 740 },
+      });
+      const page = await context.newPage();
+      await page.route('**/join/config.js', async (route) => {
+        const response = await route.fetch();
+        const body = (await response.text()).replace(/marketPreview = (true|false)/, 'marketPreview = true');
+        await route.fulfill({ response, body });
+      });
+      for (const width of [320, 358]) {
+        await page.setViewportSize({ width, height: 740 });
+        for (const answer of [okAnswer, { status: 'invalid' }, { status: 'full' }, { status: 'rate_limited' }, 'network-error'] as const) {
+          await page.unroute(rpc);
+          await joinPage(page, answer);
+          await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+          await expect(page.locator('html')).toHaveAttribute('data-market', 'whole');
+          await expect(page.locator('.market-brand')).toBeVisible();
+          await expect(page.locator('.legacy-brand')).toBeHidden();
+          await expect(page.locator('.market-apple')).toHaveCSS('display', colorScheme === 'dark' ? 'block' : 'none');
+          const lockup = await page.locator('.market-lockup').evaluate((node: HTMLImageElement) => ({
+            source: node.currentSrc,
+            loaded: node.complete && node.naturalWidth > 0,
+          }));
+          expect(lockup.loaded).toBe(true);
+          expect(lockup.source).toContain(colorScheme === 'dark' ? 'horizontal-reverse.svg' : 'horizontal-full.svg');
+          await expect(page.locator('#join')).toBeVisible();
+          const layout = await page.evaluate(() => {
+            const face = document.querySelector<HTMLElement>('#join .face');
+            const sheet = document.querySelector<HTMLElement>('.sheet');
+            if (!face || !sheet) throw new Error('invite controls missing');
+            const range = document.createRange();
+            range.selectNodeContents(face);
+            const bounds = face.getBoundingClientRect();
+            return {
+              pageWidth: document.documentElement.scrollWidth,
+              viewport: document.documentElement.clientWidth,
+              faceWidth: face.scrollWidth,
+              faceClientWidth: face.clientWidth,
+              faceHeight: face.scrollHeight,
+              faceClientHeight: face.clientHeight,
+              textFits: [...range.getClientRects()].every((rect) => rect.left >= bounds.left && rect.right <= bounds.right),
+              sheetWidth: sheet.scrollWidth,
+              sheetClientWidth: sheet.clientWidth,
+            };
+          });
+          expect(layout.pageWidth).toBeLessThanOrEqual(layout.viewport);
+          expect(layout.faceWidth).toBeLessThanOrEqual(layout.faceClientWidth);
+          expect(layout.faceHeight).toBeLessThanOrEqual(layout.faceClientHeight);
+          expect(layout.sheetWidth).toBeLessThanOrEqual(layout.sheetClientWidth);
+          expect(layout.textFits).toBe(true);
+          if (await page.locator('#copy').isVisible()) {
+            const copyFits = await page.locator('#copy .face').evaluate((node) =>
+              node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight);
+            expect(copyFits).toBe(true);
+          }
+          await expect(page.locator('#join')).toHaveCSS('transition-duration', '0s');
+          await page.keyboard.press(browser.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab');
+          await expect(page.getByRole('link', { name: 'Snacklist' })).toBeFocused();
+          await page.keyboard.press(browser.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab');
+          await expect(page.locator('#join')).toBeFocused();
+          const outline = await page.locator('#join').evaluate((node) => {
+            const style = getComputedStyle(node);
+            const sheet = document.querySelector('.sheet');
+            if (!sheet) throw new Error('invite sheet missing');
+            return { width: style.outlineWidth, color: style.outlineColor, background: getComputedStyle(sheet).backgroundColor };
+          });
+          expect(outline.width).toBe('3px');
+          const luminance = (color: string): number => {
+            const channels = color.match(/\d+/g)?.slice(0, 3).map((part) => {
+              const value = Number(part) / 255;
+              return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+            });
+            if (!channels || channels.length !== 3) throw new Error(`Unexpected color: ${color}`);
+            const [red = 0, green = 0, blue = 0] = channels;
+            return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+          };
+          const a = luminance(outline.color);
+          const b = luminance(outline.background);
+          expect((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toBeGreaterThanOrEqual(3);
+          if (width === 320 && answer === okAnswer) {
+            await page.screenshot({ path: testInfo.outputPath(`market-${locale}-${colorScheme}.png`), fullPage: true });
+          }
+        }
+      }
+      await context.close();
+    }
+  }
+});
+
+test('Market loading and mobile app link retain the palette and keyboard focus', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({
+    baseURL: baseURL ?? '', locale: 'de-DE', colorScheme: 'dark', reducedMotion: 'reduce',
+    viewport: { width: 358, height: 740 },
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148',
+  });
+  const page = await context.newPage();
+  await page.route('**/join/config.js', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(/marketPreview = (true|false)/, 'marketPreview = true');
+    await route.fulfill({ response, body });
+  });
+  let release: (() => void) | undefined;
+  await page.route(rpc, async (route) => {
+    await new Promise<void>((resolve) => { release = resolve; });
+    await route.fulfill({ json: okAnswer });
+  });
+  await page.goto(`/join/${code}`);
+  await expect(page.locator('main')).toHaveAttribute('data-state', 'loading');
+  await expect(page.locator('.market-brand')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
+  await expect(page.locator('#open-app-link')).toBeVisible();
+  await page.keyboard.press(browser.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab');
+  await page.keyboard.press(browser.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab');
+  await expect(page.locator('#open-app-link')).toBeFocused();
+  await expect(page.locator('#open-app-link')).toHaveCSS('outline-width', '3px');
+  await expect.poll(() => release !== undefined).toBe(true);
+  release?.();
+  await expect(page.locator('main')).toHaveAttribute('data-state', 'ok');
+  await context.close();
+});

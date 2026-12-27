@@ -5,8 +5,7 @@ import {
 } from '../components/index.ts';
 import { OnboardingLayout } from '../layouts.tsx';
 
-// TODO(market): the demo screen still shows the RD1 list with hex avatars. Regenerate it with
-// scripts/demo-screen.tsx once the homepage's add-tick scene has the Market look.
+// Regenerate the German list with scripts/demo-screen.tsx.
 export const DEMO_SCREEN = 'https://snacklist.app/email/demo-list-de.png' as const;
 
 export function Catalog({ unsubscribeUrl }: { unsubscribeUrl: UnsubscribeUrl }): ReactElement {
@@ -22,8 +21,8 @@ export function Catalog({ unsubscribeUrl }: { unsubscribeUrl: UnsubscribeUrl }):
       <TipBox title="Ein Tipp">
         <Paragraph>Der Tipp-Kasten hebt eine Sache hervor.</Paragraph>
       </TipBox>
-      <PhoneScreenshot src={DEMO_SCREEN} width={240} height={300}
-        alt="Die Einkaufsliste von Familie Brandt: Bananen abgehakt, Gurke, Tomaten und Avocados offen." />
+      <PhoneScreenshot src={DEMO_SCREEN} width={240} height={268}
+        alt="Olivenöl, Tomaten und Zitronen stehen für den Wochenmarkt auf der Liste." />
       <CodeBox>48213907</CodeBox>
       <PrimaryButton href="https://snacklist.app/de" fallbackLabel="Falls der Knopf nicht geht, öffne diesen Link:">Der eine Knopf</PrimaryButton>
       <Signature />

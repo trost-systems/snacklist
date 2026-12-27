@@ -183,6 +183,22 @@
         }
       }
     },
+    "Open list": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liste öffnen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open list"
+          }
+        }
+      }
+    },
     "Schneider's Bakery on Market Square": {
       "comment": "The widget gallery's example list.",
       "localizations": {
@@ -212,6 +228,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Set up your household in Snacklist"
+          }
+        }
+      }
+    },
+    "Sign in": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anmelden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in"
           }
         }
       }

@@ -481,13 +481,16 @@ class _AppState() extends State<App> {
               ),
             );
             final updates = widget.updates;
-            return updates == null
-                ? app
-                : UpdateGate(
-                    updates: updates,
-                    network: widget.network,
-                    child: app,
-                  );
+            return HomeWidgetAppearance(
+              sync: widget.homeWidgets,
+              child: updates == null
+                  ? app
+                  : UpdateGate(
+                      updates: updates,
+                      network: widget.network,
+                      child: app,
+                    ),
+            );
           },
         ),
       ),

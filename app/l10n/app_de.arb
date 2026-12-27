@@ -5444,7 +5444,7 @@
   "@agentGuideStep1Title": {
     "description": "Market access AK1 OAuth guide"
   },
-  "agentGuideStep1Body": "Snacklist in der KI-App öffnen oder den MCP-Server hinzufügen.",
+  "agentGuideStep1Body": "Suche in deiner KI-App nach Snacklist oder bitte sie, Snacklist zu verbinden.",
   "@agentGuideStep1Body": {
     "description": "Market access AK1 OAuth guide"
   },
@@ -5452,7 +5452,7 @@
   "@agentGuideStep2Title": {
     "description": "Market access AK1 OAuth guide"
   },
-  "agentGuideStep2Body": "Mit diesem Konto anmelden und verbinden.",
+  "agentGuideStep2Body": "Melde dich mit dem Konto an, das du für diese Liste nutzt.",
   "@agentGuideStep2Body": {
     "description": "Market access AK1 OAuth guide"
   },
@@ -5464,7 +5464,7 @@
   "@agentGuideStep3Body": {
     "description": "Market access AK1 OAuth guide"
   },
-  "agentSetupPrompt": "Installiere den Snacklist-Connector und sag mir, was du damit machen kannst. Wenn es keinen Connector/Plugin im Verzeichnis gibt, richte MCP mit {url} ein.",
+  "agentSetupPrompt": "Installiere das Snacklist-Plugin oder den Snacklist-Connector. Falls beides fehlt, nutze den MCP-Server unter\n{url}\nHilf mir bei der Einrichtung und zeig mir dann, was du tun kannst.",
   "@agentSetupPrompt": {
     "description": "Market access AK1: prompt the user pastes into any AI",
     "placeholders": {
@@ -5473,7 +5473,7 @@
       }
     }
   },
-  "agentCopySetup": "Einrichtung kopieren",
+  "agentCopySetup": "Anleitung kopieren",
   "@agentCopySetup": {
     "description": "Market access AK1: copy the setup prompt"
   },

@@ -1,5 +1,7 @@
 # Stores, walk order and the sections of the list
 
+**Market pilot.** Type a store name, change it and type the original name again before the first search completes. In both store pickers, only the newest results may appear or be chosen. After creating a store, keep the skippable store-app step when a supported app is available. Last verified locally on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
+
 Store names can take the full row when the count and arrow need a second line. Test folding the section and opening its store app separately. Last verified in the private Market pilot on 21 December 2026 at `5d21b541`.
 
 > **Independent lists pilot, off by default.** A list has its own stores and walking order. Changes are shared within that list. Assistants show the open count for each store and put items without a store last. A shopper can move several items to a store at once. A new list starts with its own settings, even when both lists have the same members.

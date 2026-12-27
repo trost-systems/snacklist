@@ -60,6 +60,7 @@ class _ChainPickerState() extends State<_ChainPicker> {
   List<Retailer>? _all;
   var _matched = const <Retailer>[];
   Timer? _wait;
+  var _revision = 0;
 
   @override
   void initState() {
@@ -81,16 +82,16 @@ class _ChainPickerState() extends State<_ChainPicker> {
   }
 
   void _changed(String text) {
-    setState(() {});
     _wait?.cancel();
+    final revision = ++_revision;
+    setState(() => _matched = const []);
     final query = text.trim();
     if (query.length < 2) {
-      setState(() => _matched = const []);
       return;
     }
     _wait = Timer(const Duration(milliseconds: 250), () async {
       final rows = await widget.match(query);
-      if (mounted && _search.text.trim() == query) {
+      if (mounted && revision == _revision) {
         setState(() => _matched = [for (final m in rows) m.retailer]);
       }
     });
@@ -118,6 +119,7 @@ class _ChainPickerState() extends State<_ChainPicker> {
     final t = SnacklistColors.of(Theme.of(context).brightness);
     final all = _all;
     final shown = all == null ? null : _shown(all);
+    final revision = _revision;
     final c = activeMarketColors(context);
     final search = Padding(
       padding: const EdgeInsets.all(HlSpace.s4),
@@ -177,7 +179,11 @@ class _ChainPickerState() extends State<_ChainPicker> {
                       r,
                       key: ValueKey('chain-pick-${r.chain}-${r.country}'),
                       current: widget.current?.key == r.key,
-                      onTap: () => popIfCurrent(context, r),
+                      onTap: () {
+                        if (revision == _revision) {
+                          popIfCurrent(context, r);
+                        }
+                      },
                     ),
               ],
             );
@@ -233,7 +239,11 @@ class _ChainPickerState() extends State<_ChainPicker> {
                       key: ValueKey('chain-pick-${r.chain}-${r.country}'),
                       retailer: r,
                       current: widget.current?.key == r.key,
-                      onTap: () => Navigator.of(context).pop(r),
+                      onTap: () {
+                        if (revision == _revision) {
+                          Navigator.of(context).pop(r);
+                        }
+                      },
                     ),
                 ],
               ),

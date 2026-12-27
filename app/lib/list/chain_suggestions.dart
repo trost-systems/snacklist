@@ -68,6 +68,7 @@ class const ChainSuggestions({
 class _ChainSuggestionsState() extends State<ChainSuggestions> {
   Timer? _wait;
   var _rows = const <RetailerMatch>[];
+  var _revision = 0;
 
   @override
   void initState() {
@@ -91,46 +92,54 @@ class _ChainSuggestionsState() extends State<ChainSuggestions> {
 
   void _schedule() {
     _wait?.cancel();
+    final revision = ++_revision;
     final query = widget.text.trim();
+    if (_rows.isNotEmpty) {
+      setState(() => _rows = const []);
+    }
     if (query.length < 2) {
-      if (_rows.isNotEmpty) {
-        setState(() => _rows = const []);
-      }
       return;
     }
     _wait = Timer(chainSuggestionDelay, () async {
       final rows = await widget.match(query);
       // A later letter asked again meanwhile: its answer shows.
-      if (mounted && widget.text.trim() == query) {
+      if (mounted && revision == _revision) {
         setState(() => _rows = rows.take(_shown).toList());
       }
     });
   }
 
   @override
-  Widget build(BuildContext context) => _rows.isEmpty
-      // Not an empty Column: its spacing makes a negative intrinsic size
-      // in a scrollable AlertDialog.
-      ? const SizedBox.shrink()
-      : ComesIntoView(
-          key: ValueKey([for (final m in _rows) m.retailer.key].join()),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            spacing: HlSpace.s2,
-            children: [
-              for (final m in _rows)
-                _Suggestion(
-                  key: ValueKey(
-                    'chain-suggestion-'
-                    '${m.retailer.chain}-${m.retailer.country}',
+  Widget build(BuildContext context) {
+    final revision = _revision;
+    return _rows.isEmpty
+        // Not an empty Column: its spacing makes a negative intrinsic size
+        // in a scrollable AlertDialog.
+        ? const SizedBox.shrink()
+        : ComesIntoView(
+            key: ValueKey([for (final m in _rows) m.retailer.key].join()),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              spacing: HlSpace.s2,
+              children: [
+                for (final m in _rows)
+                  _Suggestion(
+                    key: ValueKey(
+                      'chain-suggestion-'
+                      '${m.retailer.chain}-${m.retailer.country}',
+                    ),
+                    retailer: m.retailer,
+                    onTap: () {
+                      if (revision == _revision) {
+                        widget.onPick(m);
+                      }
+                    },
                   ),
-                  retailer: m.retailer,
-                  onTap: () => widget.onPick(m),
-                ),
-            ],
-          ),
-        );
+              ],
+            ),
+          );
+  }
 }
 
 /// Scrolls [child] into view in the scrollable around it once it appears:

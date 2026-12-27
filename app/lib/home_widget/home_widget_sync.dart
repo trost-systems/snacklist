@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:family_groceries/core/market_preference.dart';
+import 'package:family_groceries/design/market.g.dart';
 import 'package:family_groceries/home_widget/widget_payload.dart';
 import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/session/session_cubit.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:home_widget/home_widget.dart';
 
@@ -51,6 +53,20 @@ HomeWidgetSync? homeWidgetSyncFor({
     ? HomeWidgetSync(const PluginWidgetPublisher())
     : null;
 
+/// Refresh the native widget independently of the current route. Keep the
+/// preference lazy on platforms without widgets and outside the pilot.
+class const HomeWidgetAppearance({
+  required final HomeWidgetSync? sync,
+  required final Widget child,
+  super.key,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    sync?.setPalette(MarketPreference.previewOf(context));
+    return child;
+  }
+}
+
 /// Keeps the widgets' payload in step with the session and the household's
 /// list: at most once per [debounce], only when it changed, and never a
 /// list of another household than the session's.
@@ -62,6 +78,7 @@ class HomeWidgetSync(
   final DateTime Function() _clock = clock ?? DateTime.now;
   Session? _session;
   ({String householdId, ListState state})? _list;
+  MarketPalette? _palette;
   Timer? _timer;
 
   /// The last payload handed to the publisher, without its time.
@@ -72,6 +89,15 @@ class HomeWidgetSync(
   StreamSubscription<Session> follow(StateStreamable<Session> session) {
     _sessionChanged(session.state);
     return session.stream.listen(_sessionChanged);
+  }
+
+  /// Follow this device's preview and colour choice, even with no list
+  /// changes. A rollback must remove the palette from the shared snapshot.
+  void setPalette(MarketPalette? palette) {
+    if (_palette != palette) {
+      _palette = palette;
+      _schedule();
+    }
   }
 
   /// Follows the list of [householdId] from its current state on; the
@@ -118,16 +144,22 @@ class HomeWidgetSync(
     if (payload == null) {
       return;
     }
-    final now = _clock();
-    // Compared without the time: an unchanged list is not written again.
-    final key = jsonEncode(
-      payload.toJson(DateTime.fromMillisecondsSinceEpoch(0)),
-    );
+    final snapshot = <String, Object?>{
+      ...payload.toJson(_clock()),
+      if (_palette case final palette?)
+        'market': {
+          'light': _colors(palette.light),
+          'dark': _colors(palette.dark),
+        },
+    };
+    // An appearance change alone should redraw the widget. Ignore only
+    // the timestamp when checking whether we've already sent this snapshot.
+    final key = jsonEncode({...snapshot}..remove('updatedAt'));
     if (key == _sent) {
       return;
     }
     _sent = key;
-    final json = jsonEncode(payload.toJson(now));
+    final json = jsonEncode(snapshot);
     _work = _work.then((_) async {
       try {
         await _publisher.publish(json);
@@ -142,3 +174,18 @@ class HomeWidgetSync(
 
   void close() => _timer?.cancel();
 }
+
+// WidgetKit and Glance choose light or dark even when the app is closed.
+// Both read opaque 24-bit sRGB values from the same optional v1 field.
+Map<String, int> _colors(MarketColors c) => {
+  'paper': c.paper.toARGB32() & 0xffffff,
+  'text': c.text.toARGB32() & 0xffffff,
+  'detail': c.detail.toARGB32() & 0xffffff,
+  'cover': c.cover.toARGB32() & 0xffffff,
+  'onCover': c.onCover.toARGB32() & 0xffffff,
+  'action': c.action.toARGB32() & 0xffffff,
+  'onAction': c.onAction.toARGB32() & 0xffffff,
+  'highlight': c.highlight.toARGB32() & 0xffffff,
+  'success': c.success.toARGB32() & 0xffffff,
+  'boundary': c.boundary.toARGB32() & 0xffffff,
+};

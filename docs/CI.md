@@ -77,7 +77,7 @@ native gates; now 12 and 15 (`docs/done/309.md`).
 | `nexus` | The ops dashboard in `nexus/` ([`nexus/README.md`](../nexus/README.md)): Deno fmt, lint, type check, tests of the snapshot pipeline (fixture ops dir, privacy, hill-climb docs on main) and the page, one browser bundle | yes |
 | `fg-cli` | Deno fmt, lint and tests for the verify skill's CLI | yes |
 | `flutter` | Generated l10n, format, `flutter analyze --fatal-infos`, tests; the same for the Widgetbook (`app/widgetbook/`) | yes |
-| `web-prod` | The production web build, into `app/build/web-prod` | yes |
+| `web-prod` | Build into `app/build/web-prod` and run the [Release checks](../scripts/release/web.mjs) locally, including startup files, transfer budgets and the exact invitation configuration | yes |
 | `fastlane` | The Gemfile.lock installs, the Fastfile parses and the Play listing lane's tests pass | yes |
 | `e2e` | Playwright against the release web build and the local stack | yes, under `/tmp/fg-e2e.lock` |
 | `android` | Debug APK build (the app's Kotlin) and its JVM unit tests (`WidgetPayloadTest`) | `--only android` |

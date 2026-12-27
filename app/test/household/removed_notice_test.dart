@@ -1,7 +1,10 @@
 import 'package:family_groceries/analytics/analytics.dart';
+import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/device_cache.dart';
 import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/notices.dart';
+import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/household/join_decision_notices.dart';
 import 'package:family_groceries/household/pending_invite.dart';
 import 'package:family_groceries/household/removed_notice.dart';
@@ -22,6 +25,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
 
 import '../analytics/fakes.dart';
+import '../design/market_fixture.dart';
 import '../more/more_harness.dart';
 import '../session/fake_auth.dart';
 import '../session/fake_households.dart';
@@ -67,12 +71,18 @@ void main() {
   Future<void> start(
     WidgetTester tester, {
     void Function(String user, void Function() onChange)? watch,
+    bool market = false,
+    MarketPalette palette = MarketPalette.pickle,
   }) async {
     tester.view
       ..devicePixelRatio = 1
       ..physicalSize = const Size(358, 780);
     addTearDown(tester.view.reset);
     final cache = DeviceCache(SharedPreferencesAsync());
+    final flags = Flags(forced: market ? marketFlags : {});
+    addTearDown(flags.close);
+    final preference = MarketPreference(PaletteCache(name: palette.name));
+    addTearDown(preference.close);
     final analytics = Analytics(testClient(), cache, releaseConfig);
     await analytics.load();
     final session = SessionCubit(
@@ -101,6 +111,8 @@ void main() {
         value: cache,
         child: MultiBlocProvider(
           providers: [
+            BlocProvider.value(value: flags),
+            BlocProvider.value(value: preference),
             BlocProvider<SessionCubit>.value(value: session),
             BlocProvider.value(value: analytics),
           ],
@@ -245,4 +257,62 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(minutes: 1));
   });
+
+  testWidgets('Market removal notice uses the current palette', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await start(tester, market: true, palette: MarketPalette.berry);
+    await answer(tester, decline);
+    final snack = tester.widget<SnackBar>(removed);
+    final colors = MarketPalette.berry.of(Brightness.light);
+    expect(
+      Theme.of(tester.element(removed)).snackBarTheme.backgroundColor,
+      colors.notice,
+    );
+    expect(snack.backgroundColor, colors.field);
+    expect(snack.duration, RemovedNotices.duration);
+    final text = tester.widget<Text>(find.text(_notice));
+    expect(text.maxLines, isNull);
+  });
+
+  for (final approved in [true, false]) {
+    testWidgets('Market join decision uses outcome colours: $approved', (
+      tester,
+    ) async {
+      server = FakeHouseholds(auth)
+        ..member('peter', 'home', 'Zuhause')
+        ..member('lea', 'club', 'Sommerfest')
+        ..approval.add('club')
+        ..requests['r1'] = (user: 'peter', household: 'club');
+      void Function()? changed;
+      await start(
+        tester,
+        market: true,
+        palette: MarketPalette.berry,
+        watch: (_, onChange) => changed = onChange,
+      );
+      server.decide('r1', approve: approved);
+      changed!();
+      await tester.pump();
+      await answer(tester, decline);
+      final key = ValueKey(
+        approved ? 'join-request-approved' : 'join-request-declined',
+      );
+      final snack = tester.widget<SnackBar>(find.byKey(key));
+      final c = MarketPalette.berry.of(Brightness.light);
+      // This root messenger is outside the list's MarketSurface.
+      expect(
+        Theme.of(tester.element(find.byKey(key))).snackBarTheme.backgroundColor,
+        isNot(c.notice),
+      );
+      expect(snack.backgroundColor, c.field);
+      expect(
+        (snack.shape! as RoundedRectangleBorder).side.color,
+        approved ? c.success : c.error,
+      );
+      expect(snack.duration, JoinDecisionNotices.duration);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(minutes: 1));
+    });
+  }
 }

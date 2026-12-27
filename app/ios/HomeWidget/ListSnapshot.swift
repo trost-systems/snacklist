@@ -1,20 +1,30 @@
 import Foundation
 
 /// What the widget shows: the app's last payload (docs/HOME_WIDGETS.md, version 1), parsed.
-enum ListSnapshot: Equatable {
-  case ready(open: Int, items: [ListItem])
-  case signedOut
-  case noHousehold
-  /// No payload yet, an unreadable one or another version: the widget asks to open the app.
-  case noData
+struct ListSnapshot: Equatable {
+  enum State: Equatable {
+    case ready(open: Int, items: [ListItem])
+    case signedOut
+    case noHousehold
+    /// No payload yet, an unreadable one or another version: the widget asks to open the app.
+    case noData
+  }
+
+  let state: State
+  let market: MarketTheme?
+
+  static func ready(open: Int, items: [ListItem], market: MarketTheme? = nil) -> Self {
+    Self(state: .ready(open: open, items: items), market: market)
+  }
+  static let signedOut = Self(state: .signedOut, market: nil)
+  static let noData = Self(state: .noData, market: nil)
 
   static let appGroup = "group.com.snacklist.app"
   static let payloadKey = "snacklist_widget"
   /// The key before the rename: builds installed before it wrote this one, read until the app writes the new key.
   static let legacyPayloadKey = "hummlist_widget"
 
-  static func read() -> ListSnapshot {
-    let defaults = UserDefaults(suiteName: appGroup)
+  static func read(from defaults: UserDefaults? = UserDefaults(suiteName: appGroup)) -> ListSnapshot {
     return parse(defaults?.string(forKey: payloadKey) ?? defaults?.string(forKey: legacyPayloadKey))
   }
 
@@ -26,9 +36,9 @@ enum ListSnapshot: Equatable {
     switch payload.state {
     case "ready":
       guard let open = payload.open, let items = payload.items else { return .noData }
-      return .ready(open: open, items: items)
-    case "signedOut": return .signedOut
-    case "noHousehold": return .noHousehold
+      return .ready(open: open, items: items, market: payload.market)
+    case "signedOut": return Self(state: .signedOut, market: payload.market)
+    case "noHousehold": return Self(state: .noHousehold, market: payload.market)
     default: return .noData
     }
   }
@@ -38,6 +48,53 @@ enum ListSnapshot: Equatable {
     let state: String
     let open: Int?
     let items: [ListItem]?
+    let market: MarketTheme?
+
+    private enum CodingKeys: String, CodingKey { case version, state, open, items, market }
+
+    init(from decoder: Decoder) throws {
+      let values = try decoder.container(keyedBy: CodingKeys.self)
+      version = try values.decode(Int.self, forKey: .version)
+      state = try values.decode(String.self, forKey: .state)
+      open = try values.decodeIfPresent(Int.self, forKey: .open)
+      items = try values.decodeIfPresent([ListItem].self, forKey: .items)
+      // An unknown or damaged optional theme must never hide a valid list.
+      market = try? values.decode(MarketTheme.self, forKey: .market)
+    }
+  }
+}
+
+struct MarketTheme: Decodable, Equatable {
+  let light: MarketPalette
+  let dark: MarketPalette
+}
+
+struct MarketPalette: Decodable, Equatable {
+  let paper, text, detail, cover, onCover, action, onAction, highlight, success, boundary: Int
+
+  private enum CodingKeys: String, CodingKey {
+    case paper, text, detail, cover, onCover, action, onAction, highlight, success, boundary
+  }
+
+  init(from decoder: Decoder) throws {
+    let values = try decoder.container(keyedBy: CodingKeys.self)
+    func color(_ key: CodingKeys) throws -> Int {
+      let value = try values.decode(Int.self, forKey: key)
+      guard (0...0xFFFFFF).contains(value) else {
+        throw DecodingError.dataCorruptedError(forKey: key, in: values, debugDescription: "Expected an opaque sRGB integer")
+      }
+      return value
+    }
+    paper = try color(.paper)
+    text = try color(.text)
+    detail = try color(.detail)
+    cover = try color(.cover)
+    onCover = try color(.onCover)
+    action = try color(.action)
+    onAction = try color(.onAction)
+    highlight = try color(.highlight)
+    success = try color(.success)
+    boundary = try color(.boundary)
   }
 }
 

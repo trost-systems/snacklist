@@ -71,7 +71,6 @@ body {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: var(--hl-space-2);
   min-height: var(--hl-size-target);
   color: var(--hl-color-text);
   text-decoration: none;
@@ -80,6 +79,16 @@ body {
   font-weight: var(--hl-font-weight-heavy);
   letter-spacing: -0.04em;
   line-height: 1;
+}
+
+.legacy-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hl-space-2);
+}
+
+.market-brand {
+  display: none;
 }
 
 .mark {
@@ -441,11 +450,40 @@ html[data-market="whole"] body {
   color: var(--market-text);
 }
 
-html[data-market="whole"] .brand,
 html[data-market="whole"] h1,
 html[data-market="whole"] .code__value {
   color: var(--market-text);
   font-family: "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
+}
+
+html[data-market="whole"] .legacy-brand {
+  display: none;
+}
+
+html[data-market="whole"] .market-brand {
+  display: block;
+  position: relative;
+  width: min(200px, 100%);
+  line-height: 0;
+}
+
+html[data-market="whole"] .market-lockup {
+  display: block;
+  width: 100%;
+}
+
+/* Preserve the full-colour apple over the approved reversed wordmark. */
+html[data-market="whole"] .market-apple {
+  display: none;
+  position: absolute;
+  left: 1.25%;
+  top: 5.5556%;
+  width: 20%;
+  height: 88.8889%;
+}
+
+html[data-market="whole"][data-mode="dark"] .market-apple {
+  display: block;
 }
 
 html[data-market="whole"] .facts,
@@ -468,6 +506,8 @@ html[data-market="whole"] .sheet[data-state="loading"] h1 {
 
 html[data-market="whole"] .open-app a {
   color: var(--market-text);
+  line-height: 1.4;
+  padding-block: 12px;
 }
 
 html[data-market="whole"] .code {
@@ -475,12 +515,15 @@ html[data-market="whole"] .code {
 }
 
 html[data-market="whole"] .brand:focus-visible,
-html[data-market="whole"] .code__value:focus-visible {
-  outline-color: var(--market-focus);
+html[data-market="whole"] .code__value:focus-visible,
+html[data-market="whole"] .open-app a:focus-visible {
+  outline: 3px solid var(--market-focus);
+  outline-offset: 2px;
 }
 
 html[data-market="whole"] .hex {
   padding: 0 0 4px;
+  max-width: 100%;
   color: var(--market-on-action);
   transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
 }
@@ -494,8 +537,9 @@ html[data-market="whole"] .hex .face::after {
 }
 
 html[data-market="whole"] .hex .face {
-  height: 52px;
-  padding-inline: 16px;
+  min-height: 52px;
+  height: auto;
+  padding: 10px 16px;
   border: 2px solid var(--market-on-action);
   border-radius: 17px 6px;
   background: var(--market-action);
@@ -504,6 +548,9 @@ html[data-market="whole"] .hex .face {
   font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-weight: 700;
   color: var(--market-on-action);
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 html[data-market="whole"] .hex--quiet .face {
@@ -514,8 +561,12 @@ html[data-market="whole"] .hex--quiet .face {
 }
 
 html[data-market="whole"] .hex--small .face {
-  height: 48px;
+  min-height: 48px;
   font-size: 1rem;
+}
+
+html[data-market="whole"] .code__value {
+  overflow-wrap: anywhere;
 }
 
 @media (hover: hover) {
@@ -539,6 +590,16 @@ html[data-market="whole"] .hex:active .face {
 
 html[data-market="whole"] .hex--quiet:active .face {
   box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-market="whole"] .hex {
+    transition: none;
+  }
+
+  html[data-market="whole"] .hex:active .face {
+    transform: none;
+  }
 }
 
 html[data-market="whole"] .hex:focus-visible {
@@ -590,5 +651,11 @@ html[data-market="whole"] .hxp::before {
   .hex:focus-visible {
     filter: none;
     outline: 3px solid Highlight;
+  }
+
+  html[data-market="whole"] .brand:focus-visible,
+  html[data-market="whole"] .open-app a:focus-visible,
+  html[data-market="whole"] .hex:focus-visible {
+    outline-color: Highlight;
   }
 }

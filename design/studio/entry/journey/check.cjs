@@ -217,8 +217,11 @@ async function walk(engine, w, h, lang, mode, reduce, flavour) {
     await tap('compat');
     await check('link');
     await tap('copy');
-    assert.equal(await p.evaluate(() => globalThis.copied), await p.locator('#question').textContent());
-    assert.ok((await p.locator('#question').textContent()).includes('https://mcp.snacklist.app'));
+    const question = await p.locator('#question').textContent();
+    assert.equal(await p.evaluate(() => globalThis.copied), question);
+    // The prompt should contain exactly one complete, copyable server address.
+    const addresses = question.split(/\s+/).filter((word) => URL.canParse(word));
+    assert.deepEqual(addresses, ['https://mcp.snacklist.app']);
     await tap('plans');
     await check('offer');
     await tap('details');

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:family_groceries/core/notices.dart';
+import 'package:family_groceries/household/removed_notice.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/shell/router.dart';
@@ -78,18 +79,18 @@ class _JoinDecisionNoticesState() extends State<JoinDecisionNotices> {
     final l10n = AppLocalizations.of(context);
     for (final decision in _held) {
       notices.showSnackBar(
-        SnackBar(
+        membershipNotice(
+          context,
           key: ValueKey(
             decision.approved
                 ? 'join-request-approved'
                 : 'join-request-declined',
           ),
           duration: JoinDecisionNotices.duration,
-          content: Text(
-            decision.approved
-                ? l10n.joinApprovedNotice(decision.household)
-                : l10n.joinDeclinedNotice(decision.household),
-          ),
+          positive: decision.approved,
+          text: decision.approved
+              ? l10n.joinApprovedNotice(decision.household)
+              : l10n.joinDeclinedNotice(decision.household),
         ),
       );
     }

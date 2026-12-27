@@ -1,9 +1,9 @@
 # Home Screen widgets (job 63)
 
-Snacklist shows the shared list on the iPhone and Android Home Screen: how many
-items are open and the next few, with their store's name in a hex pill, and an
-Add button that opens the app's add sheet. The widgets only read what the app
-last wrote; they never reach the network and never change the list.
+The iPhone and Android Home Screen widgets show the last list opened on this
+device. They read the open count, items, quantities and stores already saved
+by the app. A tap opens the list. Add opens the app's add sheet. Neither
+widget contacts the server or changes the shopping list.
 
 ## Pieces
 
@@ -12,7 +12,8 @@ last wrote; they never reach the network and never change the list.
 | Payload, sync, launch links | `app/lib/home_widget/` |
 | iOS WidgetKit extension `HomeWidget` (`com.snacklist.app.HomeWidget`) | `app/ios/HomeWidget/` |
 | Android Jetpack Glance widget | `app/android/app/src/main/kotlin/com/snacklist/app/widget/` |
-| Colours (light and dark), generated from the tokens | `app/ios/HomeWidget/SnacklistColors.swift`, `app/android/app/src/main/res/values{,-night}/snacklist_tokens.xml` (`node design/tokens/build.mjs`) |
+| Market colours | `app/lib/design/market.g.dart` via `HomeWidgetAppearance` and `HomeWidgetSync` |
+| Colours outside Market | `app/ios/HomeWidget/SnacklistColors.swift`, `app/android/app/src/main/res/values{,-night}/snacklist_tokens.xml` (`node design/tokens/build.mjs`) |
 
 The package is [`home_widget`](https://pub.dev/packages/home_widget) (Anton
 Borri). On iOS the app and the extension share the App Group
@@ -38,7 +39,7 @@ The app writes one string under the key `snacklist_widget`: JSON, version 1.
 ```
 
 - `state`: `ready`, `signedOut` (no session) or `noHousehold` (signed in,
-  no household yet). Only `ready` carries `open`, `items` and `updatedAt`.
+  no list yet). Only `ready` carries `open`, `items` and `updatedAt`.
 - `open`: every open item on the list, not just the ones in `items`.
 - `items`: the first six open items in the list's own order (stores in the
   household's order, then items without a store; categories in each store's
@@ -47,6 +48,31 @@ The app writes one string under the key `snacklist_widget`: JSON, version 1.
 - `updatedAt`: when the app wrote it (UTC).
 - No key yet, an unreadable string or another `version`: the widget asks the
   user to open Snacklist.
+
+## Market pilot
+
+The same five flags that select the list design select the widget design.
+The optional `market` object contains two maps named `light` and `dark`. Each
+has ten opaque sRGB integers from 0 to 16777215. The keys are `paper`,
+`text`, `detail`, `cover`, `onCover`, `action`, `onAction`, `highlight`,
+`success` and `boundary`. Each platform chooses the current system appearance.
+Changing the personal palette rewrites the snapshot even if no groceries
+changed. Leaving the pilot removes the field. Missing or invalid colour data
+falls back to the existing widget without discarding valid groceries.
+
+At large text sizes, preserve the count and the action before showing more
+rows. On both platforms the small widget opens the list. The medium widget
+also offers Add. On Android the Add button switches to a plus with an
+accessible label when space is tight. Store names
+stay secondary. The signed-out and no-list states carry no groceries.
+
+Run `flutter test test/home_widget` from `app`, then
+`scripts/verify.sh --only android,ios` from the repository root. Check a
+placed widget on each platform in both sizes and system appearances. Change
+colour and then revoke pilot eligibility without adding a product. Check
+that neither action changes the list. Check offline relaunch, a second list,
+sign-out, a tap on the count and a tap on Add. A parser test alone cannot
+verify launcher layout or tap routing.
 
 ## Taps
 

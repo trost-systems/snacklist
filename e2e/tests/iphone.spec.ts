@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './fixtures';
 import {
-  addField, addSheet, editField, editSheet, expectFieldValue, fakeCollector, itemName, itemRow, newEmail, nextFrames, screenshot, settledBox, swipeLeft,
+  addField, addSheet, editField, editSheet, expectFieldValue, fakeCollector, holdFrames, itemName, itemRow, newEmail, nextFrames, screenshot, settledBox, swipeLeft,
 } from './helpers';
 import { householdWithItems, signIn, watchBuild } from './web-build';
 
@@ -61,7 +61,7 @@ async function tapFieldOnce(page: Page, text: string): Promise<void> {
   await logFocus(page);
   await addField(page).tap();
   await nextFrames(page);
-  // Long enough for every deferred focus change (the app's 50 ms refocus, the engine's timers).
+  // Observe deferred focus changes, including the engine's blur after a frame.
   await page.waitForTimeout(500);
   await nextFrames(page);
   const log = await focusLog(page);
@@ -153,7 +153,14 @@ test('Market: after changing the quantity, one tap lets the next name reach sugg
   const close = sheet.getByRole('button', { name: 'Vorschläge schließen' });
   await expect(close).toBeVisible();
   await sheet.getByRole('button', { name: /^Milch, Wie getippt(,|$)/ }).tap();
-  await sheet.getByRole('button', { name: 'Eins mehr' }).tap();
+  const more = sheet.getByRole('button', { name: 'Eins mehr' });
+  await settledBox(more);
+  // Reproduce a slow frame while the browser's timers keep running. A
+  // timer-only refocus used to skip the frame that disconnects the editor.
+  const release = await holdFrames(page);
+  await more.tap();
+  await page.waitForTimeout(175);
+  expect(await release(), 'the stepper requested a frame').toBeGreaterThan(0);
   await expect(itemRow(page, 'Milch')).toHaveAccessibleName(/2/);
   // Let the stepper's editor reconnect before measuring the next gesture.
   await expect(addField(page)).toBeFocused();

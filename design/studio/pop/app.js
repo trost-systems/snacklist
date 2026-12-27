@@ -9,8 +9,6 @@ const icon = (name) =>
   '<svg class="icon" aria-hidden="true" viewBox="0 0 512 512"><path transform="translate(0 512) scale(1 -1)" fill="currentColor" d="' +
   icons[name] +
   '"/></svg>';
-const esc = (s) =>
-  s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 let layout = 'Market';
 let theme = 'Tomato';
 let illustrated = true;
@@ -232,22 +230,17 @@ function usualButton(key, pin = false) {
   );
 }
 function createRow(entry) {
-  const name = display(entry);
   const amt = amount(entry);
   return (
     '<button class="row" data-id="' +
     entry.id +
     '" data-pos="r' +
     entry.id +
-    '" aria-label="' +
-    esc(l('Check off ', 'Abhaken · ') + name + ' ' + amt) +
     '"><span class="box">' +
     icon('check') +
     '</span>' +
     (illustrated ? printItem(entry.key) : '') +
-    '<span class="name">' +
-    esc(name) +
-    '</span><span class="amt">' +
+    '<span class="name"></span><span class="amt">' +
     (amt === '1' ? '' : amt) +
     '</span></button>'
   );
@@ -291,6 +284,13 @@ function rows() {
       l('That’s everything.', 'Das war’s.') +
       '</h2></div>';
   list.innerHTML = repeat + content;
+  const itemsById = new Map(entries.map((item) => [item.id, item]));
+  for (const row of list.querySelectorAll('.row')) {
+    const item = itemsById.get(Number(row.dataset.id));
+    const name = display(item);
+    row.querySelector('.name').textContent = name;
+    row.setAttribute('aria-label', l('Check off ', 'Abhaken · ') + name + ' ' + amount(item));
+  }
 }
 function reframe() {
   app.className =
@@ -327,7 +327,8 @@ function notice(text, undo = false) {
 }
 function drawer() {
   dismiss();
-  const text = entry.value.trim().toLowerCase();
+  const value = entry.value.trim();
+  const text = value.toLowerCase();
   const found = text
     ? Object.keys(catalog)
         .filter((k) => display({ key: k }).toLowerCase().includes(text) && !inside(k))
@@ -335,9 +336,7 @@ function drawer() {
     : usuals();
   const title = text ? l('Add to groceries', 'Zum Einkauf hinzufügen') : l('Buy again', 'Wieder kaufen');
   const typed = text
-    ? '<button type="button" class="usual" data-typed><span>' +
-      esc(entry.value.trim()) +
-      '</span>' +
+    ? '<button type="button" class="usual" data-typed><span></span>' +
       icon('keyboard_return') +
       '</button>'
     : '';
@@ -358,6 +357,7 @@ function drawer() {
     (!found.length && !typed
       ? '<p>' + l('Type an item and press Add.', 'Artikel eingeben und auf „Dazu“ tippen.') + '</p>'
       : '');
+  if (typed) $('#drawer [data-typed] span').textContent = value;
   if ($('#drawer').hidden)
     move($('#drawer'), [{ transform: 'translateY(24px)' }, { transform: 'none' }], motion.short);
   $('#drawer').hidden = false;

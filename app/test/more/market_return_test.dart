@@ -115,7 +115,6 @@ Future<More> _open(
     flags: {
       if (preview) ...marketFlags,
       independentListsFlag,
-      marketFirstTripFlag,
       unifiedKeysFlag,
       publicApiFlag,
     },
@@ -148,12 +147,34 @@ Future<void> _reveal(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+// On a phone the three setup steps and the prompt can fill the viewport.
+// Scroll to the connected apps before asserting their visible permissions.
+Future<void> _showGrants(WidgetTester tester) async {
+  await _reveal(
+    tester,
+    find.byKey(const ValueKey('app-kitchen'), skipOffstage: false),
+  );
+  expect(_key('app-kitchen').hitTestable(), findsOneWidget);
+}
+
 Future<void> _press(WidgetTester tester, String id) async {
   var choice = _key(id);
-  // AK1's OAuth guide pushes Advanced below the first viewport; finders
-  // skip offstage widgets by default.
+  // With very large text the guide can extend beyond the list's cache.
+  // Exercise an actual scroll until Flutter builds the requested row.
   if (choice.evaluate().isEmpty) {
     choice = find.byKey(ValueKey(id), skipOffstage: false);
+    if (choice.evaluate().isEmpty) {
+      await tester.scrollUntilVisible(
+        choice,
+        260,
+        scrollable: find
+            .descendant(
+              of: _key('access-screen'),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+    }
     expect(choice, findsOneWidget);
     await Scrollable.ensureVisible(tester.element(choice), alignment: .5);
     await tester.pumpAndSettle();
@@ -248,7 +269,7 @@ void main() {
     expect(_key('assistant-setup'), findsOneWidget);
     expect(find.text('Copy setup instructions'), findsOneWidget);
     expect(
-      find.textContaining('Install the Snacklist connector'),
+      find.textContaining('Install the Snacklist plugin or connector'),
       findsOneWidget,
     );
     expect(find.text('You don’t need a key.'), findsNothing);
@@ -257,6 +278,7 @@ void main() {
     await _press(tester, 'apps-refresh');
     expect(run.router.routeInformationProvider.value.uri.path, accessPath);
     expect(_key('assistant-setup'), findsOneWidget);
+    await _showGrants(tester);
     expect(_key('app-kitchen'), findsOneWidget);
     expect(_key('app-travel'), findsNothing);
   });
@@ -266,6 +288,7 @@ void main() {
   ) async {
     final revoked = _recordDisconnects();
     await _open(tester, location: accessPath);
+    await _showGrants(tester);
     expect(find.text('All current and future lists'), findsOneWidget);
     expect(find.text('Groceries · Friday pizza'), findsOneWidget);
     expect(find.text('Can create private lists'), findsOneWidget);
@@ -301,11 +324,15 @@ void main() {
     final run = await _open(tester, location: accessPath, empty: true);
     _connections();
     await tester.pumpAndSettle();
-    expect(_key('app-kitchen'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('app-kitchen'), skipOffstage: false),
+      findsNothing,
+    );
     tester.binding
       ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
       ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
+    await _showGrants(tester);
     expect(_key('app-kitchen'), findsOneWidget);
     expect(_key('app-travel'), findsOneWidget);
     serverGrants.removeLast();
@@ -328,6 +355,7 @@ void main() {
             )
           : null;
       await _open(tester, location: accessPath);
+      await _showGrants(tester);
       expect(
         find.textContaining('Couldn’t load all permissions'),
         findsNWidgets(2),
@@ -368,6 +396,7 @@ void main() {
     expect(reads, 1);
     await _press(tester, 'tab-more');
     expect(reads, 2);
+    await _showGrants(tester);
     expect(_key('app-kitchen'), findsOneWidget);
     expect(_key('app-travel'), findsOneWidget);
   });
@@ -494,6 +523,7 @@ void main() {
     (tester) async {
       await _open(tester, location: accessPath, paid: false);
       expect(_key('assistant-setup'), findsNothing);
+      expect(_key('assistant-open-listing'), findsNothing);
       expect(_key('integration-premium'), findsOneWidget);
       expect(_key('disconnect-travel'), findsOneWidget);
       await shoot('return-locked');
@@ -576,6 +606,7 @@ void main() {
   for (final (label, size, scale) in [
     ('small', const Size(320, 568), 1.0),
     ('larger', const Size(358, 780), 1.6),
+    ('double', const Size(320, 568), 2.0),
     ('extra', const Size(320, 568), 3.1),
     ('wide-short', const Size(650, 320), 1.3),
   ]) {

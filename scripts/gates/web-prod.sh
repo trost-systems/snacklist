@@ -13,7 +13,6 @@ flutter build web --release --no-web-resources-cdn --wasm --output build/web-pro
 # the browser runs it (WasmGC, allow list) and main.dart.js everywhere else. Every web build
 # (Vercel, e2e, fg sync) builds it this way.
 out=build/web-prod
-node "$REPO_ROOT/scripts/release/performance.mjs" "$out"
 for file in main.dart.wasm main.dart.mjs main.dart.js; do
   [[ -s $out/$file ]] || { echo "web-prod: $out/$file is missing; build with --wasm" >&2; exit 1; }
 done
@@ -63,3 +62,8 @@ for name in supabaseUrl publishableKey; do
     exit 1
   fi
 done
+
+# Exercise Release's local seal, including its transfer budget and strict
+# join configuration check, on the actual compiled files before merge.
+node "$REPO_ROOT/scripts/release/web.mjs" seal "$out" "$(git rev-parse HEAD)" \
+  "$(jq -er .version "$out/version.json")" "$(jq -er .build_number "$out/version.json")"

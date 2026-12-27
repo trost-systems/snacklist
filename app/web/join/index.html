@@ -14,7 +14,16 @@
 </head>
 <body>
   <header class="top">
-    <a class="brand" href="/"><span class="mark" aria-hidden="true"></span>Snacklist</a>
+    <a class="brand" href="/" aria-label="Snacklist">
+      <span class="legacy-brand" aria-hidden="true"><span class="mark"></span>Snacklist</span>
+      <span class="market-brand" aria-hidden="true">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="/join/market/horizontal-reverse.svg">
+          <img class="market-lockup" src="/join/market/horizontal-full.svg" alt="">
+        </picture>
+        <img class="market-apple" src="/join/market/apple-full.svg" alt="">
+      </span>
+    </a>
   </header>
   <main class="sheet" data-state="loading" aria-busy="true">
     <h1 id="title">Einladung wird geladen …</h1>

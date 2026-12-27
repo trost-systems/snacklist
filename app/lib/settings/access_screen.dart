@@ -174,11 +174,6 @@ class const _Access({
         (state.unified ?? false);
     final access = _accessOf(context);
     final paused = access is IntegrationsLocked;
-    final setup =
-        market != null &&
-        !paused &&
-        context.select<Flags?, bool>(firstTripEnabled) &&
-        context.watch<Entitlements?>()?.ownPremium is ActivePremium;
     // The household new keys act in and the listed ones belong to (job 169b).
     final household = context.select<SessionCubit?, String?>(
       (session) => switch (session?.state) {
@@ -258,13 +253,19 @@ class const _Access({
     );
 
     if (market != null) {
+      // Returning shoppers need the setup instructions independently of
+      // the optional first-trip experiment. The grant still requires OAuth.
+      final canSetUp =
+          !paused &&
+          context.watch<Entitlements?>()?.ownPremium is ActivePremium;
       final panel = MarketAccessBody(
         lock: lock,
         voice: siri,
         address: address,
         keys: keys,
         tile: appTile,
-        copySetup: setup,
+        canSetUp: canSetUp,
+        showChatGpt: showChatGpt ?? chatgptBrandLive,
       );
       return Align(
         alignment: Alignment.topCenter,
