@@ -186,7 +186,7 @@ class const HexSegmented<T>({
                                   : c?.highlight ?? t.honeySoft,
                               shape: outline(
                                 enabled
-                                    ? c?.text ?? t.edge
+                                    ? c?.selectionEdge ?? t.edge
                                     : c?.divider ?? t.divider,
                               ),
                             ),

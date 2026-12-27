@@ -147,7 +147,7 @@ Future<void> _reveal(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-// On a phone the three setup steps and the prompt can fill the viewport.
+// On a phone the setup message can fill the viewport at large text sizes.
 // Scroll to the connected apps before asserting their visible permissions.
 Future<void> _showGrants(WidgetTester tester) async {
   await _reveal(
@@ -259,12 +259,13 @@ void main() {
       await shoot('return-$name-settings');
     });
   }
-  testWidgets('empty account shows AK1 guide and copyable setup prompt', (
+  testWidgets('setup offers the copyable prompt before manual steps', (
     tester,
   ) async {
     final run = await _open(tester, location: accessPath, empty: true);
     await shoot('return-empty');
-    expect(_key('oauth-guide'), findsOneWidget);
+    expect(_key('oauth-guide'), findsNothing);
+    expect(_key('assistant-manual'), findsOneWidget);
     expect(_key('assistant-setup-prompt'), findsOneWidget);
     expect(_key('assistant-setup'), findsOneWidget);
     expect(find.text('Copy setup instructions'), findsOneWidget);
@@ -273,7 +274,11 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('You don’t need a key.'), findsNothing);
+    await _press(tester, 'assistant-manual');
+    expect(_key('oauth-guide'), findsOneWidget);
     await shoot('return-guide');
+    await _press(tester, 'assistant-manual');
+    expect(_key('oauth-guide'), findsNothing);
     _connections(broad: false);
     await _press(tester, 'apps-refresh');
     expect(run.router.routeInformationProvider.value.uri.path, accessPath);
@@ -689,7 +694,7 @@ void main() {
         // intentionally floats it 8 px into the OS gesture area.
         final tabs = tester.getRect(_key('tab-pill'));
         expect(tabs.bottom, 780 - (34 - 8));
-        expect(tabs.height, 52);
+        expect(tabs.size, const Size(278, 56));
         Finder menuRow(String id) =>
             find.descendant(of: _key(id), matching: find.byType(TextButton));
         final access = menuRow('more-access');

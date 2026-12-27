@@ -1250,7 +1250,6 @@ class const _Header({
     final l10n = AppLocalizations.of(context);
     final t = SnacklistColors.of(Theme.of(context).brightness);
     final state = context.watch<ListCubit>().state;
-    final top = MediaQuery.paddingOf(context).top;
     final colors = activeMarketColors(context);
     // Name the destination when it has just one job. Editing a grocery
     // remains a tap on its name, independent of store management.
@@ -1266,7 +1265,12 @@ class const _Header({
         // decluttered layer covers both.
         ColoredBox(
           color: colors?.cover ?? (declutter ? Colors.transparent : t.surface),
-          child: SizedBox(height: top),
+          child: const SafeArea(
+            left: false,
+            right: false,
+            bottom: false,
+            child: SizedBox.shrink(),
+          ),
         ),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -1320,7 +1324,9 @@ class const _Header({
         children: [
           Stack(
             children: [
-              MarketSign(colors: colors, child: content),
+              MarketPageTop(
+                child: MarketSign(colors: colors, child: content),
+              ),
               ?inlineStatus,
             ],
           ),

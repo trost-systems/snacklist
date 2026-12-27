@@ -5440,11 +5440,19 @@
   "agentOnlyHelp": "Der Assistent kann nur die hier ausgewählten Listen lesen und bearbeiten, auch Läden auf diesen Listen anlegen und umbenennen.",
   "agentConnect": "KI-Assistent verbinden",
   "agentInstructions": "Kopiere die Adresse und füge sie in deinem Assistenten als MCP-Server hinzu. Melde dich bei Snacklist an und wähle deine Listen. Du brauchst dafür keinen Schlüssel.",
-  "agentGuideStep1Title": "Assistent öffnen",
+  "agentPasteSetup": "Kopiere den Text. Öffne deine KI-App und füge ihn in den Chat ein.",
+  "@agentPasteSetup": {
+    "description": "How to use the AI setup message. The shopper copies it into their own chat."
+  },
+  "agentManualSetup": "Klappt nicht? Manuell einrichten",
+  "@agentManualSetup": {
+    "description": "Disclosure for the three manual steps if pasting the message does not work."
+  },
+  "agentGuideStep1Title": "Snacklist hinzufügen",
   "@agentGuideStep1Title": {
     "description": "Market access AK1 OAuth guide"
   },
-  "agentGuideStep1Body": "Suche in deiner KI-App nach Snacklist oder bitte sie, Snacklist zu verbinden.",
+  "agentGuideStep1Body": "Suche in den Verbindungen deiner KI-App nach Snacklist. Fehlt der Eintrag, nutze die MCP-Serveradresse unter „Erweitert“.",
   "@agentGuideStep1Body": {
     "description": "Market access AK1 OAuth guide"
   },

@@ -60,6 +60,53 @@ void _complete(WidgetTester tester, double scale) {
 void main() {
   setUpAll(loadAppFonts);
 
+  testWidgets(
+    'phone appearance changes keep the 200% page title in place',
+    (tester) async {
+      final device = tester.platformDispatcher
+        ..platformBrightnessTestValue = Brightness.light;
+      addTearDown(device.clearPlatformBrightnessTestValue);
+      await _pump(
+        tester,
+        (t) => MarketSetupPage(
+          palette: _palette,
+          title: t.settingsPush,
+          onBack: () {},
+          body: const SizedBox.expand(),
+        ),
+      );
+      final sign = find.byType(MarketSign);
+      final title = tester.getRect(_heading);
+      final android =
+          Theme.of(tester.element(sign)).platform == TargetPlatform.android;
+      expect(tester.getTopLeft(sign).dy, android ? 20 : 0);
+      Finder paper(Brightness mode) => find.ancestor(
+        of: sign,
+        matching: find.byWidgetPredicate(
+          (w) => w is ColoredBox && w.color == _palette.of(mode).paper,
+        ),
+      );
+      if (android) {
+        expect(paper(Brightness.light), findsOneWidget);
+      }
+
+      // The app is pinned to light. Only its paper behind the clock changes.
+      device.platformBrightnessTestValue = Brightness.dark;
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(sign).dy, 20);
+      expect(tester.getRect(_heading), title);
+      expect(paper(Brightness.dark), findsOneWidget);
+      _complete(tester, 2);
+      tester.view.padding = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(sign).dy, 0);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    }),
+  );
+
   for (final language in ['de', 'en']) {
     for (final scale in [1.0, 1.5, 2.0]) {
       testWidgets('full notifications heading, $language at $scale', (

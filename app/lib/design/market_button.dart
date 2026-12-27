@@ -64,6 +64,7 @@ class const MarketButton({
     final disabled = !busy && onPressed == null;
     final small = icon != null;
     final primary = role == MarketRole.primary;
+    final edge = primary ? colors.actionEdge : colors.text;
     final raised =
         primary || (role == MarketRole.secondary && depth == MarketDepth.all);
     final ink = disabled
@@ -146,7 +147,7 @@ class const MarketButton({
                 top: travel,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: travel > 0 ? colors.text : null,
+                    color: travel > 0 ? edge : null,
                     borderRadius: shape,
                   ),
                 ),
@@ -174,7 +175,7 @@ class const MarketButton({
                                   ? colors.divider
                                   : role == MarketRole.destructive
                                   ? colors.error
-                                  : colors.text,
+                                  : edge,
                               width: HlBorder.width,
                             )
                           : null,

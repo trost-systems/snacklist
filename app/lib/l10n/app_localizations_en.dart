@@ -4708,11 +4708,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Copy the address and add it as an MCP server in your assistant. Sign in to Snacklist and choose your lists. You don’t need a key.';
 
   @override
-  String get agentGuideStep1Title => 'Open your assistant';
+  String get agentPasteSetup =>
+      'Copy this message, then open your AI app and paste it into the chat.';
+
+  @override
+  String get agentManualSetup => 'Didn’t work? Set up manually';
+
+  @override
+  String get agentGuideStep1Title => 'Add Snacklist';
 
   @override
   String get agentGuideStep1Body =>
-      'Find Snacklist in your AI app or ask your assistant to help you connect.';
+      'Look for Snacklist in your AI app’s connectors. If it’s missing, use the MCP server address under Advanced.';
 
   @override
   String get agentGuideStep2Title => 'Sign in to Snacklist';

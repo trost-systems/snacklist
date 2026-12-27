@@ -84,6 +84,32 @@ async function controls(page) {
       for (const id of ['#logo', '#runner', '#oat']) {
         assert.ok(await page.locator(id).evaluate(el => el.complete && el.naturalWidth > 0), id);
       }
+      const ratios = await page.evaluate(() => {
+        const button = document.createElement('button');
+        button.className = 'market-btn';
+        button.dataset.kind = 'primary';
+        document.body.append(button);
+        const style = getComputedStyle(button);
+        const pixel = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        function luminance(value) {
+          pixel.fillStyle = value;
+          pixel.fillRect(0, 0, 1, 1);
+          const [r, g, b] = Array.from(pixel.getImageData(0, 0, 1, 1).data, v => {
+            const x = v / 255;
+            return x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4;
+          });
+          return .2126 * r + .7152 * g + .0722 * b;
+        }
+        const edge = luminance(style.borderTopColor);
+        const checks = [style.backgroundColor, style.getPropertyValue('--market-paper'),
+          style.getPropertyValue('--market-field')].map(colour => {
+          const l = luminance(colour);
+          return (Math.max(edge, l) + .05) / (Math.min(edge, l) + .05);
+        });
+        button.remove();
+        return checks;
+      });
+      assert.ok(ratios.every(ratio => ratio >= 3), `Button edge ${theme}/${mode}: ${ratios}`);
       await noOverflow(page, `controls ${theme}/${mode}`);
     }
   }

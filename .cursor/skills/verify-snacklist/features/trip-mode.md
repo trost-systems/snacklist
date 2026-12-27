@@ -1,5 +1,7 @@
 # Trip mode
 
+**Trip detection in Settings.** The server can detect trips from checked items independently of shopping mode. With `learned-order` enabled, keep the opt-out directly visible in More › Settings, even while `trip-mode` and History are off. With learned order off the switch is hidden. Verify the four flag combinations, a saved opt-out and a failed save. Verified on 27 December 2026 at local commit `976fcaa031e1` (app library tree `2b9f16dc65c3`).
+
 > **Independent lists pilot, off by default.** A saved trip stays with the list where it happened. The server refuses an old upload if its list moved during migration. The existing switch for Trip mode still applies.
 >
 > **Last verified for the pilot.** 19 December 2026, code version 98c82a5a, database and picker tests. The existing experience is described below.

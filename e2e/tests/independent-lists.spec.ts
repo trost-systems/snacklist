@@ -310,26 +310,105 @@ async function addMarketItem(page: Page, name: string): Promise<void> {
   await expect(itemRow(page, name)).toBeVisible();
 }
 
-test('Market: two phones share one independent list through edit, undo and reconnect', async ({ browser, baseURL }) => {
-  test.setTimeout(120_000);
+const marketFlags = {
+  ...flags,
+  'list-declutter': true,
+  'market-quick-add': true,
+  'add-feedback-list': true,
+  'add-sheet-compact': true,
+  'add-ae2-list-peeks': true,
+  'add-match-rows': true,
+};
+
+async function localMarketSwitch(baseURL: string | undefined): Promise<boolean> {
   // Refuse hosted projects before touching the rollout switch or test users.
   for (const url of [supabaseUrl, baseURL]) {
     if (!url || !['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname)) {
       throw new Error('This proof requires the isolated local stack and web server');
     }
   }
-  const marketFlags = {
-    ...flags,
-    'list-declutter': true,
-    'market-quick-add': true,
-    'add-feedback-list': true,
-    'add-sheet-compact': true,
-    'add-ae2-list-peeks': true,
-    'add-match-rows': true,
-  };
   const current = await adminClient().from('app_switches').select('enabled').eq('key', 'independent_lists').single<{ enabled: boolean }>();
   if (current.error) throw current.error;
-  const original = current.data.enabled;
+  return current.data.enabled;
+}
+
+test('Market: Glide, copy-first setup and an accessible opt-out with trip mode off', async ({ browser, baseURL }) => {
+  const original = await localMarketSwitch(baseURL);
+  const host = await browser.newContext({ viewport: phone, hasTouch: true, colorScheme: 'dark' });
+  try {
+    await toggle(true);
+    await fakeCollector(host, { flags: { ...marketFlags, 'learned-order': true, 'trip-mode': false } });
+    // Keep the host clipboard untouched and check the message that leaves the app.
+    await host.addInitScript(() => {
+      Object.defineProperty(navigator.clipboard, 'writeText', {
+        value(text: string) {
+          document.documentElement.dataset.setupCopy = text;
+          return Promise.resolve();
+        },
+      });
+    });
+    const owner = await host.newPage();
+    const email = newEmail('market-setup');
+    await signUp(owner, email);
+    await createList(owner, 'Einkauf');
+    const api = await apiAs(email);
+    const buyer = must((await api.auth.getUser()).data.user, 'shopper');
+    const { error } = await adminClient().from('user_entitlements')
+      .insert({ user_id: buyer.id, source: 'promotional', premium_source: 'promotional' });
+    if (error) throw error;
+    await owner.reload();
+    const list = owner.getByRole('tab', { name: 'Liste', exact: true });
+    const more = owner.getByRole('tab', { name: 'Mehr', exact: true });
+    await expect(list).toBeVisible();
+    const initial = must(await list.boundingBox(), 'List target');
+    expect(initial.height).toBeGreaterThanOrEqual(48);
+    const target = must(await more.boundingBox(), 'More target');
+    expect(target.width).toBeCloseTo(initial.width, 0);
+    await more.tap();
+    await expect(more).toHaveAttribute('aria-selected', 'true');
+    const settings = owner.getByRole('button', { name: /^Einstellungen/ });
+    await expect(settings).toBeInViewport();
+    expect(await list.boundingBox()).toEqual(initial);
+    await owner.getByRole('button', { name: /^Integrationen & Zugänge/ }).tap();
+    const copy = owner.getByRole('button', { name: 'Anleitung kopieren' });
+    const manual = owner.getByRole('button', { name: /Manuell einrichten/ });
+    await expect(copy).toBeInViewport();
+    await expect(manual).toHaveAttribute('aria-expanded', 'false');
+    const instructions = owner.getByRole('group', { name: /Installiere das Snacklist-Plugin/ });
+    await expect(instructions).toBeVisible();
+    const accessibleScreen = () => owner.locator('body').ariaSnapshot();
+    expect(await accessibleScreen()).not.toContain('Snacklist hinzufügen');
+    await copy.tap();
+    await expect(owner.locator('html')).toHaveAttribute('data-setup-copy', /^Installiere das Snacklist-Plugin .*MCP-Server unter\nhttps?:\/\//);
+    await manual.tap();
+    await expect(manual).toHaveAttribute('aria-expanded', 'true');
+    await expect.poll(accessibleScreen).toContain('Snacklist hinzufügen');
+    await manual.tap();
+    await expect.poll(accessibleScreen).not.toContain('Snacklist hinzufügen');
+    // Both rows are in reach on this phone. Re-tap More to return to its
+    // root and use touch throughout, including on mobile WebKit.
+    await more.tap();
+    await expect(owner).toHaveURL(/\/more$/);
+    await settings.tap();
+    await expect(owner.getByText('Darstellung', { exact: true }).first()).toBeVisible();
+    const detection = owner.getByRole('switch', { name: /^Einkäufe aus meinen Häkchen erkennen/ });
+    await expect(detection).toBeChecked();
+    await detection.tap();
+    await expect(detection).not.toBeChecked();
+    await expect.poll(async () => (await api.rpc('my_trip_detection')).data?.on).toBe(false);
+    await owner.reload();
+    await expect(detection).toBeVisible();
+    await expect(detection).not.toBeChecked();
+    await list.tap();
+    await expect(addField(owner)).toBeVisible();
+  } finally {
+    await Promise.all([toggle(original), host.close()]);
+  }
+});
+
+test('Market: two phones share one independent list through edit, undo and reconnect', async ({ browser, baseURL }) => {
+  test.setTimeout(120_000);
+  const original = await localMarketSwitch(baseURL);
   const host = await browser.newContext({ viewport: phone, hasTouch: true });
   const guest = await browser.newContext({ viewport: phone, hasTouch: true });
   try {

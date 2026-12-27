@@ -722,15 +722,14 @@ void main() {
       showClaude: false,
       flags: {...marketFlags, independentListsFlag},
     );
-    expect(find.byKey(const ValueKey('oauth-guide')), findsOneWidget);
+    final manual = find.byKey(const ValueKey('assistant-manual'));
     expect(find.text('You don’t need a key.'), findsNothing);
-    final link = find.ancestor(
-      of: find.byKey(const ValueKey('assistant-open-listing')),
-      matching: find.byType(Link),
+    expect(
+      find.textContaining('open your AI app and paste it'),
+      findsOneWidget,
     );
-    expect(tester.widget<Link>(link).uri, Uri.parse(chatgptListingUrl));
-    expect(find.text('Open ChatGPT'), findsOneWidget);
-    expect(find.textContaining('Claude'), findsNothing);
+    expect(find.byKey(const ValueKey('oauth-guide')), findsNothing);
+    expect(find.byKey(const ValueKey('assistant-open-listing')), findsNothing);
     final prompt = tester
         .widget<Text>(find.byKey(const ValueKey('assistant-setup-prompt')))
         .data;
@@ -761,6 +760,25 @@ void main() {
       {'text': prompt},
     ]);
     expect(find.text('Copied'), findsOneWidget);
+    expect(find.byKey(const ValueKey('oauth-guide')), findsNothing);
+    await tester.ensureVisible(manual);
+    await tester.pumpAndSettle();
+    await tester.tap(manual);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('oauth-guide')), findsOneWidget);
+    final link = find.ancestor(
+      of: find.byKey(const ValueKey('assistant-open-listing')),
+      matching: find.byType(Link),
+    );
+    expect(tester.widget<Link>(link).uri, Uri.parse(chatgptListingUrl));
+    expect(find.text('Open ChatGPT'), findsOneWidget);
+    expect(find.textContaining('Claude'), findsNothing);
+    expect(find.text('Review access'), findsOneWidget);
+    await tester.tap(manual);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('oauth-guide')), findsNothing);
+    expect(find.byKey(const ValueKey('assistant-open-listing')), findsNothing);
+    expect(writes, hasLength(1));
     expect(repo.tokens, isEmpty);
     expect(repo.apps, isEmpty);
   });
@@ -787,6 +805,19 @@ void main() {
     expect(find.textContaining('Snacklist-Connector'), findsOneWidget);
     expect(find.text('Anleitung kopieren'), findsOneWidget);
     expect(find.text('Einrichtung starten'), findsNothing);
+    expect(find.textContaining('Öffne deine KI-App'), findsOneWidget);
+    expect(find.byKey(const ValueKey('oauth-guide')), findsNothing);
+    final manual = find.byKey(const ValueKey('assistant-manual'));
+    await tester.ensureVisible(manual);
+    await tester.pumpAndSettle();
+    await tester.tap(manual);
+    await tester.pumpAndSettle();
+    expect(find.text('Snacklist hinzufügen'), findsOneWidget);
+    expect(find.text('Bei Snacklist anmelden'), findsOneWidget);
+    expect(find.text('Zugriff prüfen'), findsOneWidget);
+    expect(find.byKey(const ValueKey('assistant-open-listing')), findsNothing);
+    await tester.tap(manual);
+    await tester.pumpAndSettle();
     final advancedOffstage = find.byKey(
       const ValueKey('access-advanced'),
       skipOffstage: false,
@@ -878,6 +909,10 @@ void main() {
       seed: (r) => r.apps.add(claude()),
       size: const Size(358, 812),
     );
+    // Managing an existing grant never requires starting a new setup.
+    expect(find.byKey(const ValueKey('assistant-setup')), findsNothing);
+    expect(find.byKey(const ValueKey('assistant-manual')), findsNothing);
+    expect(find.byKey(const ValueKey('oauth-guide')), findsNothing);
     await tapText(tester, 'Claude');
     expect(
       find.byKey(const ValueKey('app-details-disconnect')),

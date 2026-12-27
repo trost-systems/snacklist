@@ -997,7 +997,7 @@ class _ToolIconState() extends State<_ToolIcon> {
                   border: Border.all(
                     width: selected ? HlBorder.width : 1,
                     color: selected
-                        ? c?.text ?? t.edge
+                        ? c?.selectionEdge ?? t.edge
                         : c?.boundary ?? t.border,
                   ),
                 ),

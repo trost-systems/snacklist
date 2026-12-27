@@ -6,6 +6,9 @@
   --check-corners: var(--market-radius-check-round) var(--market-radius-check-tight);
   --target: var(--market-size-target);
   --edge: var(--market-border-width);
+  --market-action-edge:var(--market-text);
+  --market-selection-edge:var(--market-text);
+  --dark-action-edge:color-mix(in srgb,var(--market-action) 42%,var(--market-paper));
   --focus-role: var(--market-focus);
   color: var(--market-text);
   background: var(--market-paper);
@@ -13,7 +16,18 @@
   overflow-wrap: anywhere;
   color-scheme: light;
 }
-[data-market][data-mode="dark"] {color-scheme: dark}
+[data-market][data-mode="dark"] {
+  color-scheme:dark;
+  --market-action-edge:var(--dark-action-edge);
+  --market-selection-edge:var(--market-on-selection);
+}
+@media(prefers-color-scheme:dark) {
+  [data-market="whole"]:not([data-mode]) {
+    color-scheme:dark;
+    --market-action-edge:var(--dark-action-edge);
+    --market-selection-edge:var(--market-on-selection);
+  }
+}
 [data-market], [data-market] *, [data-market] ::before, [data-market] ::after {box-sizing:border-box}
 [data-market] :is(button,input,textarea,select) {
   font:inherit;letter-spacing:inherit;color:inherit;
@@ -44,8 +58,8 @@
 }
 [data-market] .market-btn[data-kind="primary"] {
   background:var(--market-action);color:var(--market-on-action);
-  border:var(--edge) solid var(--market-on-action);
-  box-shadow:0 var(--market-depth-edge) var(--market-on-action);
+  border:var(--edge) solid var(--market-action-edge);
+  box-shadow:0 var(--market-depth-edge) var(--market-action-edge);
   min-height:calc(var(--target) + 4px);
   margin-bottom:var(--market-depth-edge);
 }
@@ -71,7 +85,7 @@
 }
 [data-market] .market-btn[data-kind="primary"]:active:not(:disabled) {
   transform:translateY(calc(var(--market-depth-press) - 1px));
-  box-shadow:0 1px var(--market-on-action)
+  box-shadow:0 1px var(--market-action-edge)
 }
 [data-market] .market-input {
   min-height:var(--target);width:100%;padding:10px 12px;color:var(--market-text);
@@ -104,7 +118,9 @@
   border:var(--edge) solid var(--market-text);border-radius:var(--check-corners)
 }
 .market-check svg {display:none;width:21px;height:21px}
-.market-check[aria-checked="true"] span {background:var(--market-selection);color:var(--market-on-selection)}
+.market-check[aria-checked="true"] span {
+  background:var(--market-selection);color:var(--market-on-selection);border-color:var(--market-selection-edge)
+}
 .market-check[aria-checked="true"] svg {display:block}
 .market-sign {
   --focus-role:var(--market-focus-on-cover);
@@ -179,6 +195,7 @@
   background:var(--choice-mark);transform:scale(0);
 }
 .market-choice > input:checked ~ .market-indicator {background:var(--choice-face)}
+.market-choice > input:checked:enabled ~ .market-indicator {border-color:var(--market-selection-edge)}
 .market-choice > input:checked ~ .market-indicator::after {transform:scale(1)}
 .market-choice > input[role="switch"] ~ .market-indicator {
   --choice-motion:var(--market-duration-medium);

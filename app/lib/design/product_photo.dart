@@ -108,7 +108,7 @@ Future<void> showProductPhoto(
 );
 
 /// Keep a narrow bottle photo centred on its short axis. InteractiveViewer
-/// fills the window so a pinch can begin in a letterbox margin. Its normal
+/// fills the area below the clock so a pinch can begin in a margin. Its normal
 /// pan limits include those margins, which can move the entire label away.
 class _PhotoTransform(final GlobalKey picture)
     extends TransformationController {
@@ -173,11 +173,15 @@ class _PhotoState() extends State<_Photo> with TickerProviderStateMixin {
   var _tap = Offset.zero;
   bool get _fitted => _zoom.value.getMaxScaleOnAxis() <= 1.001;
   bool get _reduce => hlReduceMotion(context);
+  double get _top => marketDeviceAppearance(context) == null
+      ? 0
+      : MediaQuery.paddingOf(context).top;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final size = MediaQuery.sizeOf(context);
+    final size = EdgeInsets.only(top: _top)
+        .deflateSize(MediaQuery.sizeOf(context));
     if (_zoom.window != size) {
       _zoom.window = size;
       _reset();
@@ -301,84 +305,85 @@ class _PhotoState() extends State<_Photo> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Material(
-        type: MaterialType.transparency,
-        child: CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.escape): _close,
-            const SingleActivator(LogicalKeyboardKey.equal, shift: true): () =>
-                _magnify(1.5),
-            const SingleActivator(LogicalKeyboardKey.equal): () =>
-                _magnify(1.5),
-            const SingleActivator(LogicalKeyboardKey.numpadAdd): () =>
-                _magnify(1.5),
-            const SingleActivator(LogicalKeyboardKey.minus): () =>
-                _magnify(1 / 1.5),
-            const SingleActivator(LogicalKeyboardKey.numpadSubtract): () =>
-                _magnify(1 / 1.5),
-            const SingleActivator(LogicalKeyboardKey.digit0): _reset,
-            const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-                _pan(48, 0),
-            const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-                _pan(-48, 0),
-            const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
-                _pan(0, 48),
-            const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
-                _pan(0, -48),
-          },
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Listener(
-                onPointerDown: _down,
-                onPointerMove: _move,
-                onPointerUp: _up,
-                onPointerCancel: (event) {
-                  _pointers.remove(event.pointer);
-                  _cancel();
-                },
-                child: AnimatedBuilder(
-                  animation: _pull,
-                  builder: (_, child) {
-                    final amount = (_pull.value / _zoom.window.height).clamp(
-                      0.0,
-                      1.0,
-                    );
-                    return ColoredBox(
-                      color: Colors.black.withValues(alpha: 1 - amount),
+    final light = marketDeviceAppearance(context) == Brightness.light;
+    final canvas = light ? Colors.white : Colors.black;
+    final top = _top;
+    return Material(
+      type: MaterialType.transparency,
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): _close,
+          const SingleActivator(LogicalKeyboardKey.equal, shift: true): () =>
+              _magnify(1.5),
+          const SingleActivator(LogicalKeyboardKey.equal): () => _magnify(1.5),
+          const SingleActivator(LogicalKeyboardKey.numpadAdd): () =>
+              _magnify(1.5),
+          const SingleActivator(LogicalKeyboardKey.minus): () =>
+              _magnify(1 / 1.5),
+          const SingleActivator(LogicalKeyboardKey.numpadSubtract): () =>
+              _magnify(1 / 1.5),
+          const SingleActivator(LogicalKeyboardKey.digit0): _reset,
+          const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+              _pan(48, 0),
+          const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+              _pan(-48, 0),
+          const SingleActivator(LogicalKeyboardKey.arrowUp): () => _pan(0, 48),
+          const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+              _pan(0, -48),
+        },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Listener(
+              onPointerDown: _down,
+              onPointerMove: _move,
+              onPointerUp: _up,
+              onPointerCancel: (event) {
+                _pointers.remove(event.pointer);
+                _cancel();
+              },
+              child: AnimatedBuilder(
+                animation: _pull,
+                builder: (_, child) {
+                  final amount = (_pull.value / _zoom.window.height).clamp(
+                    0.0,
+                    1.0,
+                  );
+                  return ColoredBox(
+                    color: canvas.withValues(alpha: 1 - amount),
+                    child: Padding(
+                      padding: EdgeInsets.only(top: top),
                       child: Transform.translate(
                         offset: Offset(0, _reduce ? 0 : _pull.value),
                         child: child,
                       ),
-                    );
-                  },
-                  child: GestureDetector(
-                    excludeFromSemantics: true,
-                    onDoubleTapDown: (event) => _tap = event.localPosition,
-                    onDoubleTap: _doubleTap,
-                    child: InteractiveViewer(
-                      key: const ValueKey('product-viewer'),
-                      transformationController: _zoom,
-                      maxScale: _maxZoom,
-                      child: Semantics(
-                        image: true,
-                        label: widget.name,
-                        hint: t.marketPhotoHint,
-                        child: FittedBox(
-                          child: Image(
-                            key: _picture,
-                            image: widget.image,
-                            excludeFromSemantics: true,
-                            errorBuilder: (_, _, _) => SizedBox.fromSize(
-                              size: _zoom.window,
-                              child: Center(
-                                child: Text(
-                                  t.marketPhotoError,
-                                  style: MarketType.body.copyWith(
-                                    color: Colors.white,
-                                  ),
+                    ),
+                  );
+                },
+                child: GestureDetector(
+                  excludeFromSemantics: true,
+                  onDoubleTapDown: (event) => _tap = event.localPosition,
+                  onDoubleTap: _doubleTap,
+                  child: InteractiveViewer(
+                    key: const ValueKey('product-viewer'),
+                    transformationController: _zoom,
+                    maxScale: _maxZoom,
+                    child: Semantics(
+                      image: true,
+                      label: widget.name,
+                      hint: t.marketPhotoHint,
+                      child: FittedBox(
+                        child: Image(
+                          key: _picture,
+                          image: widget.image,
+                          excludeFromSemantics: true,
+                          errorBuilder: (_, _, _) => SizedBox.fromSize(
+                            size: _zoom.window,
+                            child: Center(
+                              child: Text(
+                                t.marketPhotoError,
+                                style: MarketType.body.copyWith(
+                                  color: light ? Colors.black : Colors.white,
                                 ),
                               ),
                             ),
@@ -389,38 +394,38 @@ class _PhotoState() extends State<_Photo> with TickerProviderStateMixin {
                   ),
                 ),
               ),
-              // Keep the cross off the underlying list while the route fades.
-              FadeTransition(
-                opacity: widget.reveal.drive(
-                  CurveTween(
-                    curve: const Interval(.55, 1, curve: Curves.easeOut),
-                  ),
+            ),
+            // Keep the cross off the underlying list while the route fades.
+            FadeTransition(
+              opacity: widget.reveal.drive(
+                CurveTween(
+                  curve: const Interval(.55, 1, curve: Curves.easeOut),
                 ),
-                child: SafeArea(
-                  minimum: const EdgeInsets.all(HlSpace.s3),
-                  child: Align(
-                    alignment: AlignmentDirectional.topEnd,
-                    child: IconButton(
-                      key: const ValueKey('product-photo-close'),
-                      autofocus: true,
-                      tooltip: t.close,
-                      style: withFocusRing(
-                        IconButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          backgroundColor: Colors.black.withValues(alpha: .72),
-                          minimumSize: const Size.square(HlSize.target),
-                          visualDensity: VisualDensity.standard,
-                        ),
-                        Colors.white,
+              ),
+              child: SafeArea(
+                minimum: const EdgeInsets.all(HlSpace.s3),
+                child: Align(
+                  alignment: AlignmentDirectional.topEnd,
+                  child: IconButton(
+                    key: const ValueKey('product-photo-close'),
+                    autofocus: true,
+                    tooltip: t.close,
+                    style: withFocusRing(
+                      IconButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        backgroundColor: Colors.black.withValues(alpha: .72),
+                        minimumSize: const Size.square(HlSize.target),
+                        visualDensity: VisualDensity.standard,
                       ),
-                      onPressed: _close,
-                      icon: const Icon(Icons.close_rounded),
+                      Colors.white,
                     ),
+                    onPressed: _close,
+                    icon: const Icon(Icons.close_rounded),
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

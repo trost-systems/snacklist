@@ -7520,16 +7520,28 @@ abstract class AppLocalizations {
   /// **'Kopiere die Adresse und füge sie in deinem Assistenten als MCP-Server hinzu. Melde dich bei Snacklist an und wähle deine Listen. Du brauchst dafür keinen Schlüssel.'**
   String get agentInstructions;
 
+  /// How to use the AI setup message. The shopper copies it into their own chat.
+  ///
+  /// In de, this message translates to:
+  /// **'Kopiere den Text. Öffne deine KI-App und füge ihn in den Chat ein.'**
+  String get agentPasteSetup;
+
+  /// Disclosure for the three manual steps if pasting the message does not work.
+  ///
+  /// In de, this message translates to:
+  /// **'Klappt nicht? Manuell einrichten'**
+  String get agentManualSetup;
+
   /// Market access AK1 OAuth guide
   ///
   /// In de, this message translates to:
-  /// **'Assistent öffnen'**
+  /// **'Snacklist hinzufügen'**
   String get agentGuideStep1Title;
 
   /// Market access AK1 OAuth guide
   ///
   /// In de, this message translates to:
-  /// **'Suche in deiner KI-App nach Snacklist oder bitte sie, Snacklist zu verbinden.'**
+  /// **'Suche in den Verbindungen deiner KI-App nach Snacklist. Fehlt der Eintrag, nutze die MCP-Serveradresse unter „Erweitert“.'**
   String get agentGuideStep1Body;
 
   /// Market access AK1 OAuth guide

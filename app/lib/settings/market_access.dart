@@ -16,7 +16,7 @@ import 'package:family_groceries/settings/chatgpt_listing.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// OAuth guide first (AK1), then connected apps, Siri and Advanced for keys.
+/// Copy the setup message first. Keep the manual steps available as a fallback.
 /// An active API or MCP key always stays in sight.
 class const MarketAccessBody({
   required final Widget? lock,
@@ -35,6 +35,7 @@ class const MarketAccessBody({
 
 class _MarketAccessBodyState() extends State<MarketAccessBody> {
   late final AppLifecycleListener _lifecycle;
+  var _manual = false;
   var _expanded = false;
   var _visible = false;
   var _resumePending = false;
@@ -102,7 +103,7 @@ class _MarketAccessBodyState() extends State<MarketAccessBody> {
       SectionLoading() => false,
     };
     // Short settings page: keep Advanced and keys built so a scroll can
-    // find them after the OAuth guide and setup prompt above.
+    // find them after the setup prompt and optional manual steps above.
     return ListView(
       key: const ValueKey('access-screen'),
       scrollCacheExtent: const ScrollCacheExtent.pixels(4000),
@@ -111,53 +112,23 @@ class _MarketAccessBodyState() extends State<MarketAccessBody> {
       ),
       children: [
         if (empty) ?widget.lock,
-        MarketSectionTitle(t.agentConnect),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            HlSpace.s4,
-            HlSpace.s1,
-            HlSpace.s4,
-            HlSpace.s2,
-          ),
-          child: Column(
-            key: const ValueKey('oauth-guide'),
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: HlSpace.s4,
-            children: [
-              _GuideStep(
-                1,
-                t.agentGuideStep1Title,
-                t.agentGuideStep1Body,
-                action: widget.canSetUp && widget.showChatGpt
-                    ? LegalLink(
-                        url: Uri.parse(chatgptListingUrl),
-                        builder: (context, open) => MarketButton(
-                          key: const ValueKey('assistant-open-listing'),
-                          colors: c,
-                          role: MarketRole.secondary,
-                          label: t.agentOpen(t.accessChatGptLink),
-                          onPressed: open,
-                        ),
-                      )
-                    : null,
-              ),
-              _GuideStep(2, t.agentGuideStep2Title, t.agentGuideStep2Body),
-              _GuideStep(3, t.agentGuideStep3Title, t.agentGuideStep3Body),
-            ],
-          ),
-        ),
-        if (widget.canSetUp)
+        if (widget.canSetUp) ...[
+          MarketSectionTitle(t.agentConnect),
           Padding(
             padding: const EdgeInsets.fromLTRB(
               HlSpace.s4,
               HlSpace.s2,
               HlSpace.s4,
-              HlSpace.s4,
+              HlSpace.s1,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: HlSpace.s3,
               children: [
+                Text(
+                  t.agentPasteSetup,
+                  style: MarketType.body.copyWith(color: c.text),
+                ),
                 DecoratedBox(
                   decoration: BoxDecoration(
                     color: c.field,
@@ -186,6 +157,64 @@ class _MarketAccessBodyState() extends State<MarketAccessBody> {
               ],
             ),
           ),
+          MarketDisclosureRow(
+            key: const ValueKey('assistant-manual'),
+            expanded: _manual,
+            label: t.agentManualSetup,
+            onTap: () => setState(() => _manual = !_manual),
+          ),
+          AnimatedSize(
+            alignment: Alignment.topCenter,
+            duration: hlMotion(context, HlDuration.medium),
+            curve: HlEasing.standard,
+            child: _manual
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      HlSpace.s4,
+                      HlSpace.s1,
+                      HlSpace.s4,
+                      HlSpace.s2,
+                    ),
+                    child: Column(
+                      key: const ValueKey('oauth-guide'),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: HlSpace.s4,
+                      children: [
+                        _GuideStep(
+                          1,
+                          t.agentGuideStep1Title,
+                          t.agentGuideStep1Body,
+                          action: widget.showChatGpt
+                              ? LegalLink(
+                                  url: Uri.parse(chatgptListingUrl),
+                                  builder: (context, open) => MarketButton(
+                                    key: const ValueKey(
+                                      'assistant-open-listing',
+                                    ),
+                                    colors: c,
+                                    role: MarketRole.secondary,
+                                    label: t.agentOpen(t.accessChatGptLink),
+                                    onPressed: open,
+                                  ),
+                                )
+                              : null,
+                        ),
+                        _GuideStep(
+                          2,
+                          t.agentGuideStep2Title,
+                          t.agentGuideStep2Body,
+                        ),
+                        _GuideStep(
+                          3,
+                          t.agentGuideStep3Title,
+                          t.agentGuideStep3Body,
+                        ),
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
         MarketSectionTitle(
           t.connectedApps,
           badge: IconButton(
@@ -246,19 +275,13 @@ class _MarketAccessBodyState() extends State<MarketAccessBody> {
         if (showKeys)
           MarketSectionTitle(t.agentAdvanced)
         else
-          Semantics(
+          MarketDisclosureRow(
+            key: const ValueKey('access-advanced'),
             expanded: _expanded,
-            child: MarketMenuRow(
-              key: const ValueKey('access-advanced'),
-              label: t.agentAdvanced,
-              detail: t.agentAdvancedHint,
-              icon: Icons.key_outlined,
-              end: Icon(
-                _expanded ? Icons.expand_less : Icons.expand_more,
-                color: c.detail,
-              ),
-              onTap: () => setState(() => _expanded = !_expanded),
-            ),
+            label: t.agentAdvanced,
+            detail: t.agentAdvancedHint,
+            icon: Icons.key_outlined,
+            onTap: () => setState(() => _expanded = !_expanded),
           ),
         AnimatedSize(
           alignment: Alignment.topCenter,

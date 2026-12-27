@@ -121,6 +121,7 @@ class _MarketToggleRowState()
       switchTrack ? _Kind.track : _Kind.check,
     );
     return Semantics(
+      container: switchTrack,
       toggled: switchTrack ? value : null,
       checked: switchTrack ? null : value,
       child: buildToggleableWithChild(
@@ -343,7 +344,6 @@ Widget _indicator(
 ) {
   final track = kind == _Kind.track;
   final enabled = state.isInteractive;
-  final edge = enabled ? c.text : c.divider;
   final face = !enabled
       ? c.highlight
       : fill == SelectionFill.ink
@@ -379,7 +379,14 @@ Widget _indicator(
         padding: track ? const EdgeInsets.all(3) : null,
         decoration: BoxDecoration(
           color: Color.lerp(c.paper, face, p),
-          border: Border.all(width: HlBorder.width, color: edge),
+          border: Border.all(
+            width: HlBorder.width,
+            color: !enabled
+                ? c.divider
+                : fill == SelectionFill.colour && p >= .5
+                ? c.selectionEdge
+                : c.text,
+          ),
           borderRadius: kind == _Kind.check
               ? marketCorners(MarketTokens.checkRound, MarketTokens.checkTight)
               : BorderRadius.circular(HlRadius.full),
