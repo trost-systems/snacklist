@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { boxOf, itemRow, openEdit, openTab, pickInSheet, reveal, saveEdit } from './helpers';
+import { boxOf, itemRow, openEdit, openTab, pickInSheet, saveEdit } from './helpers';
 
 /**
  * The list's group headings, top to bottom. The Erste Schritte card (job 168b), the list's first
@@ -11,25 +11,16 @@ export async function groupHeadings(page: Page): Promise<string[]> {
   return headings.filter((h) => !h.startsWith('Erste Schritte'));
 }
 
-/** The heading of the group an item row sits in: the nearest heading above it. */
-export async function groupOf(page: Page, item: string): Promise<string | undefined> {
-  const row = await itemRow(page, item).boundingBox();
-  if (!row) return undefined;
-  let found: string | undefined;
-  let foundY = -Infinity;
-  for (const heading of await page.getByRole('heading', { level: 2 }).all()) {
-    const box = await heading.boundingBox();
-    if (box && box.y < row.y && box.y > foundY) {
-      foundY = box.y;
-      found = (await heading.textContent()) ?? undefined;
-    }
-  }
-  return found;
-}
-
-export async function expectGroup(page: Page, item: string, group: string): Promise<void> {
-  await reveal(page, itemRow(page, item));
-  await expect.poll(() => groupOf(page, item), { message: `${item} is under ${group}` }).toBe(group);
+// Category headings are gone. Verify the classifier on the saved item, using
+// the same user's RLS-protected catalog as the app.
+export async function expectGroup(api: SupabaseClient, item: string, group: string): Promise<void> {
+  const { data: target, error } = await api.from('categories').select('id').eq('name', group).single();
+  if (error) throw error;
+  await expect.poll(async () => {
+    const { data, error: readError } = await api.from('items').select('category_id').eq('name', item).eq('status', 'active').maybeSingle();
+    if (readError) throw readError;
+    return data?.category_id;
+  }, { message: `${item} was classified as ${group}` }).toBe(target.id);
 }
 
 /**
@@ -135,11 +126,12 @@ export async function setStore(page: Page, item: string, store: string): Promise
   await saveEdit(page);
 }
 
-/** Moves [item] to [category] in its edit sheet. */
-export async function setCategory(page: Page, item: string, category: string): Promise<void> {
-  await openEdit(page, item);
-  await pickInSheet(page, 'Kategorie', category);
-  await saveEdit(page);
+/** A category correction from a client that still exposes the editor. */
+export async function setCategory(api: SupabaseClient, item: string, category: string): Promise<void> {
+  const { data: target, error } = await api.from('categories').select('id').eq('name', category).single();
+  if (error) throw error;
+  const changed = await api.from('items').update({ category_id: target.id }).eq('name', item).eq('status', 'active').select('id').single();
+  expect(changed.error).toBeNull();
 }
 
 /** Opens Liste → Anpassen (job 78): the stores, "Ohne Laden" pinned last. */

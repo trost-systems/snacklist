@@ -58,9 +58,9 @@ export async function householdWithItems(email: string, names: string[], { store
   const { error } = await anonClient().auth.signUp({ email, password });
   if (error) throw error;
   const api = await apiAs(email);
-  const { data: household, error: created } = await api.rpc('create_household', { p_name: 'Messung', p_stores: stores });
+  const { data: household, error: created } = await api.rpc('create_independent_list', { p_request_id: crypto.randomUUID(), p_name: 'Messung', p_stores: stores });
   if (created) throw created;
-  const householdId = (household as { id: string }).id;
+  const householdId = household as string;
   for (let i = 0; i < names.length; i += 50) {
     const { error: inserted } = await api.from('items')
       .insert(names.slice(i, i + 50).map((name) => ({ household_id: householdId, name })));

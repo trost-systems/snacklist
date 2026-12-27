@@ -2,18 +2,18 @@ import { type Browser, expect, type Page, test } from './fixtures';
 import {
   addItem,
   apiAs,
-  createHousehold,
+  createShoppingList,
   householdChip,
   itemRow,
   joinWithCode,
   newEmail,
+  openHouseholds,
   openMore,
   openPremium,
   password,
   screenshot,
   signUp,
   signUpWithHousehold,
-  skipInvite,
   switchHousehold,
   typeInto,
   openEmailSignIn,
@@ -41,7 +41,7 @@ const lifetimeWhileYearly = (page: Page, rest: RegExp) =>
 const billingContinues = (page: Page) =>
   page.getByText(/^Dein Jahresabo für Snacklist Premium läuft weiter und wird über dein Apple- bzw\. Google-Konto/);
 const billingOther = (page: Page) =>
-  page.getByText('Ein Jahresabo für diesen Haushalt läuft weiter, bis es gekündigt wird.');
+  page.getByText('Ein Jahresabo für diese Liste läuft weiter, bis es gekündigt wird.');
 
 /** A fresh invite code for [email]'s household, through their own API client. */
 async function inviteCode(email: string): Promise<string> {
@@ -183,25 +183,26 @@ test('leaving a household with a yearly plan: the subscriber hears it first, the
   const otherEmail = newEmail('leave-other');
   const other = await newPage(browser);
   await signUp(other, otherEmail);
-  await createHousehold(other, { name: 'Familie Trost' });
-  await skipInvite(other);
+  await createShoppingList(other, { name: 'Familie Trost' });
+
   const code = await inviteCode(otherEmail);
   // Job 169b: joining adds a household and leaves nothing, so nothing about billing comes up.
   await peter.goto(invitePath(code));
-  await peter.getByRole('button', { name: 'Haushalt beitreten', exact: true }).click();
+  await peter.getByRole('button', { name: 'Liste beitreten', exact: true }).click();
   await expect(householdChip(peter, 'Familie Trost')).toBeVisible();
   await expect(billingContinues(peter)).toHaveCount(0);
 
   // Leaving the household with the plan, from its page, is where the subscriber hears it.
-  await switchHousehold(peter, 'Familie Trost', 'Unser Haushalt');
-  await openMore(peter, 'Unser Haushalt');
-  await peter.getByRole('button', { name: 'Haushalt verlassen', exact: true }).click();
-  await expect(peter.getByText('„Unser Haushalt“ verlassen?')).toBeVisible();
-  await peter.getByRole('button', { name: 'Haushalt verlassen', exact: true }).last().click();
+  await switchHousehold(peter, 'Familie Trost', 'Einkaufsliste');
+  await openHouseholds(peter, 'Einkaufsliste');
+  await peter.getByRole('button', { name: 'Einkaufsliste verwalten' }).click();
+  await peter.getByRole('button', { name: 'Liste verlassen', exact: true }).click();
+  await expect(peter.getByRole('alertdialog')).toBeVisible();
+  await peter.getByRole('button', { name: 'Liste verlassen', exact: true }).last().click();
   await expect(billingContinues(peter)).toBeVisible();
   await peter.getByRole('button', { name: 'Trotzdem fortfahren' }).click();
   await expect(peter).toHaveURL(/\/$/, { timeout: 10_000 });
-  await expect(householdChip(peter, 'Familie Trost'), 'on to his other household').toBeVisible();
+  await expect(peter.getByRole('button', { name: 'Familie Trost', exact: true }), 'on to his other list').toBeVisible();
   expect(await householdOf(peterEmail)).toBe(await householdOf(otherEmail));
   expect(await householdOf(peterEmail)).not.toBe(household);
 });
@@ -219,9 +220,7 @@ test.describe('in English', () => {
   await typeInto(page.getByRole('textbox', { name: 'Password' }), password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.getByRole('button', { name: "Don't allow", exact: true }).click();
-    await createHousehold(page, { lang: 'en' });
-    // The invite step stays until it is left.
-    await page.getByRole('button', { name: 'Later', exact: true }).click();
+    await createShoppingList(page, { lang: 'en' });
     await expect(page.getByRole('textbox', { name: 'What do you need?' })).toBeVisible();
     expect(await subscribe(email, `4905${Date.now()}`)).toBe('granted');
     await page.goto('/more/lifetime');

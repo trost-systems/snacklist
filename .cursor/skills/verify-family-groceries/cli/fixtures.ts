@@ -262,9 +262,8 @@ async function seedHousehold(
 ): Promise<void> {
   const owner = h.members[0];
   const ownerToken = tokens[owner];
-  // The app's own path: create_household seeds the categories; the household has no store yet.
-  const household = (await api.rpc('create_household', { p_name: h.name }, ownerToken)) as JsonObject;
-  const hid = household.id as string;
+  // The app's own path: create_independent_list seeds the categories; the household has no store yet.
+  const hid = (await api.rpc('create_independent_list', { p_request_id: crypto.randomUUID(), p_name: h.name }, ownerToken)) as string;
   m.households[h.handle] = { id: hid, name: h.name, members: h.members };
   m.created.households.push(hid);
   await save();
@@ -289,7 +288,7 @@ async function seedHousehold(
   if (missing.length || seeded.length !== SEEDED_CATEGORIES.length) {
     throw new FgError(
       'seed_drift',
-      `create_household no longer seeds what cli/scenario.ts expects: missing ${
+      `create_independent_list no longer seeds what cli/scenario.ts expects: missing ${
         missing.map((c) => `category "${c}"`).join(', ') || `(${seeded.length} categories)`
       }.`,
       'Update SEEDED_CATEGORIES in cli/scenario.ts to match seed_household in supabase/migrations.',

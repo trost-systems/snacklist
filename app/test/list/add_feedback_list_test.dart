@@ -6,10 +6,10 @@ import 'package:family_groceries/core/open_app.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/add_sheet/add_sheet.dart';
 import 'package:family_groceries/list/add_sheet/suggestion.dart';
-import 'package:family_groceries/list/household_chip.dart';
-import 'package:family_groceries/list/list_cache.dart' show noStoreKey;
+
 import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/list/list_screen.dart';
+import 'package:family_groceries/list/list_switcher_button.dart';
 import 'package:family_groceries/list/list_view/dividers.dart';
 import 'package:family_groceries/list/list_view/glide.dart';
 import 'package:family_groceries/list/list_view/item_row.dart';
@@ -135,7 +135,7 @@ void main() {
     testWidgets('drops its headings, and each add lands under „Gerade '
         'hinzugefügt“ just above the sheet', (tester) async {
       await pumpList(tester);
-      expect(find.byType(CategoryDivider), findsWidgets);
+      expect(find.byType(CategoryDivider), findsNothing);
       expect(find.byType(StoreDivider), findsWidgets);
 
       await open(tester);
@@ -162,7 +162,7 @@ void main() {
       expect(find.byType(CategoryDivider), findsNothing);
     });
 
-    testWidgets('closing glides back into stores and categories, the adds '
+    testWidgets('closing glides back into stores, the adds '
         'in their places', (tester) async {
       await pumpList(tester);
       await open(tester);
@@ -177,21 +177,13 @@ void main() {
       );
       await tester.pump(glideDuration ~/ 2);
       expect(justAdded(), findsNothing);
-      expect(find.byType(CategoryDivider), findsWidgets);
+      expect(find.byType(CategoryDivider), findsNothing);
       expect(shiftOf(tester, 'Milch'), isNot(Offset.zero), reason: 'moving');
       await tester.pumpAndSettle();
       expect(shiftOf(tester, 'Milch'), Offset.zero);
       expect(justAdded(), findsNothing);
       expect(find.byType(StoreDivider), findsWidgets);
-      final milk = item(tester, 'Milch');
-      final block = find.byKey(
-        ValueKey('category-${milk.storeId ?? noStoreKey}-${milk.categoryId}'),
-      );
-      expect(block, findsOneWidget);
-      expect(
-        tester.getTopLeft(rowOf('Milch')).dy,
-        greaterThan(tester.getTopLeft(block).dy),
-      );
+      expect(rowOf('Milch'), findsOneWidget);
     });
 
     testWidgets('reduced motion: back at once', (tester) async {
@@ -200,7 +192,7 @@ void main() {
       await add(tester, 'Milch');
       await close(tester);
       await tester.pump();
-      expect(find.byType(CategoryDivider), findsWidgets);
+      expect(find.byType(CategoryDivider), findsNothing);
       expect(justAdded(), findsNothing);
       expect(shiftOf(tester, 'Milch'), Offset.zero, reason: 'no glide');
       await tester.pumpAndSettle();
@@ -241,7 +233,7 @@ void main() {
       await pumpList(tester, feedback: false);
       await open(tester);
       await add(tester, 'Milch');
-      expect(find.byType(CategoryDivider), findsWidgets);
+      expect(find.byType(CategoryDivider), findsNothing);
       expect(justAdded(), findsNothing);
     });
   });
@@ -344,9 +336,9 @@ void main() {
     });
   });
 
-  // Job 288: the store and category are picked in the added item's
+  // Job 288: the store are picked in the added item's
   // details; the sheet has no chip row of its own.
-  group('the store and category', () {
+  group('the store', () {
     Finder key(String key) => find.byKey(ValueKey(key));
     double sheetHeight(WidgetTester tester) =>
         tester.getSize(key('add-sheet-surface')).height;
@@ -379,7 +371,7 @@ void main() {
         ),
       );
       expect(line, findsOneWidget);
-      for (final inside in ['chip-category', 'added-quantity', 'added-brand']) {
+      for (final inside in ['added-quantity', 'added-brand']) {
         expect(find.descendant(of: line, matching: key(inside)), findsOne);
       }
     });
@@ -397,25 +389,12 @@ void main() {
       expect(item(tester, 'Milch').storeId, 'dm');
       await tester.pumpAndSettle();
 
-      // Past the store's chip, at the line's end on a phone.
-      await tester.ensureVisible(key('chip-category'));
-      await tester.pumpAndSettle();
-      await tester.tap(key('chip-category'));
-      await tester.pumpAndSettle();
-      final option = key('category-option-other');
-      expect(
-        option.hitTestable(),
-        findsOneWidget,
-        reason: 'the options come into view',
-      );
-      await tester.tap(option);
-      await tester.pump();
-      expect(item(tester, 'Milch').categoryId, 'other');
+      expect(key('chip-category'), findsNothing);
       expect(key('added-quantity'), findsOneWidget, reason: 'details stay');
       await tester.pumpAndSettle();
     });
 
-    testWidgets('a chip opened out of view, by a screen reader, scrolls '
+    testWidgets('the screen reader opens the store chip and brings it '
         'into view with its options', (tester) async {
       final semantics = tester.ensureSemantics();
       await pumpList(tester);
@@ -424,18 +403,12 @@ void main() {
       final sheet = tester.getRect(
         find.byKey(const ValueKey('add-sheet-surface')),
       );
-      expect(
-        tester.getRect(key('chip-category')).right,
-        greaterThan(sheet.right),
-        reason: 'past the line end on a phone',
-      );
-
-      tester.semantics.tap(find.semantics.byLabel(RegExp('^Kategorie')));
+      tester.semantics.tap(find.semantics.byLabel(RegExp('^Laden')));
       await tester.pumpAndSettle();
-      final chip = tester.getRect(key('chip-category'));
+      final chip = tester.getRect(key('chip-store'));
       expect(chip.right, lessThanOrEqualTo(sheet.right));
       expect(chip.left, greaterThanOrEqualTo(sheet.left));
-      expect(key('category-option-other').hitTestable(), findsOneWidget);
+      expect(key('store-option-dm').hitTestable(), findsOneWidget);
       semantics.dispose();
     });
 
@@ -443,7 +416,7 @@ void main() {
       await pumpList(tester, feedback: false);
       await open(tester);
       expect(key('chip-store'), findsOneWidget);
-      expect(key('chip-category'), findsOneWidget);
+      expect(key('chip-category'), findsNothing);
     });
   });
 
@@ -482,7 +455,7 @@ void main() {
 
       await open(tester);
       expect(shownOf(tester, edit()), 0);
-      expect(shownOf(tester, find.byType(HouseholdChip)), 0);
+      expect(shownOf(tester, find.byType(ListSwitcherButton)), 0);
       expect(edit().hitTestable(), findsNothing);
       expect(find.semantics.byLabel('Anpassen'), findsNothing);
       expect(

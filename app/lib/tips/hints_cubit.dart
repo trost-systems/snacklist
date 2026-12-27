@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/events.dart';
 import 'package:family_groceries/analytics/flags.dart';
-import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/tips/checklist.dart';
@@ -32,7 +31,6 @@ class HintsCubit(
   final HintStore _store,
   final ListCubit _list, {
   required final HintPlatform platform,
-  HouseholdKind? kind,
   final HintHost host = const HintHost(),
   final Analytics? analytics,
   final Flags? flags,
@@ -46,7 +44,6 @@ class HintsCubit(
   final DateTime Function() _clock = clock ?? DateTime.now;
   late final _registry = registry ?? hints;
   final DateTime _startedAt = (clock ?? DateTime.now)();
-  var _kind = kind;
   UsageLog? _log;
   UsageLog? _saved;
   var _firstSession = false;
@@ -83,18 +80,13 @@ class HintsCubit(
   }
 
   /// What is on screen: a sheet, dialog or keyboard over the list, whether
-  /// the List tab shows, and the household's kind (it may arrive late).
-  void screen({
-    required bool covered,
-    required bool listHidden,
-    required HouseholdKind? kind,
-  }) {
-    if (covered == _covered && listHidden == _listHidden && kind == _kind) {
+  /// the List tab shows.
+  void screen({required bool covered, required bool listHidden}) {
+    if (covered == _covered && listHidden == _listHidden) {
       return;
     }
     _covered = covered;
     _listHidden = listHidden;
-    _kind = kind;
     _update();
   }
 
@@ -179,20 +171,17 @@ class HintsCubit(
     if (log == null || log.saw(signal)) {
       return false;
     }
-    return (signal == Signal.assistantConnected &&
-            (_checklist(log)?.has(ChecklistStep.assistant) ?? false)) ||
-        _registry.any(
-          (hint) =>
-              hint.retiredBy == signal &&
-              hint.offered(platform, canAddHousehold: host.canAddHousehold) &&
-              !hint.doneIn(log),
-        );
+    return _registry.any(
+      (hint) =>
+          hint.retiredBy == signal &&
+          hint.offered(platform) &&
+          !hint.doneIn(log),
+    );
   }
 
   /// The checklist unless the user hid it in this household.
-  Checklist? _checklist(UsageLog log) => _list.state.prefs.hintDismissed
-      ? null
-      : Checklist.of(log, kind: _kind, owner: _owner);
+  Checklist? _checklist(UsageLog log) =>
+      _list.state.prefs.hintDismissed ? null : Checklist.of(log, owner: _owner);
 
   /// A member list without the user (not loaded yet) counts as theirs.
   bool get _owner =>
@@ -216,9 +205,6 @@ class HintsCubit(
       }
       if (catalog.members.length > 1) {
         log = log.note(Signal.memberJoined);
-      }
-      if (catalog.members.any((m) => m.id == _userId && m.role == 'owner')) {
-        log = log.note(Signal.householdOwned);
       }
       final checklist = _checklist(log);
       for (final (:step, :done)
@@ -250,8 +236,6 @@ class HintsCubit(
           stores: catalog.stores.length,
           members: catalog.members.length,
           owner: _owner,
-          kind: _kind,
-          canAddHousehold: host.canAddHousehold,
           categoriesHidden: flags?.isOn(hideCategoriesFlag) ?? false,
         );
         if (nextHint(_registry, log, now, context) case final hint?) {

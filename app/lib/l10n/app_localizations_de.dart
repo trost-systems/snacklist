@@ -118,23 +118,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String editSaidList(String list) {
-    return 'Auf die Liste $list verschoben';
-  }
-
-  @override
-  String listTabArrived(int count, String list, String household) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Auf Liste $list im Haushalt $household, $count offen',
-      one: 'Auf Liste $list im Haushalt $household, 1 offen',
-      zero: 'Auf Liste $list im Haushalt $household, nichts offen',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String alreadyOnList(String name) {
     return '$name steht schon auf der Liste';
   }
@@ -332,12 +315,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get inviteMember => 'Leute einladen';
-
-  @override
-  String get inviteScreenTitle => 'Gemeinsam einkaufen';
-
-  @override
   String get signOut => 'Abmelden';
 
   @override
@@ -421,29 +398,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get onboardingTitle => 'Willkommen bei Snacklist';
 
   @override
-  String get onboardingBody =>
-      'Snacklist teilt eine Einkaufsliste mit allen in deinem Haushalt. Erstelle einen neuen Haushalt oder nimm eine Einladung an.';
-
-  @override
   String get householdName => 'Name des Haushalts';
 
   @override
-  String get householdNameDefault => 'Unser Haushalt';
-
-  @override
-  String get householdNameHintFurther => 'z. B. Eltern, WG, Verein';
-
-  @override
-  String get createHousehold => 'Haushalt erstellen';
-
-  @override
   String get inviteCode => 'Einladungscode';
-
-  @override
-  String get joinHousehold => 'Haushalt beitreten';
-
-  @override
-  String get joinTitle => 'Haushalt beitreten';
 
   @override
   String get invalidInvite => 'Dieser Code ist ungültig oder abgelaufen.';
@@ -462,11 +420,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String consentSignedInAs(String email) {
     return 'Angemeldet als $email';
-  }
-
-  @override
-  String consentHousehold(String name) {
-    return 'Haushalt: $name';
   }
 
   @override
@@ -721,9 +674,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die Änderung konnte nicht gespeichert werden.';
 
   @override
-  String get tooManyLists => 'Hier passen höchstens 50 Listen rein.';
-
-  @override
   String get storeLayoutHint =>
       'Ordne die Kategorien so, wie du durch den Laden gehst. Tippe auf eine Kategorie, um sie umzubenennen.';
 
@@ -803,28 +753,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'Dein Konto, dein Profil, deine Zugriffsschlüssel und deine verbundenen Apps werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.';
 
   @override
-  String accountDeleteKept(String household, String names) {
-    return 'Der Haushalt „$household“ bleibt für $names mit der ganzen Liste erhalten. Deine Einträge bleiben dort, aber ohne deinen Namen.';
-  }
-
-  @override
-  String accountDeleteKeptUnnamed(String household) {
-    return 'Der Haushalt „$household“ bleibt für die anderen Mitglieder mit der ganzen Liste erhalten. Deine Einträge bleiben dort, aber ohne deinen Namen.';
-  }
-
-  @override
   String namesAnd(String first, String last) {
     return '$first und $last';
   }
-
-  @override
-  String accountDeleteDeleted(String household) {
-    return 'Du bist das letzte Mitglied. Deshalb wird der Haushalt „$household“ mit Liste, Verlauf, Kategorien und Läden gelöscht.';
-  }
-
-  @override
-  String get accountDeleteNone =>
-      'Du bist in keinem Haushalt, geteilte Daten gibt es nicht.';
 
   @override
   String get accountDeleteNoneList =>
@@ -837,23 +768,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get accountDeletePremium =>
       'Du hast Snacklist Premium. Es gehört zu deinem Konto und endet, wenn du es löschst. Hast du ein Jahresabo, rechnen Apple bzw. Google weiter ab: Kündige es vorher im App Store oder bei Google Play.';
-
-  @override
-  String accountDeleteArchived(int count, String names) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Deine archivierten Haushalte $names werden mit deinem Konto gelöscht.',
-      one: 'Dein archivierter Haushalt $names wird mit deinem Konto gelöscht.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String quotedName(String name) {
-    return '„$name“';
-  }
 
   @override
   String get accountDeletePremiumAck =>
@@ -880,11 +794,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get accountFateOffline =>
-      'Keine Internetverbindung. Was mit deinem Haushalt passiert, konnte nicht geladen werden.';
+      'Keine Internetverbindung. Was mit deinen Listen passiert, konnte nicht geladen werden.';
 
   @override
   String accountFateFailed(String code) {
-    return 'Was mit deinem Haushalt passiert, konnte nicht geladen werden ($code).';
+    return 'Was mit deinen Listen passiert, konnte nicht geladen werden ($code).';
   }
 
   @override
@@ -1456,7 +1370,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get feedbackScreenshotNote =>
-      'Zeigt alles, was auf dem Bildschirm war, auch Einträge und Namen aus deinem Haushalt. Verdecke vorher, was wir nicht sehen sollen.';
+      'Zeigt alles, was auf dem Bildschirm war, auch Einträge und Namen von deiner Liste. Verdecke vorher, was wir nicht sehen sollen.';
 
   @override
   String get feedbackScreenshotNoteList =>
@@ -1660,21 +1574,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get feedbackNoteMissing => 'Diese Notiz gibt es nicht.';
 
   @override
-  String get onboardingCreateHint =>
-      'Eine neue Liste, zu der du danach Leute einlädst.';
-
-  @override
-  String get onboardingJoin => 'Einladung annehmen';
-
-  @override
-  String get onboardingJoinHint =>
-      'Du hast einen Link oder einen Code bekommen.';
-
-  @override
-  String get householdNameInvalid =>
-      'Gib einen Namen mit 1 bis 80 Zeichen ein.';
-
-  @override
   String get storesChoice => 'Läden';
 
   @override
@@ -1709,24 +1608,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get inviteCheck => 'Weiter';
 
   @override
-  String get invitePreview => 'Einladung in den Haushalt';
-
-  @override
-  String get invitePartnerBody =>
-      'Teile den Link oder den Code mit den Leuten, mit denen du einkaufst. Die Einladung gilt 7 Tage und für eine Person.';
-
-  @override
   String get later => 'Später';
 
   @override
-  String get toTheList => 'Weiter zur Liste';
-
-  @override
   String get startTagline => 'Eure Einkaufsliste. Live auf jedem Handy.';
-
-  @override
-  String get startWelcome =>
-      'Willkommen! In zwei Minuten steht eure gemeinsame Liste, mit allem, was gerade fehlt.';
 
   @override
   String get startGo => 'Los geht\'s';
@@ -1736,10 +1621,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get loginNew => 'Neu bei Snacklist? Los geht\'s';
-
-  @override
-  String get joinerAccountWhy =>
-      'Ein Konto brauchst du, damit die gemeinsame Liste mit dem Haushalt synchron bleibt, zu dem du eingeladen wurdest.';
 
   @override
   String onboardingProgress(int step, int count) {
@@ -1775,59 +1656,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get onboardingExitStay => 'Weiter einrichten';
 
   @override
-  String get whoTitle => 'Mit wem kaufst du ein?';
-
-  @override
-  String get whoBody =>
-      'Wähl alles, was passt. Danach richten sich Name, Einladung und deine ersten Tipps.';
-
-  @override
-  String get kindPartner => 'Partner·in';
-
-  @override
-  String get kindFamily => 'Familie';
-
-  @override
-  String get kindFlat => 'WG';
-
-  @override
-  String get kindClub => 'Verein oder Team';
-
-  @override
-  String get kindSolo => 'Nur ich';
-
-  @override
-  String get kindOther => 'Andere';
-
-  @override
-  String get whoOtherLabel => 'Mit wem noch?';
-
-  @override
-  String get whoOtherHint => 'z. B. Nachbarn';
-
-  @override
-  String whoSeveral(String first) {
-    return 'Wir starten mit „$first“. Die anderen merken wir uns für später.';
-  }
-
-  @override
-  String get nameTitle => 'Wie soll euer Haushalt heißen?';
-
-  @override
   String get nameBody =>
       'Den Namen sehen alle, die du einlädst. Du kannst ihn später ändern.';
-
-  @override
-  String get householdNameFamily => 'Unsere Familie';
-
-  @override
-  String get householdNameFlat => 'Unsere WG';
-
-  @override
-  String get householdNameClub => 'Unser Verein';
-
-  @override
-  String get householdNameSolo => 'Meine Liste';
 
   @override
   String get storesStepTitle => 'Wo kauft ihr ein?';
@@ -1882,44 +1712,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Fast geschafft. Mit einem Konto speichern wir eure Liste, und du kannst jemanden einladen.';
 
   @override
-  String get setupBusy => 'Wir richten euren Haushalt ein …';
-
-  @override
-  String get inviteStepPartner => 'Partner·in einladen';
-
-  @override
-  String get inviteStepFamily => 'Familie einladen';
+  String get setupBusy => 'Wir richten deine Liste ein …';
 
   @override
   String get inviteStepFlat => 'Mitbewohner einladen';
-
-  @override
-  String get inviteStepClub => 'Mitglieder einladen';
-
-  @override
-  String get inviteStepOther => 'Jemanden einladen';
-
-  @override
-  String get inviteStepBody =>
-      'Teile den Link mit der Person, mit der du einkaufst. Jede Einladung gilt 7 Tage und für eine Person.';
-
-  @override
-  String get inviteStepBodyClub =>
-      'Schick jedem Mitglied einen eigenen Link. Alle sehen dieselbe Liste.';
-
-  @override
-  String inviteStepWaiting(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count Artikel warten schon auf der Liste.',
-      one: '1 Artikel wartet schon auf der Liste.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get inviteAnother => 'Weitere Einladung';
 
   @override
   String get inviteJoined => 'Beigetreten';
@@ -1927,11 +1723,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String inviteJoinedName(String name) {
     return '$name ist beigetreten';
-  }
-
-  @override
-  String inviteShareTextCodeOnly(String code) {
-    return 'Komm in unseren Snacklist-Haushalt. Code: $code';
   }
 
   @override
@@ -1948,9 +1739,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get codeCopied => 'Code kopiert';
-
-  @override
-  String get invitesTitle => 'Einladungen';
 
   @override
   String get newInvite => 'Neue Einladung';
@@ -2037,10 +1825,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get lifetimeChecking =>
-      'Wir prüfen, ob dein Haushalt Snacklist Lifetime schon hat …';
-
-  @override
   String get lifetimeRefundLink =>
       'Doppelt gekauft? So bekommst du dein Geld zurück';
 
@@ -2071,10 +1855,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get refundHelpFaqLink => 'Mehr in den häufigen Fragen';
-
-  @override
-  String get joinTargetUnlocked =>
-      'Dieser Haushalt hat eine frühere Freischaltung. Snacklist Premium selbst gilt für dein Konto.';
 
   @override
   String get joinTargetUnlockedList =>
@@ -2263,10 +2043,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Wir prüfen, ob du Snacklist Premium schon hast …';
 
   @override
-  String get premiumHouseholdOnly =>
-      'Diese Freischaltung gilt für euren Haushalt. Snacklist Premium selbst gilt für dein Konto.';
-
-  @override
   String get premiumListOnly =>
       'Diese Freischaltung gilt für diese Liste. Snacklist Premium selbst gilt für dein Konto.';
 
@@ -2376,7 +2152,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get premiumBillingContinuesOther =>
-      'Ein Jahresabo für diesen Haushalt läuft weiter, bis es gekündigt wird.';
+      'Ein Jahresabo für diese Liste läuft weiter, bis es gekündigt wird.';
 
   @override
   String get premiumManageSubscription => 'Abo verwalten';
@@ -2422,15 +2198,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get apiScopeRead => 'Nur lesen';
 
   @override
-  String get apiScopeReadBody =>
-      'Liest die Liste, Kategorien und Läden. Ändert nichts.';
-
-  @override
   String get apiScopeReadWrite => 'Lesen und schreiben';
-
-  @override
-  String get apiScopeReadWriteBody =>
-      'Kann auch Einträge hinzufügen, ändern, abhaken und löschen, Listen und Läden anlegen und umbenennen und die Reihenfolge in einem Laden festlegen.';
 
   @override
   String get listKeyReadBody =>
@@ -2523,72 +2291,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Du bist schon in 20 Haushalten. Verlasse einen, bevor du einen neuen anlegst oder beitrittst.';
 
   @override
-  String get householdSwitch => 'Haushalt wechseln';
-
-  @override
-  String get householdsTitle => 'Deine Haushalte';
-
-  @override
-  String householdMembers(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count Mitglieder',
-      one: '1 Mitglied',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String householdOpenItems(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count offen',
-      one: '1 offen',
-      zero: 'nichts offen',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get householdCurrent => 'Angezeigt';
-
-  @override
-  String get newHousehold => 'Neuer Haushalt';
-
-  @override
   String get joinWithCode => 'Mit Code beitreten';
-
-  @override
-  String voiceDefaultRow(String household) {
-    return 'Siri, Alexa & KI nutzen: $household';
-  }
-
-  @override
-  String get voiceDefaultTitle => 'Standard für Siri, Alexa & KI';
-
-  @override
-  String get voiceDefaultBody =>
-      'Was du Siri, Alexa oder einem KI-Assistenten sagst, landet in diesem Haushalt.';
-
-  @override
-  String get voiceDefaultOn =>
-      'Siri, Alexa und KI-Assistenten nutzen diesen Haushalt.';
-
-  @override
-  String voiceDefaultOff(String household) {
-    return 'Siri, Alexa und KI-Assistenten nutzen gerade „$household“.';
-  }
-
-  @override
-  String get householdPageTitle => 'Haushalt';
-
-  @override
-  String get householdRename => 'Umbenennen';
-
-  @override
-  String get householdRenameTitle => 'Haushalt umbenennen';
 
   @override
   String get householdMembersTitle => 'Mitglieder';
@@ -2606,49 +2309,11 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die Mitglieder konnten nicht geladen werden.';
 
   @override
-  String get leaveHousehold => 'Haushalt verlassen';
-
-  @override
-  String leaveTitle(String household) {
-    return '„$household“ verlassen?';
-  }
-
-  @override
   String get leaveShared =>
       'Die anderen Mitglieder behalten die Liste. Zurück kommst du nur mit einer neuen Einladung.';
 
   @override
-  String get leaveLast =>
-      'Du bist das letzte Mitglied. Der Haushalt wird mit Liste, Verlauf, Kategorien und Läden gelöscht.';
-
-  @override
-  String leaveLifetimeEnds(String household) {
-    return '„$household“ hat eine frühere Freischaltung, die zum Haushalt gehört. Du bist das letzte Mitglied: Verlässt du ihn, wird der Haushalt gelöscht. Diese frühere Freischaltung endet mit ihm. Snacklist Lifetime, das zu deinem Konto gehört, bleibt davon unberührt.';
-  }
-
-  @override
-  String consentDefaultHousehold(String name) {
-    return 'Arbeitet in deinem Standard-Haushalt „$name“. Nennst du einen anderen deiner Haushalte, auch dort.';
-  }
-
-  @override
-  String get voiceDefaultMake => 'Als Standard nutzen';
-
-  @override
-  String get defaultListTitle => 'Liste für Siri, Alexa & KI';
-
-  @override
-  String defaultListRow(String list) {
-    return 'Liste: $list';
-  }
-
-  @override
   String get inviteSheetTitle => 'Leute einladen';
-
-  @override
-  String inviteSheetOpen(String name) {
-    return 'Leute in $name einladen';
-  }
 
   @override
   String get invitePersonTitle => 'Für eine Person';
@@ -2657,18 +2322,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get invitePersonBody => 'Ein Link für eine Person, 7 Tage gültig.';
 
   @override
-  String get inviteJoinPageHint =>
-      'Wer Link oder Code hat, sieht vor dem Beitritt deinen Namen, den Namen des Haushalts und ein paar Zahlen dazu. Gib beides nur an Personen weiter, die du einladen willst.';
-
-  @override
   String get inviteGroupTitle => 'Gruppenlink';
 
   @override
   String get inviteGroupBody =>
       'Für bis zu 50 Leute, 30 Tage gültig. Zeig den QR-Code oder teil den Link.';
-
-  @override
-  String get inviteGroupCreate => 'Gruppenlink erstellen';
 
   @override
   String inviteGroupUses(int count, int max) {
@@ -2680,21 +2338,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Der Link ist voll: Niemand kann mehr damit beitreten.';
 
   @override
-  String get inviteGroupRevoked =>
-      'Link widerrufen: Niemand kann mehr damit beitreten.';
-
-  @override
   String get inviteGroupRevoke => 'Link widerrufen';
-
-  @override
-  String get inviteGroupRenew => 'Neuen Link erstellen';
 
   @override
   String get inviteGroupRevokeTitle => 'Gruppenlink widerrufen?';
 
   @override
   String get inviteGroupRevokeBody =>
-      'Mit dem Link kann dann niemand mehr beitreten. Wer schon dabei ist, bleibt im Haushalt.';
+      'Mit dem Link kann dann niemand mehr beitreten. Wer schon dabei ist, behält den Zugriff auf die Liste.';
 
   @override
   String get marketListRevokeBody =>
@@ -2702,13 +2353,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get inviteGroupRevokeConfirm => 'Widerrufen';
-
-  @override
-  String get inviteGroupRenewTitle => 'Neuen Link erstellen?';
-
-  @override
-  String get inviteGroupRenewBody =>
-      'Der bisherige Link funktioniert dann nicht mehr. Wer schon dabei ist, bleibt im Haushalt.';
 
   @override
   String get inviteGroupQr => 'QR-Code des Gruppenlinks';
@@ -2725,24 +2369,6 @@ class AppLocalizationsDe extends AppLocalizations {
     final String dateString = dateDateFormat.format(date);
 
     return 'am $dateString';
-  }
-
-  @override
-  String inviteShareKind(String kind, String name, String link, String code) {
-    String _temp0 = intl.Intl.selectLogic(kind, {
-      'partner':
-          'Ich hab unsere Einkaufsliste in Snacklist angelegt. Komm dazu: $link · Code: $code',
-      'family':
-          'Unsere Familien-Einkaufsliste „$name“ ist jetzt in Snacklist. Komm dazu: $link · Code: $code',
-      'flat':
-          'Unsere WG-Einkaufsliste „$name“ ist jetzt in Snacklist. Komm dazu: $link · Code: $code',
-      'club':
-          'Wir planen die Einkäufe für „$name“ in Snacklist. Mach mit: $link · Code: $code',
-      'solo':
-          'Ich teile meine Einkaufsliste „$name“ in Snacklist mit dir: $link · Code: $code',
-      'other': 'Komm in unseren Snacklist-Haushalt: $link · Code: $code',
-    });
-    return '$_temp0';
   }
 
   @override
@@ -2763,7 +2389,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get memberRemoveAdmin => 'Adminrechte entziehen';
 
   @override
-  String get memberRemove => 'Aus dem Haushalt entfernen';
+  String get memberRemove => 'Aus der Liste entfernen';
 
   @override
   String memberRemoveTitle(String name) {
@@ -2771,17 +2397,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String memberRemoveBody(String name, String household) {
-    return '$name sieht die Liste von „$household“ dann nicht mehr und kommt über bisherige Einladungen oder den jetzigen Gruppenlink nicht zurück. In den nächsten 30 Tagen holt $name nur eine neue Einladung oder ein neuer Gruppenlink von einem Admin zurück.';
-  }
-
-  @override
   String get memberRemoveConfirm => 'Entfernen';
-
-  @override
-  String householdRemovedNotice(String name) {
-    return 'Du wurdest aus dem Haushalt „$name“ entfernt. 30 Tage lang kommst du über alte Einladungen nicht zurück. Beitreten kannst du in dieser Zeit nur über eine neue Einladung vom Hauptadmin oder einem Admin.';
-  }
 
   @override
   String householdGoneNotice(String name) {
@@ -2806,10 +2422,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Einladung gemerkt. Melde dich an, dann trittst du bei.';
 
   @override
-  String get householdNotOwner =>
-      'Admins ernennt nur, wer den Haushalt angelegt hat.';
-
-  @override
   String get listNotOwner => 'Admins ernennt nur, wer die Liste angelegt hat.';
 
   @override
@@ -2825,17 +2437,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get listNameLabel => 'Name der Liste';
 
   @override
-  String listAdded(String name) {
-    return 'Liste „$name“ angelegt';
-  }
-
-  @override
   String get listRenameTitle => 'Liste umbenennen';
-
-  @override
-  String listActions(String name) {
-    return 'Aktionen für „$name“';
-  }
 
   @override
   String get listMoveUp => 'Nach oben';
@@ -2849,28 +2451,9 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String listDeleteBody(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Die $count offenen Artikel darauf werden mit gelöscht.',
-      one: 'Der 1 offene Artikel darauf wird mit gelöscht.',
-      zero: 'Auf der Liste ist nichts offen.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get listsNeedConnection =>
-      'Listen lassen sich nur mit Verbindung anlegen, umbenennen, sortieren oder löschen.';
-
-  @override
   String onListAlready(String name, String list) {
     return '„$name“ steht schon auf „$list“.';
   }
-
-  @override
-  String get editList => 'Liste';
 
   @override
   String get claimMine => 'Ich bringe das';
@@ -2908,10 +2491,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get joinDeclinedRecently =>
-      'Deine Anfrage für diesen Haushalt wurde vor Kurzem abgelehnt. Du kannst nach 24 Stunden wieder anfragen.';
-
-  @override
   String get joinDeclinedRecentlyList =>
       'Deine Anfrage für diese Liste wurde vor Kurzem abgelehnt. Du kannst nach 24 Stunden wieder anfragen.';
 
@@ -2920,9 +2499,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get joinRequestToList => 'Zur Liste';
-
-  @override
-  String get joinRequestCreateOwn => 'Eigenen Haushalt anlegen';
 
   @override
   String joinApprovedNotice(String name) {
@@ -3035,23 +2611,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Füge das Snacklist-Widget hinzu, indem du den Home-Bildschirm deines Smartphones gedrückt hältst.';
 
   @override
-  String get hintOwnHouseholdTitle => 'Deine eigene Liste';
-
-  @override
-  String get hintOwnHouseholdBody =>
-      'Diesen Haushalt hat jemand anderes angelegt. Leg auch einen eigenen an, zum Beispiel nur für dich.';
-
-  @override
-  String get hintSecondHouseholdTitle => 'Noch eine Liste?';
-
-  @override
-  String get hintSecondHouseholdBody =>
-      'Für den Verein oder die WG: Leg einen zweiten Haushalt an.';
-
-  @override
-  String get hintAddHouseholdAction => 'Haushalt erstellen';
-
-  @override
   String get hintDismissedNotice => 'Alle Tipps unter Mehr → Tipps.';
 
   @override
@@ -3073,9 +2632,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get checklistJoinedList => 'Liste beigetreten';
-
-  @override
-  String get checklistJoined => 'Haushalt beigetreten';
 
   @override
   String checklistInvite(String kind) {
@@ -3102,16 +2658,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get checklistShop => 'Einmal einkaufen';
 
   @override
-  String get checklistAssistant => 'KI-Assistenten verbinden';
-
-  @override
-  String get checklistAssistantBody =>
-      'Mehr → Integrationen & Zugänge. Er setzt Dinge auf eure Liste.';
-
-  @override
-  String get checklistOpen => 'Öffnen';
-
-  @override
   String checklistDone(String step) {
     return '$step, erledigt';
   }
@@ -3126,29 +2672,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get priceUnitKg => 'kg';
 
   @override
-  String get listSwitch => 'Liste oder Haushalt wechseln';
-
-  @override
-  String get switcherHouseholds => 'Haushalte';
-
-  @override
   String switcherBack(String page) {
     return 'Zurück: $page';
   }
 
   @override
   String get switcherInvite => 'Einladen';
-
-  @override
-  String switcherOpenInvites(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count Einladungen offen',
-      one: '1 Einladung offen',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get switcherOpenInvitesTitle => 'Offene Einladungen';
@@ -3168,36 +2697,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get voiceDefaultLabel => 'Siri, Alexa & KI nutzen:';
-
-  @override
-  String voiceDefaultHouseholdName(String household) {
-    return 'Haushalt: $household';
-  }
-
-  @override
-  String get voiceDefaultBack => 'Siri, Alexa & KI';
-
-  @override
-  String voiceDefaultListBody(String household) {
-    return 'Was du sagst, ohne eine Liste zu nennen, landet in „$household“ auf dieser Liste.';
-  }
-
-  @override
   String get jh2StartHaveAccount => 'Ich habe schon ein Konto';
 
   @override
-  String get jh2JoinExisting => 'Bestehendem Haushalt beitreten';
-
-  @override
   String get jh2JoinCodeHeading => 'Gib deinen Einladungscode ein';
-
-  @override
-  String get jh2JoinCodeHelp =>
-      'Die 8 Zeichen aus der Einladung. Sobald alle drin sind, siehst du den Haushalt.';
-
-  @override
-  String get jh2JoinCodeJoin => 'Beitreten';
 
   @override
   String jh2InvitedBy(String inviter, String household) {
@@ -3208,14 +2711,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String jh2InvitedTo(String household) {
     return 'Du bist zu „$household“ eingeladen';
   }
-
-  @override
-  String jh2InvitedByInviter(String inviter) {
-    return '$inviter lädt dich in einen Haushalt ein';
-  }
-
-  @override
-  String get jh2InvitedToHousehold => 'Du bist in einen Haushalt eingeladen';
 
   @override
   String jh2PreviewMembers(int count) {
@@ -3286,10 +2781,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get yourNameTitle => 'Wie sollen wir dich nennen?';
 
   @override
-  String get yourNameBody =>
-      'Alle in deinem Haushalt und die Menschen, die du einlädst, sehen diesen Namen. Du kannst ihn später ändern.';
-
-  @override
   String get yourNameLabel => 'Dein Name';
 
   @override
@@ -3315,10 +2806,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get yourNameAdd => 'Namen eintragen';
 
   @override
-  String get yourNameEditBody =>
-      'Alle in deinem Haushalt und die Menschen, die du einlädst, sehen diesen Namen';
-
-  @override
   String get flatYourNameBody =>
       'Alle, mit denen du Listen teilst, sehen diesen Namen. Das gilt auch für alle mit deinem Einladungslink oder Code. Du kannst ihn später ändern.';
 
@@ -3336,16 +2823,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get reportContent => 'Inhalt melden';
 
   @override
-  String get reportEntryHint =>
-      'Nur wir lesen die Meldung, niemand in deinem Haushalt.';
-
-  @override
   String get reportEntryHintList =>
       'Nur wir lesen die Meldung, niemand auf deiner Liste.';
-
-  @override
-  String get reportIntro =>
-      'Hier meldest du Inhalte in Snacklist, die du für rechtswidrig hältst, zum Beispiel einen Eintrag, eine Liste, einen Haushaltsnamen oder ein Foto. Für Fragen oder Fehler nutze bitte Feedback oder support@snacklist.app. Dieses Formular ist kein Notruf: Ist jemand in akuter Gefahr, ruf sofort den örtlichen Notruf an, in der EU die 112.';
 
   @override
   String get reportIntroList =>
@@ -3387,16 +2866,8 @@ class AppLocalizationsDe extends AppLocalizations {
       'In der App wählen wir den Eintrag, die Liste oder das Foto für dich aus – bitte prüfe die Auswahl.';
 
   @override
-  String get reportWhereChooseHelp =>
-      'Wähle den Eintrag, die Liste oder den Haushaltsnamen. Je genauer, desto schneller finden wir ihn.';
-
-  @override
   String get reportWhereChooseHelpList =>
       'Wähle den Eintrag, die Liste oder den Listennamen. Je genauer, desto schneller finden wir ihn.';
-
-  @override
-  String get reportWhereElsewhereHelp =>
-      'Beschreibe, wo er ist: Name des Haushalts und der Liste und der genaue Text des Eintrags. Je genauer, desto schneller finden wir ihn.';
 
   @override
   String get reportWhereElsewhereHelpList =>
@@ -3518,9 +2989,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get reportPickerLists => 'Listen';
 
   @override
-  String get reportPickerHousehold => 'Name des Haushalts';
-
-  @override
   String get reportPickerListName => 'Name der Liste';
 
   @override
@@ -3531,9 +2999,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get reportKindList => 'Liste';
-
-  @override
-  String get reportKindHousehold => 'Haushalt';
 
   @override
   String reportQuoted(String name) {
@@ -3570,10 +3035,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get reportNotMailed =>
       'Du hast keine E-Mail-Adresse angegeben, darum können wir dir nicht antworten. Heb die Nummer auf, wenn du nachfragen willst.';
-
-  @override
-  String get reportNotInNotes =>
-      'Meldungen stehen nicht unter Deine Notizen, und niemand in deinem Haushalt sieht sie.';
 
   @override
   String get reportNotInNotesList =>
@@ -3787,11 +3248,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get accessKeysApiBody => 'Für eigene Skripte und Automationen';
-
-  @override
-  String accessHousehold(String household) {
-    return 'Schlüssel für „$household“';
-  }
 
   @override
   String accessList(String list) {
@@ -4396,10 +3852,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Wer beitritt, kann Artikel sehen und ändern. Ihr teilt auch bisherige und häufige Käufe, Mengen, die Reihenfolge im Laden und Fotos. Andere Listen bleiben privat.';
 
   @override
-  String get marketHouseholdAccess =>
-      'Wer beitritt, kann alle Listen in diesem Haushalt sehen und bearbeiten.';
-
-  @override
   String get marketInvitePending => 'Eingeladen';
 
   @override
@@ -4428,9 +3880,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get marketCreateCode => 'Code erstellen';
-
-  @override
-  String get marketInviteValidity => '7 Tage gültig';
 
   @override
   String get marketIncomingInvite => 'Einladung';

@@ -558,27 +558,12 @@ class ShoppingListViewState()
     );
   }
 
-  /// Independent lists already carry walking positions. The legacy
-  /// experiment needs the server to confirm the switch first.
-  bool _learned(ListState state) =>
-      _cubit.independent ||
-      (context.read<Flags?>()?.isOn(learnedOrderFlag) ?? false) &&
-          state.prefs.learnedOrder;
-
   List<StoreSection> _sectionsOf(ListState state) =>
-      sectionsOf(state.items.values, state.catalog, learned: _learned(state));
+      sectionsOf(state.items.values, state.catalog, learned: true);
 
-  /// How tall a section stands in its column, roughly: a folded one a
-  /// divider, an open one its rows and, unless [hideCategoriesFlag] is on
-  /// or the order is learned, its category dividers too.
-  double Function(StoreSection section) _weightIn(ListState state) {
-    final dividers =
-        !_learned(state) &&
-        !(context.read<Flags?>()?.isOn(hideCategoriesFlag) ?? false);
-    return (s) => state.prefs.folded.contains(s.key)
-        ? 1
-        : 1 + s.count + (dividers ? 0.6 * s.blocks.length : 0);
-  }
+  /// A folded section occupies one row, an open one adds its item count.
+  double Function(StoreSection section) _weightIn(ListState state) =>
+      (s) => state.prefs.folded.contains(s.key) ? 1 : 1.0 + s.count;
 
   ScaffoldFeatureController<SnackBar, SnackBarClosedReason> _snack(
     String text, {
@@ -769,10 +754,9 @@ class ShoppingListViewState()
     final state = cubit.state;
     final claims = state.claims[item.id] ?? const <Claim>[];
     final flags = context.read<Flags?>();
-    final learned = _learned(state);
     final l10n = AppLocalizations.of(context);
     final reader = ScreenReader.of(context);
-    final placeRun = learned && item.status == ItemStatus.active
+    final placeRun = item.status == ItemStatus.active
         ? [
             for (final section in _sectionsOf(state))
               for (final block in section.blocks)
@@ -786,14 +770,13 @@ class ShoppingListViewState()
       hexQuantity:
           (flags?.isOn(addFeedbackListFlag) ?? false) &&
           (flags?.isOn(addSheetCompactFlag) ?? false),
-      categories: !learned && !(flags?.isOn(hideCategoriesFlag) ?? false),
+      categories: false,
       placeRun: placeRun,
       catalog: state.catalog,
       onCreateStore: cubit.addStore,
       chains: flags?.isOn(openStoreAppFlag) ?? false
           ? StoreChains.of(cubit)
           : null,
-      listId: item.listOn(state.catalog.lists.firstOrNull?.id),
       myClaim: claims.where((c) => c.userId == cubit.userId).firstOrNull,
       othersBring: claimLine(
         l10n,
@@ -817,9 +800,6 @@ class ShoppingListViewState()
     }
     if (edit.place case final place?) {
       cubit.place(item.id, place);
-    }
-    if (edit.listId case final listId?) {
-      cubit.moveToList(item.id, listId);
     }
     if (!edited) {
       return;
@@ -879,15 +859,8 @@ class ShoppingListViewState()
     final usedFolded = state.prefs.folded.contains(recentlyUsedFoldKey);
     // Never more columns than sections: one store with items reads as one
     // centred column.
-    final learned =
-        _cubit.independent ||
-        context.select<Flags?, bool>(
-          (flags) =>
-              (flags?.isOn(learnedOrderFlag) ?? false) &&
-              state.prefs.learnedOrder,
-        );
     final shown = shownSections(
-      sectionsOf(state.items.values, state.catalog, learned: learned),
+      sectionsOf(state.items.values, state.catalog, learned: true),
     );
     final frame = ShoppingListView.frameOf(width, shown.length);
     final columnCount = frame.columns;
@@ -924,7 +897,6 @@ class ShoppingListViewState()
     final hideCategories = context.select<Flags?, bool>(
       (flags) => flags?.isOn(hideCategoriesFlag) ?? false,
     );
-    final categories = !learned && !hideCategories;
     final peek = widget.peek;
     // AE2 (job 490): behind the open sheet the rows and the bar take no
     // taps, nor their screen readers' actions; a tap closes the sheet, a
@@ -943,7 +915,7 @@ class ShoppingListViewState()
               folded,
               fresh,
               claimsOf,
-              categories: categories,
+              categories: false,
               added: behind.added,
               lastTwo: behind.lastTwo,
             )
@@ -953,7 +925,7 @@ class ShoppingListViewState()
               folded,
               fresh,
               claimsOf,
-              categories: categories,
+              categories: false,
               storeApps: storeApps,
               tipUnder: tipUnder,
             );
@@ -1007,7 +979,7 @@ class ShoppingListViewState()
                         folded,
                         fresh,
                         claimsOf,
-                        categories: categories,
+                        categories: false,
                         added: behind.added,
                         lastTwo: true,
                       ),

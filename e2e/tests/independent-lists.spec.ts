@@ -1,5 +1,4 @@
-// Real app, Auth, Postgres and realtime. Only this test's browser has the
-// client flag. An empty account must be able to create and share its first list.
+// Real app, Auth, Postgres and realtime. Start with an empty account.
 import { Client, StreamableHTTPClientTransport, UnauthorizedError } from '@modelcontextprotocol/client';
 import process from 'node:process';
 import { deadlineFetch } from './deadline';
@@ -7,19 +6,12 @@ import { expect, type Page, test } from './fixtures';
 import { call, callbackParams, callExpectingError, connectWithToken, mcpUrl, openAuthorization, TestOAuthProvider, timedFetch } from './mcp-helpers';
 import {
   actionSnackBar, addField, addItem, addSheet, adminClient, apiAs, confirmJoin, editField, fakeCollector,
-  firstOf, invitePath, itemRow, must, newEmail, offlineIndicator, openEdit, openMore, publishableKey,
+  firstOf, invitePath, itemRow, must, newEmail, offlineIndicator, openEdit, publishableKey,
   saveEdit, screenshot, shownInviteCodes, signUp, supabaseUrl, tick, typeInto,
 } from './helpers';
 
 const phone = { width: 358, height: 812 };
-const flags = { 'independent-lists': true, 'joiner-direct-list': true };
-
-// These cases share the local rollout switch, even with multiple workers.
-test.describe.configure({ mode: 'default' });
-async function toggle(enabled: boolean): Promise<void> {
-  const { error } = await adminClient().from('app_switches').update({ enabled }).eq('key', 'independent_lists');
-  if (error) throw error;
-}
+const flags = { 'joiner-direct-list': true };
 
 async function createList(page: Page, name: string) {
   await page.getByRole('button', { name: /^Neue Liste/ }).click();
@@ -55,7 +47,7 @@ async function approveTripOnly(owner: Page, base: string, tripId: string) {
     await callExpectingError(agent, 'add_items', { items: [{ name: 'Kaffee' }] });
     expect(await call(agent, 'list_items', { list: 'Hütte' })).toMatchObject({ items: [{ name: 'Grillkohle' }] });
     // The same OAuth credential cannot bypass the endpoint through PostgREST.
-    const raw = await deadlineFetch(`${supabaseUrl}/rest/v1/rpc/my_households`, {
+    const raw = await deadlineFetch(`${supabaseUrl}/rest/v1/rpc/my_shopping_lists`, {
       method: 'POST', headers: { apikey: publishableKey, authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       body: '{}',
     });
@@ -72,16 +64,24 @@ async function seedTrip(owner: Page, alice: string) {
   const ownerApi = await apiAs(alice);
   // A real converted list has two distinct IDs and may have a different
   // title from the old group. Carry an item through the conversion.
-  const group = await ownerApi.rpc('create_household', {
-    p_request_id: crypto.randomUUID(), p_name: 'Alte Reisegruppe',
-  });
+  // The retired client RPC must never create a new unsealed membership.
+  const refused = await ownerApi.rpc('create_household', { p_request_id: crypto.randomUUID(), p_name: 'Alte Reisegruppe' });
+  expect(refused.error?.code).toBe('42501');
+  const admin = adminClient();
+  const buyer = must((await ownerApi.auth.getUser()).data.user, 'shopper');
+  const scope = crypto.randomUUID();
+  const group = await admin.from('households').insert({ id: scope, name: 'Alte Reisegruppe', created_by: buyer.id });
   expect(group.error).toBeNull();
-  const scope = (group.data as { id: string }).id;
+  // A direct table insert does not run the legacy creation RPC's seeding.
+  const category = await admin.from('categories').insert({ household_id: scope, name: 'Sonstiges', seed_key: 'other', sort_order: 1000 }).select('id').single();
+  expect(category.error).toBeNull();
+  const membership = await admin.from('household_members').insert({ household_id: scope, user_id: buyer.id, role: 'owner' });
+  expect(membership.error).toBeNull();
   const original = await ownerApi.from('lists').select('id').eq('household_id', scope).single<{ id: string }>();
   const trip = must(original.data, 'old trip').id;
   expect(trip).not.toBe(scope);
   expect((await ownerApi.rpc('rename_list', { p_list: trip, p_name: 'Hütte' })).error).toBeNull();
-  expect((await ownerApi.from('items').insert({ household_id: scope, name: 'Grillkohle' })).error).toBeNull();
+  expect((await ownerApi.from('items').insert({ household_id: scope, name: 'Grillkohle', category_id: must(category.data, 'category').id })).error).toBeNull();
   return { ownerApi, scope, trip };
 }
 
@@ -97,12 +97,12 @@ async function adoptTrip(owner: Page, scope: string) {
 
 test('direct sharing gives a friend only the trip and removes its cached items after reconnect', async ({ browser, baseURL }) => {
   test.setTimeout(120_000);
+  requireLocalStack(baseURL);
   const host = await browser.newContext({ viewport: phone });
   const guest = await browser.newContext({ viewport: phone });
   const alice = newEmail('list-host');
   const bob = newEmail('list-friend');
   try {
-    await toggle(true);
     await fakeCollector(host, { flags });
     await fakeCollector(guest, { flags });
     const owner = await host.newPage();
@@ -172,20 +172,10 @@ test('direct sharing gives a friend only the trip and removes its cached items a
     expect((await friendApi.from('items').select('name')).data).toEqual([]);
     expect((await friendApi.rpc('my_shopping_lists')).data).toMatchObject([{ list_name: 'Privat', capture_paused: true }]);
 
-    // Reverting the server switch restores the older picker. List membership,
-    // the disclosure and the pause on voice capture must survive that change.
-    await toggle(false);
-    expect((await friendApi.rpc('my_shopping_lists')).data).toBeNull();
-    const fallback = await friendApi.rpc('my_households', { p_list_signals: true });
-    expect(fallback.error).toBeNull();
-    expect(fallback.data).toMatchObject([{ sharing_name: 'Privat', capture_paused: true }]);
     await friend.reload();
-    await openMore(friend, 'Leute einladen');
-    await expect(friend.getByRole('group', { name: /Wer „Privat“ beitritt/ })).toBeVisible();
-    await expect(friend.getByRole('button', { name: 'Gruppenlink erstellen' })).toHaveCount(0);
+    await expect(friend.getByRole('button', { name: 'Privat' })).toBeVisible();
     expect((await friendApi.from('items').select('name')).data).toEqual([]);
   } finally {
-    await toggle(false);
     await host.close();
     await guest.close();
   }
@@ -215,6 +205,7 @@ function queuedAdds(page: Page, scope: string) {
 test('an offline household add survives adoption, a lost reply and an app upgrade exactly once', async ({ browser, baseURL }) => {
   test.setTimeout(120_000);
   const admin = adminClient();
+  requireLocalStack(baseURL);
   const host = await browser.newContext({ viewport: phone });
   // With both devices in one Chromium process, emulating offline for
   // the guest can delay the owner's otherwise fast responses by seconds.
@@ -225,12 +216,13 @@ test('an offline household add survives adoption, a lost reply and an app upgrad
     const guest = await guestBrowser.newContext({
       baseURL: must(baseURL, 'base URL'), viewport: phone, locale: 'de-DE', timezoneId: 'Europe/Berlin',
     });
-    await toggle(true);
     await fakeCollector(host, { flags });
     const guestFlags: Record<string, boolean> = {};
     await fakeCollector(guest, { flags: guestFlags });
     const owner = await host.newPage();
     const { ownerApi, scope, trip } = await seedTrip(owner, alice);
+    // Only the archived release can open a pre-conversion account.
+    if (!process.env.FG_LIST_RELEASE_WEB) await adoptTrip(owner, scope);
     const invite = await ownerApi.rpc('create_invite', { p_household: scope });
     expect(invite.error).toBeNull();
     const old = await guest.newPage();
@@ -246,7 +238,7 @@ test('an offline household add survives adoption, a lost reply and an app upgrad
     const id = must(firstOf(must(await queuedAdds(old, scope), 'queue'), 'add'), 'queued item').id;
     expect((await ownerApi.from('items').select('id').eq('name', 'Brot')).data).toEqual([]);
 
-    await adoptTrip(owner, scope);
+    if (process.env.FG_LIST_RELEASE_WEB) await adoptTrip(owner, scope);
     await addItem(owner, 'Käse');
 
     // Deliver the old browser's real request once, but lose the response.
@@ -297,7 +289,7 @@ test('an offline household add survives adoption, a lost reply and an app upgrad
       .eq('household_id', scope).eq('action', 'added').eq('item_name', 'Brot')).data)
       .toEqual([{ item_id: id, list_id: trip }]);
   } finally {
-    await Promise.all([toggle(false), host.close(), guestBrowser.close()]);
+    await Promise.all([host.close(), guestBrowser.close()]);
   }
 });
 
@@ -320,23 +312,19 @@ const marketFlags = {
   'add-match-rows': true,
 };
 
-async function localMarketSwitch(baseURL: string | undefined): Promise<boolean> {
-  // Refuse hosted projects before touching the rollout switch or test users.
+function requireLocalStack(baseURL: string | undefined): void {
+  // Refuse hosted projects before creating test data.
   for (const url of [supabaseUrl, baseURL]) {
     if (!url || !['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname)) {
       throw new Error('This proof requires the isolated local stack and web server');
     }
   }
-  const current = await adminClient().from('app_switches').select('enabled').eq('key', 'independent_lists').single<{ enabled: boolean }>();
-  if (current.error) throw current.error;
-  return current.data.enabled;
 }
 
 test('Market: Glide, copy-first setup and an accessible opt-out for automatic detection', async ({ browser, baseURL }) => {
-  const original = await localMarketSwitch(baseURL);
+  requireLocalStack(baseURL);
   const host = await browser.newContext({ viewport: phone, hasTouch: true, colorScheme: 'dark' });
   try {
-    await toggle(true);
     await fakeCollector(host, { flags: { ...marketFlags, 'learned-order': true } });
     // Keep the host clipboard untouched and check the message that leaves the app.
     await host.addInitScript(() => {
@@ -402,17 +390,16 @@ test('Market: Glide, copy-first setup and an accessible opt-out for automatic de
     await list.tap();
     await expect(addField(owner)).toBeVisible();
   } finally {
-    await Promise.all([toggle(original), host.close()]);
+    await host.close();
   }
 });
 
 test('Market: two phones share one independent list through edit, undo and reconnect', async ({ browser, baseURL }) => {
   test.setTimeout(120_000);
-  const original = await localMarketSwitch(baseURL);
+  requireLocalStack(baseURL);
   const host = await browser.newContext({ viewport: phone, hasTouch: true });
   const guest = await browser.newContext({ viewport: phone, hasTouch: true });
   try {
-    await toggle(true);
     await fakeCollector(host, { flags: marketFlags });
     await fakeCollector(guest, { flags: marketFlags });
     const owner = await host.newPage();
@@ -484,11 +471,6 @@ test('Market: two phones share one independent list through edit, undo and recon
     expect(lists.error).toBeNull();
     expect(lists.data).toMatchObject([{ list_name: 'Gemeinsam', role: 'member' }]);
   } finally {
-    try {
-      await toggle(original);
-    } finally {
-      await host.close();
-      await guest.close();
-    }
+    await Promise.all([host.close(), guest.close()]);
   }
 });

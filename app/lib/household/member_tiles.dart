@@ -21,21 +21,12 @@ Future<bool> tellRefusal(
 ) async {
   final notices = Notices.of(context);
   final l10n = AppLocalizations.of(context);
-  final independent = switch (context.read<SessionCubit?>()?.state) {
-    InHousehold(:final independent) ||
-    NeedsHousehold(:final independent) => independent,
-    _ => false,
-  };
   try {
     await call();
     return true;
   } on HouseholdError catch (e) {
     notices.showSnackBar(
-      SnackBar(
-        content: Text(
-          householdProblemText(l10n, e.problem, independent: independent),
-        ),
-      ),
+      SnackBar(content: Text(householdProblemText(l10n, e.problem))),
     );
     return false;
   }
@@ -144,7 +135,7 @@ class const MemberTiles({
     HouseholdMember member,
   ) async {
     final name = _memberName(AppLocalizations.of(context), member);
-    final market = household.independent ? activeMarketColors(context) : null;
+    final market = activeMarketColors(context);
     return await showDialog<bool>(
           context: context,
           builder: (dialog) {
@@ -166,11 +157,7 @@ class const MemberTiles({
             return AlertDialog(
               key: const ValueKey('member-remove-dialog'),
               title: Text(l10n.memberRemoveTitle(name)),
-              content: Text(
-                household.independent
-                    ? l10n.flatRemove(name, household.label(l10n))
-                    : l10n.memberRemoveBody(name, household.name),
-              ),
+              content: Text(l10n.flatRemove(name, household.label(l10n))),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(dialog).pop(false),

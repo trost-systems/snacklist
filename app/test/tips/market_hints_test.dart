@@ -7,7 +7,6 @@ import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/sticker.dart';
-import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/session/session_cubit.dart';
@@ -42,7 +41,6 @@ Future<More> _open(
   const home = Household(
     id: 'club',
     name: 'Orchard',
-    kind: HouseholdKind.club,
     isDefault: true,
     role: HouseholdRole.owner,
   );
@@ -106,8 +104,7 @@ void main() {
       findsOneWidget,
     );
     for (final (id, line, label) in [
-      ('invite', t.checklistInviteBody('club'), t.hintInviteAction),
-      ('assistant', t.checklistAssistantBody, t.checklistOpen),
+      ('invite', t.checklistInviteBody('other'), t.hintInviteAction),
     ]) {
       final row = _key('checklist-$id');
       final button = find.descendant(

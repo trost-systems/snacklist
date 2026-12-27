@@ -1,12 +1,8 @@
-// Job 168b: the guided start. Signed out, `/` asks who you shop with, the household's name, the
-// stores and what is missing, all kept on the device, and only then for the account; the app sets
-// the household up from the answers and offers invites that show who joined, live. The widget tests
-// (app/test/onboarding/guided_start_test.dart) cover every branch; this proves the path on the web
-// build against the real stack.
+// A signed-out draft stays on this device until sign-in, then becomes a private list.
 import { expect, type Locator, type Page, test } from './fixtures';
 import {
-  addField, addNeed, adminClient, apiAs, confirmJoin, createHousehold, firstOf, invitePath, itemRow, must, newEmail,
-  onboardingChip, openEmailSignIn, password, screenshot, shownInviteCodes, signUp, typeInto,
+  addField, addNeed, adminClient, apiAs, firstOf, itemRow, must, newEmail,
+  onboardingChip, openEmailSignIn, password, screenshot, typeInto,
 } from './helpers';
 
 const phone = { width: 390, height: 844 };
@@ -17,11 +13,11 @@ async function userIdOf(email: string): Promise<string | undefined> {
   return data.users.find((u) => u.email === email)?.id;
 }
 
-async function householdsCreatedBy(userId: string) {
-  const { data, error } = await adminClient().from('households').select('id, name, kind, join_approval')
+async function listsCreatedBy(userId: string) {
+  const { data, error } = await adminClient().from('lists').select('id, name, household_id')
     .eq('created_by', userId);
   if (error) throw error;
-  return data as { id: string; name: string; kind: string | null; join_approval: boolean }[];
+  return data as { id: string; name: string; household_id: string }[];
 }
 
 async function listOf(household: string) {
@@ -31,9 +27,9 @@ async function listOf(household: string) {
   return data as { name: string; quantity: string | null; category_id: string | null }[];
 }
 
-/** „Schritt N von 7“: one labelled node on the web. */
+/** „Schritt N von 6“: one labelled node on the web. */
 const progress = (page: Page, step: number): Locator => {
-  const label = `Schritt ${step} von 7`;
+  const label = `Schritt ${step} von 6`;
   return page.getByLabel(label, { exact: true }).or(page.getByText(label, { exact: true })).first();
 };
 
@@ -64,7 +60,7 @@ async function leave(page: Page, choice: 'Stattdessen anmelden' | 'Fortschritt v
   await page.getByRole('button', { name: choice, exact: true }).click();
 }
 
-test('signed out: the questions first, kept across a reload, then the account; the household is set up from the answers', async ({ browser }) => {
+test('signed out: the questions first, kept across a reload, then the account; a private list is created from the draft', async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: phone })).newPage();
   const email = newEmail('guided');
   await page.goto('/');
@@ -74,14 +70,11 @@ test('signed out: the questions first, kept across a reload, then the account; t
 
   await letsGo(page);
   await expect(progress(page, 2)).toBeAttached();
-  await onboardingChip(page, 'Partner·in').click();
-  await onboardingChip(page, 'Verein oder Team').click();
-  await expect(page.getByText('Wir starten mit „Partner·in“. Die anderen merken wir uns für später.')).toBeVisible();
-  await screenshot(page, '168b-02-who');
-  await next(page).click();
+  await screenshot(page, '168b-02-choice');
+  await page.getByRole('button', { name: 'Neue Liste', exact: true }).click();
 
   await expect(page).toHaveURL(/\/start\/name$/);
-  await expect(page.getByRole('textbox', { name: 'Name des Haushalts' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Name der Liste' })).toBeVisible();
   await next(page).click();
 
   await expect(page).toHaveURL(/\/start\/stores$/);
@@ -108,69 +101,33 @@ test('signed out: the questions first, kept across a reload, then the account; t
 
   await expect(page).toHaveURL(/\/start\/account$/);
   await expect(progress(page, 6)).toBeAttached();
-  expect(await userIdOf(email), 'no account, so no household, before the sign-up').toBeUndefined();
+  expect(await userIdOf(email), 'no account, so no list, before the sign-up').toBeUndefined();
   await openEmailSignIn(page);
   await screenshot(page, '168b-04-account');
   await typeInto(page.getByRole('textbox', { name: 'E-Mail' }), email);
   await typeInto(page.getByRole('textbox', { name: 'Passwort' }), password);
   await page.getByRole('button', { name: 'Registrieren' }).click();
 
-  // Usage was answered at the start: no consent screen after the sign-up.
-  await expect(page).toHaveURL(/\/start\/invite$/, { timeout: 20_000 });
-  await expect(page.getByRole('button', { name: 'Partner·in einladen', exact: true })).toBeVisible();
-  await expect(page.getByText('2 Artikel warten schon auf der Liste.')).toBeVisible();
-
+  await expect(addField(page)).toBeVisible({ timeout: 20_000 });
+  await expect(itemRow(page, 'Gurken')).toBeVisible();
+  await expect(itemRow(page, 'Milch')).toBeVisible();
   const userId = must(await userIdOf(email), 'the new user');
-  const household = firstOf(await householdsCreatedBy(userId), 'household');
-  expect(household.name, 'the suggestion kept').toBe('Unser Haushalt');
-  expect(household.kind, 'the first kind picked').toBe('partner');
+  const list = firstOf(await listsCreatedBy(userId), 'list');
+  expect(list.name).toBe('Einkaufsliste');
   const admin = adminClient();
-  const { data: stores } = await admin.from('stores').select('name').eq('household_id', household.id).order('sort_order');
+  const { data: stores } = await admin.from('stores').select('name').eq('household_id', list.household_id).order('sort_order');
   expect((stores as { name: string }[]).map((s) => s.name), 'in the order picked').toEqual(['Lidl', 'Wochenmarkt']);
-  const items = await listOf(household.id);
+  const items = await listOf(list.household_id);
   expect(items.map((i) => [i.name, i.quantity])).toEqual([['Gurken', '2'], ['Milch', null]]);
   for (const item of items) expect(item.category_id, `${item.name} has a category`).not.toBeNull();
-  const { data: members } = await admin.from('household_members').select('user_id').eq('household_id', household.id);
+  const { data: members } = await admin.from('household_members').select('user_id').eq('household_id', list.household_id);
   expect((members as { user_id: string }[]).map((m) => m.user_id), 'the user is its only member').toEqual([userId]);
-});
-
-test('the invite step: two invites, one joined shows live, then the list with the items', async ({ browser }) => {
-  const page = await (await browser.newContext({ viewport: phone })).newPage();
-  await signUp(page, newEmail('guided-invite'));
-  await createHousehold(page, { kinds: ['Partner·in'], name: 'Familie Brandt', items: ['Brot', '2 Gurken'] });
-
-  await page.getByRole('button', { name: 'Partner·in einladen', exact: true }).click();
-  await expect.poll(async () => (await shownInviteCodes(page)).length).toBe(1);
-  await page.getByRole('button', { name: 'Weitere Einladung', exact: true }).click();
-  await expect.poll(async () => (await shownInviteCodes(page)).length).toBe(2);
-  const [first, second] = await shownInviteCodes(page);
-  expect(first).not.toBe(second);
-  await expect(page.getByText(`/join/${must(second, 'second code')}`, { exact: false })).toBeVisible();
-
-  const joined = page.getByText(/^(.+ ist beigetreten|Beigetreten)$/);
-  await expect(joined).toHaveCount(0);
-  const lea = await (await browser.newContext()).newPage();
-  await signUp(lea, newEmail('guided-lea'), invitePath(must(first, 'first code')));
-  await confirmJoin(lea, 'Familie Brandt');
-
-  // Without a reload: realtime on invites marks that card.
-  await expect(joined).toHaveCount(1, { timeout: 15_000 });
-  await expect(page.getByRole('button', { name: 'Link kopieren' }), 'the other invite is still open').toHaveCount(1);
-  await screenshot(page, '168b-05-invite-joined');
-
-  await page.getByRole('button', { name: 'Weiter zur Liste', exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-  await expect(addField(page)).toBeVisible();
-  await expect(itemRow(page, 'Brot')).toBeVisible();
-  await expect(itemRow(page, 'Gurken')).toBeVisible();
-  await expect(itemRow(lea, 'Brot'), 'Lea sees the same list').toBeVisible();
 });
 
 test('the X: sign in instead keeps the draft for later; discard starts over with nothing kept', async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: phone })).newPage();
   await letsGo(page);
-  await onboardingChip(page, 'Familie').click();
-  await next(page).click();
+  await page.getByRole('button', { name: 'Neue Liste', exact: true }).click();
   await expect(page).toHaveURL(/\/start\/name$/);
   await next(page).click();
   await expect(page).toHaveURL(/\/start\/stores$/);
@@ -187,33 +144,20 @@ test('the X: sign in instead keeps the draft for later; discard starts over with
   await page.getByRole('button', { name: "Los geht's", exact: true }).click();
   // Usage stays answered (that is the install's choice, not the draft's).
   await expect(page).toHaveURL(/\/start\/who$/);
-  await expect(onboardingChip(page, 'Familie')).not.toBeChecked();
+  await expect(page.getByRole('button', { name: 'Neue Liste', exact: true })).toBeVisible();
 });
 
-// Job 168c: the kind goes with the create, so a club starts with join approval on (169b W3), as the
-// server does it only from create_household's p_kind.
-test('a club from the guided start starts with join approval on', async ({ browser }) => {
-  const email = newEmail('guided-club');
-  const page = await (await browser.newContext({ viewport: phone })).newPage();
-  await signUp(page, email);
-  await createHousehold(page, { kinds: ['Verein oder Team'] });
-  await expect(page.getByRole('button', { name: 'Mitglieder einladen', exact: true })).toBeVisible();
-  const household = firstOf(await householdsCreatedBy(must(await userIdOf(email), 'user')), 'household');
-  expect(household.kind).toBe('club');
-  expect(household.join_approval, 'join approval on for a new club').toBe(true);
-});
-
-test('signing in to an account with a household puts the draft items on its list', async ({ browser }) => {
+test('a private draft stays separate from an existing list after sign in', async ({ browser }) => {
   const email = newEmail('guided-existing');
   const { error } = await adminClient().auth.admin.createUser({ email, password, email_confirm: true });
   if (error) throw error;
-  const { data: created, error: createError } = await (await apiAs(email)).rpc('create_household', { p_name: 'Familie Trost' });
+  const { data: created, error: createError } = await (await apiAs(email)).rpc('create_independent_list', { p_request_id: crypto.randomUUID(), p_name: 'Familie Trost' });
   if (createError) throw createError;
-  const household = (created as { id: string }).id;
+  const household = created as string;
 
   const page = await (await browser.newContext({ viewport: phone })).newPage();
   await letsGo(page);
-  await skip(page).click();
+  await page.getByRole('button', { name: 'Neue Liste', exact: true }).click();
   await next(page).click();
   await skip(page).click();
   await expect(page).toHaveURL(/\/start\/need$/);
@@ -233,6 +177,9 @@ test('signing in to an account with a household puts the draft items on its list
   await expect(page).toHaveURL(/\/$/, { timeout: 20_000 });
   await expect(itemRow(page, 'Brot')).toBeVisible();
   await expect(itemRow(page, 'Kaffee')).toBeVisible();
-  expect((await listOf(household)).map((i) => i.name)).toEqual(['Brot', 'Kaffee']);
-  expect(await householdsCreatedBy(must(await userIdOf(email), 'user')), 'no second household').toHaveLength(1);
+  expect(await listOf(household), 'the previous list stays untouched').toEqual([]);
+  const lists = await listsCreatedBy(must(await userIdOf(email), 'user'));
+  expect(lists).toHaveLength(2);
+  const added = must(lists.find((l) => l.household_id !== household), 'new private list');
+  expect((await listOf(added.household_id)).map((i) => i.name)).toEqual(['Brot', 'Kaffee']);
 });

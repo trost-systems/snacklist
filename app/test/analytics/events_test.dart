@@ -162,7 +162,7 @@ void main() {
   final allowed168b = <(String, Map<String, Object>)>[
     for (final event in ['hint_shown', 'hint_dismissed', 'hint_acted'])
       for (final id in HintId.values) (event, {'hint_id': id.wire}),
-    for (final step in ['invite', 'first_shop', 'assistant'])
+    for (final step in ['invite', 'first_shop'])
       ('checklist_step_done', {'step': step}),
     for (final open in [0, 3]) ('checklist_dismissed', {'open_steps': open}),
   ];

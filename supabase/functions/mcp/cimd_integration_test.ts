@@ -140,7 +140,7 @@ const modernClient = () =>
     versionNegotiation: { mode: { pin: '2026-07-28' } },
   });
 
-type User = { id: string; email: string; token: string; householdId: string };
+type User = { id: string; email: string; token: string; householdId: string; listId: string };
 
 async function signUp(): Promise<User> {
   const key = env('SUPABASE_ANON_KEY');
@@ -152,26 +152,27 @@ async function signUp(): Promise<User> {
   });
   const session = await res.json();
   assert(session.access_token, JSON.stringify(session));
-  const household = await fetch(`${api()}/rest/v1/rpc/create_household`, {
+  const household = await fetch(`${api()}/rest/v1/rpc/create_independent_list`, {
     method: 'POST',
     headers: {
       apikey: key,
       authorization: `Bearer ${session.access_token}`,
       'content-type': 'application/json',
     },
-    body: JSON.stringify({ p_name: 'CIMD' }),
+    body: JSON.stringify({ p_request_id: crypto.randomUUID(), p_name: 'CIMD' }),
   });
   assertEquals(household.status, 200, await household.clone().text());
   const sql = admin();
   try {
-    const [row] = await sql<{ household_id: string }[]>`
-      select household_id from public.household_members where user_id = ${session.user.id}`;
+    const [row] = await sql<{ household_id: string; list_id: string }[]>`
+      select household_id, list_id from public.household_members where user_id = ${session.user.id}`;
     assert(row, 'the new household has a membership');
     return {
       id: session.user.id,
       email,
       token: session.access_token,
       householdId: row.household_id,
+      listId: row.list_id,
     };
   } finally {
     await sql.end();
@@ -204,6 +205,18 @@ async function consent(url: URL, user: User) {
     `${api()}/auth/v1/oauth/authorizations/${id}/consent`,
     { method: 'POST', headers, body: JSON.stringify({ action: 'approve' }) },
   )).json();
+  if (!details.redirect_url) {
+    // Match the consent screen: OAuth approval alone gives no list access.
+    const grant = await fetch(`${api()}/rest/v1/rpc/grant_agent_list`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        p_client: authorize.searchParams.get('client_id'),
+        p_list: user.listId,
+      }),
+    });
+    assert(grant.ok, await grant.text());
+  }
   return { authorize, details, callback: new URL(approved.redirect_url).searchParams };
 }
 

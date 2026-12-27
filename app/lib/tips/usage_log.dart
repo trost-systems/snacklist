@@ -34,9 +34,6 @@ enum Signal(final String wire) {
   /// The household had a second member.
   memberJoined('member_joined'),
 
-  /// The user owned the household they were in.
-  householdOwned('household_owned'),
-
   /// The user's tick emptied the list.
   shopDone('shop_done'),
 

@@ -1,5 +1,4 @@
 import 'package:family_groceries/core/environment.dart';
-import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/entry.dart';
 import 'package:family_groceries/tips/checklist.dart';
@@ -21,8 +20,6 @@ void main() {
     int stores = 1,
     int members = 1,
     bool owner = true,
-    HouseholdKind? kind,
-    bool canAddHousehold = false,
     bool categoriesHidden = false,
   }) => HintContext(
     platform: platform,
@@ -34,8 +31,6 @@ void main() {
     stores: stores,
     members: members,
     owner: owner,
-    kind: kind,
-    canAddHousehold: canAddHousehold,
     categoriesHidden: categoriesHidden,
   );
 
@@ -200,15 +195,6 @@ void main() {
         isNull,
       );
     });
-
-    test('a household button needs the app to add a household', () {
-      final own = hint(HintId.ownHousehold, action: HintAction.addHousehold);
-      expect(nextHint([own], fresh(), later, context()), isNull);
-      expect(
-        nextHint([own], fresh(), later, context(canAddHousehold: true)),
-        own,
-      );
-    });
   });
 
   group('the catalogue', () {
@@ -233,10 +219,6 @@ void main() {
       expect(pick(fresh(), c)?.id, HintId.invitePartner);
       expect(pick(UsageLog(since: start), c)?.id, isNot(HintId.invitePartner));
       expect(pick(fresh(), context(items: 3, members: 2))?.id, isNull);
-      expect(
-        pick(fresh(), context(items: 3, kind: HouseholdKind.solo))?.id,
-        isNull,
-      );
       expect(
         pick(fresh().note(Signal.memberJoined), c)?.id,
         isNot(HintId.invitePartner),
@@ -303,10 +285,7 @@ void main() {
       expect(pick(log.record(Signal.micUsed), c), isNull);
     });
 
-    test('ai-assistant: a club anywhere, or 7 days on a computer', () {
-      final club = context(members: 2, items: 0, kind: HouseholdKind.club);
-      expect(pick(fresh(), club)?.id, HintId.aiAssistant);
-      expect(pick(fresh(), club)?.action, HintAction.access);
+    test('ai-assistant: 7 days on a computer', () {
       final web = context(members: 2, items: 0, platform: HintPlatform.web);
       expect(pick(days(6), web), isNull);
       expect(pick(days(7), web)?.id, HintId.aiAssistant);
@@ -315,7 +294,7 @@ void main() {
         pick(days(7), context(members: 2, items: 0))?.id,
         isNot(HintId.aiAssistant),
       );
-      expect(pick(fresh().note(Signal.assistantConnected), club), isNull);
+      expect(pick(days(7).note(Signal.assistantConnected), web), isNull);
     });
 
     test('siri: 3 active days, iPhone only, once native Siri is live', () {
@@ -333,10 +312,7 @@ void main() {
 
     test('siri: offered nowhere while the native-siri hold stands', () {
       final siri = hints.singleWhere((h) => h.id == HintId.siri);
-      expect(
-        siri.offered(HintPlatform.ios, canAddHousehold: true),
-        Environment.nativeSiriLive,
-      );
+      expect(siri.offered(HintPlatform.ios), Environment.nativeSiriLive);
     });
 
     test('home-widget: 5 active days on a phone, until a widget is placed', () {
@@ -344,36 +320,6 @@ void main() {
       expect(pick(days(4), android), isNull);
       expect(pick(days(5), android)?.id, HintId.homeWidget);
       expect(pick(days(5).note(Signal.widgetPlaced), android), isNull);
-    });
-
-    test('own-household: a member of another household, once the app can '
-        'add one', () {
-      final joined = context(members: 2, items: 0, owner: false);
-      expect(pick(days(3), joined), isNull, reason: 'gated until job 169b');
-      final can = context(
-        members: 2,
-        items: 0,
-        owner: false,
-        canAddHousehold: true,
-      );
-      expect(pick(days(3), can)?.id, HintId.ownHousehold);
-      expect(pick(days(3), can)?.action, HintAction.addHousehold);
-      expect(pick(days(3).note(Signal.householdOwned), can), isNull);
-    });
-
-    test('second-household: 14 active days, once the app can add one', () {
-      final c = context(members: 2, items: 0, stores: 2);
-      final dismissedOthers = days(14)
-          .dismissed(HintId.homeWidget, start)
-          .acted(HintId.homeWidget);
-      expect(pick(dismissedOthers, c), isNull);
-      expect(
-        pick(
-          dismissedOthers,
-          context(members: 2, items: 0, stores: 2, canAddHousehold: true),
-        )?.id,
-        HintId.secondHousehold,
-      );
     });
 
     for (final locale in AppLocalizations.supportedLocales) {
@@ -441,42 +387,20 @@ void main() {
   });
 
   group('the checklist', () {
-    List<ChecklistStep> steps(HouseholdKind? kind, {bool owner = true}) => [
-      for (final e in Checklist.of(fresh(), kind: kind, owner: owner).entries)
-        e.step,
+    List<ChecklistStep> steps() => [
+      for (final e in Checklist.of(fresh(), owner: true).entries) e.step,
     ];
 
-    test('a partner household: started, invite, first shop', () {
-      expect(steps(HouseholdKind.partner), [
+    test('a list owner: started, invite, first shop', () {
+      expect(steps(), [
         ChecklistStep.started,
         ChecklistStep.invite,
         ChecklistStep.firstShop,
-      ]);
-      expect(steps(null), steps(HouseholdKind.partner));
-    });
-
-    test('shopping alone: no invite', () {
-      expect(steps(HouseholdKind.solo), [
-        ChecklistStep.started,
-        ChecklistStep.firstShop,
-      ]);
-    });
-
-    test('a club: the AI assistant too', () {
-      expect(steps(HouseholdKind.club), [
-        ChecklistStep.started,
-        ChecklistStep.invite,
-        ChecklistStep.firstShop,
-        ChecklistStep.assistant,
       ]);
     });
 
     test('someone who joined: no invite', () {
-      final checklist = Checklist.of(
-        fresh(),
-        kind: HouseholdKind.family,
-        owner: false,
-      );
+      final checklist = Checklist.of(fresh(), owner: false);
       expect(checklist.joined, isTrue);
       expect(checklist.has(ChecklistStep.invite), isFalse);
     });
@@ -484,7 +408,6 @@ void main() {
     test('a tick, a saved edit or a finished shop does the first shop', () {
       bool shopped(UsageLog log) => Checklist.of(
         log,
-        kind: HouseholdKind.solo,
         owner: true,
       ).entries.any((e) => e.step == ChecklistStep.firstShop && e.done);
       expect(shopped(fresh()), isFalse);
@@ -498,16 +421,9 @@ void main() {
           .note(Signal.memberJoined)
           .record(Signal.shopDone)
           .note(Signal.assistantConnected);
-      final checklist = Checklist.of(
-        log,
-        kind: HouseholdKind.club,
-        owner: true,
-      );
+      final checklist = Checklist.of(log, owner: true);
       expect(checklist.open, 0);
-      expect(
-        Checklist.of(fresh(), kind: HouseholdKind.club, owner: true).open,
-        3,
-      );
+      expect(Checklist.of(fresh(), owner: true).open, 2);
     });
   });
 }

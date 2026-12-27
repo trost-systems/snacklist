@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:family_groceries/analytics/analytics.dart';
-import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/list/entry.dart';
 import 'package:family_groceries/list/list_repository.dart';
@@ -22,17 +21,10 @@ abstract interface class OnboardingStore() {
 
   /// Null drops it.
   Future<void> saveOnboardingDraft(String? json);
-
-  /// The kinds picked after the first, kept per user once their first
-  /// household exists, for when a user can have several (job 169).
-  Future<void> saveLaterKinds(String userId, List<HouseholdKind> kinds);
 }
 
 /// What the guided start needs from the server once there is an account.
 abstract interface class OnboardingBackend() {
-  /// Sets [householdId]'s kind (members may, like the name).
-  Future<void> setKind(String householdId, HouseholdKind kind);
-
   /// Adds [items] to [householdId]'s list, each under its own id, so a
   /// second run adds nothing twice.
   Future<void> addItems(String householdId, List<DraftItem> items);
@@ -40,14 +32,6 @@ abstract interface class OnboardingBackend() {
 
 class SupabaseOnboardingBackend(final SupabaseClient _client)
     implements OnboardingBackend {
-  @override
-  Future<void> setKind(String householdId, HouseholdKind kind) => householdCall(
-    () => _client.rest
-        .from('households')
-        .update({'kind': kind.name})
-        .eq('id', householdId),
-  );
-
   @override
   Future<void> addItems(String householdId, List<DraftItem> items) async {
     final repository = SupabaseListRepository(_client, householdId);
@@ -241,14 +225,7 @@ class OnboardingCubit(
   static bool _knowsList(Session session, String id) =>
       session is InHousehold && session.households.any((h) => h.id == id);
 
-  /// Makes the draft the user's household: creates it with the name and
-  /// stores (signed in without one), sets its kind and adds the items. A
-  /// user who turns out to be in a household already (they signed in to an
-  /// existing account, or joined one) keeps the legacy behaviour. In list
-  /// mode an unsaved draft with items always gets its own private list.
-  /// Every part can run again after a failure or an app kill: the
-  /// server answers a second create with the household there is, and the
-  /// items keep their ids. Throws [HouseholdError].
+  /// Create a private list and retry writes with the original item IDs.
   Future<void> setUp(
     SessionCubit session,
     OnboardingBackend backend, {
@@ -268,25 +245,14 @@ class OnboardingCubit(
     }
     bool stillCurrent(OnboardingDraft request) =>
         !isClosed && state == request && _account(session.state) == actor;
-    final listMode = switch (session.state) {
-      NeedsHousehold(:final independent) ||
-      InHousehold(:final independent) => independent,
-      _ => false,
-    };
-    if (draft.privateList && !listMode) {
-      throw const HouseholdError(HouseholdProblem.privateListUnavailable);
-    }
     final create = switch (session.state) {
       NeedsHousehold() => true,
-      InHousehold(independent: true, :final userId) =>
+      InHousehold(:final userId) =>
         draft.ownFor(userId) || (!draft.created && draft.items.isNotEmpty),
-      // A join request approved during the questions: still its own.
-      InHousehold(:final userId) => draft.ownFor(userId),
       _ => false,
     };
-    if (create &&
-        (!draft.beforeSignIn || (listMode && session.state is InHousehold))) {
-      if (listMode && !draft.privateList) {
+    if (create && (!draft.beforeSignIn || (session.state is InHousehold))) {
+      if (!draft.privateList) {
         draft = draft.copyWith(privateList: true);
         emit(draft);
       }
@@ -295,12 +261,9 @@ class OnboardingCubit(
         emit(draft);
       }
       final name = draft.name?.trim();
-      final id = await session.createHousehold(
+      final id = await session.createShoppingList(
         name == null || name.isEmpty ? defaultName : name,
         stores: draft.stores,
-        // With the create, not after it: the server turns join approval on
-        // for a new club household (job 169b W3) only from the create's kind.
-        kind: draft.kind?.name,
         requestId: draft.requestId,
       );
       if (!stillCurrent(draft)) {
@@ -309,7 +272,7 @@ class OnboardingCubit(
       // A realtime access notification can supersede the create's refresh.
       // Its successful reply then arrives before the session knows the list.
       // Re-read once, without changing the shopper's current selection.
-      if (listMode && !_knowsList(session.state, id)) {
+      if (!_knowsList(session.state, id)) {
         await householdCall(session.refresh);
         if (!stillCurrent(draft)) {
           return;
@@ -327,11 +290,8 @@ class OnboardingCubit(
     if (current is! InHousehold) {
       return;
     }
-    if (draft.privateList && !current.independent) {
-      throw const HouseholdError(HouseholdProblem.privateListUnavailable);
-    }
     // A concurrent switch or revocation must never retarget the draft.
-    if (current.independent && !draft.created) {
+    if (!draft.created) {
       if (draft.items.isEmpty) {
         discard();
         return;
@@ -339,27 +299,11 @@ class OnboardingCubit(
       throw const HouseholdError(HouseholdProblem.other);
     }
     final destination = draft.householdId;
-    final household = current.independent
-        ? current.households.where((h) => h.id == destination).firstOrNull
-        : current.household;
+    final household = current.households
+        .where((h) => h.id == destination)
+        .firstOrNull;
     if (household == null) {
       throw const HouseholdError(HouseholdProblem.other);
-    }
-    final ours = draft.householdId == household.id;
-    // A household made before the kind went with the create (job 168c).
-    if (ours && !current.independent && household.kind == null) {
-      if (draft.kind case final kind?) {
-        try {
-          await backend.setKind(household.id, kind);
-          await householdCall(session.refresh);
-        } on HouseholdError catch (e) {
-          // Only the answer's echo: a server that refuses the kind (one
-          // without „other“, say) must not stop the setup. Offline retries.
-          if (e.problem == HouseholdProblem.offline) {
-            rethrow;
-          }
-        }
-      }
     }
     if (!stillCurrent(draft)) {
       return;
@@ -368,39 +312,22 @@ class OnboardingCubit(
     if (!stillCurrent(draft)) {
       return;
     }
-    if (!ours) {
-      discard();
-      return;
-    }
-    if (current.independent) {
-      if (household.listId case final listId?
-          when personal &&
-              draft.items.isNotEmpty &&
-              draft.userId == current.userId) {
-        final trip = FirstTrip(
-          userId: current.userId,
-          householdId: household.id,
-          listId: listId,
-          itemIds: {for (final item in draft.items) item.id},
-        );
-        if (trip.matches(session.state)) {
-          _firstTrip = trip;
-        }
+    if (household.listId case final listId?
+        when personal &&
+            draft.items.isNotEmpty &&
+            draft.userId == current.userId) {
+      final trip = FirstTrip(
+        userId: current.userId,
+        householdId: household.id,
+        listId: listId,
+        itemIds: {for (final item in draft.items) item.id},
+      );
+      if (trip.matches(session.state)) {
+        _firstTrip = trip;
       }
-      emit(draft);
-      finish(invited: false, offer: !personal);
-      return;
     }
-    if (draft.laterKinds.isNotEmpty) {
-      await _store.saveLaterKinds(current.userId, draft.laterKinds);
-    }
-    // „Nur ich“ alone has no one to invite.
-    if (listEquals(draft.kinds, const [HouseholdKind.solo])) {
-      emit(draft);
-      finish(invited: false);
-      return;
-    }
-    emit(draft.copyWith(step: OnboardingStep.invite));
+    emit(draft);
+    finish(invited: false, offer: !personal);
   }
 
   /// The invite step is left, or „Nur ich“ had no one to invite: the
@@ -409,8 +336,8 @@ class OnboardingCubit(
   void finish({required bool invited, bool offer = true}) {
     if (state case final draft?) {
       analytics?.track('onboarding_completed', {
-        'kind': draft.kind?.name ?? 'skipped',
-        'kind_count': draft.kinds.length,
+        'kind': 'skipped',
+        'kind_count': 0,
         'item_count': draft.items.length,
         'store_count': draft.stores.length,
         'invited': invited,

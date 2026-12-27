@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './fixtures';
 import { openStores, storeRow } from './catalog';
 import {
-  apiAs, closeSheet, editSheet, enterItem, firstOf, itemRow, must, newEmail, openEdit, openMore, openTab, screenshot,
+  apiAs, closeSheet, editSheet, enterItem, firstOf, itemRow, must, newEmail, openEdit, openListSharing, openMore, openTab, screenshot,
   signUpWithHousehold, storeDivider, inviteCodeLabel,
   expectSignedOutStart, wheelTo,
 } from './helpers';
@@ -98,12 +98,12 @@ async function tour(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await editSheet(page).getByRole('button', { name: 'Abbrechen' }).click();
   await expect(editSheet(page)).toHaveCount(0);
 
-  // Job 22: the invite dialog became More's Einladungen page.
-  await openMore(page, 'Leute einladen');
+  await openListSharing(page, 'Einkaufsliste');
   await page.getByRole('button', { name: 'Neue Einladung' }).click();
   await expect(inviteCodeLabel(page).first()).toBeVisible();
   await shot('04', 'invites');
-  await page.getByRole('button', { name: 'Zurück' }).click();
+  await page.keyboard.press('Escape');
+  await openTab(page, 'Mehr');
   await expectTheme(page, theme, 'More');
   await shot('05', 'more');
 
@@ -115,12 +115,12 @@ async function tour(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await page.getByRole('button', { name: 'Zurück' }).click();
   await page.getByRole('button', { name: 'Zurück' }).click();
 
-  // Job 78: stores and categories are the List tab's Anpassen.
+  // Job 78: stores are the List tab's Anpassen.
   await openStores(page);
   await shot('08', 'stores');
-  await storeRow(page, null).click();
-  await expect(page.getByRole('heading', { name: 'Ohne Laden', exact: true })).toBeVisible();
-  await shot('09', 'categories');
+  await storeRow(page, 'Supermarkt').click();
+  await expect(page.getByRole('heading', { name: 'Supermarkt', exact: true })).toBeVisible();
+  await shot('09', 'store-details');
   await openTab(page, 'Liste');
   await openTab(page, 'Mehr');
   await expect(page).toHaveURL(/\/more$/);

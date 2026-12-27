@@ -10,17 +10,15 @@ import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/market_setup.dart';
 import 'package:family_groceries/design/tokens.g.dart';
-import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/join_code_screen.dart';
 import 'package:family_groceries/household/onboarding_page.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/first_list.dart';
 import 'package:family_groceries/onboarding/draft.dart';
-import 'package:family_groceries/onboarding/invite_step.dart';
 import 'package:family_groceries/onboarding/onboarding_cubit.dart';
 import 'package:family_groceries/onboarding/onboarding_frame.dart';
-import 'package:family_groceries/session/household_name.dart';
+import 'package:family_groceries/session/list_title.dart';
 import 'package:family_groceries/session/login_screen.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter/foundation.dart';
@@ -44,7 +42,6 @@ Widget _step(OnboardingStep step) => switch (step) {
   OnboardingStep.need => const _NeedStep(),
   OnboardingStep.account => const _AccountStep(),
   OnboardingStep.setup => const _SetupStep(),
-  OnboardingStep.invite => const InviteStep(),
 };
 
 /// Android's back on a step without Zurück: signed out to the first
@@ -59,31 +56,6 @@ class const _SignedInBackStays({required final Widget child})
     child: child,
   );
 }
-
-/// The words of [kind] on its chip.
-String kindLabel(AppLocalizations l10n, HouseholdKind kind) => switch (kind) {
-  HouseholdKind.partner => l10n.kindPartner,
-  HouseholdKind.family => l10n.kindFamily,
-  HouseholdKind.flat => l10n.kindFlat,
-  HouseholdKind.club => l10n.kindClub,
-  HouseholdKind.solo => l10n.kindSolo,
-  HouseholdKind.other => l10n.kindOther,
-};
-
-/// The household name the answers suggest: one per kind, „Andere“ its own
-/// words.
-String suggestedHouseholdName(AppLocalizations l10n, OnboardingDraft draft) =>
-    switch (draft.kind) {
-      HouseholdKind.family => l10n.householdNameFamily,
-      HouseholdKind.flat => l10n.householdNameFlat,
-      HouseholdKind.club => l10n.householdNameClub,
-      HouseholdKind.solo => l10n.householdNameSolo,
-      HouseholdKind.other when validHouseholdName(draft.otherKind) =>
-        draft.otherKind.trim(),
-      HouseholdKind.partner ||
-      HouseholdKind.other ||
-      null => l10n.householdNameDefault,
-    };
 
 /// The draft under way; the router shows no step without one.
 OnboardingDraft _draft(BuildContext context) =>
@@ -126,153 +98,41 @@ class const _UsageStep() extends StatelessWidget {
   );
 }
 
-/// „Mit wem kaufst du ein?“: any number of kinds, „Andere“ with a field.
-/// The first pick becomes the household; the others are kept for when a
-/// user can have several (job 169).
-class const _WhoStep() extends StatefulWidget {
-  @override
-  State<_WhoStep> createState() => _WhoStepState();
-}
-
-class _WhoStepState() extends State<_WhoStep> {
-  late final TextEditingController _other;
-
-  @override
-  void initState() {
-    super.initState();
-    _other = TextEditingController(
-      text: context.read<OnboardingCubit>().state?.otherKind ?? '',
-    );
-  }
-
-  @override
-  void dispose() {
-    _other.dispose();
-    super.dispose();
-  }
-
-  void _toggle(HouseholdKind kind) => context.read<OnboardingCubit>().update(
-    (d) => d.copyWith(
-      kinds: d.kinds.contains(kind)
-          ? [...d.kinds.where((k) => k != kind)]
-          : [...d.kinds, kind],
-    ),
-  );
-
+class const _WhoStep() extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final t = SnacklistColors.of(theme.brightness);
-    final draft = _draft(context);
     final onboarding = context.read<OnboardingCubit>();
-    final independent = context.select<Flags?, bool>(
-      (flags) => flags?.isOn(independentListsFlag) ?? false,
-    );
-    if (activeMarketColors(context) != null && privateStart(context)) {
+    if (activeMarketColors(context) != null) {
       return const _FirstGroceries(private: true);
     }
-    if (independent) {
-      // Preserve the draft step across old installs and flag changes.
-      return OnboardingStepPage(
-        step: OnboardingStep.who,
-        title: l10n.flatFirst,
-        footer: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: HlSpace.s2,
-          children: [
-            FilledButton(
-              key: const ValueKey('onboarding-private-list'),
-              onPressed: () => onboarding.update(
-                (d) => d.copyWith(step: OnboardingStep.name, privateList: true),
-              ),
-              child: Text(l10n.listNew),
-            ),
-            OutlinedButton(
-              key: const ValueKey('onboarding-join-existing'),
-              onPressed: () => onboarding.at(OnboardingStep.join),
-              child: Text(l10n.joinWithCode),
-            ),
-          ],
-        ),
-        children: [
-          Text(l10n.flatStart),
-          const SizedBox(height: HlSpace.s4),
-          Text(l10n.flatCreateHint),
-        ],
-      );
-    }
+
+    // Preserve the draft step across old installs and flag changes.
     return OnboardingStepPage(
       step: OnboardingStep.who,
-      title: l10n.whoTitle,
-      footer: _NextAndSkip(
-        nextLabel: l10n.onboardingNext,
-        onNext: draft.kinds.isEmpty
-            ? null
-            : () => onboarding.at(OnboardingStep.name),
-        onSkip: () => onboarding.update(
-          (d) => d.copyWith(
-            kinds: const [],
-            otherKind: '',
-            step: OnboardingStep.name,
+      title: l10n.flatFirst,
+      footer: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HlSpace.s2,
+        children: [
+          FilledButton(
+            key: const ValueKey('onboarding-private-list'),
+            onPressed: () => onboarding.update(
+              (d) => d.copyWith(step: OnboardingStep.name, privateList: true),
+            ),
+            child: Text(l10n.listNew),
           ),
-        ),
+          OutlinedButton(
+            key: const ValueKey('onboarding-join-existing'),
+            onPressed: () => onboarding.at(OnboardingStep.join),
+            child: Text(l10n.joinWithCode),
+          ),
+        ],
       ),
       children: [
-        Text(l10n.whoBody),
+        Text(l10n.flatStart),
         const SizedBox(height: HlSpace.s4),
-        Wrap(
-          key: const ValueKey('onboarding-kinds'),
-          spacing: HlSpace.s2,
-          runSpacing: HlSpace.s2,
-          children: [
-            for (final kind in HouseholdKind.values)
-              if (activeMarketColors(context) != null)
-                MarketSetupChoice(
-                  key: ValueKey('onboarding-kind-${kind.name}'),
-                  label: kindLabel(l10n, kind),
-                  selected: draft.kinds.contains(kind),
-                  onPressed: () => _toggle(kind),
-                )
-              else
-                FocusRingChip(
-                  chip: FilterChip(
-                    key: ValueKey('onboarding-kind-${kind.name}'),
-                    label: Text(kindLabel(l10n, kind)),
-                    labelStyle: theme.chipTheme.labelStyle?.copyWith(
-                      color: draft.kinds.contains(kind) ? t.onHoney : t.text,
-                    ),
-                    selected: draft.kinds.contains(kind),
-                    onSelected: (_) => _toggle(kind),
-                  ),
-                ),
-          ],
-        ),
-        if (draft.kinds.contains(HouseholdKind.other)) ...[
-          const SizedBox(height: HlSpace.s4),
-          LabeledField(
-            label: l10n.whoOtherLabel,
-            field: TextField(
-              autofillHints: null,
-              key: const ValueKey('onboarding-kind-other-text'),
-              controller: _other,
-              maxLength: maxHouseholdName,
-              inputFormatters: const [HouseholdNameLimit()],
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(hintText: l10n.whoOtherHint),
-              onChanged: (text) =>
-                  onboarding.update((d) => d.copyWith(otherKind: text)),
-            ),
-          ),
-        ],
-        if (draft.kinds.length > 1) ...[
-          const SizedBox(height: HlSpace.s3),
-          Text(
-            l10n.whoSeveral(kindLabel(l10n, draft.kinds.first)),
-            key: const ValueKey('onboarding-kinds-several'),
-            style: theme.textTheme.bodySmall?.copyWith(color: t.textMuted),
-          ),
-        ],
+        Text(l10n.flatCreateHint),
       ],
     );
   }
@@ -285,8 +145,6 @@ class const _NameStep() extends StatefulWidget {
 }
 
 class _NameStepState() extends State<_NameStep> {
-  late final _independent =
-      context.read<Flags?>()?.isOn(independentListsFlag) ?? false;
   late final TextEditingController _name;
 
   @override
@@ -298,14 +156,7 @@ class _NameStepState() extends State<_NameStep> {
       _named = true;
       _name = TextEditingController(
         text: switch (context.read<OnboardingCubit>().state) {
-          final draft? =>
-            draft.name ??
-                (_independent
-                    ? AppLocalizations.of(context).listMain
-                    : suggestedHouseholdName(
-                        AppLocalizations.of(context),
-                        draft,
-                      )),
+          final draft? => draft.name ?? (AppLocalizations.of(context).listMain),
           null => '',
         },
       );
@@ -321,24 +172,11 @@ class _NameStepState() extends State<_NameStep> {
     super.dispose();
   }
 
-  /// [text] as the draft keeps it: null while it is the suggestion, so a
-  /// kind changed on the way back suggests its own name.
-  String? _kept(String text) => switch (context.read<OnboardingCubit>().state) {
-    final draft?
-        when text.trim() ==
-            (_independent
-                ? AppLocalizations.of(context).listMain
-                : suggestedHouseholdName(
-                    AppLocalizations.of(context),
-                    draft,
-                  )) =>
-      null,
-    _ => text,
-  };
+  String? _kept(String text) =>
+      text.trim() == AppLocalizations.of(context).listMain ? null : text;
 
   void _next() {
-    if (!validHouseholdName(_name.text) ||
-        (_independent && _name.text.trim().runes.length > 60)) {
+    if (!validListTitle(_name.text)) {
       setState(() => _invalid = true);
       return;
     }
@@ -355,53 +193,30 @@ class _NameStepState() extends State<_NameStep> {
     final l10n = AppLocalizations.of(context);
     return OnboardingStepPage(
       step: OnboardingStep.name,
-      title: _independent ? l10n.flatNameTitle : l10n.nameTitle,
+      title: l10n.flatNameTitle,
       footer: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: HlSpace.s2,
-        children: [
-          _NextAndSkip(nextLabel: l10n.onboardingNext, onNext: _next),
-          if (!_independent &&
-              context.select<Flags?, bool>(
-                (f) => f?.isOn(joinHouseholdJh2Flag) ?? false,
-              ))
-            OutlinedButton(
-              key: const ValueKey('onboarding-join-existing'),
-              // The name typed so far stays in the draft for the way back.
-              onPressed: () =>
-                  context.read<OnboardingCubit>().at(OnboardingStep.join),
-              child: Text(l10n.jh2JoinExisting, textAlign: TextAlign.center),
-            ),
-        ],
+        children: [_NextAndSkip(nextLabel: l10n.onboardingNext, onNext: _next)],
       ),
       children: [
         Text(l10n.nameBody),
         const SizedBox(height: HlSpace.s4),
         LabeledField(
-          label: _independent ? l10n.listNameLabel : l10n.householdName,
+          label: l10n.listNameLabel,
           // The error as the field's hint too: on the web a merged label
           // would read it into the name (job 154b's pattern).
           field: Semantics(
-            hint: _invalid
-                ? (_independent
-                      ? l10n.flatNameError
-                      : l10n.householdNameInvalid)
-                : '',
+            hint: _invalid ? (l10n.flatNameError) : '',
             child: TextField(
               autofillHints: null,
               key: const ValueKey('household-name'),
               controller: _name,
-              maxLength: _independent ? 60 : maxHouseholdName,
-              inputFormatters: const [HouseholdNameLimit()],
+              maxLength: 60,
+              inputFormatters: const [ListTitleLimit()],
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
-                error: _invalid
-                    ? FieldError(
-                        _independent
-                            ? l10n.flatNameError
-                            : l10n.householdNameInvalid,
-                      )
-                    : null,
+                error: _invalid ? FieldError(l10n.flatNameError) : null,
               ),
               onChanged: (text) {
                 if (_invalid) {
@@ -758,7 +573,7 @@ class const _AccountStep() extends StatelessWidget {
               OnboardingHeading(l10n.accountStepTitle),
               const SizedBox(height: HlSpace.s3),
               Text(
-                activeMarketColors(context) != null && privateStart(context)
+                activeMarketColors(context) != null
                     ? l10n.marketAccountSave
                     : l10n.accountStepBody,
               ),
@@ -806,12 +621,8 @@ class _SetupStepState() extends State<_SetupStep> {
       await onboarding.setUp(
         context.read<SessionCubit>(),
         context.read<OnboardingBackend>(),
+        defaultName: AppLocalizations.of(context).listMain,
         firstTrip: firstTripEnabled(context.read<Flags?>()),
-        defaultName: switch (context.read<SessionCubit>().state) {
-          NeedsHousehold(independent: true) || InHousehold(independent: true) =>
-            AppLocalizations.of(context).listMain,
-          _ => suggestedHouseholdName(AppLocalizations.of(context), draft),
-        },
       );
     } on HouseholdError catch (e) {
       if (mounted) {
@@ -828,9 +639,7 @@ class _SetupStepState() extends State<_SetupStep> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final problem = _problem;
-    final personal =
-        MarketPreference.previewOf(context) != null &&
-        (privateStart(context) || _draft(context).privateList);
+    final personal = MarketPreference.previewOf(context) != null;
     return OnboardingPage(
       title: l10n.appTitle,
       listKey: const ValueKey('onboarding-setup'),
@@ -848,7 +657,7 @@ class _SetupStepState() extends State<_SetupStep> {
           const Center(child: CircularProgressIndicator())
         else ...[
           ProblemText(
-            householdProblemText(l10n, problem, independent: personal),
+            householdProblemText(l10n, problem),
             key: const ValueKey('onboarding-setup-problem'),
           ),
           const SizedBox(height: HlSpace.s4),

@@ -146,7 +146,7 @@ test('MCP over OAuth 2.1: discovery, registration, consent with PKCE, then tools
   await screenshot(app, 'mcp-04-settings-connected-app');
   await appRow.click();
   await expect(app.getByText(`Freigegeben auf ${device}`)).toBeVisible();
-  await expect(app.getByText(/^Einträge deiner Einkaufsliste lesen/)).toBeVisible();
+  await expect(app.getByText('Nur ausgewählte Listen', { exact: true })).toBeVisible();
   await screenshot(app, 'mcp-04b-connected-app-details');
   await app.keyboard.press('Escape');
   await expect(app.getByText(`Freigegeben auf ${device}`)).toHaveCount(0);
@@ -343,10 +343,10 @@ test('app session tokens and forged tokens are refused by the MCP endpoint', asy
     body: JSON.stringify({ email, password }),
   });
   const { access_token: sessionToken } = await response.json();
-  await deadlineFetch(`${supabaseUrl}/rest/v1/rpc/create_household`, {
+  await deadlineFetch(`${supabaseUrl}/rest/v1/rpc/create_independent_list`, {
     method: 'POST',
     headers: { apikey: publishableKey, authorization: `Bearer ${sessionToken}`, 'content-type': 'application/json' },
-    body: '{}',
+    body: JSON.stringify({ p_request_id: crypto.randomUUID(), p_name: 'Einkauf' }),
   });
   for (const token of [sessionToken, `${sessionToken.slice(0, -4)}AAAA`, 'fgp_made-up']) {
     const res = await deadlineFetch(mcpUrl, {

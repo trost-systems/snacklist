@@ -27,9 +27,6 @@ class const StartScreen({super.key}) extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final t = SnacklistColors.of(theme.brightness);
-    final independent = context.select<Flags?, bool>(
-      (flags) => flags?.isOn(independentListsFlag) ?? false,
-    );
     final jh2 = context.select<Flags?, bool>(
       (f) => f?.isOn(joinHouseholdJh2Flag) ?? false,
     );
@@ -74,7 +71,7 @@ class const StartScreen({super.key}) extends StatelessWidget {
                       ),
                       const SizedBox(height: HlSpace.s4),
                       Text(
-                        independent ? l10n.flatWelcome : l10n.startWelcome,
+                        l10n.flatWelcome,
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyLarge?.copyWith(
                           color: t.textMuted,

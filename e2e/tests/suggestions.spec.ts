@@ -84,14 +84,14 @@ test('with the field empty, what is due again is offered; a tap adds it and typi
     const { data } = await api.from('items').select('status').eq('name', 'Brötchen');
     return data?.map((r) => r.status);
   }, { message: 'the tick reached the server, so its bought event is there to move back' }).toEqual(['bought']);
-  const { data: item } = await api.from('items').select('id, household_id').eq('name', 'Brötchen').single();
+  const { data: item } = await api.from('items').select('id, household_id, list_id').eq('name', 'Brötchen').single();
   if (item === null) throw new Error('no Brötchen item');
   const events = adminClient().from('item_events');
   expect((await events.update({ created_at: daysAgo(7) }).eq('item_id', item.id).eq('action', 'bought')).error).toBeNull();
   expect((await events.update({ created_at: daysAgo(7, 1) }).eq('item_id', item.id).eq('action', 'added')).error).toBeNull();
   expect((await events.insert([
-    { household_id: item.household_id, item_id: item.id, action: 'added', item_name: 'Brötchen', created_at: daysAgo(14, 1) },
-    { household_id: item.household_id, item_id: item.id, action: 'bought', item_name: 'Brötchen', created_at: daysAgo(14) },
+    { household_id: item.household_id, list_id: item.list_id, item_id: item.id, action: 'added', item_name: 'Brötchen', created_at: daysAgo(14, 1) },
+    { household_id: item.household_id, list_id: item.list_id, item_id: item.id, action: 'bought', item_name: 'Brötchen', created_at: daysAgo(14) },
   ])).error).toBeNull();
 
   await page.reload();

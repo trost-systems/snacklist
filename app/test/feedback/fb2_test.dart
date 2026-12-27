@@ -79,7 +79,7 @@ void main() {
       );
       expect(
         find.textContaining(
-          'auch Einträge und Namen aus deinem Haushalt. Verdecke vorher',
+          'auch Einträge und Namen von deiner Liste. Verdecke vorher',
         ),
         findsOneWidget,
       );

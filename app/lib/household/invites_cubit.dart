@@ -172,33 +172,26 @@ class InvitesCubit(
     }
   }
 
-  /// Makes a new invite of [kind] and lists it; null when it failed (the
-  /// state says why) or another call is running (a double tap). A group
-  /// link replaces the one shown, and who joined starts empty.
-  Future<Invite?> create({InviteKind kind = InviteKind.person}) async {
+  /// New links always invite one person to the selected list.
+  Future<Invite?> create() async {
     if (state.busy) {
       return null;
     }
     emit(state.copyWith(busy: true));
     try {
-      final invite = await _repository.create(_householdId, kind: kind);
-      final load = ++_generation;
+      final invite = await _repository.create(_householdId);
+      _generation++;
       if (!isClosed) {
-        final others = [
-          for (final i in state.invites ?? const <Invite>[])
-            if (i.id != invite.id &&
-                (kind == InviteKind.person || i.kind != InviteKind.group))
-              i,
-        ];
         emit(
           InvitesState(
-            invites: [invite, ...others],
-            joins: kind == InviteKind.group ? null : state.joins,
+            invites: [
+              invite,
+              for (final i in state.invites ?? const <Invite>[])
+                if (i.id != invite.id) i,
+            ],
+            joins: state.joins,
           ),
         );
-        if (kind == InviteKind.group) {
-          await _loadJoins(load);
-        }
       }
       return invite;
     } on HouseholdError catch (e) {
@@ -237,18 +230,6 @@ class InvitesCubit(
         emit(state.copyWith(problem: e.problem));
       }
     }
-  }
-
-  /// A new group link in place of the open one, which stops working.
-  Future<Invite?> renewGroup() async {
-    if (state.group
-        case GroupLinkActive(:final invite) || GroupLinkFull(:final invite)) {
-      await revoke(invite);
-      if (state.problem != null) {
-        return null;
-      }
-    }
-    return await create(kind: InviteKind.group);
   }
 
   @override

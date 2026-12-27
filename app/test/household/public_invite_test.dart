@@ -173,7 +173,7 @@ void main() {
         'no household name',
         const InvitePreviewFields(household: false),
         [
-          'Peter lädt dich in einen Haushalt ein',
+          'Du bist zu dieser Liste eingeladen',
           '1 Mitglied · 12 offene Einträge',
         ],
       ),
@@ -204,12 +204,16 @@ void main() {
           openItems: false,
           premium: false,
         ),
-        ['Du bist in einen Haushalt eingeladen'],
+        ['Du bist zu dieser Liste eingeladen'],
       ),
     ]) {
       testWidgets('reads well with $what', (tester) async {
         await pumpCard(tester, fields);
-        expect(texts(tester), expected);
+        expect(texts(tester), [
+          expected.first,
+          'Nur diese Liste wird geteilt. Du behältst deine eigenen Listen.',
+          ...expected.skip(1),
+        ]);
       });
     }
 
@@ -229,6 +233,7 @@ void main() {
       );
       expect(texts(tester), [
         'You’re invited to “Flat 3”',
+        'Only this list is shared. You keep your own lists.',
         '2 members · 1 open item',
       ]);
     });

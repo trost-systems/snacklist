@@ -35,7 +35,7 @@ test('OWN STORE: made in the add sheet and picked at once, then renamed and dele
   await expect.poll(() => storeOf(page, 'Milch'), { message: 'the item is under the Rewe divider' }).toBe('Rewe');
 
   await openStoreDetails(page, 'Rewe');
-  await expect(page.getByText(/ verschieben$/), 'every category, like a preset store\'s layout').toHaveCount(11);
+  await expect(page.getByText(/ verschieben$/), 'no category editor').toHaveCount(0);
 
   // Job 78: the store is renamed at the top of its details.
   await page.getByRole('button', { name: 'Rewe umbenennen' }).click();
@@ -58,7 +58,7 @@ test('OWN STORE: made in the add sheet and picked at once, then renamed and dele
   await expect.poll(() => storeOf(page, 'Milch'), { message: 'the item has no store now' }).toBe('Ohne Laden');
 });
 
-test('OWN STORE: a store one member adds shows for the other at once, with its layout', async ({ browser }) => {
+test('OWN STORE: a store one member adds shows for the other at once, without category controls', async ({ browser }) => {
   const peter = await (await browser.newContext()).newPage();
   await signUpWithHousehold(peter, newEmail('peter-store'), { stores: ['Supermarkt'] });
   const code = await createInviteCode(peter);
@@ -75,7 +75,7 @@ test('OWN STORE: a store one member adds shows for the other at once, with its l
   await expect(storeRow(lea, 'Kaufland'), 'live on the other phone, no reload').toBeVisible();
   await storeRow(lea, 'Kaufland').click();
   await expect(lea.getByRole('heading', { name: 'Kaufland', exact: true })).toBeVisible();
-  await expect(lea.getByText(/ verschieben$/)).toHaveCount(11);
+  await expect(lea.getByText(/ verschieben$/)).toHaveCount(0);
 });
 
 test('REFUSED STORE: the message shows above the open dialog, and goes with it (job 116)', async ({ page }) => {

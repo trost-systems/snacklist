@@ -51,7 +51,6 @@ Future<Onboarding> pumpFirstStart(
     forced: {
       if (market) ...marketFlags,
       if (storeApps) openStoreAppFlag,
-      if (independent) independentListsFlag,
       joinHouseholdJh2Flag,
     },
   );

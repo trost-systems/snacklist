@@ -26,12 +26,10 @@ import 'package:family_groceries/list/catalog/catalog_index.dart';
 import 'package:family_groceries/list/catalog/catalog_loader.dart';
 import 'package:family_groceries/list/dictation.dart';
 import 'package:family_groceries/list/dictation_button.dart';
-import 'package:family_groceries/list/household_chip.dart';
 import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/list/list_holds.dart';
 import 'package:family_groceries/list/list_link.dart';
 import 'package:family_groceries/list/list_switcher_button.dart';
-import 'package:family_groceries/list/list_tabs.dart';
 import 'package:family_groceries/list/list_view/sheet_peek.dart';
 import 'package:family_groceries/list/list_view/shopping_list_view.dart';
 import 'package:family_groceries/list/model.dart';
@@ -550,22 +548,6 @@ class _ShoppingListState() extends State<_ShoppingList> {
   @override
   Widget build(BuildContext context) {
     final open = context.select<AddSheetCubit, bool>((c) => c.state.open);
-    final declutter =
-        context.select<SessionCubit?, bool>(
-          (s) => switch (s?.state) {
-            InHousehold(:final independent) => independent,
-            _ => false,
-          },
-        ) ||
-        context.select<Flags?, bool>(
-          (flags) => flags?.isOn(listDeclutterFlag) ?? false,
-        );
-    // Decluttered, the lists are switched in the switcher's sheet.
-    final tabs =
-        !declutter &&
-        context.select<ListCubit, bool>(
-          (c) => ListTabs.shownFor(c.state.catalog.lists),
-        );
     final addFeedback = context.select<Flags?, bool>(
       (flags) => flags?.isOn(addFeedbackListFlag) ?? false,
     );
@@ -681,7 +663,7 @@ class _ShoppingListState() extends State<_ShoppingList> {
                     child: SyncIndicator(
                       rowTop: _Header._gap,
                       rowHeight: _Header.height,
-                      cardTop: _Header.extentFor(tabs: tabs),
+                      cardTop: _Header.extent,
                       pillInset: _chipWidth,
                       editWidth: _anpassenWidth,
                       barAway: barAway,
@@ -697,10 +679,10 @@ class _ShoppingListState() extends State<_ShoppingList> {
                             Semantics(
                               sortKey: const OrdinalSortKey(1),
                               child: BottomScrollEdge(
-                                clear: declutter,
+                                clear: true,
                                 child: ShoppingListView(
                                   key: _listView,
-                                  declutter: declutter,
+                                  declutter: true,
                                   onInteract: _leaveField,
                                   onFirstAdd: marketList && !open
                                       ? (name) => _firstAdd(name, listId)
@@ -726,8 +708,6 @@ class _ShoppingListState() extends State<_ShoppingList> {
                                     chipWidth: _chipWidth,
                                     anpassenWidth: _anpassenWidth,
                                     statusRoom: _statusRoom,
-                                    tabs: tabs,
-                                    declutter: declutter,
                                   ),
                                 ),
                               ),
@@ -744,7 +724,6 @@ class _ShoppingListState() extends State<_ShoppingList> {
                                   child: _StatusBelow(
                                     room: _statusRoom,
                                     anpassenWidth: _anpassenWidth,
-                                    tabs: tabs,
                                   ),
                                 ),
                               ),
@@ -1163,8 +1142,6 @@ const _composeHeight = 52.0;
 /// Anpassen is a raised button on its own, with no frame around it (job
 /// 152); the new adds sit in their own small capsule beside it, only while
 /// there are any. The sync indicator's
-/// pill sits right of the household chip (job 161). With [tabs], the
-/// household's lists follow below the bar (job 169b K). With [declutter]
 /// (job 229) the [ListSwitcherButton] takes the chip's place, and the list
 /// draws the bar and the status bar as one see-through layer.
 class const _Header({
@@ -1172,8 +1149,6 @@ class const _Header({
   required final ValueNotifier<double> chipWidth,
   required final ValueNotifier<double> anpassenWidth,
   required final ValueNotifier<double?> statusRoom,
-  required final bool tabs,
-  required final bool declutter,
 }) extends StatelessWidget implements PreferredSizeWidget {
   /// The bar's height: the tab pill's.
   static const height = 52.0;
@@ -1185,17 +1160,12 @@ class const _Header({
   /// bar, its shadow and a gap.
   static const extent = _gap + height + HlSpace.s2;
 
-  /// [extent], with the list tabs and their gap when [tabs].
-  static double extentFor({required bool tabs}) =>
-      extent + (tabs ? ListTabs.height + HlSpace.s2 : 0);
-
   @override
-  Size get preferredSize => Size.fromHeight(extentFor(tabs: tabs));
+  Size get preferredSize => const Size.fromHeight(extent);
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final t = SnacklistColors.of(Theme.of(context).brightness);
     final state = context.watch<ListCubit>().state;
     final colors = activeMarketColors(context);
     // Name the destination when it has just one job. Editing a grocery
@@ -1211,7 +1181,7 @@ class const _Header({
         // The status bar keeps the page behind it, not passing rows; the
         // decluttered layer covers both.
         ColoredBox(
-          color: colors?.cover ?? (declutter ? Colors.transparent : t.surface),
+          color: colors?.cover ?? (Colors.transparent),
           child: const SafeArea(
             left: false,
             right: false,
@@ -1244,15 +1214,6 @@ class const _Header({
                     row,
                     stores: colors != null && storesOnly,
                   ),
-                  if (tabs)
-                    MediaQuery.withClampedTextScaling(
-                      // Large text still fits the 32 high tab hex.
-                      maxScaleFactor: SyncPillSpace.maxTextScale,
-                      child: const SizedBox(
-                        height: ListTabs.height,
-                        child: ListTabs(),
-                      ),
-                    ),
                 ],
               ),
             );
@@ -1324,23 +1285,17 @@ class const _Header({
             child: LayoutBuilder(
               builder: (context, space) {
                 final edit = row - space.maxWidth;
-                final limit = HouseholdChip.widest(
+                final limit = ListSwitcherButton.widest(
                   row,
                   anpassen: edit,
                   trouble: state.trouble != null,
                 );
                 return Row(
                   children: [
-                    if (declutter)
-                      ListSwitcherButton(
-                        maxWidth: limit,
-                        onWidth: (width) => chipWidth.value = width,
-                      )
-                    else
-                      HouseholdChip(
-                        maxWidth: limit,
-                        onWidth: (width) => chipWidth.value = width,
-                      ),
+                    ListSwitcherButton(
+                      maxWidth: limit,
+                      onWidth: (width) => chipWidth.value = width,
+                    ),
                     Expanded(child: _middle(edit, state.trouble != null)),
                   ],
                 );
@@ -1432,7 +1387,6 @@ class const _Header({
 class const _StatusBelow({
   required final ValueListenable<double?> room,
   required final ValueListenable<double> anpassenWidth,
-  required final bool tabs,
 }) extends StatelessWidget {
   /// Anpassen at its widest, until it is measured.
   static const _anpassen = 160.0;
@@ -1449,9 +1403,7 @@ class const _StatusBelow({
           children: [
             PositionedDirectional(
               start: inset,
-              top:
-                  MediaQuery.paddingOf(context).top +
-                  _Header.extentFor(tabs: tabs),
+              top: MediaQuery.paddingOf(context).top + _Header.extent,
               // Clear of the column under Anpassen, where a store divider
               // has its count and fold key: a long name ellipsizes.
               child: ValueListenableBuilder(

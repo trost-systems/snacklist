@@ -1,8 +1,9 @@
 # Independently shared lists
 
-Status on 19 December 2026 — staged behind two switches, both off by default.
-Installing the migrations converts no accounts. The [previous model](households/W3.md)
-still serves older clients and groups awaiting conversion.
+Each shopping list has its own membership. The app always requests lists.
+A missing or incomplete membership response is a read failure. Only an
+authoritative empty array means the shopper has no lists. This distinction
+protects cached items and queued changes during a failed refresh.
 
 ## The promise to a shopper
 
@@ -44,8 +45,9 @@ This lets old item operations, catalog, classification, walk order, trips,
 history, push filters, subscription checks and Realtime policies keep their
 existing keys. A legacy client can read its one list and existing URLs keep
 working. Trying to create a sibling in that scope fails on the server. An old
-replace-on-join request or archive restoration cannot remove a list. A mixed account sees the
-compatibility picker until all its memberships are eligible. Limits still
+replace-on-join request or archive restoration cannot remove a list. The migration stops if any active
+membership still lacks a list ID. Resolve outstanding memberships through
+the reviewed process below before deploying. Limits still
 apply per partition, currently 20 per account.
 
 New and converted lists use walking order from the first read. Conversion
@@ -80,9 +82,8 @@ Alexa keeps only its existing default group. Each remaining group ID is
 exchanged for specific list grants during adoption. An invitation or
 new group never expands those approvals. Leaving removes the grant.
 
-The original OAuth picker names one list. With `independent_lists` and
-`mcp_lists` on, and all memberships converted, a new assistant approval
-can select several lists. `mcp_lists` is separate from
+An OAuth approval names one list by default. With `mcp_lists` enabled,
+an assistant approval can select several lists. `mcp_lists` is separate from
 `mcp_lists_stores`, so enabling the list-only catalog does not expose
 list and store tools to legacy connections. The default grants only the
 checked lists. The shopper can also permit private lists created through
@@ -101,14 +102,13 @@ including older groups during a partial conversion.
 Check for an existing hook before deploy. The migration stops on a conflict.
 See [MCP](MCP.md), [API](API.md) and [backups](BACKUP.md).
 
-## Rollout and recovery
+## Deployment and recovery
 
-1. Deploy migrations and functions together through the normal tested
-   release path. Keep `app_switches.independent_lists` false and the
-   `independent-lists` app flag off. Confirm the previous app can sign in,
-   use an old link, add, sync and read. Verify a native session and an
-   OAuth connection separately. Take a fresh backup and confirm a restore.
-2. Inventory the complete set of memberships for each pilot shopper.
+1. Take a backup and test a restore. Check the [retirement evidence](#before-retiring-storage-compatibility)
+   before deploying the client and backend together. The server rejects old
+   household mutation requests at the PostgREST boundary. Existing list
+   clients continue to read and write with their current identities.
+2. Inventory the complete set of memberships for each shopper.
    Use a private operator connection with the UUID array in `SCOPES`.
 
    ```sh
@@ -117,8 +117,8 @@ See [MCP](MCP.md), [API](API.md) and [backups](BACKUP.md).
 
    Omit `scope_ids` for totals across the database. Both forms use a single
    read-only snapshot and print counts. An explicit empty, unknown or
-   repeated ID fails. An outside legacy membership means that shopper
-   will still need the old picker after the batch. A consent can cover
+   repeated ID fails. An outside legacy membership
+   blocks deployment. A consent can cover
    several lists, so compare list grants separately from consent counts.
    Review missing owners, broken partitions and ambiguous history before
    proceeding. A clean inventory alone cannot prove readiness.
@@ -165,27 +165,13 @@ See [MCP](MCP.md), [API](API.md) and [backups](BACKUP.md).
    uncertain activity, pending requests, live invites, fixed keys and old
    entitlements on a split. Resolve those cases explicitly. Never copy a
    group's shopping history onto every child to unblock a migration.
-5. Confirm the synced app flag targets only the empty `independent-lists`
-   tester group. Turn on the server switch for list creation and discovery,
-   then add the reviewed pilot accounts to that group and refresh their
-   flags. The `rollout` field controls changelog publication. Only the
-   `tester_group` field sets this initial audience in PostHog.
-   The server switch alone does not convert
-   existing groups. It permits eligible signed-in accounts to invoke the
-   new RPCs. The app flag controls presentation. Neither grants access to
-   another person's data. Exercise the proof below with test accounts.
-6. Roll out in reviewed batches. Once both stores carry the compatible
-   app, include installs without analytics consent in the app flag rollout
-   as described in [Analytics](ANALYTICS.md). Recheck deployed clients,
-   RPC use, rejected writes and reconnects. Consenting telemetry alone
-   cannot show that old versions have disappeared.
-7. For rollback, disable the app flag and server switch. Refresh sessions.
-   The compatibility picker can still use the sealed data. Compatible
-   builds keep listening for removals and retain the voice pause and
-   list sharing disclosure even with the picker switched off. Keep the
-   permission checks and functions in place. Do not reopen old sharing
-   boundaries or roll back to an endpoint that ignores grants. Restore
-   damaged data only from the verified backup after reconciling new writes.
+5. Deploy the migrations and functions first, then the app. No client flag or
+   database switch participates in list discovery or creation. The old
+   release record for PR 883 remains until its pending announcement ships.
+   Verify sign-in, offline replay, invites, voice capture and OAuth grants.
+6. Roll back to a known good list-capable build if necessary. Preserve list
+   IDs, partition keys and grants. Reconcile new writes before restoring
+   damaged data. Changing a feature flag cannot restore household mode.
 
 ## Store review fixtures
 
@@ -216,11 +202,11 @@ review login, including add, tick, sync, Premium and reconnecting a key.
 - `scripts/verify.sh --only db` runs cross-list pgTAP, outsider checks,
   real voice and MCP integration tests, the operator rehearsals and a
   dump and restore. The rehearsals use randomly generated local users.
-- `scripts/verify.sh --only e2e -- independent-lists.spec.ts` runs the two
-  app modes from the current checkout. The tests share only a trip, check
+- `scripts/verify.sh --only e2e -- independent-lists.spec.ts` runs the list-sharing
+  scenarios from the current checkout. The tests share only a trip, check
   the exact assistant grant, decline a separate invitation and remove a
   guest with an offline change. They check the server and reloaded device.
-- Before a pilot or compatibility change, also run the mixed-version proof.
+- Before a storage compatibility change, also run the mixed-version proof.
 
   ```sh
   scripts/verify.sh --only e2e -- --list-upgrade
@@ -242,10 +228,10 @@ review login, including add, tick, sync, Premium and reconnecting a key.
   speech, personal themes, suspended-device reconnect and legacy
   reviewer accounts before opening the rollout.
 
-### Before retiring household support
+### Before retiring storage compatibility
 
-Record evidence for each step in the private rollout record. Keep the
-compatibility path if a check fails or the evidence is missing.
+Record evidence for each step in the private rollout record. Hold deployment if
+a check fails or the evidence is missing.
 
 1. Run the whole-database inventory. Reconcile all grants, pauses, pending
    joins, live links, approvals and purchases against the batch records.
@@ -260,14 +246,13 @@ compatibility path if a check fails or the evidence is missing.
 3. Keep a safe way to drain or recover old queues, including a device that
    upgrades after a long absence. Verify old links, fixed keys, OAuth and
    voice input still resolve only their approved lists. Test a restore and
-   a return to the compatible picker with current data.
+   a compatible list build with current data.
 4. Require a separate reviewed retirement decision. The inventory, adoption
-   script and rollout switches never authorize removal.
+   script and client cleanup never authorize data removal.
 
 Once clients, queue formats and all integrations can address list IDs,
 move the remaining catalog, memory, history, alerts and entitlement
 references to list IDs in additive steps. Check effective grants and
-history again. Then remove legacy writes, old picker and RPCs, followed
-by the compatibility keys, tables and flags in separate releases.
-The current change removes a navigation level for the shopper. The
-storage adapter and two client paths remain until that retirement.
+history again before retiring the storage adapter. This change keeps the
+partition tables, their access policies and the stored IDs used by offline
+clients. It neither performs adoption nor deletes a shopper's records.

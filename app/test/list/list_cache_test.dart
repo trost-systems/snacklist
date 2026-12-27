@@ -458,14 +458,5 @@ void main() {
       jsonDecode(jsonEncode(catalog.toJson())) as Map<String, Object?>,
     );
     expect([for (final l in back.lists) l.seedKey], ['main', null]);
-    expect(
-      back
-          .withListName('l1', 'Wocheneinkauf')
-          .withListOrder(['l2', 'l1'])
-          .list('l1')
-          ?.seedKey,
-      'main',
-      reason: 'a rename or move keeps it: the name decides what shows',
-    );
   });
 }

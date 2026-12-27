@@ -486,9 +486,9 @@ test('list-only MCP: atomic create, add and edit 100, replay, walk order and iso
   const client = crypto.randomUUID();
   const old = await sql<
     { key: string; enabled: boolean }[]
-  >`select key,enabled from public.app_switches where key in ('independent_lists','mcp_lists')`;
+  >`select key,enabled from public.app_switches where key = 'mcp_lists'`;
   try {
-    await sql`update public.app_switches set enabled=true where key in ('independent_lists','mcp_lists')`;
+    await sql`update public.app_switches set enabled=true where key = 'mcp_lists'`;
     await sql`insert into auth.users(id,email) values (${user},${user + '@example.invalid'})`;
     await sql`insert into auth.oauth_clients(id,registration_type,redirect_uris,grant_types,client_name,client_type,token_endpoint_auth_method)
       values (${client},'dynamic','https://example.com/cb','authorization_code','List agent','public','none')`;

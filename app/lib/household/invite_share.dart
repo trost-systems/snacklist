@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:family_groceries/analytics/analytics.dart';
-import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/copy_feedback.dart';
 import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/design/focus_ring.dart';
@@ -103,22 +102,8 @@ String inviteShareText(
   String code,
   Household household,
 ) => switch (inviteLink(code)) {
-  final link? when household.sharesOneList => l10n.flatShareText(
-    household.inviteTitle(l10n),
-    link,
-    code,
-  ),
-  final link? => l10n.inviteShareKind(
-    household.kind?.name ?? 'other',
-    household.name,
-    link,
-    code,
-  ),
-  null when household.sharesOneList => l10n.flatShareCodeOnly(
-    household.inviteTitle(l10n),
-    code,
-  ),
-  null => l10n.inviteShareTextCodeOnly(code),
+  final link? => l10n.flatShareText(household.inviteTitle(l10n), link, code),
+  null => l10n.flatShareCodeOnly(household.inviteTitle(l10n), code),
 };
 
 /// What anyone with an invite link sees on the public join page (Legal
@@ -132,11 +117,8 @@ class const InviteJoinPageHint({
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
-    final independent = independentMembership(
-      context.watch<SessionCubit>().state,
-    );
     return Text(
-      independent ? l10n.flatPreview : l10n.inviteJoinPageHint,
+      l10n.flatPreview,
       key: const ValueKey('invite-join-page-hint'),
       textAlign: textAlign,
       style: theme.textTheme.bodySmall?.copyWith(
@@ -171,9 +153,6 @@ class const InviteCard({
     final sharer = context.read<InviteSharer>();
     final link = inviteLink(invite.code);
     final until = invite.expiresAt.toLocal();
-    final qr = context.select<Flags?, bool>(
-      (f) => f?.isOn(joinHouseholdJh2Flag) ?? false,
-    );
     if (activeMarketColors(context) != null) {
       final group = invite.kind == InviteKind.group;
       return _MarketInviteTicket(
@@ -184,7 +163,7 @@ class const InviteCard({
         destination: household.inviteTitle(l10n),
         link: link,
         joinedBy: joinedBy,
-        showQr: group || qr || household.sharesOneList,
+        showQr: true,
         onCopyCode: () =>
             unawaited(_copy(context, invite.code, InviteChannel.copyCode)),
         onCopyLink: link == null
@@ -249,7 +228,7 @@ class const InviteCard({
                 style: theme.textTheme.bodySmall,
               ),
             ),
-            if ((qr || household.sharesOneList) && joinedBy == null) ...[
+            if (joinedBy == null) ...[
               const SizedBox(height: 16),
               // Without APP_URL (a local build) the code stands in.
               Center(

@@ -59,18 +59,11 @@ void main() {
       ..physicalSize = size * 3
       ..padding = const FakeViewPadding(top: 47.0 * 3, bottom: 34.0 * 3);
     addTearDown(tester.view.reset);
-    final flags = Flags(
-      forced: {
-        if (flag) learnedOrderFlag,
-        if (independent) independentListsFlag,
-      },
-    );
+    final flags = Flags(forced: {if (flag) learnedOrderFlag});
     list = ListCubit(
       repo,
       MemoryListCache()..prefs = ListPrefs(hintDismissed: hintDismissed),
       userId: 'peter',
-      independent: () => independent,
-      learnedOrder: () => flags.isOn(learnedOrderFlag),
     )..start();
     addTearDown(list.close);
     addTearDown(flags.close);
@@ -127,7 +120,7 @@ void main() {
       tester,
     ) async {
       seed();
-      await pumpList(tester, independent: true, flag: false);
+      await pumpList(tester, flag: false);
       expect(repo.orderModeAsks, isEmpty);
       expect(order(tester), ['Seife', ...lidlWalk, 'Birnen']);
       expect(find.byType(CategoryDivider), findsNothing);
@@ -137,127 +130,10 @@ void main() {
       tester,
     ) async {
       seed();
-      await pumpList(tester, independent: true);
+      await pumpList(tester);
       await list.resync();
       await tester.pumpAndSettle();
       expect(repo.orderModeAsks, isEmpty);
-      expect(lidl(tester), lidlWalk);
-    });
-
-    testWidgets('flag on, the server answers learned: each store one walk '
-        'by sort key, no category heading; stores and No store stay', (
-      tester,
-    ) async {
-      seed();
-      await pumpList(tester);
-      expect(repo.orderModeAsks, [OrderMode.learned]);
-      expect(lidl(tester), lidlWalk);
-      expect(find.byType(CategoryDivider), findsNothing);
-      expect(key('store-dm'), findsOneWidget);
-      expect(key('store-lidl'), findsOneWidget);
-      expect(key('store-none'), findsOneWidget);
-      expect(order(tester), ['Seife', ...lidlWalk, 'Birnen']);
-    });
-
-    testWidgets('flag on, the server answers categories: the category walk '
-        'with its headings', (tester) async {
-      seed();
-      repo.orderModeAnswer = OrderMode.categories;
-      await pumpList(tester);
-      expect(repo.orderModeAsks, [OrderMode.learned]);
-      expect(find.byType(CategoryDivider), findsWidgets);
-      expect(lidl(tester), isNot(lidlWalk));
-      expect(lidl(tester), [
-        'Spülmittel',
-        'Joghurt',
-        'Quark',
-        'Äpfel',
-        'Bananen',
-      ], reason: "Lidl's category walk: Sonstiges, Kühlregal, Obst");
-    });
-
-    testWidgets('flag off: no switch asked, the category walk', (tester) async {
-      seed();
-      await pumpList(tester, flag: false);
-      expect(repo.orderModeAsks, isEmpty);
-      expect(find.byType(CategoryDivider), findsWidgets);
-    });
-
-    testWidgets('asked once per list, also over later resyncs', (tester) async {
-      seed();
-      await pumpList(tester);
-      await list.resync();
-      await list.resumed();
-      await tester.pumpAndSettle();
-      expect(repo.orderModeAsks, [OrderMode.learned]);
-    });
-
-    testWidgets('a failed ask is asked again with the next resync', (
-      tester,
-    ) async {
-      seed();
-      repo.orderModeFails = 1;
-      await pumpList(tester);
-      expect(find.byType(CategoryDivider), findsWidgets);
-      await list.resync();
-      await tester.pumpAndSettle();
-      expect(repo.orderModeAsks, [OrderMode.learned, OrderMode.learned]);
-      expect(find.byType(CategoryDivider), findsNothing);
-      expect(lidl(tester), lidlWalk);
-    });
-
-    testWidgets('the switch shows the replayed sort keys with the learned '
-        'sort: no state mixes it with the category keys', (tester) async {
-      seed();
-      final walkKeys = {
-        for (final MapEntry(:key, :value) in repo.rows.entries)
-          key: value.sortKey,
-      };
-      for (final (i, id) in repo.rows.keys.toList().indexed) {
-        repo.rows[id] = repo.rows[id]!.copyWith(sortKey: () => -i * 1000.0);
-      }
-      repo.onLearned = () {
-        for (final MapEntry(:key, :value) in walkKeys.entries) {
-          repo.rows[key] = repo.rows[key]!.copyWith(sortKey: () => value);
-        }
-      };
-      list = ListCubit(
-        repo,
-        MemoryListCache(),
-        userId: 'peter',
-        learnedOrder: () => true,
-      );
-      addTearDown(list.close);
-      final mixed = <String>[];
-      final watching = list.stream.listen((state) {
-        if (state.prefs.learnedOrder) {
-          mixed.addAll([
-            for (final item in state.items.values)
-              if (item.sortKey != walkKeys[item.id]) item.name,
-          ]);
-        }
-      });
-      addTearDown(watching.cancel);
-      list.start();
-      for (var i = 0; i < 10; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
-      }
-      expect(list.state.prefs.learnedOrder, isTrue);
-      expect(mixed, isEmpty);
-    });
-
-    testWidgets('a failed read after the switch keeps the category walk and '
-        'asks again with the next resync', (tester) async {
-      seed();
-      repo.onLearned = () => repo.fetchTrouble = true;
-      await pumpList(tester);
-      expect(list.state.prefs.learnedOrder, isFalse);
-      expect(find.byType(CategoryDivider), findsWidgets);
-      repo.fetchTrouble = false;
-      await list.resync();
-      await tester.pumpAndSettle();
-      expect(repo.orderModeAsks, [OrderMode.learned, OrderMode.learned]);
-      expect(list.state.prefs.learnedOrder, isTrue);
       expect(lidl(tester), lidlWalk);
     });
   });
@@ -419,7 +295,7 @@ void main() {
   });
 
   testWidgets('390 × 844, one store with 18 items: 12 rows on the first '
-      'screen where the category walk shows 9', (tester) async {
+      'screen regardless of the trip flag', (tester) async {
     final shown = <bool, int>{};
     for (final flag in [false, true]) {
       repo = FakeRepository()
@@ -463,7 +339,7 @@ void main() {
             r,
       ].length;
     }
-    expect(shown, {false: 9, true: 12});
+    expect(shown, {false: 12, true: 12});
   });
 
   test('a place goes out for items without a category: the learned order '
@@ -482,12 +358,7 @@ void main() {
         listId: row.listId,
       );
     }
-    list = ListCubit(
-      repo,
-      MemoryListCache(),
-      userId: 'peter',
-      learnedOrder: () => true,
-    )..start();
+    list = ListCubit(repo, MemoryListCache(), userId: 'peter')..start();
     addTearDown(list.close);
     await pumpEventQueue();
     list.place(idOf('Servietten'), const PlaceFirst());

@@ -25,7 +25,7 @@ async function sessionToken(email: string): Promise<string> {
   return (await api.auth.getSession()).data.session!.access_token;
 }
 
-test('a dictated sentence lands in the open list, split and sorted', async ({ page }) => {
+test('a dictated sentence lands in the open list, split into items', async ({ page }) => {
   const email = newEmail('voice');
   await signUpWithHousehold(page, email);
   const token = await sessionToken(email);
@@ -37,11 +37,7 @@ test('a dictated sentence lands in the open list, split and sorted', async ({ pa
   await expect(itemRow(page, 'Gurken 2')).toBeVisible();
   await expect(itemRow(page, 'Klopapier')).toBeVisible();
   const order = await page.getByRole('heading').allInnerTexts();
-  expect(order.filter((h) => ['Obst & Gemüse', 'Kühlregal', 'Haushalt'].includes(h))).toEqual([
-    'Obst & Gemüse',
-    'Kühlregal',
-    'Haushalt',
-  ]);
+  expect(order.filter((h) => ['Obst & Gemüse', 'Kühlregal', 'Haushalt'].includes(h))).toEqual([]);
   await screenshot(page, 'voice-01-siri-sentence-in-list');
 
   const again = await say(token, 'Wir brauchen noch Milch und 1 kg Mehl', '?format=text');
@@ -185,7 +181,7 @@ test('Siri adds go through the classifier memory: move, delete, say again', asyn
 
   const again = JSON.parse((await say(token, 'Hafermilch')).body);
   expect(again.items[0]).toMatchObject({ name: 'Hafermilch', category: target.name, alreadyOnList: false });
-  await expect(page.getByRole('heading', { name: target.name })).toBeVisible();
+  await expect(page.getByRole('heading', { name: target.name })).toHaveCount(0);
   await expect(itemRow(page, 'Hafermilch')).toBeVisible();
   await screenshot(page, 'voice-03-siri-uses-learned-category');
 });
@@ -261,7 +257,7 @@ test('native Siri: the credential the app mints adds in English, reads back, and
     ['bread', 'Brot & Backwaren'],
   ]);
   for (const name of ['milk', 'eggs', 'bread']) await expect(itemRow(page, name)).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Brot & Backwaren' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Brot & Backwaren' })).toHaveCount(0);
   await screenshot(page, 'voice-04-native-siri-english');
 
   const again = await ask(token, { text: 'milk', mode: 'add', lang: 'en' });

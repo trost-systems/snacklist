@@ -115,8 +115,6 @@ const _hintIds = OneOf({
   'store-order',
   'add-store',
   'invite-partner',
-  'second-household',
-  'own-household',
   'ai-assistant',
   'home-widget',
 });
@@ -329,7 +327,7 @@ final eventCatalog = <String, Map<String, PropertyRule>>{
   // Job 168b: an item of „Erste Schritte“ done (once per user), and the X
   // on the card with how many items were open.
   'checklist_step_done': {
-    'step': const OneOf({'invite', 'first_shop', 'assistant'}),
+    'step': const OneOf({'invite', 'first_shop'}),
   },
   'checklist_dismissed': const {'open_steps': IntIn(0, 3)},
   // Job 195 (F3): a barcode scan began; the Open Food Facts lookup for a

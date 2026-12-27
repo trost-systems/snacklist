@@ -1,12 +1,7 @@
-// Job 271 (JH2, flag join-household-jh2): an invite link joins in the browser. The sign-in asks
-// first whether to create an account or sign in; a new account answers today's full-screen
-// consent and lands on the invited household's list, an existing one lands there without the
-// guided start; neither is asked "join?" again. Without a link, the household-name step's „Join
-// existing household“ looks the code up as soon as the eighth character is in. With the flag off
-// the screens stay as before (guided-start.spec.ts, invite-loop.spec.ts).
+// An invite survives sign-in and consent. The recipient confirms the specific list before joining.
 import { type Browser, expect, type Locator, type Page, test } from './fixtures';
 import {
-  addField, adminClient, answerConsent, apiAs, fakeCollector, itemRow, must, newEmail, openEmailSignIn, openJoinLink,
+  addField, adminClient, answerConsent, apiAs, confirmJoin, fakeCollector, itemRow, must, newEmail, openEmailSignIn, openJoinLink,
   latestLinkFor, password, screenshot, typeInto,
 } from './helpers';
 
@@ -31,7 +26,7 @@ async function userIdOf(email: string): Promise<string> {
 }
 
 async function householdsOf(email: string): Promise<string[]> {
-  const { data, error } = await (await apiAs(email)).rpc('my_households');
+  const { data, error } = await (await apiAs(email)).rpc('my_shopping_lists');
   if (error) throw error;
   return (data as { name: string }[]).map((h) => h.name).sort();
 }
@@ -45,13 +40,13 @@ async function serverHousehold(tag: string, household: string, name: string) {
   const { error: nameError } = await admin.from('profiles').update({ 'display_name': name }).eq('id', await userIdOf(email));
   if (nameError) throw nameError;
   const api = await apiAs(email);
-  const { data: created, error: createError } = await api.rpc('create_household', { p_name: household });
+  const { data: created, error: createError } = await api.rpc('create_independent_list', { p_request_id: crypto.randomUUID(), p_name: household });
   if (createError) throw createError;
-  const { error: itemError } = await api.from('items').insert({ 'household_id': created.id, name: 'Hafermilch' });
+  const { error: itemError } = await api.from('items').insert({ 'household_id': created, name: 'Hafermilch' });
   if (itemError) throw itemError;
-  const { data: invite, error: inviteError } = await api.rpc('create_invite', { p_household: created.id, p_kind: 'person' });
+  const { data: invite, error: inviteError } = await api.rpc('create_invite', { p_household: created, p_kind: 'person' });
   if (inviteError) throw inviteError;
-  return { email, household: created.id as string, code: invite.code as string };
+  return { email, household: created as string, code: invite.code as string };
 }
 
 /** The invite sheet over the sign-in, and one of its two answers. */
@@ -59,7 +54,7 @@ async function answerInviteSheet(page: Page, answer: 'Konto erstellen' | 'Anmeld
   await expect(page).toHaveURL(/\/login\?invite=/);
   const create = page.getByRole('button', { name: 'Konto erstellen', exact: true });
   await expect(create, 'the sheet asks before any sign-in method').toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText('Du bist in einen Haushalt eingeladen')).toBeVisible();
+  await expect(page.getByText('Du bist zu dieser Liste eingeladen')).toBeVisible();
   await screenshot(page, '271-de-light-invite-sheet');
   await (answer === 'Konto erstellen' ? create : page.getByRole('button', { name: 'Anmelden', exact: true }).first()).click();
   await expect(create, 'the sheet closes').toBeHidden();
@@ -73,15 +68,15 @@ async function emailForm(page: Page, email: string, button: RegExp): Promise<voi
   await page.getByRole('button', { name: button }).first().click();
 }
 
-/** The list of [household], reached without a join confirmation. */
+/** The list of [household], after a confirmed join or a regular sign-in. */
 async function onListOf(page: Page, household: string): Promise<void> {
   await expect(page).toHaveURL(/\/$/, { timeout: 30_000 });
   await expect(addField(page)).toBeVisible();
   await expect(itemRow(page, 'Hafermilch'), `the list of ${household}`).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Haushalt beitreten', exact: true }), 'never asked again').toBeHidden();
+  await expect(page.getByRole('button', { name: 'Liste beitreten', exact: true }), 'never asked again').toBeHidden();
 }
 
-test('invite link, new account: create account, the full-screen consent, then the list; no second ask', async ({ browser }) => {
+test('invite link, new account: create account, the full-screen consent, then confirm the list', async ({ browser }) => {
   const owner = await serverHousehold('jh2-new', 'Familie Brandt', 'Peter Trost');
   const page = await newPage(browser);
   const email = newEmail('jh2-new-lea');
@@ -95,6 +90,7 @@ test('invite link, new account: create account, the full-screen consent, then th
   expect(await householdsOf(email), 'not joined before the consent is answered').toEqual([]);
   await screenshot(page, '271-de-light-consent');
   await answerConsent(page, 'decline');
+  await confirmJoin(page, 'Familie Brandt');
   await onListOf(page, 'Familie Brandt');
   await expect(page.getByRole('button', { name: 'Nicht erlauben', exact: true }), 'no consent card on the list').toBeHidden();
   await screenshot(page, '271-de-light-list-after-join');
@@ -116,14 +112,15 @@ test('invite link, existing account: sign in, then the invited household’s lis
   await emailForm(page, ben.email, /^Anmelden$/);
   // A new browser is a new install: it asks once, as today.
   await answerConsent(page, 'decline');
+  await confirmJoin(page, 'WG Sonnenallee');
   await onListOf(page, 'WG Sonnenallee');
 
   expect(await householdsOf(ben.email), 'both households, the invited one added').toEqual(['Bens Haushalt', 'WG Sonnenallee']);
   expect(visited.filter((p) => p.startsWith('/start')), 'no guided start').toEqual([]);
 });
 
-/** From the first screen to the household-name step, the usage question declined. */
-async function toNameStep(page: Page): Promise<void> {
+/** From the first screen to the list choice, the usage question declined. */
+async function toListChoice(page: Page): Promise<void> {
   await page.goto('/');
   await expect(page).toHaveURL(/\/start$/);
   await page.getByRole('button', { name: "Los geht's", exact: true }).click();
@@ -136,16 +133,14 @@ async function toNameStep(page: Page): Promise<void> {
   }).toPass();
   await decline.click();
   await expect(page).toHaveURL(/\/start\/who$/);
-  await page.getByRole('button', { name: 'Überspringen', exact: true }).click();
-  await expect(page).toHaveURL(/\/start\/name$/);
 }
 
 const codeField = (page: Page): Locator => page.getByRole('textbox', { name: 'Einladungscode' });
-const joinButton = (page: Page): Locator => page.getByRole('button', { name: 'Beitreten', exact: true });
+const joinButton = (page: Page): Locator => page.getByRole('button', { name: 'Liste beitreten', exact: true });
 /** The preview card: one live region, so its text is also in the screen reader's announcement. */
 const preview = (page: Page, text: RegExp): Locator => page.locator('[id^="flt-semantic-node-"]').getByText(text);
 
-test('name step: a typed code shows who invites at the eighth character; a dead code shows nothing; Join leads through sign-up to the list', async ({ browser }) => {
+test('list choice: a typed code shows who invites at the eighth character; a dead code shows nothing; Join leads through sign-up to the list', async ({ browser }) => {
   const owner = await serverHousehold('jh2-code', 'Familie Brandt', 'Peter Trost');
   const page = await newPage(browser);
   const email = newEmail('jh2-code-lea');
@@ -155,10 +150,10 @@ test('name step: a typed code shows who invites at the eighth character; a dead 
   await expect(page.getByRole('button', { name: 'Einladung einfügen' }), 'no Paste invite').toBeHidden();
   await screenshot(page, '271-de-light-start');
 
-  await toNameStep(page);
-  await expect(page.getByRole('button', { name: 'Weiter', exact: true })).toBeVisible();
+  await toListChoice(page);
+  await expect(page.getByRole('button', { name: 'Neue Liste', exact: true })).toBeVisible();
   await screenshot(page, '271-de-light-name-step');
-  await page.getByRole('button', { name: 'Bestehendem Haushalt beitreten', exact: true }).click();
+  await page.getByRole('button', { name: 'Mit Code beitreten', exact: true }).click();
   await expect(page).toHaveURL(/\/start\/join$/);
   await screenshot(page, '271-de-light-code-empty');
 
@@ -169,7 +164,7 @@ test('name step: a typed code shows who invites at the eighth character; a dead 
 
   // The real one, no tap after the eighth character.
   await typeInto(codeField(page), owner.code);
-  await expect(preview(page, /^Peter lädt dich zu „Familie Brandt“ ein\s+1 Mitglied · 1 offener Eintrag$/)).toBeVisible();
+  await expect(preview(page, /^Peter lädt dich zu „Familie Brandt“ ein\s+Nur diese Liste wird geteilt\. Du behältst deine eigenen Listen\.\s+1 Mitglied · 1 offener Eintrag$/)).toBeVisible();
   await expect(page.getByText(/Hafermilch/), 'no item names before the join').toBeHidden();
   await screenshot(page, '271-de-light-code-preview');
   await joinButton(page).click();
@@ -177,16 +172,17 @@ test('name step: a typed code shows who invites at the eighth character; a dead 
   await answerInviteSheet(page, 'Konto erstellen');
   await emailForm(page, email, /^(Konto erstellen|Registrieren)$/);
   // Usage was answered at the start: no consent screen, straight to the list.
+  await confirmJoin(page, 'Familie Brandt');
   await onListOf(page, 'Familie Brandt');
   expect(await householdsOf(email), 'no household of her own from the draft').toEqual(['Familie Brandt']);
 });
 
-test('name step: a pasted invite (lower case, with its dash) is looked up without a tap', async ({ browser }) => {
+test('list choice: a pasted invite (lower case, with its dash) is looked up without a tap', async ({ browser }) => {
   const owner = await serverHousehold('jh2-paste', 'Familie Brandt', 'Peter Trost');
   const page = await newPage(browser);
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  await toNameStep(page);
-  await page.getByRole('button', { name: 'Bestehendem Haushalt beitreten', exact: true }).click();
+  await toListChoice(page);
+  await page.getByRole('button', { name: 'Mit Code beitreten', exact: true }).click();
 
   const written = `${owner.code.slice(0, 4).toLowerCase()}-${owner.code.slice(4).toLowerCase()}`;
   await page.evaluate((text) => navigator.clipboard.writeText(text), written);
@@ -266,11 +262,12 @@ test('invite begun in browser A, magic link opened in browser B: joins, no guide
   // The link's code exchange needs the verifier browser A holds, so B is not signed in; the
   // invite in the link keeps it on the invite's sign-in, not the household-name start.
   await expect(b).toHaveURL(/\/login\?invite=/, { timeout: 20_000 });
-  await expect(b.getByText('Wie soll euer Haushalt heißen?'), 'never the guided start').toBeHidden();
+  await expect(b.getByText('Deine erste Liste'), 'never the guided start').toBeHidden();
   await answerInviteSheet(b, 'Anmelden');
   await emailForm(b, invited, /^Anmelden$/);
   await answerConsent(b, 'decline');
+  await confirmJoin(b, 'Familie Brandt');
   await onListOf(b, 'Familie Brandt');
-  await expect(b.getByText('Wie soll euer Haushalt heißen?'), 'never the guided start').toBeHidden();
+  await expect(b.getByText('Deine erste Liste'), 'never the guided start').toBeHidden();
   expect(await householdsOf(invited)).toEqual(['Familie Brandt']);
 });

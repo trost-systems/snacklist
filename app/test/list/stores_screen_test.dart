@@ -60,12 +60,10 @@ void main() {
     );
   });
 
-  testWidgets('"Ohne Laden" holds its categories, which the hint names', (
-    tester,
-  ) async {
+  testWidgets('a cold start never offers category management', (tester) async {
     await pump(tester);
-    expect(key('store-row-none'), findsOneWidget);
-    expect(find.textContaining('Kategorien'), findsWidgets);
+    expect(key('store-row-none'), findsNothing);
+    expect(find.textContaining('Kategorien'), findsNothing);
   });
 
   testWidgets('flag hide-categories: the stores alone, no "Ohne Laden" and no '
@@ -169,27 +167,13 @@ void main() {
     expect(key('stores-screen'), findsOneWidget);
   });
 
-  testWidgets('Ohne Laden is pinned last: no trash, no handle, opens the '
-      'route order', (tester) async {
+  testWidgets('the last store is followed by no catch-all route', (
+    tester,
+  ) async {
     await pump(tester);
-    final none = key('store-row-none');
-    expect(find.text('Ohne Laden'), findsOneWidget);
-    expect(
-      tester.getTopLeft(none).dy,
-      greaterThanOrEqualTo(tester.getBottomLeft(key('store-row-lidl')).dy),
-    );
-    expect(
-      find.descendant(of: none, matching: find.byIcon(Icons.drag_handle)),
-      findsNothing,
-    );
-    expect(
-      find.descendant(of: none, matching: find.byType(IconButton)),
-      findsNothing,
-    );
-    await tester.tap(none);
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppBar, 'Ohne Laden'), findsOneWidget);
-    expect(find.textContaining('unter „Ohne Laden“'), findsOneWidget);
+    expect(find.text('Ohne Laden'), findsNothing);
+    expect(key('store-row-lidl'), findsOneWidget);
+    expect(find.bySemanticsLabel('Lidl verschieben'), findsOneWidget);
   });
 
   testWidgets('a store row has its trash and handle, no menu', (tester) async {
@@ -251,14 +235,7 @@ void main() {
   ) async {
     await pump(tester);
     expect(find.textContaining('Ladennamen wie'), findsNothing);
-    expect(
-      find.text(
-        'Ziehe die Läden in die Reihenfolge, in der sie auf der Liste '
-        'stehen. Tippe auf einen Laden, um ihn umzubenennen und seine '
-        'Kategorien zu ordnen.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Kategorien zu ordnen'), findsNothing);
   });
 
   testWidgets('a household without stores sees why and can add one', (
@@ -281,7 +258,7 @@ void main() {
       ],
     );
     await tester.scrollUntilVisible(
-      key('store-row-none'),
+      key('store-row-s11'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
@@ -298,7 +275,7 @@ void main() {
     await pump(tester, language: AppLanguage.en);
     expect(find.widgetWithText(AppBar, 'Stores'), findsOneWidget);
     expect(find.text('Add store'), findsOneWidget);
-    expect(find.text('No store'), findsOneWidget);
+    expect(find.text('No store'), findsNothing);
     expect(find.byTooltip('Delete Lidl'), findsOneWidget);
   });
 }

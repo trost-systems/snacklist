@@ -160,7 +160,6 @@ Future<FakeRepository> _shop(
     flags: {
       if (preview) ...marketFlags,
       // Editable categories belong to the legacy household route.
-      if (!categories) independentListsFlag,
       listDeclutterFlag,
       inputStableRowsFlag,
       if (!categories) hideCategoriesFlag,
@@ -641,7 +640,7 @@ void main() {
     expect(_key('store-add'), findsOneWidget);
   });
 
-  testWidgets('Showing categories keeps the existing question on the list', (
+  testWidgets('A stale category setting keeps chain questions in Stores', (
     tester,
   ) async {
     await _shop(
@@ -652,11 +651,11 @@ void main() {
       seed: fromAssistant,
     );
     await waitForMatch(tester);
-    expect(
-      find.text('Is your “Lidl” the chain Lidl (Germany)?'),
-      findsOneWidget,
-    );
-    expect(_key('chain-card-progress'), findsOneWidget);
+    expect(find.text('Is your “Lidl” the chain Lidl (Germany)?'), findsNothing);
+    expect(_key('chain-card-progress'), findsNothing);
+    await _press(tester, _key('list-edit'));
+    await waitForMatch(tester);
+    expect(find.text('Is this Lidl (Germany)?'), findsOneWidget);
   });
 
   for (final color in MarketPalette.values) {
@@ -1337,26 +1336,30 @@ void main() {
   );
 
   for (final preview in [true, false]) {
-    testWidgets(
-      'Other routes keep Edit and their category controls: $preview',
-      (tester) async {
-        await _shop(
-          tester,
-          location: listPath,
-          preview: preview,
-          categories: preview,
-        );
-        expect(find.text('Edit'), findsOneWidget);
-        await _press(tester, _key('list-edit'));
-        expect(find.byType(MarketStoreList), findsNothing);
-        expect(_key('store-row-none'), preview ? findsOneWidget : findsNothing);
-        await _press(tester, _key('store-row-corner'));
-        expect(_key('store-delete-corner'), findsNothing);
-        await _press(tester, _key('store-rename'));
-        expect(find.byType(AlertDialog), findsOneWidget);
-        expect(find.byType(MarketButton), findsNothing);
-      },
-    );
+    testWidgets('Stores never shows the old category controls: $preview', (
+      tester,
+    ) async {
+      await _shop(
+        tester,
+        location: listPath,
+        preview: preview,
+        categories: preview,
+      );
+      expect(find.text(preview ? 'Stores' : 'Edit'), findsOneWidget);
+      await _press(tester, _key('list-edit'));
+      expect(_key('store-row-none'), findsNothing);
+      if (preview) {
+        expect(find.byType(MarketStoreList), findsOneWidget);
+        expect(_key('store-row-corner'), findsOneWidget);
+        return;
+      }
+      expect(find.byType(MarketStoreList), findsNothing);
+      await _press(tester, _key('store-row-corner'));
+      expect(_key('store-delete-corner'), findsNothing);
+      await _press(tester, _key('store-rename'));
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.byType(MarketButton), findsNothing);
+    });
   }
   for (final (id, size, scale, keyboard) in [
     ('small', const Size(320, 568), 1.0, 262.0),

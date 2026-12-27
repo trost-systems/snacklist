@@ -39,7 +39,7 @@ test('an ID token for an existing email account links to it, household included'
   const signUp = await anonClient().auth.signUp({ email, password });
   expect(signUp.error).toBeNull();
   const owner = await apiAs(email);
-  await owner.rpc('create_household', { p_name: 'Trost' });
+  await owner.rpc('create_independent_list', { p_request_id: crypto.randomUUID(), p_name: 'Trost' });
 
   const nonce = randomUUID();
   const { client, user, error } = await signInWithIdToken(await fakeIdToken({ email, nonce: sha256(nonce) }), nonce);

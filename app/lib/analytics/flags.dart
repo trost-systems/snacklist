@@ -1,10 +1,6 @@
 import 'package:family_groceries/analytics/posthog_client.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-/// Shows the flat picker once the server has converted every membership.
-/// Access checks and revocations never depend on this client flag.
-const independentListsFlag = 'independent-lists';
-
 /// The flag that offers the public REST API: its keys under Zugänge (job
 /// 73) and its line on the Premium page (job 87).
 const publicApiFlag = 'public-api';
@@ -25,10 +21,6 @@ const shoppingDayFlag = 'push-shopping-day';
 /// [shoppingDayFlag]'s weekday chips. Sending still needs the server switch
 /// `push_shopping_day`. Full since 2026-11-29 (Peter E4-A).
 const shoppingRemindersFlag = 'push-shopping-reminders';
-
-/// The flag that shows which list Siri, Alexa and AI assistants add to when
-/// no list is named, next to the household they use (job 207).
-const defaultListFlag = 'default-list-voice-target';
 
 /// The flag that shows the decluttered list (job 229): one switcher for
 /// household and list in a see-through header, the total as a row of the
@@ -112,10 +104,7 @@ const marketQuickAddFlag = 'market-quick-add';
 const marketFirstTripFlag = 'market-first-trip';
 
 bool firstTripEnabled(Flags? flags) =>
-    marketEnabled(flags) &&
-    flags != null &&
-    flags.isOn(independentListsFlag) &&
-    flags.isOn(marketFirstTripFlag);
+    marketEnabled(flags) && flags != null && flags.isOn(marketFirstTripFlag);
 
 /// Keep the theme control, the resting list and the full-height picker
 /// together. A partially rolled-out stack stays on the regular list.
@@ -209,7 +198,7 @@ class Flags({
   bool isOn(String key) =>
       forced.contains(key) ||
       (state[key] ?? false) ||
-      (key == hideCategoriesFlag && isOn(independentListsFlag));
+      key == hideCategoriesFlag;
 
   /// The values PostHog served; `Analytics` only.
   void replace(Map<String, bool> values) => emit(Map.unmodifiable(values));

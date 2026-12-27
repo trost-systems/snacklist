@@ -1,10 +1,10 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/measured_width.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
-import 'package:family_groceries/list/household_chip.dart';
 import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/list/list_names.dart';
 import 'package:family_groceries/list/list_parts.dart';
@@ -12,18 +12,45 @@ import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The decluttered list's switcher (job 229, flag `list-declutter`), in the
-/// household chip's place: the household's name small over the shown list's,
-/// and an unfold icon, in one raised button that opens the switcher sheet
-/// ([ListParts.openSwitcher]). Shown with one household and one list too.
-/// Its width follows the chip's rules ([HouseholdChip.widest]): as wide as
-/// the longer name, at most [maxWidth], with the bar's gap after it;
-/// [onWidth] hears the width it took, gap included.
 class const ListSwitcherButton({
   required final double maxWidth,
   final ValueChanged<double>? onWidth,
   super.key,
 }) extends StatelessWidget {
+  /// The largest share of the bar's row the chip takes.
+  static const _share = 0.55;
+
+  /// Anpassen at its widest, until it is measured.
+  static const _anpassen = 160.0;
+
+  /// The sync pill's least width.
+  static const _pill = HlSize.target;
+
+  /// The least the chip needs: its padding between the hex tips, the
+  /// expand icon and a letter or two. Narrower, it steps aside (320 px at
+  /// large text while the sync pill shows).
+  static const _least = 2 * (HlHex.tip * HlSize.target + HlSpace.s3) + 44;
+
+  /// The widest the chip may be in a top bar [row] wide: [_share] of it,
+  /// and room for [anpassen] (its width; 0 while unknown) and, while there
+  /// is [trouble], the sync pill (which then shows its icon alone). 0 when
+  /// that leaves it too little.
+  static double widest(
+    double row, {
+    required double anpassen,
+    required bool trouble,
+  }) {
+    final room = min(
+      row * _share,
+      row -
+          (anpassen > 0 ? anpassen : _anpassen) -
+          (trouble ? _pill : 0) -
+          // The gaps after the chip, the pill's slot and the new adds.
+          3 * HlSpace.s2,
+    );
+    return room < _least ? 0 : room;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -43,7 +70,7 @@ class const ListSwitcherButton({
     Widget button(bool waiting) =>
         _button(context, session, list, waiting: waiting);
     // No offer request for the regular list or for a grouped account.
-    if (market == null || !session.independent) {
+    if (market == null) {
       return button(false);
     }
     return _IncomingInvite(
@@ -62,7 +89,6 @@ class const ListSwitcherButton({
     final market = activeMarketColors(context);
     final l10n = AppLocalizations.of(context);
     final t = SnacklistColors.of(Theme.of(context).brightness);
-    final household = session.household.name;
     final visible = session.household.pickerLabel(l10n, session.households);
     final name = session.household.label(l10n);
     final title = visible == name ? list ?? visible : visible;
@@ -72,11 +98,7 @@ class const ListSwitcherButton({
     final detail = market != null && visible != name
         ? session.household.pickerDetail(l10n, session.households)
         : null;
-    final caption = session.independent
-        ? detail ?? (waiting ? l10n.marketIncomingInvite : null)
-        : compact && list != null
-        ? null
-        : household;
+    final caption = detail ?? (waiting ? l10n.marketIncomingInvite : null);
     final tight = compact && caption != null;
     // Even at the bar's maximum text scale, both lines must fit 52 px.
     final captionStyle = market == null
@@ -126,15 +148,11 @@ class const ListSwitcherButton({
             onPressed: () =>
                 unawaited(listParts(context).openSwitcher(context)),
             child: Semantics(
-              label: session.independent
-                  ? title
-                  : [?list, household].join(' · '),
+              label: title,
               liveRegion: waiting,
               hint: waiting
                   ? '${l10n.marketIncomingInvite} · ${l10n.flatSwitch}'
-                  : session.independent
-                  ? l10n.flatSwitch
-                  : l10n.listSwitch,
+                  : l10n.flatSwitch,
               child: ExcludeSemantics(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -152,8 +170,7 @@ class const ListSwitcherButton({
                                   : null,
                               child: line(caption, captionStyle),
                             ),
-                          if (list != null || session.independent)
-                            line(detail == null ? title : name, titleStyle),
+                          line(detail == null ? title : name, titleStyle),
                         ],
                       ),
                     ),

@@ -45,7 +45,6 @@ void main() {
       invites: invites,
       initial: const InHousehold('peter', list, [list]),
       flags: {
-        independentListsFlag,
         marketQuickAddFlag,
         addFeedbackListFlag,
         addSheetCompactFlag,

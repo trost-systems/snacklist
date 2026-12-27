@@ -94,12 +94,11 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('without JH2 the card has no QR code', (tester) async {
+  testWidgets('a list invite always includes a QR code', (tester) async {
     await _pump(tester, jh2: false);
-    expect(find.byType(InviteQr), findsNothing);
+    expect(find.byType(InviteQr), findsOneWidget);
     expect(find.byKey(const ValueKey('invite-copy-code')), findsOneWidget);
   });
-
   testWidgets('once someone joined the QR code goes', (tester) async {
     await _pump(tester, jh2: true, joinedBy: 'Lea');
     expect(find.byType(InviteQr), findsNothing);

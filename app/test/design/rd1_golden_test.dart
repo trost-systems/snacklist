@@ -29,7 +29,6 @@ import 'shell_harness.dart';
 
 const _usersFlags = {
   publicApiFlag,
-  defaultListFlag,
   listDeclutterFlag,
   feedbackFb2Flag,
   feedbackFb4Flag,
@@ -45,8 +44,19 @@ void _groceries(FakeRepository repo) {
 }
 
 const _households = [
-  Household(id: 'home', name: 'Zuhause', isDefault: true, memberCount: 2),
-  Household(id: 'club', name: 'Sommerfest', memberCount: 12),
+  Household(
+    id: 'home',
+    listId: 'home-list',
+    name: 'Zuhause',
+    isDefault: true,
+    memberCount: 2,
+  ),
+  Household(
+    id: 'club',
+    listId: 'club-list',
+    name: 'Sommerfest',
+    memberCount: 12,
+  ),
 ];
 
 /// RD1's components below the grid: radios, count badges, the pointy

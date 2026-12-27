@@ -2,7 +2,6 @@ import { type Browser, expect, type Page, test } from './fixtures';
 import {
   adminClient,
   apiAs,
-  functionsUrl,
   joinWithCode,
   newEmail,
   openPremium,
@@ -13,7 +12,7 @@ import {
   typeInto,
   openEmailSignIn,
   ensurePasswordAccount,
-  createHousehold,
+  createShoppingList,
 } from './helpers';
 import { buy, claim, householdOf, rcEvent, report } from './iap';
 
@@ -124,7 +123,7 @@ test('More lists Premium only once the household has it (premium_offer off), liv
   await page.setViewportSize({ width: 390, height: 844 });
   await signUpWithHousehold(page, email);
   await page.getByRole('tab', { name: 'Mehr' }).click();
-  await expect(page.getByRole('button', { name: /^Leute einladen/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Einstellungen/ })).toBeVisible();
   await expect(lifetimeRow(page), 'not listed before the launch (job 64)').toHaveCount(0);
   await screenshot(page, 'job25-more-de-390');
   expect(await buy(email, `2001${Date.now()}`)).toBe('granted');
@@ -172,9 +171,7 @@ test.describe('in English', () => {
   await typeInto(page.getByRole('textbox', { name: 'Password' }), password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.getByRole('button', { name: "Don't allow", exact: true }).click();
-    await createHousehold(page, { lang: 'en' });
-    // The invite step stays until it is left.
-    await page.getByRole('button', { name: 'Later', exact: true }).click();
+    await createShoppingList(page, { lang: 'en' });
     await expect(page.getByRole('textbox', { name: 'What do you need?' })).toBeVisible();
     await page.goto('/more/lifetime');
     await expect(page.getByText('Snacklist Premium applies to your account across all your lists.')).toBeVisible();

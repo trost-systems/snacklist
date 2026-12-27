@@ -112,12 +112,7 @@ Future<More> _open(
         ? const EdgeInsets.only(top: 47, bottom: 34)
         : EdgeInsets.zero,
     initial: const InHousehold('peter', _home, [_home, _guest]),
-    flags: {
-      if (preview) ...marketFlags,
-      independentListsFlag,
-      unifiedKeysFlag,
-      publicApiFlag,
-    },
+    flags: {if (preview) ...marketFlags, unifiedKeysFlag, publicApiFlag},
     deviceBrightness: mode,
     language: AppLanguage.byCode(german ? 'de' : 'en'),
     preference: prefs,

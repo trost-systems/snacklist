@@ -22,8 +22,6 @@ import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/feedback/feedback_hub.dart';
 import 'package:family_groceries/feedback/feedback_inbox.dart';
 import 'package:family_groceries/feedback/feedback_sheet.dart';
-import 'package:family_groceries/household/household_page.dart';
-import 'package:family_groceries/household/invites_page.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/more/app_update.dart';
 import 'package:family_groceries/more/notifications_page.dart';
@@ -56,13 +54,6 @@ enum MorePage() {
 
   /// The signed-in email, export and account deletion (`/more/account`).
   account,
-
-  /// Invite the partner, the open invites, revoke (`/more/invites`).
-  invites,
-
-  /// The shown household: name, members, default, leave
-  /// (`/more/household`, job 169b).
-  household,
 
   /// Snacklist Premium's purchase, restore and status (`/more/lifetime`).
   premium,
@@ -228,8 +219,6 @@ class const MoreScreen({
   static String _title(AppLocalizations l10n, MorePage page) => switch (page) {
     MorePage.access => l10n.accessTitle,
     MorePage.account => l10n.account,
-    MorePage.invites => l10n.invitesTitle,
-    MorePage.household => l10n.householdPageTitle,
     MorePage.premium => l10n.premiumTitle,
     MorePage.settings => l10n.settingsTitle,
     MorePage.notifications => l10n.settingsPush,
@@ -250,8 +239,6 @@ class const _Page(
   Widget build(BuildContext context) => switch (page) {
     MorePage.access => const AccessScreen(),
     MorePage.account => const AccountScreen(),
-    MorePage.invites => const InvitesPage(),
-    MorePage.household => const HouseholdPage(),
     MorePage.premium => PremiumScreen(entry: paywallEntry),
     MorePage.settings => const SettingsScreen(
       tripDetection: DetectTripsSettings(),
@@ -271,8 +258,6 @@ class const _Page(
 enum _Item(final IconData icon, final String key, final _Tint tint) {
   account(Icons.manage_accounts_outlined, 'menu-account', _Tint.mint),
   premium(Icons.favorite_outline, 'more-lifetime', _Tint.honey),
-  household(Icons.home_outlined, 'more-household', _Tint.honey),
-  invite(Icons.person_add_outlined, 'more-invite', _Tint.honey),
   access(Icons.key_outlined, 'more-access', _Tint.cobalt),
   settings(Icons.settings_outlined, 'more-settings', _Tint.mint),
   notifications(Icons.notifications_none, 'more-notifications', _Tint.mint),
@@ -293,7 +278,6 @@ enum _Item(final IconData icon, final String key, final _Tint tint) {
   /// stands alone at the end.
   static const groups = <List<_Item>>[
     [account, premium],
-    [household, invite],
     [access],
     [settings, notifications, usageData],
     [tips, feedback, rate, help],
@@ -354,18 +338,11 @@ class _MoreListState() extends State<_MoreList> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final session = context.watch<SessionCubit>().state;
-    final household = session is InHousehold ? session.household : null;
     final unlocked = context.select<Entitlements, bool>(
       (e) => e.has(Entitlement.premium),
     );
     final noSale = context.select<PurchaseCubit, NoSale?>(
       (c) => c.state.noSale,
-    );
-    // Job 258: with the decluttered list the household sits in the list
-    // tab's switcher sheet, so More has no household rows.
-    final declutter = context.select<Flags?, bool>(
-      (flags) => flags?.isOn(listDeclutterFlag) ?? false,
     );
     final feedbackHub = context.select<Flags?, bool>(
       (flags) => flags?.isOn(feedbackFb4Flag) ?? false,
@@ -385,8 +362,6 @@ class _MoreListState() extends State<_MoreList> {
         );
         bool shown(_Item item) => switch (item) {
           _Item.premium => premium,
-          _Item.household || _Item.invite =>
-            household != null && !household.independent && !declutter,
           _Item.help => widget.showHelp,
           _Item.rate => storeListingShown(
             web: kIsWeb,
@@ -418,7 +393,6 @@ class _MoreListState() extends State<_MoreList> {
                         context,
                         l10n,
                         item,
-                        household,
                         feedbackHub: feedbackHub,
                         report: report,
                       ),
@@ -434,8 +408,7 @@ class _MoreListState() extends State<_MoreList> {
   Widget _row(
     BuildContext context,
     AppLocalizations l10n,
-    _Item item,
-    Household? household, {
+    _Item item, {
     required bool feedbackHub,
 
     /// The feedback row says reporting is there too (job 281).
@@ -457,18 +430,6 @@ class _MoreListState() extends State<_MoreList> {
         label: l10n.premiumTitle,
         selected: selected == MorePage.premium,
         onTap: () => go(premiumPath),
-      ),
-      _Item.household => _Row(
-        item,
-        label: household?.name ?? l10n.householdPageTitle,
-        selected: selected == MorePage.household,
-        onTap: () => go(householdPath),
-      ),
-      _Item.invite => _Row(
-        item,
-        label: l10n.inviteMember,
-        selected: selected == MorePage.invites,
-        onTap: () => go(invitesPath),
       ),
       _Item.access => _Row(
         item,

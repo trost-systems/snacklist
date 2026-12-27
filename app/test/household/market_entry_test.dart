@@ -17,7 +17,7 @@ void main() {
     for (final width in [320.0, 358.0]) {
       for (final scale in [1.0, 2.0]) {
         testWidgets('Market waiting $language $width $scale', (tester) async {
-          final flags = Flags(forced: {...marketFlags, independentListsFlag});
+          final flags = Flags(forced: {...marketFlags});
           addTearDown(flags.close);
           await pumpOnboarding(
             tester,
@@ -26,7 +26,6 @@ void main() {
             locale: Locale(language),
             session: const NeedsHousehold(
               'peter',
-              independent: true,
               requests: [
                 JoinRequest(
                   id: 'r1',
@@ -59,7 +58,7 @@ void main() {
   }
 
   testWidgets('Market onboarding exit uses MarketDecision', (tester) async {
-    final flags = Flags(forced: {...marketFlags, independentListsFlag});
+    final flags = Flags(forced: {...marketFlags});
     addTearDown(flags.close);
     await pumpOnboarding(
       tester,
@@ -87,13 +86,12 @@ void main() {
   testWidgets('Market welcome delete uses MarketDecision and list wording', (
     tester,
   ) async {
-    final flags = Flags(forced: {...marketFlags, independentListsFlag});
+    final flags = Flags(forced: {...marketFlags});
     addTearDown(flags.close);
     await pumpOnboarding(
       tester,
       location: '/welcome',
       flags: flags,
-      session: const NeedsHousehold('peter', independent: true),
       account: FakeAccountRepository()..fateResult = const [],
     );
     await tester.scrollUntilVisible(

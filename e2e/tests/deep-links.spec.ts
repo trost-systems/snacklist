@@ -15,7 +15,7 @@ async function signIn(page: Page, email: string): Promise<void> {
   await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
 }
 
-test('a signed-out /more/invites link goes through sign-in and opens Einladungen', async ({ page, browser }) => {
+test('a signed-out /more/invites link goes through sign-in and lands on the list', async ({ page, browser }) => {
   const email = newEmail('link-invites');
   await signUpWithHousehold(page, email);
 
@@ -26,23 +26,17 @@ test('a signed-out /more/invites link goes through sign-in and opens Einladungen
   await signIn(fresh, email);
   // A new install asks about analytics first, then continues to the link.
   await answerConsent(fresh);
-  await expect(fresh).toHaveURL(/\/more\/invites$/);
-  await expect(fresh.getByRole('button', { name: 'Neue Einladung' })).toBeVisible();
+  await expect(fresh).toHaveURL(/\/$/);
+  await expect(addField(fresh)).toBeVisible();
+  await expect(fresh.getByRole('button', { name: 'Einkaufsliste' })).toBeVisible();
   await screenshot(fresh, 'deep-links-02-invites-after-sign-in');
 });
 
 test('a signed-out link survives onboarding for a new account', async ({ page }) => {
   await signUp(page, newEmail('link-onboarding'), '/more/settings');
   await expect(page).toHaveURL(/\/welcome\?next=(%2F|\/)more(%2F|\/)settings$/);
-  await page.getByRole('button', { name: /^Haushalt erstellen/ }).click();
-  // The guided start, including the invite step, finishes before the link
-  // opens. The web build has no Premium page, so „Später“ opens it.
-  await page.getByRole('button', { name: 'Überspringen', exact: true }).click();
-  await page.getByRole('button', { name: 'Weiter', exact: true }).click();
-  await page.getByRole('button', { name: 'Überspringen', exact: true }).click();
-  await page.getByRole('button', { name: 'Weiter', exact: true }).click();
-  await expect(page).toHaveURL(/\/start\/invite\?next=(%2F|\/)more(%2F|\/)settings$/);
-  await page.getByRole('button', { name: 'Später', exact: true }).click();
+  await page.getByRole('button', { name: /^Neue Liste/ }).click();
+  await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
   await expect(page).toHaveURL(/\/more\/settings$/);
   await expect(page.getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
 });

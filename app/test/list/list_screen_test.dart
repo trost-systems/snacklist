@@ -213,9 +213,7 @@ void main() {
     expect(find.text('Was brauchst du?'), findsOneWidget);
   });
 
-  testWidgets('a category divider is its own node, outside the rows', (
-    tester,
-  ) async {
+  testWidgets('a row is announced without a category heading', (tester) async {
     phone(tester);
     await pumpList(tester);
     await tester.enterText(addField(), 'Vollmilch');
@@ -223,10 +221,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('add-sheet-close')));
     await tester.pumpAndSettle();
-    expect(
-      tester.getSemantics(categoryDivider('Kühlregal')),
-      isSemantics(label: 'Kühlregal', isHeader: true),
-    );
+    expect(categoryDivider('Kühlregal'), findsNothing);
     expect(
       tester.getSemantics(rowNode('Vollmilch')),
       isSemantics(
@@ -238,14 +233,14 @@ void main() {
     );
   });
 
-  testWidgets('enter adds under its category and keeps focus', (tester) async {
+  testWidgets('enter adds to the list and keeps focus', (tester) async {
     phone(tester);
     await pumpList(tester);
     await tester.enterText(addField(), 'Vollmilch');
     await tester.testTextInput.receiveAction(TextInputAction.send);
     await tester.pumpAndSettle();
 
-    expect(categoryDivider('Kühlregal'), findsOneWidget);
+    expect(categoryDivider('Kühlregal'), findsNothing);
     expect(row('Vollmilch'), findsOneWidget);
     expect(tester.widget<TextField>(addField()).focusNode!.hasFocus, isTrue);
     expect(tester.widget<TextField>(addField()).controller!.text, isEmpty);
@@ -312,7 +307,7 @@ void main() {
   });
 
   testWidgets('stores are sections in household order, then no store; '
-      'each category one block in walk order', (tester) async {
+      'unplaced items in addition order', (tester) async {
     await tester.binding.setSurfaceSize(const Size(800, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await pumpList(
@@ -328,9 +323,9 @@ void main() {
     final lidl = tester.getTopLeft(storeDivider('lidl')).dy;
     final none = tester.getTopLeft(storeDivider('none')).dy;
     expect(dm < lidl && lidl < none, isTrue, reason: 'dm, Lidl, Ohne Laden');
-    // Lidl walks chilled before produce.
-    expect(rowOrder(tester), ['Seife', 'Milch', 'Joghurt', 'Äpfel', 'Brot']);
-    expect(categoryDivider('Kühlregal'), findsOneWidget);
+    // Unplaced groceries follow their insertion order within each store.
+    expect(rowOrder(tester), ['Seife', 'Äpfel', 'Milch', 'Joghurt', 'Brot']);
+    expect(categoryDivider('Kühlregal'), findsNothing);
     expect(
       tester.getSemantics(storeNode('lidl')),
       isSemantics(
@@ -438,39 +433,33 @@ void main() {
     });
   });
 
-  testWidgets('the last row of a category takes its divider along as it '
+  testWidgets('the last row of a store takes its divider along as it '
       'closes; put back, the divider is whole again', (tester) async {
     await pumpList(
       tester,
       seed: (repo) => repo
         ..remoteAdd('Erbsen', categoryId: 'produce')
-        ..remoteAdd('Milch', categoryId: 'chilled'),
+        ..remoteAdd('Milch', storeId: 'lidl'),
     );
-    Finder chilled() => find.byWidgetPredicate(
-      (w) => w is CategoryDivider && w.block.category?.id == 'chilled',
-    );
-    final full = tester.getSize(chilled()).height;
+    Finder lidl() => storeDivider('lidl');
+    final full = tester.getSize(lidl()).height;
     await tester.tap(itemCheckbox(row('Milch')));
     await tester.pump();
     await tester.pump(HlDuration.short);
-    expect(
-      tester.getSize(chilled()).height,
-      full,
-      reason: 'drawn, not closing',
-    );
+    expect(tester.getSize(lidl()).height, full, reason: 'drawn, not closing');
     await tester.pump(HlDuration.medium ~/ 2);
     expect(
-      tester.getSize(chilled()).height,
+      tester.getSize(lidl()).height,
       inExclusiveRange(0, full),
       reason: 'closing with its row',
     );
     await tester.pumpAndSettle();
-    expect(chilled(), findsNothing);
+    expect(lidl(), findsNothing);
 
     await showUsed(tester, 'Milch');
     await tester.tap(usedRow('Milch'));
     await tester.pumpAndSettle();
-    expect(tester.getSize(chilled()).height, full);
+    expect(tester.getSize(lidl()).height, full);
   });
 
   testWidgets('"Zuletzt verwendet" shows the list\'s own row with its icon, '
@@ -684,9 +673,9 @@ void main() {
     await tester.tap(row('Brot'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('edit-name')), 'Toast');
-    await tester.tap(find.byKey(const ValueKey('chip-category')));
+    await tester.tap(find.byKey(const ValueKey('chip-store')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('category-option-produce')));
+    await tester.tap(find.byKey(const ValueKey('store-option-dm')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('edit-cancel')));
     await tester.pumpAndSettle();
@@ -694,7 +683,7 @@ void main() {
     expect(repo.sent, isEmpty);
     expect(row('Brot'), findsOneWidget);
     expect(row('Toast'), findsNothing);
-    expect(itemNamed('Brot').categoryId, isNot('produce'));
+    expect(itemNamed('Brot').storeId, isNull);
     expect(find.byType(SnackBar), findsNothing);
   });
 
@@ -730,14 +719,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(itemNamed('Seife').status, ItemStatus.bought);
 
-    // Edit and move to another category and store: the sheet a right click
+    // Edit and move to another store: the sheet a right click
     // opens.
     await tester.tap(row('Milch'), buttons: kSecondaryButton);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('chip-category')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('category-option-produce')));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('chip-category')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('chip-store')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('store-option-lidl')));
@@ -746,7 +732,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       (itemNamed('Milch').categoryId, itemNamed('Milch').storeId),
-      ('produce', 'lidl'),
+      ('chilled', 'lidl'),
     );
   });
 
@@ -1046,14 +1032,7 @@ void main() {
       'store right click',
     );
     await inert(() => tester.longPress(storeDivider('none')), 'no-store hold');
-    await inert(
-      () => tester.longPress(categoryDivider('Sonstiges').first),
-      'category hold',
-    );
-    await inert(
-      () => tester.tap(categoryDivider('Kühlregal'), buttons: kSecondaryButton),
-      'category right click',
-    );
+    expect(find.byType(CategoryDivider), findsNothing);
     expect(repo.catalogCalls, isEmpty);
 
     await tester.tap(storeDivider('lidl'));
@@ -1080,10 +1059,7 @@ void main() {
         customActions: [],
       ),
     );
-    expect(
-      tester.getSemantics(categoryDivider('Kühlregal')),
-      isSemantics(hasLongPressAction: false),
-    );
+    expect(categoryDivider('Kühlregal'), findsNothing);
     tester.semantics.tap(find.semantics.byLabel('Ohne Laden, 1 Artikel'));
     await tester.pumpAndSettle();
     expect(row('Milch'), findsNothing);
@@ -1341,7 +1317,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('picking a store or category hands focus back to the input', (
+    testWidgets('picking a store hands focus back to the input', (
       tester,
     ) async {
       phone(tester);
@@ -1351,7 +1327,7 @@ void main() {
       await settleRows(tester);
       for (final (chip, option) in [
         ('chip-store', 'store-option-lidl'),
-        ('chip-category', 'category-option-produce'),
+        ('chip-store', 'store-option-dm'),
       ]) {
         await tester.tap(find.byKey(ValueKey(chip)));
         await tester.pumpAndSettle();

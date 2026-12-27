@@ -47,7 +47,6 @@ void main() {
             previewFlags: Flags(
               forced: {
                 ...marketFlags,
-                independentListsFlag,
                 listDeclutterFlag,
                 hideCategoriesFlag,
                 inputStableRowsFlag,

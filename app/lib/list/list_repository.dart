@@ -20,23 +20,11 @@ abstract interface class ListRepository() {
   Future<Catalog> fetchCatalog();
 
   /// Active items plus the most recently bought ones ("Zuletzt verwendet"),
-  /// of every list of the household.
+  /// scoped to the current list.
   Future<List<Item>> fetchItems();
 
   /// The household's "Ich bringe" claims (job 169b L).
   Future<List<Claim>> fetchClaims();
-
-  /// Adds the list [id] after the others; the same id again is the same
-  /// list (`create_list`).
-  Future<void> createList(String id, String name);
-
-  Future<void> renameList(String id, String name);
-
-  /// Its items go with it. Refused for the household's last list.
-  Future<void> deleteList(String id);
-
-  /// Moves the list to [position], 0 for the first.
-  Future<void> moveList(String id, int position);
 
   /// What the household buys again and again, best first, without what is
   /// on the list now.
@@ -237,16 +225,10 @@ Future<T> _refusable<T>(Future<T> Function() write) async {
 class SupabaseListRepository(
   final SupabaseClient _client,
   final String householdId, {
-  bool Function() independent = _off,
-  bool Function() categoryStore = _off,
   String Function() language = _german,
 }) implements ListRepository {
-  static bool _off() => false;
-
   static String _german() => 'de';
 
-  final _independent = independent;
-  final _categoryStore = categoryStore;
   final _language = language;
 
   static const _itemColumns =
@@ -262,16 +244,6 @@ class SupabaseListRepository(
   Future<Catalog> fetchCatalog() => _answered(() async {
     // Independent lists have a single walking order per store. There is
     // no category picker or layout to populate, even on a cold start.
-    final independent = _independent();
-    final categories = independent
-        ? Future.value(const <Map<String, dynamic>>[])
-        : _sent(
-            _client.rest
-                .from('categories')
-                .select('id, name, sort_order, seed_key')
-                .eq('household_id', householdId)
-                .order('sort_order', ascending: true),
-          );
     final stores = _sent(
       _client.rest
           .from('stores')
@@ -279,14 +251,6 @@ class SupabaseListRepository(
           .eq('household_id', householdId)
           .order('sort_order', ascending: true),
     );
-    final layout = independent
-        ? Future.value(const <Map<String, dynamic>>[])
-        : _sent(
-            _client.rest
-                .from('store_category_order')
-                .select('store_id, category_id, sort_order, hidden')
-                .eq('household_id', householdId),
-          );
     // Names and roles of this household's members only (job 169b): a
     // user in a club next to their family loads the family's members.
     final members = _sent(
@@ -307,11 +271,9 @@ class SupabaseListRepository(
     );
     // Not a record `.wait`: its ParallelWaitError would hide whether the
     // server answered. Future.wait throws the first error once all settled.
-    await Future.wait([categories, stores, layout, members, lists]);
+    await Future.wait([stores, members, lists]);
     return Catalog(
-      categories: (await categories).map(Category.fromJson).toList(),
       stores: (await stores).map(Store.fromJson).toList(),
-      layout: (await layout).map(StoreCategory.fromJson).toList(),
       members: [
         for (final row in await members)
           if (row case {'user_id': final String id})
@@ -336,35 +298,6 @@ class SupabaseListRepository(
         .eq('household_id', householdId);
     return rows.map(Claim.fromJson).toList();
   });
-
-  @override
-  Future<void> createList(String id, String name) => _refusable(
-    () => _client.rpc<void>(
-      'create_list',
-      params: {'p_household': householdId, 'p_name': name, 'p_id': id},
-    ),
-  );
-
-  @override
-  Future<void> renameList(String id, String name) => _refusable(
-    () => _client.rpc<void>(
-      'rename_list',
-      params: {'p_list': id, 'p_name': name},
-    ),
-  );
-
-  @override
-  Future<void> deleteList(String id) => _refusable(
-    () => _client.rpc<void>('delete_list', params: {'p_list': id}),
-  );
-
-  @override
-  Future<void> moveList(String id, int position) => _refusable(
-    () => _client.rpc<void>(
-      'move_list',
-      params: {'p_list': id, 'p_position': position},
-    ),
-  );
 
   @override
   Future<void> renameCategory(String id, String name) => _refusable(
@@ -477,11 +410,7 @@ class SupabaseListRepository(
   Future<ParsedEntry> parse(String text) => _answered(() async {
     final Object? result = await _client.rpc<dynamic>(
       'parse_item',
-      params: {
-        'p_household': householdId,
-        'p_text': text,
-        if (!_independent() && _categoryStore()) 'p_category_store': true,
-      },
+      params: {'p_household': householdId, 'p_text': text},
     );
     return ParsedEntry.fromJson(_singleRow(result)!);
   });
@@ -493,7 +422,7 @@ class SupabaseListRepository(
       params: {
         'p_household': householdId,
         'p_text': text,
-        if (!_independent() && _categoryStore()) 'p_category_store': true,
+
         if (_language() case final language when language != 'de')
           'p_lang': language,
       },
@@ -641,7 +570,7 @@ class SupabaseListRepository(
       'p_sort_key': item.sortKey,
       'p_status': item.status.name,
       'p_no_store': noStore,
-      if (!_independent() && _categoryStore()) 'p_category_store': true,
+
       // Job 324: next to the same open item.
       if (separate) 'p_separate': true,
       // None (an add queued before lists): the household's first list.
@@ -912,13 +841,7 @@ class SupabaseListRepository(
       value: householdId,
     );
     final channel = _client.channel('household:$householdId');
-    final independent = _independent();
-    for (final table in [
-      if (!independent) 'categories',
-      'stores',
-      if (!independent) 'store_category_order',
-      'lists',
-    ]) {
+    for (final table in ['stores', 'lists']) {
       for (final event in [
         PostgresChangeEvent.insert,
         PostgresChangeEvent.update,

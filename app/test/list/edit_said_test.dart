@@ -81,7 +81,7 @@ void main() {
       ]);
     });
 
-    test('the place and the list in their own words, after the fields', () {
+    test('the place in its own words, after the fields', () {
       final milk = Item(
         id: 'milk',
         name: 'Milch',
@@ -94,17 +94,11 @@ void main() {
       const next = ItemEdit(
         changes: ItemChanges(quantity: SetTo('2')),
         place: PlaceAfter('milk'),
-        listId: 'party',
       );
-      expect(placed(de, next), [
-        'Menge auf 2 geändert',
-        'Neben Milch gesetzt',
-        'Auf die Liste Party verschoben',
-      ]);
+      expect(placed(de, next), ['Menge auf 2 geändert', 'Neben Milch gesetzt']);
       expect(placed(en, next), [
         'Changed quantity to 2',
         'Moved next to Milch',
-        'Moved to the list Party',
       ]);
       const first = ItemEdit(place: PlaceFirst());
       expect(placed(de, first), ['Nach vorne gesetzt']);

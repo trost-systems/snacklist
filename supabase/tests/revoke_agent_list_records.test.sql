@@ -17,7 +17,7 @@ insert into auth.oauth_consents(id, user_id, client_id, scopes) values
   ('00000000-0000-0000-0000-00000000d201', '00000000-0000-0000-0000-00000000a201', '00000000-0000-0000-0000-00000000c201', 'openid'),
   ('00000000-0000-0000-0000-00000000d202', '00000000-0000-0000-0000-00000000a201', '00000000-0000-0000-0000-00000000c202', 'openid');
 
-update public.app_switches set enabled = true where key in ('independent_lists', 'mcp_lists');
+update public.app_switches set enabled = true where key = 'mcp_lists';
 
 select set_config('role', 'authenticated', true);
 select set_config('request.jwt.claims', json_build_object(

@@ -7,7 +7,7 @@
 import { type Browser, type Page, expect, test } from './fixtures';
 import { openStoreDetails, openStores, storeOf, storeRow } from './catalog';
 import {
-  addSheet, addField, addedNote, closeSheet, fakeCollector, newEmail, openTab, screenshot, signUp, createHousehold, skipInvite, typeInto,
+  addSheet, addField, addedNote, closeSheet, fakeCollector, newEmail, openTab, screenshot, signUp, createShoppingList, typeInto,
 } from './helpers';
 
 const flag = 'open-store-app';
@@ -26,8 +26,8 @@ async function newPage(
 
 async function startHousehold(page: Page, tag: string, stores: string[] = []): Promise<void> {
   await signUp(page, newEmail(tag));
-  await createHousehold(page, { stores });
-  await skipInvite(page);
+  await createShoppingList(page, { stores });
+
 }
 
 /** Opens Liste → Anpassen's "Laden hinzufügen" and types [name]. */
@@ -78,8 +78,8 @@ test('STORE APPS: the stores page offers chains while typing, asks once after a 
   await expect(page.getByRole('heading', { name: /^Ist das |^Welches / }), 'a name of no chain is not asked about').toHaveCount(0);
 
   await storeRow(page, 'Lidl am Markt').click();
-  await expect(page.getByText('Zugeordnet: Lidl · Deutschland')).toBeVisible();
-  await expect(page.getByText('Lidl Plus', { exact: true })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'App Lidl Plus Zugeordnet: Lidl · Deutschland' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Lidl Plus öffnen' })).toBeVisible();
   await screenshot(page, '313-03-store-screen-app-card');
   expect(await opened(page, () => page.getByRole('button', { name: 'Lidl Plus öffnen' }).click()), 'the web build opens the app\'s store page, never the chain\'s site')
     .toBe('https://play.google.com/store/apps/details?id=com.lidl.eci.lidlplus');
@@ -167,7 +167,7 @@ test('STORE APPS: on the users\' build (add-feedback-list) the chains offered an
   await expect(page.getByRole('heading', { name: 'Ist das Lidl (Deutschland)?' }), 'answered').toHaveCount(0);
   await closeSheet(page);
   await openStoreDetails(page, 'Lidl am Markt');
-  await expect(page.getByText('Zugeordnet: Lidl · Deutschland')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'App Lidl Plus Zugeordnet: Lidl · Deutschland' })).toBeVisible();
 });
 
 test('STORE APPS: stores made before are asked one at a time from a card on the list; an answer is never asked again', async ({ browser }) => {
@@ -195,7 +195,7 @@ test('STORE APPS: stores made before are asked one at a time from a card on the 
   await expect(page.getByRole('button', { name: 'Anpassen', exact: true })).toBeVisible();
   await expect(card, 'answered stores are not asked again').toHaveCount(0);
   await openStoreDetails(page, 'Lidl');
-  await expect(page.getByText('Zugeordnet: Lidl · Deutschland')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'App Lidl Plus Zugeordnet: Lidl · Deutschland' })).toBeVisible();
   await page.getByRole('button', { name: 'Zurück' }).click();
   await storeRow(page, 'dm').click();
   await expect(page.getByRole('button', { name: 'Kette zuordnen' }), '"Nein" left dm unmatched').toBeVisible();
@@ -205,10 +205,7 @@ test('STORE APPS: the guided start offers the region\'s chains, matched as they 
   // A browser set to Austria (job 321): its chains as chips, no hint lines, nothing asked afterwards.
   const page = await newPage(browser, { locale: 'de-AT' });
   await signUp(page, newEmail('store-apps-ob1'));
-  await page.getByRole('button', { name: 'Haushalt erstellen' }).click();
-  await page.getByRole('button', { name: 'Überspringen', exact: true }).click();
-  await page.getByRole('button', { name: 'Weiter', exact: true }).click();
-  await expect(page).toHaveURL(/\/start\/stores(\?|$)/);
+  await page.getByRole('button', { name: /^Neue Liste/ }).click();
   const chips = page.getByRole('checkbox');
   const austria = ['BILLA', 'SPAR', 'Hofer', 'Lidl', 'PENNY', 'MPREIS', 'dm', 'Baumarkt'];
   await expect(chips).toHaveCount(austria.length);
@@ -216,14 +213,12 @@ test('STORE APPS: the guided start offers the region\'s chains, matched as they 
   await expect(page.getByText(/^Wähl die Läden|^Ohne Läden starten/)).toHaveCount(0);
   await screenshot(page, '321-01-stores-at');
   for (const store of ['BILLA', 'Hofer']) await page.getByRole('checkbox', { name: store, exact: true }).click();
-  await page.getByRole('button', { name: 'Weiter', exact: true }).click();
-  await expect(page).toHaveURL(/\/start\/need(\?|$)/);
-  await page.getByRole('button', { name: 'Weiter', exact: true }).click();
-  await expect(page).toHaveURL(/\/start\/invite(\?|$)/, { timeout: 20_000 });
-  await skipInvite(page);
+  await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
+  await expect(addField(page)).toBeVisible({ timeout: 20_000 });
+
   await expect(page.getByRole('heading', { name: /^Ist dein „/ }), 'tapped chips are matched already').toHaveCount(0);
   await openStoreDetails(page, 'Hofer');
-  await expect(page.getByText('Zugeordnet: Hofer · Österreich')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'App HOFER Zugeordnet: Hofer · Österreich' })).toBeVisible();
 });
 
 test('STORE APPS: flag off, stores are made and shown as before', async ({ browser }) => {

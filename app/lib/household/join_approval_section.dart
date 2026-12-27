@@ -90,13 +90,7 @@ class _JoinApprovalSectionState() extends State<JoinApprovalSection> {
   void _tell(HouseholdProblem problem) => Notices.of(context).showSnackBar(
     SnackBar(
       content: Text(
-        householdProblemText(
-          AppLocalizations.of(context),
-          problem,
-          independent: independentMembership(
-            context.read<SessionCubit>().state,
-          ),
-        ),
+        householdProblemText(AppLocalizations.of(context), problem),
       ),
     ),
   );
@@ -187,11 +181,7 @@ class _JoinApprovalSectionState() extends State<JoinApprovalSection> {
               key: const ValueKey('join-approval-switch'),
               colors: market,
               label: l10n.joinApprovalToggle,
-              subtitle: Text(
-                widget.household.independent
-                    ? l10n.marketJoinApproval
-                    : l10n.joinApprovalHint,
-              ),
+              subtitle: Text(l10n.marketJoinApproval),
               kind: MarketToggleKind.switchTrack,
               value: on,
               onChanged: _turning == null ? toggle : null,

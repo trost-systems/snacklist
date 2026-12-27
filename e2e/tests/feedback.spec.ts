@@ -14,8 +14,7 @@ import {
   screenshot,
   signUp,
   signUpWithHousehold,
-  typeInto, createHousehold, skipInvite,
-  openEmailSignIn,
+  typeInto, createShoppingList, openEmailSignIn,
   ensurePasswordAccount,
 } from './helpers';
 
@@ -124,8 +123,8 @@ test('with analytics consent: one feedback_submitted, without the text (AC8)', a
   const page = await context.newPage();
   const email = newEmail('feedback-consent');
   await signUp(page, email, '/', { consent: 'accept' });
-  await createHousehold(page);
-  await skipInvite(page);
+  await createShoppingList(page);
+
   await addItem(page, 'Hafermilch');
   await openFeedback(page);
   await typeInto(messageField(page), 'Idee: Hafermilch als Favorit merken');
@@ -286,8 +285,7 @@ test.describe('in English', () => {
     await typeInto(page.getByRole('textbox', { name: 'Password' }), 'test-password-123');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.getByRole('button', { name: "Don't allow", exact: true }).click();
-    await createHousehold(page, { lang: 'en' });
-    await page.getByRole('button', { name: 'Later', exact: true }).click();
+    await createShoppingList(page, { lang: 'en' });
     await expect(page.getByRole('textbox', { name: 'What do you need?' })).toBeFocused();
 
     await openFeedback(page, 'Send feedback', 'More', 'job21-more-entry-en');
@@ -391,8 +389,8 @@ test('flag on: a screenshot from More is marked up, uploaded and named by the ro
   const page = await context.newPage();
   const email = newEmail('feedback-shot');
   await signUp(page, email, '/', { consent: 'accept' });
-  await createHousehold(page);
-  await skipInvite(page);
+  await createShoppingList(page);
+
   await addItem(page, 'Hafermilch');
   await openFeedback(page);
   await expect(page.getByText('Bildschirmname', { exact: true }), 'More sends no screen name').toHaveCount(0);

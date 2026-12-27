@@ -137,7 +137,6 @@ class const _Case(
       ),
       flags: {
         ...marketFlags,
-        independentListsFlag,
         displayNameFlag,
         marketFirstTripFlag,
         pushHouseholdAddFlag,
@@ -245,9 +244,7 @@ void main() {
         final account = FakeAccountRepository()
           ..email = 'lea@example.org'
           ..fateResult = [
-            FateKept(study.german ? 'Einkauf' : 'Groceries', const [
-              'Sam',
-            ], isList: true),
+            FateKept(study.german ? 'Einkauf' : 'Groceries', const ['Sam']),
           ];
         await study.open(tester, accountPath, account: account, premium: true);
         await _press(tester, 'account-delete');

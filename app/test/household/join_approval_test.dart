@@ -1,8 +1,9 @@
-import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/household/invite_repository.dart';
+import 'package:family_groceries/household/join_approval_section.dart';
 import 'package:family_groceries/onboarding/draft.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/shell/router.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -69,10 +70,10 @@ void main() {
       o.session.requestNext = _verein;
       await tapKey(tester, 'join-confirm');
       expect(find.text(_sent), findsOneWidget);
-      expect(find.text('Eigenen Haushalt anlegen'), findsOneWidget);
+      expect(find.text('Lieber eigene Liste anlegen'), findsOneWidget);
       await tapKey(tester, 'join-request-go-on');
       expect(_location(o), '/start/who');
-      expect(find.text('Mit wem kaufst du ein?'), findsOneWidget);
+      expect(find.text('Deine erste Liste'), findsOneWidget);
     });
 
     testWidgets('approved during that guided start: its questions go on, '
@@ -91,24 +92,23 @@ void main() {
       o.session.emit(const InHousehold('peter', _verein, [_verein]));
       await tester.pumpAndSettle();
       expect(_location(o), '/start/who', reason: 'the questions go on');
-      await tapKey(tester, 'onboarding-kind-family');
-      await tapKey(tester, 'onboarding-next');
+      await tapKey(tester, 'onboarding-private-list');
       await tapKey(tester, 'onboarding-next');
       await tapKey(tester, 'onboarding-skip');
       await tapKey(tester, 'onboarding-staple-Milch');
       await tapKey(tester, 'onboarding-next');
-      expect(o.session.creates, [('Unsere Familie', '')]);
+      expect(o.session.creates, [('Einkaufsliste', '')]);
       final own = (o.session.state as InHousehold).household.id;
       expect(own, isNot('verein'));
       expect(o.backend.items['verein'], isNull, reason: 'the club list');
       expect(o.backend.items[own]?.map((i) => i.text), ['Milch']);
-      expect(_location(o), '/start/invite');
+      expect(_location(o), '/onboarding/premium');
     });
 
     for (final (who, own) in [('peter', true), ('lea', false)]) {
       testWidgets('signed in again at its account step as '
           '${own ? 'the same user' : 'someone else'}: '
-          '${own ? 'a household of its own' : 'the items on theirs'}', (
+          '${own ? 'a household of its own' : 'a private copy'}', (
         tester,
       ) async {
         final o = await pumpOnboarding(
@@ -117,23 +117,15 @@ void main() {
           session: const InHousehold('peter', _verein, [_verein]),
           draft: OnboardingDraft(
             step: OnboardingStep.account,
-            kinds: const [HouseholdKind.family],
             items: const [DraftItem(id: 'i1', text: 'Milch')],
             ownHouseholdFor: who,
             requestId: 'r-1',
           ),
         );
-        if (own) {
-          expect(o.session.creates, [('Unsere Familie', '')]);
-          final mine = (o.session.state as InHousehold).household.id;
-          expect(o.backend.items[mine]?.map((i) => i.text), ['Milch']);
-          expect(o.backend.items['verein'], isNull);
-          expect(_location(o), '/start/invite');
-        } else {
-          expect(o.session.creates, isEmpty);
-          expect(o.backend.items['verein']?.map((i) => i.text), ['Milch']);
-          expect(_location(o), '/');
-        }
+        expect(o.session.creates, [('Einkaufsliste', '')]);
+        final mine = (o.session.state as InHousehold).household.id;
+        expect(o.backend.items[mine]?.map((i) => i.text), ['Milch']);
+        expect(o.backend.items['verein'], isNull);
       });
     }
 
@@ -193,12 +185,12 @@ void main() {
     for (final (locale, text) in [
       (
         const Locale('de'),
-        'Deine Anfrage für diesen Haushalt wurde vor Kurzem abgelehnt. Du '
+        'Deine Anfrage für diese Liste wurde vor Kurzem abgelehnt. Du '
             'kannst nach 24 Stunden wieder anfragen.',
       ),
       (
         const Locale('en'),
-        'Your request to join this household was declined recently. You can '
+        'Your request to join this list was declined recently. You can '
             'ask again after 24 hours.',
       ),
     ]) {
@@ -221,22 +213,19 @@ void main() {
       });
     }
 
-    // Job 173: the server refuses a join (or a join request) at 10.
     for (final (locale, text) in [
       (
         const Locale('de'),
-        'Du bist schon in 20 Haushalten. Verlasse einen, bevor du einen neuen '
-            'anlegst oder beitrittst.',
+        'Du hast schon 20 Listen. Verlasse eine, bevor du eine neue '
+            'erstellst oder einer weiteren beitrittst.',
       ),
       (
         const Locale('en'),
-        'You are in 20 households already. Leave one before you create or '
-            'join another.',
+        'You already have 20 lists. Leave one before creating or '
+            'joining another.',
       ),
     ]) {
-      testWidgets('$locale: in 20 households, the join says so', (
-        tester,
-      ) async {
+      testWidgets('$locale: in 20 lists, the join says so', (tester) async {
         final o = await pumpOnboarding(
           tester,
           location: '/join/ABCD2345',
@@ -265,11 +254,10 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Withdraw request'), findsOneWidget);
-      expect(find.text('Create your own household'), findsOneWidget);
+      expect(find.text('Start my own list instead'), findsOneWidget);
     });
   });
-
-  group('the household page (job 169b W3 M)', () {
+  group('list approval settings', () {
     const lea = PendingJoin(id: 'r1', userId: 'lea', displayName: 'Lea');
     const max = PendingJoin(id: 'r2', userId: 'max', displayName: '');
 
@@ -279,7 +267,17 @@ void main() {
       final invites = waiting();
       await pumpOnboarding(
         tester,
-        location: householdPath,
+        location: '/',
+        listBuilder: (context) => Scaffold(
+          body: ListView(
+            children: [
+              JoinApprovalSection(
+                household: (context.watch<SessionCubit>().state as InHousehold)
+                    .household,
+              ),
+            ],
+          ),
+        ),
         session: InHousehold('peter', _home(role: HouseholdRole.member), [
           _home(role: HouseholdRole.member),
         ]),
@@ -297,7 +295,18 @@ void main() {
         final shown = _home(role: role, joinApproval: true);
         await pumpOnboarding(
           tester,
-          location: householdPath,
+          location: '/',
+          listBuilder: (context) => Scaffold(
+            body: ListView(
+              children: [
+                JoinApprovalSection(
+                  household:
+                      (context.watch<SessionCubit>().state as InHousehold)
+                          .household,
+                ),
+              ],
+            ),
+          ),
           session: InHousehold('peter', shown, [shown]),
           invites: waiting(),
         );
@@ -331,7 +340,17 @@ void main() {
     testWidgets('the switch turns approval on', (tester) async {
       final o = await pumpOnboarding(
         tester,
-        location: householdPath,
+        location: '/',
+        listBuilder: (context) => Scaffold(
+          body: ListView(
+            children: [
+              JoinApprovalSection(
+                household: (context.watch<SessionCubit>().state as InHousehold)
+                    .household,
+              ),
+            ],
+          ),
+        ),
         session: InHousehold('peter', _home(), [_home()]),
       );
       await scrollTo(tester, _key('join-approval-switch'));
@@ -345,7 +364,17 @@ void main() {
       final shown = _home(joinApproval: true);
       await pumpOnboarding(
         tester,
-        location: householdPath,
+        location: '/',
+        listBuilder: (context) => Scaffold(
+          body: ListView(
+            children: [
+              JoinApprovalSection(
+                household: (context.watch<SessionCubit>().state as InHousehold)
+                    .household,
+              ),
+            ],
+          ),
+        ),
         session: InHousehold('peter', shown, [shown]),
       );
       await scrollTo(tester, _key('join-requests-none'));
@@ -357,7 +386,17 @@ void main() {
       final shown = _home(joinApproval: true);
       final o = await pumpOnboarding(
         tester,
-        location: householdPath,
+        location: '/',
+        listBuilder: (context) => Scaffold(
+          body: ListView(
+            children: [
+              JoinApprovalSection(
+                household: (context.watch<SessionCubit>().state as InHousehold)
+                    .household,
+              ),
+            ],
+          ),
+        ),
         session: InHousehold('peter', shown, [shown]),
         invites: waiting(),
       );
@@ -396,7 +435,18 @@ void main() {
         final invites = waiting()..fullRequests.add('r1');
         final o = await pumpOnboarding(
           tester,
-          location: householdPath,
+          location: '/',
+          listBuilder: (context) => Scaffold(
+            body: ListView(
+              children: [
+                JoinApprovalSection(
+                  household:
+                      (context.watch<SessionCubit>().state as InHousehold)
+                          .household,
+                ),
+              ],
+            ),
+          ),
           session: InHousehold('peter', shown, [shown]),
           invites: invites,
           locale: Locale(locale),
@@ -426,7 +476,17 @@ void main() {
       final shown = _home(joinApproval: true);
       final o = await pumpOnboarding(
         tester,
-        location: householdPath,
+        location: '/',
+        listBuilder: (context) => Scaffold(
+          body: ListView(
+            children: [
+              JoinApprovalSection(
+                household: (context.watch<SessionCubit>().state as InHousehold)
+                    .household,
+              ),
+            ],
+          ),
+        ),
         session: InHousehold('peter', shown, [shown]),
       );
       o.invites.requestLists['home'] = [lea];

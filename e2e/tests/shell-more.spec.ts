@@ -5,8 +5,7 @@ import {
   addField, addedNote, addItem, addSheet, boxOf, itemName, itemRow, newEmail, password, screenshot, signUpWithHousehold, typeInto, inviteCodeLabel, wheelTo,
   openEmailSignIn,
   ensurePasswordAccount,
-  onboardingChip,
-  openHouseholds,
+  openHouseholds, openListSharing,
   expectSignedOutStart,
 } from './helpers';
 
@@ -24,22 +23,16 @@ test('More opens every entry; Nutzungsdaten is a page; the legal rows sit on Mor
   await screenshot(page, 'more-01-phone');
   // More is a lazy list taller than the window (job 21 added Feedback): wheel to what is below.
   await wheelTo(page, page.getByText(/^Version \d+\.\d+\.\d+/));
-  await wheelTo(page, page.getByRole('button', { name: /^Leute einladen/ }));
-
-  // Job 22: Einladungen, a page below More: a new invite, its code, revoke.
-  await page.getByRole('button', { name: /^Leute einladen/ }).click();
-  await expect(page).toHaveURL(/\/more\/invites$/);
+  await expect(page.getByRole('button', { name: /beitreten|Leute einladen/ }), 'sharing belongs to the list').toHaveCount(0);
+  await page.getByRole('tab', { name: 'Liste' }).click();
+  await openListSharing(page, 'Einkaufsliste');
   await page.getByRole('button', { name: 'Neue Einladung' }).click();
   await expect(inviteCodeLabel(page).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Zurück' }).click();
-  await expect(page).toHaveURL(/\/more$/);
+  await page.keyboard.press('Escape');
+  await expect(addField(page)).toBeVisible();
 
-  // Job 206: joining is the list's household sheet's; More offers no join, and back (and Abbrechen) return to the list.
-  await expect(page.getByRole('button', { name: /^Leute einladen/ }), 'More is drawn').toBeVisible();
-  await expect(page.getByRole('button', { name: /beitreten/ }), 'no join row on More').toHaveCount(0);
-  await page.getByRole('tab', { name: 'Liste' }).click();
   for (const leave of ['Zurück', 'Abbrechen']) {
-    await openHouseholds(page, 'Unser Haushalt');
+    await openHouseholds(page, 'Einkaufsliste');
     await page.getByRole('button', { name: 'Mit Code beitreten', exact: true }).click();
     await expect(page).toHaveURL(/\/join$/);
     await expect(page.getByRole('textbox', { name: 'Einladungscode' })).toBeVisible();
@@ -50,13 +43,13 @@ test('More opens every entry; Nutzungsdaten is a page; the legal rows sit on Mor
   await openMore(page);
   await expect(page.getByRole('button', { name: 'Kategorien verwalten' }), 'job 78: under Liste → Anpassen now').toHaveCount(0);
 
-  // Job 78: Liste → Anpassen lists every store, Ohne Laden last; a store opens its details.
+  // Job 78: Liste → Anpassen lists every store, a store opens its details.
   await openStores(page);
   for (const store of ['Supermarkt', 'Drogerie']) {
     // The list hides stores without items (job 17b); this screen lists every store.
     await expect(storeRow(page, store), `${store} is listed though empty`).toBeVisible();
   }
-  await expect(storeRow(page, null)).toBeVisible();
+  await expect(storeRow(page, null)).toHaveCount(0);
   await storeRow(page, 'Supermarkt').click();
   await expect(page.getByRole('heading', { name: 'Supermarkt', exact: true }), 'a store opens its details').toBeVisible();
   await page.getByRole('button', { name: 'Zurück' }).click();
@@ -209,7 +202,7 @@ test('switching to English in Einstellungen changes the whole UI at once and sur
   await expect(page.getByRole('button', { name: /^Language English/ }), 'Settings names the pick').toBeVisible();
   await page.getByRole('tab', { name: 'List' }).click();
   await expect(page.getByRole('textbox', { name: 'What do you need?' })).toBeVisible();
-  await expect(page.getByText('Chilled'), 'a seeded category shows its English name').toBeVisible();
+  await expect(page.getByText('Chilled'), 'changing language keeps category headings hidden').toHaveCount(0);
   await page.getByRole('tab', { name: 'More' }).click();
   await expect(page).toHaveURL(/\/more\/settings$/);
   await page.getByRole('button', { name: /^Language/ }).click();
@@ -276,29 +269,13 @@ test.describe('with an English browser', () => {
     await expectNoGerman(page, 'analytics consent', german);
     await page.getByRole('button', { name: "Don't allow", exact: true }).click();
     // Job 22: onboarding's steps, in English too.
-    await expect(page.getByRole('button', { name: /^Create a household/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^New list/ })).toBeVisible();
     await expectNoGerman(page, 'welcome', german);
-    // Job 168b: the guided start's steps.
-    await page.getByRole('button', { name: /^Create a household/ }).click();
-    await expect(page).toHaveURL(/\/start\/who$/);
-    await expect(onboardingChip(page, 'Partner')).toBeVisible();
-    await expectNoGerman(page, 'who', german);
-    await page.getByRole('button', { name: 'Skip', exact: true }).click();
-    await expect(page.getByRole('textbox', { name: 'Household name' })).toBeVisible();
-    await expectNoGerman(page, 'household name', german);
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByRole('button', { name: /^New list/ }).click();
+    await expect(page.getByRole('textbox', { name: 'List name' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add your own store' })).toBeVisible();
-    await expectNoGerman(page, 'stores', german);
-    await page.getByRole('button', { name: 'Skip', exact: true }).click();
-    await expect(page.getByRole('textbox', { name: 'Anything else?' })).toBeVisible();
-    await expectNoGerman(page, 'what you need', german);
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Invite someone', exact: true })).toBeVisible();
-    await expectNoGerman(page, 'invite', german);
-    await page.getByRole('button', { name: 'Invite someone', exact: true }).click();
-    await expect(page.getByText(/^valid until /)).toBeVisible();
-    await expectNoGerman(page, 'invite card', german);
-    await page.getByRole('button', { name: 'Go to the list' }).click();
+    await expectNoGerman(page, 'list name and stores', german);
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
 
     const field = page.getByRole('textbox', { name: 'What do you need?' });
     await expect(field).toBeFocused();

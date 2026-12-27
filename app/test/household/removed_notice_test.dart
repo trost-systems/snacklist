@@ -40,9 +40,9 @@ const _peter = User(
 );
 
 const _notice =
-    'Du wurdest aus dem Haushalt „Zuhause“ entfernt. 30 Tage lang kommst '
-    'du über alte Einladungen nicht zurück. Beitreten kannst du in dieser '
-    'Zeit nur über eine neue Einladung vom Hauptadmin oder einem Admin.';
+    'Du wurdest aus der Liste „Zuhause“ entfernt. Alte Einladungen '
+    'gelten für dich 30 Tage lang nicht. In dieser Zeit kannst du nur '
+    'mit einer neuen Einladung vom Eigentümer oder einem Admin beitreten.';
 
 /// The real session, router and consent screen: a person removed from
 /// their only household signs in, and the analytics consent (asked again

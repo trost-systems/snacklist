@@ -134,14 +134,6 @@ class _ListScopeState() extends State<ListScope> implements ListHolds {
 
   ListCubit _open(String userId, String householdId) {
     final flags = context.read<Flags?>();
-    // A held or offline list can outlive the session's transition to
-    // independent lists. Check the membership for this particular list.
-    bool independent() => switch (_session) {
-      InHousehold(:final households) => households.any(
-        (h) => h.id == householdId && h.independent,
-      ),
-      _ => false,
-    };
     // The language last shown, read while this scope is mounted; English
     // before any read, as CatalogIndex.languageFor falls back.
     String? shown;
@@ -150,8 +142,6 @@ class _ListScopeState() extends State<ListScope> implements ListHolds {
           SupabaseListRepository(
             Supabase.instance.client,
             householdId,
-            independent: independent,
-            categoryStore: () => flags?.isOn(inputStableRowsFlag) ?? false,
             language: () {
               if (mounted) {
                 shown = Localizations.localeOf(context).languageCode;
@@ -163,9 +153,7 @@ class _ListScopeState() extends State<ListScope> implements ListHolds {
       userId: userId,
       analytics: context.read<Analytics>(),
       network: context.read<NetworkWatch?>()?.watch(),
-      independent: independent,
       householdIndex: () => flags?.isOn(onDeviceCatalogFlag) ?? false,
-      learnedOrder: () => flags?.isOn(learnedOrderFlag) ?? false,
     )..start();
   }
 
@@ -330,8 +318,6 @@ class _ScopeState() extends State<_Scope> {
     var learned = flag(learnedOrderFlag);
     _flags = flags?.stream.listen((_) {
       if (!learned && flag(learnedOrderFlag)) {
-        // The flag's first answer may come after the list's first resync.
-        unawaited(cubit.learnOrder());
         unawaited(_detection.refresh());
       }
       learned = flag(learnedOrderFlag);

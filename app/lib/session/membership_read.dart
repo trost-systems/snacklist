@@ -1,18 +1,18 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// All memberships, including on a mixed account or during rollback.
-/// The original household name and actual shared title can differ.
-/// Older servers only understand the no-argument request.
+/// Null means the account cannot use lists yet. Never treat an incomplete
+/// response as removals, which would discard offline queues.
 Future<List<dynamic>> readMemberships(SupabaseClient client) async {
-  try {
-    return await client.rpc<List<dynamic>>(
-      'my_households',
-      params: {'p_list_signals': true},
-    );
-  } on PostgrestException catch (e) {
-    if (e.code != 'PGRST202') {
-      rethrow;
-    }
-    return await client.rpc<List<dynamic>>('my_households');
+  final rows = await client.rpc<List<dynamic>?>('my_shopping_lists');
+  if (rows == null ||
+      rows.any(
+        (row) =>
+            row is! Map<String, dynamic> ||
+            row['list_id'] is! String ||
+            row['id'] is! String ||
+            row['name'] is! String,
+      )) {
+    throw const FormatException('Incomplete shopping list memberships');
   }
+  return rows;
 }

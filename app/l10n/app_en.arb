@@ -117,30 +117,6 @@
       }
     }
   },
-  "editSaidList": "Moved to the list {list}",
-  "@editSaidList": {
-    "description": "Job 474: screen reader after an edit moved the item to another list",
-    "placeholders": {
-      "list": {
-        "type": "String"
-      }
-    }
-  },
-  "listTabArrived": "{count, plural, =0{On list {list} in household {household}, no open items} =1{On list {list} in household {household}, 1 open item} other{On list {list} in household {household}, {count} open items}}",
-  "@listTabArrived": {
-    "description": "Job 474: screen reader when the List tab becomes the shown tab",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "list": {
-        "type": "String"
-      },
-      "household": {
-        "type": "String"
-      }
-    }
-  },
   "alreadyOnList": "{name} is already on the list",
   "@alreadyOnList": {
     "placeholders": {
@@ -262,11 +238,6 @@
       }
     }
   },
-  "inviteMember": "Invite people",
-  "inviteScreenTitle": "Shop together",
-  "@inviteScreenTitle": {
-    "description": "Invite screen (invite-partner route): title"
-  },
   "signOut": "Sign out",
   "inviteTitle": "Invite member",
   "inviteBody": "Enter this code in the app or share the link. The invite works for one person and is valid for 7 days.",
@@ -300,17 +271,8 @@
   "continueWithEmail": "Continue with email",
   "orWithEmail": "or with email",
   "onboardingTitle": "Welcome to Snacklist",
-  "onboardingBody": "Snacklist shares one shopping list with everyone in your household. Create a new household or accept an invite.",
   "householdName": "Household name",
-  "householdNameDefault": "Our household",
-  "householdNameHintFurther": "e.g. Parents, flat, club",
-  "createHousehold": "Create a household",
   "inviteCode": "Invite code",
-  "joinHousehold": "Join household",
-  "joinTitle": "Join a household",
-  "@joinTitle": {
-    "description": "Title of the join screen when already in a household; shorter than the More row, which fits 360 px"
-  },
   "invalidInvite": "This code is invalid or has expired.",
   "genericError": "Something went wrong: {message}",
   "@genericError": {
@@ -326,14 +288,6 @@
   "@consentSignedInAs": {
     "placeholders": {
       "email": {
-        "type": "String"
-      }
-    }
-  },
-  "consentHousehold": "Household: {name}",
-  "@consentHousehold": {
-    "placeholders": {
-      "name": {
         "type": "String"
       }
     }
@@ -537,7 +491,6 @@
     }
   },
   "catalogSaveFailed": "The change could not be saved.",
-  "tooManyLists": "A household can have up to 50 lists.",
   "storeLayoutHint": "Order the categories the way you walk through the store. Tap a category to rename it.",
   "newItemsFrom": "{count} new from {name}",
   "@newItemsFrom": {
@@ -600,25 +553,6 @@
   "accountDelete": "Delete account",
   "accountDeleteTitle": "Delete account?",
   "accountDeleteWhat": "Your account, profile, access keys and connected apps will be deleted for good. This can't be undone.",
-  "accountDeleteKept": "The household “{household}” stays with {names}, list and all. Your items stay there, but without your name.",
-  "@accountDeleteKept": {
-    "placeholders": {
-      "household": {
-        "type": "String"
-      },
-      "names": {
-        "type": "String"
-      }
-    }
-  },
-  "accountDeleteKeptUnnamed": "The household “{household}” stays with the other members, list and all. Your items stay there, but without your name.",
-  "@accountDeleteKeptUnnamed": {
-    "placeholders": {
-      "household": {
-        "type": "String"
-      }
-    }
-  },
   "namesAnd": "{first} and {last}",
   "@namesAnd": {
     "description": "Joins the last two names of a list, e.g. 'Lea and Max'.",
@@ -631,40 +565,11 @@
       }
     }
   },
-  "accountDeleteDeleted": "You're the last member, so the household “{household}” will be deleted with its list, history, categories and stores.",
-  "@accountDeleteDeleted": {
-    "placeholders": {
-      "household": {
-        "type": "String"
-      }
-    }
-  },
-  "accountDeleteNone": "You're not in a household, so there's no shared data.",
   "accountDeleteNoneList": "You're not on a list, so there's no shared data.",
   "accountDeleteExportHint": "To keep a copy first, use “Export my data” under Account.",
   "accountDeletePremium": "You have Snacklist Premium. It belongs to your account and ends when you delete it. If you have a yearly subscription, Apple or Google keep billing you: cancel it first in the App Store or on Google Play.",
   "@accountDeletePremium": {
     "description": "Account deletion: the deleting account has Snacklist Premium itself (Legal N-362)"
-  },
-  "accountDeleteArchived": "{count, plural, =1{Your archived household {names} is deleted with your account.} other{Your archived households {names} are deleted with your account.}}",
-  "@accountDeleteArchived": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "names": {
-        "type": "String"
-      }
-    }
-  },
-  "quotedName": "“{name}”",
-  "@quotedName": {
-    "description": "A household name inside a sentence",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
   },
   "accountDeletePremiumAck": "I know: Premium ends. I will not get my money back on its own.",
   "accountDeleteConfirmLabel": "Type DELETE to confirm",
@@ -679,8 +584,8 @@
     }
   },
   "accountDeleteCanceled": "Canceled. Your account was not deleted.",
-  "accountFateOffline": "No internet connection. Couldn't load what happens to your household.",
-  "accountFateFailed": "Couldn't load what happens to your household ({code}).",
+  "accountFateOffline": "No internet connection. Couldn't load what happens to your lists.",
+  "accountFateFailed": "Couldn't load what happens to your lists ({code}).",
   "@accountFateFailed": {
     "placeholders": {
       "code": {
@@ -1315,7 +1220,7 @@
   "feedbackAttachedBasics": "App version, device and language.",
   "feedbackScreenName": "Screen name",
   "feedbackScreenshot": "Screenshot",
-  "feedbackScreenshotNote": "Shows everything that was on screen, including items and names from your household. Cover anything we shouldn't see first.",
+  "feedbackScreenshotNote": "Shows everything that was on screen, including items and names from your list. Cover anything we shouldn't see first.",
   "feedbackScreenshotNoteList": "Shows everything that was on screen, including items and names from your list. Cover anything we shouldn't see first.",
   "feedbackReviewScreenshot": "Review screenshot",
   "feedbackScreenshotExcluded": "This screenshot won’t be sent.",
@@ -1429,10 +1334,6 @@
     }
   },
   "feedbackNoteMissing": "This note can't be found.",
-  "onboardingCreateHint": "Start a new list, then invite the people you shop with.",
-  "onboardingJoin": "Join with an invite",
-  "onboardingJoinHint": "You've received a link or a code.",
-  "householdNameInvalid": "Enter a name of 1 to 80 characters.",
   "storesChoice": "Stores",
   "onboardingStoresHint": "Pick the stores you shop at. Your list shows them in this order.",
   "@onboardingStoresHint": {
@@ -1449,16 +1350,11 @@
   "householdOffline": "No internet connection. Try again once you're online.",
   "tooManyAttempts": "Too many attempts. Please try again later.",
   "inviteCheck": "Continue",
-  "invitePreview": "Household invitation",
-  "invitePartnerBody": "Share the link or the code with the people you shop with. Each invite works for one person and is valid for 7 days.",
   "later": "Later",
-  "toTheList": "Go to the list",
   "startTagline": "Your shopping list. Live on every phone.",
-  "startWelcome": "Welcome! In two minutes your shared list is ready, with everything you need right now.",
   "startGo": "Get started",
   "startLogIn": "I already have an account",
   "loginNew": "New to Snacklist? Get started",
-  "joinerAccountWhy": "You need an account so the shared list stays in sync with the household you were invited to.",
   "onboardingProgress": "Step {step} of {count}",
   "@onboardingProgress": {
     "placeholders": {
@@ -1479,31 +1375,7 @@
   "onboardingExitLogIn": "Sign in instead",
   "onboardingExitDiscard": "Discard progress",
   "onboardingExitStay": "Continue setup",
-  "whoTitle": "Who do you shop with?",
-  "whoBody": "Pick all that apply. We use this for the name, the invite and your first tips.",
-  "kindPartner": "Partner",
-  "kindFamily": "Family",
-  "kindFlat": "Flatmates",
-  "kindClub": "Club or team",
-  "kindSolo": "Just me",
-  "kindOther": "Other",
-  "whoOtherLabel": "Who else?",
-  "whoOtherHint": "e.g. neighbours",
-  "whoSeveral": "We'll start with “{first}” and keep the others for later.",
-  "@whoSeveral": {
-    "placeholders": {
-      "first": {
-        "type": "String",
-        "example": "Partner·in"
-      }
-    }
-  },
-  "nameTitle": "What should your household be called?",
   "nameBody": "Everyone you invite sees this name. You can change it later.",
-  "householdNameFamily": "Our family",
-  "householdNameFlat": "Our flat",
-  "householdNameClub": "Our club",
-  "householdNameSolo": "My list",
   "storesStepTitle": "Where do you shop?",
   "needTitle": "What do you need right now?",
   "needBody": "Tap what should go on the list, or type it below.",
@@ -1538,23 +1410,8 @@
   },
   "accountStepTitle": "Create your account",
   "accountStepBody": "Almost done. Create an account to save your list and invite someone.",
-  "setupBusy": "Setting up your household…",
-  "inviteStepPartner": "Invite your partner",
-  "inviteStepFamily": "Invite your family",
+  "setupBusy": "Setting up your list…",
   "inviteStepFlat": "Invite your flatmates",
-  "inviteStepClub": "Invite members",
-  "inviteStepOther": "Invite someone",
-  "inviteStepBody": "Share the link with the person you shop with. Each invite works for one person and is valid for 7 days.",
-  "inviteStepBodyClub": "Send each member their own link. Everyone sees the same list.",
-  "inviteStepWaiting": "{count, plural, =1{1 item is already waiting on the list.} other{{count} items are already waiting on the list.}}",
-  "@inviteStepWaiting": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "inviteAnother": "Another invite",
   "inviteJoined": "Joined",
   "inviteJoinedName": "{name} joined",
   "@inviteJoinedName": {
@@ -1565,20 +1422,11 @@
       }
     }
   },
-  "inviteShareTextCodeOnly": "Join our Snacklist household. Code: {code}",
-  "@inviteShareTextCodeOnly": {
-    "placeholders": {
-      "code": {
-        "type": "String"
-      }
-    }
-  },
   "share": "Share",
   "copyLink": "Copy link",
   "copyCode": "Copy code",
   "linkCopied": "Link copied",
   "codeCopied": "Code copied",
-  "invitesTitle": "Invites",
   "newInvite": "New invite",
   "inviteValidUntil": "valid until {date}, {time}",
   "@inviteValidUntil": {
@@ -1639,7 +1487,6 @@
       }
     }
   },
-  "lifetimeChecking": "Checking whether your household has Snacklist Lifetime already…",
   "lifetimeRefundLink": "Bought it twice? How to get your money back",
   "refundHelpTitle": "Request a refund",
   "refundHelpBody": "Snacklist Premium belongs to your account. Only Apple refunds App Store purchases. For Google Play, ask Google within 48 hours of buying; after that, email us at support@snacklist.app and we'll look at your request. Your statutory rights are not affected.",
@@ -1649,7 +1496,6 @@
   "refundHelpAppleLink": "Ask Apple",
   "refundHelpGoogleLink": "Ask Google",
   "refundHelpFaqLink": "More in the FAQ",
-  "joinTargetUnlocked": "This household has an earlier unlock. Snacklist Premium itself applies to your account.",
   "joinTargetUnlockedList": "This list has an earlier unlock. Snacklist Premium itself applies to your account.",
   "joinRefundLink": "Bought Snacklist Lifetime recently? How to request a refund",
   "joinLifetimeRefundLink": "Ask Apple or Google for a refund",
@@ -1708,11 +1554,7 @@
   "premiumStatusBetaLifetime": "Snacklist Premium Lifetime, free as a thank-you for the beta",
   "premiumBetaLifetimeBody": "You pay nothing, and nothing renews automatically. It is not a purchase. The unlock applies to your account for as long as it exists and we run Snacklist. If you delete the account, it ends. There is nothing to refund, because you paid nothing.",
   "premiumChecking": "Checking whether you already have Snacklist Premium…",
-  "premiumHouseholdOnly": "This unlock applies to your household. Snacklist Premium itself applies to your account.",
   "premiumListOnly": "This unlock applies to this list. Snacklist Premium itself applies to your account.",
-  "@premiumHouseholdOnly": {
-    "description": "Job 419 (Terms §6): under a household's free unlock (beta or tester grant) when the user has no Premium of their own: the household's unlock is not the user's Snacklist Premium, so MCP and the API do not open for them"
-  },
   "premiumYearlyTitle": "Yearly",
   "premiumPerYear": "per year",
   "premiumLifetimeTitle": "Lifetime",
@@ -1761,7 +1603,7 @@
   "premiumLifetimeWhileYearlySubscriber": "You already have a yearly plan. It keeps running and being billed after the one-time purchase until it is cancelled; the rest of the plan year isn't refunded automatically. You can cancel it in [Manage subscription]. Snacklist can't cancel it.",
   "premiumBuyAnyway": "Buy anyway",
   "premiumBillingContinues": "Your Snacklist Premium yearly plan keeps running and is billed to your Apple or Google account until you cancel it. Deleting or leaving doesn't cancel it.",
-  "premiumBillingContinuesOther": "A yearly plan for this household keeps running until it is cancelled.",
+  "premiumBillingContinuesOther": "A yearly plan for this list keeps running until it is cancelled.",
   "premiumManageSubscription": "Manage subscription",
   "premiumContinueAnyway": "Continue anyway",
   "@premiumStatusRenews": {
@@ -1800,9 +1642,7 @@
   "createApiKey": "Create API key",
   "apiKeyNameHint": "e.g. Home Assistant",
   "apiScopeRead": "Read only",
-  "apiScopeReadBody": "Reads the list, categories and stores. Changes nothing.",
   "apiScopeReadWrite": "Read and write",
-  "apiScopeReadWriteBody": "Can also add, change, tick off and remove items, create and rename lists and stores, and set the order in a store.",
   "listKeyReadBody": "Reads the items and stores on this list. Changes nothing.",
   "listKeyReadWriteBody": "Can also edit items, stores and walking order, and rename this list with permission. This key cannot create lists.",
   "apiKeyCreated": "API key created",
@@ -1858,49 +1698,7 @@
     }
   },
   "tooManyHouseholds": "You are in 20 households already. Leave one before you create or join another.",
-  "householdSwitch": "Switch household",
-  "householdsTitle": "Your households",
-  "householdMembers": "{count, plural, =1{1 member} other{{count} members}}",
-  "@householdMembers": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "householdOpenItems": "{count, plural, =0{nothing open} =1{1 open} other{{count} open}}",
-  "@householdOpenItems": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "householdCurrent": "Shown",
-  "newHousehold": "New household",
   "joinWithCode": "Join with a code",
-  "voiceDefaultRow": "Siri, Alexa & AI use: {household}",
-  "@voiceDefaultRow": {
-    "placeholders": {
-      "household": {
-        "type": "String"
-      }
-    }
-  },
-  "voiceDefaultTitle": "Default for Siri, Alexa & AI",
-  "voiceDefaultBody": "What you tell Siri, Alexa or an AI assistant goes into this household.",
-  "voiceDefaultOn": "Siri, Alexa and AI assistants use this household.",
-  "voiceDefaultOff": "Siri, Alexa and AI assistants now use “{household}”.",
-  "@voiceDefaultOff": {
-    "placeholders": {
-      "household": {
-        "type": "String"
-      }
-    }
-  },
-  "householdPageTitle": "Household",
-  "householdRename": "Rename",
-  "householdRenameTitle": "Rename household",
   "householdMembersTitle": "Members",
   "householdMemberYou": "{name} (you)",
   "@householdMemberYou": {
@@ -1912,58 +1710,12 @@
   },
   "householdMemberUnnamed": "Unnamed",
   "householdMembersFailed": "The members could not be loaded.",
-  "leaveHousehold": "Leave household",
-  "leaveTitle": "Leave “{household}”?",
-  "@leaveTitle": {
-    "placeholders": {
-      "household": {
-        "type": "String"
-      }
-    }
-  },
   "leaveShared": "The other members keep the list. You can only come back with a new invite.",
-  "leaveLast": "You are the last member. The household is deleted with its list, history, categories and stores.",
-  "leaveLifetimeEnds": "“{household}” has an earlier unlock that belongs to the household. You are the last member: if you leave, the household is deleted. That earlier unlock ends with it. Snacklist Lifetime that belongs to your account is not affected.",
-  "@leaveLifetimeEnds": {
-    "placeholders": {
-      "household": {
-        "type": "String"
-      }
-    }
-  },
-  "consentDefaultHousehold": "Works in your default household “{name}”, and in any other of your households you name.",
-  "@consentDefaultHousehold": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "voiceDefaultMake": "Make default",
-  "defaultListTitle": "List for Siri, Alexa & AI",
-  "defaultListRow": "List: {list}",
-  "@defaultListRow": {
-    "placeholders": {
-      "list": {
-        "type": "String"
-      }
-    }
-  },
   "inviteSheetTitle": "Invite people",
-  "inviteSheetOpen": "Invite people to {name}",
-  "@inviteSheetOpen": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "invitePersonTitle": "For one person",
   "invitePersonBody": "A link for one person, valid for 7 days.",
-  "inviteJoinPageHint": "Anyone with the link or code sees your name, the household's name and a few numbers about it before joining. Only share them with people you want to invite.",
   "inviteGroupTitle": "Group link",
   "inviteGroupBody": "For up to 50 people, valid for 30 days. Show the QR code or share the link.",
-  "inviteGroupCreate": "Create group link",
   "inviteGroupUses": "{count} of {max} joined",
   "@inviteGroupUses": {
     "placeholders": {
@@ -1976,15 +1728,11 @@
     }
   },
   "inviteGroupFull": "This link is full: no one else can join with it.",
-  "inviteGroupRevoked": "Link revoked: no one can join with it any more.",
   "inviteGroupRevoke": "Revoke link",
-  "inviteGroupRenew": "Create new link",
   "inviteGroupRevokeTitle": "Revoke the group link?",
-  "inviteGroupRevokeBody": "No one can join with the link any more. Everyone who joined stays in the household.",
+  "inviteGroupRevokeBody": "No one can join with the link any more. Everyone who joined keeps access to the list.",
   "marketListRevokeBody": "No one else can join with this link. People already on the list keep their access.",
   "inviteGroupRevokeConfirm": "Revoke",
-  "inviteGroupRenewTitle": "Create a new link?",
-  "inviteGroupRenewBody": "The current link stops working. Everyone who joined stays in the household.",
   "inviteGroupQr": "QR code of the group link",
   "inviteJoinsTitle": "Who joined",
   "inviteJoinsEmpty": "No one yet.",
@@ -1994,23 +1742,6 @@
       "date": {
         "type": "DateTime",
         "format": "MMMd"
-      }
-    }
-  },
-  "inviteShareKind": "{kind, select, partner{I've set up our shopping list in Snacklist. Join me: {link} · Code: {code}} family{Our family shopping list “{name}” is on Snacklist now. Join us: {link} · Code: {code}} flat{Our flat's shopping list “{name}” is on Snacklist now. Join us: {link} · Code: {code}} club{We're planning the shopping for “{name}” in Snacklist. Join in: {link} · Code: {code}} solo{I'm sharing my shopping list “{name}” in Snacklist with you: {link} · Code: {code}} other{Join our Snacklist household: {link} · Code: {code}}}",
-  "@inviteShareKind": {
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      },
-      "name": {
-        "type": "String"
-      },
-      "link": {
-        "type": "String"
-      },
-      "code": {
-        "type": "String"
       }
     }
   },
@@ -2026,7 +1757,7 @@
   },
   "memberMakeAdmin": "Make admin",
   "memberRemoveAdmin": "Remove admin rights",
-  "memberRemove": "Remove from household",
+  "memberRemove": "Remove from list",
   "memberRemoveTitle": "Remove {name}?",
   "@memberRemoveTitle": {
     "placeholders": {
@@ -2035,26 +1766,7 @@
       }
     }
   },
-  "memberRemoveBody": "{name} will no longer see the list of “{household}” and can't come back through earlier invites or the current group link. For the next 30 days, only a new invite or a new group link from an admin brings them back.",
-  "@memberRemoveBody": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "household": {
-        "type": "String"
-      }
-    }
-  },
   "memberRemoveConfirm": "Remove",
-  "householdRemovedNotice": "You were removed from the household “{name}”. For 30 days, old invites won't let you back in. In that time you can only rejoin through a new invite from the owner or an admin.",
-  "@householdRemovedNotice": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "householdGoneNotice": "You're no longer a member of “{name}”.",
   "@householdGoneNotice": {
     "placeholders": {
@@ -2068,29 +1780,12 @@
   "invitePaste": "Paste invite",
   "invitePasteNothing": "There's no invite link or code on the clipboard.",
   "invitePasteWaiting": "Invite saved. Sign in to join.",
-  "householdNotOwner": "Only the household's owner can make people admins.",
   "listNotOwner": "Only the list's owner can make people admins.",
   "listsTitle": "Lists",
   "listMain": "Shopping list",
   "listNew": "New list",
   "listNameLabel": "List name",
-  "listAdded": "List “{name}” added",
-  "@listAdded": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "listRenameTitle": "Rename list",
-  "listActions": "Actions for “{name}”",
-  "@listActions": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "listMoveUp": "Move up",
   "listMoveDown": "Move down",
   "listDeleteTitle": "Delete “{name}”?",
@@ -2101,15 +1796,6 @@
       }
     }
   },
-  "listDeleteBody": "{count, plural, =0{Nothing is open on this list.} =1{The 1 open item on it will be deleted too.} other{The {count} open items on it will be deleted too.}}",
-  "@listDeleteBody": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "listsNeedConnection": "Lists can only be added, renamed, sorted or deleted with a connection.",
   "onListAlready": "“{name}” is already on “{list}”.",
   "@onListAlready": {
     "placeholders": {
@@ -2121,7 +1807,6 @@
       }
     }
   },
-  "editList": "List",
   "claimMine": "I'll bring it",
   "claimAmount": "How much?",
   "claimAmountHint": "e.g. 2",
@@ -2162,11 +1847,9 @@
       }
     }
   },
-  "joinDeclinedRecently": "Your request to join this household was declined recently. You can ask again after 24 hours.",
   "joinDeclinedRecentlyList": "Your request to join this list was declined recently. You can ask again after 24 hours.",
   "joinRequestWithdraw": "Withdraw request",
   "joinRequestToList": "Go to the list",
-  "joinRequestCreateOwn": "Create your own household",
   "joinApprovedNotice": "You're now in “{name}”.",
   "@joinApprovedNotice": {
     "placeholders": {
@@ -2224,25 +1907,16 @@
   "hintSiriBody": "Say “Hey Siri, Snacklist add” when your hands are full.",
   "hintWidgetTitle": "Your list on the home screen",
   "hintWidgetBody": "Add the Snacklist widget by pressing and holding your phone's home screen.",
-  "hintOwnHouseholdTitle": "A list of your own",
-  "hintOwnHouseholdBody": "Someone else created this household. You can create your own too, for example just for you.",
-  "hintSecondHouseholdTitle": "Another list?",
-  "hintSecondHouseholdBody": "For your club or flat: create a second household.",
-  "hintAddHouseholdAction": "Create a household",
   "hintDismissedNotice": "All tips under More → Tips.",
   "hintsTitle": "Tips",
   "checklistTitle": "First steps",
   "checklistDismiss": "Hide first steps",
   "checklistProgress": "{done} of {total}",
   "checklistStarted": "List started",
-  "checklistJoined": "Joined the household",
   "checklistJoinedList": "Joined the list",
   "checklistInvite": "{kind, select, partner{Invite your partner} family{Invite your family} flat{Invite your flatmates} club{Invite members} other{Invite someone}}",
   "checklistInviteBody": "{kind, select, club{Everyone sees the same list and can add to it.} other{They see your items right away and can add their own.}}",
   "checklistShop": "Go shopping once",
-  "checklistAssistant": "Connect an AI assistant",
-  "checklistAssistantBody": "Under More → Integrations & Access. It can add things to your list.",
-  "checklistOpen": "Open",
   "checklistDone": "{step}, done",
   "@checklistProgress": {
     "placeholders": {
@@ -2278,8 +1952,6 @@
   "tripItemName": "Item",
   "priceUnitLitre": "l",
   "priceUnitKg": "kg",
-  "listSwitch": "Switch list or household",
-  "switcherHouseholds": "Households",
   "switcherBack": "Back: {page}",
   "@switcherBack": {
     "placeholders": {
@@ -2289,14 +1961,6 @@
     }
   },
   "switcherInvite": "Invite",
-  "switcherOpenInvites": "{count, plural, =1{1 open invite} other{{count} open invites}}",
-  "@switcherOpenInvites": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "switcherOpenInvitesTitle": "Open invites",
   "shopPause": "Pause",
   "shopPlannedEmpty": "The list was empty.",
@@ -2309,29 +1973,8 @@
       }
     }
   },
-  "voiceDefaultLabel": "Siri, Alexa & AI add to:",
-  "voiceDefaultHouseholdName": "Household: {household}",
-  "@voiceDefaultHouseholdName": {
-    "placeholders": {
-      "household": {
-        "type": "String"
-      }
-    }
-  },
-  "voiceDefaultBack": "Siri, Alexa & AI",
-  "voiceDefaultListBody": "What you say without naming a list goes onto this list in “{household}”.",
-  "@voiceDefaultListBody": {
-    "placeholders": {
-      "household": {
-        "type": "String"
-      }
-    }
-  },
   "jh2StartHaveAccount": "I already have an account",
-  "jh2JoinExisting": "Join existing household",
   "jh2JoinCodeHeading": "Enter your invite code",
-  "jh2JoinCodeHelp": "The 8 characters from your invite. Once they're all in, you'll see the household.",
-  "jh2JoinCodeJoin": "Join",
   "jh2InvitedBy": "{inviter} invites you to “{household}”",
   "@jh2InvitedBy": {
     "placeholders": {
@@ -2351,15 +1994,6 @@
       }
     }
   },
-  "jh2InvitedByInviter": "{inviter} invites you to a household",
-  "@jh2InvitedByInviter": {
-    "placeholders": {
-      "inviter": {
-        "type": "String"
-      }
-    }
-  },
-  "jh2InvitedToHousehold": "You’re invited to a household",
   "jh2PreviewMembers": "{count, plural, =1{1 member} other{{count} members}}",
   "@jh2PreviewMembers": {
     "placeholders": {
@@ -2397,7 +2031,6 @@
   "suggestionsLoading": "Loading suggestions",
   "suggestionStale": "older suggestion, still loading",
   "yourNameTitle": "What should we call you?",
-  "yourNameBody": "Everyone in your household and anyone you invite can see this name. You can change it later.",
   "yourNameLabel": "Your name",
   "yourNameHint": "e.g. Lea",
   "yourNameInvalid": "Enter a name of 1 to 80 characters.",
@@ -2406,15 +2039,12 @@
   "yourNameLoadFailed": "Couldn't load your name.",
   "yourNameOffline": "No internet connection. Your name was not saved.",
   "yourNameAdd": "Add your name",
-  "yourNameEditBody": "Everyone in your household and anyone you invite can see this name",
   "flatYourNameBody": "People you share lists with can see this name. So can anyone with your invite link or code. You can change it later.",
   "flatYourNameEditBody": "People you share lists with can see this name. So can anyone with your invite link or code.",
   "yourNameSaved": "Name saved",
   "reportEntryAlso": "Also: report content",
   "reportContent": "Report content",
-  "reportEntryHint": "Only we read the report, nobody in your household.",
   "reportEntryHintList": "Only we read the report, nobody on your list.",
-  "reportIntro": "Use this form to report content in Snacklist that you believe is illegal, for example an item, a list, a household name or a photo. For questions or bugs, please use feedback or support@snacklist.app. This form is not an emergency service: if someone is in immediate danger, call your local emergency number now (112 in the EU).",
   "reportIntroList": "Use this form to report content in Snacklist that you believe is illegal, for example an item, a list, a list name or a photo. For questions or bugs, please use feedback or support@snacklist.app. This form is not an emergency service: if someone is in immediate danger, call your local emergency number now (112 in the EU).",
   "reportRequired": "required",
   "reportRecommended": "recommended",
@@ -2427,9 +2057,7 @@
   "reportCategoryOther": "Other illegal content",
   "reportWhere": "Where is the content?",
   "reportWhereHelp": "In the app we select the item, list or photo for you – please check it.",
-  "reportWhereChooseHelp": "Choose the item, list or household name. The more exact, the faster we can find it.",
   "reportWhereChooseHelpList": "Choose the item or list name. The more exact, the faster we can find it.",
-  "reportWhereElsewhereHelp": "Describe where it is: the household and list name and the exact text of the item. The more exact, the faster we can find it.",
   "reportWhereElsewhereHelpList": "Describe where it is: the list name and the exact text of the item. The more exact, the faster we can find it.",
   "reportWhereChoose": "Choose",
   "reportWhereChange": "Change",
@@ -2481,12 +2109,10 @@
   "reportPickerSearch": "Search items and lists",
   "reportPickerItems": "Items",
   "reportPickerLists": "Lists",
-  "reportPickerHousehold": "Household name",
   "reportPickerListName": "List name",
   "reportPickerElsewhere": "Somewhere else",
   "reportKindItem": "Item",
   "reportKindList": "List",
-  "reportKindHousehold": "Household",
   "reportQuoted": "“{name}”",
   "@reportQuoted": {
     "placeholders": {
@@ -2527,7 +2153,6 @@
     }
   },
   "reportNotMailed": "You gave no e-mail address, so we can't reply. Keep the number if you want to ask about it.",
-  "reportNotInNotes": "Reports don't appear under Your notes and nobody in your household sees them.",
   "reportNotInNotesList": "Reports don't appear under Your notes and nobody on your list sees them.",
   "reportDone": "Done",
   "storeAppOpenFailed": "Couldn’t open {app}.",
@@ -2743,18 +2368,10 @@
     "description": "Button on that line."
   },
   "accessKeysApiBody": "For your own scripts and automations",
-  "accessHousehold": "Keys for “{household}”",
   "accessList": "Keys for “{list}”",
   "@accessList": {
     "placeholders": {
       "list": {
-        "type": "String"
-      }
-    }
-  },
-  "@accessHousehold": {
-    "placeholders": {
-      "household": {
         "type": "String"
       }
     }
@@ -3162,7 +2779,6 @@
   "flatNoGrantTitle": "No list available",
   "flatNoGrant": "This connection needs a private or individually shared list. You don’t have one available right now.",
   "marketListAccess": "Anyone who joins can see and edit items. You also share past purchases, usual items, quantities, store order and photos. Your other lists stay private.",
-  "marketHouseholdAccess": "Anyone who joins can see and edit every list in this household.",
   "marketInvitePending": "Invited",
   "marketCreateInvite": "Create link and code",
   "marketInviteWays": "Link, code or QR",
@@ -3180,7 +2796,6 @@
   "marketJoinApproval": "Require approval for links, codes and QR scans. In-app invites are pre-approved.",
   "marketShopTogether": "From your other lists",
   "marketCreateCode": "Create code",
-  "marketInviteValidity": "Valid for 7 days",
   "marketIncomingInvite": "Invite waiting",
   "marketOffersUnavailable": "Couldn’t check for invitations.",
   "marketContactsUnavailable": "Couldn’t load the people from your other lists.",

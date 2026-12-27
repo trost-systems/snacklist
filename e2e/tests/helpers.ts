@@ -689,11 +689,11 @@ export const askedFlagsFor = (collector: Collector, installId: string): boolean 
 /** The names of what [collector] received, in order. */
 export const eventNames = (collector: Collector): string[] => collector.events.map((e) => e.event);
 
-/** Signs up, creates a household with [stores] (none by default, see [createHousehold]) and goes on to the list. */
+/** Signs up, creates a private list with [stores] (none by default, see [createShoppingList]) and goes on to the list. */
 export async function signUpWithHousehold(page: Page, email: string, { stores }: { stores?: string[] } = {}): Promise<void> {
   await signUp(page, email);
-  await createHousehold(page, { stores });
-  await skipInvite(page);
+  await createShoppingList(page, { stores });
+
 }
 
 /** Onboarding's store offer (app/lib/list/new_stores_picker.dart). */
@@ -708,38 +708,29 @@ export const chainStores = ['dm', 'Lidl', 'EDEKA'];
 /** The guided start's words (job 168b), in German and English. */
 const guidedStartWords = {
   de: {
-    create: /^Haushalt erstellen/, next: 'Weiter', skip: 'Überspringen', name: 'Name des Haushalts',
+    create: /^Neue Liste/, save: 'Erstellen', name: 'Name der Liste',
     own: 'Eigenen Laden hinzufügen', storeName: 'Name des Ladens', need: 'Noch etwas?', add: 'Hinzufügen',
     remove: (item: string) => `${item} entfernen`,
     needNext: /^Weiter( mit \d+ Artikeln?)?$/,
   },
   en: {
-    create: /^Create a household/, next: 'Continue', skip: 'Skip', name: 'Household name',
+    create: /^New list/, save: 'Create', name: 'List name',
     own: 'Add your own store', storeName: 'Store name', need: 'Anything else?', add: 'Add',
     remove: (item: string) => `Remove ${item}`,
     needNext: /^Continue( with \d+ items?)?$/,
   },
 } as const;
 
-/** A chip of the guided start (who, stores, staples): Flutter web names a FilterChip a checkbox. */
+/** A chip of the guided start (stores, staples): Flutter web names a FilterChip a checkbox. */
 export const onboardingChip = (page: Page, name: string): Locator =>
   page.getByRole('checkbox', { name, exact: true }).or(page.getByRole('button', { name, exact: true }));
 
-/**
- * Creates a household from the welcome screen (signed in, none yet) through the guided start
- * (job 168b): "Haushalt erstellen", then „Mit wem“ ([kinds] picked in order, skipped without),
- * the name ([name], or the suggestion kept), the stores ([stores] picked in order; a name not on
- * the offer is typed as an own store; none: "Überspringen", as nothing is preselected), and „Was
- * fehlt gerade?“ ([items] typed, none by default). Specs that only need some store type generic
- * ones (Supermarkt, Drogerie); [chainStores] are for chain behaviour. Ends on the invite step.
- * [lang] `en` for an English browser.
- */
-export async function createHousehold(
+/* Create a private list on the welcome screen. */
+export async function createShoppingList(
   page: Page,
-  { name, stores = [], kinds = [], items = [], lang = 'de' }: {
+  { name, stores = [], items = [], lang = 'de' }: {
     name?: string;
     stores?: string[] | undefined;
-    kinds?: string[];
     items?: string[];
     lang?: 'de' | 'en';
   } = {},
@@ -747,18 +738,9 @@ export async function createHousehold(
   const t = guidedStartWords[lang];
   await expect(page).toHaveURL(/\/welcome(\?|$)/);
   await page.getByRole('button', { name: t.create }).click();
-  await expect(page).toHaveURL(/\/start\/who(\?|$)/);
-  for (const kind of kinds) await onboardingChip(page, kind).click();
-  await page.getByRole('button', { name: kinds.length === 0 ? t.skip : t.next, exact: true }).click();
-
-  await expect(page).toHaveURL(/\/start\/name(\?|$)/);
-  // The prefilled name is not in the DOM until the field is edited, so it is not checked here.
   const field = page.getByRole('textbox', { name: t.name });
   await expect(field).toBeVisible();
   if (name !== undefined) await typeInto(field, name);
-  await page.getByRole('button', { name: t.next, exact: true }).click();
-
-  await expect(page).toHaveURL(/\/start\/stores(\?|$)/);
   for (const store of stores) {
     if (popularStores.includes(store)) {
       await onboardingChip(page, store).click();
@@ -769,12 +751,10 @@ export async function createHousehold(
       await expect(page.getByRole('textbox', { name: t.storeName })).toHaveCount(0);
     }
   }
-  await page.getByRole('button', { name: stores.length === 0 ? t.skip : t.next, exact: true }).click();
-
-  await expect(page).toHaveURL(/\/start\/need(\?|$)/);
-  for (const item of items) await addNeed(page, item, lang);
-  await page.getByRole('button', { name: t.needNext }).click();
-  await expect(page).toHaveURL(/\/start\/invite(\?|$)/, { timeout: 20_000 });
+  await page.getByRole('button', { name: t.save, exact: true }).click();
+  const input = lang === 'de' ? addField(page) : page.getByRole('textbox', { name: 'What do you need?' });
+  await expect(input).toBeVisible({ timeout: 20_000 });
+  for (const item of items) await addItem(page, item);
 }
 
 /** On „Was fehlt gerade?“: types [text] into „Noch etwas?“ and adds it. */
@@ -795,31 +775,17 @@ export async function addNeed(page: Page, text: string, lang: 'de' | 'en' = 'de'
   await expect(field).toHaveValue('');
 }
 
-/**
- * The invite step's "Später" (or "Weiter zur Liste" once invited), of the guided start or of a
- * household made from the switcher: on to the list, its add field focused.
- */
-export async function skipInvite(page: Page): Promise<void> {
-  await expect(page).toHaveURL(/\/(start|households\/new)\/invite(\?|$)/);
-  await page.getByRole('button', { name: /^(Später|Weiter zur Liste)$/ }).click();
-  await expect(page).toHaveURL(/\/$/);
-  await expect(addField(page)).toBeFocused();
-}
-
-/**
- * The household name the join screen shows for a good code. Its card is one text node on the web:
- * "Einladung in den Haushalt Familie Trost".
- */
+/** A valid code discloses exactly the list being shared. */
 export const invitePreview = (page: Page, household: string): Locator =>
-  page.getByText(new RegExp(`Einladung in den Haushalt\\s*${escape(household)}$`));
+  page.getByText(new RegExp(`Du bist zu dieser Liste eingeladen\\s*${escape(household)}$`));
 
 /**
- * Joins with a typed [code] (job 22): from Step 1 ("Einladung annehmen") or the join screen, type,
- * "Weiter", see the household's name, "Haushalt beitreten". Ends on the list.
+ * Joins with a typed [code] (job 22): from Step 1 ("Mit Code beitreten") or the join screen, type,
+ * "Weiter", see the household's name, "Liste beitreten". Ends on the list.
  */
 export async function joinWithCode(page: Page, code: string, household?: string): Promise<void> {
   if (/\/welcome(\?|$)/.test(new URL(page.url()).pathname)) {
-    await page.getByRole('button', { name: /^Einladung annehmen/ }).click();
+    await page.getByRole('button', { name: /^Mit Code beitreten/ }).click();
   }
   await expect(page).toHaveURL(/\/join(\?|\/|$)/);
   await typeInto(page.getByRole('textbox', { name: 'Einladungscode' }), code);
@@ -827,9 +793,9 @@ export async function joinWithCode(page: Page, code: string, household?: string)
   await confirmJoin(page, household);
 }
 
-/** On the join screen with a previewed code: "Haushalt beitreten", then the list. */
+/** On the join screen with a previewed code: "Liste beitreten", then the list. */
 export async function confirmJoin(page: Page, household?: string): Promise<void> {
-  const join = page.getByRole('button', { name: 'Haushalt beitreten', exact: true });
+  const join = page.getByRole('button', { name: /^(Liste|Haushalt) beitreten$/ });
   await expect(join).toBeVisible();
   if (household) await expect(invitePreview(page, household)).toBeVisible();
   await join.click();
@@ -843,19 +809,19 @@ export const householdChip = (page: Page, household: string): Locator =>
 
 /** The switcher sheet's row of [household]: "Familie Trost 2 Mitglieder" (no open count, job 474). */
 export const householdRow = (page: Page, household: string): Locator =>
-  page.getByRole('button', { name: new RegExp(`^${escape(household)}\\s+\\d+ Mitglied`) });
+  page.getByRole('button', { name: new RegExp(`^${escape(household)}\\s+(Nur du|\\d+ Personen)`) });
 
-/** Opens the switcher sheet ("Deine Haushalte") from the chip of the [shown] household. */
+/** Opens the switcher sheet ("Listen") from the chip of the [shown] household. */
 export async function openHouseholds(page: Page, shown: string): Promise<void> {
   await householdChip(page, shown).click();
-  await expect(page.getByRole('heading', { name: 'Deine Haushalte' })).toBeVisible();
+  await expect(page.getByText('Listen', { exact: true })).toBeVisible();
 }
 
 /** Shows [to] on this device through the switcher, from the [shown] household's list. */
 export async function switchHousehold(page: Page, shown: string, to: string): Promise<void> {
   await openHouseholds(page, shown);
   await householdRow(page, to).click();
-  await expect(page.getByRole('heading', { name: 'Deine Haushalte' })).toHaveCount(0);
+  await expect(page.getByText('Listen', { exact: true })).toHaveCount(0);
   await expect(householdChip(page, to)).toBeVisible();
 }
 
@@ -982,14 +948,16 @@ export async function shownInviteCodes(page: Page): Promise<string[]> {
   return codes;
 }
 
-/**
- * Makes a new invite under More, Leute einladen (Einladungen, job 22), reads its code, then returns
- * to the list.
- */
-export async function createInviteCode(page: Page): Promise<string> {
-  await openMore(page, 'Leute einladen');
-  await expect(page).toHaveURL(/\/more\/invites$/);
-  // Since job 169b W2 the page has no empty text: the button shows once the invites are read.
+export async function openListSharing(page: Page, name: string, lang: 'de' | 'en' = 'de'): Promise<void> {
+  await householdChip(page, name).click();
+  await expect(page.getByText(lang === 'de' ? 'Listen' : 'Lists', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: lang === 'de' ? name + ' verwalten' : 'Manage ' + name }).click();
+  await page.getByRole('button', { name: lang === 'de' ? 'Liste teilen' : 'Share list' }).click();
+}
+
+/** Make a single-use invitation and return to the list. */
+export async function createInviteCode(page: Page, name = 'Einkaufsliste'): Promise<string> {
+  await openListSharing(page, name);
   await expect(page.getByRole('button', { name: 'Neue Einladung' })).toBeEnabled();
   // The button can render a frame before the existing cards. Bind the assertion to this
   // request so a previously issued invite cannot pass as the new one during that frame.
@@ -1002,7 +970,8 @@ export async function createInviteCode(page: Page): Promise<string> {
   const { code }: { code: string } = await created.json();
   expect(`Code ${code}`).toMatch(inviteCode);
   await expect(inviteCodeLabel(page, code)).toBeVisible();
-  await openTab(page, 'Liste');
+  await page.reload();
+  await expect(addField(page)).toBeVisible();
   return code;
 }
 

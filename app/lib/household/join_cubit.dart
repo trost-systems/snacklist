@@ -1,10 +1,8 @@
 import 'dart:async';
 
 import 'package:family_groceries/analytics/events.dart';
-import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/pending_invite.dart';
-import 'package:family_groceries/onboarding/onboarding_cubit.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -33,7 +31,6 @@ enum JoinPhase() {
 @immutable
 class const JoinState({
   final JoinPhase phase = JoinPhase.entering,
-  final bool independent = false,
 
   /// The name of the household the code leads to, once previewed.
   final String? household,
@@ -50,13 +47,11 @@ class const JoinState({
   /// Like [household], [lifetime] goes unless it is passed again.
   JoinState copyWith({
     JoinPhase? phase,
-    bool? independent,
     String? household,
     JoinLifetime lifetime = const JoinLifetime(),
     HouseholdProblem? problem,
   }) => JoinState(
     phase: phase ?? this.phase,
-    independent: independent ?? (household != null && this.independent),
     household: household,
     lifetime: lifetime,
     problem: problem,
@@ -68,60 +63,13 @@ class const JoinState({
 /// link the user came with; it is checked at once. A refused code keeps
 /// the field as typed, says why (one answer for made-up, expired, revoked
 /// and used codes; the rate limit; no connection) and can be retried.
-///
-/// With JH2 (job 271) or joiner-direct-list (job 356) on ([flags]) the
-/// [link]'s household is joined as soon as it is previewed, without asking
-/// again (JH-Q6), also when a flag comes on after the preview. A guided
-/// start not set up yet is dropped first ([onboarding]): its setup must not
-/// run into that household.
 class JoinCubit(
   final InviteRepository _invites,
   final SessionCubit _session, {
   final PendingInvite? pendingInvite,
   final String? link,
-  final Flags? flags,
-  final OnboardingCubit? onboarding,
 }) extends Cubit<JoinState> {
-  this : super(const JoinState()) {
-    _flagChanges = flags?.stream.listen((_) => unawaited(_joinLink()));
-  }
-
-  StreamSubscription<Object?>? _flagChanges;
-
-  /// The link was joined (or tried) without asking: once.
-  var _linkJoined = false;
-
-  /// Joining the link without asking, right now.
-  bool get joiningLink => _autoJoining && state.phase == JoinPhase.joining;
-
-  /// The join without asking is under way (not a retry by tap after it).
-  var _autoJoining = false;
-
-  Future<void> _joinLink() async {
-    final link = this.link;
-    final withoutAsking =
-        (flags?.isOn(joinHouseholdJh2Flag) ?? false) ||
-        (flags?.isOn(joinerDirectListFlag) ?? false);
-    if (state.independent ||
-        _linkJoined ||
-        link == null ||
-        !withoutAsking ||
-        state.phase != JoinPhase.previewed ||
-        state.problem != null ||
-        _checked != normalizeInviteCode(link)) {
-      return;
-    }
-    _linkJoined = true;
-    if (onboarding?.state case final draft? when !draft.created) {
-      onboarding?.discard();
-    }
-    _autoJoining = true;
-    try {
-      await join();
-    } finally {
-      _autoJoining = false;
-    }
-  }
+  this : super(const JoinState());
 
   /// The code that was looked at last, so a join uses what was confirmed.
   String? _checked;
@@ -142,17 +90,15 @@ class JoinCubit(
     emit(state.copyWith(phase: JoinPhase.checking));
     try {
       switch (await _invites.preview(normalized)) {
-        case InviteOpen(:final name, :final lifetime, :final independent):
+        case InviteOpen(:final name, :final lifetime):
           _checked = normalized;
           emit(
             state.copyWith(
               phase: JoinPhase.previewed,
               household: name,
-              independent: independent,
               lifetime: lifetime,
             ),
           );
-          await _joinLink();
         case InviteMember(:final name):
           // A link to one of their households: nothing to join, but it
           // shows. accept_invite answers its id (status member) and uses
@@ -205,7 +151,6 @@ class JoinCubit(
       Joined() => state.copyWith(phase: JoinPhase.joined, household: household),
       JoinRequested(:final householdId) => JoinState(
         phase: JoinPhase.requested,
-        independent: state.independent,
         household: household,
         requested: householdId,
       ),
@@ -216,12 +161,6 @@ class JoinCubit(
       link != null && normalizeInviteCode(link!) == code
       ? pendingInvite?.methodOf(code) ?? JoinMethod.link
       : JoinMethod.code;
-
-  @override
-  Future<void> close() {
-    unawaited(_flagChanges?.cancel());
-    return super.close();
-  }
 
   @override
   void emit(JoinState state) {

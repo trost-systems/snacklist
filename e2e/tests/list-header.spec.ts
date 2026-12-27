@@ -15,8 +15,8 @@ test('the bar above the list keeps its height in every sync state and names the 
   await expect(itemRow(page, 'Seife')).toBeVisible();
 
   // Job 169b: the household's name is the switcher chip, and nowhere else in the bar.
-  await expect(page.getByText('Unser Haushalt'), 'the name once').toHaveCount(1);
-  await expect(householdChip(page, 'Unser Haushalt'), 'as the chip').toBeVisible();
+  await expect(page.getByText('Einkaufsliste'), 'the name once').toHaveCount(1);
+  await expect(householdChip(page, 'Einkaufsliste'), 'as the chip').toBeVisible();
   await expect(page.getByText(/^\d+ Artikel$/), 'no item count').toHaveCount(0);
 
   // The Erste Schritte card is the list's first entry, right under the bar, and stays while items are ticked

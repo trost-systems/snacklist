@@ -296,15 +296,15 @@ test('with nothing typed, the open sheet offers what is due', async ({ page }) =
   await signUpWithHousehold(page, email);
   const household = await seedHistory(email);
   const api = await apiAs(email);
-  const { data: item } = await api.from('items').select('id').eq('name', 'Butter').single();
+  const { data: item } = await api.from('items').select('id, list_id').eq('name', 'Butter').single();
   if (item === null) throw new Error('no Butter item');
   const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
   const events = adminClient().from('item_events');
   expect((await events.insert([
-    { household_id: household, item_id: item.id, action: 'added', item_name: 'Butter', created_at: daysAgo(15) },
-    { household_id: household, item_id: item.id, action: 'bought', item_name: 'Butter', created_at: daysAgo(14) },
-    { household_id: household, item_id: item.id, action: 'added', item_name: 'Butter', created_at: daysAgo(8) },
-    { household_id: household, item_id: item.id, action: 'bought', item_name: 'Butter', created_at: daysAgo(7) },
+    { household_id: household, list_id: item.list_id, item_id: item.id, action: 'added', item_name: 'Butter', created_at: daysAgo(15) },
+    { household_id: household, list_id: item.list_id, item_id: item.id, action: 'bought', item_name: 'Butter', created_at: daysAgo(14) },
+    { household_id: household, list_id: item.list_id, item_id: item.id, action: 'added', item_name: 'Butter', created_at: daysAgo(8) },
+    { household_id: household, list_id: item.list_id, item_id: item.id, action: 'bought', item_name: 'Butter', created_at: daysAgo(7) },
   ])).error).toBeNull();
   await page.reload();
   await addField(page).click();

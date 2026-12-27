@@ -29,14 +29,14 @@ Future<SwitcherFixture> open(WidgetTester tester, {double scale = 1}) async {
       HouseholdList(id: 'weekly', name: 'Groceries', position: 0),
     ],
     clubLists: const [],
-    flags: {...marketFlags, listDeclutterFlag, independentListsFlag},
+    flags: {...marketFlags, listDeclutterFlag},
     size: const Size(320, 700),
     textScale: scale,
   );
   unawaited(
     showSwitcherSheet(
       tester.element(find.byType(ListScreen)),
-      initial: const HouseholdListsPage('home'),
+      initial: const MembersPage('home'),
     ),
   );
   await tester.pumpAndSettle();

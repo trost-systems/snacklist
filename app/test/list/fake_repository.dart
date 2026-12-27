@@ -184,44 +184,6 @@ class FakeRepository() implements ListRepository {
     return claims.values.toList();
   }
 
-  @override
-  Future<void> createList(String id, String name) async {
-    if (lists.any((l) => l.id == id)) {
-      return;
-    }
-    _writeCatalog('createList($id, $name)');
-    lists = Catalog(lists: lists)
-        .withList(HouseholdList(id: id, name: name, position: lists.length))
-        .lists;
-  }
-
-  @override
-  Future<void> renameList(String id, String name) async {
-    _writeCatalog('renameList($id, $name)');
-    lists = Catalog(lists: lists).withListName(id, name).lists;
-  }
-
-  @override
-  Future<void> deleteList(String id) async {
-    if (lists.length <= 1) {
-      throw const RejectedOp('last_list');
-    }
-    _writeCatalog('deleteList($id)');
-    final first = firstList;
-    lists = Catalog(lists: lists).withoutList(id).lists;
-    rows.removeWhere((_, item) => item.listOn(first) == id);
-  }
-
-  @override
-  Future<void> moveList(String id, int position) async {
-    _writeCatalog('moveList($id, $position)');
-    final ids = [
-      for (final l in lists)
-        if (l.id != id) l.id,
-    ]..insert(position, id);
-    lists = Catalog(lists: lists).withListOrder(ids).lists;
-  }
-
   void _writeCatalog(String call) {
     _ensureOnline();
     if (reject) {

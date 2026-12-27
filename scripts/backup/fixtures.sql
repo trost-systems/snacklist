@@ -339,11 +339,9 @@ select public.adopt_shopping_lists((select id from fx where key='other'));
 insert into public.household_members(household_id,user_id,role)
 select (select id from fx where key='other'),id,'member' from auth.users where email='peter@backup.test';
 insert into fx(key,id) select 'contact',id from auth.users where email='peter@backup.test';
-update public.app_switches set enabled=true where key='independent_lists';
 select pg_temp.login('carl@backup.test');
 select public.invite_shopping_contact(public.create_independent_list(gen_random_uuid(),'Picknick'),
   (select id from fx where key='contact'));
 reset role;
-update public.app_switches set enabled=false where key='independent_lists';
 
 commit;

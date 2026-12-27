@@ -32,12 +32,6 @@ Future<void> deleteAccount(BuildContext context) async {
       !context.mounted) {
     return;
   }
-  // Keep the deletion disclosure for legacy account data.
-  final archiveTexts =
-      await context.read<PremiumServer>().offerSwitch() == OfferSwitch.on;
-  if (!context.mounted) {
-    return;
-  }
   // Welcome sits above OnboardingPage's MarketScope, so capture the preview
   // here or the root dialog falls back to Soft.
   final palette =
@@ -47,10 +41,7 @@ Future<void> deleteAccount(BuildContext context) async {
     barrierDismissible: false,
     builder: (_) => MarketScope(
       palette: palette,
-      child: DeleteAccountDialog(
-        repository: repository,
-        archiveTexts: archiveTexts,
-      ),
+      child: DeleteAccountDialog(repository: repository),
     ),
   );
   if (deleted != null) {
@@ -92,9 +83,6 @@ final class const _Deleting(final AccountFate fate, final MyPremium premium)
 class const DeleteAccountDialog({
   required final AccountRepository repository,
   super.key,
-
-  /// Name the archived households that go with the account (job 68).
-  final bool archiveTexts = false,
 }) extends StatefulWidget {
   @override
   State<DeleteAccountDialog> createState() => _DeleteAccountDialogState();
@@ -213,23 +201,12 @@ class _DeleteAccountDialogState() extends State<DeleteAccountDialog> {
           const Center(child: CircularProgressIndicator())
         else if (fate != null) ...[
           if (fate.households.isEmpty)
-            paragraph(
-              independentMembership(context.read<SessionCubit>().state)
-                  ? l10n.accountDeleteNoneList
-                  : l10n.accountDeleteNone,
-            )
+            paragraph(l10n.accountDeleteNoneList)
           else
             for (final (i, household) in fate.households.indexed) ...[
               if (i > 0) const SizedBox(height: 8),
               paragraph(_fateText(l10n, household)),
             ],
-          if (widget.archiveTexts && fate.archived.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(
-              key: const ValueKey('account-delete-archived'),
-              _archivedText(l10n, fate.archived),
-            ),
-          ],
           if (premium != MyPremium.none) ...[
             const SizedBox(height: 12),
             _PremiumWarning(
@@ -240,7 +217,7 @@ class _DeleteAccountDialogState() extends State<DeleteAccountDialog> {
                   : (ack) => setState(() => _premiumAcknowledged = ack),
             ),
           ],
-          if (fate.households.isNotEmpty || fate.archived.isNotEmpty) ...[
+          if (fate.households.isNotEmpty) ...[
             const SizedBox(height: 12),
             paragraph(l10n.accountDeleteExportHint),
           ],
@@ -319,26 +296,12 @@ class _DeleteAccountDialogState() extends State<DeleteAccountDialog> {
 }
 
 String _fateText(AppLocalizations l10n, HouseholdFate fate) => switch (fate) {
-  FateKept(:final householdName, otherMemberNames: [], isList: true) =>
-    l10n.flatAccountOthers(householdName),
-  FateKept(:final householdName, :final otherMemberNames, isList: true) =>
-    l10n.flatAccountKept(householdName, _joinNames(l10n, otherMemberNames)),
-  FateDeleted(:final householdName, isList: true) => l10n.flatAccountDeleted(
-    householdName,
-  ),
   FateKept(:final householdName, otherMemberNames: []) =>
-    l10n.accountDeleteKeptUnnamed(householdName),
+    l10n.flatAccountOthers(householdName),
   FateKept(:final householdName, :final otherMemberNames) =>
-    l10n.accountDeleteKept(householdName, _joinNames(l10n, otherMemberNames)),
-  FateDeleted(:final householdName) => l10n.accountDeleteDeleted(householdName),
+    l10n.flatAccountKept(householdName, _joinNames(l10n, otherMemberNames)),
+  FateDeleted(:final householdName) => l10n.flatAccountDeleted(householdName),
 };
-
-String _archivedText(AppLocalizations l10n, List<ArchivedFate> archived) {
-  final names = _joinNames(l10n, [
-    for (final a in archived) l10n.quotedName(a.name),
-  ]);
-  return l10n.accountDeleteArchived(archived.length, names);
-}
 
 /// The account's own Snacklist Premium ends with it and is not refunded;
 /// a yearly plan that renews is still billed (Legal N-362). With the

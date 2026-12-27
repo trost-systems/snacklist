@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:family_groceries/analytics/analytics.dart';
-import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/core/pop_if_current.dart';
 import 'package:family_groceries/core/theme.dart';
@@ -59,9 +58,7 @@ class const InviteSheet({
       return null;
     }
     return session.households
-        .where(
-          (h) => h.id == household.id && (!h.sharesOneList || h.role.manages),
-        )
+        .where((h) => h.id == household.id && (h.role.manages))
         .firstOrNull;
   }
 
@@ -237,8 +234,7 @@ class const InvitePanel({
     );
     final showGroup =
         household.role.manages &&
-        (!household.sharesOneList ||
-            context.watch<InvitesCubit>().state.group is GroupLinkActive);
+        (context.watch<InvitesCubit>().state.group is GroupLinkActive);
     // Allow the one-person heading to settle just below the fixed header
     // after creation, even when the ticket is shorter than the viewport.
     final alignTicket =
@@ -272,17 +268,11 @@ class const InvitePanel({
           ),
           const SizedBox(height: HlSpace.s2),
           HlWordWrapText(
-            household.sharesOneList
-                ? l10n.marketListAccess
-                : l10n.marketHouseholdAccess,
-            key: ValueKey(
-              household.sharesOneList
-                  ? 'list-sharing-warning'
-                  : 'household-sharing-warning',
-            ),
+            l10n.marketListAccess,
+            key: const ValueKey('list-sharing-warning'),
             style: MarketType.body.copyWith(color: market.text),
           ),
-        ] else if (household.sharesOneList) ...[
+        ] else ...[
           Text(
             l10n.flatWarning(household.inviteTitle(l10n)),
             key: const ValueKey('list-sharing-warning'),
@@ -293,17 +283,18 @@ class const InvitePanel({
               l10n.flatPreview,
               style: Theme.of(context).textTheme.bodySmall,
             ),
-            if (household.independent) ListContacts(list: household),
+            if (household.listId != null) ListContacts(list: household),
           ],
-        ] else
-          const InviteJoinPageHint(),
-        if (market != null && household.independent && household.role.manages)
+        ],
+        if (market != null &&
+            household.role.manages &&
+            household.listId != null)
           ListContacts(
             key: ValueKey(household.listId),
             list: household,
             alternatives: codes,
           )
-        else if (!household.sharesOneList || household.role.manages)
+        else if (household.role.manages)
           codes(false),
         if (showGroup) ...[
           GroupLinkSection(household: household, origin: origin),
@@ -313,11 +304,7 @@ class const InvitePanel({
           Padding(
             padding: const EdgeInsets.only(top: HlSpace.s3),
             child: MarketRetryLine(
-              message: householdProblemText(
-                l10n,
-                problem,
-                independent: household.independent,
-              ),
+              message: householdProblemText(l10n, problem),
               messageKey: const ValueKey('invites-problem'),
               retryKey: const ValueKey('invites-retry'),
               retry: () => unawaited(context.read<InvitesCubit>().reload()),
@@ -325,11 +312,7 @@ class const InvitePanel({
           )
         else if (problem != null)
           ProblemText(
-            householdProblemText(
-              l10n,
-              problem,
-              independent: household.independent,
-            ),
+            householdProblemText(l10n, problem),
             key: const ValueKey('invites-problem'),
           ),
       ],
@@ -361,35 +344,25 @@ class const PersonInviteSection({
     final create = state.busy || state.invites == null
         ? null
         : () => unawaited(_create(context, household, origin));
-    final qr =
-        household.sharesOneList ||
-        context.select<Flags?, bool>(
-          (f) => f?.isOn(joinHouseholdJh2Flag) ?? false,
-        );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (market != null) ...[
           MarketSectionTitle(
-            qr
-                ? !canInviteByLink
-                      ? l10n.marketInviteCodeWays
-                      : l10n.marketInviteWays
-                : l10n.invitePersonTitle,
+            !canInviteByLink
+                ? l10n.marketInviteCodeWays
+                : l10n.marketInviteWays,
             inset: false,
           ),
           HlWordWrapText(
-            qr ? l10n.marketInviteOnce : l10n.marketInviteValidity,
+            l10n.marketInviteOnce,
             style: MarketType.row.copyWith(color: market.text),
           ),
           const SizedBox(height: HlSpace.s2),
-          if (household.sharesOneList)
-            HlWordWrapText(
-              l10n.flatPreview,
-              style: MarketType.detail.copyWith(color: market.detail),
-            )
-          else
-            const InviteJoinPageHint(),
+          HlWordWrapText(
+            l10n.flatPreview,
+            style: MarketType.detail.copyWith(color: market.detail),
+          ),
           const SizedBox(height: HlSpace.s3),
           if (people.isEmpty && !hasContacts)
             MarketButton(
@@ -408,9 +381,7 @@ class const PersonInviteSection({
                   : canInviteByLink
                   ? l10n.marketCreateInvite
                   : l10n.marketCreateCode,
-              icon: people.isNotEmpty
-                  ? Icons.add
-                  : (qr ? Icons.qr_code : Icons.link),
+              icon: people.isNotEmpty ? Icons.add : Icons.qr_code,
               onPressed: create,
             ),
         ] else ...[
@@ -481,10 +452,7 @@ class const PersonInviteSection({
   }
 }
 
-/// The group link (owner and admins): made on a tap; then its QR code, how
-/// many joined of how many, until when, share and copy, "Neuen Link
-/// erstellen" and "Link widerrufen" (both confirmed). A full link offers a
-/// new one; a revoked one says so.
+/// Managers can inspect and revoke an existing link after conversion.
 class const GroupLinkSection({
   required final Household household,
   required final InviteContext origin,
@@ -497,36 +465,11 @@ class const GroupLinkSection({
     final cubit = context.read<InvitesCubit>();
     final market = activeMarketColors(context);
     final busy = state.busy || state.invites == null;
-    // Beside the active link a quiet text button; for a full or revoked
-    // one the way on.
-    Widget renew({required bool confirm}) {
-      void onPressed() => unawaited(_renew(context, cubit, confirm: confirm));
-      const key = ValueKey('invite-group-renew');
-      const icon = Icon(Icons.refresh);
-      final label = Text(l10n.inviteGroupRenew);
-      if (market != null) {
-        return MarketAction(
-          key: key,
-          label: l10n.inviteGroupRenew,
-          icon: Icons.refresh,
-          onPressed: busy ? null : onPressed,
-        );
-      }
-      return confirm
-          ? TextButton.icon(
-              key: key,
-              icon: icon,
-              label: label,
-              onPressed: busy ? null : onPressed,
-            )
-          : OutlinedButton.icon(
-              key: key,
-              icon: icon,
-              label: label,
-              onPressed: busy ? null : onPressed,
-            );
+    final group = state.group;
+    if (group is! GroupLinkActive) {
+      return const SizedBox.shrink();
     }
-
+    final invite = group.invite;
     return Column(
       key: const ValueKey('invite-group'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -542,98 +485,40 @@ class const GroupLinkSection({
               : MarketType.detail.copyWith(color: market.detail),
         ),
         const SizedBox(height: HlSpace.s3),
-        ...switch (state.group) {
-          GroupLinkNone() => [
+        _GroupLinkCard(invite: invite, household: household, origin: origin),
+        const SizedBox(height: HlSpace.s3),
+        Wrap(
+          spacing: HlSpace.s2,
+          runSpacing: HlSpace.s2,
+          children: [
             if (market != null)
               MarketAction(
-                key: const ValueKey('invite-group-create'),
-                label: l10n.inviteGroupCreate,
-                icon: Icons.qr_code_2,
+                key: const ValueKey('invite-group-revoke'),
+                label: l10n.inviteGroupRevoke,
+                destructive: true,
                 onPressed: busy
                     ? null
-                    : () => unawaited(cubit.create(kind: InviteKind.group)),
+                    : () => unawaited(_revoke(context, cubit, invite)),
               )
             else
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: FilledButton.icon(
-                  key: const ValueKey('invite-group-create'),
-                  icon: const Icon(Icons.qr_code_2),
-                  label: Text(l10n.inviteGroupCreate),
-                  onPressed: busy
-                      ? null
-                      : () => unawaited(cubit.create(kind: InviteKind.group)),
-                ),
-              ),
-          ],
-          GroupLinkActive(:final invite) => [
-            _GroupLinkCard(
-              invite: invite,
-              household: household,
-              origin: origin,
-            ),
-            const SizedBox(height: HlSpace.s3),
-            Wrap(
-              spacing: HlSpace.s2,
-              runSpacing: HlSpace.s2,
-              children: [
-                if (!household.sharesOneList) renew(confirm: true),
-                if (market != null)
-                  MarketAction(
-                    key: const ValueKey('invite-group-revoke'),
-                    label: l10n.inviteGroupRevoke,
-                    destructive: true,
-                    onPressed: busy
-                        ? null
-                        : () => unawaited(_revoke(context, cubit, invite)),
-                  )
-                else
-                  TextButton.icon(
-                    key: const ValueKey('invite-group-revoke'),
-                    style: withFocusRing(
-                      TextButton.styleFrom(
-                        foregroundColor: Theme.of(context).colorScheme.error,
-                      ),
-                      focusRingColor(
-                        SnacklistColors.of(Theme.of(context).brightness),
-                      ),
-                    ),
-                    icon: const Icon(Icons.block),
-                    label: Text(l10n.inviteGroupRevoke),
-                    onPressed: busy
-                        ? null
-                        : () => unawaited(_revoke(context, cubit, invite)),
+              TextButton.icon(
+                key: const ValueKey('invite-group-revoke'),
+                style: withFocusRing(
+                  TextButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
                   ),
-              ],
-            ),
-          ],
-          GroupLinkFull(:final invite) => [
-            _GroupLinkCard(
-              invite: invite,
-              household: household,
-              origin: origin,
-            ),
-            const SizedBox(height: HlSpace.s3),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: renew(confirm: false),
-            ),
-          ],
-          GroupLinkRevoked() => [
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                l10n.inviteGroupRevoked,
-                key: const ValueKey('invite-group-revoked'),
+                  focusRingColor(
+                    SnacklistColors.of(Theme.of(context).brightness),
+                  ),
+                ),
+                icon: const Icon(Icons.block),
+                label: Text(l10n.inviteGroupRevoke),
+                onPressed: busy
+                    ? null
+                    : () => unawaited(_revoke(context, cubit, invite)),
               ),
-            ),
-            const SizedBox(height: HlSpace.s3),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: renew(confirm: false),
-            ),
           ],
-        },
+        ),
       ],
     );
   }
@@ -648,32 +533,13 @@ class const GroupLinkSection({
       context,
       key: 'invite-group-revoke-dialog',
       title: l10n.inviteGroupRevokeTitle,
-      body: household.sharesOneList && activeMarketColors(context) != null
+      body: activeMarketColors(context) != null
           ? l10n.marketListRevokeBody
           : l10n.inviteGroupRevokeBody,
       action: l10n.inviteGroupRevokeConfirm,
       danger: true,
     )) {
       await cubit.revoke(invite);
-    }
-  }
-
-  static Future<void> _renew(
-    BuildContext context,
-    InvitesCubit cubit, {
-    required bool confirm,
-  }) async {
-    final l10n = AppLocalizations.of(context);
-    if (!confirm ||
-        await _confirm(
-          context,
-          key: 'invite-group-renew-dialog',
-          title: l10n.inviteGroupRenewTitle,
-          body: l10n.inviteGroupRenewBody,
-          action: l10n.inviteGroupRenew,
-          danger: false,
-        )) {
-      await cubit.renewGroup();
     }
   }
 

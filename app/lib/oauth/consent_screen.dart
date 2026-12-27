@@ -33,15 +33,11 @@ final class const NeedsConsent({
   final String? clientUri,
   final String? email,
 
-  /// The server switch that names list and store management on this page:
-  /// `mcp_lists` for independent lists, `mcp_lists_stores` for the
-  /// compatibility catalog (job 420).
   final bool listsStores = false,
 
   /// Real sharing grants. A connection can start in a different browser
   /// from the one where the person opted into the new picker.
   final List<Household> lists = const [],
-  final bool requiresList = false,
 
   /// Only after the server confirms the expanded grant contract for this
   /// specific OAuth client and account. Do not infer this from feature flags.
@@ -155,13 +151,11 @@ class SupabaseConsentApi(
 
   @override
   Future<ConsentRequest> getDetails(String authorizationId) => _fresh(() async {
-    final (listsStores, mcpLists, details, lists) = await (
-      _switch('mcp_lists_stores'),
+    final (mcpLists, details, lists) = await (
       _switch('mcp_lists'),
       _oauth.getAuthorizationDetails(authorizationId),
       _grantChoices(),
     ).wait;
-    final independent = lists != null;
     return switch (details) {
       OAuthAuthorizationRedirectResponse(:final redirectUrl) => AlreadyApproved(
         Uri.parse(redirectUrl),
@@ -176,14 +170,10 @@ class SupabaseConsentApi(
           clientName: client.clientName ?? client.clientId,
           clientUri: client.clientUri,
           email: user.email,
-          listsStores: independent ? mcpLists : listsStores,
-          lists: lists ?? const [],
-          requiresList: independent,
+          listsStores: mcpLists,
+          lists: lists,
           canCreate:
-              mcpLists &&
-              independent &&
-              lists.isNotEmpty &&
-              await _canCreate(client.clientId),
+              mcpLists && lists.isNotEmpty && await _canCreate(client.clientId),
           scopes: (scope ?? '').split(' ').where((s) => s.isNotEmpty).toList(),
         ),
     };
@@ -200,25 +190,17 @@ class SupabaseConsentApi(
     }
   }
 
-  Future<List<Household>?> _grantChoices() async {
-    try {
-      final rows = await _client.rpc<List<dynamic>?>('my_list_grants');
-      if (rows == null) {
-        return null;
-      }
-      final choices = [
-        for (final row in rows.whereType<Map<String, dynamic>>())
-          if (Household.fromJson(row) case final h? when h.independent) h,
-      ];
-      // Never offer "all" after silently dropping a malformed membership.
-      return choices.length == rows.length ? choices : const [];
-    } on PostgrestException catch (e) {
-      // Only a backend from before this API can omit the grant check.
-      if (e.code == 'PGRST202') {
-        return null;
-      }
-      rethrow;
+  Future<List<Household>> _grantChoices() async {
+    final rows = await _client.rpc<List<dynamic>?>('my_list_grants');
+    if (rows == null) {
+      return const [];
     }
+    final choices = [
+      for (final row in rows.whereType<Map<String, dynamic>>())
+        if (Household.fromJson(row) case final h? when h.listId != null) h,
+    ];
+    // Never offer "all" after silently dropping a malformed membership.
+    return choices.length == rows.length ? choices : const [];
   }
 
   /// False when the switch cannot be read: the page then promises less.
@@ -240,7 +222,9 @@ class SupabaseConsentApi(
     List<String> listIds = const [],
     String access = 'selected',
   }) => _fresh(() async {
-    if ((listId != null && listIds.isNotEmpty) ||
+    if ((listId == null && listIds.isEmpty) ||
+        listId == '' ||
+        (listId != null && listIds.isNotEmpty) ||
         (listIds.isEmpty && access != 'selected') ||
         !AgentListAccess.values.any((mode) => mode.name == access) ||
         listIds.length > 20 ||
@@ -334,9 +318,6 @@ class const ConsentScreen({
     return ConsentView(
       key: ValueKey((session.userId, authorizationId)),
       authorizationId: authorizationId,
-      // Only legacy approvals use the default household.
-      household: session.defaultHousehold,
-      several: session.households.length > 1,
       api: api ?? SupabaseConsentApi(client),
       refreshSession: () async {
         await client.auth.refreshSession();
@@ -352,8 +333,6 @@ class const ConsentScreen({
 class const ConsentView({
   required final String? authorizationId,
 
-  /// The user's default household, the one the client acts in.
-  required final Household household,
   required final ConsentApi api,
   required final Future<void> Function(Uri url) navigate,
 
@@ -361,8 +340,6 @@ class const ConsentView({
   /// A failure sends the user to sign in. Tests omit it to retry only.
   final Future<void> Function()? refreshSession,
 
-  /// The user has several households: the line says it is the default.
-  final bool several = false,
   super.key,
 }) extends StatefulWidget {
   @override
@@ -436,10 +413,7 @@ class _ConsentViewState() extends State<ConsentView> {
               await widget.navigate(redirect);
             case final NeedsConsent request:
               final lists = request.lists;
-              if ((lists.isEmpty &&
-                      (request.requiresList ||
-                          widget.household.independent ||
-                          request.canCreate)) ||
+              if (lists.isEmpty ||
                   lists.any((list) => list.listId?.isNotEmpty != true) ||
                   lists.map((list) => list.listId).toSet().length !=
                       lists.length ||
@@ -693,7 +667,7 @@ class _ConsentViewState() extends State<ConsentView> {
       if (clientUri != null) Text(clientUri, style: theme.textTheme.bodySmall),
       const SizedBox(height: 16),
       if (email != null) Text(l10n.consentSignedInAs(email)),
-      if (lists.isNotEmpty) ...[
+      ...[
         Builder(
           builder: (context) {
             final colors = activeMarketColors(context);
@@ -739,28 +713,17 @@ class _ConsentViewState() extends State<ConsentView> {
         ),
         if (selected case final target?)
           Text(l10n.flatConsent(target.pickerLabel(l10n, lists))),
-      ] else
-        Text(
-          widget.several
-              ? l10n.consentDefaultHousehold(widget.household.name)
-              : l10n.consentHousehold(widget.household.name),
-        ),
+      ],
       const SizedBox(height: 16),
       Text(
         l10n.consentWants(request.clientName),
         style: theme.textTheme.titleMedium,
       ),
       for (final permission in [
-        if (lists.isNotEmpty)
-          l10n.flatAgentDetails(
-            request.listsStores ? 'on' : 'off',
-            request.clientName,
-          )
-        else
-          l10n.consentListAccess(
-            request.clientName,
-            request.listsStores ? 'on' : 'off',
-          ),
+        l10n.flatAgentDetails(
+          request.listsStores ? 'on' : 'off',
+          request.clientName,
+        ),
         for (final scope in request.scopes) scopeLabel(l10n, scope),
       ])
         ListTile(

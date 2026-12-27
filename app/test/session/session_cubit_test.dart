@@ -2,9 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:fake_async/fake_async.dart';
-import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/analytics/install_signals.dart';
-import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/session/new_store.dart';
 import 'package:family_groceries/session/session_cubit.dart';
@@ -62,24 +60,10 @@ void main() {
   group('independent lists', () {
     late FakeHouseholds server;
     late SessionCubit cubit;
-    late void Function(bool) toggle;
     final watches = <String, void Function()>{};
     InHousehold current() => cubit.state as InHousehold;
 
-    setUp(() async {
-      NativePostHog().install();
-      final flags = FlagsServer()..served = {independentListsFlag: true};
-      final analytics = await loadedAnalytics(
-        MemoryAnalyticsStore(),
-        server: flags,
-      );
-      analytics.readSignals = ({emulatorOf, flagsOf}) async =>
-          const InstallSignals();
-      toggle = (on) {
-        flags.served = {independentListsFlag: on};
-        analytics.flags.replace(flags.served);
-      };
-      toggle(true);
+    setUp(() {
       server = FakeHouseholds(auth)
         ..member('peter', 'home', 'Home')
         ..member('peter', 'club', 'Trip')
@@ -87,7 +71,6 @@ void main() {
       cubit = SessionCubit(
         server,
         cache,
-        analytics: analytics,
         watchListAccess: (user, onChange) {
           watches[user] = onChange;
           return () async => watches.remove(user);
@@ -95,58 +78,25 @@ void main() {
       );
       addTearDown(() async {
         await cubit.close();
-        await analytics.close();
       });
     });
 
-    test('an old server and live flag changes work', () async {
+    test('an unavailable list read keeps the last confirmed grants', () async {
+      await cubit.refresh();
+      final before = current();
       server.missing.add('my_shopping_lists');
-      await cubit.refresh();
-      expect(current().independent, isFalse);
+      await expectLater(cubit.refresh(), throwsA(isA<PostgrestException>()));
       server.missing.clear();
-      final ids = server.listIds;
       server.listIds = null;
-      await cubit.refresh();
-      expect(current().independent, isFalse);
-      expect(watches, isEmpty);
-      server.listIds = ids;
-      await cubit.refresh();
-      expect(current().household.name, 'List Home');
+      await expectLater(cubit.refresh(), throwsFormatException);
+      expect(current(), same(before));
       expect(watches.keys, ['peter']);
-      toggle(false);
-      await pumpEventQueue();
-      expect(current().independent, isFalse);
-      expect(watches.keys, ['peter']);
-      expect(current().household.sharingName, 'List Home');
-      toggle(true);
-      await pumpEventQueue();
-      expect(current().independent, isTrue);
+      expect(cache.households['peter']!.households.last.listId, 'b');
+      expect(
+        server.calls.any((c) => c.startsWith('rpc/my_households')),
+        isFalse,
+      );
     });
-
-    test(
-      'rollback keeps the removal signal and pauses a promoted default',
-      () async {
-        await cubit.refresh();
-        toggle(false);
-        await pumpEventQueue();
-        server
-          ..leftElsewhere('peter', 'home')
-          ..paused.add('club');
-        watches['peter']!();
-        await pumpEventQueue();
-        expect(current().independent, isFalse);
-        final cached = cache.households['peter']!.households.single;
-        final restored = Household.fromJson(cached.toJson())!;
-        expect(restored.sharesOneList, isTrue);
-        expect(restored.sharingName, 'List Trip');
-        expect(restored.captureDefault, isFalse);
-        expect(restored.id, 'club');
-        toggle(true);
-        await pumpEventQueue();
-        expect(current().household.listId, 'b');
-        expect(current().household.captureDefault, isFalse);
-      },
-    );
 
     test('a pin uses the list id and reverts on refusal', () async {
       await cubit.refresh();
@@ -290,23 +240,15 @@ void main() {
       expect(cubit.state, _shows('home', households: ['home']));
     });
 
-    test('kind, role and Premium come with each household', () async {
+    test('role and Premium come with each list', () async {
       server
-        ..kinds['club'] = 'club'
         ..premium.add('home')
         ..member('lea', 'club', 'Sommerfest');
       await cubit.refresh();
       final [home, club] = (cubit.state as InHousehold).households;
-      expect(
-        (home.kind, home.role, home.premium),
-        (null, HouseholdRole.owner, true),
-      );
-      expect(
-        (club.kind, club.role, club.premium),
-        (HouseholdKind.club, HouseholdRole.owner, false),
-      );
+      expect((home.role, home.premium), (HouseholdRole.owner, true));
+      expect((club.role, club.premium), (HouseholdRole.owner, false));
       expect(Household.fromJson(home.toJson())?.premium, isTrue);
-      expect(Household.fromJson(club.toJson())?.kind, HouseholdKind.club);
     });
 
     group('no longer in a household (job 169b W2, Legal N-114)', () {
@@ -490,7 +432,13 @@ void main() {
 
       test('leaving on this device is not told', () async {
         await cubit.refresh();
-        await cubit.leave('club');
+        await cubit.leave(
+          'club',
+          confirmedList: (cubit.state as InHousehold).households.singleWhere(
+            (h) => h.id == 'club',
+          ),
+          confirmedLast: true,
+        );
         await pumpEventQueue();
         expect(told(), isEmpty);
       });
@@ -514,7 +462,7 @@ void main() {
       test('the new order shows at once, then the server and the device '
           'keep it', () async {
         await cubit.refresh();
-        final reorder = cubit.reorderHouseholds(['club', 'home']);
+        final reorder = cubit.reorderLists(['club', 'home']);
         expect(cubit.state, _shows('home', households: ['club', 'home']));
         await reorder;
         expect(server.memberships['peter'], ['club', 'home']);
@@ -527,7 +475,7 @@ void main() {
         await cubit.refresh();
         server.missing.add('reorder_households');
         await expectLater(
-          cubit.reorderHouseholds(['club', 'home']),
+          cubit.reorderLists(['club', 'home']),
           throwsA(isA<HouseholdError>()),
         );
         expect(cubit.state, _shows('home', households: ['home', 'club']));
@@ -540,7 +488,7 @@ void main() {
         server.holdReads = Completer();
         final reload = cubit.refresh();
         await pumpEventQueue();
-        await cubit.reorderHouseholds(['club', 'home']);
+        await cubit.reorderLists(['club', 'home']);
         server.holdReads?.complete();
         await reload;
         expect(cubit.state, _shows('home', households: ['club', 'home']));
@@ -553,15 +501,6 @@ void main() {
       expect(cubit.state, _shows('home'));
     });
 
-    test('setDefault moves the default, not the household shown', () async {
-      await cubit.refresh();
-      await cubit.setDefault('club');
-      final state = cubit.state as InHousehold;
-      expect(server.defaults['peter'], 'club');
-      expect(state.defaultHousehold.id, 'club');
-      expect(state, _shows('home'));
-    });
-
     test('rename renames for everyone', () async {
       await cubit.refresh();
       await cubit.rename('home', '  Wohnung ');
@@ -571,18 +510,30 @@ void main() {
 
     test('leaving another household keeps the one shown', () async {
       await cubit.refresh();
-      await cubit.leave('club');
+      await cubit.leave(
+        'club',
+        confirmedList: (cubit.state as InHousehold).households.singleWhere(
+          (h) => h.id == 'club',
+        ),
+        confirmedLast: true,
+      );
       expect(cubit.state, _shows('home', households: ['home']));
       expect(
         server.calls.last,
-        startsWith('rpc/my_households'),
+        startsWith('rpc/my_shopping_lists'),
         reason: 'reloaded after leaving',
       );
     });
 
     test('leaving the household shown shows the new default', () async {
       await cubit.refresh();
-      await cubit.leave('home');
+      await cubit.leave(
+        'home',
+        confirmedList: (cubit.state as InHousehold).households.singleWhere(
+          (h) => h.id == 'home',
+        ),
+        confirmedLast: false,
+      );
       final state = cubit.state as InHousehold;
       expect(state, _shows('club', households: ['club']));
       expect(state.defaultHousehold.id, 'club');
@@ -596,7 +547,13 @@ void main() {
       () async {
         await cubit.refresh();
         server.failReads = true;
-        await cubit.leave('home');
+        await cubit.leave(
+          'home',
+          confirmedList: (cubit.state as InHousehold).households.singleWhere(
+            (h) => h.id == 'home',
+          ),
+          confirmedLast: false,
+        );
         final state = cubit.state as InHousehold;
         expect(state, _shows('club', households: ['club']));
         expect(
@@ -612,22 +569,46 @@ void main() {
         expect(cache.households['peter']?.households.map((h) => h.id), [
           'club',
         ]);
-        await cubit.leave('club');
+        await cubit.leave(
+          'club',
+          confirmedList: (cubit.state as InHousehold).households.singleWhere(
+            (h) => h.id == 'club',
+          ),
+          confirmedLast: true,
+        );
         expect(cubit.state, isA<NeedsHousehold>());
       },
     );
 
     test('leaving the last household goes to onboarding', () async {
       await cubit.refresh();
-      await cubit.leave('club');
-      await cubit.leave('home');
+      await cubit.leave(
+        'club',
+        confirmedList: (cubit.state as InHousehold).households.singleWhere(
+          (h) => h.id == 'club',
+        ),
+        confirmedLast: true,
+      );
+      await cubit.leave(
+        'home',
+        confirmedList: (cubit.state as InHousehold).households.singleWhere(
+          (h) => h.id == 'home',
+        ),
+        confirmedLast: false,
+      );
       expect(cubit.state, isA<NeedsHousehold>());
       expect(cache.households, isEmpty);
     });
 
-    test('leaving never requests an archive', () async {
+    test('leave sends the list and deletion confirmation', () async {
       await cubit.refresh();
-      await cubit.leave('club');
+      await cubit.leave(
+        'club',
+        confirmedList: (cubit.state as InHousehold).households.singleWhere(
+          (h) => h.id == 'club',
+        ),
+        confirmedLast: true,
+      );
       expect(
         jsonDecode(
           server.calls
@@ -636,16 +617,16 @@ void main() {
               .skip(1)
               .join(' '),
         ),
-        {'p_household': 'club', 'p_archive': false},
+        {'p_list': 'club', 'p_delete': true},
       );
     });
 
     test('a create shows the new household beside the others', () async {
       await cubit.refresh();
-      final id = await cubit.createHousehold('Eltern', kind: 'family');
+      final id = await cubit.createShoppingList('Eltern');
       expect(cubit.state, _shows(id, households: ['home', 'club', id]));
       final sent = server.calls.singleWhere((c) => c.contains('create'));
-      expect(sent, contains('"p_kind":"family"'));
+      expect(sent, startsWith('rpc/create_independent_list'));
       expect(sent, contains('"p_request_id":'));
     });
 
@@ -653,10 +634,10 @@ void main() {
       await cubit.refresh();
       server.dropNextAnswer = true;
       await expectLater(
-        cubit.createHousehold('Eltern', stores: const [NewStore('REWE')]),
+        cubit.createShoppingList('Eltern', stores: const [NewStore('REWE')]),
         _problem(HouseholdProblem.offline),
       );
-      final id = await cubit.createHousehold(
+      final id = await cubit.createShoppingList(
         'Eltern',
         stores: const [NewStore('REWE')],
       );
@@ -678,7 +659,7 @@ void main() {
 
       test('are made with the household, then linked to their chain', () async {
         await cubit.refresh();
-        final id = await cubit.createHousehold(
+        final id = await cubit.createShoppingList(
           'Eltern',
           stores: const [lidl, baecker, hofer],
         );
@@ -698,7 +679,7 @@ void main() {
       test('a chain the server no longer has leaves its store plain', () async {
         await cubit.refresh();
         server.unknownChains.add('aldi-sued/AT');
-        final id = await cubit.createHousehold(
+        final id = await cubit.createShoppingList(
           'Eltern',
           stores: const [hofer, lidl],
         );
@@ -712,10 +693,10 @@ void main() {
           await cubit.refresh();
           server.dropAnswerTo.add('add_store');
           await expectLater(
-            cubit.createHousehold('Eltern', stores: const [lidl]),
+            cubit.createShoppingList('Eltern', stores: const [lidl]),
             _problem(HouseholdProblem.offline),
           );
-          final id = await cubit.createHousehold(
+          final id = await cubit.createShoppingList(
             'Eltern',
             stores: const [lidl],
           );
@@ -730,17 +711,17 @@ void main() {
     test('a create retried after a failed reload is one household', () async {
       await cubit.refresh();
       server.failReads = true;
-      await expectLater(cubit.createHousehold('Eltern'), throwsA(anything));
+      await expectLater(cubit.createShoppingList('Eltern'), throwsA(anything));
       server.failReads = false;
-      final id = await cubit.createHousehold('Eltern');
+      final id = await cubit.createShoppingList('Eltern');
       expect(server.memberships['peter'], ['home', 'club', id]);
       expect(cubit.state, _shows(id));
     });
 
     test('onboarding can create several households one after the other '
         '(job 168)', () async {
-      final first = await cubit.createHousehold('Zuhause 2', kind: 'partner');
-      final second = await cubit.createHousehold('Eltern', kind: 'family');
+      final first = await cubit.createShoppingList('Zuhause 2');
+      final second = await cubit.createShoppingList('Eltern');
       expect(first, isNot(second));
       expect(cubit.state, _shows(second));
       expect(server.memberships['peter'], containsAll([first, second]));
@@ -748,10 +729,10 @@ void main() {
 
     test('the server refuses a 21st household', () async {
       for (var i = 0; i < 18; i++) {
-        await cubit.createHousehold('H$i');
+        await cubit.createShoppingList('H$i');
       }
       await expectLater(
-        cubit.createHousehold('Zu viel'),
+        cubit.createShoppingList('Zu viel'),
         _problem(HouseholdProblem.tooManyHouseholds),
       );
     });
@@ -763,7 +744,7 @@ void main() {
           ..member('mia', 'mia', 'Mias WG')
           ..invites['ABCD2345'] = 'mia';
         for (var i = 0; i < 18; i++) {
-          await cubit.createHousehold('H$i');
+          await cubit.createShoppingList('H$i');
         }
         await expectLater(
           cubit.join('ABCD2345'),
@@ -837,7 +818,7 @@ void main() {
       final hold = server.holdReads = Completer<void>();
       _signIn(auth);
       await pumpEventQueue();
-      expect(server.calls.last, startsWith('rpc/my_households'));
+      expect(server.calls.last, startsWith('rpc/my_shopping_lists'));
       await auth.signOut();
       await pumpEventQueue();
       hold.complete();
@@ -944,7 +925,7 @@ void main() {
         final hold = server.holdReads = Completer<void>();
         _signIn(auth);
         async.flushMicrotasks();
-        expect(server.calls.last, startsWith('rpc/my_households'));
+        expect(server.calls.last, startsWith('rpc/my_shopping_lists'));
         // The session's token refreshed meanwhile: the same user again.
         server
           ..holdReads = null
@@ -1015,7 +996,7 @@ void main() {
         _signIn(auth);
         async.elapse(retry * 3);
         expect(
-          server.calls.where((c) => c.startsWith('rpc/my_households')),
+          server.calls.where((c) => c.startsWith('rpc/my_shopping_lists')),
           hasLength(1),
         );
       });
@@ -1024,8 +1005,9 @@ void main() {
     test('an answer that shows but is not kept on the device (the write '
         'failed) is read again after 3 s, until it is kept', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         cache.failWrites = 2;
         _signIn(auth);
         async.flushMicrotasks();
@@ -1048,8 +1030,9 @@ void main() {
     test("the same for a reload's answer while the start still asks: the "
         'asking goes on until an answer is kept', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         server.failReads = true;
         _signIn(auth);
         async.flushMicrotasks();
@@ -1072,8 +1055,9 @@ void main() {
     test("a reload's answer still being written when the 3 s are over does "
         'not end the asking: the read is sent, and its answer is kept', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         server.failReads = true;
         _signIn(auth);
         async.flushMicrotasks();
@@ -1103,8 +1087,9 @@ void main() {
     test("the start's read that fails while a reload's answer is being "
         'written is sent again 3 s later when that write fails', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         final first = server.holdReads = Completer<void>();
         _signIn(auth);
         async.elapse(const Duration(seconds: 1));
@@ -1132,8 +1117,9 @@ void main() {
     test("an auth event while the start's own answer is being written "
         'sends a read: its answer is kept when that write fails', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         cache.failWrites = 1;
         final hold = cache.holdWrites = Completer<void>();
         _signIn(auth);
@@ -1159,8 +1145,9 @@ void main() {
     test('an answer kept on the device after a newer read was sent ends the '
         'asking too: that read, failed, is not sent again', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         server.failReads = true;
         _signIn(auth);
         async.flushMicrotasks();
@@ -1186,8 +1173,9 @@ void main() {
     test("the same after the start's answer was dropped: a reload that fails "
         "while the newest one's answer is being written starts no asking", () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         final first = server.holdReads = Completer<void>();
         _signIn(auth);
         async.flushMicrotasks();
@@ -1216,8 +1204,9 @@ void main() {
         'the same account is back by then: its new read, failed, is sent '
         'again', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         final hold = cache.holdWrites = Completer<void>();
         _signIn(auth);
         async.flushMicrotasks();
@@ -1245,8 +1234,9 @@ void main() {
     test('nor when another account was signed in meanwhile and its households '
         "still show: the first one's new read, failed, is sent again", () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         server.member('lea', 'flat', 'WG');
         final hold = cache.holdWrites = Completer<void>();
         _signIn(auth);
@@ -1280,7 +1270,7 @@ void main() {
       () {
         started((async, server, cubit) {
           int reads() => server.calls
-              .where((c) => c.startsWith('rpc/my_households'))
+              .where((c) => c.startsWith('rpc/my_shopping_lists'))
               .length;
           final hold = cache.holdWrites = Completer<void>();
           _signIn(auth);
@@ -1303,8 +1293,9 @@ void main() {
     test('the same for a token refresh during that write: its read, failed, '
         'is not sent again once the answer is kept', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         final hold = cache.holdWrites = Completer<void>();
         _signIn(auth);
         async.flushMicrotasks();
@@ -1326,8 +1317,9 @@ void main() {
     test('the same for the answer of a read that was sent again: a reload '
         'that fails while it is being written starts no asking', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         server.failReads = true;
         _signIn(auth);
         async.flushMicrotasks();
@@ -1352,8 +1344,9 @@ void main() {
     test('an answer kept on the device when another account is signed in '
         'already (its event still to come) does not count for the first', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         final hold = cache.holdWrites = Completer<void>();
         _signIn(auth);
         async.flushMicrotasks();
@@ -1377,8 +1370,9 @@ void main() {
     test('a reload after the start whose answer is not kept on the device '
         'starts no asking', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         _signIn(auth);
         async.flushMicrotasks();
         expect(cubit.state, _shows('home', households: ['home', 'club']));
@@ -1398,8 +1392,9 @@ void main() {
     test('a write that fails after another account signed in over the first '
         'starts no asking for theirs', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         server.member('lea', 'flat', 'WG');
         final hold = cache.holdWrites = Completer<void>();
         _signIn(auth);
@@ -1429,8 +1424,9 @@ void main() {
     test('a slow read overtaken after 3 s by a second one: the second '
         "one's answer shows when it comes, and no third read drops it", () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         final first = server.holdReads = Completer<void>();
         _signIn(auth);
         async.elapse(const Duration(milliseconds: 3200));
@@ -1457,8 +1453,9 @@ void main() {
     test("the same with the device's households showing and a reload on "
         'coming back as the second read', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         cache.only('peter', _home);
         final first = server.holdReads = Completer<void>();
         _signIn(auth);
@@ -1505,8 +1502,9 @@ void main() {
     test('a second read still out when the 3 s are over is waited for, and '
         'asked again 3 s later once it failed', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         cache.only('peter', _home);
         final first = server.holdReads = Completer<void>();
         _signIn(auth);
@@ -1559,8 +1557,9 @@ void main() {
         'change was refused meanwhile) is not waited for: its answer would '
         'be dropped too', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         cache.households['peter'] = (households: [_home, _club], shown: 'home');
         server.member('peter', 'garden', 'Garten');
         final first = server.holdReads = Completer<void>();
@@ -1577,7 +1576,7 @@ void main() {
           ..holdReads = null
           ..missing.add('reorder_households');
         unawaited(
-          cubit.reorderHouseholds(['club', 'home']).catchError((Object _) {}),
+          cubit.reorderLists(['club', 'home']).catchError((Object _) {}),
         );
         async.elapse(const Duration(milliseconds: 1999));
         expect(reads(), 2);
@@ -1599,8 +1598,9 @@ void main() {
         'read while the order change is on its way: the old order does not '
         'come back', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         cache.households['peter'] = (households: [_home, _club], shown: 'home');
         final first = server.holdReads = Completer<void>();
         _signIn(auth);
@@ -1608,7 +1608,7 @@ void main() {
         server.holdReads = null;
         // Sommerfest dragged first; the request takes 8 s.
         final sent = server.holdReorder = Completer<void>();
-        unawaited(cubit.reorderHouseholds(['club', 'home']));
+        unawaited(cubit.reorderLists(['club', 'home']));
         async.elapse(const Duration(milliseconds: 800));
         // 1 s: the start's answer, dropped as the old order.
         first.complete();
@@ -1635,8 +1635,9 @@ void main() {
     test('after an answer dropped by an order change that the server then '
         'refuses, the households are read within 3 s of the refusal', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         cache.households['peter'] = (households: [_home, _club], shown: 'home');
         server.member('peter', 'garden', 'Garten');
         final first = server.holdReads = Completer<void>();
@@ -1647,7 +1648,7 @@ void main() {
           ..missing.add('reorder_households');
         final sent = server.holdReorder = Completer<void>();
         unawaited(
-          cubit.reorderHouseholds(['club', 'home']).catchError((Object _) {}),
+          cubit.reorderLists(['club', 'home']).catchError((Object _) {}),
         );
         async.elapse(const Duration(milliseconds: 800));
         // 1 s: the start's answer, dropped. Its 3 s end at 4 s and at 7 s.
@@ -1677,7 +1678,7 @@ void main() {
           'while the order change is on its way', () {
         started((async, server, cubit) {
           int reads() => server.calls
-              .where((c) => c.startsWith('rpc/my_households'))
+              .where((c) => c.startsWith('rpc/my_shopping_lists'))
               .length;
           cache.households['peter'] = (
             households: [_home, _club],
@@ -1689,7 +1690,7 @@ void main() {
           server.holdReads = null;
           // Sommerfest dragged first; the request takes 8 s.
           final sent = server.holdReorder = Completer<void>();
-          unawaited(cubit.reorderHouseholds(['club', 'home']));
+          unawaited(cubit.reorderLists(['club', 'home']));
           async.elapse(const Duration(milliseconds: 800));
           // 1 s: the start's answer, dropped as the old order.
           first.complete();
@@ -1738,8 +1739,9 @@ void main() {
           ..member('peter', 'home', 'Zuhause')
           ..member('peter', 'club', 'Sommerfest');
         final cubit = SessionCubit(server, gated);
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         final first = server.holdReads = Completer<void>();
         _signIn(auth);
         async.elapse(const Duration(milliseconds: 200));
@@ -1747,7 +1749,7 @@ void main() {
         // Sommerfest dragged first; the request takes 8 s.
         final sent = server.holdReorder = Completer<void>();
         unawaited(
-          cubit.reorderHouseholds(['club', 'home']).catchError((Object _) {}),
+          cubit.reorderLists(['club', 'home']).catchError((Object _) {}),
         );
         async.elapse(const Duration(milliseconds: 800));
         // 1 s: the start's answer, dropped as the old order.
@@ -1784,8 +1786,9 @@ void main() {
     test('an order change started after the answer was dropped, while it is '
         'written to the device and on its way: nothing is read', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         cache.households['peter'] = (households: [_home, _club], shown: 'home');
         server.member('peter', 'garden', 'Garten');
         final first = server.holdReads = Completer<void>();
@@ -1807,7 +1810,7 @@ void main() {
         // order, the request 5 s more.
         final write = cache.holdWrites = Completer<void>();
         final sent = server.holdReorder = Completer<void>();
-        unawaited(cubit.reorderHouseholds(['club', 'home']));
+        unawaited(cubit.reorderLists(['club', 'home']));
         cache.holdWrites = null;
         for (var ms = 3900; ms < 10900; ms += 100) {
           if (ms == 5900) {
@@ -1835,8 +1838,9 @@ void main() {
     test('two order changes one behind the other: nothing is read until the '
         'second is answered, and its order stays', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         const garden = Household(id: 'garden', name: 'Garten');
         cache.households['peter'] = (
           households: [_home, _club, garden],
@@ -1848,9 +1852,9 @@ void main() {
         async.elapse(const Duration(milliseconds: 200));
         server.holdReads = null;
         final one = server.holdReorder = Completer<void>();
-        unawaited(cubit.reorderHouseholds(['club', 'home', 'garden']));
+        unawaited(cubit.reorderLists(['club', 'home', 'garden']));
         async.elapse(const Duration(milliseconds: 300));
-        unawaited(cubit.reorderHouseholds(['garden', 'club', 'home']));
+        unawaited(cubit.reorderLists(['garden', 'club', 'home']));
         async.elapse(const Duration(milliseconds: 500));
         // 1 s: the start's answer, dropped. Its 3 s end at 4, 7 and 10 s.
         first.complete();
@@ -1883,8 +1887,9 @@ void main() {
     test('after an answer dropped by an order change that the server never '
         'answers, the households are read within 3 s of the 15 s', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         cache.households['peter'] = (households: [_home, _club], shown: 'home');
         server.member('peter', 'garden', 'Garten');
         final first = server.holdReads = Completer<void>();
@@ -1894,7 +1899,7 @@ void main() {
           ..holdReads = null
           ..holdReorder = Completer<void>();
         unawaited(
-          cubit.reorderHouseholds(['club', 'home']).catchError((Object _) {}),
+          cubit.reorderLists(['club', 'home']).catchError((Object _) {}),
         );
         async.elapse(const Duration(milliseconds: 800));
         // 1 s: the start's answer, dropped. Its 3 s end at 4, 7, 10, 13 and
@@ -1920,8 +1925,9 @@ void main() {
     test('an order change that changes nothing holds nothing: a dropped '
         'answer is asked again after 3 s', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         cache.households['peter'] = (households: [_home, _club], shown: 'home');
         server.member('peter', 'garden', 'Garten');
         final first = server.holdReads = Completer<void>();
@@ -1936,7 +1942,7 @@ void main() {
         server.failReads = false;
         async.elapse(const Duration(milliseconds: 300));
         // 0.5 s: the row dropped where it was.
-        unawaited(cubit.reorderHouseholds(['home', 'club']));
+        unawaited(cubit.reorderLists(['home', 'club']));
         async.elapse(const Duration(milliseconds: 500));
         // 1 s: the start's answer, dropped. Its 3 s end at 4 s.
         first.complete();
@@ -1955,8 +1961,9 @@ void main() {
     test('a start read that failed is sent again after 3 s also while an '
         'order change is on its way, as before', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         cache.households['peter'] = (households: [_home, _club], shown: 'home');
         server
           ..member('peter', 'garden', 'Garten')
@@ -1965,7 +1972,7 @@ void main() {
         async.elapse(const Duration(milliseconds: 200));
         server.failReads = false;
         final sent = server.holdReorder = Completer<void>();
-        unawaited(cubit.reorderHouseholds(['club', 'home']));
+        unawaited(cubit.reorderLists(['club', 'home']));
         async.elapse(const Duration(milliseconds: 2700));
         expect(reads(), 1);
         async.elapse(const Duration(milliseconds: 200));
@@ -1994,8 +2001,9 @@ void main() {
     test('a start read that fails while an order change is already on its '
         'way is sent again after 3 s, as before', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         cache.households['peter'] = (households: [_home, _club], shown: 'home');
         server.member('peter', 'garden', 'Garten');
         final first = server.holdReads = Completer<void>();
@@ -2004,7 +2012,7 @@ void main() {
         server.holdReads = null;
         // Sommerfest dragged first; the request takes 8 s.
         final sent = server.holdReorder = Completer<void>();
-        unawaited(cubit.reorderHouseholds(['club', 'home']));
+        unawaited(cubit.reorderLists(['club', 'home']));
         async.elapse(const Duration(milliseconds: 800));
         // 1 s: the start's read fails. Its 3 s end at 4 s.
         first.completeError(StateError('connection lost'));
@@ -2035,8 +2043,9 @@ void main() {
     test('an order change started while an older reload is still out, after '
         'the answer was dropped: nothing is read until it is answered', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         cache.households['peter'] = (households: [_home, _club], shown: 'home');
         server.member('peter', 'garden', 'Garten');
         final first = server.holdReads = Completer<void>();
@@ -2053,7 +2062,7 @@ void main() {
         expect(reads(), 2);
         // 2 s: Sommerfest dragged first; the request takes 7.5 s.
         final sent = server.holdReorder = Completer<void>();
-        unawaited(cubit.reorderHouseholds(['club', 'home']));
+        unawaited(cubit.reorderLists(['club', 'home']));
         for (var ms = 2000; ms < 9500; ms += 100) {
           async.elapse(const Duration(milliseconds: 100));
           expect(
@@ -2086,8 +2095,9 @@ void main() {
     test('signed out and in again while an order change is on its way after '
         'a dropped answer: the new start reads at once, as before', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         cache.households['peter'] = (households: [_home, _club], shown: 'home');
         server.member('peter', 'garden', 'Garten');
         final first = server.holdReads = Completer<void>();
@@ -2099,7 +2109,7 @@ void main() {
           ..missing.add('reorder_households');
         final sent = server.holdReorder = Completer<void>();
         unawaited(
-          cubit.reorderHouseholds(['club', 'home']).catchError((Object _) {}),
+          cubit.reorderLists(['club', 'home']).catchError((Object _) {}),
         );
         async.elapse(const Duration(milliseconds: 300));
         // 0.5 s: the start's answer, dropped as the old order.
@@ -2135,8 +2145,9 @@ void main() {
         'after a dropped answer, and the first one back over theirs: read '
         'for at once, as before', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         cache.households['peter'] = (households: [_home, _club], shown: 'home');
         server
           ..member('peter', 'garden', 'Garten')
@@ -2149,7 +2160,7 @@ void main() {
           ..holdReads = null
           ..holdReorder = Completer<void>();
         unawaited(
-          cubit.reorderHouseholds(['club', 'home']).catchError((Object _) {}),
+          cubit.reorderLists(['club', 'home']).catchError((Object _) {}),
         );
         async.elapse(const Duration(milliseconds: 300));
         // 0.5 s: the start's answer, dropped as the old order.
@@ -2193,8 +2204,9 @@ void main() {
           ..member('peter', 'home', 'Zuhause')
           ..member('peter', 'club', 'Sommerfest');
         final cubit = SessionCubit(server, gated);
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         final first = server.holdReads = Completer<void>();
         _signIn(auth);
         async.elapse(const Duration(milliseconds: 200));
@@ -2248,8 +2260,9 @@ void main() {
     test('an order change started while an older reload is still out, after '
         'the answer was dropped: a token refresh reads nothing either', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         cache.households['peter'] = (households: [_home, _club], shown: 'home');
         server.member('peter', 'garden', 'Garten');
         final first = server.holdReads = Completer<void>();
@@ -2265,7 +2278,7 @@ void main() {
         async.elapse(const Duration(seconds: 1));
         // 2 s: Sommerfest dragged first; the request takes 7.5 s.
         final sent = server.holdReorder = Completer<void>();
-        unawaited(cubit.reorderHouseholds(['club', 'home']));
+        unawaited(cubit.reorderLists(['club', 'home']));
         async.elapse(const Duration(seconds: 1));
         // 3 s: the token refreshed.
         _signIn(auth);
@@ -2302,8 +2315,9 @@ void main() {
         'the answer was dropped, and refused: the households are read '
         'within 3 s of the refusal', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         cache.households['peter'] = (households: [_home, _club], shown: 'home');
         server.member('peter', 'garden', 'Garten');
         final first = server.holdReads = Completer<void>();
@@ -2321,7 +2335,7 @@ void main() {
         server.missing.add('reorder_households');
         final sent = server.holdReorder = Completer<void>();
         unawaited(
-          cubit.reorderHouseholds(['club', 'home']).catchError((Object _) {}),
+          cubit.reorderLists(['club', 'home']).catchError((Object _) {}),
         );
         for (var ms = 2000; ms < 9500; ms += 100) {
           async.elapse(const Duration(milliseconds: 100));
@@ -2358,8 +2372,9 @@ void main() {
     test('a start read that fails while two order changes are on their way '
         'is sent again after 3 s, as before', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         cache.households['peter'] = (households: [_home, _club], shown: 'home');
         server.member('peter', 'garden', 'Garten');
         final first = server.holdReads = Completer<void>();
@@ -2368,9 +2383,9 @@ void main() {
         server.holdReads = null;
         // Sommerfest dragged first and back again; the server takes 8 s.
         final sent = server.holdReorder = Completer<void>();
-        unawaited(cubit.reorderHouseholds(['club', 'home']));
+        unawaited(cubit.reorderLists(['club', 'home']));
         async.elapse(const Duration(milliseconds: 200));
-        unawaited(cubit.reorderHouseholds(['home', 'club']));
+        unawaited(cubit.reorderLists(['home', 'club']));
         async.elapse(const Duration(milliseconds: 600));
         // 1 s: the start's read fails. Its 3 s end at 4 s.
         first.completeError(StateError('connection lost'));
@@ -2397,8 +2412,9 @@ void main() {
     test('a start read that fails while an order change is on its way and '
         'an older reload is still out is sent again after 3 s, as before', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         cache.households['peter'] = (households: [_home, _club], shown: 'home');
         server.member('peter', 'garden', 'Garten');
         final first = server.holdReads = Completer<void>();
@@ -2411,7 +2427,7 @@ void main() {
         server.holdReads = null;
         // 0.4 s: Sommerfest dragged first; the request takes 8 s.
         final sent = server.holdReorder = Completer<void>();
-        unawaited(cubit.reorderHouseholds(['club', 'home']));
+        unawaited(cubit.reorderLists(['club', 'home']));
         async.elapse(const Duration(milliseconds: 600));
         // 1 s: the start's read fails. Its 3 s end at 4 s.
         first.completeError(StateError('connection lost'));
@@ -2458,8 +2474,9 @@ void main() {
           ..member('peter', 'home', 'Zuhause')
           ..member('peter', 'club', 'Sommerfest');
         final cubit = SessionCubit(server, gated);
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         final first = server.holdReads = Completer<void>();
         _signIn(auth);
         async.elapse(const Duration(milliseconds: 200));
@@ -2521,8 +2538,9 @@ void main() {
           ..member('peter', 'club', 'Sommerfest')
           ..member('peter', 'garden', 'Garten');
         final cubit = SessionCubit(server, gated);
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         final first = server.holdReads = Completer<void>();
         _signIn(auth);
         async.elapse(const Duration(milliseconds: 200));
@@ -2532,7 +2550,7 @@ void main() {
           ..missing.add('reorder_households');
         final sent = server.holdReorder = Completer<void>();
         unawaited(
-          cubit.reorderHouseholds(['club', 'home']).catchError((Object _) {}),
+          cubit.reorderLists(['club', 'home']).catchError((Object _) {}),
         );
         async.elapse(const Duration(milliseconds: 300));
         // 0.5 s: the start's answer, dropped as the old order.
@@ -2573,8 +2591,9 @@ void main() {
     test('signed out and in again while two order changes are on their way '
         'after a dropped answer: the new start reads at once, as before', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         cache.households['peter'] = (households: [_home, _club], shown: 'home');
         server.member('peter', 'garden', 'Garten');
         final first = server.holdReads = Completer<void>();
@@ -2583,9 +2602,9 @@ void main() {
         server.holdReads = null;
         // Sommerfest dragged first and back again; the server takes 8 s.
         final sent = server.holdReorder = Completer<void>();
-        unawaited(cubit.reorderHouseholds(['club', 'home']));
+        unawaited(cubit.reorderLists(['club', 'home']));
         async.elapse(const Duration(milliseconds: 100));
-        unawaited(cubit.reorderHouseholds(['home', 'club']));
+        unawaited(cubit.reorderLists(['home', 'club']));
         async.elapse(const Duration(milliseconds: 200));
         // 0.5 s: the start's answer, dropped as an old order.
         first.complete();
@@ -2620,8 +2639,9 @@ void main() {
         'way after a dropped answer, and the first one back over theirs: '
         'read for at once, as before', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         cache.households['peter'] = (households: [_home, _club], shown: 'home');
         server
           ..member('peter', 'garden', 'Garten')
@@ -2632,9 +2652,9 @@ void main() {
         server.holdReads = null;
         // Sommerfest dragged first and back again; the server takes 8 s.
         final sent = server.holdReorder = Completer<void>();
-        unawaited(cubit.reorderHouseholds(['club', 'home']));
+        unawaited(cubit.reorderLists(['club', 'home']));
         async.elapse(const Duration(milliseconds: 100));
-        unawaited(cubit.reorderHouseholds(['home', 'club']));
+        unawaited(cubit.reorderLists(['home', 'club']));
         async.elapse(const Duration(milliseconds: 200));
         // 0.5 s: the start's answer, dropped as an old order.
         first.complete();
@@ -2672,8 +2692,9 @@ void main() {
     test('a household switched to while the start answer is written to the '
         'device: the answer counts, and nothing more is read', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         final hold = cache.holdWrites = Completer<void>();
         _signIn(auth);
         async.flushMicrotasks();
@@ -2694,8 +2715,9 @@ void main() {
     test('a read that failed while a second one was already out is sent '
         'again 3 s later all the same', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         final first = server.holdReads = Completer<void>();
         _signIn(auth);
         async.elapse(const Duration(seconds: 1));
@@ -2720,8 +2742,9 @@ void main() {
     test('a second read that failed while the asking was armed is sent again '
         '3 s later too, whatever else is out', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         server.failReads = true;
         _signIn(auth);
         async.elapse(const Duration(seconds: 1));
@@ -2750,8 +2773,9 @@ void main() {
     test('the newest reload is waited for as long as it is out, not for 3 s '
         'only', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         cache.only('peter', _home);
         final first = server.holdReads = Completer<void>();
         _signIn(auth);
@@ -2779,8 +2803,9 @@ void main() {
     test('a reload that starts within the 3 s after an answer was dropped '
         'is waited for too', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         cache.only('peter', _home);
         final first = server.holdReads = Completer<void>();
         _signIn(auth);
@@ -2820,8 +2845,9 @@ void main() {
     test('an answer was dropped and another read of the start failed: the '
         'newest reload is still waited for, not passed', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         final first = server.holdReads = Completer<void>();
         _signIn(auth);
         async.elapse(const Duration(milliseconds: 500));
@@ -2855,8 +2881,9 @@ void main() {
     test("an answer was dropped and the session's token refreshed while the "
         'newest reload is out: no read is sent, that reload is waited for', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         final first = server.holdReads = Completer<void>();
         _signIn(auth);
         async.elapse(const Duration(milliseconds: 250));
@@ -2886,8 +2913,9 @@ void main() {
         'one back over theirs: read for at once, their reload is not waited '
         'for', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         server.member('lea', 'flat', 'WG');
         final first = server.holdReads = Completer<void>();
         _signIn(auth);
@@ -3048,8 +3076,9 @@ void main() {
     test('an auth event while the start waits for the newest reload does not '
         'start the 3 s over', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         final first = server.holdReads = Completer<void>();
         _signIn(auth);
         async.elapse(const Duration(seconds: 1));
@@ -3075,8 +3104,9 @@ void main() {
     test('a dropped answer that comes back after another account signed in '
         'is forgotten: the first, signing in again, is read at once', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         server.member('lea', 'flat', 'WG');
         final first = server.holdReads = Completer<void>();
         _signIn(auth);
@@ -3100,8 +3130,9 @@ void main() {
     test('a sign-out forgets a dropped answer: the next start has seen '
         'nothing, so an auth event sends a read although one is out', () {
       started((async, server, cubit) {
-        int reads() =>
-            server.calls.where((c) => c.startsWith('rpc/my_households')).length;
+        int reads() => server.calls
+            .where((c) => c.startsWith('rpc/my_shopping_lists'))
+            .length;
         final first = server.holdReads = Completer<void>();
         _signIn(auth);
         async.elapse(const Duration(seconds: 1));
@@ -3174,7 +3205,7 @@ void main() {
           final hold = server.holdReads = Completer<void>();
           _signIn(auth);
           await pumpEventQueue();
-          expect(server.calls.last, startsWith('rpc/my_households'));
+          expect(server.calls.last, startsWith('rpc/my_shopping_lists'));
           await cubit.close();
           hold.completeError(StateError('connection lost'));
           await pumpEventQueue();

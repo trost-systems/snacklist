@@ -121,7 +121,6 @@ class _MarketItemFormState() extends State<MarketItemForm> {
                   catalog: _catalog,
                   onCreateStore: _addStore,
                   onClose: (edit) => _finish(item, edit),
-                  listId: null,
                   myClaim: _claim,
                   othersBring: claimLine(t, others, _catalog, 'me'),
                   chains: null,

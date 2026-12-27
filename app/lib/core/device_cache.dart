@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/events.dart' show JoinMethod;
-import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/household/pending_invite.dart';
 import 'package:family_groceries/list/catalog/catalog_loader.dart';
 import 'package:family_groceries/list/item_icons_remote.dart';
@@ -143,7 +142,6 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
 
   /// The household kinds a user picked after the first one (job 168b), a
   /// JSON list per user, for when a user can have several households.
-  static const _laterKindsPrefix = 'onboarding.later.';
 
   /// The guided start's paywall, per user, when the account write failed.
   static const _paywallSeenPrefix = 'onboarding.paywall_seen.';
@@ -562,15 +560,6 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
         ? _prefs.remove(_onboardingKey)
         : _prefs.setString(_onboardingKey, json),
   );
-
-  @override
-  Future<void> saveLaterKinds(String userId, List<HouseholdKind> kinds) =>
-      _write(
-        () => _prefs.setString(
-          '$_laterKindsPrefix$userId',
-          jsonEncode([for (final k in kinds) k.name]),
-        ),
-      );
 
   @override
   Future<bool> onboardingPaywallSeen(String userId) async =>

@@ -236,18 +236,6 @@ abstract class AppLocalizations {
   /// **'Neben {name} gesetzt'**
   String editSaidPlaceNextTo(String name);
 
-  /// Job 474: screen reader after an edit moved the item to another list
-  ///
-  /// In de, this message translates to:
-  /// **'Auf die Liste {list} verschoben'**
-  String editSaidList(String list);
-
-  /// Job 474: screen reader when the List tab becomes the shown tab
-  ///
-  /// In de, this message translates to:
-  /// **'{count, plural, =0{Auf Liste {list} im Haushalt {household}, nichts offen} =1{Auf Liste {list} im Haushalt {household}, 1 offen} other{Auf Liste {list} im Haushalt {household}, {count} offen}}'**
-  String listTabArrived(int count, String list, String household);
-
   /// No description provided for @alreadyOnList.
   ///
   /// In de, this message translates to:
@@ -584,18 +572,6 @@ abstract class AppLocalizations {
   /// **'Änderung abgelehnt: {name}'**
   String syncFailed(String name);
 
-  /// No description provided for @inviteMember.
-  ///
-  /// In de, this message translates to:
-  /// **'Leute einladen'**
-  String get inviteMember;
-
-  /// Invite screen (invite-partner route): title
-  ///
-  /// In de, this message translates to:
-  /// **'Gemeinsam einkaufen'**
-  String get inviteScreenTitle;
-
   /// No description provided for @signOut.
   ///
   /// In de, this message translates to:
@@ -752,53 +728,17 @@ abstract class AppLocalizations {
   /// **'Willkommen bei Snacklist'**
   String get onboardingTitle;
 
-  /// No description provided for @onboardingBody.
-  ///
-  /// In de, this message translates to:
-  /// **'Snacklist teilt eine Einkaufsliste mit allen in deinem Haushalt. Erstelle einen neuen Haushalt oder nimm eine Einladung an.'**
-  String get onboardingBody;
-
   /// No description provided for @householdName.
   ///
   /// In de, this message translates to:
   /// **'Name des Haushalts'**
   String get householdName;
 
-  /// No description provided for @householdNameDefault.
-  ///
-  /// In de, this message translates to:
-  /// **'Unser Haushalt'**
-  String get householdNameDefault;
-
-  /// Hint in the empty name field when creating a further household from the switcher (job 169b).
-  ///
-  /// In de, this message translates to:
-  /// **'z. B. Eltern, WG, Verein'**
-  String get householdNameHintFurther;
-
-  /// No description provided for @createHousehold.
-  ///
-  /// In de, this message translates to:
-  /// **'Haushalt erstellen'**
-  String get createHousehold;
-
   /// No description provided for @inviteCode.
   ///
   /// In de, this message translates to:
   /// **'Einladungscode'**
   String get inviteCode;
-
-  /// No description provided for @joinHousehold.
-  ///
-  /// In de, this message translates to:
-  /// **'Haushalt beitreten'**
-  String get joinHousehold;
-
-  /// Title of the join screen when already in a household; shorter than the More row, which fits 360 px
-  ///
-  /// In de, this message translates to:
-  /// **'Haushalt beitreten'**
-  String get joinTitle;
 
   /// No description provided for @invalidInvite.
   ///
@@ -829,12 +769,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Angemeldet als {email}'**
   String consentSignedInAs(String email);
-
-  /// No description provided for @consentHousehold.
-  ///
-  /// In de, this message translates to:
-  /// **'Haushalt: {name}'**
-  String consentHousehold(String name);
 
   /// No description provided for @consentWants.
   ///
@@ -1226,12 +1160,6 @@ abstract class AppLocalizations {
   /// **'Die Änderung konnte nicht gespeichert werden.'**
   String get catalogSaveFailed;
 
-  /// No description provided for @tooManyLists.
-  ///
-  /// In de, this message translates to:
-  /// **'Hier passen höchstens 50 Listen rein.'**
-  String get tooManyLists;
-
   /// No description provided for @storeLayoutHint.
   ///
   /// In de, this message translates to:
@@ -1340,35 +1268,11 @@ abstract class AppLocalizations {
   /// **'Dein Konto, dein Profil, deine Zugriffsschlüssel und deine verbundenen Apps werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.'**
   String get accountDeleteWhat;
 
-  /// No description provided for @accountDeleteKept.
-  ///
-  /// In de, this message translates to:
-  /// **'Der Haushalt „{household}“ bleibt für {names} mit der ganzen Liste erhalten. Deine Einträge bleiben dort, aber ohne deinen Namen.'**
-  String accountDeleteKept(String household, String names);
-
-  /// No description provided for @accountDeleteKeptUnnamed.
-  ///
-  /// In de, this message translates to:
-  /// **'Der Haushalt „{household}“ bleibt für die anderen Mitglieder mit der ganzen Liste erhalten. Deine Einträge bleiben dort, aber ohne deinen Namen.'**
-  String accountDeleteKeptUnnamed(String household);
-
   /// Joins the last two names of a list, e.g. 'Lea und Max'.
   ///
   /// In de, this message translates to:
   /// **'{first} und {last}'**
   String namesAnd(String first, String last);
-
-  /// No description provided for @accountDeleteDeleted.
-  ///
-  /// In de, this message translates to:
-  /// **'Du bist das letzte Mitglied. Deshalb wird der Haushalt „{household}“ mit Liste, Verlauf, Kategorien und Läden gelöscht.'**
-  String accountDeleteDeleted(String household);
-
-  /// No description provided for @accountDeleteNone.
-  ///
-  /// In de, this message translates to:
-  /// **'Du bist in keinem Haushalt, geteilte Daten gibt es nicht.'**
-  String get accountDeleteNone;
 
   /// No description provided for @accountDeleteNoneList.
   ///
@@ -1387,18 +1291,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Du hast Snacklist Premium. Es gehört zu deinem Konto und endet, wenn du es löschst. Hast du ein Jahresabo, rechnen Apple bzw. Google weiter ab: Kündige es vorher im App Store oder bei Google Play.'**
   String get accountDeletePremium;
-
-  /// names: quoted and joined, like „Ferien“ und „Büro“
-  ///
-  /// In de, this message translates to:
-  /// **'{count, plural, =1{Dein archivierter Haushalt {names} wird mit deinem Konto gelöscht.} other{Deine archivierten Haushalte {names} werden mit deinem Konto gelöscht.}}'**
-  String accountDeleteArchived(int count, String names);
-
-  /// A household name inside a sentence
-  ///
-  /// In de, this message translates to:
-  /// **'„{name}“'**
-  String quotedName(String name);
 
   /// No description provided for @accountDeletePremiumAck.
   ///
@@ -1439,13 +1331,13 @@ abstract class AppLocalizations {
   /// No description provided for @accountFateOffline.
   ///
   /// In de, this message translates to:
-  /// **'Keine Internetverbindung. Was mit deinem Haushalt passiert, konnte nicht geladen werden.'**
+  /// **'Keine Internetverbindung. Was mit deinen Listen passiert, konnte nicht geladen werden.'**
   String get accountFateOffline;
 
   /// No description provided for @accountFateFailed.
   ///
   /// In de, this message translates to:
-  /// **'Was mit deinem Haushalt passiert, konnte nicht geladen werden ({code}).'**
+  /// **'Was mit deinen Listen passiert, konnte nicht geladen werden ({code}).'**
   String accountFateFailed(String code);
 
   /// No description provided for @accountDeletedNotice.
@@ -2393,7 +2285,7 @@ abstract class AppLocalizations {
   /// Feedback form (job 267): under the screenshot switch; the screenshot is not redacted automatically
   ///
   /// In de, this message translates to:
-  /// **'Zeigt alles, was auf dem Bildschirm war, auch Einträge und Namen aus deinem Haushalt. Verdecke vorher, was wir nicht sehen sollen.'**
+  /// **'Zeigt alles, was auf dem Bildschirm war, auch Einträge und Namen von deiner Liste. Verdecke vorher, was wir nicht sehen sollen.'**
   String get feedbackScreenshotNote;
 
   /// Feedback form on an independent list: under the screenshot switch; the screenshot is not redacted automatically
@@ -2720,30 +2612,6 @@ abstract class AppLocalizations {
   /// **'Diese Notiz gibt es nicht.'**
   String get feedbackNoteMissing;
 
-  /// No description provided for @onboardingCreateHint.
-  ///
-  /// In de, this message translates to:
-  /// **'Eine neue Liste, zu der du danach Leute einlädst.'**
-  String get onboardingCreateHint;
-
-  /// No description provided for @onboardingJoin.
-  ///
-  /// In de, this message translates to:
-  /// **'Einladung annehmen'**
-  String get onboardingJoin;
-
-  /// No description provided for @onboardingJoinHint.
-  ///
-  /// In de, this message translates to:
-  /// **'Du hast einen Link oder einen Code bekommen.'**
-  String get onboardingJoinHint;
-
-  /// No description provided for @householdNameInvalid.
-  ///
-  /// In de, this message translates to:
-  /// **'Gib einen Namen mit 1 bis 80 Zeichen ein.'**
-  String get householdNameInvalid;
-
   /// No description provided for @storesChoice.
   ///
   /// In de, this message translates to:
@@ -2804,41 +2672,17 @@ abstract class AppLocalizations {
   /// **'Weiter'**
   String get inviteCheck;
 
-  /// No description provided for @invitePreview.
-  ///
-  /// In de, this message translates to:
-  /// **'Einladung in den Haushalt'**
-  String get invitePreview;
-
-  /// No description provided for @invitePartnerBody.
-  ///
-  /// In de, this message translates to:
-  /// **'Teile den Link oder den Code mit den Leuten, mit denen du einkaufst. Die Einladung gilt 7 Tage und für eine Person.'**
-  String get invitePartnerBody;
-
   /// No description provided for @later.
   ///
   /// In de, this message translates to:
   /// **'Später'**
   String get later;
 
-  /// No description provided for @toTheList.
-  ///
-  /// In de, this message translates to:
-  /// **'Weiter zur Liste'**
-  String get toTheList;
-
   /// Guided start (job 168b), first screen: tagline under the wordmark
   ///
   /// In de, this message translates to:
   /// **'Eure Einkaufsliste. Live auf jedem Handy.'**
   String get startTagline;
-
-  /// Guided start, first screen: welcome line
-  ///
-  /// In de, this message translates to:
-  /// **'Willkommen! In zwei Minuten steht eure gemeinsame Liste, mit allem, was gerade fehlt.'**
-  String get startWelcome;
 
   /// Guided start, first screen: primary button that starts the setup
   ///
@@ -2857,12 +2701,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Neu bei Snacklist? Los geht\'s'**
   String get loginNew;
-
-  /// Sign-in screen for an invite, under the logo: why a joiner needs an account (job 356, flag joiner-direct-list). New joiner sign-in copy, pending Legal
-  ///
-  /// In de, this message translates to:
-  /// **'Ein Konto brauchst du, damit die gemeinsame Liste mit dem Haushalt synchron bleibt, zu dem du eingeladen wurdest.'**
-  String get joinerAccountWhy;
 
   /// Guided start: progress under the title
   ///
@@ -2924,107 +2762,11 @@ abstract class AppLocalizations {
   /// **'Weiter einrichten'**
   String get onboardingExitStay;
 
-  /// Guided start, step who: title
-  ///
-  /// In de, this message translates to:
-  /// **'Mit wem kaufst du ein?'**
-  String get whoTitle;
-
-  /// Guided start, step who: body
-  ///
-  /// In de, this message translates to:
-  /// **'Wähl alles, was passt. Danach richten sich Name, Einladung und deine ersten Tipps.'**
-  String get whoBody;
-
-  /// Household kind: a couple
-  ///
-  /// In de, this message translates to:
-  /// **'Partner·in'**
-  String get kindPartner;
-
-  /// Household kind: a family
-  ///
-  /// In de, this message translates to:
-  /// **'Familie'**
-  String get kindFamily;
-
-  /// Household kind: a shared flat
-  ///
-  /// In de, this message translates to:
-  /// **'WG'**
-  String get kindFlat;
-
-  /// Household kind: a club, association or team
-  ///
-  /// In de, this message translates to:
-  /// **'Verein oder Team'**
-  String get kindClub;
-
-  /// Household kind: the user alone
-  ///
-  /// In de, this message translates to:
-  /// **'Nur ich'**
-  String get kindSolo;
-
-  /// Household kind: something else, with a text field
-  ///
-  /// In de, this message translates to:
-  /// **'Andere'**
-  String get kindOther;
-
-  /// Guided start, step who: label of the field shown for Andere
-  ///
-  /// In de, this message translates to:
-  /// **'Mit wem noch?'**
-  String get whoOtherLabel;
-
-  /// Guided start, step who: example in the Andere field
-  ///
-  /// In de, this message translates to:
-  /// **'z. B. Nachbarn'**
-  String get whoOtherHint;
-
-  /// Guided start, step who: shown when several kinds are picked; first is the first pick's label
-  ///
-  /// In de, this message translates to:
-  /// **'Wir starten mit „{first}“. Die anderen merken wir uns für später.'**
-  String whoSeveral(String first);
-
-  /// Guided start, step name: title
-  ///
-  /// In de, this message translates to:
-  /// **'Wie soll euer Haushalt heißen?'**
-  String get nameTitle;
-
   /// Guided start, step name: body
   ///
   /// In de, this message translates to:
   /// **'Den Namen sehen alle, die du einlädst. Du kannst ihn später ändern.'**
   String get nameBody;
-
-  /// Suggested household name for a family
-  ///
-  /// In de, this message translates to:
-  /// **'Unsere Familie'**
-  String get householdNameFamily;
-
-  /// Suggested household name for a shared flat
-  ///
-  /// In de, this message translates to:
-  /// **'Unsere WG'**
-  String get householdNameFlat;
-
-  /// Suggested household name for a club or team
-  ///
-  /// In de, this message translates to:
-  /// **'Unser Verein'**
-  String get householdNameClub;
-
-  /// Suggested household name for the user alone
-  ///
-  /// In de, this message translates to:
-  /// **'Meine Liste'**
-  String get householdNameSolo;
 
   /// Guided start, step stores: title
   ///
@@ -3101,62 +2843,14 @@ abstract class AppLocalizations {
   /// Guided start, after sign-in: while the household is created and the items are added
   ///
   /// In de, this message translates to:
-  /// **'Wir richten euren Haushalt ein …'**
+  /// **'Wir richten deine Liste ein …'**
   String get setupBusy;
-
-  /// Guided start, step invite: title for a couple
-  ///
-  /// In de, this message translates to:
-  /// **'Partner·in einladen'**
-  String get inviteStepPartner;
-
-  /// Guided start, step invite: title for a family
-  ///
-  /// In de, this message translates to:
-  /// **'Familie einladen'**
-  String get inviteStepFamily;
 
   /// Guided start, step invite: title for a shared flat
   ///
   /// In de, this message translates to:
   /// **'Mitbewohner einladen'**
   String get inviteStepFlat;
-
-  /// Guided start, step invite: title for a club
-  ///
-  /// In de, this message translates to:
-  /// **'Mitglieder einladen'**
-  String get inviteStepClub;
-
-  /// Guided start, step invite: title for anyone else
-  ///
-  /// In de, this message translates to:
-  /// **'Jemanden einladen'**
-  String get inviteStepOther;
-
-  /// Guided start, step invite: body
-  ///
-  /// In de, this message translates to:
-  /// **'Teile den Link mit der Person, mit der du einkaufst. Jede Einladung gilt 7 Tage und für eine Person.'**
-  String get inviteStepBody;
-
-  /// Guided start, step invite: body for a club
-  ///
-  /// In de, this message translates to:
-  /// **'Schick jedem Mitglied einen eigenen Link. Alle sehen dieselbe Liste.'**
-  String get inviteStepBodyClub;
-
-  /// Guided start, step invite: how many items the invitee sees at once (shown from 1)
-  ///
-  /// In de, this message translates to:
-  /// **'{count, plural, =1{1 Artikel wartet schon auf der Liste.} other{{count} Artikel warten schon auf der Liste.}}'**
-  String inviteStepWaiting(int count);
-
-  /// Guided start, step invite: makes one more invite (one per person)
-  ///
-  /// In de, this message translates to:
-  /// **'Weitere Einladung'**
-  String get inviteAnother;
 
   /// Invite card: the invite was accepted while the screen is open
   ///
@@ -3169,12 +2863,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'{name} ist beigetreten'**
   String inviteJoinedName(String name);
-
-  /// No description provided for @inviteShareTextCodeOnly.
-  ///
-  /// In de, this message translates to:
-  /// **'Komm in unseren Snacklist-Haushalt. Code: {code}'**
-  String inviteShareTextCodeOnly(String code);
 
   /// No description provided for @share.
   ///
@@ -3205,12 +2893,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Code kopiert'**
   String get codeCopied;
-
-  /// No description provided for @invitesTitle.
-  ///
-  /// In de, this message translates to:
-  /// **'Einladungen'**
-  String get invitesTitle;
 
   /// No description provided for @newInvite.
   ///
@@ -3344,12 +3026,6 @@ abstract class AppLocalizations {
   /// **'Der Kauf hat nicht geklappt ({code}).'**
   String lifetimeStoreFailed(String code);
 
-  /// Snacklist Lifetime: the household's unlock is not known yet (loading or offline); no Buy button meanwhile
-  ///
-  /// In de, this message translates to:
-  /// **'Wir prüfen, ob dein Haushalt Snacklist Lifetime schon hat …'**
-  String get lifetimeChecking;
-
   /// A small link to the refund help
   ///
   /// In de, this message translates to:
@@ -3403,12 +3079,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Mehr in den häufigen Fragen'**
   String get refundHelpFaqLink;
-
-  /// No description provided for @joinTargetUnlocked.
-  ///
-  /// In de, this message translates to:
-  /// **'Dieser Haushalt hat eine frühere Freischaltung. Snacklist Premium selbst gilt für dein Konto.'**
-  String get joinTargetUnlocked;
 
   /// Join preview on an independent list: the list has an earlier unlock; Premium itself still applies to the account
   ///
@@ -3716,12 +3386,6 @@ abstract class AppLocalizations {
   /// **'Wir prüfen, ob du Snacklist Premium schon hast …'**
   String get premiumChecking;
 
-  /// Job 419 (Terms §6): under a household's free unlock (beta or tester grant) when the user has no Premium of their own: the household's unlock is not the user's Snacklist Premium, so MCP and the API do not open for them
-  ///
-  /// In de, this message translates to:
-  /// **'Diese Freischaltung gilt für euren Haushalt. Snacklist Premium selbst gilt für dein Konto.'**
-  String get premiumHouseholdOnly;
-
   /// Premium page on an independent list: under a list's free unlock when the user has no Premium of their own
   ///
   /// In de, this message translates to:
@@ -3899,7 +3563,7 @@ abstract class AppLocalizations {
   /// PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Lead wording for Legal Review: the same moment, to members who are not the subscriber (H-85, NEEDS_LEAD Job 49)
   ///
   /// In de, this message translates to:
-  /// **'Ein Jahresabo für diesen Haushalt läuft weiter, bis es gekündigt wird.'**
+  /// **'Ein Jahresabo für diese Liste läuft weiter, bis es gekündigt wird.'**
   String get premiumBillingContinuesOther;
 
   /// Legal Review K.13 (job 49 ADDENDUM 2), word for word: do not reword. Billing-continues dialog: opens the store's subscription page
@@ -3986,23 +3650,11 @@ abstract class AppLocalizations {
   /// **'Nur lesen'**
   String get apiScopeRead;
 
-  /// Create API key dialog: what the read-only choice allows
-  ///
-  /// In de, this message translates to:
-  /// **'Liest die Liste, Kategorien und Läden. Ändert nichts.'**
-  String get apiScopeReadBody;
-
   /// An API key's scope: may read and change the list. Also on the key's row
   ///
   /// In de, this message translates to:
   /// **'Lesen und schreiben'**
   String get apiScopeReadWrite;
-
-  /// Create API key dialog: what the read-and-write choice allows
-  ///
-  /// In de, this message translates to:
-  /// **'Kann auch Einträge hinzufügen, ändern, abhaken und löschen, Listen und Läden anlegen und umbenennen und die Reihenfolge in einem Laden festlegen.'**
-  String get apiScopeReadWriteBody;
 
   /// Read-only key for one independent list
   ///
@@ -4148,95 +3800,11 @@ abstract class AppLocalizations {
   /// **'Du bist schon in 20 Haushalten. Verlasse einen, bevor du einen neuen anlegst oder beitrittst.'**
   String get tooManyHouseholds;
 
-  /// Job 169b: screen reader hint of the household name chip top left of the list, which opens the switcher sheet
-  ///
-  /// In de, this message translates to:
-  /// **'Haushalt wechseln'**
-  String get householdSwitch;
-
-  /// Job 169b: title of the switcher sheet
-  ///
-  /// In de, this message translates to:
-  /// **'Deine Haushalte'**
-  String get householdsTitle;
-
-  /// Job 169b: switcher row, how many members a household has
-  ///
-  /// In de, this message translates to:
-  /// **'{count, plural, =1{1 Mitglied} other{{count} Mitglieder}}'**
-  String householdMembers(int count);
-
-  /// Job 169b: switcher row, how many items are not ticked yet
-  ///
-  /// In de, this message translates to:
-  /// **'{count, plural, =0{nichts offen} =1{1 offen} other{{count} offen}}'**
-  String householdOpenItems(int count);
-
-  /// Job 169b: screen reader label of the check on the switcher row of the household shown now
-  ///
-  /// In de, this message translates to:
-  /// **'Angezeigt'**
-  String get householdCurrent;
-
-  /// Job 169b: switcher sheet row and the title of the create page opened from it
-  ///
-  /// In de, this message translates to:
-  /// **'Neuer Haushalt'**
-  String get newHousehold;
-
   /// Job 169b: switcher sheet row that opens the join screen
   ///
   /// In de, this message translates to:
   /// **'Mit Code beitreten'**
   String get joinWithCode;
-
-  /// Job 169b: switcher sheet footer naming the default household; tap opens the picker
-  ///
-  /// In de, this message translates to:
-  /// **'Siri, Alexa & KI nutzen: {household}'**
-  String voiceDefaultRow(String household);
-
-  /// Job 169b: default household picker title and the switch on the household page
-  ///
-  /// In de, this message translates to:
-  /// **'Standard für Siri, Alexa & KI'**
-  String get voiceDefaultTitle;
-
-  /// Job 169b: under the default picker's title
-  ///
-  /// In de, this message translates to:
-  /// **'Was du Siri, Alexa oder einem KI-Assistenten sagst, landet in diesem Haushalt.'**
-  String get voiceDefaultBody;
-
-  /// Job 169b: household page, under the default switch while it is on
-  ///
-  /// In de, this message translates to:
-  /// **'Siri, Alexa und KI-Assistenten nutzen diesen Haushalt.'**
-  String get voiceDefaultOn;
-
-  /// Job 169b: household page, under the default switch while another household is the default
-  ///
-  /// In de, this message translates to:
-  /// **'Siri, Alexa und KI-Assistenten nutzen gerade „{household}“.'**
-  String voiceDefaultOff(String household);
-
-  /// Job 169b: title of the household page under More
-  ///
-  /// In de, this message translates to:
-  /// **'Haushalt'**
-  String get householdPageTitle;
-
-  /// Job 169b: household page, the button beside the name
-  ///
-  /// In de, this message translates to:
-  /// **'Umbenennen'**
-  String get householdRename;
-
-  /// Job 169b: rename dialog title
-  ///
-  /// In de, this message translates to:
-  /// **'Haushalt umbenennen'**
-  String get householdRenameTitle;
 
   /// Job 169b: household page section label
   ///
@@ -4262,71 +3830,17 @@ abstract class AppLocalizations {
   /// **'Die Mitglieder konnten nicht geladen werden.'**
   String get householdMembersFailed;
 
-  /// Job 169b: household page button and the leave dialog's confirm button
-  ///
-  /// In de, this message translates to:
-  /// **'Haushalt verlassen'**
-  String get leaveHousehold;
-
-  /// Job 169b: leave dialog title
-  ///
-  /// In de, this message translates to:
-  /// **'„{household}“ verlassen?'**
-  String leaveTitle(String household);
-
   /// Job 169b: leave dialog body when others stay
   ///
   /// In de, this message translates to:
   /// **'Die anderen Mitglieder behalten die Liste. Zurück kommst du nur mit einer neuen Einladung.'**
   String get leaveShared;
 
-  /// Job 169b: leave dialog body for the last member
-  ///
-  /// In de, this message translates to:
-  /// **'Du bist das letzte Mitglied. Der Haushalt wird mit Liste, Verlauf, Kategorien und Läden gelöscht.'**
-  String get leaveLast;
-
-  /// Job 169b: leave dialog, last member of a household with Lifetime, archive off
-  ///
-  /// In de, this message translates to:
-  /// **'„{household}“ hat eine frühere Freischaltung, die zum Haushalt gehört. Du bist das letzte Mitglied: Verlässt du ihn, wird der Haushalt gelöscht. Diese frühere Freischaltung endet mit ihm. Snacklist Lifetime, das zu deinem Konto gehört, bleibt davon unberührt.'**
-  String leaveLifetimeEnds(String household);
-
-  /// Job 169b: OAuth consent for a user with several households; the default is the one MCP acts in (changed in the switcher)
-  ///
-  /// In de, this message translates to:
-  /// **'Arbeitet in deinem Standard-Haushalt „{name}“. Nennst du einen anderen deiner Haushalte, auch dort.'**
-  String consentDefaultHousehold(String name);
-
-  /// Job 169b: household page button that makes the shown household the default for Siri, Alexa and AI
-  ///
-  /// In de, this message translates to:
-  /// **'Als Standard nutzen'**
-  String get voiceDefaultMake;
-
-  /// Job 207: household page row under the default household (behind the flag default-list-voice-target): the list Siri, Alexa and AI add to when no list is named; its subtitle names the list, a tap picks another
-  ///
-  /// In de, this message translates to:
-  /// **'Liste für Siri, Alexa & KI'**
-  String get defaultListTitle;
-
-  /// Job 207: household sheet footer, under the row naming the default household: that household's list Siri, Alexa and AI add to when no list is named; a tap picks another
-  ///
-  /// In de, this message translates to:
-  /// **'Liste: {list}'**
-  String defaultListRow(String list);
-
   /// Job 169b W2: title of the invite sheet (switcher row, household page, More's Einladungen)
   ///
   /// In de, this message translates to:
   /// **'Leute einladen'**
   String get inviteSheetTitle;
-
-  /// Job 169b W2: tooltip of the invite button on a household's row in the switcher
-  ///
-  /// In de, this message translates to:
-  /// **'Leute in {name} einladen'**
-  String inviteSheetOpen(String name);
 
   /// Job 169b W2: section of the invite sheet for a one-person invite
   ///
@@ -4340,12 +3854,6 @@ abstract class AppLocalizations {
   /// **'Ein Link für eine Person, 7 Tage gültig.'**
   String get invitePersonBody;
 
-  /// Job 178 (Legal N-112): plain text on every surface that makes or shares an invite (invite sheet, Einladungen, onboarding invite steps): what the public join page shows. Wording from Legal, 2026-11-10; N-151b wording from Legal, 2026-11-13 (job 216), names exactly what the page shows; change only with Legal. Shortened by Legal N-299 (2026-11-19, job 317): the full list is in the privacy policy §5
-  ///
-  /// In de, this message translates to:
-  /// **'Wer Link oder Code hat, sieht vor dem Beitritt deinen Namen, den Namen des Haushalts und ein paar Zahlen dazu. Gib beides nur an Personen weiter, die du einladen willst.'**
-  String get inviteJoinPageHint;
-
   /// Job 169b W2: section of the invite sheet for the reusable group link (owner and admins)
   ///
   /// In de, this message translates to:
@@ -4357,12 +3865,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Für bis zu 50 Leute, 30 Tage gültig. Zeig den QR-Code oder teil den Link.'**
   String get inviteGroupBody;
-
-  /// No description provided for @inviteGroupCreate.
-  ///
-  /// In de, this message translates to:
-  /// **'Gruppenlink erstellen'**
-  String get inviteGroupCreate;
 
   /// Job 169b W2: how many joined with the group link
   ///
@@ -4376,23 +3878,11 @@ abstract class AppLocalizations {
   /// **'Der Link ist voll: Niemand kann mehr damit beitreten.'**
   String get inviteGroupFull;
 
-  /// No description provided for @inviteGroupRevoked.
-  ///
-  /// In de, this message translates to:
-  /// **'Link widerrufen: Niemand kann mehr damit beitreten.'**
-  String get inviteGroupRevoked;
-
   /// No description provided for @inviteGroupRevoke.
   ///
   /// In de, this message translates to:
   /// **'Link widerrufen'**
   String get inviteGroupRevoke;
-
-  /// No description provided for @inviteGroupRenew.
-  ///
-  /// In de, this message translates to:
-  /// **'Neuen Link erstellen'**
-  String get inviteGroupRenew;
 
   /// No description provided for @inviteGroupRevokeTitle.
   ///
@@ -4403,7 +3893,7 @@ abstract class AppLocalizations {
   /// No description provided for @inviteGroupRevokeBody.
   ///
   /// In de, this message translates to:
-  /// **'Mit dem Link kann dann niemand mehr beitreten. Wer schon dabei ist, bleibt im Haushalt.'**
+  /// **'Mit dem Link kann dann niemand mehr beitreten. Wer schon dabei ist, behält den Zugriff auf die Liste.'**
   String get inviteGroupRevokeBody;
 
   /// No description provided for @marketListRevokeBody.
@@ -4417,18 +3907,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Widerrufen'**
   String get inviteGroupRevokeConfirm;
-
-  /// No description provided for @inviteGroupRenewTitle.
-  ///
-  /// In de, this message translates to:
-  /// **'Neuen Link erstellen?'**
-  String get inviteGroupRenewTitle;
-
-  /// No description provided for @inviteGroupRenewBody.
-  ///
-  /// In de, this message translates to:
-  /// **'Der bisherige Link funktioniert dann nicht mehr. Wer schon dabei ist, bleibt im Haushalt.'**
-  String get inviteGroupRenewBody;
 
   /// Job 169b W2: screen-reader label of the group link's QR code
   ///
@@ -4453,12 +3931,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'am {date}'**
   String inviteJoinedOn(DateTime date);
-
-  /// Job 169b W2: the share text by the household's kind (other: not asked); always link and code. The user sends it (N-18).
-  ///
-  /// In de, this message translates to:
-  /// **'{kind, select, partner{Ich hab unsere Einkaufsliste in Snacklist angelegt. Komm dazu: {link} · Code: {code}} family{Unsere Familien-Einkaufsliste „{name}“ ist jetzt in Snacklist. Komm dazu: {link} · Code: {code}} flat{Unsere WG-Einkaufsliste „{name}“ ist jetzt in Snacklist. Komm dazu: {link} · Code: {code}} club{Wir planen die Einkäufe für „{name}“ in Snacklist. Mach mit: {link} · Code: {code}} solo{Ich teile meine Einkaufsliste „{name}“ in Snacklist mit dir: {link} · Code: {code}} other{Komm in unseren Snacklist-Haushalt: {link} · Code: {code}}}'**
-  String inviteShareKind(String kind, String name, String link, String code);
 
   /// Job 169b W2: role label of the member who created the household. Gender-neutral and short: der/die Hauptadmin; ranks above Admin (names admins, can't be removed)
   ///
@@ -4493,7 +3965,7 @@ abstract class AppLocalizations {
   /// No description provided for @memberRemove.
   ///
   /// In de, this message translates to:
-  /// **'Aus dem Haushalt entfernen'**
+  /// **'Aus der Liste entfernen'**
   String get memberRemove;
 
   /// No description provided for @memberRemoveTitle.
@@ -4502,23 +3974,11 @@ abstract class AppLocalizations {
   /// **'{name} entfernen?'**
   String memberRemoveTitle(String name);
 
-  /// No description provided for @memberRemoveBody.
-  ///
-  /// In de, this message translates to:
-  /// **'{name} sieht die Liste von „{household}“ dann nicht mehr und kommt über bisherige Einladungen oder den jetzigen Gruppenlink nicht zurück. In den nächsten 30 Tagen holt {name} nur eine neue Einladung oder ein neuer Gruppenlink von einem Admin zurück.'**
-  String memberRemoveBody(String name, String household);
-
   /// No description provided for @memberRemoveConfirm.
   ///
   /// In de, this message translates to:
   /// **'Entfernen'**
   String get memberRemoveConfirm;
-
-  /// Job 169b W2: shown once per device for each removal of the last 30 days the server reports (my_household_removals), also right after signing in. Wording from Legal (job 178, N-114, 2026-11-10): the 30-day rule; change only with Legal
-  ///
-  /// In de, this message translates to:
-  /// **'Du wurdest aus dem Haushalt „{name}“ entfernt. 30 Tage lang kommst du über alte Einladungen nicht zurück. Beitreten kannst du in dieser Zeit nur über eine neue Einladung vom Hauptadmin oder einem Admin.'**
-  String householdRemovedNotice(String name);
 
   /// Job 178: shown when a refresh finds a household gone that nobody removed the user from in the last 30 days (left on another device, a removal long ago). Never the 30-day rule: it does not apply
   ///
@@ -4556,12 +4016,6 @@ abstract class AppLocalizations {
   /// **'Einladung gemerkt. Melde dich an, dann trittst du bei.'**
   String get invitePasteWaiting;
 
-  /// No description provided for @householdNotOwner.
-  ///
-  /// In de, this message translates to:
-  /// **'Admins ernennt nur, wer den Haushalt angelegt hat.'**
-  String get householdNotOwner;
-
   /// Only the list owner can appoint admins on an independent list
   ///
   /// In de, this message translates to:
@@ -4592,23 +4046,11 @@ abstract class AppLocalizations {
   /// **'Name der Liste'**
   String get listNameLabel;
 
-  /// Job 169b K: screen reader announcement after adding a list
-  ///
-  /// In de, this message translates to:
-  /// **'Liste „{name}“ angelegt'**
-  String listAdded(String name);
-
   /// Job 169b K: rename dialog title
   ///
   /// In de, this message translates to:
   /// **'Liste umbenennen'**
   String get listRenameTitle;
-
-  /// Job 169b K: household page, tooltip of a list's menu
-  ///
-  /// In de, this message translates to:
-  /// **'Aktionen für „{name}“'**
-  String listActions(String name);
 
   /// Job 169b K: list menu, move the list one up
   ///
@@ -4628,29 +4070,11 @@ abstract class AppLocalizations {
   /// **'„{name}“ löschen?'**
   String listDeleteTitle(String name);
 
-  /// Job 169b K: delete confirmation, how many open items go with the list
-  ///
-  /// In de, this message translates to:
-  /// **'{count, plural, =0{Auf der Liste ist nichts offen.} =1{Der 1 offene Artikel darauf wird mit gelöscht.} other{Die {count} offenen Artikel darauf werden mit gelöscht.}}'**
-  String listDeleteBody(int count);
-
-  /// Job 169b K: list add/rename/move/delete while offline
-  ///
-  /// In de, this message translates to:
-  /// **'Listen lassen sich nur mit Verbindung anlegen, umbenennen, sortieren oder löschen.'**
-  String get listsNeedConnection;
-
   /// Job 169b K: an item moved to a list where it is open already stays
   ///
   /// In de, this message translates to:
   /// **'„{name}“ steht schon auf „{list}“.'**
   String onListAlready(String name, String list);
-
-  /// Job 169b K: edit sheet, label over the list picker
-  ///
-  /// In de, this message translates to:
-  /// **'Liste'**
-  String get editList;
 
   /// Job 169b L: edit sheet checkbox, the user says they bring the item
   ///
@@ -4706,12 +4130,6 @@ abstract class AppLocalizations {
   /// **'Anfrage gesendet: Ein Admin von „{name}“ bestätigt deinen Beitritt.'**
   String joinRequestSent(String name);
 
-  /// Job 169b W3 M: accept_invite answered declined_recently, the user's request to this household was declined in the last 24 hours. Neutral, no blame
-  ///
-  /// In de, this message translates to:
-  /// **'Deine Anfrage für diesen Haushalt wurde vor Kurzem abgelehnt. Du kannst nach 24 Stunden wieder anfragen.'**
-  String get joinDeclinedRecently;
-
   /// Join declined recently on an independent list
   ///
   /// In de, this message translates to:
@@ -4729,12 +4147,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Zur Liste'**
   String get joinRequestToList;
-
-  /// Job 169b W3 M: waiting screen without a household: create one instead of waiting
-  ///
-  /// In de, this message translates to:
-  /// **'Eigenen Haushalt anlegen'**
-  String get joinRequestCreateOwn;
 
   /// Job 169b W3 M: an admin approved the user's join request; the household shows
   ///
@@ -4910,36 +4322,6 @@ abstract class AppLocalizations {
   /// **'Füge das Snacklist-Widget hinzu, indem du den Home-Bildschirm deines Smartphones gedrückt hältst.'**
   String get hintWidgetBody;
 
-  /// Hint own-household (job 168b): title, for someone who joined another person's household
-  ///
-  /// In de, this message translates to:
-  /// **'Deine eigene Liste'**
-  String get hintOwnHouseholdTitle;
-
-  /// Hint own-household: shows only once the app can create a second household (job 169b)
-  ///
-  /// In de, this message translates to:
-  /// **'Diesen Haushalt hat jemand anderes angelegt. Leg auch einen eigenen an, zum Beispiel nur für dich.'**
-  String get hintOwnHouseholdBody;
-
-  /// Hint second-household (job 168b): title
-  ///
-  /// In de, this message translates to:
-  /// **'Noch eine Liste?'**
-  String get hintSecondHouseholdTitle;
-
-  /// Hint second-household: shows only once the app can create a second household (job 169b)
-  ///
-  /// In de, this message translates to:
-  /// **'Für den Verein oder die WG: Leg einen zweiten Haushalt an.'**
-  String get hintSecondHouseholdBody;
-
-  /// Hints own-household and second-household: button that opens the household creation flow
-  ///
-  /// In de, this message translates to:
-  /// **'Haushalt erstellen'**
-  String get hintAddHouseholdAction;
-
   /// Snackbar for 3 s after the X on a hint (job 168b): where every hint can be read again
   ///
   /// In de, this message translates to:
@@ -4982,12 +4364,6 @@ abstract class AppLocalizations {
   /// **'Liste beigetreten'**
   String get checklistJoinedList;
 
-  /// Checklist item, always done: the user joined someone else's household
-  ///
-  /// In de, this message translates to:
-  /// **'Haushalt beigetreten'**
-  String get checklistJoined;
-
   /// Checklist item: invite someone; kind is the household's answer to Mit wem kaufst du ein? (partner, family, flat, club, other)
   ///
   /// In de, this message translates to:
@@ -5005,24 +4381,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Einmal einkaufen'**
   String get checklistShop;
-
-  /// Checklist item for clubs: connect an AI assistant
-  ///
-  /// In de, this message translates to:
-  /// **'KI-Assistenten verbinden'**
-  String get checklistAssistant;
-
-  /// Checklist item KI-Assistenten verbinden: the line under it
-  ///
-  /// In de, this message translates to:
-  /// **'Mehr → Integrationen & Zugänge. Er setzt Dinge auf eure Liste.'**
-  String get checklistAssistantBody;
-
-  /// Checklist item KI-Assistenten verbinden: button that opens More → Zugänge
-  ///
-  /// In de, this message translates to:
-  /// **'Öffnen'**
-  String get checklistOpen;
 
   /// Checklist: screen reader label of a done item; step is its title
   ///
@@ -5048,18 +4406,6 @@ abstract class AppLocalizations {
   /// **'kg'**
   String get priceUnitKg;
 
-  /// Job 229 (flag list-declutter): screen reader hint of the switcher top left of the list, which shows the household and the list and opens the switcher sheet
-  ///
-  /// In de, this message translates to:
-  /// **'Liste oder Haushalt wechseln'**
-  String get listSwitch;
-
-  /// Job 229: switcher sheet, the back row from a household's page to the households
-  ///
-  /// In de, this message translates to:
-  /// **'Haushalte'**
-  String get switcherHouseholds;
-
   /// Job 229: switcher sheet, screen reader label of the back row; page is where it goes ("Haushalte" or the household's name)
   ///
   /// In de, this message translates to:
@@ -5071,12 +4417,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Einladen'**
   String get switcherInvite;
-
-  /// Job 229: switcher sheet, the members row after the member count, e.g. "3 Mitglieder · 1 Einladung offen"
-  ///
-  /// In de, this message translates to:
-  /// **'{count, plural, =1{1 Einladung offen} other{{count} Einladungen offen}}'**
-  String switcherOpenInvites(int count);
 
   /// Job 229: switcher sheet's members page, section of the person invites not used yet
   ///
@@ -5108,59 +4448,17 @@ abstract class AppLocalizations {
   /// **'≈ {amount}'**
   String moneyEstimate(String amount);
 
-  /// Job 248: the switcher sheet's row for Siri, Alexa and AI, first line; the default household and its list follow on their own lines; a tap opens the household step
-  ///
-  /// In de, this message translates to:
-  /// **'Siri, Alexa & KI nutzen:'**
-  String get voiceDefaultLabel;
-
-  /// Job 248 review: what screen readers hear for the household line of the switcher sheet's row for Siri, Alexa and AI (the list line reads defaultListRow)
-  ///
-  /// In de, this message translates to:
-  /// **'Haushalt: {household}'**
-  String voiceDefaultHouseholdName(String household);
-
-  /// Job 248: back row of the switcher sheet's list step for Siri, Alexa and AI: back to its household step
-  ///
-  /// In de, this message translates to:
-  /// **'Siri, Alexa & KI'**
-  String get voiceDefaultBack;
-
-  /// Job 248: under the title of the switcher sheet's list step for Siri, Alexa and AI
-  ///
-  /// In de, this message translates to:
-  /// **'Was du sagst, ohne eine Liste zu nennen, landet in „{household}“ auf dieser Liste.'**
-  String voiceDefaultListBody(String household);
-
   /// Job 271 JH2: the start screen's second button, to the sign-in
   ///
   /// In de, this message translates to:
   /// **'Ich habe schon ein Konto'**
   String get jh2StartHaveAccount;
 
-  /// Job 271 JH2: the household-name step's second button, to the code step
-  ///
-  /// In de, this message translates to:
-  /// **'Bestehendem Haushalt beitreten'**
-  String get jh2JoinExisting;
-
   /// Job 271 JH2: heading of the guided start's code step
   ///
   /// In de, this message translates to:
   /// **'Gib deinen Einladungscode ein'**
   String get jh2JoinCodeHeading;
-
-  /// Job 271 JH2: the line under the code step's heading
-  ///
-  /// In de, this message translates to:
-  /// **'Die 8 Zeichen aus der Einladung. Sobald alle drin sind, siehst du den Haushalt.'**
-  String get jh2JoinCodeHelp;
-
-  /// Job 271 JH2: the code step's button, on once the household shows
-  ///
-  /// In de, this message translates to:
-  /// **'Beitreten'**
-  String get jh2JoinCodeJoin;
 
   /// Job 271 JH2: the code step's preview title, as the join page's
   ///
@@ -5173,18 +4471,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Du bist zu „{household}“ eingeladen'**
   String jh2InvitedTo(String household);
-
-  /// Job 271 JH2: the preview title without the household's name
-  ///
-  /// In de, this message translates to:
-  /// **'{inviter} lädt dich in einen Haushalt ein'**
-  String jh2InvitedByInviter(String inviter);
-
-  /// Job 271 JH2: the invite sign-in sheet's heading, and the preview title without either name
-  ///
-  /// In de, this message translates to:
-  /// **'Du bist in einen Haushalt eingeladen'**
-  String get jh2InvitedToHousehold;
 
   /// Job 271 JH2: the preview's member count, as the join page's
   ///
@@ -5282,12 +4568,6 @@ abstract class AppLocalizations {
   /// **'Wie sollen wir dich nennen?'**
   String get yourNameTitle;
 
-  /// Job 297: the name step's text under its heading
-  ///
-  /// In de, this message translates to:
-  /// **'Alle in deinem Haushalt und die Menschen, die du einlädst, sehen diesen Namen. Du kannst ihn später ändern.'**
-  String get yourNameBody;
-
   /// Job 297: the name field's label, the name step's title bar, Konto's row and the edit sheet's title
   ///
   /// In de, this message translates to:
@@ -5336,12 +4616,6 @@ abstract class AppLocalizations {
   /// **'Namen eintragen'**
   String get yourNameAdd;
 
-  /// Job 297: the text of the sheet that changes the name
-  ///
-  /// In de, this message translates to:
-  /// **'Alle in deinem Haushalt und die Menschen, die du einlädst, sehen diesen Namen'**
-  String get yourNameEditBody;
-
   /// Display name visibility on independent lists and invitation previews during setup
   ///
   /// In de, this message translates to:
@@ -5372,23 +4646,11 @@ abstract class AppLocalizations {
   /// **'Inhalt melden'**
   String get reportContent;
 
-  /// Job 281: under the Report content button
-  ///
-  /// In de, this message translates to:
-  /// **'Nur wir lesen die Meldung, niemand in deinem Haushalt.'**
-  String get reportEntryHint;
-
   /// Report content entry on an independent list
   ///
   /// In de, this message translates to:
   /// **'Nur wir lesen die Meldung, niemand auf deiner Liste.'**
   String get reportEntryHintList;
-
-  /// Report form (Legal B.4, verbatim): the intro at the top
-  ///
-  /// In de, this message translates to:
-  /// **'Hier meldest du Inhalte in Snacklist, die du für rechtswidrig hältst, zum Beispiel einen Eintrag, eine Liste, einen Haushaltsnamen oder ein Foto. Für Fragen oder Fehler nutze bitte Feedback oder support@snacklist.app. Dieses Formular ist kein Notruf: Ist jemand in akuter Gefahr, ruf sofort den örtlichen Notruf an, in der EU die 112.'**
-  String get reportIntro;
 
   /// Report form intro on an independent list
   ///
@@ -5462,23 +4724,11 @@ abstract class AppLocalizations {
   /// **'In der App wählen wir den Eintrag, die Liste oder das Foto für dich aus – bitte prüfe die Auswahl.'**
   String get reportWhereHelp;
 
-  /// Report form (job 278 prototype): help under question 2 before anything is picked
-  ///
-  /// In de, this message translates to:
-  /// **'Wähle den Eintrag, die Liste oder den Haushaltsnamen. Je genauer, desto schneller finden wir ihn.'**
-  String get reportWhereChooseHelp;
-
   /// Report form help on an independent list before anything is picked
   ///
   /// In de, this message translates to:
   /// **'Wähle den Eintrag, die Liste oder den Listennamen. Je genauer, desto schneller finden wir ihn.'**
   String get reportWhereChooseHelpList;
-
-  /// Report form (Legal N-260, verbatim): help with the text field after Somewhere else was picked
-  ///
-  /// In de, this message translates to:
-  /// **'Beschreibe, wo er ist: Name des Haushalts und der Liste und der genaue Text des Eintrags. Je genauer, desto schneller finden wir ihn.'**
-  String get reportWhereElsewhereHelp;
 
   /// Report form Somewhere else help on an independent list
   ///
@@ -5672,12 +4922,6 @@ abstract class AppLocalizations {
   /// **'Listen'**
   String get reportPickerLists;
 
-  /// Report picker (job 278 prototype): section with the household's name
-  ///
-  /// In de, this message translates to:
-  /// **'Name des Haushalts'**
-  String get reportPickerHousehold;
-
   /// Report picker on an independent list: section with the list's name
   ///
   /// In de, this message translates to:
@@ -5701,12 +4945,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Liste'**
   String get reportKindList;
-
-  /// Report form (job 278 prototype): kind of the picked place, above its name
-  ///
-  /// In de, this message translates to:
-  /// **'Haushalt'**
-  String get reportKindHousehold;
 
   /// Report form: the picked item's, list's or household's name in quotes
   ///
@@ -5761,12 +4999,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Du hast keine E-Mail-Adresse angegeben, darum können wir dir nicht antworten. Heb die Nummer auf, wenn du nachfragen willst.'**
   String get reportNotMailed;
-
-  /// Report confirmation (job 278 prototype)
-  ///
-  /// In de, this message translates to:
-  /// **'Meldungen stehen nicht unter Deine Notizen, und niemand in deinem Haushalt sieht sie.'**
-  String get reportNotInNotes;
 
   /// Report confirmation on an independent list
   ///
@@ -6061,12 +5293,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Für eigene Skripte und Automationen'**
   String get accessKeysApiBody;
-
-  /// Job 500: Integrationen & Zugänge, at the top of the MCP and the API section: the household the keys listed there belong to, the one open now
-  ///
-  /// In de, this message translates to:
-  /// **'Schlüssel für „{household}“'**
-  String accessHousehold(String household);
 
   /// Integrationen & Zugänge on an independent list: the list the keys listed there belong to
   ///
@@ -7010,12 +6236,6 @@ abstract class AppLocalizations {
   /// **'Wer beitritt, kann Artikel sehen und ändern. Ihr teilt auch bisherige und häufige Käufe, Mengen, die Reihenfolge im Laden und Fotos. Andere Listen bleiben privat.'**
   String get marketListAccess;
 
-  /// Scope under a household name when inviting to a whole household
-  ///
-  /// In de, this message translates to:
-  /// **'Wer beitritt, kann alle Listen in diesem Haushalt sehen und bearbeiten.'**
-  String get marketHouseholdAccess;
-
   /// A personal offer is waiting for the recipient to accept
   ///
   /// In de, this message translates to:
@@ -7069,12 +6289,6 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Code erstellen'**
   String get marketCreateCode;
-
-  /// Laufzeit, wenn „Für eine Person“ schon in der Überschrift steht.
-  ///
-  /// In de, this message translates to:
-  /// **'7 Tage gültig'**
-  String get marketInviteValidity;
 
   /// Short cue in the existing title while the shopper has a pending direct invitation. No names or item data.
   ///

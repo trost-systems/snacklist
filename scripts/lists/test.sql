@@ -148,7 +148,6 @@ select :'review_manifest'<>:'prior_manifest' and :review_grants=:prior_count as 
 -- Both pickers must see the same usable store-review fixture. Walk through
 -- ordinary reviewer actions under the app role, rolling the entire probe back.
 begin;
-update public.app_switches set enabled=true where key='independent_lists';
 set local role authenticated;
 select set_config('request.jwt.claims',json_build_object(
   'sub',:'review_id','role','authenticated','session_id',gen_random_uuid())::text,true) as claims \gset

@@ -19,9 +19,7 @@ import 'fake_repository.dart';
 const _weekly = HouseholdList(id: 'weekly', name: 'Wocheneinkauf', position: 0);
 const _diy = HouseholdList(id: 'diy', name: 'Baumarkt', position: 1);
 
-/// Job 229, flag `list-declutter`: the list's header without list tabs, one
-/// switcher for household and list, a see-through header the list scrolls
-/// under, and the total as a row of the list.
+/// Independent lists have one switcher and no nested list tabs.
 void main() {
   setUpAll(() async {
     await fakeSupabase();
@@ -76,18 +74,19 @@ void main() {
     );
   }
 
-  testWidgets('flag off: the household chip and the list tabs, as before', (
+  testWidgets('the list switcher works before the first flag response', (
     tester,
   ) async {
     await pumpList(tester, flags: const {});
-    expect(key('household-chip'), findsOneWidget);
-    expect(key('list-tabs'), findsOneWidget);
-    expect(key('list-switcher'), findsNothing);
-    expect(find.byType(BackdropFilter), findsNothing);
+    expect(key('household-chip'), findsNothing);
+    expect(key('list-tabs'), findsNothing);
+    expect(key('list-switcher'), findsOneWidget);
+    await tester.tap(key('list-switcher'));
+    await tester.pumpAndSettle();
+    expect(key('switcher-sheet'), findsOneWidget);
   });
 
-  testWidgets('flag on: no list tabs; one switcher names the household over '
-      'the shown list', (tester) async {
+  testWidgets('the switcher names just the current list', (tester) async {
     final semantics = tester.ensureSemantics();
     await pumpList(tester);
     expect(key('list-tabs'), findsNothing);
@@ -95,7 +94,7 @@ void main() {
     final switcher = key('list-switcher');
     expect(
       find.descendant(of: switcher, matching: find.text('Zuhause')),
-      findsOneWidget,
+      findsNothing,
     );
     expect(
       find.descendant(of: switcher, matching: find.text('Wocheneinkauf')),
@@ -105,15 +104,12 @@ void main() {
       find.descendant(of: switcher, matching: find.byIcon(Icons.unfold_more)),
       findsOneWidget,
     );
-    final household = tester.getRect(find.text('Zuhause'));
-    final list = tester.getRect(find.text('Wocheneinkauf'));
-    expect(household.bottom, lessThanOrEqualTo(list.top + 1));
     expect(tester.getSize(switcher).height, greaterThanOrEqualTo(48));
     expect(
       tester.getSemantics(switcher),
       matchesSemantics(
-        label: 'Wocheneinkauf · Zuhause',
-        hint: 'Liste oder Haushalt wechseln',
+        label: 'Wocheneinkauf',
+        hint: 'Liste wechseln',
         isButton: true,
         isEnabled: true,
         hasEnabledState: true,
@@ -416,7 +412,7 @@ void main() {
   for (final scale in const [1.3, 1.6]) {
     for (final brightness in Brightness.values) {
       testWidgets('$scale text, ${brightness.name}: the header fits on '
-          '358 px, the switcher keeps both lines', (tester) async {
+          '358 px, the list title fits the switcher', (tester) async {
         await pumpList(
           tester,
           flags: {listDeclutterFlag},
@@ -427,15 +423,15 @@ void main() {
         );
         expect(tester.takeException(), isNull);
         final switcher = key('list-switcher');
-        for (final text in ['Zuhause', 'Wocheneinkauf']) {
-          final line = find.descendant(of: switcher, matching: find.text(text));
-          expect(line, findsOneWidget, reason: text);
-          expect(
-            tester.getRect(line).bottom,
-            lessThanOrEqualTo(tester.getRect(switcher).bottom),
-            reason: '$text inside the button',
-          );
-        }
+        final line = find.descendant(
+          of: switcher,
+          matching: find.text('Wocheneinkauf'),
+        );
+        expect(line, findsOneWidget);
+        expect(
+          tester.getRect(line).bottom,
+          lessThanOrEqualTo(tester.getRect(switcher).bottom),
+        );
         expect(tester.getSize(switcher).height, greaterThanOrEqualTo(48));
         expect(tester.getRect(key('list-edit')).right, lessThanOrEqualTo(358));
         expect(tester.takeException(), isNull);

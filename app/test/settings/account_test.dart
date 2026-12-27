@@ -11,7 +11,6 @@ import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/session/social_sign_in.dart';
 import 'package:family_groceries/settings/account_repository.dart';
 import 'package:family_groceries/settings/account_screen.dart';
-import 'package:family_groceries/settings/delete_account_dialog.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -162,39 +161,39 @@ void main() {
     expect(account.deleteCalls, 0);
   });
 
-  group('says what happens to the household', () {
+  group('explains what happens to each list', () {
     for (final (fate, text) in [
       (
         const FateKept('Zuhause', ['Lea']),
-        'Der Haushalt „Zuhause“ bleibt für Lea mit der ganzen Liste erhalten. '
-            'Deine Einträge bleiben dort, aber ohne deinen Namen.',
+        'Die Liste „Zuhause“ bleibt für Lea erhalten. Deine Einträge '
+            'bleiben dort ohne deinen Namen.',
       ),
       (
         const FateKept('WG', ['Anna', 'Lea', 'Max']),
-        'Der Haushalt „WG“ bleibt für Anna, Lea und Max mit der ganzen Liste '
-            'erhalten. Deine Einträge bleiben dort, aber ohne deinen Namen.',
+        'Die Liste „WG“ bleibt für Anna, Lea und Max erhalten. Deine '
+            'Einträge bleiben dort ohne deinen Namen.',
       ),
       (
-        const FateKept('Hütte', ['Lea'], isList: true),
+        const FateKept('Hütte', ['Lea']),
         'Die Liste „Hütte“ bleibt für Lea erhalten. '
             'Deine Einträge bleiben dort ohne deinen Namen.',
       ),
       (
-        const FateKept('Hütte', [], isList: true),
+        const FateKept('Hütte', []),
         'Die anderen behalten die Liste „Hütte“. '
             'Deine Einträge bleiben dort ohne deinen Namen.',
       ),
       (
-        const FateDeleted('Geschenke', isList: true),
+        const FateDeleted('Geschenke'),
         'Nur du nutzt „Geschenke“. '
             'Die Liste wird mit Verlauf, Kategorien und Läden gelöscht.',
       ),
       (
         const FateDeleted('Zuhause'),
-        'Du bist das letzte Mitglied. Deshalb wird der Haushalt „Zuhause“ mit '
-            'Liste, Verlauf, Kategorien und Läden gelöscht.',
+        'Nur du nutzt „Zuhause“. Die Liste wird mit Verlauf, '
+            'Kategorien und Läden gelöscht.',
       ),
-      (null, 'Du bist in keinem Haushalt, geteilte Daten gibt es nicht.'),
+      (null, 'Du bist auf keiner Liste, geteilte Daten gibt es nicht.'),
     ]) {
       testWidgets('${fate.runtimeType}: $text', (tester) async {
         account.fateResult = [?fate];
@@ -344,7 +343,7 @@ void main() {
     );
     await tapKey(tester, 'account-delete');
     expect(
-      find.text('Du bist in keinem Haushalt, geteilte Daten gibt es nicht.'),
+      find.text('Du bist auf keiner Liste, geteilte Daten gibt es nicht.'),
       findsOneWidget,
     );
     await confirm(tester);
@@ -359,7 +358,7 @@ void main() {
     await openDialog(tester);
     expect(
       find.text(
-        'Keine Internetverbindung. Was mit deinem Haushalt passiert, konnte '
+        'Keine Internetverbindung. Was mit deinen Listen passiert, konnte '
         'nicht geladen werden.',
       ),
       findsOneWidget,
@@ -593,7 +592,7 @@ void main() {
       await tapDelete(tester);
       expect(
         find.text(
-          'Ein Jahresabo für diesen Haushalt läuft weiter, bis es gekündigt '
+          'Ein Jahresabo für diese Liste läuft weiter, bis es gekündigt '
           'wird.',
         ),
         findsOneWidget,
@@ -744,7 +743,7 @@ void main() {
       await tapKey(tester, 'account-delete');
       expect(
         find.textContaining(
-          'Was mit deinem Haushalt passiert, konnte nicht geladen werden',
+          'Was mit deinen Listen passiert, konnte nicht geladen werden',
         ),
         findsOneWidget,
       );
@@ -793,91 +792,6 @@ void main() {
         ),
         findsOneWidget,
       );
-    });
-  });
-
-  group('archived households go with the account (job 68)', () {
-    /// The dialog alone, with the archive UI's flag as [archiveTexts].
-    Future<void> openWith(
-      WidgetTester tester, {
-      required bool archiveTexts,
-    }) async {
-      await pump(
-        tester,
-        Scaffold(
-          body: Builder(
-            builder: (context) => TextButton(
-              key: const ValueKey('open'),
-              onPressed: () => showDialog<AccountDeleted>(
-                context: context,
-                builder: (_) => DeleteAccountDialog(
-                  repository: account,
-                  archiveTexts: archiveTexts,
-                ),
-              ),
-              child: const SizedBox.square(dimension: 40),
-            ),
-          ),
-        ),
-      );
-      await tapKey(tester, 'open');
-    }
-
-    final ack = find.byKey(const ValueKey('account-delete-premium-ack'));
-
-    testWidgets("an archived household's premium is not named (Legal N-369), "
-        "and only the account's own asks for the tick", (tester) async {
-      account
-        ..fateResult = const [
-          FateKept('Zuhause', ['Lea']),
-        ]
-        ..archived = [const ArchivedFate('Ferien', unlocked: true)];
-      await openWith(tester, archiveTexts: true);
-      expect(
-        find.text(
-          'Dein archivierter Haushalt „Ferien“ wird mit deinem Konto '
-          'gelöscht.',
-        ),
-        findsOneWidget,
-      );
-      expect(ack, findsNothing);
-      await confirm(tester);
-      expect(confirmEnabled(tester), isTrue);
-    });
-
-    testWidgets('with the archive UI off archived households are not named', (
-      tester,
-    ) async {
-      account
-        ..fateResult = const [
-          FateKept('Zuhause', ['Lea']),
-        ]
-        ..archived = [const ArchivedFate('Ferien', unlocked: true)];
-      await openWith(tester, archiveTexts: false);
-      expect(
-        find.byKey(const ValueKey('account-delete-archived')),
-        findsNothing,
-      );
-      expect(ack, findsNothing);
-    });
-
-    testWidgets('archived households without premium are named, nothing '
-        'more is asked', (tester) async {
-      account
-        ..fateResult = const []
-        ..archived = [const ArchivedFate('Ferien'), const ArchivedFate('Büro')];
-      await openWith(tester, archiveTexts: true);
-      expect(
-        find.text(
-          'Deine archivierten Haushalte „Ferien“ und „Büro“ werden mit deinem '
-          'Konto gelöscht.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.textContaining('Meine Daten exportieren'), findsOneWidget);
-      expect(ack, findsNothing);
-      await confirm(tester);
-      expect(confirmEnabled(tester), isTrue);
     });
   });
 }

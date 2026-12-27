@@ -8,7 +8,6 @@ import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/guides/guide_page.dart';
 import 'package:family_groceries/guides/model.dart';
 import 'package:family_groceries/household/create_household_screen.dart';
-import 'package:family_groceries/household/invite_partner_screen.dart';
 import 'package:family_groceries/household/join_request_waiting.dart';
 import 'package:family_groceries/household/join_screen.dart';
 import 'package:family_groceries/household/pending_invite.dart';
@@ -458,7 +457,7 @@ String? authRedirect(
             link != null &&
             Uri.parse(link).path == joinCodePath =>
       link,
-    NeedsHousehold(independent: true) when uri.path == newHouseholdPath => null,
+    NeedsHousehold() when uri.path == newHouseholdPath => null,
     NeedsHousehold() when _beforeHousehold.contains(uri.path) => carry(
       uri.path,
     ),
@@ -472,13 +471,12 @@ String? authRedirect(
             pending.step.beforeAccount =>
       carry(onboardingPath(resumeAt(pending, signedIn: true))),
     // Before `next`: the setup finishes before anything else opens.
-    InHousehold()
-        when pending != null &&
-            (!pending.created || pending.step != OnboardingStep.invite) =>
-      carry(onboardingPath(OnboardingStep.setup)),
+    InHousehold() when pending != null => carry(
+      onboardingPath(OnboardingStep.setup),
+    ),
     InHousehold() when next != null && !shellNextWaits => next,
     InHousehold() when invite != null => joinPath(invite),
-    InHousehold(independent: true)
+    InHousehold()
         when const {
           householdPath,
           invitesPath,
@@ -493,18 +491,12 @@ String? authRedirect(
     InHousehold() when offerOnboardingPaywall => carry(onboardingPaywallPath),
     InHousehold()
         when pending == null &&
-            (uri.path == invitePartnerPath ||
-                uri.path == newHouseholdPath ||
+            (uri.path == newHouseholdPath ||
                 uri.path == joinCodePath ||
                 inMoreTab(uri) ||
                 inListTab(uri) ||
                 _legacyShoppingLink(uri)) =>
       uri.toString(),
-    // Where the list would open. A shell `next` rides on the address and
-    // opens once this step and the Premium page are left.
-    InHousehold() when pending != null => carry(
-      onboardingPath(OnboardingStep.invite),
-    ),
     InHousehold() => listPath,
   };
   return target == null || target == uri.toString() ? null : target;
@@ -681,11 +673,11 @@ List<RouteBase> moreTabRoutes() => [
     path: morePath,
     builder: (_, _) => const MoreScreen(),
     routes: [
+      for (final path in const ['invites', 'household'])
+        GoRoute(path: path, redirect: (_, _) => listPath),
       for (final (path, page) in const [
         ('access', MorePage.access),
         ('account', MorePage.account),
-        ('invites', MorePage.invites),
-        ('household', MorePage.household),
         ('lifetime', MorePage.premium),
         ('usage-data', MorePage.usageData),
         ('tips', MorePage.tips),
@@ -805,13 +797,10 @@ List<RouteBase> appRoutes({
     path: newHouseholdPath,
     builder: (context, _) =>
         context.read<SessionCubit>().state is NeedsHousehold
-        ? const CreateHouseholdScreen()
-        : const CreateHouseholdScreen(from: HouseholdOrigin.switcher),
+        ? const CreateListScreen()
+        : const CreateListScreen(from: HouseholdOrigin.switcher),
   ),
-  GoRoute(
-    path: invitePartnerPath,
-    builder: (_, _) => const InvitePartnerScreen(),
-  ),
+  GoRoute(path: invitePartnerPath, redirect: (_, _) => listPath),
   GoRoute(path: joinCodePath, builder: (_, _) => const JoinScreen()),
   GoRoute(
     path: '/join/:code',

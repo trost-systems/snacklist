@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:family_groceries/analytics/events.dart' show JoinMethod;
-import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/design/code_field.dart';
 import 'package:family_groceries/design/field_border.dart';
@@ -17,7 +16,6 @@ import 'package:family_groceries/household/pending_invite.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/onboarding/draft.dart';
 import 'package:family_groceries/onboarding/onboarding_cubit.dart';
-import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -108,21 +106,15 @@ class _JoinCodeViewState() extends State<_JoinCodeView> {
     final theme = Theme.of(context);
     final cubit = context.read<JoinCodeCubit>();
     final state = context.watch<JoinCodeCubit>().state;
-    final fromLists = context.select<Flags?, bool>(
-      (flags) => flags?.isOn(independentListsFlag) ?? false,
-    );
-    final listInvite = state is CodeFound && state.invite.independent;
     final colors = MarketPreference.previewOf(context)?.of(theme.brightness);
-    final label = listInvite ? l10n.flatJoin : l10n.jh2JoinCodeJoin;
+    final label = l10n.flatJoin;
     final submit = state is CodeFound
         ? () => unawaited(_join(state, colors))
         : null;
     return OnboardingPage(
-      title: fromLists || listInvite ? l10n.joinWithCode : l10n.joinTitle,
+      title: l10n.joinWithCode,
       listKey: const ValueKey('join-code-screen'),
-      onBack: () => context.read<OnboardingCubit>().at(
-        fromLists ? OnboardingStep.who : OnboardingStep.name,
-      ),
+      onBack: () => context.read<OnboardingCubit>().at(OnboardingStep.who),
       children: [
         Semantics(
           header: true,
@@ -134,9 +126,7 @@ class _JoinCodeViewState() extends State<_JoinCodeView> {
           ),
         ),
         const SizedBox(height: HlSpace.s2),
-        Text(
-          fromLists || listInvite ? l10n.flatCodeHelp : l10n.jh2JoinCodeHelp,
-        ),
+        Text(l10n.flatCodeHelp),
         const SizedBox(height: HlSpace.s5),
         LabeledField(
           label: l10n.inviteCode,
@@ -172,13 +162,7 @@ class _JoinCodeViewState() extends State<_JoinCodeView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ProblemText(
-                householdProblemText(
-                  l10n,
-                  problem,
-                  independent: independentMembership(
-                    context.read<SessionCubit>().state,
-                  ),
-                ),
+                householdProblemText(l10n, problem),
                 key: const ValueKey('join-code-problem'),
               ),
               Align(
@@ -233,9 +217,7 @@ class const InvitePreviewCard({
         household,
       ),
       (null, final household?) => l10n.jh2InvitedTo(household),
-      (_, null) when invite.independent => l10n.flatJoinPreview,
-      (final inviter?, null) => l10n.jh2InvitedByInviter(inviter),
-      (null, null) => l10n.jh2InvitedToHousehold,
+      (_, null) => l10n.flatJoinPreview,
     };
     final facts = [
       if (fields.members) l10n.jh2PreviewMembers(invite.members),
@@ -259,7 +241,7 @@ class const InvitePreviewCard({
                 fontWeight: FontWeight.w700,
               ),
             ),
-            if (invite.independent) Text(l10n.flatJoinHint),
+            Text(l10n.flatJoinHint),
             if (facts.isNotEmpty)
               Text(
                 facts.join(' · '),

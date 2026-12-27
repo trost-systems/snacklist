@@ -11,7 +11,6 @@ import 'package:family_groceries/design/pointy_hex.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/design/word_wrap.dart';
-import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/household/switcher_sheet.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/add_sheet/add_sheet_cubit.dart';
@@ -42,7 +41,6 @@ class const ProvideHints({
   Widget build(BuildContext context) => BlocProvider(
     key: ObjectKey(list),
     create: (context) {
-      final session = context.read<SessionCubit?>()?.state;
       final cubit = HintsCubit(
         context.read<HintStore?>() ?? const _NoHintStore(),
         list,
@@ -50,7 +48,6 @@ class const ProvideHints({
           web: kIsWeb,
           platform: defaultTargetPlatform,
         ),
-        kind: session is InHousehold ? session.household.kind : null,
         host: context.read<HintHost?>() ?? const HintHost(),
         analytics: context.read<Analytics?>(),
         flags: context.read<Flags?>(),
@@ -72,7 +69,6 @@ class const _NoHintStore() implements HintStore {
 
 /// Tells the hints what is on screen: the add sheet, a dialog or sheet on
 /// the root navigator, the keyboard, another tab or a page over the list,
-/// and the household's kind.
 class const _HintScreen({required final Widget child}) extends StatefulWidget {
   @override
   State<_HintScreen> createState() => _HintScreenState();
@@ -105,7 +101,6 @@ class _HintScreenState() extends State<_HintScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final session = context.watch<SessionCubit?>()?.state;
     final covered =
         (_popups?.open ?? false) ||
         MediaQuery.viewInsetsOf(context).bottom > 0 ||
@@ -113,11 +108,10 @@ class _HintScreenState() extends State<_HintScreen> {
     final listHidden =
         !TickerMode.valuesOf(context).enabled ||
         !(ModalRoute.of(context)?.isCurrent ?? true);
-    final kind = session is InHousehold ? session.household.kind : null;
     final cubit = context.read<HintsCubit>();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        cubit.screen(covered: covered, listHidden: listHidden, kind: kind);
+        cubit.screen(covered: covered, listHidden: listHidden);
       }
     });
     return widget.child;
@@ -237,21 +231,12 @@ void openHintAction(BuildContext context, HintAction action) =>
     switch (action) {
       HintAction.invite => openInvite(context),
       HintAction.access => context.go(accessPath),
-      HintAction.addHousehold => context.read<HintHost?>()?.addHousehold?.call(
-        context,
-      ),
     };
 
 /// Open the invite sheet wherever the list scope is available, including
 /// More in the signed-in shell. Fall back to the List tab without that scope.
-/// The classic household flow still has a separate invitations page.
 void openInvite(BuildContext context) {
   final session = context.read<SessionCubit?>()?.state;
-  final declutter = context.read<Flags?>()?.isOn(listDeclutterFlag) ?? false;
-  if (!declutter && !(session is InHousehold && session.independent)) {
-    context.go(invitesPath);
-    return;
-  }
   if (session is InHousehold && context.read<ListHolds?>() != null) {
     unawaited(
       showSwitcherSheet(context, initial: InvitePage(session.household.id)),
@@ -637,16 +622,7 @@ class const ChecklistCard({
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    // Mixed accounts may contain both household and single-list grants.
-    // Describe what the shopper actually joined on this destination.
-    final singleList = context.select<SessionCubit?, bool>(
-      (c) => switch (c?.state) {
-        InHousehold(:final household) => household.sharesOneList,
-        _ => false,
-      },
-    );
     final done = checklist.entries.where((e) => e.done).length;
-    final kind = (checklist.kind ?? HouseholdKind.other).name;
     final content = Padding(
       padding: const EdgeInsetsDirectional.only(
         start: HlSpace.s3,
@@ -672,26 +648,19 @@ class const ChecklistCard({
               title: switch (step) {
                 ChecklistStep.started when !checklist.joined =>
                   l10n.checklistStarted,
-                ChecklistStep.started =>
-                  singleList ? l10n.checklistJoinedList : l10n.checklistJoined,
-                ChecklistStep.invite => l10n.checklistInvite(kind),
+                ChecklistStep.started => l10n.checklistJoinedList,
+                ChecklistStep.invite => l10n.checklistInvite('other'),
                 ChecklistStep.firstShop => l10n.checklistShop,
-                ChecklistStep.assistant => l10n.checklistAssistant,
               },
               line: switch (step) {
                 ChecklistStep.started => null,
-                ChecklistStep.invite => l10n.checklistInviteBody(kind),
+                ChecklistStep.invite => l10n.checklistInviteBody('other'),
                 ChecklistStep.firstShop => l10n.listHint,
-                ChecklistStep.assistant => l10n.checklistAssistantBody,
               },
               action: switch (step) {
                 ChecklistStep.invite => (
                   l10n.hintInviteAction,
                   () => openInvite(context),
-                ),
-                ChecklistStep.assistant => (
-                  l10n.checklistOpen,
-                  () => context.go(accessPath),
                 ),
                 ChecklistStep.started || ChecklistStep.firstShop => null,
               },

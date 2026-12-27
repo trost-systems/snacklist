@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:family_groceries/design/tokens.g.dart';
-import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/foldout_chips.dart';
 import 'package:family_groceries/list/list_view/dividers.dart';
@@ -63,20 +62,15 @@ final appComponents = [
   ]),
   component(_path, 'ChecklistCard', [
     plain(
-      'Verein',
+      'Geteilte Liste',
       (context) => SizedBox(
         width: 390,
         child: ChecklistCard(
-          checklist: const Checklist(
-            [
-              (step: ChecklistStep.started, done: true),
-              (step: ChecklistStep.invite, done: true),
-              (step: ChecklistStep.firstShop, done: false),
-              (step: ChecklistStep.assistant, done: false),
-            ],
-            kind: HouseholdKind.club,
-            joined: false,
-          ),
+          checklist: const Checklist([
+            (step: ChecklistStep.started, done: true),
+            (step: ChecklistStep.invite, done: true),
+            (step: ChecklistStep.firstShop, done: false),
+          ], joined: false),
           onDismiss: () {},
         ),
       ),

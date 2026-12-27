@@ -114,7 +114,7 @@ void main() {
       const home = Household(
         id: 'legacy',
         name: 'Home',
-        sharingName: 'Groceries',
+        listId: 'groceries',
         isDefault: true,
       );
       await go(const InHousehold('u1', home, [home]));

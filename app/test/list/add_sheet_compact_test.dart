@@ -261,7 +261,6 @@ void main() {
         'added-quantity',
         'added-quantity-plus',
         'chip-store',
-        'chip-category',
         'chip-details',
       ]) {
         expect(inSheet(key(control)).hitTestable(), findsOneWidget);
@@ -269,7 +268,7 @@ void main() {
       expect(key('added-brand'), findsNothing, reason: 'no brand field');
       expect(key('added-properties'), findsNothing, reason: 'folded');
       final chips = [
-        for (final k in ['added-quantity', 'chip-store', 'chip-category'])
+        for (final k in ['added-quantity', 'chip-store', 'chip-details'])
           tester.getRect(key(k)),
       ];
       expect(
@@ -307,7 +306,7 @@ void main() {
       expect(item(tester, 'Milch').quantity, '3');
     });
 
-    testWidgets('a store and a category picked save at once; one picker '
+    testWidgets('a store picked saves at once; one picker '
         'opens at a time, its options in one sideways line', (tester) async {
       await pumpList(tester);
       await open(tester);
@@ -317,10 +316,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(key('options-line'), findsOneWidget);
       expect(_scrollsSideways(tester, key('store-option-dm')), isTrue);
-      await tester.tap(key('chip-category'));
-      await tester.pumpAndSettle();
-      expect(key('store-option-dm'), findsNothing, reason: 'one at a time');
-      expect(_scrollsSideways(tester, key('category-option-other')), isTrue);
+      expect(key('chip-category'), findsNothing);
       await tester.tap(key('chip-details'));
       await tester.pumpAndSettle();
       expect(key('options-line'), findsNothing);
@@ -341,12 +337,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(key('options-line'), findsNothing, reason: 'a pick folds it');
 
-      await tester.tap(key('chip-category'));
-      await tester.pumpAndSettle();
-      await tester.tap(key('category-option-other'));
-      await tester.pump();
-      expect(item(tester, 'Milch').categoryId, 'other');
-      await tester.pumpAndSettle();
+      expect(key('chip-category'), findsNothing);
       expect(key('added-quantity'), findsOneWidget, reason: 'the chips stay');
     });
 
@@ -354,27 +345,24 @@ void main() {
       await pumpList(
         tester,
         seed: (repo) => repo
-          ..categories = [
+          ..stores = [
             for (var i = 0; i < 14; i++)
-              Category(id: 'c$i', name: 'Kategorie $i', sortOrder: i),
+              Store(id: 'c$i', name: 'Laden $i', sortOrder: i),
           ]
-          ..parsed['Milch'] = const ParsedEntry(
-            name: 'Milch',
-            categoryId: 'c13',
-          ),
+          ..parsed['Milch'] = const ParsedEntry(name: 'Milch', storeId: 'c13'),
       );
       await open(tester);
       await add(tester, 'Milch');
-      expect(item(tester, 'Milch').categoryId, 'c13');
-      await tester.tap(key('chip-category'));
+      expect(item(tester, 'Milch').storeId, 'c13');
+      await tester.tap(key('chip-store'));
       await tester.pumpAndSettle();
       final surface = tester.getRect(key('add-sheet-surface'));
-      final own = tester.getRect(key('category-option-c13'));
+      final own = tester.getRect(key('store-option-c13'));
       expect(own.left, greaterThanOrEqualTo(surface.left));
       expect(own.right, lessThanOrEqualTo(surface.right));
-      expect(key('category-option-c13').hitTestable(), findsOneWidget);
+      expect(key('store-option-c13').hitTestable(), findsOneWidget);
       expect(
-        tester.getRect(key('category-option-c0')).right,
+        tester.getRect(key('store-option-c0')).right,
         lessThan(surface.left),
         reason: 'the line scrolled to it',
       );
@@ -533,7 +521,7 @@ void main() {
       await pumpList(tester);
       await open(tester);
       await add(tester, 'Milch');
-      await tester.drag(key('chip-category'), const Offset(0, 120));
+      await tester.drag(key('chip-store'), const Offset(0, 120));
       await expectClosed(tester);
     });
 
@@ -541,7 +529,7 @@ void main() {
       await pumpList(tester);
       await open(tester);
       await add(tester, 'Milch');
-      await tester.drag(key('chip-category'), const Offset(0, -60));
+      await tester.drag(key('chip-store'), const Offset(0, -60));
       await tester.pumpAndSettle();
       expect(sheetCubit(tester).state.open, isTrue);
     });
@@ -721,7 +709,6 @@ void main() {
               'added-quantity',
               'added-quantity-plus',
               'chip-store',
-              'chip-category',
               'chip-details',
             ];
             inView('folded', chips);
@@ -734,7 +721,6 @@ void main() {
             );
             for (final (chip, panel) in [
               ('chip-store', 'store-option-lidl'),
-              ('chip-category', 'category-option-chilled'),
               ('chip-details', 'added-properties'),
             ]) {
               await tester.tap(key(chip));

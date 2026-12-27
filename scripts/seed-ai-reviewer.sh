@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Seeds the account the AI directory reviewers sign in with (job 415, docs/connectors/README.md):
-# one household with the stores dm, Lidl, Edeka and IKEA, each in its usual sections, and synthetic
+# one list with the stores dm, Lidl, Edeka and IKEA, each in its usual sections, and synthetic
 # sample items. The user must exist already (created confirmed, with a password, by Ops).
 # IKEA has no seeded layout in the app, so its walk order is set here: furnishings first, fresh food
 # and drugstore hidden.
-# Safe to run again: the household is found by a request id derived from the user id, a store that
+# Safe to run again: the list is found by a request id derived from the user id, a store that
 # exists is kept, and an item already open on the list is not added twice.
 # Never run against production from CI. The lead runs it by hand after merge.
 # Usage: AI_REVIEWER_DB_URL=<postgres URL of the target database> scripts/seed-ai-reviewer.sh <user-id>
@@ -25,11 +25,10 @@ select set_config('request.jwt.claims',
   json_build_object('sub', :'uid', 'role', 'authenticated')::text, true) \gset
 set local role authenticated;
 
-select h.id as household from public.create_household(
+select public.create_independent_list(
   p_request_id => md5('ai-reviewer:' || :'uid')::uuid,
-  p_name => 'Haushalt Beispiel (Testkonto)',
-  p_default_stores => false
-) h \gset
+  p_name => 'Einkauf (Testkonto)'
+) as household \gset
 
 \o /dev/null
 select public.add_store(:'household'::uuid, s) from unnest(array['dm', 'Lidl', 'Edeka', 'IKEA']) s;

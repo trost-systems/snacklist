@@ -18,7 +18,6 @@ import 'package:family_groceries/feedback/screen_capture.dart';
 import 'package:family_groceries/feedback/shake.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/list_cubit.dart';
-import 'package:family_groceries/list/list_names.dart';
 import 'package:family_groceries/list/list_repository.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/session/session_cubit.dart';
@@ -347,23 +346,11 @@ class _ListArrivalState() extends State<_ListArrival> {
       return;
     }
     final l10n = AppLocalizations.of(context);
-    if (session.independent) {
-      ScreenReader.of(context).announce(
-        l10n.flatArrived(
-          session.household.label(l10n),
-          list.items.values.where((i) => i.status == ItemStatus.active).length,
-        ),
-      );
-      return;
-    }
+
     ScreenReader.of(context).announce(
-      l10n.listTabArrived(
+      l10n.flatArrived(
+        session.household.label(l10n),
         list.items.values.where((i) => i.status == ItemStatus.active).length,
-        switch (list.shownList) {
-          final shown? => listName(shown, l10n),
-          null => l10n.listMain,
-        },
-        session.household.name,
       ),
     );
   }

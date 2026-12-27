@@ -1,5 +1,5 @@
-// Job 352 (IO4): behind the PostHog flag `learned-order` the household's list follows the order its
-// members tick in. The app switches the household to `learned` (`set_order_mode`), each store shows
+// Job 352 (IO4): each list follows the order its
+// members tick in. Each store shows
 // one run in walk order without category dividers, the edit sheet's „Neben …“ chip places an item
 // (`place_item`), and the server detects trips from the app's ticks (`detect_trips`, pg_cron in
 // production, called here) and replays their walks into the items' sort keys.
@@ -62,7 +62,7 @@ async function serverOrder({ api, storeId }: Household): Promise<string[]> {
 
 async function waitForLearned({ api, household }: Household): Promise<void> {
   await expect.poll(async () => (await api.from('households').select('order_mode').eq('id', household).single()).data?.order_mode,
-    { message: 'the flag switched the household to the learned order' }).toBe('learned');
+    { message: 'the list is in learned order' }).toBe('learned');
 }
 
 /**
@@ -216,11 +216,12 @@ test('LEARNED ORDER: switching detection off in Einstellungen removes the person
   expect(await detect(h), 'ticks from before the switch never count').toBe(0);
 });
 
-test('LEARNED ORDER off: category dividers as before, and a tick is an app tick without its tap time', async ({ browser }) => {
+test('Trip detection off: the list still uses learned order, and a tick is an app tick without its tap time', async ({ browser }) => {
   const page = await newPage(browser, {});
   const h = await startHousehold(page, 'learned-flag-off');
-  await expect.poll(() => sectionHeadings(page, store), { message: 'one divider per category' }).toHaveLength(items.length);
-  expect((await h.api.from('households').select('order_mode').eq('id', h.household).single()).data?.order_mode).toBe('categories');
+  await expect.poll(() => sectionItems(page, store)).toHaveLength(items.length);
+  expect(await sectionHeadings(page, store)).toEqual([]);
+  expect((await h.api.from('households').select('order_mode').eq('id', h.household).single()).data?.order_mode).toBe('learned');
 
   await tickSaved(page, 'Brot');
   const { data: events, error } = await adminClient().from('item_events').select('source, client_at')

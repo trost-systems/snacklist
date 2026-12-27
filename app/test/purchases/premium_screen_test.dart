@@ -1392,7 +1392,7 @@ void main() {
       expect(key('premium-household-only'), findsOneWidget);
       expect(
         find.text(
-          'Diese Freischaltung gilt für euren Haushalt. Snacklist Premium '
+          'Diese Freischaltung gilt für diese Liste. Snacklist Premium '
           'selbst gilt für dein Konto.',
         ),
         findsOneWidget,

@@ -32,7 +32,7 @@ class FakeHouseholds(final FakeAuth fakeAuth)
 
   /// Null while the server is using the legacy picker. Each converted
   /// membership carries a list ID distinct from its compatibility key.
-  Map<String, String>? listIds;
+  Map<String, String>? listIds = {};
   final paused = <String>{};
 
   /// Invite code to the household it leads to.
@@ -53,10 +53,10 @@ class FakeHouseholds(final FakeAuth fakeAuth)
   /// newer registry dropped them.
   final unknownChains = <String>{};
 
-  /// `my_households` fails: the reload after an RPC.
+  /// `my_shopping_lists` fails: the reload after an RPC.
   var failReads = false;
 
-  /// While set, a `my_households` answer is read at once but sent only when
+  /// While set, a `my_shopping_lists` answer is read at once but sent only when
   /// it completes: a reload that started before a change answers after it.
   Completer<void>? holdReads;
 
@@ -163,10 +163,10 @@ class FakeHouseholds(final FakeAuth fakeAuth)
           request,
         );
       }
-      if (failReads && path == 'rpc/my_households') {
+      if (failReads && path == 'rpc/my_shopping_lists') {
         return _json({'message': 'timeout'}, 503, request);
       }
-      if (holdReads case final hold? when path == 'rpc/my_households') {
+      if (holdReads case final hold? when path == 'rpc/my_shopping_lists') {
         final answer = _answer(request.method, path, request.url, body);
         await hold.future;
         return _json(answer, 200, request);
@@ -216,21 +216,15 @@ class FakeHouseholds(final FakeAuth fakeAuth)
       case ('POST', 'rpc/my_shopping_lists') when listIds == null:
         return null;
       case ('POST', 'rpc/my_shopping_lists'):
-      case ('POST', 'rpc/my_households'):
         return [
           for (final id in mine)
             {
               'id': id,
               'name': households[id]!.name,
-              if (path == 'rpc/my_shopping_lists') ...{
-                'list_id': listIds?[id],
+              'list_id': listIds?[id] ?? id,
+              if (listIds?[id] != null)
                 'list_name': 'List ${households[id]!.name}',
-                'capture_paused': paused.contains(id),
-              } else if (body['p_list_signals'] == true) ...{
-                if (listIds?[id] != null)
-                  'sharing_name': 'List ${households[id]!.name}',
-                'capture_paused': paused.contains(id),
-              },
+              'capture_paused': paused.contains(id),
               'kind': kinds[id],
               'role': households[id]!.members.first == _user
                   ? 'owner'
@@ -268,7 +262,7 @@ class FakeHouseholds(final FakeAuth fakeAuth)
         return null;
       case ('POST', 'rpc/set_capture_list'):
         final target = mine
-            .where((id) => listIds?[id] == body['p_list'])
+            .where((id) => (listIds?[id] ?? id) == body['p_list'])
             .firstOrNull;
         if (target == null) {
           throw const _Refused('not_member');
@@ -276,13 +270,10 @@ class FakeHouseholds(final FakeAuth fakeAuth)
         defaults[_user] = target;
         paused.clear();
         return null;
-      case ('POST', 'rpc/set_default_household'):
-        defaults[_user] = household();
-        return null;
-      case ('POST', 'rpc/create_household'):
+      case ('POST', 'rpc/create_independent_list'):
         final key = (_user, body['p_request_id']! as String);
         if (_requests[key] case final id?) {
-          return {'id': id, 'name': households[id]!.name};
+          return id;
         }
         if (mine.length >= 20) {
           throw const _Refused('too_many_households');
@@ -293,7 +284,7 @@ class FakeHouseholds(final FakeAuth fakeAuth)
         households[id]!.stores.addAll([
           for (final s in body['p_stores']! as List<Object?>) s! as String,
         ]);
-        return {'id': id, 'name': body['p_name']};
+        return id;
       case ('POST', 'rpc/add_store'):
         final id = household();
         final name = body['p_name']! as String;
@@ -369,8 +360,10 @@ class FakeHouseholds(final FakeAuth fakeAuth)
         }
         requests.remove(id);
         return null;
-      case ('POST', 'rpc/leave_household'):
-        final id = household();
+      case ('POST', 'rpc/leave_shopping_list'):
+        final id = mine.singleWhere(
+          (id) => (listIds?[id] ?? id) == body['p_list'],
+        );
         mine.remove(id);
         final left = households[id]!..members.remove(_user);
         if (defaults[_user] == id) {
@@ -382,22 +375,25 @@ class FakeHouseholds(final FakeAuth fakeAuth)
         if (left.members.isEmpty) {
           households.remove(id);
         }
-        return {
-          'status': 'left',
-          'deleted': left.members.isEmpty,
-          'archived': false,
-        };
-      case ('POST', 'rpc/unarchive_household'):
-        final id = body['p_household']! as String;
-        member(_user, id, 'Archiviert');
-        return {'status': 'unarchived'};
-      case ('PATCH', 'households'):
-        final id = url.queryParameters['id']!.substring('eq.'.length);
-        households[id]!.name = body['name']! as String;
+        return {'status': 'left', 'deleted': left.members.isEmpty};
+      case ('POST', 'rpc/rename_list'):
+        final id = mine.singleWhere(
+          (id) => (listIds?[id] ?? id) == body['p_list'],
+        );
+        households[id]!.name = body['p_name']! as String;
         return null;
     }
     throw StateError('no fake for $method $path');
   }
+
+  @override
+  RealtimeChannel channel(
+    String name, {
+    RealtimeChannelConfig opts = const RealtimeChannelConfig(),
+  }) => FakeMembershipChannel();
+
+  @override
+  Future<String> removeChannel(RealtimeChannel channel) async => 'ok';
 
   @override
   GoTrueClient get auth => fakeAuth;

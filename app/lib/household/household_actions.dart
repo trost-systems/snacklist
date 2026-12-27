@@ -8,7 +8,7 @@ import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/purchases/premium_dialogs.dart';
 import 'package:family_groceries/purchases/refund_help.dart';
-import 'package:family_groceries/session/household_name.dart';
+import 'package:family_groceries/session/list_title.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -17,22 +17,21 @@ import 'package:material_ui/material_ui.dart';
 
 /// Runs a household call the way the page does: busy while it runs, a
 /// refusal told. Whether it went through.
-typedef HouseholdRun = Future<bool> Function(Future<void> Function() call);
+typedef ListAction = Future<bool> Function(Future<void> Function() call);
 
 /// Asks for a new name and renames [household] (More's Haushalt page and
 /// the switcher sheet share it).
-Future<void> renameHousehold(
+Future<void> renameShoppingList(
   BuildContext context,
   Household household, {
-  required HouseholdRun run,
+  required ListAction run,
 }) async {
   final session = context.read<SessionCubit>();
-  final market = household.independent ? activeMarketColors(context) : null;
+  final market = activeMarketColors(context);
   final name = await showDialog<String>(
     context: context,
     builder: (_) => _RenameDialog(
       household.label(AppLocalizations.of(context)),
-      independent: household.independent,
       market: market,
     ),
   );
@@ -47,11 +46,11 @@ Future<void> renameHousehold(
 /// yearly plan's subscriber hears that billing continues (H-85), then the
 /// list shows. [onMembers] hears the members fetched for the dialog.
 /// Whether the user left.
-Future<bool> leaveHousehold(
+Future<bool> leaveShoppingList(
   BuildContext context, {
   required String userId,
   required Household household,
-  required HouseholdRun run,
+  required ListAction run,
   ValueChanged<List<HouseholdMember>>? onMembers,
 }) async {
   final session = context.read<SessionCubit>();
@@ -73,12 +72,11 @@ Future<bool> leaveHousehold(
     return false;
   }
   final accountLifetime = holdsAccountLifetime(context);
-  final market = household.independent ? activeMarketColors(context) : null;
+  final market = activeMarketColors(context);
   final choice = await showDialog<bool>(
     context: context,
     builder: (_) => _LeaveDialog(
       household: household.label(AppLocalizations.of(context)),
-      independent: household.independent,
       owner: household.role == HouseholdRole.owner,
       alone: alone,
       unlocked: unlocked,
@@ -100,7 +98,7 @@ Future<bool> leaveHousehold(
   final left = await run(
     () => session.leave(
       household.id,
-      confirmedList: household.independent ? household : null,
+      confirmedList: household,
       confirmedLast: alone,
     ),
   );
@@ -111,11 +109,8 @@ Future<bool> leaveHousehold(
 }
 
 /// The new name, or null when cancelled.
-class const _RenameDialog(
-  final String name, {
-  required final bool independent,
-  final MarketColors? market,
-}) extends StatefulWidget {
+class const _RenameDialog(final String name, {final MarketColors? market})
+    extends StatefulWidget {
   @override
   State<_RenameDialog> createState() => _RenameDialogState();
 }
@@ -131,8 +126,7 @@ class _RenameDialogState() extends State<_RenameDialog> {
   }
 
   void _save() {
-    if (!validHouseholdName(_name.text) ||
-        (widget.independent && _name.text.trim().runes.length > 60)) {
+    if (!validListTitle(_name.text)) {
       setState(() => _invalid = true);
       return;
     }
@@ -147,15 +141,11 @@ class _RenameDialogState() extends State<_RenameDialog> {
       key: const ValueKey('household-rename-field'),
       controller: _name,
       autofocus: true,
-      maxLength: widget.independent ? 60 : maxHouseholdName,
-      inputFormatters: const [HouseholdNameLimit()],
+      maxLength: 60,
+      inputFormatters: const [ListTitleLimit()],
       textCapitalization: TextCapitalization.sentences,
       decoration: InputDecoration(
-        errorText: _invalid
-            ? (widget.independent
-                  ? l10n.flatNameError
-                  : l10n.householdNameInvalid)
-            : null,
+        errorText: _invalid ? (l10n.flatNameError) : null,
       ),
       onSubmitted: (_) => _save(),
     );
@@ -175,9 +165,7 @@ class _RenameDialogState() extends State<_RenameDialog> {
     }
     return AlertDialog(
       key: const ValueKey('household-rename-dialog'),
-      title: Text(
-        widget.independent ? l10n.listRenameTitle : l10n.householdRenameTitle,
-      ),
+      title: Text(l10n.listRenameTitle),
       content: field,
       actions: [
         TextButton(
@@ -194,12 +182,9 @@ class _RenameDialogState() extends State<_RenameDialog> {
   }
 }
 
-/// What leaving does: the others keep the list, or the household goes
-/// with its last member, ending any household-bound Lifetime purchase.
 class const _LeaveDialog({
   required final String household,
   required final bool alone,
-  required final bool independent,
   required final bool owner,
   required final bool unlocked,
 
@@ -215,16 +200,12 @@ class const _LeaveDialog({
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (independent && alone && unlocked) Text(l10n.flatLast(household)),
+        if (alone && unlocked) Text(l10n.flatLast(household)),
         Text(switch ((alone, unlocked)) {
-          (false, _) when independent && owner => l10n.flatOwnerLeave(
-            household,
-          ),
-          (true, false) when independent => l10n.flatLast(household),
-          (true, true) when independent => l10n.flatLegacyEnds,
+          (false, _) when owner => l10n.flatOwnerLeave(household),
+          (true, false) => l10n.flatLast(household),
+          (true, true) => l10n.flatLegacyEnds,
           (false, _) => l10n.leaveShared,
-          (true, false) => l10n.leaveLast,
-          (true, true) => l10n.leaveLifetimeEnds(household),
         }),
         if (alone && unlocked && !accountLifetime)
           RefundHelpLink(
@@ -234,7 +215,7 @@ class const _LeaveDialog({
       ],
     );
     final colors = market;
-    if (independent && colors != null) {
+    if (colors != null) {
       return MarketDecision(
         key: const ValueKey('household-leave-dialog'),
         colors: colors,
@@ -251,11 +232,7 @@ class const _LeaveDialog({
     }
     return AlertDialog(
       key: const ValueKey('household-leave-dialog'),
-      title: Text(
-        independent
-            ? (alone ? l10n.listDeleteTitle(household) : l10n.flatLeave)
-            : l10n.leaveTitle(household),
-      ),
+      title: Text(alone ? l10n.listDeleteTitle(household) : l10n.flatLeave),
       content: SingleChildScrollView(child: body),
       actions: [
         TextButton(
@@ -267,11 +244,7 @@ class const _LeaveDialog({
           key: const ValueKey('household-leave-confirm'),
           style: dangerButtonStyle(context),
           onPressed: () => answer(true),
-          child: Text(
-            independent
-                ? (alone ? l10n.flatDelete : l10n.flatLeave)
-                : l10n.leaveHousehold,
-          ),
+          child: Text(alone ? l10n.flatDelete : l10n.flatLeave),
         ),
       ],
     );

@@ -73,7 +73,7 @@ void main() {
       db.calls.where((c) => c.startsWith('rpc/record_analytics_consent')),
       hasLength(1),
     );
-    await cubit.createHousehold('Zuhause');
+    await cubit.createShoppingList('Zuhause');
     await pumpEventQueue();
     expect(
       db.calls.where((c) => c.startsWith('rpc/record_analytics_consent')),
@@ -89,7 +89,7 @@ void main() {
   });
 
   test('creating a household sends household_created with its id', () async {
-    await cubit.createHousehold('Zuhause');
+    await cubit.createShoppingList('Zuhause');
     final events = await sent();
     expect(events.map((e) => e['event']), ['household_created']);
     expect(props(events.single)['household_id'], _home);
@@ -99,8 +99,8 @@ void main() {
 
   test("the switcher's create says so", () async {
     db.nextIds.add('5e1d2c3b-2222-4a2b-8c3d-2e9f6a1b0c03');
-    await cubit.createHousehold('Zuhause');
-    await cubit.createHousehold('Eltern', from: HouseholdOrigin.switcher);
+    await cubit.createShoppingList('Zuhause');
+    await cubit.createShoppingList('Eltern', from: HouseholdOrigin.switcher);
     final events = await sent();
     expect(
       [for (final e in events) props(e)['context']],
@@ -110,7 +110,7 @@ void main() {
   });
 
   test('a join the household confirms sends join_requested only', () async {
-    await cubit.createHousehold('Zuhause');
+    await cubit.createShoppingList('Zuhause');
     db.approval.add(_other);
     await cubit.join('ABCD2345');
     final events = await sent();
@@ -126,7 +126,7 @@ void main() {
   });
 
   test('a switch sends household_switched in the household shown', () async {
-    await cubit.createHousehold('Zuhause');
+    await cubit.createShoppingList('Zuhause');
     await cubit.join('ABCD2345');
     await cubit.switchTo(_home);
     await cubit.switchTo(_home);
@@ -143,7 +143,7 @@ void main() {
   });
 
   test('the stores picked in onboarding are counted, not named', () async {
-    await cubit.createHousehold(
+    await cubit.createShoppingList(
       'Zuhause',
       stores: const [NewStore('REWE'), NewStore('dm')],
     );
@@ -156,7 +156,7 @@ void main() {
       'event', () async {
     db.dropNextAnswer = true;
     await expectLater(
-      cubit.createHousehold('Zuhause', stores: const [NewStore('REWE')]),
+      cubit.createShoppingList('Zuhause', stores: const [NewStore('REWE')]),
       throwsA(
         isA<HouseholdError>().having(
           (e) => e.problem,
@@ -167,9 +167,12 @@ void main() {
     );
     expect(cubit.state, isA<NeedsHousehold>());
     // The retry's request id finds the household the first call made.
-    await cubit.createHousehold('Zuhause', stores: const [NewStore('REWE')]);
+    await cubit.createShoppingList('Zuhause', stores: const [NewStore('REWE')]);
     expect(cubit.state, isA<InHousehold>());
-    expect(db.calls.where((c) => c.contains('create_household')), hasLength(2));
+    expect(
+      db.calls.where((c) => c.contains('create_independent_list')),
+      hasLength(2),
+    );
     expect(db.memberships['peter'], [_home]);
     final events = await sent();
     expect(events.map((e) => e['event']), ['household_created']);
@@ -180,8 +183,8 @@ void main() {
     'a second create while one is out (double tap) sends nothing more',
     () async {
       await Future.wait([
-        cubit.createHousehold('Zuhause'),
-        cubit.createHousehold('Zuhause'),
+        cubit.createShoppingList('Zuhause'),
+        cubit.createShoppingList('Zuhause'),
       ]);
       expect(db.memberships['peter'], [_home]);
       expect((await sent()).map((e) => e['event']), ['household_created']);
@@ -211,7 +214,7 @@ void main() {
   });
 
   test('joining beside a household is a join too', () async {
-    await cubit.createHousehold('Zuhause');
+    await cubit.createShoppingList('Zuhause');
     await cubit.join('ABCD2345', method: JoinMethod.link);
     expect((await sent()).map((e) => e['event']), [
       'household_created',
@@ -221,7 +224,7 @@ void main() {
   });
 
   test('joining the household one is in already sends nothing', () async {
-    await cubit.createHousehold('Zuhause');
+    await cubit.createShoppingList('Zuhause');
     db.invites['ABCD2345'] = _home;
     await cubit.join('ABCD2345', method: JoinMethod.link);
     expect((await sent()).map((e) => e['event']), ['household_created']);
@@ -282,7 +285,7 @@ void main() {
   });
 
   test('signing out sends what waits first, then nothing', () async {
-    await cubit.createHousehold('Zuhause');
+    await cubit.createShoppingList('Zuhause');
     await cubit.signOut();
     await pumpEventQueue();
     analytics.track('store_reordered');
@@ -291,7 +294,7 @@ void main() {
 
   test('a household created whose reload fails still counts, in it', () async {
     db.failReads = true;
-    await expectLater(cubit.createHousehold('Zuhause'), throwsA(anything));
+    await expectLater(cubit.createShoppingList('Zuhause'), throwsA(anything));
     final events = await sent();
     expect(events.map((e) => e['event']), ['household_created']);
     expect(props(events.single)['household_id'], _home);

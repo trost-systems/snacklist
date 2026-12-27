@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/design/sticker.dart';
-import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/list_cache.dart';
 import 'package:family_groceries/list/list_cubit.dart';
@@ -175,8 +174,7 @@ void main() {
 
   group('Erste Schritte', () {
     Future<void> pump(
-      WidgetTester tester,
-      HouseholdKind? kind, {
+      WidgetTester tester, {
       bool owner = true,
       UsageLog? log,
     }) => tester.pumpWidget(
@@ -184,7 +182,6 @@ void main() {
         ChecklistCard(
           checklist: Checklist.of(
             log ?? UsageLog(since: DateTime(2026)),
-            kind: kind,
             owner: owner,
           ),
           onDismiss: () {},
@@ -192,14 +189,12 @@ void main() {
       ),
     );
 
-    testWidgets('a partner household: invite and the first shop', (
-      tester,
-    ) async {
-      await pump(tester, HouseholdKind.partner);
+    testWidgets('a list owner: invite and the first shop', (tester) async {
+      await pump(tester);
       expect(find.text('Erste Schritte'), findsOneWidget);
       expect(find.text('1 von 3'), findsOneWidget);
       expect(find.text('Liste angelegt'), findsOneWidget);
-      expect(find.text('Partner·in einladen'), findsOneWidget);
+      expect(find.text('Jemanden einladen'), findsOneWidget);
       expect(find.text('Einmal einkaufen'), findsOneWidget);
       expect(
         find.text('Kästchen zum Abhaken · Name zum Bearbeiten'),
@@ -209,36 +204,20 @@ void main() {
       expect(find.byTooltip('Erste Schritte ausblenden'), findsOneWidget);
     });
 
-    testWidgets('shopping alone: no invite', (tester) async {
-      await pump(tester, HouseholdKind.solo);
-      expect(find.text('1 von 2'), findsOneWidget);
-      expect(find.textContaining('einladen'), findsNothing);
-      expect(find.text('Einladen'), findsNothing);
-    });
-
-    testWidgets('a club: members and the AI assistant', (tester) async {
-      await pump(tester, HouseholdKind.club);
-      expect(find.text('1 von 4'), findsOneWidget);
-      expect(find.text('Mitglieder einladen'), findsOneWidget);
-      expect(find.text('KI-Assistenten verbinden'), findsOneWidget);
-      expect(find.text('Öffnen'), findsOneWidget);
-    });
-
     testWidgets('joined: no invite, and it says so', (tester) async {
-      await pump(tester, HouseholdKind.family, owner: false);
-      expect(find.text('Haushalt beigetreten'), findsOneWidget);
+      await pump(tester, owner: false);
+      expect(find.text('Liste beigetreten'), findsOneWidget);
       expect(find.text('Familie einladen'), findsNothing);
     });
 
     testWidgets('a done item loses its button', (tester) async {
       await pump(
         tester,
-        HouseholdKind.club,
         log: UsageLog(since: DateTime(2026))
             .note(Signal.assistantConnected)
             .note(Signal.memberJoined),
       );
-      expect(find.text('3 von 4'), findsOneWidget);
+      expect(find.text('2 von 3'), findsOneWidget);
       expect(find.text('Öffnen'), findsNothing);
       expect(find.text('Einladen'), findsNothing);
     });

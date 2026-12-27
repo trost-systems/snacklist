@@ -48,7 +48,6 @@ sealed class const InvitePreview();
 /// means for joining it (job 43).
 final class const InviteOpen(
   final String name, {
-  final bool independent = false,
   final JoinLifetime lifetime = const JoinLifetime(),
 }) extends InvitePreview;
 
@@ -83,7 +82,6 @@ final class const PublicInviteOpen({
   required final int members,
   required final int openItems,
   required final bool premium,
-  final bool independent = false,
 }) extends PublicInvite;
 
 /// Made up, expired, revoked, used or full: one answer for all, so a
@@ -110,7 +108,6 @@ PublicInvite parsePublicInvite(Object? body) {
       final itemCount = count(openItems);
       if (memberCount != null && itemCount != null) {
         return PublicInviteOpen(
-          independent: row['independent'] == true,
           household: household,
           inviter: switch (row['inviter']) {
             final String name when name.trim().isNotEmpty => name.trim(),
@@ -244,16 +241,10 @@ Future<T> householdCall<T>(Future<T> Function() call) async {
   }
 }
 
-/// Invites of the user's households: make one, list the open ones, revoke
-/// one, who joined with one, and look at a code before joining; a
-/// household's members (remove one, name admins).
+/// Invitations, approvals and member management for one list.
 abstract interface class InviteRepository() {
-  /// A new invite of [kind]. A group link while one is open answers the
-  /// open one.
-  Future<Invite> create(
-    String householdId, {
-    InviteKind kind = InviteKind.person,
-  });
+  /// Only a single-use invitation can be issued.
+  Future<Invite> create(String householdId);
 
   /// Open invites (not revoked or expired; a full group link included),
   /// newest first (`household_invites`).
@@ -317,13 +308,10 @@ abstract interface class InviteRepository() {
 class SupabaseInviteRepository(final SupabaseClient _client)
     implements InviteRepository {
   @override
-  Future<Invite> create(
-    String householdId, {
-    InviteKind kind = InviteKind.person,
-  }) => householdCall(() async {
+  Future<Invite> create(String householdId) => householdCall(() async {
     final row = await _client.rpc<Map<String, dynamic>>(
       'create_invite',
-      params: {'p_household': householdId, 'p_kind': kind.name},
+      params: {'p_household': householdId, 'p_kind': InviteKind.person.name},
     );
     return _invite(row);
   });
@@ -397,7 +385,6 @@ class SupabaseInviteRepository(final SupabaseClient _client)
     return switch (result) {
       {'status': 'ok', 'name': final String name} => InviteOpen(
         name,
-        independent: result['independent'] == true,
         lifetime: JoinLifetime(
           targetUnlocked: result['unlocked'] == true,
           recentPurchase: result['recent_purchase'] == true,

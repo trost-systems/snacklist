@@ -13,7 +13,7 @@ void main() {
   test(
     'the independent picker hides categories without enabling trip detection',
     () {
-      final flags = Flags(forced: const {independentListsFlag});
+      final flags = Flags();
       addTearDown(flags.close);
       expect(flags.isOn(hideCategoriesFlag), isTrue);
       expect(flags.isOn(learnedOrderFlag), isFalse);

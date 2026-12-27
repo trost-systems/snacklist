@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:family_groceries/analytics/flags.dart';
-import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/new_stores_picker.dart';
@@ -31,7 +30,6 @@ const offline =
 /// A draft that answered everything up to [step].
 OnboardingDraft answered(OnboardingStep step) => OnboardingDraft(
   step: step,
-  kinds: const [HouseholdKind.family, HouseholdKind.club],
   name: 'Familie Trost',
   stores: const [
     NewStore('REWE', chain: (chain: 'rewe', country: 'DE')),
@@ -63,7 +61,7 @@ void main() {
     testWidgets(
       'a private list asks for its own title, without a household kind',
       (tester) async {
-        final flags = Flags(forced: const {independentListsFlag});
+        final flags = Flags();
         addTearDown(flags.close);
         final o = await pumpOnboarding(
           tester,
@@ -81,7 +79,6 @@ void main() {
         await typeAndSubmit(tester, 'household-name', 'Geschenke');
         expect(o.onboarding.state?.name, 'Geschenke');
         expect(o.onboarding.state?.privateList, isTrue);
-        expect(o.onboarding.state?.kinds, isEmpty);
         expect(location(o), '/start/stores');
       },
     );
@@ -109,7 +106,7 @@ void main() {
     );
   });
   testWidgets(
-    'a saved private draft cannot fall back to a legacy group on a flag change',
+    'a saved draft stays private when the shopper already shares a list',
     (tester) async {
       const draft = OnboardingDraft(
         step: OnboardingStep.account,
@@ -128,10 +125,9 @@ void main() {
       );
       o.session.emit(const InHousehold('peter', home, [home]));
       await tester.pumpAndSettle();
-      expect(key('onboarding-setup-problem'), findsOneWidget);
-      expect(o.backend.items, isEmpty);
-      expect(o.session.creates, isEmpty);
-      expect(o.onboarding.state?.items, draft.items);
+      expect(o.backend.items.keys, ['new-1']);
+      expect(o.backend.items['new-1']?.single.text, 'Überraschung');
+      expect(o.onboarding.state, isNull);
     },
   );
   group('signed out', () {
@@ -152,7 +148,7 @@ void main() {
     });
 
     testWidgets("Los geht's asks the usage-data question first, then "
-        '„Mit wem“', (tester) async {
+        'the list choice', (tester) async {
       final o = await pumpOnboarding(
         tester,
         location: '/',
@@ -161,13 +157,15 @@ void main() {
       );
       await tapKey(tester, 'start-go');
       expect(location(o), '/start/usage');
-      expect(find.text('Schritt 1 von 7'), findsOneWidget);
+      expect(find.text('Schritt 1 von 6'), findsOneWidget);
       await tapKey(tester, 'analytics-consent-decline');
       expect(location(o), '/start/who');
       expect(o.analytics.state.consent, isFalse);
     });
 
-    testWidgets('an answered install starts at „Mit wem“', (tester) async {
+    testWidgets('an answered install starts at the list choice', (
+      tester,
+    ) async {
       final o = await pumpOnboarding(
         tester,
         location: '/',
@@ -185,10 +183,9 @@ void main() {
         session: const SignedOut(),
       );
       await tapKey(tester, 'start-go');
-      await tapKey(tester, 'onboarding-kind-partner');
-      await tapKey(tester, 'onboarding-next');
+      await tapKey(tester, 'onboarding-private-list');
       expect(location(o), '/start/name');
-      expect(find.widgetWithText(TextField, 'Unser Haushalt'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Einkaufsliste'), findsOneWidget);
       await tapKey(tester, 'onboarding-next');
       expect(location(o), '/start/stores');
       await tapKey(tester, 'onboarding-store-Lidl');
@@ -244,71 +241,6 @@ void main() {
     });
   });
 
-  group('„Mit wem“', () {
-    testWidgets('Weiter waits for a pick; several picks say which comes '
-        'first; Andere asks with whom', (tester) async {
-      final o = await pumpOnboarding(
-        tester,
-        location: '/start/who',
-        draft: const OnboardingDraft(step: OnboardingStep.who),
-      );
-      expect(
-        tester.widget<FilledButton>(key('onboarding-next')).onPressed,
-        isNull,
-      );
-      await tapKey(tester, 'onboarding-kind-club');
-      await tapKey(tester, 'onboarding-kind-partner');
-      expect(
-        find.text(
-          'Wir starten mit „Verein oder Team“. '
-          'Die anderen merken wir uns für später.',
-        ),
-        findsOneWidget,
-      );
-      await tapKey(tester, 'onboarding-kind-other');
-      await tester.enterText(key('onboarding-kind-other-text'), 'Nachbarn');
-      await tester.pump();
-      expect(o.onboarding.state?.kinds, [
-        HouseholdKind.club,
-        HouseholdKind.partner,
-        HouseholdKind.other,
-      ]);
-      expect(o.onboarding.state?.otherKind, 'Nachbarn');
-      await tapKey(tester, 'onboarding-next');
-      expect(find.widgetWithText(TextField, 'Unser Verein'), findsOneWidget);
-    });
-
-    testWidgets('Andere alone suggests its own words as the name', (
-      tester,
-    ) async {
-      await pumpOnboarding(
-        tester,
-        location: '/start/name',
-        draft: const OnboardingDraft(
-          step: OnboardingStep.name,
-          kinds: [HouseholdKind.other],
-          otherKind: ' Kegelclub ',
-        ),
-      );
-      expect(find.widgetWithText(TextField, 'Kegelclub'), findsOneWidget);
-    });
-
-    testWidgets('Überspringen goes on without a kind', (tester) async {
-      final o = await pumpOnboarding(
-        tester,
-        location: '/start/who',
-        draft: const OnboardingDraft(
-          step: OnboardingStep.who,
-          kinds: [HouseholdKind.flat],
-        ),
-      );
-      await tapKey(tester, 'onboarding-skip');
-      expect(location(o), '/start/name');
-      expect(o.onboarding.state?.kinds, isEmpty);
-      expect(find.widgetWithText(TextField, 'Unser Haushalt'), findsOneWidget);
-    });
-  });
-
   group('name and stores', () {
     testWidgets('an empty name is refused; Zurück keeps the answers', (
       tester,
@@ -316,76 +248,31 @@ void main() {
       final o = await pumpOnboarding(
         tester,
         location: '/start/name',
-        draft: const OnboardingDraft(
-          step: OnboardingStep.name,
-          kinds: [HouseholdKind.family],
-        ),
+        draft: const OnboardingDraft(step: OnboardingStep.name),
       );
-      expect(find.widgetWithText(TextField, 'Unsere Familie'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Einkaufsliste'), findsOneWidget);
       await tester.enterText(key('household-name'), '   ');
       await tapKey(tester, 'onboarding-next');
-      expect(find.text('Gib einen Namen mit 1 bis 80 Zeichen ein.'), findsOne);
+      expect(find.text('Wähle einen Namen mit 1 bis 60 Zeichen.'), findsOne);
       expect(location(o), '/start/name');
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       expect(location(o), '/start/who');
-      expect(chipSelected(tester, 'onboarding-kind-family'), isTrue);
-    });
-
-    testWidgets('another kind picked on the way back suggests its own name; '
-        'a typed name stays', (tester) async {
-      final o = await pumpOnboarding(
-        tester,
-        location: '/start/who',
-        session: const SignedOut(),
-        draft: const OnboardingDraft(step: OnboardingStep.who),
-      );
-      Future<void> backToWho() async {
-        for (final _ in [1, 2]) {
-          await tester.tap(find.byType(BackButton));
-          await tester.pumpAndSettle();
-        }
-        expect(location(o), '/start/who');
-      }
-
-      Future<void> switchKind(String from, String to) async {
-        await tapKey(tester, 'onboarding-kind-$from');
-        await tapKey(tester, 'onboarding-kind-$to');
-        await tapKey(tester, 'onboarding-next');
-      }
-
-      await tapKey(tester, 'onboarding-kind-family');
-      await tapKey(tester, 'onboarding-next');
-      expect(find.widgetWithText(TextField, 'Unsere Familie'), findsOneWidget);
-      await tapKey(tester, 'onboarding-next');
-      await backToWho();
-      await switchKind('family', 'flat');
-      expect(find.widgetWithText(TextField, 'Unsere WG'), findsOneWidget);
-      await tester.enterText(key('household-name'), 'WG Kastanienallee');
-      await tapKey(tester, 'onboarding-next');
-      await backToWho();
-      await switchKind('flat', 'club');
-      expect(
-        find.widgetWithText(TextField, 'WG Kastanienallee'),
-        findsOneWidget,
-      );
+      expect(key('onboarding-private-list'), findsOneWidget);
     });
 
     testWidgets('a name the field takes is one the server takes: an emoji '
-        'past 80 code points is cut whole', (tester) async {
+        'past 60 code points is cut whole', (tester) async {
       final o = await pumpOnboarding(
         tester,
         location: '/start/name',
         session: const SignedOut(),
-        draft: const OnboardingDraft(
-          step: OnboardingStep.name,
-          kinds: [HouseholdKind.family],
-        ),
+        draft: const OnboardingDraft(step: OnboardingStep.name),
       );
-      await tester.enterText(key('household-name'), '${'A' * 74}👨‍👩‍👧‍👦');
+      await tester.enterText(key('household-name'), '${'A' * 54}👨‍👩‍👧‍👦');
       await tapKey(tester, 'onboarding-next');
       expect(location(o), '/start/stores');
-      expect(o.onboarding.state?.name, 'A' * 74);
+      expect(o.onboarding.state?.name, 'A' * 54);
     });
 
     testWidgets("Android's back goes a step back, as Zurück does", (
@@ -394,10 +281,7 @@ void main() {
       final o = await pumpOnboarding(
         tester,
         location: '/start/name',
-        draft: const OnboardingDraft(
-          step: OnboardingStep.name,
-          kinds: [HouseholdKind.family],
-        ),
+        draft: const OnboardingDraft(step: OnboardingStep.name),
       );
       expect(await tester.binding.handlePopRoute(), isTrue, reason: 'stays');
       await tester.pumpAndSettle();
@@ -420,31 +304,34 @@ void main() {
       expect(key('start-go'), findsOneWidget);
     });
 
-    testWidgets("Android's back on „Mit wem“: signed out the first screen, "
-        'signed in it stays', (tester) async {
-      var o = await pumpOnboarding(
-        tester,
-        location: '/',
-        session: const SignedOut(),
-        draft: const OnboardingDraft(step: OnboardingStep.who),
-      );
-      expect(await tester.binding.handlePopRoute(), isTrue);
-      await tester.pumpAndSettle();
-      expect(location(o), '/start');
-      expect(key('start-go'), findsOneWidget);
+    testWidgets(
+      "Android's back on the list choice: signed out the first screen, "
+      'signed in it stays',
+      (tester) async {
+        var o = await pumpOnboarding(
+          tester,
+          location: '/',
+          session: const SignedOut(),
+          draft: const OnboardingDraft(step: OnboardingStep.who),
+        );
+        expect(await tester.binding.handlePopRoute(), isTrue);
+        await tester.pumpAndSettle();
+        expect(location(o), '/start');
+        expect(key('start-go'), findsOneWidget);
 
-      await tester.pumpWidget(const SizedBox());
-      o = await pumpOnboarding(
-        tester,
-        location: '/',
-        draft: const OnboardingDraft(step: OnboardingStep.who),
-      );
-      expect(location(o), '/start/who');
-      expect(await tester.binding.handlePopRoute(), isTrue, reason: 'stays');
-      await tester.pumpAndSettle();
-      expect(location(o), '/start/who');
-      expect(key('start-log-in'), findsNothing);
-    });
+        await tester.pumpWidget(const SizedBox());
+        o = await pumpOnboarding(
+          tester,
+          location: '/',
+          draft: const OnboardingDraft(step: OnboardingStep.who),
+        );
+        expect(location(o), '/start/who');
+        expect(await tester.binding.handlePopRoute(), isTrue, reason: 'stays');
+        await tester.pumpAndSettle();
+        expect(location(o), '/start/who');
+        expect(key('start-log-in'), findsNothing);
+      },
+    );
 
     testWidgets('stores in the order picked, own ones too; a typed chain '
         'ticks its chip', (tester) async {
@@ -544,7 +431,7 @@ void main() {
       );
       await tapKey(tester, 'onboarding-next');
       expect(o.session.creates, [('Familie Trost', 'REWE, Bäcker Kühn')]);
-      expect(location(o), '/start/invite');
+      expect(location(o), '/onboarding/premium');
     });
 
     testWidgets('Weiter keeps what is typed but not added yet', (tester) async {
@@ -584,19 +471,8 @@ void main() {
       expect(o.session.createStores, [
         answered(OnboardingStep.account).stores,
       ], reason: 'REWE with its chain');
-      expect(o.session.createKinds, ['family'], reason: 'with the create');
-      expect(o.backend.kinds, isEmpty, reason: 'no second write');
       expect(o.backend.items['home']?.map((i) => i.id), ['i1', 'i2']);
-      expect(location(o), '/start/invite');
-      expect(o.onboarding.state?.step, OnboardingStep.invite);
-      expect(o.onboarding.state?.householdId, 'home');
-      // The second kind waits for several households.
-      expect(o.onboardingStore.later['peter'], [HouseholdKind.club]);
-      expect(find.text('Familie einladen'), findsWidgets);
-      expect(
-        find.text('2 Artikel warten schon auf der Liste.'),
-        findsOneWidget,
-      );
+      expect(o.onboarding.state, isNull);
     });
 
     // Job 486: „Neu bei Snacklist?“ on a link's sign-in; a web sign-in
@@ -645,7 +521,7 @@ void main() {
       expect(location(o), '/start/setup');
       expect(find.text(offline), findsOneWidget);
       await tapKey(tester, 'onboarding-setup-retry');
-      expect(location(o), '/start/invite');
+      expect(location(o), '/onboarding/premium');
       expect(o.session.creates, hasLength(1));
       expect(o.backend.items['home'], hasLength(2));
     });
@@ -664,30 +540,7 @@ void main() {
       expect(key('onboarding-setup-retry'), findsOneWidget);
     });
 
-    testWidgets('a household an older build made without its kind gets it '
-        'set; a refusal does not stop the setup', (tester) async {
-      for (final refused in [false, true]) {
-        final o = await pumpOnboarding(
-          tester,
-          location: '/',
-          session: const InHousehold('peter', home, [home]),
-          draft: answered(OnboardingStep.setup)
-              .copyWith(userId: 'peter', householdId: 'home'),
-          backend: FakeOnboardingBackend()
-            ..fail = refused ? HouseholdProblem.other : null,
-        );
-        expect(o.session.creates, isEmpty);
-        expect(
-          o.backend.kinds,
-          refused ? isEmpty : {'home': HouseholdKind.family},
-        );
-        expect(o.backend.items['home'], hasLength(2));
-        expect(location(o), '/start/invite');
-      }
-    });
-
-    testWidgets('signing in to an account with a household puts the items '
-        'on its list, skips the invite step and ends the guided start', (
+    testWidgets('signing in with a nonempty draft creates a new private list', (
       tester,
     ) async {
       final o = await pumpOnboarding(
@@ -699,11 +552,10 @@ void main() {
       expect(location(o), '/start/stores');
       o.session.emit(const InHousehold('peter', home, [home]));
       await tester.pumpAndSettle();
-      expect(o.session.creates, isEmpty);
-      expect(o.backend.kinds, isEmpty, reason: 'not their household to set');
-      expect(o.backend.items['home'], hasLength(2));
+      expect(o.session.creates, [('Familie Trost', 'REWE, Bäcker Kühn')]);
+      expect(o.backend.items['new-1'], hasLength(2));
       expect(o.onboarding.state, isNull);
-      expect(location(o), '/');
+      expect(location(o), '/onboarding/premium');
     });
 
     testWidgets('signed in midway without a household: the questions go on '
@@ -725,37 +577,16 @@ void main() {
         tester,
         location: '/',
         session: const SignedOut(),
-        draft: const OnboardingDraft(
-          step: OnboardingStep.account,
-          kinds: [HouseholdKind.solo],
-        ),
+        draft: const OnboardingDraft(step: OnboardingStep.account),
       );
       o.session.emit(const NeedsHousehold('peter'));
       await tester.pumpAndSettle();
-      expect(o.session.creates, [('Meine Liste', '')]);
+      expect(o.session.creates, [('Einkaufsliste', '')]);
       expect(o.onboarding.state, isNull);
       expect(location(o), onboardingPaywallPath);
       expect(key('onboarding-paywall-not-now').hitTestable(), findsOneWidget);
       await tapKey(tester, 'onboarding-paywall-not-now');
       expect(location(o), '/');
-    });
-
-    testWidgets('a sign-out after the household exists drops the draft', (
-      tester,
-    ) async {
-      final o = await pumpOnboarding(
-        tester,
-        location: '/',
-        session: const InHousehold('peter', home, [home]),
-        draft: answered(OnboardingStep.invite)
-            .copyWith(userId: 'peter', householdId: 'home'),
-      );
-      expect(location(o), '/start/invite');
-      await o.session.signOut();
-      await tester.pumpAndSettle();
-      expect(o.onboarding.state, isNull);
-      // The app's RedirectMemory then opens the sign-in; this router has none.
-      expect(location(o), '/start');
     });
   });
 
@@ -771,15 +602,13 @@ void main() {
         onboardingStore: store,
       );
       await tapKey(tester, 'start-go');
-      await tapKey(tester, 'onboarding-kind-flat');
-      await tapKey(tester, 'onboarding-next');
+      await tapKey(tester, 'onboarding-private-list');
       await tester.enterText(key('household-name'), 'WG Sonnenallee');
       await tapKey(tester, 'onboarding-next');
       await tapKey(tester, 'onboarding-store-Penny');
       await tester.runAsync(() => o.onboarding.saved);
       final saved = jsonDecode(store.json!) as Map<String, Object?>;
       expect(saved['step'], 'stores');
-      expect(saved['kinds'], ['flat']);
       expect(saved['name'], 'WG Sonnenallee');
       expect(saved['stores'], [
         {'name': 'Penny', 'chain': null, 'country': null},
@@ -887,7 +716,6 @@ void main() {
       expect(key('legal-imprint'), findsOneWidget);
       expect(key('legal-privacy'), findsOneWidget);
       expect(o.onboarding.state?.parked, isTrue);
-      expect(o.onboarding.state?.kinds, answered(OnboardingStep.who).kinds);
       await tapKey(tester, 'start-go');
       expect(location(o), '/start/who');
       expect(o.onboarding.state?.parked, isFalse);
@@ -922,106 +750,6 @@ void main() {
     });
   });
 
-  group('the invite step', () {
-    Future<Onboarding> atInvite(WidgetTester tester) => pumpOnboarding(
-      tester,
-      location: '/',
-      session: const InHousehold('peter', home, [home]),
-      draft: answered(OnboardingStep.invite)
-          .copyWith(userId: 'peter', householdId: 'home'),
-    );
-
-    testWidgets('several invites, each with its own code; one accepted '
-        'while open shows as joined', (tester) async {
-      final o = await atInvite(tester);
-      expect(find.text(joinPageHintDe).hitTestable(), findsOneWidget);
-      await tapKey(tester, 'invite-partner');
-      expect(o.sharer.shared, hasLength(1));
-      await tapKey(tester, 'invite-another');
-      await tapKey(tester, 'invite-another');
-      expect(o.invites.created, hasLength(3));
-      for (final invite in o.invites.created) {
-        expect(key('invite-${invite.code}'), findsOneWidget);
-      }
-      expect(o.invites.watches, 1);
-      o.invites.accept(o.invites.created[1].id, 'Lea');
-      await tester.pumpAndSettle();
-      expect(find.text('Lea ist beigetreten'), findsOneWidget);
-      expect(key('invite-joined'), findsOneWidget);
-      o.invites.accept(o.invites.created[0].id, '');
-      await tester.pumpAndSettle();
-      expect(find.text('Beigetreten'), findsOneWidget);
-      await scrollTo(tester, key('invite-later'));
-      expect(find.text('Weiter zur Liste'), findsOneWidget);
-    });
-
-    testWidgets("Android's back stays on the invite step", (tester) async {
-      final o = await atInvite(tester);
-      expect(await tester.binding.handlePopRoute(), isTrue, reason: 'stays');
-      await tester.pumpAndSettle();
-      expect(location(o), '/start/invite');
-      expect(o.onboarding.state?.step, OnboardingStep.invite);
-    });
-
-    testWidgets('an invite accepted before the watch began shows too', (
-      tester,
-    ) async {
-      final o = await atInvite(tester);
-      await tapKey(tester, 'invite-partner');
-      o.invites.acceptedNow[o.invites.created.single.id] = 'Lea';
-      // Realtime (re)subscribed: it reads once.
-      o.invites.onChange?.call();
-      await tester.pumpAndSettle();
-      expect(find.text('Lea ist beigetreten'), findsOneWidget);
-    });
-
-    testWidgets('offline says so; the retry makes the invite', (tester) async {
-      final o = await atInvite(tester);
-      o.invites.next = HouseholdProblem.offline;
-      await tapKey(tester, 'invite-partner');
-      expect(find.text(offline), findsOneWidget);
-      await tapKey(tester, 'invite-partner');
-      expect(o.invites.created, hasLength(1));
-    });
-
-    testWidgets('Später ends the guided start: the list, and '
-        'onboarding_completed with counts only', (tester) async {
-      final o = await atInvite(tester);
-      await tapKey(tester, 'invite-later');
-      expect(location(o), onboardingPaywallPath);
-      expect(key('onboarding-paywall-not-now').hitTestable(), findsOneWidget);
-      await tapKey(tester, 'onboarding-paywall-not-now');
-      expect(location(o), '/');
-      expect(o.onboarding.state, isNull);
-      final events = await sentEvents(tester, o);
-      expect(
-        events
-            .where((e) => e['event'] == 'onboarding_completed')
-            .map(
-              (e) => {
-                for (final k in [
-                  'kind',
-                  'kind_count',
-                  'item_count',
-                  'store_count',
-                  'invited',
-                ])
-                  k: (e['properties']! as Map)[k],
-              },
-            ),
-        [
-          {
-            'kind': 'family',
-            'kind_count': 2,
-            'item_count': 2,
-            'store_count': 2,
-            'invited': false,
-          },
-        ],
-      );
-    });
-  });
-
   group('in English', () {
     testWidgets('the first screen and a step', (tester) async {
       final o = await pumpOnboarding(
@@ -1033,10 +761,9 @@ void main() {
       expect(find.text('Get started'), findsOneWidget);
       expect(find.text('I already have an account'), findsOneWidget);
       await tapKey(tester, 'start-go');
-      expect(find.text('Who do you shop with?'), findsOneWidget);
-      await tapKey(tester, 'onboarding-kind-club');
-      await tapKey(tester, 'onboarding-next');
-      expect(find.widgetWithText(TextField, 'Our club'), findsOneWidget);
+      expect(find.text('Your first list'), findsOneWidget);
+      await tapKey(tester, 'onboarding-private-list');
+      expect(find.widgetWithText(TextField, 'Shopping list'), findsOneWidget);
       expect(location(o), '/start/name');
     });
 
@@ -1056,10 +783,7 @@ void main() {
   });
 
   group('the onboarding paywall', () {
-    const solo = OnboardingDraft(
-      step: OnboardingStep.account,
-      kinds: [HouseholdKind.solo],
-    );
+    const solo = OnboardingDraft(step: OnboardingStep.account);
 
     Future<Onboarding> finishSolo(
       WidgetTester tester, {
@@ -1279,7 +1003,7 @@ void main() {
         tester,
         location: '/',
         session: const SignedOut(),
-        draft: answered(OnboardingStep.stores),
+        draft: const OnboardingDraft(step: OnboardingStep.stores),
       );
       o.session.emit(const InHousehold('peter', home, [home]));
       await tester.pumpAndSettle();
@@ -1362,7 +1086,7 @@ void main() {
         draft: answered(OnboardingStep.account),
         askName: askName,
       );
-      expect(location(o), startsWith('/start/'));
+      expect(location(o), '/onboarding/premium');
       expect(find.text('LIST'), findsNothing);
       expect(find.text('MORE'), findsNothing);
     });
@@ -1378,23 +1102,6 @@ void main() {
       expect(find.text('LIST'), findsOneWidget);
       expect(o.onboarding.offerPaywall, isFalse);
       expect(key('onboarding-paywall-not-now'), findsNothing);
-    });
-
-    testWidgets('Later after the More hand-off still opens the paywall', (
-      tester,
-    ) async {
-      final o = await pumpOnboarding(
-        tester,
-        location: 'com.snacklist.app://open/more',
-        session: const InHousehold('peter', home, [home]),
-        draft: answered(OnboardingStep.invite)
-            .copyWith(userId: 'peter', householdId: 'home'),
-      );
-      expect(location(o), '/start/invite');
-      expect(find.text('MORE'), findsNothing);
-      await tapKey(tester, 'invite-later');
-      expect(location(o), onboardingPaywallPath);
-      expect(key('onboarding-paywall-not-now').hitTestable(), findsOneWidget);
     });
   });
 }

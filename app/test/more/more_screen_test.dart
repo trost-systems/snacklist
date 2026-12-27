@@ -120,29 +120,6 @@ void main() {
     expect(find.text('Version 1.2.3 (45)'), findsOneWidget);
   });
 
-  testWidgets('Leute einladen opens Einladungen; back returns to More', (
-    tester,
-  ) async {
-    final more = await pumpMore(tester);
-    await tapKey(tester, 'more-invite');
-    expect(path(more), '/more/invites');
-    expect(find.text('Einladungen'), findsOneWidget);
-    expect(key('invite-new'), findsOneWidget);
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
-    expect(path(more), '/more');
-  });
-
-  testWidgets('wide, Einladungen sits beside the list', (tester) async {
-    await pumpMore(
-      tester,
-      location: '/more/invites',
-      size: const Size(1366, 1024),
-    );
-    expect(key('more-screen'), findsOneWidget);
-    expect(key('invites-page'), findsOneWidget);
-  });
-
   testWidgets('Zugänge opens its own page; back returns to More', (
     tester,
   ) async {

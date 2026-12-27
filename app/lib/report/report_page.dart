@@ -27,7 +27,6 @@ import 'package:family_groceries/report/report_cubit.dart';
 import 'package:family_groceries/report/report_picker.dart';
 import 'package:family_groceries/report/report_repository.dart';
 import 'package:family_groceries/session/account_popup.dart';
-import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -69,9 +68,6 @@ class const ReportEntry({required final VoidCallback onPressed, super.key})
     final l10n = AppLocalizations.of(context);
     final t = SnacklistColors.of(Theme.of(context).brightness);
     final c = activeMarketColors(context);
-    final independent = independentMembership(
-      context.read<SessionCubit>().state,
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HlSpace.s1,
@@ -86,7 +82,7 @@ class const ReportEntry({required final VoidCallback onPressed, super.key})
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: HlSpace.s2),
           child: Text(
-            independent ? l10n.reportEntryHintList : l10n.reportEntryHint,
+            l10n.reportEntryHintList,
             key: const ValueKey('report-entry-hint'),
             style: c == null
                 ? Theme.of(context).textTheme.bodySmall
@@ -113,7 +109,7 @@ class const ReportPage({
       (cubit) => cubit.state.status,
     );
     final body = switch (status) {
-      final ReportSent sent => _Sent(sent, independent: places.independent),
+      final ReportSent sent => _Sent(sent),
       _ => _Form(places),
     };
     // Never close mid-submit. In Market, allow leaving at the top as
@@ -337,7 +333,7 @@ class _FormState() extends State<_Form> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            widget.places.independent ? l10n.reportIntroList : l10n.reportIntro,
+            l10n.reportIntroList,
             key: const ValueKey('report-intro'),
             style: c == null
                 ? HlType.body.copyWith(color: ink, height: 1.45)
@@ -396,14 +392,8 @@ class _FormState() extends State<_Form> {
               children: [
                 if (compact) error(ReportField.where),
                 helpText(switch (state.target) {
-                  null =>
-                    widget.places.independent
-                        ? l10n.reportWhereChooseHelpList
-                        : l10n.reportWhereChooseHelp,
-                  ElsewhereTarget() =>
-                    widget.places.independent
-                        ? l10n.reportWhereElsewhereHelpList
-                        : l10n.reportWhereElsewhereHelp,
+                  null => l10n.reportWhereChooseHelpList,
+                  ElsewhereTarget() => l10n.reportWhereElsewhereHelpList,
                   _ => l10n.reportWhereHelp,
                 }),
                 switch (state.target) {
@@ -427,10 +417,7 @@ class _FormState() extends State<_Form> {
                       ),
                     ),
                   ),
-                  final ReportTarget target? => _Picked(
-                    target,
-                    independent: widget.places.independent,
-                  ),
+                  final ReportTarget target? => _Picked(target),
                   null => const SizedBox.shrink(),
                 },
                 Padding(
@@ -837,8 +824,7 @@ class const _Section({
 
 /// The picked item, list or household: its kind, its name in quotes and
 /// where it is.
-class const _Picked(final ReportTarget target, {final bool independent = false})
-    extends StatelessWidget {
+class const _Picked(final ReportTarget target) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -863,11 +849,7 @@ class const _Picked(final ReportTarget target, {final bool independent = false})
         name,
         household,
       ),
-      HouseholdTarget(:final name) => (
-        independent ? l10n.reportKindList : l10n.reportKindHousehold,
-        name,
-        null,
-      ),
+      HouseholdTarget(:final name) => (l10n.reportKindList, name, null),
       ElsewhereTarget() => (l10n.reportPickerElsewhere, '', null),
     };
     return Container(
@@ -1008,8 +990,7 @@ class const _Shot({
 
 /// „Meldung gesendet“: the number to copy, Legal's confirmation, where the
 /// confirmation mail goes, and Done back to where the report started.
-class const _Sent(final ReportSent sent, {final bool independent = false})
-    extends StatefulWidget {
+class const _Sent(final ReportSent sent) extends StatefulWidget {
   @override
   State<_Sent> createState() => _SentState();
 }
@@ -1142,12 +1123,7 @@ class _SentState() extends State<_Sent> {
           style: help,
         ),
         const SizedBox(height: HlSpace.s3),
-        Text(
-          widget.independent
-              ? l10n.reportNotInNotesList
-              : l10n.reportNotInNotes,
-          style: help,
-        ),
+        Text(l10n.reportNotInNotesList, style: help),
         const SizedBox(height: HlSpace.s4),
         if (c != null)
           MarketButton(

@@ -105,13 +105,6 @@ class const _PremiumView({
         _ => null,
       },
     );
-    final independent = context.select<SessionCubit, bool>(
-      (s) => switch (s.state) {
-        InHousehold(:final independent) ||
-        NeedsHousehold(:final independent) => independent,
-        _ => false,
-      },
-    );
     final page = context.watch<PremiumPageCubit>().state;
     final mine = page.mine;
     final cubit = context.read<PurchaseCubit>();
@@ -213,7 +206,7 @@ class const _PremiumView({
               _Note(
                 'premium-household-only',
                 Icons.info_outline,
-                independent ? l10n.premiumListOnly : l10n.premiumHouseholdOnly,
+                l10n.premiumListOnly,
               ),
             if (mine case MyYearlyPlan(billingIssue: true, :final until?))
               _Note(

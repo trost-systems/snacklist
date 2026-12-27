@@ -105,7 +105,7 @@ void main() {
       expect(o.onboarding.state?.step, OnboardingStep.who);
       expect(o.onboarding.state?.items, [before]);
       await tapFirst(tester, 'onboarding-private-list');
-      o.session.emit(const NeedsHousehold('peter', independent: true));
+      o.session.emit(const NeedsHousehold('peter'));
       await tester.pumpAndSettle();
       expect(o.session.creates, [('Dinner', 'REWE')]);
       expect(o.backend.items['home'], [before]);
@@ -182,7 +182,7 @@ void main() {
         expect(o.onboarding.state?.items, isEmpty);
         expect(o.onboarding.state?.privateList, isTrue);
         expect(o.session.creates, isEmpty);
-        o.session.emit(const NeedsHousehold('peter', independent: true));
+        o.session.emit(const NeedsHousehold('peter'));
         await tester.pumpAndSettle();
         expect(o.session.creates, [('Shopping list', '')]);
         expect(o.backend.items.values.expand((i) => i), isEmpty);
@@ -201,7 +201,6 @@ void main() {
       members: 3,
       openItems: 2,
       premium: false,
-      independent: true,
     );
     await tapFirst(tester, 'start-go');
     await tapFirst(tester, 'first-add-Olive oil');
@@ -356,7 +355,7 @@ void main() {
     (tester) async {
       final o = await pumpFirstStart(
         tester,
-        session: const NeedsHousehold('peter', independent: true),
+        session: const NeedsHousehold('peter'),
         draft: const OnboardingDraft(step: OnboardingStep.who),
       );
       await tapFirst(tester, 'first-add-Toothpaste');
@@ -381,26 +380,6 @@ void main() {
     await shoot('login');
     expect(o.onboarding.state, isNull);
     expect(firstKey('login-new'), findsOneWidget);
-  });
-
-  testWidgets('the household model keeps its questions and skips', (
-    tester,
-  ) async {
-    final o = await pumpFirstStart(tester, independent: false);
-    await tapFirst(tester, 'start-go');
-    expect(firstKey('first-field'), findsNothing);
-    await tapFirst(tester, 'onboarding-kind-family');
-    await tapFirst(tester, 'onboarding-next');
-    expect(o.onboarding.state?.step, OnboardingStep.name);
-    await tapFirst(tester, 'onboarding-next');
-    expect(o.onboarding.state?.step, OnboardingStep.stores);
-    await tapFirst(tester, 'onboarding-skip');
-    expect(o.onboarding.state?.step, OnboardingStep.need);
-    expect(firstKey('first-options'), findsNothing);
-    await tapFirst(tester, 'first-add-Milk');
-    await tapFirst(tester, 'onboarding-next');
-    expect(o.onboarding.state?.step, OnboardingStep.account);
-    expect(o.onboarding.state?.privateList, isFalse);
   });
 
   testWidgets('an independent list without Market keeps its original steps', (
@@ -560,7 +539,7 @@ void main() {
   ) async {
     final o = await pumpFirstStart(
       tester,
-      session: const NeedsHousehold('peter', independent: true),
+      session: const NeedsHousehold('peter'),
     );
     expect(firstKey('onboarding-join'), findsOneWidget);
     expect(firstKey('account-delete'), findsOneWidget);
@@ -579,7 +558,7 @@ void main() {
   testWidgets('a signed-in invite keeps its confirmation gate', (tester) async {
     final o = await pumpFirstStart(
       tester,
-      session: const NeedsHousehold('peter', independent: true),
+      session: const NeedsHousehold('peter'),
     );
     await tapFirst(tester, 'onboarding-join');
     expect(firstKey('invite-code'), findsOneWidget);
@@ -587,26 +566,5 @@ void main() {
     await tapFirst(tester, 'join-cancel');
     expect(o.session.joins, isEmpty);
     expect(firstKey('onboarding-join'), findsOneWidget);
-  });
-
-  testWidgets('an offline draft stays private when the list pilot turns off', (
-    tester,
-  ) async {
-    final o = await pumpFirstStart(tester);
-    await tapFirst(tester, 'start-go');
-    await tapFirst(tester, 'first-add-Salt');
-    await tester.runAsync(() => o.onboarding.saved);
-    final draft = OnboardingDraft.fromJson(jsonDecode(o.onboardingStore.json!));
-    expect(draft!.privateList, isTrue);
-    await tapFirst(tester, 'onboarding-private-list');
-    const group = Household(id: 'old', name: 'Group');
-    o.session.emit(const InHousehold('peter', group, [group]));
-    await tester.pumpAndSettle();
-    expect(o.session.creates, isEmpty);
-    expect(o.backend.items, isEmpty);
-    expect(o.onboarding.state?.items, draft.items);
-    expect(firstKey('onboarding-setup-problem'), findsOneWidget);
-    expect(find.textContaining('household'), findsNothing);
-    expect(find.text('Your list is still on this device.'), findsOneWidget);
   });
 }

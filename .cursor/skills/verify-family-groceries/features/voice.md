@@ -2,6 +2,8 @@
 
 A spoken sentence such as "Milch, zwei Gurken und Klopapier" becomes separate list items. Siri sends it through a Shortcut to the voice endpoint with a personal access token and speaks the German answer ("Hinzugefügt: Milch, 2 Gurken, Klopapier."). In the iOS and Android app, the microphone next to the add field listens in the app's language (German or English, job 256) on the device only, shows the words while the user speaks, and adds what the server's splitter makes of the sentence. Items already on the list are named, not doubled.
 
+For independent lists, check that „Füge Milch zur Snackliste hinzu“ adds only Milch. A list named Snackliste wins over the app name. A missing or ambiguous list supplied as the destination must prompt for a list without adding anything. Verified on 43e67531, 27 December 2026, through the voice endpoint.
+
 ## Sub-features
 
 - `voice-add` adds the items of a sentence and answers with JSON: `speech`, `items` (name, brand, properties, quantity, category, `alreadyOnList`, `similarOnList`), `truncated` and `list` (`{id, name}`, the list used).

@@ -61,7 +61,6 @@ class _Holds(final ListCubit list) implements ListHolds {
 
 const tripFlags = {
   ...marketFlags,
-  independentListsFlag,
   marketFirstTripFlag,
   listDeclutterFlag,
   hideCategoriesFlag,
@@ -191,7 +190,7 @@ Future<TripPreview> pumpTrip(
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
   }
   if (!fromStart) {
-    app.session.emit(const NeedsHousehold('peter', independent: true));
+    app.session.emit(const NeedsHousehold('peter'));
   }
   await tester.pumpAndSettle();
   if (Platform.environment['SCREENSHOT_DIR'] != null) {

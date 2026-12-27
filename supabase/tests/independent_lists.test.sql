@@ -15,11 +15,16 @@ create function pg_temp.alice() returns uuid language sql as $$select '00000000-
 create function pg_temp.bob() returns uuid language sql as $$select '00000000-0000-0000-0000-0000000000b1'::uuid$$;
 create function pg_temp.guest() returns uuid language sql as $$select '00000000-0000-0000-0000-0000000000c1'::uuid$$;
 select pg_temp.login(pg_temp.alice());
-select is(public.my_shopping_lists(),null::jsonb,'flag off retains the old picker');
-select throws_ok($$ select public.create_independent_list(gen_random_uuid(),'Groceries') $$,
-  '42501','lists_unavailable','the client cannot opt itself in');
+select is(public.my_shopping_lists(),'[]'::jsonb,'a new account can start with lists');
+select set_config('request.path','/rpc/create_household',true);
+select throws_ok($$ select app_api.require_app_api() $$,'42501','use_shopping_lists',
+  'an old client cannot create an unconverted membership');
+select set_config('request.path','/rpc/create_independent_list',true);
+select lives_ok($$ select app_api.require_app_api() $$,'list creation is available to the app');
+select set_config('request.path','',true);
+-- Seed a pre-conversion account directly for the migration tests.
 create temp table old as select id from public.create_household('Home');
-select is(public.my_list_grants(),null::jsonb,'an untouched account retains its original consent flow');
+select is(public.my_list_grants(),'[]'::jsonb,'unconverted groups give no assistant grants');
 create temp table more as select id from public.create_list((select id from old),'Hardware',gen_random_uuid());
 create temp table first_list as select public.first_list((select id from old)) as id;
 insert into public.items(household_id,name,quantity) select id,'Milk','2' from old;
@@ -32,7 +37,6 @@ insert into auth.oauth_clients(id,registration_type,redirect_uris,grant_types,cl
 values ('00000000-0000-0000-0000-0000000000cc','dynamic','https://example.com/cb','authorization_code','List agent','public','none');
 insert into auth.oauth_consents(id,user_id,client_id,scopes) values
  (gen_random_uuid(),pg_temp.alice(),'00000000-0000-0000-0000-0000000000cc','openid');
-update public.app_switches set enabled=true where key='independent_lists';
 select throws_ok($$ select public.adopt_shopping_lists((select id from old)) $$,
   'P0001','split_needs_review','a live multi-list invite blocks splitting');
 update public.invites set revoked_at=now() where id=(select id from invite);
@@ -47,6 +51,9 @@ select is((select position from public.item_order_memory where household_id=(sel
 select is((select count(*) from public.item_order_memory where household_id=(select id from more)),
   0::bigint,'the empty second list inherits no learned shopping order');
 select pg_temp.login(pg_temp.alice());
+select is((select e->>'id' from jsonb_array_elements(public.my_shopping_lists()) e
+  where e->>'list_id'=(select id::text from first_list)), (select id::text from old),
+  'the adopted list keeps its original storage key');
 select is(public.default_list((select id from old)),(select id from first_list),'default list id survives');
 select is((select household_id from public.lists where id=(select id from more)),
   (select id from more),'an unused extra retains its id in a dedicated partition');
@@ -139,13 +146,11 @@ select is((select list_access from public.my_agent_permissions()),'selected','fr
 select is((select count(*) from public.my_agent_lists()),1::bigint,'old grants are gone');
 reset role;
 update public.app_switches set enabled=false where key='mcp_lists';
-update public.app_switches set enabled=false where key='independent_lists';
 select pg_temp.login(pg_temp.alice());
-select is(public.my_shopping_lists(),null::jsonb,'rollback restores the old picker');
-select is(jsonb_array_length(public.my_list_grants()),4,'consent in a different browser still sees exact choices after rollback');
-select is((select list_name from public.my_agent_lists()),'Cabin','the old picker never widens the assistant connection');
+select is(jsonb_array_length(public.my_shopping_lists()),4,'the MCP switch never changes app memberships');
+select is(jsonb_array_length(public.my_list_grants()),4,'consent in a different browser still sees exact choices');
+select is((select list_name from public.my_agent_lists()),'Cabin','disabling MCP creation never widens the assistant connection');
 reset role;
-update public.app_switches set enabled=true where key='independent_lists';
 select pg_temp.login(pg_temp.alice());
 select set_config('request.jwt.claims',json_build_object('sub',pg_temp.alice(),'role','authenticated',
  'client_id','00000000-0000-0000-0000-0000000000cc')::text,true);
@@ -332,7 +337,7 @@ create temp table another_link as select * from public.create_invite((select id 
 select pg_temp.login(pg_temp.mixed());
 select is(public.accept_invite((select code from another_link),p_mode=>'add')->>'status','joined',
   'an older client can add a shared list');
-select is(public.my_shopping_lists(),null::jsonb,'the mixed account keeps its compatible picker');
+select is(public.my_shopping_lists(),null::jsonb,'a partial membership read fails closed');
 select is((select id from public.agent_scopes('00000000-0000-0000-0000-0000000000cc')),
   (select id from old_default),'an existing connection keeps its legacy grant when the shopper accepts a new list');
 create temp table extra_old as select id from public.create_household(gen_random_uuid(),'Other private group');

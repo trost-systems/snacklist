@@ -720,7 +720,7 @@ void main() {
       premium: true,
       showChatGpt: true,
       showClaude: false,
-      flags: {...marketFlags, independentListsFlag},
+      flags: {...marketFlags},
     );
     final manual = find.byKey(const ValueKey('assistant-manual'));
     expect(find.text('You don’t need a key.'), findsNothing);
@@ -798,7 +798,7 @@ void main() {
       size: const Size(358, 780),
       premium: true,
       showChatGpt: false,
-      flags: {...marketFlags, independentListsFlag},
+      flags: {...marketFlags},
     );
     expect(find.text('Du brauchst keinen Schlüssel.'), findsNothing);
     expect(find.byKey(const ValueKey('assistant-open-listing')), findsNothing);

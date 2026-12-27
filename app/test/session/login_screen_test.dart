@@ -539,7 +539,7 @@ void main() {
     ) async {
       await pumpLogin(tester, invite: 'ABCD2345', flags: jh2());
       expect(sheet(), findsOneWidget);
-      expect(find.text('Du bist in einen Haushalt eingeladen'), findsOneWidget);
+      expect(find.text('Du bist zu dieser Liste eingeladen'), findsOneWidget);
       expect(find.text('Hast du schon ein Snacklist-Konto?'), findsOneWidget);
       expect(
         find.widgetWithText(FilledButton, 'Konto erstellen'),
@@ -636,11 +636,8 @@ void main() {
 
   group('why a joiner needs an account (job 356)', () {
     const whyDe =
-        'Ein Konto brauchst du, damit die gemeinsame Liste mit dem Haushalt '
-        'synchron bleibt, zu dem du eingeladen wurdest.';
-    const whyEn =
-        'You need an account so the shared list stays in sync with the '
-        'household you were invited to.';
+        'Melde dich an, damit die geteilte Liste für alle aktuell bleibt.';
+    const whyEn = 'Sign in to keep the shared list in sync.';
     Flags joinerDirect() => Flags(forced: {joinerDirectListFlag});
 
     for (final (locale, line) in [

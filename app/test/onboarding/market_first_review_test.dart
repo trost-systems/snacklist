@@ -135,7 +135,6 @@ void main() {
           members: 3,
           openItems: 2,
           premium: false,
-          independent: true,
         );
         await tapFirst(tester, 'onboarding-join-existing');
         await tour.frame('join', {
