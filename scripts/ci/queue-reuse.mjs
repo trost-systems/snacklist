@@ -1,5 +1,5 @@
-// Only skip duplicate jobs on a first, single-PR queue run. CI runs
-// independently of Release Guard, which still checks every group member.
+// Verify the work done on the way into the queue or on a queue batch
+// landing on main. Release Guard still authorizes each member independently.
 import { execFileSync } from 'node:child_process';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
@@ -7,6 +7,8 @@ import { pathToFileURL } from 'node:url';
 const repo = 'trost-systems/snacklist';
 const repositoryId = 1429864759;
 const workflow = 393139098;
+const guard = 6298472;
+const basic = ['changes', 'lint', 'site', 'ci-ok'];
 const runs = '/actions/workflows/' + workflow + '/runs?event=';
 const sha = value => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value);
 const id = value => Number.isSafeInteger(value) && value > 0;
@@ -25,7 +27,7 @@ function required(selection) {
   const lines = selection.trim().split('\n');
   const selected = key => lines.includes(key + '=true');
   if (lines.length !== keys.length || !keys.every(key => selected(key) || lines.includes(key + '=false'))) return;
-  const names = ['changes', 'lint', 'site', 'ci-ok'];
+  const names = [...basic];
   if (selected('heavy')) names.push('deno');
   if (selected('stack')) names.push(...[1, 2, 3, 4].map(n => 'e2e (' + n + ')'));
   if (selected('app')) {
@@ -34,6 +36,56 @@ function required(selection) {
   }
   if (selected('native')) names.push('android', 'ios', 'ios-storekit');
   return names.concat(['fastlane', 'emails', 'db'].filter(selected));
+}
+
+function covered(page, run, expected) {
+  const jobs = page.jobs;
+  return complete(page, jobs) && jobs.every(j => j.run_id === run.id && j.run_attempt === 1 &&
+    j.head_sha === run.head_sha && j.status === 'completed' && ['success', 'skipped'].includes(j.conclusion)) &&
+    new Set(jobs.map(j => j.name)).size === jobs.length &&
+    expected.every(name => jobs.some(j => j.name === name && j.conclusion === 'success'));
+}
+
+// GitHub can advance main several squash commits in a single push. The
+// last queue run selected gates against its immediate parent, so compare
+// its actual jobs with the selection for the entire before..HEAD range.
+export async function batchReuse(env, history, selection, read, now = Date.now()) {
+  const { BEFORE: before, GITHUB_SHA: tip } = env;
+  if (env.GITHUB_EVENT_NAME !== 'push' || env.GITHUB_REF !== 'refs/heads/main' ||
+      env.GITHUB_REF_PROTECTED !== 'true' || env.GITHUB_RUN_ATTEMPT !== '1' ||
+      env.GITHUB_REPOSITORY !== repo || env.GITHUB_REPOSITORY_ID !== String(repositoryId) ||
+      !sha(before) || before === '0'.repeat(40) || !sha(tip) || tip === before) return;
+  const expected = required(selection);
+  const rows = history.trim().split('\n').map(line => line.split(' '));
+  if (!expected || rows.length < 2 || rows.length > 5 || rows[0][0] !== tip ||
+      rows.some(([commit, parent, extra], i) => !sha(commit) || extra !== undefined ||
+        parent !== (rows[i + 1]?.[0] ?? before)) ||
+      new Set([...rows.map(row => row[0]), before]).size !== rows.length + 1) return;
+
+  const verified = [];
+  const members = new Set();
+  for (const [i, [commit, parent]] of rows.entries()) {
+    const groups = await read(runs + 'merge_group&head_sha=' + commit + '&per_page=2');
+    const group = groups.workflow_runs?.[0];
+    const branch = /^gh-readonly-queue\/main\/pr-([1-9]\d*)-([a-f0-9]{40})$/.exec(group?.head_branch);
+    if (!branch || branch[2] !== parent || members.has(branch[1]) || groups.total_count !== 1 ||
+        groups.workflow_runs.length !== 1 || !source(group, 'merge_group', commit, branch[0]) ||
+        group.status !== 'completed' || group.conclusion !== 'success') return;
+    const age = now - Date.parse(group.created_at);
+    if (!(age >= 0 && age < 86400000)) return;
+    const [jobs, checks] = await Promise.all([
+      read('/actions/runs/' + group.id + '/attempts/1/jobs?per_page=100'),
+      read('/commits/' + commit + '/check-runs?check_name=Snacklist%20release%20authorization&filter=all&per_page=2'),
+    ]);
+    const auth = checks.check_runs?.[0];
+    if (!covered(jobs, group, i === 0 ? expected : basic) ||
+        checks.total_count !== 1 || checks.check_runs?.length !== 1 || auth?.app?.id !== guard ||
+        auth.name !== 'Snacklist release authorization' || auth.head_sha !== commit ||
+        auth.status !== 'completed' || auth.conclusion !== 'success') return;
+    members.add(branch[1]);
+    verified.push(group.id);
+  }
+  return verified;
 }
 
 export async function queueReuse(env, checkout, selection, read, now = Date.now()) {
@@ -46,7 +98,7 @@ export async function queueReuse(env, checkout, selection, read, now = Date.now(
   const [commit, parent, tree, extra] = checkout.split(' ');
   if (commit !== tip || parent !== base || !sha(tree) || extra !== undefined) return;
   const expected = required(selection);
-  if (!expected || expected.length === 4) return;
+  if (!expected || expected.length === basic.length) return;
   const pr = await read('/pulls/' + number);
   const head = pr.head?.sha;
   if (pr.number !== Number(number) || pr.state !== 'open' || pr.draft !== false || pr.stack ||
@@ -72,13 +124,9 @@ export async function queueReuse(env, checkout, selection, read, now = Date.now(
   if (!source(run, 'pull_request', head, pr.head.ref) || run.status !== 'completed' ||
       run.conclusion !== 'success' || !(age >= 0 && age < 86400000)) return;
   const result = await read('/actions/runs/' + run.id + '/attempts/1/jobs?per_page=100');
-  const jobs = result.jobs;
-  if (!complete(result, jobs) || !jobs.every(j => j.run_id === run.id && j.run_attempt === 1 &&
-      j.head_sha === head && j.status === 'completed' && ['success', 'skipped'].includes(j.conclusion))) return;
-  if (!expected.every(name => jobs.filter(j => j.name === name).length === 1 &&
-      jobs.some(j => j.name === name && j.conclusion === 'success'))) return;
+  if (!covered(result, run, expected)) return;
   const marker = ['PR range', number, base, head, tree].join(' ');
-  if (!jobs.find(j => j.name === 'changes').steps?.some(s => s.name === marker && s.conclusion === 'success')) return;
+  if (!result.jobs.find(j => j.name === 'changes').steps?.some(s => s.name === marker && s.conclusion === 'success')) return;
   return run.id;
 }
 
@@ -95,14 +143,28 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       if (!response.ok) throw new Error('GitHub read failed');
       return response.json();
     };
-    const checkout = execFileSync('git', ['show', '-s', '--format=%H %P %T', 'HEAD'], { encoding: 'utf8' }).trim();
-    const selection = execFileSync('scripts/ci-changes.sh', [process.env.GROUP_BASE, 'HEAD'], { encoding: 'utf8' });
-    const run = await queueReuse(process.env, checkout, selection, read);
-    if (run) {
-      console.log('queue-reuse: identical range covered by PR run ' + run);
-      process.exitCode = 0;
-    } else console.log('queue-reuse: running normal group checks');
+    const options = { encoding: 'utf8', timeout: 30000 };
+    if (process.argv[2] === '--main-batch') {
+      const before = process.env.BEFORE;
+      if (!sha(before)) throw new Error('Missing push base');
+      // The selector deepens a shallow checkout at the immutable tip.
+      const selection = execFileSync('scripts/ci-changes.sh', ['--main-push', before], options);
+      const history = execFileSync('git', ['rev-list', '--parents', '-n', '6', before + '..HEAD'], options);
+      const groupIds = await batchReuse(process.env, history, selection, read);
+      if (groupIds) {
+        console.log('queue-reuse: complete push covered by queue runs ' + groupIds.join(', '));
+        process.exitCode = 0;
+      } else console.log('queue-reuse: running normal push checks');
+    } else {
+      const checkout = execFileSync('git', ['show', '-s', '--format=%H %P %T', 'HEAD'], options).trim();
+      const selection = execFileSync('scripts/ci-changes.sh', [process.env.GROUP_BASE, 'HEAD'], options);
+      const run = await queueReuse(process.env, checkout, selection, read);
+      if (run) {
+        console.log('queue-reuse: identical range covered by PR run ' + run);
+        process.exitCode = 0;
+      } else console.log('queue-reuse: running normal group checks');
+    }
   } catch {
-    console.log('queue-reuse: evidence unavailable, running normal group checks');
+    console.log('queue-reuse: evidence unavailable, running normal checks');
   }
 }

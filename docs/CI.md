@@ -384,7 +384,8 @@ it.
 ## Main and the nightly run (job 308)
 
 On a push to `main`, the `changes` job checks how many commits landed.
-Only a single commit whose sole parent is the previous tip can reuse CI.
+One commit with the previous tip as its sole parent can reuse the queue
+or direct PR run. A batch needs separate evidence for every commit.
 
 - **Merge queue.** `scripts/ci-main-reuse.sh` first looks for the newest
   `merge_group` CI run on the exact commit. The repository, workflow,
@@ -393,16 +394,25 @@ Only a single commit whose sole parent is the previous tip can reuse CI.
   forces fresh checks even when the original PR passed.
 - **Direct PR.** Without a queue run, the merged PR must target `main`,
   have the same tree and single parent, and have a green `ci-ok` from its
-  latest CI run. In either reuse case, only `changes`, `keepalive-schedule`
-  and `ci-ok` need to run on the push. The nightly suite always runs in full.
-- **Select gates for the whole push.** When several layers land together
-  or a single commit cannot reuse CI, `scripts/ci-changes.sh --main-push`
+  latest CI run.
+- **Queue batch.** On the first protected push attempt, two to five
+  consecutive squash commits can reuse CI. Each must have one successful
+  first-attempt queue run from the past 24 hours on its exact parent,
+  passing changes, lint, site and `ci-ok` jobs and a successful Release
+  Guard check from the expected app. The final commit must also have
+  passed every job selected for the **whole push**, including each shard.
+  If a native edit lands below a docs change and the last queue run
+  skipped iOS, the push runs native checks again. A stack without
+  individual queue runs always takes the normal path.
+- **Select gates for the whole push.** When CI cannot reuse a run,
+  `scripts/ci-changes.sh --main-push`
   compares the previous tip from GitHub's push event with the checked-out
   commit. A native change in the bottom layer still runs Android, iOS and
   StoreKit. A shallow checkout can fetch up to 32 preceding commits at
   that exact tip. Missing history, a merge commit in the range, an invalid
   base or an empty diff selects every gate.
 
+Reused pushes run `changes`, `keepalive-schedule` and `ci-ok`.
 Every night at 01:17 UTC (`schedule`) CI runs every gate on `main`'s tip,
 `android`, `ios` and `ios-storekit` included. That is where a flaky e2e test,
 a runner image that moved, or a native break that no PR's paths showed comes
@@ -903,7 +913,12 @@ tools and retries what is still downloaded.
   `buildscript` repositories. The fallback excludes `com.posthog:posthog-android`.
   The Flutter plugin requests a version range, so Gradle would query both
   repositories for available versions and fail on a 429 even after the
-  mirror returned the list.
+  mirror returned the list. Flutter's own included build leaves the plugin
+  repositories implicit. In that case the init script places the same
+  mirror first for the Kotlin classpath, since the default Gradle plugin
+  portal redirects those requests to Central. The portal still serves
+  Gradle plugins. The Android JVM test job checks the SDK's effective
+  plugin repository order even when all dependencies are cached.
 
 ## Runner images
 

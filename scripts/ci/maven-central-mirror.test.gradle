@@ -1,0 +1,13 @@
+// Check the SDK build used by the real Android gate, before any project
+// plugins resolve. A warm Gradle cache can otherwise hide a missing mirror.
+gradle.projectsLoaded {
+    def settings = gradle.settings
+    if (settings.settingsDir.toPath().endsWith('packages/flutter_tools/gradle')) {
+        def urls = settings.pluginManagement.repositories.collect { it.url.toString() }
+        assert urls == [
+            'https://maven-central.storage-download.googleapis.com/maven2/',
+            'https://plugins.gradle.org/m2'
+        ] : 'Flutter needs the Maven Central mirror before the Gradle plugin portal'
+        println 'Verified Flutter plugin repositories'
+    }
+}

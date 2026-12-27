@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import test from 'node:test';
-import { queueReuse } from './queue-reuse.mjs';
+import { batchReuse, queueReuse } from './queue-reuse.mjs';
 
 const base = '1'.repeat(40);
 const head = '2'.repeat(40);
@@ -116,4 +116,83 @@ test('the split Flutter selection needs all shards, even when native jobs are sk
   assert.equal(await f.check(), 100);
   jobs.at(-1).conclusion = 'skipped';
   assert.equal(await f.check(), undefined);
+});
+
+function batch(size = 2) {
+  const { env, run, result } = fixture();
+  const commits = Array.from({ length: size + 1 }, (_, i) => String(i + 1).repeat(40));
+  const rows = commits.slice(1).map((commit, i) => [commit, commits[i]]).reverse();
+  Object.assign(env, { GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/main',
+    GITHUB_REF_PROTECTED: 'true', BEFORE: commits[0], GITHUB_SHA: commits.at(-1) });
+  const responses = new Map();
+  const layers = rows.map(([commit, parent], i) => {
+    const id = 200 + i;
+    const group = { ...run, id, event: 'merge_group', 'head_sha': commit,
+      'head_branch': 'gh-readonly-queue/main/pr-' + (953 - i) + '-' + parent };
+    const page = { 'total_count': 1, 'workflow_runs': [group] };
+    const jobs = { ...result, jobs: result.jobs.map(job => ({ ...job, 'run_id': id, 'head_sha': commit })) };
+    const auth = { name: 'Snacklist release authorization', app: { id: 6298472 },
+      'head_sha': commit, status: 'completed', conclusion: 'success' };
+    const checks = { 'total_count': 1, 'check_runs': [auth] };
+    responses.set('/actions/workflows/393139098/runs?event=merge_group&head_sha=' + commit + '&per_page=2', page);
+    responses.set('/actions/runs/' + id + '/attempts/1/jobs?per_page=100', jobs);
+    responses.set('/commits/' + commit + '/check-runs?check_name=Snacklist%20release%20authorization&filter=all&per_page=2', checks);
+    return { page, group, jobs, checks, auth };
+  });
+  const read = path => {
+    assert(responses.has(path), path);
+    return responses.get(path);
+  };
+  return { env, layers, rows, selection: all, check() {
+    return batchReuse(env, rows.map(row => row.join(' ')).join('\n'), this.selection, read, now);
+  } };
+}
+
+test('a protected main batch needs the entire push selection on the last commit', async () => {
+  assert.deepEqual(await batch().check(), [200, 201]);
+  assert.deepEqual(await batch(5).check(), [200, 201, 202, 203, 204]);
+  for (const name of names) {
+    const f = batch();
+    // Even a green lower job cannot cover the untested final tree.
+    f.layers[0].jobs.jobs.find(j => j.name === name).conclusion = 'skipped';
+    assert.equal(await f.check(), undefined, name);
+  }
+  const f = batch();
+  f.layers[1].jobs.jobs.find(j => j.name === 'fastlane').conclusion = 'skipped';
+  assert.deepEqual(await f.check(), [200, 201]);
+});
+
+test('a missing or untrusted queue run, failed job or withdrawn authorization at any layer stops reuse', async () => {
+  for (const index of [0, 1]) {
+    for (const change of [
+      l => l.page.total_count++, l => l.page.workflow_runs.pop(), l => l.group.head_repository = { id: 1 },
+      l => l.group.event = 'pull_request', l => l.group.path = 'other.yml', l => l.group.head_sha = tree,
+      l => l.group.head_branch += '0', l => l.group.run_attempt++, l => l.group.conclusion = 'failure',
+      l => l.group.created_at = new Date(now - 86400000).toISOString(),
+      l => l.jobs.total_count++, l => l.jobs.jobs[1].conclusion = 'skipped', l => l.jobs.jobs[2].status = 'queued',
+      l => l.jobs.jobs[0].run_id++, l => l.jobs.jobs[0].head_sha = tree, l => l.jobs.jobs.at(-1).conclusion = 'failure',
+      l => l.checks.total_count++, l => l.checks.check_runs.pop(), l => l.auth.app.id++, l => l.auth.head_sha = tree,
+      l => l.auth.status = 'pending', l => l.auth.conclusion = 'action_required', l => l.auth.name = 'ci-ok',
+    ]) {
+      const f = batch();
+      change(f.layers[index]);
+      assert.equal(await f.check(), undefined, index + ': ' + change);
+    }
+  }
+});
+
+test('only a bounded, contiguous queue on the actual protected push can reuse CI', async () => {
+  for (const size of [1, 6]) assert.equal(await batch(size).check(), undefined);
+  for (const change of [
+    f => f.env.GITHUB_EVENT_NAME = 'merge_group', f => f.env.GITHUB_REF = 'refs/heads/other',
+    f => f.env.GITHUB_REF_PROTECTED = 'false', f => f.env.GITHUB_RUN_ATTEMPT = '2',
+    f => f.env.GITHUB_REPOSITORY_ID = '1', f => f.env.GITHUB_SHA = tree, f => f.env.BEFORE = head,
+    f => f.rows[0][1] = base, f => f.rows[1].push(tree), f => f.rows[1].pop(),
+    f => f.layers[1].group.head_branch = 'gh-readonly-queue/main/pr-953-' + base,
+    f => f.selection += 'future=true\n',
+  ]) {
+    const f = batch();
+    change(f);
+    assert.equal(await f.check(), undefined, String(change));
+  }
 });

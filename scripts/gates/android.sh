@@ -18,7 +18,15 @@ fi
 # The Flutter build writes the Gradle wrapper (not committed).
 results=build/app/test-results/testDebugUnitTest
 rm -rf "$results"
-(cd android && ./gradlew --no-daemon --console=plain :app:testDebugUnitTest)
+# Check the included SDK build in the existing Gradle invocation.
+mirror_log="$(mktemp)"
+trap 'rm -f "$mirror_log"' EXIT
+(cd android && ./gradlew --no-daemon --console=plain \
+  --init-script "$REPO_ROOT/scripts/ci/maven-central-mirror.test.gradle" :app:testDebugUnitTest) | tee "$mirror_log"
+grep -Fxq 'Verified Flutter plugin repositories' "$mirror_log" || {
+  echo 'android: did not verify the included Flutter plugin repositories' >&2
+  exit 1
+}
 # A task that ran no test leaves no report; say which suites ran, so the log proves it.
 shopt -s nullglob
 reports=("$results"/*.xml)
