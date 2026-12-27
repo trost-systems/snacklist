@@ -22,6 +22,19 @@ export type Match =
   | { kind: 'found'; list: ListOption }
   | { kind: 'ambiguous' | 'unknown' };
 
+// Full names that Siri transcribes for the app, including older builds.
+const appNames = new Set([
+  'snacklist',
+  'snacklists',
+  'snackliste',
+  'snaecklist',
+  'snecklist',
+  'hummlist',
+  'hummliste',
+  'hummelliste',
+  'humlist',
+]);
+
 /**
  * Folded words that mean the shopping list or the app, not one of the lists (voice/parse.ts's
  * onTheList, folded), with what is left of them once a list suffix is stripped. Hummlist's
@@ -43,20 +56,12 @@ const generic = new Set([
   'grocerylist',
   'groceries',
   'grocerieslist',
-  'snacklist',
-  'snacklists',
-  'snackliste',
+  ...appNames,
   'snack',
-  'snaecklist',
   'snaeck',
-  'snecklist',
   'sneck',
-  'hummlist',
-  'hummliste',
   'humm',
-  'hummelliste',
   'hummel',
-  'humlist',
   'hum',
 ]);
 
@@ -311,6 +316,9 @@ export function takeListPhrase(
     const at = prepositionBefore(tokens.length, marked);
     const literal = at >= 0 ? spoken(at + 1, tokens.length).join(' ') : '';
     if (literal && directName(options, literal, lang)) return taken(at, literal);
+    // A spoken app invocation is filler, even if it ends in "Liste".
+    // Literal list names win above. Explicit list fields still resolve strictly.
+    if (appNames.has(fold(literal))) return taken(at, '');
   }
 
   // "zur Geburtstag Liste", "auf die Liste", "to the birthday list".

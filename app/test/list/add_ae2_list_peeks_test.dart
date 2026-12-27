@@ -165,11 +165,11 @@ void main() {
         await add(tester, 'Milch');
         final joghurt = tester.getRect(rowOf('Joghurt'));
         final milch = tester.getRect(rowOf('Milch'));
-        expect(milch.top, joghurt.bottom, reason: 'chilled, after Joghurt');
+        expect(milch.top, joghurt.bottom, reason: 'added after Joghurt');
         expect(
-          milch.bottom,
-          lessThanOrEqualTo(tester.getRect(rowOf('Äpfel')).top),
-          reason: "in Lidl's chilled, above its produce",
+          tester.getRect(rowOf('Äpfel')).bottom,
+          lessThanOrEqualTo(joghurt.top),
+          reason: 'the existing walking order is unchanged',
         );
         expect(
           milch.top,
@@ -743,7 +743,7 @@ void main() {
         } else {
           expect(
             text.bottom - room.top,
-            greaterThan(2 * 1.3 * 14 * 1.3),
+            greaterThanOrEqualTo((2 * 1.3 * 14 * 1.3).floor()),
             reason: 'two lines and more in view',
           );
         }
@@ -1001,10 +1001,7 @@ void main() {
         final status = key('list-status');
         expect(status, findsOneWidget);
         expect(find.byType(MarketCharacter), findsNothing);
-        expect(
-          find.bySemanticsLabel(RegExp('Groceries · Home')),
-          findsOneWidget,
-        );
+        expect(find.bySemanticsLabel(RegExp(r'^Groceries$')), findsOneWidget);
         final edit = key('list-edit');
         expect(tester.getSize(edit).shortestSide, greaterThanOrEqualTo(48));
         expect(

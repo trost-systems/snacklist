@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/design/inline_link.dart';
 import 'package:family_groceries/design/market.dart';
@@ -23,7 +22,7 @@ import '../design/market_fixture.dart';
 import '../more/more_harness.dart';
 import 'fakes.dart';
 
-const flags = {...marketFlags, independentListsFlag};
+const flags = {...marketFlags};
 void main() {
   setUpAll(() async {
     await fakeSupabase();

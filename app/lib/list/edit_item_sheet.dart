@@ -14,7 +14,6 @@ import 'package:family_groceries/list/add_sheet/compact_details.dart'
 import 'package:family_groceries/list/chain_suggestions.dart';
 import 'package:family_groceries/list/entry.dart';
 import 'package:family_groceries/list/foldout_chips.dart';
-import 'package:family_groceries/list/list_names.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/list/place_options.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -22,13 +21,10 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// What the user changed in the edit sheet, never nothing: the item's
-/// columns, its list (job 169b K) and their "Ich bringe das" (job 169b L).
+/// columns and their "Ich bringe das" (job 169b L).
 @immutable
 class const ItemEdit({
   final ItemChanges changes = const ItemChanges(),
-
-  /// The list it goes to; null when it stays.
-  final String? listId,
 
   /// Null when the user's claim stays as it was.
   final ClaimChange? claim,
@@ -37,8 +33,7 @@ class const ItemEdit({
   /// stays.
   final Placement? place,
 }) {
-  bool get isEmpty =>
-      changes.isEmpty && listId == null && claim == null && place == null;
+  bool get isEmpty => changes.isEmpty && claim == null && place == null;
 }
 
 /// The fields [editSaid] names.
@@ -64,7 +59,7 @@ List<String> editSaid(
   required Catalog catalog,
   List<Item>? placeRun,
 }) {
-  final ItemEdit(:changes, :listId, :place) = edit;
+  final ItemEdit(:changes, :place) = edit;
   final set = <String>[];
   final removed = <String>[];
   void said(_Said field, SetTo<String?>? change) {
@@ -109,10 +104,6 @@ List<String> editSaid(
     },
     null => null,
   };
-  final moved = switch (catalog.list(listId)) {
-    final list? when listId != null => l10n.editSaidList(listName(list, l10n)),
-    _ => null,
-  };
   String and(List<String> parts) => parts.length == 1
       ? parts.single
       : l10n.editSaidAnd(
@@ -123,7 +114,6 @@ List<String> editSaid(
     if (set.isNotEmpty) l10n.editSaidChanged(and(set)),
     if (removed.isNotEmpty) l10n.editSaidRemoved(and(removed)),
     ?placed,
-    ?moved,
   ];
 }
 
@@ -136,15 +126,13 @@ final class const Claimed([final String? quantity]) extends ClaimChange;
 final class const Unclaimed() extends ClaimChange;
 
 /// What the user changed; null when they cancel, dismiss, or save without
-/// a change. With two or more lists in [catalog] the sheet offers them,
-/// [listId] picked. [myClaim] is the user's own claim on the item, if any;
+/// a change. [myClaim] is the user's own claim on the item, if any;
 /// [othersBring] says who else brings it.
 Future<ItemEdit?> showEditItemSheet(
   BuildContext context, {
   required Item item,
   required Catalog catalog,
   required Future<Store?> Function(String name) onCreateStore,
-  String? listId,
   Claim? myClaim,
   String? othersBring,
 
@@ -171,7 +159,6 @@ Future<ItemEdit?> showEditItemSheet(
     item: item,
     catalog: catalog,
     onCreateStore: onCreateStore,
-    listId: listId,
     myClaim: myClaim,
     othersBring: othersBring,
     chains: chains,
@@ -208,7 +195,6 @@ class const EditItemSheet({
   required final Item item,
   required final Catalog catalog,
   required final Future<Store?> Function(String name) onCreateStore,
-  required final String? listId,
   required final Claim? myClaim,
   required final String? othersBring,
   required final StoreChains? chains,
@@ -231,7 +217,6 @@ class _EditItemSheetState() extends State<EditItemSheet> {
     text: widget.myClaim?.quantity,
   );
   late var _claiming = widget.myClaim != null;
-  late String? _listId = widget.listId;
 
   /// A store that is gone from the catalog shows, and compares, as none.
   late final String? _originalStore = widget.catalog
@@ -321,7 +306,6 @@ class _EditItemSheetState() extends State<EditItemSheet> {
     }
     final edit = ItemEdit(
       changes: _changes(),
-      listId: _listId == widget.listId ? null : _listId,
       claim: _claim(),
       // Placed in its old store's order: a new store gives it its place
       // there.
@@ -366,9 +350,7 @@ class _EditItemSheetState() extends State<EditItemSheet> {
     final media = MediaQuery.of(context);
     final keyboard = media.viewInsets.bottom;
     final market = activeMarketColors(context);
-    final gap = keyboard > 0 || widget.catalog.lists.length > 1
-        ? HlSpace.s2
-        : HlSpace.s3;
+    final gap = keyboard > 0 ? HlSpace.s2 : HlSpace.s3;
     final name = _Field(
       fieldKey: 'edit-name',
       label: l10n.fieldName,
@@ -402,22 +384,6 @@ class _EditItemSheetState() extends State<EditItemSheet> {
           : null,
       fold: _placeFold(l10n),
     );
-    final lists = widget.catalog.lists.length > 1
-        ? Wrap(
-            key: const ValueKey('edit-list'),
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final list in widget.catalog.lists)
-                OptionChip(
-                  key: ValueKey('edit-list-${list.id}'),
-                  label: listName(list, l10n),
-                  selected: list.id == _listId,
-                  onTap: () => setState(() => _listId = list.id),
-                ),
-            ],
-          )
-        : null;
     final claim = widget.item.status == ItemStatus.active
         ? _ClaimArea(
             key: _claimRow,
@@ -484,11 +450,6 @@ class _EditItemSheetState() extends State<EditItemSheet> {
                 child: pickers,
               ),
             ),
-            if (lists != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                child: LabeledField(label: l10n.editList, field: lists),
-              ),
             ?claim,
             Padding(
               padding: EdgeInsets.fromLTRB(
@@ -586,8 +547,6 @@ class _EditItemSheetState() extends State<EditItemSheet> {
                   children: [
                     details,
                     pickers,
-                    if (lists != null)
-                      MarketLabel(label: l10n.editList, child: lists),
                     if (claim != null)
                       Divider(height: 1, color: market.divider),
                   ],

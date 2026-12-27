@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/design/field_border.dart';
 import 'package:family_groceries/design/market.dart';
@@ -11,7 +10,6 @@ import 'package:family_groceries/household/join_request_waiting.dart';
 import 'package:family_groceries/household/onboarding_page.dart';
 import 'package:family_groceries/household/pending_invite.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
-import 'package:family_groceries/onboarding/onboarding_cubit.dart';
 import 'package:family_groceries/purchases/refund_help.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -35,8 +33,6 @@ class const JoinScreen({
       context.read<SessionCubit>(),
       pendingInvite: context.read<PendingInvite>(),
       link: link,
-      flags: context.read<Flags?>(),
-      onboarding: context.read<OnboardingCubit?>(),
     ),
     child: _JoinView(link: link),
   );
@@ -80,13 +76,6 @@ class _JoinViewState() extends State<_JoinView> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final session = context.watch<SessionCubit>().state;
-    final inHousehold = session is InHousehold;
-    final flat = switch (session) {
-      NeedsHousehold(:final independent) ||
-      InHousehold(:final independent) => independent,
-      _ => false,
-    };
     return BlocConsumer<JoinCubit, JoinState>(
       listenWhen: (before, now) => now.phase == JoinPhase.joined,
       // To the list, or to the MCP authorization this was on the way to.
@@ -99,7 +88,6 @@ class _JoinViewState() extends State<_JoinView> {
           return JoinRequestWaiting(
             householdId: requested,
             householdName: state.household ?? '',
-            independent: state.independent,
           );
         }
         final cubit = context.read<JoinCubit>();
@@ -115,11 +103,7 @@ class _JoinViewState() extends State<_JoinView> {
         final lifetime = state.lifetime;
         final accountLifetime = holdsAccountLifetime(context, listen: true);
         return OnboardingPage(
-          title: state.independent || flat
-              ? l10n.joinWithCode
-              : inHousehold
-              ? l10n.joinTitle
-              : l10n.onboardingJoin,
+          title: l10n.joinWithCode,
           listKey: const ValueKey('join-screen'),
           onBack: _cancel,
           children: [
@@ -138,7 +122,7 @@ class _JoinViewState() extends State<_JoinView> {
                 onSubmitted: (_) => join?.call(),
               ),
             ),
-            if (state.independent) Text(l10n.flatJoinHint),
+            Text(l10n.flatJoinHint),
             if (previewed && state.household != null) ...[
               const SizedBox(height: 16),
               if (MarketPreference.previewOf(context) case final palette?)
@@ -156,17 +140,8 @@ class _JoinViewState() extends State<_JoinView> {
                         ),
                       ),
                       child: ListTile(
-                        leading: Icon(
-                          state.independent
-                              ? Icons.checklist
-                              : Icons.home_outlined,
-                          color: c.text,
-                        ),
-                        title: Text(
-                          state.independent
-                              ? l10n.flatJoinPreview
-                              : l10n.invitePreview,
-                        ),
+                        leading: Icon(Icons.checklist, color: c.text),
+                        title: Text(l10n.flatJoinPreview),
                         subtitle: Text(
                           state.household!,
                           style: theme.textTheme.titleLarge?.copyWith(
@@ -182,14 +157,8 @@ class _JoinViewState() extends State<_JoinView> {
                   key: const ValueKey('invite-household'),
                   margin: EdgeInsets.zero,
                   child: ListTile(
-                    leading: Icon(
-                      state.independent ? Icons.checklist : Icons.home_outlined,
-                    ),
-                    title: Text(
-                      state.independent
-                          ? l10n.flatJoinPreview
-                          : l10n.invitePreview,
-                    ),
+                    leading: const Icon(Icons.checklist),
+                    title: Text(l10n.flatJoinPreview),
                     subtitle: Text(
                       state.household!,
                       style: theme.textTheme.titleLarge,
@@ -207,11 +176,7 @@ class _JoinViewState() extends State<_JoinView> {
                       Icons.check_circle,
                       color: theme.colorScheme.primary,
                     ),
-                    title: Text(
-                      state.independent
-                          ? l10n.joinTargetUnlockedList
-                          : l10n.joinTargetUnlocked,
-                    ),
+                    title: Text(l10n.joinTargetUnlockedList),
                   ),
                 ),
               ],
@@ -223,11 +188,7 @@ class _JoinViewState() extends State<_JoinView> {
             ],
             if (problem != null)
               ProblemText(
-                householdProblemText(
-                  l10n,
-                  problem,
-                  independent: flat || state.independent,
-                ),
+                householdProblemText(l10n, problem),
                 key: const ValueKey('join-problem'),
                 neutral: problem == HouseholdProblem.declinedRecently,
               ),
@@ -235,17 +196,12 @@ class _JoinViewState() extends State<_JoinView> {
               const SizedBox(height: 16),
               const Center(child: CircularProgressIndicator()),
             ],
-            // JH2 joins a link without asking: no Join while it does.
-            if (!cubit.joiningLink) ...[
-              const SizedBox(height: 24),
-              setupAction(
-                key: ValueKey(previewed ? 'join-confirm' : 'invite-check'),
-                onPressed: join,
-                label: previewed
-                    ? (state.independent ? l10n.flatJoin : l10n.joinHousehold)
-                    : l10n.inviteCheck,
-              ),
-            ],
+            const SizedBox(height: 24),
+            setupAction(
+              key: ValueKey(previewed ? 'join-confirm' : 'invite-check'),
+              onPressed: join,
+              label: previewed ? (l10n.flatJoin) : l10n.inviteCheck,
+            ),
             const SizedBox(height: 8),
             TextButton(
               key: const ValueKey('join-cancel'),

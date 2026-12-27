@@ -65,7 +65,11 @@ class FakeConsentApi({required final ConsentRequest details})
 }
 
 void main() {
+  const selection = [
+    Household(id: 'scope', listId: 'trip', name: 'Trost', isDefault: true),
+  ];
   const request = NeedsConsent(
+    lists: selection,
     clientId: 'client-claude',
     clientName: 'Claude',
     clientUri: 'https://claude.ai',
@@ -113,7 +117,6 @@ void main() {
           child: ConsentView(
             authorizationId: id,
             // Simulate consent in a browser with the old picker.
-            household: const Household(id: 'h', name: 'Trost'),
             api: api,
             navigate: (url) async => visited.add(url),
           ),
@@ -306,7 +309,6 @@ void main() {
     email: 'alex@example.org',
     clientUri: 'https://planner.example',
     scopes: ['email', 'offline_access', 'custom:thing'],
-    requiresList: true,
     listsStores: true,
     canCreate: true,
     lists: [
@@ -418,7 +420,6 @@ void main() {
         clientId: 'trip-agent',
         clientName: 'Planner',
         scopes: ['openid'],
-        requiresList: true,
       ),
     );
     expect(find.text('Keine Liste verfügbar'), findsOneWidget);
@@ -450,22 +451,14 @@ void main() {
     expect(api.listGrants, ['shared']);
   });
 
-  testWidgets('shows the client, account, household and scopes', (
-    tester,
-  ) async {
+  testWidgets('shows the client, account, list and scopes', (tester) async {
     await pumpConsent(tester);
     expect(find.text('Zugriff erlauben?'), findsOneWidget);
     expect(find.text('Claude'), findsOneWidget);
     expect(find.text('https://claude.ai'), findsOneWidget);
     expect(find.text('Angemeldet als peter@example.com'), findsOneWidget);
-    expect(find.text('Haushalt: Trost'), findsOneWidget);
-    const listAccess =
-        'Einträge deiner Einkaufsliste lesen. Kann auch Einträge hinzufügen, '
-        'ändern, abhaken und löschen, Listen und Läden anlegen und '
-        'umbenennen und die Reihenfolge in einem Laden festlegen. Claude und '
-        'sein Anbieter erhalten dabei die Inhalte eurer Liste.';
+    expect(find.textContaining('Nur die Liste „Trost“'), findsOneWidget);
     for (final label in [
-      listAccess,
       'Deine Anmeldung bestätigen',
       'Deine E-Mail-Adresse',
       'Dauerhaft angemeldet bleiben',
@@ -477,33 +470,35 @@ void main() {
   });
 
   const withLists = NeedsConsent(
+    lists: selection,
     clientId: 'client-claude',
     clientName: 'Claude',
     scopes: [],
     listsStores: true,
   );
   const withoutLists = NeedsConsent(
+    lists: selection,
     clientId: 'client-claude',
     clientName: 'Claude',
     scopes: [],
   );
 
-  const deOff =
-      'Einträge deiner Einkaufsliste lesen. Kann auch Einträge hinzufügen, '
-      'ändern, abhaken und löschen. Claude und sein Anbieter erhalten '
-      'dabei die Inhalte eurer Liste.';
+  const deStart =
+      'Artikel lesen, hinzufügen, ändern, abhaken und löschen. '
+      'Auch häufige Käufe, Mengen und die Reihenfolge im Laden sind sichtbar.';
+  const deEnd = ' Claude und sein Anbieter erhalten die freigegebenen Inhalte.';
+  const deOff = deStart + deEnd;
   const deOn =
-      'Einträge deiner Einkaufsliste lesen. Kann auch Einträge hinzufügen, '
-      'ändern, abhaken und löschen, Listen und Läden anlegen und '
-      'umbenennen und die Reihenfolge in einem Laden festlegen. Claude '
-      'und sein Anbieter erhalten dabei die Inhalte eurer Liste.';
-  const enOff =
-      'Read your shopping list. Can also add, change, tick off and remove '
-      'items. Claude and its provider will receive your list contents.';
+      '$deStart Die App kann Läden und die Reihenfolge der Artikel '
+      'bearbeiten und Listen mit den nötigen Rechten umbenennen.$deEnd';
+  const enStart =
+      'Read, add, edit, check off and remove items. Frequent '
+      'purchases, quantities and store order are visible too.';
+  const enEnd = ' Claude and its provider receive the shared contents.';
+  const enOff = enStart + enEnd;
   const enOn =
-      'Read your shopping list. Can also add, change, tick off and remove '
-      'items, create and rename lists and stores, and set the order in '
-      'a store. Claude and its provider will receive your list contents.';
+      '$enStart The app can edit stores and the walking order and '
+      'rename lists where you have permission.$enEnd';
 
   for (final (language, details, texts) in [
     ('de', withoutLists, [deOff, 'Zugriff erlauben?', 'Erlauben', 'Ablehnen']),
@@ -622,7 +617,6 @@ void main() {
           path: '/oauth',
           builder: (_, _) => ConsentView(
             authorizationId: null,
-            household: const Household(id: 'h', name: 'Trost'),
             api: FakeConsentApi(details: request),
             navigate: (_) async {},
           ),
@@ -653,7 +647,6 @@ void main() {
       _consentApp(
         ConsentView(
           authorizationId: 'auth-1',
-          household: const Household(id: 'h', name: 'Trost'),
           api: flaky,
           refreshSession: () async => order.add('refresh'),
           navigate: (_) async {},
@@ -679,7 +672,6 @@ void main() {
       _consentApp(
         ConsentView(
           authorizationId: 'auth-1',
-          household: const Household(id: 'h', name: 'Trost'),
           api: flaky,
           refreshSession: () async => refreshed++,
           navigate: (url) async => visited.add(url),
@@ -707,7 +699,6 @@ void main() {
           path: '/oauth/consent',
           builder: (_, _) => ConsentView(
             authorizationId: 'auth-1',
-            household: const Household(id: 'h', name: 'Trost'),
             api: flaky,
             refreshSession: () async => throw Exception('dead refresh token'),
             navigate: (_) async {},
@@ -752,7 +743,6 @@ void main() {
             path: '/oauth/consent',
             builder: (_, _) => ConsentView(
               authorizationId: 'auth-1',
-              household: const Household(id: 'h', name: 'Trost'),
               api: flaky,
               refreshSession: () async {},
               navigate: (_) async {},
@@ -872,7 +862,6 @@ void main() {
           missing.add('mcp_lists');
         }
         final request = await consent.getDetails('request') as NeedsConsent;
-        expect(request.requiresList, isTrue);
         expect(request.listsStores, isFalse);
         expect(request.canCreate, isFalse);
       }
@@ -930,12 +919,7 @@ void main() {
       expect(await consent.getDetails('request'), isA<AlreadyApproved>());
       expect(
         calls.map((r) => r.url.pathSegments.last),
-        unorderedEquals([
-          'request',
-          'mcp_lists_stores',
-          'mcp_lists',
-          'my_list_grants',
-        ]),
+        unorderedEquals(['request', 'mcp_lists', 'my_list_grants']),
       );
     });
 

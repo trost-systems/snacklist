@@ -58,7 +58,7 @@ test('edit: right click opens prefilled fields; Fertig writes only what changed'
   await expectFieldValue(editField(page, 'Menge'), '');
   await expectFieldValue(editField(page, 'Eigenschaften'), '');
   await expect(editSheet(page).getByRole('button', { name: 'Laden: Ohne Laden' })).toBeVisible();
-  await expect(editSheet(page).getByRole('button', { name: 'Kategorie: Kühlregal' })).toBeVisible();
+  await expect(editSheet(page).getByRole('button', { name: /^Kategorie: / })).toHaveCount(0);
   await expectHugsContent(page, 'opened');
 
   await typeInto(editField(page, 'Marke'), 'Weihenstephan');
@@ -87,11 +87,11 @@ test('edit: right click opens prefilled fields; Fertig writes only what changed'
 });
 
 test('edit: the sheet is as tall as its content, also with a chip folded out', async ({ page }) => {
-  await signUpWithHousehold(page, newEmail('edit-size'));
+  await signUpWithHousehold(page, newEmail('edit-size'), { stores: ['Lidl', 'dm', 'Rewe'] });
   await addItem(page, 'Glutenfreie Dinkel-Vollkorn-Toastbrötchen mit Sonnenblumenkernen');
   await openEdit(page, 'Glutenfreie Dinkel-Vollkorn-Toastbrötchen mit Sonnenblumenkernen');
   await expectHugsContent(page, 'closed chips');
-  for (const name of [/^Laden: /, /^Kategorie: /, /^Abbrechen$/, /^Eins mehr$/]) {
+  for (const name of [/^Laden: /, /^Abbrechen$/, /^Eins mehr$/]) {
     expect((await box(editSheet(page).getByRole('button', { name }))).height, `${name} is a 44 px target`)
       .toBeGreaterThanOrEqual(44);
   }
@@ -99,15 +99,15 @@ test('edit: the sheet is as tall as its content, also with a chip folded out', a
   const closed = await box(editSheet(page));
   expect(closed.height, 'well under the screen: no fixed fraction').toBeLessThan(must(page.viewportSize(), 'viewport').height * 0.7);
 
-  await editSheet(page).getByRole('button', { name: /^Kategorie: / }).click();
-  const option = editSheet(page).getByRole('button', { name: 'Getränke', exact: true });
+  await editSheet(page).getByRole('button', { name: /^Laden: / }).click();
+  const option = editSheet(page).getByRole('button', { name: 'Lidl', exact: true });
   await expect(option).toBeVisible();
   await expect.poll(async () => (await box(editSheet(page))).height, { message: 'it grows by the options' })
     .toBeGreaterThan(closed.height + 40);
-  await expectHugsContent(page, 'category chip open');
-  await screenshot(page, 'edit-02-category-open');
+  await expectHugsContent(page, 'store chip open');
+  await screenshot(page, 'edit-02-store-open');
   await option.click();
-  await expect(editSheet(page).getByRole('button', { name: 'Kategorie: Getränke' })).toBeVisible();
+  await expect(editSheet(page).getByRole('button', { name: 'Laden: Lidl' })).toBeVisible();
   await expect.poll(async () => (await box(editSheet(page))).height, { message: 'and shrinks back' })
     .toBeLessThan(closed.height + 2);
   await saveEdit(page);

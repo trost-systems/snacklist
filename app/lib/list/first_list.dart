@@ -12,7 +12,7 @@ import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/entry.dart';
 import 'package:family_groceries/list/first_list_picker.dart';
 import 'package:family_groceries/list/new_stores_picker.dart';
-import 'package:family_groceries/session/household_name.dart';
+import 'package:family_groceries/session/list_title.dart';
 import 'package:family_groceries/session/new_store.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -267,7 +267,7 @@ class _SettingsState() extends State<_Settings> {
       return;
     }
     final name = _name.text.trim();
-    if (!validHouseholdName(name) || name.runes.length > 60) {
+    if (!validListTitle(name)) {
       setState(() => _invalid = true);
       _focus.requestFocus();
       return;
@@ -315,7 +315,7 @@ class _SettingsState() extends State<_Settings> {
                 controller: _name,
                 focusNode: _focus,
                 maxLength: 60,
-                inputFormatters: const [HouseholdNameLimit()],
+                inputFormatters: const [ListTitleLimit()],
                 textCapitalization: TextCapitalization.sentences,
                 style: MarketType.row.copyWith(color: c.text),
                 onChanged: (_) {

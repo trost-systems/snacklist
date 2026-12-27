@@ -78,25 +78,6 @@ void main() {
       expect(invite.maxUses, 1);
     });
 
-    test('a group link asks for one and comes back with its uses', () async {
-      final repo = server(
-        (_) => {
-          'id': 'g1',
-          'code': 'GRUP2345',
-          'kind': 'group',
-          'expires_at': '2026-12-08T09:00:00Z',
-          'max_uses': 50,
-          'use_count': 12,
-        },
-      );
-      final invite = await repo.create('home', kind: InviteKind.group);
-      expect(params(sent.single), {'p_household': 'home', 'p_kind': 'group'});
-      expect(
-        (invite.kind, invite.useCount, invite.maxUses, invite.full),
-        (InviteKind.group, 12, 50, false),
-      );
-    });
-
     test('who joined with an invite (invite_joins)', () async {
       final repo = server(
         (_) => [

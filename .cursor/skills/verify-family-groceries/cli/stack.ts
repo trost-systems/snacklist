@@ -223,18 +223,18 @@ export async function seed(ctx: Ctx, inst: Instance): Promise<Result> {
   }
   const peter = await signIn(ctx.sh, env, USERS.peter);
   const lea = await signIn(ctx.sh, env, USERS.lea);
-  const household = (await restAs(ctx.sh, env, peter, 'rpc/create_household', {
+  const listId = (await restAs(ctx.sh, env, peter, 'rpc/create_independent_list', {
     method: 'POST',
-    body: JSON.stringify({ p_name: HOUSEHOLD }),
-  })) as JsonObject;
+    body: JSON.stringify({ p_request_id: crypto.randomUUID(), p_name: HOUSEHOLD }),
+  })) as string;
   const invite = (await restAs(ctx.sh, env, peter, 'rpc/create_invite', {
     method: 'POST',
-    body: JSON.stringify({ p_household: household.id }),
+    body: JSON.stringify({ p_household: listId }),
   })) as JsonObject;
-  await restAs(ctx.sh, env, lea, 'rpc/join_household', { method: 'POST', body: JSON.stringify({ p_code: invite.code }) });
-  ctx.actions.push(`created ${USERS.peter.email} and ${USERS.lea.email} in household "${HOUSEHOLD}"`);
+  await restAs(ctx.sh, env, lea, 'rpc/accept_invite', { method: 'POST', body: JSON.stringify({ p_code: invite.code, p_mode: 'add' }) });
+  ctx.actions.push(`created ${USERS.peter.email} and ${USERS.lea.email} on list "${HOUSEHOLD}"`);
   return {
-    household: { id: household.id, name: HOUSEHOLD },
+    household: { id: listId, name: HOUSEHOLD },
     users: {
       peter: { email: USERS.peter.email, password: USERS.peter.password, id: peter.userId },
       lea: { email: USERS.lea.email, password: USERS.lea.password, id: lea.userId },

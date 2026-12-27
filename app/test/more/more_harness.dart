@@ -319,6 +319,7 @@ Future<More> pumpMore(
   );
   // The household sheet asks for fresh counts as it opens.
   when(session.refresh).thenAnswer((_) async {});
+  when(session.listOffers).thenAnswer((_) async => []);
   final purchases = TestPurchases(
     session: session,
     store: store,
@@ -474,7 +475,6 @@ Future<More> pumpMore(
 /// in a build without analytics (no Nutzungsdaten row).
 const menuGroups = [
   ['menu-account', 'more-lifetime'],
-  ['more-invite'],
   ['more-access'],
   ['more-settings'],
   ['more-tips', 'more-feedback', 'more-rate', 'more-help'],

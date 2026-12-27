@@ -1,5 +1,4 @@
 import 'package:family_groceries/core/environment.dart';
-import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/tips/usage_log.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,8 +13,6 @@ enum HintId(final String wire) {
   storeOrder('store-order'),
   addStore('add-store'),
   invitePartner('invite-partner'),
-  secondHousehold('second-household'),
-  ownHousehold('own-household'),
   aiAssistant('ai-assistant'),
   homeWidget('home-widget');
 
@@ -60,19 +57,15 @@ enum HintPlace() {
 
 /// A hint's one button.
 enum HintAction() {
-  /// More → Einladungen.
+  /// Share the current list.
   invite,
 
   /// More → Zugänge.
-  access,
-
-  /// The household creation flow; only where [HintContext.canAddHousehold].
-  addHousehold;
+  access;
 
   String label(AppLocalizations l10n) => switch (this) {
     invite => l10n.hintInviteAction,
     access => l10n.hintAssistantAction,
-    addHousehold => l10n.hintAddHouseholdAction,
   };
 }
 
@@ -101,11 +94,6 @@ class const HintContext({
 
   /// The user created the household (or the role is not known yet).
   required final bool owner,
-  final HouseholdKind? kind,
-
-  /// The app can create a second household: [HintAction.addHousehold]
-  /// works. False until job 169b (`HintHost.addHousehold`).
-  final bool canAddHousehold = false,
 
   /// Flag `hide-categories`: nothing on screen names a category.
   final bool categoriesHidden = false,
@@ -139,13 +127,8 @@ class const Hint({
   final bool aboutCategories = false,
 }) {
   /// Whether it can show at all on [platform], its action included.
-  bool offered(
-    HintPlatform platform, {
-    required bool canAddHousehold,
-    bool categoriesHidden = false,
-  }) =>
+  bool offered(HintPlatform platform, {bool categoriesHidden = false}) =>
       (platforms?.contains(platform) ?? true) &&
-      (action != HintAction.addHousehold || canAddHousehold) &&
       !(aboutCategories && categoriesHidden);
 
   /// The user did what it is about.
@@ -186,7 +169,6 @@ final hints = <Hint>[
     retiredBy: Signal.memberJoined,
     when: (log, c, now) =>
         c.owner &&
-        c.kind != HouseholdKind.solo &&
         c.members <= 1 &&
         c.items >= 3 &&
         now.difference(log.since) >= const Duration(days: 1),
@@ -245,9 +227,7 @@ final hints = <Hint>[
     icon: Icons.smart_toy_outlined,
     action: HintAction.access,
     retiredBy: Signal.assistantConnected,
-    when: (log, c, _) =>
-        c.kind == HouseholdKind.club ||
-        (!c.platform.phone && log.activeDays >= 7),
+    when: (log, c, _) => !c.platform.phone && log.activeDays >= 7,
   ),
   // Siri's adds reach the server only: the app cannot see one. Only in a
   // build with native Siri (the `native-siri` hold released): before that
@@ -268,24 +248,6 @@ final hints = <Hint>[
     platforms: const {HintPlatform.ios, HintPlatform.android},
     retiredBy: Signal.widgetPlaced,
     when: (log, _, _) => log.activeDays >= 5,
-  ),
-  Hint(
-    id: HintId.ownHousehold,
-    title: (l10n) => l10n.hintOwnHouseholdTitle,
-    body: (l10n) => l10n.hintOwnHouseholdBody,
-    icon: Icons.home_outlined,
-    action: HintAction.addHousehold,
-    retiredBy: Signal.householdOwned,
-    when: (log, c, _) => !c.owner && log.activeDays >= 3,
-  ),
-  // The app cannot see a second household before job 169b.
-  Hint(
-    id: HintId.secondHousehold,
-    title: (l10n) => l10n.hintSecondHouseholdTitle,
-    body: (l10n) => l10n.hintSecondHouseholdBody,
-    icon: Icons.add_home_outlined,
-    action: HintAction.addHousehold,
-    when: (log, _, _) => log.activeDays >= 14,
   ),
 ];
 
@@ -313,7 +275,6 @@ Hint? nextHint(
     (hint) =>
         hint.offered(
           context.platform,
-          canAddHousehold: context.canAddHousehold,
           categoriesHidden: context.categoriesHidden,
         ) &&
         !hint.doneIn(log) &&

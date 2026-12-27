@@ -69,7 +69,7 @@ void main() {
         reason: 'above the message',
       );
       expect(
-        find.text('Nur wir lesen die Meldung, niemand in deinem Haushalt.'),
+        find.text('Nur wir lesen die Meldung, niemand auf deiner Liste.'),
         findsOneWidget,
       );
       await tapKey(tester, 'report-entry');
@@ -547,7 +547,7 @@ void main() {
       await pickElsewhere(tester);
       expect(
         find.text(
-          'Beschreibe, wo er ist: Name des Haushalts und der Liste und der '
+          'Beschreibe, wo er ist: der Name der Liste und der '
           'genaue Text des Eintrags. Je genauer, desto schneller finden wir '
           'ihn.',
         ),

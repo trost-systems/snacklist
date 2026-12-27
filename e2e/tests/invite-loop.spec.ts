@@ -1,14 +1,9 @@
-// Job 169b, wave 2 (docs/households/W2.md): the invite loop against the real stack. The static
-// join page asks preview_invite_public and hands over to the app; owner and admins make a group
-// link, see who joined with it, revoke it and make a new one; the owner names admins; owner and
-// admins remove members, and the removed user's open app says so and shows another household; the
-// group link they still hold doesn't take them back, a new invite does.
-// join-page.spec.ts covers the page's states with a faked answer.
+// Real list invitations, public preview privacy, member roles and access removal.
 import { type Browser, expect, type Locator, type Page, test } from './fixtures';
 import {
-  addField, adminClient, anonClient, answerConsent, apiAs, confirmJoin, createHousehold, firstOf, householdChip, invitePath, itemRow,
-  must, newEmail, openEmailSignIn, ensurePasswordAccount, openHouseholds, openJoinLink, openMore, openTab, password, screenshot, signUp, signUpHere,
-  skipInvite, typeInto,
+  addField, adminClient, anonClient, answerConsent, apiAs, confirmJoin, createShoppingList, householdChip, invitePath, itemRow,
+  must, newEmail, openEmailSignIn, openHouseholds, password, screenshot, signUp, signUpHere,
+  typeInto,
 } from './helpers';
 
 const phone = { width: 390, height: 844 };
@@ -36,7 +31,7 @@ async function nameUser(email: string, name: string): Promise<void> {
 }
 
 async function householdIdOf(email: string, name: string): Promise<string> {
-  const { data, error } = await (await apiAs(email)).rpc('my_households');
+  const { data, error } = await (await apiAs(email)).rpc('my_shopping_lists');
   if (error) throw error;
   return must((data as { id: string; name: string }[]).find((h) => h.name === name), `household ${name}`).id;
 }
@@ -47,14 +42,6 @@ async function membersOf(household: string): Promise<string[]> {
   return (data as { user_id: string }[]).map((m) => m.user_id);
 }
 
-/** The household's open group link's code. */
-async function groupCode(household: string): Promise<string> {
-  const { data, error } = await adminClient().from('invites').select('code')
-    .eq('household_id', household).eq('kind', 'group').is('revoked_at', null);
-  if (error) throw error;
-  return firstOf(data as { code: string }[], 'open group link').code;
-}
-
 /** A user made on the server, named [name], with household [household] and a person invite. */
 async function serverHousehold(tag: string, household: string, name: string) {
   const email = newEmail(tag);
@@ -62,44 +49,20 @@ async function serverHousehold(tag: string, household: string, name: string) {
   if (error) throw error;
   await nameUser(email, name);
   const api = await apiAs(email);
-  const { data: created, error: createError } = await api.rpc('create_household', { p_name: household });
+  const { data: created, error: createError } = await api.rpc('create_independent_list', { p_request_id: crypto.randomUUID(), p_name: household });
   if (createError) throw createError;
-  const { data: invite, error: inviteError } = await api.rpc('create_invite', { p_household: created.id, p_kind: 'person' });
+  const { data: invite, error: inviteError } = await api.rpc('create_invite', { p_household: created, p_kind: 'person' });
   if (inviteError) throw inviteError;
-  return { email, api, household: created.id as string, code: invite.code as string, invite: invite.id as string };
+  return { email, api, household: created as string, code: invite.code as string, invite: invite.id as string };
 }
 
-/** Wheels the open sheet (or page) until [target] is fully on screen. */
-async function wheelTo(page: Page, target: Locator): Promise<void> {
-  const { width, height } = must(page.viewportSize(), 'viewport');
-  await page.mouse.move(width / 2, height * 0.7);
-  for (let i = 0; i < 30; i++) {
-    const box = await target.boundingBox({ timeout: 1_000 }).catch(() => null);
-    if (box && box.y >= 0 && box.y + box.height <= height) return;
-    await page.mouse.wheel(0, box && box.y < 0 ? -200 : 200);
-    await page.waitForTimeout(150);
-  }
-  throw new Error(`could not scroll ${target} into view`);
-}
-
-const inviteSheetHeading = (page: Page, title = 'Leute einladen'): Locator => page.getByRole('heading', { name: title });
-
-/** Opens "Leute einladen" for the shown [household] from its row in the switcher. */
-async function openInviteSheet(page: Page, household: string): Promise<void> {
-  await openHouseholds(page, household);
-  await page.getByRole('button', { name: `Leute in ${household} einladen` }).click();
-  await expect(inviteSheetHeading(page)).toBeVisible();
+async function manageMembers(page: Page, list: string): Promise<void> {
+  await openHouseholds(page, list);
+  await page.getByRole('button', { name: list + ' verwalten' }).click();
 }
 
 const joinHeading = (page: Page): Locator => page.getByRole('heading', { level: 1 });
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/**
- * [text] as the app shows it: its own node, or a part of a group's name, where Flutter web puts
- * the plain texts of a container (the sheet's counts and who joined).
- */
-const shown = (page: Page, text: string): Locator =>
-  page.getByText(text, { exact: true }).or(page.getByRole('group', { name: new RegExp(escape(text)) })).first();
 
 /** A member's row on the household page: the name, then the role label if any („Hauptadmin“, „Admin“). */
 const memberRow = (page: Page, name: string, role?: string): Locator => {
@@ -140,10 +103,10 @@ test('the join page shows the real invite without item names; its button joins t
   }
   const { data: answer } = await anonClient().rpc('preview_invite_public', { p_code: owner.code });
   expect(answer, 'what a signed-out caller gets').toMatchObject({
-    status: 'ok', household: 'Familie Brandt', inviter: 'Peter', members: 1, 'open_items': 2, premium: false, 'invite_kind': 'person',
+    status: 'ok', independent: true, household: 'Familie Brandt', inviter: 'Peter', members: 1, 'open_items': 2, premium: false, 'invite_kind': 'person',
   });
   expect(Object.keys(answer as object).sort(), 'nothing else: no ids, emails or item names')
-    .toEqual(['household', 'invite_kind', 'inviter', 'members', 'open_items', 'premium', 'status']);
+    .toEqual(['household', 'independent', 'invite_kind', 'inviter', 'members', 'open_items', 'premium', 'status']);
   const { data: counted } = await adminClient().from('invites').select('preview_count').eq('id', owner.invite).single();
   expect(must(counted, 'invite').preview_count, 'the page open and the call above').toBeGreaterThanOrEqual(2);
   await screenshot(page, 'w2-de-light-join-page');
@@ -165,98 +128,21 @@ test('the join page shows the real invite without item names; its button joins t
   }
 });
 
-test('group link: two join with it, the owner sees them live; members get no group link; revoke and renew', async ({ browser }) => {
-  test.setTimeout(240_000);
-  const peterEmail = newEmail('loop-peter');
-  const peter = await newPage(browser);
-  await signUp(peter, peterEmail);
-  await createHousehold(peter, { name: 'Verein Grün' });
-  await skipInvite(peter);
-  await nameUser(peterEmail, 'Peter Trost');
-  const household = await householdIdOf(peterEmail, 'Verein Grün');
-
-  await openInviteSheet(peter, 'Verein Grün');
-  await expect(peter.getByRole('button', { name: 'Neue Einladung' }), 'the person invite').toBeVisible();
-  await wheelTo(peter, peter.getByRole('button', { name: 'Gruppenlink erstellen' }));
-  await peter.getByRole('button', { name: 'Gruppenlink erstellen' }).click();
-  await expect(shown(peter, '0 von 50 beigetreten')).toBeVisible();
-  const code = await groupCode(household);
-  await expect(peter.getByRole('group', { name: `Code ${code}` }).or(peter.getByText(`Code ${code}`, { exact: true }))).toBeVisible();
-  await expect(peter.getByRole('img', { name: 'QR-Code des Gruppenlinks' })).toBeVisible();
-  await wheelTo(peter, peter.getByRole('heading', { name: 'Wer ist beigetreten' }));
-  await expect(shown(peter, 'Noch niemand.')).toBeVisible();
-
-  // Anna opens the shared link: the page, then the browser join through sign-up.
-  const annaEmail = newEmail('loop-anna');
-  const anna = await newPage(browser);
-  await anna.goto(`/join/${code}`);
-  await expect(joinHeading(anna)).toHaveText('Peter lädt dich zu „Verein Grün“ ein');
-  await openJoinLink(anna, `/join/${code}`);
-  await signUpHere(anna, annaEmail);
-  await nameUser(annaEmail, 'Anna Berg');
-  await confirmJoin(anna, 'Verein Grün');
-
-  // Ben has a household of his own and joins with the same link.
-  const benEmail = newEmail('loop-ben');
-  const ben = await newPage(browser);
-  await signUp(ben, benEmail);
-  await createHousehold(ben, { name: 'Bens WG' });
-  await skipInvite(ben);
-  await nameUser(benEmail, 'Ben Kurz');
-  await ben.goto(invitePath(code));
-  await confirmJoin(ben, 'Verein Grün');
-  await expect(householdChip(ben, 'Verein Grün')).toBeVisible();
-  expect(await membersOf(household)).toHaveLength(3);
-
-  // The owner's open sheet follows live.
-  await expect(shown(peter, '2 von 50 beigetreten')).toBeVisible({ timeout: 15_000 });
-  await expect(shown(peter, 'Anna Berg')).toBeVisible();
-  await expect(shown(peter, 'Ben Kurz')).toBeVisible();
-  await expect(shown(peter, 'Noch niemand.')).toHaveCount(0);
-  await wheelTo(peter, peter.getByRole('heading', { name: 'Wer ist beigetreten' }));
-  await screenshot(peter, 'w2-de-light-invite-sheet-admin');
-
-  // A member gets the person invite only.
-  await openInviteSheet(anna, 'Verein Grün');
-  await expect(anna.getByRole('button', { name: 'Neue Einladung' })).toBeVisible();
-  for (const owners of ['Gruppenlink erstellen', 'Link widerrufen', 'Neuen Link erstellen']) {
-    await expect(anna.getByRole('button', { name: owners }), owners).toHaveCount(0);
+test('the owner can issue only single-use links, and a member cannot issue any', async () => {
+  const owner = await serverHousehold('links-owner', 'Reise', 'Lea');
+  const guest = await serverHousehold('links-guest', 'Zuhause', 'Anna');
+  const group = await owner.api.rpc('create_invite', { p_household: owner.household, p_kind: 'group' });
+  expect(group.error?.message).toContain('person_link_required');
+  const accepted = await guest.api.rpc('accept_invite', { p_code: owner.code });
+  expect(accepted.data.status).toBe('joined');
+  for (const kind of ['person', 'group']) {
+    const member = await guest.api.rpc('create_invite', { p_household: owner.household, p_kind: kind });
+    expect(member.error?.code).toBe('42501');
   }
-  for (const heading of ['Gruppenlink', 'Wer ist beigetreten']) {
-    await expect(anna.getByRole('heading', { name: heading, exact: true }), heading).toHaveCount(0);
-  }
-  await expect(shown(anna, 'von 50 beigetreten')).toHaveCount(0);
-  const annaApi = await apiAs(annaEmail);
-  const { error: notAdmin } = await annaApi.rpc('create_invite', { p_household: household, p_kind: 'group' });
-  expect(notAdmin?.message, 'nor from the server').toContain('not_admin');
-  const { data: link } = await adminClient().from('invites').select('id').eq('code', code).single();
-  const { error: noRevoke } = await annaApi.rpc('revoke_invite', { p_invite: must(link, 'group link').id });
-  expect(noRevoke?.message, 'a member cannot revoke the group link').toContain('not_admin');
-  // Old store builds list `invites` with used_at null as their Einladungen page.
-  const { data: oldAppList, error: oldAppError } = await annaApi.from('invites').select('code')
-    .eq('household_id', household).is('used_at', null).is('revoked_at', null);
-  if (oldAppError) throw oldAppError;
-  expect(oldAppList, 'old builds see no group link to revoke').toEqual([]);
-
-  // Revoke, then a new link: a new code, and the old link's page says it no longer works.
-  await wheelTo(peter, peter.getByRole('button', { name: 'Link widerrufen' }));
-  await peter.getByRole('button', { name: 'Link widerrufen' }).click();
-  await expect(peter.getByText('Gruppenlink widerrufen?')).toBeVisible();
-  await peter.getByRole('button', { name: 'Widerrufen', exact: true }).click();
-  await expect(shown(peter, 'Link widerrufen: Niemand kann mehr damit beitreten.')).toBeVisible();
-  await peter.getByRole('button', { name: 'Neuen Link erstellen' }).click();
-  await expect(shown(peter, '0 von 50 beigetreten')).toBeVisible();
-  const renewed = await groupCode(household);
-  expect(renewed).not.toBe(code);
-  await expect(peter.getByRole('group', { name: `Code ${renewed}` }).or(peter.getByText(`Code ${renewed}`, { exact: true })))
-    .toBeVisible();
-
-  const stranger = await newPage(browser);
-  await stranger.goto(`/join/${code}`);
-  await expect(joinHeading(stranger), 'the old link').toHaveText('Diese Einladung gilt nicht mehr');
-  await stranger.goto(`/join/${renewed}`);
-  await expect(joinHeading(stranger), 'the new link').toHaveText('Peter lädt dich zu „Verein Grün“ ein');
-  await expect(stranger.getByText('3 Mitglieder · 0 offene Einträge')).toBeVisible();
+  const link = await owner.api.rpc('create_invite', { p_household: owner.household });
+  expect(link.error).toBeNull();
+  expect(link.data.code).not.toBe(owner.code);
+  expect(link.data.max_uses).toBe(1);
 });
 
 test('roles: the owner makes an admin, the admin removes a member, whose open app says so; members remove nobody', async ({ browser }) => {
@@ -264,11 +150,11 @@ test('roles: the owner makes an admin, the admin removes a member, whose open ap
   const peterEmail = newEmail('roles-peter');
   const peter = await newPage(browser);
   await signUp(peter, peterEmail);
-  await createHousehold(peter, { name: 'Verein Grün' });
-  await skipInvite(peter);
+  await createShoppingList(peter, { name: 'Verein Grün' });
+
   await nameUser(peterEmail, 'Peter Trost');
   const household = await householdIdOf(peterEmail, 'Verein Grün');
-  const { data: invite, error } = await (await apiAs(peterEmail)).rpc('create_invite', { p_household: household, p_kind: 'group' });
+  const { data: invite, error } = await (await apiAs(peterEmail)).rpc('create_invite', { p_household: household, p_kind: 'person' });
   if (error) throw error;
   const code = (invite as { code: string }).code;
 
@@ -280,20 +166,21 @@ test('roles: the owner makes an admin, the admin removes a member, whose open ap
   const benEmail = newEmail('roles-ben');
   const ben = await newPage(browser);
   await signUp(ben, benEmail);
-  await createHousehold(ben, { name: 'Bens WG' });
-  await skipInvite(ben);
+  await createShoppingList(ben, { name: 'Bens WG' });
+
   await nameUser(benEmail, 'Ben Kurz');
-  await ben.goto(invitePath(code));
+  const second = await (await apiAs(peterEmail)).rpc('create_invite', { p_household: household });
+  if (second.error) throw second.error;
+  await ben.goto(invitePath(second.data.code));
   await confirmJoin(ben, 'Verein Grün');
 
   // The owner's page: roles, and a menu for each other member.
-  await openMore(peter, 'Verein Grün');
-  await expect(peter).toHaveURL(/\/more\/household$/);
+  await manageMembers(peter, 'Verein Grün');
   await expect(memberRow(peter, 'Peter Trost (du)', 'Hauptadmin')).toBeVisible();
   await expect(memberRow(peter, 'Anna Berg')).toBeVisible();
   await expect(memberMenu(peter, 'Peter Trost (du)'), 'none for oneself').toHaveCount(0);
   await memberMenu(peter, 'Anna Berg').click();
-  await expect(menuItem(peter, 'Aus dem Haushalt entfernen')).toBeVisible();
+  await expect(menuItem(peter, 'Aus der Liste entfernen')).toBeVisible();
   await menuItem(peter, 'Zum Admin machen').click();
   await expect(memberRow(peter, 'Anna Berg', 'Admin')).toBeVisible();
   await expect.poll(async () => {
@@ -304,7 +191,7 @@ test('roles: the owner makes an admin, the admin removes a member, whose open ap
   await screenshot(peter, 'w2-de-light-members-roles');
 
   // Ben, a member, has no menu for anyone; the server refuses him too.
-  await openMore(ben, 'Verein Grün');
+  await manageMembers(ben, 'Verein Grün');
   await expect(memberRow(ben, 'Ben Kurz (du)')).toBeVisible();
   await expect(memberRow(ben, 'Anna Berg', 'Admin')).toBeVisible();
   await expect(memberMenu(ben)).toHaveCount(0);
@@ -312,7 +199,7 @@ test('roles: the owner makes an admin, the admin removes a member, whose open ap
     p_household: household, p_user: await userIdOf(annaEmail),
   });
   expect(notAdmin?.message).toContain('not_admin');
-  await openTab(ben, 'Liste');
+  await ben.reload();
   await expect(householdChip(ben, 'Verein Grün')).toBeVisible();
 
   // Anna, now admin: a menu for Ben (remove only), none for the owner. Her open app learns its
@@ -320,13 +207,13 @@ test('roles: the owner makes an admin, the admin removes a member, whose open ap
   // says Admin before that, without the admin's menu), so she reloads.
   await anna.reload();
   await expect(addField(anna)).toBeVisible();
-  await openMore(anna, 'Verein Grün');
+  await manageMembers(anna, 'Verein Grün');
   await expect(memberRow(anna, 'Anna Berg (du)', 'Admin')).toBeVisible();
   await expect(memberRow(anna, 'Peter Trost', 'Hauptadmin')).toBeVisible();
   await expect(memberMenu(anna, 'Peter Trost'), 'not for the owner').toHaveCount(0);
   await memberMenu(anna, 'Ben Kurz').click();
   await expect(menuItem(anna, 'Zum Admin machen'), 'only the owner names admins').toHaveCount(0);
-  await menuItem(anna, 'Aus dem Haushalt entfernen').click();
+  await menuItem(anna, 'Aus der Liste entfernen').click();
   await expect(anna.getByText('Ben Kurz entfernen?')).toBeVisible();
   await anna.getByRole('button', { name: 'Entfernen', exact: true }).click();
   // The open dialog hides the page from the accessibility tree, so the row's absence alone proves
@@ -337,7 +224,7 @@ test('roles: the owner makes an admin, the admin removes a member, whose open ap
   await expect(memberRow(anna, 'Ben Kurz')).toHaveCount(0);
 
   // Ben's open app finds out when it comes back to the front: the notice, and his own household.
-  const removedNotice = 'Du wurdest aus dem Haushalt „Verein Grün“ entfernt. 30 Tage lang kommst du über alte Einladungen nicht zurück. Beitreten kannst du in dieser Zeit nur über eine neue Einladung vom Hauptadmin oder einem Admin.';
+  const removedNotice = 'Du wurdest aus der Liste „Verein Grün“ entfernt. Alte Einladungen gelten für dich 30 Tage lang nicht. In dieser Zeit kannst du nur mit einer neuen Einladung vom Eigentümer oder einem Admin beitreten.';
   await backAndFront(ben);
   await expect(snack(ben, removedNotice)).toBeVisible({ timeout: 15_000 });
   await expect(householdChip(ben, 'Bens WG')).toBeVisible();
@@ -360,11 +247,11 @@ test('roles: the owner makes an admin, the admin removes a member, whose open ap
   await expect(snack(benPhone, removedNotice)).toBeVisible({ timeout: 15_000 });
   await expect(householdChip(benPhone, 'Bens WG')).toBeVisible();
 
-  // The group link still in the club's chat doesn't take him back; a new invite from the owner
+  // The used link doesn't take him back; a new invite from the owner
   // or an admin does (a plain member's would not, pgTAP).
   await ben.goto(invitePath(code));
   await expect(ben.getByText('Dieser Code ist ungültig oder abgelaufen.', { exact: true }).first()).toBeVisible();
-  await expect(ben.getByRole('button', { name: 'Haushalt beitreten', exact: true })).toHaveCount(0);
+  await expect(ben.getByRole('button', { name: 'Liste beitreten', exact: true })).toHaveCount(0);
   expect(await membersOf(household), 'the old link').not.toContain(await userIdOf(benEmail));
   const { data: fresh, error: freshError } = await (await apiAs(peterEmail)).rpc('create_invite', {
     p_household: household, p_kind: 'person',
@@ -373,44 +260,4 @@ test('roles: the owner makes an admin, the admin removes a member, whose open ap
   await ben.goto(invitePath((fresh as { code: string }).code));
   await confirmJoin(ben, 'Verein Grün');
   expect(await membersOf(household), 'a new invite').toContain(await userIdOf(benEmail));
-});
-
-test('EN, dark: the owner\'s invite sheet with a group link and who joined', async ({ browser }) => {
-  const peter = await newPage(browser, { locale: 'en-US', colorScheme: 'dark' });
-  const peterEmail = newEmail('loop-en');
-  // Signed out, `/` is the guided start (job 168b): the sign-in first, then its steps from Welcome.
-  await ensurePasswordAccount(peterEmail);
-  await peter.goto('/login');
-  await openEmailSignIn(peter, { button: 'Continue with email', field: 'Email' });
-  await typeInto(peter.getByRole('textbox', { name: 'Email' }), peterEmail);
-  await typeInto(peter.getByRole('textbox', { name: 'Password' }), password);
-  await peter.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await peter.getByRole('button', { name: "Don't allow", exact: true }).click();
-  await createHousehold(peter, { name: 'Green Club', lang: 'en' });
-  await peter.getByRole('button', { name: 'Later', exact: true }).click();
-  await expect(peter).toHaveURL(/\/$/);
-  await nameUser(peterEmail, 'Peter Trost');
-  const household = await householdIdOf(peterEmail, 'Green Club');
-  const { data: invite, error } = await (await apiAs(peterEmail)).rpc('create_invite', { p_household: household, p_kind: 'group' });
-  if (error) throw error;
-  for (const name of ['Anna Berg', 'Ben Kurz']) {
-    const email = newEmail('loop-en-joiner');
-    const { error: userError } = await adminClient().auth.admin.createUser({ email, password, email_confirm: true });
-    if (userError) throw userError;
-    await nameUser(email, name);
-    const { data: joined } = await (await apiAs(email)).rpc('accept_invite', { p_code: (invite as { code: string }).code });
-    expect(joined.status).toBe('joined');
-  }
-
-  await householdChip(peter, 'Green Club').click();
-  await expect(peter.getByRole('heading', { name: 'Your households' })).toBeVisible();
-  await peter.getByRole('button', { name: 'Invite people to Green Club' }).click();
-  await expect(inviteSheetHeading(peter, 'Invite people')).toBeVisible();
-  await expect(shown(peter, '2 of 50 joined')).toBeVisible();
-  await expect(peter.getByRole('img', { name: 'QR code of the group link' })).toBeVisible();
-  await expect(peter.getByRole('button', { name: 'Revoke link' })).toBeVisible();
-  await expect(shown(peter, 'Anna Berg')).toBeVisible();
-  await expect(shown(peter, 'Ben Kurz')).toBeVisible();
-  await wheelTo(peter, peter.getByRole('heading', { name: 'Who joined' }));
-  await screenshot(peter, 'w2-en-dark-invite-sheet-admin');
 });

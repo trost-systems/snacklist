@@ -54,7 +54,6 @@ void main() {
           addSheetCompactFlag,
           addAe2ListPeeksFlag,
           addMatchRowsFlag,
-          independentListsFlag,
           hideCategoriesFlag,
           inputStableRowsFlag,
         },

@@ -1,12 +1,7 @@
-import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/session/new_store.dart';
 import 'package:flutter/foundation.dart';
 
-/// The steps of the guided start (job 168b), in order. Each has its own
-/// screen; [setup] is the moment after sign-in when the draft becomes the
-/// household, and [invite] the first step with an account. [join] is the
-/// name step's way out to an existing household (job 271), no step of the
-/// progress. Stored by name: never rename one.
+/// Stored by name so an interrupted setup can resume after an upgrade.
 enum OnboardingStep() {
   usage,
   who,
@@ -15,8 +10,7 @@ enum OnboardingStep() {
   stores,
   need,
   account,
-  setup,
-  invite;
+  setup;
 
   static OnboardingStep? parse(Object? name) =>
       values.where((s) => s.name == name).firstOrNull;
@@ -46,14 +40,7 @@ class const OnboardingDraft({
   /// The step to resume at.
   final OnboardingStep step = OnboardingStep.usage,
 
-  /// Who the user shops with, in the order picked. The first becomes the
-  /// household; the others wait for multiple households (job 169).
-  final List<HouseholdKind> kinds = const [],
-
-  /// The words typed for „Andere“; empty without.
-  final String otherKind = '',
-
-  /// The household name as typed; null keeps the one [kinds] suggests.
+  /// The household name as typed; null keeps the one the app suggests.
   final String? name,
 
   /// The stores picked, in that order.
@@ -86,13 +73,6 @@ class const OnboardingDraft({
   /// Set before sign-in. A flag change must not send private items to a group.
   final bool privateList = false,
 }) {
-  /// The first household's kind: the first one picked.
-  HouseholdKind? get kind => kinds.firstOrNull;
-
-  /// The kinds picked after the first: households to offer once a user can
-  /// have several (job 169).
-  List<HouseholdKind> get laterKinds => kinds.skip(1).toList();
-
   /// Whether the user is still before the sign-in step.
   bool get beforeSignIn => step.beforeAccount;
 
@@ -106,8 +86,6 @@ class const OnboardingDraft({
 
   OnboardingDraft copyWith({
     OnboardingStep? step,
-    List<HouseholdKind>? kinds,
-    String? otherKind,
     String? Function()? name,
     List<NewStore>? stores,
     List<DraftItem>? items,
@@ -119,8 +97,6 @@ class const OnboardingDraft({
     bool? privateList,
   }) => OnboardingDraft(
     step: step ?? this.step,
-    kinds: kinds ?? this.kinds,
-    otherKind: otherKind ?? this.otherKind,
     name: name == null ? this.name : name(),
     stores: stores ?? this.stores,
     items: items ?? this.items,
@@ -134,8 +110,6 @@ class const OnboardingDraft({
 
   Map<String, Object?> toJson() => {
     'step': step.name,
-    'kinds': [for (final k in kinds) k.name],
-    'other_kind': otherKind,
     'name': name,
     'stores': [for (final s in stores) s.toJson()],
     'items': [
@@ -154,8 +128,6 @@ class const OnboardingDraft({
   static OnboardingDraft? fromJson(Object? json) {
     if (json case {
       'step': final String stepName,
-      'kinds': final List<Object?> kinds,
-      'other_kind': final String otherKind,
       'name': final String? name,
       'stores': final List<Object?> stores,
       'items': final List<Object?> items,
@@ -165,8 +137,6 @@ class const OnboardingDraft({
       if (OnboardingStep.parse(stepName) case final step?) {
         return OnboardingDraft(
           step: step,
-          kinds: [...kinds.map(HouseholdKind.parse).nonNulls],
-          otherKind: otherKind,
           name: name,
           stores: [...stores.map(NewStore.fromJson).nonNulls],
           items: [
@@ -197,8 +167,6 @@ class const OnboardingDraft({
   bool operator ==(Object other) =>
       other is OnboardingDraft &&
       other.step == step &&
-      listEquals(other.kinds, kinds) &&
-      other.otherKind == otherKind &&
       other.name == name &&
       listEquals(other.stores, stores) &&
       listEquals(other.items, items) &&
@@ -212,8 +180,6 @@ class const OnboardingDraft({
   @override
   int get hashCode => Object.hash(
     step,
-    Object.hashAll(kinds),
-    otherKind,
     name,
     Object.hashAll(stores),
     Object.hashAll(items),

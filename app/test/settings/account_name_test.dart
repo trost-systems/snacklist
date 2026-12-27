@@ -116,7 +116,8 @@ void main() {
     await open(tester);
     expect(
       find.text(
-        'Everyone in your household and anyone you invite can see this name',
+        'People you share lists with can see this name. So can anyone '
+        'with your invite link or code.',
       ),
       findsOneWidget,
     );

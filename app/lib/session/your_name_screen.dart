@@ -11,20 +11,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Reflect the active membership, including during setup and a staged rollout.
 String nameAudience(BuildContext context, {required bool editing}) {
   final l10n = AppLocalizations.of(context);
-  final independent = context.select<SessionCubit?, bool>(
-    (s) => switch (s?.state) {
-      NeedsHousehold(:final independent) ||
-      InHousehold(:final independent) => independent,
-      _ => false,
-    },
-  );
-  if (independent) {
-    return editing ? l10n.flatYourNameEditBody : l10n.flatYourNameBody;
-  }
-  return editing ? l10n.yourNameEditBody : l10n.yourNameBody;
+  return editing ? l10n.flatYourNameEditBody : l10n.flatYourNameBody;
 }
 
 /// What the user reads when saving the name failed for [error], other than

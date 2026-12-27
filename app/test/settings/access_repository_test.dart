@@ -7,28 +7,26 @@ import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
-  for (final independent in [true, false]) {
-    test('read the catalog switch for independent=$independent', () async {
-      final calls = <String>[];
-      final client = SupabaseClient(
-        'http://localhost:54321',
-        'test',
-        httpClient: MockClient((req) async {
-          calls.add(req.url.pathSegments.last);
-          return http.Response(
-            'true',
-            200,
-            request: req,
-            headers: const {'content-type': 'application/json'},
-          );
-        }),
-      );
-      addTearDown(client.dispose);
-      final repo = SupabaseAccessRepository(client, independent: independent);
-      expect(await repo.listsStores(), isTrue);
-      expect(calls.single, independent ? 'mcp_lists' : 'mcp_lists_stores');
-    });
-  }
+  test('read the catalog switch for lists', () async {
+    final calls = <String>[];
+    final client = SupabaseClient(
+      'http://localhost:54321',
+      'test',
+      httpClient: MockClient((req) async {
+        calls.add(req.url.pathSegments.last);
+        return http.Response(
+          'true',
+          200,
+          request: req,
+          headers: const {'content-type': 'application/json'},
+        );
+      }),
+    );
+    addTearDown(client.dispose);
+    final repo = SupabaseAccessRepository(client);
+    expect(await repo.listsStores(), isTrue);
+    expect(calls.single, 'mcp_lists');
+  });
 
   for (final outcome in [
     'all',
@@ -97,7 +95,7 @@ void main() {
           }),
         );
         addTearDown(client.dispose);
-        final repository = SupabaseAccessRepository(client, independent: true);
+        final repository = SupabaseAccessRepository(client);
         final app = (await repository.fetchApps()).single;
         expect(
           app.grantedLists,

@@ -56,7 +56,6 @@ void main() {
                   item: cake,
                   catalog: shown,
                   onCreateStore: (_) async => null,
-                  listId: 'party',
                   myClaim: mine,
                   othersBring: others,
                 ),
@@ -93,35 +92,6 @@ void main() {
     expect(key('edit-list'), findsNothing);
   });
 
-  testWidgets('another list picked moves the item there', (tester) async {
-    final edit = await run(tester, () async {
-      expect(
-        tester.getSemantics(key('edit-list-party')),
-        matchesSemantics(
-          label: 'Sommerfest',
-          isSelected: true,
-          hasSelectedState: true,
-          isButton: true,
-          hasTapAction: true,
-        ),
-      );
-      await tester.tap(key('edit-list-weekly'));
-      await tester.pump();
-      await done(tester);
-    });
-    expect(edit?.listId, 'weekly');
-    expect(edit?.changes.isEmpty, isTrue);
-    expect(edit?.claim, isNull);
-  });
-
-  testWidgets('the same list picked again is no change', (tester) async {
-    final edit = await run(tester, () async {
-      await tester.tap(key('edit-list-party'));
-      await done(tester);
-    });
-    expect(edit, isNull);
-  });
-
   testWidgets('"Ich bringe das" with an amount, others named above', (
     tester,
   ) async {
@@ -136,7 +106,6 @@ void main() {
     });
     expect(edit?.claim, isA<Claimed>());
     expect((edit!.claim! as Claimed).quantity, '2');
-    expect(edit.listId, isNull);
   });
 
   testWidgets('a claim taken back, or its amount changed', (tester) async {

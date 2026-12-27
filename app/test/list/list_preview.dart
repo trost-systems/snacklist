@@ -118,12 +118,7 @@ class ListPreview() {
     if (returning) {
       memory.prefs = const ListPrefs(hintDismissed: true);
     }
-    final list = ListCubit(
-      repo,
-      memory,
-      userId: 'peter',
-      learnedOrder: () => previewFlags?.isOn(learnedOrderFlag) ?? false,
-    )..start();
+    final list = ListCubit(repo, memory, userId: 'peter')..start();
     final flags =
         previewFlags ??
         Flags(

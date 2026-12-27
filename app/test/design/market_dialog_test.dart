@@ -98,6 +98,11 @@ void main() {
     ) async {
       final repo = FakeAccessRepository();
       await _pump(tester, AccessScreen(repositories: (_) => repo), 2);
+      final advanced = find.byKey(const ValueKey('access-advanced'));
+      await tester.scrollUntilVisible(advanced.hitTestable(), 200);
+      await tester.pumpAndSettle();
+      await tester.tap(advanced);
+      await tester.pumpAndSettle();
       final create = find.byKey(ValueKey(id));
       await tester.scrollUntilVisible(create.hitTestable(), 300);
       await tester.pumpAndSettle();

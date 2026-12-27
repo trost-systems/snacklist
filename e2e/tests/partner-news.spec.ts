@@ -70,7 +70,7 @@ test('on a phone the partner\'s new adds show whole below the household chip', a
   await expect(itemRow(lea, 'Milch')).toBeVisible();
 
   const news = peter.getByText(`1 neu von ${leaName}`, { exact: true });
-  const chip = householdChip(peter, 'Unser Haushalt');
+  const chip = householdChip(peter, 'Einkaufsliste');
   const anpassen = peter.getByRole('button', { name: 'Anpassen', exact: true });
   const box = async (locator: Locator): Promise<{ x: number; y: number; width: number; height: number }> => {
     const b = await locator.boundingBox();

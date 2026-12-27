@@ -197,7 +197,7 @@ test("a tester's own grant works with the lock on, a household grant alone does 
   const tess = await newPage(browser);
   await signUp(tess, tessEmail);
   await signUpWithHousehold(await newPage(browser), betaEmail);
-  const { error: created } = await (await apiAs(tessEmail)).rpc('create_household', { p_name: 'Tess' });
+  const { error: created } = await (await apiAs(tessEmail)).rpc('create_independent_list', { p_request_id: crypto.randomUUID(), p_name: 'Tess' });
   expect(created).toBeNull();
   // A tester's grant is a RevenueCat promotional grant for the user's own customer; the purchases
   // function stores it like this (promotional_premium_sync_user, docs/PURCHASES.md "Testers"). A
@@ -247,7 +247,7 @@ test('an assistant creates a private list of 100 items after consent', async ({ 
   test.setTimeout(120_000);
   const context = await browser.newContext({ viewport: { width: 358, height: 812 } });
   const email = newEmail('list-creator');
-  const keys = ['independent_lists', 'mcp_lists'];
+  const keys = ['mcp_lists'];
   const saved = await adminClient().from('app_switches').select('key,enabled').in('key', keys);
   expect(saved.error).toBeNull();
   const switches = async (enabled: boolean, names: string[]) => {
@@ -256,7 +256,7 @@ test('an assistant creates a private list of 100 items after consent', async ({ 
   };
   try {
     await switches(true, keys);
-    await fakeCollector(context, { flags: { 'independent-lists': true, 'joiner-direct-list': true } });
+    await fakeCollector(context, { flags: { 'joiner-direct-list': true } });
     const page = await context.newPage();
     const legacyRequests: string[] = [];
     page.on('request', request => {

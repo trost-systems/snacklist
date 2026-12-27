@@ -13,7 +13,6 @@ const _steps = [
   OnboardingStep.stores,
   OnboardingStep.need,
   OnboardingStep.account,
-  OnboardingStep.invite,
 ];
 
 Future<void> _show(WidgetTester tester, OnboardingStep step) async {
@@ -29,6 +28,7 @@ Future<void> _show(WidgetTester tester, OnboardingStep step) async {
     await pumpOnboarding(
       tester,
       location: '/start/${step.name}',
+      session: const SignedOut(),
       draft: answered(step),
     );
   }

@@ -13,7 +13,7 @@ async function throwawayToken(): Promise<string> {
   const { error } = await anonClient().auth.signUp({ email, password });
   expect(error).toBeNull();
   const api = await apiAs(email);
-  const { error: created } = await api.rpc('create_household', { p_name: 'Smoke' });
+  const { error: created } = await api.rpc('create_independent_list', { p_request_id: crypto.randomUUID(), p_name: 'Smoke' });
   expect(created).toBeNull();
   const { data, error: issued } = await api.rpc('create_personal_access_token', { p_name: 'mcp-smoke' });
   expect(issued).toBeNull();

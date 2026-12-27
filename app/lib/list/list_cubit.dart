@@ -165,17 +165,11 @@ final class const RenameTaken(final String name) extends Rejected;
 /// A category or layout change did not save; the catalog was reloaded.
 final class const CatalogRejected() extends Rejected;
 
-/// A list could not be added: the household has the most lists it may.
-final class const TooManyLists() extends Rejected;
-
 /// A store or category order change made offline; nothing changed.
 final class const NeedsConnection() extends Rejected;
 
 /// A store added, renamed or deleted offline; nothing changed.
 final class const StoreNeedsConnection() extends Rejected;
-
-/// A list added, renamed, moved or deleted offline; nothing changed.
-final class const ListsNeedConnection() extends Rejected;
 
 /// [name] is open on [list] already: an item does not move there a second
 /// time (open items are unique per list).
@@ -271,13 +265,6 @@ class ListCubit(
   /// fetches the household's index too.
   bool Function() householdIndex = _off,
 
-  /// Independent lists already use the walking order on the server.
-  bool Function() independent = _off,
-
-  /// Whether the flag `learned-order` is on (job 352): the list switches
-  /// the household to the learned order once ([learnOrder]).
-  bool Function() learnedOrder = _off,
-
   /// The country whose chains a store name matches first (job 313).
   String Function() region = phoneRegion,
 }) extends Cubit<ListState> {
@@ -286,13 +273,7 @@ class ListCubit(
   static bool _off() => false;
 
   final _householdIndex = householdIndex;
-  final _learnedOrder = learnedOrder;
-  final _independent = independent;
-  bool get independent => _independent();
 
-  /// `set_order_mode` in flight or answered: asked once per list; a failed
-  /// ask is tried again with the next resync.
-  Future<void>? _ordering;
   final _region = region;
 
   final DateTime Function() _clock = clock ?? DateTime.now;
@@ -1556,92 +1537,6 @@ class ListCubit(
     _track('list_switched');
   }
 
-  /// Adds a list after the others and shows it. Null when there is no name
-  /// or it could not be saved; the user is told why. Not queued like item
-  /// writes: offline it is refused, as for stores.
-  Future<HouseholdList?> createList(String name) async {
-    final clean = name.trim().replaceAll(RegExp(r'\s+'), ' ');
-    if (clean.isEmpty) {
-      return null;
-    }
-    final lists = state.catalog.lists;
-    final list = HouseholdList(
-      id: const Uuid().v4(),
-      name: clean,
-      position: lists.isEmpty
-          ? 0
-          : lists.map((l) => l.position).reduce(max) + 1,
-    );
-    if (!await _changeLists(
-      state.catalog.withList(list),
-      () => _repo.createList(list.id, clean),
-    )) {
-      return null;
-    }
-    _track('list_created');
-    _setPrefs(state.prefs.copyWith(shownList: list.id));
-    return list;
-  }
-
-  /// Whether the server took it.
-  Future<bool> renameList(String id, String name) {
-    final clean = name.trim().replaceAll(RegExp(r'\s+'), ' ');
-    return _changeLists(
-      state.catalog.withListName(id, clean),
-      () => _repo.renameList(id, clean),
-    );
-  }
-
-  /// Moves the list [id] to [position] (0: first). Whether the server took
-  /// it.
-  Future<bool> moveList(String id, int position) {
-    // Until a list is picked the first one shows: moving another one first
-    // must not change the list on screen (job 229).
-    if (state.catalog.list(state.prefs.shownList) == null &&
-        state.shownList != null) {
-      _setPrefs(state.prefs.copyWith(shownList: state.shownList?.id));
-    }
-    final ids = [
-      for (final l in state.catalog.lists)
-        if (l.id != id) l.id,
-    ];
-    if (ids.length == state.catalog.lists.length) {
-      return Future.value(false);
-    }
-    ids.insert(position.clamp(0, ids.length), id);
-    return _changeLists(
-      state.catalog.withListOrder(ids),
-      () => _repo.moveList(id, ids.indexOf(id)),
-    );
-  }
-
-  /// Deletes the list [id] and its items on the server; a resync brings
-  /// that. The household's last list stays.
-  Future<bool> deleteList(String id) async {
-    if (state.catalog.lists.length <= 1) {
-      return false;
-    }
-    final saved = await _changeLists(
-      state.catalog.withoutList(id),
-      () => _repo.deleteList(id),
-    );
-    if (saved) {
-      await resync();
-    }
-    return saved;
-  }
-
-  Future<bool> _changeLists(
-    Catalog optimistic,
-    Future<void> Function() write,
-  ) async {
-    if (state.connection == ConnectionStatus.offline) {
-      _report(const ListsNeedConnection());
-      return false;
-    }
-    return await _changeCatalog(optimistic, write);
-  }
-
   /// Folds or unfolds the section [key] (a store id, or [noStoreKey]).
   void toggleFold(String key) {
     final folded = {...state.prefs.folded};
@@ -1983,7 +1878,6 @@ class ListCubit(
       }
       _report(switch (e) {
         RejectedOp(nameTaken: true) when taken != null => taken,
-        RejectedOp(message: 'too_many_lists') => const TooManyLists(),
         _ => const CatalogRejected(),
       });
     }
@@ -2149,40 +2043,8 @@ class ListCubit(
     if (_householdIndex()) {
       unawaited(_refreshHouseholdIndex());
     }
-    unawaited(learnOrder());
     if (unsure) {
       unawaited(resync());
-    }
-  }
-
-  /// With the flag `learned-order`, switches the household to the learned
-  /// order (job 352), once: the list sorts by it only while the server
-  /// answers learned.
-  Future<void> learnOrder() async {
-    if (!independent && _learnedOrder()) {
-      await (_ordering ??= _askOrder());
-    }
-  }
-
-  Future<void> _askOrder() async {
-    try {
-      final mode = await _repo.setOrderMode(OrderMode.learned);
-      // The switch gave the rows new sort keys: sorted by learned order, the
-      // rows held so far would jumble until their updates arrive.
-      if (mode == OrderMode.learned &&
-          !state.prefs.learnedOrder &&
-          !isClosed &&
-          !await resync()) {
-        _ordering = null;
-        return;
-      }
-      if (!isClosed) {
-        _setPrefs(
-          state.prefs.copyWith(learnedOrder: mode == OrderMode.learned),
-        );
-      }
-    } on Object {
-      _ordering = null;
     }
   }
 

@@ -64,7 +64,7 @@ test('Alexa: link with a confidential client, then adds land live for another me
   await signUpWithHousehold(peter, peterEmail);
   const code = await createInviteCode(peter);
   await signUp(lea, leaEmail);
-  expect((await (await apiAs(leaEmail)).rpc('join_household', { p_code: code })).error).toBeNull();
+  expect((await (await apiAs(leaEmail)).rpc('accept_invite', { p_mode: 'add', p_code: code })).error).toBeNull();
   await lea.goto('/');
   await expect(addField(lea)).toBeVisible();
 
@@ -148,7 +148,7 @@ test('Alexa: link with a confidential client, then adds land live for another me
   expect(await alexaRows(peterId)).toEqual({ links: 0, counters: 0 });
 });
 
-test('Alexa: two households stay apart, a household switch moves the adds, disabling the skill revokes it, forged requests change nothing', async ({ browser, baseURL }) => {
+test('Alexa: two households stay apart, a new default does not expand an existing grant, disabling the skill revokes it, forged requests change nothing', async ({ browser, baseURL }) => {
   test.setTimeout(240_000);
   const maxContext = await browser.newContext();
   const max = await maxContext.newPage();
@@ -194,13 +194,24 @@ test('Alexa: two households stay apart, a household switch moves the adds, disab
   expect((await postToAlexa(otherSkill)).status).toBe(400);
   expect((await openNames(maxEmail)).map(([n]) => n)).toEqual(['Milch', 'Eier', 'Bier']);
 
-  // Max moves to Nina's household: his next Alexa add goes there, live in Nina's app.
+  // Joining a list does not redirect voice input. Max chooses Nina's list explicitly.
   const code = await createInviteCode(nina);
-  expect((await (await apiAs(maxEmail)).rpc('join_household', { p_code: code })).error).toBeNull();
+  const maxApi = await apiAs(maxEmail);
+  const original = await maxApi.from('lists').select('id').single();
+  if (original.error) throw original.error;
+  const { data: target, error } = await (await apiAs(ninaEmail)).from('lists').select('id').single();
+  if (error) throw error;
+  expect((await maxApi.rpc('accept_invite', { p_mode: 'add', p_code: code })).error).toBeNull();
+  expect((await maxApi.rpc('set_capture_list', { p_list: target.id })).error).toBeNull();
+  // The original OAuth approval does not include that new audience.
+  expect(await say(token, 'Brot', { alexaUser })).toBe('Wähle zuerst in Snacklist deine Standardliste.');
+  await expect(itemRow(nina, 'Brot')).toHaveCount(0);
+  expect((await openNames(ninaEmail)).map(([n]) => n)).toEqual(['Milch', 'Eier']);
+  expect(await itemRow(max, 'Brot').count()).toBe(0);
+  expect((await maxApi.rpc('set_capture_list', { p_list: original.data.id })).error).toBeNull();
   expect(await say(token, 'Brot', { alexaUser })).toBe('Ich habe Brot auf die Snacklist gesetzt.');
-  await within(5_000, (timeout) => expect(itemRow(nina, 'Brot')).toBeVisible({ timeout }));
-  expect((await openNames(ninaEmail)).map(([n]) => n)).toEqual(['Milch', 'Eier', 'Brot']);
-  await screenshot(nina, 'alexa-04-after-household-switch');
+  await within(5_000, (timeout) => expect(itemRow(max, 'Brot')).toBeVisible({ timeout }));
+  await screenshot(max, 'alexa-04-authorized-list');
 
   // AC8: disabling the skill in the Alexa app (AlexaSkillEvent.SkillDisabled, no token in it)
   // revokes the session Max's Alexa account held: the token and its refresh token stop working.
@@ -210,7 +221,7 @@ test('Alexa: two households stay apart, a household switch moves the adds, disab
   expect(after.reply.response.outputSpeech?.text).toBe(linkSpeech);
   const refresh = await tokenRequest(client, { grant_type: 'refresh_token', refresh_token: tokens.refresh_token });
   expect(refresh.status).not.toBe(200);
-  expect((await openNames(ninaEmail)).map(([n]) => n)).toEqual(['Milch', 'Eier', 'Brot']);
+  expect((await openNames(ninaEmail)).map(([n]) => n)).toEqual(['Milch', 'Eier']);
   // N-24: the link, the counter and the grant go too: Zugänge no longer lists Amazon Alexa.
   expect(await alexaRows(await userId(maxEmail))).toEqual({ links: 0, counters: 0 });
   await openMore(max, 'Integrationen & Zugänge');

@@ -108,11 +108,7 @@ class _DictationButtonState() extends State<DictationButton> {
         return null;
       }
       final grant = session.households
-          .where(
-            (h) =>
-                h.id == destination.scope &&
-                (h.listId == destination.id || h.sharingName != null),
-          )
+          .where((h) => h.id == destination.scope && h.listId == destination.id)
           .firstOrNull;
       if (grant == null) {
         return null;

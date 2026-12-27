@@ -17,7 +17,6 @@ Finder key(String k) => find.byKey(ValueKey(k));
 
 Flags jh2On() => Flags(forced: {joinHouseholdJh2Flag});
 
-const atName = OnboardingDraft(step: OnboardingStep.name, name: 'Wir');
 const atJoin = OnboardingDraft(step: OnboardingStep.join, name: 'Wir');
 
 bool joinEnabled(WidgetTester tester) =>
@@ -45,47 +44,11 @@ String fieldText(WidgetTester tester) =>
     tester.widget<TextField>(key('join-code-field')).controller!.text;
 
 void main() {
-  group('the name step', () {
-    testWidgets('offers joining an existing household with JH2, keeping the '
-        'name typed', (tester) async {
-      final o = await pumpOnboarding(
-        tester,
-        location: '/start/name',
-        session: const SignedOut(),
-        draft: atName,
-        flags: jh2On(),
-      );
-      await tester.enterText(key('household-name'), 'Familie Trost');
-      await tapKey(tester, 'onboarding-join-existing');
-      expect(location(o), '/start/join');
-      expect(find.text('Einladungscode'), findsOneWidget);
-      expect(o.onboarding.state?.step, OnboardingStep.join);
-      expect(o.onboarding.state?.name, 'Familie Trost');
-
-      await tester.tap(find.byType(BackButton));
-      await tester.pumpAndSettle();
-      expect(location(o), '/start/name');
-      expect(find.text('Familie Trost'), findsOneWidget);
-    });
-
-    testWidgets('has no join button with the flag off', (tester) async {
-      await pumpOnboarding(
-        tester,
-        location: '/start/name',
-        session: const SignedOut(),
-        draft: atName,
-      );
-      expect(key('onboarding-join-existing'), findsNothing);
-      expect(find.text('Bestehendem Haushalt beitreten'), findsNothing);
-      expect(key('onboarding-next'), findsOneWidget);
-    });
-  });
-
   group('the code step', () {
     testWidgets(
       'a list code previews only the list and Back returns to the list choice',
       (tester) async {
-        final flags = Flags(forced: const {independentListsFlag});
+        final flags = Flags();
         addTearDown(flags.close);
         final o = await pumpOnboarding(
           tester,
@@ -102,7 +65,6 @@ void main() {
           members: 1,
           openItems: 2,
           premium: false,
-          independent: true,
         );
         await enter(tester, 'ABCD2345');
         expect(find.textContaining('Hütte'), findsOneWidget);
@@ -296,7 +258,7 @@ void main() {
       expect(location(o), isNot(startsWith('/join')));
     });
 
-    testWidgets('Join signed in joins without asking again and lands on the '
+    testWidgets('Join signed in asks for confirmation and lands on the '
         'list', (tester) async {
       final o = await pumpJoinStep(
         tester,
@@ -304,6 +266,8 @@ void main() {
       );
       await enter(tester, 'ABCD2345');
       await tapKey(tester, 'join-code-join');
+      expect(o.session.joins, isEmpty);
+      await tapKey(tester, 'join-confirm');
       expect(o.session.joins, [('ABCD2345', JoinMethod.code)]);
       expect(o.onboarding.state, isNull);
       expect(location(o), '/');
@@ -312,66 +276,23 @@ void main() {
   });
 
   group('an invite link', () {
-    testWidgets('joins at once with JH2: one join, no confirm tap', (
-      tester,
-    ) async {
+    testWidgets('JH2 still requires explicit confirmation', (tester) async {
       final o = await pumpOnboarding(
         tester,
         location: '/join/ABCD2345',
         flags: jh2On(),
       );
-      expect(o.session.joins, [('ABCD2345', JoinMethod.link)]);
-      expect(location(o), '/');
-    });
-
-    testWidgets('shows the household and progress, no Join, while it joins', (
-      tester,
-    ) async {
-      final flags = Flags();
-      addTearDown(flags.close);
-      final o = await pumpOnboarding(
-        tester,
-        location: '/join/ABCD2345',
-        flags: flags,
-      );
-      o.session.hold = Completer<void>();
-      flags.replace({joinHouseholdJh2Flag: true});
-      await tester.pump();
-      await tester.pump();
+      expect(o.session.joins, isEmpty);
+      await tapKey(tester, 'join-confirm');
       expect(o.session.joins, hasLength(1));
-      expect(find.text('Familie Trost'), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(key('join-confirm'), findsNothing);
-      o.session.hold!.complete();
-      await tester.pumpAndSettle();
       expect(location(o), '/');
     });
-
     testWidgets('waits for the confirm with the flag off', (tester) async {
       final o = await pumpOnboarding(tester, location: '/join/ABCD2345');
       expect(key('join-confirm'), findsOneWidget);
       expect(o.session.joins, isEmpty);
       await tapKey(tester, 'join-confirm');
       expect(o.session.joins, [('ABCD2345', JoinMethod.link)]);
-    });
-
-    testWidgets('joins once the flag arrives after the preview', (
-      tester,
-    ) async {
-      final flags = Flags();
-      addTearDown(flags.close);
-      final o = await pumpOnboarding(
-        tester,
-        location: '/join/ABCD2345',
-        flags: flags,
-      );
-      expect(o.session.joins, isEmpty);
-      flags.replace({joinHouseholdJh2Flag: true});
-      await tester.pumpAndSettle();
-      flags.replace({joinHouseholdJh2Flag: true, 'other': true});
-      await tester.pumpAndSettle();
-      expect(o.session.joins, [('ABCD2345', JoinMethod.link)]);
-      expect(location(o), '/');
     });
 
     testWidgets('a typed code in the join field still needs the tap', (
@@ -384,8 +305,9 @@ void main() {
       expect(o.session.joins, isEmpty);
     });
 
-    testWidgets('drops a guided start not set up yet before joining, so no '
-        'setup runs into that household', (tester) async {
+    testWidgets('keeps a nonempty draft separate from the joined list', (
+      tester,
+    ) async {
       final o = await pumpOnboarding(
         tester,
         location: '/join/ABCD2345',
@@ -396,10 +318,12 @@ void main() {
         ),
         flags: jh2On(),
       );
+      await tapKey(tester, 'join-confirm');
       expect(o.session.joins, hasLength(1));
       expect(o.onboarding.state, isNull);
-      expect(location(o), '/');
-      expect(o.backend.items, isEmpty);
+      expect(location(o), '/onboarding/premium');
+      expect(o.backend.items.keys, ['new-1']);
+      expect(o.backend.items['new-1']?.single.text, 'Milch');
     });
 
     testWidgets('a refused link shows the field as before', (tester) async {
@@ -420,8 +344,7 @@ void main() {
     const offline =
         'Keine Internetverbindung. Versuche es erneut, sobald du online bist.';
 
-    /// The link at `/join/ABCD2345` with JH2 coming on after the preview,
-    /// so [joinFails] is set before the join without asking runs.
+    /// Simulate a failure after preview and explicit confirmation.
     Future<Onboarding> pumpLink(
       WidgetTester tester, {
       required HouseholdProblem joinFails,
@@ -438,6 +361,7 @@ void main() {
       o.session.fail = joinFails;
       flags.replace({joinHouseholdJh2Flag: true});
       await tester.pumpAndSettle();
+      await tapKey(tester, 'join-confirm');
       return o;
     }
 
@@ -475,6 +399,8 @@ void main() {
       );
       expect(o.session.joins, isEmpty);
       await tapKey(tester, 'invite-check');
+      expect(o.session.joins, isEmpty);
+      await tapKey(tester, 'join-confirm');
       expect(o.session.joins, [('ABCD2345', JoinMethod.link)]);
       expect(location(o), '/');
     });
@@ -493,6 +419,8 @@ void main() {
       expect(o.pending.code, 'ABCD2345', reason: 'offline is no answer');
       expect(o.session.joins, isEmpty);
       await tapKey(tester, 'invite-check');
+      expect(o.session.joins, isEmpty);
+      await tapKey(tester, 'join-confirm');
       expect(o.session.joins, [('ABCD2345', JoinMethod.link)]);
       expect(location(o), '/');
     });
@@ -509,7 +437,7 @@ void main() {
       expect(location(o), '/');
     });
 
-    testWidgets('in 20 households the join says so and adds nothing', (
+    testWidgets('in 20 lists the join says so and adds nothing', (
       tester,
     ) async {
       final o = await pumpLink(
@@ -519,8 +447,8 @@ void main() {
       );
       expect(
         find.text(
-          'Du bist schon in 20 Haushalten. Verlasse einen, bevor du einen '
-          'neuen anlegst oder beitrittst.',
+          'Du hast schon 20 Listen. Verlasse eine, bevor du eine neue '
+          'erstellst oder einer weiteren beitrittst.',
         ),
         findsOneWidget,
       );
@@ -535,7 +463,7 @@ void main() {
       );
       expect(
         find.text(
-          'Deine Anfrage für diesen Haushalt wurde vor Kurzem abgelehnt. Du '
+          'Deine Anfrage für diese Liste wurde vor Kurzem abgelehnt. Du '
           'kannst nach 24 Stunden wieder anfragen.',
         ),
         findsOneWidget,
@@ -573,12 +501,14 @@ void main() {
       expect(o.pending.code, 'ABCD2345');
       expect(o.session.joins, isEmpty);
       await tapKey(tester, 'invite-check');
+      expect(o.session.joins, isEmpty);
+      await tapKey(tester, 'join-confirm');
       expect(o.session.joins, [('ABCD2345', JoinMethod.link)]);
       expect(location(o), '/');
     });
 
     for (final (what, problem) in [
-      ('in 20 households', HouseholdProblem.tooManyHouseholds),
+      ('in 20 lists', HouseholdProblem.tooManyHouseholds),
       ('declined in the last day', HouseholdProblem.declinedRecently),
     ]) {
       testWidgets('$what: the link is answered, the next start opens the '
@@ -667,7 +597,7 @@ void main() {
       expect(location(o), '/');
     });
 
-    testWidgets('in 20 households the join says so and adds nothing', (
+    testWidgets('in 20 lists the join says so and adds nothing', (
       tester,
     ) async {
       final o = await pumpTyped(tester);
@@ -676,8 +606,8 @@ void main() {
       await tapKey(tester, 'join-confirm');
       expect(
         find.text(
-          'Du bist schon in 20 Haushalten. Verlasse einen, bevor du einen '
-          'neuen anlegst oder beitrittst.',
+          'Du hast schon 20 Listen. Verlasse eine, bevor du eine neue '
+          'erstellst oder einer weiteren beitrittst.',
         ),
         findsOneWidget,
       );
@@ -694,7 +624,6 @@ void main() {
         location: '/welcome/waiting',
         session: const NeedsHousehold(
           'peter',
-          independent: true,
           requests: [
             JoinRequest(id: 'r1', householdId: 'club', householdName: 'Hütte'),
           ],
@@ -729,7 +658,6 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(FilledButton), findsNothing);
-      expect(find.text('Eigenen Haushalt anlegen'), findsNothing);
       expect(
         find.widgetWithText(TextButton, 'Lieber eigene Liste anlegen'),
         findsOneWidget,
@@ -737,25 +665,6 @@ void main() {
       await tapKey(tester, 'join-request-go-on');
       expect(o.onboarding.state?.ownHouseholdFor, 'peter');
       expect(location(o), '/start/who');
-    });
-
-    testWidgets('without the flag keeps its words and button', (tester) async {
-      await pumpOnboarding(
-        tester,
-        location: '/welcome/waiting',
-        session: waiting,
-      );
-      expect(
-        find.text(
-          'Anfrage gesendet: Ein Admin von „Sommerfest“ bestätigt deinen '
-          'Beitritt.',
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.widgetWithText(FilledButton, 'Eigenen Haushalt anlegen'),
-        findsOneWidget,
-      );
     });
 
     testWidgets('in a household with JH2 still goes to the list', (
@@ -772,6 +681,7 @@ void main() {
       o.session.requestNext = const Household(id: 'club', name: 'Sommerfest');
       flags.replace({joinHouseholdJh2Flag: true});
       await tester.pumpAndSettle();
+      await tapKey(tester, 'join-confirm');
       expect(key('join-request-waiting'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Zur Liste'), findsOneWidget);
       expect(find.text('Lieber eigene Liste anlegen'), findsNothing);

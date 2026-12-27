@@ -5,7 +5,6 @@
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/design/tokens.g.dart';
-import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/tips/checklist.dart';
 import 'package:family_groceries/tips/hint_views.dart';
@@ -56,7 +55,6 @@ void main() {
                   ChecklistCard(
                     checklist: Checklist.of(
                       UsageLog(since: DateTime(2026)),
-                      kind: HouseholdKind.club,
                       owner: true,
                     ),
                     onDismiss: () {},

@@ -1,9 +1,8 @@
 {
   "flags": {
     "independent-lists": {
-      "rollout": "off",
-      "tester_group": "independent-lists",
-      "note": "Flat shopping lists with their own members and learning. Requires app_switches.independent_lists and complete membership conversion for the account. See docs/INDEPENDENT_LISTS.md."
+      "rollout": "full",
+      "note": "Lists are permanent. Keep this release record until the pending changelog entry for #883 ships. Current builds do not read this flag."
     },
     "public-api": {
       "rollout": "full",

@@ -57,16 +57,16 @@ void main() {
   });
 
   group('a typed code, name step to list', () {
-    testWidgets('code, sign-in, name step, then the list without a confirm', (
+    testWidgets('code, sign-in, name step, then confirm list access', (
       tester,
     ) async {
       final askName = ValueNotifier(true);
       addTearDown(askName.dispose);
       final o = await pumpOnboarding(
         tester,
-        location: '/start/name',
+        location: '/start/who',
         session: const SignedOut(),
-        draft: const OnboardingDraft(step: OnboardingStep.name, name: 'Wir'),
+        draft: const OnboardingDraft(step: OnboardingStep.who, name: 'Wir'),
         flags: flagsOn(jh2: true),
         askName: askName,
       );
@@ -87,6 +87,8 @@ void main() {
 
       askName.value = false;
       await tester.pumpAndSettle();
+      expect(o.session.joins, isEmpty);
+      await tapKey(tester, 'join-confirm');
       expect(o.session.joins, [('ABCD2345', JoinMethod.code)]);
       expect(key('join-confirm'), findsNothing);
       expect(location(o), '/');
@@ -95,19 +97,19 @@ void main() {
   });
 
   group('an invite link', () {
-    testWidgets(
-      'joins at once with only joiner-direct-list on: no confirm tap',
-      (tester) async {
-        final o = await pumpOnboarding(
-          tester,
-          location: '/join/ABCD2345',
-          flags: flagsOn(),
-        );
-        expect(o.session.joins, [('ABCD2345', JoinMethod.link)]);
-        expect(location(o), '/');
-      },
-      variant: phones,
-    );
+    testWidgets('requires confirmation even with joiner-direct-list on', (
+      tester,
+    ) async {
+      final o = await pumpOnboarding(
+        tester,
+        location: '/join/ABCD2345',
+        flags: flagsOn(),
+      );
+      expect(o.session.joins, isEmpty);
+      await tapKey(tester, 'join-confirm');
+      expect(o.session.joins, [('ABCD2345', JoinMethod.link)]);
+      expect(location(o), '/');
+    }, variant: phones);
 
     testWidgets('waits for the confirm with both flags off', (tester) async {
       final o = await pumpOnboarding(
@@ -120,9 +122,7 @@ void main() {
       expect(location(o), '/join/ABCD2345');
     }, variant: phones);
 
-    testWidgets('joins once the flag arrives after the preview', (
-      tester,
-    ) async {
+    testWidgets('requires confirmation after a late flag', (tester) async {
       final flags = Flags();
       addTearDown(flags.close);
       final o = await pumpOnboarding(
@@ -133,6 +133,8 @@ void main() {
       expect(o.session.joins, isEmpty);
       flags.replace({joinerDirectListFlag: true});
       await tester.pumpAndSettle();
+      expect(o.session.joins, isEmpty);
+      await tapKey(tester, 'join-confirm');
       expect(o.session.joins, [('ABCD2345', JoinMethod.link)]);
       expect(location(o), '/');
     });
@@ -150,6 +152,7 @@ void main() {
       o.session.requestNext = const Household(id: 'club', name: 'Sommerfest');
       flags.replace({joinerDirectListFlag: true});
       await tester.pumpAndSettle();
+      await tapKey(tester, 'join-confirm');
       expect(o.session.joins, hasLength(1));
       expect(key('join-request-waiting'), findsOneWidget);
       expect(o.session.state, isA<NeedsHousehold>());

@@ -17,7 +17,7 @@ api() { # api <method> <path> [json] [bearer]
 json() { node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(eval("("+s+")"+process.argv[1])))' "$1"; }
 
 session="$(api POST /auth/v1/signup "{\"email\":\"$email\",\"password\":\"inspector-pass-123\"}" | json .access_token)"
-api POST /rest/v1/rpc/create_household '{"p_stores":["Drogerie"]}' "$session" >/dev/null
+api POST /rest/v1/rpc/create_independent_list '{"p_request_id":"b7e90ac9-3542-45a3-b7da-92800a5f83ba","p_name":"Inspector","p_stores":["Drogerie"]}' "$session" >/dev/null
 pat="$(api POST /rest/v1/rpc/create_personal_access_token '{"p_name":"Inspector"}' "$session" | json '[0].token')"
 log "user $email, token fgp_…${pat: -4}, endpoint $ENDPOINT"
 

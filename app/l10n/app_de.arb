@@ -117,30 +117,6 @@
       }
     }
   },
-  "editSaidList": "Auf die Liste {list} verschoben",
-  "@editSaidList": {
-    "description": "Job 474: screen reader after an edit moved the item to another list",
-    "placeholders": {
-      "list": {
-        "type": "String"
-      }
-    }
-  },
-  "listTabArrived": "{count, plural, =0{Auf Liste {list} im Haushalt {household}, nichts offen} =1{Auf Liste {list} im Haushalt {household}, 1 offen} other{Auf Liste {list} im Haushalt {household}, {count} offen}}",
-  "@listTabArrived": {
-    "description": "Job 474: screen reader when the List tab becomes the shown tab",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "list": {
-        "type": "String"
-      },
-      "household": {
-        "type": "String"
-      }
-    }
-  },
   "alreadyOnList": "{name} steht schon auf der Liste",
   "@alreadyOnList": {
     "placeholders": {
@@ -295,11 +271,6 @@
       }
     }
   },
-  "inviteMember": "Leute einladen",
-  "inviteScreenTitle": "Gemeinsam einkaufen",
-  "@inviteScreenTitle": {
-    "description": "Invite screen (invite-partner route): title"
-  },
   "signOut": "Abmelden",
   "inviteTitle": "Mitglied einladen",
   "inviteBody": "Gib diesen Code in der App ein oder teile den Link. Die Einladung gilt 7 Tage und für eine Person.",
@@ -333,20 +304,8 @@
   "continueWithEmail": "Weiter mit E-Mail",
   "orWithEmail": "oder mit E-Mail",
   "onboardingTitle": "Willkommen bei Snacklist",
-  "onboardingBody": "Snacklist teilt eine Einkaufsliste mit allen in deinem Haushalt. Erstelle einen neuen Haushalt oder nimm eine Einladung an.",
   "householdName": "Name des Haushalts",
-  "householdNameDefault": "Unser Haushalt",
-  "householdNameHintFurther": "z. B. Eltern, WG, Verein",
-  "@householdNameHintFurther": {
-    "description": "Hint in the empty name field when creating a further household from the switcher (job 169b)."
-  },
-  "createHousehold": "Haushalt erstellen",
   "inviteCode": "Einladungscode",
-  "joinHousehold": "Haushalt beitreten",
-  "joinTitle": "Haushalt beitreten",
-  "@joinTitle": {
-    "description": "Title of the join screen when already in a household; shorter than the More row, which fits 360 px"
-  },
   "invalidInvite": "Dieser Code ist ungültig oder abgelaufen.",
   "genericError": "Etwas ist schiefgelaufen: {message}",
   "@genericError": {
@@ -362,14 +321,6 @@
   "@consentSignedInAs": {
     "placeholders": {
       "email": {
-        "type": "String"
-      }
-    }
-  },
-  "consentHousehold": "Haushalt: {name}",
-  "@consentHousehold": {
-    "placeholders": {
-      "name": {
         "type": "String"
       }
     }
@@ -584,7 +535,6 @@
     }
   },
   "catalogSaveFailed": "Die Änderung konnte nicht gespeichert werden.",
-  "tooManyLists": "Hier passen höchstens 50 Listen rein.",
   "storeLayoutHint": "Ordne die Kategorien so, wie du durch den Laden gehst. Tippe auf eine Kategorie, um sie umzubenennen.",
   "newItemsFrom": "{count} neu von {name}",
   "@newItemsFrom": {
@@ -647,25 +597,6 @@
   "accountDelete": "Konto löschen",
   "accountDeleteTitle": "Konto löschen?",
   "accountDeleteWhat": "Dein Konto, dein Profil, deine Zugriffsschlüssel und deine verbundenen Apps werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.",
-  "accountDeleteKept": "Der Haushalt „{household}“ bleibt für {names} mit der ganzen Liste erhalten. Deine Einträge bleiben dort, aber ohne deinen Namen.",
-  "@accountDeleteKept": {
-    "placeholders": {
-      "household": {
-        "type": "String"
-      },
-      "names": {
-        "type": "String"
-      }
-    }
-  },
-  "accountDeleteKeptUnnamed": "Der Haushalt „{household}“ bleibt für die anderen Mitglieder mit der ganzen Liste erhalten. Deine Einträge bleiben dort, aber ohne deinen Namen.",
-  "@accountDeleteKeptUnnamed": {
-    "placeholders": {
-      "household": {
-        "type": "String"
-      }
-    }
-  },
   "namesAnd": "{first} und {last}",
   "@namesAnd": {
     "description": "Joins the last two names of a list, e.g. 'Lea und Max'.",
@@ -678,41 +609,11 @@
       }
     }
   },
-  "accountDeleteDeleted": "Du bist das letzte Mitglied. Deshalb wird der Haushalt „{household}“ mit Liste, Verlauf, Kategorien und Läden gelöscht.",
-  "@accountDeleteDeleted": {
-    "placeholders": {
-      "household": {
-        "type": "String"
-      }
-    }
-  },
-  "accountDeleteNone": "Du bist in keinem Haushalt, geteilte Daten gibt es nicht.",
   "accountDeleteNoneList": "Du bist auf keiner Liste, geteilte Daten gibt es nicht.",
   "accountDeleteExportHint": "Mit „Meine Daten exportieren“ unter Konto kannst du vorher eine Kopie sichern.",
   "accountDeletePremium": "Du hast Snacklist Premium. Es gehört zu deinem Konto und endet, wenn du es löschst. Hast du ein Jahresabo, rechnen Apple bzw. Google weiter ab: Kündige es vorher im App Store oder bei Google Play.",
   "@accountDeletePremium": {
     "description": "Account deletion: the deleting account has Snacklist Premium itself (Legal N-362)"
-  },
-  "accountDeleteArchived": "{count, plural, =1{Dein archivierter Haushalt {names} wird mit deinem Konto gelöscht.} other{Deine archivierten Haushalte {names} werden mit deinem Konto gelöscht.}}",
-  "@accountDeleteArchived": {
-    "description": "names: quoted and joined, like „Ferien“ und „Büro“",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "names": {
-        "type": "String"
-      }
-    }
-  },
-  "quotedName": "„{name}“",
-  "@quotedName": {
-    "description": "A household name inside a sentence",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
   },
   "accountDeletePremiumAck": "Ich weiß: Premium endet. Ich bekomme mein Geld nicht von selbst zurück.",
   "accountDeleteConfirmLabel": "Zum Bestätigen LÖSCHEN eingeben",
@@ -727,8 +628,8 @@
     }
   },
   "accountDeleteCanceled": "Abgebrochen. Dein Konto wurde nicht gelöscht.",
-  "accountFateOffline": "Keine Internetverbindung. Was mit deinem Haushalt passiert, konnte nicht geladen werden.",
-  "accountFateFailed": "Was mit deinem Haushalt passiert, konnte nicht geladen werden ({code}).",
+  "accountFateOffline": "Keine Internetverbindung. Was mit deinen Listen passiert, konnte nicht geladen werden.",
+  "accountFateFailed": "Was mit deinen Listen passiert, konnte nicht geladen werden ({code}).",
   "@accountFateFailed": {
     "placeholders": {
       "code": {
@@ -1458,7 +1359,7 @@
   "@feedbackScreenshot": {
     "description": "Feedback form (job 267): switch that sends the marked-up screenshot shown below it"
   },
-  "feedbackScreenshotNote": "Zeigt alles, was auf dem Bildschirm war, auch Einträge und Namen aus deinem Haushalt. Verdecke vorher, was wir nicht sehen sollen.",
+  "feedbackScreenshotNote": "Zeigt alles, was auf dem Bildschirm war, auch Einträge und Namen von deiner Liste. Verdecke vorher, was wir nicht sehen sollen.",
   "feedbackScreenshotNoteList": "Zeigt alles, was auf dem Bildschirm war, auch Einträge und Namen von deiner Liste. Verdecke vorher, was wir nicht sehen sollen.",
   "@feedbackScreenshotNoteList": {
     "description": "Feedback form on an independent list: under the screenshot switch; the screenshot is not redacted automatically"
@@ -1723,10 +1624,6 @@
   "@feedbackNoteMissing": {
     "description": "Feedback & ideas (job 268): a note's page for an id that is not among the user's notes"
   },
-  "onboardingCreateHint": "Eine neue Liste, zu der du danach Leute einlädst.",
-  "onboardingJoin": "Einladung annehmen",
-  "onboardingJoinHint": "Du hast einen Link oder einen Code bekommen.",
-  "householdNameInvalid": "Gib einen Namen mit 1 bis 80 Zeichen ein.",
   "storesChoice": "Läden",
   "onboardingStoresHint": "Wähl die Läden, in denen ihr einkauft. In dieser Reihenfolge stehen sie in der Liste.",
   "@onboardingStoresHint": {
@@ -1749,17 +1646,10 @@
   "householdOffline": "Keine Internetverbindung. Versuche es erneut, sobald du online bist.",
   "tooManyAttempts": "Zu viele Versuche. Bitte später noch einmal.",
   "inviteCheck": "Weiter",
-  "invitePreview": "Einladung in den Haushalt",
-  "invitePartnerBody": "Teile den Link oder den Code mit den Leuten, mit denen du einkaufst. Die Einladung gilt 7 Tage und für eine Person.",
   "later": "Später",
-  "toTheList": "Weiter zur Liste",
   "startTagline": "Eure Einkaufsliste. Live auf jedem Handy.",
   "@startTagline": {
     "description": "Guided start (job 168b), first screen: tagline under the wordmark"
-  },
-  "startWelcome": "Willkommen! In zwei Minuten steht eure gemeinsame Liste, mit allem, was gerade fehlt.",
-  "@startWelcome": {
-    "description": "Guided start, first screen: welcome line"
   },
   "startGo": "Los geht's",
   "@startGo": {
@@ -1772,10 +1662,6 @@
   "loginNew": "Neu bei Snacklist? Los geht's",
   "@loginNew": {
     "description": "Sign-in screen: link back to the guided start"
-  },
-  "joinerAccountWhy": "Ein Konto brauchst du, damit die gemeinsame Liste mit dem Haushalt synchron bleibt, zu dem du eingeladen wurdest.",
-  "@joinerAccountWhy": {
-    "description": "Sign-in screen for an invite, under the logo: why a joiner needs an account (job 356, flag joiner-direct-list). New joiner sign-in copy, pending Legal"
   },
   "onboardingProgress": "Schritt {step} von {count}",
   "@onboardingProgress": {
@@ -1825,79 +1711,9 @@
   "@onboardingExitStay": {
     "description": "Guided start, leave dialog: close the dialog"
   },
-  "whoTitle": "Mit wem kaufst du ein?",
-  "@whoTitle": {
-    "description": "Guided start, step who: title"
-  },
-  "whoBody": "Wähl alles, was passt. Danach richten sich Name, Einladung und deine ersten Tipps.",
-  "@whoBody": {
-    "description": "Guided start, step who: body"
-  },
-  "kindPartner": "Partner·in",
-  "@kindPartner": {
-    "description": "Household kind: a couple"
-  },
-  "kindFamily": "Familie",
-  "@kindFamily": {
-    "description": "Household kind: a family"
-  },
-  "kindFlat": "WG",
-  "@kindFlat": {
-    "description": "Household kind: a shared flat"
-  },
-  "kindClub": "Verein oder Team",
-  "@kindClub": {
-    "description": "Household kind: a club, association or team"
-  },
-  "kindSolo": "Nur ich",
-  "@kindSolo": {
-    "description": "Household kind: the user alone"
-  },
-  "kindOther": "Andere",
-  "@kindOther": {
-    "description": "Household kind: something else, with a text field"
-  },
-  "whoOtherLabel": "Mit wem noch?",
-  "@whoOtherLabel": {
-    "description": "Guided start, step who: label of the field shown for Andere"
-  },
-  "whoOtherHint": "z. B. Nachbarn",
-  "@whoOtherHint": {
-    "description": "Guided start, step who: example in the Andere field"
-  },
-  "whoSeveral": "Wir starten mit „{first}“. Die anderen merken wir uns für später.",
-  "@whoSeveral": {
-    "placeholders": {
-      "first": {
-        "type": "String",
-        "example": "Partner·in"
-      }
-    },
-    "description": "Guided start, step who: shown when several kinds are picked; first is the first pick's label"
-  },
-  "nameTitle": "Wie soll euer Haushalt heißen?",
-  "@nameTitle": {
-    "description": "Guided start, step name: title"
-  },
   "nameBody": "Den Namen sehen alle, die du einlädst. Du kannst ihn später ändern.",
   "@nameBody": {
     "description": "Guided start, step name: body"
-  },
-  "householdNameFamily": "Unsere Familie",
-  "@householdNameFamily": {
-    "description": "Suggested household name for a family"
-  },
-  "householdNameFlat": "Unsere WG",
-  "@householdNameFlat": {
-    "description": "Suggested household name for a shared flat"
-  },
-  "householdNameClub": "Unser Verein",
-  "@householdNameClub": {
-    "description": "Suggested household name for a club or team"
-  },
-  "householdNameSolo": "Meine Liste",
-  "@householdNameSolo": {
-    "description": "Suggested household name for the user alone"
   },
   "storesStepTitle": "Wo kauft ihr ein?",
   "@storesStepTitle": {
@@ -1963,50 +1779,13 @@
   "@accountStepBody": {
     "description": "Guided start, step account: body above the sign-in methods"
   },
-  "setupBusy": "Wir richten euren Haushalt ein …",
+  "setupBusy": "Wir richten deine Liste ein …",
   "@setupBusy": {
     "description": "Guided start, after sign-in: while the household is created and the items are added"
-  },
-  "inviteStepPartner": "Partner·in einladen",
-  "@inviteStepPartner": {
-    "description": "Guided start, step invite: title for a couple"
-  },
-  "inviteStepFamily": "Familie einladen",
-  "@inviteStepFamily": {
-    "description": "Guided start, step invite: title for a family"
   },
   "inviteStepFlat": "Mitbewohner einladen",
   "@inviteStepFlat": {
     "description": "Guided start, step invite: title for a shared flat"
-  },
-  "inviteStepClub": "Mitglieder einladen",
-  "@inviteStepClub": {
-    "description": "Guided start, step invite: title for a club"
-  },
-  "inviteStepOther": "Jemanden einladen",
-  "@inviteStepOther": {
-    "description": "Guided start, step invite: title for anyone else"
-  },
-  "inviteStepBody": "Teile den Link mit der Person, mit der du einkaufst. Jede Einladung gilt 7 Tage und für eine Person.",
-  "@inviteStepBody": {
-    "description": "Guided start, step invite: body"
-  },
-  "inviteStepBodyClub": "Schick jedem Mitglied einen eigenen Link. Alle sehen dieselbe Liste.",
-  "@inviteStepBodyClub": {
-    "description": "Guided start, step invite: body for a club"
-  },
-  "inviteStepWaiting": "{count, plural, =1{1 Artikel wartet schon auf der Liste.} other{{count} Artikel warten schon auf der Liste.}}",
-  "@inviteStepWaiting": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    },
-    "description": "Guided start, step invite: how many items the invitee sees at once (shown from 1)"
-  },
-  "inviteAnother": "Weitere Einladung",
-  "@inviteAnother": {
-    "description": "Guided start, step invite: makes one more invite (one per person)"
   },
   "inviteJoined": "Beigetreten",
   "@inviteJoined": {
@@ -2022,20 +1801,11 @@
     },
     "description": "Invite card: who accepted the invite"
   },
-  "inviteShareTextCodeOnly": "Komm in unseren Snacklist-Haushalt. Code: {code}",
-  "@inviteShareTextCodeOnly": {
-    "placeholders": {
-      "code": {
-        "type": "String"
-      }
-    }
-  },
   "share": "Teilen",
   "copyLink": "Link kopieren",
   "copyCode": "Code kopieren",
   "linkCopied": "Link kopiert",
   "codeCopied": "Code kopiert",
-  "invitesTitle": "Einladungen",
   "newInvite": "Neue Einladung",
   "inviteValidUntil": "gültig bis {date}, {time} Uhr",
   "@inviteValidUntil": {
@@ -2111,10 +1881,6 @@
       }
     }
   },
-  "lifetimeChecking": "Wir prüfen, ob dein Haushalt Snacklist Lifetime schon hat …",
-  "@lifetimeChecking": {
-    "description": "Snacklist Lifetime: the household's unlock is not known yet (loading or offline); no Buy button meanwhile"
-  },
   "lifetimeRefundLink": "Doppelt gekauft? So bekommst du dein Geld zurück",
   "@lifetimeRefundLink": {
     "description": "A small link to the refund help"
@@ -2130,7 +1896,6 @@
   "@refundHelpFaqLink": {
     "description": "Refund help: opens the FAQ on snacklist.app/support with the refund question (H-76)"
   },
-  "joinTargetUnlocked": "Dieser Haushalt hat eine frühere Freischaltung. Snacklist Premium selbst gilt für dein Konto.",
   "joinTargetUnlockedList": "Diese Liste hat eine frühere Freischaltung. Snacklist Premium selbst gilt für dein Konto.",
   "@joinTargetUnlockedList": {
     "description": "Join preview on an independent list: the list has an earlier unlock; Premium itself still applies to the account"
@@ -2245,13 +2010,9 @@
     "description": "DRAFT for Legal Review (job 371): Premium page: under premiumStatusBetaLifetime, what it costs, that it is not a purchase and when it ends (Legal Review N-343)"
   },
   "premiumChecking": "Wir prüfen, ob du Snacklist Premium schon hast …",
-  "premiumHouseholdOnly": "Diese Freischaltung gilt für euren Haushalt. Snacklist Premium selbst gilt für dein Konto.",
   "premiumListOnly": "Diese Freischaltung gilt für diese Liste. Snacklist Premium selbst gilt für dein Konto.",
   "@premiumListOnly": {
     "description": "Premium page on an independent list: under a list's free unlock when the user has no Premium of their own"
-  },
-  "@premiumHouseholdOnly": {
-    "description": "Job 419 (Terms §6): under a household's free unlock (beta or tester grant) when the user has no Premium of their own: the household's unlock is not the user's Snacklist Premium, so MCP and the API do not open for them"
   },
   "@premiumChecking": {
     "description": "PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Premium page: the household's rows are loading or offline; no Buy"
@@ -2382,7 +2143,7 @@
   "@premiumBillingContinues": {
     "description": "Legal Review K.13 (job 49 ADDENDUM 2), word for word: do not reword. Before deleting the account, leaving, deleting or archiving a household, to the subscriber of a renewing yearly plan (H-85)"
   },
-  "premiumBillingContinuesOther": "Ein Jahresabo für diesen Haushalt läuft weiter, bis es gekündigt wird.",
+  "premiumBillingContinuesOther": "Ein Jahresabo für diese Liste läuft weiter, bis es gekündigt wird.",
   "@premiumBillingContinuesOther": {
     "description": "PLACEHOLDER (job 49): Snacklist Launch / Legal Review K.13 write the final copy (NEEDS_LEAD Job 49). Lead wording for Legal Review: the same moment, to members who are not the subscriber (H-85, NEEDS_LEAD Job 49)"
   },
@@ -2442,17 +2203,9 @@
   "@apiScopeRead": {
     "description": "An API key's scope: may read the list, change nothing. Also on the key's row"
   },
-  "apiScopeReadBody": "Liest die Liste, Kategorien und Läden. Ändert nichts.",
-  "@apiScopeReadBody": {
-    "description": "Create API key dialog: what the read-only choice allows"
-  },
   "apiScopeReadWrite": "Lesen und schreiben",
   "@apiScopeReadWrite": {
     "description": "An API key's scope: may read and change the list. Also on the key's row"
-  },
-  "apiScopeReadWriteBody": "Kann auch Einträge hinzufügen, ändern, abhaken und löschen, Listen und Läden anlegen und umbenennen und die Reihenfolge in einem Laden festlegen.",
-  "@apiScopeReadWriteBody": {
-    "description": "Create API key dialog: what the read-and-write choice allows"
   },
   "listKeyReadBody": "Liest die Artikel und Läden dieser Liste. Ändert nichts.",
   "listKeyReadWriteBody": "Kann auch Artikel, Läden und die Reihenfolge im Laden ändern und die Liste mit den nötigen Rechten umbenennen. Neue Listen sind mit diesem Schlüssel nicht möglich.",
@@ -2568,85 +2321,9 @@
   "@tooManyHouseholds": {
     "description": "Job 169b, job 200: create_household or accept_invite refused, the user is in 20 households (public.household_cap())"
   },
-  "householdSwitch": "Haushalt wechseln",
-  "@householdSwitch": {
-    "description": "Job 169b: screen reader hint of the household name chip top left of the list, which opens the switcher sheet"
-  },
-  "householdsTitle": "Deine Haushalte",
-  "@householdsTitle": {
-    "description": "Job 169b: title of the switcher sheet"
-  },
-  "householdMembers": "{count, plural, =1{1 Mitglied} other{{count} Mitglieder}}",
-  "@householdMembers": {
-    "description": "Job 169b: switcher row, how many members a household has",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "householdOpenItems": "{count, plural, =0{nichts offen} =1{1 offen} other{{count} offen}}",
-  "@householdOpenItems": {
-    "description": "Job 169b: switcher row, how many items are not ticked yet",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "householdCurrent": "Angezeigt",
-  "@householdCurrent": {
-    "description": "Job 169b: screen reader label of the check on the switcher row of the household shown now"
-  },
-  "newHousehold": "Neuer Haushalt",
-  "@newHousehold": {
-    "description": "Job 169b: switcher sheet row and the title of the create page opened from it"
-  },
   "joinWithCode": "Mit Code beitreten",
   "@joinWithCode": {
     "description": "Job 169b: switcher sheet row that opens the join screen"
-  },
-  "voiceDefaultRow": "Siri, Alexa & KI nutzen: {household}",
-  "@voiceDefaultRow": {
-    "description": "Job 169b: switcher sheet footer naming the default household; tap opens the picker",
-    "placeholders": {
-      "household": {
-        "type": "String"
-      }
-    }
-  },
-  "voiceDefaultTitle": "Standard für Siri, Alexa & KI",
-  "@voiceDefaultTitle": {
-    "description": "Job 169b: default household picker title and the switch on the household page"
-  },
-  "voiceDefaultBody": "Was du Siri, Alexa oder einem KI-Assistenten sagst, landet in diesem Haushalt.",
-  "@voiceDefaultBody": {
-    "description": "Job 169b: under the default picker's title"
-  },
-  "voiceDefaultOn": "Siri, Alexa und KI-Assistenten nutzen diesen Haushalt.",
-  "@voiceDefaultOn": {
-    "description": "Job 169b: household page, under the default switch while it is on"
-  },
-  "voiceDefaultOff": "Siri, Alexa und KI-Assistenten nutzen gerade „{household}“.",
-  "@voiceDefaultOff": {
-    "description": "Job 169b: household page, under the default switch while another household is the default",
-    "placeholders": {
-      "household": {
-        "type": "String"
-      }
-    }
-  },
-  "householdPageTitle": "Haushalt",
-  "@householdPageTitle": {
-    "description": "Job 169b: title of the household page under More"
-  },
-  "householdRename": "Umbenennen",
-  "@householdRename": {
-    "description": "Job 169b: household page, the button beside the name"
-  },
-  "householdRenameTitle": "Haushalt umbenennen",
-  "@householdRenameTitle": {
-    "description": "Job 169b: rename dialog title"
   },
   "householdMembersTitle": "Mitglieder",
   "@householdMembersTitle": {
@@ -2669,90 +2346,24 @@
   "@householdMembersFailed": {
     "description": "Job 169b: household page, members list failed to load"
   },
-  "leaveHousehold": "Haushalt verlassen",
-  "@leaveHousehold": {
-    "description": "Job 169b: household page button and the leave dialog's confirm button"
-  },
-  "leaveTitle": "„{household}“ verlassen?",
-  "@leaveTitle": {
-    "description": "Job 169b: leave dialog title",
-    "placeholders": {
-      "household": {
-        "type": "String"
-      }
-    }
-  },
   "leaveShared": "Die anderen Mitglieder behalten die Liste. Zurück kommst du nur mit einer neuen Einladung.",
   "@leaveShared": {
     "description": "Job 169b: leave dialog body when others stay"
   },
-  "leaveLast": "Du bist das letzte Mitglied. Der Haushalt wird mit Liste, Verlauf, Kategorien und Läden gelöscht.",
-  "@leaveLast": {
-    "description": "Job 169b: leave dialog body for the last member"
-  },
-  "leaveLifetimeEnds": "„{household}“ hat eine frühere Freischaltung, die zum Haushalt gehört. Du bist das letzte Mitglied: Verlässt du ihn, wird der Haushalt gelöscht. Diese frühere Freischaltung endet mit ihm. Snacklist Lifetime, das zu deinem Konto gehört, bleibt davon unberührt.",
-  "@leaveLifetimeEnds": {
-    "description": "Job 169b: leave dialog, last member of a household with Lifetime, archive off",
-    "placeholders": {
-      "household": {
-        "type": "String"
-      }
-    }
-  },
-  "consentDefaultHousehold": "Arbeitet in deinem Standard-Haushalt „{name}“. Nennst du einen anderen deiner Haushalte, auch dort.",
-  "@consentDefaultHousehold": {
-    "description": "Job 169b: OAuth consent for a user with several households; the default is the one MCP acts in (changed in the switcher)",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "voiceDefaultMake": "Als Standard nutzen",
-  "@voiceDefaultMake": {
-    "description": "Job 169b: household page button that makes the shown household the default for Siri, Alexa and AI"
-  },
-  "defaultListTitle": "Liste für Siri, Alexa & KI",
-  "@defaultListTitle": {
-    "description": "Job 207: household page row under the default household (behind the flag default-list-voice-target): the list Siri, Alexa and AI add to when no list is named; its subtitle names the list, a tap picks another"
-  },
-  "defaultListRow": "Liste: {list}",
-  "@defaultListRow": {
-    "description": "Job 207: household sheet footer, under the row naming the default household: that household's list Siri, Alexa and AI add to when no list is named; a tap picks another",
-    "placeholders": {
-      "list": {
-        "type": "String"
-      }
-    }
-  },
   "inviteSheetTitle": "Leute einladen",
   "@inviteSheetTitle": {
     "description": "Job 169b W2: title of the invite sheet (switcher row, household page, More's Einladungen)"
-  },
-  "inviteSheetOpen": "Leute in {name} einladen",
-  "@inviteSheetOpen": {
-    "description": "Job 169b W2: tooltip of the invite button on a household's row in the switcher",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
   },
   "invitePersonTitle": "Für eine Person",
   "@invitePersonTitle": {
     "description": "Job 169b W2: section of the invite sheet for a one-person invite"
   },
   "invitePersonBody": "Ein Link für eine Person, 7 Tage gültig.",
-  "inviteJoinPageHint": "Wer Link oder Code hat, sieht vor dem Beitritt deinen Namen, den Namen des Haushalts und ein paar Zahlen dazu. Gib beides nur an Personen weiter, die du einladen willst.",
-  "@inviteJoinPageHint": {
-    "description": "Job 178 (Legal N-112): plain text on every surface that makes or shares an invite (invite sheet, Einladungen, onboarding invite steps): what the public join page shows. Wording from Legal, 2026-11-10; N-151b wording from Legal, 2026-11-13 (job 216), names exactly what the page shows; change only with Legal. Shortened by Legal N-299 (2026-11-19, job 317): the full list is in the privacy policy §5"
-  },
   "inviteGroupTitle": "Gruppenlink",
   "@inviteGroupTitle": {
     "description": "Job 169b W2: section of the invite sheet for the reusable group link (owner and admins)"
   },
   "inviteGroupBody": "Für bis zu 50 Leute, 30 Tage gültig. Zeig den QR-Code oder teil den Link.",
-  "inviteGroupCreate": "Gruppenlink erstellen",
   "inviteGroupUses": "{count} von {max} beigetreten",
   "@inviteGroupUses": {
     "description": "Job 169b W2: how many joined with the group link",
@@ -2766,15 +2377,11 @@
     }
   },
   "inviteGroupFull": "Der Link ist voll: Niemand kann mehr damit beitreten.",
-  "inviteGroupRevoked": "Link widerrufen: Niemand kann mehr damit beitreten.",
   "inviteGroupRevoke": "Link widerrufen",
-  "inviteGroupRenew": "Neuen Link erstellen",
   "inviteGroupRevokeTitle": "Gruppenlink widerrufen?",
-  "inviteGroupRevokeBody": "Mit dem Link kann dann niemand mehr beitreten. Wer schon dabei ist, bleibt im Haushalt.",
+  "inviteGroupRevokeBody": "Mit dem Link kann dann niemand mehr beitreten. Wer schon dabei ist, behält den Zugriff auf die Liste.",
   "marketListRevokeBody": "Mit diesem Link kann niemand mehr beitreten. Wer schon dabei ist, behält Zugriff auf die Liste.",
   "inviteGroupRevokeConfirm": "Widerrufen",
-  "inviteGroupRenewTitle": "Neuen Link erstellen?",
-  "inviteGroupRenewBody": "Der bisherige Link funktioniert dann nicht mehr. Wer schon dabei ist, bleibt im Haushalt.",
   "inviteGroupQr": "QR-Code des Gruppenlinks",
   "@inviteGroupQr": {
     "description": "Job 169b W2: screen-reader label of the group link's QR code"
@@ -2788,24 +2395,6 @@
       "date": {
         "type": "DateTime",
         "format": "MMMd"
-      }
-    }
-  },
-  "inviteShareKind": "{kind, select, partner{Ich hab unsere Einkaufsliste in Snacklist angelegt. Komm dazu: {link} · Code: {code}} family{Unsere Familien-Einkaufsliste „{name}“ ist jetzt in Snacklist. Komm dazu: {link} · Code: {code}} flat{Unsere WG-Einkaufsliste „{name}“ ist jetzt in Snacklist. Komm dazu: {link} · Code: {code}} club{Wir planen die Einkäufe für „{name}“ in Snacklist. Mach mit: {link} · Code: {code}} solo{Ich teile meine Einkaufsliste „{name}“ in Snacklist mit dir: {link} · Code: {code}} other{Komm in unseren Snacklist-Haushalt: {link} · Code: {code}}}",
-  "@inviteShareKind": {
-    "description": "Job 169b W2: the share text by the household's kind (other: not asked); always link and code. The user sends it (N-18).",
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      },
-      "name": {
-        "type": "String"
-      },
-      "link": {
-        "type": "String"
-      },
-      "code": {
-        "type": "String"
       }
     }
   },
@@ -2828,7 +2417,7 @@
   },
   "memberMakeAdmin": "Zum Admin machen",
   "memberRemoveAdmin": "Adminrechte entziehen",
-  "memberRemove": "Aus dem Haushalt entfernen",
+  "memberRemove": "Aus der Liste entfernen",
   "memberRemoveTitle": "{name} entfernen?",
   "@memberRemoveTitle": {
     "placeholders": {
@@ -2837,27 +2426,7 @@
       }
     }
   },
-  "memberRemoveBody": "{name} sieht die Liste von „{household}“ dann nicht mehr und kommt über bisherige Einladungen oder den jetzigen Gruppenlink nicht zurück. In den nächsten 30 Tagen holt {name} nur eine neue Einladung oder ein neuer Gruppenlink von einem Admin zurück.",
-  "@memberRemoveBody": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "household": {
-        "type": "String"
-      }
-    }
-  },
   "memberRemoveConfirm": "Entfernen",
-  "householdRemovedNotice": "Du wurdest aus dem Haushalt „{name}“ entfernt. 30 Tage lang kommst du über alte Einladungen nicht zurück. Beitreten kannst du in dieser Zeit nur über eine neue Einladung vom Hauptadmin oder einem Admin.",
-  "@householdRemovedNotice": {
-    "description": "Job 169b W2: shown once per device for each removal of the last 30 days the server reports (my_household_removals), also right after signing in. Wording from Legal (job 178, N-114, 2026-11-10): the 30-day rule; change only with Legal",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "householdGoneNotice": "Du bist nicht mehr Mitglied von „{name}“.",
   "@householdGoneNotice": {
     "description": "Job 178: shown when a refresh finds a household gone that nobody removed the user from in the last 30 days (left on another device, a removal long ago). Never the 30-day rule: it does not apply",
@@ -2875,7 +2444,6 @@
   },
   "invitePasteNothing": "In der Zwischenablage ist kein Einladungslink und kein Code.",
   "invitePasteWaiting": "Einladung gemerkt. Melde dich an, dann trittst du bei.",
-  "householdNotOwner": "Admins ernennt nur, wer den Haushalt angelegt hat.",
   "listNotOwner": "Admins ernennt nur, wer die Liste angelegt hat.",
   "@listNotOwner": {
     "description": "Only the list owner can appoint admins on an independent list"
@@ -2896,27 +2464,9 @@
   "@listNameLabel": {
     "description": "Job 169b K: label of the name field when adding or renaming a list"
   },
-  "listAdded": "Liste „{name}“ angelegt",
-  "@listAdded": {
-    "description": "Job 169b K: screen reader announcement after adding a list",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "listRenameTitle": "Liste umbenennen",
   "@listRenameTitle": {
     "description": "Job 169b K: rename dialog title"
-  },
-  "listActions": "Aktionen für „{name}“",
-  "@listActions": {
-    "description": "Job 169b K: household page, tooltip of a list's menu",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
   },
   "listMoveUp": "Nach oben",
   "@listMoveUp": {
@@ -2935,19 +2485,6 @@
       }
     }
   },
-  "listDeleteBody": "{count, plural, =0{Auf der Liste ist nichts offen.} =1{Der 1 offene Artikel darauf wird mit gelöscht.} other{Die {count} offenen Artikel darauf werden mit gelöscht.}}",
-  "@listDeleteBody": {
-    "description": "Job 169b K: delete confirmation, how many open items go with the list",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "listsNeedConnection": "Listen lassen sich nur mit Verbindung anlegen, umbenennen, sortieren oder löschen.",
-  "@listsNeedConnection": {
-    "description": "Job 169b K: list add/rename/move/delete while offline"
-  },
   "onListAlready": "„{name}“ steht schon auf „{list}“.",
   "@onListAlready": {
     "description": "Job 169b K: an item moved to a list where it is open already stays",
@@ -2959,10 +2496,6 @@
         "type": "String"
       }
     }
-  },
-  "editList": "Liste",
-  "@editList": {
-    "description": "Job 169b K: edit sheet, label over the list picker"
   },
   "claimMine": "Ich bringe das",
   "@claimMine": {
@@ -3023,13 +2556,9 @@
       }
     }
   },
-  "joinDeclinedRecently": "Deine Anfrage für diesen Haushalt wurde vor Kurzem abgelehnt. Du kannst nach 24 Stunden wieder anfragen.",
   "joinDeclinedRecentlyList": "Deine Anfrage für diese Liste wurde vor Kurzem abgelehnt. Du kannst nach 24 Stunden wieder anfragen.",
   "@joinDeclinedRecentlyList": {
     "description": "Join declined recently on an independent list"
-  },
-  "@joinDeclinedRecently": {
-    "description": "Job 169b W3 M: accept_invite answered declined_recently, the user's request to this household was declined in the last 24 hours. Neutral, no blame"
   },
   "joinRequestWithdraw": "Anfrage zurückziehen",
   "@joinRequestWithdraw": {
@@ -3038,10 +2567,6 @@
   "joinRequestToList": "Zur Liste",
   "@joinRequestToList": {
     "description": "Job 169b W3 M: waiting screen, for someone in a household already"
-  },
-  "joinRequestCreateOwn": "Eigenen Haushalt anlegen",
-  "@joinRequestCreateOwn": {
-    "description": "Job 169b W3 M: waiting screen without a household: create one instead of waiting"
   },
   "joinApprovedNotice": "Du bist jetzt in „{name}“.",
   "@joinApprovedNotice": {
@@ -3179,26 +2704,6 @@
   "@hintWidgetBody": {
     "description": "Hint home-widget: how to place the widget, after 5 active days"
   },
-  "hintOwnHouseholdTitle": "Deine eigene Liste",
-  "@hintOwnHouseholdTitle": {
-    "description": "Hint own-household (job 168b): title, for someone who joined another person's household"
-  },
-  "hintOwnHouseholdBody": "Diesen Haushalt hat jemand anderes angelegt. Leg auch einen eigenen an, zum Beispiel nur für dich.",
-  "@hintOwnHouseholdBody": {
-    "description": "Hint own-household: shows only once the app can create a second household (job 169b)"
-  },
-  "hintSecondHouseholdTitle": "Noch eine Liste?",
-  "@hintSecondHouseholdTitle": {
-    "description": "Hint second-household (job 168b): title"
-  },
-  "hintSecondHouseholdBody": "Für den Verein oder die WG: Leg einen zweiten Haushalt an.",
-  "@hintSecondHouseholdBody": {
-    "description": "Hint second-household: shows only once the app can create a second household (job 169b)"
-  },
-  "hintAddHouseholdAction": "Haushalt erstellen",
-  "@hintAddHouseholdAction": {
-    "description": "Hints own-household and second-household: button that opens the household creation flow"
-  },
   "hintDismissedNotice": "Alle Tipps unter Mehr → Tipps.",
   "@hintDismissedNotice": {
     "description": "Snackbar for 3 s after the X on a hint (job 168b): where every hint can be read again"
@@ -3235,10 +2740,6 @@
   "@checklistJoinedList": {
     "description": "Completed first step after joining a single list, including in an account with both types of membership."
   },
-  "checklistJoined": "Haushalt beigetreten",
-  "@checklistJoined": {
-    "description": "Checklist item, always done: the user joined someone else's household"
-  },
   "checklistInvite": "{kind, select, partner{Partner·in einladen} family{Familie einladen} flat{Mitbewohner einladen} club{Mitglieder einladen} other{Jemanden einladen}}",
   "@checklistInvite": {
     "description": "Checklist item: invite someone; kind is the household's answer to Mit wem kaufst du ein? (partner, family, flat, club, other)",
@@ -3261,18 +2762,6 @@
   "@checklistShop": {
     "description": "Checklist item: done once the user ticks an item off or saves an edit; listHint is the line under it"
   },
-  "checklistAssistant": "KI-Assistenten verbinden",
-  "@checklistAssistant": {
-    "description": "Checklist item for clubs: connect an AI assistant"
-  },
-  "checklistAssistantBody": "Mehr → Integrationen & Zugänge. Er setzt Dinge auf eure Liste.",
-  "@checklistAssistantBody": {
-    "description": "Checklist item KI-Assistenten verbinden: the line under it"
-  },
-  "checklistOpen": "Öffnen",
-  "@checklistOpen": {
-    "description": "Checklist item KI-Assistenten verbinden: button that opens More → Zugänge"
-  },
   "checklistDone": "{step}, erledigt",
   "@checklistDone": {
     "description": "Checklist: screen reader label of a done item; step is its title",
@@ -3294,14 +2783,6 @@
   "@priceUnitKg": {
     "description": "Job 190: unit choice"
   },
-  "listSwitch": "Liste oder Haushalt wechseln",
-  "@listSwitch": {
-    "description": "Job 229 (flag list-declutter): screen reader hint of the switcher top left of the list, which shows the household and the list and opens the switcher sheet"
-  },
-  "switcherHouseholds": "Haushalte",
-  "@switcherHouseholds": {
-    "description": "Job 229: switcher sheet, the back row from a household's page to the households"
-  },
   "switcherBack": "Zurück: {page}",
   "@switcherBack": {
     "description": "Job 229: switcher sheet, screen reader label of the back row; page is where it goes (\"Haushalte\" or the household's name)",
@@ -3314,15 +2795,6 @@
   "switcherInvite": "Einladen",
   "@switcherInvite": {
     "description": "Job 229: switcher sheet, the labeled button beside the household's name that opens the invite sheet"
-  },
-  "switcherOpenInvites": "{count, plural, =1{1 Einladung offen} other{{count} Einladungen offen}}",
-  "@switcherOpenInvites": {
-    "description": "Job 229: switcher sheet, the members row after the member count, e.g. \"3 Mitglieder · 1 Einladung offen\"",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
   },
   "switcherOpenInvitesTitle": "Offene Einladungen",
   "@switcherOpenInvitesTitle": {
@@ -3340,51 +2812,13 @@
       }
     }
   },
-  "voiceDefaultLabel": "Siri, Alexa & KI nutzen:",
-  "@voiceDefaultLabel": {
-    "description": "Job 248: the switcher sheet's row for Siri, Alexa and AI, first line; the default household and its list follow on their own lines; a tap opens the household step"
-  },
-  "voiceDefaultHouseholdName": "Haushalt: {household}",
-  "@voiceDefaultHouseholdName": {
-    "description": "Job 248 review: what screen readers hear for the household line of the switcher sheet's row for Siri, Alexa and AI (the list line reads defaultListRow)",
-    "placeholders": {
-      "household": {
-        "type": "String"
-      }
-    }
-  },
-  "voiceDefaultBack": "Siri, Alexa & KI",
-  "@voiceDefaultBack": {
-    "description": "Job 248: back row of the switcher sheet's list step for Siri, Alexa and AI: back to its household step"
-  },
-  "voiceDefaultListBody": "Was du sagst, ohne eine Liste zu nennen, landet in „{household}“ auf dieser Liste.",
-  "@voiceDefaultListBody": {
-    "description": "Job 248: under the title of the switcher sheet's list step for Siri, Alexa and AI",
-    "placeholders": {
-      "household": {
-        "type": "String"
-      }
-    }
-  },
   "jh2StartHaveAccount": "Ich habe schon ein Konto",
   "@jh2StartHaveAccount": {
     "description": "Job 271 JH2: the start screen's second button, to the sign-in"
   },
-  "jh2JoinExisting": "Bestehendem Haushalt beitreten",
-  "@jh2JoinExisting": {
-    "description": "Job 271 JH2: the household-name step's second button, to the code step"
-  },
   "jh2JoinCodeHeading": "Gib deinen Einladungscode ein",
   "@jh2JoinCodeHeading": {
     "description": "Job 271 JH2: heading of the guided start's code step"
-  },
-  "jh2JoinCodeHelp": "Die 8 Zeichen aus der Einladung. Sobald alle drin sind, siehst du den Haushalt.",
-  "@jh2JoinCodeHelp": {
-    "description": "Job 271 JH2: the line under the code step's heading"
-  },
-  "jh2JoinCodeJoin": "Beitreten",
-  "@jh2JoinCodeJoin": {
-    "description": "Job 271 JH2: the code step's button, on once the household shows"
   },
   "jh2InvitedBy": "{inviter} lädt dich zu „{household}“ ein",
   "@jh2InvitedBy": {
@@ -3406,19 +2840,6 @@
         "type": "String"
       }
     }
-  },
-  "jh2InvitedByInviter": "{inviter} lädt dich in einen Haushalt ein",
-  "@jh2InvitedByInviter": {
-    "description": "Job 271 JH2: the preview title without the household's name",
-    "placeholders": {
-      "inviter": {
-        "type": "String"
-      }
-    }
-  },
-  "jh2InvitedToHousehold": "Du bist in einen Haushalt eingeladen",
-  "@jh2InvitedToHousehold": {
-    "description": "Job 271 JH2: the invite sign-in sheet's heading, and the preview title without either name"
   },
   "jh2PreviewMembers": "{count, plural, =1{1 Mitglied} other{{count} Mitglieder}}",
   "@jh2PreviewMembers": {
@@ -3496,10 +2917,6 @@
   "@yourNameTitle": {
     "description": "Job 297: the name step's heading after the sign-in"
   },
-  "yourNameBody": "Alle in deinem Haushalt und die Menschen, die du einlädst, sehen diesen Namen. Du kannst ihn später ändern.",
-  "@yourNameBody": {
-    "description": "Job 297: the name step's text under its heading"
-  },
   "yourNameLabel": "Dein Name",
   "@yourNameLabel": {
     "description": "Job 297: the name field's label, the name step's title bar, Konto's row and the edit sheet's title"
@@ -3532,10 +2949,6 @@
   "@yourNameAdd": {
     "description": "Job 297: Konto's name row while the name is still the e-mail address' first part"
   },
-  "yourNameEditBody": "Alle in deinem Haushalt und die Menschen, die du einlädst, sehen diesen Namen",
-  "@yourNameEditBody": {
-    "description": "Job 297: the text of the sheet that changes the name"
-  },
   "flatYourNameBody": "Alle, mit denen du Listen teilst, sehen diesen Namen. Das gilt auch für alle mit deinem Einladungslink oder Code. Du kannst ihn später ändern.",
   "@flatYourNameBody": {
     "description": "Display name visibility on independent lists and invitation previews during setup"
@@ -3556,21 +2969,13 @@
   "@reportContent": {
     "description": "Job 281: the button in Feedback & ideas (and at the top of the feedback form without FB4) that opens the report form; also the form's title"
   },
-  "reportEntryHint": "Nur wir lesen die Meldung, niemand in deinem Haushalt.",
-  "@reportEntryHint": {
-    "description": "Job 281: under the Report content button"
-  },
   "reportEntryHintList": "Nur wir lesen die Meldung, niemand auf deiner Liste.",
   "@reportEntryHintList": {
     "description": "Report content entry on an independent list"
   },
-  "reportIntro": "Hier meldest du Inhalte in Snacklist, die du für rechtswidrig hältst, zum Beispiel einen Eintrag, eine Liste, einen Haushaltsnamen oder ein Foto. Für Fragen oder Fehler nutze bitte Feedback oder support@snacklist.app. Dieses Formular ist kein Notruf: Ist jemand in akuter Gefahr, ruf sofort den örtlichen Notruf an, in der EU die 112.",
   "reportIntroList": "Hier meldest du Inhalte in Snacklist, die du für rechtswidrig hältst, zum Beispiel einen Eintrag, eine Liste, einen Listennamen oder ein Foto. Für Fragen oder Fehler nutze bitte Feedback oder support@snacklist.app. Dieses Formular ist kein Notruf: Ist jemand in akuter Gefahr, ruf sofort den örtlichen Notruf an, in der EU die 112.",
   "@reportIntroList": {
     "description": "Report form intro on an independent list"
-  },
-  "@reportIntro": {
-    "description": "Report form (Legal B.4, verbatim): the intro at the top"
   },
   "reportRequired": "Pflicht",
   "@reportRequired": {
@@ -3616,21 +3021,13 @@
   "@reportWhereHelp": {
     "description": "Report form (Legal B.4, the app's sentence, N-260 cut 2): help under question 2 once something is picked"
   },
-  "reportWhereChooseHelp": "Wähle den Eintrag, die Liste oder den Haushaltsnamen. Je genauer, desto schneller finden wir ihn.",
-  "@reportWhereChooseHelp": {
-    "description": "Report form (job 278 prototype): help under question 2 before anything is picked"
-  },
   "reportWhereChooseHelpList": "Wähle den Eintrag, die Liste oder den Listennamen. Je genauer, desto schneller finden wir ihn.",
   "@reportWhereChooseHelpList": {
     "description": "Report form help on an independent list before anything is picked"
   },
-  "reportWhereElsewhereHelp": "Beschreibe, wo er ist: Name des Haushalts und der Liste und der genaue Text des Eintrags. Je genauer, desto schneller finden wir ihn.",
   "reportWhereElsewhereHelpList": "Beschreibe, wo er ist: der Name der Liste und der genaue Text des Eintrags. Je genauer, desto schneller finden wir ihn.",
   "@reportWhereElsewhereHelpList": {
     "description": "Report form Somewhere else help on an independent list"
-  },
-  "@reportWhereElsewhereHelp": {
-    "description": "Report form (Legal N-260, verbatim): help with the text field after Somewhere else was picked"
   },
   "reportWhereChoose": "Auswählen",
   "@reportWhereChoose": {
@@ -3771,13 +3168,9 @@
   "@reportPickerLists": {
     "description": "Report picker (job 278 prototype): section of the household's lists"
   },
-  "reportPickerHousehold": "Name des Haushalts",
   "reportPickerListName": "Name der Liste",
   "@reportPickerListName": {
     "description": "Report picker on an independent list: section with the list's name"
-  },
-  "@reportPickerHousehold": {
-    "description": "Report picker (job 278 prototype): section with the household's name"
   },
   "reportPickerElsewhere": "Woanders",
   "@reportPickerElsewhere": {
@@ -3789,10 +3182,6 @@
   },
   "reportKindList": "Liste",
   "@reportKindList": {
-    "description": "Report form (job 278 prototype): kind of the picked place, above its name"
-  },
-  "reportKindHousehold": "Haushalt",
-  "@reportKindHousehold": {
     "description": "Report form (job 278 prototype): kind of the picked place, above its name"
   },
   "reportQuoted": "„{name}“",
@@ -3854,13 +3243,9 @@
   "@reportNotMailed": {
     "description": "Report confirmation (job 278 prototype): when no e-mail address was sent"
   },
-  "reportNotInNotes": "Meldungen stehen nicht unter Deine Notizen, und niemand in deinem Haushalt sieht sie.",
   "reportNotInNotesList": "Meldungen stehen nicht unter Deine Notizen, und niemand auf deiner Liste sieht sie.",
   "@reportNotInNotesList": {
     "description": "Report confirmation on an independent list"
-  },
-  "@reportNotInNotes": {
-    "description": "Report confirmation (job 278 prototype)"
   },
   "reportDone": "Fertig",
   "@reportDone": {
@@ -4173,7 +3558,6 @@
   "@accessKeysApiBody": {
     "description": "Job 397: access keys section, under the API URL (public-api flag on)"
   },
-  "accessHousehold": "Schlüssel für „{household}“",
   "accessList": "Schlüssel für „{list}“",
   "@accessList": {
     "description": "Integrationen & Zugänge on an independent list: the list the keys listed there belong to",
@@ -4181,15 +3565,6 @@
       "list": {
         "type": "String",
         "example": "Wocheneinkauf"
-      }
-    }
-  },
-  "@accessHousehold": {
-    "description": "Job 500: Integrationen & Zugänge, at the top of the MCP and the API section: the household the keys listed there belong to, the one open now",
-    "placeholders": {
-      "household": {
-        "type": "String",
-        "example": "Brandt"
       }
     }
   },
@@ -4972,10 +4347,6 @@
   "@marketListAccess": {
     "description": "Scope under the full name of the one list being shared"
   },
-  "marketHouseholdAccess": "Wer beitritt, kann alle Listen in diesem Haushalt sehen und bearbeiten.",
-  "@marketHouseholdAccess": {
-    "description": "Scope under a household name when inviting to a whole household"
-  },
   "marketInvitePending": "Eingeladen",
   "@marketInvitePending": {
     "description": "A personal offer is waiting for the recipient to accept"
@@ -5016,10 +4387,6 @@
   "marketCreateCode": "Code erstellen",
   "@marketCreateCode": {
     "description": "Code-only build, no link available"
-  },
-  "marketInviteValidity": "7 Tage gültig",
-  "@marketInviteValidity": {
-    "description": "Laufzeit, wenn „Für eine Person“ schon in der Überschrift steht."
   },
   "marketIncomingInvite": "Einladung",
   "@marketIncomingInvite": {

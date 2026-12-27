@@ -254,3 +254,16 @@ Deno.test('the spoken English title of a seeded shopping list is a destination, 
   assertEquals(result.outcome, 'needs_list');
   assertEquals(duplicate.adds, []);
 });
+
+Deno.test('a spoken app name is filler unless it names an independent list', async () => {
+  const personal = world({ independent: true, lists: [main], defaultList: main });
+  await personal.send({ text: 'Füge Milch zur Snackliste hinzu', lang: 'de' });
+  assertEquals(personal.adds.map((a) => [a.list, a.items[0]?.name]), [[main.id, 'Milch']]);
+  const named = { ...party, name: 'Snackliste' };
+  const shared = world({ independent: true, lists: [main, named], defaultList: main });
+  await shared.send({ text: 'Brot auf die Snackliste', lang: 'de' });
+  assertEquals(shared.adds.map((a) => a.list), [named.id]);
+  const explicit = await personal.send({ text: 'Brot', list: named.name, lang: 'de' });
+  assertEquals(explicit.outcome, 'needs_list');
+  assertEquals(personal.adds.length, 1);
+});

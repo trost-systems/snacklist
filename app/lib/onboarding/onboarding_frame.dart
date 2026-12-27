@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/market.dart';
@@ -16,17 +15,6 @@ import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The independent pilot and the Market presentation are separate.
-/// Once signed in, the session knows which model is actually in force.
-bool privateStart(BuildContext context) =>
-    switch (context.watch<SessionCubit>().state) {
-      NeedsHousehold(:final independent) ||
-      InHousehold(:final independent) => independent,
-      _ => context.select<Flags?, bool>(
-        (f) => f?.isOn(independentListsFlag) ?? false,
-      ),
-    };
-
 /// The steps the progress counts: every screen of the guided start a user
 /// can see, in order. They share one page, [OnboardingSteps].
 const countedSteps = [
@@ -36,7 +24,6 @@ const countedSteps = [
   OnboardingStep.stores,
   OnboardingStep.need,
   OnboardingStep.account,
-  OnboardingStep.invite,
 ];
 
 /// The app bar of [step]: the step its back button returns to (none on the
@@ -49,7 +36,6 @@ const countedSteps = [
       OnboardingStep.stores => (back: OnboardingStep.name, exit: true),
       OnboardingStep.need => (back: OnboardingStep.stores, exit: true),
       OnboardingStep.account => (back: OnboardingStep.need, exit: true),
-      OnboardingStep.invite => (back: null, exit: false),
       // Pages of their own, never in the shell.
       OnboardingStep.join || OnboardingStep.setup => (back: null, exit: true),
     };
@@ -184,7 +170,7 @@ class _OnboardingStepsState()
   @override
   Widget build(BuildContext context) {
     final palette = MarketPreference.previewOf(context);
-    final personal = palette != null && privateStart(context);
+    final personal = palette != null;
     final chrome = _chrome(widget.step);
     final exit = chrome.exit;
     final back = personal && widget.step == OnboardingStep.account

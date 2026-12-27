@@ -1,7 +1,7 @@
 import { type Browser, expect, type Page, test } from './fixtures';
 import {
-  adminClient, apiAs, createHousehold, householdChip, newEmail, nextFrames, openEmailSignIn, ensurePasswordAccount, openMore, openPremium, openTab, password,
-  screenshot, signUp, signUpWithHousehold, skipInvite, switchHousehold, typeInto,
+  adminClient, apiAs, createShoppingList, householdChip, newEmail, nextFrames, openEmailSignIn, ensurePasswordAccount, openHouseholds, openMore, openPremium, openTab, password,
+  screenshot, signUp, signUpWithHousehold, switchHousehold, typeInto,
   invitePath,
 } from './helpers';
 import { buy, householdOf, report } from './iap';
@@ -9,7 +9,6 @@ import { buy, householdOf, report } from './iap';
 // Job 43: Snacklist Lifetime is household-bound (docs/PURCHASES.md, model A). Purchases are signed
 // by the local stack's App Store stand-in and verified by the real function, as in
 // purchases.spec.ts; the web shows what every member sees.
-
 
 const newPage = async (browser: Browser) => {
   const page = await (await browser.newContext()).newPage();
@@ -30,14 +29,12 @@ async function inviteCode(email: string): Promise<string> {
   return (Array.isArray(data) ? data[0] : data).code;
 }
 
-async function leaveLastWithLifetime(page: Page, shown: string, shot: string) {
-  await openMore(page, shown);
-  await expect(page).toHaveURL(/\/more\/household$/);
-  await page.getByRole('button', { name: 'Haushalt verlassen', exact: true }).click();
-  await expect(page.getByText(/Diese frühere Freischaltung endet mit ihm/)).toBeVisible();
+async function deleteLastList(page: Page, shown: string, shot: string) {
+  await openHouseholds(page, shown);
+  await page.getByRole('button', { name: shown + ' verwalten' }).click();
+  await page.getByRole('button', { name: 'Liste löschen', exact: true }).click();
   await screenshot(page, shot);
-  await page.getByRole('dialog').or(page.getByRole('alertdialog')).getByRole('button', { name: 'Haushalt verlassen', exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Liste löschen' }).click();
   await expect(householdChip(page, shown)).toHaveCount(0);
 }
 
@@ -47,8 +44,8 @@ test('joining an unlocked household: nothing to buy, the refund help; the purcha
   const anna = await newPage(browser);
   const ben = await newPage(browser);
   await signUp(anna, annaEmail);
-  await createHousehold(anna, { name: 'Familie Anna' });
-  await skipInvite(anna);
+  await createShoppingList(anna, { name: 'Familie Anna' });
+
   await signUpWithHousehold(ben, benEmail);
   const annaHousehold = await householdOf(annaEmail);
   const benHousehold = await householdOf(benEmail);
@@ -62,7 +59,7 @@ test('joining an unlocked household: nothing to buy, the refund help; the purcha
   // Ben opens Anna's invite link as the last member of his unlocked household. Joining adds a
   // household (job 169b), so the join screen no longer offers to archive or delete his own.
   await ben.goto(invitePath(await inviteCode(annaEmail)));
-  await expect(ben.getByText('Dieser Haushalt hat eine frühere Freischaltung. Snacklist Premium selbst gilt für dein Konto.')).toBeVisible();
+  await expect(ben.getByText('Diese Liste hat eine frühere Freischaltung. Snacklist Premium selbst gilt für dein Konto.')).toBeVisible();
   await expect(ben.getByText(/Archiviere den Haushalt/), 'nothing about his own household').toHaveCount(0);
   const refundLink = ben.getByRole('button', { name: /vor Kurzem gekauft\? So forderst du den Kauf zurück/ });
   await expect(refundLink).toBeVisible();
@@ -79,7 +76,7 @@ test('joining an unlocked household: nothing to buy, the refund help; the purcha
   await screenshot(ben, 'job43-refund-help-de-390');
   await ben.keyboard.press('Escape');
   await expect(ben.getByText('Kauf zurückfordern', { exact: true })).toHaveCount(0);
-  await ben.getByRole('button', { name: 'Haushalt beitreten', exact: true }).click();
+  await ben.getByRole('button', { name: 'Liste beitreten', exact: true }).click();
   await expect(ben).toHaveURL(/\/$/);
   await expect(householdChip(ben, 'Familie Anna')).toBeVisible();
 
@@ -92,9 +89,9 @@ test('joining an unlocked household: nothing to buy, the refund help; the purcha
 
   // Ben leaves his own household from its page.
   await openTab(ben, 'Liste');
-  await switchHousehold(ben, 'Familie Anna', 'Unser Haushalt');
-  await leaveLastWithLifetime(ben, 'Unser Haushalt', 'job43-leave-delete-de-390');
-  await expect(householdChip(ben, 'Familie Anna'), 'on to his other household').toBeVisible();
+  await switchHousehold(ben, 'Familie Anna', 'Einkaufsliste');
+  await deleteLastList(ben, 'Einkaufsliste', 'job43-leave-delete-de-390');
+  await expect(ben.getByRole('button', { name: 'Familie Anna', exact: true }), 'on to his other list').toBeVisible();
   const { count } = await adminClient().from('households').select('*', { count: 'exact', head: true }).eq('id', benHousehold);
   expect(count, 'his household is deleted').toBe(0);
   // His purchase went with it: it unlocks nothing anywhere else, ever.
@@ -111,10 +108,10 @@ test('a joiner into a locked household is told nothing; a household bought twice
   const caraHousehold = await householdOf(caraEmail);
 
   await dirk.goto(invitePath(await inviteCode(caraEmail)));
-  await expect(dirk.getByRole('button', { name: 'Haushalt beitreten', exact: true })).toBeVisible();
+  await expect(dirk.getByRole('button', { name: 'Liste beitreten', exact: true })).toBeVisible();
   await expect(dirk.getByText(/Du musst nichts kaufen/)).toHaveCount(0);
   await expect(dirk.getByText(/Snacklist Lifetime endet/)).toHaveCount(0);
-  await dirk.getByRole('button', { name: 'Haushalt beitreten', exact: true }).click();
+  await dirk.getByRole('button', { name: 'Liste beitreten', exact: true }).click();
   await expect(dirk).toHaveURL(/\/$/);
 
   await openPremium(cara);
@@ -158,9 +155,7 @@ test.describe('in English', () => {
   await typeInto(page.getByRole('textbox', { name: 'Password' }), password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.getByRole('button', { name: "Don't allow", exact: true }).click();
-    await createHousehold(page, { lang: 'en' });
-    // The invite step stays until it is left.
-    await page.getByRole('button', { name: 'Later', exact: true }).click();
+    await createShoppingList(page, { lang: 'en' });
     await expect(page.getByRole('textbox', { name: 'What do you need?' })).toBeVisible();
     await page.goto('/more/lifetime');
     await expect(page.getByText('Snacklist Premium applies to your account across all your lists.')).toBeVisible();
@@ -194,6 +189,8 @@ test('account deletion: an account with its own Premium confirms that it ends an
   await openMore(page, 'Konto');
   const deleteAccount = page.getByRole('button', { name: 'Konto löschen', exact: true });
   await deleteAccount.click();
+  // The dialog's paragraphs reach the screen reader as one text.
+  await expect(page.getByText(/Nur du nutzt „Einkaufsliste“/)).toBeVisible();
   const ack = page.getByRole('checkbox', { name: 'Ich weiß: Premium endet. Ich bekomme mein Geld nicht von selbst zurück.' });
   await expect(ack, "a household's Premium is not the account's").toHaveCount(0);
   await page.getByRole('button', { name: 'Abbrechen' }).click();
@@ -234,5 +231,5 @@ test('account deletion: an account with its own Premium confirms that it ends an
 
   const { count } = await adminClient().from('households').select('*', { count: 'exact', head: true })
     .eq('id', homeId);
-  expect(count, 'the household is deleted').toBe(0);
+  expect(count, 'the private list is deleted').toBe(0);
 });

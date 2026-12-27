@@ -414,11 +414,7 @@ class _FeedbackFormState() extends State<FeedbackForm> {
             context,
             key: const ValueKey('feedback-send-screenshot'),
             title: l10n.feedbackScreenshot,
-            hint: c == null
-                ? (independentMembership(context.read<SessionCubit>().state)
-                      ? l10n.feedbackScreenshotNoteList
-                      : l10n.feedbackScreenshotNote)
-                : null,
+            hint: c == null ? (l10n.feedbackScreenshotNoteList) : null,
             isThreeLine: true,
             value: state.sendScreenshot,
             onChanged: sending ? null : (on) => cubit.setSendScreenshot(on: on),
@@ -429,12 +425,7 @@ class _FeedbackFormState() extends State<FeedbackForm> {
         if (c != null) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text(
-              independentMembership(context.read<SessionCubit>().state)
-                  ? l10n.feedbackScreenshotNoteList
-                  : l10n.feedbackScreenshotNote,
-              style: details,
-            ),
+            child: Text(l10n.feedbackScreenshotNoteList, style: details),
           ),
           if (!state.sendScreenshot)
             Padding(

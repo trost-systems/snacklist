@@ -126,11 +126,7 @@ void main() {
 
   test('the complete preview and independent lists are required', () async {
     expect(firstTripEnabled(null), isFalse);
-    for (final off in {
-      ...marketFlags,
-      independentListsFlag,
-      marketFirstTripFlag,
-    }) {
+    for (final off in {...marketFlags, marketFirstTripFlag}) {
       final flags = Flags(forced: {...tripFlags}..remove(off));
       expect(firstTripEnabled(flags), isFalse, reason: off);
       await flags.close();
@@ -149,7 +145,7 @@ void main() {
       await tapFirst(tester, k);
     }
     final id = run.app.onboarding.state!.items.single.id;
-    run.app.session.emit(const NeedsHousehold('peter', independent: true));
+    run.app.session.emit(const NeedsHousehold('peter'));
     await tester.pumpAndSettle();
     expect(run.repo.rows.keys.single, id);
     expect(run.app.onboarding.firstTrip?.itemIds.single, id);

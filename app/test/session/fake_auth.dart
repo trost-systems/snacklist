@@ -105,6 +105,15 @@ class FakeClient(final FakeAuth fakeAuth, {final void Function()? onQuery})
     extends Fake
     implements SupabaseClient {
   @override
+  RealtimeChannel channel(
+    String name, {
+    RealtimeChannelConfig opts = const RealtimeChannelConfig(),
+  }) => FakeMembershipChannel();
+
+  @override
+  Future<String> removeChannel(RealtimeChannel channel) async => 'ok';
+
+  @override
   GoTrueClient get auth => fakeAuth;
 
   @override
@@ -202,5 +211,17 @@ class FakeNativeSignIn() extends Fake implements NativeSignIn {
       throw error;
     }
     return result;
+  }
+}
+
+/// Membership changes are driven by the test through watchListAccess.
+class FakeMembershipChannel() extends Fake implements RealtimeChannel {
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.memberName == #onPostgresChanges ||
+        invocation.memberName == #subscribe) {
+      return this;
+    }
+    return super.noSuchMethod(invocation);
   }
 }

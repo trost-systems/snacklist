@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures';
 import { groupHeadings } from './catalog';
 import {
-  actionSnackBar, addedNote, addField, addItem, closeSheet, editField, enterItem, itemRow, newEmail, openEdit, pickInSheet, putBack, saveEdit, screenshot,
+  actionSnackBar, addedNote, addField, addItem, closeSheet, editField, enterItem, itemRow, newEmail, openEdit, putBack, saveEdit, screenshot,
   signUpWithHousehold, tick, tickSaved, typeInto, usedRow,
 } from './helpers';
 
@@ -9,16 +9,15 @@ test.beforeEach(async ({ page }) => {
   await signUpWithHousehold(page, newEmail('list'));
 });
 
-test('adds are grouped by category in route order', async ({ page }) => {
+test('adds stay in one list without category dividers', async ({ page }) => {
   for (const item of ['Klopapier', '2 Vollmilch', 'Äpfel', 'Quietscheentchen', 'Brot']) {
     await addItem(page, item);
   }
   await expect(itemRow(page, 'Quietscheentchen')).toBeVisible();
   await expect(itemRow(page, 'Vollmilch')).toHaveAccessibleName('Vollmilch 2');
 
-  // Until the server classifies the last add, it waits under "Wird einsortiert …".
-  await expect.poll(() => groupHeadings(page))
-    .toEqual(['Obst & Gemüse', 'Brot & Backwaren', 'Kühlregal', 'Haushalt', 'Sonstiges']);
+  await expect(itemRow(page, 'Brot')).toBeVisible();
+  await expect.poll(() => groupHeadings(page)).toEqual([]);
   await screenshot(page, '02-grouped-list');
 });
 
@@ -72,18 +71,16 @@ test('adding an item that is already on the list does not duplicate it', async (
   await expect(itemRow(page, 'Butter')).toHaveCount(1);
 });
 
-test('edit changes name, quantity and category, and they survive a reload', async ({ page }) => {
+test('edit changes name and quantity, and they survive a reload', async ({ page }) => {
   await addItem(page, 'Sprudel');
   await openEdit(page, 'Sprudel');
   await typeInto(editField(page, 'Bezeichnung'), 'Mineralwasser');
   await typeInto(editField(page, 'Menge'), '6 Flaschen');
-  await pickInSheet(page, 'Kategorie', 'Getränke');
   await screenshot(page, '04-edit-sheet');
   await saveEdit(page);
 
   await expect(itemRow(page, 'Mineralwasser')).toHaveAccessibleName('Mineralwasser 6 Flaschen');
   await page.reload();
-  await expect(itemRow(page, 'Mineralwasser')).toBeVisible();
-  const headings = await page.getByRole('heading', { level: 2 }).allTextContents();
-  expect(headings).toContain('Getränke');
+  await expect(itemRow(page, 'Mineralwasser')).toHaveAccessibleName('Mineralwasser 6 Flaschen');
+  await expect(itemRow(page, 'Sprudel')).toHaveCount(0);
 });

@@ -8,47 +8,25 @@ import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/onboarding_page.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/new_stores_picker.dart';
-import 'package:family_groceries/session/household_name.dart';
+import 'package:family_groceries/session/list_title.dart';
 import 'package:family_groceries/session/new_store.dart';
 import 'package:family_groceries/session/session_cubit.dart';
-import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Onboarding Step 2a: the household's name (prefilled, editable) and its
-/// stores ([NewStoresPicker], the guided start's chips); "Überspringen"
-/// creates it without stores. Once the server has
-/// created it the router moves on to Step 3, inviting the partner. A
-/// second tap while creating does nothing; a retry after a lost answer
-/// finds the household and goes on (no second one).
-///
-/// From the switcher ([HouseholdOrigin.switcher], job 169b) it creates one
-/// more household beside the user's others, shows it, and goes on to Step 3
-/// for it.
-class const CreateHouseholdScreen({
+class const CreateListScreen({
   super.key,
   final HouseholdOrigin from = HouseholdOrigin.onboarding,
 }) extends StatefulWidget {
   @override
-  State<CreateHouseholdScreen> createState() => _CreateHouseholdScreenState();
+  State<CreateListScreen> createState() => _CreateListScreenState();
 }
 
-class _CreateHouseholdScreenState() extends State<CreateHouseholdScreen> {
-  bool get _independent => switch (context.read<SessionCubit>().state) {
-    NeedsHousehold(:final independent) ||
-    InHousehold(:final independent) => independent,
-    _ => false,
-  };
-
-  /// Onboarding prefills the usual first name; a further household starts
-  /// empty, since "Unser Haushalt" is most likely taken by the first.
+class _CreateListScreenState() extends State<CreateListScreen> {
   late final _name = TextEditingController(
     text: widget.from == HouseholdOrigin.switcher
         ? ''
-        : _independent
-        ? AppLocalizations.of(context).listMain
-        : AppLocalizations.of(context).householdNameDefault,
+        : AppLocalizations.of(context).listMain,
   );
 
   /// The stores to create, in the order picked.
@@ -73,7 +51,7 @@ class _CreateHouseholdScreenState() extends State<CreateHouseholdScreen> {
       return;
     }
     final name = _name.text.trim();
-    if (!validHouseholdName(name) || (_independent && name.runes.length > 60)) {
+    if (!validListTitle(name)) {
       setState(() => _invalidName = true);
       // The error shows only under the field (Peter E1). From the button
       // below the store choices the field is scrolled away and, in the lazy
@@ -102,19 +80,15 @@ class _CreateHouseholdScreenState() extends State<CreateHouseholdScreen> {
       }
       stores = choices;
     }
-    final independent = _independent;
     setState(() {
       _busy = true;
       _invalidName = false;
       _problem = null;
     });
     try {
-      await session.createHousehold(name, stores: stores, from: widget.from);
-      // Onboarding's router moves on by itself once there is a household.
-      if (mounted && independent) {
+      await session.createShoppingList(name, stores: stores, from: widget.from);
+      if (mounted) {
         leaveStep(context);
-      } else if (mounted && widget.from == HouseholdOrigin.switcher) {
-        context.go(invitePartnerPath);
       }
     } on HouseholdError catch (e) {
       if (mounted) {
@@ -132,29 +106,19 @@ class _CreateHouseholdScreenState() extends State<CreateHouseholdScreen> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final problem = _problem;
-    final independent = _independent;
-    final nameError = _invalidName
-        ? (independent ? l10n.flatNameError : l10n.householdNameInvalid)
-        : null;
+    final nameError = _invalidName ? (l10n.flatNameError) : null;
     final linked = context.select<Flags?, bool>(
       (f) => f?.isOn(openStoreAppFlag) ?? false,
     );
     return OnboardingPage(
-      title: independent
-          ? l10n.listNew
-          : widget.from == HouseholdOrigin.switcher
-          ? l10n.newHousehold
-          : l10n.createHousehold,
+      title: l10n.listNew,
       listKey: const ValueKey('create-household-screen'),
       controller: _scroll,
       onBack: _busy ? null : () => leaveStep(context),
       children: [
-        if (independent) ...[
-          Text(l10n.flatCreateHint),
-          const SizedBox(height: 12),
-        ],
+        ...[Text(l10n.flatCreateHint), const SizedBox(height: 12)],
         LabeledField(
-          label: independent ? l10n.listNameLabel : l10n.householdName,
+          label: l10n.listNameLabel,
           field: Semantics(
             hint: nameError ?? '',
             child: TextField(
@@ -164,16 +128,12 @@ class _CreateHouseholdScreenState() extends State<CreateHouseholdScreen> {
               focusNode: _nameFocus,
               autofocus: widget.from == HouseholdOrigin.switcher,
               enabled: !_busy,
-              maxLength: independent ? 60 : maxHouseholdName,
-              inputFormatters: const [HouseholdNameLimit()],
+              maxLength: 60,
+              inputFormatters: const [ListTitleLimit()],
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
                 error: nameError == null ? null : FieldError(nameError),
-                hintText: independent
-                    ? l10n.flatHint
-                    : widget.from == HouseholdOrigin.switcher
-                    ? l10n.householdNameHintFurther
-                    : null,
+                hintText: l10n.flatHint,
               ),
               onChanged: (_) {
                 if (_invalidName) {
@@ -201,7 +161,7 @@ class _CreateHouseholdScreenState() extends State<CreateHouseholdScreen> {
         ),
         if (problem != null)
           ProblemText(
-            householdProblemText(l10n, problem, independent: independent),
+            householdProblemText(l10n, problem),
             key: const ValueKey('create-problem'),
           ),
         const SizedBox(height: 24),
@@ -209,7 +169,7 @@ class _CreateHouseholdScreenState() extends State<CreateHouseholdScreen> {
           key: const ValueKey('create-household'),
           onPressed: _busy ? null : () => unawaited(_create()),
           busyLabel: _busy ? l10n.loading : null,
-          label: independent ? l10n.create : l10n.createHousehold,
+          label: l10n.create,
         ),
         const SizedBox(height: 8),
         TextButton(

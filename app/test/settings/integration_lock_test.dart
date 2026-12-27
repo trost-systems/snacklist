@@ -454,7 +454,6 @@ void main() {
     appSettingsPath,
     languagePath,
     accountPath,
-    invitesPath,
   ]) {
     testWidgets('locked: $location shows no paywall', (tester) async {
       final more = await pumpMore(
@@ -482,7 +481,6 @@ void main() {
   // Job 78: both are the List tab's Anpassen.
   for (final (location, title) in [
     (editPath, 'stores'),
-    (storeDetailsPath(null), 'categories'),
     (storeDetailsPath('lidl'), 'store details'),
   ]) {
     testWidgets('locked: $title show no paywall', (tester) async {
@@ -493,7 +491,9 @@ void main() {
         premium: FakePremiumServer(lock: true),
         routes: listTabRoutes(),
       );
-      expect(find.byType(AddButton), findsOneWidget);
+      if (location == editPath) {
+        expect(find.byType(AddButton), findsOneWidget);
+      }
       expectNoPremium(title);
     });
   }

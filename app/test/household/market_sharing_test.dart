@@ -206,15 +206,7 @@ Future<SwitcherFixture> _pump(
   final app = await pumpSwitcher(
     tester,
     households: households,
-    homeLists: [
-      HouseholdList(
-        id: a,
-        name: home.independent ? home.name : 'Groceries',
-        position: 0,
-      ),
-      if (!home.sharesOneList)
-        const HouseholdList(id: 'bakery', name: 'Bakery', position: 1),
-    ],
+    homeLists: [HouseholdList(id: a, name: home.name, position: 0)],
     clubLists: [HouseholdList(id: b, name: trip.name, position: 0)],
     seed: (home, club) {
       if (incoming && !returning) {
@@ -355,57 +347,6 @@ Future<void> _film(
 void main() {
   setUpAll(loadListFonts);
   setUpAll(fakeSupabase);
-  for (final language in ['de', 'en']) {
-    for (final scale in [1.0, 1.5, 2.0]) {
-      testWidgets('household and voice headings fit at 320, $language $scale', (
-        tester,
-      ) async {
-        await _pump(
-          tester,
-          home: const Household(
-            id: 'home',
-            name: 'Home',
-            isDefault: true,
-            role: HouseholdRole.owner,
-            memberCount: 2,
-          ),
-          trip: const Household(id: 'club', name: 'Cabin'),
-          flags: const {
-            ...marketFlags,
-            listDeclutterFlag,
-            hideCategoriesFlag,
-            defaultListFlag,
-          },
-          locale: Locale(language),
-          size: const Size(320, 568),
-          scale: scale,
-        );
-        await _open(tester);
-        await _tap(tester, 'switcher-back');
-        _fullTitle(tester, scale);
-        final defaults = _key('household-default-row');
-        if (defaults.evaluate().isEmpty) {
-          await tester.scrollUntilVisible(
-            defaults,
-            100,
-            scrollable: find
-                .descendant(
-                  of: _key('switcher-households'),
-                  matching: find.byType(Scrollable),
-                )
-                .first,
-          );
-          await tester.pumpAndSettle();
-        }
-        await _tap(tester, 'household-default-row');
-        _fullTitle(tester, scale);
-        await _tap(tester, 'voice-household-home');
-        expect(_key('switcher-voice-lists-home'), findsOneWidget);
-        _fullTitle(tester, scale);
-        await _tap(tester, 'switcher-close');
-      });
-    }
-  }
 
   testWidgets(
     'a 60-character list name leaves the sharing controls reachable',
@@ -732,55 +673,44 @@ void main() {
     );
   });
 
-  testWidgets(
-    'a list-only account has one default even with the legacy voice flag',
-    (tester) async {
-      final app = await _pump(
-        tester,
-        flags: const {
-          ...marketFlags,
-          independentListsFlag,
-          listDeclutterFlag,
-          defaultListFlag,
-          hideCategoriesFlag,
-        },
+  testWidgets('a shopper chooses one capture default across all lists', (
+    tester,
+  ) async {
+    final app = await _pump(tester);
+
+    void expectLists(String defaultRow) {
+      expect(find.text('Lists'), findsOneWidget);
+      expect(find.text('New list'), findsOneWidget);
+      expect(
+        find.textContaining(RegExp('household', caseSensitive: false)),
+        findsNothing,
       );
+      expect(_key('household-default-row'), findsNothing);
+      expect(_key('household-default-list-row'), findsNothing);
+      expect(find.textContaining('Voice default'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: _key(defaultRow),
+          matching: find.textContaining('Voice default'),
+        ),
+        findsOneWidget,
+      );
+    }
 
-      void expectLists(String defaultRow) {
-        expect(find.text('Lists'), findsOneWidget);
-        expect(find.text('New list'), findsOneWidget);
-        expect(
-          find.textContaining(RegExp('household', caseSensitive: false)),
-          findsNothing,
-        );
-        expect(_key('household-default-row'), findsNothing);
-        expect(_key('household-default-list-row'), findsNothing);
-        expect(find.textContaining('Voice default'), findsOneWidget);
-        expect(
-          find.descendant(
-            of: _key(defaultRow),
-            matching: find.textContaining('Voice default'),
-          ),
-          findsOneWidget,
-        );
-      }
-
-      await _open(tester);
-      expectLists('household-row-home');
-      await shoot('lists');
-      await _tap(tester, 'manage-list-weekend');
-      expect(find.text('Set as default list'), findsOneWidget);
-      await shoot('list-details');
-      await _tap(tester, 'pin-list');
-      await _tap(tester, 'switcher-back');
-      expectLists('household-row-club');
-      await shoot('list-default');
-      final state = app.session.state as InHousehold;
-      expect(state.defaultHousehold.listId, 'weekend');
-      expect(state.household.listId, 'weekly');
-      expect(app.session.listPicks, isEmpty);
-    },
-  );
+    await _open(tester);
+    expectLists('household-row-home');
+    await shoot('lists');
+    await _tap(tester, 'manage-list-weekend');
+    expect(find.text('Set as default list'), findsOneWidget);
+    await shoot('list-details');
+    await _tap(tester, 'pin-list');
+    await _tap(tester, 'switcher-back');
+    expectLists('household-row-club');
+    await shoot('list-default');
+    final state = app.session.state as InHousehold;
+    expect(state.defaultHousehold.listId, 'weekend');
+    expect(state.household.listId, 'weekly');
+  });
 
   testWidgets('a member can change their own default, but cannot invite', (
     tester,
@@ -971,66 +901,6 @@ void main() {
     expect(app.invites.revoked, [app.invites.created.single.id]);
   });
 
-  testWidgets('a household invite spells out access to every list', (
-    tester,
-  ) async {
-    const grouped = Household(
-      id: 'home',
-      name: 'Home',
-      isDefault: true,
-      role: HouseholdRole.owner,
-      memberCount: 2,
-    );
-    await _pump(
-      tester,
-      home: grouped,
-      trip: const Household(id: 'club', name: 'Cabin'),
-    );
-    await _open(tester);
-    expect(_key('switcher-list-weekly'), findsOneWidget);
-    expect(_key('switcher-list-bakery'), findsOneWidget);
-    await shoot('sharing-grouped-lists');
-    await _tap(tester, 'switcher-invite');
-    expect(_key('household-sharing-warning'), findsOneWidget);
-    expect(_key('list-sharing-warning'), findsNothing);
-    expect(_key('invite-join-page-hint'), findsOneWidget);
-    expect(_key('invite-group-create'), findsOneWidget);
-    expect(_key('list-contact-lea'), findsNothing);
-    await shoot('sharing-grouped-invite');
-    await _tap(tester, 'switcher-back');
-    expect(_key('switcher-members-page'), findsOneWidget);
-    await _tap(tester, 'switcher-back');
-    expect(_key('switcher-lists-page'), findsOneWidget);
-    await _tap(tester, 'switcher-back');
-    expect(_key('switcher-households'), findsOneWidget);
-    await _tap(tester, 'household-default-row');
-    expect(_key('switcher-voice-households'), findsOneWidget);
-    await _tap(tester, 'voice-household-home');
-    expect(_key('switcher-households'), findsOneWidget);
-  });
-
-  testWidgets('compatibility uses the actual sharing title, no group', (
-    tester,
-  ) async {
-    const mixed = Household(
-      id: 'home',
-      name: 'Old name',
-      sharingName: 'My list',
-      role: HouseholdRole.admin,
-      isDefault: true,
-    );
-    await _pump(tester, home: mixed);
-    await _open(tester);
-    await _tap(tester, 'switcher-invite');
-    expect(_key('list-sharing-warning'), findsOneWidget);
-    expect(
-      find.descendant(of: _key('invite-sheet'), matching: find.text('My list')),
-      findsOneWidget,
-    );
-    expect(_key('household-sharing-warning'), findsNothing);
-    expect(_key('invite-group-create'), findsNothing);
-  });
-
   for (final (locale, title) in const [
     (Locale('en'), 'Joined the list'),
     (Locale('de'), 'Liste beigetreten'),
@@ -1052,19 +922,6 @@ void main() {
       expect(find.text('Haushalt beigetreten'), findsNothing);
     });
   }
-
-  testWidgets('first steps keeps household wording for a group', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      home: const Household(id: 'home', name: 'Home'),
-      incoming: true,
-      returning: false,
-    );
-    expect(find.text('Joined the household'), findsOneWidget);
-    expect(find.text('Joined the list'), findsNothing);
-  });
 
   testWidgets('the accepting picker keeps its layout until dismissed', (
     tester,

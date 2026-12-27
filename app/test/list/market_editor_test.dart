@@ -375,9 +375,7 @@ void main() {
     );
   }
 
-  testWidgets('German store, list and claim stay staged until Done', (
-    tester,
-  ) async {
+  testWidgets('German store and claim stay staged until Done', (tester) async {
     final item = await shop(
       tester,
       palette: MarketPalette.lemon,
@@ -392,7 +390,7 @@ void main() {
     await _tap(tester, 'chip-store');
     await shoot('editor-choose-store');
     await _tap(tester, 'store-option-dm');
-    await _tap(tester, 'edit-list-trip');
+    expect(_key('edit-list'), findsNothing);
     await _tap(tester, 'edit-claim');
     await _tap(tester, 'edit-claim-amount');
     await tester.enterText(_key('edit-claim-amount'), '2');
@@ -401,7 +399,7 @@ void main() {
     await shoot('editor-claimed');
     await _tap(tester, 'edit-done');
     final saved = repo.rows[item.id]!;
-    expect(saved.listId, 'trip');
+    expect(saved.listId, item.listId);
     expect(saved.storeId, 'dm');
     expect(repo.claims[(item.id, 'peter')]?.quantity, '2');
     expect(repo.claims[(item.id, 'lea')]?.quantity, '2');

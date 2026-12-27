@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { addField, invitePath, openJoinLink, signUpHere, addItem, apiAs, confirmJoin, createHousehold, createInviteCode, editField, householdChip, invitePreview, itemRow, joinWithCode, must, newEmail, offlineIndicator, openEdit, openHouseholds, saveEdit, screenshot, signUp, signUpWithHousehold, skipInvite, switchHousehold, tick, typeInto, within } from './helpers';
+import { addField, invitePath, openJoinLink, signUpHere, addItem, apiAs, confirmJoin, createShoppingList, createInviteCode, editField, householdChip, invitePreview, itemRow, joinWithCode, must, newEmail, offlineIndicator, openEdit, openHouseholds, saveEdit, screenshot, signUp, signUpWithHousehold, switchHousehold, tick, typeInto, within } from './helpers';
 
 test('two members of one household see each other\'s changes live', async ({ browser }) => {
   const peter = await (await browser.newContext()).newPage();
@@ -14,7 +14,7 @@ test('two members of one household see each other\'s changes live', async ({ bro
 
   const leaEmail = newEmail('lea');
   await signUp(lea, leaEmail);
-  await joinWithCode(lea, code, 'Unser Haushalt');
+  await joinWithCode(lea, code, 'Einkaufsliste');
   await expect(addField(lea)).toBeFocused();
   await expect(itemRow(lea, 'Milch'), 'the joiner sees the existing list').toBeVisible();
 
@@ -56,7 +56,7 @@ test('an invite link takes a new user through sign-up straight into the househol
   // Job 22: the link skips Step 1; the join screen names the household before joining.
   await expect(lea).toHaveURL(new RegExp(`/join/${code}$`));
   // The household's name shows: the screen looked the code up (a field's value is not in the DOM).
-  await confirmJoin(lea, 'Unser Haushalt');
+  await confirmJoin(lea, 'Einkaufsliste');
   await expect(itemRow(lea, 'Kaffee')).toBeVisible();
   // AC4: the same list, live, both ways.
   await addItem(peter, 'Milch');
@@ -72,14 +72,14 @@ test('a member of another household joins with a code from the household sheet a
   lea.on('pageerror', (e) => errors.push(e.message));
   lea.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await signUp(peter, newEmail('peter'));
-  await createHousehold(peter, { name: 'Familie Trost' });
-  await skipInvite(peter);
+  await createShoppingList(peter, { name: 'Familie Trost' });
+
   await addItem(peter, 'Kaffee');
-  const code = await createInviteCode(peter);
+  const code = await createInviteCode(peter, 'Familie Trost');
   await signUpWithHousehold(lea, newEmail('lea'));
   await addItem(lea, 'Tee');
 
-  await openHouseholds(lea, 'Unser Haushalt');
+  await openHouseholds(lea, 'Einkaufsliste');
   await lea.getByRole('button', { name: 'Mit Code beitreten', exact: true }).click();
   await expect(lea).toHaveURL(/\/join$/);
   await typeInto(lea.getByRole('textbox', { name: 'Einladungscode' }), code.toLowerCase());
@@ -99,7 +99,7 @@ test('a member of another household joins with a code from the household sheet a
   await addItem(lea, 'Brot');
   await expect(itemRow(peter, 'Brot'), 'and both now share one list').toBeVisible();
 
-  await switchHousehold(lea, 'Familie Trost', 'Unser Haushalt');
+  await switchHousehold(lea, 'Familie Trost', 'Einkaufsliste');
   await expect(itemRow(lea, 'Tee'), 'the joiner\'s own household and list stay').toBeVisible();
   await expect(itemRow(lea, 'Kaffee')).toHaveCount(0);
   expect(errors, 'no Flutter errors on the way').toEqual([]);

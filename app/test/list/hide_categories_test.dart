@@ -129,7 +129,7 @@ void main() {
   }
 
   group('the list', () {
-    const lidl = ['Spülmittel', 'Joghurt', 'Äpfel', 'Bananen'];
+    const lidl = ['Äpfel', 'Joghurt', 'Spülmittel', 'Bananen'];
     for (final (name, flags) in [
       ('plain', <String>{}),
       ('decluttered', {listDeclutterFlag}),
@@ -139,15 +139,19 @@ void main() {
       ) async {
         await pumpList(tester, hidden: false, flags: flags);
         final before = order(tester);
-        expect(find.byType(CategoryDivider), findsWidgets);
-        expect(categoryText(tester), isNotEmpty, reason: 'headings show');
+        expect(find.byType(CategoryDivider), findsNothing);
+        expect(
+          categoryText(tester),
+          isEmpty,
+          reason: 'no headings before flags arrive',
+        );
         expect(
           [
             for (final name in before)
               if (lidl.contains(name)) name,
           ],
           lidl,
-          reason: "Lidl's walk: Sonstiges, Kühlregal, Obst & Gemüse",
+          reason: 'New items follow their list order',
         );
 
         await pumpList(tester, hidden: true, flags: flags);
@@ -187,20 +191,17 @@ void main() {
     }
 
     for (final hidden in [false, true]) {
-      final shows = hidden ? findsNothing : findsOneWidget;
       testWidgets('without add-feedback-list: the header has '
-          '${hidden ? 'no' : 'its'} category chip', (tester) async {
+          'no (flag $hidden) category chip', (tester) async {
         await pumpList(tester, hidden: hidden);
         await openAndType(tester, 'Milch');
         expect(key('chip-store'), findsOneWidget);
-        expect(key('chip-category'), shows);
-        if (hidden) {
-          expect(categoryText(tester), isEmpty);
-        }
+        expect(key('chip-category'), findsNothing);
+        expect(categoryText(tester), isEmpty);
       });
 
       testWidgets("with add-feedback-list: the added item's details have "
-          '${hidden ? 'no' : 'a'} category chip', (tester) async {
+          'no (flag $hidden) category chip', (tester) async {
         await pumpList(
           tester,
           hidden: hidden,
@@ -208,13 +209,11 @@ void main() {
         );
         await addMilk(tester);
         expect(key('chip-store'), findsOneWidget);
-        expect(key('chip-category'), shows);
-        if (hidden) {
-          expect(categoryText(tester), isEmpty);
-        }
+        expect(key('chip-category'), findsNothing);
+        expect(categoryText(tester), isEmpty);
       });
 
-      testWidgets('compact: the chip row has ${hidden ? 'no' : 'a'} '
+      testWidgets('compact: the chip row has no (flag $hidden) '
           'category chip', (tester) async {
         await pumpList(
           tester,
@@ -228,10 +227,8 @@ void main() {
         await addMilk(tester);
         expect(key('chip-store'), findsOneWidget);
         expect(key('chip-details'), findsOneWidget);
-        expect(key('chip-category'), shows);
-        if (hidden) {
-          expect(categoryText(tester), isEmpty);
-        }
+        expect(key('chip-category'), findsNothing);
+        expect(categoryText(tester), isEmpty);
       });
     }
 
@@ -259,17 +256,15 @@ void main() {
 
   group('the edit sheet', () {
     for (final hidden in [false, true]) {
-      testWidgets('${hidden ? 'hidden' : 'shown'}: the store chip, '
-          '${hidden ? 'no' : 'and the'} category chip', (tester) async {
+      testWidgets('the store chip, '
+          'no (flag $hidden) category chip', (tester) async {
         await pumpList(tester, hidden: hidden);
         await tester.tap(row('Joghurt'));
         await tester.pumpAndSettle();
         expect(key('edit-sheet'), findsOneWidget);
         expect(key('chip-store'), findsOneWidget);
-        expect(key('chip-category'), hidden ? findsNothing : findsOneWidget);
-        if (hidden) {
-          expect(categoryText(tester), isEmpty);
-        }
+        expect(key('chip-category'), findsNothing);
+        expect(categoryText(tester), isEmpty);
       });
     }
 

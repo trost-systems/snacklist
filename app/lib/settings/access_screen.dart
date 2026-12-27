@@ -73,19 +73,19 @@ class const AccessScreen({
         siriChannelFor(web: kIsWeb, platform: defaultTargetPlatform);
     // New tokens and API keys are bound to the household shown (job 169b):
     // a switch makes a new cubit for the new one.
-    final (account, household, independent) = context
-        .select<SessionCubit?, (String?, String?, bool)>(
-          (session) => switch (session?.state) {
-            InHousehold(:final userId, :final household, :final independent) =>
-              (userId, household.id, independent),
-            _ => (null, null, false),
-          },
-        );
+    final (
+      account,
+      household,
+    ) = context.select<SessionCubit?, (String?, String?)>(
+      (session) => switch (session?.state) {
+        InHousehold(:final userId, :final household) => (userId, household.id),
+        _ => (null, null),
+      },
+    );
     // Let headings, empty states and retries read the palette even when
     // this page is opened outside the More shell.
-    final market = independent ? MarketPreference.previewOf(context) : null;
+    final market = MarketPreference.previewOf(context);
     final page = _Access(
-      independent: independent,
       market: market,
       onIphone: siri != null,
       showChatGpt: showChatGpt,
@@ -93,14 +93,13 @@ class const AccessScreen({
       claudeUrl: claudeUrl,
     );
     return BlocProvider(
-      key: ValueKey((account, household, independent)),
+      key: ValueKey((account, household)),
       create: (_) {
         final cubit = AccessCubit(
           repositories?.call(household) ??
               SupabaseAccessRepository(
                 Supabase.instance.client,
                 household: household,
-                independent: independent,
               ),
           siri: siri,
         );
@@ -130,7 +129,6 @@ final _apiDocs = Uri.parse(
 );
 
 class const _Access({
-  required final bool independent,
   required final MarketPalette? market,
   required final bool onIphone,
   required final bool? showChatGpt,
@@ -207,7 +205,6 @@ class const _Access({
     final keys = <Widget>[
       ..._mcpSection(
         context,
-        independent: independent,
         state.tokens,
         household: household,
         paused: paused,
@@ -219,7 +216,6 @@ class const _Access({
       if (apiOffered || apiKeys.isNotEmpty)
         ..._apiSection(
           context,
-          independent: independent,
           apiKeys: apiKeys,
           url: apiUrl,
           offered: apiOffered,
@@ -303,7 +299,7 @@ class const _Access({
           ),
           children: [
             ?lock,
-            if (independent) ...[
+            ...[
               HlSectionLabel(
                 l10n.agentConnect,
                 padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
@@ -320,7 +316,6 @@ class const _Access({
               ),
             ],
             ...keys,
-            if (!independent) ...connections,
           ],
         ),
       ),
@@ -466,18 +461,14 @@ Future<bool> _attempt(
 /// (`create_personal_access_token`, `authenticate_key`), so a read-only one
 /// is an `api` key with `{read}`, which MCP takes and holds to its scopes
 /// while `unified_keys` is on. It is then listed under API, by its kind.
-Future<void> _createToken(
-  BuildContext context, {
-  required bool unified,
-  required bool independent,
-}) async {
+Future<void> _createToken(BuildContext context, {required bool unified}) async {
   final cubit = context.read<AccessCubit>();
   final ApiScopes scopes;
   final String name;
   if (unified) {
     final picked = await showDialog<(String, ApiScopes)>(
       context: context,
-      builder: (_) => _ApiKeyDialog(mcp: true, independent: independent),
+      builder: (_) => const _ApiKeyDialog(mcp: true),
     );
     if (picked == null) {
       return;
@@ -514,13 +505,12 @@ Future<void> _createToken(
 
 Future<void> _createApiKey(
   BuildContext context, {
-  required bool independent,
   required bool unified,
 }) async {
   final cubit = context.read<AccessCubit>();
   final picked = await showDialog<(String, ApiScopes)>(
     context: context,
-    builder: (_) => _ApiKeyDialog(independent: independent),
+    builder: (_) => const _ApiKeyDialog(),
   );
   if (picked == null || !context.mounted) {
     return;
@@ -922,7 +912,6 @@ Widget _keyButton(
 List<Widget> _mcpSection(
   BuildContext context,
   Section<List<AccessToken>> tokens, {
-  required bool independent,
   required String? household,
   required bool paused,
   required bool unified,
@@ -933,14 +922,8 @@ List<Widget> _mcpSection(
   final l10n = AppLocalizations.of(context);
   return [
     _keyHeading(context, const ValueKey('mcp-section'), l10n.mcpServer),
-    if (household != null) _HouseholdLine(household, independent: independent),
-    if (!independent)
-      ..._assistantEndpoint(
-        context,
-        showChatGpt: showChatGpt,
-        showClaude: showClaude,
-        claudeUrl: claudeUrl,
-      ),
+    if (household != null) _HouseholdLine(household),
+
     ..._Access._section(
       context,
       switch (tokens) {
@@ -964,9 +947,7 @@ List<Widget> _mcpSection(
           context,
           key: const ValueKey('access-token-create'),
           text: l10n.createToken,
-          create: () => unawaited(
-            _createToken(context, unified: unified, independent: independent),
-          ),
+          create: () => unawaited(_createToken(context, unified: unified)),
         ),
       ),
     ),
@@ -978,7 +959,6 @@ List<Widget> _mcpSection(
 /// while the `public-api` flag is on.
 List<Widget> _apiSection(
   BuildContext context, {
-  required bool independent,
   required List<AccessToken> apiKeys,
   required String url,
   required bool offered,
@@ -989,7 +969,7 @@ List<Widget> _apiSection(
   final l10n = AppLocalizations.of(context);
   return [
     _keyHeading(context, const ValueKey('api-section'), l10n.apiHeader),
-    if (household != null) _HouseholdLine(household, independent: independent),
+    if (household != null) _HouseholdLine(household),
     if (offered) ...[
       _Endpoint(
         key: const ValueKey('api-url'),
@@ -1024,13 +1004,7 @@ List<Widget> _apiSection(
             context,
             key: const ValueKey('api-create'),
             text: l10n.createApiKey,
-            create: () => unawaited(
-              _createApiKey(
-                context,
-                unified: unified,
-                independent: independent,
-              ),
-            ),
+            create: () => unawaited(_createApiKey(context, unified: unified)),
           ),
         ),
       ),
@@ -1038,10 +1012,7 @@ List<Widget> _apiSection(
 }
 
 /// The household a section's keys belong to, at its top (job 500).
-class const _HouseholdLine(
-  final String household, {
-  required final bool independent,
-}) extends StatelessWidget {
+class const _HouseholdLine(final String household) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -1052,14 +1023,12 @@ class const _HouseholdLine(
         spacing: 8,
         children: [
           Icon(
-            independent ? Icons.list_alt : Icons.home_outlined,
+            Icons.list_alt,
             size: MediaQuery.textScalerOf(context).scale(20),
           ),
           Expanded(
             child: Text(
-              independent
-                  ? l10n.accessList(household)
-                  : l10n.accessHousehold(household),
+              l10n.accessList(household),
               style: Theme.of(context).textTheme.titleSmall,
             ),
           ),
@@ -1320,10 +1289,7 @@ class _NameDialogState() extends State<_NameDialog> {
 
 /// A new key's name and what it may do; pops both. [mcp]: an MCP-Server
 /// key, titled and hinted as one.
-class const _ApiKeyDialog({
-  required final bool independent,
-  final bool mcp = false,
-}) extends StatefulWidget {
+class const _ApiKeyDialog({final bool mcp = false}) extends StatefulWidget {
   @override
   State<_ApiKeyDialog> createState() => _ApiKeyDialogState();
 }
@@ -1380,14 +1346,8 @@ class _ApiKeyDialogState() extends State<_ApiKeyDialog> {
                     value: scopes,
                     label: _scopesLabel(l10n, scopes),
                     subtitle: Text(switch (scopes) {
-                      ApiScopes.read =>
-                        widget.independent
-                            ? l10n.listKeyReadBody
-                            : l10n.apiScopeReadBody,
-                      ApiScopes.readWrite =>
-                        widget.independent
-                            ? l10n.listKeyReadWriteBody
-                            : l10n.apiScopeReadWriteBody,
+                      ApiScopes.read => l10n.listKeyReadBody,
+                      ApiScopes.readWrite => l10n.listKeyReadWriteBody,
                     }),
                   )
                 else
@@ -1399,14 +1359,8 @@ class _ApiKeyDialogState() extends State<_ApiKeyDialog> {
                     value: scopes,
                     title: Text(_scopesLabel(l10n, scopes)),
                     subtitle: Text(switch (scopes) {
-                      ApiScopes.read =>
-                        widget.independent
-                            ? l10n.listKeyReadBody
-                            : l10n.apiScopeReadBody,
-                      ApiScopes.readWrite =>
-                        widget.independent
-                            ? l10n.listKeyReadWriteBody
-                            : l10n.apiScopeReadWriteBody,
+                      ApiScopes.read => l10n.listKeyReadBody,
+                      ApiScopes.readWrite => l10n.listKeyReadWriteBody,
                     }),
                   ),
             ],

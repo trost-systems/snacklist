@@ -116,7 +116,7 @@ test('a member deletes their account; the household and their items stay for the
   await openAccount(b);
   await screenshot(b, 'account-01-settings-konto');
   await openDeleteDialog(b);
-  await expect(b.getByText(new RegExp(`bleibt für ${nameA} mit der ganzen Liste`))).toBeVisible();
+  await expect(b.getByText(new RegExp(`bleibt für ${nameA} erhalten`))).toBeVisible();
   await expect(confirmButton(b), 'disabled until the word is typed').toBeDisabled();
   await typeInto(confirmField(b), 'LÖSCH');
   await expect(confirmButton(b)).toBeDisabled();
@@ -185,7 +185,7 @@ test('the last member deletes their account; the household goes with every row i
 
   await openAccount(page);
   await openDeleteDialog(page);
-  await expect(page.getByText(/Du bist das letzte Mitglied\. Deshalb wird der Haushalt/)).toBeVisible();
+  await expect(page.getByText(/Nur du nutzt „Einkaufsliste“\. Die Liste wird mit Verlauf/)).toBeVisible();
   await confirmDeletion(page);
 
   const after = await householdRowCounts(householdId);
@@ -253,11 +253,11 @@ test('Meine Daten exportieren downloads the user\'s own data as JSON, without to
 test('a user without a household deletes their account from the welcome screen', async ({ page }) => {
   const email = newEmail('acct-welcome');
   await signUp(page, email);
-  await expect(page.getByRole('button', { name: /^Haushalt erstellen/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Neue Liste/ })).toBeVisible();
   const id = await userId(email);
 
   await openDeleteDialog(page);
-  await expect(page.getByText('Du bist in keinem Haushalt, geteilte Daten gibt es nicht.')).toBeVisible();
+  await expect(page.getByText('Du bist auf keiner Liste, geteilte Daten gibt es nicht.')).toBeVisible();
   await confirmDeletion(page);
   expect(await userExists(id)).toBe(false);
 });

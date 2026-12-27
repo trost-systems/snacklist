@@ -565,26 +565,10 @@ void main() {
   });
 
   for (final (locale, rows, said) in [
-    (
-      const Locale('de'),
-      3,
-      'Auf Liste Einkaufsliste im Haushalt Zuhause, 3 offen',
-    ),
-    (
-      const Locale('de'),
-      0,
-      'Auf Liste Einkaufsliste im Haushalt Zuhause, nichts offen',
-    ),
-    (
-      const Locale('en'),
-      1,
-      'On list Shopping list in household Zuhause, 1 open item',
-    ),
-    (
-      const Locale('en'),
-      2,
-      'On list Shopping list in household Zuhause, 2 open items',
-    ),
+    (const Locale('de'), 3, 'Zuhause · 3 offene Artikel'),
+    (const Locale('de'), 0, 'Zuhause · keine offenen Artikel'),
+    (const Locale('en'), 1, 'Zuhause · 1 open item'),
+    (const Locale('en'), 2, 'Zuhause · 2 open items'),
   ]) {
     testWidgets(
       'back on the List tab a screen reader hears "$said" (job 474)',

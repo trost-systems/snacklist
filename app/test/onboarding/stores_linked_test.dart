@@ -88,7 +88,7 @@ const germany = [
 void main() {
   for (final (label, switches, preview) in [
     ('classic with hidden categories', {hideCategoriesFlag}, false),
-    ('Market with category editor', marketFlags, false),
+    ('Market defaults', marketFlags, true),
     ('Market with stores only', {...marketFlags, hideCategoriesFlag}, true),
   ]) {
     testWidgets('the skip hint names the destination in $label', (

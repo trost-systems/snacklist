@@ -82,11 +82,6 @@ class _LoginScreenState() extends State<LoginScreen> {
     };
     final palette = MarketPreference.previewOf(context);
     final inlineLegal = palette != null && marketScrollsLegal(context);
-    final listInvite =
-        palette != null &&
-        context.select<Flags?, bool>(
-          (f) => f?.isOn(independentListsFlag) ?? false,
-        );
     final brand = palette == null
         ? const BrandBlock()
         : Semantics(
@@ -122,7 +117,7 @@ class _LoginScreenState() extends State<LoginScreen> {
                 brand,
                 const SizedBox(height: HlSpace.s3),
                 Text(
-                  listInvite ? l10n.marketInviteSync : l10n.joinerAccountWhy,
+                  l10n.marketInviteSync,
                   key: const ValueKey('joiner-account-why'),
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyLarge?.copyWith(
@@ -215,11 +210,6 @@ Future<SignInIntent?> showInviteSignInSheet(BuildContext context) =>
         final theme = Theme.of(sheet);
         final palette = MarketPreference.previewOf(sheet);
         final c = palette?.of(theme.brightness);
-        final flat =
-            palette != null &&
-            sheet.select<Flags?, bool>(
-              (f) => f?.isOn(independentListsFlag) ?? false,
-            );
         final form = SingleChildScrollView(
           key: const ValueKey('invite-sign-in-sheet'),
           padding: const EdgeInsets.all(HlSpace.s5),
@@ -230,7 +220,7 @@ Future<SignInIntent?> showInviteSignInSheet(BuildContext context) =>
               Semantics(
                 header: true,
                 child: Text(
-                  flat ? l10n.flatJoinPreview : l10n.jh2InvitedToHousehold,
+                  l10n.flatJoinPreview,
                   style: c == null
                       ? theme.textTheme.titleLarge
                       : MarketType.sheet.copyWith(color: c.text),

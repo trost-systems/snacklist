@@ -5,7 +5,6 @@
 import 'dart:io';
 
 import 'package:family_groceries/core/theme.dart';
-import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/onboarding/draft.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/shell/router.dart';
@@ -68,10 +67,7 @@ void main() {
         session: const SignedOut(),
         locale: locale,
         theme: appTheme(Brightness.light),
-        draft: const OnboardingDraft(
-          step: OnboardingStep.account,
-          kinds: [HouseholdKind.solo],
-        ),
+        draft: const OnboardingDraft(step: OnboardingStep.account),
         userMetadata: {},
       );
       o.session.emit(const NeedsHousehold('peter'));
@@ -94,10 +90,9 @@ void main() {
       session: const InHousehold('peter', home, [home]),
       theme: appTheme(Brightness.light),
       draft: const OnboardingDraft(
-        step: OnboardingStep.invite,
+        step: OnboardingStep.setup,
         userId: 'peter',
         householdId: 'home',
-        kinds: [HouseholdKind.family],
         name: 'Familie Trost',
       ),
     );

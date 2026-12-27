@@ -97,9 +97,6 @@ Future<SwitcherFixture> pumpSwitcher(
       TestSession(
         InHousehold('peter', households.first, households, requests: requests),
       );
-  session.householdLists
-    ..['home'] = homeLists
-    ..['club'] = clubLists;
   addTearDown(session.close);
   final at = DateTime.utc(2026, 11, 8, 12);
   Item item(String id, String name, String list) => Item(

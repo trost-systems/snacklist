@@ -47,7 +47,7 @@ async function householdOf(api: SupabaseClient): Promise<string> {
   return must(data, 'store').household_id as string;
 }
 
-test('stores and categories are dividers that scroll away, stores fold for good, the explainer goes for good', async ({ page }) => {
+test('stores are dividers that scroll away, stores fold for good, the explainer goes for good', async ({ page }) => {
   const email = newEmail('walk-dividers');
   await signUpWithHousehold(page, email, { stores: chainStores });
   const hint = 'Kästchen zum Abhaken · Name zum Bearbeiten';
@@ -59,14 +59,14 @@ test('stores and categories are dividers that scroll away, stores fold for good,
   await expect(storeDivider(page, 'EDEKA'), 'a store without items does not show').toHaveCount(0);
   await expect(page.getByRole('button', { name: /, 0 Artikel/ }), 'no "0 Artikel" anywhere').toHaveCount(0);
   await expect.poll(() => sectionItems(page, 'Lidl')).toEqual(['Äpfel Elstar 1 kg', 'Bananen Bio 6', 'Gurke', 'Milch Milbona · 1,5 % 2 l', 'Joghurt']);
-  await expect.poll(() => sectionHeadings(page, 'Lidl')).toEqual(['Obst & Gemüse', 'Kühlregal']);
+  await expect.poll(() => sectionHeadings(page, 'Lidl')).toEqual([]);
   await page.mouse.move(0, 899);
   await screenshot(page, 'walk-01-list');
 
   const store = storeDivider(page, 'Lidl');
-  const heading = page.getByRole('heading', { name: 'Kühlregal', exact: true });
+  const first = itemRow(page, 'Äpfel');
   const row = itemRow(page, 'Joghurt');
-  const y = async () => [(await boxOf(store)).y, (await boxOf(heading)).y, (await boxOf(row)).y] as const;
+  const y = async () => [(await boxOf(store)).y, (await boxOf(first)).y, (await boxOf(row)).y] as const;
   const before = await y();
   await page.mouse.move(240, 600);
   await page.mouse.wheel(0, 80);
@@ -74,7 +74,7 @@ test('stores and categories are dividers that scroll away, stores fold for good,
   const after = await y();
   const moved = ([0, 1, 2] as const).map((i) => Math.round(before[i] - after[i]));
   expect(moved[0], 'the list scrolled').toBeGreaterThan(20);
-  expect(moved, 'store divider, category divider and row move by the same delta: nothing sticks').toEqual([moved[0], moved[0], moved[0]]);
+  expect(moved, 'store divider and both rows move by the same delta: nothing sticks').toEqual([moved[0], moved[0], moved[0]]);
   await page.mouse.wheel(0, -80);
 
   await page.getByRole('button', { name: 'Erste Schritte ausblenden' }).click();
@@ -97,8 +97,8 @@ test('stores and categories are dividers that scroll away, stores fold for good,
   await expect(itemRow(page, 'Brot')).toHaveCount(0);
   await storeDivider(page, 'Lidl').click();
   await expect.poll(() => storeOf(page, 'Brot')).toBe('Lidl');
-  await expect.poll(() => sectionHeadings(page, 'Lidl'), { message: 'Brot keeps its category, in Lidl\'s order' })
-    .toEqual(['Brot & Backwaren', 'Obst & Gemüse', 'Kühlregal']);
+  await expect.poll(() => sectionItems(page, 'Lidl')).toHaveLength(6);
+  expect(await sectionHeadings(page, 'Lidl')).toEqual([]);
   await expect(storeDivider(page, 'Ohne Laden'), 'its last item moved out, the section without a store hides').toHaveCount(0);
 
   await setStore(page, 'Zahnpasta', 'EDEKA');
@@ -134,7 +134,7 @@ test('nothing on the list drags: holding a row does nothing, a hold or right cli
   expect(await outline(page), 'a hold that moves on moves nothing').toEqual(before);
 
   const url = page.url();
-  for (const divider of [storeDivider(page, 'Lidl'), page.getByRole('heading', { name: 'Kühlregal', exact: true })]) {
+  for (const divider of [storeDivider(page, 'Lidl'), storeDivider(page, 'dm')]) {
     const box = await boxOf(divider);
     await page.mouse.move(box.x + 40, box.y + box.height / 2);
     await page.mouse.down();
@@ -161,11 +161,13 @@ test('the box ticks, Zuletzt verwendet restores, tapping or right-clicking the n
   const long = 'Glutenfreie Dinkel-Vollkorn-Toastbrötchen mit Sonnenblumenkernen und extra viel Kruste';
   await seed(peter, email, [...lidl, { name: long, store: 'Lidl', category: 'Brot & Backwaren', key: 1024 }]);
 
+  const before = await sectionItems(peter, 'Lidl');
+  expect(before).toContain('Bananen Bio 6');
   await tick(peter, 'Bananen');
   await expect(itemRow(peter, 'Bananen')).toHaveCount(0);
   await putBack(peter, 'Bananen');
   await expect.poll(() => sectionItems(peter, 'Lidl'), { message: 'putting it back puts it where it was' })
-    .toEqual([long, 'Äpfel Elstar 1 kg', 'Bananen Bio 6', 'Gurke', 'Milch Milbona · 1,5 % 2 l', 'Joghurt']);
+    .toEqual(before);
 
   await itemName(peter, 'Gurke').click({ button: 'right' });
   await expect(editSheet(peter), 'a right click edits').toBeVisible();

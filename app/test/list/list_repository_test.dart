@@ -552,8 +552,6 @@ void main() {
     /// (status, body); the requests land in [sent].
     SupabaseListRepository server(
       (int, Object?) Function(http.Request request) answer, {
-      bool Function()? independent,
-      bool Function()? categoryStore,
       String Function()? language,
     }) {
       sent = [];
@@ -573,8 +571,6 @@ void main() {
           }),
         ),
         'household',
-        independent: independent ?? () => false,
-        categoryStore: categoryStore ?? () => false,
         language: language ?? () => 'de',
       );
     }
@@ -591,18 +587,7 @@ void main() {
     };
 
     test('an adopted list no longer reads category or layout data', () async {
-      var independent = false;
-      final repo = server(
-        (_) => (200, <Object?>[]),
-        independent: () => independent,
-      );
-      await repo.fetchCatalog();
-      expect(
-        sent.map((r) => r.url.pathSegments.last),
-        containsAll(['categories', 'store_category_order']),
-      );
-      independent = true;
-      sent.clear();
+      final repo = server((_) => (200, <Object?>[]));
       final catalog = await repo.fetchCatalog();
       expect(catalog.categories, isEmpty);
       expect(catalog.layout, isEmpty);
@@ -617,32 +602,10 @@ void main() {
       () async {
         final repo = server(
           (r) => switch (r.url.pathSegments.last) {
-            'categories' => (
-              200,
-              [
-                {
-                  'id': 'c1',
-                  'name': 'Obst',
-                  'sort_order': 1,
-                  'seed_key': 'fruit',
-                },
-              ],
-            ),
             'stores' => (
               200,
               [
                 {'id': 's1', 'name': 'Lidl', 'sort_order': 1, 'seed_key': null},
-              ],
-            ),
-            'store_category_order' => (
-              200,
-              [
-                {
-                  'store_id': 's1',
-                  'category_id': 'c1',
-                  'sort_order': 3,
-                  'hidden': true,
-                },
               ],
             ),
             'household_members_of' => (
@@ -686,9 +649,9 @@ void main() {
           ['position.asc.nullslast,created_at.asc.nullslast'],
           reason: 'the first list is the first by position, then age',
         );
-        expect(catalog.categories.single.seedKey, 'fruit');
+        expect(catalog.categories, isEmpty);
         expect(catalog.stores.single.name, 'Lidl');
-        expect(catalog.layout.single.hidden, isTrue);
+        expect(catalog.layout, isEmpty);
         expect(
           [for (final m in catalog.members) '${m.displayName}:${m.role}'],
           ['Peter:owner', 'Lea:member'],
@@ -703,12 +666,7 @@ void main() {
           ),
           {'p_household': 'household'},
         );
-        for (final table in [
-          'categories',
-          'stores',
-          'store_category_order',
-          'lists',
-        ]) {
+        for (final table in ['stores', 'lists']) {
           final request = sent.singleWhere(
             (r) => r.url.pathSegments.last == table,
           );
@@ -718,7 +676,7 @@ void main() {
             reason: table,
           );
         }
-        for (final table in ['categories', 'stores']) {
+        for (final table in ['stores']) {
           expect(
             sent
                 .singleWhere((r) => r.url.pathSegments.last == table)
@@ -852,22 +810,6 @@ void main() {
           'delete_category',
           {'p_category': 'c1', 'p_reassign_to': 'c2'},
         ),
-        (
-          () => repo.createList('l3', 'Grillen'),
-          'create_list',
-          {'p_household': 'household', 'p_name': 'Grillen', 'p_id': 'l3'},
-        ),
-        (
-          () => repo.renameList('l3', 'Grillfest'),
-          'rename_list',
-          {'p_list': 'l3', 'p_name': 'Grillfest'},
-        ),
-        (
-          () => repo.moveList('l3', 0),
-          'move_list',
-          {'p_list': 'l3', 'p_position': 0},
-        ),
-        (() => repo.deleteList('l3'), 'delete_list', {'p_list': 'l3'}),
         (
           () => repo.setStoreLayout('s1', ['c2', 'c1'], {'c2'}),
           'set_store_layout',
@@ -1126,72 +1068,45 @@ void main() {
       expect(rows.last.entry.brand, 'Weihenstephan');
     });
 
-    test(
-      "the flag input-stable-rows asks for the category's usual store "
-      'on suggestions, parses and adds; off, no call names it (job 272)',
-      () async {
-        var on = false;
-        var independent = false;
-        final repo = server(
-          (r) => (
-            200,
-            switch (r.url.pathSegments.last) {
-              'put_item' => [row('i1')],
-              'parse_item' => [
-                {'name': 'Brot'},
-              ],
-              _ => [],
-            },
-          ),
-          categoryStore: () => on,
-          independent: () => independent,
-        );
-        final add = AddItem(
-          Item(
-            id: 'i1',
-            name: 'Brot',
-            status: ItemStatus.active,
-            createdAt: DateTime.utc(2026, 11, 15),
-            updatedAt: DateTime.utc(2026, 11, 15),
-          ),
-        );
-        Map<String, Object?> asked() =>
-            params(sent.last)! as Map<String, Object?>;
+    test('list requests omit the category store', () async {
+      final repo = server(
+        (r) => (
+          200,
+          switch (r.url.pathSegments.last) {
+            'put_item' => [row('i1')],
+            'parse_item' => [
+              {'name': 'Brot'},
+            ],
+            _ => [],
+          },
+        ),
+      );
+      final add = AddItem(
+        Item(
+          id: 'i1',
+          name: 'Brot',
+          status: ItemStatus.active,
+          createdAt: DateTime.utc(2026, 11, 15),
+          updatedAt: DateTime.utc(2026, 11, 15),
+        ),
+      );
+      Map<String, Object?> asked() =>
+          params(sent.last)! as Map<String, Object?>;
 
-        await repo.suggest('Brot');
-        expect(asked(), {'p_household': 'household', 'p_text': 'Brot'});
-        await repo.send(add);
-        expect(asked().containsKey('p_category_store'), isFalse);
-        await repo.parse('Brot');
-        expect(asked(), {'p_household': 'household', 'p_text': 'Brot'});
+      await repo.suggest('Brot');
+      expect(asked(), {'p_household': 'household', 'p_text': 'Brot'});
+      await repo.send(add);
+      expect(asked().containsKey('p_category_store'), isFalse);
+      await repo.parse('Brot');
+      expect(asked(), {'p_household': 'household', 'p_text': 'Brot'});
 
-        on = true;
-        await repo.suggest('Brot');
-        expect(asked(), {
-          'p_household': 'household',
-          'p_text': 'Brot',
-          'p_category_store': true,
-        });
-        await repo.send(add);
-        expect(route(sent.last), 'POST /rest/v1/rpc/put_item');
-        expect(asked()['p_category_store'], isTrue);
-        await repo.parse('Brot');
-        expect(route(sent.last), 'POST /rest/v1/rpc/parse_item');
-        expect(asked(), {
-          'p_household': 'household',
-          'p_text': 'Brot',
-          'p_category_store': true,
-        });
-
-        independent = true;
-        await repo.suggest('Brot');
-        expect(asked().containsKey('p_category_store'), isFalse);
-        await repo.parse('Brot');
-        expect(asked().containsKey('p_category_store'), isFalse);
-        await repo.send(add);
-        expect(asked().containsKey('p_category_store'), isFalse);
-      },
-    );
+      await repo.suggest('Brot');
+      expect(asked().containsKey('p_category_store'), isFalse);
+      await repo.parse('Brot');
+      expect(asked().containsKey('p_category_store'), isFalse);
+      await repo.send(add);
+      expect(asked().containsKey('p_category_store'), isFalse);
+    });
 
     test(
       'suggestions ask for the catalog words of the app language, German '

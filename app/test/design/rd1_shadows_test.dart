@@ -7,7 +7,6 @@ import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/tactile.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
-import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/list/name_dialog.dart';
 import 'package:family_groceries/shell/router.dart';
 import 'package:flutter/rendering.dart';
@@ -80,28 +79,25 @@ void main() {
       expect(_shadowsOutsideButtons(tester), isEmpty);
     });
 
-    testWidgets('the household switcher sheet, $mode', (tester) async {
+    testWidgets('the list switcher sheet, $mode', (tester) async {
       await pumpShell(tester, brightness);
-      await tester.tap(find.byKey(const ValueKey('household-chip')));
+      await tester.tap(find.byKey(const ValueKey('list-switcher')));
       await tester.pumpAndSettle();
       expect(_shadowsOutsideButtons(tester), isEmpty);
     });
 
-    testWidgets('a popup menu, $mode', (tester) async {
-      await pumpShell(
-        tester,
-        brightness,
-        initialLocation: householdPath,
-        seed: (repo) => repo.lists = const [
-          HouseholdList(id: 'weekly', name: 'Wocheneinkauf', position: 0),
-          HouseholdList(id: 'party', name: 'Sommerfest', position: 1),
-        ],
-      );
-      final menu = find.byKey(const ValueKey('list-actions-weekly'));
-      await tester.ensureVisible(menu);
-      await tester.tap(menu);
+    testWidgets('list management, $mode', (tester) async {
+      await pumpShell(tester, brightness);
+      await tester.tap(find.byKey(const ValueKey('list-switcher')));
       await tester.pumpAndSettle();
-      expect(find.byWidgetPredicate((w) => w is PopupMenuItem), findsWidgets);
+      final manage = find.byKey(const ValueKey('manage-list-main'));
+      await tester.ensureVisible(manage);
+      await tester.tap(manage);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('switcher-household-home')),
+        findsOneWidget,
+      );
       expect(_shadowsOutsideButtons(tester), isEmpty);
     });
 

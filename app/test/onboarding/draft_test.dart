@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/onboarding/draft.dart';
 import 'package:family_groceries/session/new_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,8 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   const draft = OnboardingDraft(
     step: OnboardingStep.need,
-    kinds: [HouseholdKind.club, HouseholdKind.solo],
-    otherKind: 'Nachbarn',
     name: 'Kegelclub',
     stores: [
       NewStore('REWE', chain: (chain: 'rewe', country: 'DE')),
@@ -78,13 +75,6 @@ void main() {
       ],
     };
     final read = OnboardingDraft.fromJson(json);
-    expect(read?.kinds, [HouseholdKind.family]);
     expect(read?.items, [const DraftItem(id: 'b', text: 'Milch')]);
-  });
-
-  test('the first kind makes the household, the others wait', () {
-    expect(draft.kind, HouseholdKind.club);
-    expect(draft.laterKinds, [HouseholdKind.solo]);
-    expect(const OnboardingDraft().kind, isNull);
   });
 }

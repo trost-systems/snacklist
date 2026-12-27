@@ -31,7 +31,6 @@ import 'package:material_ui/material_ui.dart';
 class const JoinRequestWaiting({
   required final String householdId,
   required final String householdName,
-  final bool independent = false,
   super.key,
 }) extends StatefulWidget {
   @override
@@ -94,23 +93,12 @@ class _JoinRequestWaitingState() extends State<JoinRequestWaiting> {
     );
     final session = context.watch<SessionCubit>();
     final inHousehold = session.state is InHousehold;
-    final independent =
-        widget.independent ||
-        switch (session.state) {
-          InHousehold(:final independent) ||
-          NeedsHousehold(:final independent) => independent,
-          _ => false,
-        };
     final problem = _problem;
     return BlocListener<SessionCubit, Session>(
       listenWhen: (before, now) => _waits(before) && !_waits(now),
       listener: (context, _) => leaveStep(context),
       child: OnboardingPage(
-        title: independent
-            ? l10n.flatJoin
-            : inHousehold
-            ? l10n.joinTitle
-            : l10n.onboardingJoin,
+        title: l10n.flatJoin,
         listKey: const ValueKey('join-request-waiting'),
         onBack: inHousehold ? () => leaveStep(context) : null,
         actions: [
@@ -153,7 +141,7 @@ class _JoinRequestWaitingState() extends State<JoinRequestWaiting> {
           ),
           if (problem != null)
             ProblemText(
-              householdProblemText(l10n, problem, independent: independent),
+              householdProblemText(l10n, problem),
               key: const ValueKey('join-request-problem'),
             ),
           const SizedBox(height: HlSpace.s6),
@@ -167,9 +155,7 @@ class _JoinRequestWaitingState() extends State<JoinRequestWaiting> {
             setupAction(
               key: const ValueKey('join-request-go-on'),
               onPressed: _ownHousehold,
-              label: independent
-                  ? l10n.jh2JoinRequestOwnList
-                  : l10n.joinRequestCreateOwn,
+              label: l10n.jh2JoinRequestOwnList,
             ),
           const SizedBox(height: HlSpace.s2),
           TextButton(

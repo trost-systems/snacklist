@@ -26,7 +26,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mocktail/mocktail.dart' show when;
+import 'package:mocktail/mocktail.dart' show any, when;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -98,7 +98,7 @@ Future<FakeRepository> pumpShell(
 
   /// The user's households, the first one shown (job 169b).
   List<Household> households = const [
-    Household(id: 'home', name: 'Zuhause', isDefault: true),
+    Household(id: 'home', name: 'Zuhause', isDefault: true, listId: 'main'),
   ],
   String initialLocation = listPath,
 
@@ -142,6 +142,8 @@ Future<FakeRepository> pumpShell(
     initialState: InHousehold('peter', households.first, households),
   );
   when(session.refresh).thenAnswer((_) => Future.value());
+  when(session.listOffers).thenAnswer((_) async => []);
+  when(() => session.contacts(any())).thenAnswer((_) async => []);
   final repo = FakeRepository();
   for (final item in [
     if (!empty) ...[
@@ -171,17 +173,7 @@ Future<FakeRepository> pumpShell(
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
-                path: morePath,
-                builder: (_, _) => const MoreScreen(),
-                routes: [
-                  GoRoute(
-                    path: 'household',
-                    builder: (_, _) =>
-                        const MoreScreen(page: MorePage.household),
-                  ),
-                ],
-              ),
+              GoRoute(path: morePath, builder: (_, _) => const MoreScreen()),
             ],
           ),
         ],

@@ -1,5 +1,4 @@
 import 'package:family_groceries/analytics/analytics.dart';
-import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/list/entry.dart';
 import 'package:family_groceries/list/list_cache.dart';
 import 'package:family_groceries/list/list_cubit.dart';
@@ -65,7 +64,6 @@ void main() {
   Future<(ListCubit, HintsCubit)> session({
     Duration after = const Duration(seconds: 11),
     HintPlatform platform = HintPlatform.android,
-    HouseholdKind? kind,
     HintHost host = const HintHost(),
     Analytics? analytics,
   }) async {
@@ -76,7 +74,6 @@ void main() {
       store,
       list,
       platform: platform,
-      kind: kind,
       host: host,
       analytics: analytics,
       clock: () => now,
@@ -255,7 +252,6 @@ void main() {
       isTrue,
       reason: 'the household has stores',
     );
-    expect(log.saw(Signal.householdOwned), isTrue);
     expect(log.saw(Signal.memberJoined), isFalse);
     expect(log.activeDays, 1);
     expect(hints.isClosed, isFalse);
@@ -314,36 +310,14 @@ void main() {
       list,
       platform: HintPlatform.android,
       clock: () => now,
-    )..screen(covered: true, listHidden: false, kind: null);
+    )..screen(covered: true, listHidden: false);
     cubits.addAll([list, hints]);
     now = now.add(const Duration(seconds: 11));
     await hints.load();
     expect(hints.state.hint, isNull);
-    hints.screen(covered: false, listHidden: false, kind: null);
+    hints.screen(covered: false, listHidden: false);
     expect(hints.state.hint?.id, HintId.editLongPress);
   });
-
-  test(
-    "a club's checklist asks the host whether an assistant is connected",
-    () async {
-      cache.prefs = const ListPrefs();
-      var asked = 0;
-      final (_, hints) = await session(
-        kind: HouseholdKind.club,
-        host: HintHost(
-          assistantConnected: () async {
-            asked++;
-            return true;
-          },
-        ),
-      );
-      expect(asked, 1);
-      final assistant = hints.state.checklist?.entries.firstWhere(
-        (e) => e.step == ChecklistStep.assistant,
-      );
-      expect(assistant?.done, isTrue);
-    },
-  );
 
   test('the host is not asked for what no hint waits for', () async {
     var asked = 0;

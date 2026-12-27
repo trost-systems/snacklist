@@ -94,10 +94,12 @@ void main() {
     expect(find.text('Leute einladen'), findsNothing);
   });
 
-  testWidgets('without the flag More keeps the household rows', (tester) async {
+  testWidgets('sharing also stays with the list without decluttering', (
+    tester,
+  ) async {
     await pumpMore(tester, size: tall);
-    expect(key('more-household'), findsOneWidget);
-    expect(key('more-invite'), findsOneWidget);
+    expect(key('more-household'), findsNothing);
+    expect(key('more-invite'), findsNothing);
   });
 
   testWidgets('German labels in menu order', (tester) async {
@@ -106,7 +108,6 @@ void main() {
     const labels = [
       'Konto',
       'Snacklist Premium',
-      'Leute einladen',
       'Integrationen & Zugänge',
       'Einstellungen',
       'Tipps',
@@ -143,7 +144,6 @@ void main() {
     const labels = [
       'Account',
       'Snacklist Premium',
-      'Invite people',
       'Integrations & Access',
       'Settings',
       'Tips',

@@ -1,8 +1,7 @@
 import { expect, test, type Locator, type Page } from './fixtures';
 import {
   addField, addItem, answerConsent, apiAs, itemRow, newEmail, openMore, screenshot, signUpWithHousehold, supabaseUrl,
-  viaFakeProvider, createHousehold, skipInvite,
-  expectSignedOutStart,
+  viaFakeProvider, createShoppingList, expectSignedOutStart,
   haveAccount,
 } from './helpers';
 
@@ -79,8 +78,8 @@ test('a first provider sign-in goes through household onboarding', async ({ page
   await answerConsent(page);
 
   await expect(page).toHaveURL(/\/welcome$/);
-  await createHousehold(page);
-  await skipInvite(page);
+  await createShoppingList(page);
+
   await addItem(page, 'Hafermilch');
   await expect(itemRow(page, 'Hafermilch')).toBeVisible();
 });

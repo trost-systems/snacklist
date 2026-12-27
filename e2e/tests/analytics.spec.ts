@@ -25,7 +25,7 @@ import {
   signUp,
   signUpWithHousehold,
   tick,
-  typeInto, createHousehold, skipInvite, confirmJoin,
+  typeInto, createShoppingList, confirmJoin,
   openEmailSignIn,
   ensurePasswordAccount,
   invitePath,
@@ -225,8 +225,8 @@ test('sign-in, then consent, then onboarding; declining sends nothing, ever', as
   await expect(page).toHaveURL(/\/welcome$/);
   expect(await storedInstallId(page), 'no install id after a no').toBeNull();
   await screenshot(page, 'analytics-02-declined-then-welcome');
-  await createHousehold(page);
-  await skipInvite(page);
+  await createShoppingList(page);
+
   await addItem(page, 'Hafermilch');
   await tick(page, 'Hafermilch');
   await quietFor(page, collector, { requests: 0, events: 0, flags: 0 });
@@ -247,8 +247,8 @@ test('after a no, the switch asks the consent question again; only Erlauben turn
   const collector = await fakeCollector(context);
   const page = await context.newPage();
   await signUp(page, newEmail('consent-switch'), '/', { consent: 'decline' });
-  await createHousehold(page);
-  await skipInvite(page);
+  await createShoppingList(page);
+
 
   const toggle = await analyticsSwitch(page);
   await expect(toggle).not.toBeChecked();
@@ -300,8 +300,8 @@ test('accepting sends first_open once, then one event per action, no list text; 
   // The router moves on at the answer; the id is written right after.
   await expect.poll(() => storedInstallId(page), { message: 'a yes stores an install id' }).toMatch(/^[0-9a-f-]{36}$/);
   const installId = await storedInstallId(page);
-  await createHousehold(page, { name: 'Familie Geheim' });
-  await skipInvite(page);
+  await createShoppingList(page, { name: 'Familie Geheim' });
+
   await received(collector, ['first_open', 'household_created']);
   // close() cannot cancel a queued web send. The timing of the final item
   // acknowledgement relative to opt-out varies, so also pin this setting.
@@ -409,8 +409,8 @@ test('a test account sends nothing after a yes, and the answer stays yes (job 46
   const collector = await fakeCollector(context);
   const page = await context.newPage();
   await signUp(page, testAccountEmail('test-account'), '/', { consent: 'accept' });
-  await createHousehold(page, { name: 'Familie Geheim' });
-  await skipInvite(page);
+  await createShoppingList(page, { name: 'Familie Geheim' });
+
   await addItem(page, 'Hafermilch');
   await tick(page, 'Hafermilch');
   // A new start with the stored yes knows the restored account before the SDK would start.
@@ -469,8 +469,7 @@ test('in English: the consent text links the English policy; the switch under Mo
     await expect(allow).toBeVisible({ timeout: 500 });
   }).toPass();
   await allow.click();
-  await createHousehold(page, { lang: 'en' });
-  await page.getByRole('button', { name: /^(Later|Go to the list)$/ }).click();
+  await createShoppingList(page, { lang: 'en' });
   await expect(page.getByRole('textbox', { name: 'What do you need?' })).toBeVisible();
   await expect.poll(() => storedInstallId(page), { message: 'a yes stores an install id' }).toMatch(/^[0-9a-f-]{36}$/);
 
@@ -511,7 +510,7 @@ test('an invite link survives sign-in and consent, ends on joining, and counts a
   await answerConsent(page, 'accept');
   // Job 22: the invite skips Step 1 and opens the join screen with the household's name.
   await expect(page).toHaveURL(new RegExp(`/join/${code}$`));
-  await confirmJoin(page, 'Unser Haushalt');
+  await confirmJoin(page, 'Einkaufsliste');
   await expect(addField(page)).toBeFocused();
   await received(collector, ['first_open', 'invite_accepted']);
   const joined = must(collector.events.find((e) => e.event === 'invite_accepted'), 'invite_accepted event');
@@ -563,8 +562,8 @@ test('an internal user sends a test error, scrubbed, to error tracking', async (
   // shows "Testfehler senden" below the version; there is no long press any more.
   const email = newEmail('errors');
   await signUp(page, email, '/', { consent: 'accept' });
-  await createHousehold(page);
-  await skipInvite(page);
+  await createShoppingList(page);
+
   await openTab(page, 'Mehr');
   await expect(page).toHaveURL(/\/more$/);
   // More is a lazy list: wheel down to its end.

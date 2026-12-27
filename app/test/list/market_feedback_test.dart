@@ -602,10 +602,16 @@ void main() {
         de: true,
         scale: scale,
       );
-      await tester.tap(checkboxForItem('Olivenöl'));
+      final oil = checkboxForItem('Olivenöl');
+      await Scrollable.ensureVisible(tester.element(oil), alignment: 0.5);
+      await tester.pumpAndSettle();
+      await tester.tap(oil.hitTestable());
       await tester.pumpAndSettle();
       await shoot('feedback-ticked-de-$scale');
       await tester.tap(find.byType(SnackBarAction));
+      await tester.pumpAndSettle();
+      // Return to the top after scrolling to the last row at large type.
+      Scrollable.of(tester.element(_row('Brot'))).position.jumpTo(0);
       await tester.pumpAndSettle();
       await _offline(tester, repo);
       _expectClear(tester, 'Brot');

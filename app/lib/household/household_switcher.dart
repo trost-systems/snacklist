@@ -1,18 +1,13 @@
 import 'dart:async';
 
 import 'package:family_groceries/core/notices.dart';
-import 'package:family_groceries/core/pop_if_current.dart';
 import 'package:family_groceries/design/focus_ring.dart';
-import 'package:family_groceries/design/hex_radio.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_confirm.dart';
 import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/pointy_hex.dart';
 import 'package:family_groceries/design/tokens.g.dart';
-import 'package:family_groceries/household/default_list.dart';
 import 'package:family_groceries/household/invite_repository.dart';
-import 'package:family_groceries/household/invite_share.dart';
-import 'package:family_groceries/household/invite_sheet.dart';
 import 'package:family_groceries/household/onboarding_page.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/session/session_cubit.dart';
@@ -20,87 +15,6 @@ import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-
-/// The user's households, one row each with a check on the shown one and
-/// "Leute einladen" ([showInviteSheet]), and greyed rows for the join
-/// requests waiting; then "Neuer Haushalt", "Mit Code
-/// beitreten", and the default for Siri, Alexa & KI, which opens
-/// [showDefaultPicker], with the list they add to there
-/// ([DefaultListPicker]).
-Future<void> showHouseholdSheet(BuildContext context) {
-  // Fresh counts while the sheet opens; offline it shows the last ones.
-  unawaited(context.read<SessionCubit>().refresh().catchError((Object _) {}));
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    useRootNavigator: true,
-    showDragHandle: true,
-    builder: (_) => const HouseholdSheet(),
-  );
-}
-
-class const HouseholdSheet({super.key}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final t = SnacklistColors.of(theme.brightness);
-    final market = activeMarketColors(context);
-    final session = context.watch<SessionCubit>().state;
-    if (session is! InHousehold) {
-      return const SizedBox.shrink();
-    }
-    final shown = session.household;
-    return SafeArea(
-      child: ListView(
-        key: const ValueKey('household-sheet'),
-        shrinkWrap: true,
-        padding: const EdgeInsets.only(bottom: HlSpace.s3),
-        children: [
-          HouseholdSheetTitle(l10n.householdsTitle),
-          for (final household in session.households)
-            householdTile(
-              context,
-              household: household,
-              shown: household.id == shown.id,
-              hasInvite: true,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (market == null && household.id == shown.id)
-                    Icon(
-                      Icons.check,
-                      key: const ValueKey('household-current'),
-                      color: t.text,
-                      semanticLabel: l10n.householdCurrent,
-                    ),
-                  IconButton(
-                    key: ValueKey('household-invite-${household.id}'),
-                    style: market == null ? null : marketMenuIcon(market),
-                    tooltip: l10n.inviteSheetOpen(household.name),
-                    icon: const Icon(Icons.person_add_outlined),
-                    onPressed: () => unawaited(
-                      showInviteSheet(
-                        context,
-                        household,
-                        from: InviteContext.switcher,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              onTap: () {
-                Navigator.of(context).pop();
-                unawaited(context.read<SessionCubit>().switchTo(household.id));
-              },
-            ),
-          ...householdSheetTail(context, session),
-        ],
-      ),
-    );
-  }
-}
 
 /// A household sheet's title.
 class const HouseholdSheetTitle(final String text, {super.key})
@@ -135,40 +49,30 @@ Widget householdTile(
   required bool shown,
   required Widget trailing,
   required VoidCallback onTap,
-  bool hasInvite = false,
   String? title,
   String? pickerDetail,
 }) {
   final l10n = AppLocalizations.of(context);
   final t = SnacklistColors.of(Theme.of(context).brightness);
   if (activeMarketColors(context) != null) {
-    // The standalone sheet switches directly and has its own invite. The
-    // combined sheet opens household details or manages a single list.
-    final hasAction = hasInvite || household.independent;
     final audience = household.memberCount == 1
         ? l10n.flatPrivate
         : l10n.flatPeople(household.memberCount);
     return MarketMenuRow(
       key: ValueKey('household-row-${household.id}'),
-      stackActionAtLargeText: household.independent && household.captureDefault,
+      stackActionAtLargeText: household.captureDefault,
       label: household.label(l10n),
       selected: shown,
       checkKey: const ValueKey('household-current'),
-      icon: !household.independent
-          ? Icons.home_outlined
-          : household.memberCount == 1
+      icon: household.memberCount == 1
           ? Icons.lock_outline
           : Icons.group_outlined,
-      detail: household.independent
-          ? [
-              if (pickerDetail != null && pickerDetail != audience)
-                pickerDetail,
-              audience,
-              if (household.captureDefault) l10n.flatDefault,
-            ].join(MarketSign.compact(context) ? '\n' : ' · ')
-          : l10n.householdMembers(household.memberCount),
-      action: hasAction ? trailing : null,
-      chevron: !hasAction,
+      detail: [
+        if (pickerDetail != null && pickerDetail != audience) pickerDetail,
+        audience,
+        if (household.captureDefault) l10n.flatDefault,
+      ].join(MarketSign.compact(context) ? '\n' : ' · '),
+      action: trailing,
       onTap: onTap,
     );
   }
@@ -178,30 +82,26 @@ Widget householdTile(
       minTileHeight: 64,
       leading: sheetHex(
         context,
-        household.independent
-            ? (shown
-                  ? Icons.check
-                  : household.memberCount == 1
-                  ? Icons.lock_outline
-                  : Icons.group_outlined)
-            : Icons.home_outlined,
+        (shown
+            ? Icons.check
+            : household.memberCount == 1
+            ? Icons.lock_outline
+            : Icons.group_outlined),
         shown ? t.honeySoft : t.surfaceSunken,
       ),
       title: Text(
         title ?? household.label(l10n),
-        maxLines: household.independent ? 2 : 1,
+        maxLines: 2,
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: Text(
-        household.independent
-            ? [
-                if (household.memberCount == 1)
-                  l10n.flatPrivate
-                else
-                  l10n.flatPeople(household.memberCount),
-                if (household.captureDefault) l10n.flatDefault,
-              ].join(' · ')
-            : l10n.householdMembers(household.memberCount),
+        [
+          if (household.memberCount == 1)
+            l10n.flatPrivate
+          else
+            l10n.flatPeople(household.memberCount),
+          if (household.captureDefault) l10n.flatDefault,
+        ].join(' · '),
       ),
       trailing: trailing,
       selected: shown,
@@ -210,16 +110,7 @@ Widget householdTile(
   );
 }
 
-/// What the households sheet shows below the households: the join requests
-/// waiting (greyed), "Neuer Haushalt", "Mit Code beitreten", and the
-/// default household and list for Siri, Alexa & KI. The switcher sheet's
-/// first page (job 229) has them too, there as one row naming both that
-/// opens [voiceDefault] (job 248).
-List<Widget> householdSheetTail(
-  BuildContext context,
-  InHousehold session, {
-  VoidCallback? voiceDefault,
-}) {
+List<Widget> householdSheetTail(BuildContext context, InHousehold session) {
   final l10n = AppLocalizations.of(context);
   final theme = Theme.of(context);
   final t = SnacklistColors.of(theme.brightness);
@@ -242,7 +133,7 @@ List<Widget> householdSheetTail(
       Divider(height: HlSpace.s5, indent: 24, endIndent: 24, color: c.divider),
       MarketMenuRow(
         key: const ValueKey('household-new'),
-        label: session.independent ? l10n.listNew : l10n.newHousehold,
+        label: l10n.listNew,
         icon: Icons.add,
         onTap: () => go(newHouseholdPath),
       ),
@@ -252,47 +143,13 @@ List<Widget> householdSheetTail(
         icon: Icons.tag,
         onTap: () => go(joinCodePath),
       ),
-      if (session.independent) ...[
+      ...[
         if (session.defaultHousehold.capturePaused)
           Padding(
             padding: const EdgeInsets.all(HlSpace.s4),
             child: Text(
               l10n.flatPaused,
               style: MarketType.detail.copyWith(color: c.pending),
-            ),
-          ),
-      ] else ...[
-        const Divider(indent: 24, endIndent: 24),
-        MarketMenuRow(
-          key: const ValueKey('household-default-row'),
-          label: l10n.voiceDefaultLabel,
-          icon: Icons.record_voice_over_outlined,
-          detail: session.defaultHousehold.name,
-          onTap: voiceDefault ?? () => unawaited(showDefaultPicker(context)),
-          chevron: true,
-          // The combined picker chooses household and list in one flow.
-          extra: voiceDefault == null
-              ? null
-              : DefaultListPicker(
-                  householdId: session.defaultHousehold.id,
-                  single: true,
-                  builder: (context, list, _) => Text(
-                    list,
-                    semanticsLabel: l10n.defaultListRow(list),
-                    key: const ValueKey('household-default-list-name'),
-                    style: MarketType.detail.copyWith(color: c.detail),
-                  ),
-                ),
-        ),
-        if (voiceDefault == null)
-          DefaultListPicker(
-            householdId: session.defaultHousehold.id,
-            builder: (context, list, pick) => MarketMenuRow(
-              key: const ValueKey('household-default-list-row'),
-              label: l10n.defaultListRow(list),
-              icon: Icons.checklist,
-              chevron: true,
-              onTap: pick,
             ),
           ),
       ],
@@ -331,7 +188,7 @@ List<Widget> householdSheetTail(
       key: const ValueKey('household-new'),
       child: ListTile(
         leading: sheetHex(context, Icons.add, t.surfaceSunken),
-        title: Text(session.independent ? l10n.listNew : l10n.newHousehold),
+        title: Text(l10n.listNew),
         onTap: () => go(newHouseholdPath),
       ),
     ),
@@ -344,151 +201,14 @@ List<Widget> householdSheetTail(
       ),
     ),
     Divider(height: HlSpace.s4, indent: 72, color: t.divider),
-    if (session.independent) ...[
+    ...[
       if (session.defaultHousehold.capturePaused)
         Padding(
           padding: const EdgeInsets.all(HlSpace.s4),
           child: Text(l10n.flatPaused),
         ),
-    ] else if (voiceDefault case final open?)
-      FocusRingTile(
-        key: const ValueKey('household-default-row'),
-        child: ListTile(
-          // The hex and the chevron sit beside the label only: the names
-          // below get the row's width, which large text needs, else a long
-          // word breaks mid-word.
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                spacing: HlSpace.s4,
-                children: [
-                  sheetHex(
-                    context,
-                    Icons.record_voice_over_outlined,
-                    t.accentSoft,
-                  ),
-                  Expanded(
-                    child: Text(
-                      l10n.voiceDefaultLabel,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: t.textMuted,
-                      ),
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right),
-                ],
-              ),
-              Padding(
-                // Under the label at normal sizes; from 150 % on, from the
-                // row's start.
-                padding: EdgeInsetsDirectional.only(
-                  start: MediaQuery.textScalerOf(context).scale(1) < 1.5
-                      ? 34 * PointyHex.aspect + HlSpace.s4
-                      : 0,
-                ),
-                // No ellipsis, unlike the household rows: a cut name could
-                // name the wrong household or list.
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _voiceName(
-                      context,
-                      Icons.home_outlined,
-                      session.defaultHousehold.name,
-                      l10n.voiceDefaultHouseholdName(
-                        session.defaultHousehold.name,
-                      ),
-                    ),
-                    DefaultListPicker(
-                      householdId: session.defaultHousehold.id,
-                      single: true,
-                      builder: (context, list, _) => _voiceName(
-                        context,
-                        Icons.checklist,
-                        list,
-                        l10n.defaultListRow(list),
-                        key: const ValueKey('household-default-list-name'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          onTap: open,
-        ),
-      )
-    else ...[
-      FocusRingTile(
-        key: const ValueKey('household-default-row'),
-        child: ListTile(
-          leading: sheetHex(
-            context,
-            Icons.record_voice_over_outlined,
-            t.accentSoft,
-          ),
-          title: Text(
-            l10n.voiceDefaultRow(session.defaultHousehold.name),
-            style: theme.textTheme.bodyMedium,
-          ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => unawaited(showDefaultPicker(context)),
-        ),
-      ),
-      DefaultListPicker(
-        householdId: session.defaultHousehold.id,
-        builder: (context, list, pick) => FocusRingTile(
-          key: const ValueKey('household-default-list-row'),
-          child: ListTile(
-            leading: sheetHex(context, Icons.checklist, t.accentSoft),
-            title: Text(
-              l10n.defaultListRow(list),
-              style: theme.textTheme.bodyMedium,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: const Icon(Icons.expand_more),
-            onTap: pick,
-          ),
-        ),
-      ),
     ],
   ];
-}
-
-/// A name in the row for Siri, Alexa & KI: [icon] tells the household
-/// from the list where names wrap, and screen readers hear [label]. The
-/// icon is a middle-aligned span of the text, centred on its line, so the
-/// name wraps under it at full width and the line merges into the row's
-/// semantics.
-Widget _voiceName(
-  BuildContext context,
-  IconData icon,
-  String name,
-  String label, {
-  Key? key,
-}) {
-  final t = SnacklistColors.of(Theme.of(context).brightness);
-  return Text.rich(
-    key: key,
-    TextSpan(
-      children: [
-        WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: Icon(
-            icon,
-            size:
-                (Theme.of(context).textTheme.bodyLarge?.fontSize ?? 16) *
-                1.2 *
-                MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.3),
-            color: t.textMuted,
-          ),
-        ),
-        TextSpan(text: ' $name', semanticsLabel: label),
-      ],
-    ),
-  );
 }
 
 /// Asks whether to withdraw [request], and does.
@@ -536,111 +256,7 @@ Future<void> _offerWithdraw(BuildContext context, JoinRequest request) async {
     await session.withdrawJoinRequest(request.householdId);
   } on HouseholdError catch (e) {
     notices.showSnackBar(
-      SnackBar(
-        content: Text(
-          householdProblemText(
-            l10n,
-            e.problem,
-            independent: independentMembership(session.state),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Picks the household Siri, Alexa and AI assistants use.
-Future<void> showDefaultPicker(BuildContext context) =>
-    showDialog<void>(context: context, builder: (_) => const _DefaultPicker());
-
-class const _DefaultPicker() extends StatefulWidget {
-  @override
-  State<_DefaultPicker> createState() => _DefaultPickerState();
-}
-
-class _DefaultPickerState() extends State<_DefaultPicker> {
-  /// The household tapped while the server saves it, shown checked at once;
-  /// a refusal puts the check back.
-  String? _picked;
-
-  Future<void> _pick(String householdId) async {
-    final l10n = AppLocalizations.of(context);
-    final notices = Notices.of(context);
-    final session = context.read<SessionCubit>();
-    setState(() => _picked = householdId);
-    try {
-      await session.setDefault(householdId);
-      if (mounted) {
-        popIfCurrent(context);
-      }
-    } on HouseholdError catch (e) {
-      notices.showSnackBar(
-        SnackBar(
-          content: Text(
-            householdProblemText(
-              l10n,
-              e.problem,
-              independent: independentMembership(session.state),
-            ),
-          ),
-        ),
-      );
-      if (mounted) {
-        setState(() => _picked = null);
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final session = context.watch<SessionCubit>().state;
-    if (session is! InHousehold) {
-      return const SizedBox.shrink();
-    }
-    return AlertDialog(
-      key: const ValueKey('household-default-picker'),
-      scrollable: true,
-      title: Text(l10n.voiceDefaultTitle),
-      contentPadding: const EdgeInsets.fromLTRB(0, HlSpace.s4, 0, 0),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Text(l10n.voiceDefaultBody),
-          ),
-          const SizedBox(height: HlSpace.s2),
-          IgnorePointer(
-            ignoring: _picked != null,
-            child: RadioGroup<String>(
-              groupValue: _picked ?? session.defaultHousehold.id,
-              onChanged: (id) {
-                if (id != null && id != session.defaultHousehold.id) {
-                  unawaited(_pick(id));
-                }
-              },
-              child: Column(
-                children: [
-                  for (final household in session.households)
-                    HexRadioTile<String>(
-                      key: ValueKey('household-default-${household.id}'),
-                      value: household.id,
-                      title: Text(household.name),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.cancel),
-        ),
-      ],
+      SnackBar(content: Text(householdProblemText(l10n, e.problem))),
     );
   }
 }

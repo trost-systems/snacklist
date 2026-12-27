@@ -56,32 +56,13 @@ void main() {
         HintId.invitePartner,
         HintId.editLongPress,
         HintId.quickAddAmounts,
-        HintId.storeOrder,
         HintId.addStore,
         HintId.dictation,
         HintId.aiAssistant,
         HintId.homeWidget,
-      }, reason: 'Android: no Siri, no household button before job 169b');
+      }, reason: 'Android without Siri or the category editor');
       expect(find.byTooltip('Tipp ausblenden'), findsNothing);
       expect(find.text('Gemeinsam einkaufen'), findsOneWidget);
-    });
-
-    testWidgets('lists the household hints once the app can add one', (
-      tester,
-    ) async {
-      var opened = 0;
-      await tester.pumpWidget(
-        app(const TipsPage(), host: HintHost(addHousehold: (_) => opened++)),
-      );
-      final button = find.byKey(
-        const ValueKey('tip-action-own-household'),
-        skipOffstage: false,
-      );
-      await tester.scrollUntilVisible(button, 300);
-      await tester.ensureVisible(button);
-      await tester.pumpAndSettle();
-      await tester.tap(button);
-      expect(opened, 1);
     });
   });
 }

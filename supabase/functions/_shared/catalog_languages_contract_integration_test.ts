@@ -87,10 +87,11 @@ Deno.test({
     const sql = postgres(databaseUrl(), { max: 2, prepare: false });
     const user = await signUp();
     try {
-      const created = await rpc(user.token, 'create_household', { p_name: 'Contract 470' });
-      const row = Array.isArray(created) ? created[0] : created;
-      assert(typeof row === 'object' && row !== null && 'id' in row, JSON.stringify(created));
-      const householdId = String(row.id);
+      const householdId = await rpc(user.token, 'create_independent_list', {
+        p_request_id: crypto.randomUUID(),
+        p_name: 'Contract 470',
+      });
+      assert(typeof householdId === 'string', JSON.stringify(householdId));
       const seeds = new Map(
         (await sql<{ id: string; seed_key: string | null }[]>`
           select id, seed_key from public.categories where household_id = ${householdId}`)

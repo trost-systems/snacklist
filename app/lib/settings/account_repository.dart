@@ -13,28 +13,18 @@ sealed class const HouseholdFate();
 /// Others stay in [householdName] with the whole list.
 final class const FateKept(
   final String householdName,
-  final List<String> otherMemberNames, {
-  final bool isList = false,
-}) extends HouseholdFate;
+  final List<String> otherMemberNames,
+) extends HouseholdFate;
 
 /// The user is the last member, so [householdName] goes too.
-final class const FateDeleted(
-  final String householdName, {
-  final bool isList = false,
-}) extends HouseholdFate;
-
-/// A household the user archived (job 43). It has no members, so it is
-/// deleted with the account (DECISIONS 43.11).
-@immutable
-class const ArchivedFate(final String name, {final bool unlocked = false});
+final class const FateDeleted(final String householdName) extends HouseholdFate;
 
 /// Everything deleting the account takes with it besides the account.
 @immutable
 class const AccountFate(
   /// One per household the user is in; none without a household.
-  final List<HouseholdFate> households, {
-  final List<ArchivedFate> archived = const [],
-});
+  final List<HouseholdFate> households,
+);
 
 /// Whether the server revoked the app's Sign in with Apple grant.
 enum AppleUnlink(final String wire) {
@@ -120,22 +110,8 @@ class SupabaseAccountRepository(
   String? get email => _client.auth.currentUser?.email;
 
   @override
-  Future<AccountFate> fate() => _guard(() async {
-    final (households, archived) = await (
-      _householdFates(),
-      _client.rpc<List<dynamic>>('archived_households'),
-    ).wait;
-    return AccountFate(
-      households,
-      archived: [
-        for (final row in archived.cast<Map<String, dynamic>>())
-          ArchivedFate(
-            row['name']! as String,
-            unlocked: row['unlocked'] == true,
-          ),
-      ],
-    );
-  });
+  Future<AccountFate> fate() =>
+      _guard(() async => AccountFate(await _householdFates()));
 
   /// Each household's fate: kept for its other members, or deleted with
   /// its last one.
@@ -145,16 +121,11 @@ class SupabaseAccountRepository(
     return await Future.wait([
       for (final row in rows.whereType<Map<String, dynamic>>())
         if (row case {'id': final String id, 'name': final String name})
-          _fateOf(id, name, userId, row['sharing_name'] as String?),
+          _fateOf(id, row['list_name'] as String? ?? name, userId),
     ]);
   }
 
-  Future<HouseholdFate> _fateOf(
-    String id,
-    String name,
-    String? userId,
-    String? list,
-  ) async {
+  Future<HouseholdFate> _fateOf(String id, String name, String? userId) async {
     final members = await _client.rpc<List<dynamic>>(
       'household_members_of',
       params: {'p_household': id},
@@ -168,11 +139,9 @@ class SupabaseAccountRepository(
           },
     ];
     if (others.isEmpty) {
-      return FateDeleted(list ?? name, isList: list != null);
+      return FateDeleted(name);
     }
-    return FateKept(list ?? name, [
-      ...others.where((n) => n.isNotEmpty),
-    ], isList: list != null);
+    return FateKept(name, [...others.where((n) => n.isNotEmpty)]);
   }
 
   @override

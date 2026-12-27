@@ -18,14 +18,14 @@ const _joined = InHousehold('peter', _home, [_home]);
 /// The create succeeded. A concurrent access refresh superseded its read
 /// and has not delivered the new membership yet.
 class _Overlap() extends TestSession {
-  this : super(const NeedsHousehold('peter', independent: true));
+  this : super(const NeedsHousehold('peter'));
 
   final requests = <String?>[];
   Session? afterCreate;
   Session? afterRefresh = _joined;
 
   @override
-  Future<String> createHousehold(
+  Future<String> createShoppingList(
     String name, {
     List<NewStore> stores = const [],
     String? kind,

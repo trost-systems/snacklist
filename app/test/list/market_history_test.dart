@@ -60,7 +60,6 @@ void main() {
           previewFlags: Flags(
             forced: const {
               ...marketFlags,
-              independentListsFlag,
               listDeclutterFlag,
               inputStableRowsFlag,
               hideCategoriesFlag,

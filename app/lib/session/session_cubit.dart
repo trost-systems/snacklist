@@ -4,12 +4,9 @@ import 'dart:ui' show Locale;
 
 import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/events.dart';
-import 'package:family_groceries/analytics/flags.dart';
-import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/pending_invite.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
-import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/session/membership_read.dart';
 import 'package:family_groceries/session/new_store.dart';
 import 'package:flutter/foundation.dart';
@@ -36,20 +33,16 @@ enum HouseholdRole() {
 typedef ShoppingContact = ({String user, String? name, String? offer});
 typedef ShoppingOffer = ({String id, String name, String? inviter});
 
-/// One of the user's households, as `my_households()` answers it.
+/// A list membership. The storage partition [id] keys cached rows and writes.
+/// [listId] identifies the list itself, including after an in-place adoption.
 @immutable
 class const Household({
   required final String id,
   required final String name,
 
-  /// Siri, Alexa and AI assistants act in this one (job 169b); every user
-  /// with a household has exactly one.
+  /// A default is usable only while implicit capture is not paused.
   final bool isDefault = false,
   final int memberCount = 1,
-
-  /// Who it shops with (job 168b); null when never answered. Invites say
-  /// it in their text.
-  final HouseholdKind? kind,
 
   /// The user's own role in it.
   final HouseholdRole role = HouseholdRole.member,
@@ -65,20 +58,14 @@ class const Household({
   /// Only [listId] identifies the list for new sharing and capture operations.
   final String? listId,
   final String? seedKey,
-
-  /// Actual shared title during a rollback or while the picker is mixed.
-  final String? sharingName,
   final bool capturePaused = false,
   final int openCount = 0,
 }) {
-  bool get independent => listId != null;
-  bool get sharesOneList => independent || sharingName != null;
-  String inviteTitle(AppLocalizations l10n) => sharingName ?? label(l10n);
+  String inviteTitle(AppLocalizations l10n) => label(l10n);
   bool get captureDefault => isDefault && !capturePaused;
 
   String label(AppLocalizations l10n) =>
-      independent &&
-          seedKey == 'main' &&
+      seedKey == 'main' &&
           name == lookupAppLocalizations(const Locale('de')).listMain
       ? l10n.listMain
       : name;
@@ -125,7 +112,7 @@ class const Household({
     return list.substring(0, n).toUpperCase();
   }
 
-  /// A row of `my_households()` or of the device cache; null when it has no
+  /// A row of `my_shopping_lists()` or of the device cache; null when it has no
   /// id or name.
   static Household? fromJson(Map<String, Object?> json) => switch (json) {
     {'id': final String id, 'name': final String name} => Household(
@@ -134,14 +121,12 @@ class const Household({
       listId: json['list_id'] as String?,
       seedKey: json['seed_key'] as String?,
       openCount: json['open_count'] as int? ?? 0,
-      sharingName: json['sharing_name'] as String?,
       capturePaused: json['capture_paused'] == true,
       isDefault: json['is_default'] == true,
       memberCount: switch (json['member_count']) {
         final int n => n,
         _ => 1,
       },
-      kind: HouseholdKind.parse(json['kind']),
       role: HouseholdRole.parse(json['role']),
       premium: json['premium'] == true,
       joinApproval: json['join_approval'] == true,
@@ -154,17 +139,13 @@ class const Household({
     'name': name,
     'is_default': isDefault,
     'member_count': memberCount,
-    'kind': kind?.name,
     'role': role.name,
     'premium': premium,
     'join_approval': joinApproval,
-    if (sharingName != null) 'sharing_name': sharingName,
-    if (sharesOneList || capturePaused) 'capture_paused': capturePaused,
-    if (independent) ...{
-      'list_id': listId,
-      'seed_key': seedKey,
-      'open_count': openCount,
-    },
+    'capture_paused': capturePaused,
+    'list_id': listId,
+    'seed_key': seedKey,
+    'open_count': openCount,
   };
 
   Household copyWith({String? name, bool? isDefault, bool? capturePaused}) =>
@@ -173,13 +154,11 @@ class const Household({
         name: name ?? this.name,
         isDefault: isDefault ?? this.isDefault,
         memberCount: memberCount,
-        kind: kind,
         role: role,
         premium: premium,
         joinApproval: joinApproval,
         listId: listId,
         seedKey: seedKey,
-        sharingName: sharingName,
         openCount: openCount,
         capturePaused: capturePaused ?? this.capturePaused,
       );
@@ -266,7 +245,6 @@ class const AccountDeletedNotice({
 
 final class const NeedsHousehold(
   final String userId, {
-  final bool independent = false,
 
   /// Joins waiting for an owner or admin: the user waits instead of
   /// creating a household, or creates one anyway.
@@ -288,21 +266,10 @@ final class const InHousehold(
   /// [households].
   final List<JoinRequest> requests = const [],
 }) extends Session {
-  bool get independent => household.independent;
-  bool get tracksListAccess =>
-      households.any((h) => h.sharesOneList || h.capturePaused);
-
   /// The one Siri, Alexa and AI assistants act in.
   Household get defaultHousehold =>
       households.where((h) => h.isDefault).firstOrNull ?? households.first;
 }
-
-/// Whether [session] is an independent list, signed in or still setting up.
-bool independentMembership(Session session) => switch (session) {
-  InHousehold(:final independent) ||
-  NeedsHousehold(:final independent) => independent,
-  _ => false,
-};
 
 /// The household of [households] with id [shown], else the default one.
 Household _pick(List<Household> households, String? shown) =>
@@ -387,16 +354,6 @@ class SessionCubit(
     // A later yes notes the Play-test mark once; a household change does
     // not, until that yes (Art. 6(1)(a)).
     _analyticsWatch = analytics?.stream.listen((_) => _syncPlayTest(state));
-    var flat = _flatFlag;
-    _listFlagWatch = analytics?.flags.stream.listen((_) {
-      if (_flatFlag != flat) {
-        flat = _flatFlag;
-        if (_client.auth.currentUser != null) {
-          unawaited(refresh().catchError((Object _) {}));
-        }
-      }
-    });
-    // Also replays a failed browser sign-in that supabase_flutter read from
     // the return URL before this cubit existed.
     _auth = _client.auth.onAuthStateChange.listen(
       (event) => unawaited(_load(event.session?.user.id)),
@@ -411,29 +368,7 @@ class SessionCubit(
   }
 
   late final StreamSubscription<AuthState> _auth;
-  StreamSubscription<Map<String, bool>>? _listFlagWatch;
   ({String userId, Future<void> Function() stop})? _accessWatch;
-
-  bool get _flatFlag => analytics?.flags.isOn(independentListsFlag) ?? false;
-
-  Future<({List<dynamic> rows, bool independent})> _memberships() async {
-    if (_flatFlag) {
-      try {
-        final rows = await _client.rpc<List<dynamic>?>('my_shopping_lists');
-        if (rows != null) {
-          return (rows: rows, independent: true);
-        }
-      } on PostgrestException catch (e) {
-        // A build may arrive before the additive migration.
-        if (e.code != 'PGRST202') {
-          rethrow;
-        }
-      }
-    }
-    // A rollout change can hide the flat picker while individual lists
-    // are still shared. Keep their removal signals and capture state.
-    return (rows: await readMemberships(_client), independent: false);
-  }
 
   /// The user whose household the server last confirmed.
   String? _loadedFor;
@@ -605,7 +540,7 @@ class SessionCubit(
     });
   }
 
-  /// Reads the user's households (`my_households()`) and shows [show], or
+  /// Reads the user's households (`my_shopping_lists()`) and shows [show], or
   /// the one shown now, or the one shown last on this device, while the
   /// user is in it; else the default one.
   Future<void> refresh({String? show}) async {
@@ -640,7 +575,7 @@ class SessionCubit(
     final told = await _cache.toldRemovals(userId);
     final ownRequests = _ownRequests();
     final ownRemovals = _ownRemovals();
-    final (:rows, :independent) = await _memberships();
+    final rows = await readMemberships(_client);
     final own = await ownRequests;
     final removals = await ownRemovals;
     if (reload != _reloads) {
@@ -692,7 +627,7 @@ class SessionCubit(
           _ => cached?.shown,
         };
     final next = households.isEmpty
-        ? NeedsHousehold(userId, requests: requests, independent: independent)
+        ? NeedsHousehold(userId, requests: requests)
         : InHousehold(
             userId,
             _pick(households, shown),
@@ -836,7 +771,7 @@ class SessionCubit(
   /// once, and on the server for the user's other devices. Households [ids]
   /// leaves out stay after the named ones. A refusal puts the order back
   /// and throws [HouseholdError].
-  Future<void> reorderHouseholds(List<String> ids) async {
+  Future<void> reorderLists(List<String> ids) async {
     if (state case InHousehold(
       :final userId,
       :final household,
@@ -909,7 +844,6 @@ class SessionCubit(
   Future<void> pinCapture(Household target) async {
     final before = state;
     if (before is! InHousehold ||
-        !before.independent ||
         target.listId == null ||
         !before.households.any((h) => h.listId == target.listId)) {
       throw const HouseholdError(HouseholdProblem.other);
@@ -986,53 +920,10 @@ class SessionCubit(
         await refresh(show: scope);
       });
 
-  /// Makes [householdId] the one Siri, Alexa and AI assistants act in.
-  /// Throws [HouseholdError].
-  Future<void> setDefault(String householdId) async {
-    await householdCall(
-      () => _client.rpc<void>(
-        'set_default_household',
-        params: {'p_household': householdId},
-      ),
-    );
-    await householdCall(refresh);
-  }
-
-  /// The list Siri, Alexa and AI assistants add to in [householdId] when
-  /// no list is named (job 207): the user's pick, else its first list.
-  /// Null when the user is not in it. Throws [HouseholdError].
-  Future<String?> defaultList(String householdId) => householdCall(
-    () => _client.rpc<String?>(
-      'default_list',
-      params: {'p_household': householdId},
-    ),
-  );
-
-  /// [householdId]'s lists in their order. Throws [HouseholdError].
-  Future<List<HouseholdList>> lists(String householdId) => householdCall(
-    () async => [
-      for (final row
-          in await _client.rest
-              .from('lists')
-              .select('id, name, position, seed_key')
-              .eq('household_id', householdId)
-              .order('position', ascending: true)
-              .order('created_at', ascending: true)
-              .order('id', ascending: true))
-        HouseholdList.fromJson(row),
-    ],
-  );
-
-  /// Makes [listId] the user's [defaultList] in its household; showing
-  /// another list does not. Throws [HouseholdError].
-  Future<void> setDefaultList(String listId) => householdCall(
-    () => _client.rpc<void>('set_default_list', params: {'p_list': listId}),
-  );
-
   /// Renames [householdId] for everyone in it. Throws [HouseholdError].
   Future<void> rename(String householdId, String name) async {
     final session = state;
-    if (session is InHousehold && session.independent) {
+    if (session is InHousehold) {
       final list = session.households
           .where((h) => h.id == householdId)
           .firstOrNull;
@@ -1048,33 +939,22 @@ class SessionCubit(
       await householdCall(refresh);
       return;
     }
-    await householdCall(
-      () => _client.rest
-          .from('households')
-          .update({'name': name.trim()})
-          .eq('id', householdId),
-    );
-    await householdCall(refresh);
+    throw const HouseholdError(HouseholdProblem.other);
   }
 
-  /// Leaves [householdId]; the user's other households stay. As its last
-  /// member the user confirms deletion. Leaving the shown household shows the
-  /// default one; leaving the last one, onboarding. Throws
-  /// [HouseholdError].
+  /// The server verifies the last-member decision under lock.
   Future<void> leave(
     String householdId, {
-    Household? confirmedList,
-    bool? confirmedLast,
+    required Household confirmedList,
+    required bool confirmedLast,
   }) async {
     _leaving.add(householdId);
     final Map<String, dynamic> result;
     try {
       result = await householdCall(
         () => _client.rpc<Map<String, dynamic>>(
-          confirmedList == null ? 'leave_household' : 'leave_shopping_list',
-          params: confirmedList == null
-              ? {'p_household': householdId, 'p_archive': false}
-              : {'p_list': confirmedList.listId, 'p_delete': confirmedLast},
+          'leave_shopping_list',
+          params: {'p_list': confirmedList.listId, 'p_delete': confirmedLast},
         ),
       );
     } on HouseholdError catch (e) {
@@ -1117,19 +997,15 @@ class SessionCubit(
       ];
       final kept = switch (rest) {
         [final first, ...final others] when !rest.any((h) => h.isDefault) => [
-          // Keeps its role, kind and Premium: a failed reload after this must
+          // Keeps its role and Premium: a failed reload after this must
           // not hide an admin's controls.
-          first.copyWith(isDefault: true, capturePaused: household.independent),
+          first.copyWith(isDefault: true, capturePaused: true),
           ...others,
         ],
         _ => rest,
       };
       final next = kept.isEmpty
-          ? NeedsHousehold(
-              userId,
-              requests: requests,
-              independent: household.independent,
-            )
+          ? NeedsHousehold(userId, requests: requests)
           : InHousehold(
               userId,
               _pick(kept, household.id == householdId ? null : household.id),
@@ -1148,38 +1024,16 @@ class SessionCubit(
     }
   }
 
-  /// Creates a household named [name] with [stores] in that order (no
-  /// store without a pick), links those of a chain to it, and shows it;
-  /// returns its id. [kind] is who the user shops with there (`partner`,
-  /// `family`, `flat`, `club`, `solo`), null when not asked; [from] where it
-  /// was created, for analytics.
-  ///
-  /// Each call is one household: onboarding may call it once per household
-  /// it creates, one after the other, and the last one created is shown.
-  /// Calling again with the same arguments after a failure (a lost answer,
-  /// a double tap while one is out) sends the same request id, so the
-  /// server answers with the household it made and creates no second one.
-  /// A caller that must survive an app kill passes its own kept
-  /// [requestId] (the guided start's draft, job 168c).
-  /// Throws [HouseholdError]: [HouseholdProblem.tooManyHouseholds] at 20
-  /// households, [HouseholdProblem.offline] without an answer.
-  Future<String> createHousehold(
+  /// Create a private list, reusing the request ID across retries.
+  Future<String> createShoppingList(
     String name, {
     List<NewStore> stores = const [],
-    String? kind,
     HouseholdOrigin from = HouseholdOrigin.onboarding,
     String? requestId,
   }) async {
-    final independent = switch (state) {
-      NeedsHousehold(:final independent) ||
-      InHousehold(:final independent) => independent,
-      _ => false,
-    };
     final key = jsonEncode([
-      independent,
       name,
       [for (final s in stores) s.toJson()],
-      kind,
     ]);
     requestId ??= switch (_create) {
       (key: final k, :final requestId) when k == key => requestId,
@@ -1188,18 +1042,15 @@ class SessionCubit(
     _create = (key: key, requestId: requestId);
     final response = await householdCall(
       () => _client.rpc<Object?>(
-        independent ? 'create_independent_list' : 'create_household',
+        'create_independent_list',
         params: {
           'p_name': name,
-          if (!independent) 'p_default_stores': false,
           'p_stores': [for (final s in stores) s.name],
           'p_request_id': requestId,
-          if (!independent) 'p_kind': kind,
         },
       ),
     );
-    final created = independent ? {'id': response} : response;
-    if (created case {'id': final String id}) {
+    if (response case final String id) {
       if (_created.add(id)) {
         _trackIn(id, 'household_created', {
           'store_count': stores.length,
@@ -1469,8 +1320,7 @@ class SessionCubit(
 
   void _followListAccess(Session session) {
     final userId = switch (session) {
-      InHousehold(:final userId, tracksListAccess: true) ||
-      NeedsHousehold(:final userId, independent: true) => userId,
+      InHousehold(:final userId) || NeedsHousehold(:final userId) => userId,
       _ => null,
     };
     if (_accessWatch?.userId == userId) {
@@ -1571,7 +1421,6 @@ class SessionCubit(
   Future<void> close() async {
     _retry?.cancel();
     await _analyticsWatch?.cancel();
-    await _listFlagWatch?.cancel();
     await _accessWatch?.stop();
     await _auth.cancel();
     await _requestWatch?.stop();

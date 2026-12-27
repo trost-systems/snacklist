@@ -18,7 +18,7 @@ import '../more/more_harness.dart';
 import 'fonts.dart';
 
 /// Labels stay clear of a hex's pointed ends at large text (job 154): on a
-/// 375 px phone at 150 % text, the settings segments, a category pill and
+/// 375 px phone at 150 % text, the settings segments, a store row and
 /// the edit sheet's chips and options keep [hexLabelClearance] between
 /// their lines and the hex's outline.
 void main() {
@@ -104,17 +104,15 @@ void main() {
     expect(hexTextInset(32), closeTo(0.2887 * 32 + 4, 0.001));
   });
 
-  testWidgets("a store's category pills keep their titles off the tips", (
-    tester,
-  ) async {
+  testWidgets('store rows keep their titles off the tips', (tester) async {
     large(tester);
     await pumpMore(
       tester,
-      location: storeDetailsPath('lidl'),
+      location: editPath,
       size: phone,
       routes: listTabRoutes(),
     );
-    for (final name in ['Obst & Gemüse', 'Kühlregal']) {
+    for (final name in ['Lidl', 'dm']) {
       final title = find.text(name);
       final face = tester.getRect(
         find.ancestor(of: title, matching: find.byType(InkWell)).first,

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:family_groceries/analytics/events.dart';
 import 'package:family_groceries/household/invite_repository.dart';
@@ -22,27 +21,25 @@ const offline =
 
 void main() {
   group('Step 1', () {
-    testWidgets('offers create and join; create starts the guided start at '
-        '"Mit wem"', (tester) async {
+    testWidgets('create opens a new private list', (tester) async {
       final o = await pumpOnboarding(tester, location: '/');
       expect(location(o), '/welcome');
       expect(find.text('Willkommen bei Snacklist'), findsOneWidget);
-      expect(find.text('Haushalt erstellen'), findsOneWidget);
-      expect(find.text('Einladung annehmen'), findsOneWidget);
+      expect(find.text('Neue Liste'), findsOneWidget);
+      expect(find.text('Mit Code beitreten'), findsOneWidget);
       await tapKey(tester, 'onboarding-join');
       expect(location(o), '/join');
       o.router.go('/welcome');
       await tester.pumpAndSettle();
       await tapKey(tester, 'onboarding-create');
-      expect(location(o), '/start/who');
-      expect(find.text('Mit wem kaufst du ein?'), findsOneWidget);
+      expect(location(o), newHouseholdPath);
     });
 
     testWidgets('in English', (tester) async {
       await pumpOnboarding(tester, location: '/', locale: const Locale('en'));
       expect(find.text('Welcome to Snacklist'), findsOneWidget);
-      expect(find.text('Create a household'), findsOneWidget);
-      expect(find.text('Join with an invite'), findsOneWidget);
+      expect(find.text('New list'), findsOneWidget);
+      expect(find.text('Join with a code'), findsOneWidget);
     });
 
     testWidgets('a pending invite skips it and opens the join screen', (
@@ -64,7 +61,7 @@ void main() {
     ) async {
       final o = await pumpOnboarding(tester, location: '/join/ABCD2345');
       expect(o.pending.code, 'ABCD2345');
-      expect(find.text('Einladung in den Haushalt'), findsOneWidget);
+      expect(find.text('Du bist zu dieser Liste eingeladen'), findsOneWidget);
       expect(find.text('Familie Trost'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'ABCD2345'), findsOneWidget);
       await tapKey(tester, 'join-confirm');
@@ -206,7 +203,7 @@ void main() {
         locale: const Locale('en'),
       );
       expect(find.text('This code is invalid or has expired.'), findsOneWidget);
-      expect(find.text('Join with an invite'), findsOneWidget);
+      expect(find.text('Join with a code'), findsOneWidget);
     });
   });
 
@@ -221,11 +218,11 @@ void main() {
         location: '/join/ABCD2345',
         session: inHome,
       );
-      expect(find.text('Haushalt beitreten'), findsWidgets);
+      expect(find.text('Liste beitreten'), findsWidgets);
       expect(find.textContaining('verlässt'), findsNothing);
       expect(find.textContaining('gelöscht'), findsNothing);
       expect(
-        find.widgetWithText(FilledButton, 'Haushalt beitreten'),
+        find.widgetWithText(FilledButton, 'Liste beitreten'),
         findsOneWidget,
       );
       await tapKey(tester, 'join-confirm');
@@ -288,7 +285,7 @@ void main() {
         session: inHome,
         locale: const Locale('en'),
       );
-      expect(find.text('Join a household'), findsWidgets);
+      expect(find.text('Join list'), findsWidgets);
       expect(find.text('Cancel'), findsOneWidget);
     });
   });
@@ -306,7 +303,7 @@ void main() {
       );
       expect(
         find.text(
-          'Dieser Haushalt hat eine frühere Freischaltung. Snacklist Premium '
+          'Diese Liste hat eine frühere Freischaltung. Snacklist Premium '
           'selbst gilt für dein Konto.',
         ),
         findsOneWidget,
@@ -397,7 +394,7 @@ void main() {
       );
       expect(
         find.text(
-          'This household has an earlier unlock. '
+          'This list has an earlier unlock. '
           'Snacklist Premium itself applies to your account.',
         ),
         findsOneWidget,
@@ -421,27 +418,23 @@ void main() {
     });
   });
 
-  group("the new household's invite step", () {
+  group('creating a private list', () {
     const inHome = InHousehold('peter', home, [home]);
 
-    testWidgets("the switcher's Neuer Haushalt creates one more, then "
-        'offers its invites, not the guided start', (tester) async {
+    testWidgets('another list starts private and opens immediately', (
+      tester,
+    ) async {
       final o = await pumpOnboarding(
         tester,
         location: newHouseholdPath,
         session: inHome,
       );
-      expect(find.text('Neuer Haushalt'), findsOneWidget);
+      expect(find.text('Neue Liste'), findsOneWidget);
       await tester.enterText(key('household-name'), 'Ferienhaus');
       await tapKey(tester, 'skip-stores');
       expect(o.session.creates, [('Ferienhaus', '')]);
       expect(o.session.origins, [HouseholdOrigin.switcher]);
-      expect(location(o), invitePartnerPath);
-      expect(key('invite-partner-screen'), findsOneWidget);
-      expect(find.text('Gemeinsam einkaufen'), findsOneWidget);
-      expect(find.text('Leute einladen'), findsOneWidget);
-      expect(find.text(joinPageHintDe).hitTestable(), findsOneWidget);
-      await tapKey(tester, 'invite-later');
+      expect(key('invite-partner-screen'), findsNothing);
       expect(location(o), '/');
       expect(o.onboarding.state, isNull);
     });
@@ -462,8 +455,8 @@ void main() {
     });
 
     for (final (locale, message) in [
-      (const Locale('de'), 'Gib einen Namen mit 1 bis 80 Zeichen ein.'),
-      (const Locale('en'), 'Enter a name of 1 to 80 characters.'),
+      (const Locale('de'), 'Wähle einen Namen mit 1 bis 60 Zeichen.'),
+      (const Locale('en'), 'Choose a name with 1 to 60 characters.'),
     ]) {
       testWidgets('an empty name says so once, under the field '
           '(${locale.languageCode})', (tester) async {
@@ -497,7 +490,7 @@ void main() {
       await pumpOnboarding(tester, location: newHouseholdPath, session: inHome);
       await tapKey(tester, 'create-household');
       expect(tester.takeException(), isNull);
-      const message = 'Gib einen Namen mit 1 bis 80 Zeichen ein.';
+      const message = 'Wähle einen Namen mit 1 bis 60 Zeichen.';
       expect(find.text(message).hitTestable(), findsOneWidget);
       final field = tester.widget<TextField>(key('household-name'));
       expect(field.focusNode?.hasFocus, isTrue);
@@ -506,7 +499,7 @@ void main() {
     testWidgets('typing a name takes the error away', (tester) async {
       await pumpOnboarding(tester, location: newHouseholdPath, session: inHome);
       await tapKey(tester, 'create-household');
-      const message = 'Gib einen Namen mit 1 bis 80 Zeichen ein.';
+      const message = 'Wähle einen Namen mit 1 bis 60 Zeichen.';
       expect(find.text(message), findsOneWidget);
       await tester.enterText(key('household-name'), 'F');
       await tester.pump();
@@ -527,166 +520,6 @@ void main() {
       expect(find.text(offline), findsOneWidget);
       expect(key('create-problem'), findsOneWidget);
       expect(location(o), newHouseholdPath);
-    });
-
-    testWidgets('makes one invite, opens the share sheet with link and code', (
-      tester,
-    ) async {
-      final o = await pumpOnboarding(
-        tester,
-        location: invitePartnerPath,
-        session: inHome,
-      );
-      expect(find.text('Später'), findsOneWidget);
-      o.invites.hold = Completer();
-      await tester.tap(key('invite-partner'));
-      await tester.pump();
-      await tester.tap(key('invite-partner'), warnIfMissed: false);
-      o.invites.hold!.complete();
-      await tester.pumpAndSettle();
-      expect(o.invites.created, hasLength(1));
-      final code = o.invites.created.single.code;
-      expect(o.sharer.shared, [
-        // No APP_URL in tests: the code alone.
-        'Komm in unseren Snacklist-Haushalt. Code: $code',
-      ]);
-      expect(find.bySemanticsLabel('Code $code'), findsOneWidget);
-      expect(
-        find.textContaining('gültig bis 6. November 2026'),
-        findsOneWidget,
-      );
-      final events = await sentEvents(tester, o);
-      expect(events.map((e) => e['event']), ['invite_sent', 'list_shared']);
-      final properties = events.first['properties']! as Map;
-      expect(properties['channel'], 'share_sheet');
-      expect(properties['context'], 'onboarding');
-      expect(jsonEncode(events), isNot(contains(code)));
-      await tapKey(tester, 'invite-later');
-      expect(location(o), '/');
-    });
-
-    testWidgets('denied clipboard never says copied or records a handout', (
-      tester,
-    ) async {
-      final o = await pumpOnboarding(
-        tester,
-        location: invitePartnerPath,
-        session: inHome,
-        sharer: FakeSharer(available: false)..denyCopy = true,
-      );
-      await tapKey(tester, 'invite-partner');
-      await tapKey(tester, 'invite-copy-code');
-      expect(o.sharer.copied, isEmpty);
-      expect(find.text('Code kopiert'), findsNothing);
-      expect(
-        find.text('Kopieren fehlgeschlagen. Versuch es erneut.'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('Cannot copy'), findsNothing);
-      expect(await sentEvents(tester, o), isEmpty);
-    });
-
-    testWidgets('without a share sheet: copy the code, counted once', (
-      tester,
-    ) async {
-      final o = await pumpOnboarding(
-        tester,
-        location: invitePartnerPath,
-        session: inHome,
-        sharer: FakeSharer(available: false),
-      );
-      await tapKey(tester, 'invite-partner');
-      expect(o.sharer.shared, isEmpty);
-      expect(key('invite-share'), findsNothing);
-      await tapKey(tester, 'invite-copy-code');
-      expect(o.sharer.copied, [o.invites.created.single.code]);
-      expect(find.text('Code kopiert'), findsOneWidget);
-      final events = await sentEvents(tester, o);
-      final sent = events.where((e) => e['event'] == 'invite_sent');
-      expect(sent.map((e) => (e['properties']! as Map)['channel']), [
-        'copy_code',
-      ]);
-      expect(events.map((e) => e['event']), ['invite_sent', 'list_shared']);
-    });
-
-    testWidgets('offline says so; the retry makes the invite', (tester) async {
-      final invites = FakeInvites()..next = HouseholdProblem.offline;
-      final o = await pumpOnboarding(
-        tester,
-        location: invitePartnerPath,
-        session: inHome,
-        invites: invites,
-      );
-      await tapKey(tester, 'invite-partner');
-      expect(find.text(offline), findsOneWidget);
-      expect(o.invites.created, isEmpty);
-      await tapKey(tester, 'invite-partner');
-      expect(o.invites.created, hasLength(1));
-      // Analytics sends what the share queued.
-      await tester.pump(const Duration(seconds: 6));
-    });
-
-    testWidgets('in English', (tester) async {
-      final o = await pumpOnboarding(
-        tester,
-        location: invitePartnerPath,
-        session: inHome,
-        locale: const Locale('en'),
-      );
-      expect(find.text('Shop together'), findsOneWidget);
-      expect(find.text('Invite people'), findsOneWidget);
-      expect(find.text(joinPageHintEn).hitTestable(), findsOneWidget);
-      expect(find.text('Later'), findsOneWidget);
-      await tapKey(tester, 'invite-partner');
-      expect(
-        o.sharer.shared.single,
-        startsWith('Join our Snacklist household.'),
-      );
-      await tester.pump(const Duration(seconds: 6));
-    });
-  });
-
-  group("More's Einladungen", () {
-    const inHome = InHousehold('peter', home, [home]);
-
-    testWidgets('lists open invites; revoking one removes it', (tester) async {
-      final invites = FakeInvites();
-      await invites.create('home');
-      await invites.create('home');
-      final o = await pumpOnboarding(
-        tester,
-        location: '/more/invites',
-        session: inHome,
-        invites: invites,
-      );
-      final [first, second] = invites.created;
-      expect(find.text(joinPageHintDe).hitTestable(), findsOneWidget);
-      expect(find.bySemanticsLabel('Code ${first.code}'), findsOneWidget);
-      expect(find.bySemanticsLabel('Code ${second.code}'), findsOneWidget);
-      final revoke = find.descendant(
-        of: key('invite-${first.code}'),
-        matching: key('invite-revoke'),
-      );
-      await scrollTo(tester, revoke);
-      await tester.pumpAndSettle();
-      await tester.tap(revoke);
-      await tester.pumpAndSettle();
-      expect(o.invites.revoked, [first.id]);
-      expect(find.bySemanticsLabel('Code ${first.code}'), findsNothing);
-      expect(find.byType(SnackBar), findsNothing, reason: 'its card is gone');
-    });
-
-    testWidgets('a new invite is shared from the settings', (tester) async {
-      final o = await pumpOnboarding(
-        tester,
-        location: '/more/invites',
-        session: inHome,
-      );
-      await tapKey(tester, 'invite-new');
-      expect(o.invites.created, hasLength(1));
-      final events = await sentEvents(tester, o);
-      expect(events.map((e) => e['event']), ['invite_sent', 'list_shared']);
-      expect((events.first['properties']! as Map)['context'], 'settings');
     });
   });
 }

@@ -57,12 +57,12 @@ b=$(signup bob); B=$(jq -r .access_token <<<"$b"); B_ID=$(jq -r .user.id <<<"$b"
 c=$(signup carl); C=$(jq -r .access_token <<<"$c"); C_ID=$(jq -r .user.id <<<"$c")
 check 'three users signed up' "$([[ $A != null && $B != null && $C != null ]] && echo ok)" ok
 
-HH=$(rpc "$A" create_household '{"p_name":"Smoke","p_stores":["Supermarkt"]}' | jq -r .id)
+HH=$(rpc "$A" create_independent_list '{"p_request_id":"ff6061bf-ef58-410a-8da8-80177a202dbc","p_name":"Smoke","p_stores":["Supermarkt"]}' | jq -r .)
 CODE=$(rpc "$A" create_invite "{\"p_household\":\"$HH\"}" | jq -r .code)
-check 'Bob joins' "$(rpc "$B" join_household "{\"p_code\":\"$CODE\"}" | jq -r .)" "$HH"
+check 'Bob joins' "$(rpc "$B" accept_invite "{\"p_mode\":\"add\",\"p_code\":\"$CODE\"}" | jq -r .household_id)" "$HH"
 # Invites are single use (job 22): Carl gets his own.
 CODE=$(rpc "$A" create_invite "{\"p_household\":\"$HH\"}" | jq -r .code)
-check 'Carl joins' "$(rpc "$C" join_household "{\"p_code\":\"$CODE\"}" | jq -r .)" "$HH"
+check 'Carl joins' "$(rpc "$C" accept_invite "{\"p_mode\":\"add\",\"p_code\":\"$CODE\"}" | jq -r .household_id)" "$HH"
 
 rest "$A" POST items "{\"household_id\":\"$HH\",\"name\":\"Milch\"}" >/dev/null
 rest "$B" POST items "[{\"household_id\":\"$HH\",\"name\":\"Brot\"},{\"household_id\":\"$HH\",\"name\":\"Kaffee\"}]" >/dev/null

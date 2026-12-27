@@ -225,7 +225,7 @@ void main() {
       await typeAndPause(tester, 'Milch');
       await tester.pumpAndSettle();
       final gesture = await tester.startGesture(
-        tester.getCenter(find.byKey(const ValueKey('chip-category'))),
+        tester.getCenter(find.byKey(const ValueKey('chip-store'))),
       );
       gate.complete();
       for (var i = 0; i < 5; i++) {
@@ -415,16 +415,9 @@ void main() {
       ),
     ];
 
-    /// The category of the list's block that holds [name].
-    String? blockOf(WidgetTester tester, String name) => tester
-        .widgetList<CategoryDivider>(find.byType(CategoryDivider))
-        .where((d) => d.block.items.any((i) => i.name == name))
-        .single
-        .block
-        .category
-        ?.id;
-
-    testWidgets('flag on: sorts into the Kühlregal at once', (tester) async {
+    testWidgets('flag on: classifies without a visible category', (
+      tester,
+    ) async {
       await pumpList(tester, stable: true, seed: groceryCategories);
       repo.online = false;
       await open(tester);
@@ -433,7 +426,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(repo.rows, isEmpty, reason: 'nothing reached the server');
       expect(items(tester).single.categoryId, 'chilled');
-      expect(blockOf(tester, 'Milch'), 'chilled');
+      expect(find.byType(CategoryDivider), findsNothing);
     });
 
     testWidgets('flag off: waits unsorted for the server', (tester) async {
@@ -445,7 +438,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(repo.rows, isEmpty, reason: 'nothing reached the server');
       expect(items(tester).single.categoryId, isNull);
-      expect(blockOf(tester, 'Milch'), isNull);
+      expect(find.byType(CategoryDivider), findsNothing);
     });
   });
 }

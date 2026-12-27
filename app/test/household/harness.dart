@@ -6,19 +6,14 @@ import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/household/create_household_screen.dart';
-import 'package:family_groceries/household/household_kind.dart';
-import 'package:family_groceries/household/household_page.dart';
-import 'package:family_groceries/household/invite_partner_screen.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/invite_share.dart';
-import 'package:family_groceries/household/invites_page.dart';
 import 'package:family_groceries/household/join_request_waiting.dart';
 import 'package:family_groceries/household/join_screen.dart';
 import 'package:family_groceries/household/paste_invite.dart';
 import 'package:family_groceries/household/pending_invite.dart';
 import 'package:family_groceries/household/welcome_screen.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
-import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/onboarding/draft.dart';
 import 'package:family_groceries/onboarding/onboarding_cubit.dart';
 import 'package:family_groceries/onboarding/start_screen.dart';
@@ -341,23 +336,16 @@ class MemoryOnboardingPaywallCache() implements OnboardingPaywallCache {
 
 /// The guided start's draft, in memory (job 168b).
 class MemoryOnboardingStore({var String? json}) implements OnboardingStore {
-  final later = <String, List<HouseholdKind>>{};
-
   @override
   Future<String?> onboardingDraft() async => json;
 
   @override
   Future<void> saveOnboardingDraft(String? json) async => this.json = json;
-
-  @override
-  Future<void> saveLaterKinds(String userId, List<HouseholdKind> kinds) async =>
-      later[userId] = kinds;
 }
 
 /// What the guided start sent: kinds and items per household; [fail] fails
 /// the next call once.
 class FakeOnboardingBackend() implements OnboardingBackend {
-  final kinds = <String, HouseholdKind>{};
   final items = <String, List<DraftItem>>{};
   HouseholdProblem? fail;
 
@@ -366,12 +354,6 @@ class FakeOnboardingBackend() implements OnboardingBackend {
       fail = null;
       throw HouseholdError(problem);
     }
-  }
-
-  @override
-  Future<void> setKind(String householdId, HouseholdKind kind) async {
-    _answer();
-    kinds[householdId] = kind;
   }
 
   @override
@@ -407,7 +389,7 @@ class FakeSharer({final bool available = true}) implements InviteSharer {
   var denyCopy = false;
 }
 
-/// A session the test drives: [join], [createHousehold] and the other
+/// A session the test drives: [join], [createShoppingList] and the other
 /// household calls record the call and move on as the server would, or
 /// fail with [fail].
 class TestSession(super.initialState)
@@ -427,7 +409,6 @@ class TestSession(super.initialState)
   final createStores = <List<NewStore>>[];
 
   /// Each create's kind, null when none was sent.
-  final createKinds = <String?>[];
   final origins = <HouseholdOrigin>[];
 
   /// The household each create request id made.
@@ -499,7 +480,6 @@ class TestSession(super.initialState)
             listId: household.listId,
             role: household.role,
             isDefault: true,
-            kind: household.kind,
           )
         : household;
     emit(InHousehold('peter', shown, [...others, shown]));
@@ -542,10 +522,9 @@ class TestSession(super.initialState)
   }
 
   @override
-  Future<String> createHousehold(
+  Future<String> createShoppingList(
     String name, {
     List<NewStore> stores = const [],
-    String? kind,
     HouseholdOrigin from = HouseholdOrigin.onboarding,
     String? requestId,
   }) async {
@@ -556,26 +535,13 @@ class TestSession(super.initialState)
     }
     creates.add((name, [for (final s in stores) s.name].join(', ')));
     createStores.add(stores);
-    createKinds.add(kind);
     origins.add(from);
     await _answer();
     final id = _households.isEmpty ? 'home' : 'new-${creates.length}';
     if (requestId != null) {
       createdBy[requestId] = id;
     }
-    final list = switch (state) {
-      InHousehold(independent: true) || NeedsHousehold(independent: true) => id,
-      _ => null,
-    };
-    _show(
-      Household(
-        id: id,
-        name: name,
-        listId: list,
-        role: list != null ? HouseholdRole.owner : HouseholdRole.member,
-        kind: HouseholdKind.parse(kind),
-      ),
-    );
+    _show(Household(id: id, name: name, listId: id, role: HouseholdRole.owner));
     return id;
   }
 
@@ -589,12 +555,12 @@ class TestSession(super.initialState)
     }
   }
 
-  /// Each [reorderHouseholds] call's ids.
+  /// Each [reorderLists] call's ids.
   final reorders = <List<String>>[];
 
   /// Shows the new order at once, as the cubit does; a [fail] puts it back.
   @override
-  Future<void> reorderHouseholds(List<String> ids) async {
+  Future<void> reorderLists(List<String> ids) async {
     reorders.add([...ids]);
     if (state case InHousehold(
       :final userId,
@@ -643,7 +609,6 @@ class TestSession(super.initialState)
     answered.add((id, accept));
   }
 
-  @override
   Future<void> setDefault(String householdId) async {
     defaults.add(householdId);
     await _answer();
@@ -654,39 +619,6 @@ class TestSession(super.initialState)
           for (final h in households) flip(h),
         ]),
       );
-    }
-  }
-
-  /// Each household's lists in their order, and the user's pick of them
-  /// for Siri, Alexa and AI (job 207); no pick means the first.
-  final householdLists = <String, List<HouseholdList>>{};
-  final defaultLists = <String, String>{};
-
-  /// Each [setDefaultList] call's list.
-  final listPicks = <String>[];
-
-  @override
-  Future<String?> defaultList(String householdId) async {
-    await _answer();
-    return defaultLists[householdId] ??
-        householdLists[householdId]?.firstOrNull?.id;
-  }
-
-  @override
-  Future<List<HouseholdList>> lists(String householdId) async {
-    await _answer();
-    return householdLists[householdId] ?? const [];
-  }
-
-  @override
-  Future<void> setDefaultList(String listId) async {
-    listPicks.add(listId);
-    await _answer();
-    for (final MapEntry(key: household, value: lists)
-        in householdLists.entries) {
-      if (lists.any((l) => l.id == listId)) {
-        defaultLists[household] = listId;
-      }
     }
   }
 
@@ -931,10 +863,6 @@ Future<Onboarding> pumpOnboarding(
       GoRoute(path: consentPath, builder: (_, _) => const Text('CONSENT')),
       GoRoute(path: yourNamePath, builder: (_, _) => const Text('YOUR NAME')),
       GoRoute(
-        path: invitesPath,
-        builder: (_, _) => const Scaffold(body: InvitesPage()),
-      ),
-      GoRoute(
         path: welcomePath,
         builder: (_, _) => const WelcomeScreen(),
         routes: [
@@ -945,17 +873,9 @@ Future<Onboarding> pumpOnboarding(
         ],
       ),
       GoRoute(
-        path: householdPath,
-        builder: (_, _) => const Scaffold(body: HouseholdPage()),
-      ),
-      GoRoute(
         path: newHouseholdPath,
         builder: (_, _) =>
-            const CreateHouseholdScreen(from: HouseholdOrigin.switcher),
-      ),
-      GoRoute(
-        path: invitePartnerPath,
-        builder: (_, _) => const InvitePartnerScreen(),
+            const CreateListScreen(from: HouseholdOrigin.switcher),
       ),
       GoRoute(
         path: startPath,

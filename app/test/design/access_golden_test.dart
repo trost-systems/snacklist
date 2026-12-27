@@ -89,11 +89,10 @@ void main() {
           );
           // Job 500 S1: the MCP key's dialog with its two choices fits at
           // every size (an overflow fails the test).
-          await tester.scrollUntilVisible(
-            find.byKey(const ValueKey('access-token-create')),
-            200,
-          );
-          await tester.tap(find.byKey(const ValueKey('access-token-create')));
+          final create = find.byKey(const ValueKey('access-token-create'));
+          await tester.scrollUntilVisible(create.hitTestable(), 200);
+          await tester.pumpAndSettle();
+          await tester.tap(create);
           await tester.pumpAndSettle();
           expect(find.byType(AlertDialog), findsOneWidget);
           expect(find.byKey(const ValueKey('api-scope-write')), findsOneWidget);

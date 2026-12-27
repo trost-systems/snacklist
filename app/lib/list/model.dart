@@ -198,48 +198,6 @@ class const Catalog({
 
   HouseholdList? list(String? id) => lists.where((l) => l.id == id).firstOrNull;
 
-  /// [list] added after the others.
-  Catalog withList(HouseholdList list) => _withLists([...lists, list]);
-
-  Catalog withListName(String listId, String name) => _withLists([
-    for (final l in lists)
-      if (l.id == listId)
-        HouseholdList(
-          id: l.id,
-          name: name,
-          position: l.position,
-          seedKey: l.seedKey,
-        )
-      else
-        l,
-  ]);
-
-  Catalog withoutList(String listId) =>
-      _withLists([...lists.where((l) => l.id != listId)]);
-
-  /// The list order is the position in [ids].
-  Catalog withListOrder(List<String> ids) {
-    final byId = {for (final l in lists) l.id: l};
-    return _withLists([
-      for (final (i, id) in ids.indexed)
-        if (byId[id] case final l?)
-          HouseholdList(
-            id: l.id,
-            name: l.name,
-            position: i,
-            seedKey: l.seedKey,
-          ),
-    ]);
-  }
-
-  Catalog _withLists(List<HouseholdList> lists) => Catalog(
-    categories: categories,
-    stores: stores,
-    layout: layout,
-    members: members,
-    lists: lists,
-  );
-
   Member? member(String? id) => members.where((m) => m.id == id).firstOrNull;
 
   Category? get fallback =>

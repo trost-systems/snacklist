@@ -45,13 +45,13 @@ void main() {
     (NeedsHousehold('u'), '/welcome/waiting', '/welcome'),
     (household, '/welcome/waiting', '/'),
     (household, '/join', null),
-    (household, '/more/invites', null),
+    (household, '/more/invites', '/'),
     // Job 169b: one more household, its invite step and the household
     // page, in one only.
     (household, '/households/new', null),
-    (household, '/households/new/invite', null),
-    (household, '/more/household', null),
-    (NeedsHousehold('u'), '/households/new', '/welcome'),
+    (household, '/households/new/invite', '/'),
+    (household, '/more/household', '/'),
+    (NeedsHousehold('u'), '/households/new', null),
     (SignedOut(), '/households/new', '/start'),
     (SignedOut(), '/welcome', '/start'),
     // Job 462: an app link to the code entry, after sign-in.
@@ -278,7 +278,7 @@ void main() {
     (household, '/add', '/'),
     (household, '/stores/s1', '/'),
     (household, '/more', null),
-    (household, '/more/invites', null),
+    (household, '/more/invites', '/'),
     (household, '/more/settings', null),
     (household, '/join/ABCD2345', null),
     (household, '/nope', '/'),
@@ -803,7 +803,7 @@ void main() {
   // and the invite step until it is left.
   const stores = OnboardingDraft(step: OnboardingStep.stores);
   const created = OnboardingDraft(
-    step: OnboardingStep.invite,
+    step: OnboardingStep.setup,
     userId: 'u',
     householdId: 'h',
   );
@@ -854,12 +854,10 @@ void main() {
     ),
     (const NeedsHousehold('u'), '/join/ABCD2345', stores, false, null),
     (household, '/', stores, false, '/start/setup'),
-    (household, '/', created, false, '/start/invite'),
-    (household, '/start/invite', created, false, null),
-    // An unfinished invite step is the whole app: More, Anpassen and a
-    // deep link resume it. The shell opens only after it is left.
-    (household, '/more/settings', created, false, '/start/invite'),
-    (household, '/edit', created, false, '/start/invite'),
+    (household, '/', created, false, '/start/setup'),
+    (household, '/start/setup', created, false, null),
+    (household, '/more/settings', created, false, '/start/setup'),
+    (household, '/edit', created, false, '/start/setup'),
     (
       household,
       '/',
@@ -873,7 +871,7 @@ void main() {
     ),
     // The setup finishes before an MCP authorization opens.
     (household, '/start/setup?$next', stores, false, null),
-    (household, '/start/invite?$next', created, false, consent),
+    (household, '/start/setup?$next', created, false, null),
     // A draft of another household is not this one's.
     (
       const InHousehold('u', Household(id: 'other', name: 'O'), [
@@ -895,29 +893,6 @@ void main() {
     });
   }
 
-  test('an unfinished invite step ignores a shell link', () {
-    final memory = RedirectMemory();
-    expect(
-      memory.redirect(
-        household,
-        Uri.parse('/start/invite?next=%2Fmore%2Fsettings'),
-        draft: created,
-      ),
-      isNull,
-    );
-    expect(
-      memory.redirect(household, Uri.parse('/more/settings'), draft: created),
-      '/start/invite',
-    );
-    expect(
-      memory.redirect(household, Uri.parse('/'), draft: created),
-      '/start/invite',
-    );
-  });
-
-  // Peter's iOS repro: the email confirmation (and the same callback for a
-  // magic link or Google/Apple coming back) and „Open in the app“ must not
-  // open the shell while the guided start is unfinished.
   const callback = 'com.snacklist.app://login-callback?code=abc';
   const openMore = 'com.snacklist.app://open/more';
   const accountDraft = OnboardingDraft(step: OnboardingStep.account);
@@ -960,11 +935,11 @@ void main() {
     );
     expect(
       memory.redirect(household, Uri.parse(callback), draft: created),
-      '/start/invite',
+      '/start/setup',
     );
     expect(
       memory.redirect(household, Uri.parse(openMore), draft: created),
-      '/start/invite',
+      '/start/setup',
     );
   });
 
@@ -1016,6 +991,10 @@ void main() {
         .where((p) => p.startsWith(morePath));
     expect(more, containsAll([usageDataPath, tipsPath, moreLegalPath]));
     for (final path in more) {
+      if ({invitesPath, householdPath}.contains(path)) {
+        expect(authRedirect(household, Uri.parse(path)), '/');
+        continue;
+      }
       expect(authRedirect(household, Uri.parse(path)), isNull, reason: path);
     }
   });

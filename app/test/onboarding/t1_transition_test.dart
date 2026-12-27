@@ -85,19 +85,19 @@ void main() {
       'the body slides, mirrored going back', (tester) async {
     await pumpOnboarding(
       tester,
-      location: '/start/who',
-      draft: answered(OnboardingStep.who),
+      location: '/start/name',
+      draft: answered(OnboardingStep.name),
     );
     await _change(
       tester,
       act: () => tester.tap(_next),
-      incomingHeading: _l10n.nameTitle,
+      incomingHeading: _l10n.storesStepTitle,
       forward: true,
     );
     await _change(
       tester,
       act: () => tester.tap(find.byType(BackButton)),
-      incomingHeading: _l10n.whoTitle,
+      incomingHeading: _l10n.flatNameTitle,
       forward: false,
     );
   });
@@ -168,15 +168,15 @@ void main() {
       );
       await pumpOnboarding(
         tester,
-        location: '/start/who',
-        draft: answered(OnboardingStep.who),
+        location: '/start/name',
+        draft: answered(OnboardingStep.name),
       );
       final before = _chrome(tester);
       await tester.tap(_next);
       await tester.pump();
-      expect(find.text(_l10n.whoTitle), findsNothing);
-      expect(find.text(_l10n.nameTitle), findsOneWidget);
-      expect(_barValue(tester), closeTo(3 / 7, 0.0001));
+      expect(find.text(_l10n.flatNameTitle), findsNothing);
+      expect(find.text(_l10n.storesStepTitle), findsOneWidget);
+      expect(_barValue(tester), closeTo(4 / 6, 0.0001));
       _expectChromeStill(tester, before, 'at once');
       expect(tester.hasRunningAnimations, isFalse);
     });
@@ -189,19 +189,19 @@ void main() {
       );
       await pumpOnboarding(
         tester,
-        location: '/start/who',
-        draft: answered(OnboardingStep.who),
+        location: '/start/name',
+        draft: answered(OnboardingStep.name),
       );
       await tester.tap(_next);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text(_l10n.whoTitle), findsOneWidget);
-      expect(_barValue(tester), lessThan(3 / 7));
+      expect(find.text(_l10n.flatNameTitle), findsOneWidget);
+      expect(_barValue(tester), lessThan(4 / 6));
       set(tester);
       await tester.pump();
-      expect(find.text(_l10n.whoTitle), findsNothing);
-      expect(find.text(_l10n.nameTitle), findsOneWidget);
-      expect(_barValue(tester), closeTo(3 / 7, 0.0001));
+      expect(find.text(_l10n.flatNameTitle), findsNothing);
+      expect(find.text(_l10n.storesStepTitle), findsOneWidget);
+      expect(_barValue(tester), closeTo(4 / 6, 0.0001));
       expect(tester.hasRunningAnimations, isFalse);
     });
   }
@@ -210,8 +210,8 @@ void main() {
     final semantics = tester.ensureSemantics();
     await pumpOnboarding(
       tester,
-      location: '/start/who',
-      draft: answered(OnboardingStep.who),
+      location: '/start/name',
+      draft: answered(OnboardingStep.name),
     );
     await tester.tap(_next);
     await tester.pump();

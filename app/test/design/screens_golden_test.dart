@@ -8,7 +8,6 @@ import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/design/tokens.g.dart';
-import 'package:family_groceries/household/household_kind.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/edit_item_sheet.dart';
@@ -456,15 +455,26 @@ void main() {
       }
     }
 
-    // Job 169b: the switcher sheet over the list, and the household page.
+    // Job 169b: the list picker and the members of a shared list.
     const households = [
-      Household(id: 'home', name: 'Zuhause', isDefault: true, memberCount: 2),
-      Household(id: 'club', name: 'Sommerfest', memberCount: 12),
-      Household(id: 'parents', name: 'Eltern'),
+      Household(
+        id: 'home',
+        listId: 'home-list',
+        name: 'Zuhause',
+        isDefault: true,
+        memberCount: 2,
+      ),
+      Household(
+        id: 'club',
+        listId: 'club-list',
+        name: 'Sommerfest',
+        memberCount: 12,
+      ),
+      Household(id: 'parents', listId: 'parents-list', name: 'Eltern'),
     ];
     testWidgets('household sheet, $mode', (tester) async {
       await pumpShell(tester, brightness, households: households);
-      await tester.tap(find.byKey(const ValueKey('household-chip')));
+      await tester.tap(find.byKey(const ValueKey('list-switcher')));
       await tester.pumpAndSettle();
       await expectLater(
         find.byType(MaterialApp),
@@ -480,7 +490,7 @@ void main() {
         households: households,
         locale: const Locale('en'),
       );
-      await tester.tap(find.byKey(const ValueKey('household-chip')));
+      await tester.tap(find.byKey(const ValueKey('list-switcher')));
       await tester.pumpAndSettle();
       await expectLater(
         find.byType(MaterialApp),
@@ -488,13 +498,16 @@ void main() {
       );
     });
 
-    testWidgets('household page, $mode', (tester) async {
-      await pumpShell(
-        tester,
-        brightness,
-        households: households,
-        initialLocation: householdPath,
-      );
+    Future<void> members(WidgetTester tester) async {
+      await tester.tap(find.byKey(const ValueKey('list-switcher')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('manage-list-home-list')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('list members, $mode', (tester) async {
+      await pumpShell(tester, brightness, households: households);
+      await members(tester);
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/household-page-$mode.png'),
@@ -502,16 +515,16 @@ void main() {
     });
 
     // Job 169b W2: the owner's view of the members with their roles, and
-    // the invite sheet with an active group link and who joined.
+    // the invite sheet for a person joining that list.
     const owned = [
       Household(
         id: 'home',
+        listId: 'home-list',
         name: 'Zuhause',
         isDefault: true,
         memberCount: 4,
         role: HouseholdRole.owner,
         premium: true,
-        kind: HouseholdKind.family,
       ),
     ];
     FakeInvites crew() {
@@ -529,41 +542,13 @@ void main() {
           ),
           HouseholdMember(userId: 'mia', displayName: 'Mia'),
           HouseholdMember(userId: 'jonas', displayName: 'Jonas'),
-        ]
-        ..created.add(
-          Invite(
-            id: 'group-1',
-            code: 'HUMM4825',
-            // Local time, as the sheet shows it: the same text in every zone.
-            expiresAt: DateTime(2026, 12, 8, 10, 30),
-            kind: InviteKind.group,
-            maxUses: 50,
-            useCount: 2,
-          ),
-        );
-      invites.joinLists['group-1'] = [
-        InviteJoin(
-          userId: 'mia',
-          displayName: 'Mia',
-          joinedAt: DateTime.utc(2026, 11, 6, 18),
-        ),
-        InviteJoin(
-          userId: 'jonas',
-          displayName: 'Jonas',
-          joinedAt: DateTime.utc(2026, 11, 7, 9),
-        ),
-      ];
+        ];
       return invites;
     }
 
-    testWidgets('household page with roles, $mode', (tester) async {
-      await pumpShell(
-        tester,
-        brightness,
-        households: owned,
-        invites: crew(),
-        initialLocation: householdPath,
-      );
+    testWidgets('list members with roles, $mode', (tester) async {
+      await pumpShell(tester, brightness, households: owned, invites: crew());
+      await members(tester);
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/household-roles-$mode.png'),
@@ -571,14 +556,9 @@ void main() {
     });
 
     testWidgets('invite sheet, $mode', (tester) async {
-      await pumpShell(
-        tester,
-        brightness,
-        households: owned,
-        invites: crew(),
-        initialLocation: householdPath,
-      );
-      await tester.tap(find.byKey(const ValueKey('household-invite')));
+      await pumpShell(tester, brightness, households: owned, invites: crew());
+      await members(tester);
+      await tester.tap(find.byKey(const ValueKey('switcher-members-invite')));
       await tester.pumpAndSettle();
       await expectLater(
         find.byType(MaterialApp),
@@ -595,9 +575,9 @@ void main() {
         size: shellCompact,
         households: owned,
         invites: crew(),
-        initialLocation: householdPath,
       );
-      await tester.tap(find.byKey(const ValueKey('household-invite')));
+      await members(tester);
+      await tester.tap(find.byKey(const ValueKey('switcher-members-invite')));
       await tester.pumpAndSettle();
       await expectLater(
         find.byType(MaterialApp),
@@ -605,24 +585,25 @@ void main() {
       );
     });
 
-    // Job 169b K and L: a club's lists as tabs, the party list shown, who
-    // brings what under the items.
-    void party(FakeRepository repo, {bool many = false}) {
+    // Claims now live directly on the selected shared list.
+    const shared = [
+      Household(
+        id: 'club',
+        name: 'Sommerfest',
+        listId: 'party',
+        memberCount: 4,
+      ),
+    ];
+    void party(FakeRepository repo) {
       repo
+        ..lists = const [
+          HouseholdList(id: 'party', name: 'Sommerfest', position: 0),
+        ]
         ..members = const [
           Member(id: 'peter', displayName: 'Peter'),
           Member(id: 'lea', displayName: 'Lea'),
           Member(id: 'mia', displayName: 'Mia'),
           Member(id: 'tom', displayName: 'Tom'),
-        ]
-        ..lists = [
-          const HouseholdList(id: 'weekly', name: 'Vereinsheim', position: 0),
-          const HouseholdList(id: 'party', name: 'Sommerfest', position: 1),
-          const HouseholdList(id: 'diy', name: 'Baumarkt', position: 2),
-          if (many) ...const [
-            HouseholdList(id: 'grill', name: 'Grillabend', position: 3),
-            HouseholdList(id: 'xmas', name: 'Weihnachtsfeier', position: 4),
-          ],
         ];
       for (final item in [
         shellItem('p1', 'Kuchen', 'lidl', 'other', quantity: '3'),
@@ -647,51 +628,29 @@ void main() {
       }
     }
 
-    Future<void> showParty(WidgetTester tester) async {
-      await tester.tap(find.byKey(const ValueKey('list-tab-party')));
-      await tester.pumpAndSettle();
+    for (final compact in [false, true]) {
+      final suffix = compact ? '-compact' : '';
+      testWidgets('shared list with claims$suffix, $mode', (tester) async {
+        await pumpShell(
+          tester,
+          brightness,
+          size: compact ? shellCompact : shellPhone,
+          empty: true,
+          households: shared,
+          seed: party,
+        );
+        expect(
+          find.byWidgetPredicate(
+            (w) => w is ItemRow && w.item.name == 'Kuchen',
+          ),
+          findsOneWidget,
+        );
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/list-claims$suffix-$mode.png'),
+        );
+      });
     }
-
-    testWidgets('list with tabs, $mode', (tester) async {
-      await pumpShell(tester, brightness, seed: party);
-      await showParty(tester);
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/list-tabs-$mode.png'),
-      );
-    });
-
-    testWidgets('list with tabs, compact, $mode', (tester) async {
-      await pumpShell(
-        tester,
-        brightness,
-        size: shellCompact,
-        seed: (repo) => party(repo, many: true),
-      );
-      await showParty(tester);
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/list-tabs-compact-$mode.png'),
-      );
-    });
-
-    testWidgets('household page lists, $mode', (tester) async {
-      await pumpShell(
-        tester,
-        brightness,
-        initialLocation: householdPath,
-        seed: party,
-      );
-      await tester.drag(
-        find.byKey(const ValueKey('household-page')),
-        const Offset(0, -300),
-      );
-      await tester.pumpAndSettle();
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/household-lists-$mode.png'),
-      );
-    });
 
     testWidgets('list, $mode', (tester) async {
       await pumpShell(tester, brightness);

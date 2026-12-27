@@ -25,11 +25,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  // Job 206: joining is the household sheet's, no longer a row of More.
-  testWidgets('List, the household sheet, Mit Code beitreten, back: the '
+  // Job 206: joining is the list switcher's, no longer a row of More.
+  testWidgets('List, the list switcher, Mit Code beitreten, back: the '
       'list', (tester) async {
     final more = await pumpMore(tester, location: listPath, app: true);
-    await tester.tap(key('household-chip'));
+    await tester.tap(key('list-switcher'));
     await tester.pumpAndSettle();
     await tester.tap(key('household-join'));
     await tester.pumpAndSettle();
@@ -48,11 +48,11 @@ void main() {
     ('household-join', 'join-screen'),
     ('household-new', 'create-household-screen'),
   ]) {
-    testWidgets('List, the household sheet, $row, system back: the list', (
+    testWidgets('List, the list switcher, $row, system back: the list', (
       tester,
     ) async {
       final more = await pumpMore(tester, location: listPath, app: true);
-      await tester.tap(key('household-chip'));
+      await tester.tap(key('list-switcher'));
       await tester.pumpAndSettle();
       await tester.tap(key(row));
       await tester.pumpAndSettle();

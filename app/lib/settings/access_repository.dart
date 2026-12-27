@@ -132,7 +132,6 @@ abstract interface class AccessRepository() {
 class SupabaseAccessRepository(
   final SupabaseClient _client, {
   final String? household,
-  final bool independent = false,
 }) implements AccessRepository {
   @override
   Future<List<AccessToken>> fetchTokens() => _guard(() async {
@@ -143,7 +142,7 @@ class SupabaseAccessRepository(
     // RLS allows all of my own keys. Only this list's keys belong under its
     // heading. Siri credentials follow the account's explicit voice target.
     final selected = household;
-    if (independent && selected != null) {
+    if (selected != null) {
       final rows = await query
           .or('household_id.eq.$selected,kind.eq.siri')
           .order('created_at', ascending: false);
@@ -214,17 +213,13 @@ class SupabaseAccessRepository(
         }
         // A grant can still cover future or assistant-created lists even
         // after the last currently shared list has been removed.
-        if (independent || rows.isNotEmpty) {
-          permissions = await _permissions();
-        }
-      } on Object catch (error) {
+
+        permissions = await _permissions();
+      } on Object {
         // Preserve the disconnect control even if grant details fail.
         approved.clear();
-        if (independent ||
-            error is! PostgrestException ||
-            error.code != 'PGRST202') {
-          permissions = null;
-        }
+
+        permissions = null;
       }
     }
     return [
@@ -237,9 +232,7 @@ class SupabaseAccessRepository(
           listAccess: permissions == null
               ? null
               : permissions[grant.client.clientId] ?? 'selected',
-          grantedLists:
-              approved[grant.client.clientId] ??
-              (independent ? const [] : null),
+          grantedLists: approved[grant.client.clientId] ?? (const []),
           device: byClient[grant.client.clientId]?.device,
           lastUsedAt: byClient[grant.client.clientId]?.lastUsedAt,
         ),
@@ -308,11 +301,9 @@ class SupabaseAccessRepository(
   @override
   Future<bool> listsStores() async {
     try {
-      return await _client.rpc<bool>(
-        independent ? 'mcp_lists' : 'mcp_lists_stores',
-      );
+      return await _client.rpc<bool>('mcp_lists');
     } on Object catch (e) {
-      debugPrint('${independent ? 'mcp_lists' : 'mcp_lists_stores'}: $e');
+      debugPrint('${'mcp_lists'}: $e');
       return false;
     }
   }

@@ -9,7 +9,7 @@ test('on open the add field is focused and the list is visible above it', async 
   await page.reload();
 
   await expect(addField(page)).toBeFocused();
-  await expect(page.getByText('Obst & Gemüse')).toBeVisible();
+  await expect(page.getByText('Obst & Gemüse')).toHaveCount(0);
   await expect(itemRow(page, 'Bananen')).toBeVisible();
   const field = await boxOf(addField(page));
   const item = await boxOf(itemRow(page, 'Bananen'));
