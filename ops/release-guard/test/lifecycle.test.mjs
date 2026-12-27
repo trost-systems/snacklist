@@ -3,13 +3,14 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { Buffer } from 'node:buffer';
-import { createHash, generateKeyPairSync } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto';
 import process from 'node:process';
 import { SignJWT } from 'jose';
 import { zipSync } from 'fflate';
 import { appId, change, installation, origin, owner, repo, repoId, stateRepo } from '../lib/github.mjs';
 import { settings } from './github-settings.mjs';
 import { releaseDecision } from '../lib/publication.mjs';
+import { inboxReleases, POST } from '../api/inbox.js';
 
 const media = 'https://store.blob.core.windows.net/download';
 const issuer = 'https://token.actions.githubusercontent.com';
@@ -34,6 +35,7 @@ for (const [inline, github] of scenarios) test('signed main → review → store
   t.after(() => {
     delete process.env.GITHUB_ROLLOUT_CONTROLLER;
     delete process.env.STORE_REVIEW_WATCH;
+    delete process.env.GUARD_KEYS;
   });
   process.env.GUARD_GITHUB = JSON.stringify({ id: appId, pem: privateKey.export({ type: 'pkcs8', format: 'pem' }) });
   process.env.GUARD_MODE = 'gate';
@@ -185,6 +187,7 @@ for (const [inline, github] of scenarios) test('signed main → review → store
     if (route === '/pulls/9') return json(pull);
     if (route === '/pulls/9/files') return json([{ filename: records }]);
     if (route === '/actions/workflows/393139098/runs') return json({ 'workflow_runs': [] });
+    if (route === '/actions/workflows/production.yml/runs') return json({ workflow_runs: [{ status: 'in_progress' }] });
     if (route === '/commits/' + commit + '/check-runs') return json({ 'check_runs': [] });
     if (route === '/check-runs') return json({});
     unknown.push(method + ' ' + route);
@@ -246,7 +249,26 @@ for (const [inline, github] of scenarios) test('signed main → review → store
   assert.equal((await send({ rows: [] }, 200, 'ops',
     { 'event_name': 'repository_dispatch', 'actor_id': '371076044' })).requestReview, true);
   await send(draft, 409);
-  await change('Review the exact release', s => releaseDecision(s, { action: 'approve', identity }, Date.now()));
+  const key = randomBytes(32);
+  process.env.GUARD_KEYS = JSON.stringify({ key: key.toString('base64url') });
+  const [card] = await inboxReleases(data, () => assert.fail('Unexpected rollout'));
+  const session = await new SignJWT({ sub: String(owner) }).setProtectedHeader({ alg: 'HS256' })
+    .setIssuer(origin).setAudience('owner').setIssuedAt().setExpirationTime('1m').sign(key);
+  const play = { ticket: card.playForm, managed: true, empty: true };
+  const approve = async (changes = {}, headers = {}) => (await POST(new Request(origin + '/api/inbox', {
+    method: 'POST', headers: { origin, 'content-type': 'application/json', 'x-snacklist': 'approve',
+      cookie: '__Host-owner=' + session, ...headers },
+    body: JSON.stringify({ action: 'approve', kind: 'release', identity, play, ...changes }),
+  }))).status;
+  assert.equal(await approve({}, { cookie: '__Host-owner=' + card.playForm }), 401);
+  assert.equal(await approve({}, { origin: 'https://example.org' }), 403);
+  assert.equal(await approve({ play: { ...play, ticket: session } }), 409);
+  assert.equal(await approve({ play: undefined }), 409);
+  assert.equal(await approve({ rollout: 'r'.repeat(32) }), 409);
+  assert.equal(data.releases[data.active].status, 'pending');
+  assert.equal(await approve(), 200);
+  assert.equal(await approve(), 409);
+  assert.equal(data.releases[data.active].rollout, undefined);
   assert.equal((await send(offer)).ready, true);
   assert.equal(data.firstRelease, undefined);
   // A prior owner decision cannot authorize a transition if a setting changes.
@@ -280,8 +302,6 @@ for (const [inline, github] of scenarios) test('signed main → review → store
   assert.equal((await descriptor({ environment: 'preview' })).status, 403);
   assert.equal((await descriptor({ 'project_id': 'other' })).status, 403);
   assert.equal((await descriptor()).status, 404);
-  t.after(() => { delete process.env.MANAGED_PLAY_REVIEW; });
-  process.env.MANAGED_PLAY_REVIEW = identity + ':' + Date.now();
   const wrongBase = probe('review', 'absent');
   wrongBase.snapshot.play.live_build = 1700;
   ++attempt;
@@ -418,7 +438,7 @@ for (const [inline, github] of scenarios) test('signed main → review → store
       await send(probe('live', 'live'), 409);
       assert.equal(data.releases[data.active].publicCheck, undefined);
     }
-    if (step === 'submit-play') delete process.env.MANAGED_PLAY_REVIEW;
+    if (step === 'submit-play') assert.equal(data.releases[data.active].playHold, undefined);
     if (play === 'managed' && apple === 'ready') {
       const current = data.releases[data.active];
       assert.equal(current.status, 'pending');

@@ -12,7 +12,7 @@ import { dispatchWork } from '../lib/dispatch.mjs';
 import { awaitingReceipt } from '../lib/progress.mjs';
 import { pendingReviews } from '../lib/workflow-reviews.mjs';
 import { recoverRelease } from '../lib/publication.mjs';
-import { alertMissingHold, expireSubmission, overdueHold } from '../lib/submission.mjs';
+import { alertMissingHold, expireSubmission, waitingForHold } from '../lib/submission.mjs';
 import { reconcileRecord } from '../lib/record.mjs';
 import { ownerExpired, stopOwner } from '../lib/owner-rollout.mjs';
 
@@ -48,7 +48,7 @@ export const GET = restrict(async request => {
   if (ownerExpired(pending, Date.now())) {
     await change('Retire a stale rollout review', s => stopOwner(s, Date.now()));
   }
-  if (overdueHold(data, Date.now())) {
+  if (waitingForHold(data, Date.now())) {
     await change('Request the missing Play hold check', s => alertMissingHold(s, Date.now()));
   }
   await expireSubmission(data, Date.now(), read).catch(() => {

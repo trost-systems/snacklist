@@ -1,6 +1,7 @@
 import test from 'node:test';
 import { strict as assert } from 'node:assert';
 import { advance, offer, releaseDecision } from '../lib/publication.mjs';
+import { playContext } from '../lib/rollout.mjs';
 import { nextDispatch } from '../lib/attention.mjs';
 import { owner, repoId } from '../lib/github.mjs';
 import { liveReviews, observeStores, progress, reviewProgress, webVerified } from '../lib/progress.mjs';
@@ -166,7 +167,7 @@ const state = () => ({ firstRelease: 42, requests: { 3: { previous: 'approved', 
 test('measure main to verified public web, excluding sampled store review only', () => {
   const s = state();
   const row = offer(s, build, evidence, started + 20 * minute);
-  const review = { apple: 'review', play: 'absent' };
+  const review = { apple: 'review', play: 'review' };
   const processing = { apple: 'processing', play: 'live' };
   for (const [at, sample] of [[20, review], [24, review], [28, review], [32, processing], [36, processing]]) {
     observeStores(row, sample, started + at * minute);
@@ -189,10 +190,19 @@ test('measure main to verified public web, excluding sampled store review only',
   assert.equal(progress(s, started + 31 * minute)[0].overBudget, true);
 });
 
+test('one store alone cannot stop the clock, even with regular samples', () => {
+  const row = {};
+  for (const [at, apple, play] of [[0, 'review', 'absent'], [4, 'review', 'absent'], [8, 'ready', 'absent'],
+    [12, 'draft', 'review'], [16, 'review', 'review'], [20, 'review', 'managed'], [24, 'ready', 'managed']]) {
+    observeStores(row, { apple, play }, started + at * minute);
+  }
+  assert.equal(row.reviewMs, 8 * minute);
+});
+
 test('a stopped worker or missing store probe cannot hide a missed deadline', () => {
   const row = {};
-  observeStores(row, { apple: 'review', play: 'absent' }, started);
-  observeStores(row, { apple: 'ready', play: 'absent' }, started + 35 * minute);
+  observeStores(row, { apple: 'review', play: 'review' }, started);
+  observeStores(row, { apple: 'ready', play: 'managed' }, started + 35 * minute);
   assert.equal(row.reviewMs, undefined);
 });
 
@@ -211,7 +221,7 @@ test('owner can suspend a granted candidate without a newer queued build taking 
   assert.equal(nextDispatch(s, started), false);
   const probe = { quality: true, identity: row.identity, notes: row.notes, apple: 'draft', play: 'absent' };
   assert.throws(() => advance(s, probe, started));
-  releaseDecision(s, { ...pause, action: 'approve' }, started);
+  releaseDecision(s, { ...pause, action: 'approve' }, started, { at: started, context: playContext(row) });
   assert.equal(nextDispatch(s, started), true);
   assert.equal(advance(s, probe, started).step, 'submit-apple');
   releaseDecision(s, pause, started);

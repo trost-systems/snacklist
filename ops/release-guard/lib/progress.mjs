@@ -116,7 +116,10 @@ export async function liveReviews(data, numbers, client = github, cache = recent
 // and the production origin have been observed on the exact build.
 // A missing probe is not evidence that the store was still reviewing.
 const minute = 60000;
-const reviewing = reading => reading?.apple === 'review' || reading?.play === 'review';
+// Our own time continues until both stores acknowledge the candidate.
+// One slow store can then hold the other, but a missing submission cannot.
+const reviewing = reading => reading?.apple === 'review' && ['review', 'managed'].includes(reading.play) ||
+  reading?.apple === 'ready' && reading.play === 'review';
 export function observeStores(row, input, now) {
   const previous = row.observed;
   const elapsed = now - (previous?.at || now);

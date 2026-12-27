@@ -242,6 +242,7 @@ try {
       reviewMs: 16 * 60000, observed: { apple: 'review', play: 'absent' } });
     await page.reload();
     await page.getByText('26m 0s of 30 min so far').waitFor();
+    await page.getByText(/Waiting for Play submission ·/).waitFor();
     await page.evaluate(() => globalThis.scrollTo(0, 0));
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= globalThis.innerWidth));
     if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/progress-' + width + colorScheme + '.png' });
@@ -271,6 +272,67 @@ try {
     assert.match(await page.locator('#subject').textContent(), /separate rollout approval/);
     await save(confirmChoice);
     assert.deepEqual(decisions.pop(), { action: 'approve', kind: 'release', identity: 'tested' });
+    for (const apple of ['draft', 'review', 'ready']) {
+      const sent = apple !== 'draft';
+      held.playForm = 'signed-check-' + apple;
+      held.phase = sent ? 'submit-apple' : 'qualified';
+      held.observed = { apple, play: 'absent' };
+      held.attention = sent ? ['Verify Managed publishing is on and the Play batch is empty before resuming this review.'] :
+        ['Pricing, privacy, access, migration or release policy changes'];
+      progress.push({ ...held, status: 'pending', wallMs: 480000, ownedMs: 480000, reviewMs: 0 });
+      await page.reload();
+      const decision = page.getByRole('button', { name: sent ? 'Continue to Play review' : 'Approve for review', exact: true });
+      await decision.waitFor();
+      assert.equal(await page.locator('#progress section').count(), 0);
+      assert.equal(await page.getByRole('link', { name: 'Open Play Console ↗' }).getAttribute('href'), 'https://play.google.com/console/');
+      if (sent) await page.getByText('Apple has this build. Play is waiting.').waitFor();
+      else await page.getByText(/Pricing, privacy/).waitFor();
+      assert(await decision.isDisabled());
+      const publishing = page.getByRole('checkbox', { name: 'Managed publishing is on.' });
+      const emptyBatch = page.getByRole('checkbox', { name: /No changes are waiting/ });
+      await publishing.check();
+      assert(await decision.isDisabled());
+      await emptyBatch.check();
+      assert(await decision.isEnabled());
+      await publishing.uncheck();
+      assert(await decision.isDisabled());
+      await publishing.check();
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= globalThis.innerWidth));
+      if (process.env.SHOTS && apple === 'review') {
+        await page.screenshot({ path: process.env.SHOTS + '/play-check-' + width + colorScheme + '.png', fullPage: true });
+      }
+      const before = decisions.length;
+      await decision.click();
+      assert.equal(await page.locator('#question').textContent(), sent ? 'Submit to Play for review?' : 'Submit for review?');
+      assert.match(await page.locator('#subject').textContent(), /1\.0\.6\+1717.*separate rollout approval/);
+      await page.locator('#cancel').click();
+      assert.equal(decisions.length, before);
+      await decision.click();
+      await save(confirmChoice);
+      assert.deepEqual(decisions.pop(), { action: 'approve', kind: 'release', identity: 'tested',
+        play: { ticket: held.playForm, managed: true, empty: true } });
+      assert(await decision.isDisabled());
+      progress.length = 0;
+    }
+    held.phase = 'submit-play';
+    held.retryRequired = true;
+    await page.reload();
+    const retryPlay = page.getByRole('button', { name: 'Retry Play review' });
+    await retryPlay.waitFor();
+    assert(await retryPlay.isDisabled());
+    await page.getByRole('checkbox', { name: 'Managed publishing is on.' }).check();
+    await page.getByRole('checkbox', { name: /No changes are waiting/ }).check();
+    await retryPlay.click();
+    assert.match(await page.locator('#subject').textContent(), /Retry only if Play still has no submission/);
+    await page.locator('#cancel').click();
+    delete held.retryRequired;
+    delete held.playForm;
+    await page.reload();
+    await page.getByRole('button', { name: 'Recheck stores' }).click();
+    assert.match(await page.locator('#subject').textContent(), /cannot retry a submission or publish/);
+    await page.locator('#cancel').click();
+    delete held.observed;
+    delete held.phase;
     held.retryRequired = true;
     await page.reload();
     await page.getByRole('button', { name: 'Retry submission' }).waitFor();

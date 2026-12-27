@@ -11,11 +11,62 @@ export const scope = row => createHash('sha256').update(JSON.stringify([
   row.notes, row.store.app_store.de, row.store.app_store.en, row.store.play.de, row.store.play.en,
 ])).digest('hex');
 
-export function heldByPlay(row, now) {
+// A track reports release state, not the publishing switch or the whole
+// batch. Accept only the operator's private observation or the owner's
+// authenticated, build-specific confirmation. Leave time for the second
+// protected job before starting the first one.
+export function heldByPlay(row, now, beforeApple = false) {
+  const used = row.playUsedAt ?? (row.phase === 'submit-play' ? row.attemptedAt : undefined);
+  const fresh = at => Number.isSafeInteger(at) && at <= now && now - at < (beforeApple ? 20 : 30) * 60000 &&
+    (used === undefined || at > used);
+  const check = row.playHold;
+  if (check && check.by === owner && row.approvedBy === owner && row.status === 'approved' &&
+      check.confirmedAt === row.approvedAt && check.checkedAt <= check.confirmedAt &&
+      check.confirmedAt <= now && fresh(check.checkedAt) && check.scope === scope(row)) return true;
   const match = /^([a-f0-9]{64}):([1-9]\d{12})$/.exec(process.env.MANAGED_PLAY_REVIEW || '');
-  if (!match || match[1] !== row.identity) return false;
-  const age = now - Number(match[2]);
-  return age >= 0 && age < 30 * 60000;
+  return Boolean(match && match[1] === row.identity && fresh(Number(match[2])));
+}
+
+export function playCheckNeeded(row, now) {
+  if (row.status !== 'pending' || !row.reviewOnly || row.rollout || row.rolloutRequest || row.resume) return false;
+  const starting = row.phase === 'qualified' || row.phase === 'submit-apple' && row.retryRequired;
+  return (starting || row.phase === 'submit-apple' || row.phase === 'submit-play' && row.retryRequired === true) &&
+    !heldByPlay(row, now, starting);
+}
+
+// A tab opened before a retry, pause or new observation cannot confirm
+// that later decision. The owner endpoint signs this value, never a runner.
+export function playContext(row) {
+  return createHash('sha256').update(JSON.stringify([scope(row), row.phase, row.firstSeen,
+    row.approvedAt, row.approvedBy, row.attemptedAt, row.holdNeededAt, row.retryRequired,
+    row.retryAllowed, row.playUsedAt, row.pausedAt, row.attention,
+    row.observed?.apple, row.observed?.play, row.observed?.at])).digest('hex');
+}
+
+export function confirmPlay(row, observation, now) {
+  if (!playCheckNeeded(row, now)) {
+    if (observation) throw new Refusal(409, 'Refresh the current review before continuing');
+    return;
+  }
+  if (!observation || observation.context !== playContext(row) ||
+      !Number.isSafeInteger(observation.at) || observation.at > now || now - observation.at >= 10 * 60000 ||
+      row.playUsedAt !== undefined && observation.at <= row.playUsedAt) {
+    throw new Refusal(409, 'Refresh and verify Managed publishing and the empty Play batch for this build');
+  }
+  row.playHold = { scope: scope(row), by: owner, checkedAt: observation.at, confirmedAt: now };
+}
+
+export function requestPlayCheck(row, now) {
+  row.status = 'pending';
+  row.firstSeen = row.holdNeededAt = now;
+  row.attention = ['Verify Managed publishing is on and the Play batch is empty before submitting for review.'];
+  if (row.retryAllowed === row.phase) {
+    row.retryRequired = true;
+    delete row.retryAllowed;
+    row.attention.push('The previous store write was not confirmed. Inspect it before retrying.');
+  }
+  delete row.playHold;
+  for (const k of ['pushed', 'seen', 'fallback', 'reminded', 'lease']) delete row[k];
 }
 
 const challenge = () => randomBytes(24).toString('base64url');

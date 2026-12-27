@@ -32,6 +32,23 @@ export async function requireOwner(req) {
     throw new Refusal(403, 'Invalid request origin');
   }
 }
+// Only the signed-in inbox can issue and return this short-lived form.
+// The server supplies the time. A store job cannot post its own proof.
+export function playForm(context, now) {
+  return sign({ sub: String(owner), context, at: now }, 'play-check', '10m');
+}
+export async function readPlayForm(form) {
+  if (!form || form.managed !== true || form.empty !== true || typeof form.ticket !== 'string') {
+    throw new Refusal(409, 'Check Managed publishing and the entire Play batch');
+  }
+  try {
+    const { payload } = await jwtVerify(form.ticket, secret(), {
+      issuer: origin, audience: 'play-check', subject: String(owner), algorithms: ['HS256'],
+      requiredClaims: ['iat', 'exp', 'at', 'context'],
+    });
+    return { at: payload.at, context: payload.context };
+  } catch { throw new Refusal(409, 'Refresh and check Play Console again'); }
+}
 export async function login(request) {
   const state = nonce();
   const verifier = nonce();

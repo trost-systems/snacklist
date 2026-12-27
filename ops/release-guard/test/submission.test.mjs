@@ -7,10 +7,15 @@ import { createHmac, generateKeyPairSync, randomBytes } from 'node:crypto';
 import { SignJWT } from 'jose';
 import { appId, installation, origin, repo, repoId, stateRepo } from '../lib/github.mjs';
 import { settings } from './github-settings.mjs';
-import { alertMissingHold, expireSubmission, failedSubmission, openSubmission, overdueHold,
+import { alertMissingHold, expireSubmission, failedSubmission, openSubmission,
   prepareReview, reserveSubmission, reviewDeployment, reviewLane, submitOnly, waitingForHold } from '../lib/submission.mjs';
 import { dispatchWork, reserve } from '../lib/dispatch.mjs';
-import { releaseDecision } from '../lib/publication.mjs';
+import { advance, offer, releaseDecision } from '../lib/publication.mjs';
+import { watching } from '../lib/review-watch.mjs';
+import { heldByPlay, playContext } from '../lib/rollout.mjs';
+import { inboxReleases } from '../api/inbox.js';
+import { readPlayForm } from '../lib/http.mjs';
+import { fallbackNotice, notices, reserveNotices } from '../lib/notify.mjs';
 
 const now = 1797804484000;
 const prior = { version: '1.0.4', build: 1701, sha: '9'.repeat(40) };
@@ -34,7 +39,7 @@ const report = (a = 'draft', p = 'absent') => ({
 
 afterEach(() => {
   for (const key of ['GUARD_GITHUB', 'GUARD_MODE', 'STORE_REVIEW_CONTROLLER', 'STORE_REVIEW_WATCH',
-    'MANAGED_PLAY_REVIEW', 'STORE_REVIEW_PROBE', 'GITHUB_ROLLOUT_CONTROLLER']) delete process.env[key];
+    'MANAGED_PLAY_REVIEW', 'STORE_REVIEW_PROBE', 'GITHUB_ROLLOUT_CONTROLLER', 'GUARD_KEYS']) delete process.env[key];
 });
 
 function state() {
@@ -45,6 +50,19 @@ function state() {
     firstRelease: now - 1000, health: { checked: ['1.0.6+1717'], at: now - 1 },
     queued: { run: '617', attempt: '1', version: '1.0.6', sha, build: 1717, artifact: '391', purchases: false,
       ipa: hash, aab: hash, web: hash, startup: hash, archive: hash, started: now - 300 } };
+}
+
+function operatorCheck(s, at = now) {
+  const { identity } = offer(structuredClone(s), reviewLane(s), evidence, at);
+  process.env.MANAGED_PLAY_REVIEW = identity + ':' + at;
+}
+
+async function ownerCheck(s, at) {
+  process.env.GUARD_KEYS ||= JSON.stringify({ key: randomBytes(32).toString('base64url') });
+  const [card] = await inboxReleases(s, () => assert.fail('Unexpected GitHub request'), () => at);
+  assert.equal(card.identity, s.releases[s.active].identity);
+  assert.equal(typeof card.playForm, 'string');
+  return { ticket: card.playForm, managed: true, empty: true };
 }
 
 function github(s, w = who) {
@@ -373,6 +391,7 @@ test('a different workflow blob, stale main, altered protections, failed checks 
 
 test('one new job per held submission, never a public operation or automatic retry', async () => {
   const s = state();
+  operatorCheck(s);
   await opened(s);
   const result = submitOnly(s, who, report(), now + 10);
   assert.equal(result.step, 'submit-apple');
@@ -385,6 +404,7 @@ test('one new job per held submission, never a public operation or automatic ret
   assert.throws(() => submitOnly(copy, later, report('ready', 'live'), now + 12));
   assert.equal(copy.web, undefined);
   assert.equal(submitOnly(structuredClone(s), later, report(), now + 12).step, 'wait');
+  delete process.env.MANAGED_PLAY_REVIEW;
   assert.equal(submitOnly(structuredClone(s), later, report('review'), now + 12).step, 'wait');
   process.env.MANAGED_PLAY_REVIEW = result.identity + ':' + now;
   assert.equal(submitOnly(s, later, report('review'), now + 12).step, 'submit-play');
@@ -399,12 +419,15 @@ test('an uncertain range needs real signoff, even after GitHub has admitted the 
   assert.deepEqual(submitOnly(s, who, report(), now + 6), { step: 'wait' });
   assert.equal(s.releases[s.active].status, 'pending');
   assert.equal(reviewLane(s), null);
-  releaseDecision(s, { action: 'approve', identity: s.releases[s.active].identity }, now + 7);
+  const choice = { action: 'approve', identity: s.releases[s.active].identity };
+  assert.throws(() => releaseDecision(s, choice, now + 7), /Managed publishing/);
+  releaseDecision(s, choice, now + 7, await readPlayForm(await ownerCheck(s, now + 6)));
   assert.equal(reviewLane(s).phase, 'qualified');
 });
 
 test('only a failure on the admitted run can raise the alert and it never repeats the store action', async () => {
   const s = state();
+  operatorCheck(s);
   await opened(s);
   assert.equal(submitOnly(s, who, report(), now + 6).step, 'submit-apple');
   const incident = { ...github(s).run, conclusion: 'failure', status: 'completed' };
@@ -598,6 +621,7 @@ test('signed ops preflight → GitHub App webhook → separate OIDC job → one 
   g.rule.enabled = false;
   await send(submission, review, report(), 409);
   g.rule.enabled = true;
+  operatorCheck(data, Date.now());
   const granted = await send(submission, review, report());
   assert.equal(granted.step, 'submit-apple');
   assert.equal(data.releases[data.active].identity, granted.identity);
@@ -606,42 +630,146 @@ test('signed ops preflight → GitHub App webhook → separate OIDC job → one 
   assert.equal(data.web, undefined);
 });
 
-test('after Apple accepts, wait without more publisher jobs and flag only a missing hold', async () => {
+test('no store receives a submission until the current pair passes the Play check', async () => {
+  const s = state();
+  await opened(s);
+  assert.deepEqual(submitOnly(s, who, { ...report(), managed: true, empty: true }, now + 6), { step: 'wait' });
+  const row = s.releases[s.active];
+  assert.equal(row.status, 'pending');
+  assert.equal(row.phase, 'qualified');
+  assert.equal(row.attemptedAt, undefined);
+  assert.equal(reviewLane(s), null);
+  assert.equal(reserve(s, row, now + 7), false);
+  assert.match(notices(reserveNotices(s, null, now + 7).batch)[0].title, /1717 · Check Play before review/);
+  const choice = { action: 'approve', identity: row.identity };
+  const form = await ownerCheck(s, now + 8);
+  assert.throws(() => releaseDecision(s, { ...choice, play: form }, now + 9), /Managed publishing/);
+  for (const bad of [null, {}, { managed: false }, { empty: 'true' }, { ticket: form.ticket + 'x' }]) {
+    await assert.rejects(readPlayForm(bad && Object.keys(bad).length ? { ...form, ...bad } : bad));
+  }
+  const check = await readPlayForm(form);
+  assert.equal(check.context, playContext(row));
+  assert.equal(row.playHold, undefined);
+  for (const patch of [{ build: 1718 }, { sha: source }, { from: head }, { aab: '2'.repeat(64) },
+    { store: { ...row.store, play: { de: 'Neu', en: 'Different notes' } } }, { pausedAt: now + 9 },
+    { observed: { apple: 'review', play: 'absent', at: now + 9 } }, { retryRequired: true }]) {
+    const changed = structuredClone(s);
+    Object.assign(changed.releases[s.active], patch);
+    assert.throws(() => releaseDecision(changed, choice, now + 10, check), /Managed publishing/);
+  }
+  assert.throws(() => releaseDecision(s, choice, check.at - 1, check));
+  assert.throws(() => releaseDecision(s, choice, check.at + 10 * 60000, check));
+  releaseDecision(s, choice, now + 10, check);
+  assert.throws(() => releaseDecision(s, choice, now + 11, check));
+  assert.equal(heldByPlay(row, check.at + 20 * 60000, true), false);
+  assert.equal(heldByPlay(row, check.at + 20 * 60000), true);
+  assert.equal(heldByPlay(row, check.at + 30 * 60000), false);
+  for (const patch of [{ approvedBy: 0 }, { approvedAt: now + 12 }, { ipa: '7'.repeat(64) }, { version: '2.0.0' }]) {
+    assert.equal(heldByPlay({ ...row, ...patch }, now + 12), false);
+  }
+  const second = { ...who, 'run_id': '12122' };
+  await opened(s, second);
+  assert.equal(submitOnly(s, second, report(), now + 12).step, 'submit-apple');
+  const third = { ...who, 'run_id': '12123' };
+  await opened(s, third);
+  assert.equal(submitOnly(s, third, report('review'), now + 13).step, 'submit-play');
+  assert.equal(row.playHold, undefined);
+  assert.equal(row.playUsedAt, now + 13);
+  assert.equal(reviewLane(s), null);
+  assert.equal(row.rollout, undefined);
+  assert.equal(s.web, undefined);
+});
+
+test('a lapsed check after Apple prompts immediately and recovers only Play, including older waiters', async () => {
   for (const apple of ['review', 'ready']) {
-    delete process.env.MANAGED_PLAY_REVIEW;
     const s = state();
+    operatorCheck(s);
     await opened(s);
     const { identity } = submitOnly(s, who, report(), now + 10);
+    delete process.env.MANAGED_PLAY_REVIEW;
     const later = { ...who, 'run_id': '12122' };
     await opened(s, later);
     const at = now + 12;
     const row = s.releases[s.active];
     assert.deepEqual(submitOnly(s, later, report(apple), at), { step: 'wait' });
-    assert.equal(waitingForHold(s, at), true);
     assert.equal(row.observed.apple, apple);
     assert.equal(row.phase, 'submit-apple');
-    assert.equal(row.status, 'authorized');
+    assert.equal(row.status, 'pending');
+    assert.equal(row.holdNeededAt, at);
     assert.equal(await dispatchWork(s, () => assert.fail('Unexpected GitHub request')), false);
     assert.equal(reserve(s, row, at), false);
-    assert.equal(reserveSubmission(s, { ...who, 'run_id': '12123' }, at + 1), false);
-    const due = at + 10 * 60000;
-    assert.equal(overdueHold(s, due - 1), false);
-    alertMissingHold(s, due - 1);
-    assert.equal(row.status, 'authorized');
-    const pending = structuredClone(s);
-    alertMissingHold(pending, due);
-    assert.equal(pending.releases[s.active].status, 'pending');
-    assert.match(pending.releases[s.active].attention[0], /Managed publishing/);
+    const last = { ...who, 'run_id': '12123' };
+    assert.equal(reserveSubmission(s, last, at + 1), false);
+    const legacy = structuredClone(s);
+    legacy.releases[s.active].status = 'authorized';
+    assert.equal(waitingForHold(legacy, at), true);
+    alertMissingHold(legacy, at + 1);
+    assert.equal(legacy.releases[s.active].status, 'pending');
+    const { batch } = reserveNotices(s, null, at + 1);
+    assert.match(notices(batch)[0].title, /1717 · Play review waiting/);
+    assert.match(fallbackNotice([{ ...batch[0], type: 'fallback' }]), /1717 reached Apple/);
     const choice = { action: 'approve', identity };
-    assert.throws(() => releaseDecision(pending, choice, due + 2));
-    process.env.MANAGED_PLAY_REVIEW = identity + ':' + (due - 1);
-    assert.equal(waitingForHold(s, due), false);
-    alertMissingHold(s, due);
-    assert.equal(row.status, 'authorized');
-    assert.equal(reserve(s, row, due), true);
-    assert.equal(releaseDecision(pending, choice, due + 3).status, 'approved');
-    assert.equal(pending.releases[s.active].rollout, undefined);
+    assert.throws(() => releaseDecision(s, choice, at + 2));
+    const observation = await readPlayForm(await ownerCheck(s, at + 2));
+    releaseDecision(s, choice, at + 3, observation);
+    await opened(s, last);
+    assert.equal(submitOnly(s, last, report(apple), at + 4).step, 'submit-play');
+    assert.equal(heldByPlay(row, at + 4), false);
+    assert.throws(() => submitOnly(s, last, report(apple), at + 5));
+    assert.equal(row.rollout, undefined);
+    assert.equal(s.web, undefined);
   }
+});
+
+test('a lost Play reply cannot strand review, replay a grant or duplicate a late submission', async () => {
+  const s = state();
+  const start = now - 31 * 60000;
+  operatorCheck(s, start);
+  const row = offer(s, reviewLane(s), evidence, start);
+  delete s.queued;
+  const { identity, notes } = row;
+  const ask = (apple, at) => advance(s, { apple, play: 'absent', identity, notes, quality: true }, at, true);
+  assert.equal(ask('draft', start).step, 'submit-apple');
+  assert.equal(ask('review', start + 1).step, 'submit-play');
+  assert.equal(heldByPlay(row, start + 2), false);
+  assert.deepEqual(ask('review', start + 2), { step: 'wait' });
+  assert.deepEqual(ask('review', now - 5), { step: 'blocked' });
+  assert.equal(row.retryRequired, true);
+  assert.equal(row.retryAllowed, undefined);
+  const choice = { action: 'approve', identity };
+  assert.throws(() => releaseDecision(s, choice, now - 4), /Managed publishing/);
+  const check = await readPlayForm(await ownerCheck(s, now - 3));
+  releaseDecision(s, choice, now - 2, check);
+  assert.equal(row.retryAllowed, 'submit-play');
+  const paused = structuredClone(s);
+  releaseDecision(paused, { action: 'pause', identity }, now - 1);
+  assert.equal(paused.releases[s.active].retryAllowed, undefined);
+  assert.equal(paused.releases[s.active].retryRequired, true);
+  assert.throws(() => releaseDecision(paused, choice, now, check));
+  const expired = structuredClone(s);
+  assert.equal(advance(expired, { apple: 'review', play: 'absent', identity, notes, quality: true },
+    now + 30 * 60000, true).step, 'blocked');
+  assert.equal(expired.releases[s.active].retryRequired, true);
+  assert.equal(expired.releases[s.active].retryAllowed, undefined);
+  assert.throws(() => releaseDecision(expired, choice, now + 30 * 60000, check));
+  await opened(s);
+  for (const apple of ['review', 'ready']) {
+    for (const play of ['review', 'managed']) {
+      const late = structuredClone(s);
+      assert.deepEqual(submitOnly(late, who, report(apple, play), now + 6), { step: 'wait' });
+      const current = late.releases[s.active];
+      assert.equal(current.retryAllowed, undefined);
+      assert.equal(current.playHold, undefined);
+      assert.equal(current.rollout, undefined);
+      assert.equal(current.attemptedAt, start + 1);
+      assert.equal(watching(late), current);
+      assert.equal(reviewLane(late), null);
+    }
+  }
+  assert.equal(submitOnly(s, who, report('review'), now + 6).step, 'submit-play');
+  assert.equal(row.playUsedAt, now + 6);
+  assert.equal(row.retryAllowed, undefined);
+  assert.equal(watching(s), row);
 });
 
 test('a missed environment webhook can retire only the expired waiting review job', async () => {
