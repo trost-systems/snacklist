@@ -91,12 +91,15 @@ are ignored.
     format. For a backend change users can't see, write `none`.
   - **An invalid section:** it always stops.
 - **CI** checks the structure, never the wording, in the `changelog` gate
-  (`scripts/gates/changelog.sh`), a job that `ci-ok` waits for. It runs on
-  pull requests only. It skips Dependabot (its bumps change nothing users
-  see, and their PRs have no note) and pushes to `main`. It checks the PR
-  head's commit message, which is what `main` takes. A head pushed without
-  push-pr.sh has no section in its message yet; then the PR description in
-  the event counts. The same gate checks every draft in `releases/changelog/`
+  (`scripts/gates/changelog.sh`), a step that `ci-ok` waits for. On pull
+  requests it skips Dependabot and checks the PR head's commit message.
+  When that message has no section, the PR description in the event counts.
+  In a merge group it checks every queued commit from the group's base to
+  its head, even when CI reuses the PR's build results. GitHub may append
+  older commit messages to the squash. Identical notes count once. If they
+  disagree, squash the branch with the final note and push again. The
+  queue also checks each note's flags and holds. The gate skips pushes to
+  `main`. The same gate checks every draft in `releases/changelog/`
   (`changelog.mjs drafts`): each must be valid, be named `<version>.json`,
   and have store texts that match its title and items (or its override).
   It also checks `releases/flags.json`, `pending.json` and every
@@ -319,9 +322,13 @@ somewhere else instead. `--dry-run` prints the JSON and both store texts with
 their lengths, and writes nothing. A release with no item prints a warning,
 because a release with nothing users notice is suspicious.
 
-An invalid section on `main` (only possible past CI) stops `draft` and names
-the commit. Write that item into the draft by hand, then rerun with
-`--skip <sha>`.
+An invalid section on `main` stops `draft` and names the commit. For a
+manual draft, rerun with `--skip <sha>` and restore the missing items and
+their gates by hand. The automated collector has one historical exception.
+Commit `82fbe761` (#885) contains four intermediate notes after the final
+28-item section. That first section matches the reviewed PR description.
+Only the full recorded commit ID selects it. New commits go through the
+normal checks even if they have the same subject or text.
 
 `draft` never overwrites an existing draft, because it may hold reviewed
 wording. Edit the draft by hand, or pass `--force` to replace it.

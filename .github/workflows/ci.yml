@@ -140,7 +140,7 @@ jobs:
 
   # Job 309: a job may run several gates (docs/CI.md, Jobs and gates). Each gate is its own step,
   # and a later gate runs after an earlier one failed, so one run reports every failure.
-  # The lint job: gitleaks, the changelog (on pull requests) and lint. Job 308: not on a push to
+  # The lint job: gitleaks, changelog (PR and queue) and lint. Job 308: not on a push to
   # main that reuses its PR's run, which ran them on the same tree.
   lint:
     needs: changes
@@ -148,7 +148,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      # gitleaks reads the full history; the changelog gate the PR head (HEAD^2).
+      # gitleaks reads the full history. Changelog reads HEAD^2 or the queue range.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
@@ -171,9 +171,9 @@ jobs:
           key: ci-tools-${{ runner.os }}-gitleaks-${{ env.GITLEAKS_VERSION }}-actionlint-${{ env.ACTIONLINT_VERSION }}-ast-grep-${{ env.AST_GREP_VERSION }}-squawk-${{ env.SQUAWK_VERSION }}
       - run: scripts/ci/install-tools.sh gitleaks actionlint ast-grep squawk
       - run: scripts/gates/gitleaks.sh
-      # Job 39: the PR's `## Changelog` section (docs/CHANGELOG.md), on pull requests only.
-      # Dependabot PRs carry none and need none: their bumps are no user-visible change.
-      - if: ${{ !cancelled() && github.event_name == 'pull_request' && github.actor != 'dependabot[bot]' && !startsWith(github.head_ref, 'dependabot/') }}
+      # GitHub can append earlier commit messages when squashing a PR.
+      # Check the final queue messages too. A dependency bump can have no note.
+      - if: ${{ !cancelled() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.actor != 'dependabot[bot]' && !startsWith(github.head_ref, 'dependabot/'))) }}
         run: scripts/gates/changelog.sh
       - if: ${{ !cancelled() }}
         run: scripts/gates/lint.sh

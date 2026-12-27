@@ -570,6 +570,30 @@ if out="$(gate supabase/functions/voice/parse.ts 'wip' 'No section.')"; then fai
 out="$(gate docs/e.md 'wip' 'No section.')" || fail "changelog gate: a docs change without a section passes"$'\n'"$out"
 expect_match "changelog gate: push-pr.sh adds none" "$out" 'push-pr.sh adds "none"'
 
+# A queue can contain several squash commits. The last one's note alone
+# tells us nothing about the earlier ones or their appended fix-ups.
+queue_notes_gate() {
+  (
+    cd "$gate_repo"
+    git checkout -q --detach main
+    jq -n --arg base "$(git rev-parse HEAD)" '{merge_group: {base_sha: $base}}' >"$tmp/group.json"
+    for message in "$@"; do
+      git -c user.name=t -c user.email=t@example.com commit --allow-empty -q -m "$message"
+    done
+    GITHUB_EVENT_NAME=merge_group GITHUB_EVENT_PATH="$tmp/group.json" GITHUB_SHA="$(git rev-parse HEAD)" scripts/gates/changelog.sh 2>&1
+  )
+}
+visible=$'## Changelog\nfixed\nde: A.\nen: B.'
+internal=$'## Changelog\nnone'
+out="$(queue_notes_gate "$visible"$'\n\n---\n'"$visible" "$internal" 'Bump dependency')" || fail "changelog queue: repeated notes and a dependency bump pass"$'\n'"$out"
+expect_match "changelog queue: checked all commits" "$out" 'checked 3 queued commit'
+if out="$(queue_notes_gate "$visible"$'\n\n---\n'"$internal" "$internal")"; then fail "changelog queue: contradictory lower squash must stop the queue"; fi
+expect_match "changelog queue: identifies conflicting commit" "$out" 'invalid or conflicting changelog in queue commit [a-f0-9]{40}'
+if out="$(queue_notes_gate "$visible"$'\nflag: missing-sample')"; then fail "changelog queue: unknown flag must stop the queue"; fi
+expect_match "changelog queue: invalid gate" "$out" 'invalid or conflicting changelog'
+if out="$(queue_notes_gate)"; then fail "changelog queue: empty range must fail"; fi
+expect_match "changelog queue: empty range" "$out" 'invalid merge queue range'
+
 if [[ $failures -gt 0 ]]; then
   echo "release tests: $failures failed" >&2
   exit 1

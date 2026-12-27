@@ -55,7 +55,7 @@ still holds a runner for its setup, so the small gates share jobs:
 
 | Job | Gates | Runs when |
 | --- | --- | --- |
-| `lint` | `gitleaks`, `changelog` (pull requests only, not Dependabot), `lint` | always, but a reused `main` push (job 308) |
+| `lint` | `gitleaks`, `changelog` (non-Dependabot PRs and all merge groups), `lint` | always, but a reused `main` push (job 308) |
 | `deno` | `functions`, `nexus`, `fg-cli` | `heavy` |
 | `site` | `site`, `site-agent` | always, but a reused `main` push |
 | `db` | database | `db` |
@@ -79,7 +79,7 @@ native gates; now 12 and 15 (`docs/done/309.md`).
 | --- | --- | --- |
 | `gitleaks` | No secret in the history or in what the working tree could commit (ignored output such as Playwright traces is skipped) | yes |
 | `lint` | actionlint, shellcheck, `tsc --noEmit` for `e2e/`, the TypeScript pack's enforced rules (`tool/lint/ts/strict.ts`, Deno pinned in `.dvmrc`, the version `pack.ts` lists), `scripts/check-gates.sh`, `scripts/lint.sh`, the generated design tokens and app icon against their source (`design/tokens/build.mjs --check`, `design/app-icon/build.mjs --check`) | yes |
-| `changelog` | The PR's `## Changelog` section, structure only (pull requests only, not Dependabot), and the changelog drafts in `releases/changelog/`, its `pending.json` and overrides, and `releases/flags.json`; the note's `flag:` / `hold:` keys must be in that file ([`CHANGELOG.md`](CHANGELOG.md)) | the drafts, and HEAD's message if it has a section |
+| `changelog` | Structure of the PR note and each queued squash message, drafts in `releases/changelog/`, `pending.json`, overrides and `releases/flags.json`. All referenced flags and holds must exist ([`CHANGELOG.md`](CHANGELOG.md)) | the drafts, and HEAD's message if it has a section |
 | `site` | The guides site in `site/`: build checks (with the agent checks: llms.txt, `.md` twins, robots, sitemap, hreflang, JSON-LD, links, launch guard), tests, a production build; no real access token in the repo | yes |
 | `site-agent` | snacklist.app for AI agents ([`AGENT_FIRST.md`](AGENT_FIRST.md)): the MCP probe's fixture tests and `scripts/mcp-smoke.sh https://mcp.snacklist.app` without credentials, the built site served like Vercel serves it (llms.txt, twins, sitemap, OpenAPI when `public-api` is on) and the waitlist form in Chromium | yes |
 | `db` | Migrations on a fresh database, pgTAP, the classifier sweep, `db lint` | yes |
@@ -803,9 +803,11 @@ checks the same section on the PR head in CI. On a pull request, CI checks out
 the merge commit: `HEAD^1` is the base and `HEAD^2` the PR head. The gate
 reads `HEAD^2`'s message. A head pushed with plain `git push` has no section
 in its message, so the gate reads the PR description from the event instead.
-The job is skipped for Dependabot, by actor or by a `dependabot/` head branch,
-so its PRs stay green without a note. It is also skipped on pushes to `main`.
-A skipped job does not fail `ci-ok`.
+The PR step skips Dependabot by actor or by a `dependabot/` head branch.
+The merge queue checks the actual messages for the whole group. A bump
+can have no section. If a squash repeats the template, every section must
+parse to the same items with the same flags and holds. This check also
+runs when the queue reuses the PR's builds. Pushes to `main` skip it.
 
 `scripts/landing-test.sh` (run by the lint gate) covers these rules against
 a scratch remote and a fake `gh`. The gate's own cases (scratch merge

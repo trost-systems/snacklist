@@ -415,6 +415,16 @@ Deno.test('review monitoring runs only on request, with no release environment, 
   assertEquals(reconcile.environment, { name: 'release', deployment: false });
 });
 
+Deno.test('merge groups validate the whole changelog range even for a dependency bump', () => {
+  const { lint } = read('ci');
+  assert(lint);
+  const checkout = lint.steps.find(s => s.uses?.startsWith('actions/checkout@'));
+  assertEquals(String(checkout?.with?.['fetch-depth']), '0');
+  const check = lint.steps.find(s => s.run === 'scripts/gates/changelog.sh');
+  assert(check?.if?.includes("github.event_name == 'merge_group' || (github.event_name == 'pull_request'"));
+  assert(check?.if?.includes("github.actor != 'dependabot[bot]'"));
+});
+
 Deno.test('queue reuse only skips duplicate gates and keeps an independent CI rollup', () => {
   const jobs = read('ci');
   const steps = jobs.changes?.steps;
