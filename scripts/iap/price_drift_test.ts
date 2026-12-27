@@ -88,7 +88,10 @@ Deno.test('the store monitor reuses the price readers and posts only to Google O
     'GET api.appstoreconnect.apple.com error',
     'POST oauth2.googleapis.com error',
   ];
-  assertEquals(await monitor(target, (name) => config[name], request), { unavailable: true });
+  assertEquals(await monitor(target, (name) => config[name], request), {
+    unavailable: true,
+    failure: 'access',
+  });
   assertEquals(calls.sort(), expected);
   calls.length = 0;
   assertEquals(await access('1.0.6', '1717', (name) => config[name], request), {
@@ -96,6 +99,19 @@ Deno.test('the store monitor reuses the price readers and posts only to Google O
     play: false,
   });
   assertEquals(calls.sort(), expected);
+  for (const status of [0, 400, 429, 503]) {
+    const attempts: string[] = [];
+    const exchange: typeof fetch = (input) => {
+      attempts.push(String(input));
+      if (status === 0) return Promise.reject(new Error('private network failure'));
+      return Promise.resolve(new Response('private failure details', { status }));
+    };
+    assertEquals(await monitor(target, (name) => config[name], exchange), {
+      unavailable: true,
+      failure: status === 400 ? 'access' : 'temporary',
+    });
+    assertEquals(attempts, ['https://oauth2.googleapis.com/token']);
+  }
 });
 const pricePage = (type: string, pointType: string, prices: Prices['yearly'], extra: unknown[]) => {
   const rows = [...prices].map(([region, [currency, amount]], i) => {

@@ -295,24 +295,40 @@ It never opens an edit. A published summary alone cannot establish
 complete rollout. If the Play summary GET returns HTTP 401 and the Apple
 checks pass, the monitor requests a fresh token from the same account and
 checks the same build once more. HTTP 403, a failed exchange or a repeated
-token ends the check immediately. The manual access check never retries.
+token ends that job's read immediately. The manual access check never retries.
 On 403 the reader translates recognized [Google error codes](https://google.aip.dev/193)
 and [legacy reasons](https://cloud.google.com/resource-manager/docs/core_errors)
 to a fixed category for permission, OAuth scope, quota or a disabled API.
 It logs only HTTP 403 for ambiguous, missing or oversized details. Check
 the account and quota before considering any access change. A status
 code alone cannot identify the cause.
-The guard accepts one answer from the same signed job within six minutes.
-A different build, rejection, unexpected publication, two consecutive
-unavailable checks or an unconfirmed Play write after 30 minutes pause
-the release. A failed read cannot authorize a publisher retry.
 
-After two unavailable checks, inspect both consoles and repeat the access
-test for the held build. Once both readers pass, resume that candidate
-in Release Guard. The first run still needs the protected publisher and
-its normal checks. If it confirms both submissions and a pending review,
-the guard returns to read-only checks for that decision. An absent Play
-submission, changed approval or failed check cannot restore the monitor.
+Guard accepts one answer from the same signed job within six minutes.
+If the reader reports a network error, HTTP 429 or a provider outage, it
+checks both stores again at 2, 5 and 10 minutes after the first failure.
+An unexplained Play HTTP 403 uses 5, 15 and 30 minutes. The existing
+two-minute scheduler picks up each check when due and the previous run
+has finished. Switching errors cannot restart the three-check budget or
+shorten the slower schedule. A missing retry report consumes one attempt.
+The inbox shows the next check and lets Peter pause it at any time.
+Actions records a notice when Guard schedules a retry.
+
+A confirmed access or quota problem, an unexpected build, a rejection,
+unexpected publication or an unconfirmed Play write after 30 minutes
+stops the release. Older reports without a failure category still pause
+after two consecutive unavailable reads. A reader outage that needs
+intervention sends one alert for that build. If no paired device accepts
+the alert, Guard uses the private GitHub fallback.
+
+Inspect the store consoles and repeat **Store review reader access** if
+needed. For a previously confirmed pair held before rollout, choose
+**Retry store checks** in the private inbox. This also handles a matching
+two-failure pause from the previous monitor. It runs one read-only check.
+Matching results resume monitoring or request the separate rollout
+decision. A further failure stays paused. If the previous submission
+was uncertain or rollout already started, follow the protected recovery
+instructions for that phase. No retry can submit, publish, promote web,
+or extend a GitHub approval.
 
 If one store approves first, continue waiting. When both report the
 expected held build, stop and notify Peter. Read the full Publishing
@@ -405,8 +421,8 @@ health, both live builds, the approval and the original workflow run,
 attempt and SHA. This one-use continuation expires after ten minutes
 and can only advance to web. If distribution takes longer, the read-only
 monitor can wait for both stores to report publication before requesting
-another protected check. If two reads fail during distribution, verify the
-stores and the reader accounts, then resume the current rollout. A protected
+another protected check. If the monitor pauses during distribution,
+verify the stores and the reader accounts, then resume the current rollout. A protected
 check must confirm the same rollout, Apple processing and Play fully live
 before the reader takes over again. Web stays unchanged until a protected
 check confirms both stores are live.

@@ -198,6 +198,24 @@ test('a distribution outage needs a protected check of the same rollout before m
   assert.equal(s.web, undefined);
 });
 
+test('one confirmed access failure during distribution needs the same protected recovery', () => {
+  const { s, row } = distributing();
+  startWatch(s, job(1), protocol, now + 6);
+  const denied = { identity, unavailable: true, failure: 'access' };
+  assert.equal(finishWatch(s, job(1), denied, now + 7).paused, true);
+  assert.equal(row.watchFailures, 1);
+  assert.equal(watching(s), null);
+  assert.throws(() => releaseDecision(s, { action: 'approve', identity }, now + 8), /pause/);
+  releaseDecision(s, { action: 'approve', identity, resume: row.resume }, now + 9);
+  assert.equal(watching(s), null);
+  const report = { identity, notes: row.notes, quality: true, apple: 'processing', play: 'live' };
+  assert.deepEqual(advance(s, report, now + 10), { step: 'wait' });
+  assert.equal(watching(s), row);
+  assert.equal(row.probe.readFailed, undefined);
+  assert.equal(row.retryAllowed, undefined);
+  assert.equal(s.web, undefined);
+});
+
 test('an unconfirmed release or conflicting Play status pauses without authorizing another write', () => {
   for (const [apple, play] of [['ready', 'reported'], ['processing', 'managed'], ['blocked', 'reported']]) {
     const { s, row } = distributing();

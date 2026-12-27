@@ -3,7 +3,7 @@ import process from 'node:process';
 import { strict as assert } from 'node:assert';
 import { advisorGate, advisors, dependabotAlerts, dependencyGate, launchPricing, priceInputs, reportWait, securityGate } from './quality.mjs';
 import { edgeDigest, liveInventory, requireReceipt } from './edge-inventory.mjs';
-import { healthRows, watchPlan, watchResult } from './health.mjs';
+import { healthRows, watchMessage, watchPlan, watchResult } from './health.mjs';
 import { budgets, checkTransfer } from './performance.mjs';
 import { checkedSubmission, legacyEvidence, ownerRollout, plan, publicCheck, qualify } from './production.mjs';
 import { productionJoinConfig, validDescriptor, publicDigest, smoke, startupDigest } from './web.mjs';
@@ -28,6 +28,16 @@ test('store watches cannot request release access or send untrusted details to t
   const failed = { action: 'observation', identity, unavailable: true };
   assert.deepEqual(watchResult(env), failed);
   const file = join(dir, 'review-snapshot.json');
+  for (const failure of ['temporary', 'forbidden', 'access', 'quota', 'invalid']) {
+    writeFileSync(file, JSON.stringify({ unavailable: true, failure, identity: 'other', message: 'private' }));
+    assert.deepEqual(watchResult(env), { ...failed, failure });
+    assert.deepEqual(watchResult({ ...env, REVIEW_OUTCOME: 'failure' }), failed);
+  }
+  for (const bad of [{ failure: 'permission denied' }, { failure: ['temporary'] }, { failure: 'toString' },
+    { failure: 'access', apple: 'ready', play: 'managed' }, { failure: 'temporary', unavailable: false }]) {
+    writeFileSync(file, JSON.stringify({ unavailable: true, ...bad }));
+    assert.deepEqual(watchResult(env), failed);
+  }
   for (const invalid of ['malformed', '{}', '{"apple":"ready","play":"live"}']) {
     writeFileSync(file, invalid);
     assert.deepEqual(watchResult(env), failed);
@@ -49,6 +59,24 @@ test('store watches cannot request release access or send untrusted details to t
   assert.deepEqual(watchResult(env), failed);
   writeFileSync(file, JSON.stringify({ apple: 'ready', play: 'live' }));
   assert.deepEqual(watchResult(env), failed);
+});
+
+test('only an acknowledged scheduled read avoids a failed Actions job during an outage', () => {
+  const now = 1798401892575;
+  const result = { received: true, paused: false, retryAt: now + 5 * 60000 };
+  for (const failure of ['temporary', 'forbidden']) {
+    const snapshot = { unavailable: true, failure };
+    const message = watchMessage(snapshot, result, now);
+    assert.match(message, /^::notice::Store status unavailable/);
+    assert(message.includes(new Date(result.retryAt).toISOString()));
+    for (const change of [{ received: false }, { paused: true }, { retryAt: undefined }, { retryAt: 'injected' },
+      { retryAt: now - 90000 }, { retryAt: now + 32 * 60000 }]) {
+      assert.throws(() => watchMessage(snapshot, { ...result, ...change }, now));
+    }
+  }
+  for (const failure of ['access', 'quota', 'invalid', undefined]) {
+    assert.throws(() => watchMessage({ unavailable: true, failure }, result, now), /No publisher access/);
+  }
 });
 
 const rollout = 'Publish Snacklist 1.0.6+1717 (070d924abd7c)';

@@ -9,6 +9,7 @@ import { liveReviews, progress, reviewProgress } from '../lib/progress.mjs';
 import { currentReview, githubOnly, pendingPlay, visibleReview } from '../lib/workflow-reviews.mjs';
 import { dispatchWork } from '../lib/dispatch.mjs';
 import { releaseDecision } from '../lib/publication.mjs';
+import { readTicket, retryRead } from '../lib/review-watch.mjs';
 import { requireProtection } from '../lib/protection.mjs';
 import { freshGrant, liveSessions, revokeSession } from '../lib/policy.mjs';
 import { approveBatch, refresh, enabled } from '../lib/pulls.mjs';
@@ -20,6 +21,8 @@ export async function inboxReleases(data, inspect, clock = Date.now) {
   return Promise.all(Object.values(data.releases).filter(r => r.status === 'pending').map(async row => {
     if (!githubOnly(row)) {
       if (row.run !== data.active) return row;
+      const ticket = readTicket(data);
+      if (ticket) return { ...row, readTicket: ticket };
       const now = clock();
       if (!playCheckNeeded(row, now)) return row;
       return { ...row, playForm: await playForm(playContext(row), now) };
@@ -166,7 +169,8 @@ export const POST = restrict(async request => {
   if (body.action === 'approve-batch') {
     return approveBatch(body.reviews);
   }
-  if (['approve', 'reject', 'acknowledge'].includes(body.action)) {
+  if (['approve', 'reject', 'acknowledge'].includes(body.action) ||
+      body.kind === 'release' && body.action === 'retry-read') {
     if (body.kind === 'release') {
       const rollout = body.action === 'approve' && (body.rollout !== undefined || body.resume !== undefined);
       if (body.play !== undefined && (body.action !== 'approve' || rollout)) {
@@ -174,11 +178,13 @@ export const POST = restrict(async request => {
       }
       const observation = body.play !== undefined ? await readPlayForm(body.play) : undefined;
       if (rollout) await requireProtection(await github('inspect'));
-      const decision = await change(rollout ? 'Owner reviewed the held build' : 'Owner reviewed the release', state => {
-        const result = releaseDecision(state, body, Date.now(), observation);
+      const read = body.action === 'retry-read';
+      const decision = await change(read ? 'Request one read-only store check' :
+        rollout ? 'Owner reviewed the held build' : 'Owner reviewed the release', state => {
+        const result = read ? retryRead(state, body, Date.now()) : releaseDecision(state, body, Date.now(), observation);
         return { result, state };
       });
-      if (body.action === 'approve') {
+      if (body.action === 'approve' || read) {
         // The decision is durable. A GitHub outage must not prompt the
         // owner to submit it twice. The cron uses the same reservation.
         try { await dispatchWork(decision.state); } catch { console.warn('Pending release check'); }

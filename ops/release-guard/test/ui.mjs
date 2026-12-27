@@ -331,6 +331,24 @@ try {
     await page.getByRole('button', { name: 'Recheck stores' }).click();
     assert.match(await page.locator('#subject').textContent(), /cannot retry a submission or publish/);
     await page.locator('#cancel').click();
+    held.observed = { apple: 'review', play: 'managed' };
+    held.readTicket = '9123-1';
+    held.attention = ['Play returned HTTP 403. Check the reader account and quota before retrying.'];
+    await page.reload();
+    await page.getByRole('button', { name: 'Retry store checks' }).click();
+    assert.match(await page.locator('#subject').textContent(), /cannot submit or publish/);
+    await save(confirmChoice);
+    assert.deepEqual(decisions.pop(), { action: 'retry-read', kind: 'release', identity: 'tested', ticket: '9123-1' });
+    delete held.readTicket;
+    releases.pop();
+    progress.push({ ...held, status: 'checking', nextRead: Date.now() + 300000, wallMs: 480000,
+      ownedMs: 480000, reviewMs: 0, pause: 'tested' });
+    await page.reload();
+    await page.getByText(/Next read-only check after/).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Pause release' }).count(), 1);
+    assert.equal(await page.getByRole('button', { name: /Retry|Approve|Publish/ }).count(), 0);
+    progress.pop();
+    releases.push(held);
     delete held.observed;
     delete held.phase;
     held.retryRequired = true;

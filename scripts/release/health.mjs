@@ -64,7 +64,14 @@ export function watchResult(env) {
   const input = { action: 'observation', identity };
   if (env.REVIEW_OUTCOME === 'success') {
     try {
-      const { apple, play, unavailable } = read('review-snapshot.json');
+      const { apple, play, unavailable, failure } = read('review-snapshot.json');
+      if (failure !== undefined) {
+        if (unavailable === true && apple === undefined && play === undefined &&
+            ['temporary', 'forbidden', 'access', 'quota', 'invalid'].includes(failure)) {
+          return { ...input, unavailable: true, failure };
+        }
+        return { ...input, unavailable: true };
+      }
       const distribution = awaitingApple === true && awaitingPlay === true && ['processing', 'reported'].includes(apple);
       if (!unavailable && (distribution || ['ready', 'review', 'blocked'].includes(apple)) &&
           (['review', 'managed', 'blocked', 'absent'].includes(play) || (awaitingPlay === true && play === 'reported'))) {
@@ -75,13 +82,24 @@ export function watchResult(env) {
   return { ...input, unavailable: true };
 }
 
+// A scheduled retry completes this observation job. Keep actual stops
+// visible in Actions, and never describe an unavailable read as verified.
+export function watchMessage(snapshot, result, now = Date.now()) {
+  if (result.received !== true) throw new Error('Observation not accepted');
+  if (!snapshot.unavailable) return result.paused ? 'Check Release Guard before rollout.' : 'Waiting for store review.';
+  if (['temporary', 'forbidden'].includes(snapshot.failure) && result.paused === false &&
+      Number.isSafeInteger(result.retryAt) && result.retryAt >= now - 60000 && result.retryAt <= now + 31 * 60000) {
+    return '::notice::Store status unavailable. Guard scheduled another read-only check for ' +
+      new Date(result.retryAt).toISOString() + ' or later.';
+  }
+  throw new Error('Store review data unavailable. No publisher access requested.');
+}
+
 async function main() {
   if (process.argv[2] === 'observe') {
     const snapshot = watchResult(process.env);
     const result = await guard(snapshot, 'signals');
-    if (!result.received) throw new Error('Observation not accepted');
-    if (snapshot.unavailable) throw new Error('Store review data unavailable. No publisher access requested.');
-    console.log(result.paused ? 'Check Release Guard before rollout.' : 'Waiting for store review.');
+    console.log(watchMessage(snapshot, result));
     return;
   }
   const rows = await healthRows(process.env);

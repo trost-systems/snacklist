@@ -400,11 +400,15 @@ function progressCard(row) {
     'submit-play': 'Google Play submission', 'release-apple': 'Releasing on the App Store',
     web: 'Publishing web', record: 'All platforms live', complete: 'Last release',
   };
-  const title = row.publishOnPlay ? 'Rollout approved' :
+  const title = row.nextRead ? 'Checking both stores' : row.publishOnPlay ? 'Rollout approved' :
     row.status === 'paused' ? 'Paused' : row.status === 'pending' ? 'Needs review' : reviewStage(row) || phase[row.phase];
   const review = row.observed;
   box.append(text('span', title + ' · ' + row.sha.slice(0, 12), 'muted'), text('h2', label));
-  if (row.publishOnPlay) {
+  if (row.nextRead) {
+    box.append(text('p', row.nextRead > Date.now() ?
+      'Next read-only check after ' + new Date(row.nextRead).toLocaleTimeString() + '. No action needed.' :
+      'Waiting for a fresh read of both stores. No action needed.', 'hint'));
+  } else if (row.publishOnPlay) {
     const play = text('a', 'Open Play Console ↗');
     play.href = 'https://play.google.com/console/';
     play.target = '_blank';
@@ -522,10 +526,11 @@ function actionCard(row, kind) {
   const review = release && !github && row.reviewOnly && !rollout && !resume;
   const retryPlay = review && row.phase === 'submit-play' && row.retryRequired;
   const recheckReview = review && row.phase === 'submit-play' && !row.retryRequired;
+  const retryRead = recheckReview && row.readTicket;
   const appleSent = review && (row.phase === 'submit-apple' && !row.retryRequired || retryPlay) &&
     ['ready', 'review'].includes(row.observed?.apple) && row.observed.play === 'absent';
   const approve = recheck ? 'Recheck held builds' : rollout ? 'Approve rollout' : resume ? 'Resume rollout' : review ?
-    (retryPlay ? 'Retry Play review' : recheckReview ? 'Recheck stores' :
+    (retryPlay ? 'Retry Play review' : retryRead ? 'Retry store checks' : recheckReview ? 'Recheck stores' :
       row.retryRequired ? 'Retry submission' : appleSent ? 'Continue to Play review' :
       row.pausedAt ? 'Resume review' : 'Approve for review') :
     row.pausedAt ? 'Resume release' : 'Approve release';
@@ -594,6 +599,7 @@ function actionCard(row, kind) {
     const detail = recheck ? 'Check both stores again and request a new GitHub review. The build stays on hold.' :
       rollout ? 'You’ll still need to publish only this build in Play Console. The App Store release follows, then web goes live.' :
       resume ? 'Continue the approved rollout of this exact build to the stores and web. Quality checks still apply.' :
+      retryRead ? 'Read both stores once. This cannot submit or publish anything. Monitoring resumes if the held builds match.' :
       recheckReview ? 'Check the current store status. This cannot retry a submission or publish the build.' :
       retryPlay ? 'Retry only if Play still has no submission for this build. Publishing requires a separate rollout approval.' :
       appleSent ? 'Recheck both stores and submit the matching Play build. Publishing requires a separate rollout approval.' :
@@ -608,7 +614,8 @@ function actionCard(row, kind) {
     get('confirm').onclick = () => {
       get('decision').close();
       run(async () => {
-        await submit({ action, kind, identity: row.identity, ...(yes && rollout && { rollout }), ...(yes && resume && { resume }),
+        await submit({ action, kind, identity: row.identity, ...(yes && retryRead && { action: 'retry-read', ticket: retryRead }),
+          ...(yes && rollout && { rollout }), ...(yes && resume && { resume }),
           ...(yes && readPlay && { play: readPlay() }) });
         if (yes && current && !current.releases.some(r => r.identity === row.identity)) {
           if (recheck) notice('Rechecking held builds for ' + version + '.');
