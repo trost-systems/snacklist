@@ -10,8 +10,8 @@
 #             docs and guides the Flutter tests read (ci-changes-test.sh finds those in app/)
 #   native    android, ios and ios-storekit; only when the native projects or pubspec, these
 #             gates, their iOS build (scripts/ios/build-for-testing.sh), the checks the ios gate runs on the
-#             built app, or the Android gate's Maven Central mirror (scripts/ci/gradle-maven-mirror.sh and
-#             scripts/ci/maven-central-mirror.init.gradle) change. They compile the
+#             built app, or the Android gate's Maven Central mirror and its repository check
+#             (scripts/ci/gradle-maven-mirror.sh and scripts/ci/maven-central-mirror.*.gradle) change. They compile the
 #             app's Swift and Kotlin and the plugin registrant from pubspec, and android runs
 #             the Kotlin's JVM unit tests plus the update recovery flow. The probe,
 #             update gate and emulator scripts also select native. Other Dart in app/lib
@@ -26,7 +26,7 @@
 # switch (job 221: of 136 merged PRs, 10 ran android and ios only for another gate's script).
 # The on-demand e2e (e2e.yml, scripts/ci-e2e.sh, job 27) is not part of ci.yml:
 # alone it needs only the lint gate (actionlint, shellcheck, check-gates), which always runs.
-# A push to main gets the entire push range, unless it reuses a single PR's run (scripts/ci-main-reuse.sh).
+# A push to main gets the entire push range unless a PR or the merge queue already covered it.
 # releases/flags.json is code, except where a change touches only holds.* and none of APP_HOLDS
 # (job 475): the site alone reads those holds (and the changelog gate, in the lint job), so the
 # change counts like a site file. A flags.* edit, a hold added or removed, or invalid JSON stays code.
@@ -118,7 +118,7 @@ if [[ -n $code ]]; then
   grep -qvE "$off_app|$stack_only" <<<"$code" && stack=true app=true
   grep -qE "$app_reads" <<<"$code" && app=true
 fi
-grep -qE '^app/(ios|android)/|^app/pubspec\.(yaml|lock)$|^scripts/gates/(android|ios|ios-storekit)\.sh$|^scripts/ios/build-for-testing\.sh$|^scripts/(siri-vocabulary|app-shortcuts-bundle)\.py$|^scripts/release/(android-emulator\.sh|android-smoke\.py|ios-simulator\.sh|ios-smoke\.(rb|swift)|qualify-mac\.sh)$|^app/test_driver/update_gate_probe\.dart$|^app/lib/(more/store_updates|shell/update_gate)\.dart$|^scripts/ci/gradle-maven-mirror\.sh$|^scripts/ci/maven-central-mirror\.init\.gradle$' <<<"$files" && native=true
+grep -qE '^app/(ios|android)/|^app/pubspec\.(yaml|lock)$|^scripts/gates/(android|ios|ios-storekit)\.sh$|^scripts/ios/build-for-testing\.sh$|^scripts/(siri-vocabulary|app-shortcuts-bundle)\.py$|^scripts/release/(android-emulator\.sh|android-smoke\.py|ios-simulator\.sh|ios-smoke\.(rb|swift)|qualify-mac\.sh)$|^app/test_driver/update_gate_probe\.dart$|^app/lib/(more/store_updates|shell/update_gate)\.dart$|^scripts/ci/gradle-maven-mirror\.sh$|^scripts/ci/maven-central-mirror\.(init|test)\.gradle$' <<<"$files" && native=true
 grep -qE '^app/(fastlane/|Gemfile)|^scripts/gates/fastlane\.sh$|^\.github/workflows/play-listing\.yml$' <<<"$files" && fastlane=true
 grep -qE '^(emails/|supabase/templates/|supabase/config\.toml$|design/tokens/|design/brand/market/foundations/|site/public/email/|scripts/gates/emails\.sh$)' <<<"$files" && emails=true
 # Only narrow a complete, known set of paths. A mixed diff keeps the union of the original

@@ -52,6 +52,27 @@ gradle.beforeSettings { settings ->
     point(settings.dependencyResolutionManagement.repositories)
 }
 
+// Flutter's included Gradle build declares dependency repositories but no
+// plugin repositories. Gradle then adds only the plugin portal, which
+// redirects Kotlin classpath downloads to the rate-limited Central host.
+// Wait for settings to finish so an explicit repository list always wins.
+gradle.settingsEvaluated { settings ->
+    def plugins = settings.pluginManagement.repositories
+    if (plugins.isEmpty() && settings.settingsDir.toPath().endsWith('packages/flutter_tools/gradle')) {
+        plugins.maven { maven ->
+            maven.name = 'FlutterPluginMirror'
+            maven.url = mirror
+            // Only the Kotlin classpath. Keep Gradle's own plugin on the portal.
+            maven.content {
+                includeGroupByRegex('org[.]jetbrains([.].*)?')
+                includeGroup('com.google.code.gson')
+                includeGroup('com.google.errorprone')
+            }
+        }
+        plugins.gradlePluginPortal()
+    }
+}
+
 gradle.projectsLoaded {
     rootProject.allprojects { project ->
         point(project.buildscript.repositories)

@@ -67,11 +67,14 @@ echo x >README.md
 git add README.md && git commit -qm docs
 expected="$("$REPO_ROOT/scripts/ci-changes.sh" "$base" HEAD | tr '\n' ' ')"
 git clone -q --depth=2 "file://$tmp/repo" "$tmp/push"
-# Exercise the exact workflow step. Pretend that the top PR could reuse CI.
-# A multi-layer push still needs fresh checks for the combined files.
+# Exercise the exact workflow step. A green top PR cannot cover a batch.
+# The batch verifier must independently confirm coverage on the final SHA.
 ci="$REPO_ROOT/.github/workflows/ci.yml"
 push_step="$(awk '/^            push\)$/ {show=1; next} show && /^              ;;$/ {exit} show' "$ci")"
 cp "$REPO_ROOT/scripts/ci-changes.sh" "$tmp/push/scripts/"
+mkdir -p "$tmp/push/scripts/ci"
+batch_script="$tmp/push/scripts/ci/queue-reuse.mjs"
+echo 'process.exit(1)' > "$batch_script"
 printf '%s\n' '#!/bin/sh' 'echo reuse=true' > "$tmp/push/scripts/ci-main-reuse.sh"
 chmod +x "$tmp/push/scripts/ci-main-reuse.sh"
 push_step_output() {
@@ -81,7 +84,9 @@ push_step_output() {
   cd "$tmp/push" &&
   [[ "$(push_step_output "$reader")" == "reuse=true "* ]] &&
   [[ "$(git rev-parse --is-shallow-repository)" == true ]] &&
-  [[ "$(push_step_output "$base")" == "reuse=false $expected" && $expected != "$all_on" ]]
+  [[ "$(push_step_output "$base")" == "reuse=false $expected" && $expected != "$all_on" ]] &&
+  printf 'process.exit(process.argv[2] === "--main-batch" && process.env.BEFORE === "%s" ? 0 : 1)\n' "$base" > "$batch_script" &&
+  [[ "$(push_step_output "$base")" == "reuse=true ${all_on//true/false}" ]]
 ) || fail "a shallow main push must select the whole stack"
 
 # Run the workflow's actual PR and queue branches. A lookup error must
@@ -202,6 +207,9 @@ expect heavy docs/hillclimb/hc-tests.md
 expect "heavy stack app native" "app/ios/Runner/Ä.swift"
 expect "heavy stack app native" app/ios/Runner/AppDelegate.swift
 expect "heavy stack app native" app/android/app/build.gradle.kts
+for mirror in scripts/ci/gradle-maven-mirror.sh scripts/ci/maven-central-mirror.{init,test}.gradle; do
+  expect "heavy stack app native" "$mirror"
+done
 for proof in scripts/release/{android-emulator.sh,android-smoke.py,ios-simulator.sh,ios-smoke.rb,ios-smoke.swift,qualify-mac.sh} \
   app/test_driver/update_gate_probe.dart app/lib/{more/store_updates,shell/update_gate}.dart; do
   expect "heavy stack app native" "$proof"

@@ -14,8 +14,8 @@ on:
   push:
     branches: [main]
   # Job 308: every gate on main once a night, android, ios and ios-storekit included. A push to
-  # main reuses its PR's run when that tested the same tree (scripts/ci-main-reuse.sh), else it
-  # runs what its commit's range needs, like a PR (docs/CI.md, Main and the nightly run).
+  # main reuses a PR or queue run when it covers the entire push. Otherwise run the gates
+  # for the combined files (docs/CI.md, Main and the nightly run).
   schedule:
     - cron: '17 1 * * *'
   workflow_dispatch:
@@ -117,8 +117,11 @@ jobs:
               ;;
             push)
               # One PR's checks cannot cover the other layers of a stack.
+              # A queued batch needs proof for the entire push on its final SHA.
               if [[ "$(git rev-list -1 --parents HEAD)" == "$GITHUB_SHA $BEFORE" ]]; then
                 reuse="$(scripts/ci-main-reuse.sh HEAD)"
+              elif node scripts/ci/queue-reuse.mjs --main-batch >&2; then
+                reuse='reuse=true'
               else
                 reuse='reuse=false'
               fi

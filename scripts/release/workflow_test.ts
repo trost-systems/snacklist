@@ -426,7 +426,17 @@ Deno.test('queue reuse only skips duplicate gates and keeps an independent CI ro
   assertEquals(marker.run, 'test "$(git rev-parse HEAD)" = "$GITHUB_SHA"');
   const filter = steps.find(s => s.id === 'filter')?.run;
   assert(filter?.includes("git show -s --format='%P %T' HEAD"));
-  assertEquals(filter?.match(/node scripts\/ci\/queue-reuse\.mjs/g)?.length, 1);
+  assert(filter);
+  assertEquals(filter.match(/node scripts\/ci\/queue-reuse\.mjs[^;]*/g), [
+    'node scripts/ci/queue-reuse.mjs',
+    'node scripts/ci/queue-reuse.mjs --main-batch >&2',
+  ]);
+  const group = filter.split('merge_group)')[1]?.split(';;')[0];
+  assert(group?.includes('if node scripts/ci/queue-reuse.mjs; then'));
+  assert(!group?.includes('reuse=true'));
+  const push = filter.split('push)')[1]?.split(';;')[0];
+  assert(push?.includes('elif node scripts/ci/queue-reuse.mjs --main-batch >&2; then'));
+  assert(push?.includes('scripts/ci-changes.sh --main-push "$BEFORE"'));
   for (const name of ['lint', 'site']) {
     assertEquals(jobs[name]?.if, "needs.changes.outputs.reuse != 'true'");
     assert(jobs['ci-ok']?.needs?.includes(name));
