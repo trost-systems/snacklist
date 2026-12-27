@@ -23,6 +23,20 @@ Keep the letters as outlines. Scale the whole lockup together and leave clear sp
 4. Keep one prominent action. Use the two corner radii together and a minimum 48 px target. Label an input above its border. Show the result of a change immediately and retain the draft if saving fails. Never depend on colour alone for the selected state.
 5. For a list item, keep the checkbox separate from the item name. The name opens details. The checkbox checks the item off. A suggestion tap adds an item directly. The reminder in the example uses an explicit Save because the shopper is confirming a schedule.
 
+For controls on dark paper, use the [component edges](components/README.md#edges-on-bright-controls). Light reading text works on the page but can disappear against a bright button.
+
+## Mobile navigation
+
+Use Glide for the two phone destinations. Centre a 278 × 56 px tray and leave 4 px around the selection. Keep the two 48 px high targets equal and the labels stationary. Grow the tray if text needs room. Keep the system gesture area clear and leave the add field visible above it.
+
+Slide the fill and its outline together over 230 ms with `cubic-bezier(.19,.8,.21,1)`. Use `on-selection` inside the moving fill and `boundary` on the rest of the tray. Change the ink where the edge crosses each glyph. With reduced motion, move the selection instantly.
+
+## Phone headers
+
+Leave the clock and battery to the phone. On iOS keep the bright cover under dark icons. For white icons, place the cover just below the top safe area with a 17 px left corner and a 6 px right corner. Fill the space above it with the list’s dark paper. Android can tint that area, so use the list’s paper in both appearances. Match the phone’s appearance there even when the app has its own theme. The title and controls keep their position.
+
+In the local photo study, keep the full image and its pan limits below the clock. Use white in the phone’s light mode and black in dark mode. Leave browser chrome alone.
+
 ## End a video
 
 [Orchard MP4](orchard/orchard-sprig.mp4) is a 1080 × 1350 end card. [Orchard MOV](orchard/orchard-sprig.mov) is the square transparent overlay. Play either at 30 fps for 2.4 seconds. Keep the centre fixed as the strokes merge. Leave the close silent. Finish the product action first and use a dedicated illustration for each product visible in a video.

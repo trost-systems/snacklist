@@ -174,7 +174,7 @@ class const _MarketStart({
         ],
       ),
     );
-    return Scaffold(
+    final page = Scaffold(
       body: SafeArea(
         top: MediaQuery.sizeOf(context).width > 430,
         child: LayoutBuilder(
@@ -234,5 +234,6 @@ class const _MarketStart({
         ),
       ),
     );
+    return MarketPageTop(child: page);
   }
 }

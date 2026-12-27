@@ -18,6 +18,34 @@ MenuStyle marketPopupStyle(MarketColors c) => MenuStyle(
   ),
 );
 
+/// A disclosure is one button. Keep its label, chevron and expanded state
+/// together, separate from the controls revealed below it.
+class const MarketDisclosureRow({
+  required final String label,
+  required final bool expanded,
+  required final VoidCallback onTap,
+  final IconData? icon,
+  final String? detail,
+  super.key,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      expanded: expanded,
+      child: MarketMenuRow(
+        label: label,
+        icon: icon,
+        detail: detail,
+        end: Icon(
+          expanded ? Icons.expand_less : Icons.expand_more,
+          color: marketColors(context).detail,
+        ),
+        onTap: onTap,
+      ),
+    ),
+  );
+}
+
 /// The tap target to open a list and the target to manage it are siblings.
 /// The highlight belongs to both. Only the name carries selected semantics.
 /// Keep the entire name on screen, even for near-identical destinations.
@@ -61,7 +89,7 @@ class const MarketMenuRow({
             width: 32,
             decoration: BoxDecoration(
               color: c.selection,
-              border: Border.all(color: c.text, width: HlBorder.width),
+              border: Border.all(color: c.selectionEdge, width: HlBorder.width),
               borderRadius: marketCorners(
                 MarketTokens.smallRound,
                 MarketTokens.smallTight,

@@ -1,6 +1,6 @@
 // The list preview and Widgetbook use the same eight resolved combinations
 // as the selected CSS. The earlier neutral-paper comparison stays in the studio.
-import { flavours, modes, resolve, roles } from './palette.mjs';
+import { controlPalette, flavours, modes, roles } from './palette.mjs';
 
 const dartName = (key) => key.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
 
@@ -8,12 +8,12 @@ export function dartPalette() {
   const shape = Object.entries({ ...roles.shape, ...roles.type }).map(([name, value]) =>
     '  static const double ' + name + ' = ' + value + ';'
   );
-  const fields = Object.keys(resolve('whole', 'Pickle', 'light')).map((key) =>
+  const fields = Object.keys(controlPalette('Pickle', 'light')).map((key) =>
     '  required final Color ' + dartName(key) + ','
   );
   const flavoursDart = flavours.map((flavour) => {
     const sets = modes.map((mode) => {
-      const pairs = Object.entries(resolve('whole', flavour, mode)).map(([key, hex]) =>
+      const pairs = Object.entries(controlPalette(flavour, mode)).map(([key, hex]) =>
         '      ' + dartName(key) + ': Color(0xff' + hex.slice(1) + '),'
       );
       return '    MarketColors(\n' + pairs.join('\n') + '\n    ),';

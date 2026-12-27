@@ -167,6 +167,7 @@ void main() {
 
   final tabs = find.byKey(const ValueKey('tab-list'));
   final more = find.byKey(const ValueKey('tab-more'));
+  final glide = find.byKey(const ValueKey('market-glide-indicator'));
   final field = find.byKey(const ValueKey('add-item-field'));
   final hint = find.byKey(const ValueKey('add-sheet-hint'));
 
@@ -381,16 +382,20 @@ void main() {
               SemanticsRole.tab,
             );
           }
-          final face = find.descendant(
-            of: tabs,
-            matching: find.byWidgetPredicate(
-              (w) => w is Container && w.decoration is ShapeDecoration,
-            ),
-          );
           final selected =
-              tester.widget<Container>(face).decoration! as ShapeDecoration;
+              tester.widget<DecoratedBox>(glide).decoration as BoxDecoration;
           expect(selected.color, palette.of(mode).selection);
-          expect(selected.shape, isA<RoundedRectangleBorder>());
+          expect(selected.borderRadius, isNotNull);
+          expect(tester.getRect(glide), tester.getRect(tabs));
+          for (final name in ['Liste', 'Mehr']) {
+            final label = find.descendant(
+              of: find.byKey(const ValueKey('tab-pill')),
+              matching: find.text(name),
+            );
+            final text = tester.renderObject<RenderParagraph>(label);
+            expect(text.didExceedMaxLines, isFalse);
+            expect(text.textScaler.scale(15), 30);
+          }
         }
         Focus.of(
           tester.element(
@@ -432,6 +437,83 @@ void main() {
       },
     );
   }
+
+  testWidgets('Glide keeps equal targets and both labels still in flight', (
+    tester,
+  ) async {
+    final flags = Flags(forced: marketFlags);
+    addTearDown(flags.close);
+    await pumpShell(
+      tester,
+      flags: flags,
+      size: const Size(358, 780),
+      inset: 34,
+      brightness: Brightness.dark,
+      locale: const Locale('en'),
+    );
+    final tray = tester.getRect(find.byKey(const ValueKey('tab-pill')));
+    final left = tester.getRect(tabs);
+    final right = tester.getRect(more);
+    final positions = [
+      for (final tab in [tabs, more])
+        tester.getCenter(find.descendant(of: tab, matching: find.byType(Text))),
+    ];
+    expect(tray.size, const Size(278, 56));
+    expect(tray.bottom, 780 - 26);
+    expect(tray.center.dx, 179);
+    expect(left.expandToInclude(right), tray.deflate(4));
+    expect(left.size, right.size);
+    expect(left.height, 48);
+    expect(tester.getRect(glide), left);
+    await tester.tap(more);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    final moving = tester.getRect(glide);
+    expect(moving.left, inExclusiveRange(left.left, right.left));
+    expect(moving.size, left.size);
+    expect(tester.getRect(tabs), left);
+    expect(tester.getRect(more), right);
+    for (final (i, tab) in [tabs, more].indexed) {
+      expect(
+        tester.getCenter(find.descendant(of: tab, matching: find.byType(Text))),
+        positions[i],
+      );
+      expect(
+        find.descendant(of: tab, matching: find.byType(ShaderMask)),
+        findsOneWidget,
+      );
+    }
+    // Interrupt the slide. Reversing should start at the current position.
+    await tester.tap(tabs);
+    await tester.pump();
+    expect(tester.getRect(glide), moving);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(glide), left);
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(glide), right);
+    expect(
+      find.descendant(of: more, matching: find.byType(ShaderMask)),
+      findsNothing,
+    );
+  });
+
+  testWidgets('Glide switches immediately when motion is disabled', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final flags = Flags(forced: marketFlags);
+    addTearDown(flags.close);
+    await pumpShell(tester, flags: flags);
+    for (final tab in [more, tabs]) {
+      await tester.tap(tab);
+      await tester.pump();
+      expect(tester.getRect(glide), tester.getRect(tab));
+      await tester.pumpAndSettle();
+    }
+  });
 
   testWidgets('Market keeps navigation on the rail on wide screens', (
     tester,

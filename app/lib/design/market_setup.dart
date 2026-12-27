@@ -2,7 +2,6 @@ import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/market_form.dart';
 import 'package:family_groceries/design/tokens.g.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Keep the legal links docked when there is room. At large type or
@@ -14,8 +13,8 @@ bool marketScrollsLegal(BuildContext context) =>
             MediaQuery.viewInsetsOf(context).bottom <
         360;
 
-/// The first-list, account and join screens share a sign. Carry its colour
-/// right under the status bar but keep every control inside the safe area.
+/// The first-list, account and join screens share a sign. [MarketPageTop]
+/// keeps the clock readable and the controls inside the safe area.
 class const MarketSetupPage({
   required final MarketPalette palette,
   required final String title,
@@ -31,43 +30,39 @@ class const MarketSetupPage({
     final c = palette.of(Theme.of(context).brightness);
     return MarketSurface(
       palette: palette,
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark,
-        child: Scaffold(
-          body: LayoutBuilder(
-            builder: (context, bounds) => Column(
-              children: [
-                IconButtonTheme(
-                  data: IconButtonThemeData(
-                    style: marketControl(c, title: true, onCover: true)
-                        .copyWith(
-                          minimumSize: const WidgetStatePropertyAll(
-                            Size.square(HlSize.target),
-                          ),
-                        ),
-                  ),
-                  child: MarketHeader(
-                    palette: palette,
-                    page: true,
-                    // Scaffold has already subtracted the keyboard here.
-                    pageHeight: bounds.maxHeight,
-                    showCharacter: showCharacter,
-                    title: title,
-                    leading: onBack == null
-                        ? leading ?? const SizedBox(width: HlSpace.s3)
-                        : BackButton(onPressed: onBack),
-                    actions: actions,
+      child: Scaffold(
+        body: LayoutBuilder(
+          builder: (context, bounds) => Column(
+            children: [
+              IconButtonTheme(
+                data: IconButtonThemeData(
+                  style: marketControl(c, title: true, onCover: true).copyWith(
+                    minimumSize: const WidgetStatePropertyAll(
+                      Size.square(HlSize.target),
+                    ),
                   ),
                 ),
-                Expanded(
-                  child: SafeArea(
-                    top: false,
-                    bottom: false,
-                    child: MarketSetupForm(child: body),
-                  ),
+                child: MarketHeader(
+                  palette: palette,
+                  page: true,
+                  // Scaffold has already subtracted the keyboard here.
+                  pageHeight: bounds.maxHeight,
+                  showCharacter: showCharacter,
+                  title: title,
+                  leading: onBack == null
+                      ? leading ?? const SizedBox(width: HlSpace.s3)
+                      : BackButton(onPressed: onBack),
+                  actions: actions,
                 ),
-              ],
-            ),
+              ),
+              Expanded(
+                child: SafeArea(
+                  top: false,
+                  bottom: false,
+                  child: MarketSetupForm(child: body),
+                ),
+              ),
+            ],
           ),
         ),
       ),

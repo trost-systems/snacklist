@@ -10,6 +10,7 @@ import 'package:snacklist_widgetbook/src/market/entry.dart';
 import 'package:snacklist_widgetbook/src/market/feedback.dart';
 import 'package:snacklist_widgetbook/src/market/first.dart';
 import 'package:snacklist_widgetbook/src/market/item_form.dart';
+import 'package:snacklist_widgetbook/src/market/navigation.dart';
 import 'package:snacklist_widgetbook/src/market/palette.g.dart';
 import 'package:snacklist_widgetbook/src/market/selection.dart';
 import 'package:snacklist_widgetbook/src/market/selection_study.dart';
@@ -155,6 +156,21 @@ final marketComponents = [
           ),
         ),
       ),
+      for (final history in [false, true])
+        for (final lang in ['de', 'en'])
+          plain(
+            'Navigation${history ? ' · Verlauf' : ''} · $lang',
+            (context) => Localizations.override(
+              context: context,
+              locale: Locale(lang),
+              child: _Frame(
+                child: MarketNavigationStudy(
+                  palette: palette,
+                  history: history,
+                ),
+              ),
+            ),
+          ),
       for (final language in ['en', 'de'])
         plain(
           'Quick Add · Mobile · $language',

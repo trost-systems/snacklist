@@ -1,15 +1,49 @@
 import 'dart:math';
 
 import 'package:family_groceries/design/market.dart';
-import 'package:flutter/widgets.dart';
+import 'package:family_groceries/design/market_button.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'recording_art.dart';
 
 void main() {
-  // Check all 26 foreground/background combinations on actual Flutter
-  // colours, including dark surfaces underneath the always-bright sign.
+  // Check the foreground/background combinations on actual Flutter colours,
+  // including dark surfaces underneath the always-bright sign and controls.
   for (final palette in MarketPalette.values) {
+    testWidgets('${palette.name} uses the dark edge on rim and depth', (
+      tester,
+    ) async {
+      final c = palette.dark;
+      const key = ValueKey('primary');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Material(
+            color: c.paper,
+            child: Center(
+              child: MarketButton(
+                key: key,
+                colors: c,
+                label: 'Save',
+                onPressed: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      final boxes = tester
+          .widgetList<DecoratedBox>(
+            find.descendant(
+              of: find.byKey(key),
+              matching: find.byType(DecoratedBox),
+            ),
+          )
+          .map((box) => box.decoration)
+          .whereType<BoxDecoration>();
+      final face = boxes.singleWhere((d) => d.color == c.action);
+      expect(face.border?.top.color, c.actionEdge);
+      expect(boxes.where((d) => d.color == c.actionEdge), hasLength(1));
+    });
     for (final brightness in Brightness.values) {
       test('${palette.name} ${brightness.name} contrast', () {
         final c = palette.of(brightness);
@@ -26,6 +60,15 @@ void main() {
         pair(c.onCover, c.cover);
         pair(c.onSelection, c.selection);
         pair(c.onAction, c.action);
+        pair(c.selectionEdge, c.selection, 3);
+        pair(c.actionEdge, c.action, 3);
+        pair(c.actionEdge, c.paper, 3);
+        pair(c.actionEdge, c.field, 3);
+        pair(
+          c.actionEdge,
+          Color.alphaBlend(c.onAction.withValues(alpha: .07), c.action),
+          3,
+        );
         pair(c.onNotice, c.notice);
         pair(c.focusOnCover, c.cover, 3);
         for (final surface in [c.paper, c.highlight, c.field]) {

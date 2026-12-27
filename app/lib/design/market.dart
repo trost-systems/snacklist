@@ -3,6 +3,7 @@ import 'package:family_groceries/design/market.g.dart';
 import 'package:family_groceries/design/market_type.g.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/design/word_wrap.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 export 'package:family_groceries/design/market.g.dart';
@@ -260,6 +261,56 @@ extension MarketOuterFocus on Widget {
       );
 }
 
+/// The phone paints its own icons over our canvas, even when the user has
+/// picked a different theme in Snacklist. Browsers own their entire top bar.
+Brightness? marketDeviceAppearance(BuildContext context) {
+  if (kIsWeb) {
+    return null;
+  }
+  return switch (Theme.of(context).platform) {
+    TargetPlatform.iOS ||
+    TargetPlatform.android => MediaQuery.platformBrightnessOf(context),
+    _ => null,
+  };
+}
+
+/// Give white icons dark paper. Android can also darken a bright cover
+/// behind dark icons, so keep its clock on paper in both appearances.
+/// SafeArea consumes the existing inset once, so the controls stay put.
+class const MarketPageTop({required final Widget child, super.key})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final appearance = marketDeviceAppearance(context);
+    if (appearance == null) {
+      return child;
+    }
+    final separate =
+        MediaQuery.paddingOf(context).top > 0 &&
+        (appearance == Brightness.dark ||
+            Theme.of(context).platform == TargetPlatform.android);
+    return ColoredBox(
+      color: separate
+          ? marketPalette(context).of(appearance).paper
+          : Colors.transparent,
+      child: SafeArea(
+        top: separate,
+        left: false,
+        right: false,
+        bottom: false,
+        child: ClipRRect(
+          clipBehavior: separate ? Clip.antiAlias : Clip.none,
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(MarketTokens.round),
+            topRight: Radius.circular(MarketTokens.tight),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
 /// A bright cover with a paper edge, always paired with onCover ink.
 class const MarketSign({
   required final MarketColors colors,
@@ -409,7 +460,7 @@ class const MarketHeader({
         ],
       ),
     );
-    return MarketSign(
+    final sign = MarketSign(
       colors: colors,
       child: page
           ? SafeArea(
@@ -423,6 +474,7 @@ class const MarketHeader({
             )
           : row,
     );
+    return page ? MarketPageTop(child: sign) : sign;
   }
 }
 

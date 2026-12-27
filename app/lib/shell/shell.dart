@@ -9,6 +9,7 @@ import 'package:family_groceries/core/scroll_through.dart';
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/hex_border.dart';
 import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_navigation.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
@@ -74,7 +75,7 @@ class SheetOpenNotifier() extends ValueNotifier<bool> {
 
 /// The tabs in the order they show, for the bottom pill and the rail
 /// alike, each with its shell [branch] (`appRoutes`).
-enum _Destination(
+enum ShellTab(
   final int branch,
   final Key key,
   final IconData icon,
@@ -98,13 +99,13 @@ enum _Destination(
   };
 
   /// The tabs shown; no flags above (a test's shell) shows none behind one.
-  static List<_Destination> shown(BuildContext context) {
+  static List<ShellTab> shown(BuildContext context) {
     final history = context.select<Flags?, bool>(
       (flags) => flags?.isOn(groceryLogFlag) ?? false,
     );
     return [
       for (final d in values)
-        if (d != _Destination.history || history) d,
+        if (d != ShellTab.history || history) d,
     ];
   }
 }
@@ -119,7 +120,7 @@ enum _Band() {
   hint,
 }
 
-/// The tab pill's height, the add field's.
+/// The original hex pill's height, the add field's.
 const _pillHeight = 52.0;
 
 /// The pill's narrowest width; it grows with large text.
@@ -129,8 +130,8 @@ const _pillMinWidth = 236.0;
 /// clear of the home indicator or gesture bar without the whole safe area
 /// (iPhone 34 -> 26, Android 24 -> 16, none -> 12). The view padding stays
 /// put while the keyboard comes up, so the band never changes height.
-double _bandHeight(BuildContext context) =>
-    _pillHeight +
+double _bandHeight(BuildContext context, double pillHeight) =>
+    pillHeight +
     math.max(HlSpace.s3, MediaQuery.viewPaddingOf(context).bottom - HlSpace.s2);
 
 /// The signed-in app: the List and More tabs, as a floating pill on phones
@@ -168,11 +169,11 @@ class _AppShellState() extends State<AppShell> {
     super.dispose();
   }
 
-  Future<void> _select(_Destination destination) async {
+  Future<void> _select(ShellTab destination) async {
     _sheetOpen.value = false;
     final branch = destination.branch;
     // More's form can attach the screen the user leaves for More (job 267).
-    if (destination == _Destination.more &&
+    if (destination == ShellTab.more &&
         branch != widget.shell.currentIndex &&
         (context.read<Flags?>()?.isOn(feedbackFb2Flag) ?? false)) {
       await context.read<ScreenCapture?>()?.grabBeforeMore();
@@ -180,7 +181,7 @@ class _AppShellState() extends State<AppShell> {
         return;
       }
     }
-    if (destination == _Destination.more &&
+    if (destination == ShellTab.more &&
         (context.read<Flags?>()?.isOn(feedbackFb4Flag) ?? false)) {
       // More's badge: answers may have come in since More was last shown.
       unawaited(refreshInbox(context));
@@ -197,12 +198,12 @@ class _AppShellState() extends State<AppShell> {
     final l10n = AppLocalizations.of(context);
     final branch = widget.shell.currentIndex;
     final palette = MarketPreference.previewOf(context);
-    final shown = _Destination.shown(context);
+    final shown = ShellTab.shown(context);
     if (!shown.any((d) => d.branch == branch)) {
       // The flag behind the current tab went off: the list takes over.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && widget.shell.currentIndex == branch) {
-          widget.shell.goBranch(_Destination.list.branch);
+          widget.shell.goBranch(ShellTab.list.branch);
         }
       });
     }
@@ -293,9 +294,12 @@ class _AppShellState() extends State<AppShell> {
                 // Once the keyboard rises past the band, the band goes: no page
                 // gets an inset for a band under the keyboard. Below that the
                 // band stays, hidden, so the field above it never jumps.
+                final pillHeight = palette == null
+                    ? _pillHeight
+                    : MarketGlide.height;
                 final keyboard =
                     MediaQuery.viewInsetsOf(context).bottom >
-                    _bandHeight(context);
+                    _bandHeight(context, pillHeight);
                 final band = keyboard
                     ? null
                     : SheetOpen.of(context).value
@@ -364,8 +368,7 @@ class _ListArrivalState() extends State<_ListArrival> {
   @override
   void didUpdateWidget(_ListArrival old) {
     super.didUpdateWidget(old);
-    if (widget.branch != old.branch &&
-        widget.branch == _Destination.list.branch) {
+    if (widget.branch != old.branch && widget.branch == ShellTab.list.branch) {
       _tell();
     }
   }
@@ -408,9 +411,9 @@ class _ListArrivalState() extends State<_ListArrival> {
 /// input above it stays put.
 class const _TabBand({
   required final _Band band,
-  required final List<_Destination> shown,
+  required final List<ShellTab> shown,
   required final int branch,
-  required final ValueChanged<_Destination> onSelect,
+  required final ValueChanged<ShellTab> onSelect,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -426,7 +429,8 @@ class const _TabBand({
           ? TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)
           : MarketType.hint.copyWith(color: market.detail),
     );
-    final height = _bandHeight(context);
+    final pillHeight = market == null ? _pillHeight : MarketGlide.height;
+    final height = _bandHeight(context, pillHeight);
     // On the web the rows under the band keep their tappable semantics
     // elements, which take a browser click before the framework sees it;
     // the opaque node blocks them, the tabs still get theirs.
@@ -438,7 +442,9 @@ class const _TabBand({
       child: Listener(
         behavior: HitTestBehavior.opaque,
         child: AnimatedContainer(
-          height: open ? _openHeight(context, hint, height) : height,
+          height: open
+              ? _openHeight(context, hint, height, pillHeight)
+              : height,
           duration: short,
           curve: HlEasing.standard,
           color: open ? surface : surface.withValues(alpha: 0),
@@ -469,7 +475,7 @@ class const _TabBand({
                 top: 0,
                 left: HlSpace.s4,
                 right: HlSpace.s4,
-                height: _pillHeight,
+                height: pillHeight,
                 child: IgnorePointer(
                   ignoring: open,
                   child: ExcludeFocus(
@@ -484,7 +490,7 @@ class const _TabBand({
                           opacity: open ? 0 : 1,
                           duration: short,
                           child: Center(
-                            child: _Pill(
+                            child: PhoneTabs(
                               key: const ValueKey('tab-pill'),
                               shown: shown,
                               branch: branch,
@@ -508,7 +514,12 @@ class const _TabBand({
 /// The open band's height: the closed [height], or more where the hint
 /// wraps further (large text on a small phone), so it ends a closed band's
 /// gap above the bottom edge.
-double _openHeight(BuildContext context, TextStyle hint, double height) {
+double _openHeight(
+  BuildContext context,
+  TextStyle hint,
+  double height,
+  double pillHeight,
+) {
   final painter = TextPainter(
     text: TextSpan(
       text: AppLocalizations.of(context).addSheetHint,
@@ -520,20 +531,31 @@ double _openHeight(BuildContext context, TextStyle hint, double height) {
   )..layout(maxWidth: MediaQuery.sizeOf(context).width - 2 * HlSpace.s5);
   final text = painter.height;
   painter.dispose();
-  return math.max(height, HlSpace.s4 + text + height - _pillHeight);
+  return math.max(height, HlSpace.s4 + text + height - pillHeight);
 }
 
-/// The raised hex capsule with the tabs, as wide as its widest tab needs
-/// (twice over) and at least [_pillMinWidth]. Semantics as Material's
-/// NavigationBar has them, so screen readers and the web e2e find a tab bar.
-class const _Pill({
-  required final List<_Destination> shown,
+/// Market's slider and the original hex capsule expose the same tab bar
+/// to screen readers and web tests.
+class const PhoneTabs({
+  required final List<ShellTab> shown,
   required final int branch,
-  required final ValueChanged<_Destination> onSelect,
+  required final ValueChanged<ShellTab> onSelect,
   super.key,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    if (activeMarketColors(context) case final colors?) {
+      final l10n = AppLocalizations.of(context);
+      // The History flag may turn off one frame before the shell redirects.
+      final current = shown.indexWhere((d) => d.branch == branch);
+      return MarketGlide(
+        colors: colors,
+        labels: [for (final d in shown) d.label(l10n)],
+        selected: math.max(0, current),
+        tab: (i, offset, label) =>
+            _tab(shown[i], i, label: label, glideOffset: offset),
+      );
+    }
     final brightness = Theme.of(context).brightness;
     final t = SnacklistColors.of(brightness);
     final declutter = context.select<Flags?, bool>(
@@ -559,7 +581,7 @@ class const _Pill({
     final l10n = AppLocalizations.of(context);
     // As the pill's Material sets it for the tabs.
     final style = Theme.of(context).textTheme.bodyMedium!
-        .merge(_Tab.labelStyle(context));
+        .merge(_Tab.labelStyle);
     double widthOf(String label) {
       final painter = TextPainter(
         text: TextSpan(text: label, style: style),
@@ -586,8 +608,7 @@ class const _Pill({
     // as each label (three tabs on a small phone); and when not even that
     // fits (large text), the other tabs keep their icon only and their name
     // for screen readers, the selected one the room for its label.
-    final market = activeMarketColors(context);
-    final inset = market == null ? _pillInset : HlSpace.s1;
+    const inset = _pillInset;
     final room = maxWidth - 2 * inset;
     bool fits(List<double> widths) => widths.reduce((a, b) => a + b) <= room;
     var widths = _labelled(context, _Tab.chrome);
@@ -628,24 +649,13 @@ class const _Pill({
       child: ConstrainedBox(
         constraints: const BoxConstraints(minWidth: _pillMinWidth),
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: inset),
+          padding: const EdgeInsets.symmetric(horizontal: inset),
           child: equal
               ? IntrinsicWidth(child: row)
               : SizedBox(width: room, child: row),
         ),
       ),
     );
-    if (market != null) {
-      return Material(
-        color: market.field,
-        shape: RoundedRectangleBorder(
-          borderRadius: marketCorners(MarketTokens.round, MarketTokens.tight),
-          side: BorderSide(color: market.boundary, width: _Tab._contour),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: tabs,
-      );
-    }
     return DecoratedBox(
       decoration: ShapeDecoration(
         shape: const HexBorder(),
@@ -663,11 +673,13 @@ class const _Pill({
   }
 
   Widget _tab(
-    _Destination destination,
+    ShellTab destination,
     int position, {
     required bool label,
     bool tight = false,
+    double? glideOffset,
   }) => _Tab(
+    glideOffset: glideOffset,
     destination: destination,
     position: position,
     count: shown.length,
@@ -681,10 +693,9 @@ class const _Pill({
 /// The face's inset inside the pill's contour.
 const _pillInset = HlSpace.s3 + HlBorder.width;
 
-/// One tab: its whole share of the pill takes the tap; the selected one
-/// sits on the honey hex.
+/// One stationary target, with the same semantics in both looks.
 class const _Tab({
-  required final _Destination destination,
+  required final ShellTab destination,
 
   /// Its place among the [count] tabs shown, from 0.
   required final int position,
@@ -697,16 +708,19 @@ class const _Tab({
 
   /// The indicator's narrower insets ([tightChrome]).
   final bool tight = false,
+
+  /// Signed distance from the sliding Market selection, in tab widths.
+  final double? glideOffset,
 }) extends StatefulWidget {
   static const _indicatorHeight = 44.0;
 
   /// The selected hex's contour.
   static const _contour = 1.5;
 
-  static TextStyle labelStyle(BuildContext context) =>
-      MarketScope.maybeOf(context) == null
-      ? const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)
-      : MarketType.detail.copyWith(fontWeight: FontWeight.w700);
+  static const labelStyle = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w700,
+  );
 
   /// A labelled tab's width beside its label: the indicator's insets, the
   /// selected hex's contour, the icon and the gap.
@@ -725,7 +739,7 @@ class const _Tab({
 class _TabState() extends State<_Tab> {
   var _focused = false;
 
-  // Hover and press show on the hex, never on the tab's whole share.
+  // The target stays put while the highlight moves.
   var _hovered = false;
   var _pressed = false;
 
@@ -742,65 +756,55 @@ class _TabState() extends State<_Tab> {
       :label,
       :tight,
     ) = widget;
-    final market = activeMarketColors(context);
-    final color = selected
-        ? market?.onSelection ?? t.onHoney
-        : market?.text ?? t.text;
+    final color = selected ? t.onHoney : t.text;
     final side = selected
-        ? BorderSide(
-            color: market?.onSelection ?? t.border,
-            width: _Tab._contour,
-          )
+        ? BorderSide(color: t.border, width: _Tab._contour)
         : BorderSide.none;
-    final corners = marketCorners(
-      MarketTokens.smallRound,
-      MarketTokens.smallTight,
-    );
-    final indicator = Container(
-      height: _Tab._indicatorHeight,
-      padding: tight
-          ? const EdgeInsetsDirectional.only(start: 8, end: 10)
-          : const EdgeInsetsDirectional.only(start: 11, end: 14),
-      decoration: ShapeDecoration(
-        color: selected
-            ? market?.selection ?? t.honey
-            : _hovered || _pressed
-            ? market?.highlight ?? t.surfaceSunken
-            : null,
-        shape: market == null
-            ? HexBorder(side: side)
-            : RoundedRectangleBorder(borderRadius: corners, side: side),
-      ),
-      foregroundDecoration: _focused && market != null
-          ? BoxDecoration(
-              borderRadius: corners,
-              border: Border.all(
-                color: selected ? market.focusOnCover : market.focus,
-                width: HlFocus.ringWidth + (selected ? _Tab._contour : 0),
-              ),
-            )
-          : null,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 6,
-        children: [
-          Icon(
-            selected ? destination.selectedIcon : destination.icon,
-            size: 20,
-            color: color,
-          ),
-          if (label)
-            Flexible(
-              child: Text(
-                destination.label(l10n),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: _Tab.labelStyle(context).copyWith(color: color),
-              ),
+    final glideOffset = widget.glideOffset;
+    final indicator = glideOffset != null
+        ? MarketGlideLabel(
+            colors: marketColors(context),
+            offset: glideOffset,
+            label: label ? destination.label(l10n) : null,
+            icon: destination.icon,
+            selectedIcon: destination.selectedIcon,
+            focused: _focused,
+            highlighted: _hovered || _pressed,
+          )
+        : Container(
+            height: _Tab._indicatorHeight,
+            padding: tight
+                ? const EdgeInsetsDirectional.only(start: 8, end: 10)
+                : const EdgeInsetsDirectional.only(start: 11, end: 14),
+            decoration: ShapeDecoration(
+              color: selected
+                  ? t.honey
+                  : _hovered || _pressed
+                  ? t.surfaceSunken
+                  : null,
+              shape: HexBorder(side: side),
             ),
-        ],
-      ),
-    );
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
+              children: [
+                Icon(
+                  selected ? destination.selectedIcon : destination.icon,
+                  size: 20,
+                  color: color,
+                ),
+                if (label)
+                  Flexible(
+                    child: Text(
+                      destination.label(l10n),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _Tab.labelStyle.copyWith(color: color),
+                    ),
+                  ),
+              ],
+            ),
+          );
     return MergeSemantics(
       child: Semantics(
         role: SemanticsRole.tab,
@@ -821,7 +825,7 @@ class _TabState() extends State<_Tab> {
               onFocusChange: (focused) => setState(() => _focused = focused),
               child: Center(
                 child: CustomPaint(
-                  foregroundPainter: _focused && market == null
+                  foregroundPainter: _focused && glideOffset == null
                       ? HexFocusRingPainter(
                           focusRingColor(t, honey: selected ? 1 : 0),
                           contour: selected ? _Tab._contour : 0,

@@ -449,7 +449,9 @@ With reduced motion or animations disabled, the line through an item appears at 
 
 ## Edit an item
 
-**Internal photo study only.** Tap the picture to see a label, the name to edit and the box to check off. Pinch or double-tap to zoom. Return to fit before swiping down, or tap X. This example uses a local bottle photo. Do not promise photo uploads or sharing. Creating a store in the editor can optionally match its app. Last verified on 21 December 2026 at `aff33fe8`.
+**Internal photo study only.** Tap the picture to see a label, the name to edit and the box to check off. Pinch or double-tap to zoom. Return to fit before swiping down, or tap X. This example uses a local bottle photo. It stays below the clock on iPhone and Android. Changing the device appearance preserves the zoom. Do not promise photo uploads or sharing. Verified on 27 December 2026 at local commit `976fcaa031e1` (app library tree `2b9f16dc65c3`).
+
+Creating a store in the editor can optionally match its app. Last verified on 21 December 2026 at `aff33fe8`.
 
 **Internal preview only.** The Market editor shows the item name, then Quantity, Details and Brand. Tap + twice to go from four bananas to six. Put “Two ripe” in Details directly below the quantity and choose Done. The shopper sees one row with the quantity and the note. Cancel discards the item changes. Confirming a new store saves that store separately. Leave the themed layout out of public guidance until rollout. Field order last verified on 20 December 2026 in Flutter on local commit `7872b00a`. The earlier two-shopper web check used `e83260a8`.
 
@@ -614,13 +616,13 @@ At large text sizes, the item count and arrow can move below the store name so t
 >
 > **Last verified for the pilot.** 23 December 2026, rebased onto main 7555d046; production switches stay off. Earlier: 20 December 2026, local changes based on bdfedd48, store order, independent list isolation and MCP batch tests. The existing experience is described below.
 
-**What it does.** Not for users yet: it is switched on only for testers, and it is not announced. Testers get the order, the item's place in its edit sheet and the switch in Einstellungen. „Verlauf“ and the question „Kaufst du gerade ein?“ are switched off for everyone, testers included, so for testers a shop is counted without anything showing: no line in „Verlauf“, no card and no question. Snacklist learns the order in which the household walks through each store from the order people tick items off, and sorts the list that way. Each store is then one list in that order (users already see no category headings, see „Categories“); „Ohne Laden“ (EN "No store") keeps its order. It takes a few shops for the list to follow the walk: each shop moves the items part of the way. To put one item somewhere by hand, tap its name (or right-click it): where the category was, the sheet shows its place, „Neben Butter“ (EN "Next to Butter") or „Ganz vorne“ (EN "At the start"). Tap it and pick „Ganz vorne“ or the item it should follow; with many items a field „Artikel suchen“ (EN "Search items") helps. Snacklist counts a shop when someone ticks several items at one store with some time between them, the way people tick while walking through the aisles, or ticks the last one or two open items of a store within a few minutes. Five or more items ticked off quickly in one go also count as a shop, but they never change the order. Ticking at the same store again within half an hour carries on the same shop. Such a shop shows in „Verlauf“ (EN "History") with „Aus deinen Häkchen erkannt“ (EN "Detected from your ticks"), or „Aus den Häkchen von Mia erkannt“ (EN "Detected from Mia's ticks") for someone else's; the others in the household see it without times, and a shop two people made together has no times for either of them. The first time, and only while „Verlauf“ and trip mode are switched on too, a card on the list says „Einkauf bei Lidl erkannt“ (EN "Shopping at Lidl detected"; „Einkauf erkannt“, EN "Shopping trip detected", for items without a store) and where to switch it off, with „Ansehen“ (EN "View") and „Verstanden“ (EN "Got it"). Anyone in the household can remove a shop that wasn't one: open it in „Verlauf“, „Kein Einkauf“ (EN "Not a shopping trip"), then „Entfernen“ (EN "Remove"); the ticks stay, but the order no longer learns from it. Each person can switch it off for themselves under „Mehr“ › „Einstellungen“ › „Einkäufe aus meinen Häkchen erkennen“ (EN "More" › "Settings" › "Detect trips from my ticks"), which also removes their detected shops. Items of a pharmacy never count: they make no shop and do not move the order of the store around them. After „Nein, nur abgehakt“ (EN "No, just tick it off") on „Kaufst du gerade ein?“ (EN "Are you shopping right now?"), or closing that question, it stays away for an hour for that person on that phone, as for everyone. With this switched on for testers, that answer also means the items ticked off then are not counted as a shop and do not change the order, and the question says so under its buttons: „Nach „Nein“ fragen wir eine Stunde lang nicht mehr, und dieser Einkauf wird nicht erkannt.“ (EN "If you say No, we won't ask again for an hour, and this shop won't be detected.").
+**What it does.** Learned order can be active while the shopping prompt and History are off. In that case the server can still detect shopping trips from checked items. Snacklist learns the order in which the household walks through each store from the order people tick items off, and sorts the list that way. Each store is then one list in that order (users already see no category headings, see „Categories“); „Ohne Laden“ (EN "No store") keeps its order. It takes a few shops for the list to follow the walk: each shop moves the items part of the way. To put one item somewhere by hand, tap its name (or right-click it): where the category was, the sheet shows its place, „Neben Butter“ (EN "Next to Butter") or „Ganz vorne“ (EN "At the start"). Tap it and pick „Ganz vorne“ or the item it should follow; with many items a field „Artikel suchen“ (EN "Search items") helps. Snacklist counts a shop when someone ticks several items at one store with some time between them, the way people tick while walking through the aisles, or ticks the last one or two open items of a store within a few minutes. Five or more items ticked off quickly in one go also count as a shop, but they never change the order. Ticking at the same store again within half an hour carries on the same shop. Such a shop shows in „Verlauf“ (EN "History") with „Aus deinen Häkchen erkannt“ (EN "Detected from your ticks"), or „Aus den Häkchen von Mia erkannt“ (EN "Detected from Mia's ticks") for someone else's; the others in the household see it without times, and a shop two people made together has no times for either of them. The first time, and only while „Verlauf“ and trip mode are switched on too, a card on the list says „Einkauf bei Lidl erkannt“ (EN "Shopping at Lidl detected"; „Einkauf erkannt“, EN "Shopping trip detected", for items without a store) and where to switch it off, with „Ansehen“ (EN "View") and „Verstanden“ (EN "Got it"). Anyone in the household can remove a shop that wasn't one: open it in „Verlauf“, „Kein Einkauf“ (EN "Not a shopping trip"), then „Entfernen“ (EN "Remove"); the ticks stay, but the order no longer learns from it. When both learned order and trip mode are on, each person can switch it off for themselves under „Mehr“ › „Einstellungen“ › „Einkäufe aus meinen Häkchen erkennen“ (EN "More" › "Settings" › "Detect trips from my ticks"), which also removes their detected shops. Items of a pharmacy never count: they make no shop and do not move the order of the store around them. After „Nein, nur abgehakt“ (EN "No, just tick it off") on „Kaufst du gerade ein?“ (EN "Are you shopping right now?"), or closing that question, it stays away for an hour for that person on that phone, as for everyone. With this switched on for testers, that answer also means the items ticked off then are not counted as a shop and do not change the order, and the question says so under its buttons: „Nach „Nein“ fragen wir eine Stunde lang nicht mehr, und dieser Einkauf wird nicht erkannt.“ (EN "If you say No, we won't ask again for an hour, and this shop won't be detected.").
 
 **How to get there.**
 1. „Liste“ (EN "List"): each store in its learned order.
 2. Tap the item name → „Neben …“ (EN "Next to …") → „Ganz vorne“ or another item → „Fertig“ (EN "Done").
-3. „Verlauf“ (EN "History") → a detected shop → „Kein Einkauf“ (EN "Not a shopping trip").
-4. „Mehr“ › „Einstellungen“ › „Einkäufe aus meinen Häkchen erkennen“ (EN "More" › "Settings" › "Detect trips from my ticks").
+3. When History is enabled, open „Verlauf“ (EN "History") → a detected shop → „Kein Einkauf“ (EN "Not a shopping trip").
+4. „Mehr“ › „Einstellungen“ › „Einkäufe aus meinen Häkchen erkennen“ (EN “More” › “Settings” › “Detect trips from my ticks”). The opt-out stays directly visible when learned order is active, even with shopping mode off. Verified on 27 December 2026 at local commit `976fcaa031e1` (app library tree `2b9f16dc65c3`).
 
 **Never claim.**
 - That it is available to everyone, or that it is coming soon.
@@ -744,6 +746,8 @@ With either reduced motion or animations disabled, the retry arrows stay still. 
 
 ## Trip mode
 
+> **Settings.** Turning off shopping mode does not turn off automatic detection. People can still opt out directly in More › Settings while learned order is active. Verified on 27 December 2026 at local commit `976fcaa031e1` (app library tree `2b9f16dc65c3`).
+
 > **Independent lists pilot, off by default.** A saved trip stays with the list where it happened. The server refuses an old upload if its list moved during migration. The existing switch for Trip mode still applies.
 >
 > **Last verified for the pilot.** 19 December 2026, code version 98c82a5a, database and picker tests. The existing experience is described below.
@@ -798,6 +802,8 @@ With either reduced motion or animations disabled, the retry arrows stay still. 
 # Settings, help and account
 
 ## Theme: System, light, dark
+
+**Private Market preview.** Dark raised controls use a tinted rim and shadow. The phone controls its status icons. Market gives the clock a readable background. Verified on 27 December 2026 at local commit `976fcaa031e1` (app library tree `2b9f16dc65c3`).
 
 **Internal Market preview.** Your colours follow you into Account, Usage data and Notifications & Reminders. They also stay in the name editor and the reminder sheet. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter widgets.
 
@@ -907,6 +913,8 @@ With either reduced motion or animations disabled, the retry arrows stay still. 
 
 ## The More tab, help and legal pages
 
+> **Private Market mobile preview.** Tab labels stay in place while one filled selection slides between them. Reduced motion switches it instantly, and large text remains usable. Verified on 27 December 2026 at local commit `976fcaa031e1` (app library tree `2b9f16dc65c3`).
+
 > **Private Market preview.** A guide link and the store button on a required update are reachable by keyboard. [Check the flow](more-help.md). Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
 
 **Internal Market preview.** Account, Usage data, Notifications & Reminders and Tips now carry the shopper’s list colour. A wide window keeps the menu alongside the selected page. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter personal settings tests and the Tips page code.
@@ -993,6 +1001,8 @@ With either reduced motion or animations disabled, the retry arrows stay still. 
 # Connections and Premium
 
 ## AI assistants and access keys
+
+> **Private Market preview.** Eligible Premium shoppers see a copyable prompt and localized paste instructions first. The closed manual setup row opens three optional steps; its ChatGPT link appears only when available. Existing keys and connected apps remain accessible. The separate first-trip experience stays off. Verified on 27 December 2026 at local commit `976fcaa031e1` (app library tree `2b9f16dc65c3`).
 
 > **Private Market preview.** The advanced section shows the server addresses and key permissions in the chosen appearance. Existing keys can still be revoked when new API keys are unavailable. Last verified in Flutter on 26 December 2026 at `6ae6d2c7`.
 

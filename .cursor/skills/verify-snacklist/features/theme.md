@@ -1,5 +1,9 @@
 # Theme (System, light, dark)
 
+**Market dark controls.** Check raised buttons in dark mode across palettes: the rim and hard shadow use a tinted edge, including blue selected controls. Flutter controls verified on 27 December 2026 at local commit `976fcaa031e1` (app library tree `2b9f16dc65c3`).
+
+**Phone edges.** On an iPhone or Android phone, open the list, More and setup. Check the clock and battery in each palette. Switch the device between light and dark while the app stays on a fixed theme. The phone controls its icons. The page puts dark paper behind white icons. Android keeps paper behind the clock in light mode too because it can tint a bright header. The title and controls keep their position. Repeat at 200% and in landscape. Verify on a physical phone during the pilot. Verified on 27 December 2026 at local commit `976fcaa031e1` (app library tree `2b9f16dc65c3`).
+
 Under Mehr → Einstellungen the user picks how the app looks: like the device, light or dark. The pick applies at once to every screen, is stored on the device only (not in the account) and also holds after sign-out and sign-in. The default is "like the device", which follows the browser's or phone's light/dark setting live.
 
 ## Market preview

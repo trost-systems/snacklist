@@ -1,5 +1,7 @@
 # More tab, help, guides, legal pages
 
+**Market mobile navigation.** Check fixed tab labels and one filled selection sliding between equally padded tabs, including History when enabled. With reduced motion the selection moves instantly. At 200% text, List and More keep both labels on a 320 px phone. If the optional third tab would not fit, check the icons and their accessible names. The wide navigation rail and flag-off tabs retain their existing behavior. Verified on 27 December 2026 at local commit `976fcaa031e1` (app library tree `2b9f16dc65c3`).
+
 **Market preview.** Follow an article link with Enter at 200% text. Simulate a required update and a failing store launch. Use the keyboard to retry. Check that the update screen keeps the list out of reach until the version check allows access. Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
 
 > **Independent lists pilot, off by default.** Open a list’s menu to share it, manage members, set its voice default or leave. There is no separate household to set up in More.
@@ -43,7 +45,7 @@ More entries in order (groups top to bottom; rows: DE label, EN label; no hints;
 7. „Abmelden“ / "Sign out", alone, plain like the other rows (job 137: not red).
 8. Version line „Version {version}“ (same in EN), version plus build number in brackets when there is a build number.
 
-Einstellungen in order (theme has the same line): on the web DARSTELLUNG („Darstellung“: „System“, „Hell“, „Dunkel“) and SPRACHE („Sprache“); on iPhone and Android then FEEDBACK („Schütteln für Feedback“). One section sits between SPRACHE and FEEDBACK, shown to users since 2026-11-29 (`learned-order`, full, Peter E4-A): „Einkäufe“. The notification switches and „Einkaufstag-Erinnerung“ moved to More's own page in job 463, now „Benachrichtigungen & Erinnerungen“.
+Einstellungen in order (theme has the same line): on the web DARSTELLUNG („Darstellung“: „System“, „Hell“, „Dunkel“) and SPRACHE („Sprache“); on iPhone and Android then FEEDBACK („Schütteln für Feedback“). One section sits between SPRACHE and FEEDBACK, shown to users since 2026-11-29 (`learned-order`, full, Peter E4-A): „Einkäufe“. With learned order enabled, the trip detection preference remains directly visible even with shopping mode off. The notification switches and „Einkaufstag-Erinnerung“ moved to More's own page in job 463, now „Benachrichtigungen & Erinnerungen“.
 
 The Nutzungsdaten page: only the switch „Nutzungsdaten und Fehlerberichte senden“ / "Send usage data and error reports" (its line below: „Gilt für dieses Gerät. Ausschalten löscht die Kennung auf diesem Gerät.“). Switching it on opens the consent question in a sheet first; only „Erlauben“ turns it on (privacy-consent `change-later`, Legal N-298, job 317). Switching it off is one tap.
 

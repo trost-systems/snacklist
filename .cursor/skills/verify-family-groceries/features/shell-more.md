@@ -1,5 +1,7 @@
 # Shell and More
 
+For the Market mobile tabs, check fixed labels and one sliding filled selection with equal padding, instant movement under reduced motion, and usable 200% text. Check the existing History tab when enabled, the flag-off tabs and the wide rail. Verified on 27 December 2026 at local commit `976fcaa031e1` (app library tree `2b9f16dc65c3`).
+
 For the private Market preview, also run the [current keyboard and recovery checks](../../verify-snacklist/features/more-help.md).
 
 **Internal Market preview.** Use the [theme switches](../../verify-snacklist/features/theme.md#market-preview). Open More, inspect an assistant and back out before disconnecting. Check personal settings and the route back to the list on a phone and in the two-pane layout. The [access recipe](mcp-access.md) covers the server requirements. Last verified in Flutter tests on 21 December 2026 at local commit `06ce69e8`.

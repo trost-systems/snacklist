@@ -4740,11 +4740,18 @@ class AppLocalizationsDe extends AppLocalizations {
       'Kopiere die Adresse und füge sie in deinem Assistenten als MCP-Server hinzu. Melde dich bei Snacklist an und wähle deine Listen. Du brauchst dafür keinen Schlüssel.';
 
   @override
-  String get agentGuideStep1Title => 'Assistent öffnen';
+  String get agentPasteSetup =>
+      'Kopiere den Text. Öffne deine KI-App und füge ihn in den Chat ein.';
+
+  @override
+  String get agentManualSetup => 'Klappt nicht? Manuell einrichten';
+
+  @override
+  String get agentGuideStep1Title => 'Snacklist hinzufügen';
 
   @override
   String get agentGuideStep1Body =>
-      'Suche in deiner KI-App nach Snacklist oder bitte sie, Snacklist zu verbinden.';
+      'Suche in den Verbindungen deiner KI-App nach Snacklist. Fehlt der Eintrag, nutze die MCP-Serveradresse unter „Erweitert“.';
 
   @override
   String get agentGuideStep2Title => 'Bei Snacklist anmelden';

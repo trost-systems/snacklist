@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:family_groceries/core/market_preference.dart';
+import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/product_photo.dart';
 import 'package:family_groceries/list/list_repository.dart';
 import 'package:family_groceries/list/list_view/item_row.dart';
@@ -131,6 +132,41 @@ void main() {
   }
 
   testWidgets(
+    'the phone photo stays below the clock and keeps its zoom across themes',
+    (tester) async {
+      final device = tester.platformDispatcher
+        ..platformBrightnessTestValue = Brightness.dark;
+      addTearDown(device.clearPlatformBrightnessTestValue);
+      await shop(tester);
+      expect(tester.getTopLeft(find.byType(MarketSign)).dy, 47);
+      final target = tester.getRect(_button);
+      await _open(tester);
+      Finder canvas(Color color) => find.ancestor(
+        of: _viewer,
+        matching: find.byWidgetPredicate(
+          (w) => w is ColoredBox && w.color == color,
+        ),
+      );
+      expect(canvas(Colors.black), findsOneWidget);
+      expect(tester.getRect(_viewer), const Rect.fromLTRB(0, 47, 358, 780));
+      await _pinch(tester);
+      final zoom = _transform(tester).value.clone();
+      device.platformBrightnessTestValue = Brightness.light;
+      await tester.pumpAndSettle();
+      expect(canvas(Colors.white), findsOneWidget);
+      expect(_transform(tester).value, zoom);
+      await tester.tap(_close);
+      await tester.pumpAndSettle();
+      expect(_viewer, findsNothing);
+      expect(tester.getRect(_button), target);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    }),
+  );
+
+  testWidgets(
     'Only a photo and a safe close. Keep editing and ticking on the row',
     (tester) async {
       await shop(tester);
@@ -141,7 +177,7 @@ void main() {
       expect(find.bySemanticsLabel('View photo of Shampoo'), findsOneWidget);
       await shoot('photo-list');
       await _open(tester);
-      expect(tester.getSize(_viewer), const Size(358, 780));
+      expect(tester.getRect(_viewer), const Rect.fromLTRB(0, 47, 358, 780));
       expect(find.byType(IconButton).hitTestable(), findsOneWidget);
       expect(tester.getRect(_close).top, greaterThanOrEqualTo(47));
       expect(tester.getSize(_close).shortestSide, greaterThanOrEqualTo(48));
@@ -220,8 +256,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(_viewer, findsOneWidget);
-      final limit = (780 - 358) / 2 * matrix.value.getMaxScaleOnAxis();
-      expect(matrix.value.getTranslation().y, lessThanOrEqualTo(0.01 - limit));
+      // The square image must stop exactly at the top of the usable viewport.
+      final viewport = tester.getSize(_viewer);
+      final limit =
+          (viewport.height - viewport.width) /
+          2 *
+          matrix.value.getMaxScaleOnAxis();
+      expect(matrix.value.getTranslation().y, closeTo(-limit, .01));
       await tester.sendKeyEvent(LogicalKeyboardKey.digit0);
       await tester.pumpAndSettle();
       expect(matrix.value.isIdentity(), isTrue);
@@ -295,7 +336,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(matrix.value.getMaxScaleOnAxis(), lessThanOrEqualTo(6));
     tester.view.physicalSize = const Size(780, 358) * 3;
+    tester.view.padding = FakeViewPadding.zero;
     await tester.pumpAndSettle();
+    expect(tester.getRect(_viewer), const Rect.fromLTRB(0, 0, 780, 358));
     expect(matrix.value.isIdentity(), isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.equal);
     await tester.pumpAndSettle();

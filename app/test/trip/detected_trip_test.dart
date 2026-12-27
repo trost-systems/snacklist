@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/theme.dart';
+import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/log/model.dart' hide TripSource;
@@ -349,12 +350,16 @@ void main() {
       WidgetTester tester, {
       required bool on,
       bool flag = true,
+      bool tripMode = true,
+      bool market = false,
       void Function(FakeDetection server)? before,
     }) async {
       final server = FakeDetection(TripDetection(on: on, cardSeen: true));
       before?.call(server);
       final detection = TripDetectionCubit(() => server, enabled: () => flag);
-      final shown = Flags(forced: {if (flag) learnedOrderFlag});
+      final shown = Flags(
+        forced: {if (flag) learnedOrderFlag, if (tripMode) tripModeFlag},
+      );
       addTearDown(detection.close);
       addTearDown(shown.close);
       await detection.refresh();
@@ -369,7 +374,10 @@ void main() {
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             locale: const Locale('de'),
-            home: const Scaffold(body: DetectTripsSettings()),
+            home: MarketScope(
+              palette: market ? MarketPalette.pickle : null,
+              child: const Scaffold(body: DetectTripsSettings()),
+            ),
           ),
         ),
       );
@@ -431,6 +439,54 @@ void main() {
       expect(server.fetches, 2);
       expect(key('settings-detect-trips'), findsOneWidget);
     });
+
+    for (final market in [false, true]) {
+      testWidgets(
+        'learned order alone controls the opt-out (market: $market)',
+        (tester) async {
+          for (final (learned, trip) in [
+            (false, false),
+            (false, true),
+            (true, false),
+            (true, true),
+          ]) {
+            final server = await pump(
+              tester,
+              on: true,
+              flag: learned,
+              tripMode: trip,
+              market: market,
+            );
+            expect(
+              key('settings-detect-trips'),
+              learned ? findsOneWidget : findsNothing,
+              reason: 'learned-order: $learned, trip-mode: $trip',
+            );
+            expect(server.calls, isEmpty);
+          }
+        },
+      );
+
+      testWidgets('the saved opt-out stays accessible with shopping mode off '
+          '(market: $market)', (tester) async {
+        final server = await pump(
+          tester,
+          on: false,
+          tripMode: false,
+          market: market,
+        );
+        final control = key('settings-detect-trips');
+        expect(tester.getSemantics(control), isSemantics(isToggled: false));
+        expect(server.calls, isEmpty);
+        await tester.tap(control);
+        await tester.pumpAndSettle();
+        expect(tester.getSemantics(control), isSemantics(isToggled: true));
+        await tester.tap(control);
+        await tester.pumpAndSettle();
+        expect(server.calls, ['set true', 'set false']);
+        expect(tester.getSemantics(control), isSemantics(isToggled: false));
+      });
+    }
 
     testWidgets('the flag off: no switch, nothing asked', (tester) async {
       await pump(tester, on: true, flag: false);

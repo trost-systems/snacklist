@@ -277,7 +277,7 @@ class const _NewMarker(final String text) extends StatelessWidget {
                 )
               : BoxDecoration(
                   color: c.selection,
-                  border: Border.all(color: c.text),
+                  border: Border.all(color: c.selectionEdge),
                   borderRadius: marketCorners(MarketTokens.checkTight, 1),
                 ),
         ),

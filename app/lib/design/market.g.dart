@@ -36,6 +36,8 @@ final class const MarketColors({
   required final Color error,
   required final Color focus,
   required final Color focusOnCover,
+  required final Color actionEdge,
+  required final Color selectionEdge,
 });
 
 enum MarketPalette(
@@ -66,6 +68,8 @@ enum MarketPalette(
       error: Color(0xff9e1d32),
       focus: Color(0xff243cd0),
       focusOnCover: Color(0xff29151c),
+      actionEdge: Color(0xff182e25),
+      selectionEdge: Color(0xff182e25),
     ),
     MarketColors(
       cover: Color(0xffb3e976),
@@ -88,6 +92,8 @@ enum MarketPalette(
       error: Color(0xffffacb3),
       focus: Color(0xffa7cfff),
       focusOnCover: Color(0xff29151c),
+      actionEdge: Color(0xff4f7e6f),
+      selectionEdge: Color(0xff29151c),
     ),
   ),
   berry(
@@ -113,6 +119,8 @@ enum MarketPalette(
       error: Color(0xff9e1d32),
       focus: Color(0xff243cd0),
       focusOnCover: Color(0xff29151c),
+      actionEdge: Color(0xff411730),
+      selectionEdge: Color(0xff411730),
     ),
     MarketColors(
       cover: Color(0xffffadd0),
@@ -135,6 +143,8 @@ enum MarketPalette(
       error: Color(0xffffacb3),
       focus: Color(0xffa7cfff),
       focusOnCover: Color(0xff29151c),
+      actionEdge: Color(0xff886a57),
+      selectionEdge: Color(0xff29151c),
     ),
   ),
   lemon(
@@ -160,6 +170,8 @@ enum MarketPalette(
       error: Color(0xff9e1d32),
       focus: Color(0xff243cd0),
       focusOnCover: Color(0xff29151c),
+      actionEdge: Color(0xff142749),
+      selectionEdge: Color(0xff142749),
     ),
     MarketColors(
       cover: Color(0xff90caff),
@@ -182,6 +194,8 @@ enum MarketPalette(
       error: Color(0xffffacb3),
       focus: Color(0xffa7cfff),
       focusOnCover: Color(0xff29151c),
+      actionEdge: Color(0xff747445),
+      selectionEdge: Color(0xff29151c),
     ),
   ),
   tomato(
@@ -207,6 +221,8 @@ enum MarketPalette(
       error: Color(0xff9e1d32),
       focus: Color(0xff243cd0),
       focusOnCover: Color(0xff29151c),
+      actionEdge: Color(0xff29151c),
+      selectionEdge: Color(0xff29151c),
     ),
     MarketColors(
       cover: Color(0xffff6441),
@@ -229,6 +245,8 @@ enum MarketPalette(
       error: Color(0xffffacb3),
       focus: Color(0xffa7cfff),
       focusOnCover: Color(0xff29151c),
+      actionEdge: Color(0xff837347),
+      selectionEdge: Color(0xff29151c),
     ),
   );
 

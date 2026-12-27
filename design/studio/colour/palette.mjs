@@ -79,6 +79,18 @@ export function resolve(approach, theme, mode) {
 
 // A pair is tested wherever those colours can touch. Keep support text on its
 // specified surface. The label inside a bright area always uses on-bright ink.
+// Component roles derived from the published foundation colours. On dark
+// paper the light reading ink disappears against both bright button faces.
+// Keep the primary edge distinct from the face (including hover) and paper.
+export function controlPalette(theme, mode) {
+  const c = resolve('whole', theme, mode);
+  return {
+    ...c,
+    'action-edge': mode === 'dark' ? mix(c.paper, c.action, .42) : c.text,
+    'selection-edge': mode === 'dark' ? c['on-selection'] : c.text,
+  };
+}
+
 const pairs = [
   ['on-cover', 'cover', 4.5],
   ['on-selection', 'selection', 4.5],
