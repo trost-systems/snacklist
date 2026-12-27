@@ -95,17 +95,11 @@ const tickedFirst = { de: 'Tomaten', en: 'Tomatoes' } as const;
 
 /**
  * Ticks one item before filming, so "Zuletzt verwendet" is there from the first frame and the
- * loop's last frame matches its first. Trip mode is off at launch (marketing/CAPTURE_FLAGS_OFF);
- * a build with it on asks "Kaufst du gerade ein?" on the first tick, answered "Nein" here, so the
- * loop's own ticks run without it.
+ * loop’s last frame matches its first. Allow the Undo snackbar to disappear before recording.
  */
 async function tickBeforeFilming(s: Session, c: Client, target: Target, dx: number): Promise<void> {
   await s.tap(c, target, { dx });
-  if (await find(c, { key: 'trip-ask-no' }, 4000).then(() => true, () => false)) {
-    await s.tap(c, { key: 'trip-ask-no' });
-    await gone(c, { key: 'trip-ask' });
-  }
-  await sleep(1500);
+  await sleep(5500);
 }
 
 const now = () => performance.timeOrigin + performance.now();

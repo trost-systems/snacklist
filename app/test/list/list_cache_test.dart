@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:family_groceries/list/catalog/household_index.dart';
 import 'package:family_groceries/list/list_cache.dart';
 import 'package:family_groceries/list/model.dart';
-import 'package:family_groceries/list/pricing.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -141,6 +140,30 @@ void main() {
     expect(back.pending.last.toJson(), {'item_id': 'bread', 'op': 'delete'});
   });
 
+  test('legacy price writes survive a cache upgrade without pricing rows', () {
+    final json =
+        jsonDecode(jsonEncode(snapshot.toJson())) as Map<String, Object?>;
+    final columns = {
+      'price_unit_micros': 1990000,
+      'price_basis': 'unit',
+      'price_per': 'kg',
+      'price_currency': 'EUR',
+      'priced_at': '2026-10-22T12:00:03.000Z',
+    };
+    final old = {
+      'item_id': 'milk',
+      'op': 'price',
+      'price': columns,
+      'quantity': '500 g',
+    };
+    (json['pending']! as List<Object?>).add(old);
+    final back = roundTrip(ListSnapshot.fromJson(json));
+    expect(back.pending.last.toJson(), old);
+    expect(back.pending.last.apply(milk)!.quantity, '500 g');
+    final cached = Item.fromJson({...milk.toJson(), ...columns});
+    expect(cached.toJson(), milk.toJson());
+  });
+
   group('encode', () {
     final odd = Item(
       id: 'odd',
@@ -149,13 +172,6 @@ void main() {
       createdAt: at,
       updatedAt: at,
       listId: 'l1',
-      price: Price(
-        unitMicros: 1990000,
-        basis: PriceBasis.unit,
-        per: PricePer.kg,
-        currency: 'EUR',
-        pricedAt: at,
-      ),
     );
     final full = ListSnapshot(
       catalog: snapshot.catalog,
@@ -200,13 +216,6 @@ void main() {
 
     test('follows a change of every field', () {
       full.encode();
-      final price = Price(
-        unitMicros: 2490000,
-        basis: PriceBasis.unit,
-        per: PricePer.kg,
-        currency: 'EUR',
-        pricedAt: at,
-      );
       for (final changed in [
         odd.copyWith(name: 'Schmand'),
         odd.copyWith(quantity: () => '2 Becher'),
@@ -216,12 +225,8 @@ void main() {
         odd.copyWith(storeId: () => 's1'),
         odd.copyWith(sortKey: () => 1.5),
         odd.copyWith(listId: 'l2'),
-        odd.copyWith(price: () => price),
-        odd.copyWith(price: () => null),
         odd.copyWith(status: ItemStatus.bought),
         odd.copyWith(boughtAt: () => at.add(const Duration(minutes: 5))),
-        // What only the server sets, another row with the same content, and
-        // the price's other columns: as a resync delivers the row.
         for (final MapEntry(:key, :value) in {
           'created_at': '2026-10-22T12:00:01.000Z',
           'updated_at': '2026-10-22T12:00:02.000Z',
@@ -229,10 +234,6 @@ void main() {
           'categorized_via': 'fuzzy',
           'canonical_key': 'creme',
           'id': 'even',
-          'price_basis': 'line',
-          'price_per': 'l',
-          'price_currency': 'CHF',
-          'priced_at': '2026-10-22T12:00:03.000Z',
         }.entries)
           Item.fromJson({...odd.toJson(), key: value}),
       ]) {

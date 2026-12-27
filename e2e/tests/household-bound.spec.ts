@@ -4,14 +4,12 @@ import {
   screenshot, signUp, signUpWithHousehold, skipInvite, switchHousehold, typeInto,
   invitePath,
 } from './helpers';
-import { archiveSwitchOn, buy, householdOf, report } from './iap';
+import { buy, householdOf, report } from './iap';
 
 // Job 43: Snacklist Lifetime is household-bound (docs/PURCHASES.md, model A). Purchases are signed
 // by the local stack's App Store stand-in and verified by the real function, as in
 // purchases.spec.ts; the web shows what every member sees.
 
-// The archive cases need the server's switch on as well as the e2e build's HOUSEHOLD_ARCHIVE.
-test.beforeAll(archiveSwitchOn);
 
 const newPage = async (browser: Browser) => {
   const page = await (await browser.newContext()).newPage();
@@ -32,18 +30,13 @@ async function inviteCode(email: string): Promise<string> {
   return (Array.isArray(data) ? data[0] : data).code;
 }
 
-/**
- * Leaves the [shown] household from More's household page (job 169b), as its last member with
- * Snacklist Lifetime: the dialog offers the archive (the e2e build's HOUSEHOLD_ARCHIVE), and
- * [choice] answers it. Ends on the list of another household.
- */
-async function leaveLastWithLifetime(page: Page, shown: string, choice: 'Löschen und verlassen' | 'Archivieren und verlassen', shot: string) {
+async function leaveLastWithLifetime(page: Page, shown: string, shot: string) {
   await openMore(page, shown);
   await expect(page).toHaveURL(/\/more\/household$/);
   await page.getByRole('button', { name: 'Haushalt verlassen', exact: true }).click();
-  await expect(page.getByText(/Archiviere den Haushalt, statt ihn zu löschen/)).toBeVisible();
+  await expect(page.getByText(/Diese frühere Freischaltung endet mit ihm/)).toBeVisible();
   await screenshot(page, shot);
-  await page.getByRole('button', { name: choice, exact: true }).click();
+  await page.getByRole('dialog').or(page.getByRole('alertdialog')).getByRole('button', { name: 'Haushalt verlassen', exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(householdChip(page, shown)).toHaveCount(0);
 }
@@ -97,10 +90,10 @@ test('joining an unlocked household: nothing to buy, the refund help; the purcha
   // Ben's purchase stays with his household: it unlocks nothing in Anna's.
   expect(await report(benEmail, benTx, annaHousehold), 'his purchase reported for Anna\'s household').toBe('used_elsewhere');
 
-  // Ben leaves his own household from its page and deletes it rather than archive it.
+  // Ben leaves his own household from its page.
   await openTab(ben, 'Liste');
   await switchHousehold(ben, 'Familie Anna', 'Unser Haushalt');
-  await leaveLastWithLifetime(ben, 'Unser Haushalt', 'Löschen und verlassen', 'job43-leave-delete-de-390');
+  await leaveLastWithLifetime(ben, 'Unser Haushalt', 'job43-leave-delete-de-390');
   await expect(householdChip(ben, 'Familie Anna'), 'on to his other household').toBeVisible();
   const { count } = await adminClient().from('households').select('*', { count: 'exact', head: true }).eq('id', benHousehold);
   expect(count, 'his household is deleted').toBe(0);
@@ -132,56 +125,6 @@ test('a joiner into a locked household is told nothing; a household bought twice
   expect(await buy(dirkEmail, `4303${Date.now()}`, caraHousehold)).toBe('granted');
   await expect(cara.getByText(BOUGHT_TWICE)).toBeVisible({ timeout: 10_000 });
   await screenshot(cara, 'job43-bought-twice-de-390');
-});
-
-test('the last member archives an unlocked household, its purchase stays its own, and brings it back', async ({ browser }) => {
-  const frankEmail = newEmail('iap43-frank');
-  const caraEmail = newEmail('iap43-cara2');
-  const frank = await newPage(browser);
-  await signUpWithHousehold(frank, frankEmail);
-  const cara = await newPage(browser);
-  await signUp(cara, caraEmail);
-  await createHousehold(cara, { name: 'Familie Cara' });
-  await skipInvite(cara);
-  const frankHousehold = await householdOf(frankEmail);
-  const caraHousehold = await householdOf(caraEmail);
-  const frankTx = `4304${Date.now()}`;
-  expect(await buy(frankEmail, frankTx)).toBe('granted');
-
-  // Job 169b: Frank joins Cara's household beside his own, then leaves his own from its page.
-  await frank.goto(invitePath(await inviteCode(caraEmail)));
-  await frank.getByRole('button', { name: 'Haushalt beitreten', exact: true }).click();
-  await expect(householdChip(frank, 'Familie Cara')).toBeVisible();
-  await switchHousehold(frank, 'Familie Cara', 'Unser Haushalt');
-  await leaveLastWithLifetime(frank, 'Unser Haushalt', 'Archivieren und verlassen', 'job43-leave-archive-offer-de-390');
-  await expect(householdChip(frank, 'Familie Cara')).toBeVisible();
-
-  // In Cara's household the purchase restores nothing: it belongs to the archived one.
-  expect(await report(frankEmail, frankTx, caraHousehold)).toBe('used_elsewhere');
-  await openPremium(frank);
-  await expect(unlocked(frank), 'Cara\'s household has no Lifetime').toHaveCount(0);
-
-  await openTab(frank, 'Mehr');
-  await frank.getByRole('button', { name: /^Archivierte Haushalte/ }).click();
-  // Job 47 (H-50): each archived household says when it is deleted, 24 months after archiving.
-  const deletes = new Date();
-  deletes.setMonth(deletes.getMonth() + 24);
-  // In the browser's zone (playwright.config.ts): on a UTC runner just before midnight the day differs.
-  const date = deletes.toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Berlin' });
-  await expect(frank.getByRole('group', { name: new RegExp(`Mit früherer Freischaltung\\s+Wird am ${date} gelöscht$`) }))
-    .toBeVisible();
-  await screenshot(frank, 'job43-archived-de-390');
-  await screenshot(frank, 'job47-archived-deletes-de-390');
-  await frank.getByRole('button', { name: 'Wieder aktivieren', exact: true }).click();
-  await frank.getByRole('button', { name: 'Wieder aktivieren', exact: true }).last().click();
-  // Job 169b: it comes back beside Cara's household, which Frank keeps, and shows.
-  await expect.poll(async () => ((await (await apiAs(frankEmail)).rpc('my_households')).data ?? []).map((h: { id: string }) => h.id).sort())
-    .toEqual([frankHousehold, caraHousehold].sort());
-  // The app shows it before the Premium page reloads (the server answering is not enough).
-  await expect(householdChip(frank, 'Unser Haushalt')).toBeVisible();
-  await openPremium(frank);
-  await expect(unlocked(frank), 'back in his household, the unlock is back').toBeVisible({ timeout: 10_000 });
-  expect(await report(frankEmail, frankTx, frankHousehold)).toBe('restored');
 });
 
 test('the web says nothing about buying before sales start, also in English', async ({ browser }) => {
@@ -239,20 +182,11 @@ test.describe('in English', () => {
 
 // Job 68, per account since job 392 (Legal N-362): deleting an account that has Snacklist Premium
 // itself says that Premium ends with the account and is not refunded; Delete waits for the tick. A
-// household's Premium, here household-bound Lifetime, no longer shows the warning. Neither household
-// is archived: an archive would go with the account (DECISIONS 68).
+// household-bound purchase alone does not require the warning.
 test('account deletion: an account with its own Premium confirms that it ends and is not refunded', async ({ browser }) => {
   const email = newEmail('acct68');
   const page = await newPage(browser);
   await signUpWithHousehold(page, email);
-  // The household from onboarding gets Lifetime and is archived; it goes with the account too.
-  expect(await buy(email, `6800${Date.now()}`)).toBe('granted');
-  const archivedId = await householdOf(email);
-  const api = await apiAs(email);
-  expect((await api.rpc('leave_current_household', { p_archive: true })).data).toBe('archived');
-  // A new household, also with Lifetime, whose last member the user is.
-  const { error } = await api.rpc('create_household', { p_name: 'Zuhause' });
-  expect(error).toBeNull();
   const homeId = await householdOf(email);
   expect(await buy(email, `6801${Date.now()}`)).toBe('granted');
 
@@ -260,13 +194,12 @@ test('account deletion: an account with its own Premium confirms that it ends an
   await openMore(page, 'Konto');
   const deleteAccount = page.getByRole('button', { name: 'Konto löschen', exact: true });
   await deleteAccount.click();
-  // The dialog's paragraphs reach the screen reader as one text.
-  await expect(page.getByText(/Dein archivierter Haushalt „Unser Haushalt“ wird mit deinem Konto gelöscht\./)).toBeVisible();
   const ack = page.getByRole('checkbox', { name: 'Ich weiß: Premium endet. Ich bekomme mein Geld nicht von selbst zurück.' });
   await expect(ack, "a household's Premium is not the account's").toHaveCount(0);
   await page.getByRole('button', { name: 'Abbrechen' }).click();
 
   // A free unlock for good granted to the account at RevenueCat, as the beta thanks (job 371).
+  const api = await apiAs(email);
   const { data: { user } } = await api.auth.getUser();
   if (!user) throw new Error('signed out');
   const { error: grant } = await adminClient().from('user_entitlements')
@@ -300,6 +233,6 @@ test('account deletion: an account with its own Premium confirms that it ends an
   await expect(page.getByText('Dein Konto wurde gelöscht.')).toBeVisible();
 
   const { count } = await adminClient().from('households').select('*', { count: 'exact', head: true })
-    .in('id', [homeId, archivedId]);
-  expect(count, 'both households are deleted, neither archived').toBe(0);
+    .eq('id', homeId);
+  expect(count, 'the household is deleted').toBe(0);
 });

@@ -16,7 +16,6 @@ import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/pointy_hex.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/list/list_view/item_icon_fallback.dart';
-import 'package:family_groceries/list/pricing.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/shell/router.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,16 +27,10 @@ import 'components_grid.dart';
 import 'fonts.dart';
 import 'shell_harness.dart';
 
-/// The flags testers had on when RD1 landed (job 368), so the shots keep
-/// prices and trip mode although HP2 turned them off for everyone (job
-/// 401); all but grocery-log, whose Verlauf tab the shell harness has no
-/// branch for. `test/launch/users_flags_test.dart` reads the users' set.
 const _usersFlags = {
   publicApiFlag,
-  pricesFlag,
   defaultListFlag,
   listDeclutterFlag,
-  tripModeFlag,
   feedbackFb2Flag,
   feedbackFb4Flag,
   joinHouseholdJh2Flag,
@@ -47,21 +40,7 @@ const _usersFlags = {
   displayNameFlag,
 };
 
-/// Today's prices, so the list counts them (`Price.isCurrent`); the rows
-/// show amounts only, never the date.
-Price _price(int cents) => Price(
-  unitMicros: cents * microsPerCent,
-  basis: PriceBasis.unit,
-  per: PricePer.piece,
-  currency: 'EUR',
-  pricedAt: DateTime.now(),
-);
-
-/// Prices on two rows and an item without an emoji (the placeholder).
 void _groceries(FakeRepository repo) {
-  for (final (id, cents) in [('3', 119), ('4', 249)]) {
-    repo.rows[id] = repo.rows[id]!.copyWith(price: () => _price(cents));
-  }
   repo.rows['5'] = shellItem('5', 'Kabelbinder', 'dm', 'other');
 }
 

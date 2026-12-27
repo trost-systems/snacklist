@@ -26,17 +26,6 @@ const shoppingDayFlag = 'push-shopping-day';
 /// `push_shopping_day`. Full since 2026-11-29 (Peter E4-A).
 const shoppingRemindersFlag = 'push-shopping-reminders';
 
-/// The flag that shows the Verlauf tab, the grocery log (job 199).
-const groceryLogFlag = 'grocery-log';
-
-/// The flag that shows prices on the list's rows, the list's total and
-/// the household's currency (job 190). Free for everyone.
-const pricesFlag = 'prices-and-trip-total';
-
-/// The flag that turns on trip mode: the question on a tick, the trip strip
-/// with its stopwatch and the trip's summary (job 234).
-const tripModeFlag = 'trip-mode';
-
 /// The flag that shows which list Siri, Alexa and AI assistants add to when
 /// no list is named, next to the household they use (job 207).
 const defaultListFlag = 'default-list-voice-target';
@@ -160,13 +149,8 @@ const reportContentEntryFlag = 'report-content-entry';
 /// the list's card asking about existing stores once. Off, none shows.
 const openStoreAppFlag = 'open-store-app';
 
-/// The flag for the store rating prompt's trip moments (job 326): the
-/// prompt after a fresh trip summary, all planned items bought, is left
-/// (ST1), or once „Kaufst du gerade ein?“ after the emptying tick is
-/// answered „Nein“ (ST2); none while a trip runs or after an emptying taken
-/// back; held back after a failed trip save, a join, a household switch or
-/// a bug note; at most two a year, 180 days apart. Off, today's prompt after
-/// an emptied list.
+/// Limits store rating requests after emptying a list and suppresses them
+/// after an undo, a join, a household switch or a bug report.
 const ratingTriggersV2Flag = 'rating-triggers-v2';
 
 /// The flag that hides categories from what users see (job 350): no
@@ -177,13 +161,9 @@ const hideCategoriesFlag = 'hide-categories';
 
 /// The flag for the learned order (job 352, IO4): the household switches
 /// to `order_mode` learned, each store's items run as one walk order
-/// without category headings (whatever [hideCategoriesFlag] says), the
-/// edit sheet's „Neben …“ chip places an item, the trip question says that
-/// „Nein“ snoozes it for an hour (job 357's snooze, per person and device)
-/// and keeps that shop from being detected, which a „Nein“ or a dismissal
-/// then tells the server (`decline_shop`), Verlauf shows detected trips,
-/// the list's first-detected-trip card and Einstellungen' detection
-/// switch.
+/// without category headings (whatever [hideCategoriesFlag] says),
+/// the edit sheet offers manual placement and Settings offers automatic
+/// trip detection.
 const learnedOrderFlag = 'learned-order';
 
 /// The flag for the list's „Zuletzt verwendet“ section (job 367, RU1): it
@@ -196,14 +176,6 @@ const recentlyUsedOpenFlag = 'recently-used-open';
 /// only on buttons. Read once at start (`startLook`): a change takes
 /// effect on the next start.
 const redesignRd1Flag = 'redesign-rd1';
-
-/// The flag that shows only what has a price in the list's total (job 348,
-/// TE1), on top of [listDeclutterFlag] and [pricesFlag]: no block while no
-/// item has a price, a line only for a store with one, a single „4 ohne
-/// Preis“ under Gesamt instead of one per store and no „mit Preis“ count,
-/// and an amount too wide for its line under the name. Off, the block as
-/// job 237 built it.
-const totalPricedOnlyFlag = 'total-priced-only';
 
 /// The flag that takes a joiner straight to the shared list (job 356): the
 /// invite link (also without JH2) or a code typed in the guided start (JH2)

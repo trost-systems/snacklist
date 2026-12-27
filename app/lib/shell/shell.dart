@@ -21,10 +21,8 @@ import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/list/list_names.dart';
 import 'package:family_groceries/list/list_repository.dart';
 import 'package:family_groceries/list/model.dart';
-import 'package:family_groceries/log/trip_repository.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/shell/list_scope.dart';
-import 'package:family_groceries/trip/trip_repository.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -87,27 +85,12 @@ enum ShellTab(
     Icons.shopping_cart_outlined,
     Icons.shopping_cart,
   ),
-
-  /// Only while the flag `grocery-log` is on (job 199).
-  history(2, ValueKey('tab-history'), Icons.history, Icons.history),
   more(1, ValueKey('tab-more'), Icons.menu, Icons.menu);
 
   String label(AppLocalizations l10n) => switch (this) {
     list => l10n.tabList,
-    history => l10n.tabHistory,
     more => l10n.tabMore,
   };
-
-  /// The tabs shown; no flags above (a test's shell) shows none behind one.
-  static List<ShellTab> shown(BuildContext context) {
-    final history = context.select<Flags?, bool>(
-      (flags) => flags?.isOn(groceryLogFlag) ?? false,
-    );
-    return [
-      for (final d in values)
-        if (d != ShellTab.history || history) d,
-    ];
-  }
 }
 
 /// What the phone layout's bottom band shows. With the keyboard up there is
@@ -142,12 +125,6 @@ class const AppShell({
 
   /// Overrides the Supabase list repository per household, for tests.
   final ListRepository Function(String householdId)? repositories,
-
-  /// Overrides the Supabase trips per household, for tests.
-  final TripRepository Function(String householdId)? trips,
-
-  /// Overrides the Supabase trip-mode trips per household, for tests.
-  final TripSessionRepository Function(String householdId)? tripSessions,
 
   /// Overrides the accelerometer, for tests; a broadcast stream
   /// ([ShakeToFeedback.samples]).
@@ -198,15 +175,7 @@ class _AppShellState() extends State<AppShell> {
     final l10n = AppLocalizations.of(context);
     final branch = widget.shell.currentIndex;
     final palette = MarketPreference.previewOf(context);
-    final shown = ShellTab.shown(context);
-    if (!shown.any((d) => d.branch == branch)) {
-      // The flag behind the current tab went off: the list takes over.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && widget.shell.currentIndex == branch) {
-          widget.shell.goBranch(ShellTab.list.branch);
-        }
-      });
-    }
+    const shown = ShellTab.values;
     final shake =
         context.select<Flags?, bool>(
           (flags) => flags?.isOn(feedbackFb2Flag) ?? false,
@@ -216,8 +185,6 @@ class _AppShellState() extends State<AppShell> {
         );
     return ListScope(
       repositories: widget.repositories,
-      trips: widget.trips,
-      tripSessions: widget.tripSessions,
       child: _ListArrival(
         branch: branch,
         child: ShakeToFeedback(
@@ -546,7 +513,6 @@ class const PhoneTabs({
   Widget build(BuildContext context) {
     if (activeMarketColors(context) case final colors?) {
       final l10n = AppLocalizations.of(context);
-      // The History flag may turn off one frame before the shell redirects.
       final current = shown.indexWhere((d) => d.branch == branch);
       return MarketGlide(
         colors: colors,

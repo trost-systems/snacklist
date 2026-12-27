@@ -1,11 +1,11 @@
 // Theme `theme-rd1`: RD1's soft look (flag redesign-rd1, job 368) on the screens RD1 drew: the list,
-// a tick's trip question, the switcher sheet, the add sheet, More, Einstellungen, Läden, and the list at
+// the Undo snackbar, the switcher sheet, the add sheet, More, Einstellungen, Läden, and the list at
 // 200 % text. Screens only: the look is in pixels, so the proof is the PNGs (and the same journey on
 // a build without the flag for today's look).
 //
 //   cd .cursor/skills/verify-snacklist && node journeys/theme-rd1.mjs <evidence dir> [--lang de|en] [--dark]
 import process from 'node:process';
-import { addField, addSheet, answerShopAsk, capture, flagOn, instance, logger, member, nextFrames, openApp, openTab, reveal, signIn, typeInto } from '../helpers/lib.mjs';
+import { addField, addSheet, capture, flagOn, instance, logger, member, nextFrames, openApp, openTab, reveal, signIn, typeInto } from '../helpers/lib.mjs';
 
 const [dir, ...rest] = process.argv.slice(2);
 const lang = rest.includes('--lang') ? rest[rest.indexOf('--lang') + 1] : 'de';
@@ -25,17 +25,10 @@ try {
   const row = page.getByRole('checkbox').first();
   await reveal(page, row);
   await row.click();
-  const takeBack = page.getByRole('button', { name: L('shopAskTakeBack'), exact: true });
-  if (await takeBack.waitFor({ timeout: 4_000 }).then(() => true, () => false)) {
-    await page.waitForTimeout(600);
-    await capture(page, dir, '02-tick-question');
-    await answerShopAsk(page, L, 'shopAskTakeBack');
-    log('tick: the trip question came; taken back');
-  } else {
-    await capture(page, dir, '02-ticked');
-    await row.click();
-    log('tick: no trip question (snoozed or off); unticked');
-  }
+  const undo = page.getByRole('button', { name: L('undo'), exact: true });
+  await undo.waitFor({ timeout: 5_000 });
+  await capture(page, dir, '02-ticked');
+  await undo.click();
 
   await page.getByRole('button', { name: / · / }).first().click();
   await page.waitForTimeout(700);

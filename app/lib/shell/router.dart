@@ -18,8 +18,6 @@ import 'package:family_groceries/list/list_repository.dart';
 import 'package:family_groceries/list/list_screen.dart';
 import 'package:family_groceries/list/store_details_screen.dart';
 import 'package:family_groceries/list/stores_screen.dart';
-import 'package:family_groceries/log/history_screen.dart';
-import 'package:family_groceries/log/trip_repository.dart';
 import 'package:family_groceries/more/more_screen.dart';
 import 'package:family_groceries/more/notifications_page.dart';
 import 'package:family_groceries/oauth/consent_screen.dart';
@@ -35,8 +33,6 @@ import 'package:family_groceries/session/your_name.dart';
 import 'package:family_groceries/session/your_name_screen.dart';
 import 'package:family_groceries/shell/onboarding_paywall_page.dart';
 import 'package:family_groceries/shell/shell.dart';
-import 'package:family_groceries/trip/summary_page.dart';
-import 'package:family_groceries/trip/trip_repository.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -124,18 +120,12 @@ const yourNamePath = '/your-name';
 const consentPath = '/oauth/consent';
 const morePath = '/more';
 
-/// The Verlauf tab (job 199): the grocery log, only while the flag
-/// `grocery-log` is on; otherwise the path goes to the list.
+/// Legacy links remain valid for older installs and saved bookmarks.
 const historyPath = '/history';
 
-/// A trip-mode trip's summary (job 234): in the List tab after its end or
-/// from the list's card, in Verlauf from one of its entries.
-String tripSummaryPath(String id) => '/trip/$id';
-String historyTripPath(String id) => '$historyPath/trip/$id';
-
-/// Whether [location] is a trip summary, in either tab.
-bool inTripSummary(Uri location) => switch (location.pathSegments) {
-  ['trip', _] || ['history', 'trip', _] => true,
+/// Keep retired paths through sign-in until the router redirects to the list.
+bool _legacyShoppingLink(Uri location) => switch (location.pathSegments) {
+  ['history'] || ['trip', _] || ['history', 'trip', _] => true,
   _ => false,
 };
 
@@ -211,10 +201,9 @@ String screenNameOf(Uri location) {
 
 String _screenNameOfPath(Uri location) => switch (location.path) {
   listPath || '' => 'list',
+  _ when _legacyShoppingLink(location) => 'list',
   _ when location.pathSegments.firstOrNull == 'edit' => 'stores',
   morePath => 'more',
-  historyPath => 'history',
-  _ when inTripSummary(location) => 'trip_summary',
   accessPath => 'access',
   accountPath => 'account',
   invitesPath => 'invites',
@@ -289,9 +278,8 @@ bool inListTab(Uri location) {
 /// on a gate they would cover its answers and run out while it is read.
 bool atHome(Uri location) =>
     location.path == listPath ||
-    location.path == historyPath ||
-    inTripSummary(location) ||
     inListTab(location) ||
+    _legacyShoppingLink(location) ||
     inMoreTab(location) ||
     location.path == welcomePath ||
     location.path == joinWaitingPath;
@@ -510,8 +498,7 @@ String? authRedirect(
                 uri.path == joinCodePath ||
                 inMoreTab(uri) ||
                 inListTab(uri) ||
-                inTripSummary(uri) ||
-                uri.path == historyPath) =>
+                _legacyShoppingLink(uri)) =>
       uri.toString(),
     // Where the list would open. A shell `next` rides on the address and
     // opens once this step and the Premium page are left.
@@ -575,8 +562,7 @@ bool _continues(Uri location) =>
         listLinkOf(location) != null ||
         inMoreTab(location) ||
         inListTab(location) ||
-        location.path == historyPath ||
-        inTripSummary(location) ||
+        _legacyShoppingLink(location) ||
         location.path == joinCodePath);
 
 /// A location that opens the tabbed shell. An unfinished guided start, and
@@ -588,8 +574,7 @@ bool _opensShell(Uri location) =>
     listLinkOf(location) != null ||
     inMoreTab(location) ||
     inListTab(location) ||
-    inTripSummary(location) ||
-    location.path == historyPath ||
+    _legacyShoppingLink(location) ||
     location.path == newHouseholdPath ||
     location.path == invitePartnerPath;
 
@@ -669,11 +654,7 @@ List<RouteBase> listTabRoutes() => [
     path: listPath,
     builder: (_, _) => const ListScreen(),
     routes: [
-      GoRoute(
-        path: 'trip/:id',
-        redirect: _withTripMode,
-        builder: (_, state) => TripSummaryPage(id: state.pathParameters['id']!),
-      ),
+      GoRoute(path: 'trip/:id', redirect: (_, _) => listPath),
       GoRoute(
         path: editPath.substring(1),
         builder: (_, _) => const StoresScreen(),
@@ -763,50 +744,22 @@ List<RouteBase> moreTabRoutes() => [
 String? _withFeedbackHub(BuildContext context, GoRouterState _) =>
     context.read<Flags?>()?.isOn(feedbackFb4Flag) ?? false ? null : morePath;
 
-/// The Verlauf tab's route; with the flag off it is the list.
-List<RouteBase> historyTabRoutes() => [
-  GoRoute(
-    path: historyPath,
-    redirect: (context, _) =>
-        context.read<Flags?>()?.isOn(groceryLogFlag) ?? false ? null : listPath,
-    builder: (_, _) => const HistoryScreen(),
-    routes: [
-      GoRoute(
-        path: 'trip/:id',
-        redirect: _withTripMode,
-        builder: (_, state) => TripSummaryPage(id: state.pathParameters['id']!),
-      ),
-    ],
-  ),
-];
-
-/// A trip summary's link with the flag `trip-mode` off is the list.
-String? _withTripMode(BuildContext context, GoRouterState _) =>
-    context.read<Flags?>()?.isOn(tripModeFlag) ?? false ? null : listPath;
-
-/// Every route of the app; [repositories], [trips] and [tripSessions]
-/// override the Supabase list repository and trips per household, and
-/// [shakeSamples] the accelerometer, for tests.
+/// Tests can override list repositories and accelerometer samples.
 List<RouteBase> appRoutes({
   ListRepository Function(String householdId)? repositories,
-  TripRepository Function(String householdId)? trips,
-  TripSessionRepository Function(String householdId)? tripSessions,
   Stream<AccelerometerEvent>? shakeSamples,
 }) => [
+  GoRoute(path: historyPath, redirect: (_, _) => listPath),
+  GoRoute(path: '$historyPath/trip/:id', redirect: (_, _) => listPath),
   StatefulShellRoute.indexedStack(
     builder: (_, _, shell) => AppShell(
       shell: shell,
       repositories: repositories,
-      trips: trips,
-      tripSessions: tripSessions,
       shakeSamples: shakeSamples,
     ),
-    // The shell's tabs keep these branch indices; Verlauf shows between
-    // Liste and Mehr (`_Destination`).
     branches: [
       StatefulShellBranch(routes: listTabRoutes()),
       StatefulShellBranch(routes: moreTabRoutes()),
-      StatefulShellBranch(routes: historyTabRoutes()),
     ],
   ),
   GoRoute(

@@ -1,24 +1,11 @@
-// Feature learned-order (flag `learned-order`, full for everyone since 2026-11-29, Peter E4-A; job 352), on demo-familie, launched
-// with VH_DEFINES="FLAGS_ON=learned-order,trip-mode,grocery-log". Puts the 15 seeded items and
-// Joghurt, Käse and Tomaten (18) at Lidl in a learned household, then as Mia: the list in walk order
-// without category dividers, the edit sheet's „Neben …“ chip and its options (17 others: the filter
-// field). Then two walks of five ticks, their events spread one tick every 30 s and `detect_trips`
-// run as the database owner after each (spread forward from now: ticks before the switch to the
-// learned order or before the app first asked about detection never count). The first walk's
-// first tick asks, with „Nach „Nein“ fragen wir eine Stunde lang nicht mehr, und dieser Einkauf wird
-// nicht erkannt.“; „Nein“ sends `decline_shop` and snoozes the rest: no trip, the order unchanged
-// (TD-Q5). The second walk, ticked while the snooze still holds (no question) and spread to start
-// 45 minutes after the first one's last tick (a new run: more than 30 minutes apart), is detected:
-// one trip, the order moved towards the walk. Then the first-trip card, Verlauf's „Aus deinen
-// Häkchen erkannt“, Einstellungen' switch; as Noah: Mia's detected trip without clock times and the
-// „Kein Einkauf“ dialog (cancelled); and Mia's list in English dark. Rerunnable: it first deletes
-// the household's detected trips, declines, app tick events and Mia's and Noah's detection
-// settings, and puts every item back.
+// Feature learned-order on demo-familie. Put 18 items at Lidl, verify their placement
+// controls, simulate a five-item walk and check automatic detection and the learned
+// order. Also verify the settings switch and the list in English dark mode.
 //
 //   node journeys/learned-order.mjs <evidence dir>
 import process from 'node:process';
 import { execFileSync } from 'node:child_process';
-import { answerShopAsk, apiAs, capture, instance, itemName, itemRow, logger, member, openApp, openTab, reveal, signIn } from '../helpers/lib.mjs';
+import { apiAs, capture, instance, itemName, itemRow, logger, member, openApp, openTab, reveal, signIn } from '../helpers/lib.mjs';
 
 const [dir] = process.argv.slice(2);
 if (!dir) throw new Error('usage: learned-order.mjs <evidence dir>');
@@ -76,25 +63,13 @@ async function order(lidl) {
   return data.map((r) => r.name);
 }
 
-// Ticks [walked] in the app; the first one's question is answered „Nein“ when [declining].
-// Spreads the walk's events (those after event [afterId]) to one every 30 s from [offset] past now
-// and puts the items back. Returns the walk's last event id.
-async function walk(page, L, declining, afterId, offset) {
-  for (const [i, name] of walked.entries()) {
+// Spread the ticks 30 seconds apart, then put the items back.
+async function walk(page, afterId) {
+  for (const name of walked) {
     await reveal(page, itemRow(page, name));
     const saved = page.waitForResponse((r) => new URL(r.url()).pathname === '/rest/v1/rpc/set_item_status' && r.ok());
     await itemRow(page, name).click();
     await saved;
-    if (declining && i === 0) {
-      await page.getByText(L('shopAskQuiet'), { exact: true }).waitFor({ timeout: 5_000 });
-      await capture(page, dir, '352-09-trip-question-quiet');
-      const declined = page.waitForResponse((r) => new URL(r.url()).pathname === '/rest/v1/rpc/decline_shop' && r.ok());
-      check(await answerShopAsk(page, L, 'shopAskNo'), 'the first tick asks, „Nein“ answers');
-      await declined;
-      log('„Nein“ sent decline_shop');
-    } else {
-      check(!(await answerShopAsk(page, L, 'shopAskNo', 1_500)), `within the snooze the tick of ${name} asks nothing`);
-    }
   }
   const ticks = sql(`select count(*) from public.item_events where household_id = '${household}' and source = 'app'
                        and action = 'bought' and client_at is not null and id > ${afterId}`);
@@ -103,11 +78,10 @@ async function walk(page, L, declining, afterId, offset) {
          select e.id, row_number() over (order by e.id) - 1 as n from public.item_events e
          where e.household_id = '${household}' and e.source = 'app' and e.action = 'bought' and e.id > ${afterId})
        update public.item_events e
-       set client_at = now() + interval '${offset}' + t.n * interval '30 seconds',
-           created_at = now() + interval '${offset}' + t.n * interval '30 seconds' + interval '400 milliseconds'
+       set client_at = now() + t.n * interval '30 seconds',
+           created_at = now() + t.n * interval '30 seconds' + interval '400 milliseconds'
        from t where t.id = e.id;
        update public.items set status = 'active' where household_id = '${household}' and status = 'bought';`);
-  return Number(sql(`select coalesce(max(id), 0) from public.item_events where household_id = '${household}'`));
 }
 
 let failed = null;
@@ -148,53 +122,15 @@ try {
   const detected = () => sql(`select count(*) from public.trip_sessions where household_id = '${household}' and source = 'detected'`);
 
   const firstId = Number(sql(`select coalesce(max(id), 0) from public.item_events where household_id = '${household}'`));
-  const declinedId = await walk(page, L, true, firstId, '0 minutes');
-  check(sql(`select count(*) from public.shop_declines where household_id = '${household}' and user_id = '${mia.id}'`) === '1',
-    'the „Nein“ is on the server');
-  check(sql(`select public.detect_trips('${household}')`) === '0', 'TD-Q5: the walk answered „Nein“ gives no trip');
-  check(detected() === '0', 'TD-Q5: no detected trip session');
-  const declinedOrder = await order(lidl);
-  check(JSON.stringify(declinedOrder) === JSON.stringify(before), 'TD-Q5: the walk answered „Nein“ changes no order');
-
-  await page.reload();
-  await itemRow(page, walked[0]).waitFor({ timeout: 15_000 });
-  await walk(page, L, false, declinedId, '45 minutes');
-  check(sql(`select public.detect_trips('${household}')`) === '1', 'the walk 45 minutes later, inside the snooze, is detected');
+  await walk(page, firstId);
+  check(sql(`select public.detect_trips('${household}')`) === '1', 'the walk is detected');
   check(detected() === '1', 'one detected trip session');
   const after = await order(lidl);
   log(`order after the walk: ${after.join(', ')}`);
   check(agreeing(after) > agreeing(before), `the order moved towards the walk: ${agreeing(before)} -> ${agreeing(after)} of 10 pairs`);
 
   await page.reload();
-  const cardTitle = page.getByRole('heading', { name: L('detectedCardTitle', { store: 'Lidl' }), exact: true });
-  await cardTitle.waitFor({ timeout: 20_000 });
-  await page.mouse.move(0, 843);
-  await capture(page, dir, '352-04-first-trip-card');
-  await page.getByRole('button', { name: L('detectedCardGotIt'), exact: true }).click();
-  await cardTitle.waitFor({ state: 'detached', timeout: 10_000 });
-
-  await openTab(page, L, 'tabHistory');
-  await page.getByRole('button', { name: new RegExp(L('detectedOwn')) }).waitFor({ timeout: 15_000 });
-  await page.mouse.move(0, 843);
-  await capture(page, dir, '352-05-verlauf-detected');
-
-  const second = await openApp(inst);
-  browsers.push(second.browser);
-  await signIn(second.page, second.L, noah);
-  await openTab(second.page, second.L, 'tabHistory');
-  const theirs = second.page.getByRole('button', { name: new RegExp(second.L('detectedOther', { name: mia.name })) });
-  await theirs.waitFor({ timeout: 15_000 });
-  await theirs.click();
-  await second.page.waitForURL(/\/history\/trip\//, { timeout: 10_000 });
-  await second.page.getByRole('button', { name: second.L('tripNotShopping'), exact: true }).waitFor({ timeout: 15_000 });
-  const text = await second.page.locator('body').ariaSnapshot();
-  check(!/\d{1,2}:\d{2}/.test(text), 'Noah sees Mia\'s detected trip without clock times');
-  await capture(second.page, dir, '352-06-other-members-trip');
-  await second.page.getByRole('button', { name: second.L('tripNotShopping'), exact: true }).click();
-  await second.page.getByText(second.L('tripNotShoppingBody'), { exact: true }).waitFor({ timeout: 5_000 });
-  await capture(second.page, dir, '352-07-kein-einkauf-dialog');
-  await second.page.getByRole('button', { name: second.L('cancel'), exact: true }).click();
-
+  await itemRow(page, after[0]).waitFor({ timeout: 15_000 });
   await openTab(page, L, 'tabMore');
   await page.getByRole('button', { name: new RegExp(`^${L('settingsTitle')}`) }).click();
   const toggle = page.getByRole('switch', { name: new RegExp(`^${L('detectTrips')}`) });
@@ -209,7 +145,7 @@ try {
   await itemRow(english.page, after[0]).waitFor({ timeout: 15_000 });
   await english.page.mouse.move(0, 843);
   await capture(english.page, dir, '352-10-list-en-dark');
-  check(app.errors.length === 0 && second.errors.length === 0 && english.errors.length === 0, 'no page errors');
+  check(app.errors.length === 0 && english.errors.length === 0, 'no page errors');
 } catch (e) {
   failed = e;
 } finally {

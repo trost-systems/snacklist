@@ -61,7 +61,6 @@ void main() {
           seed: bought,
           flags: {
             listDeclutterFlag,
-            pricesFlag,
             if (usedOpen) recentlyUsedOpenFlag,
             if (look == Look.soft) redesignRd1Flag,
           },

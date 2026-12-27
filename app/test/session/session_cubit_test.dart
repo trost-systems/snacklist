@@ -625,9 +625,9 @@ void main() {
       expect(cache.households, isEmpty);
     });
 
-    test('leave sends the archive choice', () async {
+    test('leaving never requests an archive', () async {
       await cubit.refresh();
-      await cubit.leave('club', archive: true);
+      await cubit.leave('club');
       expect(
         jsonDecode(
           server.calls
@@ -636,7 +636,7 @@ void main() {
               .skip(1)
               .join(' '),
         ),
-        {'p_household': 'club', 'p_archive': true},
+        {'p_household': 'club', 'p_archive': false},
       );
     });
 
@@ -789,59 +789,6 @@ void main() {
       expect(cubit.state, _shows('club', households: ['home', 'club']));
     });
 
-    test(
-      'a reload that started before an unarchive does not hide it',
-      () async {
-        await cubit.refresh();
-        final hold = server.holdReads = Completer<void>();
-        final stale = cubit.refresh();
-        await pumpEventQueue();
-        expect(server.calls.last, startsWith('rpc/my_households'));
-        server.holdReads = null;
-        await cubit.unarchive('old');
-        hold.complete();
-        await stale;
-        expect(cubit.state, _shows('old', households: ['home', 'club', 'old']));
-      },
-    );
-
-    test(
-      'an unarchive whose reload failed shows it on the next reload',
-      () async {
-        await cubit.refresh();
-        server.failReads = true;
-        await expectLater(
-          cubit.unarchive('old'),
-          throwsA(isA<HouseholdError>()),
-        );
-        server.failReads = false;
-        await cubit.refresh();
-        expect(cubit.state, _shows('old', households: ['home', 'club', 'old']));
-      },
-    );
-
-    test(
-      'an unarchive whose reload never answered shows it after a restart',
-      () async {
-        await cubit.refresh();
-        server.failReads = true;
-        await expectLater(
-          cubit.unarchive('old'),
-          throwsA(isA<HouseholdError>()),
-        );
-        server.failReads = false;
-        // The page reloads (web) or the app restarts: a new cubit, same device.
-        final restarted = SessionCubit(server, cache);
-        addTearDown(restarted.close);
-        _signIn(auth);
-        await pumpEventQueue();
-        expect(
-          restarted.state,
-          _shows('old', households: ['home', 'club', 'old']),
-        );
-      },
-    );
-
     test('a reload that answers while a household to show is being kept on the '
         'device does not undo it', () async {
       final gated = _GatedCache();
@@ -929,16 +876,6 @@ void main() {
         isA<SignedOut>().having((s) => s.deleted, 'deleted', isNotNull),
       );
       expect(gated.households, isEmpty);
-    });
-
-    test('unarchiving adds the household and shows it', () async {
-      await cubit.refresh();
-      await cubit.unarchive('old');
-      expect(cubit.state, _shows('old', households: ['home', 'club', 'old']));
-      expect(
-        server.calls.singleWhere((c) => c.contains('unarchive')),
-        contains('"p_mode":"add"'),
-      );
     });
   });
 

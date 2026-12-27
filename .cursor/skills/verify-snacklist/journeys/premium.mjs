@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import {
-  addField, addSheet, answerShopAsk, apiAs, capture, householdButton, instance, itemRow, logger, member, openApp, openTab, repo, reveal, signIn, switchHousehold, typeInto,
+  addField, addSheet, apiAs, capture, householdButton, instance, itemRow, logger, member, openApp, openTab, repo, reveal, signIn, switchHousehold, typeInto,
 } from '../helpers/lib.mjs';
 
 const [dir] = process.argv.slice(2);
@@ -191,7 +191,6 @@ try {
   await capture(page, dir, '11-mia-added-after-lapse');
   await coffee.click();
   await itemRow(page, 'Kaffee').waitFor({ state: 'detached', timeout: 10_000 });
-  await answerShopAsk(page, L, 'shopAskNo');
   const listId = sql(`select id from public.households where name = '${other}' and id in (select household_id from public.household_members where user_id = '${mia.id}')`);
   let status;
   for (let i = 0; i < 40 && status !== 'bought'; i++) {

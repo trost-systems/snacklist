@@ -1,12 +1,11 @@
 // Feature language (job 245): the app in English on `demo-family-en`, screen by screen, with a
 // screenshot and an ARIA snapshot of each, and a scan of every snapshot for German words. Fails when
 // a screen shows German outside the data the household typed (and the store chains' own names).
-// Written for the flag-off screens: launch with VH_FLAGS_FULL=0
-// VH_DEFINES="FLAGS_ON=trip-mode,grocery-log,prices-and-trip-total".
+// Launch with VH_FLAGS_FULL=0 for the flag-off screens.
 //
 //   node journeys/english-sweep.mjs <evidence dir> [--dark]
 import process from 'node:process';
-import { addField, addSheet, capture, instance, itemRow, logger, member, openApp, signIn, typeInto } from '../helpers/lib.mjs';
+import { addField, addSheet, capture, instance, logger, member, openApp, signIn, typeInto } from '../helpers/lib.mjs';
 
 const [dir, ...rest] = process.argv.slice(2);
 const dark = rest.includes('--dark');
@@ -109,28 +108,6 @@ try {
   await step('stores', async () => {
     await go('/edit', page.getByRole('heading').first());
     await shot('06-stores');
-  });
-
-  await step('trip-mode', async () => {
-    await go('/', addField(page, L));
-    const row = itemRow(page, 'Bananas');
-    await row.click();
-    await button(L('shopAskYes')).waitFor({ timeout: 10_000 });
-    await shot('07-trip-question');
-    await button(L('shopAskYes')).click();
-    await button(L('shopEnd')).waitFor({ timeout: 10_000 });
-    await itemRow(page, 'Milk').click();
-    await shot('08-trip-strip');
-    await button(L('shopEnd')).click();
-    await page.getByText(L('shopSummaryTitle')).first().waitFor({ timeout: 15_000 });
-    await shot('09-trip-summary');
-    await button(L('done')).click();
-    await addField(page, L).waitFor({ timeout: 15_000 });
-  });
-
-  await step('history', async () => {
-    await go('/history', page.getByRole('tab', { name: L('tabHistory'), exact: true }));
-    await shot('10-history');
   });
 
   await step('more', async () => {

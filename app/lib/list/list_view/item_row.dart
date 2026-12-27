@@ -87,13 +87,6 @@ class const ItemRow({
   /// one. A line of its own under the details.
   final String? claims,
 
-  /// The price chip at the row's end (job 190), its own button for
-  /// screen readers; null without the prices flag.
-  final Widget? priceChip,
-
-  /// The open price editor under the row, outside its tap and semantics.
-  final Widget? pricePanel,
-
   /// Its mark behind the open AE2 sheet (job 490): an added row takes the
   /// fresh tint and the tag „Neu“, the match an outline (job 498) and,
   /// inside it, how to edit or tick the item (job 501).
@@ -222,15 +215,8 @@ class _ItemRowState() extends State<ItemRow> with TickerProviderStateMixin {
             child: tile,
           )
         : tile;
-    final panel = widget.pricePanel;
-    final content = panel == null || _leave != null
-        ? watched
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [watched, panel],
-          );
     if (!_returning || hlReduceMotion(context)) {
-      return content;
+      return watched;
     }
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
@@ -242,7 +228,7 @@ class _ItemRowState() extends State<ItemRow> with TickerProviderStateMixin {
           child: Opacity(opacity: progress, child: child),
         ),
       ),
-      child: content,
+      child: watched,
     );
   }
 
@@ -264,7 +250,7 @@ class _ItemRowState() extends State<ItemRow> with TickerProviderStateMixin {
         l10n.addMatchOnListReaderHint(item.name),
     ].join('\n');
     // Keep the existing identifier, reading order and custom actions on
-    // the checkbox. Edit and the optional price chip are separate buttons.
+    // the checkbox. Edit has its own button.
     return Semantics(
       identifier: itemSemanticsId(item.id),
       container: true,
@@ -407,7 +393,6 @@ class const _Tile({
     final photo = market && !used ? ItemPhotos.forItem(context, item.id) : null;
     final hideArt =
         photo != null || market && scaler.scale(MarketTokens.body) > 22;
-    final chip = row.priceChip;
     final start = used
         ? 0.0
         : HlSize.target + (photo == null ? 0 : HlSize.target);
@@ -429,7 +414,7 @@ class const _Tile({
       padding: EdgeInsetsDirectional.fromSTEB(
         HlSpace.s1,
         _rowPadding,
-        chip != null && !market ? _iconGap : HlSpace.s4,
+        HlSpace.s4,
         _rowPadding + (row.last ? 0 : _hairline),
       ),
       child: Row(
@@ -625,16 +610,7 @@ class const _Tile({
           child: Stack(
             fit: StackFit.passthrough,
             children: [
-              if (chip == null)
-                ...targets
-              else
-                _PricedItem(
-                  body: Stack(fit: StackFit.passthrough, children: targets),
-                  price: chip,
-                  hasPrice: item.price != null,
-                  leading: start,
-                  divider: !row.last,
-                ),
+              ...targets,
               if (row.mark == PeekMark.match)
                 Positioned.fill(
                   key: ValueKey('peek-match-${item.id}'),
@@ -665,68 +641,6 @@ class const _Tile({
       ),
     );
   }
-}
-
-/// The price has its own tap and keyboard target, outside the edit action.
-/// Keep a readable share of the line for the name. At reading sizes use
-/// the full width for each instead of squeezing both into one line.
-class const _PricedItem({
-  required final Widget body,
-  required final Widget price,
-  required final bool hasPrice,
-  required final double leading,
-  required final bool divider,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, bounds) {
-      final size = MediaQuery.textScalerOf(context).scale(MarketTokens.body);
-      final width = bounds.maxWidth - leading - HlSpace.s4;
-      final market = activeMarketColors(context) != null;
-      // The unpriced action on a classic row has a known width. Keep it
-      // alongside the name. A monetary amount may need the full line.
-      final flexible = market || hasPrice;
-      final column =
-          (flexible && (size > 22 || width < size * 13)) || width < 220;
-      final target = Padding(
-        padding: EdgeInsetsDirectional.only(
-          end: HlSpace.s4,
-          bottom: market && divider ? _hairline : 0,
-        ),
-        child: !market && divider
-            ? Transform.translate(
-                offset: const Offset(0, -_hairline / 2),
-                child: price,
-              )
-            : price,
-      );
-      if (column) {
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            body,
-            Align(alignment: AlignmentDirectional.centerEnd, child: target),
-          ],
-        );
-      }
-      return IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(child: body),
-            if (flexible)
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: width * .45 + HlSpace.s4),
-                child: target,
-              )
-            else
-              target,
-          ],
-        ),
-      );
-    },
-  );
 }
 
 /// „Neu“ on honey at the end of a row added behind the AE2 sheet; the word

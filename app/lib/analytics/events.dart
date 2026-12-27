@@ -79,32 +79,6 @@ enum JoinMethod() {
   paste,
 }
 
-/// The answer to „Kaufst du gerade ein?“ after a tick (job 234); [wire]
-/// is what is sent.
-enum ShopAnswer(final String wire) {
-  yes('yes'),
-  no('no'),
-  takeBack('take_back'),
-}
-
-/// How long a trip ran on its stopwatch, coarsely: never the minutes.
-enum ShopMinutes(final String wire) {
-  lt15('lt15'),
-  from15to30('15to30'),
-  from30to60('30to60'),
-  from60to120('60to120'),
-  gt120('gt120');
-
-  /// The bucket [active] falls in.
-  static ShopMinutes of(Duration active) => switch (active.inMinutes) {
-    < 15 => lt15,
-    < 30 => from15to30,
-    < 60 => from30to60,
-    < 120 => from60to120,
-    _ => gt120,
-  };
-}
-
 /// One allowed property: a check its value must pass.
 sealed class const PropertyRule();
 
@@ -309,18 +283,11 @@ final eventCatalog = <String, Map<String, PropertyRule>>{
   'add_match_shown': const {},
   'add_match_outcome': {'outcome': _namesOf(MatchOutcome.values)},
   // Job 50 (Spec #4 AC7): the Premium page offered a plan with its price,
-  // once per visit, from More, the integration settings, the history's
-  // locked row (job 199) or a trip summary's card (job 234). Never a price.
+  // once per visit. Never send the price itself.
   'paywall_viewed': const {
-    'entry_point': OneOf({
-      'more',
-      'integrations',
-      'history',
-      'trip',
-      'onboarding',
-    }),
+    'entry_point': OneOf({'more', 'integrations', 'onboarding'}),
     // The same value as entry_point, so a funnel can filter on source.
-    'source': OneOf({'more', 'integrations', 'history', 'trip', 'onboarding'}),
+    'source': OneOf({'more', 'integrations', 'onboarding'}),
   },
   // The Premium page closed after it had shown a price.
   'paywall_dismissed': const {},
@@ -365,35 +332,11 @@ final eventCatalog = <String, Map<String, PropertyRule>>{
     'step': const OneOf({'invite', 'first_shop', 'assistant'}),
   },
   'checklist_dismissed': const {'open_steps': IntIn(0, 3)},
-  // Job 195 (F2): a shopping trip began, a price was entered or a remembered
-  // one confirmed, the running or final trip total was shown. Job 190's
-  // flagged prices send the last two. Never a store name, a price or a total.
-  // Job 234's trip mode sends shop_started (asked after a tick, or by hand),
-  // the answer to the question, and the end with its reason and a duration
-  // bucket. Never an item, a store, a name or a price.
-  'shop_started': const {
-    'source': OneOf({'ask', 'manual'}),
-  },
-  'shop_asked': {
-    'answer': OneOf({for (final a in ShopAnswer.values) a.wire}),
-  },
-  'shop_ended': {
-    'reason': const OneOf({'user', 'auto'}),
-    'minutes': OneOf({for (final m in ShopMinutes.values) m.wire}),
-  },
-  'price_entered': const {'confirmed': IsBool()},
-  'trip_total_viewed': const {'final': IsBool()},
   // Job 195 (F3): a barcode scan began; the Open Food Facts lookup for a
   // scanned code found nothing. Listed before the scanner exists. Never the
   // EAN or a product name.
   'scan_started': const {},
   'off_miss': const {},
-  // Job 199: a new trip was saved in the grocery log, from the history's
-  // "Einkauf eintragen" or the list's card after a store's section was
-  // ticked off. Never the store, the day or the items.
-  'trip_logged': const {
-    'source': OneOf({'manual', 'prompt'}),
-  },
   // Job 313 (DL1): a store's chain app, its store page or the chain's site
   // opened; job 399: from the list's header key (`header`), the done card
   // (`card`) or the store's screen (`store`). The chain and its country,

@@ -108,7 +108,7 @@ class const Store({
   );
 
   /// Legal GL-2 (N-167): a pharmacy by its name or seed key, in any case.
-  /// Its ticks raise no trip question, so
+  /// The previous app excluded this store from prompts, so
   /// what is bought there is only logged when the user chooses to.
   /// Drugstores (dm, Rossmann) are not pharmacies.
   bool get isPharmacy {
@@ -152,8 +152,6 @@ class const StoreCategory({
   };
 }
 
-const defaultCurrency = 'EUR';
-
 /// The household's categories, stores and store layouts: everything the list
 /// is sorted by. [categories] and [stores] are in their sort order.
 @immutable
@@ -166,9 +164,6 @@ class const Catalog({
   /// The household's lists in their order (job 169b K); empty from a server
   /// or a device copy without lists, which shows every item as one list.
   final List<HouseholdList> lists = const [],
-
-  /// The household's currency, an ISO 4217 code (job 190).
-  final String currency = defaultCurrency,
 }) {
   factory fromJson(Map<String, Object?> json) => Catalog(
     categories: [
@@ -191,7 +186,6 @@ class const Catalog({
       for (final row in json['lists']! as List<Object?>)
         HouseholdList.fromJson(row! as Map<String, Object?>),
     ],
-    currency: json['currency'] as String? ?? defaultCurrency,
   );
 
   Map<String, Object?> toJson() => {
@@ -200,17 +194,7 @@ class const Catalog({
     'layout': [for (final row in layout) row.toJson()],
     'members': [for (final m in members) m.toJson()],
     'lists': [for (final l in lists) l.toJson()],
-    'currency': currency,
   };
-
-  Catalog withCurrency(String currency) => Catalog(
-    categories: categories,
-    stores: stores,
-    layout: layout,
-    members: members,
-    lists: lists,
-    currency: currency,
-  );
 
   HouseholdList? list(String? id) => lists.where((l) => l.id == id).firstOrNull;
 
@@ -254,7 +238,6 @@ class const Catalog({
     layout: layout,
     members: members,
     lists: lists,
-    currency: currency,
   );
 
   Member? member(String? id) => members.where((m) => m.id == id).firstOrNull;
@@ -277,7 +260,6 @@ class const Catalog({
     layout: layout,
     members: members,
     lists: lists,
-    currency: currency,
   );
 
   /// A chain store given another name stops being its chain, as
@@ -301,7 +283,6 @@ class const Catalog({
     layout: layout,
     members: members,
     lists: lists,
-    currency: currency,
   );
 
   /// The store linked to [retailer] with its [app] (none: the default),
@@ -327,7 +308,6 @@ class const Catalog({
     layout: layout,
     members: members,
     lists: lists,
-    currency: currency,
   );
 
   Catalog withoutStore(String storeId) => Catalog(
@@ -336,7 +316,6 @@ class const Catalog({
     layout: [...layout.where((row) => row.storeId != storeId)],
     members: members,
     lists: lists,
-    currency: currency,
   );
 
   /// The store order is the position in [ids].
@@ -351,7 +330,6 @@ class const Catalog({
       layout: layout,
       members: members,
       lists: lists,
-      currency: currency,
     );
   }
 
@@ -373,7 +351,6 @@ class const Catalog({
       layout: layout,
       members: members,
       lists: lists,
-      currency: currency,
     );
   }
 
@@ -394,7 +371,6 @@ class const Catalog({
     layout: layout,
     members: members,
     lists: lists,
-    currency: currency,
   );
 
   Catalog withStoreLayout(
@@ -416,7 +392,6 @@ class const Catalog({
     ],
     members: members,
     lists: lists,
-    currency: currency,
   );
 }
 
@@ -634,9 +609,6 @@ class const Item({
   /// lists, and for an add queued then: it is on the household's first
   /// list, where the server puts an add without one.
   final String? listId,
-
-  /// Its price (job 190); null for none.
-  final Price? price,
 }) {
   factory fromJson(Map<String, Object?> json) => Item(
     id: json['id']! as String,
@@ -660,7 +632,6 @@ class const Item({
     categorizedVia: json['categorized_via'] as String?,
     canonicalKey: json['canonical_key'] as String?,
     listId: json['list_id'] as String?,
-    price: Price.fromColumns(json),
   );
 
   /// The same keys as a server row, so [Item.fromJson] reads it back.
@@ -682,7 +653,6 @@ class const Item({
     'categorized_via': categorizedVia,
     'canonical_key': canonicalKey,
     'list_id': listId,
-    ...price?.toColumns() ?? Price.noColumns,
   };
 
   Item copyWith({
@@ -697,7 +667,6 @@ class const Item({
     DateTime? Function()? boughtAt,
     String? Function()? boughtBy,
     String? listId,
-    Price? Function()? price,
   }) => Item(
     id: id,
     name: name ?? this.name,
@@ -716,7 +685,6 @@ class const Item({
     categorizedVia: categorizedVia,
     canonicalKey: canonicalKey,
     listId: listId ?? this.listId,
-    price: price == null ? this.price : price(),
   );
 
   /// The list it is on, where [firstList] is the household's first list.
@@ -1348,20 +1316,15 @@ final class const UnclaimItem(super.itemId, {required final String userId})
   Item? apply(Item? current) => current;
 }
 
-/// The user answered the trip question after ticking [itemId] with
-/// „Nein, nur abgehakt“ or dismissed it, at [at] (job 352, TD-Q5):
-/// `decline_shop` keeps that tick's run out of trip detection. Queued after
-/// the tick, so the server finds it.
+/// Replay a decline queued by an older client after a tick. The server
+/// still needs it to exclude that walk from automatic detection.
 final class const DeclineShop(super.itemId, final DateTime at) extends ItemOp {
   @override
   Item? apply(Item? current) => current;
 }
 
-/// Sets or clears the item's [price] (job 190), and its [quantity] when
-/// set: the scale weight replaces the planned one, the stepper's count the
-/// typed one. Never its status: a price does not tick an item, a tick
-/// needs no price (t832u). [restored]: the price of a deleted item put
-/// back, dropped when the add lands on an open twin.
+/// Only replay writes queued by an older app. A pending weight or count
+/// still affects the displayed quantity until the server confirms the edit.
 final class const SetPrice(
   super.itemId, {
   required final Price? price,
@@ -1376,7 +1339,6 @@ final class const SetPrice(
 
   @override
   Item? apply(Item? current) => current?.copyWith(
-    price: () => price,
     quantity: switch (quantity) {
       SetTo(:final value) => () => value,
       null => null,

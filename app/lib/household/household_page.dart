@@ -1,9 +1,7 @@
 import 'dart:async';
 
-import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/section_label.dart';
-import 'package:family_groceries/household/currency_section.dart';
 import 'package:family_groceries/household/default_list.dart';
 import 'package:family_groceries/household/household_actions.dart';
 import 'package:family_groceries/household/invite_repository.dart';
@@ -21,16 +19,10 @@ import 'package:material_ui/material_ui.dart';
 
 /// More's Haushalt (job 169b): the shown household's name (rename), its
 /// members with their roles (the owner and admins remove members, the
-/// owner names admins), "Leute einladen", its lists ([ListsSection]), its
-/// currency ([CurrencySection]),
+/// owner names admins), "Leute einladen", its lists ([ListsSection]),
 /// whether Siri, Alexa and AI assistants use it and which of its lists
 /// they add to ([DefaultListPicker]), and leaving it.
-class const HouseholdPage({
-  super.key,
-
-  /// The last member of a household with Lifetime may archive it (job 43).
-  final bool archiveOffered = Environment.householdArchive,
-}) extends StatelessWidget {
+class const HouseholdPage({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       switch (context.watch<SessionCubit>().state) {
@@ -41,7 +33,6 @@ class const HouseholdPage({
             userId: userId,
             household: household,
             defaultHousehold: households.where((h) => h.isDefault).firstOrNull,
-            archiveOffered: archiveOffered,
           ),
         _ => const SizedBox.shrink(),
       };
@@ -51,7 +42,6 @@ class const _HouseholdView({
   required final String userId,
   required final Household household,
   required final Household? defaultHousehold,
-  required final bool archiveOffered,
   super.key,
 }) extends StatefulWidget {
   @override
@@ -93,7 +83,6 @@ class _HouseholdViewState() extends State<_HouseholdView> {
         context,
         userId: widget.userId,
         household: widget.household,
-        archiveOffered: widget.archiveOffered,
         run: _run,
         onMembers: (members) => setState(() {
           _members = Future.value(members);
@@ -168,7 +157,6 @@ class _HouseholdViewState() extends State<_HouseholdView> {
           ),
         ),
         const ListsSection(),
-        const CurrencySection(),
         JoinApprovalSection(
           household: household,
           onApproved: () => setState(() {

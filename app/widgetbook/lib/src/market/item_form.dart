@@ -6,10 +6,7 @@ import 'package:family_groceries/list/claims.dart';
 import 'package:family_groceries/list/edit_item_sheet.dart';
 import 'package:family_groceries/list/list_view/item_row.dart';
 import 'package:family_groceries/list/list_view/leaving_rows.dart';
-import 'package:family_groceries/list/list_view/price_views.dart';
 import 'package:family_groceries/list/model.dart';
-import 'package:family_groceries/list/pricing.dart';
-import 'package:family_groceries/list/subtotals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:snacklist_widgetbook/src/fixtures.dart' as fixtures;
 
@@ -36,7 +33,6 @@ class _MarketItemFormState() extends State<MarketItemForm> {
   Item? _saved;
   Claim? _claim;
   late var _editing = !widget.photo && !widget.shared;
-  var _pricing = false;
   var _ticked = false;
 
   @override
@@ -75,37 +71,22 @@ class _MarketItemFormState() extends State<MarketItemForm> {
   void _hide(Item _) {
     if (mounted) {
       setState(() {
-        _pricing = false;
         _ticked = true;
       });
     }
   }
 
-  Item _initial(AppLocalizations t) {
-    final item = widget.photo
-        ? fixtures
-              .item('shampoo', 'Shampoo', category: 'drugstore', store: 'dm')
-              .copyWith(properties: () => '300 ml')
-        : fixtures.item(
-            'bananas',
-            t.localeName.startsWith('de') ? 'Bananen' : 'Bananas',
-            category: 'produce',
-            store: 'lidl',
-            quantity: '4',
-          );
-    if (!widget.shared) {
-      return item;
-    }
-    return item.copyWith(
-      price: () => Price(
-        unitMicros: 35 * microsPerCent,
-        basis: PriceBasis.unit,
-        per: PricePer.piece,
-        currency: _catalog.currency,
-        pricedAt: item.createdAt,
-      ),
-    );
-  }
+  Item _initial(AppLocalizations t) => widget.photo
+      ? fixtures
+            .item('shampoo', 'Shampoo', category: 'drugstore', store: 'dm')
+            .copyWith(properties: () => '300 ml')
+      : fixtures.item(
+          'bananas',
+          t.localeName.startsWith('de') ? 'Bananen' : 'Bananas',
+          category: 'produce',
+          store: 'lidl',
+          quantity: '4',
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -171,41 +152,11 @@ class _MarketItemFormState() extends State<MarketItemForm> {
                   fresh: false,
                   last: true,
                   claims: claimLine(t, [...others, ?_claim], _catalog, 'me'),
-                  priceChip: widget.shared
-                      ? PriceChip(
-                          item: item,
-                          now: item.createdAt,
-                          onTap: () => setState(() => _pricing = !_pricing),
-                        )
-                      : null,
-                  pricePanel: _pricing
-                      ? PricePanel(
-                          item: item,
-                          currency: _catalog.currency,
-                          now: item.createdAt,
-                          total: Sum.of(
-                            item,
-                            currency: _catalog.currency,
-                            now: item.createdAt,
-                          ).cents,
-                          household: [item],
-                          onClose: () => setState(() => _pricing = false),
-                          onSave: (price, quantity) => setState(() {
-                            _saved = SetPrice(
-                              item.id,
-                              price: price,
-                              quantity: quantity,
-                            ).apply(item);
-                            _pricing = false;
-                          }),
-                        )
-                      : null,
                   onVisible: (_) {},
                   onTickStart: (_) {},
                   onTick: _hide,
                   onDelete: _hide,
                   onEdit: (_) => setState(() {
-                    _pricing = false;
                     _editing = true;
                   }),
                 ),

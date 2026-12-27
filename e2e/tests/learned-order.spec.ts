@@ -2,8 +2,7 @@
 // members tick in. The app switches the household to `learned` (`set_order_mode`), each store shows
 // one run in walk order without category dividers, the edit sheet's „Neben …“ chip places an item
 // (`place_item`), and the server detects trips from the app's ticks (`detect_trips`, pg_cron in
-// production, called here) and replays their walks into the items' sort keys. A run whose trip
-// question was answered „Nein“ is left out (`decline_shop`, TD-Q5).
+// production, called here) and replays their walks into the items' sort keys.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { type Browser, expect, type Page, test } from './fixtures';
 import { sectionHeadings, sectionItems } from './catalog';
@@ -29,7 +28,7 @@ async function newPage(browser: Browser, flags: Record<string, boolean>): Promis
 }
 
 /** With trip mode and Verlauf, as users have them (both rolled out in full). */
-const learnedFlags = { 'learned-order': true, 'grocery-log': true, 'trip-mode': true };
+const learnedFlags = { 'learned-order': true };
 
 type Household = { email: string; api: SupabaseClient; household: string; storeId: string };
 
@@ -67,14 +66,12 @@ async function waitForLearned({ api, household }: Household): Promise<void> {
 }
 
 /**
- * Ticks [names] off in the app in that order, answering „Kaufst du gerade ein?“ with „Nein“, which
- * sends `decline_shop` (TD-Q5: that run is not detected). Then spreads their events into a walk from
+ * Ticks [names] in order and spreads the events into a walk from
  * [from] on, one tick every 30 s (job 351's rule: 3 steps or more, a median gap of at least 20 s),
  * and puts the items back as the service role, whose update is no app tick. Forward, not back: only
  * ticks after the switch to the learned order and after the app first asked about detection count.
- * Returns how many ticks asked.
  */
-async function walk(page: Page, h: Household, names: string[], from: number): Promise<number> {
+async function walk(page: Page, h: Household, names: string[], from: number): Promise<void> {
   const admin = adminClient();
   const newest = async () => {
     const { data, error } = await admin.from('item_events').select('id').eq('household_id', h.household)
@@ -83,22 +80,9 @@ async function walk(page: Page, h: Household, names: string[], from: number): Pr
     return Number(data?.[0]?.id ?? 0);
   };
   const after = await newest();
-  let asked = 0;
-  const no = page.getByRole('button', { name: 'Nein, nur abgehakt', exact: true });
   for (const name of names) {
     await expect(itemRow(page, name)).toBeVisible();
     await tickSaved(page, name);
-    if (await no.waitFor({ timeout: 1_500 }).then(() => true, () => false)) {
-      asked++;
-      await expect(
-        page.getByText('Nach „Nein“ fragen wir eine Stunde lang nicht mehr, und dieser Einkauf wird nicht erkannt.', { exact: true }),
-        'the question says it goes quiet and the shop is not detected',
-      ).toBeVisible();
-      const declined = page.waitForResponse((r) => new URL(r.url()).pathname === '/rest/v1/rpc/decline_shop' && r.ok());
-      await no.click();
-      await expect(no).toHaveCount(0);
-      await declined;
-    }
   }
   const { data: rows } = await h.api.from('items').select('id, name').eq('household_id', h.household).in('name', names);
   const ids = names.map((n) => must(rows?.find((r) => r.name === n), n).id as string);
@@ -116,7 +100,6 @@ async function walk(page: Page, h: Household, names: string[], from: number): Pr
   if (back) throw back;
   await page.reload();
   await expect(itemRow(page, must(names[0], 'a name'))).toBeVisible();
-  return asked;
 }
 
 /**
@@ -134,18 +117,6 @@ async function countFrom(h: Household, since: number): Promise<void> {
   if (from) throw from;
 }
 
-/**
- * A walk answered „Nein“, then the same walk again 45 minutes later: a new run (more than 30
- * minutes apart), ticked while the 60-minute snooze holds, so nothing asks and nothing is declined.
- * Detection finds only the second one.
- */
-async function walkTwice(page: Page, h: Household, names: string[]): Promise<void> {
-  const start = Date.now();
-  await countFrom(h, start - 60_000);
-  expect(await walk(page, h, names, start), 'the first tick asks and „Nein“ answers').toBe(1);
-  expect(await walk(page, h, names, start + 45 * 60_000), 'inside the snooze nothing asks').toBe(0);
-}
-
 async function detect({ household }: Household): Promise<number> {
   const { data, error } = await adminClient().rpc('detect_trips', { p_household: household });
   if (error) throw error;
@@ -159,8 +130,6 @@ async function detectedSessions({ household }: Household): Promise<{ id: string;
   return data ?? [];
 }
 
-const verlauf = (page: Page) => page.getByRole('tab', { name: 'Verlauf', exact: true });
-const detectedTrip = (page: Page) => page.getByRole('button', { name: /Aus deinen Häkchen erkannt/ });
 
 test('LEARNED ORDER: no category dividers, the server\'s walk order, and „Ganz vorne“ puts an item first for good', async ({ browser }) => {
   const page = await newPage(browser, learnedFlags);
@@ -194,7 +163,7 @@ test('LEARNED ORDER: no category dividers, the server\'s walk order, and „Ganz
   await expect.poll(() => sectionItems(page, store), { message: 'still first after a reload' }).toEqual(moved);
 });
 
-test('LEARNED ORDER: TD-Q5 a walk answered „Nein“ is not detected; the next walk becomes a detected trip, the list follows it, the card goes for good, „Kein Einkauf“ removes it', async ({ browser }) => {
+test('LEARNED ORDER: automatic detection updates the list without opening a shopping session', async ({ browser }) => {
   const page = await newPage(browser, learnedFlags);
   const h = await startHousehold(page, 'learned-walk');
   await waitForLearned(h);
@@ -208,13 +177,7 @@ test('LEARNED ORDER: TD-Q5 a walk answered „Nein“ is not detected; the next 
   const walked = [fourth, first, second, third];
   const start = Date.now();
   await countFrom(h, start - 60_000);
-  expect(await walk(page, h, walked, start), 'the first tick asks and „Nein“ answers').toBe(1);
-  expect(await detect(h), 'TD-Q5: the walk answered „Nein“ is no trip').toBe(0);
-  expect(await detectedSessions(h), 'TD-Q5: no detected trip').toEqual([]);
-  expect(await serverOrder(h), 'TD-Q5: and no change in the order').toEqual(before);
-
-  // 45 minutes after the declined walk's last tick: a run of its own, while the snooze still holds.
-  expect(await walk(page, h, walked, start + 45 * 60_000), 'inside the snooze nothing asks').toBe(0);
+  await walk(page, h, walked, start);
   expect(await detect(h), 'the walk without a question is one detected trip').toBe(1);
   const after = await serverOrder(h);
   expect(after.indexOf(fourth), `${fourth}, walked before ${third}, now stands before it`).toBeLessThan(after.indexOf(third));
@@ -223,29 +186,7 @@ test('LEARNED ORDER: TD-Q5 a walk answered „Nein“ is not detected; the next 
   await page.reload();
   await expect(itemRow(page, fourth)).toBeVisible();
   await expect.poll(() => sectionItems(page, store), { message: 'the list shows the walked order' }).toEqual(after);
-  const card = page.getByRole('heading', { name: `Einkauf bei ${store} erkannt`, exact: true });
-  await expect(card, 'the first-trip card names the store').toBeVisible();
-  await page.getByRole('button', { name: 'Verstanden', exact: true }).click();
-  await expect(card).toHaveCount(0);
-  await expect.poll(async () => (await h.api.rpc('my_trip_detection')).data?.card_seen, { message: 'seen on the server' }).toBe(true);
-  await page.reload();
-  await expect(itemRow(page, fourth)).toBeVisible();
-  await expect(card, 'gone for good').toHaveCount(0);
-
-  await verlauf(page).click();
-  await expect(detectedTrip(page), 'Verlauf shows the trip as detected').toBeVisible();
-  await detectedTrip(page).click();
-  await expect(page).toHaveURL(/\/history\/trip\/[0-9a-f-]{36}$/);
-  await page.getByRole('button', { name: 'Kein Einkauf', exact: true }).click();
-  await expect(page.getByText('Kein Einkauf? Die Häkchen bleiben, aber die Reihenfolge lernt nicht mehr daraus.')).toBeVisible();
-  await page.getByRole('button', { name: 'Entfernen', exact: true }).click();
-  await expect(page).not.toHaveURL(/\/trip\//);
-  await expect(page.getByText('Entfernt', { exact: true }).first(), 'the snackbar').toBeVisible();
-  await expect(detectedTrip(page)).toHaveCount(0);
-  const [removed] = await detectedSessions(h);
-  expect(removed?.removed_at, 'removed on the server, kept so detection never finds it again').not.toBeNull();
-  expect(await serverOrder(h), 'the order no longer learns from it').toEqual(before);
-  expect(await detect(h), 'its ticks are not detected again').toBe(0);
+  await expect(page.getByRole('tab', { name: 'Verlauf', exact: true })).toHaveCount(0);
 });
 
 test('LEARNED ORDER: switching detection off in Einstellungen removes the person\'s detected trips', async ({ browser }) => {
@@ -254,7 +195,9 @@ test('LEARNED ORDER: switching detection off in Einstellungen removes the person
   await waitForLearned(h);
   await page.reload();
   const order = await serverOrder(h);
-  await walkTwice(page, h, [...order].reverse());
+  const start = Date.now();
+  await countFrom(h, start - 60_000);
+  await walk(page, h, [...order].reverse(), start);
   expect(await detect(h)).toBe(1);
 
   await openMore(page, 'Einstellungen');
@@ -270,8 +213,6 @@ test('LEARNED ORDER: switching detection off in Einstellungen removes the person
 
   await page.reload();
   await expect(toggle, 'off after a reload').not.toBeChecked();
-  await verlauf(page).click();
-  await expect(page.getByText('Noch keine Einkäufe', { exact: true }), 'Verlauf is empty again').toBeVisible();
   expect(await detect(h), 'ticks from before the switch never count').toBe(0);
 });
 

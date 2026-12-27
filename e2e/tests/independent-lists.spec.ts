@@ -332,12 +332,12 @@ async function localMarketSwitch(baseURL: string | undefined): Promise<boolean> 
   return current.data.enabled;
 }
 
-test('Market: Glide, copy-first setup and an accessible opt-out with trip mode off', async ({ browser, baseURL }) => {
+test('Market: Glide, copy-first setup and an accessible opt-out for automatic detection', async ({ browser, baseURL }) => {
   const original = await localMarketSwitch(baseURL);
   const host = await browser.newContext({ viewport: phone, hasTouch: true, colorScheme: 'dark' });
   try {
     await toggle(true);
-    await fakeCollector(host, { flags: { ...marketFlags, 'learned-order': true, 'trip-mode': false } });
+    await fakeCollector(host, { flags: { ...marketFlags, 'learned-order': true } });
     // Keep the host clipboard untouched and check the message that leaves the app.
     await host.addInitScript(() => {
       Object.defineProperty(navigator.clipboard, 'writeText', {

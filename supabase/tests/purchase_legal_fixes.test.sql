@@ -28,9 +28,6 @@ returns text language sql as $$
     'premium', 'lifetime', 'Sandbox', p_bought, 9.99, 'EUR', 'DE', p_household) ->> 'outcome'
 $$;
 
-create function pg_temp.archive_switch(p_on boolean) returns void language sql as $$
-  update public.app_switches set enabled = p_on where key = 'household_archive'
-$$;
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000047a1', 'pia47@example.com'),
@@ -52,10 +49,9 @@ grant select on hp, hr, hs, inv_p, inv_r, inv_r2, inv_r3 to authenticated, anon;
 select pg_temp.as_postgres();
 select is(pg_temp.record('4700000000000001', (select id from hp)), 'granted', 'Pia''s household has Lifetime');
 
--- The switch: service only, seeded off -------------------------------------------------------
+-- The archive switch is retired. Other switches still require the service role.
 
-select is((select enabled from public.app_switches where key = 'household_archive'), false,
-  'household_archive is seeded off');
+select is_empty($$ select from public.app_switches where key = 'household_archive' $$, 'archive switch retired');
 select pg_temp.login('00000000-0000-0000-0000-0000000047a1');
 select throws_ok($$ select * from public.app_switches $$, '42501', null, 'members cannot read the switches');
 select throws_ok($$ update public.app_switches set enabled = true $$, '42501', null, 'nor turn one on');
@@ -89,21 +85,18 @@ select pg_temp.login('00000000-0000-0000-0000-0000000047d1');
 select is(public.accept_invite((select code from inv_r2), true) ->> 'previous', 'deleted',
   'Sam''s locked household is deleted as before, switch or not');
 
--- Switch on: archiving works -----------------------------------------------------------------
-
 select pg_temp.as_postgres();
-select pg_temp.archive_switch(true);
+-- Seed a legacy archive directly for retention and recovery tests.
+delete from public.household_members where household_id = (select id from hp);
+update public.households set archived_at = now(), archived_by = '00000000-0000-0000-0000-0000000047a1'
+where id = (select id from hp);
 select pg_temp.login('00000000-0000-0000-0000-0000000047a1');
-select is(public.accept_invite((select code from inv_r), true) ->> 'previous', 'archived',
-  'with the switch on Pia archives her household and joins Rosa');
+select is(public.accept_invite((select code from inv_r), false) ->> 'status', 'joined', 'Pia joins Rosa');
 select is((public.archived_households() -> 0 ->> 'deletes_at')::timestamptz,
   (public.archived_households() -> 0 ->> 'archived_at')::timestamptz + interval '24 months',
   'the archived list says when it is deleted: 24 months after archiving');
 
--- Switch off again: bringing an archived household back stays possible.
-select pg_temp.as_postgres();
-select pg_temp.archive_switch(false);
-select pg_temp.login('00000000-0000-0000-0000-0000000047a1');
+-- Legacy archives can still be restored.
 select is(public.unarchive_household((select id from hp), true),
   '{"status": "unarchived", "previous": "left"}'::jsonb,
   'with the switch off Pia still re-enables her archived household (Rosa stays where she left)');
@@ -113,14 +106,16 @@ select is((select archived_at from public.households where id = (select id from 
   're-enabling clears the archive date');
 
 -- Re-enabling into a household that would need archiving is refused with the switch off.
-select pg_temp.archive_switch(true);
+-- Seed a legacy archive directly for retention and recovery tests.
+delete from public.household_members where household_id = (select id from hp);
+update public.households set archived_at = now(), archived_by = '00000000-0000-0000-0000-0000000047a1'
+where id = (select id from hp);
 select pg_temp.login('00000000-0000-0000-0000-0000000047a1');
-select is(public.accept_invite((select code from inv_r3), true) ->> 'previous', 'archived', 'Pia archives again');
+select is(public.accept_invite((select code from inv_r3), false) ->> 'status', 'joined', 'Pia rejoins Rosa');
 select pg_temp.as_postgres();
 select is((select archived_at from public.households where id = (select id from hp)), now(),
   'archiving again starts a new 24 months from now');
 select pg_temp.record('4700000000000002', (select id from hr));
-select pg_temp.archive_switch(false);
 -- Rosa's household now has Lifetime and Rosa, Sam and Pia; Rosa and Sam leave, Pia is its last member.
 select pg_temp.login('00000000-0000-0000-0000-0000000047c1');
 select is(public.leave_current_household(false), 'left', 'Rosa leaves her household');
@@ -137,7 +132,6 @@ select ok(exists (select from public.household_members where household_id = (sel
 
 -- 24 months after archiving ------------------------------------------------------------------
 
-select pg_temp.archive_switch(true);
 update public.households set archived_at = now() - interval '24 months' + interval '1 day'
 where id = (select id from hp);
 select public.purge_purchases();
@@ -163,9 +157,12 @@ select ok(exists (select from public.purchase_tombstones where transaction_hmac 
 select is(pg_temp.record('4700000000000001', (select id from hr)), 'tombstoned', 'it never unlocks another household');
 
 -- An archiver's account deletion still deletes the archive at once.
-select pg_temp.login('00000000-0000-0000-0000-0000000047a1');
-select is(public.leave_current_household(true), 'archived', 'Pia archives Rosa''s former household');
-select pg_temp.as_postgres();
+-- Seed a legacy archive directly for retention and recovery tests.
+delete from public.household_members where household_id = (select id from hr);
+update public.households set archived_at = now(), archived_by = '00000000-0000-0000-0000-0000000047a1'
+where id = (select id from hr);
+select ok(exists(select from public.households where id = (select id from hr) and archived_at is not null),
+  'Pia has an archive from before retirement');
 create temp table harch as select id from public.households where archived_by = '00000000-0000-0000-0000-0000000047a1';
 select public.delete_account('00000000-0000-0000-0000-0000000047a1');
 select ok(not exists (select from public.households where id = (select id from harch)),
@@ -197,7 +194,6 @@ grant select on hs2, inv_s to authenticated;
 select pg_temp.as_postgres();
 select is(pg_temp.record('4700000000000003', (select id from hq)), 'granted', 'Quinn buys for his household');
 -- Quinn joins Sam's household right after buying, before the claim arrives.
-select pg_temp.archive_switch(false);
 select pg_temp.login('00000000-0000-0000-0000-0000000047b1');
 select is(public.accept_invite((select code from inv_s), false) ->> 'previous', 'deleted',
   'Quinn leaves his household for Sam''s (deleting it)');

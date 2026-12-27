@@ -52,13 +52,15 @@ create temp table inv_b as select code from public.create_invite((select id from
 grant select on h_old, hv, inv_v, hx, hz, ha, hb, inv_b to authenticated, anon;
 
 select pg_temp.as_postgres();
-update public.app_switches set enabled = true where key = 'household_archive';
 select is(pg_temp.record('6800000000000001', (select id from h_old)), 'granted', 'Uma''s first household has Lifetime');
 select is(pg_temp.record('6800000000000002', (select id from hv)), 'granted', 'Vic''s household has Lifetime');
 
--- Uma archives her first household and starts a second one, which gets Lifetime too.
+-- Seed a legacy archive directly for retention and recovery tests.
+delete from public.household_members where household_id = (select id from h_old);
+update public.households set archived_at = now(), archived_by = '00000000-0000-0000-0000-0000000068a1'
+where id = (select id from h_old);
 select pg_temp.login('00000000-0000-0000-0000-0000000068a1');
-select is(public.leave_current_household(true), 'archived', 'Uma archives her unlocked household');
+select is(jsonb_array_length(public.archived_households()), 1, 'Uma has one legacy archive');
 create temp table hu as select id from public.create_household('Uma');
 grant select on hu to authenticated, anon;
 select pg_temp.as_postgres();

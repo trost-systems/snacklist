@@ -38,8 +38,6 @@ create function pg_temp.unlocks(p_household uuid) returns text language sql as $
   select coalesce(string_agg(source, ',' order by source), '') from public.entitlements where household_id = p_household
 $$;
 
--- These cases archive with the server switch on (job 47); household_archive.test.sql has it off.
-update public.app_switches set enabled = true where key = 'household_archive';
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000043a1', 'anna43@example.com'),
@@ -245,8 +243,13 @@ create temp table inv_c4 as select code from public.create_invite((select id fro
 select pg_temp.login('00000000-0000-0000-0000-0000000043f1');
 select is(public.preview_invite((select code from inv_c4)) ->> 'leaves_unlocked', 'true',
   'Frank is the last member of an unlocked household');
-select is(public.accept_invite((select code from inv_c4), true) - 'household_id',
-  '{"status": "joined", "previous": "archived"}'::jsonb, 'he archives it and joins Cleo');
+select pg_temp.as_postgres();
+-- Seed a legacy archive directly for retention and recovery tests.
+delete from public.household_members where household_id = (select id from hf);
+update public.households set archived_at = now(), archived_by = '00000000-0000-0000-0000-0000000043f1'
+where id = (select id from hf);
+select pg_temp.login('00000000-0000-0000-0000-0000000043f1');
+select is(public.accept_invite((select code from inv_c4), false) ->> 'status', 'joined', 'Frank joins Cleo');
 select is((public.archived_households() -> 0) - 'archived_at' - 'deletes_at',
   jsonb_build_object('id', (select id from hf), 'name', 'Frank', 'unlocked', true), 'he sees it archived, still unlocked');
 select pg_temp.as_postgres();
@@ -271,7 +274,7 @@ select pg_temp.as_postgres();
 select is(pg_temp.grant_('4300000000000006', '00000000-0000-0000-0000-0000000043f1', (select id from hf)) ->> 'outcome',
   'restored', 'a restore there finds the unlock in place');
 
--- Only an unlocked household is archived; one without Lifetime is deleted as before.
+-- Preserve the existing legacy leave behavior for a locked household.
 select pg_temp.as_postgres();
 delete from public.entitlements where household_id = (select id from hd2);
 select pg_temp.login('00000000-0000-0000-0000-0000000043c1');
@@ -284,8 +287,13 @@ select is(public.accept_invite((select code from inv_c5), true) - 'household_id'
 select is(public.archived_households(), '[]'::jsonb, 'she has nothing archived');
 
 select pg_temp.login('00000000-0000-0000-0000-0000000043f1');
-select is(public.accept_invite((select code from inv_c6), true) ->> 'previous', 'archived',
-  'Frank archives his again, joining Cleo');
+select pg_temp.as_postgres();
+-- Seed a legacy archive directly for retention and recovery tests.
+delete from public.household_members where household_id = (select id from hf);
+update public.households set archived_at = now(), archived_by = '00000000-0000-0000-0000-0000000043f1'
+where id = (select id from hf);
+select pg_temp.login('00000000-0000-0000-0000-0000000043f1');
+select is(public.accept_invite((select code from inv_c6), false) ->> 'status', 'joined', 'Frank joins Cleo again');
 
 -- RevenueCat: claims, unknown ids, retention -------------------------------------------------------
 

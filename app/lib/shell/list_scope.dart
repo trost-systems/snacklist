@@ -14,16 +14,11 @@ import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/list/list_holds.dart';
 import 'package:family_groceries/list/list_parts.dart';
 import 'package:family_groceries/list/list_repository.dart';
-import 'package:family_groceries/log/trip_repository.dart';
-import 'package:family_groceries/review/trip_signals.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/shell/list_parts.dart';
 import 'package:family_groceries/siri/siri_channel.dart';
 import 'package:family_groceries/siri/siri_suggestions.dart';
 import 'package:family_groceries/trip/detection.dart';
-import 'package:family_groceries/trip/model.dart';
-import 'package:family_groceries/trip/trip_cubit.dart';
-import 'package:family_groceries/trip/trip_repository.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,9 +26,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
 
 /// The household's list above the tabs: the List tab shows it and its
 /// Anpassen pages manage its categories and stores; it keeps syncing while
-/// More is open. A new household gets a new list. Next to it, the
-/// household's logged trips ([TripRepository], job 199) and its trip-mode
-/// trips ([TripSessionRepository], job 234).
+/// More is open. A new household gets a new list.
 ///
 /// Job 169b: a household switched away from keeps its list open until the
 /// changes queued in it reached the server, and a start opens the list of
@@ -45,12 +38,6 @@ class const ListScope({
 
   /// Overrides the Supabase repository per household, for tests.
   final ListRepository Function(String householdId)? repositories,
-
-  /// Overrides the Supabase trips per household, for tests.
-  final TripRepository Function(String householdId)? trips,
-
-  /// Overrides the Supabase trip-mode trips per household, for tests.
-  final TripSessionRepository Function(String householdId)? tripSessions,
 
   /// Overrides the Supabase trip detection (job 352), for tests.
   final TripDetectionRepository? tripDetection,
@@ -255,28 +242,10 @@ class _ListScopeState() extends State<ListScope> implements ListHolds {
         child: MultiRepositoryProvider(
           providers: [
             RepositoryProvider<ListParts>.value(value: const ShellListParts()),
-            RepositoryProvider<TripRepository>(
-              create: (_) =>
-                  widget.trips?.call(household.id) ??
-                  SupabaseTripRepository(
-                    Supabase.instance.client,
-                    household.id,
-                    detected: () =>
-                        context.read<Flags?>()?.isOn(learnedOrderFlag) ?? false,
-                  ),
-            ),
             RepositoryProvider<TripDetectionRepository>(
               create: (_) =>
                   widget.tripDetection ??
                   SupabaseTripDetection(Supabase.instance.client),
-            ),
-            RepositoryProvider<TripSessionRepository>(
-              create: (_) =>
-                  widget.tripSessions?.call(household.id) ??
-                  SupabaseTripSessionRepository(
-                    Supabase.instance.client,
-                    household.id,
-                  ),
             ),
           ],
           child: _Scope(householdId: household.id, child: widget.child),
@@ -315,13 +284,9 @@ class _ScopeState() extends State<_Scope> {
   StreamSubscription<Session>? _siriTargets;
   StreamSubscription<ListState>? _homeWidgets;
 
-  /// Trip mode (job 234): asks after own ticks, runs the user's trip.
-  late final TripCubit _trips;
+  /// The person's automatic trip detection preference.
 
-  /// The person's trip detection (job 352): the first-trip card and
-  /// Einstellungen' switch.
   late final TripDetectionCubit _detection;
-  late final _signals = TripCubitSignals(_trips);
   StreamSubscription<Map<String, bool>>? _flags;
 
   /// Holds the shown list until its rows are gone (job 222): a row that
@@ -357,30 +322,13 @@ class _ScopeState() extends State<_Scope> {
     );
     final flags = context.read<Flags?>();
     bool flag(String key) => flags?.isOn(key) ?? false;
-    _trips = TripCubit(
-      cubit,
-      _LazyTripSessions(() => context.read<TripSessionRepository>()),
-      context.read<DeviceCache>(),
-      userId: cubit.userId,
-      householdId: widget.householdId,
-      enabled: () => flag(tripModeFlag),
-      logs: () => flag(groceryLogFlag),
-      quiet: () => flag(learnedOrderFlag),
-      analytics: context.read<Analytics>(),
-    );
-    unawaited(_trips.start());
     _detection = TripDetectionCubit(
       () => context.read<TripDetectionRepository>(),
       enabled: () => flag(learnedOrderFlag),
     );
     unawaited(_detection.refresh());
-    var tripMode = flag(tripModeFlag);
     var learned = flag(learnedOrderFlag);
     _flags = flags?.stream.listen((_) {
-      if (!tripMode && flag(tripModeFlag)) {
-        unawaited(_trips.check());
-      }
-      tripMode = flag(tripModeFlag);
       if (!learned && flag(learnedOrderFlag)) {
         // The flag's first answer may come after the list's first resync.
         unawaited(cubit.learnOrder());
@@ -392,8 +340,6 @@ class _ScopeState() extends State<_Scope> {
       onHide: cubit.hidden,
       onResume: () async {
         await cubit.resumed();
-        await _trips.check();
-        // A trip detected meanwhile brings its card.
         await _detection.refresh();
       },
     );
@@ -441,7 +387,6 @@ class _ScopeState() extends State<_Scope> {
     unawaited(_siri?.close());
     unawaited(_homeWidgets?.cancel());
     unawaited(_flags?.cancel());
-    unawaited(_trips.close());
     unawaited(_detection.close());
     // After the rows' ticks: they ended before this, and tick in a
     // microtask of their own.
@@ -452,64 +397,8 @@ class _ScopeState() extends State<_Scope> {
   }
 
   @override
-  Widget build(BuildContext context) => MultiRepositoryProvider(
-    providers: [
-      RepositoryProvider.value(value: _notices),
-      RepositoryProvider<TripSignals>.value(value: _signals),
-    ],
-    child: MultiBlocProvider(
-      providers: [
-        BlocProvider.value(value: _trips),
-        BlocProvider.value(value: _detection),
-      ],
-      child: widget.child,
-    ),
+  Widget build(BuildContext context) => RepositoryProvider.value(
+    value: _notices,
+    child: BlocProvider.value(value: _detection, child: widget.child),
   );
-}
-
-/// [TripCubit] for the store rating prompt (job 326).
-class TripCubitSignals(final TripCubit _trips) implements TripSignals {
-  @override
-  bool get running => _trips.state is Running;
-
-  @override
-  bool get asking => _trips.state is Asking;
-
-  @override
-  Stream<TripSignal> get signals => _trips.activity.map(
-    (activity) => switch (activity) {
-      QuestionAnswered(:final answer) => TripQuestionClosed(
-        declined: answer == AskAnswer.no,
-      ),
-      SummaryLeft(:final bought, :final complete) => TripSummaryLeft(
-        bought: bought,
-        complete: complete,
-      ),
-      SaveFailed() => const TripSaveFailed(),
-    },
-  );
-}
-
-/// The household's [TripSessionRepository], looked up at its first call:
-/// with the flag `trip-mode` off the trip cubit never makes one.
-class _LazyTripSessions(final TripSessionRepository Function() _find)
-    implements TripSessionRepository {
-  late final _repo = _find();
-
-  @override
-  Future<FinishedTrip> save(FinishedTrip trip, {required bool log}) =>
-      _repo.save(trip, log: log);
-
-  @override
-  Future<FinishedTrip> fetch(String id) => _repo.fetch(id);
-
-  @override
-  Future<void> markPlanned(String id, String key, {required bool planned}) =>
-      _repo.markPlanned(id, key, planned: planned);
-
-  @override
-  Future<void> delete(String id) => _repo.delete(id);
-
-  @override
-  Future<void> removeDetected(String id) => _repo.removeDetected(id);
 }

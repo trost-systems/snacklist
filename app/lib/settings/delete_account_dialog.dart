@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/pop_if_current.dart';
 import 'package:family_groceries/core/theme.dart';
@@ -33,10 +32,8 @@ Future<void> deleteAccount(BuildContext context) async {
       !context.mounted) {
     return;
   }
-  // The archive texts come with the archive UI's Legal Review or with the
-  // Premium sale, whichever is first (DECISIONS 68.3).
+  // Keep the deletion disclosure for legacy account data.
   final archiveTexts =
-      Environment.householdArchive ||
       await context.read<PremiumServer>().offerSwitch() == OfferSwitch.on;
   if (!context.mounted) {
     return;
