@@ -79,6 +79,7 @@ async function api(body, query = '') {
     following.clear();
     selected.clear();
     clearTimeout(refreshTimer);
+    notice('');
     get('locked').hidden = false;
     get('desk').hidden = get('signout').hidden = true;
     for (const id of ['queue', 'progress', 'grants', 'workers']) get(id).replaceChildren();
@@ -190,9 +191,23 @@ function summary() {
     following.size ? following.size + ' in progress' : 'All caught up';
 }
 
-const reviewLabel = status => status === 'merging' ? 'Merging…' : 'Approved. Waiting for checks and merge.';
+function reviewLabel({ status, queue, checks }) {
+  if (!queue && !checks) return status === 'merging' ? 'Merging…' : 'Approved. Waiting for PR checks.';
+  const parts = [queue ? queue.position === 1 ? 'First in queue' : 'Queue position ' + queue.position : 'PR checks'];
+  if (queue?.since && Date.now() >= queue.since) {
+    const minutes = Math.floor((Date.now() - queue.since) / 60000);
+    if (minutes) parts.push(minutes + ' min');
+  }
+  const jobs = list => list.length > 3 ? list.length + ' jobs' : list.join(', ');
+  if (checks?.failed?.length) parts.push(jobs(checks.failed) + ' failed');
+  if (checks?.waiting?.length) parts.push('Waiting for a Mac (' + jobs(checks.waiting) + ')');
+  if (checks?.running?.length) parts.push(jobs(checks.running) + ' in progress');
+  if (checks?.passed) parts.push(queue ? 'Checks passed. Waiting for merge.' : 'Passed. Waiting for the queue.');
+  else if (!checks?.failed?.length && !checks?.waiting?.length && !checks?.running?.length) parts.push('Waiting for checks');
+  return parts.join(' · ');
+}
 
-function resultLine(row, message, done = false) {
+function resultLine(row, message, done, run) {
   const line = text('div', '', done ? 'review-result success' : 'review-result');
   identifyReview(line, row);
   const link = done ? text('a', '#' + row.number) : reviewReference(row, 'a');
@@ -201,13 +216,29 @@ function resultLine(row, message, done = false) {
   link.rel = 'noopener noreferrer';
   line.setAttribute('role', 'status');
   line.append(link, ' ', text('bdi', row.title), ' ', text('span', message));
+  if (!done && Number.isSafeInteger(run) && run > 0) {
+    const ci = text('a', 'View CI');
+    ci.href = 'https://github.com/trost-systems/snacklist/actions/runs/' + run;
+    ci.target = '_blank';
+    ci.rel = 'noopener noreferrer';
+    line.lastElementChild.append(' ', ci);
+  }
   return line;
 }
 
-async function showResult(entry, message, done = false) {
+async function showResult(entry, message, done, run) {
   const old = entry.node;
-  if (!old.isConnected || entry.message === message) return;
-  const line = resultLine(entry.row, message, done);
+  if (!old.isConnected || entry.message === message && entry.run === run) return;
+  const line = resultLine(entry.row, message, done, run);
+  if (!done && old.classList.contains('review-result')) {
+    // Keep the CI link focused when only the elapsed time changes.
+    const label = old.lastElementChild;
+    if (entry.run === run) label.firstChild.textContent = message;
+    else label.replaceWith(line.lastElementChild);
+    entry.message = message;
+    entry.run = run;
+    return;
+  }
   const animate = !matchMedia('(prefers-reduced-motion: reduce)').matches && !document.hidden;
   const { top, bottom, height } = old.getBoundingClientRect();
   const style = getComputedStyle(document.documentElement);
@@ -220,6 +251,7 @@ async function showResult(entry, message, done = false) {
   if (old.hasAttribute('aria-current')) line.setAttribute('aria-current', 'location');
   entry.node = line;
   entry.message = message;
+  entry.run = run;
   if (animate) {
     await line.animate([{ height: height + 'px', opacity: 0 },
       { height: line.getBoundingClientRect().height + 'px', opacity: 1 }], {
@@ -256,13 +288,14 @@ async function checkReviews(problem) {
   for (const entry of entries) {
     const { row } = entry;
     if (token !== revision || following.get(row.number) !== entry) continue;
-    const status = result.reviews?.find(r => r.number === row.number &&
-      r.head === row.head && r.identity === row.identity)?.status;
+    const review = result.reviews?.find(r => r.number === row.number &&
+      r.head === row.head && r.identity === row.identity);
+    const status = review?.status;
     if (status === 'merged') {
       await showResult(entry, 'merged successfully.', true);
       confirmed.push(entry.node);
     } else if (status === 'approved' || status === 'merging') {
-      await showResult(entry, reviewLabel(status));
+      await showResult(entry, reviewLabel(review), false, review.checks?.run);
       continue;
     } else if (status === 'closed') {
       entry.closedAt ??= Date.now();
@@ -686,9 +719,10 @@ async function load(confirmed = []) {
   for (const row of current.requests) following.delete(row.number);
   for (const row of current.reviews || []) {
     if (following.get(row.number)?.row.identity === row.identity) continue;
-    const message = reviewLabel(row.status);
-    const node = resultLine(row, message);
-    following.set(row.number, { row, node, message, started: Date.now() });
+    const message = reviewLabel(row);
+    const run = row.checks?.run;
+    const node = resultLine(row, message, false, run);
+    following.set(row.number, { row, node, message, run, started: Date.now() });
   }
   summary();
   get('progress').replaceChildren(...(current.progress || [])

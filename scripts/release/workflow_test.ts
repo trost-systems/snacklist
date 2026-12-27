@@ -415,6 +415,24 @@ Deno.test('review monitoring runs only on request, with no release environment, 
   assertEquals(reconcile.environment, { name: 'release', deployment: false });
 });
 
+Deno.test('queue reuse only skips duplicate gates and keeps an independent CI rollup', () => {
+  const jobs = read('ci');
+  const steps = jobs.changes?.steps;
+  assert(steps);
+  const marker = steps.find(s => s.name?.startsWith('PR range '));
+  assert(marker);
+  assertEquals(marker.name, 'PR range ${{ github.event.pull_request.number }} ${{ steps.filter.outputs.range }}');
+  assertEquals(marker?.if, "github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && !github.event.pull_request.stack");
+  assertEquals(marker.run, 'test "$(git rev-parse HEAD)" = "$GITHUB_SHA"');
+  const filter = steps.find(s => s.id === 'filter')?.run;
+  assert(filter?.includes("git show -s --format='%P %T' HEAD"));
+  assertEquals(filter?.match(/node scripts\/ci\/queue-reuse\.mjs/g)?.length, 1);
+  for (const name of ['lint', 'site']) {
+    assertEquals(jobs[name]?.if, "needs.changes.outputs.reuse != 'true'");
+    assert(jobs['ci-ok']?.needs?.includes(name));
+  }
+});
+
 Deno.test('selected native jobs prove the actual gate ran before ci-ok can pass', () => {
   const jobs = read('ci');
   const stop = jobs['ci-ok']?.steps[0];

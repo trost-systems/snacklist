@@ -34,9 +34,13 @@ function commit(name, author, files, trailers = []) {
   const date = `2026-10-${String(22 + day++).padStart(2, '0')}T10:00:00+02:00`;
   const message = trailers.length ? `${name}\n\n${trailers.join('\n')}` : name;
   git('add', '-A');
-  execFileSync('git', ['-c', `user.name=${authorName}`, '-c', `user.email=${authorEmail}`, 'commit', '-q', '-m', message], {
+  // Agent checkouts can export GIT_AUTHOR_* and override git -c user.*.
+  // Pin both identities so the release counts always see the fixture.
+  execFileSync('git', ['commit', '-q', '-m', message], {
     cwd: repo,
-    env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+    env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date,
+      GIT_AUTHOR_NAME: authorName, GIT_AUTHOR_EMAIL: authorEmail,
+      GIT_COMMITTER_NAME: authorName, GIT_COMMITTER_EMAIL: authorEmail },
   });
   shas[name] = git('rev-parse', 'HEAD');
 }

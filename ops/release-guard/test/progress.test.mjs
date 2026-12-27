@@ -2,8 +2,107 @@ import test from 'node:test';
 import { strict as assert } from 'node:assert';
 import { advance, offer, releaseDecision } from '../lib/publication.mjs';
 import { nextDispatch } from '../lib/attention.mjs';
-import { owner } from '../lib/github.mjs';
-import { observeStores, progress, reviewProgress, webVerified } from '../lib/progress.mjs';
+import { owner, repoId } from '../lib/github.mjs';
+import { liveReviews, observeStores, progress, reviewProgress, webVerified } from '../lib/progress.mjs';
+
+function liveFixture() {
+  const head = 'a'.repeat(40);
+  const group = 'b'.repeat(40);
+  const row = { number: 42, head, identity: 'approved', status: 'approved', approvedBy: owner };
+  const data = { requests: { 42: row } };
+  const entry = { position: 1, enqueuedAt: '2026-12-26T19:00:00Z',
+    pullRequest: { number: 42, headRefOid: head }, headCommit: { oid: group } };
+  const run = { id: 211, 'run_number': 9, repository: { id: repoId }, 'workflow_id': 393139098,
+    path: '.github/workflows/ci.yml', status: 'in_progress', event: 'pull_request', 'head_sha': head,
+    'head_repository': { id: repoId },
+    'pull_requests': [{ number: row.number, head: { sha: head } }] };
+  const jobs = [{ name: 'ios', status: 'queued', 'runner_id': 0, steps: [] },
+    { name: 'ios-storekit', status: 'in_progress', 'runner_id': 833 },
+    { name: 'android', status: 'completed', conclusion: 'success' }];
+  const paths = [];
+  const read = path => {
+    paths.push(path);
+    if (path.startsWith('/actions/workflows/')) {
+      return { 'total_count': 2, 'workflow_runs': [{ ...run, 'run_number': 7, id: 110 }, run] };
+    }
+    return { 'total_count': jobs.length, jobs: jobs.map(j => ({ ...j, 'run_id': run.id, 'head_sha': run.head_sha })) };
+  };
+  const client = name => {
+    if (name === 'inspect') return read;
+    if (name !== 'queue') throw new Error('Unexpected permission');
+    return { graphql: () => ({ data: { repository: { mergeQueue: { entries: { nodes: [entry] } } } } }) };
+  };
+  const enqueue = () => {
+    row.queued = { phase: 'enqueued', identity: row.identity, head };
+    Object.assign(run, { event: 'merge_group', 'head_sha': group, 'head_branch': 'gh-readonly-queue/main/pr-42-' + head });
+  };
+  return { row, entry, run, jobs, paths, data, enqueue,
+    read: async (cache = new Map()) => (await liveReviews(data, [42], client, cache))[0] };
+}
+
+test('job detail caching never delays a new queue attempt, position or confirmed merge', async () => {
+  const f = liveFixture();
+  const cache = new Map();
+  f.enqueue();
+  assert.equal((await f.read(cache)).checks.run, 211);
+  f.entry.position = 2;
+  assert.equal((await f.read(cache)).queue.position, 2);
+  assert.equal(f.paths.length, 2);
+  f.entry.headCommit.oid = f.run.head_sha = 'd'.repeat(40);
+  f.run.id = 212;
+  assert.equal((await f.read(cache)).checks.run, 212);
+  assert.equal(f.paths.length, 4);
+  Object.assign(f.row, { status: 'closed', previous: 'approved', merged: f.run.head_sha });
+  assert.equal((await f.read(cache)).status, 'merged');
+  assert.equal(f.paths.length, 4);
+});
+
+test('the inbox distinguishes PR checks from a new queue run and keeps the decision read-only', async () => {
+  const f = liveFixture();
+  const pr = await f.read();
+  assert.equal(pr.status, 'approved');
+  assert.equal(pr.queue, undefined);
+  assert.deepEqual(pr.checks, { run: 211, failed: [], waiting: ['iOS'], running: ['StoreKit'] });
+  f.enqueue();
+  f.run.id = 212;
+  f.jobs.push({ name: 'e2e (1)', status: 'completed', conclusion: 'failure' });
+  const before = structuredClone(f.data);
+  const group = await f.read();
+  assert.equal(group.status, 'merging');
+  assert.deepEqual(group.queue, { position: 1, since: Date.parse(f.entry.enqueuedAt) });
+  assert.deepEqual(group.checks, { run: 212, waiting: ['iOS'], running: ['StoreKit'], failed: ['E2E 1'] });
+  assert(f.paths[2].includes('event=merge_group&head_sha=' + f.entry.headCommit.oid));
+  Object.assign(f.run, { status: 'completed', conclusion: 'success' });
+  const green = await f.read();
+  assert.deepEqual(green.checks, { run: 212, passed: true });
+  assert.equal(green.status, 'merging');
+  assert.deepEqual(f.data, before);
+});
+
+test('no links for another revision, repository, PR or group, and outages do not hide the review', async () => {
+  for (const change of [
+    f => { f.entry.pullRequest.headRefOid = 'e'.repeat(40); },
+    f => { f.run.head_branch = 'gh-readonly-queue/main/pr-420-abc'; },
+    f => { f.run.repository.id = 5; },
+    f => { f.run.head_repository.id = 5; },
+    f => { f.entry.headCommit = null; },
+    f => { f.run.path = '.github/workflows/release.yml'; },
+    f => { f.run.head_sha = f.row.head; },
+  ]) {
+    const f = liveFixture();
+    f.enqueue();
+    change(f);
+    assert.equal((await f.read()).checks, undefined);
+  }
+  const f = liveFixture();
+  f.run.pull_requests[0].number = 123;
+  assert.equal((await f.read()).checks, undefined);
+  f.enqueue();
+  const unavailable = () => { throw new Error('Unavailable'); };
+  assert.deepEqual(await liveReviews(f.data, [42], unavailable), reviewProgress(f.data, [42]));
+  Object.assign(f.row, { status: 'closed', previous: 'approved', merged: '1'.repeat(40) });
+  assert.equal((await f.read()).status, 'merged');
+});
 
 test('only a recorded merge of an owner-approved revision confirms success in the inbox', () => {
   const revision = { number: 42, head: 'a'.repeat(40), identity: 'one' };

@@ -20,6 +20,17 @@ Merge groups compare their complete base-to-head range. The nightly run
 covers the full stack and both native projects. A reused main result
 must match the PR's actual workflow, event, successful conclusion and SHA.
 
+For a single direct PR on `main`, the first queue run can reuse the
+expensive jobs from a successful PR run less than 24 hours old. The
+`changes` job records the PR number and the actual checkout's two parents
+and tree in a `PR range` step. `scripts/ci/queue-reuse.mjs` requires that
+range to match the queued tree, its sole parent and the current PR head.
+It checks the newest run and every selected job, including each shard.
+The queue still runs lint, site, `ci-ok` and Release Guard. A stack, a
+changed base, a retry, an incomplete result or an API error keeps the
+normal group checks. Look for `queue-reuse` in **Select CI gates** to see
+which PR run supplied the results.
+
 On changes that need Flutter but skip both browser and native jobs, the
 four free browser slots run `checks` (localizations, formatting, analysis
 and Widgetbook) and three groups of Flutter app tests. Every group uses the
@@ -908,6 +919,12 @@ It skips stale revisions, forks, holds, manual runs, merge groups,
 deliberate cancellations and failures inside tests. A second shortage
 requires inspection. See [internal builds](RELEASE.md#failures) for the
 separate signing rules.
+
+On an assigned Mac both iOS gates run Flutter's simulator configuration
+before compiling. If Flutter reports missing Xcode build settings with
+no intervening diagnostic, the gate repeats only that setup command once
+on the same runner. A second failure stops the job. This recovery never
+repeats compilation, tests or a signing step.
 
 Every Linux job runs on `ubuntu-24.04`, the iOS jobs on `xcode-27`, never on
 a `-latest` label (lint rule `runner-pinned`). GitHub's Xcode images carry one

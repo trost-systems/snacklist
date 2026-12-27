@@ -66,6 +66,9 @@ function seal(out, sha, version, build) {
   verify(out, sha, version, build);
 }
 export function productionJoinConfig(text) {
+  // JavaScript also terminates line comments on a lone CR, LS or PS.
+  // Permit LF and CRLF so an ignored comment cannot hide executable code.
+  if (/\r(?!\n)|[\u2028\u2029]/.test(text)) return false;
   const values = text.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith('//'));
   // Older archives predate the static switch. During TestFlight only the
   // literal off setting may follow the two public connection values.

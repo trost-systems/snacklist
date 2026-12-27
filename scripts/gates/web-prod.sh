@@ -58,7 +58,7 @@ done
 for name in supabaseUrl publishableKey; do
   value="$(sed -n "s/^export const $name = '\(.*\)';$/\1/p" "$out/join/config.js")"
   if [[ -z $value ]] || ! grep -qF "'$value'" lib/core/environment.dart; then
-    echo "web-prod: join/config.js $name '$value' is not environment.dart's default" >&2
+    echo "web-prod: join/config.js $name differs from environment.dart's default" >&2
     exit 1
   fi
 done

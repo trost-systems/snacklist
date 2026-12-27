@@ -343,6 +343,14 @@ test('every served byte and path is bound before testing and survives map deleti
   } finally { rmSync(out, { recursive: true, force: true }); }
 });
 
+test('the release checker and JavaScript agree about where a join config comment ends', () => {
+  const config = readFileSync(new URL('../../app/web/join/config.js', import.meta.url), 'utf8');
+  assert(productionJoinConfig(config.replaceAll('\n', '\r\n')));
+  for (const end of ['\r', '\u2028', '\u2029']) {
+    assert(!productionJoinConfig(config + '\n// comment' + end + 'extra()'));
+  }
+});
+
 test('the public join page names only the exact production project and a publishable key', () => {
   const origin = 'https://jdwqrallbpdbshrdhenk.supabase.co';
   const lines = "export const supabaseUrl = '" + origin + "';\nexport const publishableKey = 'sb_publishable_fixture';";

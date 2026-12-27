@@ -633,14 +633,26 @@ contribution needs a fresh decision. The inbox can approve several open
 PRs in one action. **do-not-merge**, owner-only approval and the separate
 store publication / rollout decisions stay as they are.
 
-### Turning on GitHub's merge queue
+### Reading the merge queue
 
-Do this only after the Release Guard revision that posts
-`Snacklist release authorization` on `merge_group` commits is deployed.
+After approval, the inbox shows PR checks first. **First in queue**
+means GitHub is testing the proposed merge against `main`. The time is
+for this queue attempt. **Waiting for a Mac** means an iOS job has no
+runner yet. **View CI** opens that exact run. A new queue attempt can
+have a new commit and run. The inbox confirms a merge only after Guard
+records the commit. If GitHub cannot supply details, the decision and
+receipt remain available. [CI](CI.md) explains when tests can be reused.
+
+### Restoring GitHub's merge queue
+
+The queue on `main` uses squash, `ALLGREEN`, up to five builds and five
+merges, a minimum of one entry, zero minutes of batching delay and a
+70-minute check timeout. For a new installation, first deploy the Guard
+revision that posts `Snacklist release authorization` on group commits.
 
 1. On the Snacklist GitHub App, grant **Merge queues: Read and write**
    (installation token permission key `merge_queues`). Guard requests
-   `merge_queues: read` only for merge-group membership lookups, and
+   `merge_queues: read` for membership and inbox position lookups, and
    `merge_queues: write` only when enqueueing an approved PR. Ordinary
    inbox reads and direct PR merges keep working if the permission is not
    granted yet. Redeploy or restart so new installation tokens pick up the
@@ -651,14 +663,8 @@ Do this only after the Release Guard revision that posts
    `checks_requested`.
 4. Edit the active ruleset that requires `ci-ok` and
    `Snacklist release authorization` on `main` (today
-   **Snacklist CI on main**, id `29980917`). Add a `merge_queue` rule, for
-   example: merge method `SQUASH` or `REBASE` to match how you land single
-   commits today, `grouping_strategy` `ALLGREEN`,
-   `check_response_timeout_minutes` at least as long as the slowest CI
-   path (70 when an ios-storekit run is possible), and a small
-   `max_group_size` (start with 5). Keep both required checks. You may
-   leave `strict_required_status_checks_policy` on; the queue still
-   rebuilds against the current tip of `main`.
+   **Snacklist CI on main**, id `29980917`). Restore the `merge_queue`
+   rule above and keep both required checks.
 5. In the inbox, select several ready PRs, **Approve selected** once, and
    confirm each enters the queue without another owner click when only
    `main` moved under an unchanged contribution. If a later land changes

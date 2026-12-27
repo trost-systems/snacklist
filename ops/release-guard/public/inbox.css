@@ -24,7 +24,8 @@ button:disabled { opacity: .6; cursor: progress; }
 .review-result { padding: 14px 0; border-top: 1px solid var(--hl-color-divider); font-size: 14px; }
 .review-result a { font-weight: 700; margin-inline-end: 4px; }
 .review-result > span { font-weight: 600; }
-.review-result:not(.success) > span { display: block; margin-top: 4px; }
+.review-result:not(.success) > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-top: 4px; }
+.review-result > span a { padding-block: 4px; white-space: nowrap; }
 .review-result .review-reference { margin-bottom: 6px; }
 .review-result.success { background: var(--hl-color-success-soft); border: 0; border-radius: 12px; padding: 12px 16px; }
 .review-result.success + .review-result.success { margin-top: 8px; }

@@ -4,7 +4,7 @@ import { register } from '../lib/notify.mjs';
 import { pair, unpair } from '../lib/worker.mjs';
 import { enroll, safeTarget } from '../lib/signals.mjs';
 import { deferred, reviewSignal } from '../lib/attention.mjs';
-import { progress, reviewProgress } from '../lib/progress.mjs';
+import { liveReviews, progress, reviewProgress } from '../lib/progress.mjs';
 import { currentReview, githubOnly, pendingPlay, visibleReview } from '../lib/workflow-reviews.mjs';
 import { dispatchWork } from '../lib/dispatch.mjs';
 import { releaseDecision } from '../lib/publication.mjs';
@@ -56,7 +56,7 @@ export const GET = restrict(async request => {
   await requireOwner(request);
   const { data } = await readState(await github('state'));
   const numbers = new URL(request.url).searchParams.getAll('review');
-  if (numbers.length) return { reviews: reviewProgress(data, numbers.map(Number)) };
+  if (numbers.length) return { reviews: await liveReviews(data, numbers.map(Number)) };
   const now = Date.now();
   const incidents = Object.values(data.incidents).filter(r => r.status === 'pending' && visibleReview(data, r))
     .map(r => {
