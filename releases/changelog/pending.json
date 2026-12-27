@@ -74,66 +74,12 @@
     },
     {
       "category": "new",
-      "de": "Im neuen Verlauf trägst du deine Einkäufe ein und siehst sie nach Datum mit Kalender oder nach Laden, und nach dem Abhaken eines Ladens bietet die Liste das Eintragen an.",
-      "en": "The new History tab lets you log your shopping trips and browse them by date with a calendar or by store, and the list offers to log a trip once you've ticked off a store.",
-      "flag": "grocery-log",
-      "hold": null,
-      "pr": 394,
-      "sha": "e5d433165af14a4c7fb3d07770cc996d9f498455"
-    },
-    {
-      "category": "new",
-      "de": "Trag beim Einkaufen Preise direkt in der Liste ein und sieh die Summe für die ganze Liste und für jeden Laden.",
-      "en": "Enter prices right on the list while you shop and see the total for the whole list and for each store.",
-      "flag": "prices-and-trip-total",
-      "hold": null,
-      "pr": 393,
-      "sha": "a1f53b755acd80d26d11229e134eac68a8b27d89"
-    },
-    {
-      "category": "new",
-      "de": "Beim Abhaken fragt Snacklist, ob du gerade einkaufst: dann läuft eine Stoppuhr mit, und am Ende siehst du pro Laden, was geplant war, was dazukam und was du bezahlt hast.",
-      "en": "When you check off an item, Snacklist asks whether you are shopping now: a stopwatch then runs, and at the end you see per store what was planned, what came on top and what you paid.",
-      "flag": "trip-mode",
-      "hold": null,
-      "pr": 454,
-      "sha": "a0cd3c7311ecc824363564eef47932d8517ebbc3"
-    },
-    {
-      "category": "improved",
-      "de": "Was du in einer Apotheke kaufst, nimmt der Einkaufsmodus nicht in die Übersicht und den Verlauf auf; du kannst es weiter selbst eintragen.",
-      "en": "Trip mode leaves out what you buy at a pharmacy, both from the summary and from your history; you can still log it yourself.",
-      "flag": "trip-mode",
-      "hold": null,
-      "pr": 466,
-      "sha": "f740c63ec5ae18a5d1429b506c0407f44930e772"
-    },
-    {
-      "category": "fixed",
-      "de": "Die Einkaufssumme zählt Artikel mit Kilopreis, aber ohne Gewicht, jetzt als offen.",
-      "en": "The shopping total now counts items with a price per kg but no weight as open.",
-      "flag": "prices-and-trip-total",
-      "hold": null,
-      "pr": 511,
-      "sha": "60ca438ed1cc6f52360190ad3fbdade4cec452a3"
-    },
-    {
-      "category": "new",
       "de": "Wer Snacklist schon in der Beta genutzt hat, bekommt Snacklist Premium als Dank dauerhaft kostenlos.",
       "en": "Everyone who used Snacklist during the beta gets Snacklist Premium for good, free, as a thank-you.",
       "flag": null,
       "hold": "premium-launch",
       "pr": 631,
       "sha": "077a62630e7acf5caaf001524358f1dc50c0f9ce"
-    },
-    {
-      "category": "improved",
-      "de": "Die Einkaufssumme zeigt nur noch, was einen Preis hat: ohne Preise keine Summe, sonst nur Läden mit Preis und einmal, wie viele noch keinen haben.",
-      "en": "The shopping total now shows only what has a price: no total without prices, otherwise only stores with a price and, once, how many still have none.",
-      "flag": "total-priced-only",
-      "hold": null,
-      "pr": 607,
-      "sha": "b93cf8cc9aa88dea6cd61e2772687b7d518a31ab"
     },
     {
       "category": "improved",

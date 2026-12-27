@@ -14,7 +14,6 @@ const germanDataFiles = {
       "public.suggest_entries' port: the parser's pack, size and umlaut words",
   'lib/list/catalog/pg.dart': "Postgres' ICU order and lower(): umlauts",
   'lib/list/quantity.dart': 'quantity merge: German unit words',
-  'lib/list/pricing.dart': 'price parsing: unit words',
   'lib/list/model.dart': 'umlaut folding for the dedupe key',
   'lib/list/retailer_registry.g.dart':
       'the retailer registry: chain and app names, as the retailers write them',

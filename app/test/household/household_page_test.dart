@@ -115,7 +115,7 @@ void main() {
     );
     await tester.tap(_key('household-leave-confirm'));
     await tester.pumpAndSettle();
-    expect(o.session.leaves, [('home', false)]);
+    expect(o.session.leaves, ['home']);
     expect(_location(o), listPath);
     expect((o.session.state as InHousehold).household.id, 'club');
   });
@@ -200,7 +200,7 @@ void main() {
     expect(_key('household-leave-refund-help'), findsNothing);
     await tester.tap(_key('household-leave-confirm'));
     await tester.pumpAndSettle();
-    expect(o.session.leaves, [('home', false)]);
+    expect(o.session.leaves, ['home']);
   });
 
   testWidgets('leaving the last household goes to onboarding', (tester) async {
@@ -238,7 +238,7 @@ void main() {
       expect(_key('household-leave-refund-help'), findsOneWidget);
       await tester.tap(_key('household-leave-confirm'));
       await tester.pumpAndSettle();
-      expect(o.session.leaves, [('home', false)]);
+      expect(o.session.leaves, ['home']);
     });
 
     testWidgets("an account's own Lifetime is not touched and gets no refund "
@@ -278,41 +278,6 @@ void main() {
       expect(_key('household-leave-dialog'), findsOneWidget);
       expect(_key('household-leave-refund-help'), findsNothing);
     });
-
-    testWidgets('with archiving: archive and leave keeps it', (tester) async {
-      final o = await pumpOnboarding(
-        tester,
-        location: householdPath,
-        session: _peterIn(home),
-        invites: unlocked(),
-        archiveOffered: true,
-      );
-      await tester.tap(_key('household-leave'));
-      await tester.pumpAndSettle();
-      expect(
-        find.textContaining('Archiviere den Haushalt, statt ihn zu löschen'),
-        findsOneWidget,
-      );
-      expect(_key('household-leave-confirm'), findsNothing);
-      await tester.tap(_key('household-leave-archive'));
-      await tester.pumpAndSettle();
-      expect(o.session.leaves, [('home', true)]);
-    });
-
-    testWidgets('with archiving: delete and leave deletes', (tester) async {
-      final o = await pumpOnboarding(
-        tester,
-        location: householdPath,
-        session: _peterIn(home),
-        invites: unlocked(),
-        archiveOffered: true,
-      );
-      await tester.tap(_key('household-leave'));
-      await tester.pumpAndSettle();
-      await tester.tap(_key('household-leave-delete'));
-      await tester.pumpAndSettle();
-      expect(o.session.leaves, [('home', false)]);
-    });
   });
 
   group('a yearly plan keeps being billed when leaving (H-85)', () {
@@ -333,7 +298,7 @@ void main() {
       expect(o.session.leaves, isEmpty);
       await tester.tap(_key('premium-billing-continue'));
       await tester.pumpAndSettle();
-      expect(o.session.leaves, [('home', false)]);
+      expect(o.session.leaves, ['home']);
     });
 
     testWidgets('Abo verwalten stays', (tester) async {

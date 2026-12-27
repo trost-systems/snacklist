@@ -244,9 +244,6 @@ class FakeInvites() implements InviteRepository {
     return unlocked.contains(householdId);
   }
 
-  /// The user's archived households (job 43).
-  final archivedNow = <ArchivedHousehold>[];
-
   /// Join requests waiting, by household (job 169b W3 M).
   final requestLists = <String, List<PendingJoin>>{};
 
@@ -299,12 +296,6 @@ class FakeInvites() implements InviteRepository {
   ) {
     requestWatchers[householdId] = onChange;
     return () async => requestWatchers.remove(householdId);
-  }
-
-  @override
-  Future<List<ArchivedHousehold>> archived() async {
-    await _answer();
-    return [...archivedNow];
   }
 
   /// Accepted invites by id: who joined (job 168b).
@@ -428,7 +419,6 @@ class TestSession(super.initialState)
   /// W3 M).
   Household? requestNext;
   final withdrawn = <String>[];
-  final unarchived = <String>[];
 
   /// Each create: the name and the stores, joined with ", ", and where.
   final creates = <(String, String)>[];
@@ -445,8 +435,7 @@ class TestSession(super.initialState)
   final defaults = <String>[];
   final renames = <(String, String)>[];
 
-  /// Each leave: the household and whether it archives.
-  final leaves = <(String, bool)>[];
+  final leaves = <String>[];
 
   /// Held after a leave emitted, as SessionCubit.leave's reload is.
   Completer<void>? afterLeave;
@@ -550,13 +539,6 @@ class TestSession(super.initialState)
         InHousehold(userId, household, households),
       _ => const NeedsHousehold('peter'),
     });
-  }
-
-  @override
-  Future<void> unarchive(String householdId) async {
-    unarchived.add(householdId);
-    await _answer();
-    _show(Household(id: householdId, name: 'Archiviert'));
   }
 
   @override
@@ -726,11 +708,10 @@ class TestSession(super.initialState)
   @override
   Future<void> leave(
     String householdId, {
-    bool archive = false,
     Household? confirmedList,
     bool? confirmedLast,
   }) async {
-    leaves.add((householdId, archive));
+    leaves.add(householdId);
     await _answer();
     if (state case InHousehold(:final household, :final households)) {
       final rest = [...households.where((h) => h.id != householdId)];
@@ -809,9 +790,6 @@ Future<Onboarding> pumpOnboarding(
 
   /// The current household's premium rows.
   FakeEntitlementsSource? entitlements,
-
-  /// The household page offers archiving (job 43).
-  bool archiveOffered = false,
 
   /// The guided start's draft under way (job 168b).
   OnboardingDraft? draft,
@@ -968,8 +946,7 @@ Future<Onboarding> pumpOnboarding(
       ),
       GoRoute(
         path: householdPath,
-        builder: (_, _) =>
-            Scaffold(body: HouseholdPage(archiveOffered: archiveOffered)),
+        builder: (_, _) => const Scaffold(body: HouseholdPage()),
       ),
       GoRoute(
         path: newHouseholdPath,

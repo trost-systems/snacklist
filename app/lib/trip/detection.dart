@@ -7,60 +7,22 @@ import 'package:family_groceries/design/hex_switch.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_selection.dart';
 import 'package:family_groceries/design/section_label.dart';
-import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// The user's newest detected trip while the first-trip card is unseen.
+/// The user's preference for learning the order from their ticks.
 @immutable
-class const FirstDetectedTrip({
-  required final String id,
-  required final String householdId,
-
-  /// Null for a trip without a store.
-  required final String? storeName,
-});
-
-/// Trip detection for the signed-in person (job 352, `my_trip_detection`):
-/// whether it is on, and whether the first-trip card was seen.
-@immutable
-class const TripDetection({
-  required final bool on,
-  required final bool cardSeen,
-  final FirstDetectedTrip? firstTrip,
-}) {
+class const TripDetection({required final bool on}) {
   /// Throws a [FormatException] for an answer of another shape.
   factory fromJson(Object? json) {
-    if (json case {'on': final bool on, 'card_seen': final bool seen}) {
-      return TripDetection(
-        on: on,
-        cardSeen: seen,
-        firstTrip: switch (json['first_trip']) {
-          {'id': final String id, 'household_id': final String household} &&
-              final Map<String, Object?> trip =>
-            FirstDetectedTrip(
-              id: id,
-              householdId: household,
-              storeName: trip['store_name'] as String?,
-            ),
-          _ => null,
-        },
-      );
+    if (json case {'on': final bool on}) {
+      return TripDetection(on: on);
     }
     throw FormatException('my_trip_detection: unexpected answer', json);
   }
-
-  TripDetection copyWith({bool? on, bool? cardSeen}) => TripDetection(
-    on: on ?? this.on,
-    cardSeen: cardSeen ?? this.cardSeen,
-    firstTrip: firstTrip,
-  );
-
-  /// The trip the first-trip card names, while it is unseen.
-  FirstDetectedTrip? get card => cardSeen ? null : firstTrip;
 }
 
 /// Trip detection's door to the backend. A failure throws.
@@ -69,9 +31,6 @@ abstract interface class TripDetectionRepository() {
 
   /// `set_trip_detection`: off forgets the person's unfrozen detected trips.
   Future<void> setOn({required bool on});
-
-  /// `seen_detected_trip_card`.
-  Future<void> seenCard();
 }
 
 class SupabaseTripDetection(final SupabaseClient _client)
@@ -83,11 +42,6 @@ class SupabaseTripDetection(final SupabaseClient _client)
   @override
   Future<void> setOn({required bool on}) async {
     await _client.rpc<void>('set_trip_detection', params: {'p_on': on});
-  }
-
-  @override
-  Future<void> seenCard() async {
-    await _client.rpc<void>('seen_detected_trip_card');
   }
 }
 
@@ -131,7 +85,7 @@ class TripDetectionCubit(
       return false;
     }
     _switches++;
-    emit(before.copyWith(on: on));
+    emit(TripDetection(on: on));
     try {
       await _repo.setOn(on: on);
       return true;
@@ -141,92 +95,6 @@ class TripDetectionCubit(
       }
       return false;
     }
-  }
-
-  /// The first-trip card's „Ansehen“ or „Verstanden“: it goes at once and
-  /// for good; a failed call shows it again on the next read.
-  Future<void> seenCard() async {
-    if (state case final detection?) {
-      emit(detection.copyWith(cardSeen: true));
-    }
-    try {
-      await _repo.seenCard();
-    } on Object {
-      return;
-    }
-  }
-}
-
-/// The list's card after the person's first detected trip, once (job 352).
-class const DetectedTripCard({
-  required final String? storeName,
-  required final VoidCallback onView,
-  required final VoidCallback onDone,
-  super.key,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final t = SnacklistColors.of(Theme.of(context).brightness);
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: HlSpace.s3,
-        vertical: HlSpace.s2,
-      ),
-      child: Semantics(
-        container: true,
-        child: HlSticker(
-          key: const ValueKey('detected-card'),
-          depth: StickerDepth.s,
-          color: t.mintSoft,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              HlSpace.s3,
-              HlSpace.s3,
-              HlSpace.s3,
-              HlSpace.s2,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: HlSpace.s1,
-              children: [
-                // Its own node: merged into the card's container, the
-                // whole card became the header (a banner landmark on web).
-                Semantics(
-                  container: true,
-                  header: true,
-                  child: Text(switch (storeName) {
-                    final store? => l10n.detectedCardTitle(store),
-                    null => l10n.detectedCardTitleNoStore,
-                  }, style: HlType.title.copyWith(color: t.text)),
-                ),
-                Text(
-                  l10n.detectedCardBody,
-                  style: HlType.body.copyWith(color: t.textMuted),
-                ),
-                OverflowBar(
-                  alignment: MainAxisAlignment.end,
-                  overflowAlignment: OverflowBarAlignment.end,
-                  spacing: HlSpace.s2,
-                  children: [
-                    TextButton(
-                      key: const ValueKey('detected-card-view'),
-                      onPressed: onView,
-                      child: Text(l10n.detectedCardView),
-                    ),
-                    FilledButton(
-                      key: const ValueKey('detected-card-done'),
-                      onPressed: onDone,
-                      child: Text(l10n.detectedCardGotIt),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 

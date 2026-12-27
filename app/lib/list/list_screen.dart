@@ -30,10 +30,8 @@ import 'package:family_groceries/list/household_chip.dart';
 import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/list/list_holds.dart';
 import 'package:family_groceries/list/list_link.dart';
-import 'package:family_groceries/list/list_parts.dart';
 import 'package:family_groceries/list/list_switcher_button.dart';
 import 'package:family_groceries/list/list_tabs.dart';
-import 'package:family_groceries/list/list_view/price_views.dart';
 import 'package:family_groceries/list/list_view/sheet_peek.dart';
 import 'package:family_groceries/list/list_view/shopping_list_view.dart';
 import 'package:family_groceries/list/model.dart';
@@ -139,12 +137,9 @@ class const ShoppingList({
         list: list,
         // The list's snackbars float above the add bar, not above the tabs.
         child: ScaffoldMessenger(
-          // Job 234: the question after a tick, the summary after Beenden.
-          child: listParts(context).around(
-            MarketSurface(
-              palette: palette,
-              child: _ShoppingList(dictation: dictation),
-            ),
+          child: MarketSurface(
+            palette: palette,
+            child: _ShoppingList(dictation: dictation),
           ),
         ),
       ),
@@ -169,10 +164,6 @@ class _ShoppingListState() extends State<_ShoppingList> {
   /// The page under the add bar, which takes the wheel over the bar.
   final _page = GlobalKey(debugLabel: 'list-page');
   final _listView = GlobalKey<ShoppingListViewState>();
-
-  /// The item whose price editor is open (job 190): the add bar steps
-  /// aside for it, so the editor and the total fit above the keyboard.
-  final _pricing = ValueNotifier<String?>(null);
 
   /// The household chip's and Anpassen's widths in the top bar, once laid
   /// out: the sync pill sits right of the chip, the chip leaves Anpassen
@@ -218,8 +209,6 @@ class _ShoppingListState() extends State<_ShoppingList> {
       defaultTargetPlatform != TargetPlatform.iOS &&
       defaultTargetPlatform != TargetPlatform.android;
 
-  /// The add bar is rebuilt after pricing. Autofocus only on its first
-  /// mount: a later one would open the sheet over the saved price.
   var _addBarCreated = false;
 
   @override
@@ -302,7 +291,6 @@ class _ShoppingListState() extends State<_ShoppingList> {
 
   @override
   void dispose() {
-    _pricing.dispose();
     _chipWidth.dispose();
     _anpassenWidth.dispose();
     _statusRoom.dispose();
@@ -578,20 +566,6 @@ class _ShoppingListState() extends State<_ShoppingList> {
         context.select<ListCubit, bool>(
           (c) => ListTabs.shownFor(c.state.catalog.lists),
         );
-    final prices = context.select<Flags?, bool>(
-      (flags) => flags?.isOn(pricesFlag) ?? false,
-    );
-    // A tall pinned total can cover the entire editor above the keyboard.
-    // Calculate this once, before the scaffold changes the body's insets.
-    final inlineTotal =
-        prices &&
-        !declutter &&
-        activeMarketColors(context) != null &&
-        (MarketSign.compact(context) ||
-            MediaQuery.sizeOf(context).height < 500);
-    final hasItems = context.select<ListCubit, bool>(
-      (c) => c.state.items.isNotEmpty,
-    );
     final addFeedback = context.select<Flags?, bool>(
       (flags) => flags?.isOn(addFeedbackListFlag) ?? false,
     );
@@ -727,12 +701,10 @@ class _ShoppingListState() extends State<_ShoppingList> {
                                 child: ShoppingListView(
                                   key: _listView,
                                   declutter: declutter,
-                                  inlineTotal: inlineTotal,
                                   onInteract: _leaveField,
                                   onFirstAdd: marketList && !open
                                       ? (name) => _firstAdd(name, listId)
                                       : null,
-                                  pricing: _pricing,
                                   peek: !peeks
                                       ? null
                                       : SheetPeek(
@@ -815,67 +787,42 @@ class _ShoppingListState() extends State<_ShoppingList> {
                 ),
               ],
             ),
-            bottomNavigationBar: ValueListenableBuilder(
-              valueListenable: _pricing,
-              builder: (context, pricing, addBar) => Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Job 234: the running trip, above the total and the
-                  // field; away while typing or pricing.
-                  listParts(context).tripStrip(hidden: open || pricing != null),
-                  // Decluttered, the total is a row of the list.
-                  if (prices && hasItems && !declutter && !inlineTotal)
-                    // In the add bar's place, it keeps clear of the shell's
-                    // tab pill as the add bar does.
-                    SafeArea(
-                      top: false,
-                      bottom: pricing != null,
-                      child: const TotalBar(),
+            bottomNavigationBar: ScrollThrough(
+              under: _page,
+              child: TextFieldTapRegion(
+                child: _AddBar(
+                  input: _input,
+                  inputScroll: _inputScroll,
+                  focus: _inputFocus,
+                  barFocus: _barFocus,
+                  autofocus: _autofocus && !_addBarCreated,
+                  listening: _listening,
+                  onSubmit: () => unawaited(_submit()),
+                  onClose: _close,
+                  onLeave: _leaveField,
+                  onRefocus: _refocusAfterTap,
+                  dictation: switch (widget.dictation) {
+                    final dictation? => DictationButton(
+                      dictation: dictation,
+                      input: _input,
+                      onMessage: _snack,
+                      onListening: (listening) =>
+                          setState(() => _listening = listening),
+                      // Text left in the field (offline, or nothing for
+                      // the list) opens the sheet on it, so the keyboard's
+                      // send key adds it (job 482).
+                      onDone: () {
+                        _openOnFocus = false;
+                        if (_input.text.trim().isNotEmpty) {
+                          context.read<AddSheetCubit>()
+                            ..show()
+                            ..type(_input.text);
+                        }
+                        _inputFocus.requestFocus();
+                      },
                     ),
-                  // Recreate the bar after pricing. Keeping its state while
-                  // hidden left the web add field disconnected: the DOM took
-                  // the next item's text, and the sheet never saw it.
-                  if (pricing == null) addBar!,
-                ],
-              ),
-              child: ScrollThrough(
-                under: _page,
-                child: TextFieldTapRegion(
-                  child: _AddBar(
-                    input: _input,
-                    inputScroll: _inputScroll,
-                    focus: _inputFocus,
-                    barFocus: _barFocus,
-                    autofocus: _autofocus && !_addBarCreated,
-                    listening: _listening,
-                    onSubmit: () => unawaited(_submit()),
-                    onClose: _close,
-                    onLeave: _leaveField,
-                    onRefocus: _refocusAfterTap,
-                    dictation: switch (widget.dictation) {
-                      final dictation? => DictationButton(
-                        dictation: dictation,
-                        input: _input,
-                        onMessage: _snack,
-                        onListening: (listening) =>
-                            setState(() => _listening = listening),
-                        // Text left in the field (offline, or nothing for
-                        // the list) opens the sheet on it, so the keyboard's
-                        // send key adds it (job 482).
-                        onDone: () {
-                          _openOnFocus = false;
-                          if (_input.text.trim().isNotEmpty) {
-                            context.read<AddSheetCubit>()
-                              ..show()
-                              ..type(_input.text);
-                          }
-                          _inputFocus.requestFocus();
-                        },
-                      ),
-                      null => null,
-                    },
-                  ),
+                    null => null,
+                  },
                 ),
               ),
             ),

@@ -131,12 +131,3 @@ export async function householdOf(email: string): Promise<string> {
   if (error) throw error;
   return data.household_id as string;
 }
-
-/**
- * Turns the server's archive switch on (job 47, H-70; seeded off): the service role's update,
- * as the Lead does it (NEEDS_LEAD "Job 47"). Only ever on, so parallel specs don't race.
- */
-export async function archiveSwitchOn(): Promise<void> {
-  const { error } = await adminClient().from('app_switches').update({ enabled: true }).eq('key', 'household_archive');
-  if (error) throw error;
-}

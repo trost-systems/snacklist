@@ -9,8 +9,6 @@ import 'package:family_groceries/design/preferences.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/list_view/item_row.dart';
-import 'package:family_groceries/list/list_view/price_views.dart';
-import 'package:family_groceries/list/pricing.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -183,7 +181,7 @@ void main() {
       expect(_by('study-retry'), findsOneWidget);
     });
 
-    testWidgets('price, shared claim and tick are separate targets · $id', (
+    testWidgets('shared claim and tick are separate targets · $id', (
       tester,
     ) async {
       final visibility = VisibilityDetectorController.instance;
@@ -192,7 +190,6 @@ void main() {
       addTearDown(() => visibility.updateInterval = previous);
       final t = await open(tester, MarketExercise.sharedItem);
       ItemRow row() => tester.widget<ItemRow>(find.byType(ItemRow));
-      final chip = find.byType(PriceChip);
       final other = t.claimByAmount('Lea', '2');
       expect(row().claims, other);
       if (scale == 1) {
@@ -202,56 +199,23 @@ void main() {
         );
         expect(tester.widget<RawImage>(art).image, isNotNull);
       }
-      expect(
-        tester.getSize(chip).shortestSide,
-        greaterThanOrEqualTo(HlSize.target),
-      );
       await capture(tester, 'claim');
-      await _tap(tester, chip);
-      await tester.enterText(
-        _by('price-field'),
-        lang == 'de' ? '0,50' : '0.50',
-      );
-      await _tap(tester, _by('price-count-more'));
-      await capture(tester, 'price');
-      await _tap(tester, _by('price-done'));
-      expect(row().item.price!.unitMicros, 50 * microsPerCent);
-      expect(row().item.lineCentsNow, 250);
-      final total = formatMoney(250, currency: 'EUR', locale: lang);
-      expect(
-        tester.getSemantics(chip).label,
-        t.priceChipSet(row().item.name, total),
-      );
-      expect(row().claims, other);
       await _tap(
         tester,
-        find.bySemanticsLabel('${t.editSheet} · ${row().item.name} · 5'),
+        find.bySemanticsLabel('${t.editSheet} · ${row().item.name} · 4'),
       );
       expect(find.text(other), findsOneWidget);
       await _tap(tester, _by('edit-claim'));
       await tester.enterText(_by('edit-claim-amount'), '1');
       await _tap(tester, _by('edit-done'));
       expect(row().claims, '$other · ${t.claimYouAmount('1')}');
-      expect(row().item.price!.unitMicros, 50 * microsPerCent);
       await capture(tester, 'shared');
-      await _tap(tester, chip);
-      await _tap(tester, _by('price-count-less'));
-      await _tap(tester, _by('price-cancel'));
-      expect(row().item.lineCentsNow, 250);
       await _tap(tester, find.byType(HexCheckbox));
       await tester.pump(HlDuration.medium);
       await tester.pumpAndSettle();
       expect(find.byType(ItemRow), findsNothing);
       await _tap(tester, find.bySemanticsLabel(t.undo));
       expect(row().claims, '$other · ${t.claimYouAmount('1')}');
-      expect(row().item.lineCentsNow, 250);
-      await _tap(tester, chip);
-      await _tap(tester, _by('price-remove'));
-      expect(row().item.price, isNull);
-      expect(
-        tester.getSemantics(chip).label,
-        t.priceChipEmpty(row().item.name),
-      );
       // Reset before the row can finish its exit and dispatch the tick.
       await tester.tap(find.byType(HexCheckbox));
       await tester.pump();
@@ -259,7 +223,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(row().claims, other);
-      expect(row().item.price!.unitMicros, 35 * microsPerCent);
     });
   }
 }

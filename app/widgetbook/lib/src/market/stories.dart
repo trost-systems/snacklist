@@ -156,21 +156,15 @@ final marketComponents = [
           ),
         ),
       ),
-      for (final history in [false, true])
-        for (final lang in ['de', 'en'])
-          plain(
-            'Navigation${history ? ' · Verlauf' : ''} · $lang',
-            (context) => Localizations.override(
-              context: context,
-              locale: Locale(lang),
-              child: _Frame(
-                child: MarketNavigationStudy(
-                  palette: palette,
-                  history: history,
-                ),
-              ),
-            ),
+      for (final lang in ['de', 'en'])
+        plain(
+          'Navigation · $lang',
+          (context) => Localizations.override(
+            context: context,
+            locale: Locale(lang),
+            child: _Frame(child: MarketNavigationStudy(palette: palette)),
           ),
+        ),
       for (final language in ['en', 'de'])
         plain(
           'Quick Add · Mobile · $language',

@@ -41,20 +41,6 @@ class const InviteJoin({
   required final DateTime joinedAt,
 });
 
-/// A household the user archived as its last member (job 43): no members,
-/// its list and Snacklist Lifetime kept, until they re-enable it.
-@immutable
-class const ArchivedHousehold({
-  required final String id,
-  required final String name,
-  required final DateTime archivedAt,
-  required final bool unlocked,
-
-  /// When it is deleted unless brought back: 24 months after archiving
-  /// (the server's date). Null from a server before job 47.
-  final DateTime? deletesAt,
-});
-
 /// What a code leads to, before joining (`preview_invite`).
 sealed class const InvitePreview();
 
@@ -200,9 +186,6 @@ enum HouseholdProblem() {
   /// oneself (that is leaving).
   cannotRemove,
 
-  /// The server's archive switch is off: nothing was archived or changed.
-  archiveDisabled,
-
   /// An admin declined the user's request to join this household in the
   /// last 24 hours: no new request until then.
   declinedRecently,
@@ -229,7 +212,6 @@ final class const HouseholdError(final HouseholdProblem problem)
     'cannot_remove_owner' ||
     'cannot_remove_admin' ||
     'cannot_remove_self' => HouseholdProblem.cannotRemove,
-    'archive_disabled' => HouseholdProblem.archiveDisabled,
     'declined_recently' => HouseholdProblem.declinedRecently,
     _ => HouseholdProblem.other,
   });
@@ -264,7 +246,7 @@ Future<T> householdCall<T>(Future<T> Function() call) async {
 
 /// Invites of the user's households: make one, list the open ones, revoke
 /// one, who joined with one, and look at a code before joining; a
-/// household's members (remove one, name admins) and archived households.
+/// household's members (remove one, name admins).
 abstract interface class InviteRepository() {
   /// A new invite of [kind]. A group link while one is open answers the
   /// open one.
@@ -300,9 +282,6 @@ abstract interface class InviteRepository() {
   /// Whether [householdId] has Snacklist Premium that ends when its last
   /// member leaves (`leaves_unlocked`).
   Future<bool> leavesUnlocked(String householdId);
-
-  /// The user's archived households, newest first (`archived_households`).
-  Future<List<ArchivedHousehold>> archived();
 
   /// Whether an invite to [householdId] makes a join request instead of a
   /// member (owner and admins, `set_join_approval`).
@@ -470,24 +449,6 @@ class SupabaseInviteRepository(final SupabaseClient _client)
       params: {'p_household': householdId},
     ),
   );
-
-  @override
-  Future<List<ArchivedHousehold>> archived() => householdCall(() async {
-    final rows = await _client.rpc<List<dynamic>>('archived_households');
-    return [
-      for (final row in rows.cast<Map<String, dynamic>>())
-        ArchivedHousehold(
-          id: row['id']! as String,
-          name: row['name']! as String,
-          archivedAt: DateTime.parse(row['archived_at']! as String),
-          unlocked: row['unlocked'] == true,
-          deletesAt: switch (row['deletes_at']) {
-            final String at => DateTime.parse(at),
-            _ => null,
-          },
-        ),
-    ];
-  });
 
   @override
   Future<void> setJoinApproval(String householdId, {required bool on}) =>

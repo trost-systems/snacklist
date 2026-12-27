@@ -195,9 +195,9 @@ reasons.
 | Yearly plan lapsed | Premium off at read time; the paywall offers both plans again. Nothing is deleted: household, list, Alexa links, tokens, MCP grants stay (integrations are paused by job 50's gate). The row stays with its past end |
 | Billing problem | Premium until the grace period's end (RevenueCat's `grace_period_expiration_at_ms`), else the period's end; only the subscriber is told. Google's account hold: EXPIRATION, premium off until a RENEWAL |
 | Lifetime bought while yearly renews | Both rows; Lifetime wins; the yearly plan keeps renewing until its subscriber cancels it; when it expires premium stays |
-| Archived household with a yearly plan | Archiving works as for Lifetime; the plan is still billed; at its end premium stops, the archive stays |
+| Legacy archived household with a yearly plan | Existing billing continues under the plan until it ends. |
 | Payer leaves the household, hands it over or deletes the account | The unlock stays with the household. Account deletion removes the buyer link; the purchase keeps its household (`bound_household`) |
-| Last member leaves an unlocked household (joins another) | Joining asks first. With `HOUSEHOLD_ARCHIVE` on: "Archivieren und beitreten" keeps the household archived (list and unlock kept, re-enabled under Mehr → Archivierte Haushalte, deleted 24 months after archiving otherwise); "Löschen und beitreten" asks once more ("… Diese frühere Freischaltung endet mit ihm. Snacklist Lifetime, das zu deinem Konto gehört, bleibt davon unberührt.", refund help). With it off (releases, until the legal texts say so): that warning and "Trotzdem beitreten". Never blocked. The server archives only while its switch `household_archive` is on (job 47, H-70); off, an archiving call is refused with `archive_disabled` and changes nothing, and the app says "Archivieren ist gerade nicht möglich. Dein Haushalt bleibt, wie er ist." |
+| Last member leaves an unlocked household | Confirming deletes the household and ends its household-bound unlock. The account purchase is unaffected. Legacy requests to archive an unlocked household fail with `archive_disabled` and leave the household intact. |
 | Joiner into an unlocked household | The join screen says "Dieser Haushalt hat eine frühere Freischaltung. Snacklist Premium selbst gilt für dein Konto." With their own purchase from the last 30 days that stands: a link to the refund help, except for a holder of account Lifetime |
 | Promotional grant (RevenueCat dashboard) | Premium for the whole household until the grant's end (none: for good); nothing to buy, no Buy shown. Revoked or ended at RevenueCat: the row is deleted, premium ends at once. No `purchases` row, no analytics event |
 | Beta account (created before the sale opened) | Lifetime Premium for free (Peter, 22 Nov 2026): a RevenueCat promotional grant on the account's own customer until 2100-01-01 (`scripts/iap/beta-lifetime.ts`, `PAYWALL_RELEASE.md` 5.3a). Premium follows the account into every household, like a Lifetime bought by the user: API and MCP open under the integration lock, nothing offered for sale, the same household cap of 20. The Premium page says „Snacklist Premium Lifetime, kostenlos als Dank für die Beta“ (draft for Legal). Their household's own beta grant is never revoked and ends on its date. No `purchases` row, no revenue, no purchase event; the account counts as internal for analytics (`user_internal`), like a tester |
@@ -489,7 +489,7 @@ RevenueCat retries, the app retries the claim.
 | `purchase_tombstones` | service connection | `purge_purchases` | HMAC-SHA256 of purged store transaction ids under `REVENUECAT_TOMBSTONE_HMAC_KEY`, nothing else |
 | `revenuecat_deletions` | service connection | trigger on household deletion (only households in `revenuecat_households`, job 211), trigger on account deletion (only accounts in `revenuecat_customers`, job 185), `revenuecat_deletions_take`/`_done` (the deletion route) | deleted households' and accounts' ids (RevenueCat App User IDs), due 30 days later |
 | `households.archived_at`, `archived_by` | nobody but `archived_households()` for the archiving user (with `deletes_at`, 24 months later) | `leave_current_household(true)`, `accept_invite(code, true)`, `unarchive_household` (archiving only while `household_archive` is on) | when and by whom the last member archived it |
-| `app_switches` | service connection (`app_switch(key)` for the functions); members only through `premium_offer()` | the Lead, with the service role | server switches; `household_archive` (seeded off) allows archiving; `premium_offer` (seeded off, job 49) lets the app offer Snacklist Premium |
+| `app_switches` | service connection | service role | `premium_offer` controls the Premium offer. Archiving has no switch. |
 | `household_departures` | service connection (`was_member_at`) | trigger on leaving a household | household, user, joined and left at; one hour, for the buyer's claim |
 | `purchase_rate` | service connection | `purchase_take_call` | per-user window for claims |
 
@@ -542,9 +542,7 @@ Migrations `20261030190000_purchases.sql`, `20261031123504_household_bound_lifet
 - **Archived households** keep everything until re-enabled, their archiver's account is deleted
   (`delete_account`), or 24 months have passed since archiving (job 47, H-50): the daily
   `purge_purchases` deletes the household like any deletion, so its purchases start their 30 days
-  and its RevenueCat customer is queued. `archived_households()` returns `deletes_at`; the app
-  shows "Wird am <Datum> gelöscht". Re-enabling clears `archived_at`; archiving again starts a new
-  24 months. There is no reminder e-mail: Snacklist sends no notification e-mails of its own
+  and its RevenueCat customer is queued. Older clients can still recover an existing archive.
   (DECISIONS 47.3). One whose archiver vanished another way is deleted by the daily purge.
 - RevenueCat's own retention after deletion follows its DPA ("subject to standard data backup and
   archival practices").
@@ -761,9 +759,7 @@ setup"). Without
 App build defines (public SDK keys, from the build environment, never committed):
 `REVENUECAT_APPLE_API_KEY` (`appl_…`), `REVENUECAT_GOOGLE_API_KEY` (`goog_…`), and
 `REVENUECAT_PURCHASES=true` to show the purchase screen (off by default; turn it on only for
-Peter's own builds until he approves the legal texts, then for everyone). `HOUSEHOLD_ARCHIVE=true`
-offers archiving in the app; the server archives only while `app_switches.household_archive` is
-on (seeded off; NEEDS_LEAD "Job 47" turns both on together).
+Peter's own builds until he approves the legal texts, then for everyone).
 
 Gone with job 43 (the Lead deletes them from the hosted secrets and the repository):
 `PURCHASES_ENVIRONMENTS`, `APPLE_IAP_KEY_ID`, `APPLE_IAP_ISSUER_ID`, `APPLE_IAP_PRIVATE_KEY`,
@@ -786,9 +782,7 @@ Gone with job 43 (the Lead deletes them from the hosted secrets and the reposito
 - `POST /purchases/test/event` takes `productId` (`com.snacklist.app.yearly`), `type` (every
   lifecycle type), `expiresInDays`, `graceDays`, `cancelReason`, `eventAgoMs`, `transferTo`.
 - `e2e/tests/household-bound.spec.ts`: joining an unlocked household (nothing to buy, the refund
-  help, the delete warning), restore after the household is gone, archive and bring back (with
-  the deletion date), a household bought twice, the web copy. The e2e build has
-  `HOUSEHOLD_ARCHIVE` on (`app/config/e2e.json`) and the spec turns the server switch on.
+  help and the delete warning), restore after deletion, duplicate purchases and the web copy.
 - `app/test/purchases/no_sdk_before_tap_test.dart`: the real `RevenueCatRepository` over a mocked
   platform channel: app start, the More tab, opening, rebuilding, leaving and returning to the
   page make no SDK call and one store price read per opening; Buy (yearly or Lifetime) makes

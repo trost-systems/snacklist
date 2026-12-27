@@ -78,26 +78,6 @@ void main() {
     expect(tops, [...tops]..sort(), reason: 'in order');
   });
 
-  testWidgets('Archivierte Haushalte joins the household group (flag)', (
-    tester,
-  ) async {
-    await pumpMore(
-      tester,
-      size: tall,
-      routes: [
-        GoRoute(
-          path: morePath,
-          builder: (_, _) => const MoreScreen(showArchived: true),
-        ),
-      ],
-    );
-    expect(groupOf(tester, 'more-archived'), groupOf(tester, 'more-invite'));
-    expect(
-      tester.getRect(key('more-archived')).top,
-      greaterThan(tester.getRect(key('more-invite')).top),
-    );
-  });
-
   testWidgets('with the decluttered list More has no household rows', (
     tester,
   ) async {
@@ -105,16 +85,11 @@ void main() {
       tester,
       size: tall,
       flags: const {listDeclutterFlag},
-      routes: [
-        GoRoute(
-          path: morePath,
-          builder: (_, _) => const MoreScreen(showArchived: true),
-        ),
-      ],
+      routes: [GoRoute(path: morePath, builder: (_, _) => const MoreScreen())],
     );
     expect(key('more-household'), findsNothing);
     expect(key('more-invite'), findsNothing);
-    expect(key('more-archived'), findsOneWidget, reason: 'stays in More');
+    expect(key('more-archived'), findsNothing);
     expect(key('more-access'), findsOneWidget);
     expect(find.text('Leute einladen'), findsNothing);
   });

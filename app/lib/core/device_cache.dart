@@ -153,11 +153,6 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
   /// again tells none twice.
   static const _toldRemovalsPrefix = 'removals.told.';
 
-  /// The grocery log's view, `journal` or `stores` (job 199); absent is
-  /// the journal. Kept across sign-outs like the theme: it belongs to the
-  /// device.
-  static const _logViewKey = 'log.view';
-
   /// Whether a shake opens feedback (job 267), `false` once switched off
   /// under Einstellungen; absent is on. Kept across sign-outs: it belongs
   /// to the device.
@@ -175,13 +170,8 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
   static const _pendingOffKey = 'push.pendingOff';
   static const _pendingShoppingDayClearKey = 'push.pendingShoppingDayClear';
 
-  /// The trip running on this device and its ends not yet saved (job 234),
-  /// one JSON value per user (`KeptTrips`); forgotten on sign-out.
+  /// Clear legacy trip state on sign-out, including any snooze timestamps.
   static const _tripPrefix = 'trip.';
-
-  /// When the trip question may ask again, one epoch value per user;
-  /// under [_tripPrefix], so [forget] removes it.
-  static const _tripSnoozePrefix = 'trip.snooze.';
 
   /// The users who tapped „Jetzt nicht“ on the name step (job 297), one
   /// `true` per user. Not under [forget]'s prefixes: the step asks once per
@@ -240,33 +230,6 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
 
   Future<void> saveSoftLook({required bool on}) =>
       _write(() => _prefs.setBool(_softLookKey, on));
-
-  /// [userId]'s kept trips as saved, or null.
-  Future<String?> keptTrips(String userId) =>
-      _readString('$_tripPrefix$userId');
-
-  Future<void> saveKeptTrips(String userId, String? json) => _write(
-    () => json == null
-        ? _prefs.remove('$_tripPrefix$userId')
-        : _prefs.setString('$_tripPrefix$userId', json),
-  );
-
-  /// Until when [userId] answered no to „Kaufst du gerade ein?“ (job 357),
-  /// or null; per user and device, forgotten on sign-out.
-  Future<DateTime?> tripPromptSnoozedUntil(String userId) async {
-    final ms = await _prefs.getInt('$_tripSnoozePrefix$userId');
-    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
-  }
-
-  Future<void> snoozeTripPrompt(String userId, DateTime until) => _write(
-    () => _prefs.setInt(
-      '$_tripSnoozePrefix$userId',
-      until.millisecondsSinceEpoch,
-    ),
-  );
-
-  /// The grocery log's view as saved, or null.
-  Future<String?> logView() => _readString(_logViewKey);
 
   /// Whether a shake opens feedback; on unless switched off.
   Future<bool> shakeToFeedback() async {
@@ -347,9 +310,6 @@ class DeviceCache(final SharedPreferencesAsync _prefs)
         ? _prefs.remove(_pushKey)
         : _prefs.setString(_pushKey, device.name),
   );
-
-  Future<void> saveLogView(String name) =>
-      _write(() => _prefs.setString(_logViewKey, name));
 
   @override
   Future<String?> installId() => _readString(_installIdKey);

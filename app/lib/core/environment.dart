@@ -76,12 +76,6 @@ abstract final class Environment() {
     defaultValue: kDebugMode,
   );
 
-  /// Offers the last member of an unlocked household to archive it instead
-  /// of deleting it, and to re-enable it under More (job 43). Off until the
-  /// privacy policy, the support FAQ and the account deletion page say so
-  /// (Legal Review); on in e2e (`config/e2e.json`).
-  static const householdArchive = bool.fromEnvironment('HOUSEHOLD_ARCHIVE');
-
   /// Offers Snacklist Lifetime's purchase and restore through RevenueCat on
   /// iOS and Android. Off, the default, the Lifetime page says "coming
   /// soon": the purchase reaches no one until Peter has approved the new

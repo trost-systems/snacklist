@@ -458,7 +458,7 @@ class SessionCubit(
   /// Order changes shown here that the server has not answered yet.
   var _reordering = 0;
 
-  /// A household a change asked to show (a create, a join, an unarchive)
+  /// A household a change asked to show (a create or a join)
   /// until a reload shows it: a reload that failed leaves it to the next.
   String? _toShow;
 
@@ -542,7 +542,7 @@ class SessionCubit(
       if (await _cache.householdsOf(userId)
           case (:final households, :final shown) when households.isNotEmpty) {
         // A household asked to show that the device doesn't know yet (an
-        // unarchive or join whose reload never answered) waits for the
+        // join whose reload never answered) waits for the
         // server's list.
         if (shown != null && !households.any((h) => h.id == shown)) {
           _toShow ??= shown;
@@ -1058,13 +1058,11 @@ class SessionCubit(
   }
 
   /// Leaves [householdId]; the user's other households stay. As its last
-  /// member, the household is deleted, or with [archive] archived if it has
-  /// Snacklist Lifetime (job 43). Leaving the shown household shows the
+  /// member the user confirms deletion. Leaving the shown household shows the
   /// default one; leaving the last one, onboarding. Throws
   /// [HouseholdError].
   Future<void> leave(
     String householdId, {
-    bool archive = false,
     Household? confirmedList,
     bool? confirmedLast,
   }) async {
@@ -1075,7 +1073,7 @@ class SessionCubit(
         () => _client.rpc<Map<String, dynamic>>(
           confirmedList == null ? 'leave_household' : 'leave_shopping_list',
           params: confirmedList == null
-              ? {'p_household': householdId, 'p_archive': archive}
+              ? {'p_household': householdId, 'p_archive': false}
               : {'p_list': confirmedList.listId, 'p_delete': confirmedLast},
         ),
       );
@@ -1348,26 +1346,6 @@ class SessionCubit(
       rethrow;
     }
     await householdCall(refresh);
-  }
-
-  /// Brings back the archived household [householdId] (job 43) beside the
-  /// user's other households, and shows it.
-  Future<void> unarchive(String householdId) async {
-    final result = await householdCall(
-      () => _client.rpc<Map<String, dynamic>>(
-        'unarchive_household',
-        params: {
-          'p_household': householdId,
-          'p_archive': false,
-          'p_mode': 'add',
-        },
-      ),
-    );
-    if (result case {'status': 'unarchived'}) {
-      await householdCall(() => refresh(show: householdId));
-      return;
-    }
-    throw const HouseholdError(HouseholdProblem.other);
   }
 
   /// Tracks [event] in [householdId], which the server just confirmed:

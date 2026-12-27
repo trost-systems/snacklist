@@ -55,8 +55,7 @@ built in by `remake.sh` as `FLAGS_ON` (the stamp includes them). `remake.sh` the
 compiled into `lib/libapp.so` and stops when an off flag is on. So the footage has no category
 headings, the compact add sheet (no close key: Enter in the empty field closes it, `shots.ts`), the
 soft look, and no prices, totals, Verlauf tab or trip question. Each shot still ticks one item
-before filming, so „Zuletzt verwendet“ is there from the first frame (`tickBeforeFilming`); a build
-with `trip-mode` on gets its question answered „Nein“ there.
+before filming, so „Zuletzt verwendet“ is there from the first frame (`tickBeforeFilming`).
 
 ## How it works
 

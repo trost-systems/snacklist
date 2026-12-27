@@ -608,12 +608,7 @@ void main() {
       expect(catalog.layout, isEmpty);
       expect(
         sent.map((r) => r.url.pathSegments.last),
-        unorderedEquals([
-          'stores',
-          'lists',
-          'households',
-          'household_members_of',
-        ]),
+        unorderedEquals(['stores', 'lists', 'household_members_of']),
       );
     });
 
@@ -669,22 +664,10 @@ void main() {
                 {'id': 'l2', 'name': 'Baumarkt', 'position': 1},
               ],
             ),
-            'households' => (
-              200,
-              [
-                {'currency': 'CHF'},
-              ],
-            ),
             _ => (404, null),
           },
         );
         final catalog = await repo.fetchCatalog();
-        expect(catalog.currency, 'CHF');
-        final household = sent.singleWhere(
-          (r) => r.url.pathSegments.last == 'households',
-        );
-        expect(household.url.queryParameters['id'], 'eq.household');
-        expect(household.url.queryParameters['select'], 'currency');
         expect(catalog.lists.map((l) => l.name), ['Einkaufsliste', 'Baumarkt']);
         expect(catalog.lists.map((l) => l.seedKey), ['main', null]);
         expect(
@@ -935,7 +918,7 @@ void main() {
                 },
               ],
             ),
-            'household_members_of' || 'households' => (200, <Object?>[]),
+            'household_members_of' => (200, <Object?>[]),
             _ => (200, <Object?>[]),
           },
         );
@@ -1428,7 +1411,7 @@ void main() {
         expect(rows['i1']!.listId, 'l2');
       });
 
-      test('a price writes all five columns and the quantity, never the '
+      test('a legacy edit writes the price and quantity but leaves the '
           'status (job 190)', () async {
         final price = Price(
           unitMicros: 1985815,
@@ -1455,9 +1438,9 @@ void main() {
         });
         expect(
           sent.single.url.queryParameters['select'],
-          contains('price_unit_micros'),
+          isNot(contains('price_unit_micros')),
         );
-        expect(rows['i1']!.price, price);
+        expect(rows['i1']!.toJson(), isNot(contains('price_unit_micros')));
 
         await repo.send(const SetPrice('i1', price: null));
         expect(params(sent.last), Price.noColumns);

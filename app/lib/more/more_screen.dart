@@ -4,7 +4,6 @@ import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/consent_screen.dart';
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/copy_feedback.dart';
-import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/core/guides.dart';
 import 'package:family_groceries/core/legal_links.dart';
 import 'package:family_groceries/core/market_preference.dart';
@@ -23,7 +22,6 @@ import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/feedback/feedback_hub.dart';
 import 'package:family_groceries/feedback/feedback_inbox.dart';
 import 'package:family_groceries/feedback/feedback_sheet.dart';
-import 'package:family_groceries/household/archived_households.dart';
 import 'package:family_groceries/household/household_page.dart';
 import 'package:family_groceries/household/invites_page.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -44,7 +42,6 @@ import 'package:family_groceries/shell/router.dart';
 import 'package:family_groceries/shell/shell.dart';
 import 'package:family_groceries/tips/tips_page.dart';
 import 'package:family_groceries/trip/detection.dart';
-import 'package:family_groceries/trip/trip_cubit.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -105,9 +102,6 @@ class const MoreScreen({
   /// Shows "Hilfe & Kontakt"; tests pass false to see a release build.
   @visibleForTesting final bool showHelp = supportLinkShown,
 
-  /// Shows "Archivierte Haushalte" (job 43); tests pass true.
-  @visibleForTesting final bool showArchived = Environment.householdArchive,
-
   /// Where the update card learns about an update.
   @visibleForTesting final AppUpdates updates = const NoAppUpdates(),
 
@@ -124,7 +118,6 @@ class const MoreScreen({
       final root = _MoreRoot(
         child: _MoreList(
           showHelp: showHelp,
-          showArchived: showArchived,
           updates: updates,
           selected: selected,
         ),
@@ -276,12 +269,10 @@ class const _Page(
 /// household, cobalt for connections, mint for you and your data, the
 /// sunken surface for the rest.
 enum _Item(final IconData icon, final String key, final _Tint tint) {
-  startTrip(Icons.shopping_cart_outlined, 'more-start-trip', _Tint.honey),
   account(Icons.manage_accounts_outlined, 'menu-account', _Tint.mint),
   premium(Icons.favorite_outline, 'more-lifetime', _Tint.honey),
   household(Icons.home_outlined, 'more-household', _Tint.honey),
   invite(Icons.person_add_outlined, 'more-invite', _Tint.honey),
-  archived(Icons.inventory_2_outlined, 'more-archived', _Tint.honey),
   access(Icons.key_outlined, 'more-access', _Tint.cobalt),
   settings(Icons.settings_outlined, 'more-settings', _Tint.mint),
   notifications(Icons.notifications_none, 'more-notifications', _Tint.mint),
@@ -301,9 +292,8 @@ enum _Item(final IconData icon, final String key, final _Tint tint) {
   /// group, so the imprint is one tap from the tab (DDG §5); sign-out
   /// stands alone at the end.
   static const groups = <List<_Item>>[
-    [startTrip],
     [account, premium],
-    [household, invite, archived],
+    [household, invite],
     [access],
     [settings, notifications, usageData],
     [tips, feedback, rate, help],
@@ -349,7 +339,6 @@ class const _MoreRoot({required final Widget child}) extends StatelessWidget {
 
 class const _MoreList({
   required final bool showHelp,
-  required final bool showArchived,
   required final AppUpdates updates,
   final MorePage? selected,
 }) extends StatefulWidget {
@@ -373,22 +362,11 @@ class _MoreListState() extends State<_MoreList> {
     final noSale = context.select<PurchaseCubit, NoSale?>(
       (c) => c.state.noSale,
     );
-    // Job 234: by hand, only while no trip runs for the user.
     // Job 258: with the decluttered list the household sits in the list
     // tab's switcher sheet, so More has no household rows.
     final declutter = context.select<Flags?, bool>(
       (flags) => flags?.isOn(listDeclutterFlag) ?? false,
     );
-    final tripMode = context.select<Flags?, bool>(
-      (flags) => flags?.isOn(tripModeFlag) ?? false,
-    );
-    final noTrip = context.select<TripCubit?, bool>(
-      (trips) => switch (trips?.state) {
-        NoTrip() || Ended() => true,
-        _ => false,
-      },
-    );
-    final canStartTrip = tripMode && noTrip;
     final feedbackHub = context.select<Flags?, bool>(
       (flags) => flags?.isOn(feedbackFb4Flag) ?? false,
     );
@@ -406,11 +384,9 @@ class _MoreListState() extends State<_MoreList> {
           noSale: noSale,
         );
         bool shown(_Item item) => switch (item) {
-          _Item.startTrip => canStartTrip,
           _Item.premium => premium,
           _Item.household || _Item.invite =>
             household != null && !household.independent && !declutter,
-          _Item.archived => widget.showArchived,
           _Item.help => widget.showHelp,
           _Item.rate => storeListingShown(
             web: kIsWeb,
@@ -470,16 +446,6 @@ class _MoreListState() extends State<_MoreList> {
     void go(String path) => context.go(path);
     void web(Uri url) => unawaited(openLegalPage(url));
     return switch (item) {
-      _Item.startTrip => _Row(
-        item,
-        label: l10n.shopStartByHand,
-        subtitle: l10n.shopStartByHandHint,
-        trailing: _Trailing.none,
-        onTap: () {
-          context.read<TripCubit>().startByHand();
-          go(listPath);
-        },
-      ),
       _Item.account => _Row(
         item,
         label: l10n.account,
@@ -503,11 +469,6 @@ class _MoreListState() extends State<_MoreList> {
         label: l10n.inviteMember,
         selected: selected == MorePage.invites,
         onTap: () => go(invitesPath),
-      ),
-      _Item.archived => _Row(
-        item,
-        label: l10n.archivedTitle,
-        onTap: () => unawaited(showArchivedHouseholds(context)),
       ),
       _Item.access => _Row(
         item,

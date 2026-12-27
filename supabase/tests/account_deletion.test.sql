@@ -75,7 +75,7 @@ select is(
   (select array_agg(c.relname::text order by c.relname)
    from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace s on s.oid = c.relnamespace
    where s.nspname = 'public' and c.relkind = 'r' and a.attname = 'household_id' and not a.attisdropped),
-  (select array_agg(tbl order by tbl) from pg_temp.household_rows(null) where tbl <> 'households'),
+  (select array_agg(tbl order by tbl collate "C") from pg_temp.household_rows(null) where tbl <> 'households'),
   'household_rows covers every household-owned table'
 );
 
@@ -351,7 +351,7 @@ grant select on emil to authenticated;
 select pg_temp.login('00000000-0000-0000-0000-0000000000e1');
 create temp table export as select public.export_my_data() as doc;
 select is(
-  (select array_agg(k order by k) from export, jsonb_object_keys(doc) k),
+  (select array_agg(k order by k collate "C") from export, jsonb_object_keys(doc) k),
   array['access_tokens', 'account', 'alexa_links', 'analytics_decisions', 'archived_households', 'connected_apps', 'exported_at',
         'feedback', 'feedback_idea_votes', 'format', 'history', 'household', 'household_removals', 'households', 'invite_uses', 'invites_created', 'item_claims',
         'items_added', 'join_requests', 'lists_created', 'profile', 'purchases', 'push_devices', 'push_preferences', 'shopping_reminders', 'tester_groups', 'trip_detection', 'trip_sessions_started',

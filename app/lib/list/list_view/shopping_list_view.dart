@@ -26,13 +26,10 @@ import 'package:family_groceries/list/list_view/explainer.dart';
 import 'package:family_groceries/list/list_view/glide.dart';
 import 'package:family_groceries/list/list_view/item_row.dart';
 import 'package:family_groceries/list/list_view/leaving_rows.dart';
-import 'package:family_groceries/list/list_view/price_views.dart';
 import 'package:family_groceries/list/list_view/sections.dart';
 import 'package:family_groceries/list/list_view/sheet_peek.dart';
 import 'package:family_groceries/list/list_view/store_done_card.dart';
-import 'package:family_groceries/list/list_view/summary_block.dart';
 import 'package:family_groceries/list/model.dart';
-import 'package:family_groceries/list/subtotals.dart';
 import 'package:family_groceries/tips/hint_views.dart';
 import 'package:flutter/foundation.dart'
     show ValueListenable, immutable, kIsWeb, listEquals;
@@ -68,13 +65,7 @@ class const BehindSheet({
 const glideDuration = Duration(milliseconds: 300);
 
 class const ShoppingListView({
-  /// Use the same layout decision as the screen’s bottom bar. Independent
-  /// lists always put the total in the scrollable summary, even before
-  /// the general layout flag is on.
   final bool declutter = false,
-
-  /// Keep an enlarged household total in the scrollable receipt.
-  final bool inlineTotal = false,
 
   /// Called when the user acts on the list, so the add field can let go of
   /// the keyboard.
@@ -89,10 +80,6 @@ class const ShoppingListView({
   /// it, and a row brought into view (focus, a screen reader) stops below
   /// it: the viewport counts a pinned sliver as covering the rows.
   final PreferredSizeWidget? header,
-
-  /// The item whose price editor is open (job 190), one at a time; the
-  /// screen hides the add bar meanwhile.
-  final ValueNotifier<String?>? pricing,
 
   /// Set while the add sheet is open over the list, with the flag
   /// `add-feedback-list`; the list glides into and out of it.
@@ -186,7 +173,6 @@ class ShoppingListViewState()
   final _seenTimers = <String, Timer>{};
   var _onScreen = _shows(WidgetsBinding.instance.lifecycleState);
   ListLinks? _links;
-  late final _pricing = widget.pricing ?? ValueNotifier<String?>(null);
 
   /// Inactive still shows the app: a web tab whose window lost focus, or an
   /// iOS app under the control center.
@@ -214,7 +200,6 @@ class ShoppingListViewState()
         }
       },
     );
-    _pricing.addListener(_pricingChanged);
     _links = context.read<ListLinks?>()?..changes.addListener(_linked);
     // A cold start's link came before this list was built.
     _linked();
@@ -434,14 +419,8 @@ class ShoppingListViewState()
     });
   }
 
-  void _pricingChanged() => setState(() {});
-
   @override
   void dispose() {
-    _pricing.removeListener(_pricingChanged);
-    if (widget.pricing == null) {
-      _pricing.dispose();
-    }
     _links?.changes.removeListener(_linked);
     widget.behindSheet?.sheetExtent.removeListener(_toEnd);
     widget.peek?.sheetExtent.removeListener(_followSheet);
@@ -529,17 +508,6 @@ class ShoppingListViewState()
         return;
       }
       position.jumpTo(to);
-    }
-  }
-
-  /// A store line of the summary block: its section, unfolded, at the top.
-  void _jump(String key) {
-    final state = _cubit.state;
-    final section = shownSections(_sectionsOf(state))
-        .where((s) => s.key == key)
-        .firstOrNull;
-    if (section != null) {
-      unawaited(_reveal(section));
     }
   }
 
@@ -683,15 +651,12 @@ class ShoppingListViewState()
   /// `Abgehakt: <name>` with Rückgängig, which puts back this last tick
   /// only (CP1, job 471); once it is gone, a tap under "Zuletzt verwendet"
   /// still does. It goes as soon as the item is open again by any other way
-  /// (the trip question's Zurücknehmen, a partner, a refused tick). A row
+  /// (an undo, a partner, a refused tick). A row
   /// that went away while it closed ticks here after its end, maybe after
   /// this view's: [cubit] is the list it was built on.
   void _tick(ListCubit cubit, Item item) {
     if (mounted) {
       widget.onInteract?.call();
-      if (_pricing.value == item.id) {
-        _pricing.value = null;
-      }
     }
     cubit.tick(item.id);
     if (mounted) {
@@ -715,32 +680,6 @@ class ShoppingListViewState()
           .listen((_) => snack.close());
       unawaited(snack.closed.whenComplete(open.cancel));
     }
-  }
-
-  /// Opens the price editor of [item], or closes it when it is open.
-  void _togglePrice(Item item) {
-    widget.onInteract?.call();
-    _pricing.value = _pricing.value == item.id ? null : item.id;
-  }
-
-  void _closePrice() => _pricing.value = null;
-
-  /// Whether the last build placed the open price editor's row.
-  var _panelPlaced = false;
-
-  /// Closes an editor whose row is gone: ticked or deleted by a partner,
-  /// moved, on another list or in a folded section, or the flag went off.
-  /// Otherwise the add bar would stay hidden for an editor no one sees.
-  void _closeOrphanedPrice() {
-    final id = _pricing.value;
-    if (id == null || _panelPlaced) {
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _pricing.value == id) {
-        _pricing.value = null;
-      }
-    });
   }
 
   void _delete(Item item) {
@@ -929,7 +868,6 @@ class ShoppingListViewState()
   }
 
   Widget _scrollView(BuildContext context, ListState state, double width) {
-    _panelPlaced = false;
     final market = activeMarketColors(context);
     final usedBorder = market == null
         ? null
@@ -964,9 +902,6 @@ class ShoppingListViewState()
     final userId = cubit.userId;
     String? claimsOf(Item item) =>
         claimLine(l10n, claims[item.id] ?? const [], state.catalog, userId);
-    final prices = context.select<Flags?, bool>(
-      (flags) => flags?.isOn(pricesFlag) ?? false,
-    );
     final declutter = widget.declutter;
     final storeApps = context.select<Flags?, bool>(
       (flags) => flags?.isOn(openStoreAppFlag) ?? false,
@@ -990,19 +925,6 @@ class ShoppingListViewState()
       (flags) => flags?.isOn(hideCategoriesFlag) ?? false,
     );
     final categories = !learned && !hideCategories;
-    final pricedOnly = context.select<Flags?, bool>(
-      (flags) => flags?.isOn(totalPricedOnlyFlag) ?? false,
-    );
-    final summary = behind == null && declutter && prices
-        ? summaryOf(
-            state.items.values,
-            state.catalog,
-            now: context.read<ListCubit>().now,
-            onTrip: listParts(context)
-                .boughtOnTrip(context, state.shownList?.id),
-            pricedOnly: pricedOnly,
-          )
-        : null;
     final peek = widget.peek;
     // AE2 (job 490): behind the open sheet the rows and the bar take no
     // taps, nor their screen readers' actions; a tap closes the sheet, a
@@ -1021,7 +943,6 @@ class ShoppingListViewState()
               folded,
               fresh,
               claimsOf,
-              prices: prices,
               categories: categories,
               added: behind.added,
               lastTwo: behind.lastTwo,
@@ -1032,9 +953,7 @@ class ShoppingListViewState()
               folded,
               fresh,
               claimsOf,
-              prices: prices,
               categories: categories,
-              summary: summary,
               storeApps: storeApps,
               tipUnder: tipUnder,
             );
@@ -1088,7 +1007,6 @@ class ShoppingListViewState()
                         folded,
                         fresh,
                         claimsOf,
-                        prices: prices,
                         categories: categories,
                         added: behind.added,
                         lastTwo: true,
@@ -1155,7 +1073,6 @@ class ShoppingListViewState()
               ],
             ],
           );
-    _closeOrphanedPrice();
     final spare =
         peek?.marks.target != null && MarketScope.maybeOf(context) != null
         ? HlSize.target
@@ -1247,8 +1164,6 @@ class ShoppingListViewState()
                   // A delayed match must never push a grocery under a tap.
                   if (market == null || !hideCategories)
                     const SliverToBoxAdapter(child: ChainCard()),
-                  SliverToBoxAdapter(child: listParts(context).tripEnded()),
-                  SliverToBoxAdapter(child: listParts(context).detectedTrip()),
                   const SliverToBoxAdapter(child: SizedBox(height: 4)),
                 ])
                   still(card),
@@ -1275,21 +1190,6 @@ class ShoppingListViewState()
                         hideChecklist: peek != null || behind != null,
                         leaving: leaving,
                       ),
-                    ),
-                  ),
-                ),
-              if (behind == null &&
-                  widget.inlineTotal &&
-                  state.items.isNotEmpty)
-                still(const SliverToBoxAdapter(child: TotalBar())),
-              // With declutter one summary replaces all other totals.
-              if (behind == null && summary != null && summary.shown)
-                still(
-                  SliverToBoxAdapter(
-                    child: SummaryBlock(
-                      summary: summary,
-                      currency: state.catalog.currency,
-                      onJump: _jump,
                     ),
                   ),
                 ),
@@ -1375,11 +1275,6 @@ class ShoppingListViewState()
     );
   }
 
-  Widget _placed(Widget panel) {
-    _panelPlaced = true;
-    return panel;
-  }
-
   /// The list behind the add sheet: [run]'s rows of unfolded sections in
   /// walk order without headings, then those [added] since it opened, in
   /// order, under „Gerade hinzugefügt“; one in a folded section too. The
@@ -1390,7 +1285,6 @@ class ShoppingListViewState()
     bool Function(StoreSection) folded,
     Set<String> fresh,
     String? Function(Item item) claimsOf, {
-    required bool prices,
     required bool categories,
     required List<String> added,
     bool lastTwo = false,
@@ -1409,9 +1303,7 @@ class ShoppingListViewState()
       (_) => false,
       fresh,
       claimsOf,
-      prices: prices,
       categories: categories,
-      summary: null,
     )) {
       if (entry.key case ValueKey<String>(:final value)
           when state.items.containsKey(value)) {
@@ -1446,14 +1338,10 @@ class ShoppingListViewState()
     bool Function(StoreSection) folded,
     Set<String> fresh,
     String? Function(Item item) claimsOf, {
-    required bool prices,
 
     /// A divider over each category's rows; without, flag `hide-categories`,
     /// a section's rows run on in the same order.
     required bool categories,
-
-    /// The summary block's, with `list-declutter`: no section sums then.
-    required Summary? summary,
 
     /// Flag `open-store-app`: headers of stores with an app get its key.
     bool storeApps = false,
@@ -1464,9 +1352,6 @@ class ShoppingListViewState()
     Widget glided(Key key, Widget child) =>
         Glide(key: key, id: key, child: child);
     final cubit = context.read<ListCubit>();
-    final now = cubit.now;
-    final trip = prices ? cubit.trip : null;
-    final total = summary?.total.cents ?? trip?.cents;
     final entries = <Widget>[];
     for (final (i, section) in run.indexed) {
       final isFolded = folded(section);
@@ -1559,51 +1444,10 @@ class ShoppingListViewState()
                   unawaited(_edit(item));
                 },
                 onDelete: _delete,
-                priceChip: prices
-                    ? PriceChip(
-                        item: item,
-                        now: now,
-                        estimate: summary != null && plannedWeight(item),
-                        onTap: () => _togglePrice(item),
-                      )
-                    : null,
-                pricePanel: total != null && _pricing.value == item.id
-                    ? _placed(
-                        PricePanel(
-                          item: item,
-                          currency: state.catalog.currency,
-                          now: now,
-                          total: total,
-                          household: state.allItems.values,
-                          onSave: (price, quantity) {
-                            cubit.setPrice(
-                              item.id,
-                              price: price,
-                              quantity: quantity,
-                            );
-                            _closePrice();
-                          },
-                          onClose: _closePrice,
-                        ),
-                      )
-                    : null,
               ),
             ),
           );
         }
-      }
-      final sectionSum = summary == null
-          ? trip?.byStore[section.store?.id]
-          : null;
-      if (sectionSum case final cents?) {
-        entries.add(
-          StoreSubtotal(
-            key: ValueKey('subtotal-${section.key}'),
-            store: section.store?.name ?? AppLocalizations.of(context).noStore,
-            cents: cents,
-            currency: state.catalog.currency,
-          ),
-        );
       }
     }
     return entries;
@@ -1775,7 +1619,7 @@ class _PinnedHeader(
 String usedSemanticsId(String id) => 'used-$id';
 
 /// After [item] went back on the list by an undo (the tick snackbar's
-/// Rückgängig, the trip question's Zurücknehmen): „Milch wieder auf der
+/// Rückgängig): „Milch wieder auf der
 /// Liste“, and the focus on its row, which is back in its place (job 474).
 void sayBackOnList(ScreenReader reader, AppLocalizations l10n, Item item) =>
     reader

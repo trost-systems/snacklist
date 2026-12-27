@@ -6,8 +6,6 @@ const screenNames = {
   'list',
   'stores',
   'more',
-  'history',
-  'trip_summary',
   'access',
   'account',
   'invites',

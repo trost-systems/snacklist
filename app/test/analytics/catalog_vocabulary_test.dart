@@ -1,10 +1,8 @@
 import 'package:family_groceries/analytics/events.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/invite_share.dart';
-import 'package:family_groceries/log/model.dart' as log;
 import 'package:family_groceries/tips/checklist.dart';
 import 'package:family_groceries/tips/hints.dart';
-import 'package:family_groceries/trip/model.dart' as trip;
 import 'package:flutter_test/flutter_test.dart';
 
 /// The catalog lists the values of the features' enums itself, since
@@ -36,18 +34,5 @@ void main() {
       for (final s in ChecklistStep.values)
         if (s != ChecklistStep.started) s.wire,
     });
-  });
-
-  test('the trip events admit every source and end', () {
-    expect(
-      allowed('shop_started', 'source'),
-      names([
-        for (final s in trip.TripSource.values)
-          if (s != trip.TripSource.detected) s,
-      ]),
-      reason: 'a detected trip (job 352) never starts on a device',
-    );
-    expect(allowed('shop_ended', 'reason'), names(trip.TripEnd.values));
-    expect(allowed('trip_logged', 'source'), names(log.TripSource.values));
   });
 }

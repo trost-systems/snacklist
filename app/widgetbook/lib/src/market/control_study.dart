@@ -16,7 +16,7 @@ import 'package:snacklist_widgetbook/src/market/item_form.dart';
 enum MarketExercise(final String title, final MarketPalette palette) {
   decision('Konto · Bestätigung und Fehler', MarketPalette.berry),
   reminders('Mitteilungen · Datenschutz und Wochentag', MarketPalette.pickle),
-  sharedItem('Zusagen · Menge und Preis', MarketPalette.lemon),
+  sharedItem('Zusagen · Menge', MarketPalette.lemon),
 }
 
 /// A reset discards the entire draft, including focus and any open form.
@@ -46,9 +46,7 @@ class _MarketControlStudyState() extends State<MarketControlStudy> {
             ? 'Dieses Beispiel verschickt keine Mitteilungen.'
             : 'This example won’t send notifications.',
       MarketExercise.sharedItem =>
-        de
-            ? 'Tippe zum Zusagen auf den Namen oder bearbeite den Preis.'
-            : 'Tap the item to claim it, or tap the price to change it.',
+        de ? 'Tippe zum Zusagen auf den Namen.' : 'Tap the item to claim it.',
     };
     return MarketSurface(
       palette: example.palette,

@@ -23,7 +23,7 @@ This directory is the maintained record of what Snacklist does today, one file p
 - The list builds rows lazily. Scroll with `reveal` (e2e helpers) or the mouse wheel before looking for a row far down.
 - Set preconditions through the API (`apiAs` in `helpers/lib.mjs`) or `scripts/fg db query --write`. Prove the behavior under test only through the UI.
 - Helper names in recipes (`addField`, `itemRow`, `addSheet`, `editSheet`, `openTab`, `openMore`, `tick`, `putBack`, `openEdit`, `pickInSheet`, `saveEdit`, `cutOff`, `signUpWithHousehold`, `createInviteCode`, `joinWithCode`, `answerConsent`) come from `e2e/tests/helpers.ts`. Journeys use the JS copies in `helpers/lib.mjs` where they exist.
-- Each file names the e2e specs that already cover the feature. Run them with `scripts/verify.sh --only e2e -- tests/<file>`. That builds the e2e web build (`app/config/e2e.json`, which turns on LEGAL_DRAFTS and HOUSEHOLD_ARCHIVE) and runs under `/tmp/fg-e2e.lock`.
+- Each file names the e2e specs that already cover the feature. Run them with `scripts/verify.sh --only e2e -- tests/<file>`. That builds the e2e web build (`app/config/e2e.json`, which turns on LEGAL_DRAFTS) and runs under `/tmp/fg-e2e.lock`.
 
 ## Proof and skip reporting
 
@@ -68,23 +68,20 @@ The list
 - [quick-add](./quick-add.md): the add bar and add sheet, suggestions made on the device at each key and their sources, quantities, tap or Enter to add, the compact sheet's chip row after an add (amount, store, details; no note, no undo), the last two adds behind the open sheet, duplicates.
 - [usuals](./usuals.md): „Wieder fällig“ suggestions for items the household buys regularly.
 - [dictation](./dictation.md): the microphone in the add bar (iOS and Android apps only).
-- [tick-and-undo](./tick-and-undo.md): the checkbox ticks an item off, the question „Kaufst du gerade ein?“ after it („Zurücknehmen“; with trip-mode only), „Zuletzt verwendet“ and putting items back, which actions have an undo.
+- [tick-and-undo](./tick-and-undo.md) covers ticking items, Undo and Recently used.
 - [edit-item](./edit-item.md): the edit sheet (name, brand, details, quantity, store, category, list, „Ich bringe das“), merging a rename onto an open item; no delete (ticking removes).
 - [tips](./tips.md): the „Erste Schritte“ checklist at the top of the List tab, then at most one hint per app start (card or callout) chosen by what the user has done, and Mehr → „Tipps“.
 - [classifier](./classifier.md): the automatic category for every new item, learning from moves, spelling variants and synonyms.
 - [categories](./categories.md): the 11 seeded categories still sort the list, but with the flag `hide-categories` (full since 2026-11-22) users see no category text anywhere; the screens to add, rename, delete and reorder them („Anpassen“ → „Ohne Laden“, every store's details) only on a `VH_FLAGS_OFF=hide-categories` build.
 - [stores-walk-order](./stores-walk-order.md): store sections in walk order (no category dividers for users since `hide-categories` went full), nothing on the list drags, a tap on a store divider folds it (a hold does nothing), the stores screen under Liste → „Anpassen“ and a store's details (add, rename, delete, reorder), adding a store from the store chip, item→store memory and the store by category for app adds.
-- [learned-order](./learned-order.md): behind the flag `learned-order` (off): each store in the order the household walks it, learned from ticks, no category dividers; the edit sheet's „Neben …“ / „Ganz vorne“ chip; trips detected from ticks in Verlauf („Aus deinen Häkchen erkannt“), the first-trip card, „Kein Einkauf“, the Einstellungen switch; the trip question quiet after „Nein“.
+- [learned-order](./learned-order.md) covers manual placement, automatic detection and its opt-out.
 - [household-add-alert](./household-add-alert.md) covers the optional “When someone adds something” alerts on phones. “Leave my name out of notifications” is also available on the web.
 - [shopping-day-reminder](./shopping-day-reminder.md) covers the fallback weekday buttons when scheduled reminders are unavailable. They set a reminder for 19:00 on the previous day.
 - [shopping-reminders](./shopping-reminders.md) covers up to 14 personal reminders under More → Notifications & Reminders on supported phones. Choose the shopping day, the day before or the same day, and a time.
 - [store-apps](./store-apps.md): behind the flag `open-store-app` (full since 2026-11-25, Peter OS-A): a store matched to a chain (offered while its name is typed, „Ist das Lidl (Deutschland)?“ once, a card on the list for older stores, the „Zugeordnet“ line and picker on its details) opens the chain's app from its list header's key or its „App“ card, with a choice where a chain has two apps; the card „… ist erledigt“ with „App öffnen“ after a linked store's last tick.
-- [prices](./prices.md): (flag `prices-and-trip-total`, off for everyone since 2026-11-22) a price chip on each row and its editor (Gesamt or pro Stück/kg/l, the scale weight), the sums in list-declutter's summary block (the „Summe <Laden>“ lines and „Einkaufssumme“ bar on the flag-off screen only), the household's „Währung“; Free, live for the household.
 - [live-sync](./live-sync.md): members see each other's changes live; „N neu von <Name>“ and the sync icon beside the switcher.
 - [offline](./offline.md): what works without a connection, what waits, and the messages.
-- [grocery-log](./grocery-log.md): (flag `grocery-log`, off for everyone since 2026-11-22) the „Verlauf“ tab with trips by date under a month calendar with store dots, or by store, one toggle; „Einkauf eintragen“ by hand; Free sees 4 weeks (Premium not on sale yet).
-- [list-declutter](./list-declutter.md): one switcher for household and list in a see-through header, the totals block after the last store (only with `prices-and-trip-total`, off for everyone since 2026-11-22), and the household sheet with a page per household (its lists, „Einladen“, the members row) and a members page; long-press reorder of lists and households.
-- [trip-mode](./trip-mode.md): (flag `trip-mode`, off for everyone since 2026-11-22) „Kaufst du gerade ein?“ after a tick, the running trip's strip with stopwatch, pause and „Beenden“, its own pause after 45 min and end after 4 h at the last tick, the summary „Geplant und gekauft“ per store with planned and paid prices (Premium; Free sees a locked card), Verlauf trips per store, Mehr › „Einkauf starten“.
+- [list-declutter](./list-declutter.md) covers the list switcher, header and floating controls.
 
 Settings, help and account
 
@@ -101,6 +98,6 @@ Connections and Premium
 - [siri](./siri.md): the Siri Shortcut today, native Siri (announced for the tested claims only since 2026-12-03), Siri keys.
 - [home-widgets](./home-widgets.md): the iPhone and Android Home Screen widget (built, announcement held).
 - [alexa](./alexa.md): the Alexa skill (live): linking, adding and reading by voice.
-- [premium](./premium.md): what users see of Snacklist Premium while it is not on sale, per account (a beta account's lifetime grant), and the two locks a Free household would meet (older Verlauf trips, the trip summary's planned-and-added card), which nobody reaches while `grocery-log` and `trip-mode` are off.
+- [premium](./premium.md) explains the account’s Premium status and integration access.
 
 Clips of these features for emails and the site: the snacklist-howto-clips skill (`.cursor/skills/snacklist-howto-clips/`).

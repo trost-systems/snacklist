@@ -904,7 +904,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(_key('household-leave-confirm'));
       await tester.pumpAndSettle();
-      expect(s.session.leaves, [('home', false)]);
+      expect(s.session.leaves, ['home']);
       expect(_key('switcher-sheet'), findsNothing);
     });
 
@@ -922,7 +922,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       s.session.afterLeave!.complete();
       await tester.pumpAndSettle();
-      expect(s.session.leaves, [('home', false)]);
+      expect(s.session.leaves, ['home']);
       expect(_key('switcher-sheet'), findsNothing);
     });
 
@@ -1004,17 +1004,6 @@ void main() {
         reason: 'each list still says its open items: $labels',
       );
       semantics.dispose();
-    });
-
-    testWidgets('currency: shown with the prices flag, any member picks', (
-      tester,
-    ) async {
-      await _pump(tester, flags: const {pricesFlag});
-      await _open(tester);
-      await tester.ensureVisible(_key('household-currency'));
-      await tester.tap(_key('household-currency'));
-      await tester.pumpAndSettle();
-      expect(_key('currency-picker'), findsOneWidget);
     });
 
     testWidgets('currency: hidden without the prices flag', (tester) async {
@@ -1648,12 +1637,7 @@ void main() {
       testWidgets('$shot: the household page with the moved controls', (
         tester,
       ) async {
-        await _pump(
-          tester,
-          insets: (top: 47.0, bottom: 34.0),
-          locale: locale,
-          flags: const {pricesFlag},
-        );
+        await _pump(tester, insets: (top: 47.0, bottom: 34.0), locale: locale);
         await _open(tester);
         final screen = find.byType(MaterialApp);
         await expectLater(screen, matchesGoldenFile('$shot-top.png'));

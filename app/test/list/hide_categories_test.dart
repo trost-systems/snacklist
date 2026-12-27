@@ -132,8 +132,7 @@ void main() {
     const lidl = ['Spülmittel', 'Joghurt', 'Äpfel', 'Bananen'];
     for (final (name, flags) in [
       ('plain', <String>{}),
-      ('with trip mode and prices on', {tripModeFlag, pricesFlag}),
-      ('decluttered', {listDeclutterFlag, pricesFlag, tripModeFlag}),
+      ('decluttered', {listDeclutterFlag}),
     ]) {
       testWidgets('$name: the same rows in the same order, no category', (
         tester,

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/core/pop_if_current.dart';
 import 'package:family_groceries/design/focus_ring.dart';
@@ -9,7 +8,6 @@ import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/design/word_wrap.dart';
-import 'package:family_groceries/household/currency_section.dart';
 import 'package:family_groceries/household/household_actions.dart';
 import 'package:family_groceries/household/household_switcher.dart';
 import 'package:family_groceries/household/invite_repository.dart';
@@ -121,7 +119,6 @@ class _SwitcherHouseholdState() extends State<SwitcherHousehold> {
         context,
         userId: widget.userId,
         household: widget.household,
-        archiveOffered: Environment.householdArchive,
         run: (call) => tellRefusal(context, call),
       );
       if (left) {
@@ -443,7 +440,6 @@ class const _ListsView({
                   onTap: () => unawaited(addList(context)),
                 ),
               ),
-            const CurrencySection(),
             JoinApprovalSection(household: household),
             const SizedBox(height: HlSpace.s3),
             if (market != null)
@@ -745,7 +741,6 @@ class _MembersViewState() extends State<_MembersView> {
               onTap: pin,
             ),
           ],
-          const CurrencySection(),
           if (household.role.manages) JoinApprovalSection(household: household),
           if (market != null) ...[
             const Divider(height: HlSpace.s5, indent: 24, endIndent: 24),

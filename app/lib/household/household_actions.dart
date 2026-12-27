@@ -19,12 +19,6 @@ import 'package:material_ui/material_ui.dart';
 /// refusal told. Whether it went through.
 typedef HouseholdRun = Future<bool> Function(Future<void> Function() call);
 
-/// What the leave dialog answered.
-enum _Leave() {
-  leave,
-  archive,
-}
-
 /// Asks for a new name and renames [household] (More's Haushalt page and
 /// the switcher sheet share it).
 Future<void> renameHousehold(
@@ -57,7 +51,6 @@ Future<bool> leaveHousehold(
   BuildContext context, {
   required String userId,
   required Household household,
-  required bool archiveOffered,
   required HouseholdRun run,
   ValueChanged<List<HouseholdMember>>? onMembers,
 }) async {
@@ -81,7 +74,7 @@ Future<bool> leaveHousehold(
   }
   final accountLifetime = holdsAccountLifetime(context);
   final market = household.independent ? activeMarketColors(context) : null;
-  final choice = await showDialog<_Leave>(
+  final choice = await showDialog<bool>(
     context: context,
     builder: (_) => _LeaveDialog(
       household: household.label(AppLocalizations.of(context)),
@@ -89,12 +82,11 @@ Future<bool> leaveHousehold(
       owner: household.role == HouseholdRole.owner,
       alone: alone,
       unlocked: unlocked,
-      archiveOffered: archiveOffered && !household.independent,
       accountLifetime: accountLifetime,
       market: market,
     ),
   );
-  if (choice == null ||
+  if (choice != true ||
       !context.mounted ||
       !await confirmBillingContinues(
         context,
@@ -108,7 +100,6 @@ Future<bool> leaveHousehold(
   final left = await run(
     () => session.leave(
       household.id,
-      archive: choice == _Leave.archive,
       confirmedList: household.independent ? household : null,
       confirmedLast: alone,
     ),
@@ -204,15 +195,13 @@ class _RenameDialogState() extends State<_RenameDialog> {
 }
 
 /// What leaving does: the others keep the list, or the household goes
-/// with its last member; with Snacklist Lifetime it may be archived instead
-/// (job 43), or its Lifetime ends.
+/// with its last member, ending any household-bound Lifetime purchase.
 class const _LeaveDialog({
   required final String household,
   required final bool alone,
   required final bool independent,
   required final bool owner,
   required final bool unlocked,
-  required final bool archiveOffered,
 
   /// The user's own Lifetime: no refund prompt for a household leftover.
   required final bool accountLifetime,
@@ -221,8 +210,7 @@ class const _LeaveDialog({
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final archive = alone && unlocked && archiveOffered;
-    void answer(_Leave? choice) => Navigator.of(context).pop(choice);
+    void answer(bool? choice) => Navigator.of(context).pop(choice);
     final body = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -236,10 +224,9 @@ class const _LeaveDialog({
           (true, true) when independent => l10n.flatLegacyEnds,
           (false, _) => l10n.leaveShared,
           (true, false) => l10n.leaveLast,
-          (true, true) when archiveOffered => l10n.leaveArchiveOffer(household),
           (true, true) => l10n.leaveLifetimeEnds(household),
         }),
-        if (alone && unlocked && !archiveOffered && !accountLifetime)
+        if (alone && unlocked && !accountLifetime)
           RefundHelpLink(
             key: const ValueKey('household-leave-refund-help'),
             label: l10n.joinLifetimeRefundLink,
@@ -256,7 +243,7 @@ class const _LeaveDialog({
         cancel: l10n.cancel,
         confirmKey: const ValueKey('household-leave-confirm'),
         cancelKey: const ValueKey('household-leave-cancel'),
-        onConfirm: () => answer(_Leave.leave),
+        onConfirm: () => answer(true),
         onCancel: () => answer(null),
         destructive: true,
         child: body,
@@ -276,28 +263,16 @@ class const _LeaveDialog({
           onPressed: () => answer(null),
           child: Text(l10n.cancel),
         ),
-        if (archive) ...[
-          OutlinedButton(
-            key: const ValueKey('household-leave-delete'),
-            onPressed: () => answer(_Leave.leave),
-            child: Text(l10n.leaveDelete),
+        FilledButton(
+          key: const ValueKey('household-leave-confirm'),
+          style: dangerButtonStyle(context),
+          onPressed: () => answer(true),
+          child: Text(
+            independent
+                ? (alone ? l10n.flatDelete : l10n.flatLeave)
+                : l10n.leaveHousehold,
           ),
-          FilledButton(
-            key: const ValueKey('household-leave-archive'),
-            onPressed: () => answer(_Leave.archive),
-            child: Text(l10n.leaveArchive),
-          ),
-        ] else
-          FilledButton(
-            key: const ValueKey('household-leave-confirm'),
-            style: dangerButtonStyle(context),
-            onPressed: () => answer(_Leave.leave),
-            child: Text(
-              independent
-                  ? (alone ? l10n.flatDelete : l10n.flatLeave)
-                  : l10n.leaveHousehold,
-            ),
-          ),
+        ),
       ],
     );
   }

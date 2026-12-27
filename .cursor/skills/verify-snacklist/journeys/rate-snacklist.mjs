@@ -9,7 +9,7 @@
 //
 //   node journeys/rate-snacklist.mjs <evidence dir> [--lang de|en]
 import process from 'node:process';
-import { addField, answerShopAsk, capture, flagOn, instance, logger, member, openApp, openTab, reveal, signIn, typeInto } from '../helpers/lib.mjs';
+import { addField, capture, flagOn, instance, logger, member, openApp, openTab, reveal, signIn, typeInto } from '../helpers/lib.mjs';
 
 const [dir, ...rest] = process.argv.slice(2);
 const lang = rest.includes('--lang') ? rest[rest.indexOf('--lang') + 1] : 'de';
@@ -52,7 +52,6 @@ try {
   const first = open.first();
   await reveal(page, first);
   await first.click();
-  await answerShopAsk(page, L, 'shopAskNo');
   // The sync indicator's card or pill: a button named „Offline: …“ (e2e's offlineIndicator).
   const offlineShown = async () => (await page.getByRole('button', { name: new RegExp(`^${L('syncOffline')}:`) }).count()) > 0;
   for (const end = Date.now() + 8_000; !(await offlineShown()) && Date.now() < end; ) await page.waitForTimeout(250);
@@ -69,7 +68,6 @@ try {
     const row = open.first();
     await reveal(page, row);
     await row.click();
-    await answerShopAsk(page, L, 'shopAskNo', 1_500);
     await page.waitForTimeout(400);
   }
   if ((await open.count()) > 0) throw new Error('items left open after ticking all');
@@ -94,7 +92,6 @@ try {
   await back.waitFor({ timeout: 10_000 });
   await reveal(page, back);
   await back.click();
-  await answerShopAsk(page, L, 'shopAskNo');
   for (const end = Date.now() + 10_000; (await open.count()) > 0 && Date.now() < end; ) await page.waitForTimeout(250);
   await page.waitForTimeout(1_000);
   const undone = await counters();

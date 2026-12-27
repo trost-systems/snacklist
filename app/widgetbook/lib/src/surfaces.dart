@@ -15,7 +15,7 @@ final surfaceComponents = [
       (context) => AlertDialog(
         title: const Text('Erledigte löschen?'),
         content: const Text(
-          'Die 4 abgehakten Einträge verschwinden aus dem Verlauf.',
+          'Die 4 abgehakten Einträge verschwinden aus „Zuletzt verwendet“.',
         ),
         actions: [
           TextButton(onPressed: () {}, child: const Text('Abbrechen')),

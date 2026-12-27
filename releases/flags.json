@@ -13,25 +13,13 @@
       "rollout": "full",
       "note": "one list of Zugriffsschlüssel under Mehr > Zugänge (each key works for the MCP server and the API, read-only or read and write, at most 20 per member) shows only while the PostHog flag unified-keys is on (job 397); it also needs the server switch app_switches.unified_keys on; on at 100 % for everyone from 2026-11-23 (job 411c) after the server switch unified_keys went on and a production check with a synthetic account"
     },
-    "grocery-log": {
-      "rollout": "off",
-      "note": "the Verlauf tab (the grocery log: logged trips by date and by store, Einkauf eintragen) shows only while the PostHog flag grocery-log is on (job 199); off for everyone, Peter's accounts and internal installs included, since 2026-11-22 (Peter HP2, job 401)"
-    },
-    "prices-and-trip-total": {
-      "rollout": "off",
-      "note": "prices on the list's rows, the list's total with per-store subtotals and the household's currency show only while the PostHog flag prices-and-trip-total is on (job 190; free, not Premium); off for everyone, Peter's accounts and internal installs included, since 2026-11-22 (Peter HP2, job 401)"
-    },
     "default-list-voice-target": {
       "rollout": "full",
       "note": "picking the list Siri, Alexa and AI add to when no list is named (household page and household sheet) shows only while the PostHog flag default-list-voice-target is on (job 207)"
     },
     "list-declutter": {
       "rollout": "full",
-      "note": "the decluttered list (one switcher for household and list in a see-through header, with prices-and-trip-total also on, the totals block after the open items with a subtotal per store (job 237; the bought/open split needs trip-mode on too), the switcher sheet with a page per household and its members) shows only while the PostHog flag list-declutter is on (jobs 229, 237)"
-    },
-    "trip-mode": {
-      "rollout": "off",
-      "note": "trip mode (the question on a tick, the trip strip with its stopwatch, pause and end, and the trip's summary per store) shows only while the PostHog flag trip-mode is on (job 234); off for everyone, Peter's accounts and internal installs included, since 2026-11-22 (Peter HP2, job 401)"
+      "note": "A single switcher for household and list, with one page per household and its members."
     },
     "feedback-fb2": {
       "rollout": "full",
@@ -83,15 +71,15 @@
     },
     "rating-triggers-v2": {
       "rollout": "full",
-      "note": "the store rating prompt's trip moments (ST1: after leaving the summary of a finished trip with everything planned bought; ST2: after an emptied list answered Nein, nur abgehakt; no ask while a trip runs, after an undo of the emptying, a failed trip save, a join or household switch, or within 14 days of a bug note; at most 2 asks a year, 180 days apart) apply only while the PostHog flag rating-triggers-v2 is on (job 326); full since 2026-11-25 (Peter kept the 100 % everyone rollout; the earlier launch-plan 'off' was outdated). Trip mode itself stays off for everyone (Peter HP2), so v2 does not move the prompt: job 155's emptied-list moment still stands, and ST1/ST2 only run if trip mode is on. v2's tighter cooldown and setback gates still apply"
+      "note": "Limit rating requests after emptying a list and suppress them after undo or a setback."
     },
     "hide-categories": {
       "rollout": "full",
-      "note": "categories leave what users see only while the PostHog flag hide-categories is on (job 350): no category headings in the list (also trip mode, Zuletzt verwendet and the add sheet's list), no category chip or picker in the add sheet and the edit sheet, no category order on the store screens and no hint about it; the order stays (categories sort underneath); on for internal installs (Peter and the internal tester group) only; full since 2026-11-22 for beta and launch (N-355)"
+      "note": "categories leave what users see only while the PostHog flag hide-categories is on (job 350): no category headings in the list (also Zuletzt verwendet and the add sheet's list), no category chip or picker in the add sheet and the edit sheet, no category order on the store screens and no hint about it; the order stays (categories sort underneath); on for internal installs (Peter and the internal tester group) only; full since 2026-11-22 for beta and launch (N-355)"
     },
     "learned-order": {
       "rollout": "full",
-      "note": "learned order (job 352, IO4) shows only while the PostHog flag learned-order is on: the app switches its household to order_mode learned (set_order_mode), the list runs each store as one walk order without category headings, the edit sheet's Neben/Ganz vorne chip places an item, the trip question says that after Nein (or a dismissal) it stays away for an hour, per person and device (job 357's snooze), and that this shop is not detected (decline_shop: that tick run makes no trip and teaches no order), Verlauf shows detected trips with Kein Einkauf, the list's first-detected-trip card and the Einstellungen switch Einkäufe aus meinen Häkchen erkennen; full since 2026-11-29 (Peter E4-A); the trip-detection privacy notice has been live on snacklist.app since 22 November 2026 (#622, Legal N-322 lifted); previously the tester group learned-order (Peter and three testers)"
+      "note": "Order items by the learned route through each store. Allow manual placement and offer automatic detection in Settings."
     },
     "recently-used-open": {
       "rollout": "full",
@@ -109,10 +97,6 @@
       "tester_group": "market-first-trip",
       "rollout": "off",
       "note": "Try a recipe or see voice setup on a new private list before any Premium offer. After a confirmed purchase, the guided offer opens optional assistant setup. Requires independent lists and the full Market preview. No change for invitations. Keep the onboarding experiment separate from the internal Market preview. Only opt in the market-first-trip tester group."
-    },
-    "total-priced-only": {
-      "rollout": "off",
-      "note": "TE1 for the list's summary block (on top of list-declutter and prices-and-trip-total): no block while no item has a price, a line only for a store with a price, one „N ohne Preis“ under Gesamt instead of one per store and no „mit Preis“ count, an amount too wide beside its name under it, only while the PostHog flag total-priced-only is on (job 348); off for everyone, Peter's accounts and internal installs included, since 2026-11-22 (Peter HP2, job 401); no tester group"
     },
     "joiner-direct-list": {
       "rollout": "full",

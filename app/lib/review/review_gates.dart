@@ -78,24 +78,9 @@ enum ReviewRules({
   /// The gates [ReviewGate.noRecentSetback], [ReviewGate.noRecentBugNote]
   /// and [ReviewGate.notReopened] hold; off, they pass.
   required final bool setbacks,
-
-  /// The trigger's trip moments: a fresh trip summary left (ST1), the
-  /// emptied list once „Kaufst du gerade ein?“ is answered no (ST2), none
-  /// while a trip runs (SA1).
-  required final bool tripMoments,
 }) {
-  v1(
-    cooldown: Duration(days: 120),
-    maxRequestsPerWindow: 3,
-    setbacks: false,
-    tripMoments: false,
-  ),
-  v2(
-    cooldown: Duration(days: 180),
-    maxRequestsPerWindow: 2,
-    setbacks: true,
-    tripMoments: true,
-  ),
+  v1(cooldown: Duration(days: 120), maxRequestsPerWindow: 3, setbacks: false),
+  v2(cooldown: Duration(days: 180), maxRequestsPerWindow: 2, setbacks: true),
 }
 
 /// The first gate [c] fails at [now], or null when all pass.

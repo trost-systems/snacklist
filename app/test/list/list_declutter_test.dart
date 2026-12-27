@@ -3,10 +3,7 @@ import 'dart:ui' show SemanticsHitTestBehavior;
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/list/list_view/item_row.dart';
-import 'package:family_groceries/list/list_view/price_views.dart';
-import 'package:family_groceries/list/list_view/summary_block.dart';
 import 'package:family_groceries/list/model.dart';
-import 'package:family_groceries/list/pricing.dart';
 import 'package:family_groceries/shell/router.dart';
 import 'package:family_groceries/tips/hint_views.dart';
 import 'package:flutter/rendering.dart';
@@ -21,15 +18,6 @@ import 'fake_repository.dart';
 
 const _weekly = HouseholdList(id: 'weekly', name: 'Wocheneinkauf', position: 0);
 const _diy = HouseholdList(id: 'diy', name: 'Baumarkt', position: 1);
-
-Price _price(int cents) => Price(
-  unitMicros: cents * microsPerCent,
-  basis: PriceBasis.unit,
-  per: PricePer.piece,
-  currency: 'EUR',
-  // The list reads the device's clock, and a price counts on its day only.
-  pricedAt: DateTime.now(),
-);
 
 /// Job 229, flag `list-declutter`: the list's header without list tabs, one
 /// switcher for household and list, a see-through header the list scrolls
@@ -310,7 +298,7 @@ void main() {
       ) async {
         await pumpList(
           tester,
-          flags: {listDeclutterFlag, pricesFlag},
+          flags: {listDeclutterFlag},
           rows: 0,
           size: size,
           insets: insets,
@@ -352,22 +340,19 @@ void main() {
     ('iPhone', Size(390, 844), (top: 47.0, bottom: 34.0)),
     ('358 px', Size(358, 640), (top: 20.0, bottom: 0.0)),
   ]) {
-    for (final (language, title) in const [
-      (AppLanguage.de, 'Einkaufssumme'),
-      (AppLanguage.en, 'Shopping total'),
-    ]) {
-      testWidgets('$name, ${language.code}: at the end the total and the last '
-          'row lie above the add field and take taps', (tester) async {
+    for (final language in [AppLanguage.de, AppLanguage.en]) {
+      testWidgets('$name, ${language.code}: at the end the last '
+          'row lies above the add field and takes taps', (tester) async {
         final app = await pumpList(
           tester,
-          flags: {listDeclutterFlag, pricesFlag},
+          flags: {listDeclutterFlag},
           rows: 20,
           size: size,
           insets: insets,
           language: language,
           brightness: Brightness.dark,
           seed: (repo) => repo
-            ..remoteAdd('Milch', storeId: 'lidl', price: _price(119))
+            ..remoteAdd('Milch', storeId: 'lidl')
             ..remoteAdd('Kaffee', status: ItemStatus.bought),
         );
         for (var i = 0; i < 6; i++) {
@@ -378,10 +363,6 @@ void main() {
           await tester.pumpAndSettle();
         }
         final hex = tester.getRect(key('add-bar-hex'));
-        final total = tester.getRect(find.byType(SummaryBlock));
-        expect(total.bottom, lessThanOrEqualTo(hex.top), reason: '$total');
-        expect(total.top, greaterThan(insets.top));
-        expect(find.text(title), findsOneWidget);
         final used = key('recently-used');
         expect(tester.getRect(used).bottom, lessThanOrEqualTo(hex.top));
         await tester.tap(used.hitTestable());
@@ -432,113 +413,17 @@ void main() {
     );
   });
 
-  group('the total', () {
-    final priced = <String>{pricesFlag, listDeclutterFlag};
-
-    void seed(FakeRepository repo) => repo
-      ..remoteAdd('Milch', storeId: 'lidl', price: _price(119))
-      ..remoteAdd('Kaffee', status: ItemStatus.bought);
-
-    testWidgets('is a row after the open items, before Zuletzt verwendet', (
-      tester,
-    ) async {
-      await pumpList(tester, flags: priced, seed: seed);
-      final total = find.byType(SummaryBlock);
-      expect(total, findsOneWidget);
-      final rect = tester.getRect(total);
-      for (var i = 0; i < 3; i++) {
-        expect(
-          tester.getRect(row('Artikel $i')).bottom,
-          lessThanOrEqualTo(rect.top),
-        );
-      }
-      expect(tester.getRect(row('Milch')).bottom, lessThanOrEqualTo(rect.top));
-      expect(
-        rect.bottom,
-        lessThanOrEqualTo(tester.getRect(key('recently-used')).top),
-      );
-      expect(
-        tester.getRect(key('add-item-field')).top,
-        greaterThan(rect.bottom),
-        reason: 'not a bar over the add field',
-      );
-      expect(find.text('Einkaufssumme'), findsOneWidget);
-      // Three Artikel without a price: a floor (job 237).
-      expect(
-        tester.widget<Text>(key('total-amount')).textSpan?.toPlainText(),
-        'mind. 1,19\u00a0€',
-      );
-
-      // It scrolls with the list.
-      final before = rect.top;
-      await tester.drag(row('Artikel 1'), const Offset(0, -40));
-      await tester.pumpAndSettle();
-      expect(tester.getRect(total).top, lessThan(before));
-    });
-
-    testWidgets('flag off: the total stays the bar at the bottom', (
-      tester,
-    ) async {
-      await pumpList(tester, flags: const {pricesFlag}, seed: seed);
-      final total = find.byType(TotalBar);
-      expect(
-        find.ancestor(of: total, matching: find.byType(CustomScrollView)),
-        findsNothing,
-      );
-      expect(
-        tester.getRect(total).bottom,
-        lessThanOrEqualTo(tester.getRect(key('add-item-field')).top),
-      );
-    });
-
-    testWidgets('358 x 740 with the keyboard up: the price editor fits above '
-        'the keyboard and takes taps', (tester) async {
-      await pumpList(
-        tester,
-        flags: priced,
-        size: const Size(358, 740),
-        rows: 6,
-        seed: (repo) => repo.remoteAdd(
-          'Wasser',
-          storeId: 'lidl',
-          quantity: '2 Pack',
-          price: _price(69),
-        ),
-      );
-      final chip = find
-          .descendant(of: row('Wasser'), matching: find.byType(PriceChip))
-          .last;
-      await tester.ensureVisible(chip);
-      await tester.pumpAndSettle();
-      await tester.tap(chip.hitTestable());
-      await tester.pumpAndSettle();
-      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-      addTearDown(tester.view.resetViewInsets);
-      await tester.pumpAndSettle();
-
-      const visible = Rect.fromLTWH(0, 0, 358, 740 - 300);
-      final panel = tester.getRect(find.byType(PricePanel));
-      final layer = tester.getRect(key('list-header-layer'));
-      expect(panel.top, greaterThanOrEqualTo(layer.bottom), reason: '$panel');
-      expect(panel.bottom, lessThanOrEqualTo(visible.bottom), reason: '$panel');
-      for (final k in ['price-field', 'price-done', 'price-cancel']) {
-        expect(key(k).hitTestable(), findsOneWidget, reason: k);
-      }
-    });
-  });
-
   for (final scale in const [1.3, 1.6]) {
     for (final brightness in Brightness.values) {
       testWidgets('$scale text, ${brightness.name}: the header fits on '
           '358 px, the switcher keeps both lines', (tester) async {
         await pumpList(
           tester,
-          flags: {listDeclutterFlag, pricesFlag},
+          flags: {listDeclutterFlag},
           size: const Size(358, 740),
           textScale: scale,
           brightness: brightness,
-          seed: (repo) =>
-              repo.remoteAdd('Milch', storeId: 'lidl', price: _price(119)),
+          seed: (repo) => repo.remoteAdd('Milch', storeId: 'lidl'),
         );
         expect(tester.takeException(), isNull);
         final switcher = key('list-switcher');
@@ -553,12 +438,6 @@ void main() {
         }
         expect(tester.getSize(switcher).height, greaterThanOrEqualTo(48));
         expect(tester.getRect(key('list-edit')).right, lessThanOrEqualTo(358));
-        await tester.scrollUntilVisible(
-          find.byType(SummaryBlock),
-          100,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       });
     }
@@ -566,16 +445,15 @@ void main() {
 
   for (final size in const [Size(358, 760), Size(390, 844)]) {
     testWidgets('130 % text on ${size.width.toInt()} px: the tab pill keeps '
-        'Liste, Verlauf and Mehr', (tester) async {
+        'Liste and Mehr', (tester) async {
       await pumpList(
         tester,
-        flags: {listDeclutterFlag, groceryLogFlag},
+        flags: {listDeclutterFlag},
         size: size,
         textScale: 1.3,
       );
       for (final (tab, label) in [
         ('tab-list', 'Liste'),
-        ('tab-history', 'Verlauf'),
         ('tab-more', 'Mehr'),
       ]) {
         final text = find.descendant(of: key(tab), matching: find.text(label));
@@ -590,7 +468,7 @@ void main() {
   }
 
   /// A week's list as on Peter's phone (build 1325): dm, Lidl and items
-  /// without a store, some priced.
+  /// without a store.
   void weekly(FakeRepository repo) {
     repo
       ..remoteAdd(
@@ -599,14 +477,13 @@ void main() {
         brand: 'babylove',
         properties: 'Größe 3',
       )
-      ..remoteAdd('Zahnpasta', storeId: 'dm', price: _price(195))
+      ..remoteAdd('Zahnpasta', storeId: 'dm')
       ..remoteAdd('Frikadellen', storeId: 'lidl', categoryId: 'chilled')
       ..remoteAdd(
         'Milch',
         storeId: 'lidl',
         categoryId: 'chilled',
         quantity: '2',
-        price: _price(119),
       )
       ..remoteAdd('Joghurt', storeId: 'lidl', categoryId: 'chilled')
       ..remoteAdd('Butter', storeId: 'lidl', categoryId: 'chilled')
@@ -615,7 +492,7 @@ void main() {
       ..remoteAdd('Gurke', storeId: 'lidl', categoryId: 'produce')
       ..remoteAdd('Tomaten', storeId: 'lidl', categoryId: 'produce')
       ..remoteAdd('Paprika', storeId: 'lidl', categoryId: 'produce')
-      ..remoteAdd('Brot', storeId: 'lidl', price: _price(249))
+      ..remoteAdd('Brot', storeId: 'lidl')
       ..remoteAdd('Töpfchen')
       ..remoteAdd('Glühbirnen')
       ..remoteAdd('Kaffee', status: ItemStatus.bought);
@@ -631,12 +508,10 @@ void main() {
         (AppLanguage.en, Brightness.light),
       ]) {
         final shot = 'goldens/declutter-$name-${language.code}';
-        testWidgets('$shot: scrolled, and at the end with the total', (
-          tester,
-        ) async {
+        testWidgets('$shot: scrolled, and at the end', (tester) async {
           await pumpList(
             tester,
-            flags: {listDeclutterFlag, pricesFlag},
+            flags: {listDeclutterFlag},
             rows: 0,
             size: size,
             insets: insets,
@@ -658,7 +533,6 @@ void main() {
             );
             await tester.pumpAndSettle();
           }
-          // Back up a little: the total runs on under the add field.
           await tester.dragFrom(
             Offset(size.width / 2, size.height / 2),
             const Offset(0, 60),

@@ -190,13 +190,13 @@ void main() {
     expect(await cache.list('peter', 'home').load(), isNull);
   });
 
-  test("signing out forgets each user's trip (job 234)", () async {
-    await cache.saveKeptTrips('peter', '{"running":null}');
-    await cache.saveKeptTrips('lea', '{"running":null}');
-    expect(await cache.keptTrips('peter'), '{"running":null}');
+  test('signing out clears legacy trip and snooze records', () async {
+    final prefs = SharedPreferencesAsync();
+    await prefs.setString('trip.peter', '{}');
+    await prefs.setInt('trip.snooze.lea', 1);
     await cache.forget();
-    expect(await cache.keptTrips('peter'), isNull);
-    expect(await cache.keptTrips('lea'), isNull);
+    expect(await prefs.containsKey('trip.peter'), isFalse);
+    expect(await prefs.containsKey('trip.snooze.lea'), isFalse);
   });
 
   test('signing out forgets every user', () async {

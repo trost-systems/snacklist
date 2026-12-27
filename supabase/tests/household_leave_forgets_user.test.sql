@@ -172,16 +172,16 @@ select is(public.leave_household('00000000-0000-0000-0000-000000178b01') ->> 'de
   'the last member leaving still deletes the household');
 select pg_temp.logout();
 
--- The last member archiving keeps their links: the archive is theirs to bring back as it was.
-update public.app_switches set enabled = true where key = 'household_archive';
+-- A legacy client cannot archive, even if a stale configuration is recreated.
+insert into public.app_switches (key, enabled) values ('household_archive', true);
 select public.promotional_premium_sync('00000000-0000-0000-0000-000000178b02', true, '2100-01-01');
 create temp table raus_before as select pg_temp.links('00000000-0000-0000-0000-000000178b02', :pia) as pia;
 select pg_temp.login(:pia);
-select is(public.leave_household('00000000-0000-0000-0000-000000178b02', true) ->> 'archived', 'true',
-  'Pia, the last member of Raus, archives it');
+select throws_ok($$ select public.leave_household('00000000-0000-0000-0000-000000178b02', true) $$,
+  'P0001', 'archive_disabled', 'Pia cannot archive the household');
 select pg_temp.logout();
 select is(pg_temp.links('00000000-0000-0000-0000-000000178b02', :pia), (select pia from raus_before),
-  'and the archived household keeps every link of hers');
+  'a refused archive keeps every link of hers');
 
 select * from finish();
 rollback;

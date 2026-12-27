@@ -11,7 +11,7 @@
 //
 //   node journeys/store-done.mjs <evidence dir>
 import process from 'node:process';
-import { answerShopAsk, apiAs, capture, instance, itemRow, logger, member, openApp, reveal, signIn } from '../helpers/lib.mjs';
+import { apiAs, capture, instance, itemRow, logger, member, openApp, reveal, signIn } from '../helpers/lib.mjs';
 
 const [dir] = process.argv.slice(2);
 if (!dir) throw new Error('usage: store-done.mjs <evidence dir>');
@@ -54,11 +54,10 @@ async function store(name, chain) {
   return id;
 }
 
-async function tick(page, L, name) {
+async function tick(page, name) {
   const row = itemRow(page, name).first();
   await reveal(page, row);
   await row.click();
-  await answerShopAsk(page, L, 'shopAskNo');
   await row.waitFor({ state: 'detached', timeout: 10_000 }).catch(() => {});
 }
 
@@ -90,9 +89,9 @@ try {
   check(await open.count() === 1, 'Lidl am Markt has its app key in the header');
   check(await title.count() === 0, 'no card while Lidl am Markt has open items');
 
-  await tick(page, L, 'Haferkekse');
+  await tick(page, 'Haferkekse');
   check(await title.count() === 0, 'no card after the first of two ticks');
-  await tick(page, L, 'Leinsamen');
+  await tick(page, 'Leinsamen');
   await title.waitFor({ timeout: 10_000 });
   await page.evaluate(() => globalThis.scrollTo(0, 0));
   await capture(page, dir, '02-card');
@@ -133,7 +132,7 @@ try {
   check(await n.page.getByRole('group', { name: n.L('storeDoneTitle', { store: 'Lidl am Markt' }), exact: true }).count() === 0,
     'Noah, who only added the items, sees no card');
 
-  await tick(page, L, 'Senf');
+  await tick(page, 'Senf');
   await page.waitForTimeout(1_500);
   check(await page.getByRole('group', { name: L('storeDoneTitle', { store: 'Hofladen' }), exact: true }).count() === 0,
     'the unlinked Hofladen gets no card');
@@ -150,7 +149,7 @@ try {
 
   await add(lidl, 'Milch');
   await itemRow(page, 'Milch').first().waitFor({ timeout: 15_000 });
-  await tick(page, L, 'Milch');
+  await tick(page, 'Milch');
   await title.waitFor({ timeout: 10_000 });
   await capture(page, dir, '06-back-after-new-item');
   log('ok: a new item at Lidl am Markt, ticked off, brings the card back');
@@ -170,7 +169,7 @@ try {
   await add(lidl, 'Essig');
   await itemRow(page, 'Essig').first().waitFor({ timeout: 15_000 });
   await context.setOffline(true);
-  await tick(page, L, 'Essig');
+  await tick(page, 'Essig');
   await title.waitFor({ timeout: 10_000 });
   await close.first().click();
   await title.waitFor({ state: 'detached', timeout: 5_000 });

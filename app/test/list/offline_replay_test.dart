@@ -291,33 +291,6 @@ void main() {
       expect(sentButAdds(), [place]);
     });
 
-    test('a tick and its "Nein, nur abgehakt" survive a restart offline and '
-        "go to the partner's item, in order", () async {
-      repo.online = false;
-      final butter = add('Butter');
-      cubit
-        ..tick(butter)
-        ..declineShop(butter);
-      await settle();
-      await cubit.close();
-      cubit = ListCubit(repo, cache, userId: 'peter', grace: Duration.zero)
-        ..start();
-      await settle();
-      expect(
-        [for (final op in cubit.state.pending) op.runtimeType],
-        [AddItem, SetStatus, DeclineShop],
-      );
-      final leas = repo.remoteAdd('Butter');
-
-      await reconnect();
-      expect(cubit.state.pending, isEmpty);
-      expect(
-        [for (final op in sentButAdds()) (op.runtimeType, op.itemId)],
-        [(SetStatus, leas.id), (DeclineShop, leas.id)],
-      );
-      expect(repo.rows[leas.id]!.status, ItemStatus.bought);
-    });
-
     test('a merge whose kept item the partner deleted moves nothing queued '
         'for it onto the other item', () async {
       final moehren = add('2 Möhren');

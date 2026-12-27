@@ -99,7 +99,6 @@ String householdProblemText(
   HouseholdProblem.privateListUnavailable => l10n.flatDraftUnavailable,
   HouseholdProblem.tooManyAttempts => l10n.tooManyAttempts,
   HouseholdProblem.offline => l10n.householdOffline,
-  HouseholdProblem.archiveDisabled => l10n.householdArchiveDisabled,
   HouseholdProblem.declinedRecently =>
     independent ? l10n.joinDeclinedRecentlyList : l10n.joinDeclinedRecently,
   HouseholdProblem.tooManyHouseholds =>
