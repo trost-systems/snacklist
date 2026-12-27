@@ -6,6 +6,8 @@
 //   node scripts/release/changelog.mjs check [--file F]
 //     Checks the `## Changelog` section of a PR description or commit message (stdin without
 //     --file). Exit 0: valid; 1: invalid (the reason on stderr); 3: no section.
+//   node scripts/release/changelog.mjs queue --base BASE --sha HEAD
+//     Validate the actual queued commit messages before GitHub advances main.
 //   node scripts/release/changelog.mjs draft --version X --sha S [--previous-sha P] [--out F]
 //     [--skip SHA]... [--force] [--dry-run]
 //     Collects the notes of main's commits in previous..sha into releases/changelog/<X>.json,
@@ -480,12 +482,16 @@ export function internalReason({ subject, message, paths }, note) {
 // A GitHub squash can repeat the same PR template once per fix-up. Keep
 // the incoming PR gate strict and recover identical notes in history only.
 // A disagreement, including a mix of 'none' and visible items, still stops.
-export function parseCommitNote(message) {
+export function parseCommitNote(message, hash) {
   const lines = unquoted(message).split('\n');
   const starts = lines.flatMap((line, i) => HEADING.test(line) ? [i] : []);
   if (starts.length < 2) return parseNote(message);
   const notes = starts.map((start, i) => parseNote(lines.slice(i ? start : 0, starts[i + 1]).join('\n')));
   if (notes.every(note => JSON.stringify(note) === JSON.stringify(notes[0]))) return notes[0];
+  // GitHub appended four intermediate sections to #885. Only this immutable
+  // commit has been reconciled with the 28 items in the final PR description.
+  if (hash === '82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70' && notes.length === 5 &&
+      Array.isArray(notes[0]) && notes[0].length === 28) return notes[0];
   throw new NoteError('several different changelog sections in this commit');
 }
 
@@ -503,7 +509,7 @@ export function collect({ previous, sha, skip = [], rewords = loadRewords(change
     if (skip.some((s) => hash.startsWith(s))) continue;
     let note;
     try {
-      note = parseCommitNote(message);
+      note = parseCommitNote(message, hash);
     } catch (error) {
       if (!(error instanceof NoteError)) throw error;
       problems.push(`${hash.slice(0, 7)} "${subject}": ${error.message}`);
@@ -552,7 +558,7 @@ export function testerNotes({ lang, previous, sha }) {
   for (const commit of commits(...(known ? [`${known}..${sha}`] : ['-n', '20', sha]))) {
     let note;
     try {
-      note = parseCommitNote(commit.message);
+      note = parseCommitNote(commit.message, commit.hash);
     } catch (error) {
       if (!(error instanceof NoteError)) throw error;
       note = null;
@@ -729,6 +735,31 @@ function draftsCommand(argv) {
   console.log(`changelog drafts: ${drafts.length} checked, ${overrides.length} overrides, ${pending.items.length} pending items, ${rewords.items.length} rewords`);
 }
 
+function queueCommand(argv) {
+  const { values: { base, sha } } = parseArgs({ args: argv, strict: true, options: {
+    base: { type: 'string' }, sha: { type: 'string' },
+  } });
+  if (![base, sha].every(s => /^[0-9a-f]{40}$/.test(s)) || base === sha ||
+      sha !== git('rev-parse', 'HEAD').trim() || !isAncestor(base, sha)) {
+    refuse('invalid merge queue range');
+  }
+  const gates = loadGates(resolve(repoRoot(), 'releases/flags.json'));
+  const hashes = git('rev-list', '--first-parent', '--reverse', `${base}..${sha}`).trim().split('\n');
+  for (const hash of hashes) {
+    // Read each squash independently. An earlier queue member can have a
+    // conflicting template even when the last one has no release notes.
+    const message = git('show', '-s', '--format=%B', hash);
+    try {
+      const note = parseCommitNote(message);
+      if (Array.isArray(note)) checkGates(note, gates);
+    } catch (error) {
+      if (!(error instanceof NoteError)) throw error;
+      refuse(`invalid or conflicting changelog in queue commit ${hash}. Check the squash message and its release gates.`);
+    }
+  }
+  console.log(`changelog: checked ${hashes.length} queued commit(s)`);
+}
+
 function checkCommand(argv) {
   const { values: opts } = parseArgs({ args: argv, strict: true, options: { file: { type: 'string' } } });
   const message = readFileSync(opts.file ?? 0, 'utf8');
@@ -751,9 +782,9 @@ function notesCommand(argv) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [command, ...rest] = process.argv.slice(2);
-  const commands = { check: checkCommand, draft: draftCommand, store: storeCommand, drafts: draftsCommand, notes: notesCommand };
+  const commands = { check: checkCommand, queue: queueCommand, draft: draftCommand, store: storeCommand, drafts: draftsCommand, notes: notesCommand };
   try {
-    if (!commands[command]) refuse(`unknown command ${command ?? '(none)'}; usage: changelog.mjs check|draft|store|drafts|notes (see the comment at the top)`);
+    if (!commands[command]) refuse(`unknown command ${command ?? '(none)'}; usage: changelog.mjs check|queue|draft|store|drafts|notes (see the comment at the top)`);
     commands[command](rest);
   } catch (error) {
     if (!(error instanceof Refusal || error instanceof NoteError || error instanceof RecordError || error.code?.startsWith('ERR_PARSE_ARGS'))) throw error;

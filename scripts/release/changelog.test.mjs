@@ -840,11 +840,26 @@ describe('rewords.json', () => {
 });
 
 
-test('only identical squashed notes can be recovered from history', () => {
+test('ordinary squashes must have identical notes in every section', () => {
   const item = '## Changelog\nfixed\nde: Ein Fehler.\nen: A fix.\n';
   const repeated = item + '\n---\n' + item;
   assert.throws(() => parseNote(repeated), /several/);
   assert.deepEqual(parseCommitNote(repeated), parseNote(item));
   assert.equal(parseCommitNote('## Changelog\nnone\n## Changelog\nnone'), 'none');
   assert.throws(() => parseCommitNote(item + '## Changelog\nnone'), /different/);
+});
+
+test('the reconciled Market squash keeps the entire first section and all its gates only at the recorded commit', () => {
+  const hash = '82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70';
+  const first = note(...Array.from({ length: 28 }, (_, i) =>
+    item('new', `Eintrag ${i}.`, `Entry ${i}.`) + (i < 19 ? '\nflag: market-quick-add' : '')));
+  const extra = note(item('fixed', 'Früher.', 'Earlier.'));
+  const message = [first, extra, extra, note('none'), note('none')].join('\n---\n');
+  assert.deepEqual(parseCommitNote(message, hash), parseNote(first));
+  assert.throws(() => parseNote(message), /several/);
+  for (const other of [undefined, hash.slice(0, 8), hash.slice(0, -1) + '1']) {
+    assert.throws(() => parseCommitNote(message, other), /different/);
+  }
+  assert.throws(() => parseCommitNote(message.replace(first, extra), hash), /different/);
+  assert.throws(() => parseCommitNote(message + note('none'), hash), /different/);
 });

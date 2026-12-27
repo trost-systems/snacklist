@@ -3,14 +3,18 @@
 # `## Changelog` section of the commit main takes (docs/CHANGELOG.md), structure only, never wording. On a pull_request run, ci.yml checks out the merge commit (HEAD^1 the base, HEAD^2
 # the PR head): it checks the PR head's message, which scripts/push-pr.sh writes from the PR
 # description. A head pushed without push-pr.sh has no section in its message yet; then the PR
-# description in the event counts, which merge-pr.sh would land. Without a pull_request event
-# (verify.sh) it checks HEAD's message, if that has a section; push-pr.sh checks the description.
+# description in the event counts. The queue checks each resulting squash message.
+# Locally verify.sh checks HEAD if it has a section. push-pr.sh checks the description.
 set -euo pipefail
 source "$(dirname "$0")/../lib.sh"
 cd "$REPO_ROOT"
+node scripts/release/changelog.mjs drafts
+if [[ ${GITHUB_EVENT_NAME:-} == merge_group ]]; then
+  base="$(jq -er '.merge_group.base_sha' "$GITHUB_EVENT_PATH")"
+  exec node scripts/release/changelog.mjs queue --base "$base" --sha "$GITHUB_SHA"
+fi
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-node scripts/release/changelog.mjs drafts
 has_section() { node scripts/release/changelog.mjs check --file "$1" >/dev/null 2>&1 || [[ $? != 3 ]]; }
 
 if [[ ${GITHUB_EVENT_NAME:-} == pull_request ]]; then
