@@ -47,7 +47,7 @@ test('the CLI uses the live record, carries the emergency mobile pause and rejec
   const root = realpathSync(tempDir());
   const site = join(root, 'site');
   mkdirSync(site);
-  for (const f of ['build.mjs', 'releases.mjs', 'mobile-releases.mjs', 'landing.mjs', 'waitlist.mjs', 'report.mjs', 'agent.mjs', 'history.mjs', 'guide-data.mjs', 'api', 'config.json', 'vercel.json', 'package.json', 'config', 'scripts', 'public', 'content']) cpSync(join(SITE_DIR, f), join(site, f), { recursive: true });
+  for (const f of ['build.mjs', 'releases.mjs', 'mobile-releases.mjs', 'landing.mjs', 'market-home.mjs', 'kitchen.mjs', 'social-preview.mjs', 'art', 'waitlist.mjs', 'report.mjs', 'agent.mjs', 'history.mjs', 'guide-data.mjs', 'api', 'config.json', 'vercel.json', 'package.json', 'config', 'scripts', 'public', 'content']) cpSync(join(SITE_DIR, f), join(site, f), { recursive: true });
   symlinkSync(join(SITE_DIR, 'node_modules'), join(site, 'node_modules'));
   mkdirSync(join(root, 'releases'));
   mkdirSync(join(root, 'app'));

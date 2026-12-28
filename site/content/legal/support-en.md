@@ -1,16 +1,16 @@
 ---
 title: Help and contact
-description: "Help with Snacklist: how to reach us, and answers to common questions about your household, account, Siri and AI assistants."
+description: "Help with Snacklist: how to reach us, and answers to common questions about lists, your account, Siri and AI assistants."
 locale: en
 path: /en/support
 translation_key: support
-updated: 2026-12-17
+updated: 2026-12-28
 draft: false
 ---
 
 # Help and contact
 
-Snacklist is a shared shopping list for one household. Whatever one person adds, everyone else in the household sees right away. Snacklist groups your items by store, in the order you walk through it. It runs on iPhone, Android and in the browser.
+Use Snacklist to shop on your own or share a list with others. When you add something, everyone on that list sees it right away. Snacklist sorts items by store and the order you walk through it. It runs on iPhone, Android and in the browser.
 
 ## How to get help
 
@@ -24,7 +24,7 @@ Who is responsible for Snacklist is in the [imprint](/en/imprint). How Snacklist
 
 ### What happens with my email address?
 
-If you sign in with email, we send a link to that address, and if you signed up for an email when the app launches and ticked the box, we send you that one email. Details are in the [privacy policy](/en/privacy).
+If you sign in with email, we send a sign-in link to that address. See our [privacy policy](/en/privacy) for details.
 
 ### How do I install Snacklist?
 
@@ -32,11 +32,11 @@ Snacklist is in the App Store for iPhone and on Google Play for Android. Search 
 
 ### How do I invite someone?
 
-Tap your household's name at the top left of the list, then **Invite**. Share the link or the code. An invite is valid for one person. Revoke open invites on the members page under **Open invites**.
+Tap the list name at the top left. Open the menu beside the list you want to share. Tap **Invite**, then **Create link and code**. Share the link or the code. The invitation is for that list only.
 
-### How do I join a household with a code?
+### How do I join a list with a code?
 
-Open the invite link you received, or tap your household's name at the top left of the list, then **Households** and **Join with a code**, and enter the code. Snacklist shows you which household you are joining first. If you are brand new, on the **What should your household be called?** step tap **Join existing household** and enter the code.
+Open the invite link. If you have a code, tap the list name at the top left, then **Join with a code**. Enter the code and check the list name before you tap **Join list**.
 
 ### How do I export my data?
 
@@ -44,7 +44,7 @@ Tap **More**, then **Account** and **Export my data**. You get everything stored
 
 ### How do I delete my account?
 
-Tap **More**, then **Account** and **Delete account**, and confirm by typing DELETE. Your account, your profile, your access keys and connected apps are deleted right away. If others stay in the household, they keep the list; your items stay there without your name. If you are the last member, the whole household is deleted. If you have Snacklist Premium, it ends with your account.
+Tap **More**, then **Account** and **Delete account**, and confirm by typing DELETE. Your account, your profile, your access keys and connected apps are deleted right away. Other members keep the shared list. Your items stay there without your name. Lists where you are the last member are deleted. If you have Snacklist Premium, it ends with your account.
 
 Apple or Google keep billing a yearly subscription: cancel it first in the App Store or on Google Play. Whether you can get your money back is under "Can I get a refund for Snacklist Premium?".
 
@@ -52,9 +52,9 @@ Deleted data stays in our encrypted backups for up to 90 more days, then it is g
 
 Without the app: write to [support@snacklist.app](mailto:support@snacklist.app).
 
-### What happens to Snacklist Premium if I leave a household?
+### What happens to Snacklist Premium if I leave a list?
 
-Snacklist Premium belongs to your account and applies in every household you are a member of. If you leave a household, you keep Premium. If you leave it as its last member, the household is deleted, but your Premium stays.
+Snacklist Premium belongs to your account and applies to all your lists. If you leave a list, you keep Premium. If you leave as its last member, the list is deleted, but your Premium stays.
 
 For refunds, see "Can I get a refund for Snacklist Premium?".
 
@@ -65,13 +65,13 @@ You take out the Snacklist Premium yearly plan with Apple or Google, and you can
 - **iPhone:** open [Subscriptions in your Apple Account](https://apps.apple.com/account/subscriptions), choose Snacklist, "Cancel Subscription" ([Apple's guide](https://support.apple.com/en-us/118428)).
 - **Android:** open [Subscriptions on Google Play](https://play.google.com/store/account/subscriptions), choose Snacklist, "Cancel subscription" ([Google's guide](https://support.google.com/googleplay/answer/7018481?hl=en)).
 
-If you cancel at least 24 hours before the end of the paid year, the plan doesn't renew, and Premium stays until the end of that year. Then Premium ends; your list and everything else stay (see "What happens when my Premium ends?"). If you live in Germany, you can also cancel early with immediate effect and get the rest refunded pro rata: with Apple at any time through Apple Support, with Google after the first year through "Cancel immediately", where offered (details: [Apple](https://www.apple.com/legal/internet-services/itunes/de/terms.html), [Google](https://support.google.com/googleplay/answer/15576180?hl=en)). Deleting the app, leaving a household or deleting your Snacklist account does not cancel the plan.
+If you cancel at least 24 hours before the end of the paid year, the plan doesn't renew, and Premium stays until the end of that year. Then Premium ends; your list and everything else stay (see "What happens when my Premium ends?"). If you live in Germany, you can also cancel early with immediate effect and get the rest refunded pro rata: with Apple at any time through Apple Support, with Google after the first year through "Cancel immediately", where offered (details: [Apple](https://www.apple.com/legal/internet-services/itunes/de/terms.html), [Google](https://support.google.com/googleplay/answer/15576180?hl=en)). Deleting the app, leaving a list or deleting your Snacklist account does not cancel the plan.
 
 If you buy the one-time purchase while your yearly plan runs, the plan keeps running until you cancel it; the rest of the plan year is not refunded automatically. How to get money back for it is under "Can I get a refund for Snacklist Premium?".
 
 ### What happens when my Premium ends? {#premium-ends}
 
-If your yearly plan ends or your purchase is refunded, we don't delete anything. Your households, lists, prices, shopping trips and the full history stay stored. The history in the app goes back to showing only the last 4 weeks of trips. Connections with AI assistants and access keys stay stored; AI assistants and the Snacklist API work with them again once you have Premium again. Siri and Alexa stay free. You keep using everything that is free as before.
+If your yearly plan ends or your purchase is refunded, we don't delete anything. You can still use and share your lists. Siri, Alexa and all other free features keep working. Your AI assistant connections and access keys stay saved. If you get Premium again, your assistants and the Snacklist API work again without a new setup.
 
 ### Can I get a refund for Snacklist Premium?
 
@@ -95,16 +95,22 @@ Yes, with a Shortcut you set up once yourself in the Shortcuts app. Right now th
 :::
 
 ::: once native-siri
-Yes. On iPhone with iOS 17 or later you can do it directly with the Snacklist app, with no shortcut of your own, as soon as you're signed in and in a household. The first time, iOS asks whether you want to use Snacklist with Siri. Tap Allow. Say for example "Snacklist add", or "Snacklist what's on the list" to hear your list. It works in English and German. Apple turns your speech into text; we only receive the text, not a recording. Section 7 of the [privacy policy](/en/privacy) has the details. You can still use the older way with your own shortcut, but you no longer need it.
+Yes. On iPhone with iOS 17 or later you can do it directly with the Snacklist app, with no shortcut of your own, as soon as you're signed in and have a list. The first time, iOS asks whether you want to use Snacklist with Siri. Tap Allow. Say for example "Snacklist add", or "Snacklist what's on the list" to hear your list. It works in English and German. Apple turns your speech into text; we only receive the text, not a recording. Section 7 of the [privacy policy](/en/privacy) has the details. You can still use the older way with your own shortcut, but you no longer need it.
 :::
 
 ### Can I add items with Alexa?
 
-Yes, with the Snacklist skill for Alexa. Enable it in the Alexa app and link it to your Snacklist account. Then say, for example, "Alexa, ask Snacklist to add milk and eggs" or "Alexa, ask Snacklist what's on the list". The skill understands English and German, depending on the language your Alexa device is set to. To end the connection, disable the skill in the Alexa app or disconnect **Amazon Alexa** in Snacklist under **More** → **Access**. You find the skill in the [Alexa Skill Store](alexa-skill:en). The guide [Snacklist with Alexa](/en/guides/alexa) explains more.
+Yes, with the Snacklist skill for Alexa. Enable it in the Alexa app and link it to your Snacklist account. Then say, for example, "Alexa, ask Snacklist to add milk and eggs" or "Alexa, ask Snacklist what's on the list". The skill understands English and German, depending on the language your Alexa device is set to. To end the connection, disable the skill in the Alexa app or disconnect **Amazon Alexa** in Snacklist under **More** → **Integrations & Access**. You find the skill in the [Alexa Skill Store](alexa-skill:en). The guide [Snacklist with Alexa](/en/guides/alexa) explains more.
 
 ### Can I use Snacklist with an AI assistant?
 
-Yes, with AI assistants that can add their own MCP servers, through Snacklist's MCP server. Whether your assistant can, and on which plan, is up to its provider. There's a step-by-step guide for [Claude](/en/guides/claude). Tap **More**, then **Access**. The MCP server's address is shown there. You connect the assistant by signing in or with an access key. Under **Connected apps** and **Access keys** you see every connection and can revoke it at any time.
+Yes, with Snacklist Premium on your account and an assistant that supports MCP. Availability depends on your assistant and its plan.
+
+In Snacklist, open **More** → **Integrations & Access** and tap **Copy setup instructions**. Open your AI app and paste the message into the chat. If the assistant can’t connect, go back to Snacklist and tap **Didn’t work? Set up manually**.
+
+Sign in to Snacklist and check which lists and permissions the assistant requests before you approve. You can disconnect it under **Connected apps**.
+
+There's a step-by-step guide for [Claude](/en/guides/claude).
 
 ### I found a bug or have an idea. What do I do?
 

@@ -45,6 +45,13 @@ share their markup and differ only in the strings: change both.
 `cleanUrls` serves `de.html` at `/de`; it also redirects `/<x>.html` and
 `/index` paths, which no MCP client uses.
 
+The page uses the Berry palette and a Pickle shopping list. Run
+`node site/scripts/market-assets.mjs` from the repository root to sync its
+local marks, palette and product drawings. Check both locales and appearances
+at 320 px and with 200% text. On clipboard denial the page selects the public
+address and explains how to copy it. Without the clipboard API it shows the
+address alone. No connection is made by visiting this page.
+
 Each destination carries a query marker for the host it came from:
 `via=mcp-snacklist`, or `via=mcp-hummlist` for the old host (kept until R1). That tells the function to
 advertise that host as the resource and

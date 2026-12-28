@@ -4,7 +4,7 @@ description: "Siri works with Snacklist in English and German. The Shortcut setu
 slug: siri-shortcut
 locale: en
 translation_key: siri-shortcut
-updated: 2026-12-02
+updated: 2026-12-26
 ---
 
 # Snacklist with Siri
@@ -13,7 +13,7 @@ Siri works with Snacklist in English and German. You can add items with a Shortc
 
 ## Siri without a Shortcut {#without-setup since=1.0.0 once=native-siri}
 
-With the current app you don't need a Shortcut. Once you're signed in to Snacklist and belong to a household, Siri knows Snacklist, in English and in German. The first time, iOS asks whether you want to use Snacklist with Siri. Tap Allow.
+With the current app you don't need a Shortcut. Once you're signed in to Snacklist and have a list, Siri knows Snacklist, in English and in German. The first time, iOS asks whether you want to use Snacklist with Siri. Tap Allow.
 
 > **You:** Hey Siri, Snacklist add.
 > **Siri:** What should I add?
@@ -30,6 +30,6 @@ Siri understands these phrases:
 
 Siri says "Added" only after Snacklist has saved the items. Without internet or when something goes wrong, Siri says that nothing was added. Then just try again.
 
-You'll also find these phrases in the app under **More** → **Access** → **Show Siri phrases**. There you'll also see "Siri (this iPhone)": that's the sign-in Siri uses for you. It ends when you sign out of Snacklist.
+You'll also find these phrases in the app under **More** → **Integrations & Access** → **Show Siri phrases**. There you'll also see "Siri (this iPhone)": that's the sign-in Siri uses for you. It ends when you sign out of Snacklist.
 
-If you set up the old German Shortcut, it keeps working. You can delete it and revoke its token under **More** → **Access**.
+If you set up the old German Shortcut, it keeps working. You can delete it and revoke its token under **More** → **Integrations & Access**.

@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 // Writes the Snacklist app icon and the splash screens for iOS, Android and the web, the
-// Alexa skill's icons, the site's and the MCP page's copies and the store listing icons.
-// App launcher and splash slots take the Market Sprig apple from design/app-icon/market/
-// (staged from design/studio/platform/). Everything else still comes from an art module
-// (art/ai1.mjs, "Soft tile", unless --art names another) and design/tokens/snacklist.tokens.json.
-// Node only, no packages and no network.
+// Alexa skill, mail fallback and store listing icons. The Market Sprig launch assets
+// come from design/app-icon/market/. Older artwork uses the art module (art/ai1.mjs
+// unless --art names another) and design/tokens/snacklist.tokens.json.
+// site/scripts/market-assets.mjs owns the site and MCP icons. No packages or network.
 //   node design/app-icon/build.mjs             writes every platform file
 //   node design/app-icon/build.mjs --check     writes nothing, exits 1 when a file differs
 //   node design/app-icon/build.mjs --previews  writes docs/screenshots/385/icon/ and prints the
@@ -236,11 +235,6 @@ function outputs() {
 
   add(`${WEB}/favicon.svg`, faviconSvg());
   add(`${WEB}/favicon.png`, icon('light', 48, { mask: 'rounded' }));
-  // The site's and the MCP page's copies of the web icons.
-  add('site/public/favicon.svg', faviconSvg());
-  add('site/public/favicon.png', icon('light', 48, { mask: 'rounded' }));
-  add('site/public/apple-touch-icon.png', icon('light', 180));
-  add('mcp-proxy/public/static/logo.svg', faviconSvg());
   add(`${WEB}/icons/Icon-192.png`, icon('light', 192, { mask: 'rounded' }));
   add(`${WEB}/icons/Icon-512.png`, icon('light', 512, { mask: 'rounded' }));
   // Maskable: the whole image is the 108 dp canvas, like Android's adaptive icon, so the art

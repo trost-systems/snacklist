@@ -320,7 +320,7 @@ test('the help pages answer refund and yearly-plan questions while premium-launc
       '/support',
       'support.html',
       'Kann ich Snacklist Premium zurückgeben?',
-      'Was passiert mit Snacklist Premium, wenn ich einen Haushalt verlasse?',
+      'Was passiert mit Snacklist Premium, wenn ich eine Liste verlasse?',
       ['Wie kündige ich das Jahresabo?', 'Was passiert, wenn mein Premium endet?'],
       /reportaproblem\.apple\.com/,
       /Zu Erstattungen siehe/,
@@ -330,7 +330,7 @@ test('the help pages answer refund and yearly-plan questions while premium-launc
       '/en/support',
       'en/support.html',
       'Can I get a refund for Snacklist Premium?',
-      'What happens to Snacklist Premium if I leave a household?',
+      'What happens to Snacklist Premium if I leave a list?',
       ['How do I cancel the yearly plan?', 'What happens when my Premium ends?'],
       /reportaproblem\.apple\.com/,
       /For refunds, see/,
@@ -345,7 +345,7 @@ test('the help pages answer refund and yearly-plan questions while premium-launc
   for (const [route, file, refund, leave, plan, refundText, pointer, billing] of pages) {
     for (const site of [held, live]) {
       const asked = questions(site, route);
-      assert.ok(asked.includes(leave), `${route} keeps the leave-household question`);
+      assert.ok(asked.includes(leave), `${route} keeps the leave-list question`);
       assert.ok(asked.includes(refund), `${route} answers the refund question while premium-launch is ${site === held ? 'held' : 'released'}`);
       for (const heading of plan) assert.ok(asked.includes(heading), `${route} answers "${heading}"`);
       assert.deepEqual(faqLd(site, route), asked);

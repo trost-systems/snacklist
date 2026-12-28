@@ -300,13 +300,13 @@ test('the route files call the handler with process.env and the global fetch', a
   try {
     const closed = await read(await signupRoute.POST(request('signup')));
     assert.equal(closed.status, 410, 'launch closes a new sign-up before the handler');
-    await confirmRoute.POST(request('confirm', { body: { token: 't' } }));
+    assert.equal((await confirmRoute.POST(request('confirm', { body: { token: 't' } }))).status, 410);
     await unsubscribeRoute.POST(request('unsubscribe', { body: { id: 'i', sig: 's' } }));
     const page = await unsubscribeRoute.GET(request('unsubscribe', { method: 'GET', query: '?id=i&s=s&l=en' }));
     assert.equal(page.headers.get('location'), '/en/waitlist/unsubscribe#id=i&s=s');
-    assert.deepEqual(up.calls.map((c) => c.url.split('/').pop()), ['confirm', 'unsubscribe']);
+    assert.deepEqual(up.calls.map((c) => c.url.split('/').pop()), ['unsubscribe']);
     delete process.env.WAITLIST_PROXY_SECRET;
-    assert.equal((await confirmRoute.POST(request('confirm', { body: { token: 't' } }))).status, 404, 'env is read per request');
+    assert.equal((await unsubscribeRoute.POST(request('unsubscribe', { body: { id: 'i', sig: 's' } }))).status, 404, 'env is read per request');
     assert.equal((await signupRoute.POST(request('signup'))).status, 410, 'a closed sign-up does not depend on the env');
   } finally {
     process.env = saved.env;
@@ -314,7 +314,7 @@ test('the route files call the handler with process.env and the global fetch', a
   }
 });
 
-test('at stage launch a sign-up is gone and confirm and unsubscribe still reach the upstream', async () => {
+test('production closes both registration steps even with a preview override, and still forwards unsubscribe', async () => {
   const saved = { env: { ...process.env }, fetch: globalThis.fetch };
   const up = upstream(200, '{"status":"ok"}');
   Object.assign(process.env, ENV);
@@ -331,14 +331,19 @@ test('at stage launch a sign-up is gone and confirm and unsubscribe still reach 
     assert.equal(up.calls.length, 0, 'no upstream call, so no row and no mail');
     const confirm = await read(await confirmRoute.POST(request('confirm', { body: { token: 't' } })));
     const removed = await read(await unsubscribeRoute.POST(request('unsubscribe', { body: { id: 'i', sig: 's' } })));
-    assert.equal(confirm.status, 200);
+    assert.equal(confirm.status, 410);
+    assert.deepEqual(confirm.body, { error: 'closed' });
+    assert.equal(confirm.cache, 'no-store');
     assert.equal(removed.status, 200);
-    assert.deepEqual(up.calls.map((c) => c.url.split('/').pop()), ['confirm', 'unsubscribe']);
+    assert.deepEqual(up.calls.map((c) => c.url.split('/').pop()), ['unsubscribe']);
     delete process.env.VERCEL_ENV;
     process.env.SITE_STAGE = 'waitlist';
     const open = await read(await signupRoute.POST(request('signup')));
     assert.equal(open.status, 200, 'a waitlist-stage preview still forwards a sign-up');
     assert.equal(up.calls.at(-1).url.split('/').pop(), 'signup');
+    const confirmed = await read(await confirmRoute.POST(request('confirm', { body: { token: 't' } })));
+    assert.equal(confirmed.status, 200);
+    assert.equal(up.calls.at(-1).url.split('/').pop(), 'confirm');
   } finally {
     process.env = saved.env;
     globalThis.fetch = saved.fetch;

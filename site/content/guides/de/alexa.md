@@ -4,7 +4,7 @@ description: "Mit dem Snacklist-Skill für Alexa kannst du Sachen per Sprache au
 slug: alexa
 locale: de
 translation_key: alexa
-updated: 2026-11-22
+updated: 2026-12-26
 ---
 
 # Snacklist per Alexa: Skill einrichten
@@ -14,12 +14,12 @@ Mit dem Snacklist-Skill für Alexa kannst du Sachen per Sprache auf deine Snackl
 > **Du:** Alexa, sag Snacklist, füg Milch und Eier hinzu.
 > **Der Skill:** Ich habe Milch und Eier auf die Snacklist gesetzt.
 
-Der Skill schickt deinen Satz an Snacklist. Snacklist teilt ihn in einzelne Einträge auf, setzt jeden an die passende Stelle der Liste, und die Einträge erscheinen sofort auf allen Geräten in eurem Haushalt. Der Skill versteht Deutsch und Englisch, je nachdem, auf welche Sprache dein Alexa-Gerät eingestellt ist.
+Der Skill schickt deinen Satz an Snacklist. Snacklist teilt ihn in einzelne Einträge auf, setzt jeden an die passende Stelle der Liste, und die Einträge erscheinen sofort auf allen Geräten mit dieser Liste. Der Skill versteht Deutsch und Englisch, je nachdem, auf welche Sprache dein Alexa-Gerät eingestellt ist.
 
 ## Was du brauchst
 
 - ein Amazon-Konto, die Alexa-App auf deinem Handy und ein Alexa-Gerät, das auf Deutsch (oder Englisch) eingestellt ist
-- die Snacklist-App, in der du angemeldet bist und zu einem Haushalt gehörst
+- die Snacklist-App, in der du angemeldet bist und eine Liste hast
 - etwa fünf Minuten
 
 ## Schritt 1: Skill aktivieren und Konto verknüpfen
@@ -77,7 +77,7 @@ Was schon auf der Liste steht, kommt nicht doppelt dazu. Der Skill sagt dann zum
 
 Du kannst den Skill auch erst öffnen: „Alexa, öffne Snacklist“. Der Skill fragt „Was soll auf die Liste? Sag zum Beispiel: füge Milch und Eier hinzu.“
 
-Hat der Skill nichts verstanden, fragt er einmal nach: „Das habe ich nicht verstanden. Was soll auf die Liste?“ Klappt es auch dann nicht, kommt die Antwort „Das habe ich leider nicht verstanden. Ich habe nichts auf die Snacklist gesetzt.“ Snacklist trägt nie etwas ein, das nur geraten ist. Alles, was du hinzufügst, sehen alle in eurem Haushalt sofort.
+Hat der Skill nichts verstanden, fragt er einmal nach: „Das habe ich nicht verstanden. Was soll auf die Liste?“ Klappt es auch dann nicht, kommt die Antwort „Das habe ich leider nicht verstanden. Ich habe nichts auf die Snacklist gesetzt.“ Snacklist trägt nie etwas ein, das nur geraten ist. Alles, was du hinzufügst, sehen alle auf dieser Liste sofort.
 
 ## Liste vorlesen lassen
 
@@ -97,19 +97,19 @@ Statt „was auf der Liste steht“ geht auch „Alexa, frag Snacklist, was brau
 | Die Antwort lautet „Ich konnte keine Liste finden unter Snacklist“, oder die Sache landet auf der Einkaufsliste der Alexa-App. | Im Satz fehlte „sag Snacklist“. Dann landet er in den Listen der Alexa-App. | Sag „Alexa, sag Snacklist, setz Milch drauf“ oder erst „Alexa, öffne Snacklist“ (siehe [Damit dein Satz beim Snacklist-Skill ankommt](#snacklist-erreichen)). |
 | Die Antwort lautet „Ich weiß nicht“, oder ein anderer Name wird verstanden. | „Snacklist“ wurde nicht erkannt. | Sag den Namen deutlich in zwei Silben, „Snack-list“, oder fang mit „Alexa, öffne Snacklist“ an. |
 | „Bitte verknüpfe zuerst dein Snacklist-Konto in der Alexa-App. Ich habe dir dort eine Karte dazu geschickt.“ | Der Skill ist nicht oder nicht mehr mit deinem Snacklist-Konto verknüpft. | Tippe auf der Seite des Skills in der Alexa-App auf **Konto verknüpfen** und mach weiter wie in Schritt 1. |
-| „Du bist noch in keinem Haushalt …“ | Dein Snacklist-Konto gehört zu keinem Haushalt. | Leg in der App einen Haushalt an oder tritt einem bei. |
+| „Du bist noch in keinem Haushalt …“ | Dein Konto hat noch keine Liste. | Leg in der App eine Liste an oder tritt einer bei. |
 | „Mehr als dreißig auf einmal gehen nicht …“ | Du hast mehr als 30 Sachen in einem Satz gesagt. Die ersten 30 stehen auf der Liste. | Sag den Rest noch einmal. |
 | „Das waren gerade sehr viele Sachen auf einmal …“ | In einer Minute gehen höchstens 30 Sachen auf die Liste. | Warte eine Minute und sag es noch einmal. |
 | „Entschuldigung, das hat gerade nicht geklappt …“ | Snacklist ist gerade nicht erreichbar. | Versuch es gleich noch einmal. |
-| Ein Eintrag steht im falschen Laden. | Snacklist hat den Eintrag einem anderen Laden zugeordnet. | Halte den Eintrag in der App kurz gedrückt. Tippe im Fenster, das sich öffnet, auf den Laden, wähle den richtigen und tippe auf **Fertig**. Snacklist merkt sich das für euren ganzen Haushalt. |
+| Ein Eintrag steht im falschen Laden. | Snacklist hat den Eintrag einem anderen Laden zugeordnet. | Tippe in der App auf den Artikelnamen. Tippe im Fenster, das sich öffnet, auf den Laden, wähle den richtigen und tippe auf **Fertig**. Snacklist merkt sich das für diese Liste. |
 
 ## Den Skill wieder abschalten
 
 Du hast zwei Möglichkeiten. Jede beendet die Verbindung:
 
 - **In der Alexa-App:** Tippe auf **Mehr**, such nach dem Skill **Snacklist** und tippe auf seiner Seite auf **Skill deaktivieren**.
-- **In Snacklist:** Tippe auf **Mehr** und dann auf **Zugänge**. Tippe unter **Verbundene Apps** neben **Amazon Alexa** auf das Symbol zum Trennen. Die App fragt „Amazon Alexa trennen?“. Bestätige mit **Trennen**. Der Skill verliert sofort den Zugriff auf deine Liste.
+- **In Snacklist:** Tippe auf **Mehr** und dann auf **Integrationen & Zugänge**. Tippe unter **Verbundene Apps** neben **Amazon Alexa** auf das Symbol zum Trennen. Die App fragt „Amazon Alexa trennen?“. Bestätige mit **Trennen**. Der Skill verliert sofort den Zugriff auf deine Liste.
 
-Trennst du nur die Kontoverknüpfung in der Alexa-App, ohne den Skill zu deaktivieren, bleibt „Amazon Alexa“ unter **Mehr** → **Zugänge** stehen. Trenn es dann dort auch.
+Trennst du nur die Kontoverknüpfung in der Alexa-App, ohne den Skill zu deaktivieren, bleibt „Amazon Alexa“ unter **Mehr** → **Integrationen & Zugänge** stehen. Trenn es dann dort auch.
 
 Fragen oder Probleme? Schreib mir in der App über **Mehr** → **Feedback & Ideen**.

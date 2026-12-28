@@ -1,7 +1,7 @@
 // The waitlist's parts of the site (job 82, docs/WAITLIST.md): the sign-up form on the landing
 // pages and the pages behind the links in the mails, where a button confirms an address (the
-// person's consent, with its own text and the launch-news box) or deletes a sign-up. public/waitlist.js drives them: every element with
-// `data-when` shows only in the states it lists, and the page's `data-state` names the current one.
+// person's consent, with its own text and the launch-news box) or deletes a sign-up. The launch
+// site ships the email actions only. Each element with data-when shows in the states it lists.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { CopyError } from './landing.mjs';
@@ -13,7 +13,7 @@ export const ACTION_PAGES = {
   unsubscribe: { de: '/de/warteliste/abmelden', en: '/en/waitlist/unsubscribe' },
 };
 
-// Messages public/waitlist.js copies into a field's error or the status line, by key.
+// Messages public/mail-form.js copies into a field's error or the status line, by key.
 const MESSAGES = {
   'email-missing': 'waitlist.error.email-missing',
   'email-invalid': 'waitlist.error.email-invalid',
@@ -88,15 +88,27 @@ const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><pa
 // button is pressed (mail scanners open links). States: ready, sending, failed (the button
 // again, with a message), then done or invalid.
 const back = (locale, { md }) => `<p><a class="link-strong" href="/${locale}" data-copy-id="waitlist.back">${md('waitlist.back')}</a></p>`;
+const callToAction = (locale, { md }, cta) => `<p><a class="hex" href="/${locale}#${cta.anchor[locale]}"><span class="face" data-copy-id="${cta.id}">${md(cta.id)}</span></a></p>`;
 const ACTIONS = {
   confirm: {
     done: 'confirmed',
     button: 'hex',
     afterDone: (locale, reader) => `${reader.el('p', 'waitlist.confirm.done-line')}\n${back(locale, reader)}`,
-    afterInvalid: (locale, { md }, cta) => `<p><a class="hex" href="/${locale}#${cta.anchor[locale]}"><span class="face" data-copy-id="${cta.id}">${md(cta.id)}</span></a></p>`,
+    afterInvalid: callToAction,
   },
   unsubscribe: { done: 'deleted', button: 'hex hex--tomato', afterDone: back, afterInvalid: back },
 };
+
+// Keep old URLs useful without reading the token or requesting consent for an ended beta.
+export function availablePage({ locale, reader, cta }) {
+  return `<div class="wl-page">
+${reader.el('h1', 'launch.available')}
+<div class="wl-panel">
+${reader.el('p', 'launch.no-invite')}
+${callToAction(locale, reader, cta)}
+</div>
+</div>`;
+}
 
 // The confirmation page carries the consent itself (Legal N-73, N-74): Legal's text
 // (`consent`, waitlist-confirm-<locale>-v<n>) and the launch-news box, unticked; the button sends

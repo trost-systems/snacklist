@@ -133,7 +133,6 @@ supabase/tests/revenuecat_promotional.test.sql  # 6: old product ids
 app/android/app/src/main/kotlin/com/snacklist/app/widget/WidgetPayload.kt  # 8: reads the widget key builds before the rename wrote
 app/ios/HomeWidget/ListSnapshot.swift  # 8: reads the widget key builds before the rename wrote
 mcp-proxy/vercel.json  # 8: via=mcp-hummlist for the mcp.hummlist.com host
-mcp-proxy/public/static/page.css  # 8: the page is served on mcp.hummlist.com too
 mcp-proxy/README.md  # 8, 10: mcp.hummlist.com host and via=mcp-hummlist; Vercel project hummlist-mcp
 scripts/mcp-proxy-routes_test.ts  # 8: tests the mcp.hummlist.com host routing
 supabase/functions/mcp/handler.ts  # 8: maps via=mcp-hummlist to mcp.hummlist.com

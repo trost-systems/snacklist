@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import matter from 'gray-matter';
-import { buildSite, guide, htmlRoutes, meta, CONTENT_DIR } from './helpers.mjs';
+import { buildSite, guide, htmlRoutes, meta, CONTENT_DIR, REPO_DIR } from './helpers.mjs';
 
 test('every built page has one h1 and no skipped heading levels', () => {
   const { outDir, page } = buildSite();
@@ -55,8 +55,58 @@ test('OG and Twitter tags equal the frontmatter', () => {
 
 test('guides show the localized updated date', () => {
   const { page } = buildSite();
-  assert.match(page('/de/anleitungen/siri-kurzbefehl').querySelector('main').text, /Aktualisiert: 2\. Dezember 2026/);
-  assert.match(page('/en/guides/siri-shortcut').querySelector('main').text, /Updated: December 2, 2026/);
+  assert.match(page('/de/anleitungen/siri-kurzbefehl').querySelector('main').text, /Aktualisiert: 26\. Dezember 2026/);
+  assert.match(page('/en/guides/siri-shortcut').querySelector('main').text, /Updated: December 26, 2026/);
+});
+
+test('support follows the Market list and assistant controls in both languages', () => {
+  const { page } = buildSite();
+  for (const [lang, path] of [['de', '/support'], ['en', '/en/support']]) {
+    const app = JSON.parse(readFileSync(join(REPO_DIR, 'app/l10n', `app_${lang}.arb`), 'utf8'));
+    const controls = page(path).querySelectorAll('main strong').map((el) => el.text.trim());
+    for (const key of ['marketCreateInvite', 'joinWithCode', 'flatJoin', 'accessTitle', 'agentCopySetup', 'agentManualSetup']) {
+      assert.ok(controls.includes(app[key]), `${path}: missing ${key} (${app[key]})`);
+    }
+    assert.ok(controls.indexOf(app.agentCopySetup) < controls.indexOf(app.agentManualSetup), `${path}: copy before manual setup`);
+    assert.doesNotMatch(page(path).querySelector('main').text, /Households|Haushalte/);
+  }
+  assert.doesNotMatch(page('/de/anleitungen/alexa').querySelector('main').text, /Halte den Eintrag/);
+});
+
+test('Premium expiry help explains what stays without promising a retired trip history screen', () => {
+  const { page } = buildSite();
+  for (const [path, id, lists, keys] of [
+    ['/support', 'premium-endet', /Listen/, /Zugriffsschlüssel/],
+    ['/en/support', 'premium-ends', /lists/, /access keys/],
+  ]) {
+    const answer = page(path).querySelector(`#${id} + p`).text;
+    assert.match(answer, lists);
+    assert.match(answer, keys);
+    assert.doesNotMatch(answer, /Verlauf|history|shopping trips|4 (?:Wochen|weeks)/i);
+  }
+});
+
+test('assistant guides start with copy and paste and use the app’s current approval controls', () => {
+  const { page } = buildSite();
+  for (const [lang, path] of [['de', '/de/anleitungen/claude'], ['en', '/en/guides/claude']]) {
+    const app = JSON.parse(readFileSync(join(REPO_DIR, 'app/l10n', `app_${lang}.arb`), 'utf8'));
+    const controls = page(path).querySelectorAll('main strong').map((el) => el.text.trim());
+    for (const key of ['accessTitle', 'agentCopySetup', 'flatChooseList', 'consentAllow']) {
+      assert.ok(controls.includes(app[key]), `${path}: missing ${key} (${app[key]})`);
+    }
+    assert.ok(controls.indexOf(app.agentCopySetup) < controls.indexOf(app.flatChooseList));
+    assert.ok(controls.indexOf(app.flatChooseList) < controls.indexOf(app.consentAllow));
+  }
+});
+
+test('the comparison points shoppers to the current list and assistant menus', () => {
+  const { page } = buildSite();
+  const main = page('/de/einkaufsliste-vergleich-bring').querySelector('main');
+  const app = JSON.parse(readFileSync(join(REPO_DIR, 'app/l10n/app_de.arb'), 'utf8'));
+  for (const key of ['marketCreateInvite', 'accessTitle', 'agentCopySetup']) {
+    assert.ok(main.text.includes(app[key]), `comparison: missing ${key}`);
+  }
+  assert.doesNotMatch(main.text, /pro Haushalt|Haushaltsmitglied|Namen des Haushalts|Mehr > Zugänge/);
 });
 
 test('the root page refreshes to the German landing page and links both landing pages', () => {

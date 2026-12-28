@@ -4,7 +4,7 @@ description: "With the Snacklist skill for Alexa you can add things to your Snac
 slug: alexa
 locale: en
 translation_key: alexa
-updated: 2026-11-22
+updated: 2026-12-26
 ---
 
 # Snacklist with Alexa: set up the skill
@@ -14,12 +14,12 @@ With the Snacklist skill for Alexa you can add things to your Snacklist by voice
 > **You:** Alexa, ask Snacklist to add milk and eggs.
 > **The skill:** I put milk and eggs on Snacklist.
 
-The skill sends your sentence to Snacklist. Snacklist splits it into separate items, puts each in the right spot on the list, and the items show up on every device in your household right away. The skill understands English and German, depending on the language your Alexa device is set to. If your device is set to German, follow the German guide: [Snacklist per Alexa: Skill einrichten](/de/anleitungen/alexa)
+The skill sends your sentence to Snacklist. Snacklist splits it into separate items, puts each in the right spot on the list, and the items show up on every device that has this list right away. The skill understands English and German, depending on the language your Alexa device is set to. If your device is set to German, follow the German guide: [Snacklist per Alexa: Skill einrichten](/de/anleitungen/alexa)
 
 ## What you need
 
 - an Amazon account, the Alexa app on your phone and an Alexa device set to English (or German)
-- the Snacklist app, signed in, in a household
+- the Snacklist app, signed in with a shopping list
 - about five minutes
 
 ## Step 1: enable the skill and link your account
@@ -79,11 +79,11 @@ Ask "Alexa, ask Snacklist what's on the list" and the skill reads at most 10 ope
 | The answer says no list called Snacklist was found, or the item lands on the Alexa shopping list. | The sentence didn't contain "ask Snacklist". It went to the lists in the Alexa app. | Say "Alexa, ask Snacklist to add milk" or first "Alexa, open Snacklist" (see [How your sentence reaches the Snacklist skill](#reach-snacklist)). |
 | The name isn't recognized, or another name is understood. | "Snacklist" wasn't recognized. | Say the name clearly as two syllables, "Snack-list", or start with "Alexa, open Snacklist". |
 | "Please link your Snacklist account in the Alexa app first." | The skill isn't, or is no longer, linked to your Snacklist account. | On the skill's page in the Alexa app tap **Link account** and continue as in step 1. |
-| "You're not in a household yet …" | Your Snacklist account isn't in a household. | Create a household in the app or join one. |
+| "You're not in a household yet …" | Your account has no list yet. | Create or join a list in the app. |
 
 ## Turn the skill off again
 
 - **In the Alexa app:** find the skill **Snacklist** and tap **Disable skill** on its page.
-- **In Snacklist:** tap **More**, then **Access**, and disconnect **Amazon Alexa** under connected apps. The skill loses access to your list right away.
+- **In Snacklist:** tap **More**, then **Integrations & Access**, and disconnect **Amazon Alexa** under connected apps. The skill loses access to your list right away.
 
 Questions or problems? Write to me in the app under **More** → **Feedback & ideas**.

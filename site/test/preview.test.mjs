@@ -109,22 +109,23 @@ test('every page and file carries the privacy headers, noindex included, and no 
   }
 });
 
-test('the landing pages load /demo.js, /stores.js and /waitlist.js, the mail-link pages /waitlist.js, the report pages /report.js (the guides wait for the launch to load /open-in-app.js, app-links.test.mjs); no file in the build has an inline script but JSON-LD, or an external resource', () => {
+test('only the navigation and page-specific scripts load, with no inline code other than JSON-LD or off-site resources', () => {
   const files = readdirSync(site.outDir, { recursive: true }).filter((f) => /\.(html|css)$/.test(f));
   assert.ok(files.length >= 9);
   for (const file of files) {
     const text = readFileSync(join(site.outDir, file), 'utf8').replace(/<script type="application\/ld\+json">[^<]*<\/script>/g, '');
     const scripts = [...text.matchAll(/<script[^>]*>/gi)].map((m) => m[0]);
-    const waitlist = '<script src="/waitlist.js" defer>';
+    const mailLinks = '<script type="module" src="/mail-links.js">';
     const want = ['de.html', 'en.html'].includes(file)
-      ? ['<script src="/demo.js" defer>', '<script type="module" src="/stores.js">']
-      : /^(de\/warteliste|en\/waitlist)\//.test(file)
-        ? [waitlist]
+      ? ['<script src="/kitchen.js" defer>', '<script src="/demo.js" defer>', '<script type="module" src="/stores.js">']
+      : /^(de\/warteliste\/abmelden|en\/waitlist\/unsubscribe)\.html$/.test(file)
+        ? [mailLinks]
         : ['inhalte-melden.html', 'en/report.html'].includes(file)
           ? ['<script type="module" src="/report.js">']
           : /^(de\/anleitungen|en\/guides)(\/|\.html)/.test(file)
             ? ['<script src="/open-in-app.js" defer>']
             : [];
+    if (text.includes('<header class="site-header">')) want.unshift('<script src="/navigation.js" defer>');
     assert.deepEqual(scripts, want, file);
     assert.doesNotMatch(text, /<script[^>]*>[^<]/i, file);
     assert.doesNotMatch(text, /<iframe/i, file);
