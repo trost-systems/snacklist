@@ -1,6 +1,4 @@
 import 'package:family_groceries/design/focus_ring.dart';
-import 'package:family_groceries/design/hex_border.dart';
-import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 /// outline, grows in its middle in [HlDuration.short] (at once with reduced
 /// motion). One of a [RadioGroup] above it, like Material's [Radio]: the
 /// group, keyboard, focus and the radio semantics come from [RawRadio].
-/// Under [Look.soft] the hex and its dot are circles, the outline as wide
+/// Under the rounded shape the hex and its dot are circles, the outline as wide
 /// as the hex is tall.
 class const HexRadio<T>({
   required final T value,
@@ -76,21 +74,18 @@ class _HexRadioPainter({
 }) extends CustomPainter {
   this : super(repaint: picked);
 
-  static const _shape = HexBorder();
-
   /// From the outline to the dot: the contour and 3 px of lemon.
   static const _gap = HlBorder.width + 3;
 
   /// The outline of [hex] moved out by [outset]: the hexagon, or under the
   /// soft look the circle in its middle.
-  static Path _outline(Rect hex, {double outset = 0}) => softLook
-      ? (Path()..addOval(
-          Rect.fromCircle(
-            center: hex.center,
-            radius: hex.shortestSide / 2 + outset,
-          ),
-        ))
-      : _shape.pathFor(hex, outset: outset);
+  static Path _outline(Rect hex, {double outset = 0}) => (Path()
+    ..addOval(
+      Rect.fromCircle(
+        center: hex.center,
+        radius: hex.shortestSide / 2 + outset,
+      ),
+    ));
 
   @override
   void paint(Canvas canvas, Size size) {

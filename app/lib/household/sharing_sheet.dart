@@ -1,4 +1,3 @@
-import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/market.dart';
@@ -13,21 +12,18 @@ import 'package:material_ui/material_ui.dart';
 /// Both entry points use the root navigator, outside the list's theme.
 /// Take the palette once, including for a hint that jumps right to Invite.
 Future<void> showSharingSheet(BuildContext context, Widget sheet) {
-  final palette = marketEnabled(context.read<Flags?>())
-      ? context.read<MarketPreference?>()?.state ?? MarketPalette.pickle
-      : null;
-  final c = palette?.of(Theme.of(context).brightness);
+  final palette =
+      context.read<MarketPreference?>()?.state ?? MarketPalette.pickle;
+  final c = palette.of(Theme.of(context).brightness);
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     useRootNavigator: true,
-    showDragHandle: palette == null,
-    backgroundColor: c?.paper,
-    clipBehavior: palette == null ? null : Clip.antiAlias,
-    sheetAnimationStyle: palette == null
-        ? null
-        : hlReduceMotion(context)
+    showDragHandle: false,
+    backgroundColor: c.paper,
+    clipBehavior: Clip.antiAlias,
+    sheetAnimationStyle: hlReduceMotion(context)
         ? AnimationStyle.noAnimation
         : const AnimationStyle(
             curve: HlEasing.standard,
@@ -35,8 +31,7 @@ Future<void> showSharingSheet(BuildContext context, Widget sheet) {
             duration: HlDuration.medium,
             reverseDuration: HlDuration.short,
           ),
-    builder: (_) =>
-        palette == null ? sheet : MarketSurface(palette: palette, child: sheet),
+    builder: (_) => MarketSurface(palette: palette, child: sheet),
   );
 }
 
@@ -49,28 +44,8 @@ class const SharingPages({
   super.key,
 }) extends StatelessWidget {
   @override
-  Widget build(BuildContext context) {
-    if (activeMarketColors(context) != null) {
-      return resize ? MarketSheetBody(child: page) : page;
-    }
-    final duration = hlMotion(context, HlDuration.short);
-    final pages = AnimatedSwitcher(
-      duration: duration,
-      layoutBuilder: _topAligned,
-      child: page,
-    );
-    if (!resize) {
-      return pages;
-    }
-    return AnimatedSize(
-      duration: duration,
-      alignment: Alignment.topCenter,
-      child: pages,
-    );
-  }
-
-  static Widget _topAligned(Widget? current, List<Widget> previous) =>
-      Stack(alignment: Alignment.topCenter, children: [...previous, ?current]);
+  Widget build(BuildContext context) =>
+      resize ? MarketSheetBody(child: page) : page;
 }
 
 /// On the first page the same down arrow as Suggestions dismisses the

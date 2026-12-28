@@ -2,10 +2,8 @@ import 'dart:async';
 
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/notices.dart';
-import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/preferences.dart';
-import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/session/session_cubit.dart';
@@ -384,13 +382,7 @@ class _ShoppingDaySettingsState() extends State<ShoppingDaySettings> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (activeMarketColors(context) != null)
-          MarketSectionTitle(l10n.shoppingDayTitle)
-        else
-          HlSectionLabel(
-            l10n.shoppingDayTitle,
-            padding: const EdgeInsets.fromLTRB(20, HlSpace.s5, 20, 0),
-          ),
+        MarketSectionTitle(l10n.shoppingDayTitle),
         PreferenceGroup(
           top: HlSpace.s2,
           children: [

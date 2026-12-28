@@ -22,7 +22,7 @@ class const AnalyticsConsentScreen({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final palette = MarketPreference.previewOf(context);
+    final palette = MarketPreference.of(context);
     final signOut = IconButton(
       tooltip: l10n.signOut,
       icon: const Icon(Icons.logout),
@@ -41,18 +41,12 @@ class const AnalyticsConsentScreen({super.key}) extends StatelessWidget {
         ),
       ),
     );
-    if (palette != null) {
-      return MarketSetupPage(
-        palette: palette,
-        title: l10n.analyticsSection,
-        actions: [signOut],
-        body: SafeArea(top: false, child: body),
-      );
-    }
-    return Scaffold(
-      // Screen readers start on the title rather than the sign-out action.
-      appBar: AppBar(title: Text(l10n.analyticsSection), actions: [signOut]),
-      body: body,
+
+    return MarketSetupPage(
+      palette: palette,
+      title: l10n.analyticsSection,
+      actions: [signOut],
+      body: SafeArea(top: false, child: body),
     );
   }
 }
@@ -69,7 +63,7 @@ Future<bool> askAnalyticsConsent(BuildContext context) async =>
       showDragHandle: true,
       builder: (context) => SafeArea(
         child: Scrollbar(
-          thumbVisibility: activeMarketColors(context) != null,
+          thumbVisibility: true,
           child: SingleChildScrollView(
             primary: true,
             key: const ValueKey('analytics-consent-sheet'),
@@ -93,7 +87,7 @@ class const ConsentQuestion({super.key, final ValueChanged<bool>? onAnswer})
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     void answer(bool granted) => switch (onAnswer) {
       final onAnswer? => onAnswer(granted),
       null => unawaited(context.read<Analytics>().decide(granted: granted)),
@@ -101,36 +95,22 @@ class const ConsentQuestion({super.key, final ValueChanged<bool>? onAnswer})
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (c == null) ...[
-          Icon(
-            Icons.query_stats_outlined,
-            size: 48,
-            color: theme.colorScheme.primary,
-          ),
-          const SizedBox(height: 16),
-        ],
         // Own nodes: one list item on its own, the web merged the title and
         // the text into one block that screen readers read at once.
         Semantics(
           container: true,
           header: true,
-          child: c != null
-              ? HlWordWrapText(
-                  l10n.analyticsConsentTitle,
-                  style:
-                      (MarketSign.compact(context)
-                              ? MarketType.row
-                              : MarketType.sheet)
-                          .copyWith(color: c.text),
-                  textAlign: MarketSign.compact(context)
-                      ? TextAlign.start
-                      : TextAlign.center,
-                )
-              : Text(
-                  l10n.analyticsConsentTitle,
-                  style: theme.textTheme.headlineSmall,
-                  textAlign: TextAlign.center,
-                ),
+          child: HlWordWrapText(
+            l10n.analyticsConsentTitle,
+            style:
+                (MarketSign.compact(context)
+                        ? MarketType.row
+                        : MarketType.sheet)
+                    .copyWith(color: c.text),
+            textAlign: MarketSign.compact(context)
+                ? TextAlign.start
+                : TextAlign.center,
+          ),
         ),
         const SizedBox(height: 16),
         Semantics(
@@ -156,7 +136,7 @@ class const ConsentQuestion({super.key, final ValueChanged<bool>? onAnswer})
                     builder: (context, open) => InlineLink(
                       text: l10n.analyticsConsentPrivacyLink,
                       onTap: open,
-                      color: c?.focus,
+                      color: c.focus,
                       style: TextStyle(
                         color: theme.colorScheme.primary,
                         decoration: TextDecoration.underline,
@@ -172,7 +152,7 @@ class const ConsentQuestion({super.key, final ValueChanged<bool>? onAnswer})
         const SizedBox(height: 24),
         Builder(
           builder: (context) {
-            final style = c == null ? null : marketSetupControl(context, c);
+            final style = marketSetupControl(context, c);
             final decline = FilledButton.tonal(
               style: style,
               key: const ValueKey('analytics-consent-decline'),
@@ -186,9 +166,7 @@ class const ConsentQuestion({super.key, final ValueChanged<bool>? onAnswer})
               child: Text(l10n.analyticsAccept),
             );
             final width = MediaQuery.sizeOf(context).width;
-            if (c == null
-                ? width < 400
-                : width < 320 || MarketSign.compact(context)) {
+            if (width < 320 || MarketSign.compact(context)) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -199,16 +177,14 @@ class const ConsentQuestion({super.key, final ValueChanged<bool>? onAnswer})
               );
             }
             final row = Row(
-              crossAxisAlignment: c == null
-                  ? CrossAxisAlignment.center
-                  : CrossAxisAlignment.stretch,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(child: decline),
                 const SizedBox(width: HlSpace.s3),
                 Expanded(child: accept),
               ],
             );
-            return c == null ? row : IntrinsicHeight(child: row);
+            return IntrinsicHeight(child: row);
           },
         ),
       ],

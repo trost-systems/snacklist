@@ -7,7 +7,6 @@ import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/theme.dart';
-import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/settings/market_picker.dart';
@@ -23,15 +22,6 @@ import '../design/market_fixture.dart';
 void main() {
   setUpAll(loadAppFonts);
   final captures = Platform.environment['SCREENSHOT_DIR'];
-
-  test('each prerequisite gates the list and its personal theme', () async {
-    expect(marketEnabled(null), isFalse);
-    for (final absent in marketFlags) {
-      final flags = Flags(forced: {...marketFlags}..remove(absent));
-      expect(marketEnabled(flags), isFalse, reason: absent);
-      await flags.close();
-    }
-  });
 
   test(
     'a late read and failed writes revert to the last saved choice',
@@ -75,14 +65,12 @@ void main() {
   Future<MarketPreference> pumpSettings(
     WidgetTester tester,
     PaletteCache cache, {
-    Set<String> flags = marketFlags,
+    Set<String> flags = const <String>{},
     double width = 358,
     double scale = 1,
     Brightness mode = Brightness.light,
     String lang = 'en',
   }) async {
-    appLook = Look.soft;
-    addTearDown(() => appLook = Look.hex);
     tester.view
       ..devicePixelRatio = 3
       ..physicalSize = Size(width, 780) * 3;
@@ -113,12 +101,14 @@ void main() {
     return preference;
   }
 
-  testWidgets('the default settings screen has no Market options', (
-    tester,
-  ) async {
-    await pumpSettings(tester, PaletteCache(), flags: {});
-    expect(find.byType(MarketThemePicker), findsNothing);
-  });
+  testWidgets(
+    'the default settings screen offers Market palettes with Pickle selected',
+    (tester) async {
+      await pumpSettings(tester, PaletteCache(), flags: {});
+      expect(find.byType(MarketThemePicker), findsOneWidget);
+      expect(checked(tester, 'pickle'), CheckedState.isTrue);
+    },
+  );
 
   testWidgets('immediate selection and local failure with a recovery notice', (
     tester,

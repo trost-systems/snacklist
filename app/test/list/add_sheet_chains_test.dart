@@ -58,7 +58,11 @@ void main() {
     await tester.enterText(add, 'Gurken');
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
     await tester.tap(key('chip-store'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(key('store-option-new'));
     await tester.pumpAndSettle();
     await tester.tap(key('store-option-new'));
     await tester.pumpAndSettle();
@@ -87,9 +91,12 @@ void main() {
       'picks it', (tester) async {
     await pump(tester);
     await name(tester, 'Re');
-    expect(find.bySemanticsLabel('REWE (Deutschland) wählen'), findsOne);
+    expect(find.textContaining('Deutschland'), findsOne);
 
     await tester.tap(key('chain-suggestion-rewe-DE'));
+    await tester.pumpAndSettle();
+    expect(named('REWE'), isNull);
+    await tester.tap(key('store-app-connect'));
     await tester.pumpAndSettle();
     expect(repo.catalogCalls, [
       'addStore(REWE)',
@@ -105,18 +112,10 @@ void main() {
     await pump(tester);
     await name(tester, 'Lidl am Markt');
     await confirm(tester);
-    expect(chip('Lidl am Markt'), findsOne, reason: 'picked already');
-    expect(find.byType(Dialog), findsNothing, reason: 'no popup');
-    expect(key('store-new-field'), findsNothing);
-    expect(find.text('Ist das Lidl (Deutschland)?'), findsOne);
-    expect(tester.takeAnnouncements(), [
-      isAccessibilityAnnouncement(
-        'Lidl am Markt angelegt und ausgewählt Ist das Lidl (Deutschland)?',
-      ),
-    ], reason: 'focus is back in the add field: the question is said');
-
-    await tester.tap(find.text('Ja'));
+    expect(named('Lidl am Markt'), isNull);
+    await tester.tap(key('store-app-connect'));
     await tester.pumpAndSettle();
+    expect(chip('Lidl am Markt'), findsOne);
     expect(named('Lidl am Markt')?.retailer?.key, lidl.key);
     expect(key('chain-question'), findsNothing);
     expect(key('store-option-new'), findsNothing, reason: 'folded back');
@@ -129,16 +128,14 @@ void main() {
     );
   });
 
-  testWidgets('Nein, so lassen keeps the store plain and answered', (
-    tester,
-  ) async {
+  testWidgets('skipping the app adds the plain store', (tester) async {
     await pump(tester);
     await name(tester, 'Rewe');
     await confirm(tester);
-    await tester.tap(find.text('Nein, so lassen'));
+    await tester.tap(key('store-app-skip'));
     await tester.pumpAndSettle();
     expect(named('Rewe')?.retailer, isNull);
-    expect(named('Rewe')?.retailerAnswered, isTrue);
+    expect(repo.catalogCalls, ['addStore(Rewe)']);
     expect(chip('Rewe'), findsOne);
   });
 
@@ -146,20 +143,19 @@ void main() {
     await pump(tester);
     await name(tester, 'Aldi');
     await confirm(tester);
-    expect(find.text('Welches Aldi?'), findsOne);
-    await tester.tap(find.text('ALDI Nord'));
+    expect(key('store-app-Aldi-aldi-sued-DE'), findsOne);
+    await tester.tap(key('store-app-Aldi-aldi-nord-DE'));
     await tester.pumpAndSettle();
     expect(named('Aldi')?.retailer?.key, aldiNord.key);
   });
 
-  testWidgets('a name of no chain is picked as before, unasked', (
-    tester,
-  ) async {
+  testWidgets('an unknown store can be saved without an app', (tester) async {
     await pump(tester);
     await name(tester, 'Wochenmarkt');
     expect(find.textContaining('wählen'), findsNothing);
     await confirm(tester);
-    expect(key('chain-question'), findsNothing);
+    await tester.tap(key('store-app-skip'));
+    await tester.pumpAndSettle();
     expect(key('store-option-new'), findsNothing, reason: 'folded back');
     expect(chip('Wochenmarkt'), findsOne);
     expect(repo.catalogCalls, ['addStore(Wochenmarkt)']);

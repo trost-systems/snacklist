@@ -72,6 +72,9 @@ struct MarketTheme: Decodable, Equatable {
 struct MarketPalette: Decodable, Equatable {
   let paper, text, detail, cover, onCover, action, onAction, highlight, success, boundary: Int
 
+}
+
+extension MarketPalette {
   private enum CodingKeys: String, CodingKey {
     case paper, text, detail, cover, onCover, action, onAction, highlight, success, boundary
   }

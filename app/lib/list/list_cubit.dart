@@ -1396,37 +1396,6 @@ class ListCubit(
     return fold.merge;
   }
 
-  /// Job 324: folds a typed [entry] into the open item [id] in one edit:
-  /// the Menge merges (`public.merge_quantities`), a brand or details the
-  /// item has none of come from [entry]. The item as it is then; null, with
-  /// a [MergeRefused], when it is gone or ticked by now or the merged
-  /// quantity would not fit.
-  Item? mergeTyped(String id, ParsedEntry entry) {
-    final item = state.items[id];
-    if (item == null || item.status != ItemStatus.active) {
-      _report(MergeRefused(item?.name ?? entry.name));
-      return null;
-    }
-    final String quantity;
-    try {
-      quantity = mergeQuantities(item.quantity, entry.quantity);
-    } on QuantityTooLong {
-      _report(MergeRefused(item.name));
-      return null;
-    }
-    final changes = ItemChanges(
-      quantity: SetTo(quantity),
-      brand: item.brand == null && entry.brand != null
-          ? SetTo(entry.brand)
-          : null,
-      properties: item.properties == null && entry.properties != null
-          ? SetTo(entry.properties)
-          : null,
-    );
-    edit(id, changes);
-    return changes.apply(item);
-  }
-
   /// Job 324: the add sheet showed match rows for a text.
   void matchShown() => _track('add_match_shown');
 

@@ -1,6 +1,5 @@
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/market_preference.dart';
-import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_setup.dart';
 import 'package:family_groceries/design/tokens.g.dart';
@@ -67,9 +66,7 @@ class const NewStoresPicker({
     }
     final palette =
         MarketScope.maybeOf(context) ??
-        (marketEnabled(flags)
-            ? context.read<MarketPreference?>()?.state ?? MarketPalette.pickle
-            : null);
+        (context.read<MarketPreference?>()?.state ?? MarketPalette.pickle);
     final offers = [
       for (final s in stores)
         if (!previous.contains(s))
@@ -80,7 +77,7 @@ class const NewStoresPicker({
                 .firstOrNull,
           ),
     ];
-    if (palette == null || offers.isEmpty) {
+    if (offers.isEmpty) {
       return stores;
     }
     final apps = await chooseStoreApps(context, offers, palette: palette);
@@ -206,10 +203,9 @@ class NewStoresPickerState() extends State<NewStoresPicker> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final t = SnacklistColors.of(theme.brightness);
+
     final offered = _offered(l10n);
-    final colors = activeMarketColors(context);
+    final colors = marketColors(context);
     final chips = [
       ...offered,
       for (final s in widget.stores)
@@ -226,37 +222,18 @@ class NewStoresPickerState() extends State<NewStoresPicker> {
           children: [
             for (final chip in chips)
               if (widget.stores.any((s) => _same(s, chip)) case final picked)
-                if (colors != null)
-                  MarketSetupChoice(
-                    key: ValueKey('onboarding-store-${chip.name}'),
-                    label: chip.name,
-                    selected: picked,
-                    onPressed: widget.enabled ? () => _toggle(chip) : null,
-                  )
-                else
-                  FocusRingChip(
-                    chip: FilterChip(
-                      key: ValueKey('onboarding-store-${chip.name}'),
-                      label: Text(chip.name),
-                      // The theme's label colour is white in dark; on honey the
-                      // text is navy.
-                      labelStyle: theme.chipTheme.labelStyle?.copyWith(
-                        color: picked ? t.onHoney : t.text,
-                      ),
-                      selected: picked,
-                      onSelected: widget.enabled ? (_) => _toggle(chip) : null,
-                    ),
-                  ),
+                MarketSetupChoice(
+                  key: ValueKey('onboarding-store-${chip.name}'),
+                  label: chip.name,
+                  selected: picked,
+                  onPressed: widget.enabled ? () => _toggle(chip) : null,
+                ),
             if (!_naming)
               // A button, not an ActionChip: Flutter web names a chip a
               // check box.
               TextButton.icon(
                 key: const ValueKey('onboarding-store-own'),
-                style: colors != null
-                    ? marketControl(colors)
-                    : TextButton.styleFrom(
-                        minimumSize: const Size(0, HlSize.target),
-                      ),
+                style: marketControl(colors),
                 icon: const Icon(Icons.add),
                 label: Text(l10n.storeAddOwn),
                 onPressed: widget.enabled

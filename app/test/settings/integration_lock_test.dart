@@ -1,5 +1,5 @@
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/list/list_screen.dart';
-import 'package:family_groceries/list/stores_screen.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
 import 'package:family_groceries/purchases/purchase_repository.dart';
 import 'package:family_groceries/purchases/revenuecat_repository.dart';
@@ -70,8 +70,8 @@ void main() {
     await access(tester);
     expect(key('integration-premium'), findsOneWidget);
     Finder paused(String app) => find.descendant(
-      of: find.widgetWithText(ListTile, app),
-      matching: key('access-paused'),
+      of: find.widgetWithText(MarketMenuRow, app),
+      matching: find.textContaining('Pausiert'),
     );
     expect(paused('Claude'), findsOneWidget);
     expect(find.text('Amazon Alexa'), findsOneWidget);
@@ -92,7 +92,7 @@ void main() {
       await access(tester);
       expect(key('integration-premium'), findsOneWidget);
       Finder paused(String tile) => find.descendant(
-        of: find.widgetWithText(ListTile, tile),
+        of: find.widgetWithText(MarketMenuRow, tile),
         matching: key('access-paused'),
       );
       expect(find.text('Siri (anderes iPhone)'), findsOneWidget);
@@ -492,7 +492,7 @@ void main() {
         routes: listTabRoutes(),
       );
       if (location == editPath) {
-        expect(find.byType(AddButton), findsOneWidget);
+        expect(key('store-add').hitTestable(), findsOneWidget);
       }
       expectNoPremium(title);
     });

@@ -1,3 +1,4 @@
+import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/onboarding/draft.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,13 +36,13 @@ Future<void> _show(WidgetTester tester, OnboardingStep step) async {
 }
 
 void main() {
-  testWidgets('the bar is in the same place on every counted step, short or '
+  testWidgets('the header is in the same place on every counted step, short or '
       'tall', (tester) async {
     final bars = <OnboardingStep, Rect>{};
     final lists = <OnboardingStep, double>{};
     for (final step in _steps) {
       await _show(tester, step);
-      bars[step] = tester.getRect(find.byType(LinearProgressIndicator));
+      bars[step] = tester.getRect(find.byType(MarketHeader));
       final list = find.byKey(ValueKey('onboarding-${step.name}'));
       if (list.evaluate().isNotEmpty) {
         lists[step] = tester.getSize(list.first).height;

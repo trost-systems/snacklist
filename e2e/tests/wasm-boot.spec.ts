@@ -42,18 +42,18 @@ async function addTwoByEnter(page: Page, blurs: () => Promise<number>, first: st
   await addField(page).click();
   await expect(addSheet(page)).toBeVisible();
   await typeInto(addField(page), first);
-  await expect(addSheet(page).getByRole('button', { name: /, Wie getippt(,|$)/ })).toBeVisible();
+  await expect(addSheet(page).getByRole('button', { name: /[,·] (Wie getippt|Separat hinzufügen)( ·|,|$)/ })).toBeVisible();
   const before = await blurs();
   await page.keyboard.press('Enter');
-  await expect(addedNote(page, new RegExp(`^✓ Hinzugefügt: ${first}`))).toBeVisible();
+  await expect(addedNote(page, new RegExp(`^${first}`))).toBeVisible();
   await expect(addField(page)).toHaveValue('');
   // The lost focus came about 80 ms after the Enter; typing waits that out.
   await page.waitForTimeout(300);
   await page.keyboard.insertText(second);
   await expect(addField(page), 'the field kept the keyboard after the add').toHaveValue(second);
-  await expect(addSheet(page).getByRole('button', { name: /, Wie getippt(,|$)/ })).toBeVisible();
+  await expect(addSheet(page).getByRole('button', { name: /[,·] (Wie getippt|Separat hinzufügen)( ·|,|$)/ })).toBeVisible();
   await page.keyboard.press('Enter');
-  await expect(addedNote(page, new RegExp(`^✓ Hinzugefügt: ${second}`))).toBeVisible();
+  await expect(addedNote(page, new RegExp(`^${second}`))).toBeVisible();
   await page.waitForTimeout(300);
   expect(await blurs() - before, 'the add field\'s input never blurred').toBe(0);
   await screenshot(page, `210-two-by-enter-${page.context().browser()?.browserType().name() ?? 'browser'}-${first}`);

@@ -3,6 +3,7 @@ import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A flat, anchored popup with the same boundary as a form field.
@@ -61,6 +62,7 @@ class const MarketMenuRow({
   final String? detail,
   final Widget? extra,
   final bool chevron = false,
+  final Map<CustomSemanticsAction, VoidCallback>? moveActions,
   final VoidCallback? onTap,
 
   /// Optional independent control before the row (for example its position).
@@ -160,16 +162,18 @@ class const MarketMenuRow({
         Expanded(
           child: onTap == null
               ? Padding(padding: padding, child: content)
-              : Semantics(
-                  selected: selected,
-                  child: TextButton(
-                    style: marketControl(c, title: true).copyWith(
-                      backgroundColor: const WidgetStatePropertyAll(
-                        Colors.transparent,
-                      ),
-                      padding: const WidgetStatePropertyAll(padding),
+              : TextButton(
+                  style: marketControl(c, title: true).copyWith(
+                    backgroundColor: const WidgetStatePropertyAll(
+                      Colors.transparent,
                     ),
-                    onPressed: onTap,
+                    padding: const WidgetStatePropertyAll(padding),
+                  ),
+                  onPressed: onTap,
+                  // Expose selection and reorder actions on the named button.
+                  child: Semantics(
+                    selected: selected,
+                    customSemanticsActions: moveActions,
                     child: content,
                   ),
                 ),

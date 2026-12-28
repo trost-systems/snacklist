@@ -76,7 +76,7 @@ class _StoreNameFieldState() extends State<StoreNameField> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final market = activeMarketColors(context);
+    final market = marketColors(context);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -135,15 +135,13 @@ class _StoreNameFieldState() extends State<StoreNameField> {
                     hintText: l10n.storeNameHint,
                     hintStyle: TextStyle(color: scheme.onSurfaceVariant),
                     counterText: '',
-                    constraints: market == null
-                        ? const BoxConstraints.tightFor(height: HlSize.target)
-                        : const BoxConstraints(minHeight: HlSize.target),
+                    constraints: const BoxConstraints(minHeight: HlSize.target),
                   ),
                 ),
               ),
             ),
           ),
-          if (market != null) ...[
+          ...[
             MarketButton(
               key: ValueKey(widget.confirmKey),
               colors: market,
@@ -159,24 +157,6 @@ class _StoreNameFieldState() extends State<StoreNameField> {
               label: l10n.cancel,
               icon: Icons.close,
               onPressed: widget.onCancel,
-            ),
-          ] else ...[
-            IconButton.filled(
-              key: ValueKey(widget.confirmKey),
-              style: Theme.of(context).filledButtonTheme.style?.copyWith(
-                visualDensity: VisualDensity.standard,
-                minimumSize: const WidgetStatePropertyAll(Size(56, 48)),
-                padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-              ),
-              tooltip: widget.confirmLabel,
-              onPressed: _busy || _empty ? null : () => unawaited(_confirm()),
-              icon: const Icon(Icons.check),
-            ),
-            IconButton(
-              key: ValueKey(widget.cancelKey),
-              tooltip: l10n.cancel,
-              onPressed: widget.onCancel,
-              icon: const Icon(Icons.close),
             ),
           ],
         ],

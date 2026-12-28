@@ -2,10 +2,8 @@ import 'dart:async';
 
 import 'package:family_groceries/core/legal_links.dart';
 import 'package:family_groceries/core/market_preference.dart';
-import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/group_card.dart';
 import 'package:family_groceries/design/inline_link.dart';
-import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/market_menu.dart';
@@ -122,25 +120,20 @@ class _GuidePageState() extends State<GuidePage> {
     final l10n = AppLocalizations.of(context);
     final canPop = GoRouter.of(context).canPop();
     final isGuide = widget.ref.slug != null;
-    final palette = MarketPreference.previewOf(context);
+    final palette = MarketPreference.of(context);
     final close = CloseButton(
       key: const ValueKey('guide-close'),
       onPressed: _close,
     );
-    Widget frame({required Widget body}) => palette == null
-        ? Scaffold(
-            appBar: AppBar(leading: canPop ? null : close),
-            body: body,
-          )
-        : MarketSetupPage(
-            palette: palette,
-            title: switch (_answer) {
-              GuideLoaded(content: final GuideIndex index) => index.title,
-              _ => l10n.guidesAll,
-            },
-            leading: canPop ? const BackButton() : close,
-            body: SafeArea(top: false, child: body),
-          );
+    Widget frame({required Widget body}) => MarketSetupPage(
+      palette: palette,
+      title: switch (_answer) {
+        GuideLoaded(content: final GuideIndex index) => index.title,
+        _ => l10n.guidesAll,
+      },
+      leading: canPop ? const BackButton() : close,
+      body: SafeArea(top: false, child: body),
+    );
     void openEntry(GuideIndex index, GuideEntry entry) =>
         unawaited(context.push(GuideRef(index.locale, entry.slug).path));
     return PopScope(
@@ -154,9 +147,7 @@ class _GuidePageState() extends State<GuidePage> {
         body: switch (_answer) {
           null => Center(
             key: const ValueKey('guide-loading'),
-            child: CircularProgressIndicator(
-              semanticsLabel: palette == null ? null : l10n.loading,
-            ),
+            child: CircularProgressIndicator(semanticsLabel: l10n.loading),
           ),
           GuideFailed() => _Problem(
             key: const ValueKey('guide-failed'),
@@ -187,42 +178,21 @@ class _GuidePageState() extends State<GuidePage> {
             title: index.title,
             flush: true,
             children: [
-              if (palette != null)
-                for (final (i, entry) in index.guides.indexed) ...[
-                  if (i > 0)
-                    const Divider(
-                      height: 1,
-                      indent: HlSpace.s5,
-                      endIndent: HlSpace.s5,
-                    ),
-                  MarketMenuRow(
-                    key: ValueKey('guide-entry-${entry.slug}'),
-                    label: entry.title,
-                    detail: entry.description.isEmpty
-                        ? null
-                        : entry.description,
-                    chevron: !MarketSign.compact(context),
-                    onTap: () => openEntry(index, entry),
+              for (final (i, entry) in index.guides.indexed) ...[
+                if (i > 0)
+                  const Divider(
+                    height: 1,
+                    indent: HlSpace.s5,
+                    endIndent: HlSpace.s5,
                   ),
-                ]
-              else
-                HlGroup(
-                  top: 0,
-                  children: [
-                    for (final entry in index.guides)
-                      FocusRingTile(
-                        key: ValueKey('guide-entry-${entry.slug}'),
-                        child: ListTile(
-                          title: Text(entry.title),
-                          subtitle: entry.description.isEmpty
-                              ? null
-                              : Text(entry.description),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => openEntry(index, entry),
-                        ),
-                      ),
-                  ],
+                MarketMenuRow(
+                  key: ValueKey('guide-entry-${entry.slug}'),
+                  label: entry.title,
+                  detail: entry.description.isEmpty ? null : entry.description,
+                  chevron: !MarketSign.compact(context),
+                  onTap: () => openEntry(index, entry),
                 ),
+              ],
             ],
           ),
         },
@@ -240,45 +210,27 @@ class const _Problem({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final c = activeMarketColors(context);
-    if (c != null) {
-      return Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(HlSpace.s5),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Semantics(
-              liveRegion: true,
-              child: Column(
-                spacing: HlSpace.s5,
-                children: [
-                  HlWordWrapText(
-                    text,
-                    textAlign: TextAlign.center,
-                    style: MarketType.section.copyWith(color: c.text),
-                  ),
-                  MarketButton(colors: c, label: action, onPressed: onPressed),
-                ],
-              ),
+    final c = marketColors(context);
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(HlSpace.s5),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Semantics(
+            liveRegion: true,
+            child: Column(
+              spacing: HlSpace.s5,
+              children: [
+                HlWordWrapText(
+                  text,
+                  textAlign: TextAlign.center,
+                  style: MarketType.section.copyWith(color: c.text),
+                ),
+                MarketButton(colors: c, label: action, onPressed: onPressed),
+              ],
             ),
           ),
-        ),
-      );
-    }
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(HlSpace.s5),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: HlSpace.s4,
-          children: [
-            Text(
-              text,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyLarge,
-            ),
-            FilledButton(onPressed: onPressed, child: Text(action)),
-          ],
         ),
       ),
     );
@@ -297,25 +249,23 @@ class const _Article({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final t = SnacklistColors.of(theme.brightness);
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     return SelectionArea(
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           flush ? 0 : HlSpace.s4,
-          c != null && !flush ? HlSpace.s5 : HlSpace.s2,
+          !flush ? HlSpace.s5 : HlSpace.s2,
           flush ? 0 : HlSpace.s4,
           HlSpace.s7,
         ),
         child: Center(
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: c == null ? 680 : 520),
+            constraints: const BoxConstraints(maxWidth: 520),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: c != null && flush ? HlSpace.s1 : HlSpace.s3,
+              spacing: flush ? HlSpace.s1 : HlSpace.s3,
               children: [
-                if (c != null && !flush)
+                if (!flush)
                   Semantics(
                     header: true,
                     child: HlWordWrapText(
@@ -327,23 +277,7 @@ class const _Article({
                               .copyWith(color: c.text),
                     ),
                   ),
-                if (c == null) ...[
-                  Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: flush ? HlSpace.s4 : 0,
-                    ),
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        title,
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          color: t.text,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: HlSpace.s1),
-                ],
+
                 ...children,
               ],
             ),
@@ -361,12 +295,8 @@ class const _BlockView(
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final t = SnacklistColors.of(theme.brightness);
-    final c = activeMarketColors(context);
-    final body = c == null
-        ? theme.textTheme.bodyLarge?.copyWith(color: t.text)
-        : MarketType.body.copyWith(color: c.text);
+    final c = marketColors(context);
+    final body = MarketType.body.copyWith(color: c.text);
     Widget blocks(List<GuideBlock> children) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HlSpace.s2,
@@ -383,14 +313,8 @@ class const _BlockView(
           header: true,
           child: _Spans(
             text,
-            style: c != null
-                ? (level == 2 ? MarketType.section : MarketType.action)
-                      .copyWith(color: c.text)
-                : switch (level) {
-                    2 => theme.textTheme.titleLarge,
-                    3 => theme.textTheme.titleMedium,
-                    _ => theme.textTheme.titleSmall,
-                  }?.copyWith(color: t.text),
+            style: (level == 2 ? MarketType.section : MarketType.action)
+                .copyWith(color: c.text),
             onLink: onLink,
           ),
         ),
@@ -405,7 +329,7 @@ class const _BlockView(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  width: c != null && ordered
+                  width: ordered
                       ? MediaQuery.textScalerOf(context).scale(HlSpace.s5)
                       : HlSpace.s5,
                   child: ExcludeSemantics(
@@ -421,13 +345,11 @@ class const _BlockView(
       QuoteBlock(blocks: final children) => Container(
         padding: const EdgeInsets.only(left: HlSpace.s3),
         decoration: BoxDecoration(
-          border: Border(
-            left: BorderSide(color: c?.cover ?? t.honey, width: 4),
-          ),
+          border: Border(left: BorderSide(color: c.cover, width: 4)),
         ),
         child: blocks(children),
       ),
-      CodeBlock(:final text) when c != null => Container(
+      CodeBlock(:final text) => Container(
         padding: const EdgeInsets.all(HlSpace.s3),
         decoration: BoxDecoration(
           color: c.field,
@@ -436,17 +358,6 @@ class const _BlockView(
         child: Text(
           text,
           style: _code(MarketType.detail.copyWith(color: c.text)),
-        ),
-      ),
-      CodeBlock(:final text) => DecoratedBox(
-        decoration: BoxDecoration(
-          color: t.surfaceSunken,
-          borderRadius: BorderRadius.circular(softRadius(40)),
-        ),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.all(HlSpace.s3),
-          child: Text(text, style: _code(theme.textTheme.bodyMedium)),
         ),
       ),
       TableBlock(:final header, :final rows) => _Table(
@@ -476,19 +387,11 @@ class const _Table({
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final t = SnacklistColors.of(theme.brightness);
-    final c = activeMarketColors(context);
-    final body = c == null
-        ? theme.textTheme.bodyMedium?.copyWith(color: t.text)
-        : MarketType.body.copyWith(color: c.text);
-    final label = c == null
-        ? theme.textTheme.labelLarge?.copyWith(color: t.textMuted)
-        : MarketType.detail.copyWith(color: c.detail);
-    final edge = BorderSide(color: c?.divider ?? t.divider);
-    final radius = c == null
-        ? BorderRadius.circular(cardRadius)
-        : marketCorners(MarketTokens.round, MarketTokens.tight);
+    final c = marketColors(context);
+    final body = MarketType.body.copyWith(color: c.text);
+    final label = MarketType.detail.copyWith(color: c.detail);
+    final edge = BorderSide(color: c.divider);
+    final radius = marketCorners(MarketTokens.round, MarketTokens.tight);
     Widget cell(List<Span> spans, TextStyle? style) => Padding(
       padding: const EdgeInsets.all(HlSpace.s3),
       child: _Spans(spans, style: style, onLink: onLink),
@@ -505,7 +408,7 @@ class const _Table({
       builder: (context, constraints) =>
           columns > 0 &&
               constraints.maxWidth >= _gridFrom &&
-              (c == null || !MarketSign.compact(context))
+              (!MarketSign.compact(context))
           ? Table(
               border: TableBorder.all(color: edge.color, borderRadius: radius),
               children: [
@@ -583,20 +486,20 @@ class _SpansState() extends State<_Spans> {
   Widget build(BuildContext context) {
     _disposeRecognizers();
     final t = SnacklistColors.of(Theme.of(context).brightness);
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     return Text.rich(
       TextSpan(
         style: widget.style,
         children: [
           for (final span in widget.spans)
-            if ((c, span.link) case (final colors?, final link?))
+            if (span.link case final link?)
               WidgetSpan(
                 alignment: PlaceholderAlignment.baseline,
                 baseline: TextBaseline.alphabetic,
                 child: InlineLink(
-                  color: colors.focus,
+                  color: c.focus,
                   text: span.text,
-                  style: widget.style?.merge(_style(span, t, colors)),
+                  style: widget.style?.merge(_style(span, t, c)),
                   onTap: () => widget.onLink(link),
                 ),
               )
@@ -621,7 +524,7 @@ class _SpansState() extends State<_Spans> {
     return recognizer;
   }
 
-  TextStyle? _style(Span span, SnacklistColors t, MarketColors? c) {
+  TextStyle? _style(Span span, SnacklistColors t, MarketColors c) {
     var style = const TextStyle();
     if (span.strong) {
       style = style.copyWith(fontWeight: FontWeight.w700);
@@ -630,14 +533,13 @@ class _SpansState() extends State<_Spans> {
       style = style.copyWith(fontStyle: FontStyle.italic);
     }
     if (span.code) {
-      style = _code(style)!
-          .copyWith(backgroundColor: c?.field ?? t.surfaceSunken);
+      style = _code(style)!.copyWith(backgroundColor: c.field);
     }
     if (span.link != null) {
       style = style.copyWith(
-        color: c?.focus ?? t.accent,
+        color: c.focus,
         decoration: TextDecoration.underline,
-        decorationColor: c?.focus ?? t.accent,
+        decorationColor: c.focus,
       );
     }
     return style;

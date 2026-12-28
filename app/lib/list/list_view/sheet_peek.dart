@@ -1,9 +1,7 @@
 import 'package:family_groceries/list/model.dart';
 import 'package:flutter/foundation.dart';
 
-/// How a row of the list behind the open AE2 sheet (flag
-/// `add-ae2-list-peeks`, job 490) is marked: [added] in this opening, or
-/// the [match] of what is typed.
+/// Marks the items added in this session and the current match.
 enum PeekMark() {
   added,
   match,

@@ -114,10 +114,10 @@ test('direct sharing gives a friend only the trip and removes its cached items a
     await expect(owner.getByText('Neuer Haushalt', { exact: true })).toHaveCount(0);
     await screenshot(owner, 'independent-list-picker');
     await owner.getByRole('button', { name: 'Hütte verwalten' }).click();
-    await owner.getByRole('button', { name: 'Liste teilen' }).click();
-    await expect(owner.getByRole('group', { name: /Wer „Hütte“ beitritt/ })).toBeVisible();
+    await owner.getByRole('button', { name: 'Einladen', exact: true }).click();
+    await expect(owner.getByRole('group', { name: /^Wer beitritt, kann Artikel sehen und ändern/ })).toBeVisible();
     await screenshot(owner, 'independent-share-warning');
-    await owner.getByRole('button', { name: 'Neue Einladung', exact: true }).click();
+    await owner.getByRole('button', { name: 'Link und Code erstellen', exact: true }).click();
     await expect.poll(async () => (await shownInviteCodes(owner)).length).toBe(1);
     const code = firstOf(await shownInviteCodes(owner), 'invite code');
     const friend = await guest.newPage();
@@ -144,14 +144,15 @@ test('direct sharing gives a friend only the trip and removes its cached items a
     await addItem(owner, 'Wassermelone');
     await owner.getByRole('button', { name: 'Picknick', exact: true }).click();
     await owner.getByRole('button', { name: 'Picknick verwalten' }).click();
-    await owner.getByRole('button', { name: 'Liste teilen' }).click();
+    await owner.getByRole('button', { name: 'Einladen', exact: true }).click();
     await owner.getByRole('button', { name: 'Max einladen', exact: true }).click();
     await expect(owner.getByText('Max zu „Picknick“ einladen?')).toBeVisible();
     await owner.getByRole('button', { name: 'Einladen', exact: true }).last().click();
-    await expect(friend.getByRole('group', { name: /^Picknick/ })).toBeVisible();
+    const invitations = () => friend.locator('body').ariaSnapshot();
+    await expect.poll(invitations).toContain('Picknick Nur diese Liste wird geteilt.');
     expect((await friendApi.from('items').select('name')).data).toEqual([{ name: 'Grillkohle' }]);
     await friend.getByRole('button', { name: 'Ablehnen' }).click();
-    await expect(friend.getByRole('group', { name: /^Picknick/ })).toHaveCount(0);
+    await expect.poll(invitations).not.toContain('Picknick');
     expect((await friendApi.rpc('my_list_offers')).data).toEqual([]);
     await createList(friend, 'Privat');
     await friend.getByRole('button', { name: 'Privat' }).click();
@@ -305,11 +306,6 @@ async function addMarketItem(page: Page, name: string): Promise<void> {
 const marketFlags = {
   ...flags,
   'list-declutter': true,
-  'market-quick-add': true,
-  'add-feedback-list': true,
-  'add-sheet-compact': true,
-  'add-ae2-list-peeks': true,
-  'add-match-rows': true,
 };
 
 function requireLocalStack(baseURL: string | undefined): void {

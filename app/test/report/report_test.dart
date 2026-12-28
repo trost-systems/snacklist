@@ -124,7 +124,7 @@ void main() {
       expect(entry.top, greaterThan(write.bottom));
       expect(
         entry.bottom,
-        lessThan(tester.getRect(find.text('DEINE NOTIZEN')).top),
+        lessThan(tester.getRect(findLabel('Deine Notizen')).top),
       );
       await tapKey(tester, 'feedback-write');
       expect(
@@ -703,12 +703,10 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(Annotator),
-          matching: find.text(
-            'Verdecke darauf, was nichts mit der Meldung zu tun hat.',
-          ),
+          matching: find.text('Zieh über alles, was du verdecken möchtest.'),
         ),
         findsOneWidget,
-        reason: "the annotator's hint",
+        reason: 'the cover tool opens with the drag instruction',
       );
       await markUpAndFinish(tester);
       await show(tester, 'report-screenshot-preview');

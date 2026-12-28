@@ -5,7 +5,6 @@ import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/core/market_preference.dart';
-import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/market_menu.dart';
@@ -71,7 +70,7 @@ class const _Case(
 
   void checkSurface(WidgetTester tester, String id) {
     final context = tester.element(_key(id));
-    expect(activeMarketColors(context), palette.of(mode), reason: id);
+    expect(marketColors(context), palette.of(mode), reason: id);
     expect(Theme.of(context).brightness, mode);
     expect(tester.takeException(), isNull);
   }
@@ -87,8 +86,6 @@ class const _Case(
     bool premium = false,
     bool classicDays = false,
   }) async {
-    appLook = Look.soft;
-    addTearDown(() => appLook = Look.hex);
     final preference = MarketPreference(PaletteCache(name: palette.name));
     addTearDown(preference.close);
     tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -136,7 +133,6 @@ class const _Case(
         premium: premium ? MyPremium.active : MyPremium.none,
       ),
       flags: {
-        ...marketFlags,
         displayNameFlag,
         marketFirstTripFlag,
         pushHouseholdAddFlag,

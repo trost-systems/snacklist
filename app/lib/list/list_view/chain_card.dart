@@ -4,7 +4,6 @@ import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/core/screen_reader.dart';
 import 'package:family_groceries/design/market.dart';
-import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/add_sheet/add_sheet_cubit.dart';
@@ -21,7 +20,7 @@ import 'package:material_ui/material_ui.dart';
 /// and their chain (job 313, SS5), one store at a time with progress
 /// („1 / 3“): only unlinked, unanswered stores whose exact match has an
 /// app. Flag `open-store-app`; none offline or behind the add sheet.
-/// In the Market preview it lives below the store controls.
+/// It lives below the store controls.
 class const ChainCard({
   final bool inStores = false,
   final Map<String, String> skipped = const {},
@@ -158,7 +157,7 @@ class _ChainCardState() extends State<ChainCard> {
             index: _answered.length + 1,
             total: _answered.length + open.length,
             onAnswer: (chain) => unawaited(_answer(store, chain)),
-            colors: widget.inStores ? marketColors(context) : null,
+            colors: marketColors(context),
           ),
         _ => const SizedBox.shrink(),
       },
@@ -169,7 +168,7 @@ class _ChainCardState() extends State<ChainCard> {
 
 class const _Card({
   required final Store store,
-  required final MarketColors? colors,
+  required final MarketColors colors,
   required final List<Retailer> chains,
   required final int index,
   required final int total,
@@ -190,9 +189,7 @@ class const _Card({
         style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w600,
-          color:
-              c?.detail ??
-              SnacklistColors.of(Theme.of(context).brightness).textMuted,
+          color: c.detail,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
@@ -203,7 +200,7 @@ class const _Card({
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: HlSpace.s1,
         children: [
-          if (c == null || total > 1) progress,
+          if (total > 1) progress,
           ChainQuestion(
             storeName: store.name,
             chains: chains,
@@ -214,41 +211,27 @@ class const _Card({
         ],
       ),
     );
-    if (c != null) {
-      final section = Padding(
-        padding: const EdgeInsets.symmetric(horizontal: HlSpace.s2),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: HlSpace.s3,
-          children: [
-            Divider(color: c.boundary, height: 1),
-            question,
-          ],
-        ),
-      );
-      // Saving a plain name can open a match dialog before the lookup
-      // finishes. Keep its question out of the page behind the dialog.
-      final popups = Popups.maybeOf(context);
-      if (popups == null) {
-        return section;
-      }
-      return ListenableBuilder(
-        listenable: popups,
-        builder: (_, _) => popups.open ? const SizedBox.shrink() : section,
-      );
+
+    final section = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: HlSpace.s2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HlSpace.s3,
+        children: [
+          Divider(color: c.boundary, height: 1),
+          question,
+        ],
+      ),
+    );
+    // Saving a plain name can open a match dialog before the lookup
+    // finishes. Keep its question out of the page behind the dialog.
+    final popups = Popups.maybeOf(context);
+    if (popups == null) {
+      return section;
     }
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: HlSpace.s3,
-        vertical: HlSpace.s2,
-      ),
-      child: HlSticker(
-        depth: StickerDepth.s,
-        child: Padding(
-          padding: const EdgeInsets.all(HlSpace.s3),
-          child: question,
-        ),
-      ),
+    return ListenableBuilder(
+      listenable: popups,
+      builder: (_, _) => popups.open ? const SizedBox.shrink() : section,
     );
   }
 }

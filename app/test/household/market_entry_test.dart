@@ -8,7 +8,6 @@ import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../design/market_fixture.dart';
 import '../settings/fake_account.dart';
 import 'harness.dart';
 
@@ -17,7 +16,7 @@ void main() {
     for (final width in [320.0, 358.0]) {
       for (final scale in [1.0, 2.0]) {
         testWidgets('Market waiting $language $width $scale', (tester) async {
-          final flags = Flags(forced: {...marketFlags});
+          final flags = Flags(forced: {});
           addTearDown(flags.close);
           await pumpOnboarding(
             tester,
@@ -58,7 +57,7 @@ void main() {
   }
 
   testWidgets('Market onboarding exit uses MarketDecision', (tester) async {
-    final flags = Flags(forced: {...marketFlags});
+    final flags = Flags(forced: {});
     addTearDown(flags.close);
     await pumpOnboarding(
       tester,
@@ -86,7 +85,7 @@ void main() {
   testWidgets('Market welcome delete uses MarketDecision and list wording', (
     tester,
   ) async {
-    final flags = Flags(forced: {...marketFlags});
+    final flags = Flags(forced: {});
     addTearDown(flags.close);
     await pumpOnboarding(
       tester,

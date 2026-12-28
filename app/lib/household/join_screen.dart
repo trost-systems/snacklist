@@ -125,46 +125,32 @@ class _JoinViewState() extends State<_JoinView> {
             Text(l10n.flatJoinHint),
             if (previewed && state.household != null) ...[
               const SizedBox(height: 16),
-              if (MarketPreference.previewOf(context) case final palette?)
-                Builder(
-                  builder: (context) {
-                    final c = palette.of(theme.brightness);
-                    return DecoratedBox(
-                      key: const ValueKey('invite-household'),
-                      decoration: BoxDecoration(
-                        color: c.field,
-                        border: Border.all(color: c.boundary),
-                        borderRadius: marketCorners(
-                          MarketTokens.round,
-                          MarketTokens.tight,
-                        ),
+              Builder(
+                builder: (context) {
+                  final c = MarketPreference.of(context).of(theme.brightness);
+                  return DecoratedBox(
+                    key: const ValueKey('invite-household'),
+                    decoration: BoxDecoration(
+                      color: c.field,
+                      border: Border.all(color: c.boundary),
+                      borderRadius: marketCorners(
+                        MarketTokens.round,
+                        MarketTokens.tight,
                       ),
-                      child: ListTile(
-                        leading: Icon(Icons.checklist, color: c.text),
-                        title: Text(l10n.flatJoinPreview),
-                        subtitle: Text(
-                          state.household!,
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            color: c.text,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                )
-              else
-                Card.outlined(
-                  key: const ValueKey('invite-household'),
-                  margin: EdgeInsets.zero,
-                  child: ListTile(
-                    leading: const Icon(Icons.checklist),
-                    title: Text(l10n.flatJoinPreview),
-                    subtitle: Text(
-                      state.household!,
-                      style: theme.textTheme.titleLarge,
                     ),
-                  ),
-                ),
+                    child: ListTile(
+                      leading: Icon(Icons.checklist, color: c.text),
+                      title: Text(l10n.flatJoinPreview),
+                      subtitle: Text(
+                        state.household!,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: c.text,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
               if (lifetime.targetUnlocked) ...[
                 const SizedBox(height: 8),
                 Semantics(

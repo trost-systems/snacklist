@@ -130,33 +130,36 @@ test('MCP over OAuth 2.1: discovery, registration, consent with PKCE, then tools
   // The grant shows up in the app's settings and can be disconnected there.
   await openMore(app, 'Integrationen & Zugänge');
   await expect(app.getByText('Claude (E2E)').first()).toBeVisible();
+  await app.getByRole('button', { name: /^Erweitert · Schlüssel und API/ }).click();
   await expect(
-    app.getByRole('group', { name: mcpUrl.href }),
+    app.getByRole('banner', { name: mcpUrl.href }),
     'a build for another project than production shows that project\'s function URL',
   ).toBeVisible();
-  // Job 80: where it was approved and when it was last active, not its scopes.
+  // The summary names the granted list. The details show the device and dates.
   // Desktop Chromium reports its host platform to Flutter, including on the local Mac.
   const platform = process.platform === 'darwin' ? 'macOS' : process.platform === 'win32' ? 'Windows' : 'Linux';
   const device = `Chrome · ${platform}`;
   await expect.poll(async () => (await db.rpc('connected_app_details')).data)
     .toEqual([expect.objectContaining({ client_id: must(provider.client, 'registered client').client_id, device })]);
-  const appRow = app.getByRole('button', { name: new RegExp(String.raw`^Claude \(E2E\) ${device} · Verbunden am \S+ · Zuletzt aktiv \S+$`) });
+  const appRow = app.getByRole('button', { name: 'Claude (E2E) Einkaufsliste', exact: true });
   await expect(appRow).toBeVisible();
   await expect(app.getByText('Deine Anmeldung bestätigen')).toHaveCount(0);
   await screenshot(app, 'mcp-04-settings-connected-app');
   await appRow.click();
-  await expect(app.getByText(`Freigegeben auf ${device}`)).toBeVisible();
-  await expect(app.getByText('Nur ausgewählte Listen', { exact: true })).toBeVisible();
+  const permissions = () => app.locator('body').ariaSnapshot();
+  await expect.poll(permissions).toContain(`Freigegeben auf ${device}`);
+  await expect.poll(permissions).toMatch(/Verbunden am \S+[\s\S]*Zuletzt aktiv \S+/);
+  await expect.poll(permissions).toContain('Nur ausgewählte Listen');
   await screenshot(app, 'mcp-04b-connected-app-details');
   await app.keyboard.press('Escape');
-  await expect(app.getByText(`Freigegeben auf ${device}`)).toHaveCount(0);
+  await expect.poll(permissions).not.toContain(`Freigegeben auf ${device}`);
 
   // Disconnecting cuts the client off at once, although its access token has not expired.
   expect(claims.exp * 1000 - Date.now(), 'the access token is still far from expiry').toBeGreaterThan(30 * 60_000);
   await call(client, 'list_items', {});
   await app.getByRole('button', { name: 'Claude (E2E) trennen' }).click();
   await app.getByRole('button', { name: 'Trennen', exact: true }).click();
-  await expect(app.getByText('Noch keine App verbunden.')).toBeVisible();
+  await expect(app.getByRole('group').getByText('Noch keine App verbunden.', { exact: true })).toBeVisible();
   await screenshot(app, 'mcp-07-settings-after-disconnect');
   const afterDisconnect = await toolsList(accessToken);
   expect(afterDisconnect.status, 'the next call after disconnecting gets 401').toBe(401);
@@ -241,6 +244,7 @@ test('a signed-out user signs in on the way to the consent page and lands back o
 
 async function createTokenInSettings(page: Page, name: string): Promise<string> {
   await openMore(page, 'Integrationen & Zugänge');
+  await page.getByRole('button', { name: /^Erweitert · Schlüssel und API/ }).click();
   await page.getByRole('button', { name: 'Zugriffsschlüssel erstellen' }).click();
   await typeInto(page.getByRole('textbox', { name: 'Name' }), name);
   await page.getByRole('button', { name: 'Erstellen' }).click();
@@ -270,7 +274,7 @@ test('personal access token: create in settings, use over MCP in both protocol e
   await openTab(page, 'Liste');
   await expect(itemRow(page, 'Klopapier')).toBeVisible();
   await openMore(page, 'Integrationen & Zugänge');
-  await expect(page.getByRole('group', { name: /^Siri …\S{4} · Erstellt am .* · Zuletzt benutzt / })).toBeVisible();
+  await expect(page.getByRole('banner', { name: /\bSiri …\S{4} · Erstellt am .* · Zuletzt benutzt / })).toBeVisible();
   await page.getByRole('button', { name: 'Siri widerrufen' }).click();
   await page.getByRole('button', { name: 'Widerrufen' }).click();
   await expect(page.getByRole('button', { name: 'Siri widerrufen' })).toHaveCount(0);

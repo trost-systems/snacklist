@@ -5,7 +5,6 @@ import 'dart:ui' as ui;
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/core/market_preference.dart';
-import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -44,7 +43,11 @@ class const _View(
   void surface(WidgetTester tester, String name) {
     final context = tester.element(key(name));
     expect(Theme.of(context).brightness, light);
-    expect(activeMarketColors(context), palette?.of(light), reason: name);
+    expect(
+      marketColors(context),
+      (palette ?? MarketPalette.pickle).of(light),
+      reason: name,
+    );
     expect(tester.takeException(), isNull);
   }
 
@@ -54,8 +57,6 @@ class const _View(
     bool photo = false,
     void Function(({Rect milk, Rect soap}) rows)? beforeMore,
   }) async {
-    appLook = Look.soft;
-    addTearDown(() => appLook = Look.hex);
     final preference = MarketPreference(PaletteCache(name: palette?.name));
     addTearDown(preference.close);
     tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -76,11 +77,7 @@ class const _View(
       language: english ? AppLanguage.en : AppLanguage.de,
       initial: InHousehold('reporter', home, [home]),
       preference: preference,
-      flags: {
-        ...reportFb4,
-        if (palette != null) ...marketFlags,
-        if (photo) feedbackFb2Flag,
-      },
+      flags: {...reportFb4, if (photo) feedbackFb2Flag},
       deviceBrightness: light,
       report: FakeReportRepository(who: mia),
       seed: (repo) {
@@ -446,7 +443,7 @@ void main() {
       tester,
       app: true,
       preference: preference,
-      flags: {...marketFlags, reportContentEntryFlag},
+      flags: {reportContentEntryFlag},
     );
     await openRow(tester);
     await tapKey(tester, 'report-entry');
@@ -646,7 +643,7 @@ void main() {
       expect(tester.getRect(key('annotator-active-tool')).height, lessThan(40));
       if (view.palette == null) {
         await markUpAndFinish(tester);
-        expect(key('report-screenshot-review'), findsNothing);
+        expect(key('report-screenshot-review'), findsOneWidget);
       } else {
         await _cover(tester, view.size, soap);
         await _done(tester);

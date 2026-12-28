@@ -1,3 +1,4 @@
+import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/onboarding/draft.dart';
 import 'package:family_groceries/session/session_cubit.dart';
@@ -9,30 +10,12 @@ import 'guided_start_test.dart' show answered;
 
 final _l10n = lookupAppLocalizations(const Locale('de'));
 
-final _bar = find.byType(LinearProgressIndicator);
-final _title = find.descendant(
-  of: find.byType(AppBar),
-  matching: find.textContaining('Schritt'),
-);
 final _next = find.byKey(const ValueKey('onboarding-next'));
 
-double _barValue(WidgetTester tester) =>
-    tester.widget<LinearProgressIndicator>(_bar).value ?? 0;
+Rect _chrome(WidgetTester tester) => tester.getRect(find.byType(MarketHeader));
 
-/// The chrome that must not move: the bar and the app bar's title.
-({Rect bar, Rect title}) _chrome(WidgetTester tester) =>
-    (bar: tester.getRect(_bar), title: tester.getRect(_title));
-
-void _expectChromeStill(
-  WidgetTester tester,
-  ({Rect bar, Rect title}) before,
-  String moment,
-) {
-  final now = _chrome(tester);
-  expect(now.bar.top, before.bar.top, reason: 'bar top, $moment');
-  expect(now.bar.left, before.bar.left, reason: 'bar left, $moment');
-  expect(now.bar.width, before.bar.width, reason: 'bar width, $moment');
-  expect(now.title, before.title, reason: 'title, $moment');
+void _expectChromeStill(WidgetTester tester, Rect before, String moment) {
+  expect(_chrome(tester), before, reason: 'header at $moment');
 }
 
 /// Runs a step change with [act] and checks the chrome stays still, the
@@ -45,7 +28,6 @@ Future<void> _change(
   required bool forward,
 }) async {
   final before = _chrome(tester);
-  final valueBefore = _barValue(tester);
   final nextBefore = _next.evaluate().isEmpty ? null : tester.getRect(_next);
 
   await act();
@@ -64,24 +46,27 @@ Future<void> _change(
   final headingAfter = tester.getRect(heading).left;
   if (forward) {
     expect(headingMid, greaterThan(headingAfter), reason: 'in from the right');
-    expect(_barValue(tester), greaterThan(valueBefore));
   } else {
     expect(headingMid, lessThan(headingAfter), reason: 'in from the left');
-    expect(_barValue(tester), lessThan(valueBefore));
   }
   final nextAfter = _next.evaluate().isEmpty ? null : tester.getRect(_next);
   expect(nextsMid, isNotEmpty);
+  // The full first-list page slides with its action. The forms dock theirs.
+  if (nextAfter == null) {
+    expect(nextsMid.single.left, lessThan(nextBefore!.left));
+    return;
+  }
   for (final rect in nextsMid) {
     expect(
       rect,
-      anyOf([?nextBefore, ?nextAfter].map(equals).toList()),
+      anyOf([?nextBefore, nextAfter].map(equals).toList()),
       reason: 'Weiter mid-animation at its resting place',
     );
   }
 }
 
 void main() {
-  testWidgets('the app bar, the bar and the docked Weiter stay still; only '
+  testWidgets('the header and the docked Weiter stay still; only '
       'the body slides, mirrored going back', (tester) async {
     await pumpOnboarding(
       tester,
@@ -102,9 +87,7 @@ void main() {
     );
   });
 
-  testWidgets('need to account: the chrome stays, the bar advances', (
-    tester,
-  ) async {
+  testWidgets('need to account keeps the header in place', (tester) async {
     await pumpOnboarding(
       tester,
       location: '/start/need',
@@ -159,9 +142,7 @@ void main() {
               const FakeAccessibilityFeatures(reduceMotion: true),
     ),
   ]) {
-    testWidgets('$flag: the new step and progress appear at once', (
-      tester,
-    ) async {
+    testWidgets('$flag: the new step appears at once', (tester) async {
       set(tester);
       addTearDown(
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
@@ -176,9 +157,10 @@ void main() {
       await tester.pump();
       expect(find.text(_l10n.flatNameTitle), findsNothing);
       expect(find.text(_l10n.storesStepTitle), findsOneWidget);
-      expect(_barValue(tester), closeTo(4 / 6, 0.0001));
       _expectChromeStill(tester, before, 'at once');
-      expect(tester.hasRunningAnimations, isFalse);
+      final settled = tester.getRect(find.text(_l10n.storesStepTitle));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.text(_l10n.storesStepTitle)), settled);
     });
 
     testWidgets('$flag: enabling it finishes an active transition', (
@@ -196,13 +178,13 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text(_l10n.flatNameTitle), findsOneWidget);
-      expect(_barValue(tester), lessThan(4 / 6));
       set(tester);
       await tester.pump();
       expect(find.text(_l10n.flatNameTitle), findsNothing);
       expect(find.text(_l10n.storesStepTitle), findsOneWidget);
-      expect(_barValue(tester), closeTo(4 / 6, 0.0001));
-      expect(tester.hasRunningAnimations, isFalse);
+      final settled = tester.getRect(find.text(_l10n.storesStepTitle));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.text(_l10n.storesStepTitle)), settled);
     });
   }
 

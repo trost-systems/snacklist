@@ -1,7 +1,7 @@
 import { expect, type Page, test } from './fixtures';
 import { openStoreDetails, openStores, storeOf, storeRow } from './catalog';
 import {
-  addedNote, addField, addSheet, closeSheet, createInviteCode, joinWithCode, newEmail, openTab, screenshot, signUp,
+  actionSnackBar, addedNote, addField, addSheet, closeSheet, createInviteCode, joinWithCode, newEmail, openTab, screenshot, signUp,
   signUpWithHousehold, typeInto,
 } from './helpers';
 
@@ -17,7 +17,9 @@ test('OWN STORE: made in the add sheet and picked at once, then renamed and dele
   await addField(page).click();
   await expect(addSheet(page)).toBeVisible();
   await typeInto(addField(page), 'Milch');
-  await expect(addSheet(page).getByRole('button', { name: /, Wie getippt(,|$)/ })).toBeVisible();
+  await expect(addSheet(page).getByRole('button', { name: /[,·] (Wie getippt|Separat hinzufügen)( ·|,|$)/ })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(addedNote(page).first()).toBeVisible();
   await page.getByRole('button', { name: /^Laden: / }).click();
   await page.getByRole('button', { name: 'Neuen Laden anlegen' }).click();
   const field = page.getByRole('textbox', { name: 'Name des Ladens' });
@@ -29,8 +31,6 @@ test('OWN STORE: made in the add sheet and picked at once, then renamed and dele
   await expect(field).toHaveCount(0);
   await expect(addField(page), 'focus is back in the add field').toBeFocused();
   await screenshot(page, '58-02-picker-created-selected');
-  await page.keyboard.press('Enter');
-  await expect(addedNote(page).first()).toBeVisible();
   await closeSheet(page);
   await expect.poll(() => storeOf(page, 'Milch'), { message: 'the item is under the Rewe divider' }).toBe('Rewe');
 
@@ -38,18 +38,16 @@ test('OWN STORE: made in the add sheet and picked at once, then renamed and dele
   await expect(page.getByText(/ verschieben$/), 'no category editor').toHaveCount(0);
 
   // Job 78: the store is renamed at the top of its details.
-  await page.getByRole('button', { name: 'Rewe umbenennen' }).click();
+  await page.getByRole('button', { name: 'Rewe Laden umbenennen' }).click();
   const rename = page.getByRole('textbox', { name: 'Name des Ladens' });
   await expect(rename).toBeFocused();
   await typeInto(rename, 'Rewe Markt');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'Rewe Markt', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Zurück' }).click();
-  await expect(storeRow(page, 'Rewe Markt')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Rewe Markt Laden umbenennen', exact: true })).toBeVisible();
   await screenshot(page, '58-03-stores-renamed');
 
   await page.getByRole('button', { name: 'Rewe Markt löschen' }).click();
-  await expect(page.getByText('1 offener Artikel kommt zu „Ohne Laden“. Sein Laufweg geht mit.')).toBeVisible();
+  await expect(page.getByText('Der Artikel bleibt unter „Ohne Laden“ auf der Liste. Der Laufweg im Laden geht verloren.')).toBeVisible();
   await screenshot(page, '58-04-stores-delete-confirm');
   await page.getByRole('button', { name: 'Löschen', exact: true }).click();
   await expect(storeRow(page, 'Rewe Markt')).toHaveCount(0);
@@ -74,7 +72,7 @@ test('OWN STORE: a store one member adds shows for the other at once, without ca
 
   await expect(storeRow(lea, 'Kaufland'), 'live on the other phone, no reload').toBeVisible();
   await storeRow(lea, 'Kaufland').click();
-  await expect(lea.getByRole('heading', { name: 'Kaufland', exact: true })).toBeVisible();
+  await expect(lea.getByRole('button', { name: 'Kaufland Laden umbenennen', exact: true })).toBeVisible();
   await expect(lea.getByText(/ verschieben$/)).toHaveCount(0);
 });
 
@@ -84,16 +82,12 @@ test('REFUSED STORE: the message shows above the open dialog, and goes with it (
   await page.route('**/rest/v1/rpc/add_store', (route) => route.fulfill({ status: 500, json: { message: 'refused' } }));
   await addStore(page, 'Biomarkt');
   const field = page.getByRole('textbox', { name: 'Name des Ladens' });
-  const message = page.getByText('Die Änderung konnte nicht gespeichert werden.', { exact: true }).last();
+  const message = actionSnackBar(page, 'Die Änderung konnte nicht gespeichert werden.');
   await expect(message, 'above the barrier, in the semantics tree').toBeVisible();
   await expect(field, 'the dialog stays open to try again').toBeVisible();
-  const box = await message.boundingBox();
-  if (box === null) throw new Error('the message is not laid out');
-  const hit = await page.evaluate(
-    ({ x, y }) => document.elementFromPoint(x, y)?.textContent ?? '',
-    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
-  );
-  expect(hit, 'nothing covers it').toContain('Die Änderung konnte nicht gespeichert werden.');
+  // The text is the group's accessible name. Its close button receives taps.
+  // Trial checks the actual hit target without dismissing the notice.
+  await message.getByRole('button', { name: 'Schließen' }).click({ trial: true });
   await screenshot(page, '116-01-refusal-above-dialog');
 
   await page.getByRole('button', { name: 'Abbrechen' }).click();

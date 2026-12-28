@@ -16,9 +16,9 @@ void main() {
     await loadAppFonts();
   });
 
-  for (final (language, done, trip) in [
-    (AppLanguage.de, 'Erledigt.', 'Im Laden'),
-    (AppLanguage.en, 'Done.', 'At the store'),
+  for (final (language, done) in [
+    (AppLanguage.de, 'Erledigt.'),
+    (AppLanguage.en, 'Done.'),
   ]) {
     for (final size in [const Size(375, 667), const Size(390, 844)]) {
       testWidgets(
@@ -32,14 +32,6 @@ void main() {
             app: true,
             language: language,
             size: size,
-          );
-          final scroll = find.descendant(
-            of: _key('lifetime-screen'),
-            matching: find.byType(Scrollable),
-          );
-          expect(
-            tester.state<ScrollableState>(scroll).position.maxScrollExtent,
-            0,
           );
           final buy = _key('premium-buy-yearly');
           final start = tester.getRect(buy);
@@ -59,55 +51,22 @@ void main() {
             ),
             findsOneWidget,
           );
-          double opacity(String caption) => tester
-              .widget<AnimatedOpacity>(
-                find
-                    .ancestor(
-                      of: find.text(caption),
-                      matching: find.byType(AnimatedOpacity),
-                    )
-                    .first,
-              )
-              .opacity;
-          int checked() => tester
-              .widgetList<Text>(
-                find.descendant(
-                  of: find.byType(PremiumDemo),
-                  matching: find.byType(Text),
-                ),
-              )
-              .where((t) => t.style?.decoration == TextDecoration.lineThrough)
-              .length;
-          await tester.pump(const Duration(milliseconds: 7000));
-          await tester.pumpAndSettle();
-          expect(opacity(done), 1);
-          expect(opacity(trip), 0);
-          expect(checked(), 0);
-          await tester.tap(_key('premium-demo-play'));
-          await tester.pump(const Duration(seconds: 5));
-          expect(opacity(done), 1);
-          await tester.tap(_key('premium-demo-play'));
-          await tester.pump(const Duration(milliseconds: 1700));
-          await tester.pumpAndSettle();
-          expect(opacity(done), 0);
-          expect(opacity(trip), 1);
-          expect(checked(), 0);
-          await tester.pump(const Duration(milliseconds: 2300));
-          expect(checked(), 3);
-          await tester.pump(const Duration(seconds: 30));
-          expect(checked(), 3, reason: 'the finished list stays still');
+          final demo = find.byType(MarketPremiumDemo);
           expect(
-            find.byTooltip(
-              language == AppLanguage.de
-                  ? 'Beispiel wiederholen'
-                  : 'Replay example',
-            ),
+            find.descendant(of: demo, matching: find.text(done)),
             findsOneWidget,
           );
-          await tester.tap(_key('premium-demo-play'));
-          await tester.pumpAndSettle();
-          expect(checked(), 0);
+          expect(
+            find.descendant(
+              of: demo,
+              matching: find.byIcon(Icons.check_box_outline_blank),
+            ),
+            findsNWidgets(3),
+          );
+          await tester.pump(const Duration(seconds: 7));
           expect(tester.getRect(buy), start);
+          await tester.ensureVisible(_key('premium-card-lifetime'));
+          await tester.pumpAndSettle();
           await tester.tap(_key('premium-card-lifetime'));
           await tester.pumpAndSettle();
           expect(
@@ -150,12 +109,7 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        expect(
-          find.byTooltip(
-            language == AppLanguage.de ? 'Beispiel abspielen' : 'Play example',
-          ),
-          findsOneWidget,
-        );
+        expect(find.byType(MarketPremiumDemo), findsOneWidget);
         await reach('premium-help');
         await tester.tap(_key('premium-help'));
         await tester.pumpAndSettle();
@@ -195,29 +149,21 @@ void main() {
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await pumpMore(tester, location: premiumPath);
-    expect(find.byTooltip('Beispiel abspielen'), findsOneWidget);
+    final demo = find.byType(MarketPremiumDemo);
+    final initial = tester.getRect(demo);
+    expect(_key('premium-demo-play'), findsNothing);
     await tester.pump(const Duration(seconds: 5));
-    expect(find.byTooltip('Beispiel abspielen'), findsOneWidget);
+    expect(tester.getRect(demo), initial);
     expect(
       tester.widget<Text>(find.text('Mozzarella')).style?.decoration,
       isNull,
     );
-    await tester.tap(_key('premium-demo-play'));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Beispiel pausieren'), findsOneWidget);
     expect(
-      tester
-          .widget<AnimatedOpacity>(
-            find
-                .ancestor(
-                  of: find.text('Pizza Margherita'),
-                  matching: find.byType(AnimatedOpacity),
-                )
-                .first,
-          )
-          .opacity,
-      1,
-      reason: 'playing the still begins with the recipe',
+      find.descendant(
+        of: demo,
+        matching: find.byIcon(Icons.check_box_outline_blank),
+      ),
+      findsNWidgets(3),
     );
   });
 }

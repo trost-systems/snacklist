@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:family_groceries/core/pop_if_current.dart';
 import 'package:family_groceries/design/field_border.dart';
-import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_form.dart';
 import 'package:family_groceries/design/market_menu.dart';
@@ -23,26 +22,17 @@ Future<Retailer?> showChainPicker(
   required Future<List<RetailerMatch>> Function(String name) match,
   Retailer? current,
 }) {
-  final palette = MarketScope.maybeOf(context);
+  final palette = marketPalette(context);
   final picker = _ChainPicker(list: list, match: match, current: current);
-  if (palette != null) {
-    return showMarketForm<Retailer>(
-      context,
-      MarketMenuSheet(
-        palette: palette,
-        title: AppLocalizations.of(context).storeChainPickerTitle,
-        closeKey: const ValueKey('chain-picker-close'),
-        child: picker,
-      ),
-    );
-  }
-  return showModalBottomSheet<Retailer>(
-    context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    builder: (_) => picker,
+
+  return showMarketForm<Retailer>(
+    context,
+    MarketMenuSheet(
+      palette: palette,
+      title: AppLocalizations.of(context).storeChainPickerTitle,
+      closeKey: const ValueKey('chain-picker-close'),
+      child: picker,
+    ),
   );
 }
 
@@ -116,11 +106,11 @@ class _ChainPickerState() extends State<_ChainPicker> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final t = SnacklistColors.of(Theme.of(context).brightness);
+
     final all = _all;
     final shown = all == null ? null : _shown(all);
     final revision = _revision;
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     final search = Padding(
       padding: const EdgeInsets.all(HlSpace.s4),
       child: HintNamed(
@@ -130,7 +120,7 @@ class _ChainPickerState() extends State<_ChainPicker> {
           autofillHints: null,
           key: const ValueKey('chain-picker-search'),
           controller: _search,
-          style: c == null ? null : MarketType.row.copyWith(color: c.text),
+          style: MarketType.row.copyWith(color: c.text),
           autofocus: true,
           textInputAction: TextInputAction.search,
           onChanged: _changed,
@@ -141,151 +131,60 @@ class _ChainPickerState() extends State<_ChainPicker> {
         ),
       ),
     );
-    if (c != null) {
-      // The field stays at the top, unless a landscape keyboard or very
-      // large text needs the whole sheet to scroll.
-      return InputDecorationTheme(
-        data: marketInputs(c),
-        child: LayoutBuilder(
-          builder: (context, bounds) {
-            final pin =
-                bounds.maxHeight >
-                160 + MediaQuery.textScalerOf(context).scale(52);
-            final rows = ListView(
-              key: const ValueKey('chain-picker-list'),
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: EdgeInsets.only(
-                bottom: HlSpace.s4 + MediaQuery.paddingOf(context).bottom,
-              ),
-              children: [
-                if (!pin) search,
-                if (shown == null)
-                  const Padding(
-                    padding: EdgeInsets.all(HlSpace.s5),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (shown.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(HlSpace.s4),
-                    child: Text(
-                      l10n.storeChainPickerEmpty,
-                      key: const ValueKey('chain-picker-empty'),
-                      style: MarketType.row.copyWith(color: c.detail),
-                    ),
-                  )
-                else
-                  for (final r in shown)
-                    MarketChainChoice(
-                      r,
-                      key: ValueKey('chain-pick-${r.chain}-${r.country}'),
-                      current: widget.current?.key == r.key,
-                      onTap: () {
-                        if (revision == _revision) {
-                          popIfCurrent(context, r);
-                        }
-                      },
-                    ),
-              ],
-            );
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (pin) search,
-                Expanded(child: rows),
-              ],
-            );
-          },
-        ),
-      );
-    }
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: HlSpace.s4),
-            child: Semantics(
-              header: true,
-              child: Text(
-                l10n.storeChainPickerTitle,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-            ),
-          ),
-          search,
-          Flexible(
-            child: switch (shown) {
-              null => const Padding(
-                padding: EdgeInsets.all(HlSpace.s5),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-              [] => Padding(
-                padding: const EdgeInsets.all(HlSpace.s4),
-                child: Text(
-                  l10n.storeChainPickerEmpty,
-                  key: const ValueKey('chain-picker-empty'),
-                  style: TextStyle(color: t.textMuted),
-                ),
-              ),
-              _ => ListView(
-                key: const ValueKey('chain-picker-list'),
-                shrinkWrap: true,
-                padding: const EdgeInsets.only(bottom: HlSpace.s4),
-                children: [
-                  for (final r in shown)
-                    _ChainRow(
-                      key: ValueKey('chain-pick-${r.chain}-${r.country}'),
-                      retailer: r,
-                      current: widget.current?.key == r.key,
-                      onTap: () {
-                        if (revision == _revision) {
-                          Navigator.of(context).pop(r);
-                        }
-                      },
-                    ),
-                ],
-              ),
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
 
-/// A chain in the picker: „Lidl · Deutschland“, its app below; a check on
-/// the store's chain.
-class const _ChainRow({
-  required final Retailer retailer,
-  required final bool current,
-  required final VoidCallback onTap,
-  super.key,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final t = SnacklistColors.of(Theme.of(context).brightness);
-    final country = l10n.countryName(retailer.country);
-    final app = retailer.apps.firstOrNull;
-    return Semantics(
-      button: true,
-      selected: current,
-      label: l10n.chainWithCountry(retailer.name, country),
-      onTap: onTap,
-      excludeSemantics: true,
-      child: FocusRingTile(
-        child: ListTile(
-          leading: Icon(Icons.storefront_outlined, color: t.textMuted),
-          title: Text(retailer.name),
-          subtitle: Text(
-            app == null ? country : '$country · ${app.name}',
-            style: TextStyle(color: t.textMuted),
-          ),
-          trailing: current ? Icon(Icons.check, color: t.accent) : null,
-          onTap: onTap,
-        ),
+    // The field stays at the top, unless a landscape keyboard or very
+    // large text needs the whole sheet to scroll.
+    return InputDecorationTheme(
+      data: marketInputs(c),
+      child: LayoutBuilder(
+        builder: (context, bounds) {
+          final pin =
+              bounds.maxHeight >
+              160 + MediaQuery.textScalerOf(context).scale(52);
+          final rows = ListView(
+            key: const ValueKey('chain-picker-list'),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: EdgeInsets.only(
+              bottom: HlSpace.s4 + MediaQuery.paddingOf(context).bottom,
+            ),
+            children: [
+              if (!pin) search,
+              if (shown == null)
+                const Padding(
+                  padding: EdgeInsets.all(HlSpace.s5),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (shown.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(HlSpace.s4),
+                  child: Text(
+                    l10n.storeChainPickerEmpty,
+                    key: const ValueKey('chain-picker-empty'),
+                    style: MarketType.row.copyWith(color: c.detail),
+                  ),
+                )
+              else
+                for (final r in shown)
+                  MarketChainChoice(
+                    r,
+                    key: ValueKey('chain-pick-${r.chain}-${r.country}'),
+                    current: widget.current?.key == r.key,
+                    onTap: () {
+                      if (revision == _revision) {
+                        popIfCurrent(context, r);
+                      }
+                    },
+                  ),
+            ],
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (pin) search,
+              Expanded(child: rows),
+            ],
+          );
+        },
       ),
     );
   }

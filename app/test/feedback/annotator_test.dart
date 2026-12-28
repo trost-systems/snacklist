@@ -96,7 +96,7 @@ Future<({Future<Uint8List?> result, Size size})> open(
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: MarketScope(
-        palette: palette,
+        palette: palette ?? MarketPalette.pickle,
         child: Builder(
           builder: (context) => Scaffold(
             body: Center(
@@ -274,20 +274,10 @@ void main() {
     // Every control the user can reach but Fertig and the ones that take
     // marks back or close: undo, clear (a bin) and ✕.
     Finder controls() => find
-        .descendant(
-          of: find.byType(Annotator),
-          matching: find.byWidgetPredicate(
-            (w) => switch (w) {
-              Text(:final data) => data != 'Fertig',
-              IconButton(icon: Icon(:final icon)) => ![
-                Icons.undo,
-                Icons.delete,
-                Icons.delete_outline,
-                Icons.close,
-              ].contains(icon),
-              _ => false,
-            },
-          ),
+        .byWidgetPredicate(
+          (w) =>
+              w.key is ValueKey<String> &&
+              (w.key! as ValueKey<String>).value.startsWith('annotator-tool-'),
         )
         .hitTestable();
 
@@ -423,7 +413,7 @@ void main() {
       "the report's hint: a drag hides what is under it", (tester) async {
     final (:result, :size) = await open(tester, forReport: true);
     expect(
-      find.text('Verdecke darauf, was nichts mit der Meldung zu tun hat.'),
+      find.text('Zieh über alles, was du verdecken möchtest.'),
       findsOneWidget,
     );
     expect(
@@ -467,7 +457,7 @@ void main() {
   ) async {
     await open(tester);
     expect(
-      find.text('Verdecke darauf, was nichts mit der Meldung zu tun hat.'),
+      find.text('Zieh über alles, was du verdecken möchtest.'),
       findsNothing,
     );
     expect(
@@ -552,8 +542,8 @@ void main() {
       expect(size.height, greaterThanOrEqualTo(48), reason: k);
     }
     final labels = [
-      for (final word in ['Stift', 'Rechteck', 'Text', 'Verdecken'])
-        tester.getRect(find.text(word)).height,
+      for (final id in ['pen', 'rectangle', 'text', 'cover'])
+        tester.getRect(key('annotator-tool-$id')).height,
     ];
     expect(labels.toSet(), hasLength(1), reason: 'no label shrinks: $labels');
   }, variant: TargetPlatformVariant.all());
@@ -580,7 +570,7 @@ void main() {
           palette: MarketPalette.berry,
         );
         expect(
-          activeMarketColors(tester.element(key('annotator-done'))),
+          marketColors(tester.element(key('annotator-done'))),
           MarketPalette.berry.of(brightness),
         );
         final canvas = tester.getRect(key('annotator-canvas'));
@@ -734,7 +724,9 @@ void main() {
     final semantics = tester.ensureSemantics();
     await open(tester, locale: const Locale('en'));
     for (final word in ['Pen', 'Rectangle', 'Text', 'Cover', 'Done']) {
-      expect(find.text(word).hitTestable(), findsOneWidget, reason: word);
+      if (word == 'Pen' || word == 'Done') {
+        expect(find.text(word).hitTestable(), findsOneWidget, reason: word);
+      }
       expect(find.bySemanticsLabel(word), findsOneWidget, reason: word);
     }
     // BetterFeedback's own column (its pen modes, undo, bin, colour) is

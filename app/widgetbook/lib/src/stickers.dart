@@ -11,15 +11,10 @@ const _path = 'Snacklist/Flächen';
 /// dark come from the theme addon.
 final stickerComponents = [
   component(_path, 'HlSticker', [
-    plain('Tiefen s, m, l', (context) => const _Depths()),
-    for (final depth in StickerDepth.values)
-      plain(
-        'Tiefe ${depth.name}',
-        (context) => SizedBox(
-          width: 320,
-          child: HlSticker(depth: depth, child: const _Note()),
-        ),
-      ),
+    plain(
+      'Kontur',
+      (context) => const SizedBox(width: 320, child: HlSticker(child: _Note())),
+    ),
   ]),
   component('Snacklist/Auswahl', 'HexCheckbox', [
     plain('Alle Zustände', (context) => const _AllCheckboxStates()),
@@ -49,22 +44,7 @@ class const _Note() extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const ListTile(
     title: Text('Teil von Snacklist Premium'),
-    subtitle: Text('Kontur und harter Schatten'),
-  );
-}
-
-class const _Depths() extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: HlSpace.s5,
-    runSpacing: HlSpace.s5,
-    children: [
-      for (final depth in StickerDepth.values)
-        SizedBox(
-          width: 260,
-          child: HlSticker(depth: depth, child: const _Note()),
-        ),
-    ],
+    subtitle: Text('Abgerundete Kontur'),
   );
 }
 

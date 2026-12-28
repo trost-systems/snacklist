@@ -9,15 +9,12 @@ import 'package:family_groceries/core/legal_links.dart';
 import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/design/field_border.dart';
 import 'package:family_groceries/design/focus_ring.dart';
-import 'package:family_groceries/design/hex_checkbox.dart';
-import 'package:family_groceries/design/hex_radio.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_attachment.dart';
 import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/market_selection.dart';
 import 'package:family_groceries/design/market_setup.dart';
 import 'package:family_groceries/design/motion.dart';
-import 'package:family_groceries/design/pointy_hex.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/feedback/annotator.dart';
@@ -38,7 +35,7 @@ Future<void> openReportForm(BuildContext context) {
   // A full-screen route does not inherit the caller's themes. Keep the
   // same presentation for this draft, even if a flag changes mid-form.
   final palette =
-      MarketScope.maybeOf(context) ?? MarketPreference.readPreview(context);
+      MarketScope.maybeOf(context) ?? MarketPreference.read(context);
   final repository = context.read<ReportRepository>();
   final locale = Localizations.localeOf(context).languageCode;
   return Navigator.of(context, rootNavigator: true).push<void>(
@@ -66,15 +63,14 @@ class const ReportEntry({required final VoidCallback onPressed, super.key})
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final t = SnacklistColors.of(Theme.of(context).brightness);
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HlSpace.s1,
       children: [
         OutlinedButton.icon(
           key: const ValueKey('report-entry'),
-          style: c == null ? null : marketSetupControl(context, c),
+          style: marketSetupControl(context, c),
           onPressed: onPressed,
           icon: const Icon(Icons.flag_outlined),
           label: Text(l10n.reportContent),
@@ -84,10 +80,7 @@ class const ReportEntry({required final VoidCallback onPressed, super.key})
           child: Text(
             l10n.reportEntryHintList,
             key: const ValueKey('report-entry-hint'),
-            style: c == null
-                ? Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: t.textMuted)
-                : MarketType.detail.copyWith(color: c.detail),
+            style: MarketType.detail.copyWith(color: c.detail),
           ),
         ),
       ],
@@ -99,7 +92,7 @@ class const ReportEntry({required final VoidCallback onPressed, super.key})
 /// report's number.
 class const ReportPage({
   required final ReportPlaces places,
-  final MarketPalette? palette,
+  final MarketPalette palette = MarketPalette.pickle,
   super.key,
 }) extends StatelessWidget {
   @override
@@ -114,30 +107,22 @@ class const ReportPage({
     };
     // Never close mid-submit. In Market, allow leaving at the top as
     // well as after the receipt, even when Done is below the fold.
-    final canClose = status is! ReportSending && status is! ReportSent;
+
     return PopScope(
       canPop: status is! ReportSending,
-      child: palette == null
-          ? Scaffold(
-              appBar: AppBar(
-                automaticallyImplyLeading: canClose,
-                title: Text(l10n.reportContent),
-              ),
-              body: body,
-            )
-          : MarketSetupPage(
-              palette: palette!,
-              title: l10n.reportContent,
-              showCharacter: false,
-              leading: status is ReportSending ? null : const CloseButton(),
-              body: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
-                  child: body,
-                ),
-              ),
-            ),
+      child: MarketSetupPage(
+        palette: palette,
+        title: l10n.reportContent,
+        showCharacter: false,
+        leading: status is ReportSending ? null : const CloseButton(),
+        body: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: body,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -239,12 +224,12 @@ class _FormState() extends State<_Form> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final t = SnacklistColors.of(Theme.of(context).brightness);
+
     final scheme = Theme.of(context).colorScheme;
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     final compact = MarketSign.compact(context);
-    final muted = c?.detail ?? t.textMuted;
-    final ink = c?.text ?? t.text;
+    final muted = c.detail;
+    final ink = c.text;
     final state = context.watch<ReportCubit>().state;
     final language = Localizations.localeOf(context).languageCode;
     final sending = state.status is ReportSending;
@@ -262,31 +247,10 @@ class _FormState() extends State<_Form> {
             ReportField.email => l10n.reportErrorEmail,
             ReportField.goodFaith => l10n.reportErrorGoodFaith,
           };
-    final help = c == null
-        ? Theme.of(context).textTheme.bodySmall?.copyWith(color: muted)
-        : MarketType.detail.copyWith(color: muted);
-    Widget multiline(Widget child) =>
-        c == null ? RoundedFields(child: child) : child;
-    Widget contactField({required String label, required Widget field}) {
-      if (c != null || !compact) {
-        return LabeledField(label: label, field: field);
-      }
-      // The standard hex label is a single line. Keep the optional
-      // qualification in sight when a complete label needs a second line.
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: HlSpace.s1,
-        children: [
-          ExcludeSemantics(
-            child: HlWordWrapText(
-              label,
-              style: LabeledField.labelStyle.copyWith(color: muted),
-            ),
-          ),
-          Semantics(label: label, child: field),
-        ],
-      );
-    }
+    final help = MarketType.detail.copyWith(color: muted);
+    Widget multiline(Widget child) => child;
+    Widget contactField({required String label, required Widget field}) =>
+        LabeledField(label: label, field: field);
 
     Widget helpText(String text) => Padding(
       padding: const EdgeInsets.only(bottom: HlSpace.s2),
@@ -335,9 +299,7 @@ class _FormState() extends State<_Form> {
           Text(
             l10n.reportIntroList,
             key: const ValueKey('report-intro'),
-            style: c == null
-                ? HlType.body.copyWith(color: ink, height: 1.45)
-                : MarketType.body.copyWith(color: ink),
+            style: MarketType.body.copyWith(color: ink),
           ),
           _anchor(
             ReportField.category,
@@ -361,21 +323,13 @@ class _FormState() extends State<_Form> {
                     child: Column(
                       children: [
                         for (final category in ReportCategory.values)
-                          if (c != null)
-                            MarketRadioRow<ReportCategory>(
-                              key: ValueKey('report-category-${category.wire}'),
-                              colors: c,
-                              enabled: !sending,
-                              value: category,
-                              label: _categoryLabel(l10n, category),
-                            )
-                          else
-                            HexRadioTile<ReportCategory>(
-                              key: ValueKey('report-category-${category.wire}'),
-                              value: category,
-                              enabled: !sending,
-                              title: Text(_categoryLabel(l10n, category)),
-                            ),
+                          MarketRadioRow<ReportCategory>(
+                            key: ValueKey('report-category-${category.wire}'),
+                            colors: c,
+                            enabled: !sending,
+                            value: category,
+                            label: _categoryLabel(l10n, category),
+                          ),
                       ],
                     ),
                   ),
@@ -554,9 +508,7 @@ class _FormState() extends State<_Form> {
                   Text(
                     l10n.reportCsamNote,
                     key: const ValueKey('report-csam-note'),
-                    style: c == null
-                        ? HlType.label.copyWith(color: ink)
-                        : MarketType.row.copyWith(color: ink),
+                    style: MarketType.row.copyWith(color: ink),
                   ),
                   OutlinedButton.icon(
                     key: const ValueKey('report-csam-add'),
@@ -611,40 +563,15 @@ class _FormState() extends State<_Form> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (compact) error(ReportField.goodFaith),
-                  if (c != null)
-                    MarketToggleRow(
-                      key: const ValueKey('report-good-faith'),
-                      colors: c,
-                      label: '${l10n.reportGoodFaith} (${l10n.reportRequired})',
-                      value: state.goodFaith,
-                      onChanged: sending
-                          ? null
-                          : (on) => _cubit.confirm(goodFaith: on),
-                    )
-                  else
-                    HexCheckboxListTile(
-                      key: const ValueKey('report-good-faith'),
-                      contentPadding: EdgeInsets.zero,
-                      title: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(text: l10n.reportGoodFaith),
-                            const TextSpan(text: ' '),
-                            TextSpan(
-                              text: '(${l10n.reportRequired})',
-                              style: HlType.label.copyWith(
-                                fontSize: 13,
-                                color: t.textMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      value: state.goodFaith,
-                      onChanged: sending
-                          ? null
-                          : (on) => _cubit.confirm(goodFaith: on),
-                    ),
+                  MarketToggleRow(
+                    key: const ValueKey('report-good-faith'),
+                    colors: c,
+                    label: '${l10n.reportGoodFaith} (${l10n.reportRequired})',
+                    value: state.goodFaith,
+                    onChanged: sending
+                        ? null
+                        : (on) => _cubit.confirm(goodFaith: on),
+                  ),
                   if (!compact) error(ReportField.goodFaith),
                 ],
               ),
@@ -664,15 +591,15 @@ class _FormState() extends State<_Form> {
                         Path()..addRect(rect.inflate(outset)),
                     onTap: open,
                     child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: c == null ? 32 : HlSize.target,
+                      constraints: const BoxConstraints(
+                        minHeight: HlSize.target,
                       ),
                       child: Align(
                         widthFactor: 1,
                         child: HlWordWrapText(
                           l10n.reportPrivacyLink,
-                          style: help?.copyWith(
-                            color: c?.text ?? t.accent,
+                          style: help.copyWith(
+                            color: c.text,
                             decoration: TextDecoration.underline,
                           ),
                         ),
@@ -704,35 +631,13 @@ class _FormState() extends State<_Form> {
                   ),
                 Padding(
                   padding: const EdgeInsets.only(top: HlSpace.s4),
-                  child: c != null
-                      ? MarketButton(
-                          key: const ValueKey('report-send'),
-                          colors: c,
-                          label: l10n.reportSend,
-                          onPressed: sending ? null : () => unawaited(_send()),
-                          busyLabel: sending ? l10n.feedbackSending : null,
-                        )
-                      : Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: FilledButton(
-                            key: const ValueKey('report-send'),
-                            style: _bigButton,
-                            onPressed: sending
-                                ? null
-                                : () => unawaited(_send()),
-                            child: sending
-                                ? Semantics(
-                                    label: l10n.feedbackSending,
-                                    child: const SizedBox.square(
-                                      dimension: 22,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2.5,
-                                      ),
-                                    ),
-                                  )
-                                : Text(l10n.reportSend),
-                          ),
-                        ),
+                  child: MarketButton(
+                    key: const ValueKey('report-send'),
+                    colors: c,
+                    label: l10n.reportSend,
+                    onPressed: sending ? null : () => unawaited(_send()),
+                    busyLabel: sending ? l10n.feedbackSending : null,
+                  ),
                 ),
                 SizedBox(
                   height: HlSpace.s5 + MediaQuery.paddingOf(context).bottom,
@@ -745,17 +650,6 @@ class _FormState() extends State<_Form> {
     );
   }
 }
-
-final _bigButton = FilledButton.styleFrom(
-  visualDensity: VisualDensity.standard,
-  minimumSize: const Size(132, 52),
-  padding: const EdgeInsets.symmetric(horizontal: 28),
-  textStyle: const TextStyle(
-    fontFamily: HlFont.sans,
-    fontSize: 17,
-    fontWeight: FontWeight.w700,
-  ),
-);
 
 String _categoryLabel(AppLocalizations l10n, ReportCategory category) =>
     switch (category) {
@@ -776,8 +670,7 @@ class const _Section({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final t = SnacklistColors.of(Theme.of(context).brightness);
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     return Padding(
       padding: const EdgeInsets.only(top: HlSpace.s5),
       child: Column(
@@ -792,23 +685,12 @@ class const _Section({
                   children: [
                     TextSpan(
                       text: title,
-                      style: c != null
-                          ? MarketType.section.copyWith(color: c.text)
-                          : HlType.label.copyWith(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: t.text,
-                            ),
+                      style: MarketType.section.copyWith(color: c.text),
                     ),
                     const TextSpan(text: ' '),
                     TextSpan(
                       text: '($tag)',
-                      style: c != null
-                          ? MarketType.detail.copyWith(color: c.detail)
-                          : HlType.label.copyWith(
-                              fontSize: 13,
-                              color: t.textMuted,
-                            ),
+                      style: MarketType.detail.copyWith(color: c.detail),
                     ),
                   ],
                 ),
@@ -828,11 +710,9 @@ class const _Picked(final ReportTarget target) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final t = SnacklistColors.of(Theme.of(context).brightness);
-    final c = activeMarketColors(context);
-    final detail = c == null
-        ? TextStyle(fontSize: 13, color: t.textMuted)
-        : MarketType.detail.copyWith(color: c.detail);
+
+    final c = marketColors(context);
+    final detail = MarketType.detail.copyWith(color: c.detail);
     final (kind, name, where) = switch (target) {
       ItemTarget(:final name, :final list?, :final household) => (
         l10n.reportKindItem,
@@ -856,13 +736,8 @@ class const _Picked(final ReportTarget target) extends StatelessWidget {
       key: const ValueKey('report-picked'),
       padding: const EdgeInsets.all(HlSpace.s3),
       decoration: BoxDecoration(
-        color: c?.highlight ?? t.accentSoft,
-        border: c == null
-            ? Border.all(color: t.border, width: HlBorder.width)
-            : null,
-        borderRadius: c == null
-            ? BorderRadius.circular(HlRadius.m)
-            : marketCorners(MarketTokens.round, MarketTokens.tight),
+        color: c.highlight,
+        borderRadius: marketCorners(MarketTokens.round, MarketTokens.tight),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -871,9 +746,7 @@ class const _Picked(final ReportTarget target) extends StatelessWidget {
           Text(kind, style: detail),
           Text(
             l10n.reportQuoted(name),
-            style: c == null
-                ? HlType.label.copyWith(fontSize: 17, color: t.text)
-                : MarketType.row.copyWith(color: c.text),
+            style: MarketType.row.copyWith(color: c.text),
           ),
           if (where != null) Text(where, style: detail),
         ],
@@ -903,87 +776,32 @@ class const _Shot({
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final t = SnacklistColors.of(Theme.of(context).brightness);
-    final c = activeMarketColors(context);
+
+    final c = marketColors(context);
     final label = Text(
       l10n.reportScreenshotAttached,
-      style: c == null
-          ? HlType.label.copyWith(color: t.text)
-          : MarketType.row.copyWith(color: c.text),
+      style: MarketType.row.copyWith(color: c.text),
     );
     final remove = OutlinedButton(
       key: const ValueKey('report-screenshot-remove'),
       onPressed: onRemove,
       child: Text(l10n.reportScreenshotRemove),
     );
-    if (c != null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: HlSpace.s2,
-        children: [
-          label,
-          MarketAttachment(
-            key: const ValueKey('report-screenshot-review'),
-            png: png,
-            previewKey: const ValueKey('report-screenshot-preview'),
-            label: l10n.feedbackReviewScreenshot,
-            onReview: onRemove == null
-                ? null
-                : () => unawaited(_review(context)),
-          ),
-          remove,
-        ],
-      );
-    }
-    final preview = Semantics(
-      image: true,
-      label: l10n.feedbackScreenshotPreview,
-      child: Container(
-        key: const ValueKey('report-screenshot-preview'),
-        constraints: const BoxConstraints(maxHeight: 120, maxWidth: 80),
-        decoration: BoxDecoration(
-          border: Border.all(color: t.border),
-          borderRadius: BorderRadius.circular(HlRadius.s),
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: HlSpace.s2,
+      children: [
+        label,
+        MarketAttachment(
+          key: const ValueKey('report-screenshot-review'),
+          png: png,
+          previewKey: const ValueKey('report-screenshot-preview'),
+          label: l10n.feedbackReviewScreenshot,
+          onReview: onRemove == null ? null : () => unawaited(_review(context)),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Image.memory(
-          png,
-          fit: BoxFit.contain,
-          gaplessPlayback: true,
-          excludeFromSemantics: true,
-          errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined),
-        ),
-      ),
-    );
-    return LayoutBuilder(
-      builder: (context, bounds) {
-        // Leave the label a full line when the thumbnail and Remove
-        // would otherwise squeeze it into a column of single letters.
-        if (bounds.maxWidth <
-            80 + 14 * MediaQuery.textScalerOf(context).scale(16)) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: HlSpace.s2,
-            children: [
-              label,
-              Wrap(
-                spacing: HlSpace.s3,
-                runSpacing: HlSpace.s2,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [preview, remove],
-              ),
-            ],
-          );
-        }
-        return Row(
-          spacing: HlSpace.s3,
-          children: [
-            preview,
-            Expanded(child: label),
-            remove,
-          ],
-        );
-      },
+        remove,
+      ],
     );
   }
 }
@@ -1008,12 +826,10 @@ class _SentState() extends State<_Sent> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final t = SnacklistColors.of(Theme.of(context).brightness);
-    final c = activeMarketColors(context);
+
+    final c = marketColors(context);
     final ReportSent(:ref, :email) = widget.sent;
-    final help = c == null
-        ? Theme.of(context).textTheme.bodyMedium?.copyWith(color: t.textMuted)
-        : MarketType.detail.copyWith(color: c.detail);
+    final help = MarketType.detail.copyWith(color: c.detail);
     return ListView(
       key: const ValueKey('report-sent'),
       padding: EdgeInsets.fromLTRB(
@@ -1024,18 +840,7 @@ class _SentState() extends State<_Sent> {
       ),
       children: [
         Center(
-          child: c != null
-              ? Icon(Icons.check_circle_outline, size: 52, color: c.success)
-              : PointyHex(
-                  face: t.mintSoft,
-                  contour: t.border,
-                  size: 64,
-                  child: Icon(
-                    Icons.check_circle_outline,
-                    size: 32,
-                    color: t.text,
-                  ),
-                ),
+          child: Icon(Icons.check_circle_outline, size: 52, color: c.success),
         ),
         const SizedBox(height: HlSpace.s3),
         Semantics(
@@ -1044,9 +849,7 @@ class _SentState() extends State<_Sent> {
           child: Text(
             l10n.reportSentTitle,
             textAlign: TextAlign.center,
-            style: c == null
-                ? HlType.title.copyWith(color: t.text)
-                : MarketType.sheet.copyWith(color: c.text),
+            style: MarketType.sheet.copyWith(color: c.text),
           ),
         ),
         const SizedBox(height: HlSpace.s4),
@@ -1056,13 +859,9 @@ class _SentState() extends State<_Sent> {
             horizontal: MarketSign.compact(context) ? HlSpace.s2 : HlSpace.s4,
           ),
           decoration: BoxDecoration(
-            color: c?.field,
-            border: c == null
-                ? Border.all(color: t.border, width: HlBorder.width)
-                : Border.all(color: c.boundary),
-            borderRadius: c == null
-                ? BorderRadius.circular(HlRadius.m)
-                : marketCorners(MarketTokens.round, MarketTokens.tight),
+            color: c.field,
+            border: Border.all(color: c.boundary),
+            borderRadius: marketCorners(MarketTokens.round, MarketTokens.tight),
           ),
           child: Column(
             spacing: HlSpace.s2,
@@ -1080,7 +879,7 @@ class _SentState() extends State<_Sent> {
                   fontSize: 26,
                   fontWeight: FontWeight.w700,
                   letterSpacing: MarketSign.compact(context) ? 0 : 1,
-                  color: c?.text ?? t.text,
+                  color: c.text,
                 ),
               ),
               OutlinedButton.icon(
@@ -1109,9 +908,7 @@ class _SentState() extends State<_Sent> {
         Text(
           l10n.reportThanks(ref),
           key: const ValueKey('report-thanks'),
-          style: c == null
-              ? HlType.body.copyWith(color: t.text, height: 1.45)
-              : MarketType.body.copyWith(color: c.text),
+          style: MarketType.body.copyWith(color: c.text),
         ),
         const SizedBox(height: HlSpace.s3),
         Text(
@@ -1125,23 +922,12 @@ class _SentState() extends State<_Sent> {
         const SizedBox(height: HlSpace.s3),
         Text(l10n.reportNotInNotesList, style: help),
         const SizedBox(height: HlSpace.s4),
-        if (c != null)
-          MarketButton(
-            key: const ValueKey('report-done'),
-            colors: c,
-            label: l10n.reportDone,
-            onPressed: () => Navigator.of(context).pop(),
-          )
-        else
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: FilledButton(
-              key: const ValueKey('report-done'),
-              style: _bigButton,
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(l10n.reportDone),
-            ),
-          ),
+        MarketButton(
+          key: const ValueKey('report-done'),
+          colors: c,
+          label: l10n.reportDone,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
       ],
     );
   }

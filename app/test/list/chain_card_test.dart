@@ -9,6 +9,7 @@ import 'package:family_groceries/list/list_view/chain_card.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/list/retailer.dart';
 import 'package:family_groceries/list/store_app.dart';
+import 'package:family_groceries/list/stores_screen.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -56,6 +57,7 @@ void main() {
   Future<void> pumpList(
     WidgetTester tester, {
     bool flag = true,
+    bool shopping = false,
     List<Store>? stores,
   }) async {
     repo = FakeRepository()
@@ -99,7 +101,7 @@ void main() {
           ],
           child: RepositoryProvider<StoreAppOpener>.value(
             value: _Opener(),
-            child: const ShoppingList(),
+            child: shopping ? const ShoppingList() : const StoresScreen(),
           ),
         ),
       ),
@@ -134,20 +136,14 @@ void main() {
           'market have no chain with an app',
     );
     expect(find.bySemanticsLabel('Laden 1 von 2'), findsOneWidget);
-    expect(
-      find.text('Ist dein „Lidl“ die Kette Lidl (Deutschland)?'),
-      findsOneWidget,
-    );
-    expect(
-      find.text(
-        'Erkannte Läden können einen Knopf für ihre App zeigen. Die Namen '
-        'bleiben, wie du sie geschrieben hast.',
-      ),
-      findsOneWidget,
-      reason: 'Legal N-293, word for word',
-    );
+    expect(find.text('Ist das Lidl (Deutschland)?'), findsOneWidget);
+    expect(find.byKey(const ValueKey('chain-card-lidl')), findsOneWidget);
     tester.takeAnnouncements();
 
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('chain-question-yes')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('chain-question-yes')));
     await tester.pumpAndSettle();
     expect(tester.takeAnnouncements(), [
@@ -159,11 +155,13 @@ void main() {
     );
     expect(progress(tester), '2 / 2');
     expect(
-      find.byKey(const ValueKey('store-app-lidl')),
-      findsOneWidget,
-      reason: 'the linked store gets its key at once',
+      repo.stores.firstWhere((s) => s.id == 'lidl').retailer?.key,
+      _lidl.key,
     );
-
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('chain-question-aldi-sued-DE')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('chain-question-aldi-sued-DE')));
     await tester.pumpAndSettle();
     expect(
@@ -181,7 +179,9 @@ void main() {
       tester,
       stores: const [Store(id: 'lidl', name: 'Lidl', sortOrder: 20)],
     );
-    expect(progress(tester), '1 / 1');
+    expect(find.byKey(const ValueKey('chain-card-progress')), findsNothing);
+    await tester.ensureVisible(find.byKey(const ValueKey('chain-question-no')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('chain-question-no')));
     await tester.pumpAndSettle();
     expect(
@@ -229,15 +229,15 @@ void main() {
       ..devicePixelRatio = 3
       ..physicalSize = const Size(390 * 3, 844 * 3);
     addTearDown(tester.view.reset);
-    await pumpList(tester);
-    expect(card(), findsOneWidget);
+    await pumpList(tester, shopping: true);
+    expect(card(), findsNothing, reason: 'only offered under Stores');
 
     await tester.tap(find.byKey(const ValueKey('add-item-field')));
     await tester.pumpAndSettle();
     expect(card(), findsNothing, reason: 'the add sheet is open');
-    await tester.tapAt(const Offset(10, 10));
+    await tester.tap(find.byKey(const ValueKey('add-sheet-grabber')));
     await tester.pumpAndSettle();
-    expect(card(), findsOneWidget, reason: 'the sheet closed');
+    expect(card(), findsNothing, reason: 'the shopping view stays clear');
 
     repo.online = false;
     await tester.tap(checkboxForItem('Milch'));

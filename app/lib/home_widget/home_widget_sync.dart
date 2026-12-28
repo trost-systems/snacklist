@@ -62,7 +62,7 @@ class const HomeWidgetAppearance({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    sync?.setPalette(MarketPreference.previewOf(context));
+    sync?.setPalette(MarketPreference.of(context));
     return child;
   }
 }
@@ -78,7 +78,7 @@ class HomeWidgetSync(
   final DateTime Function() _clock = clock ?? DateTime.now;
   Session? _session;
   ({String householdId, ListState state})? _list;
-  MarketPalette? _palette;
+  var _palette = MarketPalette.pickle;
   Timer? _timer;
 
   /// The last payload handed to the publisher, without its time.
@@ -91,9 +91,8 @@ class HomeWidgetSync(
     return session.stream.listen(_sessionChanged);
   }
 
-  /// Follow this device's preview and colour choice, even with no list
-  /// changes. A rollback must remove the palette from the shared snapshot.
-  void setPalette(MarketPalette? palette) {
+  /// A colour change redraws the widget even when the list is unchanged.
+  void setPalette(MarketPalette palette) {
     if (_palette != palette) {
       _palette = palette;
       _schedule();
@@ -146,11 +145,10 @@ class HomeWidgetSync(
     }
     final snapshot = <String, Object?>{
       ...payload.toJson(_clock()),
-      if (_palette case final palette?)
-        'market': {
-          'light': _colors(palette.light),
-          'dark': _colors(palette.dark),
-        },
+      'market': {
+        'light': _colors(_palette.light),
+        'dark': _colors(_palette.dark),
+      },
     };
     // An appearance change alone should redraw the widget. Ignore only
     // the timestamp when checking whether we've already sent this snapshot.

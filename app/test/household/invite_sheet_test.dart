@@ -85,7 +85,7 @@ void main() {
     );
     final o = await _openSheet(tester, home);
     expect(_key('list-sharing-warning'), findsOneWidget);
-    expect(find.textContaining('„Hütte“'), findsWidgets);
+    expect(find.text('Hütte'), findsWidgets);
     expect(_key('invite-group'), findsNothing);
     await tapKey(tester, 'invite-new');
     expect(o.sharer.shared.single, contains('Hütte'));
@@ -191,7 +191,11 @@ void main() {
       invites: _withGroupLink(used: 12),
       locale: const Locale('en'),
     );
-    expect(find.text('Invite people'), findsWidgets);
+    expect(find.text('Zuhause'), findsWidgets);
+    expect(
+      find.textContaining('Your other lists stay private.'),
+      findsOneWidget,
+    );
     expect(
       find.text('Premium covers everyone in the household.'),
       findsNothing,

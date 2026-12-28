@@ -62,59 +62,11 @@ const inputStableRowsFlag = 'input-stable-rows';
 /// comes with each resync, and every key shows the rows the server would.
 const onDeviceCatalogFlag = 'on-device-catalog';
 
-/// The flag that shows each add land in the list (job 276): while the add
-/// sheet is open the list behind it drops its store and category headings
-/// and ends in „Gerade hinzugefügt“ with this opening's adds, and slides
-/// back into its stores and categories when the sheet closes. After an add
-/// the sheet shows the item's details until the next letter, and while the
-/// server's suggestions load a thin line runs above the field and rows that
-/// answer an older text are dimmed.
-const addFeedbackListFlag = 'add-feedback-list';
-
-/// The flag that makes the add sheet compact (job 322, AS1), on top of
-/// [addFeedbackListFlag]: no Schließen key, only the grab handle; after an
-/// add no „Hinzugefügt“ note and no Rückgängig, but one row of chips (Menge
-/// with its steppers, the store, the category and Details) whose options
-/// fold out as one sideways line; the sheet as tall as what it shows; the
-/// list behind it only the last two adds. A swipe down, a tap beside it,
-/// the system back or Enter in the empty field closes it.
-const addSheetCompactFlag = 'add-sheet-compact';
-
-/// The flag for the add sheet's match rows (job 324, AM2), on top of
-/// [addSheetCompactFlag]: while typing, the items already on the list that
-/// are the same thing show as rows that merge into one, tick it off or put
-/// a ticked one back, each with one tap, above the + row, which (like
-/// Enter) adds the typed item separately. Only ticked ones: Enter puts the
-/// first back.
-const addMatchRowsFlag = 'add-match-rows';
-
-/// The flag for AE2, the list in view while adding (job 490), on top of
-/// [addSheetCompactFlag] (and with [addMatchRowsFlag] for its merge row):
-/// no scrim and no „last two adds“ swap, the real list stays above the
-/// sheet with its top bar, each add marked „Neu“ in its place and kept in
-/// view, a tap on the list closes the sheet; the sheet shows two rows, and
-/// an item already on the list is one row whose main part merges (Enter's)
-/// and whose tick button ticks it off.
-const addAe2ListPeeksFlag = 'add-ae2-list-peeks';
-
-/// Market preview on top of AE2. Keep the existing rollout as the control.
-const marketQuickAddFlag = 'market-quick-add';
-
 /// Optional first trip after saving a private list, before any store offer.
 const marketFirstTripFlag = 'market-first-trip';
 
 bool firstTripEnabled(Flags? flags) =>
-    marketEnabled(flags) && flags != null && flags.isOn(marketFirstTripFlag);
-
-/// Keep the theme control, the resting list and the full-height picker
-/// together. A partially rolled-out stack stays on the regular list.
-bool marketEnabled(Flags? flags) =>
-    flags != null &&
-    flags.isOn(marketQuickAddFlag) &&
-    flags.isOn(addFeedbackListFlag) &&
-    flags.isOn(addSheetCompactFlag) &&
-    flags.isOn(addAe2ListPeeksFlag) &&
-    flags.isOn(addMatchRowsFlag);
+    flags?.isOn(marketFirstTripFlag) ?? false;
 
 /// The flag that asks for the user's name (job 297, DN3 and DE1): right
 /// after the sign-in a screen asks „Wie sollen wir dich nennen?“, prefilled
@@ -159,12 +111,6 @@ const learnedOrderFlag = 'learned-order';
 /// starts open, faded as before, and a fold the user makes is remembered on
 /// the device. Off, it starts closed every time the list shows.
 const recentlyUsedOpenFlag = 'recently-used-open';
-
-/// The flag for RD1, the look without hexagons (job 368): soft rounded
-/// rectangles in RD1's radii instead of every hexagon, and a drop shadow
-/// only on buttons. Read once at start (`startLook`): a change takes
-/// effect on the next start.
-const redesignRd1Flag = 'redesign-rd1';
 
 /// The flag that takes a joiner straight to the shared list (job 356): the
 /// invite link (also without JH2) or a code typed in the guided start (JH2)

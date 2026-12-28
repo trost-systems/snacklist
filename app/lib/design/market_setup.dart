@@ -70,8 +70,7 @@ class const MarketSetupPage({
   }
 }
 
-/// An already mounted Material button can animate to the new style when
-/// the preview flag arrives. Match the regular label's inheritance.
+/// Match the regular label's inheritance during theme transitions.
 ButtonStyle marketSetupControl(
   BuildContext context,
   MarketColors c, {
@@ -108,7 +107,7 @@ class const MarketSetupForm({required final Widget child, super.key})
 }
 
 /// Build inside the setup surface even when the page creating the button
-/// lives above it. Keep the original Material widget and key outside Market.
+/// lives above it.
 Widget setupAction({
   required String label,
   required VoidCallback? onPressed,
@@ -116,24 +115,14 @@ Widget setupAction({
   String? busyLabel,
 }) => Builder(
   builder: (context) {
-    if (activeMarketColors(context) case final c?) {
-      return MarketButton(
-        key: key,
-        colors: c,
-        label: label,
-        onPressed: onPressed,
-        busyLabel: busyLabel,
-      );
-    }
-    return FilledButton(
+    final c = marketColors(context);
+
+    return MarketButton(
       key: key,
+      colors: c,
+      label: label,
       onPressed: onPressed,
-      child: busyLabel == null
-          ? Text(label)
-          : const SizedBox.square(
-              dimension: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+      busyLabel: busyLabel,
     );
   },
 );

@@ -4,12 +4,9 @@ import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/guides.dart';
 import 'package:family_groceries/core/legal_links.dart';
-import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
-import 'package:family_groceries/design/pointy_hex.dart';
-import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -166,17 +163,7 @@ class const _PremiumView({
           children: [
             // Each block is its own semantics node: one line for a screen
             // reader (and the web's DOM) instead of the page run together.
-            if (onboarding && activeMarketColors(context) == null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: Text(
-                  l10n.premiumTitle,
-                  style: MediaQuery.textScalerOf(context).scale(16) > 24
-                      ? Theme.of(context).textTheme.titleMedium
-                      : Theme.of(context).textTheme.titleLarge,
-                  textAlign: TextAlign.center,
-                ),
-              ),
+
             _Hero(selling: selling, demo: cards.isNotEmpty, example: example),
             if (premium case ActivePremium(
               :final source,
@@ -375,7 +362,7 @@ class const _Unlocked(
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final t = SnacklistColors.of(theme.brightness);
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         HlSpace.s4,
@@ -392,14 +379,7 @@ class const _Unlocked(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (MarketPreference.previewOf(context) == null)
-                  PointyHex(
-                    face: t.surfaceRaised,
-                    size: 36,
-                    child: Icon(Icons.check, size: 20, color: t.text),
-                  )
-                else
-                  const MarketMark(icon: Icons.check),
+                const MarketMark(icon: Icons.check),
                 const SizedBox(width: HlSpace.s3),
                 Expanded(
                   child: Column(
@@ -412,9 +392,7 @@ class const _Unlocked(
                         child: Text(
                           status,
                           style: theme.textTheme.titleMedium?.copyWith(
-                            color:
-                                activeMarketColors(context)?.onSelection ??
-                                t.onHoney,
+                            color: marketColors(context).onSelection,
                           ),
                         ),
                       ),
@@ -432,9 +410,7 @@ class const _Unlocked(
                                   : 'premium-beta-body',
                             ),
                             style: theme.textTheme.bodyMedium?.copyWith(
-                              color:
-                                  activeMarketColors(context)?.onSelection ??
-                                  t.onHoney,
+                              color: marketColors(context).onSelection,
                             ),
                           ),
                         ),
@@ -446,17 +422,15 @@ class const _Unlocked(
                           builder: (context, open) => TextButton(
                             style: withFocusRing(
                               TextButton.styleFrom(
-                                foregroundColor:
-                                    activeMarketColors(context)?.onSelection ??
-                                    t.onHoney,
+                                foregroundColor: marketColors(context)
+                                    .onSelection,
                                 padding: EdgeInsets.zero,
                                 textStyle: theme.textTheme.bodyMedium?.copyWith(
                                   fontWeight: FontWeight.w600,
                                   decoration: TextDecoration.underline,
                                 ),
                               ),
-                              activeMarketColors(context)?.focus ??
-                                  focusRingColor(t, honey: 1),
+                              marketColors(context).focus,
                             ),
                             onPressed: open,
                             child: Text(l10n.premiumBetaPrivacyLink),
@@ -480,13 +454,8 @@ class const _StatusSurface({required final Widget child, super.key})
     extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final market = activeMarketColors(context);
-    if (market == null) {
-      return HlSticker(
-        color: SnacklistColors.of(Theme.of(context).brightness).honey,
-        child: child,
-      );
-    }
+    final market = marketColors(context);
+
     return DecoratedBox(
       decoration: BoxDecoration(
         color: market.selection,
@@ -505,42 +474,31 @@ class const _Note(
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final market = activeMarketColors(context);
-    if (market != null) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: HlSpace.s4,
-          vertical: HlSpace.s2,
-        ),
-        child: Semantics(
-          container: true,
-          child: Row(
-            key: ValueKey(id),
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, color: error ? market.error : market.detail),
-              const SizedBox(width: HlSpace.s3),
-              Expanded(
-                child: Text(
-                  text,
-                  style: MarketType.body.copyWith(
-                    color: error ? market.error : market.text,
-                  ),
+    final market = marketColors(context);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: HlSpace.s4,
+        vertical: HlSpace.s2,
+      ),
+      child: Semantics(
+        container: true,
+        child: Row(
+          key: ValueKey(id),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: error ? market.error : market.detail),
+            const SizedBox(width: HlSpace.s3),
+            Expanded(
+              child: Text(
+                text,
+                style: MarketType.body.copyWith(
+                  color: error ? market.error : market.text,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-      );
-    }
-    return Semantics(
-      container: true,
-      child: ListTile(
-        key: ValueKey(id),
-        leading: Icon(icon),
-        iconColor: error ? scheme.error : null,
-        title: Text(text),
       ),
     );
   }
@@ -554,17 +512,15 @@ class const _Spinner() extends StatelessWidget {
   );
 }
 
-TextStyle _display(BuildContext context, double size, {Color? color}) {
-  final t = SnacklistColors.of(Theme.of(context).brightness);
-  return TextStyle(
-    fontFamily: HlFont.display,
-    fontSize: size,
-    fontWeight: FontWeight.w800,
-    height: 1.1,
-    letterSpacing: -0.02 * size,
-    color: color ?? activeMarketColors(context)?.text ?? t.text,
-  );
-}
+TextStyle _display(BuildContext context, double size, {Color? color}) =>
+    TextStyle(
+      fontFamily: HlFont.display,
+      fontSize: size,
+      fontWeight: FontWeight.w800,
+      height: 1.1,
+      letterSpacing: -0.02 * size,
+      color: color ?? marketColors(context).text,
+    );
 
 class const _Hero({
   required final bool selling,
@@ -583,10 +539,7 @@ class const _Hero({
       child: Column(
         children: [
           if (demo) ...[
-            example ??
-                (activeMarketColors(context) == null
-                    ? const PremiumDemo()
-                    : const MarketPremiumDemo()),
+            example ?? (const MarketPremiumDemo()),
             SizedBox(height: compact ? 6 : 14),
           ],
           if (selling)
@@ -799,11 +752,9 @@ class const _PlanTile({
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final t = SnacklistColors.of(theme.brightness);
-    final market = activeMarketColors(context);
-    final ink = picked
-        ? market?.onSelection ?? t.onHoney
-        : market?.text ?? t.text;
+
+    final market = marketColors(context);
+    final ink = picked ? market.onSelection : market.text;
     final period = switch (plan) {
       PremiumPlan.yearly => l10n.premiumPerYear,
       PremiumPlan.lifetime => l10n.premiumOneTime,
@@ -846,28 +797,14 @@ class const _PlanTile({
         selected: picked,
         enabled: onTap != null,
         inMutuallyExclusiveGroup: true,
-        child: market != null
-            ? TextButton(
-                style: marketControl(market, selected: picked).copyWith(
-                  alignment: AlignmentDirectional.topStart,
-                  padding: const WidgetStatePropertyAll(pad),
-                ),
-                onPressed: onTap,
-                child: content,
-              )
-            : HlSticker(
-                depth: picked ? StickerDepth.m : StickerDepth.s,
-                color: picked ? t.honey : null,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: FocusRingInkWell(
-                    outline: HlSticker.innerOutline,
-                    color: focusRingColor(t, honey: picked ? 1 : 0),
-                    onTap: onTap,
-                    child: Padding(padding: pad, child: content),
-                  ),
-                ),
-              ),
+        child: TextButton(
+          style: marketControl(market, selected: picked).copyWith(
+            alignment: AlignmentDirectional.topStart,
+            padding: const WidgetStatePropertyAll(pad),
+          ),
+          onPressed: onTap,
+          child: content,
+        ),
       ),
     );
   }
@@ -888,28 +825,19 @@ class const _BuyButton({
       PremiumPlan.lifetime => l10n.premiumBuyLifetime(price),
     };
     final key = ValueKey('premium-buy-${plan.name}');
-    if (activeMarketColors(context) case final market?) {
-      return MarketButton(
-        key: key,
-        colors: market,
-        label: switch (plan) {
-          PremiumPlan.yearly => l10n.premiumBuyYearlyShort,
-          PremiumPlan.lifetime => l10n.premiumBuyLifetimeShort,
-        },
-        semanticsLabel: action,
-        busyLabel: buying ? action : null,
-        onPressed: onPressed,
-      );
-    }
-    final label = HlWordWrapText(action, textAlign: TextAlign.center);
-    return buying
-        ? FilledButton.icon(
-            key: key,
-            icon: const _Spinner(),
-            label: label,
-            onPressed: onPressed,
-          )
-        : FilledButton(key: key, onPressed: onPressed, child: label);
+    final market = marketColors(context);
+
+    return MarketButton(
+      key: key,
+      colors: market,
+      label: switch (plan) {
+        PremiumPlan.yearly => l10n.premiumBuyYearlyShort,
+        PremiumPlan.lifetime => l10n.premiumBuyLifetimeShort,
+      },
+      semanticsLabel: action,
+      busyLabel: buying ? action : null,
+      onPressed: onPressed,
+    );
   }
 }
 

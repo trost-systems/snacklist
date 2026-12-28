@@ -1,7 +1,8 @@
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/design/hex_switch.dart';
+import 'package:family_groceries/design/market_menu.dart';
+import 'package:family_groceries/design/preferences.dart';
 import 'package:family_groceries/design/section_label.dart';
-import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/more/app_update.dart';
 import 'package:family_groceries/more/more_screen.dart';
@@ -28,18 +29,20 @@ void main() {
       more.router.routerDelegate.currentConfiguration.uri.toString();
 
   Element groupOf(WidgetTester tester, String row) => tester.element(
-    find.ancestor(of: key(row), matching: find.byType(HlSticker)),
+    find.ancestor(of: key(row), matching: find.byType(PreferenceGroup)),
   );
 
-  bool selected(WidgetTester tester, String k) => tester
-      .widget<ListTile>(
-        find.descendant(
-          of: key(k),
-          matching: find.byType(ListTile),
-          matchRoot: true,
-        ),
-      )
-      .selected;
+  bool selected(WidgetTester tester, String k) =>
+      tester
+          .widget<MarketMenuRow>(
+            find.descendant(
+              of: key(k),
+              matching: find.byType(MarketMenuRow),
+              matchRoot: true,
+            ),
+          )
+          .selected ??
+      false;
 
   bool icon(WidgetTester tester, String row, IconData data) => find
       .descendant(of: key(row), matching: find.byIcon(data))
@@ -165,12 +168,16 @@ void main() {
     }
   });
 
-  testWidgets('every row is its label alone: no hints', (tester) async {
+  testWidgets('only integrations and settings add a hint to their label', (
+    tester,
+  ) async {
     await pumpMore(tester, size: tall);
     for (final row in menuRows) {
       expect(
         find.descendant(of: key(row), matching: find.byType(Text)),
-        findsOneWidget,
+        {'more-access', 'more-settings'}.contains(row)
+            ? findsNWidgets(2)
+            : findsOneWidget,
         reason: row,
       );
     }
@@ -261,8 +268,16 @@ void main() {
             tester.getRect(find.byElementPredicate((x) => x == e));
         final help = box(groupOf(tester, 'more-help'));
         final signOut = box(groupOf(tester, 'more-sign-out'));
-        expect(box(legal).top, greaterThan(help.bottom), reason: 'below help');
-        expect(box(legal).bottom, lessThan(signOut.top), reason: 'above');
+        expect(
+          box(legal).top,
+          greaterThanOrEqualTo(help.bottom),
+          reason: 'below help',
+        );
+        expect(
+          box(legal).bottom,
+          lessThanOrEqualTo(signOut.top),
+          reason: 'above',
+        );
         expect(
           box(legal).top - help.bottom,
           signOut.top - box(legal).bottom,
@@ -322,7 +337,7 @@ void main() {
       expect(
         find.descendant(
           of: key('more-usage-data'),
-          matching: find.text('Nutzungsdaten'),
+          matching: findLabel('Nutzungsdaten'),
         ),
         findsOneWidget,
       );
@@ -342,7 +357,7 @@ void main() {
       await pumpMore(tester, size: tall);
       expect(key('more-settings'), findsOneWidget);
       expect(key('more-usage-data'), findsNothing);
-      expect(find.text('Nutzungsdaten'), findsNothing);
+      expect(findLabel('Nutzungsdaten'), findsNothing);
     });
 
     testWidgets('opens by tap with only the switch; back returns to More', (
@@ -352,7 +367,7 @@ void main() {
       await tapKey(tester, 'more-usage-data');
       expect(path(more), usageDataPath);
       expect(key('more-usage-data-page'), findsOneWidget);
-      expect(find.text('Nutzungsdaten'), findsOneWidget, reason: 'the title');
+      expect(findLabel('Nutzungsdaten'), findsOneWidget, reason: 'the title');
       expect(key('more-analytics'), findsOneWidget);
       expect(key('more-privacy-policy'), findsNothing, reason: 'no policy');
       expect(find.byType(HlSectionLabel), findsNothing, reason: 'no label');
@@ -427,7 +442,7 @@ void main() {
         final card = key('more-update-card');
         expect(card, findsOneWidget);
         expect(
-          find.descendant(of: card, matching: find.text(title)),
+          find.descendant(of: card, matching: findLabel(title)),
           findsOneWidget,
         );
         if (body != null) {

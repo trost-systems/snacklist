@@ -2,7 +2,6 @@ import 'package:family_groceries/analytics/analytics.dart';
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/legal_links.dart';
 import 'package:family_groceries/core/market_preference.dart';
-import 'package:family_groceries/design/brand_block.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/market_first.dart';
@@ -25,8 +24,7 @@ class const StartScreen({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final t = SnacklistColors.of(theme.brightness);
+
     final jh2 = context.select<Flags?, bool>(
       (f) => f?.isOn(joinHouseholdJh2Flag) ?? false,
     );
@@ -34,75 +32,15 @@ class const StartScreen({super.key}) extends StatelessWidget {
       askUsage: context.read<Analytics>().asksConsent,
     );
     final signIn = jh2 ? l10n.jh2StartHaveAccount : l10n.startLogIn;
-    if (MarketPreference.previewOf(context) case final palette?) {
-      return MarketSurface(
-        palette: palette,
-        child: _MarketStart(
-          onStart: begin,
-          onSignIn: () => goToSignIn(context),
-          signIn: signIn,
-          paste: !jh2,
-        ),
-      );
-    }
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            Expanded(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
-                  child: ListView(
-                    key: const ValueKey('start-screen'),
-                    padding: const EdgeInsets.all(HlSpace.s5),
-                    shrinkWrap: true,
-                    children: [
-                      const BrandBlock(),
-                      const SizedBox(height: HlSpace.s3),
-                      Text(
-                        l10n.startTagline,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: t.text,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: HlSpace.s4),
-                      Text(
-                        l10n.flatWelcome,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: t.textMuted,
-                        ),
-                      ),
-                      const SizedBox(height: HlSpace.s6),
-                      FilledButton(
-                        key: const ValueKey('start-go'),
-                        onPressed: begin,
-                        child: Text(l10n.startGo),
-                      ),
-                      const SizedBox(height: HlSpace.s2),
-                      TextButton(
-                        key: const ValueKey('start-log-in'),
-                        onPressed: () => goToSignIn(context),
-                        child: Text(signIn),
-                      ),
-                      if (!jh2) ...[
-                        const SizedBox(height: HlSpace.s2),
-                        // Job 169b W2: a join link the store did not carry
-                        // over, pasted before the sign-in.
-                        const Align(child: PasteInvite()),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SafeArea(top: false, child: LegalFooter()),
-          ],
-        ),
+    final palette = MarketPreference.of(context);
+
+    return MarketSurface(
+      palette: palette,
+      child: _MarketStart(
+        onStart: begin,
+        onSignIn: () => goToSignIn(context),
+        signIn: signIn,
+        paste: !jh2,
       ),
     );
   }

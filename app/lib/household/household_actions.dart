@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_confirm.dart';
 import 'package:family_groceries/design/market_form.dart';
@@ -27,7 +26,7 @@ Future<void> renameShoppingList(
   required ListAction run,
 }) async {
   final session = context.read<SessionCubit>();
-  final market = activeMarketColors(context);
+  final market = marketColors(context);
   final name = await showDialog<String>(
     context: context,
     builder: (_) => _RenameDialog(
@@ -72,7 +71,7 @@ Future<bool> leaveShoppingList(
     return false;
   }
   final accountLifetime = holdsAccountLifetime(context);
-  final market = activeMarketColors(context);
+  final market = marketColors(context);
   final choice = await showDialog<bool>(
     context: context,
     builder: (_) => _LeaveDialog(
@@ -109,8 +108,10 @@ Future<bool> leaveShoppingList(
 }
 
 /// The new name, or null when cancelled.
-class const _RenameDialog(final String name, {final MarketColors? market})
-    extends StatefulWidget {
+class const _RenameDialog(
+  final String name, {
+  required final MarketColors market,
+}) extends StatefulWidget {
   @override
   State<_RenameDialog> createState() => _RenameDialogState();
 }
@@ -145,39 +146,21 @@ class _RenameDialogState() extends State<_RenameDialog> {
       inputFormatters: const [ListTitleLimit()],
       textCapitalization: TextCapitalization.sentences,
       decoration: InputDecoration(
-        errorText: _invalid ? (l10n.flatNameError) : null,
+        errorText: _invalid ? l10n.flatNameError : null,
       ),
       onSubmitted: (_) => _save(),
     );
     final market = widget.market;
-    if (market != null) {
-      return MarketDecision(
-        key: const ValueKey('household-rename-dialog'),
-        colors: market,
-        question: l10n.listRenameTitle,
-        confirm: l10n.save,
-        cancel: l10n.cancel,
-        confirmKey: const ValueKey('household-rename-save'),
-        onConfirm: _save,
-        onCancel: () => Navigator.of(context).pop(),
-        child: InputDecorationTheme(data: marketInputs(market), child: field),
-      );
-    }
-    return AlertDialog(
+    return MarketDecision(
       key: const ValueKey('household-rename-dialog'),
-      title: Text(l10n.listRenameTitle),
-      content: field,
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.cancel),
-        ),
-        FilledButton(
-          key: const ValueKey('household-rename-save'),
-          onPressed: _save,
-          child: Text(l10n.save),
-        ),
-      ],
+      colors: market,
+      question: l10n.listRenameTitle,
+      confirm: l10n.save,
+      cancel: l10n.cancel,
+      confirmKey: const ValueKey('household-rename-save'),
+      onConfirm: _save,
+      onCancel: () => Navigator.of(context).pop(),
+      child: InputDecorationTheme(data: marketInputs(market), child: field),
     );
   }
 }
@@ -190,7 +173,7 @@ class const _LeaveDialog({
 
   /// The user's own Lifetime: no refund prompt for a household leftover.
   required final bool accountLifetime,
-  final MarketColors? market,
+  required final MarketColors market,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -215,38 +198,18 @@ class const _LeaveDialog({
       ],
     );
     final colors = market;
-    if (colors != null) {
-      return MarketDecision(
-        key: const ValueKey('household-leave-dialog'),
-        colors: colors,
-        question: alone ? l10n.listDeleteTitle(household) : l10n.flatLeave,
-        confirm: alone ? l10n.flatDelete : l10n.flatLeave,
-        cancel: l10n.cancel,
-        confirmKey: const ValueKey('household-leave-confirm'),
-        cancelKey: const ValueKey('household-leave-cancel'),
-        onConfirm: () => answer(true),
-        onCancel: () => answer(null),
-        destructive: true,
-        child: body,
-      );
-    }
-    return AlertDialog(
+    return MarketDecision(
       key: const ValueKey('household-leave-dialog'),
-      title: Text(alone ? l10n.listDeleteTitle(household) : l10n.flatLeave),
-      content: SingleChildScrollView(child: body),
-      actions: [
-        TextButton(
-          key: const ValueKey('household-leave-cancel'),
-          onPressed: () => answer(null),
-          child: Text(l10n.cancel),
-        ),
-        FilledButton(
-          key: const ValueKey('household-leave-confirm'),
-          style: dangerButtonStyle(context),
-          onPressed: () => answer(true),
-          child: Text(alone ? l10n.flatDelete : l10n.flatLeave),
-        ),
-      ],
+      colors: colors,
+      question: alone ? l10n.listDeleteTitle(household) : l10n.flatLeave,
+      confirm: alone ? l10n.flatDelete : l10n.flatLeave,
+      cancel: l10n.cancel,
+      confirmKey: const ValueKey('household-leave-confirm'),
+      cancelKey: const ValueKey('household-leave-cancel'),
+      onConfirm: () => answer(true),
+      onCancel: () => answer(null),
+      destructive: true,
+      child: body,
     );
   }
 }

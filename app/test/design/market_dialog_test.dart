@@ -16,7 +16,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../settings/access_screen_test.dart' show FakeAccessRepository;
 import 'fonts.dart';
-import 'market_fixture.dart';
 
 Future<void> _pump(WidgetTester tester, Widget body, double scale) async {
   // Below 360 the dialog's minimum width fills the available space.
@@ -29,7 +28,7 @@ Future<void> _pump(WidgetTester tester, Widget body, double scale) async {
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await tester.pumpWidget(
     BlocProvider(
-      create: (_) => Flags(forced: const {...marketFlags, publicApiFlag}),
+      create: (_) => Flags(forced: const {publicApiFlag}),
       child: MaterialApp(
         theme: appTheme(Brightness.light),
         locale: const Locale('de'),
@@ -99,8 +98,7 @@ void main() {
       final repo = FakeAccessRepository();
       await _pump(tester, AccessScreen(repositories: (_) => repo), 2);
       final advanced = find.byKey(const ValueKey('access-advanced'));
-      await tester.scrollUntilVisible(advanced.hitTestable(), 200);
-      await tester.pumpAndSettle();
+      await tester.ensureVisible(advanced);
       await tester.tap(advanced);
       await tester.pumpAndSettle();
       final create = find.byKey(ValueKey(id));

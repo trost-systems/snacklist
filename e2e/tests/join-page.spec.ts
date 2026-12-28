@@ -284,8 +284,6 @@ test("vercel.json's CSP lets the production join page reach its Supabase project
   expect(csp.split(';').find((d) => d.trim().startsWith('connect-src'))).toContain(url);
 });
 
-// The static page is built separately from Flutter's remote flags. Exercise the
-// opted-in Market build without changing the shipped default or contacting Supabase.
 test('Market invite states reflow at large text, with keyboard and reduced motion', async ({ browser, baseURL }, testInfo) => {
   for (const locale of ['de-DE', 'en-US']) {
     for (const colorScheme of ['light', 'dark'] as const) {
@@ -294,20 +292,14 @@ test('Market invite states reflow at large text, with keyboard and reduced motio
         viewport: { width: 320, height: 740 },
       });
       const page = await context.newPage();
-      await page.route('**/join/config.js', async (route) => {
-        const response = await route.fetch();
-        const body = (await response.text()).replace(/marketPreview = (true|false)/, 'marketPreview = true');
-        await route.fulfill({ response, body });
-      });
       for (const width of [320, 358]) {
         await page.setViewportSize({ width, height: 740 });
         for (const answer of [okAnswer, { status: 'invalid' }, { status: 'full' }, { status: 'rate_limited' }, 'network-error'] as const) {
           await page.unroute(rpc);
           await joinPage(page, answer);
           await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
-          await expect(page.locator('html')).toHaveAttribute('data-market', 'whole');
+          await expect(page.locator('html')).toHaveCSS('background-color', colorScheme === 'dark' ? 'rgb(17, 41, 34)' : 'rgb(248, 251, 233)');
           await expect(page.locator('.market-brand')).toBeVisible();
-          await expect(page.locator('.legacy-brand')).toBeHidden();
           await expect(page.locator('.market-apple')).toHaveCSS('display', colorScheme === 'dark' ? 'block' : 'none');
           const lockup = await page.locator('.market-lockup').evaluate((node: HTMLImageElement) => ({
             source: node.currentSrc,
@@ -386,11 +378,6 @@ test('Market loading and mobile app link retain the palette and keyboard focus',
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148',
   });
   const page = await context.newPage();
-  await page.route('**/join/config.js', async (route) => {
-    const response = await route.fetch();
-    const body = (await response.text()).replace(/marketPreview = (true|false)/, 'marketPreview = true');
-    await route.fulfill({ response, body });
-  });
   let release: (() => void) | undefined;
   await page.route(rpc, async (route) => {
     await new Promise<void>((resolve) => { release = resolve; });
@@ -399,7 +386,7 @@ test('Market loading and mobile app link retain the palette and keyboard focus',
   await page.goto(`/join/${code}`);
   await expect(page.locator('main')).toHaveAttribute('data-state', 'loading');
   await expect(page.locator('.market-brand')).toBeVisible();
-  await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
+  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(17, 41, 34)');
   await expect(page.locator('#open-app-link')).toBeVisible();
   await page.keyboard.press(browser.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab');
   await page.keyboard.press(browser.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab');

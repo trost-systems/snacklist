@@ -1,4 +1,3 @@
-import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/shell/router.dart';
@@ -44,13 +43,7 @@ void main() {
       size: const Size(320, 568),
       invites: invites,
       initial: const InHousehold('peter', list, [list]),
-      flags: {
-        marketQuickAddFlag,
-        addFeedbackListFlag,
-        addSheetCompactFlag,
-        addAe2ListPeeksFlag,
-        addMatchRowsFlag,
-      },
+      flags: {},
     );
     when(app.session.listOffers).thenAnswer((_) async => []);
     await tester.tap(find.byKey(const ValueKey('list-switcher')));

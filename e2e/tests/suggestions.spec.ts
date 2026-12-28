@@ -28,14 +28,14 @@ test('typing offers what the household bought before; a tap adds it with its las
   await screenshot(page, '10-suggestion-chips');
 
   await row.click();
-  await expect(addedNote(page, /^✓ Hinzugefügt: Milch\b/), 'a tap adds the row').toBeVisible();
+  await expect(addedNote(page, /^Milch\b/), 'a tap adds the row').toBeVisible();
   await expect(addField(page), 'the row leaves focus in the add field').toBeFocused();
   await expect(addField(page)).toHaveValue('');
   await expect(row).toHaveCount(0);
 
   await page.keyboard.insertText('Brot');
   await page.keyboard.press('Enter');
-  await expect(addedNote(page, /^✓ Hinzugefügt: Brot\b/), 'Enter adds the next item').toBeVisible();
+  await expect(addedNote(page, /^Brot\b/), 'Enter adds the next item').toBeVisible();
   await expect(addField(page)).toBeFocused();
   await closeSheet(page);
   await expect(itemRow(page, 'Milch'), 'added with the quantity it was bought in').toHaveAccessibleName(/^Milch 2 l/);
@@ -102,12 +102,12 @@ test('with the field empty, what is due again is offered; a tap adds it and typi
   await screenshot(page, '11-due-suggestions');
 
   await due.click();
-  await expect(addedNote(page, /^✓ Hinzugefügt: Brötchen\b/), 'a tap adds it').toBeVisible();
+  await expect(addedNote(page, /^Brötchen\b/), 'a tap adds it').toBeVisible();
   await expect(addSheet(page).getByRole('button', { name: /, Wieder fällig(,|$)/ }), 'nothing else is due').toHaveCount(0);
   await expect(addField(page), 'the row leaves focus in the add field').toBeFocused();
   await page.keyboard.insertText('Butter');
   await page.keyboard.press('Enter');
-  await expect(addedNote(page, /^✓ Hinzugefügt: Butter\b/), 'Enter adds the next item').toBeVisible();
+  await expect(addedNote(page, /^Butter\b/), 'Enter adds the next item').toBeVisible();
   await expect(addField(page)).toBeFocused();
   await closeSheet(page);
   await expect(itemRow(page, 'Brötchen'), 'added with its usual quantity').toHaveAccessibleName(/^Brötchen 4/);
@@ -131,12 +131,12 @@ test('a typo or part of a word finds what was bought before; a tap adds it and t
   await screenshot(page, '12-fuzzy-suggestion');
 
   await row.click();
-  await expect(addedNote(page, /^✓ Hinzugefügt: Hafermilch\b/), 'a tap adds the row').toBeVisible();
+  await expect(addedNote(page, /^Hafermilch\b/), 'a tap adds the row').toBeVisible();
   await expect(addField(page), 'the field keeps focus').toBeFocused();
   await expect(addField(page), 'and is empty').toHaveValue('');
   await page.keyboard.insertText('Brot');
   await page.keyboard.press('Enter');
-  await expect(addedNote(page, /^✓ Hinzugefügt: Brot\b/), 'the next item is typed straight away').toBeVisible();
+  await expect(addedNote(page, /^Brot\b/), 'the next item is typed straight away').toBeVisible();
   await closeSheet(page);
   await expect(itemRow(page, 'Hafermilch')).toBeVisible();
   await expect(itemRow(page, 'Brot')).toBeVisible();

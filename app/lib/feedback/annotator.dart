@@ -5,7 +5,6 @@ import 'dart:ui' as ui;
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/pop_if_current.dart';
-import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/hex_segmented.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
@@ -55,7 +54,7 @@ Future<Uint8List?> _openAnnotator(BuildContext context, Widget child) {
   // A shake can start above the tab's theme. Use the same preference
   // as the form and keep shake quiet while the popup is open.
   final palette =
-      MarketScope.maybeOf(context) ?? MarketPreference.readPreview(context);
+      MarketScope.maybeOf(context) ?? MarketPreference.read(context);
   final editor = accountPopup(
     context,
     (_) => MarketSurface(palette: palette, child: child),
@@ -113,7 +112,7 @@ class _ReviewState() extends State<_Review> {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     if (_failed) {
-      final c = activeMarketColors(context);
+      final c = marketColors(context);
       return AlertDialog(
         scrollable: true,
         insetPadding: const EdgeInsets.all(HlSpace.s4),
@@ -124,7 +123,7 @@ class _ReviewState() extends State<_Review> {
         ),
         actions: [
           TextButton(
-            style: c == null ? null : marketControl(c, borderless: true),
+            style: marketControl(c, borderless: true),
             onPressed: () => Navigator.of(context).pop(),
             child: Text(t.close),
           ),
@@ -391,8 +390,8 @@ class _AnnotatorState() extends State<Annotator> {
     final l10n = AppLocalizations.of(context);
     final t = SnacklistColors.of(Theme.of(context).brightness);
     final media = MediaQuery.of(context);
-    final c = activeMarketColors(context);
-    final ground = c?.field ?? t.surfaceSunken;
+    final c = marketColors(context);
+    final ground = c.field;
     final tools = _Tools(
       tool: _tool,
       forReport: widget.forReport,
@@ -429,7 +428,7 @@ class _AnnotatorState() extends State<Annotator> {
     // shows our new marks) only when its theme changes.
     final feedbackTheme = FeedbackThemeData(
       background: ground,
-      feedbackSheetColor: c?.paper ?? t.surfaceRaised,
+      feedbackSheetColor: c.paper,
       feedbackSheetHeight: sheetHeight / media.size.height,
       activeFeedbackModeColor: t.brand,
       drawColors: [t.tomato],
@@ -746,7 +745,7 @@ class const _Tools({
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final t = SnacklistColors.of(Theme.of(context).brightness);
+
     final coverSegment = HexSegment(
       key: const ValueKey('annotator-tool-cover'),
       value: AnnotateTool.cover,
@@ -775,38 +774,36 @@ class const _Tools({
       ),
       if (!forReport) coverSegment,
     ];
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     final media = MediaQuery.of(context);
     // Four long translated tool names cannot share a narrow toolbar.
     // Keep the selected tool's full name beside Done and expose the
     // others through the radio labels and tooltips.
     final compact =
         media.size.width < 15 * media.textScaler.scale(16) ||
-        c != null && media.size.width < 480;
+        media.size.width < 480;
     final help = forReport
         ? l10n.reportScreenshotHelp
         : l10n.feedbackAnnotateHint;
     final hintStyle = compact
-        ? MarketType.hint.copyWith(color: c?.detail ?? t.textMuted)
-        : TextStyle(fontSize: 15, color: c?.detail ?? t.textMuted);
+        ? MarketType.hint.copyWith(color: c.detail)
+        : TextStyle(fontSize: 15, color: c.detail);
     // Keep the tools and image still as the selected tool's hint changes.
-    final hint = c == null
-        ? Text(help, style: hintStyle)
-        : IndexedStack(
-            index: tool == AnnotateTool.cover ? 1 : 0,
-            alignment: AlignmentDirectional.centerStart,
-            children: [
-              Text(help, style: hintStyle),
-              Text(l10n.feedbackCoverGesture, style: hintStyle),
-            ],
-          );
-    final iconStyle = c == null ? null : marketMenuIcon(c, quiet: true);
+    final hint = IndexedStack(
+      index: tool == AnnotateTool.cover ? 1 : 0,
+      alignment: AlignmentDirectional.centerStart,
+      children: [
+        Text(help, style: hintStyle),
+        Text(l10n.feedbackCoverGesture, style: hintStyle),
+      ],
+    );
+    final iconStyle = marketMenuIcon(c, quiet: true);
     const target = BoxConstraints.tightFor(
       width: HlSize.target,
       height: HlSize.target,
     );
     return Material(
-      color: c?.paper ?? t.surfaceRaised,
+      color: c.paper,
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
@@ -845,7 +842,7 @@ class const _Tools({
                                   .label,
                               key: const ValueKey('annotator-active-tool'),
                               style: MarketType.detail.copyWith(
-                                color: c?.text ?? t.text,
+                                color: c.text,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -855,31 +852,12 @@ class const _Tools({
                     else
                       Expanded(child: hint),
                     SizedBox(width: compact ? HlSpace.s2 : HlSpace.s3),
-                    if (c != null)
-                      MarketButton(
-                        key: const ValueKey('annotator-done'),
-                        colors: c,
-                        label: l10n.feedbackAnnotateDone,
-                        onPressed: onDone,
-                      )
-                    else
-                      FilledButton(
-                        key: const ValueKey('annotator-done'),
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(96, 52),
-                          visualDensity: VisualDensity.standard,
-                          padding: EdgeInsets.symmetric(
-                            horizontal: compact ? HlSpace.s2 : HlSpace.s5,
-                          ),
-                          textStyle: const TextStyle(
-                            fontFamily: HlFont.sans,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        onPressed: onDone,
-                        child: Text(l10n.feedbackAnnotateDone),
-                      ),
+                    MarketButton(
+                      key: const ValueKey('annotator-done'),
+                      colors: c,
+                      label: l10n.feedbackAnnotateDone,
+                      onPressed: onDone,
+                    ),
                   ],
                 ),
                 if (compact)
@@ -966,14 +944,14 @@ class _ToolIconState() extends State<_ToolIcon> {
 
   @override
   Widget build(BuildContext context) {
-    final t = SnacklistColors.of(Theme.of(context).brightness);
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     final segment = widget.segment;
     final selected = widget.selected;
-    final shape = c == null
-        ? BorderRadius.circular(HlRadius.m)
-        : marketCorners(MarketTokens.smallRound, MarketTokens.smallTight);
-    final ink = selected ? c?.onSelection ?? t.onHoney : c?.text ?? t.text;
+    final shape = marketCorners(
+      MarketTokens.smallRound,
+      MarketTokens.smallTight,
+    );
+    final ink = selected ? c.onSelection : c.text;
     return MergeSemantics(
       child: RawRadio<AnnotateTool>(
         value: segment.value,
@@ -990,15 +968,11 @@ class _ToolIconState() extends State<_ToolIcon> {
               Container(
                 height: HlSize.target,
                 decoration: BoxDecoration(
-                  color: selected
-                      ? c?.selection ?? t.honey
-                      : c?.field ?? t.surfaceSunken,
+                  color: selected ? c.selection : c.field,
                   borderRadius: shape,
                   border: Border.all(
                     width: selected ? HlBorder.width : 1,
-                    color: selected
-                        ? c?.selectionEdge ?? t.edge
-                        : c?.boundary ?? t.border,
+                    color: selected ? c.selectionEdge : c.boundary,
                   ),
                 ),
                 child: Icon(
@@ -1009,7 +983,7 @@ class _ToolIconState() extends State<_ToolIcon> {
               ).withMarketFocus(
                 state.states.contains(WidgetState.focused),
                 shape,
-                c?.focus ?? focusRingColor(t),
+                c.focus,
               ),
         ),
       ),

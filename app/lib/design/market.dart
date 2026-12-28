@@ -10,15 +10,13 @@ export 'package:family_groceries/design/market.g.dart';
 export 'package:family_groceries/design/market_product.dart';
 export 'package:family_groceries/design/market_type.g.dart';
 
-/// Only opted-in surfaces set a palette. Null keeps the regular UI.
-/// Keep the same widget tree when a remote flag changes mid-entry.
+/// Carries the palette into overlays on the root navigator.
 class const MarketScope({
-  required final MarketPalette? palette,
+  required final MarketPalette palette,
   required super.child,
   super.key,
 }) extends InheritedTheme {
   // Flutter captures themes when it pushes a popup on the root navigator.
-  // Keep the palette there too, including a deliberate opt-out.
   @override
   Widget wrap(BuildContext context, Widget child) =>
       MarketScope(palette: palette, child: child);
@@ -37,102 +35,93 @@ MarketPalette marketPalette(BuildContext context) =>
 MarketColors marketColors(BuildContext context) =>
     marketPalette(context).of(Theme.of(context).brightness);
 
-MarketColors? activeMarketColors(BuildContext context) =>
-    MarketScope.maybeOf(context)?.of(Theme.of(context).brightness);
-
 /// Put the reading surface, native text selection and notices on the
 /// chosen palette. Other tabs keep their own theme.
 class const MarketSurface({
-  required final MarketPalette? palette,
+  required final MarketPalette palette,
   required final Widget child,
   super.key,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final c = palette?.of(theme.brightness);
+    final c = palette.of(theme.brightness);
     return MarketScope(
       palette: palette,
       child: Theme(
-        data: c == null
-            ? theme
-            : theme.copyWith(
-                // A touch browser can report desktop density. Material
-                // gives snackbar buttons their own TextButtonTheme, so
-                // protect the 48 px target at the surface as well.
-                visualDensity: VisualDensity.standard,
-                materialTapTargetSize: MaterialTapTargetSize.padded,
-                scaffoldBackgroundColor: c.paper,
-                canvasColor: c.paper,
-                colorScheme: theme.colorScheme.copyWith(
-                  primary: c.text,
-                  onPrimary: c.paper,
-                  surface: c.paper,
-                  surfaceContainerLow: c.field,
-                  onSurface: c.text,
-                  onSurfaceVariant: c.detail,
-                  outline: c.boundary,
-                  outlineVariant: c.divider,
-                  error: c.error,
-                ),
-                textTheme: theme.textTheme.apply(
-                  bodyColor: c.text,
-                  displayColor: c.text,
-                ),
-                iconTheme: theme.iconTheme.copyWith(color: c.text),
-                dividerTheme: theme.dividerTheme.copyWith(color: c.divider),
-                dialogTheme: theme.dialogTheme.copyWith(
-                  backgroundColor: c.paper,
-                  surfaceTintColor: Colors.transparent,
-                  // Start from the host styles. AnimatedTheme interpolates
-                  // these when a remote preview flag arrives mid-form.
-                  titleTextStyle:
-                      (theme.dialogTheme.titleTextStyle ??
-                              theme.textTheme.headlineSmall)
-                          ?.merge(MarketType.sheet)
-                          .copyWith(color: c.text),
-                  contentTextStyle:
-                      (theme.dialogTheme.contentTextStyle ??
-                              theme.textTheme.bodyMedium)
-                          ?.merge(MarketType.body)
-                          .copyWith(color: c.text),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: marketCorners(
-                      MarketTokens.round,
-                      MarketTokens.tight,
-                    ),
-                    side: BorderSide(color: c.boundary),
-                  ),
-                ),
-                bottomSheetTheme: theme.bottomSheetTheme.copyWith(
-                  modalBackgroundColor: c.paper,
-                  dragHandleColor: c.detail,
-                  surfaceTintColor: Colors.transparent,
-                ),
-                textSelectionTheme: TextSelectionThemeData(
-                  cursorColor: c.text,
-                  selectionColor: c.highlight,
-                  selectionHandleColor: c.detail,
-                ),
-                filledButtonTheme: FilledButtonThemeData(
-                  style: marketFilled(c),
-                ),
-                snackBarTheme: theme.snackBarTheme.copyWith(
-                  backgroundColor: c.notice,
-                  // Keep the theme's inherit value when the preview flag
-                  // changes while Material is interpolating the two themes.
-                  contentTextStyle: theme.textTheme.titleSmall
-                      ?.merge(MarketType.row)
-                      .copyWith(color: c.onNotice),
-                  actionTextColor: c.onNotice,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: marketCorners(
-                      MarketTokens.round,
-                      MarketTokens.tight,
-                    ),
-                  ),
-                ),
+        data: theme.copyWith(
+          // A touch browser can report desktop density. Material
+          // gives snackbar buttons their own TextButtonTheme, so
+          // protect the 48 px target at the surface as well.
+          visualDensity: VisualDensity.standard,
+          materialTapTargetSize: MaterialTapTargetSize.padded,
+          scaffoldBackgroundColor: c.paper,
+          canvasColor: c.paper,
+          colorScheme: theme.colorScheme.copyWith(
+            primary: c.text,
+            onPrimary: c.paper,
+            surface: c.paper,
+            surfaceContainerLow: c.field,
+            onSurface: c.text,
+            onSurfaceVariant: c.detail,
+            outline: c.boundary,
+            outlineVariant: c.divider,
+            error: c.error,
+          ),
+          textTheme: theme.textTheme.apply(
+            bodyColor: c.text,
+            displayColor: c.text,
+          ),
+          iconTheme: theme.iconTheme.copyWith(color: c.text),
+          dividerTheme: theme.dividerTheme.copyWith(color: c.divider),
+          dialogTheme: theme.dialogTheme.copyWith(
+            backgroundColor: c.paper,
+            surfaceTintColor: Colors.transparent,
+            // Preserve the host styles while AnimatedTheme interpolates.
+            titleTextStyle:
+                (theme.dialogTheme.titleTextStyle ??
+                        theme.textTheme.headlineSmall)
+                    ?.merge(MarketType.sheet)
+                    .copyWith(color: c.text),
+            contentTextStyle:
+                (theme.dialogTheme.contentTextStyle ??
+                        theme.textTheme.bodyMedium)
+                    ?.merge(MarketType.body)
+                    .copyWith(color: c.text),
+            shape: RoundedRectangleBorder(
+              borderRadius: marketCorners(
+                MarketTokens.round,
+                MarketTokens.tight,
               ),
+              side: BorderSide(color: c.boundary),
+            ),
+          ),
+          bottomSheetTheme: theme.bottomSheetTheme.copyWith(
+            modalBackgroundColor: c.paper,
+            dragHandleColor: c.detail,
+            surfaceTintColor: Colors.transparent,
+          ),
+          textSelectionTheme: TextSelectionThemeData(
+            cursorColor: c.text,
+            selectionColor: c.highlight,
+            selectionHandleColor: c.detail,
+          ),
+          filledButtonTheme: FilledButtonThemeData(style: marketFilled(c)),
+          snackBarTheme: theme.snackBarTheme.copyWith(
+            backgroundColor: c.notice,
+            // Keep the inherit value during theme transitions.
+            contentTextStyle: theme.textTheme.titleSmall
+                ?.merge(MarketType.row)
+                .copyWith(color: c.onNotice),
+            actionTextColor: c.onNotice,
+            shape: RoundedRectangleBorder(
+              borderRadius: marketCorners(
+                MarketTokens.round,
+                MarketTokens.tight,
+              ),
+            ),
+          ),
+        ),
         child: child,
       ),
     );

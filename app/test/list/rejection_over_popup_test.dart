@@ -42,7 +42,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Änderung abgelehnt: Milch').hitTestable(),
+      find.text('Änderung an „Milch“ nicht gespeichert.').hitTestable(),
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('edit-sheet')), findsOneWidget);

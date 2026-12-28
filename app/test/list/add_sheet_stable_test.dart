@@ -203,10 +203,18 @@ void main() {
       await tester.pumpAndSettle();
       final added = items(tester).single;
       expect((added.name, added.storeId), ('Hafermilch', null));
-      expect(find.text('✓ Hinzugefügt: Hafermilch'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('add-sheet')),
+          matching: find.text('Hafermilch'),
+        ),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('but a finger on a chip holds nothing', (tester) async {
+    testWidgets('but a finger on the close button holds nothing', (
+      tester,
+    ) async {
       await pumpList(
         tester,
         stable: true,
@@ -225,7 +233,7 @@ void main() {
       await typeAndPause(tester, 'Milch');
       await tester.pumpAndSettle();
       final gesture = await tester.startGesture(
-        tester.getCenter(find.byKey(const ValueKey('chip-store'))),
+        tester.getCenter(find.byKey(const ValueKey('add-sheet-grabber'))),
       );
       gate.complete();
       for (var i = 0; i < 5; i++) {
@@ -233,7 +241,7 @@ void main() {
       }
       expect(
         label(tester, rowFor('Hafermilch')),
-        'Hafermilch, Schon mal gekauft, Lidl',
+        'Hafermilch, Schon mal gekauft · Lidl',
       );
       await gesture.cancel();
     });
@@ -244,7 +252,7 @@ void main() {
       await tester.pump();
       expect(
         label(tester, rowFor('Hafermilch')),
-        'Hafermilch, Schon mal gekauft, Lidl',
+        'Hafermilch, Schon mal gekauft · Lidl',
       );
       expect(rowFor('Milchreis'), findsOneWidget);
       expect(items(tester), isEmpty, reason: 'a cancelled press adds nothing');
@@ -285,7 +293,7 @@ void main() {
       expect(label(tester, rowFor('Milch')), 'Milch, Wie getippt');
       expect(
         label(tester, rowFor('Hafermilch')),
-        'Hafermilch, Schon mal gekauft, Lidl',
+        'Hafermilch, Schon mal gekauft · Lidl',
       );
       expect(
         order(tester),
@@ -346,7 +354,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(rowFor('Weihenstephan Joghurt'));
       await tester.pumpAndSettle();
-      expect(find.text('✓ Hinzugefügt: Weihenstephan Joghurt'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('add-sheet')),
+          matching: find.text('Weihenstephan Joghurt'),
+        ),
+        findsOneWidget,
+      );
       expect(items(tester), hasLength(2));
     });
   });

@@ -109,7 +109,7 @@ The app is called Snacklist. It used to be called Hummlist. The app, its Siri ph
 
 > **Private Market preview.** The privacy link works with a keyboard. Visiting it does not opt anyone in. [Check the flow](privacy-consent.md). Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
 
-**Internal Market preview.** In More → Usage data, tapping the switch when it is off opens a separate question in your colours. Choose “Don't allow” and the switch stays off. Only “Allow” turns it on. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter consent tests.
+**Market.** In More → Usage data, tapping the switch when it is off opens a separate question in your colours. Choose “Don't allow” and the switch stays off. Only “Allow” turns it on. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter consent tests.
 
 **Internal Market first list preview.** Both answers on a new device let the shopper go on to the first list. Only choosing Allow enables usage data. The question and privacy link stay available at larger text sizes. Last verified on 20 December 2026 at local commit `3040b025`.
 
@@ -203,7 +203,7 @@ Last verified on 27 December 2026 in local Flutter tests based on `33d0999d` wit
 
 ## Links into the app
 
-**Internal Market preview.** The signed-in mobile web prompt says “Open in app” or „In App öffnen“. Installation and link handling still depend on the phone. Last verified in Flutter tests on 20 December 2026 at local commit `b0a1a1ce`.
+**Market.** The signed-in mobile web prompt says “Open in app” or „In App öffnen“. Installation and link handling still depend on the phone. Last verified in Flutter tests on 20 December 2026 at local commit `b0a1a1ce`.
 
 > **Independent lists pilot, off by default.** An invite for one list previews its name and asks you to join. „Liste beitreten“ / “Join list” adds only that list. Your other lists stay with you. Never promise that a forwarded link can only be used by the intended person.
 >
@@ -242,6 +242,7 @@ Last verified on 27 December 2026 in local Flutter tests based on `33d0999d` wit
 
 ## Quick add
 
+**Last verified on 28 December 2026 at local commit `ebec3de3` in Flutter tests.** Market is the only app design in this branch. No design flags are required.
 > **Market pilot.** After changing the quantity, a shopper can tap the field once and enter the next item. The next suggestion appears even on a slow screen update. Checked on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
 
 With reduced motion or animations disabled, the line through an item appears at once. The shopper can still see what they checked off before the item leaves the list.
@@ -252,15 +253,15 @@ With reduced motion or animations disabled, the line through an item appears at 
 
 **Internal artwork check.** Look for separate pictures for chicken thighs and drumsticks, or fresh and frozen strawberries. “Garden fork”, “Dog chew” and „Schlosserhammer“ also have their own drawings. The app avoids guessing between “Frozen corn or peas”. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter product matching tests.
 
-**Internal Market preview.** Common items get individual drawings while you type and on the list. The name stays visible even when the item has no matching picture. Keep the 99.9% target out of published claims. For videos, check every product in the [illustration library](../../../../design/studio/products/README.md). Last verified on 21 December 2026 at local commit `2bbb8544` in Flutter.
+**Market.** Common items get individual drawings while you type and on the list. The name stays visible even when the item has no matching picture. Keep the 99.9% target out of published claims. For videos, check every product in the [illustration library](../../../../design/studio/products/README.md). Last verified on 21 December 2026 at local commit `2bbb8544` in Flutter.
 
-**Internal Market preview.** When a shopper creates a store in item details, adding an app shortcut is optional. Last verified on 21 December 2026 at `aff33fe8`.
+**Market.** When a shopper creates a store in item details, adding an app shortcut is optional. Last verified on 21 December 2026 at `aff33fe8`.
 
 **Internal Market first list preview.** On a fresh signed-in list one tap on a suggested staple adds it. Quantity, store and notes are available right away. The keyboard can stay closed. Before sign-up the same staples belong to a local draft. Last verified on 20 December 2026 at local commit `3040b025`.
 
-**Internal Market preview.** If you check off an existing item inside Suggestions, you can undo it above the keyboard and keep the next words you’ve typed. This is different from adding a new item. Last verified in Flutter tests on 20 December 2026 at local commit `b0a1a1ce`.
+**Market.** If you check off an existing item inside Suggestions, you can undo it above the keyboard and keep the next words you’ve typed. This is different from adding a new item. Last verified in Flutter tests on 20 December 2026 at local commit `b0a1a1ce`.
 
-**Internal preview only.** With `market-quick-add` and its prerequisites, tapping a suggestion adds the item. The themed list reveals the new unchecked row and keeps adjustments above the input. After changing the quantity, tap the field once to enter the next name. Saved matches stay inside Suggestions. The name edits and the box checks off. Keep the public guidance below until rollout. Last verified in Flutter and WebKit tests on 20 December 2026, local commit `b1af26e0`.
+**Quick Add in Market.** Tapping a suggestion adds the item. The themed list reveals the new unchecked row and keeps adjustments above the input. After changing the quantity, tap the field once to enter the next name. Saved matches stay inside Suggestions. The name edits and the box checks off. Keep the public guidance below until rollout. Last verified in Flutter and WebKit tests on 20 December 2026, local commit `b1af26e0`.
 
 **Large text in the draft.** On smaller screens with enlarged text, the prompt can shorten to „Artikel“ (EN “Item”). Screen readers still announce the full question. Last verified on 21 December 2026 at `220990dd`.
 
@@ -342,7 +343,7 @@ With reduced motion or animations disabled, the line through an item appears at 
 
 **Internal Market first list preview.** After the last item is checked, the shopper sees that there is nothing left to buy. Recently used and Undo remain available. Suggestions for starting a new list do not return just because the trip is finished. Last verified on 20 December 2026 at local commit `3040b025`.
 
-**Internal Market preview.** After a mistaken check-off, use the coloured Undo action or find the item later in Recently used. Its details come back with it. An immediate refusal puts the active row back in reach in both layouts. Last verified in Flutter tests on 20 December 2026 at local commit `b0a1a1ce`.
+**Market.** After a mistaken check-off, use the coloured Undo action or find the item later in Recently used. Its details come back with it. An immediate refusal puts the active row back in reach in both layouts. Last verified in Flutter tests on 20 December 2026 at local commit `b0a1a1ce`.
 
 **What it does.** Tap the checkbox to tick an item off. A short message names the item and offers Undo. To put the item back later, open Recently used.
 
@@ -400,7 +401,7 @@ Each field's name sits above its field, except the amount, which is one control 
 
 > **Private Market preview.** First steps and the actions on Tips remain readable at larger text sizes. [Check the flow](tips.md). Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
 
-**Internal Market preview.** The Tips page in More uses the same colour as the list. Last verified on 21 December 2026 at local commit `fc0e2722` in the page code.
+**Market.** The Tips page in More uses the same colour as the list. Last verified on 21 December 2026 at local commit `fc0e2722` in the page code.
 
 **Internal Market first list preview.** The first grocery stays above First steps. The checklist makes room while item details are open and fades as the last item is checked. Last verified on 20 December 2026 at local commit `3040b025`.
 
@@ -474,7 +475,7 @@ Each step ticks itself off when it happens; „Einladen“ (EN: "Invite") and �
 
 At large text sizes, the item count and arrow can move below the store name so the name stays readable. Last verified in the private Market pilot on 21 December 2026 at `5d21b541`.
 
-**Internal Market preview.** During store creation, add an app shortcut or skip it and keep the store. Last verified on 21 December 2026 at `aff33fe8`. When only stores are editable here, tap **Läden** / **Stores** at the top of the list. Tap or drag a number to move a stop. Tap a name to rename or delete it. Removing a store keeps the groceries under **Ohne Laden** / **No store** and removes that store’s aisle order. Other members of the same list see the new order. A single stop needs no number or shared-order hint. Do not promise that an assistant can reorder the stops. Last verified on 21 December 2026 at 05b32cfb with two local shoppers, English and German Flutter web and widget tests.
+**Market.** During store creation, add an app shortcut or skip it and keep the store. Last verified on 21 December 2026 at `aff33fe8`. When only stores are editable here, tap **Läden** / **Stores** at the top of the list. Tap or drag a number to move a stop. Tap a name to rename or delete it. Removing a store keeps the groceries under **Ohne Laden** / **No store** and removes that store’s aisle order. Other members of the same list see the new order. A single stop needs no number or shared-order hint. Do not promise that an assistant can reorder the stops. Last verified on 21 December 2026 at 05b32cfb with two local shoppers, English and German Flutter web and widget tests.
 
 > **Independent lists pilot, off by default.** A list has its own stores and walking order. Changes are shared within that list. Assistants show the open count for each store and put items without a store last. A shopper can move several items to a store at once. A new list starts with its own settings, even when both lists have the same members.
 >
@@ -506,7 +507,7 @@ At large text sizes, the item count and arrow can move below the store name so t
 
 > **Private Market preview.** A failed store shortcut can be tried again from the list without checking off another item. [Check the flow](store-apps.md). Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
 
-**Internal Market preview.** Match a store to a chain to add its app shortcut. The shopper can skip the shortcut and choose later in Stores. No retailer account is connected. Last verified on 21 December 2026 at `aff33fe8`. A store added elsewhere can prompt a match with a chain. Look below **Laden hinzufügen** / **Add store** in **Läden** / **Stores**. It leaves groceries in place while you shop. Tap the name to manage a match or choose an app. Its button sits beside the store heading on your list. The first tip names the app. Last verified on 21 December 2026 at 05b32cfb in Flutter, Chromium and WebKit using a local test assistant and a simulated launcher. Keep the existing retailer and device restrictions below.
+**Market.** Match a store to a chain to add its app shortcut. The shopper can skip the shortcut and choose later in Stores. No retailer account is connected. Last verified on 21 December 2026 at `aff33fe8`. A store added elsewhere can prompt a match with a chain. Look below **Laden hinzufügen** / **Add store** in **Läden** / **Stores**. It leaves groceries in place while you shop. Tap the name to manage a match or choose an app. Its button sits beside the store heading on your list. The first tip names the app. Last verified on 21 December 2026 at 05b32cfb in Flutter, Chromium and WebKit using a local test assistant and a simulated launcher. Keep the existing retailer and device restrictions below.
 
 **What it does.** On for everyone since 25 November 2026. Snacklist can recognise that a store on the list belongs to a supermarket or drugstore chain, for example Lidl, ALDI SÜD, REWE, EDEKA, Kaufland, PENNY, Netto, dm or Rossmann in Germany, and the big chains in Austria, Switzerland, France, the Netherlands, Poland, Italy and Spain. A store named IKEA is matched too, in the 22 countries where Inter IKEA's main IKEA app is offered (Greece, Cyprus, Bulgaria, Iceland and the Baltics have their own IKEA apps, not covered), and gets the main IKEA app's button; The big German DIY chains (OBI, HORNBACH, BAUHAUS, toom, hagebaumarkt, Globus Baumarkt, Sonderpreis Baumarkt, and HELLWEG and B1 Discount without an app) are matched the same way, and so are OBI, HORNBACH, BAUHAUS and hagebau in the other countries where they have stores; a store named just „Globus“ is asked whether it is the supermarket or Globus Baumarkt; IKEA and the DIY chains are never offered as chips in the setup. Once a store is matched to its chain („zugeordnet“), it gets a small button at the end of its name line on the list. The button opens the chain's own app on the phone, for example Lidl Plus for coupons at the checkout. If the app isn't on the phone, the button opens its page in the App Store or Google Play instead. On an iPhone most chains' apps now open directly too (EDEKA, Lidl Plus and Kaufland among them); for the others the App Store page opens, with „Öffnen“ there. In the browser version it opens the app's store page. The store keeps the name the household gave it. Where a chain has two apps (BILLA and jö Bonus Club in Austria, for example), the household picks which one the button opens. The first time, a short line under the button says what it does. When you tick off the last item of such a store, its part of the list goes away, and with it the button. So a card at the top of the list says „Lidl ist erledigt“ / "Lidl is done", with „App öffnen“ / "Open app" right at the checkout. A screen reader reads it out as it appears („Lidl ist erledigt. Lidl Plus öffnen.“) and moves there. Only whoever ticked in that store in the half hour before sees it; someone at home who only added things does not. The X closes it until the store is finished again; it also goes away on its own after an hour, and when you leave Snacklist, for example to open the store's app, it is gone when you come back.
 
@@ -558,7 +559,7 @@ With either reduced motion or animations disabled, the retry arrows stay still. 
 
 **Last verified for retry motion.** 21 December 2026 on `9be289f9` in Flutter tests, including a change during a slow response.
 
-**Internal Market preview.** A person’s name or a count shows new additions. If the connection drops at the same time, both updates have room above the groceries. A partner can restore an item before you do. That removes the old Undo action. Last verified in Flutter tests on 20 December 2026 at local commit `b0a1a1ce`.
+**Market.** A person’s name or a count shows new additions. If the connection drops at the same time, both updates have room above the groceries. A partner can restore an item before you do. That removes the old Undo action. Last verified in Flutter tests on 20 December 2026 at local commit `b0a1a1ce`.
 
 > **Independent lists pilot, off by default.** Only members get changes to this list. Removing someone from one list leaves other shared lists alone. The app checks access again when a device reconnects. These checks stay active when a newer build shows the old picker.
 >
@@ -582,7 +583,7 @@ With either reduced motion or animations disabled, the retry arrows stay still. 
 
 ## Working offline
 
-**Internal Market preview.** “Saved on this device.” means the other shopper may still be waiting for the change. “Sync paused” offers Retry. When a change is refused, the message names the affected grocery. Last verified in Flutter tests on 20 December 2026 at local commit `b0a1a1ce`.
+**Market.** “Saved on this device.” means the other shopper may still be waiting for the change. “Sync paused” offers Retry. When a change is refused, the message names the affected grocery. Last verified in Flutter tests on 20 December 2026 at local commit `b0a1a1ce`.
 
 > **Independent lists pilot, off by default.** After the app learns that you lost access, it clears that list’s saved copy and pending edits. If a list moved during conversion, the server refuses a stale add instead of putting it on the first list. You can add the item again on its intended list. Someone still offline can see data they already downloaded.
 >
@@ -610,7 +611,7 @@ With either reduced motion or animations disabled, the retry arrows stay still. 
 
 **Internal Market sharing preview.** When a direct invitation arrives, the current list button says “Invite waiting” or shows an envelope if the second line already helps identify the list. Open Lists to see who invited you and what they want to share. You can finish shopping first. Last verified in Flutter tests on 20 December 2026 at local commit `d610cb55`.
 
-**Internal Market preview.** The switcher leaves room for Edit and the connection indicator. With two independent lists of the same name, the distinguishing line stays visible on a small phone. Last verified in Flutter tests on 20 December 2026 at local commit `b0a1a1ce`.
+**Market.** The switcher leaves room for Edit and the connection indicator. With two independent lists of the same name, the distinguishing line stays visible on a small phone. Last verified in Flutter tests on 20 December 2026 at local commit `b0a1a1ce`.
 
 > **Independent lists pilot, off by default.** „Liste wechseln“ / “Switch list” opens one picker. Use the menu on the list’s row for sharing and membership. The picker also works when the separate decluttering experiment is off.
 >
@@ -635,15 +636,16 @@ With either reduced motion or animations disabled, the retry arrows stay still. 
 
 ## Theme: System, light, dark
 
+**Last verified on 28 December 2026 at local commit `ebec3de3` in Flutter tests.** Market is the only app design in this branch. No design flags are required.
 **Private Market preview.** Dark raised controls use a tinted rim and shadow. The phone controls its status icons. Market gives the clock a readable background. Verified on 27 December 2026 at local commit `976fcaa031e1` (app library tree `2b9f16dc65c3`).
 
-**Internal Market preview.** Your colours follow you into Account, Usage data and Notifications & Reminders. They also stay in the name editor and the reminder sheet. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter widgets.
+**Market.** Your colours follow you into Account, Usage data and Notifications & Reminders. They also stay in the name editor and the reminder sheet. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter widgets.
 
 **Internal Market sharing preview.** The list picker and invitation use your own colours. A friend you invite sees the same groceries in their own theme. Last verified in Flutter tests on 20 December 2026 at local commit `d610cb55`.
 
-**Internal Market preview.** The device’s list colour carries through to the List and More tabs, desktop navigation and the mobile browser prompt. This choice leaves the other person’s theme alone. Last verified in Flutter tests on 20 December 2026 at local commit `b0a1a1ce`.
+**Market.** The device’s list colour carries through to the List and More tabs, desktop navigation and the mobile browser prompt. This choice leaves the other person’s theme alone. Last verified in Flutter tests on 20 December 2026 at local commit `b0a1a1ce`.
 
-**Internal Market preview.** Your colours follow you into More, Integrations & Access and Settings. On this device you can change the list theme separately from the light or dark appearance. Other shoppers keep their own colours. Last verified in Flutter tests on 21 December 2026 at local commit `06ce69e8`.
+**Market.** Your colours follow you into More, Integrations & Access and Settings. On this device you can change the list theme separately from the light or dark appearance. Other shoppers keep their own colours. Last verified in Flutter tests on 21 December 2026 at local commit `06ce69e8`.
 
 **What it does.** The user chooses between „System“ (follow the device), light and dark in one three-part switch. The choice applies immediately across the whole app and is remembered on that device, also after signing out. By default the app follows the phone's or browser's own light/dark setting. With very large text the three choices show as a list of round buttons, one under the other, and long words on More and in Einstellungen break onto the next line with a hyphen instead of getting smaller.
 
@@ -673,7 +675,7 @@ With either reduced motion or animations disabled, the retry arrows stay still. 
 
 ## Keyboard focus
 
-**Internal Market preview.** Moving focus to your selected list colour adds a separate outline around the tile. The selection stays visible and the tile stays in place. Last verified on 21 December 2026 at local commit `503c4bc6` in Flutter tests of the four colours in light and dark.
+**Market.** Moving focus to your selected list colour adds a separate outline around the tile. The selection stays visible and the tile stays in place. Last verified on 21 December 2026 at local commit `503c4bc6` in Flutter tests of the four colours in light and dark.
 
 **What it does outside the preview.** When someone moves through the app with a keyboard (or a switch or remote), the control that has focus gets a blue outline drawn inside its own edge: the edge turns blue and a band grows inward from it. On yellow controls (the main button, a picked store chip, the selected tab) the outline is dark navy instead. Nothing around the control moves or gets covered, so spacing looks the same with or without focus. This works on buttons, text fields, chips, list rows, the suggestions while adding, the stores screen, the rows in „Mehr“ (EN "More"), „Einstellungen“ (EN "Settings") and the household pages, and most cards. A text field keeps the outline while you type in it, also after tapping it. Light and dark, with or without hexagons.
 
@@ -700,7 +702,7 @@ With either reduced motion or animations disabled, the retry arrows stay still. 
 
 ## App language
 
-**Internal Market preview.** More → Settings shows which language is in use. Select Language to follow the device or switch to German or English. Last verified in Flutter tests on 21 December 2026 at local commit `06ce69e8`.
+**Market.** More → Settings shows which language is in use. Select Language to follow the device or switch to German or English. Last verified in Flutter tests on 21 December 2026 at local commit `06ce69e8`.
 
 **What it does.** The app is available in German and English. It follows the device language by default (English if the device uses neither); the user can override that. The switch is instant, covers the whole app and is remembered on that device. Sign-in and confirmation emails come in the language the app last showed on that account, German or English.
 
@@ -749,7 +751,7 @@ With either reduced motion or animations disabled, the retry arrows stay still. 
 
 > **Private Market preview.** A guide link and the store button on a required update are reachable by keyboard. [Check the flow](more-help.md). Last verified in Flutter tests on 21 December 2026 at local commit `653fd981`.
 
-**Internal Market preview.** Account, Usage data, Notifications & Reminders and Tips now carry the shopper’s list colour. A wide window keeps the menu alongside the selected page. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter personal settings tests and the Tips page code.
+**Market.** Account, Usage data, Notifications & Reminders and Tips now carry the shopper’s list colour. A wide window keeps the menu alongside the selected page. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter personal settings tests and the Tips page code.
 
 > **Market preview, off by default.** Choose Integrations & Access for the short OAuth guide, a copyable setup prompt (Copy setup instructions / Anleitung kopieren) and connected apps; keys stay under Advanced. Use Settings for your own colours, appearance and language. On wide screens the menu stays visible while you check a setting. Last verified locally on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
 
@@ -1012,7 +1014,7 @@ If a household member adds milk, you might see „Lea hat Milch hinzugefügt“ 
 
 **Your name.** „Meinen Namen in Mitteilungen weglassen“ / “Leave my name out of notifications” makes other shoppers see „Jemand“ / “Someone”. This choice is available on the web too. A failed read offers „Erneut versuchen“ / “Try again”. If saving fails, the switch returns to its previous position.
 
-**Internal Market preview.** The switches use your chosen colours. Last verified on 21 December 2026 at local commit `fc0e2722` in the release settings and Flutter tests for retry and a failed save. Delivery on a phone remains unverified.
+**Market.** The switches use your chosen colours. Last verified on 21 December 2026 at local commit `fc0e2722` in the release settings and Flutter tests for retry and a failed save. Delivery on a phone remains unverified.
 
 **Earlier checks.** 29 November 2026, code version 87c80432, in the web app and in a test build with all notifications switched on (German and English): the notifications page with only „Meinen Namen in Mitteilungen weglassen“ in the browser, with no icon and no text under it. Earlier: 28 November 2026, before it reached the main code (widget tests and goldens; the web build shows only the name switch, driven in German and English): the shorter text under the first switch, and no icon or text with the name switch. Earlier: 28 November 2026, code version 15145842, in the web app as users have it and in a test build with all notifications switched on (German and English): Mehr → „Benachrichtigungen & Erinnerungen“ right after „Einstellungen“, its page with only „Meinen Namen in Mitteilungen weglassen“ and no notification switch or reminders in the browser. Earlier: 27 November 2026, code version 72516831, in a test build of the web app (German): Mehr → „Mitteilungen“ right after „Einstellungen“ with only „Meinen Namen in Mitteilungen weglassen“, which moves at once and is saved; Einstellungen without it. In the web app as users had it then (before the change of 27 November): no „Mitteilungen“, and its link opens Mehr. Earlier: 27 November 2026, before it reached the main code, in a test build of the web app (German and English): a spinner while the choice loads, the „Konnte nicht geladen werden.“ line with „Erneut versuchen“ when it cannot load, the button greyed out while it tries again, then the switch. 26 November 2026, before it reached the main code, in the app's automatic tests: „Meinen Namen in Mitteilungen weglassen“ and the Mitteilungen entry show with the feature switched off, and the first switch does not. 26 November 2026, before it reached the main code, in the app's automatic tests: the switches sit on their own page under Mehr → Mitteilungen (since 27 November „Benachrichtigungen & Erinnerungen“), move at once when tapped and go back with a message when saving fails. 23 November 2026, code version d023441d, in a test build of the web app (German): only „Meinen Namen in Mitteilungen weglassen“ shows in the browser, and it is saved. 22 November 2026, before it reached the main code, in the database tests and the app's automatic tests (no phone and no Firebase project were available).
 
@@ -1031,7 +1033,7 @@ Choose one or more shopping days in More → Notifications & Reminders. The firs
 - That the reminder names items or that delivery at exactly 19:00 is guaranteed.
 - That it works in the web app or by email.
 
-**Internal Market preview.** Even at larger text sizes several weekdays can stay selected. The buttons carry the full day names for screen readers. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter accessibility tests. Delivery on a phone remains unverified.
+**Market.** Even at larger text sizes several weekdays can stay selected. The buttons carry the full day names for screen readers. Last verified on 21 December 2026 at local commit `fc0e2722` in Flutter accessibility tests. Delivery on a phone remains unverified.
 
 **Earlier checks.** 29 November 2026, code version 1c480ef6, in a test build of the web app with all notifications switched on (German and English): no shopping-day section on the notifications page in the browser. Earlier: 28 November 2026, code version 15145842, in the web app as users have it and in a test build with it switched on (German and English): „Benachrichtigungen & Erinnerungen“ in Mehr without a shopping-day section in the browser. Earlier: 27 November 2026, code version 72516831, in the web app (German): no „Mitteilungen“ and no „Einkaufstag-Erinnerung“. Earlier: 26 November 2026, before it reached the main code, in the app's automatic tests: the weekdays sit under Mehr → Mitteilungen, not in Einstellungen. 23 November 2026, code version d023441d, in a test build of the web app (German): no „Einkaufstag-Erinnerung“ in the browser. The rest from the code only: no phone was available.
 
@@ -1054,6 +1056,6 @@ You can save up to 14 personal reminders. Two times for the same day are fine. E
 - That the reminder names items, or that it is set for the whole household.
 - That it works in the web app or by email.
 
-**Internal Market preview.** If reminders fail to load, tap „Erneut versuchen“ / “Try again” or wait for the automatic retry. Choose Save to keep a new reminder. Last verified on 21 December 2026 at local commit `fc0e2722` in the release settings and Flutter tests using simulated reminder services. Delivery on a phone remains unverified.
+**Market.** If reminders fail to load, tap „Erneut versuchen“ / “Try again” or wait for the automatic retry. Choose Save to keep a new reminder. Last verified on 21 December 2026 at local commit `fc0e2722` in the release settings and Flutter tests using simulated reminder services. Delivery on a phone remains unverified.
 
 **Earlier checks.** 29 November 2026, code version 87c80432, in a test build of the web app with all notifications switched on (German and English): no reminders card on the notifications page in the browser. Earlier: 28 November 2026, before it reached the main code (widget tests and goldens; not yet driven in the web build): the title „Einkaufserinnerungen“ inside the card, and no hint text. Earlier: 28 November 2026, the time wheel and dial in the app's automatic tests and screenshots (no phone). Before that: 28 November 2026, code version 15145842, in a test build of the web app with reminders switched on (German and English): no reminders section in the browser, as expected (phones only). Earlier: 26 November 2026, before it reached the main code, in the database tests and the app's automatic tests. No phone was available.

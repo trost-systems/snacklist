@@ -158,12 +158,12 @@ void main() {
 
     await tester.tapAt(const Offset(10, 10));
     await tester.pump(const Duration(milliseconds: 40));
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
     renamed.complete(true);
     await tester.pumpAndSettle();
 
     expectShellKept(tester, router);
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(TextField), findsNothing);
     expect(find.text('rename'), findsOneWidget);
   });
 }

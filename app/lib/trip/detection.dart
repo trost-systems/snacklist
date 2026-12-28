@@ -2,12 +2,7 @@ import 'dart:async';
 
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/notices.dart';
-import 'package:family_groceries/design/group_card.dart';
-import 'package:family_groceries/design/hex_switch.dart';
-import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_selection.dart';
-import 'package:family_groceries/design/section_label.dart';
-import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -121,7 +116,7 @@ class _DetectTripsSettingsState() extends State<DetectTripsSettings> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final t = SnacklistColors.of(Theme.of(context).brightness);
+
     final flag = context.select<Flags?, bool>(
       (flags) => flags?.isOn(learnedOrderFlag) ?? false,
     );
@@ -134,35 +129,13 @@ class _DetectTripsSettingsState() extends State<DetectTripsSettings> {
       }
       return const SizedBox.shrink();
     }
-    if (activeMarketColors(context) != null) {
-      return MarketPreferenceToggle(
-        controlKey: const ValueKey('settings-detect-trips'),
-        section: l10n.settingsTrips,
-        label: l10n.detectTrips,
-        value: on,
-        onChanged: (on) => unawaited(_set(detection, on: on)),
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        HlSectionLabel(
-          l10n.settingsTrips,
-          padding: const EdgeInsets.fromLTRB(20, HlSpace.s5, 20, 0),
-        ),
-        HlGroup(
-          top: HlSpace.s2,
-          children: [
-            HexSwitchTile(
-              key: const ValueKey('settings-detect-trips'),
-              leading: HlRowHex(Icons.route_outlined, face: t.surfaceSunken),
-              title: Text(l10n.detectTrips),
-              value: on,
-              onChanged: (on) => unawaited(_set(detection, on: on)),
-            ),
-          ],
-        ),
-      ],
+
+    return MarketPreferenceToggle(
+      controlKey: const ValueKey('settings-detect-trips'),
+      section: l10n.settingsTrips,
+      label: l10n.detectTrips,
+      value: on,
+      onChanged: (on) => unawaited(_set(detection, on: on)),
     );
   }
 }

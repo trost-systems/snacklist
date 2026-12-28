@@ -95,13 +95,13 @@ const newPage = async (browser: Browser) => {
 };
 
 const card = (page: Page) => page.getByRole('heading', { name: 'Teil von Snacklist Premium' });
-/** A connection's tile: one group named by its texts, "Pausiert: …" last while locked. */
-// A token row is a group. A connected app's row opens its details (job 80), so it is a button,
-// told from its „<name> trennen“ button by the details after the name.
-const tile = (page: Page, name: string) =>
-  page.getByRole('group', { name: new RegExp(`^${name} `) })
-    .or(page.getByRole('button', { name: new RegExp(`^${name} .* · `) }));
-const paused = (page: Page) => page.getByRole('group', { name: /Pausiert: braucht Snacklist Premium$/ });
+// Market reads the server address and access keys as a single section.
+// Match the actual key entry, including its masked suffix, in both languages.
+const shortcutKey = (page: Page) => page.getByRole('banner', { name: /\b(Kurzbefehl|Shortcut) …\S{4} · / });
+const paused = /Pausiert: braucht Snacklist Premium/;
+// The details button names the connected list. Requiring that exact name
+// also excludes both the disconnect button and a paused connection.
+const activeAlexa = (page: Page) => page.getByRole('button', { name: 'Amazon Alexa Einkaufsliste', exact: true });
 
 test('locked household: MCP refuses in context and adds nothing, Siri and Alexa add; the own Premium opens '
   + "MCP for Peter only, with the same credentials; its end locks again and keeps everything", async ({ browser, baseURL }) => {
@@ -145,10 +145,8 @@ test('locked household: MCP refuses in context and adds nothing, Siri and Alexa 
     .toBeVisible();
   await expect(peter.getByRole('button', { name: 'Snacklist Premium freischalten' }), 'no Buy on the web')
     .toHaveCount(0);
-  await expect(paused(peter).first(), 'the connections stay, paused').toBeVisible();
-  await expect(tile(peter, 'Kurzbefehl')).toHaveAccessibleName(/Pausiert: braucht Snacklist Premium$/);
-  await expect(tile(peter, 'Amazon Alexa'), 'Alexa is free, never paused')
-    .not.toHaveAccessibleName(/Pausiert: braucht Snacklist Premium$/);
+  await expect(shortcutKey(peter), 'the key stays, paused').toHaveAccessibleName(paused);
+  await expect(activeAlexa(peter), 'Alexa is free, never paused').toBeVisible();
   await screenshot(peter, 'job50-web-access-locked-de-390');
 
   // Peter has Premium of his own: within one sync everything opens for him, same credentials.
@@ -157,7 +155,9 @@ test('locked household: MCP refuses in context and adds nothing, Siri and Alexa 
   expect(await promote(peterId)).toBe('granted');
   await expect(card(peter), 'Peter loses the card live').toHaveCount(0, { timeout: 10_000 });
   await expect(card(lea), 'the partner keeps it').toBeVisible();
-  await expect(paused(peter), 'no connection paused any more').toHaveCount(0);
+  await expect(shortcutKey(peter)).toBeVisible();
+  await expect(shortcutKey(peter), 'the key is active again').not.toHaveAccessibleName(paused);
+  await expect(activeAlexa(peter)).toBeVisible();
   await screenshot(peter, 'job50-web-access-unlocked-de-390');
   expect(await siri(shortcut, 'Milch')).toEqual({ status: 200, speech: 'Hinzugefügt: Milch.' });
   expect(await alexaSay(alexa.access_token, 'Butter')).toBe('Ich habe Butter auf die Snacklist gesetzt.');
@@ -175,10 +175,9 @@ test('locked household: MCP refuses in context and adds nothing, Siri and Alexa 
     .toEqual(['Brot', 'Eier', 'Milch', 'Butter', 'Kaffee', 'Quark', 'Käse']);
   const { data: tokens } = await (await apiAs(peterEmail)).from('personal_access_tokens').select('name, revoked_at');
   expect(tokens, 'no token revoked').toEqual([{ name: 'Kurzbefehl', revoked_at: null }]);
-  await expect(tile(peter, 'Kurzbefehl'), 'the Shortcut token stays, paused')
-    .toHaveAccessibleName(/Pausiert: braucht Snacklist Premium$/, { timeout: 10_000 });
-  await expect(tile(peter, 'Amazon Alexa'), 'the Alexa link stays, never paused')
-    .not.toHaveAccessibleName(/Pausiert: braucht Snacklist Premium$/);
+  await expect(shortcutKey(peter), 'the Shortcut token stays, paused')
+    .toHaveAccessibleName(paused, { timeout: 10_000 });
+  await expect(activeAlexa(peter), 'the Alexa link stays, never paused').toBeVisible();
   await screenshot(peter, 'job50-web-access-paused-de-390');
 
   // Granted again: open again, still the same credentials.
@@ -222,9 +221,9 @@ test("a tester's own grant works with the lock on, a household grant alone does 
   await beta.close();
   await tess.goto('/');
   await openMore(tess, 'Integrationen & Zugänge');
-  await expect(tile(tess, 'Kurzbefehl')).toBeVisible();
+  await expect(shortcutKey(tess)).toBeVisible();
   await expect(card(tess)).toHaveCount(0);
-  await expect(paused(tess)).toHaveCount(0);
+  await expect(shortcutKey(tess)).not.toHaveAccessibleName(paused);
 });
 
 test('English settings, locked', async ({ browser }) => {
@@ -237,7 +236,7 @@ test('English settings, locked', async ({ browser }) => {
   await expect(page.getByRole('heading', { name: 'Language' })).toBeVisible();
   await page.goto('/more/access');
   await expect(page.getByRole('heading', { name: 'Part of Snacklist Premium' })).toBeVisible();
-  await expect(tile(page, 'Shortcut')).toHaveAccessibleName(/Paused: needs Snacklist Premium$/);
+  await expect(shortcutKey(page)).toHaveAccessibleName(/Paused: needs Snacklist Premium/);
   await screenshot(page, 'job50-web-access-locked-en-390');
 });
 

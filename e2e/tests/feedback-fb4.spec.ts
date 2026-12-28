@@ -50,7 +50,7 @@ async function openMoreList(page: Page): Promise<void> {
 }
 
 const hubRow = (page: Page) => page.getByRole('button', { name: /^Feedback & Ideen( |,|$)/ });
-const writeButton = (page: Page) => page.getByRole('button', { name: 'An Snacklist Support schreiben' });
+const writeButton = (page: Page) => page.getByRole('button', { name: 'Support schreiben' });
 const noteCard = (page: Page, message: string) => page.getByRole('button', { name: new RegExp(escape(message)) });
 /** The +1 of [title]: its name carries the count ("<title>: +1, 2 Stimmen"). */
 const voteButton = (page: Page, title: string) =>
@@ -122,7 +122,7 @@ test('a note, its status, Snacklist Support\'s reply and the badge until it is o
   await screenshot(page, 'job268-compose-de');
   await expectNoPeter(page, 'compose');
   await page.getByRole('button', { name: 'Senden', exact: true }).click();
-  await expect(page.getByRole('group', { name: 'Feedback senden', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Snacklist Support', exact: true })).toHaveCount(0);
   await expect(noteCard(page, message)).toBeVisible();
   await expect(noteCard(page, message)).toHaveAccessibleName(/Gesendet/);
   await screenshot(page, 'job268-hub-sent-de');
@@ -153,7 +153,7 @@ test('a note, its status, Snacklist Support\'s reply and the badge until it is o
   // The web merges the page's texts into one group.
   const thread = page.getByRole('group').filter({ hasText: message });
   await expect(thread).toHaveText(new RegExp(
-    `^Behoben in 1\\.4\\.1\\s*${escape(message)}\\s*[^\\n]+ · gelesen\\s*Danke, behoben\\.\\s*Snacklist Support · \\d`,
+    `^Behoben in 1\\.4\\.1\\s*${escape(message)}\\s*\\d[^\\n]*Snacklist Support\\s*Danke, behoben\\.\\s*\\d`,
   ));
   const whatsNew = page.getByRole('link', { name: 'Was ist neu in 1.4.1' });
   await expect(whatsNew).toBeVisible();

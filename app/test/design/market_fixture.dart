@@ -1,16 +1,7 @@
 import 'dart:async';
 
-import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/device_cache.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-const marketFlags = {
-  marketQuickAddFlag,
-  addFeedbackListFlag,
-  addSheetCompactFlag,
-  addAe2ListPeeksFlag,
-  addMatchRowsFlag,
-};
 
 /// Hold a single write or read to exercise optimistic, rapid selections.
 class PaletteCache({String? name}) extends Fake implements DeviceCache {

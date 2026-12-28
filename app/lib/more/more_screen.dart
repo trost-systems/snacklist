@@ -10,13 +10,10 @@ import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/notices.dart';
 import 'package:family_groceries/design/count_badge.dart';
 import 'package:family_groceries/design/focus_ring.dart';
-import 'package:family_groceries/design/group_card.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/design/market_setup.dart';
-import 'package:family_groceries/design/pointy_hex.dart';
 import 'package:family_groceries/design/preferences.dart';
-import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/design/word_wrap.dart';
 import 'package:family_groceries/feedback/feedback_hub.dart';
@@ -103,7 +100,7 @@ class const MoreScreen({
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final wide = MediaQuery.sizeOf(context).width >= wideLayout;
-    final palette = MarketPreference.previewOf(context);
+    final palette = MarketPreference.of(context);
 
     Widget menu([MorePage? selected]) {
       final root = _MoreRoot(
@@ -113,9 +110,7 @@ class const MoreScreen({
           selected: selected,
         ),
       );
-      if (palette == null) {
-        return root;
-      }
+
       return MarketSurface(
         palette: palette,
         child: ColoredBox(
@@ -138,7 +133,7 @@ class const MoreScreen({
         MorePage.feedback,
         MorePage.feedbackNote,
       };
-      if (palette == null || !themed.contains(current)) {
+      if (!themed.contains(current)) {
         return null;
       }
       return MarketSetupPage(
@@ -299,7 +294,9 @@ enum _Tint() {
 class const _MoreRoot({required final Widget child}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SafeArea(
-    bottom: activeMarketColors(context) != null,
+    // The menu pads its last row itself. Keep the viewport behind the
+    // tabs so ScrollThrough can forward a wheel event to it.
+    bottom: false,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -567,65 +564,28 @@ class const _Row(
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    if (activeMarketColors(context) case final c?) {
-      final l10n = AppLocalizations.of(context);
-      return MarketMenuRow(
-        key: ValueKey(item.key),
-        icon: icon ?? item.icon,
-        label: label,
-        semanticsLabel: semanticsLabel,
-        detail: switch (item) {
-          _Item.access => l10n.agentMoreHint,
-          _Item.settings => l10n.marketPersonalSettings,
-          _ => subtitle,
-        },
-        illustration: item == _Item.account
-            ? SizedBox(
-                width: 32,
-                child: MarketCharacter(marketPalette(context)),
-              )
-            : null,
-        selected: selected ? true : null,
-        chevron: trailing == _Trailing.chevron,
-        end: trailing == _Trailing.external
-            ? Icon(Icons.open_in_new, color: c.detail, size: 18)
-            : badge,
-        onTap: onTap,
-      );
-    }
-    final t = SnacklistColors.of(Theme.of(context).brightness);
-    return FocusRingTile(
+    final c = marketColors(context);
+
+    final l10n = AppLocalizations.of(context);
+    return MarketMenuRow(
       key: ValueKey(item.key),
-      child: ListTile(
-        minTileHeight: 52,
-        contentPadding: const EdgeInsets.symmetric(horizontal: HlSpace.s3),
-        leading: HlRowHex(
-          icon ?? item.icon,
-          face: switch (item.tint) {
-            _Tint.honey => t.honeySoft,
-            _Tint.cobalt => t.accentSoft,
-            _Tint.mint => t.mintSoft,
-            _Tint.plain => t.surfaceSunken,
-          },
-        ),
-        title: HlWordWrapText(label, semanticsLabel: semanticsLabel),
-        subtitle: switch (subtitle) {
-          final text? => HlWordWrapText(text),
-          null => null,
-        },
-        trailing: switch (trailing) {
-          _Trailing.chevron when badge != null => Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: HlSpace.s2,
-            children: [?badge, const Icon(Icons.chevron_right)],
-          ),
-          _Trailing.chevron => const Icon(Icons.chevron_right),
-          _Trailing.external => const Icon(Icons.open_in_new, size: 18),
-          _Trailing.none => null,
-        },
-        selected: selected,
-        onTap: onTap,
-      ),
+      icon: icon ?? item.icon,
+      label: label,
+      semanticsLabel: semanticsLabel,
+      detail: switch (item) {
+        _Item.access => l10n.agentMoreHint,
+        _Item.settings => l10n.marketPersonalSettings,
+        _ => subtitle,
+      },
+      illustration: item == _Item.account
+          ? SizedBox(width: 32, child: MarketCharacter(marketPalette(context)))
+          : null,
+      selected: selected ? true : null,
+      chevron: trailing == _Trailing.chevron,
+      end: trailing == _Trailing.external
+          ? Icon(Icons.open_in_new, color: c.detail, size: 18)
+          : badge,
+      onTap: onTap,
     );
   }
 }
@@ -738,7 +698,7 @@ class const _UpdateCard(
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final t = SnacklistColors.of(Theme.of(context).brightness);
+
     final (title, body, action, icon) = switch (update) {
       PatchReady() => (
         l10n.updatePatchTitle,
@@ -753,124 +713,63 @@ class const _UpdateCard(
         Icons.system_update_outlined,
       ),
     };
-    final c = activeMarketColors(context);
+    final c = marketColors(context);
     final compact = MarketSign.compact(context);
-    final ink = c?.text ?? t.onHoney;
-    final heading = c == null
-        ? HlType.title
-        : compact
-        ? MarketType.action
-        : MarketType.section;
+    final ink = c.text;
+    final heading = compact ? MarketType.action : MarketType.section;
     final label = Semantics(
       header: true,
       child: HlWordWrapText(title, style: heading.copyWith(color: ink)),
     );
     final message = HlWordWrapText(
       body,
-      style: (c == null ? HlType.body : MarketType.detail).copyWith(color: ink),
+      style: MarketType.detail.copyWith(color: ink),
     );
     final close = IconButton(
       key: const ValueKey('more-update-later'),
       tooltip: l10n.updateLater,
-      style: c == null ? null : marketMenuIcon(c, quiet: true),
+      style: marketMenuIcon(c, quiet: true),
       icon: Icon(Icons.close, color: ink),
       onPressed: onClose,
     );
     const card = ValueKey('more-update-card');
     const apply = ValueKey('more-update-action');
-    final button = c == null
-        ? FilledButton(
-            key: apply,
-            onPressed: onApply,
-            child: compact
-                ? HlWordWrapText(action, textAlign: TextAlign.center)
-                : Text(action),
-          )
-        : MarketAction(key: apply, label: action, onPressed: onApply);
-    if (c != null || compact) {
-      final content = Padding(
-        padding: const EdgeInsets.fromLTRB(
-          HlSpace.s3,
-          HlSpace.s2,
-          HlSpace.s3,
-          HlSpace.s3,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: HlSpace.s2,
-          children: [
-            Row(
-              crossAxisAlignment: compact
-                  ? CrossAxisAlignment.start
-                  : CrossAxisAlignment.center,
-              spacing: HlSpace.s2,
-              children: [
-                if (!compact) Icon(icon, size: 24, color: ink),
-                Expanded(child: label),
-                close,
-              ],
-            ),
-            message,
-            button,
-          ],
-        ),
-      );
-      return c == null
-          ? HlSticker(key: card, color: t.honey, child: content)
-          : DecoratedBox(
-              key: card,
-              decoration: BoxDecoration(
-                color: c.highlight,
-                borderRadius: marketCorners(
-                  MarketTokens.round,
-                  MarketTokens.tight,
-                ),
-              ),
-              child: content,
-            );
-    }
-    return HlSticker(
-      key: card,
-      color: t.honey,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          HlSpace.s4,
-          HlSpace.s3,
-          HlSpace.s2,
-          HlSpace.s4,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: HlSpace.s3,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: HlSpace.s1),
-              child: PointyHex(
-                face: SnacklistColors.light.surfaceRaised,
-                contour: SnacklistColors.light.edge,
-                size: 36,
-                child: Icon(icon, size: 20, color: SnacklistColors.light.ink),
-              ),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: HlSpace.s1,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: HlSpace.s1),
-                    child: label,
-                  ),
-                  message,
-                  const SizedBox(height: HlSpace.s2),
-                  button,
-                ],
-              ),
-            ),
-            close,
-          ],
-        ),
+    final button = MarketAction(key: apply, label: action, onPressed: onApply);
+
+    final content = Padding(
+      padding: const EdgeInsets.fromLTRB(
+        HlSpace.s3,
+        HlSpace.s2,
+        HlSpace.s3,
+        HlSpace.s3,
       ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HlSpace.s2,
+        children: [
+          Row(
+            crossAxisAlignment: compact
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.center,
+            spacing: HlSpace.s2,
+            children: [
+              if (!compact) Icon(icon, size: 24, color: ink),
+              Expanded(child: label),
+              close,
+            ],
+          ),
+          message,
+          button,
+        ],
+      ),
+    );
+    return DecoratedBox(
+      key: card,
+      decoration: BoxDecoration(
+        color: c.highlight,
+        borderRadius: marketCorners(MarketTokens.round, MarketTokens.tight),
+      ),
+      child: content,
     );
   }
 }

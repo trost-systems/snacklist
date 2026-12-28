@@ -82,6 +82,16 @@ void main() {
         phone(tester, size, scale);
         await pumpList(tester, seed: groceries);
         final dismiss = find.byKey(const ValueKey('list-hint-dismiss'));
+        await tester.scrollUntilVisible(
+          dismiss,
+          180,
+          scrollable: find
+              .descendant(
+                of: find.byType(CustomScrollView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
         await tester.ensureVisible(dismiss);
         await tester.pumpAndSettle();
         await tester.tap(dismiss);

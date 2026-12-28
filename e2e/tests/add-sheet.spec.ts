@@ -1,14 +1,14 @@
-import { expect, test, type Locator, type Page } from './fixtures';
+import { expect, test, type Page } from './fixtures';
 import {
-  addField, addSheet, adminClient, apiAs, boxOf, chainStores, holdFrames, itemRow, must, newEmail, nextFrames, screenshot, signUpWithHousehold, typeInto,
+  addedNote, addField, addSheet, adminClient, apiAs, boxOf, chainStores, holdFrames, itemRow, must, newEmail, nextFrames, screenshot, signUpWithHousehold, typeInto,
 } from './helpers';
 import { watchBuild, withoutWasmGC } from './web-build';
 
 /** The open add sheet: the node whose rect is the sheet's content. */
 const sheet = (page: Page) => addSheet(page);
-const SOURCES = 'Wie getippt|Schon mal gekauft|Andere Packung|Andere Sorte|Andere Größe|Andere Marke|Aus dem Katalog|Wieder fällig';
-/** The sheet's rows, first to last: "<qty> <name>, <source>, <brand>, <details…>, <store>". */
-const rows = (page: Page) => sheet(page).getByRole('button', { name: new RegExp(`, (${SOURCES})(,|$)`) });
+const SOURCES = 'Wie getippt|Separat hinzufügen|Schon mal gekauft|Andere Packung|Andere Sorte|Andere Größe|Andere Marke|Aus dem Katalog|Wieder fällig';
+/** The sheet's rows, first to last: the variant, source and store follow the name. */
+const rows = (page: Page) => sheet(page).getByRole('button', { name: new RegExp(`[,·] (${SOURCES})( ·|$)`) });
 const listTab = (page: Page) => page.getByRole('tab', { name: 'Liste' });
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -44,11 +44,6 @@ async function settled(page: Page): Promise<Box> {
   throw new Error('the sheet kept moving');
 }
 
-async function lastRowBottom(list: Locator): Promise<number> {
-  const boxes = await list.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom));
-  return Math.max(...boxes);
-}
-
 async function dbItem(email: string, name: string) {
   const api = await apiAs(email);
   const { data } = await api.from('items')
@@ -57,7 +52,7 @@ async function dbItem(email: string, name: string) {
   return data ?? [];
 }
 
-test('the sheet hugs its suggestions, grows with them up to the top and keeps the input still', async ({ page }) => {
+test('the picker fills the space above the input and scrolls on short screens', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const email = newEmail('sheet');
   await signUpWithHousehold(page, email, { stores: chainStores });
@@ -74,63 +69,55 @@ test('the sheet hugs its suggestions, grows with them up to the top and keeps th
     const box = await settled(page);
     const input = await boxOf(addField(page));
     expect(Math.abs(input.y - closed.y), `${query}: the input stays put`).toBeLessThanOrEqual(2);
-    const band = input.y - (await lastRowBottom(rows(page)));
-    expect(band, `${query}: no dead band between the last row and the input`).toBeLessThanOrEqual(24);
-    expect(box.y, `${query}: below the top, so it does not scroll yet`).toBeGreaterThan(28 + 2);
-    await expect(listTab(page), `${query}: the tabs are away while the sheet is open`).toBeHidden();
-    if (count === 2) {
-      expect(844 - box.y, 'two rows: at most half the screen, bar and tabs included').toBeLessThanOrEqual(844 / 2);
-    }
+    expect(box.y, 'the picker uses the whole height').toBeLessThanOrEqual(30);
+    expect(box.y + box.height).toBeLessThanOrEqual(input.y);
+    await expect(listTab(page), 'the tabs are away while the picker is open').toBeHidden();
     await screenshot(page, `add-${count}-${query.replace(/\W+/g, '-')}`);
   }
 
   await typeInto(addField(page), 'Windeln Pampers Größe 3');
   await expect(rows(page)).toHaveCount(8);
-  await expect(rows(page).first()).toHaveAccessibleName('Windeln, Wie getippt, Pampers, Größe 3, dm');
+  await expect(rows(page).first()).toHaveAccessibleName('Windeln, Pampers · Größe 3 · Wie getippt · dm');
   const eight = await settled(page);
   expect(Math.abs((await boxOf(addField(page))).y - closed.y), 'eight rows: the input stays put').toBeLessThanOrEqual(2);
-  expect(closed.y - (await lastRowBottom(rows(page))), 'eight rows: no dead band').toBeLessThanOrEqual(24);
   await screenshot(page, 'add-8-Windeln-Pampers-Groesse-3');
 
-  // The app's rows are one line shorter than the prototype's, so eight fit on 844 px; on a
-  // 667 px phone (iPhone SE) the same eight reach the top and only then scroll.
-  await page.setViewportSize({ width: 390, height: 667 });
+  await page.setViewportSize({ width: 390, height: 480 });
   const full = await settled(page);
   expect(full.y, 'on a short screen the sheet reaches the top gap').toBeLessThanOrEqual(28 + 2);
   expect(full.height, 'and is shorter than its content on 844 px').toBeLessThan(eight.height);
-  await screenshot(page, 'add-8-full-667');
-  // Without the title row (job 78) the eight overflow by less than a row, so the first stays
-  // partly in view, its box clipped at the top: the last row is the one that visibly moves up.
-  const lastBefore = await boxOf(rows(page).last());
+  await screenshot(page, 'add-8-full-480');
+  const firstBefore = await boxOf(rows(page).first());
   await page.mouse.move(195, full.y + full.height - 80);
   await page.mouse.wheel(0, 400);
-  await expect.poll(async () => (await rows(page).last().boundingBox())?.y ?? 10_000, { message: 'only now the rows scroll' })
-    .toBeLessThan(lastBefore.y - 20);
+  await expect.poll(async () => (await rows(page).first().boundingBox())?.y ?? -1, { message: 'the rows scroll' })
+    .toBeLessThan(firstBefore.y - 20);
+  await expect(rows(page).last()).toBeInViewport();
   await page.setViewportSize({ width: 390, height: 844 });
   await settled(page);
 
-  await sheet(page).getByRole('button', { name: 'Schließen' }).click();
+  await sheet(page).getByRole('button', { name: 'Vorschläge schließen' }).click();
   await expect(sheet(page)).toHaveCount(0);
   await expect(listTab(page), 'the tabs come back after closing').toBeVisible();
   await expect(addField(page), 'closing clears what was typed: the field shows its hint again').toBeVisible();
   expect(Math.abs((await boxOf(addField(page))).y - closed.y), 'closed again: the input is where it was').toBeLessThanOrEqual(2);
 });
 
-test('with reduced motion the sheet changes size without animating', async ({ page }) => {
+test('with reduced motion the picker stays still as results change and closes immediately', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 390, height: 844 });
   await signUpWithHousehold(page, newEmail('sheet-still'));
   await typeInto(addField(page), 'Butter');
   await settled(page);
   const before = await boxOf(sheet(page));
-  // From the settled rows to two: the frame that shows the two rows already has the new size.
+  // Changing the number of suggestions keeps the full-height surface in place.
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.insertText('Spülmittel Pril');
   await expect(rows(page)).toHaveCount(2);
   const a = await boxOf(sheet(page));
   await nextFrames(page);
   const b = await boxOf(sheet(page));
-  expect(a.height, 'it did change size').not.toBe(before.height);
+  expect(a).toEqual(before);
   expect(b, 'two frames later it is where it was: no animation').toEqual(a);
   await page.keyboard.press('Escape');
   await nextFrames(page);
@@ -147,10 +134,10 @@ test('a tap adds the row with every field; a chip pick applies to the tapped row
 
   await typeInto(addField(page), 'Windeln Pampers Größe 3');
   const first = rows(page).first();
-  await expect(first).toHaveAccessibleName('Windeln, Wie getippt, Pampers, Größe 3, dm');
+  await expect(first).toHaveAccessibleName('Windeln, Pampers · Größe 3 · Wie getippt · dm');
   await first.click();
-  await expect.poll(() => sheet(page).ariaSnapshot(), { message: 'the note says what was added where' })
-    .toContain('✓ Hinzugefügt: Windeln → dm');
+  await expect(addedNote(page, /^Windeln$/)).toBeVisible();
+  await expect(sheet(page).getByRole('button', { name: 'Laden: dm' })).toBeVisible();
   await expect(addField(page), 'focus stays in the input').toBeFocused();
   await expect(addField(page)).toHaveValue('');
   await expect.poll(() => dbItem(email, 'Windeln')).toEqual([
@@ -158,35 +145,31 @@ test('a tap adds the row with every field; a chip pick applies to the tapped row
   ]);
 
   await typeInto(addField(page), 'Windeln Babylove');
-  await expect(rows(page).first()).toHaveAccessibleName(/^Windeln, Wie getippt, Babylove/);
+  await expect(rows(page).first()).toHaveAccessibleName(/^Windeln, Babylove · Separat hinzufügen/);
+  const alternative = rows(page).filter({ hasText: /Babylove · Größe 5/ }).first();
+  await alternative.click();
   await sheet(page).getByRole('button', { name: /^Laden: / }).click();
   await sheet(page).getByRole('button', { name: 'Supermarkt', exact: true }).click();
-  await expect(sheet(page).getByRole('button', { name: 'Laden: Supermarkt' }), 'the chip shows the pick').toBeVisible();
-  const alternative = rows(page).nth(1);
-  const label = (await alternative.getAttribute('aria-label')) ?? (await alternative.innerText());
+  await expect(sheet(page).getByRole('button', { name: 'Laden: Supermarkt' })).toBeVisible();
   await screenshot(page, 'add-chip-picked');
-  await alternative.click();
-  await expect.poll(async () => (await dbItem(email, 'Windeln')).length, { message: 'a second Windeln row' }).toBe(2);
-  const added = (await dbItem(email, 'Windeln')).find((r) => r.brand !== 'Pampers' || r.properties !== 'Größe 3');
-  if (added === undefined) throw new Error('no new Windeln row');
-  expect(added.store, `the store pick applies to the tapped row (${label})`).toEqual({ name: 'Supermarkt' });
+  // Choosing a store edits only the newly added variant.
+  await typeInto(addField(page), 'Brot');
+  await expect.poll(() => dbItem(email, 'Windeln')).toEqual(expect.arrayContaining([
+    expect.objectContaining({ brand: 'Pampers', store: { name: 'dm' } }),
+    expect.objectContaining({ brand: 'Babylove', store: { name: 'Supermarkt' } }),
+  ]));
 
-  await typeInto(addField(page), 'Butter');
   await page.keyboard.press('Enter');
-  await expect.poll(() => dbItem(email, 'Butter'), { message: 'Enter adds the first row, as typed' })
-    .toEqual([expect.objectContaining({ name: 'Butter', brand: null, properties: null })]);
+  await expect.poll(() => dbItem(email, 'Brot'), { message: 'Enter adds the first row, as typed' })
+    .toEqual([expect.objectContaining({ name: 'Brot', brand: null, properties: null })]);
   await expect(addField(page)).toBeFocused();
-  await sheet(page).getByRole('button', { name: 'Rückgängig' }).click();
-  await expect.poll(() => dbItem(email, 'Butter'), { message: 'Undo removes it again' }).toEqual([]);
 
-  // Keyboard: Tab goes from the input to the rows (Flutter focus; the rows keep it off the DOM so
-  // a tap never takes the input's text connection), and Enter on a row adds that row.
-  await typeInto(addField(page), 'Butter');
-  await expect(rows(page).nth(1)).toHaveAccessibleName(/^Butter, Schon mal gekauft, gesalzen/);
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
+  // Tab past Clear and Close onto the history row, then add it by keyboard.
+  await typeInto(addField(page), 'But');
+  await expect(rows(page).nth(1)).toHaveAccessibleName(/^Butter, gesalzen · Schon mal gekauft/);
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
-  await expect.poll(() => dbItem(email, 'Butter'), { message: 'Tab, Tab, Enter adds the second row' })
+  await expect.poll(() => dbItem(email, 'Butter'), { message: 'Enter adds the selected variant' })
     .toEqual([expect.objectContaining({ name: 'Butter', properties: 'gesalzen' })]);
 
   await page.keyboard.press('Escape');
@@ -214,8 +197,8 @@ test('an Escape between the refocus after a row and its focus report closes the 
   for (const query of ['Butter', 'Mi', 'Br']) {
     await typeInto(addField(page), query);
     await expect(rows(page).nth(1)).toBeVisible();
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
+    // Clear, Close and the first suggestion.
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
     await page.evaluate(() => { (window as unknown as { escapeAfterNextInputFocus: boolean }).escapeAfterNextInputFocus = true; });
     await page.keyboard.press('Enter');
     await expect.poll(() => page.evaluate(() => (window as unknown as { escapeAfterNextInputFocus: boolean }).escapeAfterNextInputFocus), { message: `${query}: the add refocused the field` })
@@ -226,21 +209,15 @@ test('an Escape between the refocus after a row and its focus report closes the 
   }
 });
 
-test('after a chip pick or Undo, typing goes on in the input without a click', async ({ page }) => {
+test('after choosing a store, typing continues in the input without a click', async ({ page }) => {
   await signUpWithHousehold(page, newEmail('sheet-focus'), { stores: ['Supermarkt'] });
   await typeInto(addField(page), 'Butter');
+  await rows(page).first().click();
   await sheet(page).getByRole('button', { name: /^Laden: / }).click();
   await sheet(page).getByRole('button', { name: 'Supermarkt', exact: true }).click();
-  // The field regains focus after the bar's focus reaches the browser.
-  await expect(addField(page)).toBeFocused();
-  await page.keyboard.insertText(' Kerrygold');
-  await expect(rows(page).first(), 'the text was kept and extended').toHaveAccessibleName(/^Butter, Wie getippt, Kerrygold/);
-  await page.keyboard.press('Enter');
-  await sheet(page).getByRole('button', { name: 'Rückgängig' }).click();
-  await expect(sheet(page).getByRole('button', { name: 'Rückgängig' })).toHaveCount(0);
   await expect(addField(page)).toBeFocused();
   await page.keyboard.insertText('Milch');
-  await expect(rows(page).first(), 'Undo hands the input back').toHaveAccessibleName(/^Milch, Wie getippt/);
+  await expect(rows(page).first(), 'the store choice hands the input back').toHaveAccessibleName(/^Milch, Wie getippt/);
 });
 
 test('after Schließen, a tap on the field and typing open the sheet again', async ({ page }) => {

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/dictation.dart';
@@ -133,12 +132,12 @@ class _DictationButtonState() extends State<DictationButton> {
         if (widget.input.text == text) {
           widget.input.clear();
         }
-        if (marketEnabled(context.read<Flags?>())) {
-          cubit.spotlightItems({
-            for (final result in results)
-              if (result case Added(:final item)) item.id,
-          });
-        }
+
+        cubit.spotlightItems({
+          for (final result in results)
+            if (result case Added(:final item)) item.id,
+        });
+
         widget.onMessage(
           [
             if (named case final list?) l10n.flatDictationTarget(list),
@@ -205,8 +204,7 @@ class _DictationButtonState() extends State<DictationButton> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final market = marketEnabled(context.watch<Flags?>());
-    if (market && _listening) {
+    if (_listening) {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [

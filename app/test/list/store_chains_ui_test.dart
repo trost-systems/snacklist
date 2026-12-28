@@ -19,6 +19,14 @@ void main() {
 
   setUpAll(fakeSupabase);
 
+  Future<void> tap(WidgetTester tester, String id) async {
+    final target = key(id);
+    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+
   Future<void> pump(
     WidgetTester tester, {
     String location = editPath,
@@ -69,18 +77,24 @@ void main() {
     ) async {
       await pump(tester);
       await type(tester, 'Re');
-      expect(find.bySemanticsLabel('REWE (Deutschland) wählen'), findsOne);
-      expect(find.text('Deutschland'), findsOne);
+      expect(key('chain-suggestion-rewe-DE'), findsOne);
+      expect(find.textContaining('Deutschland'), findsOne);
 
       await tester.tap(key('chain-suggestion-rewe-DE'));
       await tester.pumpAndSettle();
+      expect(named('REWE'), isNull);
+      await tap(tester, 'store-app-connect');
       expect(key('name-dialog-field'), findsNothing);
       expect(named('REWE')?.retailer?.key, rewe.key, reason: 'the name');
       expect(repo.catalogCalls, [
         'addStore(REWE)',
         'answerStoreRetailer(new-REWE, rewe, DE, null)',
       ]);
-      expect(key('chain-question'), findsNothing, reason: 'asked by the tap');
+      expect(
+        key('chain-card-new-REWE'),
+        findsNothing,
+        reason: 'linked by the tap',
+      );
     });
 
     testWidgets('one letter offers nothing', (tester) async {
@@ -93,7 +107,7 @@ void main() {
     testWidgets("a name of another country's chain finds it", (tester) async {
       await pump(tester);
       await type(tester, 'Hofer');
-      expect(find.bySemanticsLabel('HOFER (Österreich) wählen'), findsOne);
+      expect(key('chain-suggestion-aldi-sued-AT'), findsOne);
       expect(repo.retailerCountries.last, 'DE');
     });
 
@@ -104,58 +118,42 @@ void main() {
       await type(tester, 'Lidl am Markt');
       await save(tester);
       expect(named('Lidl am Markt')?.retailer, isNull);
-      expect(find.text('Ist das Lidl (Deutschland)?'), findsOne);
-      expect(
-        find.text('Dann kannst du Lidl Plus direkt aus der Liste öffnen.'),
-        findsOne,
-      );
-
-      await tester.tap(find.text('Ja'));
-      await tester.pumpAndSettle();
-      expect(key('chain-question'), findsNothing);
+      expect(findLabel('Lidl Plus zuordnen'), findsOne);
+      await tap(tester, 'store-app-connect');
       expect(named('Lidl am Markt')?.retailer?.key, lidl.key);
       expect(named('Lidl am Markt')?.name, 'Lidl am Markt', reason: 'kept');
     });
 
-    testWidgets('Nein, so lassen keeps it plain and answered', (tester) async {
+    testWidgets('skip saves the store without an app', (tester) async {
       await pump(tester);
       await type(tester, 'Rewe');
       await save(tester);
-      await tester.tap(find.text('Nein, so lassen'));
-      await tester.pumpAndSettle();
+      await tap(tester, 'store-app-skip');
       expect(named('Rewe')?.retailer, isNull);
-      expect(named('Rewe')?.retailerAnswered, isTrue);
-      expect(
-        repo.catalogCalls.last,
-        'answerStoreRetailer(new-Rewe, null, null, null)',
-      );
+      expect(repo.catalogCalls, ['addStore(Rewe)']);
     });
 
     testWidgets('closing the question answers nothing', (tester) async {
       await pump(tester);
       await type(tester, 'Rewe');
       await save(tester);
-      await tester.tapAt(const Offset(4, 4));
-      await tester.pumpAndSettle();
-      expect(key('chain-question'), findsNothing);
-      expect(named('Rewe')?.retailerAnswered, isFalse);
-      expect(repo.catalogCalls, ['addStore(Rewe)']);
+      await tap(tester, 'store-app-back');
+      expect(key('name-dialog-field'), findsOneWidget);
+      expect(named('Rewe'), isNull);
+      expect(repo.catalogCalls, isEmpty);
     });
 
     testWidgets('a name of two chains asks which', (tester) async {
       await pump(tester);
       await type(tester, 'Aldi');
       await save(tester);
-      expect(find.text('Welches Aldi?'), findsOne);
-      expect(find.text('ALDI Nord'), findsOne);
-      expect(find.text('Keins davon'), findsOne);
-
-      await tester.tap(key('chain-question-aldi-sued-DE'));
-      await tester.pumpAndSettle();
+      expect(key('store-app-Aldi-aldi-nord-DE'), findsOne);
+      expect(key('store-app-skip'), findsOne);
+      await tap(tester, 'store-app-Aldi-aldi-sued-DE');
       expect(named('Aldi')?.retailer?.key, aldiSued.key);
     });
 
-    testWidgets('a name of no chain is saved as it was, unasked', (
+    testWidgets('a name of no chain can be saved without a shortcut', (
       tester,
     ) async {
       await pump(tester);
@@ -163,6 +161,8 @@ void main() {
       expect(find.textContaining('wählen'), findsNothing);
       await save(tester);
       expect(key('chain-question'), findsNothing);
+      expect(key('store-app-find-Wochenmarkt'), findsOne);
+      await tap(tester, 'store-app-skip');
       expect(repo.catalogCalls, ['addStore(Wochenmarkt)']);
     });
 
@@ -208,7 +208,7 @@ void main() {
       expect(
         find.descendant(
           of: key('store-app-card'),
-          matching: find.text('Lidl Plus'),
+          matching: find.text('Lidl Plus öffnen'),
         ),
         findsOne,
       );
@@ -266,10 +266,10 @@ void main() {
       await tester.pump();
       await tester.pump(chainSuggestionDelay);
       await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel('HOFER (Österreich)'), findsOne);
+      expect(key('chain-pick-aldi-sued-AT'), findsOne);
       expect(key('chain-pick-lidl-DE'), findsNothing);
 
-      await tester.tap(find.bySemanticsLabel('HOFER (Österreich)'));
+      await tester.tap(key('chain-pick-aldi-sued-AT'));
       await tester.pumpAndSettle();
       expect(stored('dm').retailer?.key, hofer.key);
       expect(find.text('Zugeordnet: HOFER · Österreich'), findsOne);
@@ -278,7 +278,7 @@ void main() {
 
     testWidgets('Ändern picks another chain', (tester) async {
       await pump(tester, location: storeDetailsPath('lidl'), seed: linked);
-      await tester.tap(find.bySemanticsLabel('Kette ändern'));
+      await tester.tap(key('store-chain-change'));
       await tester.pumpAndSettle();
       await tester.enterText(key('chain-picker-search'), 'rew');
       await tester.pump();

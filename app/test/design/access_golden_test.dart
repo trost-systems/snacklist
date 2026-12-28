@@ -6,6 +6,7 @@
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/theme.dart';
+import 'package:family_groceries/design/market_confirm.dart';
 import 'package:family_groceries/design/section_label.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/session/session_cubit.dart';
@@ -94,7 +95,7 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(create);
           await tester.pumpAndSettle();
-          expect(find.byType(AlertDialog), findsOneWidget);
+          expect(find.byType(MarketDecision), findsOneWidget);
           expect(find.byKey(const ValueKey('api-scope-write')), findsOneWidget);
         });
       }

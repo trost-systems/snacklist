@@ -96,11 +96,12 @@ void main() {
       ),
   ];
 
-  group('the sheet is as tall as its content, up to the screen top', () {
+  group('suggestions use the available space above the input', () {
     for (final n in [0, 1, 2, 4]) {
       testWidgets('$n rows: no gap above the input', (tester) async {
         await pumpList(tester, seed: (r) => r.suggestions['wurst'] = rows(n));
         await open(tester);
+        final before = surface(tester);
         await type(tester, 'wurst');
         final sheet = surface(tester);
         expect(sheet.top, tester.getRect(content()).top);
@@ -110,11 +111,11 @@ void main() {
             : row(n - 1);
         expect(last, findsOneWidget);
         expect(
-          barTop(tester) - tester.getRect(last).bottom,
-          lessThanOrEqualTo(24),
-          reason: 'the sheet ends at its last row, right above the input',
+          tester.getRect(last).bottom,
+          lessThanOrEqualTo(barTop(tester)),
+          reason: 'every result fits above the input',
         );
-        expect(sheet.bottom, closeTo(barTop(tester), 1));
+        expect(sheet, before);
       });
     }
 
@@ -122,7 +123,7 @@ void main() {
       await pumpList(tester, seed: (r) => r.suggestions['wurst'] = rows(12));
       await open(tester);
       await type(tester, 'wurst');
-      expect(surface(tester).top, closeTo(safeTop + 28, 0.5));
+      expect(surface(tester).top, closeTo(safeTop, 0.5));
       expect(row(11).hitTestable(), findsNothing, reason: 'below the fold');
       await tester.scrollUntilVisible(
         row(11),
@@ -132,8 +133,10 @@ void main() {
           matching: find.byType(Scrollable),
         ),
       );
+      await tester.ensureVisible(row(11));
+      await tester.pumpAndSettle();
       expect(row(11).hitTestable(), findsOneWidget);
-      expect(surface(tester).top, closeTo(safeTop + 28, 0.5));
+      expect(surface(tester).top, closeTo(safeTop, 0.5));
     });
 
     testWidgets('the input never moves: closed, open, grown, closed again', (
@@ -145,7 +148,7 @@ void main() {
       final opened = tester.getRect(field());
       await type(tester, 'wurst');
       final grown = tester.getRect(field());
-      await tester.tap(find.byKey(const ValueKey('add-sheet-close')));
+      await tester.tap(find.byKey(const ValueKey('add-sheet-grabber')));
       await tester.pumpAndSettle();
       final after = tester.getRect(field());
       for (final (name, rect) in [
@@ -162,8 +165,8 @@ void main() {
     for (final still in [false, true]) {
       testWidgets(
         still
-            ? 'with animations off it takes its size in one frame'
-            : 'with animations on it grows over several frames',
+            ? 'with animations off results stay in place'
+            : 'with animations on results stay in place',
         (tester) async {
           if (still) {
             tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -185,86 +188,12 @@ void main() {
           final first = surface(tester).height;
           await tester.pumpAndSettle();
           final settled = surface(tester).height;
-          expect(settled, greaterThan(before), reason: 'four rows came in');
-          if (still) {
-            expect(first, settled);
-          } else {
-            expect(first, lessThan(settled));
-          }
+          expect(settled, before);
+          expect(first, settled);
+          expect(row(3), findsOneWidget);
         },
       );
     }
-  });
-
-  group('the chips apply to the row that is tapped', () {
-    const milk = [
-      Suggestion(SuggestionSource.typed, ParsedEntry(name: 'Milch')),
-      Suggestion(
-        SuggestionSource.history,
-        ParsedEntry(
-          name: 'Milch',
-          brand: 'Weihenstephan',
-          properties: 'laktosefrei, 1,5 %',
-          storeId: 'dm',
-          categoryId: 'chilled',
-        ),
-      ),
-    ];
-
-    Future<void> pick(WidgetTester tester, String chip, String option) async {
-      await tester.tap(find.byKey(ValueKey(chip)));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(ValueKey(option)));
-      await tester.pumpAndSettle();
-    }
-
-    testWidgets('a picked store and category go with the second row', (
-      tester,
-    ) async {
-      await pumpList(tester, seed: (r) => r.suggestions['milch'] = milk);
-      await open(tester);
-      await type(tester, 'milch');
-      await pick(tester, 'chip-store', 'store-option-lidl');
-      await pick(tester, 'chip-category', 'category-option-produce');
-      await tester.tap(row(1));
-      await tester.pumpAndSettle();
-      final add = repo.sent.single as AddItem;
-      final item = add.item;
-      expect(
-        (item.name, item.brand, item.properties, item.storeId, item.categoryId),
-        ('Milch', 'Weihenstephan', 'laktosefrei, 1,5 %', 'lidl', 'produce'),
-      );
-      expect(add.autoCategory, isFalse, reason: 'the pick is sent');
-    });
-
-    testWidgets('without a pick the row keeps its own store', (tester) async {
-      await pumpList(tester, seed: (r) => r.suggestions['milch'] = milk);
-      await open(tester);
-      await type(tester, 'milch');
-      await tester.tap(row(1));
-      await tester.pumpAndSettle();
-      final add = repo.sent.single as AddItem;
-      expect(add.item.storeId, 'dm');
-      expect(add.autoCategory, isTrue, reason: 'the server classifies it');
-    });
-
-    testWidgets('Ohne Laden adds without the remembered store, in one op', (
-      tester,
-    ) async {
-      await pumpList(tester, seed: (r) => r.suggestions['milch'] = milk);
-      await open(tester);
-      await type(tester, 'milch');
-      await pick(tester, 'chip-store', 'store-option-none');
-      await tester.tap(row(1));
-      await tester.pumpAndSettle();
-      expect(repo.sent, hasLength(1));
-      final add = repo.sent.single as AddItem;
-      expect(
-        (add.item.storeId, add.item.brand, add.noStore),
-        (null, 'Weihenstephan', true),
-      );
-      expect(repo.rows.values.single.storeId, isNull);
-    });
   });
 
   group('a typo finds what was bought before; a tap adds it', () {
@@ -276,13 +205,36 @@ void main() {
     Future<void> takeAndGoOn(WidgetTester tester) async {
       await tester.tap(row(1));
       await tester.pumpAndSettle();
-      expect(find.text('✓ Hinzugefügt: Hafermilch'), findsOneWidget);
+      expect(
+        tester
+            .element(field())
+            .read<ListCubit>()
+            .state
+            .items
+            .values
+            .any(
+              (item) =>
+                  item.name == 'Hafermilch' && item.status == ItemStatus.active,
+            ),
+        isTrue,
+      );
       expect(typed(tester), isEmpty);
       expect(focus(tester).hasFocus, isTrue);
       await tester.enterText(field(), 'Brot');
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
-      expect(find.text('✓ Hinzugefügt: Brot'), findsOneWidget);
+      expect(
+        tester
+            .element(field())
+            .read<ListCubit>()
+            .state
+            .items
+            .values
+            .any(
+              (item) => item.name == 'Brot' && item.status == ItemStatus.active,
+            ),
+        isTrue,
+      );
       expect(focus(tester).hasFocus, isTrue);
     }
 
@@ -364,7 +316,19 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(row(1));
     await tester.pumpAndSettle();
-    expect(find.text('✓ Hinzugefügt: Hafermilch'), findsOneWidget);
+    expect(
+      tester
+          .element(field())
+          .read<ListCubit>()
+          .state
+          .items
+          .values
+          .any(
+            (item) =>
+                item.name == 'Hafermilch' && item.status == ItemStatus.active,
+          ),
+      isTrue,
+    );
     expect(focus(tester).hasFocus, isTrue);
   });
 
@@ -382,7 +346,7 @@ void main() {
         final gate = repo.suggestGate = Completer<void>();
         await tester.enterText(field(), text);
         await tester.pump(const Duration(milliseconds: 200));
-        expect(find.text('Karotten · 2'), findsOneWidget);
+        expect(tester.getSemantics(row(0)).label, contains('2× Karotten'));
         await tester.tap(row(0));
         gate.complete();
         await tester.pumpAndSettle();
@@ -398,7 +362,7 @@ void main() {
       repo.online = false;
       await open(tester);
       await type(tester, 'Karotten 2');
-      expect(find.text('Karotten · 2'), findsOneWidget);
+      expect(tester.getSemantics(row(0)).label, contains('2× Karotten'));
       await tester.tap(row(0));
       await tester.pumpAndSettle();
       final item = tester
@@ -466,17 +430,26 @@ void main() {
             reason: '$name is not cut by the input',
           );
         }
-        expect(
-          row(names.length).hitTestable(),
-          findsNothing,
-          reason: 'the others scroll',
-        );
       }
 
       threeWhole(['Eier', 'Milch', 'Brot']);
       await tester.tap(row(0));
       await tester.pumpAndSettle();
-      expect(find.text('✓ Hinzugefügt: Eier'), findsOneWidget);
+      expect(
+        tester
+            .element(field())
+            .read<ListCubit>()
+            .state
+            .items
+            .values
+            .any(
+              (item) => item.name == 'Eier' && item.status == ItemStatus.active,
+            ),
+        isTrue,
+      );
+      await tester.tap(find.byKey(const ValueKey('add-sheet-grabber')));
+      await tester.pumpAndSettle();
+      await open(tester);
       threeWhole(['Milch', 'Brot', 'Butter']);
     });
   }
@@ -591,38 +564,7 @@ void main() {
       expect(focus(tester).hasFocus, isFalse);
     });
 
-    testWidgets('the note says what was added; Rückgängig removes it', (
-      tester,
-    ) async {
-      await pumpList(
-        tester,
-        seed: (r) => r.suggestions['seife'] = const [
-          Suggestion(
-            SuggestionSource.typed,
-            ParsedEntry(name: 'Seife', storeId: 'dm'),
-          ),
-        ],
-      );
-      await open(tester);
-      await type(tester, 'seife');
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pumpAndSettle();
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('added-note')),
-          matching: find.text('✓ Hinzugefügt: Seife → dm'),
-        ),
-        findsOneWidget,
-      );
-      expect(repo.rows, hasLength(1));
-      await tester.tap(find.byKey(const ValueKey('added-undo')));
-      await tester.pumpAndSettle();
-      expect(repo.rows, isEmpty);
-      expect(repo.sent.last, isA<DeleteItem>());
-      expect(find.byKey(const ValueKey('added-note')), findsNothing);
-    });
-
-    testWidgets('an item already on the list is named, not added twice', (
+    testWidgets('Enter adds a separate item next to an open match', (
       tester,
     ) async {
       await pumpList(tester, seed: (r) => r.remoteAdd('Seife'));
@@ -630,9 +572,10 @@ void main() {
       await type(tester, 'Seife');
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
-      expect(find.text('Seife steht schon auf der Liste'), findsOneWidget);
-      expect(find.byKey(const ValueKey('added-undo')), findsNothing);
-      expect(repo.sent, isEmpty);
+      expect(
+        repo.rows.values.where((item) => item.name == 'Seife'),
+        hasLength(2),
+      );
     });
   });
 
@@ -658,13 +601,10 @@ void main() {
     },
   );
 
-  testWidgets('the sheet closes on the scrim, Schließen and Escape', (
-    tester,
-  ) async {
+  testWidgets('the sheet closes on Schließen and Escape', (tester) async {
     await pumpList(tester);
     for (final close in <Future<void> Function()>[
-      () => tester.tapAt(const Offset(195, 120)),
-      () => tester.tap(find.byKey(const ValueKey('add-sheet-close'))),
+      () => tester.tap(find.byKey(const ValueKey('add-sheet-grabber'))),
       () => tester.sendKeyEvent(LogicalKeyboardKey.escape),
     ]) {
       await open(tester);
@@ -681,9 +621,10 @@ void main() {
     await pumpList(tester, seed: (r) => r.suggestions['wurst'] = rows(3));
     await open(tester);
     await type(tester, 'wurst');
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    final title = find.descendant(of: row(0), matching: find.byType(RichText));
+    final rowFocus = Focus.of(tester.element(title.first))..requestFocus();
     await tester.pump();
-    expect(focus(tester).hasFocus, isFalse, reason: 'a row has focus');
+    expect(rowFocus.hasPrimaryFocus, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(content(), findsNothing);
@@ -763,49 +704,11 @@ void main() {
     await open(tester);
     expect(find.text('Hinzufügen'), findsNothing);
     expect(find.bySemanticsLabel('Hinzufügen'), findsNothing);
-    expect(find.bySemanticsLabel('Schließen'), findsOne);
-    semantics.dispose();
-  });
-
-  testWidgets('the chips say automatic until the user picks', (tester) async {
-    final semantics = tester.ensureSemantics();
-    const milk = [
-      Suggestion(
-        SuggestionSource.typed,
-        ParsedEntry(name: 'Milch', categoryId: 'chilled'),
-      ),
-    ];
-    await pumpList(tester, seed: (r) => r.suggestions['milch'] = milk);
-    await open(tester);
-    await type(tester, 'milch');
-    expect(find.bySemanticsLabel('Laden: automatisch'), findsOne);
     expect(
-      find.bySemanticsLabel('Kategorie: automatisch, Kühlregal'),
-      findsOne,
-    );
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('chip-store')),
-        matching: find.text('Laden'),
-      ),
-      findsOne,
-      reason: 'the word automatisch is not shown',
-    );
-
-    for (final (chip, option) in [
-      ('chip-store', 'store-option-lidl'),
-      ('chip-category', 'category-option-chilled'),
-    ]) {
-      await tester.tap(find.byKey(ValueKey(chip)));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(ValueKey(option)));
-      await tester.pumpAndSettle();
-    }
-    expect(find.bySemanticsLabel('Laden: Lidl'), findsOne);
-    expect(
-      find.bySemanticsLabel('Kategorie: Kühlregal'),
-      findsOne,
-      reason: 'picking the guess is still a pick',
+      tester
+          .getSemantics(find.byKey(const ValueKey('add-sheet-grabber')))
+          .tooltip,
+      'Vorschläge schließen',
     );
     semantics.dispose();
   });

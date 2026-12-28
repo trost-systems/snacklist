@@ -70,8 +70,7 @@ export function productionJoinConfig(text) {
   // Permit LF and CRLF so an ignored comment cannot hide executable code.
   if (/\r(?!\n)|[\u2028\u2029]/.test(text)) return false;
   const values = text.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith('//'));
-  // Older archives predate the static switch. During TestFlight only the
-  // literal off setting may follow the two public connection values.
+  // Accept the exact switch declaration in previously staged archives.
   const knownShape = values.length === 2 ||
     (values.length === 3 && values[2] === 'export const marketPreview = false;');
   return knownShape &&

@@ -113,7 +113,7 @@ void main() {
     tester.view.physicalSize = const Size(430, 1200);
     await tester.pumpAndSettle();
 
-    expect(oneRow(tester), isTrue);
+    expect(oneRow(tester), isFalse);
     expect(quantityFocused(), isTrue);
     expect(
       tester.widget<TextField>(key('edit-quantity')).controller!.text,
@@ -121,22 +121,22 @@ void main() {
     );
   });
 
-  testWidgets('430 px at 100 %: Marke, Menge and steppers share a row', (
+  testWidgets('430 px at 100 %: Marke stays below the quantity group', (
     tester,
   ) async {
     await open(tester, 430, 1);
-    expect(oneRow(tester), isTrue);
+    expect(oneRow(tester), isFalse);
     expectUnclipped(tester);
   });
 
   for (final (width, scale) in [(375.0, 1.0), (375.0, 1.5)]) {
     testWidgets('${width.round()} px at ${(scale * 100).round()} %: Marke '
-        'goes above Menge, neither clipped', (tester) async {
+        'goes below Menge, neither clipped', (tester) async {
       await open(tester, width, scale);
       expect(oneRow(tester), isFalse);
       expect(
-        tester.getBottomLeft(key('edit-brand')).dy,
-        lessThan(tester.getTopLeft(key('edit-quantity')).dy),
+        tester.getTopLeft(key('edit-brand')).dy,
+        greaterThan(tester.getBottomLeft(key('edit-quantity')).dy),
       );
       expect(
         tester.getSize(key('edit-brand')).width,

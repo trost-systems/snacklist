@@ -1,29 +1,21 @@
-import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/device_cache.dart';
 import 'package:family_groceries/design/market.g.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-/// Lazily loaded on devices that can see the Market list. Choosing a colour
+/// The palette is stored on the device. Choosing a colour
 /// never mutates the shared list or changes anyone else's view of it.
 class MarketPreference(final DeviceCache _cache) extends Cubit<MarketPalette> {
   this : super(MarketPalette.pickle) {
     _queue = _restore();
   }
 
-  /// The list and the signed-in navigation share one opt-in boundary.
-  /// Keep the preference lazy when the preview is off.
-  static MarketPalette? previewOf(BuildContext context) =>
-      context.select<Flags?, bool>(marketEnabled)
-      ? context.watch<MarketPreference?>()?.state ?? MarketPalette.pickle
-      : null;
+  static MarketPalette of(BuildContext context) =>
+      context.watch<MarketPreference?>()?.state ?? MarketPalette.pickle;
 
   /// Capture the current appearance before pushing a route from a callback.
-  /// A build method should use [previewOf] to follow later changes.
-  static MarketPalette? readPreview(BuildContext context) =>
-      marketEnabled(context.read<Flags?>())
-      ? context.read<MarketPreference?>()?.state ?? MarketPalette.pickle
-      : null;
+  static MarketPalette read(BuildContext context) =>
+      context.read<MarketPreference?>()?.state ?? MarketPalette.pickle;
 
   late Future<void> _queue;
   var _saved = MarketPalette.pickle;

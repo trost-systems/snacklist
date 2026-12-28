@@ -21,10 +21,8 @@ SnackBar membershipNotice(
   required String text,
   bool positive = false,
 }) {
-  final palette = MarketPreference.readPreview(context);
-  if (palette == null) {
-    return SnackBar(key: key, duration: duration, content: Text(text));
-  }
+  final palette = MarketPreference.read(context);
+
   final c = palette.of(Theme.of(context).brightness);
   final ink = positive ? c.success : c.error;
   return SnackBar(

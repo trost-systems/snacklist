@@ -31,6 +31,7 @@ void main() {
     await tester.pumpAndSettle();
     final field = find.byKey(const ValueKey('name-dialog-field'));
     await tester.enterText(field, 'Aldi');
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Speichern'));
     await tester.pumpAndSettle();
 

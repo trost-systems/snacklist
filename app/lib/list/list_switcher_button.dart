@@ -54,7 +54,7 @@ class const ListSwitcherButton({
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final market = activeMarketColors(context);
+
     // No session above: a list on its own (tests, Widgetbook) has no
     // switcher.
     final session = context.watch<SessionCubit?>()?.state;
@@ -69,10 +69,6 @@ class const ListSwitcherButton({
     }
     Widget button(bool waiting) =>
         _button(context, session, list, waiting: waiting);
-    // No offer request for the regular list or for a grouped account.
-    if (market == null) {
-      return button(false);
-    }
     return _IncomingInvite(
       key: ValueKey(session.userId),
       session: session,
@@ -86,44 +82,29 @@ class const ListSwitcherButton({
     String? list, {
     required bool waiting,
   }) {
-    final market = activeMarketColors(context);
+    final market = marketColors(context);
     final l10n = AppLocalizations.of(context);
-    final t = SnacklistColors.of(Theme.of(context).brightness);
     final visible = session.household.pickerLabel(l10n, session.households);
     final name = session.household.label(l10n);
     final title = visible == name ? list ?? visible : visible;
-    final compact = market != null && MarketSign.compact(context);
+    final compact = MarketSign.compact(context);
     // Keep the part that tells two lists apart above the title. Even
     // when the title has to truncate, the audience remains visible.
-    final detail = market != null && visible != name
+    final detail = visible != name
         ? session.household.pickerDetail(l10n, session.households)
         : null;
     final caption = detail ?? (waiting ? l10n.marketIncomingInvite : null);
     final tight = compact && caption != null;
     // Even at the bar's maximum text scale, both lines must fit 52 px.
-    final captionStyle = market == null
-        ? TextStyle(
-            fontSize: 11.5,
-            height: 1.15,
-            fontWeight: FontWeight.w600,
-            color: t.textMuted,
-          )
-        : (list == null && detail == null && !waiting
-                  ? MarketType.section
-                  : MarketType.hint)
-              .copyWith(color: market.onCover, height: tight ? 1.1 : null);
-    final titleStyle = market == null
-        ? TextStyle(
-            fontFamily: HlFont.display,
-            fontSize: 15,
-            height: 1.2,
-            fontWeight: FontWeight.w700,
-            color: t.text,
-          )
-        : (tight ? MarketType.row : MarketType.section).copyWith(
-            color: market.onCover,
-            height: tight ? 1.12 : null,
-          );
+    final captionStyle =
+        (list == null && detail == null && !waiting
+                ? MarketType.section
+                : MarketType.hint)
+            .copyWith(color: market.onCover, height: tight ? 1.1 : null);
+    final titleStyle = (tight ? MarketType.row : MarketType.section).copyWith(
+      color: market.onCover,
+      height: tight ? 1.12 : null,
+    );
     Text line(String text, TextStyle style) =>
         Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
     return MeasuredWidth(
@@ -134,17 +115,7 @@ class const ListSwitcherButton({
           constraints: BoxConstraints(maxWidth: maxWidth),
           child: OutlinedButton(
             key: const ValueKey('list-switcher'),
-            style: market != null
-                ? marketControl(market, onCover: true, title: true)
-                : OutlinedButton.styleFrom(
-                    // Desktop's compact density would shrink it under 48 px.
-                    visualDensity: VisualDensity.standard,
-                    // Two lines take the height the label's padding would.
-                    padding: const EdgeInsetsDirectional.only(
-                      start: HlHex.tip * HlSize.target + HlSpace.s3,
-                      end: HlHex.tip * HlSize.target + HlSpace.s1,
-                    ),
-                  ),
+            style: marketControl(market, onCover: true, title: true),
             onPressed: () =>
                 unawaited(listParts(context).openSwitcher(context)),
             child: Semantics(
@@ -182,7 +153,7 @@ class const ListSwitcherButton({
                           ? const ValueKey('list-incoming-invite')
                           : null,
                       size: 18,
-                      color: market?.onCover ?? t.text,
+                      color: market.onCover,
                     ),
                   ],
                 ),

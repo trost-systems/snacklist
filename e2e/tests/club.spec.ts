@@ -162,9 +162,10 @@ test('join approval: the owner turns it on; a request waits, is approved live an
   const { data: members } = await adminClient().from('household_members').select('user_id').eq('household_id', household);
   expect(members, 'not a member yet').toHaveLength(1);
 
-  // Peter's open household page shows the request live.
+  // Flutter puts the name on the section's <header>. Inside a dialog region
+  // the header has no implicit banner role, but keeps its accessible label.
   const approve = peter.getByRole('button', { name: /^Aufnehmen/ });
-  await expect(shown(peter, 'Anna Berg')).toBeVisible({ timeout: 15_000 });
+  await expect(peter.getByLabel('Beitrittsanfragen Anna Berg', { exact: true })).toBeVisible({ timeout: 15_000 });
   await wheelTo(peter, approve);
   await screenshot(peter, 'w3-de-light-approval-admin');
   await approve.click();
@@ -186,7 +187,7 @@ test('join approval: the owner turns it on; a request waits, is approved live an
   await expect(addField(ben)).toBeVisible();
 
   const decline = peter.getByRole('button', { name: /^Ablehnen/ });
-  await expect(shown(peter, 'Ben Kurz')).toBeVisible({ timeout: 15_000 });
+  await expect(peter.getByLabel('Beitrittsanfragen Ben Kurz', { exact: true })).toBeVisible({ timeout: 15_000 });
   await wheelTo(peter, decline);
   await decline.click();
   await expect(snack(ben, 'Deine Anfrage für „Verein Grün“ wurde nicht angenommen.')).toBeVisible({ timeout: 15_000 });

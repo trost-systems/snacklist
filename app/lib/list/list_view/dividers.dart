@@ -116,8 +116,7 @@ class const _AppKey({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final t = SnacklistColors.of(Theme.of(context).brightness);
-    final market = activeMarketColors(context);
+    final market = marketColors(context);
     final l10n = AppLocalizations.of(context);
     final open = l10n.storeAppOpen(app.name);
     // A label, not a tooltip: on the web a showing tooltip moves the
@@ -138,7 +137,7 @@ class const _AppKey({
             icon: Icon(
               retry ? Icons.refresh : Icons.open_in_new,
               size: 22,
-              color: market?.text ?? t.brand,
+              color: market.text,
             ),
           ),
         ),
@@ -161,7 +160,7 @@ class const _Head({
     // In Market the rule and its margins also give way to the store name.
     // The fold control is still the entire row.
     final numberOnly = MediaQuery.textScalerOf(context).scale(1) >= 2;
-    final compact = numberOnly && MarketScope.maybeOf(context) != null;
+    final compact = numberOnly;
     return Container(
       constraints: const BoxConstraints(minHeight: 52),
       padding: EdgeInsetsDirectional.fromSTEB(
@@ -181,20 +180,15 @@ class const _Head({
   }) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final store = section.store;
-    final t = SnacklistColors.of(scheme.brightness);
-    final market = activeMarketColors(context);
-    final tint = market?.divider ?? (store == null ? scheme.outline : t.brand);
+
+    final market = marketColors(context);
+    final tint = market.divider;
     final reduce = hlReduceMotion(context);
     final title = Text(
       name,
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
-      style: market != null
-          ? MarketType.section.copyWith(color: market.text)
-          : Theme.of(context).textTheme.bodyLarge?.copyWith(
-              color: store == null ? scheme.onSurfaceVariant : scheme.onSurface,
-            ),
+      style: MarketType.section.copyWith(color: market.text),
     );
     return LayoutBuilder(
       builder: (context, outer) {
@@ -203,21 +197,17 @@ class const _Head({
         final count = ConstrainedBox(
           constraints: BoxConstraints(maxWidth: outer.maxWidth / 2),
           child: Container(
-            decoration: market == null
-                ? null
-                : BoxDecoration(
-                    color: market.selection,
-                    borderRadius: marketCorners(
-                      MarketTokens.smallRound,
-                      MarketTokens.smallTight,
-                    ),
-                  ),
-            padding: market == null
-                ? EdgeInsets.zero
-                : const EdgeInsets.symmetric(
-                    horizontal: HlSpace.s2,
-                    vertical: HlSpace.s1,
-                  ),
+            decoration: BoxDecoration(
+              color: market.selection,
+              borderRadius: marketCorners(
+                MarketTokens.smallRound,
+                MarketTokens.smallTight,
+              ),
+            ),
+            padding: const EdgeInsets.symmetric(
+              horizontal: HlSpace.s2,
+              vertical: HlSpace.s1,
+            ),
             child: Text.rich(
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -229,7 +219,7 @@ class const _Head({
                       fontFamily: HlFont.display,
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
-                      color: market?.onSelection ?? scheme.onSurface,
+                      color: market.onSelection,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -237,13 +227,7 @@ class const _Head({
                     TextSpan(text: ' ${l10n.itemsWord(section.count)}'),
                 ],
               ),
-              style: market != null
-                  ? MarketType.hint.copyWith(color: market.onSelection)
-                  : TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: scheme.onSurfaceVariant,
-                    ),
+              style: MarketType.hint.copyWith(color: market.onSelection),
             ),
           ),
         );
@@ -292,7 +276,7 @@ class const _Head({
                     ),
                     Expanded(
                       child: Container(
-                        height: market == null ? 3 : 1,
+                        height: 1,
                         decoration: BoxDecoration(
                           color: tint,
                           borderRadius: BorderRadius.circular(HlRadius.full),
@@ -324,7 +308,7 @@ class const StoreAppTip({
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final t = SnacklistColors.of(scheme.brightness);
-    final market = activeMarketColors(context);
+    final market = marketColors(context);
     final hint = switch ((market, app)) {
       (final MarketColors colors, final RetailerApp target) => Text(
         l10n.marketStoreAppHint(target.name),

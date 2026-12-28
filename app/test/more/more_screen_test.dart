@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:family_groceries/core/environment.dart';
 import 'package:family_groceries/core/guides.dart';
+import 'package:family_groceries/design/market_menu.dart';
 import 'package:family_groceries/more/more_screen.dart';
 import 'package:family_groceries/purchases/purchase_repository.dart';
 import 'package:family_groceries/review/store_review.dart';
@@ -45,15 +46,17 @@ void main() {
         tester.getRect(finder).bottom <= height;
   }
 
-  bool selected(WidgetTester tester, String k) => tester
-      .widget<ListTile>(
-        find.descendant(
-          of: key(k),
-          matching: find.byType(ListTile),
-          matchRoot: true,
-        ),
-      )
-      .selected;
+  bool selected(WidgetTester tester, String k) =>
+      tester
+          .widget<MarketMenuRow>(
+            find.descendant(
+              of: key(k),
+              matching: find.byType(MarketMenuRow),
+              matchRoot: true,
+            ),
+          )
+          .selected ??
+      false;
 
   // The list builds lazily: rows below the fold are scrolled to first.
   Future<void> tapKey(WidgetTester tester, String k) async {
@@ -114,7 +117,7 @@ void main() {
       await tester.scrollUntilVisible(key(row), 200);
       expect(key(row), findsOneWidget, reason: row);
     }
-    expect(find.text('MCP-SERVER'), findsNothing, reason: 'no second pane');
+    expect(key('mcp-section'), findsNothing, reason: 'no second pane');
     await tester.scrollUntilVisible(key('more-version'), 200);
     await tester.pumpAndSettle();
     expect(find.text('Version 1.2.3 (45)'), findsOneWidget);
@@ -127,12 +130,13 @@ void main() {
     await tapKey(tester, 'more-access');
     expect(path(more), '/more/access');
     expect(
-      find.text('Integrationen & Zugänge'),
+      findLabel('Integrationen & Zugänge'),
       findsOneWidget,
       reason: 'the page title',
     );
-    expect(find.text('MCP-SERVER'), findsOneWidget);
-    expect(find.text('VERBUNDENE APPS'), findsOneWidget);
+    await tapKey(tester, 'access-advanced');
+    expect(key('mcp-section'), findsOneWidget);
+    expect(findLabel('Verbundene Apps'), findsOneWidget);
     expect(key('account-delete'), findsNothing, reason: 'Konto is apart');
     expect(key('account-export'), findsNothing);
     await tester.tap(find.byType(BackButton));
@@ -150,7 +154,7 @@ void main() {
     expect(find.text('peter@fg.test'), findsOneWidget);
     expect(onScreen(tester, 'account-export'), isTrue);
     expect(onScreen(tester, 'account-delete'), isTrue);
-    expect(find.text('MCP-SERVER'), findsNothing, reason: 'Zugänge is apart');
+    expect(key('mcp-section'), findsNothing, reason: 'Zugänge is apart');
     expect(find.text('Token 0'), findsNothing);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
@@ -189,7 +193,7 @@ void main() {
     ) async {
       final more = await pumpMore(tester, location: link);
       expect(path(more), shown);
-      expect(find.text(title), findsOneWidget);
+      expect(findLabel(title), findsOneWidget);
       expect(key(absent), findsNothing);
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
@@ -497,10 +501,11 @@ void main() {
     testWidgets('More shows the list beside the access page', (tester) async {
       await pumpMore(tester, size: const Size(1024, 768));
       expect(key('more-screen'), findsOneWidget);
-      expect(find.text('MCP-SERVER'), findsOneWidget);
-      expect(find.text('Integrationen & Zugänge'), findsWidgets);
+      await tapKey(tester, 'access-advanced');
+      expect(key('mcp-section'), findsOneWidget);
+      expect(findLabel('Integrationen & Zugänge'), findsWidgets);
       final list = tester.getRect(key('more-screen'));
-      final page = tester.getRect(find.text('MCP-SERVER'));
+      final page = tester.getRect(key('mcp-section'));
       expect(page.left, greaterThan(list.right), reason: 'two panes');
       expect(
         selected(tester, 'more-access'),
@@ -528,7 +533,7 @@ void main() {
       expect(path(more), '/more/account');
       expect(key('more-screen'), findsOneWidget, reason: 'the list stays');
       expect(onScreen(tester, 'account-delete'), isTrue);
-      expect(find.text('MCP-SERVER'), findsNothing);
+      expect(key('mcp-section'), findsNothing);
       expect(find.byType(BackButton), findsNothing, reason: 'nothing to pop');
       await reveal('menu-account');
       expect(selected(tester, 'menu-account'), isTrue);
@@ -537,7 +542,7 @@ void main() {
       await reveal('more-access');
       await tapKey(tester, 'more-access');
       expect(path(more), '/more/access');
-      expect(find.text('MCP-SERVER'), findsOneWidget);
+      expect(key('mcp-section'), findsOneWidget);
       expect(key('account-delete'), findsNothing);
       expect(selected(tester, 'more-access'), isTrue);
     });

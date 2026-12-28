@@ -9,7 +9,6 @@ import 'package:family_groceries/session/session_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../design/market_fixture.dart';
 import 'switcher_harness.dart';
 
 const home = Household(
@@ -29,7 +28,7 @@ Future<SwitcherFixture> open(WidgetTester tester, {double scale = 1}) async {
       HouseholdList(id: 'weekly', name: 'Groceries', position: 0),
     ],
     clubLists: const [],
-    flags: {...marketFlags, listDeclutterFlag},
+    flags: {listDeclutterFlag},
     size: const Size(320, 700),
     textScale: scale,
   );

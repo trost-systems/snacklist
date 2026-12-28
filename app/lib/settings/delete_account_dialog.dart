@@ -2,9 +2,7 @@ import 'dart:async';
 
 import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/pop_if_current.dart';
-import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/design/field_border.dart';
-import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_confirm.dart';
 import 'package:family_groceries/design/market_form.dart';
@@ -35,7 +33,7 @@ Future<void> deleteAccount(BuildContext context) async {
   // Welcome sits above OnboardingPage's MarketScope, so capture the preview
   // here or the root dialog falls back to Soft.
   final palette =
-      MarketScope.maybeOf(context) ?? MarketPreference.readPreview(context);
+      MarketScope.maybeOf(context) ?? MarketPreference.read(context);
   final deleted = await showDialog<AccountDeleted>(
     context: context,
     barrierDismissible: false,
@@ -109,9 +107,6 @@ class _DeleteAccountDialogState() extends State<DeleteAccountDialog> {
   }
 
   void _showProblem() {
-    if (activeMarketColors(context) == null) {
-      return;
-    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final anchor = _problem.currentContext;
       if (anchor != null && (ModalRoute.of(anchor)?.isCurrent ?? true)) {
@@ -155,7 +150,7 @@ class _DeleteAccountDialogState() extends State<DeleteAccountDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
+
     final step = _step;
     final deleting = step is _Deleting;
     final error = switch (step) {
@@ -188,9 +183,8 @@ class _DeleteAccountDialogState() extends State<DeleteAccountDialog> {
       _ => null,
     };
     final cancel = deleting ? null : () => Navigator.of(context).pop();
-    final c = activeMarketColors(context);
-    Widget paragraph(String text) =>
-        c == null ? Text(text) : HlWordWrapText(text);
+    final c = marketColors(context);
+    Widget paragraph(String text) => HlWordWrapText(text);
     final body = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -241,13 +235,11 @@ class _DeleteAccountDialogState() extends State<DeleteAccountDialog> {
           Semantics(
             key: _problem,
             liveRegion: true,
-            child: c == null
-                ? Text(error, style: TextStyle(color: theme.colorScheme.error))
-                : HlWordWrapText(
-                    error,
-                    key: const ValueKey('account-delete-problem'),
-                    style: MarketType.row.copyWith(color: c.error),
-                  ),
+            child: HlWordWrapText(
+              error,
+              key: const ValueKey('account-delete-problem'),
+              style: MarketType.row.copyWith(color: c.error),
+            ),
           ),
         ],
         if (deleting) ...[
@@ -258,39 +250,20 @@ class _DeleteAccountDialogState() extends State<DeleteAccountDialog> {
     );
     return PopScope(
       canPop: !deleting,
-      child: c == null
-          ? AlertDialog(
-              key: dialogKey,
-              title: Text(l10n.accountDeleteTitle),
-              content: SingleChildScrollView(child: body),
-              actions: [
-                TextButton(
-                  key: cancelKey,
-                  onPressed: cancel,
-                  child: Text(l10n.cancel),
-                ),
-                FilledButton(
-                  key: confirmKey,
-                  style: dangerButtonStyle(context),
-                  onPressed: confirm,
-                  child: Text(l10n.accountDeleteConfirm),
-                ),
-              ],
-            )
-          : MarketDecision(
-              key: dialogKey,
-              colors: c,
-              question: l10n.accountDeleteTitle,
-              confirmKey: confirmKey,
-              confirmAfterContent: true,
-              cancelKey: cancelKey,
-              confirm: l10n.accountDeleteConfirm,
-              cancel: l10n.cancel,
-              onConfirm: confirm,
-              onCancel: cancel,
-              destructive: true,
-              child: MarketSetupForm(child: body),
-            ),
+      child: MarketDecision(
+        key: dialogKey,
+        colors: c,
+        question: l10n.accountDeleteTitle,
+        confirmKey: confirmKey,
+        confirmAfterContent: true,
+        cancelKey: cancelKey,
+        confirm: l10n.accountDeleteConfirm,
+        cancel: l10n.cancel,
+        onConfirm: confirm,
+        onCancel: cancel,
+        destructive: true,
+        child: MarketSetupForm(child: body),
+      ),
     );
   }
 }
@@ -316,8 +289,8 @@ class const _PremiumWarning({
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final c = activeMarketColors(context);
+
+    final c = marketColors(context);
     final manage = TextButton(
       key: const ValueKey('account-delete-manage'),
       onPressed: () => unawaited(openManageSubscriptions(context)),
@@ -329,67 +302,27 @@ class const _PremiumWarning({
     );
     const premiumKey = ValueKey('account-delete-premium');
     const ackKey = ValueKey('account-delete-premium-ack');
-    if (c != null) {
-      return Column(
-        key: premiumKey,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        spacing: HlSpace.s2,
-        children: [
-          HlWordWrapText(
-            l10n.accountDeletePremium,
-            style: MarketType.row.copyWith(color: c.error),
-          ),
-          if (billed) manage,
-          refund,
-          MarketToggleRow(
-            key: ackKey,
-            colors: c,
-            label: l10n.accountDeletePremiumAck,
-            value: acknowledged,
-            onChanged: onChanged,
-          ),
-        ],
-      );
-    }
-    return Card(
+
+    return Column(
       key: premiumKey,
-      margin: EdgeInsets.zero,
-      color: scheme.errorContainer,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Text(
-                l10n.accountDeletePremium,
-                style: TextStyle(color: scheme.onErrorContainer),
-              ),
-            ),
-            if (billed)
-              Align(alignment: AlignmentDirectional.centerStart, child: manage),
-            refund,
-            FocusRingTile(
-              key: ackKey,
-              child: CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                value: acknowledged,
-                onChanged: onChanged == null
-                    ? null
-                    : (value) => onChanged!(value ?? false),
-                title: Text(
-                  l10n.accountDeletePremiumAck,
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: scheme.onErrorContainer),
-                ),
-              ),
-            ),
-          ],
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      spacing: HlSpace.s2,
+      children: [
+        HlWordWrapText(
+          l10n.accountDeletePremium,
+          style: MarketType.row.copyWith(color: c.error),
         ),
-      ),
+        if (billed) manage,
+        refund,
+        MarketToggleRow(
+          key: ackKey,
+          colors: c,
+          label: l10n.accountDeletePremiumAck,
+          value: acknowledged,
+          onChanged: onChanged,
+        ),
+      ],
     );
   }
 }

@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/theme.dart';
-import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/guides/model.dart';
 import 'package:family_groceries/list/entry.dart';
@@ -59,12 +58,7 @@ class _Holds(final ListCubit list) implements ListHolds {
   void release(String householdId) {}
 }
 
-const tripFlags = {
-  ...marketFlags,
-  marketFirstTripFlag,
-  listDeclutterFlag,
-  hideCategoriesFlag,
-};
+const tripFlags = {marketFirstTripFlag, listDeclutterFlag, hideCategoriesFlag};
 
 typedef TripPreview = ({
   Onboarding app,
@@ -97,8 +91,6 @@ Future<TripPreview> pumpTrip(
   Flags? switches,
   StorePrices prices = fakeStorePrices,
 }) async {
-  appLook = Look.soft;
-  addTearDown(() => appLook = Look.hex);
   final flags =
       switches ??
       Flags(

@@ -80,7 +80,6 @@ void main() {
     final photos = <String, ImageProvider<Object>>{};
     await preview.pumpList(
       tester,
-      market: true,
       returning: true,
       preference: preference,
       size: size,

@@ -14,12 +14,7 @@ void main() {
   testWidgets('Market suggestions grow from the field; the bar stays in view', (
     tester,
   ) async {
-    await preview.pumpList(
-      tester,
-      market: true,
-      keyboard: 280,
-      returning: true,
-    );
+    await preview.pumpList(tester, keyboard: 280, returning: true);
     final screen =
         Offset.zero & (tester.view.physicalSize / tester.view.devicePixelRatio);
     final before = tester.getRect(bar());

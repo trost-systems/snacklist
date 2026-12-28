@@ -9,6 +9,7 @@ import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/device_cache.dart';
 import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/invite_share.dart';
@@ -204,6 +205,7 @@ Future<FakeRepository> pumpShell(
         providers: [
           BlocProvider<SessionCubit>.value(value: session),
           BlocProvider.value(value: language),
+          BlocProvider(create: (_) => MarketPreference(cache)),
           BlocProvider.value(value: Analytics.off(cache)),
           BlocProvider.value(value: purchases.entitlements),
           BlocProvider.value(value: purchases.purchases),

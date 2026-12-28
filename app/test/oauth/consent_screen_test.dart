@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/market_setup.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/oauth/consent_screen.dart';
@@ -87,7 +88,6 @@ void main() {
     Exception? failure,
     String language = 'de',
     List<Household> lists = const [],
-    bool market = false,
     double scale = 1,
   }) async {
     api = FakeConsentApi(
@@ -113,7 +113,7 @@ void main() {
           child: child!,
         ),
         home: MarketScope(
-          palette: market ? MarketPalette.pickle : null,
+          palette: MarketPalette.pickle,
           child: ConsentView(
             authorizationId: id,
             // Simulate consent in a browser with the old picker.
@@ -146,7 +146,6 @@ void main() {
         addTearDown(tester.view.reset);
         await pumpConsent(
           tester,
-          market: true,
           scale: scale,
           language: 'en',
           lists: const [
@@ -175,7 +174,6 @@ void main() {
   testWidgets('Market OAuth failure is visible', (tester) async {
     await pumpConsent(
       tester,
-      market: true,
       language: 'en',
       failure: const AuthException('invalid'),
     );
@@ -193,7 +191,6 @@ void main() {
       addTearDown(tester.view.reset);
       await pumpConsent(
         tester,
-        market: true,
         scale: 2,
         language: language,
         lists: const [
@@ -224,7 +221,6 @@ void main() {
   ) async {
     await pumpConsent(
       tester,
-      market: true,
       language: 'en',
       lists: const [
         Household(id: 'a', name: 'Groceries', listId: 'home', isDefault: true),
@@ -280,7 +276,7 @@ void main() {
       );
       expect(
         tester
-            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Erlauben'))
+            .widget<MarketButton>(find.widgetWithText(MarketButton, 'Erlauben'))
             .onPressed,
         isNull,
       );
@@ -326,7 +322,7 @@ void main() {
       await pumpConsent(tester, language: 'en', details: expanded);
       expect(
         tester
-            .widget<FilledButton>(find.byKey(const ValueKey('agent-review')))
+            .widget<MarketButton>(find.byKey(const ValueKey('agent-review')))
             .onPressed,
         isNull,
       );
@@ -540,8 +536,8 @@ void main() {
     await pumpConsent(tester);
     api.hold = Completer();
     await tapButton(tester, 'Erlauben');
-    final allow = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Erlauben'),
+    final allow = tester.widget<MarketButton>(
+      find.widgetWithText(MarketButton, 'Erlauben'),
     );
     expect(allow.onPressed, isNull, reason: 'no second tap');
     expect(find.byKey(const ValueKey('consent-done')), findsNothing);
@@ -594,7 +590,9 @@ void main() {
     );
     expect(find.text('authorization not found'), findsNothing);
     expect(
-      find.widgetWithText(AppBar, 'Verbindung abgelaufen'),
+      find.byWidgetPredicate(
+        (w) => w is MarketSetupPage && w.title == 'Verbindung abgelaufen',
+      ),
       findsOneWidget,
     );
     expect(find.text('Zugriff erlauben?'), findsNothing);

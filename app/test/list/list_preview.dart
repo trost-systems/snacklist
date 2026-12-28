@@ -5,7 +5,6 @@ import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/theme.dart';
-import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/list_cache.dart';
 import 'package:family_groceries/list/list_cubit.dart';
@@ -73,8 +72,6 @@ class ListPreview() {
 
   Future<void> pumpList(
     WidgetTester tester, {
-    bool peeks = true,
-    bool market = false,
     MarketPreference? preference,
     SessionCubit? session,
     Flags? previewFlags,
@@ -89,10 +86,6 @@ class ListPreview() {
     List<String> recordingProducts = const [],
     void Function(FakeRepository repo)? seed,
   }) async {
-    if (market) {
-      appLook = Look.soft;
-      addTearDown(() => appLook = Look.hex);
-    }
     tester.view
       ..devicePixelRatio = 3
       ..physicalSize = size * 3
@@ -123,12 +116,8 @@ class ListPreview() {
         previewFlags ??
         Flags(
           forced: {
-            addFeedbackListFlag,
             inputStableRowsFlag,
-            addSheetCompactFlag,
-            addMatchRowsFlag,
-            if (peeks) addAe2ListPeeksFlag,
-            if (market) ...[marketQuickAddFlag, hideCategoriesFlag],
+            hideCategoriesFlag,
             if (session != null) listDeclutterFlag,
           },
         );
@@ -172,7 +161,7 @@ class ListPreview() {
       ),
     );
     await tester.pumpAndSettle();
-    if (market && _screenshots != null) {
+    if (_screenshots != null) {
       final context = tester.element(find.byType(ShoppingList));
       await tester.runAsync(() async {
         await loadRecordingArt(context, recordingProducts);

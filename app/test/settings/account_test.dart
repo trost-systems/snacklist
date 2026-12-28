@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:family_groceries/core/localizations.dart';
+import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/household/welcome_screen.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/purchases/entitlements.dart';
@@ -134,11 +135,13 @@ void main() {
     await tester.pump();
   }
 
-  bool confirmEnabled(WidgetTester tester) => tester
-      .widget<FilledButton>(
-        find.byKey(const ValueKey('account-delete-confirm')),
-      )
-      .enabled;
+  bool confirmEnabled(WidgetTester tester) =>
+      tester
+          .widget<MarketButton>(
+            find.byKey(const ValueKey('account-delete-confirm')),
+          )
+          .onPressed !=
+      null;
 
   setUp(() {
     account = FakeAccountRepository();
@@ -286,17 +289,21 @@ void main() {
     final gate = account.deleteGate = Completer<void>();
     await openDialog(tester);
     await confirm(tester);
-    await tester.tap(find.byKey(const ValueKey('account-delete-confirm')));
+    final confirmButton = find.byKey(const ValueKey('account-delete-confirm'));
+    await tester.ensureVisible(confirmButton);
+    await tester.pumpAndSettle();
+    await tester.tap(confirmButton);
     await tester.pump();
 
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(confirmEnabled(tester), isFalse);
     expect(
       tester
-          .widget<TextButton>(
-            find.byKey(const ValueKey('account-delete-cancel')),
-          )
-          .enabled,
+              .widget<MarketButton>(
+                find.byKey(const ValueKey('account-delete-cancel')),
+              )
+              .onPressed !=
+          null,
       isFalse,
     );
     await tester.tapAt(const Offset(5, 5));

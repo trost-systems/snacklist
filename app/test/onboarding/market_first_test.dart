@@ -13,7 +13,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../design/market_fixture.dart';
 import '../list/item_targets.dart';
 import '../list/list_preview.dart';
 import '../more/more_harness.dart';
@@ -382,14 +381,12 @@ void main() {
     expect(firstKey('login-new'), findsOneWidget);
   });
 
-  testWidgets('an independent list without Market keeps its original steps', (
-    tester,
-  ) async {
-    final o = await pumpFirstStart(tester, market: false);
+  testWidgets('a new list starts directly with groceries', (tester) async {
+    final o = await pumpFirstStart(tester);
     await tapFirst(tester, 'start-go');
-    expect(firstKey('first-field'), findsNothing);
+    expect(firstKey('first-field'), findsOneWidget);
     await tapFirst(tester, 'onboarding-private-list');
-    expect(o.onboarding.state?.step, OnboardingStep.name);
+    expect(o.onboarding.state?.step, OnboardingStep.account);
   });
 
   for (final (label, size, scale, top, keyboard) in [
@@ -494,12 +491,11 @@ void main() {
   });
 
   for (final create in [true, false]) {
-    testWidgets('a late Market flag keeps form input (create $create)', (
+    testWidgets('a flag refresh keeps form input (create $create)', (
       tester,
     ) async {
       await pumpFirstStart(
         tester,
-        market: false,
         draft: create
             ? const OnboardingDraft(
                 step: OnboardingStep.account,
@@ -515,7 +511,7 @@ void main() {
       const address = 'shopper@example.test';
       await tester.enterText(mail, address);
       for (final enabled in [true, false]) {
-        flags.replace({for (final flag in marketFlags) flag: enabled});
+        flags.replace({publicApiFlag: enabled});
         await tester.pumpAndSettle();
         expect(find.text(address), findsOneWidget);
         expect(tester.takeException(), isNull);

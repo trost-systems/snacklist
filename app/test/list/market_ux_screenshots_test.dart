@@ -30,15 +30,7 @@ Future<void> _shot(String name) async {
   );
 }
 
-Flags _marketFlags() => Flags(
-  forced: {
-    marketQuickAddFlag,
-    addFeedbackListFlag,
-    addSheetCompactFlag,
-    addAe2ListPeeksFlag,
-    addMatchRowsFlag,
-  },
-);
+Flags _marketFlags() => Flags(forced: {});
 
 Future<FakeRepository> _pumpDictation(
   WidgetTester tester,
@@ -83,7 +75,6 @@ void main() {
   testWidgets('sheet open keeps the add field in view', (tester) async {
     await preview.pumpList(
       tester,
-      market: true,
       keyboard: 280,
       returning: true,
       locale: const Locale('en'),
@@ -140,12 +131,7 @@ void main() {
   });
 
   testWidgets('spotlighted own MCP add on the list', (tester) async {
-    await preview.pumpList(
-      tester,
-      market: true,
-      returning: true,
-      locale: const Locale('en'),
-    );
+    await preview.pumpList(tester, returning: true, locale: const Locale('en'));
     final cubit = tester.element(find.byType(ItemRow).first).read<ListCubit>();
     final milk = preview.repo.remoteAdd('Oat milk', addedBy: 'peter');
     preview.repo.emitItem!(milk);

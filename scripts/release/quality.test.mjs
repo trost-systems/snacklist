@@ -394,9 +394,9 @@ test('the public join page names only the exact production project and a publish
   assert(!productionJoinConfig(lines + '\nexport const marketPreview = getPreview();'));
 });
 
-test('the checked-in join page can ship with the Market preview off', () => {
+test('the checked-in join page requires no design switch', () => {
   const config = readFileSync(new URL('../../app/web/join/config.js', import.meta.url), 'utf8');
-  assert.match(config, /^export const marketPreview = false;\r?$/m);
+  assert(!config.includes('marketPreview'));
   assert(productionJoinConfig(config));
 });
 

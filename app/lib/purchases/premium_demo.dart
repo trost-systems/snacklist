@@ -259,7 +259,6 @@ class _PremiumDemoState() extends State<PremiumDemo> {
       child: child,
     );
     return HlSticker(
-      depth: StickerDepth.flat,
       color: dark ? t.accentSoft : t.honey,
       child: DefaultTextStyle(
         style: TextStyle(

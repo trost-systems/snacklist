@@ -4,7 +4,6 @@ import 'dart:ui' show CheckedState;
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/language.dart';
 import 'package:family_groceries/core/market_preference.dart';
-import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/session/session_cubit.dart';
 import 'package:family_groceries/shell/router.dart';
@@ -90,12 +89,9 @@ Future<More> _open(
   Size size = const Size(358, 780),
   double scale = 1,
   bool paid = true,
-  bool preview = true,
   bool empty = false,
   bool full = true,
 }) async {
-  appLook = Look.soft;
-  addTearDown(() => appLook = Look.hex);
   _connections(empty: empty);
   final prefs = MarketPreference(PaletteCache(name: color.name));
   addTearDown(prefs.close);
@@ -112,7 +108,7 @@ Future<More> _open(
         ? const EdgeInsets.only(top: 47, bottom: 34)
         : EdgeInsets.zero,
     initial: const InHousehold('peter', _home, [_home, _guest]),
-    flags: {if (preview) ...marketFlags, unifiedKeysFlag, publicApiFlag},
+    flags: {unifiedKeysFlag, publicApiFlag},
     deviceBrightness: mode,
     language: AppLanguage.byCode(german ? 'de' : 'en'),
     preference: prefs,
@@ -505,18 +501,6 @@ void main() {
       await shoot('return-$kind');
     });
   }
-
-  testWidgets('Market stays off without the complete opt-in', (tester) async {
-    await _open(tester, location: accessPath, preview: false);
-    expect(_key('app-kitchen'), findsOneWidget);
-    expect(_key('access-advanced'), findsNothing);
-    expect(_key('apps-refresh'), findsNothing);
-    expect(_key('assistant-setup'), findsNothing);
-    expect(_key('access-token-create'), findsOneWidget);
-    await _press(tester, 'app-kitchen');
-    expect(_key('app-details'), findsOneWidget);
-    expect(_key('app-details-close'), findsNothing);
-  });
 
   testWidgets(
     'locked integrations do not offer a paid guide or hide disconnect',

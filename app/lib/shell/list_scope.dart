@@ -6,7 +6,6 @@ import 'package:family_groceries/core/device_cache.dart';
 import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/core/network.dart';
 import 'package:family_groceries/core/notices.dart';
-import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_feedback.dart';
 import 'package:family_groceries/home_widget/home_widget_sync.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -337,29 +336,18 @@ class _ScopeState() extends State<_Scope> {
         final text = rejectionText(AppLocalizations.of(context), rejection);
         // A store screen sits above the shopping list, so an error there
         // belongs to the root messenger. Resolve the palette at failure time.
-        final market =
-            marketEnabled(flags) &&
-            flag(hideCategoriesFlag) &&
-            (rejection is CatalogRejected ||
-                rejection is NeedsConnection ||
-                rejection is StoreNeedsConnection ||
-                rejection is StoreNameTaken);
-        final colors = market
-            ? (context.read<MarketPreference?>()?.state ?? MarketPalette.pickle)
-                  .of(Theme.of(context).brightness)
-            : null;
+        final colors = MarketPreference.read(context)
+            .of(Theme.of(context).brightness);
         Notices.maybeOf(context)
           ?..hideCurrentSnackBar()
           ..showSnackBar(
-            colors == null
-                ? SnackBar(content: Text(text), persist: false)
-                : marketRejection(
-                    colors,
-                    text,
-                    dismiss: Popups.openAbove(context)
-                        ? Notices.maybeOf(context)?.hideCurrentSnackBar
-                        : null,
-                  ),
+            marketRejection(
+              colors,
+              text,
+              dismiss: Popups.openAbove(context)
+                  ? Notices.maybeOf(context)?.hideCurrentSnackBar
+                  : null,
+            ),
           );
       }
     });

@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures';
 import { groupHeadings } from './catalog';
 import {
-  actionSnackBar, addedNote, addField, addItem, closeSheet, editField, enterItem, itemRow, newEmail, openEdit, putBack, saveEdit, screenshot,
+  actionSnackBar, addSheet, addField, addItem, closeSheet, editField, itemRow, newEmail, openEdit, putBack, saveEdit, screenshot,
   signUpWithHousehold, tick, tickSaved, typeInto, usedRow,
 } from './helpers';
 
@@ -62,11 +62,12 @@ test('a tick shows "Abgehakt: <name>" with Rückgängig for the last tick; once 
   await expect(itemRow(page, 'Joghurt'), 'putting it back persisted on the server').toBeVisible();
 });
 
-test('adding an item that is already on the list does not duplicate it', async ({ page }) => {
+test('an open match is shown before a separate add and Escape leaves it untouched', async ({ page }) => {
   await addItem(page, 'Butter');
   await expect(itemRow(page, 'Butter')).toBeVisible();
-  await enterItem(page, 'butter');
-  await expect(addedNote(page, 'Butter steht schon auf der Liste')).toBeVisible();
+  await typeInto(addField(page), 'butter');
+  await expect(addSheet(page).getByRole('checkbox', { name: /^Butter/ })).toBeVisible();
+  await expect(addSheet(page).getByRole('button', { name: /Separat hinzufügen/ })).toBeVisible();
   await closeSheet(page);
   await expect(itemRow(page, 'Butter')).toHaveCount(1);
 });

@@ -6,7 +6,7 @@ import 'dart:typed_data';
 
 import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/hex_pill.dart';
-import 'package:family_groceries/design/look.dart';
+import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/list/foldout_chips.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,7 +20,6 @@ void main() {
     () => VisibilityDetectorController.instance.updateInterval = Duration.zero,
   );
   tearDown(() {
-    appLook = Look.hex;
     FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic;
   });
 
@@ -75,57 +74,62 @@ void main() {
   bool near(Color a, Color b) =>
       ((a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs()) * 255 < 12;
 
-  for (final look in Look.values) {
-    for (final brightness in Brightness.values) {
-      for (final c in focusCases) {
-        final variant = '${look.name}, ${brightness.name}';
-        testWidgets('${c.name} ($variant): focused, the ring is inside in '
-            '${c.honey ? 'navy' : 'cobalt'} and nothing moves', (tester) async {
-          appLook = look;
-          final t = SnacklistColors.of(brightness);
+  for (final brightness in Brightness.values) {
+    for (final c in focusCases) {
+      final variant = 'market, ${brightness.name}';
+      testWidgets('${c.name} ($variant): focused, the ring is inside in '
+          '${c.honey ? 'navy' : 'cobalt'} and nothing moves', (tester) async {
+        final t = SnacklistColors.of(brightness);
+        await pumpFocusCase(tester, brightness, c);
+        final bounds = c.bounds(tester);
+        final result = await focus(
+          tester,
+          c,
+          FocusHighlightStrategy.alwaysTraditional,
+        );
+        expect(result.moved, isFalse, reason: 'focus moved a control');
+        final palette = MarketPalette.pickle.of(brightness);
+        final colour = switch (c.name) {
+          'segment' ||
+          'option' ||
+          'list row' ||
+          'check box' ||
+          'checked check box' => palette.focus,
+          'picked segment' || 'picked option' => palette.focusOnCover,
+          _ => c.honey ? t.onHoney : t.accent,
+        };
+        final inColour = result.changed.where((p) => near(p.$3, colour));
+        // At least a 3 px band along one long side.
+        expect(inColour.length, greaterThan(3 * bounds.width ~/ 2));
+        final outside = result.changed.where(
+          (p) =>
+              p.$1 < bounds.left.floor() ||
+              p.$1 >= bounds.right.ceil() ||
+              p.$2 < bounds.top.floor() ||
+              p.$2 >= bounds.bottom.ceil(),
+        );
+        expect(outside, isEmpty, reason: 'pixels changed past $bounds');
+        if (c.inkWell) {
+          // A ring, not the ink's focus fill over the whole face.
+          expect(
+            result.changed.length,
+            lessThan(bounds.width * bounds.height / 2),
+          );
+        }
+      });
+
+      if (c.inkWell) {
+        testWidgets('${c.name} ($variant): focus without a key shows no '
+            'ring', (tester) async {
           await pumpFocusCase(tester, brightness, c);
-          final bounds = c.bounds(tester);
           final result = await focus(
             tester,
             c,
-            FocusHighlightStrategy.alwaysTraditional,
+            FocusHighlightStrategy.alwaysTouch,
           );
-          expect(result.moved, isFalse, reason: 'focus moved a control');
-          final colour = c.honey ? t.onHoney : t.accent;
-          final inColour = result.changed.where((p) => near(p.$3, colour));
-          // At least a 3 px band along one long side.
-          expect(inColour.length, greaterThan(3 * bounds.width ~/ 2));
-          final outside = result.changed.where(
-            (p) =>
-                p.$1 < bounds.left.floor() ||
-                p.$1 >= bounds.right.ceil() ||
-                p.$2 < bounds.top.floor() ||
-                p.$2 >= bounds.bottom.ceil(),
-          );
-          expect(outside, isEmpty, reason: 'pixels changed past $bounds');
-          if (c.inkWell) {
-            // A ring, not the ink's focus fill over the whole face.
-            expect(
-              result.changed.length,
-              lessThan(bounds.width * bounds.height / 2),
-            );
-          }
+          expect(result.changed, isEmpty);
+          expect(result.moved, isFalse);
         });
-
-        if (c.inkWell) {
-          testWidgets('${c.name} ($variant): focus without a key shows no '
-              'ring', (tester) async {
-            appLook = look;
-            await pumpFocusCase(tester, brightness, c);
-            final result = await focus(
-              tester,
-              c,
-              FocusHighlightStrategy.alwaysTouch,
-            );
-            expect(result.changed, isEmpty);
-            expect(result.moved, isFalse);
-          });
-        }
       }
     }
   }
@@ -143,7 +147,7 @@ void main() {
     expect(await shoot(tester), isNot(before));
   });
 
-  testWidgets('a picked option keeps its navy contour while unfocused', (
+  testWidgets('a picked option keeps its selection contour while unfocused', (
     tester,
   ) async {
     final option = focusCases.singleWhere((c) => c.name == 'picked option');
@@ -158,7 +162,10 @@ void main() {
     );
     expect(
       (material.shape! as OutlinedBorder).side,
-      BorderSide(color: SnacklistColors.light.edge, width: HlBorder.width),
+      BorderSide(
+        color: MarketPalette.pickle.of(Brightness.light).onSelection,
+        width: 1.5,
+      ),
     );
   });
 

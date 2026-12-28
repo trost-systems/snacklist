@@ -1,9 +1,7 @@
 import 'dart:async';
-import 'dart:math';
 import 'dart:ui' show SemanticsHitTestBehavior, lerpDouble;
 
 import 'package:family_groceries/core/screen_reader.dart';
-import 'package:family_groceries/design/hex_border.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_feedback.dart';
 import 'package:family_groceries/design/motion.dart';
@@ -130,9 +128,6 @@ class const SyncIndicator({
   /// leaves room for a word beside the sync icon, even on a phone.
   final ValueListenable<double>? editWidth,
 
-  /// The top bar is away, behind the add sheet (flag `add-feedback-list`):
-  /// the shell fades out with it and comes back with it.
-  final bool barAway = false,
   super.key,
 }) extends StatefulWidget {
   /// How long the card stays open on its own.
@@ -302,7 +297,7 @@ class _SyncIndicatorState()
               ShoppingListView.frameFor(constraints.maxWidth, state).side +
               HlSpace.s4;
           final row = constraints.maxWidth - 2 * side;
-          final inline = activeMarketColors(context) != null;
+
           final status = switch (_view.kind) {
             null => null,
             final kind => AnimatedBuilder(
@@ -335,9 +330,8 @@ class _SyncIndicatorState()
                   }
                   return false;
                 },
-                child: widget.builder(inline ? status : null),
+                child: widget.builder(status),
               ),
-              if (!inline) ?status,
             ],
           );
         },
@@ -367,10 +361,12 @@ class _SyncIndicatorState()
     final top = MediaQuery.paddingOf(context).top;
     final brightness = Theme.of(context).brightness;
     final tone = _tone(kind, brightness);
-    final market = activeMarketColors(context);
-    final message = market == null
-        ? null
-        : _message(AppLocalizations.of(context), kind, pending: pending);
+    final market = marketColors(context);
+    final message = _message(
+      AppLocalizations.of(context),
+      kind,
+      pending: pending,
+    );
     final pillWidth = _Pill.width(
       context,
       kind,
@@ -380,9 +376,7 @@ class _SyncIndicatorState()
     final busy = _view.phase == SyncPhase.busy;
     void onTap() => unawaited(_tap());
     final open = _view.showsCard;
-    final style = market == null
-        ? _raisedStyle(context, tone, SnacklistColors.of(brightness))
-        : marketStatusStyle(market);
+    final style = marketStatusStyle(market);
 
     var shell = _node(
       context,
@@ -404,12 +398,11 @@ class _SyncIndicatorState()
           fold: fold,
           cardWidth: width,
           pill: Size(pillWidth, _Pill.height),
-          market: market != null,
           icon: _StateIcon(
             kind: kind,
             busy: busy,
             spin: _spin,
-            color: market?.pending ?? tone.text,
+            color: market.pending,
             size: lerpDouble(_Card.icon, _Pill.icon, fold)!,
           ),
           // A form's content is there from the moment it is the target.
@@ -428,8 +421,8 @@ class _SyncIndicatorState()
                   child: _Pill(
                     key: const ValueKey('sync-pill'),
                     kind: kind,
-                    color: market?.pending ?? tone.text,
-                    compact: market != null && pillWidth == HlSize.target,
+                    color: market.pending,
+                    compact: pillWidth == HlSize.target,
                   ),
                 )
               : null,
@@ -459,26 +452,19 @@ class _SyncIndicatorState()
     }
     final left = side + inset * fold;
     final y = lerpDouble(
-      top + widget.cardTop + (market == null ? 0 : HlSpace.s2),
+      top + widget.cardTop + (HlSpace.s2),
       top + widget.rowTop + (widget.rowHeight - HlSize.target) / 2,
       fold,
     )!;
     // A leaving shell is out of the semantics tree and takes no taps.
     final control = IgnorePointer(
-      ignoring: !shown || widget.barAway,
+      ignoring: !shown,
       child: ExcludeSemantics(
-        excluding: !shown || widget.barAway,
-        child: AnimatedOpacity(
-          opacity: widget.barAway ? 0 : 1,
-          duration: hlMotion(context, glideDuration),
-          curve: HlEasing.standard,
-          child: Opacity(opacity: _shown.value * dip, child: shell),
-        ),
+        excluding: !shown,
+        child: Opacity(opacity: _shown.value * dip, child: shell),
       ),
     );
-    if (market == null) {
-      return Positioned(left: left, top: y, child: control);
-    }
+
     // Let the header grow by exactly the space this card needs. There is
     // no second copy for measurement and no guessed line count.
     return Padding(
@@ -563,18 +549,6 @@ _Tone _tone(SyncTrouble kind, Brightness brightness) {
 }
 
 typedef _Tone = ({Color face, Color text, Color edge});
-
-ButtonStyle _raisedStyle(BuildContext context, _Tone tone, SnacklistColors t) =>
-    tactileButtonStyle(
-      colors: (_) => TactileColors(
-        face: tone.face,
-        contour: t.border,
-        edge: tone.edge,
-        focus: t.accent,
-      ),
-      foreground: WidgetStatePropertyAll(tone.text),
-      textStyle: _Pill.wordStyle(context),
-    );
 
 /// The shell's one semantics node: the full sentence, so the pill says as
 /// much as the card. Offline toggles the card; failing retries.
@@ -668,20 +642,13 @@ class const _Pill({
   static const _anpassen = 160.0 + 2 * HlSpace.s2;
 
   static TextStyle wordStyle(BuildContext context) =>
-      MarketScope.maybeOf(context) != null
-      ? MarketType.detail.copyWith(fontWeight: FontWeight.w700)
-      : (Theme.of(context).textTheme.labelLarge ?? const TextStyle()).copyWith(
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-        );
+      MarketType.detail.copyWith(fontWeight: FontWeight.w700);
 
   static String _word(BuildContext context, SyncTrouble kind) {
     final l10n = AppLocalizations.of(context);
     return switch (kind) {
       SyncTrouble.offline => l10n.syncOffline,
-      SyncTrouble.failing when MarketScope.maybeOf(context) != null =>
-        l10n.marketRetry,
-      SyncTrouble.failing => l10n.syncFailingWord,
+      SyncTrouble.failing => l10n.marketRetry,
     };
   }
 
@@ -702,11 +669,9 @@ class const _Pill({
     )..layout();
     final natural = 2 * _pad + icon + _gap + word.width.ceilToDouble();
     word.dispose();
-    if (MarketScope.maybeOf(context) != null) {
-      final reserve = editWidth > 0 ? editWidth + 2 * HlSpace.s2 : _anpassen;
-      return row - reserve >= natural ? natural : HlSize.target;
-    }
-    return min(natural, max(HlSize.target, row - _anpassen));
+
+    final reserve = editWidth > 0 ? editWidth + 2 * HlSpace.s2 : _anpassen;
+    return row - reserve >= natural ? natural : HlSize.target;
   }
 
   @override
@@ -890,7 +855,6 @@ class const _Morph({
 
   /// The pill's face and edge.
   required final Size pill,
-  required final bool market,
   required final Widget icon,
   final Widget? card,
   final Widget? word,
@@ -906,19 +870,14 @@ class const _Morph({
   };
 
   @override
-  _RenderMorph createRenderObject(BuildContext context) => _RenderMorph(
-    fold: fold,
-    cardWidth: cardWidth,
-    pill: pill,
-    market: market,
-  );
+  _RenderMorph createRenderObject(BuildContext context) =>
+      _RenderMorph(fold: fold, cardWidth: cardWidth, pill: pill);
 
   @override
   void updateRenderObject(BuildContext context, _RenderMorph renderObject) =>
       renderObject
         ..fold = fold
         ..cardWidth = cardWidth
-        ..market = market
         ..pill = pill;
 }
 
@@ -926,29 +885,16 @@ class _RenderMorph({
   required double fold,
   required double cardWidth,
   required Size pill,
-  required bool market,
 }) extends RenderBox with SlottedContainerRenderObjectMixin<_Part, RenderBox> {
   var _fold = fold;
   var _cardWidth = cardWidth;
   var _pill = pill;
-  var _market = market;
-
-  bool get market => _market;
-  double get _edge => market ? 0 : HlDepth.edge;
-
-  set market(bool value) {
-    if (_market != value) {
-      _market = value;
-      markNeedsLayout();
-    }
-  }
 
   /// The card's text goes in the first part of the fold, the pill's word
   /// comes in the rest; the other way round on the way back.
   static const _cardOut = Interval(0, 0.3);
   static const _wordIn = Interval(0.55, 1);
 
-  static const _shape = HexBorder();
   final _clip = LayerHandle<ClipPathLayer>();
   final _opacities = {
     for (final part in _Part.values) part: LayerHandle<OpacityLayer>(),
@@ -1005,7 +951,7 @@ class _RenderMorph({
   );
 
   Size _sizeFor(Size? card, BoxConstraints constraints) {
-    final open = card == null ? _pill : Size(_cardWidth, card.height + _edge);
+    final open = card == null ? _pill : Size(_cardWidth, card.height);
     return constraints.constrain(Size.lerp(open, _pill, _fold)!);
   }
 
@@ -1022,7 +968,7 @@ class _RenderMorph({
     final icon = childForSlot(_Part.icon);
     card?.layout(_cardConstraints, parentUsesSize: true);
     word?.layout(
-      BoxConstraints.tight(Size(_pill.width, _pill.height - _edge)),
+      BoxConstraints.tight(Size(_pill.width, _pill.height)),
       parentUsesSize: true,
     );
     icon?.layout(const BoxConstraints(), parentUsesSize: true);
@@ -1039,8 +985,8 @@ class _RenderMorph({
     if (icon != null) {
       (icon.parentData! as BoxParentData).offset = Offset(
         lerpDouble(
-          _market ? _Card.marketLeft : _Card.iconLeft,
-          _market && _pill.width == HlSize.target
+          _Card.marketLeft,
+          _pill.width == HlSize.target
               ? (HlSize.target - _Pill.icon) / 2
               : _Pill.iconLeft,
           _fold,
@@ -1052,24 +998,17 @@ class _RenderMorph({
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    final face = Rect.fromLTRB(
-      0,
-      _edge / 2,
-      size.width,
-      size.height - _edge / 2,
-    );
+    final face = Rect.fromLTRB(0, 0, size.width, size.height);
     _clip.layer = context.pushClipPath(
       needsCompositing,
       offset,
       Offset.zero & size,
-      _market
-          ? (Path()..addRRect(
-              marketCorners(
-                MarketTokens.smallRound,
-                MarketTokens.smallTight,
-              ).toRRect(face).deflate(HlBorder.width),
-            ))
-          : _shape.pathFor(face, outset: -HlBorder.width),
+      (Path()..addRRect(
+        marketCorners(
+          MarketTokens.smallRound,
+          MarketTokens.smallTight,
+        ).toRRect(face).deflate(HlBorder.width),
+      )),
       (context, offset) {
         for (final part in _Part.values) {
           final child = childForSlot(part);

@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/notices.dart';
-import 'package:family_groceries/design/hex_switch.dart';
+import 'package:family_groceries/design/market_menu.dart';
+import 'package:family_groceries/design/market_selection.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/push/household_add_alert.dart';
 import 'package:family_groceries/push/household_add_settings.dart';
@@ -83,6 +84,9 @@ class MemoryPendingOff() implements PendingOffStore {
 /// on; turning it on is what asks the OS, a refusal leaves it off, and
 /// turning it off is the sign-out path (Legal N-401).
 void main() {
+  const loadFailure =
+      'Die Einstellung für deinen Namen in Mitteilungen '
+      'konnte nicht geladen werden.';
   const home = Household(id: '00000000-0000-4000-8000-000000000001', name: 'A');
   const peter = InHousehold('00000000-0000-4000-8000-000000000011', home, [
     home,
@@ -438,7 +442,7 @@ void main() {
     expect(find.text('Wenn jemand etwas hinzufügt'), findsNothing);
     expect(nameTile, findsOneWidget);
     expect(find.text('Meinen Namen in Mitteilungen weglassen'), findsOneWidget);
-    expect(tester.widget<HexSwitchTile>(nameTile).value, isTrue);
+    expect(tester.widget<MarketToggleRow>(nameTile).value, isTrue);
     await tester.tap(nameTile);
     await tester.pumpAndSettle();
     expect(prefs.saves, ['hidden false']);
@@ -453,16 +457,16 @@ void main() {
       ..offline = true;
     await pump(tester, flags: const {}, deviceOn: true);
     await tester.pumpAndSettle();
-    expect(find.text('Konnte nicht geladen werden.'), findsOneWidget);
-    expect(find.byType(HexSwitch), findsNothing);
+    expect(find.text(loadFailure), findsOneWidget);
+    expect(find.byType(MarketToggleRow), findsNothing);
 
     prefs.offline = false;
     await tester.tap(find.text('Erneut versuchen'));
     await tester.pumpAndSettle();
-    expect(find.text('Konnte nicht geladen werden.'), findsNothing);
+    expect(find.text(loadFailure), findsNothing);
     expect(find.text('Erneut versuchen'), findsNothing);
     expect(tile, findsNothing);
-    expect(tester.widget<HexSwitchTile>(nameTile).value, isTrue);
+    expect(tester.widget<MarketToggleRow>(nameTile).value, isTrue);
   });
 
   final loading = find.byKey(const ValueKey('settings-push-loading'));
@@ -475,7 +479,7 @@ void main() {
     await tester.pump();
     expect(loading, findsOneWidget);
     expect(find.bySemanticsLabel('Lädt …'), findsOneWidget);
-    expect(find.byType(HexSwitch), findsNothing);
+    expect(find.byType(MarketToggleRow), findsNothing);
 
     prefs.loadHold!.complete();
     await tester.pumpAndSettle();
@@ -494,13 +498,13 @@ void main() {
     await tester.tap(find.text('Erneut versuchen'));
     await tester.pump();
     final retry = find.byKey(const ValueKey('settings-push-retry'));
-    expect(find.text('Konnte nicht geladen werden.'), findsOneWidget);
-    expect(tester.widget<TextButton>(retry).onPressed, isNull);
+    expect(find.text(loadFailure), findsOneWidget);
+    expect(tester.widget<MarketAction>(retry).onPressed, isNull);
     expect(loading, findsNothing);
 
     prefs.loadHold!.complete();
     await tester.pumpAndSettle();
-    expect(find.text('Konnte nicht geladen werden.'), findsNothing);
+    expect(find.text(loadFailure), findsNothing);
     expect(nameTile, findsOneWidget);
   });
 
@@ -510,8 +514,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Erneut versuchen'));
     await tester.pumpAndSettle();
-    expect(find.text('Konnte nicht geladen werden.'), findsOneWidget);
-    expect(find.byType(HexSwitch), findsNothing);
+    expect(find.text(loadFailure), findsOneWidget);
+    expect(find.byType(MarketToggleRow), findsNothing);
   });
 
   testWidgets('flag on: the alert switch, then the name switch', (
@@ -532,14 +536,7 @@ void main() {
     await pump(tester, flags: const {pushHouseholdAddFlag}, deviceOn: true);
     await tester.pumpAndSettle();
     for (final row in [tile, nameTile]) {
-      expect(
-        tester
-            .widget<ListTile>(
-              find.descendant(of: row, matching: find.byType(ListTile)),
-            )
-            .leading,
-        isNull,
-      );
+      expect(tester.widget<MarketToggleRow>(row).illustration, isNull);
     }
     expect(
       find
@@ -568,7 +565,7 @@ void main() {
     expect(find.text('Wenn jemand etwas hinzufügt'), findsOneWidget);
     expect(find.textContaining('Lea hat Milch hinzugefügt'), findsOneWidget);
     expect(alert.state?.on, isFalse);
-    await tester.tap(find.byType(HexSwitch).first);
+    await tester.tap(find.byType(MarketToggleRow).first);
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pumpAndSettle();
@@ -583,7 +580,7 @@ void main() {
     await pump(tester, flags: const {pushHouseholdAddFlag}, deviceOn: true);
     await tester.pumpAndSettle();
     expect(
-      tester.widget<HexSwitch>(find.byType(HexSwitch).first).value,
+      tester.widget<MarketToggleRow>(find.byType(MarketToggleRow).first).value,
       isTrue,
     );
 
@@ -595,7 +592,7 @@ void main() {
     await alert.refresh('de');
     await tester.pumpAndSettle();
     expect(
-      tester.widget<HexSwitch>(find.byType(HexSwitch).first).value,
+      tester.widget<MarketToggleRow>(find.byType(MarketToggleRow).first).value,
       isFalse,
     );
   });
@@ -606,14 +603,14 @@ void main() {
     await pump(tester, flags: const {pushHouseholdAddFlag});
     await tester.pumpAndSettle();
     expect(find.text('Meinen Namen in Mitteilungen weglassen'), findsOneWidget);
-    await tester.tap(find.byType(HexSwitch).last);
+    await tester.tap(find.byType(MarketToggleRow).last);
     await tester.pumpAndSettle();
     expect(prefs.saves, ['hidden true']);
     expect(plugin.prompts, 0);
   });
 
   bool shown(WidgetTester tester, String key) =>
-      tester.widget<HexSwitchTile>(find.byKey(ValueKey(key))).value;
+      tester.widget<MarketToggleRow>(find.byKey(ValueKey(key))).value;
 
   group('a tap moves the switch at once', () {
     const alertKey = 'settings-push-household-add';

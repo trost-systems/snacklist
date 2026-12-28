@@ -3,9 +3,7 @@ import 'dart:async';
 import 'package:family_groceries/analytics/consent_screen.dart';
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/legal_links.dart';
-import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/design/field_border.dart';
-import 'package:family_groceries/design/focus_ring.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/design/market_setup.dart';
@@ -21,8 +19,6 @@ import 'package:family_groceries/onboarding/onboarding_frame.dart';
 import 'package:family_groceries/session/list_title.dart';
 import 'package:family_groceries/session/login_screen.dart';
 import 'package:family_groceries/session/session_cubit.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -100,42 +96,7 @@ class const _UsageStep() extends StatelessWidget {
 
 class const _WhoStep() extends StatelessWidget {
   @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final onboarding = context.read<OnboardingCubit>();
-    if (activeMarketColors(context) != null) {
-      return const _FirstGroceries(private: true);
-    }
-
-    // Preserve the draft step across old installs and flag changes.
-    return OnboardingStepPage(
-      step: OnboardingStep.who,
-      title: l10n.flatFirst,
-      footer: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: HlSpace.s2,
-        children: [
-          FilledButton(
-            key: const ValueKey('onboarding-private-list'),
-            onPressed: () => onboarding.update(
-              (d) => d.copyWith(step: OnboardingStep.name, privateList: true),
-            ),
-            child: Text(l10n.listNew),
-          ),
-          OutlinedButton(
-            key: const ValueKey('onboarding-join-existing'),
-            onPressed: () => onboarding.at(OnboardingStep.join),
-            child: Text(l10n.joinWithCode),
-          ),
-        ],
-      ),
-      children: [
-        Text(l10n.flatStart),
-        const SizedBox(height: HlSpace.s4),
-        Text(l10n.flatCreateHint),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => const _FirstGroceries(private: true);
 }
 
 /// The household name, prefilled from „Mit wem“.
@@ -289,9 +250,7 @@ class _StoresStepState() extends State<_StoresStep> {
           ),
           if (!linked)
             Text(
-              storesOnly && activeMarketColors(context) != null
-                  ? l10n.marketSkipStoresHint
-                  : l10n.skipStoresHint,
+              storesOnly ? l10n.marketSkipStoresHint : l10n.skipStoresHint,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -407,133 +366,8 @@ class _NeedStepState() extends State<_NeedStep> {
     super.dispose();
   }
 
-  /// Adds what was typed and keeps the field ready for the next item. On
-  /// web the add button's tap and Enter (the "done" action) both blur the
-  /// field's input while Flutter keeps the field focused, so requestFocus
-  /// alone does nothing, and since Flutter 3.50 the input then stopped
-  /// reaching the app (job 201). A fresh focus gives it back after the
-  /// engine's blur, as ListScreen does after a tap outside its field.
-  void _add() {
-    context.read<OnboardingCubit>().addItem(_field.text);
-    _field.clear();
-    if (!kIsWeb) {
-      _focus.requestFocus();
-      return;
-    }
-    _focus.unfocus();
-    _refocus?.cancel();
-    _refocus = Timer(const Duration(milliseconds: 50), () {
-      if (mounted) {
-        _focus.requestFocus();
-      }
-    });
-  }
-
-  /// Weiter: what is still in the field goes on the list too, + or not.
-  /// Signed in already (a household created from „Willkommen“): no account
-  /// step.
-  void _next() {
-    final signedIn = context.read<SessionCubit>().state is! SignedOut;
-    context.read<OnboardingCubit>()
-      ..addItem(_field.text)
-      ..at(signedIn ? OnboardingStep.setup : OnboardingStep.account);
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final t = SnacklistColors.of(theme.brightness);
-    if (activeMarketColors(context) != null) {
-      return const _FirstGroceries(private: false);
-    }
-    final items = _draft(context).items;
-    final onboarding = context.read<OnboardingCubit>();
-    final staples = [
-      for (final s in l10n.needStaples.split(','))
-        if (s.trim().isNotEmpty) s.trim(),
-    ];
-    return OnboardingStepPage(
-      step: OnboardingStep.need,
-      title: l10n.needTitle,
-      footer: _NextAndSkip(
-        nextLabel: l10n.needNext(items.length),
-        onNext: _next,
-      ),
-      children: [
-        Text(l10n.needBody),
-        const SizedBox(height: HlSpace.s4),
-        Wrap(
-          key: const ValueKey('onboarding-staples'),
-          spacing: HlSpace.s2,
-          runSpacing: HlSpace.s2,
-          children: [
-            for (final staple in staples)
-              FocusRingChip(
-                chip: FilterChip(
-                  key: ValueKey('onboarding-staple-$staple'),
-                  label: Text(staple),
-                  labelStyle: theme.chipTheme.labelStyle?.copyWith(
-                    color: onboarding.hasItem(staple) ? t.onHoney : t.text,
-                  ),
-                  selected: onboarding.hasItem(staple),
-                  onSelected: (on) => on
-                      ? onboarding.addItem(staple)
-                      : onboarding.removeItem(staple),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: HlSpace.s4),
-        LabeledField(
-          label: l10n.needFieldLabel,
-          field: TextField(
-            autofillHints: null,
-            key: const ValueKey('onboarding-need-field'),
-            controller: _field,
-            focusNode: _focus,
-            // An item's name takes 120 characters (`items.name`); no counter.
-            inputFormatters: [LengthLimitingTextInputFormatter(120)],
-            textCapitalization: TextCapitalization.sentences,
-            textInputAction: TextInputAction.done,
-            decoration: InputDecoration(
-              hintText: l10n.needFieldHint,
-              suffixIcon: IconButton(
-                key: const ValueKey('onboarding-need-add'),
-                tooltip: l10n.needAdd,
-                icon: const Icon(Icons.add),
-                onPressed: _add,
-              ),
-            ),
-            onSubmitted: (_) => _add(),
-          ),
-        ),
-        if (items.isNotEmpty) ...[
-          const SizedBox(height: HlSpace.s4),
-          Text(
-            l10n.needListTitle(items.length),
-            style: theme.textTheme.titleSmall,
-          ),
-          const SizedBox(height: HlSpace.s2),
-          Wrap(
-            key: const ValueKey('onboarding-need-items'),
-            spacing: HlSpace.s2,
-            runSpacing: HlSpace.s2,
-            children: [
-              for (final item in items)
-                // A plain chip, not an input: no "disabled" for screen readers.
-                Chip(
-                  key: ValueKey('onboarding-need-item-${item.text}'),
-                  label: Text(item.text),
-                  deleteButtonTooltipMessage: l10n.needRemove(item.text),
-                  onDeleted: () => onboarding.removeItem(item.text),
-                ),
-            ],
-          ),
-        ],
-      ],
-    );
-  }
+  Widget build(BuildContext context) => const _FirstGroceries(private: false);
 }
 
 /// The account, as late as it can be: the household must exist with a real
@@ -544,8 +378,7 @@ class const _AccountStep() extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final inlineLegal =
-        activeMarketColors(context) != null && marketScrollsLegal(context);
+    final inlineLegal = marketScrollsLegal(context);
     return OnboardingStepLayout(
       body: Center(
         child: SignInPanel(
@@ -572,11 +405,7 @@ class const _AccountStep() extends StatelessWidget {
             children: [
               OnboardingHeading(l10n.accountStepTitle),
               const SizedBox(height: HlSpace.s3),
-              Text(
-                activeMarketColors(context) != null
-                    ? l10n.marketAccountSave
-                    : l10n.accountStepBody,
-              ),
+              Text(l10n.marketAccountSave),
             ],
           ),
         ),
@@ -639,18 +468,13 @@ class _SetupStepState() extends State<_SetupStep> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final problem = _problem;
-    final personal = MarketPreference.previewOf(context) != null;
     return OnboardingPage(
       title: l10n.appTitle,
       listKey: const ValueKey('onboarding-setup'),
       actions: const [OnboardingExitButton()],
       children: [
         OnboardingHeading(
-          !personal
-              ? l10n.setupBusy
-              : problem == null
-              ? l10n.marketSetUp
-              : l10n.marketSetupPaused,
+          problem == null ? l10n.marketSetUp : l10n.marketSetupPaused,
         ),
         const SizedBox(height: HlSpace.s5),
         if (problem == null)

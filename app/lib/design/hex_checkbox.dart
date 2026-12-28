@@ -1,9 +1,6 @@
 import 'package:family_groceries/design/focus_ring.dart';
-import 'package:family_groceries/design/hex_border.dart';
-import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_selection.dart';
-import 'package:family_groceries/design/motion.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,7 +13,7 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// Built on [ToggleableStateMixin] like Material's check box: keyboard
 /// activation, focus, hover and the checked semantics come from Flutter. Its
-/// box is [HlSize.target] square. Under [Look.soft] the hex is a rounded
+/// box is [HlSize.target] square. Under the rounded shape the hex is a rounded
 /// square as wide as the hex.
 class const HexCheckbox({
   required final bool value,
@@ -57,117 +54,17 @@ class _HexCheckboxState()
 
   @override
   Widget build(BuildContext context) {
-    final market = activeMarketColors(context);
-    if (market != null) {
-      return Semantics(
-        checked: widget.value,
-        child: buildToggleableWithChild(
-          autofocus: widget.autofocus,
-          mouseCursor: WidgetStateMouseCursor.clickable,
-          child: marketCheck(context, this, market),
-        ),
-      );
-    }
-    positionController.duration = hlMotion(context, HlDuration.short);
-    reactionController.duration = hlMotion(context, HlDuration.press);
-    final t = SnacklistColors.of(Theme.of(context).brightness);
-    final enabled = isInteractive;
+    final market = marketColors(context);
+
     return Semantics(
       checked: widget.value,
-      child: buildToggleable(
+      child: buildToggleableWithChild(
         autofocus: widget.autofocus,
         mouseCursor: WidgetStateMouseCursor.clickable,
-        size: const Size.square(HlSize.target),
-        painter: _HexCheckboxPainter(
-          checked: position,
-          face: t.surfaceRaised,
-          contour: enabled ? widget.outline ?? t.border : t.divider,
-          checkedFace: enabled ? t.honey : t.honeySoft,
-          checkedContour: enabled ? t.edge : t.divider,
-          check: enabled ? t.onHoney : t.textMuted,
-          focus: states.contains(WidgetState.focused) ? t : null,
-        ),
+        child: marketCheck(context, this, market),
       ),
     );
   }
-}
-
-class _HexCheckboxPainter({
-  required final Animation<double> checked,
-  required final Color face,
-  required final Color contour,
-  required final Color checkedFace,
-  required final Color checkedContour,
-  required final Color check,
-
-  /// The colours to draw the focus ring from; null when not focused.
-  required final SnacklistColors? focus,
-}) extends CustomPainter {
-  this : super(repaint: checked);
-
-  static const _shape = HexBorder(orientation: HexOrientation.pointyTop);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const height = HexCheckbox.height;
-    final hex = Alignment.center.inscribe(
-      softLook
-          ? const Size.square(height * 0.866)
-          : const Size(height * 0.866, height),
-      Offset.zero & size,
-    );
-    final p = checked.value;
-    final focus = switch (this.focus) {
-      final t? => focusRingColor(t, honey: p),
-      null => null,
-    };
-    canvas
-      ..drawPath(_shape.pathFor(hex), Paint()..color = face)
-      ..drawPath(
-        _shape.pathFor(hex),
-        Paint()..color = checkedFace.withValues(alpha: checkedFace.a * p),
-      )
-      ..drawPath(
-        _shape.pathFor(hex, outset: -HlBorder.width / 2),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = HlBorder.width
-          ..color = focus ?? Color.lerp(contour, checkedContour, p)!,
-      );
-    if (focus != null) {
-      paintFocusRing(
-        canvas,
-        (outset) => _shape.pathFor(hex, outset: outset),
-        focus,
-        contour: HlBorder.width,
-      );
-    }
-    if (p > 0) {
-      final tick = Path()
-        ..moveTo(hex.left + hex.width * 0.28, hex.top + hex.height * 0.52)
-        ..lineTo(hex.left + hex.width * 0.44, hex.top + hex.height * 0.66)
-        ..lineTo(hex.left + hex.width * 0.74, hex.top + hex.height * 0.36);
-      final metric = tick.computeMetrics().single;
-      canvas.drawPath(
-        metric.extractPath(0, metric.length * p),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round
-          ..color = check,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_HexCheckboxPainter oldDelegate) =>
-      oldDelegate.face != face ||
-      oldDelegate.contour != contour ||
-      oldDelegate.checkedFace != checkedFace ||
-      oldDelegate.checkedContour != checkedContour ||
-      oldDelegate.check != check ||
-      oldDelegate.focus != focus;
 }
 
 /// A list row with a [HexCheckbox] at its start, as [CheckboxListTile] has: a

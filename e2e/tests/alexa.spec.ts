@@ -137,7 +137,7 @@ test('Alexa: link with a confidential client, then adds land live for another me
   await screenshot(peter, 'alexa-03-zugaenge-alexa');
   await peter.getByRole('button', { name: 'Amazon Alexa trennen' }).click();
   await peter.getByRole('button', { name: 'Trennen', exact: true }).click();
-  await expect(peter.getByText('Noch keine App verbunden.')).toBeVisible();
+  await expect(peter.getByRole('group').getByText('Noch keine App verbunden.', { exact: true })).toBeVisible();
   const cut = await postToAlexa(alexaRequest(addIntent('Brot'), { token }));
   expect(cut.reply.response.outputSpeech?.text).toBe(linkSpeech);
   expect(cut.reply.response.card).toEqual(linkCard);
@@ -225,7 +225,7 @@ test('Alexa: two households stay apart, a new default does not expand an existin
   // N-24: the link, the counter and the grant go too: Zugänge no longer lists Amazon Alexa.
   expect(await alexaRows(await userId(maxEmail))).toEqual({ links: 0, counters: 0 });
   await openMore(max, 'Integrationen & Zugänge');
-  await expect(max.getByText('Noch keine App verbunden.')).toBeVisible();
+  await expect(max.getByRole('group').getByText('Noch keine App verbunden.', { exact: true })).toBeVisible();
   await screenshot(max, 'alexa-05-zugaenge-after-skill-disabled');
 });
 

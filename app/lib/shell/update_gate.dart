@@ -120,52 +120,25 @@ class _UpdateGateState() extends State<UpdateGate> {
   Widget _required(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final palette = MarketPreference.previewOf(context);
-    final c = palette?.of(theme.brightness);
+    final palette = MarketPreference.of(context);
+    final c = palette.of(theme.brightness);
     final compact = MarketSign.compact(context);
-    final reading = switch ((c, compact)) {
-      (null, false) => HlType.bodyL,
-      (null, true) => theme.textTheme.bodyMedium?.copyWith(
-        height: HlType.caption.height,
-      ),
-      (final colors?, _) =>
-        (compact ? MarketType.detail : MarketType.body).copyWith(
-          color: colors.text,
-        ),
-    };
+    final reading = (compact ? MarketType.detail : MarketType.body).copyWith(
+      color: c.text,
+    );
     final gap = compact ? HlSpace.s3 : HlSpace.s4;
     final body = SafeArea(
-      top: c == null,
+      top: false,
       child: Align(
-        alignment: c == null ? Alignment.center : Alignment.topCenter,
+        alignment: Alignment.topCenter,
         child: SingleChildScrollView(
           padding: EdgeInsets.all(compact ? HlSpace.s4 : HlSpace.s5),
           child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: c == null ? 400 : 520 - 2 * HlSpace.s5,
-            ),
+            constraints: const BoxConstraints(maxWidth: 520 - 2 * HlSpace.s5),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: gap,
               children: [
-                if (c == null) ...[
-                  if (!compact)
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Icon(
-                        Icons.system_update_outlined,
-                        size: 44,
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      l10n.updateRequiredTitle,
-                      style: compact ? HlType.title : HlType.headlineL,
-                    ),
-                  ),
-                ],
                 HlWordWrapText(l10n.updateRequiredBody, style: reading),
                 Column(
                   key: _actions,
@@ -182,11 +155,7 @@ class _UpdateGateState() extends State<UpdateGate> {
                         liveRegion: true,
                         child: HlWordWrapText(
                           l10n.lifetimeStoreOffline,
-                          style: c == null
-                              ? theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.error,
-                                )
-                              : MarketType.detail.copyWith(color: c.error),
+                          style: MarketType.detail.copyWith(color: c.error),
                         ),
                       ),
                     OutlinedButton(
@@ -201,22 +170,20 @@ class _UpdateGateState() extends State<UpdateGate> {
         ),
       ),
     );
-    return palette == null
-        ? Scaffold(body: body)
-        : MarketSetupPage(
-            palette: palette,
-            title: l10n.updateRequiredTitle,
-            showCharacter: false,
-            leading: compact
-                ? null
-                : SizedBox.square(
-                    dimension: HlSize.target,
-                    child: Icon(
-                      Icons.system_update_outlined,
-                      color: palette.of(theme.brightness).onCover,
-                    ),
-                  ),
-            body: body,
-          );
+    return MarketSetupPage(
+      palette: palette,
+      title: l10n.updateRequiredTitle,
+      showCharacter: false,
+      leading: compact
+          ? null
+          : SizedBox.square(
+              dimension: HlSize.target,
+              child: Icon(
+                Icons.system_update_outlined,
+                color: palette.of(theme.brightness).onCover,
+              ),
+            ),
+      body: body,
+    );
   }
 }

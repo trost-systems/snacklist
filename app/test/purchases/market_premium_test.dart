@@ -18,11 +18,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/fonts.dart';
-import '../design/market_fixture.dart';
+
 import '../more/more_harness.dart';
 import 'fakes.dart';
 
-const flags = {...marketFlags};
 void main() {
   setUpAll(() async {
     await fakeSupabase();
@@ -47,7 +46,6 @@ void main() {
           app: true,
           language: language,
           size: size,
-          flags: flags,
           initial: const InHousehold(
             'peter',
             Household(id: 'partition', name: 'Groceries', listId: 'list'),
@@ -55,7 +53,7 @@ void main() {
           ),
         );
         final screen = find.byKey(const ValueKey('lifetime-screen'));
-        expect(activeMarketColors(tester.element(screen)), isNotNull);
+        expect(marketColors(tester.element(screen)), isNotNull);
         final scroll = find.descendant(
           of: screen,
           matching: find.byType(Scrollable),
@@ -111,7 +109,6 @@ void main() {
         app: true,
         language: language,
         size: const Size(320, 568),
-        flags: flags,
         initial: const InHousehold('peter', list, [list]),
         prices: prices,
         premium: premium,

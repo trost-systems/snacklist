@@ -40,11 +40,12 @@ void main() {
     await tester.tap(key('store-add'));
     await tester.pumpAndSettle();
     await tester.enterText(key('name-dialog-field'), name);
+    await tester.pumpAndSettle();
     await tester.tap(key('name-dialog-confirm'));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('a store row is one hex: its name, no badge inside', (
+  testWidgets('a store row has its name without an extra badge', (
     tester,
   ) async {
     await pump(tester);
@@ -161,7 +162,10 @@ void main() {
     await tester.tap(find.text('Lidl'));
     await tester.pumpAndSettle();
     expect(key('store-details'), findsOneWidget);
-    expect(find.widgetWithText(AppBar, 'Lidl'), findsOneWidget);
+    expect(
+      find.descendant(of: key('store-rename'), matching: find.text('Lidl')),
+      findsOneWidget,
+    );
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(key('stores-screen'), findsOneWidget);
@@ -176,12 +180,17 @@ void main() {
     expect(find.bySemanticsLabel('Lidl verschieben'), findsOneWidget);
   });
 
-  testWidgets('a store row has its trash and handle, no menu', (tester) async {
+  testWidgets('the row moves a store and its details offer removal', (
+    tester,
+  ) async {
     await pump(tester);
-    expect(find.byTooltip('dm löschen'), findsOneWidget);
+    expect(key('store-delete-dm'), findsNothing);
     expect(find.bySemanticsLabel('dm verschieben'), findsOneWidget);
     expect(find.byIcon(Icons.more_vert), findsNothing);
     expect(find.text('Reihenfolge bearbeiten'), findsNothing);
+    await tester.tap(find.text('dm'));
+    await tester.pumpAndSettle();
+    expect(key('store-delete-dm'), findsOneWidget);
   });
 
   testWidgets('delete says how many open items lose their store, on every '
@@ -198,16 +207,19 @@ void main() {
         repo.remoteAdd('Käse', storeId: 'lidl', listId: 'party');
       },
     );
-    await tester.tap(find.byTooltip('Lidl löschen'));
+    await tester.tap(find.text('Lidl'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('store-delete-lidl'));
     await tester.pumpAndSettle();
     expect(find.text('Lidl löschen?'), findsOneWidget);
     expect(
       find.text(
-        '2 offene Artikel kommen zu „Ohne Laden“. Sein Laufweg geht mit.',
+        '2 offene Artikel bleiben unter „Ohne Laden“ auf der Liste. '
+        'Der Laufweg im Laden geht verloren.',
       ),
       findsOneWidget,
     );
-    await tester.tap(key('store-delete-confirm'));
+    await tester.tap(key('market-confirm'));
     await tester.pumpAndSettle();
     expect(names(), ['dm']);
     expect(repo.rows[milk.id]!.storeId, isNull);
@@ -216,11 +228,14 @@ void main() {
 
   testWidgets('cancelling the delete keeps the store', (tester) async {
     await pump(tester);
-    await tester.tap(find.byTooltip('dm löschen'));
+    await tester.tap(find.text('dm'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('store-delete-dm'));
     await tester.pumpAndSettle();
     expect(
       find.text(
-        'In diesem Laden sind keine offenen Artikel. Sein Laufweg geht mit.',
+        'Keine offenen Artikel werden verschoben. '
+        'Der Laufweg im Laden geht verloren.',
       ),
       findsOneWidget,
     );
@@ -273,9 +288,11 @@ void main() {
 
   testWidgets('in English', (tester) async {
     await pump(tester, language: AppLanguage.en);
-    expect(find.widgetWithText(AppBar, 'Stores'), findsOneWidget);
+    expect(findLabel('Stores'), findsOneWidget);
     expect(find.text('Add store'), findsOneWidget);
     expect(find.text('No store'), findsNothing);
-    expect(find.byTooltip('Delete Lidl'), findsOneWidget);
+    await tester.tap(find.text('Lidl'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Delete Lidl'), findsOneWidget);
   });
 }

@@ -4,7 +4,6 @@ import 'dart:io';
 
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/market_preference.dart';
-import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_confirm.dart';
 import 'package:family_groceries/design/market_selection.dart';
@@ -139,16 +138,10 @@ Future<SwitcherFixture> _pump(
   double scale = 1,
   Size size = const Size(358, 780),
   FakeSharer? sharer,
-  Set<String> flags = const {
-    ...marketFlags,
-    listDeclutterFlag,
-    hideCategoriesFlag,
-  },
+  Set<String> flags = const {listDeclutterFlag, hideCategoriesFlag},
   bool incoming = false,
   bool returning = true,
 }) async {
-  appLook = Look.soft;
-  addTearDown(() => appLook = Look.hex);
   final preference = MarketPreference(PaletteCache(name: palette.name));
   addTearDown(preference.close);
   final households = [home, if (!incoming) trip];
@@ -628,19 +621,12 @@ void main() {
     expect(find.bySemanticsLabel('Code TRIP231X'), findsOneWidget);
   });
 
-  testWidgets('missing one preview prerequisite keeps the old panel', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      flags: {...marketFlags, listDeclutterFlag}..remove(addMatchRowsFlag),
-    );
+  testWidgets('sharing uses Market without any design flags', (tester) async {
+    await _pump(tester, flags: {listDeclutterFlag});
     await _invite(tester);
     expect(_key('list-sharing-warning'), findsOneWidget);
-    expect(find.bySemanticsLabel('You already share a list'), findsOneWidget);
-    expect(find.byType(OutlinedButton), findsWidgets);
-    expect(find.text('From your other lists'), findsNothing);
-    expect(find.byType(MarketToggleRow), findsNothing);
+    expect(_key('invite-new'), findsOneWidget);
+    expect(_key('invite-sheet'), findsOneWidget);
   });
 
   const guest = Household(

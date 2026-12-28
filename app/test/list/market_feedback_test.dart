@@ -154,13 +154,11 @@ void main() {
     await fixture.pumpList(
       tester,
       recordingProducts: const ['Tee'],
-      market: true,
       returning: true,
       session: signedIn(membership: membership),
       preference: preference,
       previewFlags: Flags(
         forced: {
-          ...marketFlags,
           inputStableRowsFlag,
           if (membership == null) listDeclutterFlag,
           hideCategoriesFlag,
@@ -721,7 +719,7 @@ void main() {
       tester,
       location: listPath,
       routes: listTabRoutes(),
-      flags: const {...marketFlags, listDeclutterFlag, hideCategoriesFlag},
+      flags: const {listDeclutterFlag, hideCategoriesFlag},
       size: const Size(358, 780),
       seed: (repo) => _groceries(repo, de: true),
     );

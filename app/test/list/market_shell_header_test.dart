@@ -48,15 +48,7 @@ void main() {
         language: language,
         size: size,
         initial: const InHousehold('peter', first, [first, second]),
-        flags: {
-          marketQuickAddFlag,
-          addFeedbackListFlag,
-          addSheetCompactFlag,
-          addAe2ListPeeksFlag,
-          addMatchRowsFlag,
-          hideCategoriesFlag,
-          inputStableRowsFlag,
-        },
+        flags: {hideCategoriesFlag, inputStableRowsFlag},
         seed: (repo) {
           repo
             ..stores = [

@@ -1,10 +1,8 @@
 import 'dart:async';
 
 import 'package:family_groceries/analytics/flags.dart';
-import 'package:family_groceries/core/market_preference.dart';
 import 'package:family_groceries/design/market.dart';
 import 'package:family_groceries/design/market_setup.dart';
-import 'package:family_groceries/design/pointy_hex.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/household/invite_repository.dart';
 import 'package:family_groceries/household/onboarding_page.dart';
@@ -87,7 +85,7 @@ class _JoinRequestWaitingState() extends State<JoinRequestWaiting> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final t = SnacklistColors.of(theme.brightness);
+
     final jh2 = context.select<Flags?, bool>(
       (f) => f?.isOn(joinHouseholdJh2Flag) ?? false,
     );
@@ -111,21 +109,8 @@ class _JoinRequestWaitingState() extends State<JoinRequestWaiting> {
         ],
         children: [
           const SizedBox(height: HlSpace.s4),
-          Center(
-            child: MarketPreference.previewOf(context) == null
-                ? PointyHex(
-                    face: t.honey,
-                    size: 72,
-                    child: Icon(
-                      Icons.hourglass_top_outlined,
-                      size: 28,
-                      color: t.onHoney,
-                    ),
-                  )
-                : const MarketMark(
-                    icon: Icons.hourglass_top_outlined,
-                    size: 72,
-                  ),
+          const Center(
+            child: MarketMark(icon: Icons.hourglass_top_outlined, size: 72),
           ),
           const SizedBox(height: HlSpace.s5),
           Semantics(

@@ -27,7 +27,9 @@ class _Tracked() implements Analytics {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// Job 32b (Spec #8 AC9, AC11): adding "Karotten" while "Möhren" is open
+/// The server knows synonyms missing from this device's catalog. A known
+/// match would offer a separate add up front and suppress the later hint.
+/// Job 32b (Spec #8 AC9, AC11): adding "Karottenbund" while "Möhren" is open
 /// adds it and offers a one-tap merge; ignoring keeps both, merging keeps
 /// one, undo brings both back.
 void main() {
@@ -51,8 +53,8 @@ void main() {
     repo = FakeRepository()
       ..canonical.addAll({
         'Möhren': 'mohr',
-        'Karotten': 'mohr',
-        'Mohrrüben': 'mohr',
+        'Karottenbund': 'mohr',
+        'Möhrenbund': 'mohr',
       })
       ..remoteAdd('Möhren', categoryId: 'produce', quantity: moehren);
     await tester.pumpWidget(
@@ -103,7 +105,7 @@ void main() {
   }
 
   Future<void> closeSheet(WidgetTester tester) async {
-    await tester.tap(find.byKey(const ValueKey('add-sheet-close')));
+    await tester.tap(find.byKey(const ValueKey('add-sheet-grabber')));
     await tester.pumpAndSettle();
   }
 
@@ -113,19 +115,19 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
   }
 
-  testWidgets('adding Karotten with Möhren open adds it and shows the hint '
+  testWidgets('adding Karottenbund with Möhren open adds it and shows the hint '
       'in the sheet, under what was added', (tester) async {
     await pumpList(tester);
-    await add(tester, '1 kg Karotten');
+    await add(tester, '1 kg Karottenbund');
 
-    expect(open(), [('Möhren', '500 g'), ('Karotten', '1 kg')]);
+    expect(open(), [('Möhren', '500 g'), ('Karottenbund', '1 kg')]);
     expect(inSheet(hint()), findsOneWidget);
     expect(
       inSheet(find.text('Möhren steht schon auf der Liste')),
       findsOneWidget,
     );
     expect(inSheet(find.text('Zusammenführen')), findsOneWidget);
-    expect(inSheet(find.text('✓ Hinzugefügt: Karotten')), findsOneWidget);
+    expect(inSheet(find.text('Karottenbund')), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing, reason: 'none over the sheet');
     expect(dedupeEvents(), ['dedupe_hint_shown']);
   });
@@ -133,8 +135,10 @@ void main() {
   testWidgets('Zusammenführen in the sheet sums into Möhren; Rückgängig '
       'there brings both back exactly', (tester) async {
     await pumpList(tester);
-    await add(tester, '1 kg Karotten');
-    final karotten = repo.rows.values.firstWhere((i) => i.name == 'Karotten');
+    await add(tester, '1 kg Karottenbund');
+    final karotten = repo.rows.values.firstWhere(
+      (i) => i.name == 'Karottenbund',
+    );
 
     await tester.tap(find.byKey(const ValueKey('dedupe-merge')));
     await tester.pumpAndSettle();
@@ -152,7 +156,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('dedupe-undo')));
     await tester.pumpAndSettle();
-    expect(open(), [('Möhren', '500 g'), ('Karotten', '1 kg')]);
+    expect(open(), [('Möhren', '500 g'), ('Karottenbund', '1 kg')]);
     final back = repo.rows[karotten.id]!;
     expect(
       (back.name, back.quantity, back.categoryId, back.addedBy, back.createdAt),
@@ -164,7 +168,7 @@ void main() {
         karotten.createdAt,
       ),
     );
-    expect(inSheet(find.text('✓ Hinzugefügt: Karotten')), findsOneWidget);
+    expect(inSheet(find.text('Karottenbund')), findsOneWidget);
     expect(hint(), findsNothing);
     expect(dedupeEvents(), ['dedupe_hint_shown', 'dedupe_hint_merged']);
   });
@@ -172,7 +176,7 @@ void main() {
   testWidgets('closing the sheet hands the hint to a snackbar; ignored, both '
       'stay', (tester) async {
     await pumpList(tester);
-    await add(tester, '1 kg Karotten');
+    await add(tester, '1 kg Karottenbund');
     await closeSheet(tester);
     expect(
       inSnackBar(find.text('Möhren steht schon auf der Liste')),
@@ -183,8 +187,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(hint(), findsNothing);
     expect(row('Möhren'), findsOneWidget);
-    expect(row('Karotten'), findsOneWidget);
-    expect(open(), [('Möhren', '500 g'), ('Karotten', '1 kg')]);
+    expect(row('Karottenbund'), findsOneWidget);
+    expect(open(), [('Möhren', '500 g'), ('Karottenbund', '1 kg')]);
     expect(dedupeEvents(), ['dedupe_hint_shown', 'dedupe_hint_ignored']);
   });
 
@@ -196,13 +200,13 @@ void main() {
         accessibleNavigation(tester);
       }
       await pumpList(tester);
-      await add(tester, '1 kg Karotten');
+      await add(tester, '1 kg Karottenbund');
       await closeSheet(tester);
 
       await tester.tap(inSnackBar(find.text('Zusammenführen')));
       await tester.pumpAndSettle();
       expect(open(), [('Möhren', '1,5 kg')]);
-      expect(row('Karotten'), findsNothing);
+      expect(row('Karottenbund'), findsNothing);
       expect(
         inSnackBar(find.text('Zusammengeführt: 1,5 kg Möhren')),
         findsOneWidget,
@@ -211,8 +215,8 @@ void main() {
 
       await tester.tap(inSnackBar(find.text('Rückgängig')));
       await tester.pumpAndSettle();
-      expect(open(), [('Möhren', '500 g'), ('Karotten', '1 kg')]);
-      expect(row('Karotten'), findsOneWidget);
+      expect(open(), [('Möhren', '500 g'), ('Karottenbund', '1 kg')]);
+      expect(row('Karottenbund'), findsOneWidget);
       expect(dedupeEvents(), ['dedupe_hint_shown', 'dedupe_hint_merged']);
     });
   }
@@ -221,19 +225,19 @@ void main() {
     tester,
   ) async {
     await pumpList(tester);
-    await add(tester, '1 kg Karotten');
+    await add(tester, '1 kg Karottenbund');
     await tester.tap(find.byKey(const ValueKey('dedupe-merge')));
     await tester.pumpAndSettle();
     await closeSheet(tester);
     await tester.tap(inSnackBar(find.text('Rückgängig')));
     await tester.pumpAndSettle();
-    expect(open(), [('Möhren', '500 g'), ('Karotten', '1 kg')]);
+    expect(open(), [('Möhren', '500 g'), ('Karottenbund', '1 kg')]);
   });
 
   testWidgets('units that do not convert: the open item keeps its text and '
       'notes the other quantity', (tester) async {
     await pumpList(tester, moehren: '1 Bund');
-    await add(tester, '500 g Karotten');
+    await add(tester, '500 g Karottenbund');
     await tester.tap(find.byKey(const ValueKey('dedupe-merge')));
     await tester.pumpAndSettle();
     expect(open(), [('Möhren', '1 Bund + 500 g')]);
@@ -242,38 +246,40 @@ void main() {
   testWidgets('the typed text is never rewritten and nothing merges by '
       'itself', (tester) async {
     await pumpList(tester);
-    await add(tester, 'Mohrrüben');
+    await add(tester, 'Möhrenbund');
     await closeSheet(tester);
     await tester.pump(const Duration(seconds: 7));
     await tester.pumpAndSettle();
-    expect(open(), [('Möhren', '500 g'), ('Mohrrüben', null)]);
+    expect(open(), [('Möhren', '500 g'), ('Möhrenbund', null)]);
   });
 
-  testWidgets("typing on, the add's undo, or a ticked Möhren take the hint "
+  testWidgets('typing on, deleting the add, or a ticked Möhren take the hint '
       'away, as ignored', (tester) async {
     await pumpList(tester);
-    await add(tester, '1 kg Karotten');
+    await add(tester, '1 kg Karottenbund');
     await tester.enterText(addField(), 'B');
     await tester.pumpAndSettle();
     expect(hint(), findsNothing);
 
     await tester.enterText(addField(), '');
-    await add(tester, '2 Mohrrüben');
+    await add(tester, '2 Möhrenbund');
     expect(hint(), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('added-undo')));
+    cubit.delete(
+      repo.rows.values.singleWhere((i) => i.name == 'Möhrenbund').id,
+    );
     await tester.pumpAndSettle();
     expect(hint(), findsNothing);
-    expect(open().map((i) => i.$1), ['Möhren', 'Karotten']);
+    expect(open().map((i) => i.$1), ['Möhren', 'Karottenbund']);
 
     final moehren = repo.rows.values.firstWhere((i) => i.name == 'Möhren');
-    repo.canonical['Gelbe Rüben'] = 'mohr';
-    await add(tester, 'Gelbe Rüben');
+    repo.canonical['Wurzelgemüse'] = 'mohr';
+    await add(tester, 'Wurzelgemüse');
     await closeSheet(tester);
     expect(hint(), findsOneWidget);
     cubit.tick(moehren.id);
     await tester.pumpAndSettle();
-    // Karotten is older than Gelbe Rüben's add, so a ticked Möhren leaves
-    // Karotten as the open item; the hint named Möhren and goes.
+    // Karottenbund is older than Wurzelgemüse's add, so a ticked Möhren leaves
+    // Karottenbund as the open item; the hint named Möhren and goes.
     expect(find.text('Möhren steht schon auf der Liste'), findsNothing);
     expect(dedupeEvents(), [
       for (var i = 0; i < 3; i++) ...[
@@ -294,16 +300,16 @@ void main() {
     tester,
   ) async {
     await pumpList(tester);
-    await add(tester, '1 kg Karotten');
+    await add(tester, '1 kg Karottenbund');
     final refused = <Rejected>[];
     final listening = cubit.rejections.listen(refused.add);
     addTearDown(listening.cancel);
     repo.reject = true;
     await tester.tap(find.byKey(const ValueKey('dedupe-merge')));
     await tester.pumpAndSettle();
-    expect(open(), [('Möhren', '500 g'), ('Karotten', '1 kg')]);
-    // The resync after the refusal shows Karotten again.
-    expect(row('Karotten'), findsOneWidget);
+    expect(open(), [('Möhren', '500 g'), ('Karottenbund', '1 kg')]);
+    // The resync after the refusal shows Karottenbund again.
+    expect(row('Karottenbund'), findsOneWidget);
     expect(refused, [
       isA<MergeRefused>().having((r) => r.name, 'name', 'Möhren'),
     ]);
@@ -342,11 +348,11 @@ void main() {
       });
     }
 
-    testWidgets('renaming Rüben to the synonym "Karotten" only offers the '
+    testWidgets('renaming Rüben to the synonym "Karottenbund" only offers the '
         'merge, as an add does', (tester) async {
       await pumpList(tester);
-      await rename(tester, 'Rüben', 'Karotten');
-      expect(open(), [('Möhren', '500 g'), ('Karotten', '1 kg')]);
+      await rename(tester, 'Rüben', 'Karottenbund');
+      expect(open(), [('Möhren', '500 g'), ('Karottenbund', '1 kg')]);
       expect(
         inSnackBar(find.text('Möhren steht schon auf der Liste')),
         findsOneWidget,

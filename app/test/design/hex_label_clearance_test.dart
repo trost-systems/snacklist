@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/design/hex_border.dart';
-import 'package:family_groceries/design/hex_radio.dart';
-import 'package:family_groceries/design/tactile.dart';
+import 'package:family_groceries/design/market_menu.dart';
+import 'package:family_groceries/design/market_selection.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/foldout_chips.dart';
@@ -17,10 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import '../more/more_harness.dart';
 import 'fonts.dart';
 
-/// Labels stay clear of a hex's pointed ends at large text (job 154): on a
-/// 375 px phone at 150 % text, the settings segments, a store row and
-/// the edit sheet's chips and options keep [hexLabelClearance] between
-/// their lines and the hex's outline.
+/// Market controls keep labels legible at large text sizes.
 void main() {
   setUpAll(() async {
     await fakeSupabase();
@@ -36,34 +33,14 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   }
 
-  /// How far [text]'s line box stays inside the slanted sides of the
-  /// horizontal hex drawn in [face], on the closer side: they run from the
-  /// tips at mid-height to [HlHex.tip] times the height in at the top and
-  /// bottom.
-  double offTips(Rect face, Rect text) {
-    final half = face.height / 2;
-    final reach = math.min(
-      half,
-      math.max(
-        (text.top - face.center.dy).abs(),
-        (text.bottom - face.center.dy).abs(),
-      ),
-    );
-    final slant = HlHex.tip * face.height * reach / half;
-    return math.min(
-      text.left - (face.left + slant),
-      face.right - slant - text.right,
-    );
-  }
-
   void clear(WidgetTester tester, Rect face, Finder text, String what) {
     expect(text, findsOneWidget, reason: what);
     final line = tester.getRect(text);
-    final tips = offTips(face, line);
+    final tips = math.min(line.left - face.left, face.right - line.right);
     expect(
       tips,
       greaterThanOrEqualTo(hexLabelClearance - 0.01),
-      reason: '$what: $tips px from the tips',
+      reason: '$what: $tips px inside the control',
     );
     // A line box has leading of its own; it only has to clear the contour.
     final flat = math.min(line.top - face.top, face.bottom - line.bottom);
@@ -78,18 +55,19 @@ void main() {
     tester,
   ) async {
     // „System“, „Hell“, „Dunkel“ do not fit a third of the track each at
-    // 150 %: rather than shrink, they stack as radio rows (job 472b).
-    large(tester);
+    // 200 %: rather than shrink, they stack as radio rows (job 472b).
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await pumpMore(tester, location: appSettingsPath, size: phone);
-    expect(find.byType(HexRadioTile<ThemeMode>), findsNWidgets(3));
+    expect(find.byType(MarketRadioRow<ThemeMode>), findsNWidgets(3));
     for (final label in ['System', 'Hell', 'Dunkel']) {
       final paragraph = tester.renderObject<RenderParagraph>(
         find.descendant(
-          of: find.byType(HexRadioTile<ThemeMode>),
+          of: find.byType(MarketRadioRow<ThemeMode>),
           matching: find.text(label),
         ),
       );
-      expect(paragraph.textScaler.scale(10), closeTo(10 * scale, 0.001));
+      expect(paragraph.textScaler.scale(10), closeTo(20, 0.001));
       expect(
         tester.getSize(find.text(label)).height,
         paragraph.size.height,
@@ -104,8 +82,9 @@ void main() {
     expect(hexTextInset(32), closeTo(0.2887 * 32 + 4, 0.001));
   });
 
-  testWidgets('store rows keep their titles off the tips', (tester) async {
-    large(tester);
+  testWidgets('large store labels remain inside their rows', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await pumpMore(
       tester,
       location: editPath,
@@ -114,14 +93,25 @@ void main() {
     );
     for (final name in ['Lidl', 'dm']) {
       final title = find.text(name);
-      final face = tester.getRect(
-        find.ancestor(of: title, matching: find.byType(InkWell)).first,
+      final row = find.ancestor(
+        of: title,
+        matching: find.byType(MarketMenuRow),
       );
-      clear(tester, face, title, name);
+      final bounds = tester.getRect(row);
+      final label = tester.getRect(title);
+      expect(bounds.intersect(label), label);
+      expect(
+        tester
+            .renderObject<RenderParagraph>(
+              find.descendant(of: title, matching: find.byType(RichText)),
+            )
+            .didExceedMaxLines,
+        isFalse,
+      );
     }
   });
 
-  testWidgets("the edit sheet's chips keep their labels off the tips", (
+  testWidgets("the edit sheet's chips keep their labels inside the controls", (
     tester,
   ) async {
     large(tester);
@@ -159,16 +149,7 @@ void main() {
       ('chip-store', 'Lidl'),
       ('chip-category', 'Kühlregal'),
     ]) {
-      final button = tester.getRect(
-        find.descendant(of: key(chip), matching: find.byType(TactileFace)),
-      );
-      // The face rests on its edge.
-      final face = Rect.fromLTRB(
-        button.left,
-        button.top,
-        button.right,
-        button.bottom - (raisedFaces ? HlDepth.edge : 0),
-      );
+      final face = tester.getRect(key(chip));
       clear(
         tester,
         face,

@@ -195,18 +195,15 @@ void main() {
           'no (flag $hidden) category chip', (tester) async {
         await pumpList(tester, hidden: hidden);
         await openAndType(tester, 'Milch');
-        expect(key('chip-store'), findsOneWidget);
+        expect(key('suggestion-0'), findsOneWidget);
+        expect(key('chip-store'), findsNothing);
         expect(key('chip-category'), findsNothing);
         expect(categoryText(tester), isEmpty);
       });
 
       testWidgets("with add-feedback-list: the added item's details have "
           'no (flag $hidden) category chip', (tester) async {
-        await pumpList(
-          tester,
-          hidden: hidden,
-          flags: {addFeedbackListFlag, inputStableRowsFlag},
-        );
+        await pumpList(tester, hidden: hidden, flags: {inputStableRowsFlag});
         await addMilk(tester);
         expect(key('chip-store'), findsOneWidget);
         expect(key('chip-category'), findsNothing);
@@ -215,15 +212,7 @@ void main() {
 
       testWidgets('compact: the chip row has no (flag $hidden) '
           'category chip', (tester) async {
-        await pumpList(
-          tester,
-          hidden: hidden,
-          flags: {
-            addFeedbackListFlag,
-            inputStableRowsFlag,
-            addSheetCompactFlag,
-          },
-        );
+        await pumpList(tester, hidden: hidden, flags: {inputStableRowsFlag});
         await addMilk(tester);
         expect(key('chip-store'), findsOneWidget);
         expect(key('chip-details'), findsOneWidget);

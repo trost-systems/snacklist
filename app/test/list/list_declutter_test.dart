@@ -1,11 +1,9 @@
-import 'dart:ui' show SemanticsHitTestBehavior;
-
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/language.dart';
+import 'package:family_groceries/design/product_index.dart';
 import 'package:family_groceries/list/list_view/item_row.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/shell/router.dart';
-import 'package:family_groceries/tips/hint_views.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../design/fonts.dart';
+import '../design/recording_art.dart';
 import '../more/more_harness.dart';
 import 'fake_repository.dart';
 
@@ -156,178 +155,41 @@ void main() {
     );
   });
 
-  testWidgets('the header is one clear layer from the screen top; the list '
-      'scrolls under it, only the status bar gets a scrim, and rows there '
-      'take no taps', (tester) async {
-    final app = await pumpList(tester, rows: 30, insets: (top: 47, bottom: 34));
-    final layer = tester.getRect(key('list-header-layer'));
-    expect(layer.top, 0, reason: 'the status bar area is part of it');
-    expect(
-      tester.getRect(key('list-switcher')).bottom,
-      lessThanOrEqualTo(layer.bottom),
-    );
-    expect(find.byType(BackdropFilter), findsNothing, reason: 'no blur');
-    final scrim = key('list-status-bar-scrim');
-    expect(scrim, findsNothing, reason: 'nothing under the clock yet');
-
-    await tester.drag(row('Artikel 5'), const Offset(0, -400));
-    await tester.pumpAndSettle();
-    final under = [
-      for (var i = 0; i < 30; i++)
-        if (row('Artikel $i').evaluate().isNotEmpty &&
-            tester.getRect(row('Artikel $i')).overlaps(layer))
-          'Artikel $i',
-    ];
-    expect(under, isNotEmpty, reason: 'rows scroll on under the header');
-    expect(tester.getRect(scrim), const Rect.fromLTRB(0, 0, 390, 47));
-    expect(
-      find.descendant(
-        of: key('list-header-layer'),
-        matching: find.byType(DecoratedBox),
-      ),
-      findsOneWidget,
-      reason: 'the scrim is all the layer paints: no face, no edge line',
-    );
-
-    // In the gap below the bar, over a row's text.
-    final spot = Offset(195, layer.bottom - 2);
-    final hidden = under.firstWhere(
-      (name) => tester.getRect(row(name)).contains(spot),
-    );
-    await tester.tapAt(spot);
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pumpAndSettle();
-    expect(
-      app.repo.rows.values.firstWhere((i) => i.name == hidden).status,
-      ItemStatus.active,
-      reason: 'a tap on the header never ticks $hidden under it',
-    );
-  });
-
-  testWidgets('the header is an opaque semantics node: on the web rows under '
-      'it do not take a click', (tester) async {
-    final semantics = tester.ensureSemantics();
-    await pumpList(tester, rows: 30);
-    final layer = tester.getRect(key('list-header-layer'));
-    // The switcher's node and those above it, top down, in screen pixels.
-    final chain = <SemanticsNode>[];
-    for (
-      SemanticsNode? node = tester.getSemantics(key('list-switcher'));
-      node != null;
-      node = node.parent
-    ) {
-      chain.insert(0, node);
-    }
-    final opaque = <Rect>[];
-    var transform = Matrix4.identity();
-    // The root's own transform takes logical pixels to physical ones.
-    for (final node in chain.skip(1)) {
-      if (node.transform case final own?) {
-        transform = transform.multiplied(own);
-      }
-      if (node.getSemanticsData().hitTestBehavior ==
-          SemanticsHitTestBehavior.opaque) {
-        opaque.add(MatrixUtils.transformRect(transform, node.rect));
-      }
-    }
-    expect(
-      opaque.any(
-        (r) =>
-            (r.left - layer.left).abs() < 1 &&
-            (r.top - layer.top).abs() < 1 &&
-            (r.right - layer.right).abs() < 1 &&
-            (r.bottom - layer.bottom).abs() < 1,
-      ),
-      isTrue,
-      reason: '$opaque',
-    );
-    semantics.dispose();
-  });
-
-  /// How far apart the lightest and darkest pixels of [area] lie, outside
-  /// [skip], in luminance from 0 to 1: rows that pass under it at full
-  /// strength reach far more than rows blurred or faded out.
-  Future<double> contrast(
-    WidgetTester tester,
-    Rect area, {
-    List<Rect> skip = const [],
-  }) async {
-    final bytes = (await tester.runAsync(() async {
-      final image = await captureImage(
-        tester.element(find.byType(Scaffold).first),
-      );
-      final data = await image.toByteData();
-      final width = image.width;
-      image.dispose();
-      return (data!, width);
-    }))!;
-    final (data, width) = bytes;
-    var low = 1.0;
-    var high = 0.0;
-    for (var y = area.top.ceil(); y < area.bottom.floor(); y++) {
-      for (var x = area.left.ceil(); x < area.right.floor(); x++) {
-        final at = Offset(x + .5, y + .5);
-        if (skip.any((r) => r.contains(at))) {
-          continue;
-        }
-        final i = (y * width + x) * 4;
-        final l =
-            (0.2126 * data.getUint8(i) +
-                0.7152 * data.getUint8(i + 1) +
-                0.0722 * data.getUint8(i + 2)) /
-            255;
-        low = l < low ? l : low;
-        high = l > high ? l : high;
-      }
-    }
-    return high - low;
-  }
-
   for (final (name, size, insets) in const [
     ('iPhone', Size(390, 844), (top: 47.0, bottom: 34.0)),
     ('358 px', Size(358, 640), (top: 20.0, bottom: 0.0)),
   ]) {
     for (final brightness in Brightness.values) {
-      testWidgets('$name, ${brightness.name}: rows show at full strength '
-          'behind the bar and behind the add field and the tab pill', (
+      testWidgets('$name, ${brightness.name}: the pinned header protects the '
+          'status bar and stays operable while the list scrolls', (
         tester,
       ) async {
         await pumpList(
           tester,
-          flags: {listDeclutterFlag},
-          rows: 0,
+          rows: 30,
           size: size,
           insets: insets,
           brightness: brightness,
-          // Names that run on under the gap between the bar's buttons.
-          seed: (repo) {
-            for (var i = 0; i < 30; i++) {
-              repo.remoteAdd('Hafermilch ohne Zucker $i', storeId: 'lidl');
-            }
-          },
         );
-        await tester.dragFrom(
-          Offset(size.width / 2, size.height / 2),
-          const Offset(0, -400),
+        final header = key('list-header');
+        final frame = tester.getRect(header);
+        final switcher = key('list-switcher');
+        expect(frame.top, insets.top);
+        expect(tester.getRect(switcher).top, greaterThanOrEqualTo(insets.top));
+        expect(
+          tester.getRect(switcher).bottom,
+          lessThanOrEqualTo(frame.bottom),
         );
+        final item = row('Artikel 5');
+        final top = tester.getTopLeft(item).dy;
+        await tester.drag(item, const Offset(0, -180));
         await tester.pumpAndSettle();
-        final layer = tester.getRect(key('list-header-layer'));
-        Rect around(String k) => tester.getRect(key(k)).inflate(8);
-        // Below the status bar, beside the bar's buttons.
-        final top = await contrast(
-          tester,
-          Rect.fromLTRB(0, insets.top, size.width, layer.bottom),
-          skip: [around('list-switcher'), around('list-edit')],
-        );
-        // Below the add field's hex, beside and under the tab pill.
-        final hex = tester.getRect(key('add-bar-hex'));
-        final bottom = await contrast(
-          tester,
-          Rect.fromLTRB(0, hex.top, size.width, size.height),
-          skip: [hex.inflate(4), around('tab-pill')],
-        );
-        expect(top, greaterThan(0.4), reason: 'rows behind the bar');
-        expect(bottom, greaterThan(0.4), reason: 'rows behind the add field');
+        expect(tester.getTopLeft(item).dy, lessThan(top));
+        expect(tester.getRect(header), frame);
+        expect(key('list-status-bar-scrim'), findsNothing);
+        await tester.tap(switcher.hitTestable());
+        await tester.pumpAndSettle();
+        expect(key('switcher-sheet'), findsOneWidget);
       });
     }
   }
@@ -398,14 +260,12 @@ void main() {
     expect(list().pixels, greaterThan(300), reason: 'was $before');
   });
 
-  testWidgets('the first row starts below the bar, with no room for tabs', (
-    tester,
-  ) async {
+  testWidgets('the first store starts below the pinned bar', (tester) async {
     await pumpList(tester);
-    final layer = tester.getRect(key('list-header-layer'));
+    final layer = tester.getRect(key('list-header'));
     expect(
-      tester.getRect(find.byType(ListHints)).top,
-      closeTo(layer.bottom, 1),
+      tester.getRect(key('store-lidl')).top,
+      greaterThanOrEqualTo(layer.bottom),
     );
   });
 
@@ -516,6 +376,29 @@ void main() {
             seed: weekly,
           );
           final screen = find.byType(Scaffold).first;
+          final context = tester.element(screen);
+          final bundle = DefaultAssetBundle.of(context);
+          await tester.runAsync(() async {
+            await ProductIndex.load(bundle);
+            if (context.mounted) {
+              await loadRecordingArt(context, const [
+                'Milch',
+                'Brot',
+                'Zahnpasta',
+                'Joghurt',
+                'Frikadellen',
+                'Butter',
+                'Äpfel',
+                'Bananen',
+                'Gurke',
+                'Tomaten',
+                'Paprika',
+                'Windeln',
+                'Kaffee',
+              ]);
+            }
+          });
+          await tester.pumpAndSettle();
           await tester.dragFrom(
             Offset(size.width / 2, size.height / 2),
             const Offset(0, -150),

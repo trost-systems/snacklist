@@ -11,7 +11,6 @@ import 'package:family_groceries/design/market_feedback.dart';
 import 'package:family_groceries/design/market_setup.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
-import 'package:family_groceries/list/chain_question.dart';
 import 'package:family_groceries/list/chain_suggestions.dart';
 import 'package:family_groceries/list/list_cubit.dart';
 import 'package:family_groceries/list/list_view/chain_card.dart';
@@ -50,7 +49,7 @@ class const AddButton({
 /// A store can be deleted from either presentation. In both, count open
 /// items in every affected list and retain the same confirmation contract.
 Future<void> confirmStoreDeletion(BuildContext context, Store store) async {
-  final colors = activeMarketColors(context);
+  final colors = marketColors(context);
   final cubit = context.read<ListCubit>();
   int countOpen() => cubit.state.allItems.values
       .where((i) => i.storeId == store.id && i.status == ItemStatus.active)
@@ -60,38 +59,21 @@ Future<void> confirmStoreDeletion(BuildContext context, Store store) async {
     context: context,
     builder: (context) {
       final l10n = AppLocalizations.of(context);
-      if (colors != null) {
-        return MarketConfirm(
-          colors: colors,
-          question: l10n.storeDeleteTitle(store.name),
-          explanation: l10n.marketStoreDeleteBody(open),
-          cancel: l10n.cancel,
-          confirm: l10n.delete,
-          destructive: true,
-        );
-      }
-      return AlertDialog(
-        title: Text(l10n.storeDeleteTitle(store.name)),
-        content: Text(l10n.storeDeleteBody(open)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            key: const ValueKey('store-delete-confirm'),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.delete),
-          ),
-        ],
+
+      return MarketConfirm(
+        colors: colors,
+        question: l10n.storeDeleteTitle(store.name),
+        explanation: l10n.marketStoreDeleteBody(open),
+        cancel: l10n.cancel,
+        confirm: l10n.delete,
+        destructive: true,
       );
     },
   );
   if (confirmed == true && context.mounted && !cubit.isClosed) {
     // Do not act on a different name or a count the shopper did not see.
-    if (colors != null &&
-        (cubit.state.catalog.store(store.id)?.name != store.name ||
-            countOpen() != open)) {
+    if (cubit.state.catalog.store(store.id)?.name != store.name ||
+        countOpen() != open) {
       Notices.of(context).showSnackBar(
         marketRejection(
           colors,
@@ -117,19 +99,17 @@ class _StoresScreenState() extends State<StoresScreen> {
   // A skip applies to this visit only, never to the other shoppers.
   final _skipped = <String, String>{};
 
-  /// Check names before offering a shortcut. Keep the classic dialog's
-  /// after-save question for lists outside Market.
+  /// Check names before offering a shortcut.
   Future<void> _add(
     BuildContext context, {
     required bool chains,
-    MarketPalette? palette,
+    required MarketPalette palette,
   }) async {
     final l10n = AppLocalizations.of(context);
     final cubit = context.read<ListCubit>();
     final reader = ScreenReader.of(context);
     final storeChains = StoreChains.of(cubit);
     // The plain name saved and its exact chains, looked up as it saves.
-    (Store, Future<List<RetailerMatch>>)? asked;
     bool saved(Store? store) {
       if (store == null) {
         return false;
@@ -141,7 +121,7 @@ class _StoresScreenState() extends State<StoresScreen> {
     Future<bool> withApp(String name, [Retailer? suggestion]) async {
       final choices = await chooseStoreApps(context, [
         (name: name, suggestion: suggestion),
-      ], palette: palette!);
+      ], palette: palette);
       if (choices == null ||
           !context.mounted ||
           cubit.isClosed ||
@@ -164,56 +144,31 @@ class _StoresScreenState() extends State<StoresScreen> {
       return saved(store);
     }
 
-    final offer = palette != null && chains;
     await showNameDialog(
       context,
       palette: palette,
       title: l10n.storeAdd,
-      confirm: offer ? l10n.marketAppNext : l10n.storeCreateConfirm,
+      confirm: chains ? l10n.marketAppNext : l10n.storeCreateConfirm,
       label: l10n.storeNameHint,
       maxLength: maxStoreNameLength,
       validate: (name) => switch (cubit.state.catalog.storeNamed(name)) {
         final existing? => l10n.storeNameTaken(existing.name),
         null => null,
       },
-      save: offer
+      save: chains
           ? withApp
-          : (name) async {
-              final matches = chains
-                  ? storeChains.match(name)
-                  : Future.value(const <RetailerMatch>[]);
-              final store = await cubit.addStore(name);
-              if (store != null) {
-                asked = (store, matches);
-              }
-              return saved(store);
-            },
+          : (name) async => saved(await cubit.addStore(name)),
       below: chains
           ? (text, submit) => ChainSuggestions(
               text: text,
               match: storeChains.match,
               onPick: (m) => submit(
                 m.storeName(text),
-                offer
-                    ? (name) => withApp(name, m.retailer)
-                    : (name) async =>
-                          saved(await storeChains.addLinked(name, m.retailer)),
+                (name) => withApp(name, m.retailer),
               ),
             )
           : null,
     );
-    if (asked case (final store, final matches)?) {
-      final chainsOfName = exactChains(await matches);
-      if (chainsOfName.isNotEmpty && context.mounted) {
-        await askChain(
-          context,
-          store,
-          chainsOfName,
-          storeChains.answer,
-          palette: palette,
-        );
-      }
-    }
   }
 
   @override
@@ -232,8 +187,8 @@ class _StoresScreenState() extends State<StoresScreen> {
     final categories = context.select<Flags?, bool>(
       (f) => !(f?.isOn(hideCategoriesFlag) ?? false),
     );
-    final palette = MarketPreference.previewOf(context);
-    if (palette != null && !categories) {
+    final palette = MarketPreference.of(context);
+    if (!categories) {
       final shared = context.select<ListCubit, bool>(
         (cubit) => cubit.state.catalog.members.length > 1,
       );
@@ -278,7 +233,8 @@ class _StoresScreenState() extends State<StoresScreen> {
       appBar: AppBar(title: Text(l10n.storesTitle)),
       floatingActionButton: AddButton(
         key: const ValueKey('store-add'),
-        onPressed: () => unawaited(_add(context, chains: chains)),
+        onPressed: () =>
+            unawaited(_add(context, chains: chains, palette: palette)),
         label: l10n.storeAdd,
       ),
       body: Align(

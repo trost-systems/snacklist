@@ -55,7 +55,7 @@ const home = Household(id: 'home', name: 'Zuhause');
 const inHome = InHousehold('peter', home, [home]);
 
 void main() {
-  testWidgets('a device colour change and rollback redraw an unchanged list', (
+  testWidgets('a device colour change redraws an unchanged list', (
     tester,
   ) async {
     final publisher = FakePublisher();
@@ -91,12 +91,8 @@ void main() {
     }
 
     await flush();
-    expect(reads, 0);
-    expect(publisher.published.single, isNot(contains('market')));
-    flags.replace({for (final flag in marketFlags) flag: true});
-    await flush();
     expect(reads, 1);
-    expect(publisher.published, hasLength(2));
+    expect(publisher.published, hasLength(1));
     expect(
       publisher.published.last['market'],
       containsPair(
@@ -142,12 +138,6 @@ void main() {
     await preference.pick(preference.state);
     await flush();
     expect(publisher.published, hasLength(count));
-    flags.replace({
-      for (final flag in marketFlags) flag: flag != addMatchRowsFlag,
-    });
-    await flush();
-    expect(publisher.published, hasLength(count + 1));
-    expect(publisher.published.last, isNot(contains('market')));
     expect(publisher.names(), ['Brot']);
   });
 

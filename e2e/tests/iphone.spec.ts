@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './fixtures';
 import {
-  addField, addSheet, editField, editSheet, expectFieldValue, fakeCollector, holdFrames, itemName, itemRow, newEmail, nextFrames, screenshot, settledBox, swipeLeft,
+  addedNote, addField, addSheet, editField, editSheet, expectFieldValue, fakeCollector, holdFrames, itemName, itemRow, newEmail, nextFrames, screenshot, settledBox, swipeLeft,
 } from './helpers';
 import { householdWithItems, signIn, watchBuild } from './web-build';
 
@@ -107,7 +107,7 @@ test('one tap on the add field opens the sheet with the field focused for the ke
   // Closed with the sheet's button, the field again takes one tap.
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('Backspace');
-  await addSheet(page).getByRole('button', { name: 'Schließen' }).tap();
+  await addSheet(page).getByRole('button', { name: 'Vorschläge schließen' }).tap();
   await expect(addSheet(page)).toHaveCount(0);
   await expect(addField(page)).not.toBeFocused();
   await tapFieldOnce(page, 'Milch');
@@ -126,7 +126,7 @@ test('after a tapped suggestion one tap on the field brings the keyboard back', 
   // tap on the field, which must bring it back by itself (DECISIONS job 28, 6).
   await logFocus(page);
   await addSheet(page).getByRole('button', { name: /^Milch, Wie getippt(,|$)/ }).tap();
-  await expect(addSheet(page).getByText(/^✓ Hinzugefügt: Milch\b/)).toBeVisible();
+  await expect(addedNote(page, /^Milch\b/)).toBeVisible();
   await page.waitForTimeout(500);
   console.log(`focus log after tapping a suggestion:\n${format(await focusLog(page))}`);
   await screenshot(page, '28-iphone-after-pick');
@@ -137,11 +137,6 @@ test('after a tapped suggestion one tap on the field brings the keyboard back', 
 test('Market: after changing the quantity, one tap lets the next name reach suggestions', async ({ page }) => {
   await fakeCollector(page.context(), {
     flags: {
-      'market-quick-add': true,
-      'add-feedback-list': true,
-      'add-sheet-compact': true,
-      'add-match-rows': true,
-      'add-ae2-list-peeks': true,
     },
   });
   const email = newEmail('iphone-market');

@@ -1,5 +1,4 @@
 import 'package:family_groceries/design/market.dart';
-import 'package:family_groceries/design/sticker.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -55,16 +54,15 @@ class const PremiumFeaturesCard({
         ],
       ),
     );
-    if (activeMarketColors(context) case final c?) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: c.field,
-          border: Border.all(color: c.divider),
-          borderRadius: marketCorners(MarketTokens.round, MarketTokens.tight),
-        ),
-        child: content,
-      );
-    }
-    return HlSticker(child: content);
+    final c = marketColors(context);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.field,
+        border: Border.all(color: c.divider),
+        borderRadius: marketCorners(MarketTokens.round, MarketTokens.tight),
+      ),
+      child: content,
+    );
   }
 }

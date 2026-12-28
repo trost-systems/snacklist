@@ -14,7 +14,7 @@ The list is one scroll of sections: a divider per store that has open items, in 
 
 **Store apps in the Market preview.** With `open-store-app` on, add Lidl in **Stores**. Choose the suggested row or use **Next** after typing its name. Try **Skip for now** and check the store was created without a shortcut. On a new name try Back and check that nothing was saved. [Full recipe](store-apps.md#market-store-details-preview). Last verified 21 December 2026 on local commit `aff33fe8`.
 
-**Internal preview, off by default.** Enable `market-quick-add` with its [picker dependencies](quick-add.md#market-preview) and `hide-categories`. The top right target on the list names the destination **Läden** / **Stores**. The narrow, large-text version has a labelled storefront icon. With the category editor available, use **Anpassen** / **Edit** as before.
+**Store navigation.** Enable `hide-categories`. The top right target on the list names the destination **Läden** / **Stores**. The narrow, large-text version has a labelled storefront icon. With the category editor available, use **Anpassen** / **Edit** as before.
 
 1. With no stores, add one. With one, check the assignment hint and absence of position controls and the shared-order hint. Add two more. Assign toothpaste to the last store, bread to the middle one and oil and tomatoes to the first.
 2. Open **Stores** (`list-edit`), then the last position (`store-move-<id>`). Tap **First stop** (`store-position-0`). Check the same order on another shopper’s app after sync. All four items remain open. Drag it back by its number. On a keyboard use Tab and Enter, then Escape to leave the picker without writing.

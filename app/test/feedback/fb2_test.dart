@@ -1,3 +1,4 @@
+import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/feedback/feedback_context.dart';
 import 'package:family_groceries/feedback/feedback_repository.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
@@ -31,7 +32,7 @@ void main() {
       );
       await tapKey(tester, 'shake-without');
       expect(key('feedback-sheet'), findsOneWidget);
-      expect(find.text('Bildschirmname'), findsOneWidget);
+      expect(find.text('Name der Ansicht'), findsOneWidget);
       expect(
         find.textContaining('App-Version, Gerät und Sprache.'),
         findsOneWidget,
@@ -67,7 +68,7 @@ void main() {
               ),
             )
             .label,
-        'Vorschau des Bildschirmfotos',
+        'Bild prüfen',
         reason: 'one named image, no unnamed one inside it',
       );
       semantics.dispose();
@@ -84,7 +85,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        tester.widget<FilledButton>(key('feedback-send')).onPressed,
+        tester.widget<MarketButton>(key('feedback-send')).onPressed,
         isNull,
         reason: 'the text is still required',
       );
@@ -310,7 +311,7 @@ void main() {
       final (:more, samples: _) = await app(tester);
       await openFromMore(tester);
       expect(key('feedback-send-screen'), findsNothing);
-      expect(find.text('Bildschirmname'), findsNothing);
+      expect(find.text('Name der Ansicht'), findsNothing);
       expect(find.text('Bildschirmfoto hinzufügen'), findsOneWidget);
       expect(
         tester.getSize(key('feedback-add-screenshot')).height,

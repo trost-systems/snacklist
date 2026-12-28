@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:family_groceries/core/language.dart';
-import 'package:family_groceries/design/hex_checkbox.dart';
+import 'package:family_groceries/design/market_button.dart';
+import 'package:family_groceries/design/market_selection.dart';
 import 'package:family_groceries/feedback/feedback_context.dart';
 import 'package:family_groceries/feedback/feedback_repository.dart';
 import 'package:family_groceries/feedback/feedback_sheet.dart';
@@ -69,7 +70,7 @@ void main() {
   }
 
   bool enabled(WidgetTester tester, String k) =>
-      tester.widget<FilledButton>(key(k)).onPressed != null;
+      tester.widget<MarketButton>(key(k)).onPressed != null;
 
   testWidgets('German: the row, the form and its strings (AC1, AC10)', (
     tester,
@@ -93,12 +94,15 @@ void main() {
     );
     expect(find.textContaining('Bildschirm'), findsNothing);
     expect(enabled(tester, 'feedback-send'), isFalse, reason: 'nothing typed');
-    final contact = tester.widget<HexCheckboxListTile>(key('feedback-contact'));
+    final contact = tester.widget<MarketToggleRow>(key('feedback-contact'));
     expect(contact.value, isFalse, reason: 'off by default');
     for (final c in ['bug', 'idea', 'other']) {
       expect(
-        tester.widget<ChoiceChip>(key('feedback-category-$c')).selected,
-        isFalse,
+        find.descendant(
+          of: key('feedback-category-$c'),
+          matching: find.byIcon(Icons.check_circle),
+        ),
+        findsNothing,
         reason: 'no category by default',
       );
     }
@@ -369,11 +373,14 @@ void main() {
     );
     expect(find.text('Im Funkloch'), findsOneWidget);
     expect(
-      tester.widget<ChoiceChip>(key('feedback-category-bug')).selected,
-      isTrue,
+      find.descendant(
+        of: key('feedback-category-bug'),
+        matching: find.byIcon(Icons.check_circle),
+      ),
+      findsOneWidget,
     );
     expect(
-      tester.widget<HexCheckboxListTile>(key('feedback-contact')).value,
+      tester.widget<MarketToggleRow>(key('feedback-contact')).value,
       isTrue,
     );
     expect(key('feedback-send'), findsNothing);

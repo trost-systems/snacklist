@@ -40,7 +40,7 @@ class const OnboardingPage({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final palette = MarketPreference.previewOf(context);
+    final palette = MarketPreference.of(context);
     final list = Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
@@ -68,23 +68,13 @@ class const OnboardingPage({
           onBack?.call();
         }
       },
-      child: palette != null
-          ? MarketSetupPage(
-              palette: palette,
-              title: title,
-              onBack: onBack,
-              actions: actions ?? const [],
-              body: list,
-            )
-          : Scaffold(
-              appBar: AppBar(
-                title: Text(title),
-                automaticallyImplyLeading: false,
-                leading: onBack == null ? null : BackButton(onPressed: onBack),
-                actions: actions,
-              ),
-              body: list,
-            ),
+      child: MarketSetupPage(
+        palette: palette,
+        title: title,
+        onBack: onBack,
+        actions: actions ?? const [],
+        body: list,
+      ),
     );
   }
 }

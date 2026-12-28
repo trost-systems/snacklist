@@ -42,9 +42,6 @@ void main() {
       forced: {
         inputStableRowsFlag,
         onDeviceCatalogFlag,
-        addFeedbackListFlag,
-        addSheetCompactFlag,
-        addMatchRowsFlag,
         listDeclutterFlag,
         hideCategoriesFlag,
       },

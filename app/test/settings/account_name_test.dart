@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/theme.dart';
+import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/session/your_name.dart';
 import 'package:family_groceries/settings/account_repository.dart';
@@ -73,7 +74,7 @@ void main() {
       tester.widget<TextField>(field).controller!.text;
 
   bool savable(WidgetTester tester) =>
-      tester.widget<FilledButton>(save).onPressed != null;
+      tester.widget<MarketButton>(save).onPressed != null;
 
   Future<void> open(WidgetTester tester) async {
     await tester.tap(row);

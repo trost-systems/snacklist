@@ -5,7 +5,6 @@
 import 'dart:async';
 
 import 'package:family_groceries/analytics/flags.dart';
-import 'package:family_groceries/design/look.dart';
 import 'package:family_groceries/list/list_cache.dart';
 import 'package:family_groceries/list/model.dart';
 import 'package:family_groceries/tips/hints.dart';
@@ -42,61 +41,53 @@ void main() {
     }
   }
 
-  for (final look in Look.values) {
-    for (final usedOpen in [true, false]) {
-      final used = usedOpen ? 'open' : 'folded';
-      testWidgets('${look.name}, Zuletzt verwendet $used: the tip is the '
-          'first row of the list, clear of the add field and the tabs', (
+  for (final usedOpen in [true, false]) {
+    final used = usedOpen ? 'open' : 'folded';
+    testWidgets('market, Zuletzt verwendet $used: the tip is the '
+        'first row of the list, clear of the add field and the tabs', (
+      tester,
+    ) async {
+      await pumpShell(
         tester,
-      ) async {
-        appLook = look;
-        addTearDown(() => appLook = Look.hex);
-        await pumpShell(
-          tester,
-          Brightness.dark,
-          inset: 34,
-          long: true,
-          hints: dictationDue(),
-          prefs: const ListPrefs(hintDismissed: true),
-          seed: bought,
-          flags: {
-            listDeclutterFlag,
-            if (usedOpen) recentlyUsedOpenFlag,
-            if (look == Look.soft) redesignRd1Flag,
-          },
-        );
-        // The hints' quiet start runs on the wall clock.
-        await tester.runAsync(() {
-          final quiet = Completer<void>();
-          Timer(quietAfterStart, quiet.complete);
-          return quiet.future;
-        });
-        await tester.pump(quietAfterStart);
-        await tester.pumpAndSettle();
-
-        final tip = find.byKey(const ValueKey('tip-dictation'));
-        expect(tip, findsOneWidget);
-        final card = tester.getRect(tip);
-        final field = tester.getRect(find.byType(TextField).first);
-        final tabs = tester.getRect(find.text('Liste').first);
-        final firstRow = tester.getRect(find.text('Zahnpasta'));
-        expect(card.bottom, lessThan(field.top), reason: 'above the field');
-        expect(card.bottom, lessThan(tabs.top), reason: 'above the tabs');
-        expect(card.bottom, lessThanOrEqualTo(firstRow.top), reason: 'first');
-
-        await tester.drag(find.text('Zahnpasta'), const Offset(0, -120));
-        await tester.pumpAndSettle();
-        final scrolledRow = tester.getRect(find.text('Zahnpasta'));
-        final moved = firstRow.top - scrolledRow.top;
-        expect(moved, greaterThan(0));
-        if (tester.any(tip)) {
-          expect(
-            card.top - tester.getRect(tip).top,
-            moreOrLessEquals(moved, epsilon: 0.5),
-            reason: 'it scrolls with the list',
-          );
-        }
+        Brightness.dark,
+        inset: 34,
+        long: true,
+        hints: dictationDue(),
+        prefs: const ListPrefs(hintDismissed: true),
+        seed: bought,
+        flags: {listDeclutterFlag, if (usedOpen) recentlyUsedOpenFlag},
+      );
+      // The hints' quiet start runs on the wall clock.
+      await tester.runAsync(() {
+        final quiet = Completer<void>();
+        Timer(quietAfterStart, quiet.complete);
+        return quiet.future;
       });
-    }
+      await tester.pump(quietAfterStart);
+      await tester.pumpAndSettle();
+
+      final tip = find.byKey(const ValueKey('tip-dictation'));
+      expect(tip, findsOneWidget);
+      final card = tester.getRect(tip);
+      final field = tester.getRect(find.byType(TextField).first);
+      final tabs = tester.getRect(find.text('Liste').first);
+      final firstRow = tester.getRect(find.text('Zahnpasta'));
+      expect(card.bottom, lessThan(field.top), reason: 'above the field');
+      expect(card.bottom, lessThan(tabs.top), reason: 'above the tabs');
+      expect(card.bottom, lessThanOrEqualTo(firstRow.top), reason: 'first');
+
+      await tester.drag(find.text('Zahnpasta'), const Offset(0, -120));
+      await tester.pumpAndSettle();
+      final scrolledRow = tester.getRect(find.text('Zahnpasta'));
+      final moved = firstRow.top - scrolledRow.top;
+      expect(moved, greaterThan(0));
+      if (tester.any(tip)) {
+        expect(
+          card.top - tester.getRect(tip).top,
+          moreOrLessEquals(moved, epsilon: 0.5),
+          reason: 'it scrolls with the list',
+        );
+      }
+    });
   }
 }

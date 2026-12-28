@@ -1147,7 +1147,7 @@ sealed class const ItemOp(final String itemId) {
 /// shows until then, so a category correction queued ahead of this add is
 /// learned first. The server answers with the open item the add already is
 /// when the list has one (`put_item`), and the app folds this item into it
-/// ([ItemOp.ontoKept]). [separate] (job 324, flag `add-match-rows`): the
+/// ([ItemOp.ontoKept]). [separate] (job 324): the
 /// user chose to add it next to the same open item, which the server then
 /// keeps as a second item (`put_item`'s `p_separate`).
 final class AddItem(

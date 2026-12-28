@@ -1,6 +1,7 @@
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/core/theme.dart';
 import 'package:family_groceries/design/field_border.dart';
+import 'package:family_groceries/design/market_form.dart';
 import 'package:family_groceries/design/tokens.g.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/list/name_dialog.dart';
@@ -58,6 +59,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Rect actions(WidgetTester tester) => tester
+      .getRect(find.byKey(const ValueKey('name-dialog-confirm')))
+      .expandToInclude(
+        tester.getRect(find.byKey(const ValueKey('name-dialog-cancel'))),
+      );
+
   /// The whole field, its border and counter included, shows between the
   /// dialog's top and its buttons.
   ///
@@ -70,12 +77,8 @@ void main() {
           ? find.byType(EditableText)
           : find.byKey(const ValueKey('name-dialog-field')),
     );
-    final buttons = tester.getRect(find.byType(OverflowBar));
-    final dialog = tester.getRect(
-      find
-          .descendant(of: find.byType(Dialog), matching: find.byType(Material))
-          .first,
-    );
+    final buttons = actions(tester);
+    final dialog = tester.getRect(find.byType(MarketFormSheet));
     expect(field.top, greaterThanOrEqualTo(dialog.top));
     expect(
       field.bottom,
@@ -150,15 +153,8 @@ void main() {
               final field = tester.getRect(
                 find.byKey(const ValueKey('name-dialog-field')),
               );
-              final buttons = tester.getRect(find.byType(OverflowBar));
-              final dialog = tester.getRect(
-                find
-                    .descendant(
-                      of: find.byType(Dialog),
-                      matching: find.byType(Material),
-                    )
-                    .first,
-              );
+              final buttons = actions(tester);
+              final dialog = tester.getRect(find.byType(MarketFormSheet));
               expect(
                 buttons.top - field.bottom,
                 lessThanOrEqualTo(HlSpace.s6),
@@ -169,11 +165,21 @@ void main() {
                 lessThanOrEqualTo(size.height - keyboard),
                 reason: 'the dialog stays above the keyboard',
               );
-              expect(buttons.bottom, lessThanOrEqualTo(dialog.bottom));
               expectFieldInView(
                 tester,
                 line: phone == 'iPhone SE' && open_ && scale == 2,
               );
+              // At large sizes the actions scroll with the form.
+              for (final id in ['name-dialog-cancel', 'name-dialog-confirm']) {
+                final button = find.byKey(ValueKey(id));
+                await tester.ensureVisible(button);
+                await tester.pumpAndSettle();
+                expect(button.hitTestable(), findsOneWidget);
+                expect(
+                  tester.getRect(button).bottom,
+                  lessThanOrEqualTo(dialog.bottom + 0.5),
+                );
+              }
             },
           );
         }

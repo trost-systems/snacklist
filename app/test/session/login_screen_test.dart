@@ -1,6 +1,8 @@
 import 'package:family_groceries/analytics/flags.dart';
 import 'package:family_groceries/core/localizations.dart';
 import 'package:family_groceries/design/field_border.dart';
+import 'package:family_groceries/design/market.dart';
+import 'package:family_groceries/design/market_button.dart';
 import 'package:family_groceries/l10n/app_localizations.dart';
 import 'package:family_groceries/session/login_screen.dart';
 import 'package:family_groceries/session/session_cubit.dart';
@@ -207,7 +209,7 @@ void main() {
     expect(find.text('oder mit E-Mail'), findsOneWidget);
     expect(emailField(), findsOneWidget);
     expect(find.widgetWithText(LabeledField, 'Passwort'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Anmelden'), findsOneWidget);
+    expect(find.widgetWithText(MarketButton, 'Anmelden'), findsOneWidget);
     expect(find.text('Registrieren'), findsNothing);
     expect(find.text('Anmeldelink per E-Mail senden'), findsOneWidget);
     expect(fieldFocused(), isFalse);
@@ -241,7 +243,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('login-email')), 'lea');
     await tester.enterText(find.byKey(const ValueKey('login-password')), '12');
-    await tester.tap(find.widgetWithText(FilledButton, 'Anmelden'));
+    await tester.tap(find.widgetWithText(MarketButton, 'Anmelden'));
     await tester.pumpAndSettle();
 
     for (final (key, message) in [
@@ -338,9 +340,12 @@ void main() {
   ) async {
     await pumpLogin(tester, size: const Size(360, 780));
     expect(find.byType(AppBar), findsNothing);
-    expect(find.text('Snacklist'), findsOneWidget);
-    final mark = tester.getSize(find.byType(Image).first);
-    expect(mark, const Size(56, 56));
+    final signature = find.byType(MarketSignature);
+    expect(signature, findsOneWidget);
+    final image = tester.widget<Image>(
+      find.descendant(of: signature, matching: find.byType(Image)),
+    );
+    expect((image.width, image.height, image.fit), (144, 40, BoxFit.contain));
     final applePill = find.descendant(
       of: apple(),
       matching: find.byType(FilledButton),
@@ -491,7 +496,7 @@ void main() {
       await pumpLogin(tester, client: server);
       await fillIn(tester);
       expect(find.text('Registrieren'), findsNothing);
-      await tester.tap(find.widgetWithText(FilledButton, 'Anmelden'));
+      await tester.tap(find.widgetWithText(MarketButton, 'Anmelden'));
       await tester.pump();
       expect(auth.passwordSignIns, ['a@b.c']);
       expect(auth.signUps, isEmpty);
@@ -510,7 +515,7 @@ void main() {
       await pumpLogin(tester, client: server);
       await fillIn(tester);
       auth.passwordError = const AuthException('Invalid login credentials');
-      await tester.tap(find.widgetWithText(FilledButton, 'Anmelden'));
+      await tester.tap(find.widgetWithText(MarketButton, 'Anmelden'));
       await tester.pumpAndSettle();
       expect(auth.passwordSignIns, hasLength(1));
       await tester.tap(google());
@@ -542,7 +547,7 @@ void main() {
       expect(find.text('Du bist zu dieser Liste eingeladen'), findsOneWidget);
       expect(find.text('Hast du schon ein Snacklist-Konto?'), findsOneWidget);
       expect(
-        find.widgetWithText(FilledButton, 'Konto erstellen'),
+        find.widgetWithText(MarketButton, 'Konto erstellen'),
         findsOneWidget,
       );
       expect(find.widgetWithText(OutlinedButton, 'Anmelden'), findsOneWidget);
@@ -556,7 +561,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(sheet(), findsNothing);
       expect(find.byKey(const ValueKey('login-email')), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Registrieren'), findsOneWidget);
+      expect(find.widgetWithText(MarketButton, 'Registrieren'), findsOneWidget);
       expect(find.text('Anmelden'), findsNothing);
       expect(find.text('Anmeldelink per E-Mail senden'), findsOneWidget);
       expect(google(), findsOneWidget);
@@ -569,7 +574,7 @@ void main() {
         find.byKey(const ValueKey('login-password')),
         'secret-123',
       );
-      await tester.tap(find.widgetWithText(FilledButton, 'Registrieren'));
+      await tester.tap(find.widgetWithText(MarketButton, 'Registrieren'));
       await tester.pump();
       expect(auth.signUps, ['neu@example.com']);
       expect(auth.passwordSignIns, isEmpty);
