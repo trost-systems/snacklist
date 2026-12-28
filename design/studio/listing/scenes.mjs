@@ -2,14 +2,14 @@
 // All crop values here are logical pixels. Both tests capture 3×.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { LOCALES, MARKET_SETS, SETS, sizeProblems } from '../../../marketing/store-screenshots/sets.mjs';
+import { LOCALES, SETS, sizeProblems } from '../../../marketing/store-screenshots/sets.mjs';
 import { textProblems } from '../../../marketing/store-screenshots/captions.mjs';
 import { out } from '../lettering/assets.mjs';
 
 export const root = new URL('listing/', out);
 export const copy = JSON.parse(readFileSync(new URL('copy.json', import.meta.url), 'utf8'));
 export const locales = ['en-US', 'de-DE'];
-export const sizes = MARKET_SETS;
+export const sizes = ['appstore-iphone69', 'play-phone'];
 const history = ['paste', 'bread'];
 
 function scenes(lang) {

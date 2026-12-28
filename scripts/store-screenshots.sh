@@ -14,10 +14,9 @@
 #     --compose-only   frame the captures of the last run in out/raw again (another label), without stack, build or browser capture
 #     --videos         then re-film the site demo loops add-tick and household-sync (marketing/videos)
 #     --keep           leave the stack, the web servers and the seeded runs up afterwards
-#     --market         the Market preview instead (flag market-quick-add, off for users): the phone
-#                      sets play-phone and appstore-iphone69 from the listing Flutter tests, which
-#                      force the flag on, without stack or web build. Writes out/market/, every
-#                      file .ON-HOLD.png while captions.yaml holds the Market words
+#     --market         the Market listing, both stores and all five device sets, with real
+#                      Flutter frames and local fictional data. Writes a held package in
+#                      out/market/. No account, Supabase or web server.
 #
 # Writes marketing/store-screenshots/out/ (git-ignored): <locale>/<set>/<n>-<shot>.png,
 # <locale>/play/feature-graphic.png and icon-512.png, <locale>/contact-sheet.png, manifest.json,
@@ -49,38 +48,51 @@ for s in ${stores//,/ }; do [[ $s == play || $s == appstore ]] || { echo "unknow
 [[ $market == 0 || $premium$videos$keep == 000 ]] || { echo "--market takes no --premium-label, --videos or --keep ($usage)" >&2; exit 64; }
 
 shots="$REPO_ROOT/marketing/store-screenshots"
-# The listing shows the launch build (marketing/capture-flags.mjs).
-source "$REPO_ROOT/marketing/capture-web.sh"
 started=$SECONDS
 args=(--locales "$locales" --stores "$stores")
 [[ $premium == 1 ]] && args+=(--premium-label)
 if [[ $market == 1 ]]; then
-  frames="$shots/out/market/raw"
-  # compose.mjs takes Playwright from e2e/.
+  # Stage a complete replacement so a partial run never leaves a mixture
+  # of languages or two files with the same position in a set.
+  output="${STORE_SHOTS_OUT:-$shots/out}"
+  mkdir -p "$output"
+  output="$(cd "$output" && pwd)"
+  stage="$(mktemp -d "$output/.market.XXXXXXXX")"
+  frames="$stage/market/raw"
+  mkdir -p "$frames"
   [[ -d $REPO_ROOT/e2e/node_modules ]] || (cd "$REPO_ROOT/e2e" && npm ci --no-audit --no-fund >/dev/null)
   (cd "$shots" && { [[ -d node_modules ]] || npm ci --no-audit --no-fund >/dev/null; })
   if [[ $compose_only == 0 ]]; then
     require_ci_flutter
-    rm -rf "$shots/out/market"
-    mkdir -p "$frames/squeeze" "$frames/editor"
-    log "capture the Market frames (Flutter tests of app/test/list)"
+    node "$shots/market/source.mjs" "$frames"
+    log "capture the Market list, switcher, suggestions and editor in the Flutter shell"
     (
       cd "$REPO_ROOT/app"
-      flutter pub get &&
-        SCREENSHOT_DIR="$frames/squeeze" MARKET_FILM=squeeze flutter test --no-pub -j 1 --update-goldens \
-          test/list/market_history_test.dart &&
-        SCREENSHOT_DIR="$frames/editor" flutter test --no-pub -j 1 --update-goldens \
-          test/list/market_editor_test.dart --plain-name 'existing share stay visible'
+      flutter pub get --enforce-lockfile &&
+        SCREENSHOT_DIR="$frames" flutter test --no-pub -j 1 --update-goldens --reporter expanded \
+          test/household/market_listing_test.dart
     ) >"$frames/flutter-test.log" 2>&1 ||
       { tail -40 "$frames/flutter-test.log" >&2; echo "Market capture failed: $frames/flutter-test.log" >&2; exit 1; }
   else
-    [[ -d $frames/squeeze ]] || { echo "no Market frames in $frames: run --market without --compose-only first" >&2; exit 1; }
+    [[ -f $output/market/raw/source.json ]] || { echo "run --market without --compose-only first" >&2; exit 1; }
+    cp -R "$output/market/raw/." "$frames/"
   fi
-  log "compose and check the Market phone sets (tablets, feature graphic and icon: run without --market)"
-  (cd "$shots" && node compose.mjs --market "${args[@]}")
-  log "done in $((SECONDS - started)) s: $shots/out/market ($(cd "$shots/out/market" && echo */contact-sheet.png))"
+  log "check the listing copy and compose the Market package"
+  node "$REPO_ROOT/app/fastlane/metadata/check.mjs" >"$frames/metadata-check.log"
+  (cd "$shots" && STORE_SHOTS_OUT="$stage" node compose.mjs --market "${args[@]}")
+  node "$shots/market/check.mjs" "$stage/market" --selected
+  if [[ -d $output/market ]]; then
+    [[ -f $output/market/manifest.json ]] || { echo "unrecognized output: $output/market" >&2; exit 1; }
+    jq -e '.market == true' "$output/market/manifest.json" >/dev/null || { echo "expected a generated Market run" >&2; exit 1; }
+    mv "$output/market" "$stage/previous"
+  fi
+  mv "$stage/market" "$output/market"
+  rm -rf "$stage"
+  log "done in $((SECONDS - started)) s: $output/market/index.html"
   exit 0
 fi
+# The listing shows the launch build (marketing/capture-flags.mjs).
+source "$REPO_ROOT/marketing/capture-web.sh"
 if [[ $compose_only == 1 ]]; then
   [[ -d $shots/out/raw ]] || { echo "no captures in $shots/out/raw: run without --compose-only first" >&2; exit 1; }
   log "compose and check ($([[ $premium == 1 ]] && echo 'premium label' || echo 'no label')) from out/raw"

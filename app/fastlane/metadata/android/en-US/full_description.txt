@@ -1,23 +1,20 @@
-Snacklist is the shopping list for people who shop together: couples, families, flatmates and clubs. Everyone sees the same list. What someone adds or ticks off shows up on the other phones within a few seconds.
+The last drop of olive oil goes into the pan. You put oil on the grocery list. While you’re at the farmers market, Mia remembers the bread. You see her addition right on your shared list.
 
-ADD IN A SECOND
-Tap "What do you need?" and start typing. Snacklist suggests as you type, finds what you meant despite a typo, and reads amounts out of what you write ("2 l milk", "eggs x6"). Suggestions and amounts work without a connection, too. "Due again" shows what is probably running out, and "Recently used" brings back what you ticked off with one tap.
+SHARE ONE LIST, KEEP ANOTHER TO YOURSELF
+Every list starts out private. Share groceries with your partner and a picnic list with friends. Keep birthday gifts to yourself. Each invitation gives access to just the list you choose.
 
-TOGETHER
-• One household, one list: invite by link or code
-• Several lists, such as weekly groceries and DIY store, and several households
-• New items from the others are highlighted
-• The list is split by store, and you can add your own stores
-• For a party: "I'll bring it" shows who brings what
+FROM THE FARMERS MARKET TO THE BAKERY
+• Add your own stores and group items by store. Collapse a section when you’re done there.
+• New items from other people stand out. Choose “I’ll bring it” to let everyone know what you’re bringing.
+• Checked something off too soon? Tap “Undo” to put it back.
 
-ON THE GO
-• Works without a connection: add, tick off and edit items. Everything is sent as soon as you are back online.
+THE SAME OLIVE OIL AS LAST TIME
+Add a quantity and a detail like “Extra virgin.” Next time, a few letters can bring up that same oil in the suggestions.
 
-WITH YOUR VOICE
-• Dictation in the iPhone and Android apps: "milk, two bananas and bread" becomes three items. Speech recognition runs on the device, your voice is not sent to a server.
+EVEN WITHOUT A SIGNAL
+Once you’ve opened your list, you can add, edit and check off items offline. Snacklist syncs your changes when you reconnect.
 
-AI ASSISTANTS
-AI assistants that support MCP can read your list, add items and tick them off. You connect them in the app under "More" → "Access" and can end access at any time.
+Snacklist has no ads. Pick a color for your list. Everyone else keeps their own.
 
 SNACKLIST PREMIUM (OPTIONAL IN-APP PURCHASE)
 Snacklist Premium comes as a yearly subscription or a one-time purchase (Lifetime, with the same features as the yearly plan).

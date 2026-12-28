@@ -4,7 +4,7 @@
 //   node compose.mjs --locales de-DE,en-US --stores play,appstore [--premium-label]
 //   node compose.mjs --market --locales de-DE,en-US --stores play,appstore
 //
-// --market frames and checks the Market preview's phone covers instead (market.mjs), from and
+// --market frames and checks the Market Flutter captures instead (market.mjs), from and
 // into out/market/.
 //
 // out/<locale>/<set>/<n>-<shot>.png      FR2 Großschrift: headline, subline, the app as a card on
@@ -25,7 +25,9 @@ import process from 'node:process';
 import { chromium, repo } from '../../.claude/skills/verify-snacklist/helpers/lib.mjs';
 import { captionProblems, captionsDoc, captionsFor, marketCaptionsDoc, textProblems } from './captions.mjs';
 import { C, avatar, band, crop, cutBelow, esc, hexIcon, page, pixelAt, url, windowFor } from './kit.mjs';
-import { marketFrames } from './market.mjs';
+import { appleReference, marketFrames } from './market.mjs';
+import { checkedSource } from './market/source.mjs';
+import { review } from './market/review.mjs';
 import { FEATURE_GRAPHIC, ICON, LOCALES, SETS, layout, plan, sizeProblems } from './sets.mjs';
 
 const market = process.argv.includes('--market');
@@ -224,6 +226,14 @@ const sha = (f) => createHash('sha256').update(readFileSync(f)).digest('hex');
 const probe = (f) => JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height,pix_fmt', '-of', 'json', f], { encoding: 'utf8' })).streams[0];
 
 const manifest = { premiumLabel, market, files: [] };
+if (market) {
+  if (premiumLabel) throw Error('Market does not use a Premium label');
+  manifest.source = checkedSource(OUT);
+  manifest.scope = { locales, stores, sets, shots: only };
+  manifest.approval = { status: 'on-hold', owner: 'pending', legal: 'pending', release: 'pending',
+    accountInventory: 'unverified', uploadAuthorized: false };
+  if (stores.includes('appstore')) manifest.appleIcon = appleReference(OUT);
+}
 const failures = [];
 
 /** Checks a written file and records it in the manifest. */
@@ -233,12 +243,13 @@ function record(file, { size, store, rule, text, cut = [], ...extra }) {
   const name = relative(OUT, file);
   const problems = [...cut];
   if (p.width !== size[0] || p.height !== size[1]) problems.push(`${p.width}x${p.height}, want ${size.join('x')}`);
-  if (p.pix_fmt !== 'rgb24') problems.push(`pixel format ${p.pix_fmt}, want rgb24 (no alpha)`);
+  const format = market && extra.shot === 'icon' ? 'rgba' : 'rgb24';
+  if (p.pix_fmt !== format) problems.push(`pixel format ${p.pix_fmt}, want ${format}`);
   if (bytes > BYTES_MAX) problems.push(`${bytes} bytes, the stores take at most 8 MB`);
   if (rule) problems.push(...rule);
   if (store === 'play' && text > TEXT_MAX) problems.push(`text covers ${(text * 100).toFixed(1)} %, Play advises at most 20 %`);
   failures.push(...problems.map((x) => `${name}: ${x}`));
-  manifest.files.push({ file: name, width: p.width, height: p.height, pixFmt: p.pix_fmt, bytes, sha256: sha(file), text: text === undefined ? undefined : Number((text * 100).toFixed(1)), ...extra });
+  manifest.files.push({ file: name, store, width: p.width, height: p.height, pixFmt: p.pix_fmt, bytes, sha256: sha(file), text: text === undefined ? undefined : Number((text * 100).toFixed(1)), ...extra });
 }
 
 try {
@@ -305,6 +316,7 @@ try {
     await render(contactSheet(locale, made), [3200, height], sheet);
     console.log(`${locale}: ${made.length} files, contact sheet ${relative(repo, sheet)}`);
   }
+  if (market && !failures.length) await review(OUT, manifest, render);
 } finally {
   await browser.close();
   rmSync(WORK, { recursive: true, force: true });
@@ -317,19 +329,19 @@ function contactSheet(locale, files) {
 h1{font:800 44px "Bricolage Grotesque";margin-bottom:24px}h2{font:700 28px Inter;margin:28px 0 12px}
 .row{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-end}figure{display:flex;flex-direction:column;gap:8px}
 figure img{height:560px;display:block;box-shadow:0 0 0 2px ${C.ink}}figcaption{font:500 18px Inter}`;
-  return page({ w: 3200, h: 400, lang: 'en', css: `${css}\nhtml,body{overflow:visible}`, body: `<h1>Snacklist store screenshots, ${esc(locale)} ${premiumLabel ? '(Premium label)' : ''}${market ? '(Market preview, not for upload)' : ''}</h1>${rows}` });
+  return page({ w: 3200, h: 400, lang: 'en', css: `${css}\nhtml,body{overflow:visible}`, body: `<h1>Snacklist store screenshots, ${esc(locale)} ${premiumLabel ? '(Premium label)' : ''}${market ? '(Market · on hold)' : ''}</h1>${rows}` });
 }
 
 writeFileSync(join(OUT, 'manifest.json'), `${JSON.stringify(manifest, null, 1)}\n`);
 const drafts = [...new Set(manifest.files.filter((f) => f.status === 'draft').map((f) => `${f.locale} ${f.shot ?? 'feature'}`))];
 writeFileSync(join(OUT, 'summary.md'), `${[
-  market ? 'Market preview: phone sets only, the flag market-quick-add is off.' : `Premium label: ${premiumLabel ? 'on' : 'off'}`, '',
+  market ? 'Market assets are on hold for owner, legal and release review.' : `Premium label: ${premiumLabel ? 'on' : 'off'}`, '',
   '| File | Size | Pixels | Text | Caption | Status |', '| --- | --- | --- | --- | --- | --- |',
   ...manifest.files.map((f) => `| \`${f.file}\` | ${f.width} x ${f.height} | ${f.pixFmt} | ${f.text ?? ''}${f.text === undefined ? '' : ' %'} | ${f.caption ?? ''} | ${f.status ?? ''} |`),
   '', market ? 'Files with .ON-HOLD (or .BLOCKED) in their name are held back from upload.' : drafts.length ? `Draft captions: ${drafts.join(', ')}` : 'Every caption is approved.',
   '', failures.length ? `Checks FAILED:\n${failures.map((f) => `- ${f}`).join('\n')}` : 'All checks pass.',
 ].join('\n')}\n`);
-writeFileSync(join(OUT, 'CAPTIONS.md'), market ? marketCaptionsDoc({ locales, stores }) : captionsDoc({ locales, stores, premiumLabel }));
+writeFileSync(join(OUT, 'CAPTIONS.md'), market ? marketCaptionsDoc(manifest.files) : captionsDoc({ locales, stores, premiumLabel }));
 if (failures.length) {
   console.error(`checks failed:\n${failures.join('\n')}`);
   process.exit(1);

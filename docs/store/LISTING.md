@@ -1,9 +1,8 @@
 # Store listing copy
 
-Ready-to-paste texts for the App Store and Google Play, German (de-DE) and English (en-US), written from
-`.cursor/skills/verify-snacklist/features/FEATURES-FOR-WRITERS.md`, `docs/PURCHASES.md`, `docs/SPEC.md`,
-`releases/flags.json` and `app/l10n/app_de.arb`. Nothing here is uploaded. A person pastes it into App Store
-Connect and the Play Console after Legal's check.
+**Market review copy, on hold.** The App Store and Google Play fields cover German (de-DE) and
+English (en-US). Read them with the [Market artwork and delivery checklist](../STORE_SCREENSHOTS.md#market-listing).
+No prior listing approval applies to changed files. The staged texts have no publishing authority.
 
 ## How to use
 
@@ -17,42 +16,31 @@ Connect and the Play Console after Legal's check.
 - The Play description has no Siri line (Siri is iPhone only) and names Google Play and the Google account for the
   subscription terms; the App Store description names Apple's EULA and the Apple account.
 
-## Launch build facts the copy follows
+## What changed for Market
 
-- Categories are hidden for everyone (`hide-categories` on): no copy mentions categories, sorting into them or ordering them.
-  The list is described as split by store only. No draggable order is promised.
-- HP2 (Peter, 22 Nov 2026): prices, totals, trip mode and History („Verlauf“) are off for everyone at launch (flags
-  `prices-and-trip-total`, `total-priced-only`, `trip-mode`, `grocery-log`). No field names them: no „Preise notieren“,
-  „Einkaufssumme“, „Einkaufsmodus“, „Verlauf“, „bezahlte Beträge“, "log a trip", and no `preise`/`verlauf`/`prices`/`history`
-  keyword. Put one back only in the PR that turns its flag on for everyone. `check.mjs` refuses these words.
-- No price, no "kostenlos"/"free". Brand names follow BN-1 (section "Brand rule BN-1" below, status in `docs/store/BRAND_LIVE.md`,
-  checked by `scripts/store-brands.ts`): never in the name, subtitle, keywords, promotional text, Play title, Play short description or
-  in-app purchase texts; in a long description only while `BRAND_LIVE.md` marks the brand live, and then in BN-1's wording. No brand is
-  live yet, so AI assistants stay generic („KI-Assistenten, die MCP unterstützen“ / "AI assistants that support MCP"), and Siri only
-  through a Shortcut set up once. No widget, Apple Watch, Google Assistant, push, recipes or price tracking, no retailer or
-  competitor names, no "hexagon".
-- Alexa (Legal N-366, 22 Nov 2026; published in the Alexa console in de-DE and five English locales since 16 Nov, but `BRAND_LIVE.md` still marks Alexa Live=no, never verified):
-  - The committed long descriptions no longer name Alexa: the skill bullets are dropped, the Premium line no longer names Alexa or
-    Siri, Play has no trademark notice and the App Store keeps only the Siri notice. Alexa comes back only once BRAND_LIVE.md
-    marks it Live=yes (Ops proof, Engineering Lead confirm, Legal's hash-bound brand check).
-  - Then, and only in BN-1's name: „Snacklist-Skill für Amazon Alexa“ / "Snacklist skill for Amazon Alexa", plus the trademark
-    notice below. (The N-366 form „der Snacklist-Skill für Alexa“ / "the Snacklist skill for Alexa" is gone from the copy.) Say what
-    the skill lets the user do („Mit dem Snacklist-Skill für Amazon Alexa fügst du …“), never "Alexa does …".
-  - An example sentence starts with "Alexa," (never "Hey Alexa") and must work exactly as written in the certified skill
-    (`docs/ALEXA.md`, `alexa/skill-package/interactionModels/custom/`). The descriptions carry none, and no Alexa line, today.
-  - "Alexa" stays out of the name, subtitle, Play short description and keywords (Apple 2.3.7); the long descriptions may name it.
-  - A description naming Alexa ends with the trademark notice (none does today; the App Store's last line is „Siri ist eine Marke von
-    Apple Inc.“ / "Siri is a trademark of Apple Inc." only). Once Alexa returns, the App Store line is: „Siri ist eine Marke von Apple Inc. Amazon, Alexa und alle
-    zugehörigen Marken sind Marken von Amazon.com, Inc. oder seinen verbundenen Unternehmen.“ / "Siri is a trademark of Apple Inc. Amazon,
-    Alexa, and all related marks are trademarks of Amazon.com, Inc. or its affiliates." Play: only the Amazon sentence.
-  - Text only: no Alexa logo, no "Just Ask Alexa" badge, no Echo image in any screenshot, feature graphic or preview. Store videos show no
-    Alexa until Amazon's review of them; at most a still of Snacklist's own "Amazon Alexa" connection screen.
-  - The skill pages (support pages and the site) come from `ALEXA_SKILL_URLS` in `site/config/stores.mjs`, not the listing.
-- Alexa is free in the launch build: the newest `public.integration_gate` never locks `'siri'` or `'alexa'`
-  (`supabase/migrations/20261115100000_key_checks_without_waiting.sql:196`), and the alexa function never asks for Premium. The Premium
-  paragraph says only „Die Liste selbst braucht kein Premium.“ / "The list itself does not need Premium." (BN-1 point 6: no Siri or
-  Alexa line shares a sentence with the Premium line).
-- Premium, see the next section.
+- The [independent list model](../INDEPENDENT_LISTS.md) replaces the old household promise. New lists
+  start private. Each invitation covers one list. The four descriptions, two promotional texts and two Play
+  short descriptions follow this model. The grocery example shows another shopper adding bread. The gift
+  example stays private. No seconds-to-sync or exact aisle order is promised.
+- Public samples showed different Apple subtitles and a different English name from the old text files.
+  The proposal keeps the sampled names and subtitles, including “Snacklist: Grocery List” in English.
+  Confirm the actual language record and fallback before changing any App Information field. The
+  proposed Apple keywords also need review because they cannot be inventoried on public pages.
+- Preserve the store-specific billing, renewal, privacy, terms and EULA lines. Review the current products
+  and the purchase screen independently. The four IAP files are unchanged.
+- The previous copy described assistant access without its plan condition. Omit that paragraph while
+  the integration lock disclosure is held. There is no separate assistant, voice, or transcription promise.
+  No third-party assistant is named, so there is no corresponding trademark notice in these drafts. Keep
+  the notices with any future permitted mention, following BN-1 below.
+- HP2 and N-355 still apply. The app retired prices, totals, trip mode and the separate purchase history
+  in #957. Suggestions from previous purchases and recently used rows are distinct functions. No listing
+  names categories, retailer chains, a price, an absolute “free” offer, a widget, a watch, push delivery,
+  recipes or a third-party shopping service. Use `check.mjs` and the BN-1 checker together.
+- Legal N-366 still applies. Any future Alexa line requires the Live=yes evidence and notice below.
+  Describe what the skill does. No assistant logos, badges or device images. An example begins with
+  “Alexa,” and must work as written in the certified skill. Store videos still require Amazon review for
+  Alexa content. Neither Siri nor Alexa is a Premium benefit. Use the exact notices in BN-1 only for
+  brands named in the text, with the localized equivalent where applicable.
 
 ## Brand rule BN-1
 
@@ -80,21 +68,21 @@ text goes public).
 
 ## Snacklist Premium in the listing
 
-A listing claims only what the launch build gates. Peter's pitch (P3a, `docs/PRODUCT_FEATURE_MAP.md`) also names an export, which the
+A listing claims only what the release actually offers. Peter's pitch (P3a, `docs/PRODUCT_FEATURE_MAP.md`) also names an export, which the
 app does not have as a Premium feature, so no field names one:
 
 - History and the planned-and-paid comparison, the earlier Premium bullets, are off (HP2) and gone.
 - AI assistants (MCP) and the API need the account's own Premium: the server switch `integration_lock` is on in production since
-  2026-11-24 (testers keep access). The `integration-lock` hold in `releases/flags.json` stays unreleased until the 1 December go-live, and
-  until then no field lists them under Premium (Legal N-354).
+  2026-11-24 (testers keep access). The separate `integration-lock` disclosure hold in `releases/flags.json` remains unreleased.
+  Until cleared, no field lists them under Premium (Legal N-354).
   `check.mjs` reads the hold: unreleased, a Premium paragraph naming MCP or the API fails; released, one without them fails.
 - There is no Premium export. The account export „Meine Daten exportieren“ (`export_my_data`) is the GDPR copy everyone gets and is never a
   Premium benefit.
-- No themes or user photos exist in the app; nothing about them.
+- Personal colour choices apply to each shopper’s view. They are separate from Premium. No photo feature is promised.
 - Lifetime is a plan: the same features as the yearly plan, bought once.
 
-So until the lock is released the Premium paragraph names the plans only (as committed). When it is released, replace the paragraph's first
-line in all four descriptions with:
+Until the disclosure hold is released the Premium paragraph names the plans only. Keep the following
+possible benefit lines for a separate, hash-bound review if that changes.
 
 ```text
 Snacklist Premium gibt es jährlich oder als einmaligen Kauf (Lifetime, mit denselben Inhalten wie das Jahresabo). Es schaltet frei:
@@ -108,29 +96,29 @@ Snacklist Premium comes as a yearly subscription or a one-time purchase (Lifetim
 • Your own automations with the Snacklist API
 ```
 
-and add „Der Zugang für KI-Assistenten gehört zu Snacklist Premium.“ / "Access for AI assistants is part of Snacklist Premium." to the
-end of the KI-ASSISTENTEN / AI ASSISTANTS paragraph. The bullets are the Premium page's `premiumBenefitAi` and `premiumBenefitApi`.
+Any restored assistant paragraph must also state the plan requirement. Check the in-app benefit lines
+`premiumBenefitAi` and `premiumBenefitApi` and the access path against that release.
 
 ## Character counts
 
 | file | what | count | limit |
 | --- | --- | ---: | ---: |
 | `de-DE/name.txt` | chars | 24 | 30 |
-| `de-DE/subtitle.txt` | chars | 25 | 30 |
-| `de-DE/keywords.txt` | chars | 83 | 100 |
-| `de-DE/promotional_text.txt` | chars | 118 | 170 |
-| `de-DE/description.txt` | chars | 2468 | 4000 |
+| `de-DE/subtitle.txt` | chars | 29 | 30 |
+| `de-DE/keywords.txt` | chars | 86 | 100 |
+| `de-DE/promotional_text.txt` | chars | 121 | 170 |
+| `de-DE/description.txt` | chars | 2065 | 4000 |
 | `android/de-DE/title.txt` | chars | 24 | 30 |
-| `android/de-DE/short_description.txt` | chars | 67 | 80 |
-| `android/de-DE/full_description.txt` | chars | 2110 | 4000 |
-| `en-US/name.txt` | chars | 24 | 30 |
-| `en-US/subtitle.txt` | chars | 22 | 30 |
-| `en-US/keywords.txt` | chars | 83 | 100 |
-| `en-US/promotional_text.txt` | chars | 130 | 170 |
-| `en-US/description.txt` | chars | 2312 | 4000 |
+| `android/de-DE/short_description.txt` | chars | 74 | 80 |
+| `android/de-DE/full_description.txt` | chars | 1849 | 4000 |
+| `en-US/name.txt` | chars | 23 | 30 |
+| `en-US/subtitle.txt` | chars | 28 | 30 |
+| `en-US/keywords.txt` | chars | 84 | 100 |
+| `en-US/promotional_text.txt` | chars | 118 | 170 |
+| `en-US/description.txt` | chars | 1927 | 4000 |
 | `android/en-US/title.txt` | chars | 24 | 30 |
-| `android/en-US/short_description.txt` | chars | 64 | 80 |
-| `android/en-US/full_description.txt` | chars | 2020 | 4000 |
+| `android/en-US/short_description.txt` | chars | 68 | 80 |
+| `android/en-US/full_description.txt` | chars | 1759 | 4000 |
 | `iap/de-DE/yearly.txt` | name | 26 | 30 |
 | `iap/de-DE/yearly.txt` | description | 39 | 45 |
 | `iap/de-DE/lifetime.txt` | name | 26 | 30 |
@@ -140,15 +128,9 @@ end of the KI-ASSISTENTEN / AI ASSISTANTS paragraph. The bullets are the Premium
 | `iap/en-US/lifetime.txt` | name | 26 | 30 |
 | `iap/en-US/lifetime.txt` | description | 35 | 45 |
 
-Limits used: App Store name 30, subtitle 30, keywords 100, promotional text 170, description 4000; Play title 30, short description 80,
-full description 4000; in-app product display name 30 and description 45 (App Store). Play's limits for in-app products
-(name 55, description 80) are looser, so the same texts meet them. Counts are Unicode code points (`[...text].length` in the check).
-Keywords: comma separated, no spaces, none repeats a word of the name or subtitle, none is a trademark, competitor or retailer name
-(so no Siri, Alexa, Amazon, Apple or Google keywords either); `check.mjs` enforces this.
-
 ## What each file replaces
 
-The repo holds no listing yet, so nothing in the repo is replaced. In the consoles:
+Reconcile these fields with the approved store records before using them.
 
 | File | Console field it replaces |
 | --- | --- |
@@ -159,43 +141,35 @@ The repo holds no listing yet, so nothing in the repo is replaced. In the consol
 The in-app product texts say what Premium is tied to without naming the household: "Für dein Konto" / "For your account".
 Reason: `docs/PURCHASES.md` "Per-user Premium" (job 185) has the buyer hold Premium in every household they are in.
 
-## Open questions for Legal and Peter
+## Review requirements
 
-1. Household or account. Settled for the page by Legal N-348 to N-350 and N-362 to N-365: `premiumHeroBody` „Snacklist Premium gilt
-   für dich, in jedem Haushalt, in dem du Mitglied bist.“ The in-app product texts say "Für dein Konto" / "For your account"; the listings
-   say nothing about households.
-2. AI assistants inside Premium. Still unreleased (`integration-lock`): see "Snacklist Premium in the listing". With HP2 the launch
-   Premium paragraph names no benefit at all. The lock is on (Peter TL-A, 24 Nov); paste the block when the hold is released on 1 December.
-3. The Snacklist API. The Premium page also lists "Eigene Automationen mit der Snacklist API", which the lock covers. The listings leave
-   the API out (the earlier caption rules, N-187 to N-195, keep it out of the screenshots). Legal decides whether the description names it.
-4. Premium on sale. The texts name Premium as an optional in-app purchase and say nothing about a price, so they hold on any day. FEATURES-FOR-WRITERS
-   says nothing is on sale yet. The Play listing goes live at or before the sale, never after it (Legal LK1, 26 Nov 2026): the purchase screen
-   (`premium_offer`) opens only once `play-listing.yml` `mode=check` passes (`docs/RELEASE.md`, "Store listing upload"; `docs/PAYWALL_RELEASE.md` 5.4).
-5. Subscription disclosure block. The auto-renewal paragraph is the app's `premiumYearlyTerms` text, adapted per store (Apple account or
-   Google account, the store's subscription settings). It is marked pending in the ARB; Legal approves it. The App Store needs a working privacy
-   policy link and a terms link. Per Legal L24-6 (option A) the en-US and de-DE App Store descriptions carry these two lines
-   (verbatim, U+2019 in "Apple’s"), directly under the privacy policy line (URL unchanged) and directly before the Siri trademark
-   notice of item 6, which stays the last line (Legal, 24 Nov 2026; N-366; today the Siri sentence only, Play has no trademark notice). `app/fastlane/metadata/{en-US,de-DE}/description.txt` carry them:
-   en-US: `Terms of Use: https://snacklist.app/en/terms` and
+1. **Owner and scope.** Peter reviews both locales and the exact artwork and text digests. Confirm which
+   main listings, translations, custom pages, experiments and inherited assets are in scope. Approval
+   of a binary, release note, historic caption or a PR alone cannot authorize listing publication.
+2. **Premium.** Keep N-348 to N-350 and N-362 to N-365 on account ownership. Verify actual availability
+   and terms. Retain the LK1 Play listing check and `premium_offer` prerequisites
+   ([paywall release](../PAYWALL_RELEASE.md), section 5.4). N-354 still gates any assistant or API
+   benefit line. No release flags or product access change with this copy.
+3. **Legal.** Check the exact hashes, subscription disclosure and trademark decisions on the intended
+   date. L24-6 option A keeps the localized terms and Apple EULA lines directly after the privacy line.
+   Keep the custom EULA field empty. Verify each privacy URL and the terms links in the release countries.
+   The English lines read `Terms of Use: https://snacklist.app/en/terms` and
    `Apple’s Licensed Application End User License Agreement: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/`.
-   de-DE: `Nutzungsbedingungen: https://snacklist.app/nutzungsbedingungen` and
+   The German lines read `Nutzungsbedingungen: https://snacklist.app/nutzungsbedingungen` and
    `Standard-Lizenzvertrag von Apple (Licensed Application End User License Agreement): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/`.
-   The custom EULA field in App Store Connect stays empty (our terms are not pasted into it). The privacy policy goes in the App
-   Privacy URL field. Google Play takes the privacy policy in the Play Console field; the
-   link in the text is a convenience. The English page paths are from `site/content/legal`; confirm they are live on release.
-6. Trademarks. Settled by Legal N-366 (22 Nov 2026): the notice wording, the skill's name and the Alexa bullet as above, all parked until
-   Alexa is Live=yes; Legal re-checks the hashes before upload.
-7. Siri line (1.0.2). The App Store description says "with Siri" and names "Add milk to Snacklist" and "What's on my Snacklist?" (German: „Füge Milch zu Snacklist hinzu“, „Was steht auf meiner Snacklist?“),
-   with the first-use Allow tap and iOS's possible Snacklist-or-Notes question. Legal (review 2026-12-03, #827): these natural phrases may be named only
-   in the metadata submitted with 1.0.2, so this text goes into App Store Connect with that submission and not before. The Play text has none.
-8. Voice claim. "Die Spracherkennung läuft auf dem Gerät" follows FEATURES-FOR-WRITERS "Dictation", which was read from code, not run on a
-   real device ("Unverified"). Verify on an iPhone and an Android phone before upload.
-9. Age rating. The listing assumes 16+ in the consoles; no text names the age.
-10. Promotional text may change without a new review on the App Store; the other fields need a version.
-11. The English description says "Access" for „Zugänge“, as the English app does; check it on the release build.
+4. **Conditional holds.** Do not reuse the earlier 1.0.2 Siri wording or its last-line notice as a
+   standing approval (#827). Any future voice claims still need device and locale verification. Keep
+   N-187 to N-195 on captions and the blocked Play voice frames. Check ratings in both accounts. No
+   age is advertised. Promotional text is reviewed with the rest of the copy even where editable separately.
+5. **Release.** The owner of the release process reconciles actual draft records, approved locale
+   hashes and the exact target build before delivery. No workflow, submission or live edit is part
+   of this package. Recheck public pages and the store records after any separately authorized rollout.
 
 ## Store-upload gate list
 
 Open items that must be closed before any store upload:
 
 - N-438: re-film the en-US `1-add-tick.mp4` (it shows the German suggestion „Honig“ at about 4.6 s), plus any site clip cut from the same take, before upload.
+- Market artwork and all changed text fields are on hold for the checks above. The screenshot package
+  contains no video. Check actual video slots and inherited poster frames separately. Omitting a clip
+  from a review package does not clear N-438.
