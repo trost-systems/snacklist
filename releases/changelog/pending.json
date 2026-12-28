@@ -143,6 +143,222 @@
       "hold": "premium-launch",
       "pr": 878,
       "sha": "8f2d42a5f84e785bb500b648fb92528962efb44b"
+    },
+    {
+      "category": "new",
+      "de": "Wähle auf deinem Gerät eine Farbe für deine Einkaufslisten.",
+      "en": "Choose a colour for your shopping lists on this device.",
+      "flag": "market-quick-add",
+      "hold": null,
+      "pr": 885,
+      "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+    },
+    {
+      "category": "improved",
+      "de": "Sieh beim Hinzufügen direkt in den Vorschlägen, was schon auf deiner Liste steht.",
+      "en": "See what’s already on your list right in the suggestions as you type.",
+      "flag": "market-quick-add",
+      "hold": null,
+      "pr": 885,
+      "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+    },
+    {
+      "category": "improved",
+      "de": "Beim Bearbeiten stehen Menge und Eigenschaften direkt unter dem Artikelnamen.",
+      "en": "Edit the quantity and details right below the item name.",
+      "flag": "market-quick-add",
+      "hold": null,
+      "pr": 885,
+      "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+    },
+    {
+      "category": "improved",
+      "de": "Du siehst beim Einkaufen, wenn eine Änderung noch auf die Synchronisierung wartet.",
+      "en": "While shopping, you can tell when a change is saved on your device and still waiting to sync.",
+      "flag": "market-quick-add",
+      "hold": null,
+      "pr": 885,
+      "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+    },
+    {
+      "category": "improved",
+      "de": "In der Einladung siehst du vor dem Teilen, auf welche Listen die andere Person zugreifen kann.",
+      "en": "Before sharing, you can see which lists the person you invite will be able to access.",
+      "flag": "market-quick-add",
+      "hold": null,
+      "pr": 885,
+      "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+    },
+    {
+      "category": "improved",
+      "de": "Auf einer neuen Liste kannst du vorgeschlagene Artikel mit einem Tipp hinzufügen.",
+      "en": "Tap a suggested item to add it to a new list.",
+      "flag": "market-quick-add",
+      "hold": null,
+      "pr": 885,
+      "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+    },
+    {
+      "category": "new",
+      "de": "Probier auf deiner ersten Liste ein Beispiel fürs Abendessen aus und füge nur die Zutaten hinzu, die dir noch fehlen.",
+      "en": "Try a dinner example on your first list and add just the ingredients you’re missing.",
+      "flag": "market-first-trip",
+      "hold": null,
+      "pr": 885,
+      "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+    },
+    {
+      "category": "fixed",
+      "de": "Wenn deine erste private Liste beim Einrichten zweimal kurz hintereinander aktualisiert wird, bleibt dein erster Artikel erhalten.",
+      "en": "Your first item is saved even if your new private list updates twice during setup.",
+      "flag": "independent-lists",
+      "hold": null,
+      "pr": 885,
+      "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+    },
+    {
+      "category": "improved",
+      "de": "Nach dem Kauf kannst du direkt nachsehen, wie du deinen KI-Assistenten verbindest.",
+      "en": "After buying, you can go straight to instructions for connecting your AI assistant.",
+      "flag": "market-first-trip",
+      "hold": "premium-launch",
+      "pr": 885,
+      "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+    },
+    {
+      "category": "new",
+      "de": "Wähle aus, welche Listen dein Assistent nutzen und ob er private Listen für dich anlegen darf.",
+      "en": "Choose which lists your assistant can use and whether it can create private lists for you.",
+      "flag": "independent-lists",
+      "hold": "mcp-list-permissions",
+      "pr": 885,
+      "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+    },
+    {
+      "category": "improved",
+      "de": "Unter „Mehr“ siehst du, welche Apps mit deinen Listen verbunden sind, und kannst den Zugriff einzeln beenden.",
+      "en": "In More, see which apps are connected to your lists and disconnect them individually.",
+      "flag": "market-quick-add",
+      "hold": "mcp-list-permissions",
+      "pr": 885,
+      "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+    },
+    {
+      "category": "improved",
+      "de": "Unter „Läden“ kannst du die Reihenfolge deiner Stopps ändern. Tippe auf eine Zahl oder ziehe sie an die passende Stelle.",
+      "en": "In Stores, tap or drag a number to change which shop you visit first.",
+      "flag": "market-quick-add",
+      "hold": null,
+      "pr": 885,
+      "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+    },
+    {
+      "category": "improved",
+      "de": "Bei Läden, die jemand anders hinzugefügt hat, kannst du die passende Kette unter „Läden“ bestätigen.",
+      "en": "For shops added elsewhere, you can confirm the chain in Stores without interrupting your shopping.",
+      "flag": "market-quick-add",
+      "hold": null,
+      "pr": 885,
+      "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+    },
+    {
+      "category": "improved",
+      "de": "Du kannst beim Anlegen eines Ladens gleich die passende App zuordnen oder das später unter „Läden“ erledigen.",
+      "en": "Choose a store’s app when you add the store or set it up later in Stores.",
+      "flag": "market-quick-add",
+      "hold": null,
+      "pr": 885,
+      "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+    },
+    {
+      "category": "improved",
+      "de": "Kleine Bilder neben den Artikeln helfen dir, beim Einkaufen schneller zu finden, was du brauchst.",
+      "en": "Pictures beside your items make them easier to spot while shopping.",
+      "flag": "market-quick-add",
+      "hold": null,
+      "pr": 885,
+      "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+    },
+    {
+      "category": "improved",
+      "de": "Beim Einstellen von Einkaufserinnerungen siehst du vor dem Speichern, wann du erinnert wirst.",
+      "en": "See when your shopping reminder will arrive before you save it.",
+      "flag": "market-quick-add",
+      "hold": null,
+      "pr": 885,
+      "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+    },
+    {
+      "category": "improved",
+      "de": "Vor dem Senden kannst du das Bildschirmfoto erneut prüfen und weitere Details verdecken.",
+      "en": "Review a screenshot again and cover more details before sending it.",
+      "flag": "market-quick-add",
+      "hold": null,
+      "pr": 885,
+      "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+    },
+    {
+      "category": "improved",
+      "de": "Wenn die Mitglieder deiner Liste nicht geladen werden, kannst du es direkt dort erneut versuchen.",
+      "en": "If the people on your list don’t load, you can retry without closing the list.",
+      "flag": "market-quick-add",
+      "hold": null,
+      "pr": 885,
+      "sha": "82fbe761eb9bcc8b3fc268ff827faf6a78fcbc70"
+    },
+    {
+      "category": "improved",
+      "de": "Du kannst die Anleitung zum Verbinden eines KI-Assistenten direkt in Snacklist kopieren.",
+      "en": "You can copy setup instructions for your AI assistant directly from Snacklist.",
+      "flag": "market-quick-add",
+      "hold": null,
+      "pr": 951,
+      "sha": "15d68dbcc4ec73882c52495e4cc056ea11d54acb"
+    },
+    {
+      "category": "improved",
+      "de": "Das Widget auf deinem Startbildschirm übernimmt deine Listenfarbe.",
+      "en": "Your Home Screen widget uses the colour you chose for your list.",
+      "flag": "market-quick-add",
+      "hold": null,
+      "pr": 951,
+      "sha": "15d68dbcc4ec73882c52495e4cc056ea11d54acb"
+    },
+    {
+      "category": "improved",
+      "de": "Du kannst unten zwischen Liste und Mehr wechseln, ohne dass die Beschriftungen verrutschen.",
+      "en": "The labels stay in place as you switch between List and More.",
+      "flag": "market-quick-add",
+      "hold": null,
+      "pr": 956,
+      "sha": "33d0999db5e16b80f81051f34867c90c185a91d0"
+    },
+    {
+      "category": "improved",
+      "de": "Kopiere die Anleitung direkt in deine KI-App und öffne die einzelnen Schritte nur bei Bedarf.",
+      "en": "Copy the setup message into your AI app and open the manual steps only if you need them.",
+      "flag": "market-quick-add",
+      "hold": null,
+      "pr": 956,
+      "sha": "33d0999db5e16b80f81051f34867c90c185a91d0"
+    },
+    {
+      "category": "fixed",
+      "de": "Im Dunkelmodus heben sich die Ränder von Tasten deutlicher ab.",
+      "en": "Button edges are easier to see in dark mode.",
+      "flag": "market-quick-add",
+      "hold": null,
+      "pr": 956,
+      "sha": "33d0999db5e16b80f81051f34867c90c185a91d0"
+    },
+    {
+      "category": "fixed",
+      "de": "Über deiner Liste kannst du Uhrzeit und Akkustand auch im Dunkelmodus gut ablesen.",
+      "en": "The clock and battery above your list are easier to read in dark mode.",
+      "flag": "market-quick-add",
+      "hold": null,
+      "pr": 956,
+      "sha": "33d0999db5e16b80f81051f34867c90c185a91d0"
     }
   ]
 }
