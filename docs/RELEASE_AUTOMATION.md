@@ -436,6 +436,22 @@ Both stores must have been observed live in the previous 20 minutes and
 health must still be green. A moved base, expired evidence or disagreement
 returns the work to the protected publisher for a fresh check.
 
+### Recover a held review after main moves
+
+If a Production run waited for environment review and newer scans cover a
+later commit, start a fresh check on current main. Rerunning the older
+checkout cannot validate the new scans. Check the build selected by Guard
+before approving any rollout.
+
+For a qualified build the publisher reproduces the exact draft digest,
+commit range and localized store texts. When flags or pending notes moved
+during review, it can read their previous values from main's history as
+data. The current publisher and ledger still apply. Current public holds
+can veto publication. Newly opened items wait for the next release and
+retired flags stay out of the pending queue. If the original notes cannot
+be reproduced, inspect the draft, overrides and rewords before retrying.
+Never edit a stored approval to fit a new draft.
+
 ### Approve a rollout
 
 1. Verify [both submissions](#submit-to-both-stores-for-review). If either

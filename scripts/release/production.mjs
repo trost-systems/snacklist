@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
+import { gateOf, loadGates, loadPending } from './changelog.mjs';
 import { smoke } from './web.mjs';
 
 const origin = 'https://snacklist-release-guard.vercel.app';
@@ -75,6 +76,62 @@ export function reviewEvidence(c, previous, tmp) {
   }).evidence;
 }
 
+const draftDigest = draft => createHash('sha256').update(JSON.stringify(draft)).digest('hex');
+
+// A store review can outlive a change to flags or the pending queue. Replay
+// only those two data files, never old code, a public ledger or a manual
+// override. Only Guard's exact, previously qualified draft can be recovered.
+function releaseDraft(c, root, tmp, draftFile) {
+  if (existsSync(draftFile)) return json(draftFile);
+  const generate = (source, out) => {
+    run('changelog', 'draft', '--version', c.version, '--sha', c.sha,
+      '--record', join(source, 'releases.json'), '--out', out);
+    return json(out);
+  };
+  if (!c.identity) return generate(root, draftFile);
+  try {
+    const current = generate(root, draftFile);
+    if (draftDigest(current) === c.notes) return current;
+  } catch {
+    // A retired flag can prevent the current checkout from drafting at all.
+  }
+  const paths = ['releases/flags.json', 'releases/changelog/pending.json'];
+  // A queued build may first qualify *after* its predecessor's record lands.
+  const revisions = git('log', '--first-parent', '--format=%P', c.sha + '..HEAD', '--', ...paths)
+    .split('\n').filter(Boolean).map(parents => parents.split(' ')[0]);
+  for (const rev of revisions) {
+    const source = mkdtempSync(join(tmp, 'reviewed-'));
+    cpSync(root, source, { recursive: true });
+    writeFileSync(join(source, 'flags.json'), git('show', rev + ':' + paths[0]));
+    const queue = git('ls-tree', '--name-only', rev, '--', paths[1]);
+    writeFileSync(join(source, 'changelog/pending.json'), queue ? git('show', rev + ':' + paths[1]) : '{"items":[]}');
+    let reviewed;
+    try { reviewed = generate(source, join(source, 'replay.json')); }
+    catch { continue; }
+    if (draftDigest(reviewed) !== c.notes) continue;
+
+    // Only the pending queue may differ in the scratch copy for record add.
+    // Keep edits on main, drop retired flags and carry newly held notes
+    // forward even if their gates are now open. record add independently
+    // checks every public word and every existing pending item against main.
+    const gates = loadGates(join(root, 'flags.json'));
+    const previous = loadPending(join(source, 'changelog')).items;
+    const pending = loadPending(join(root, 'changelog')).items;
+    const sentence = item => JSON.stringify([item.de, item.en]);
+    const published = new Set(Object.values(reviewed.items).flat().map(sentence));
+    const seen = new Set([...previous, ...pending].map(sentence));
+    const held = pending.filter(item => !published.has(sentence(item)));
+    for (const item of reviewed.held) {
+      if (seen.has(sentence(item)) || (item.flag && !Object.hasOwn(gates.flags, item.flag))) continue;
+      gateOf(item, gates);
+      held.push(item);
+    }
+    write(draftFile, { ...reviewed, held });
+    return reviewed;
+  }
+  throw new Error('Cannot reproduce the qualified release notes. Check the original draft and store texts.');
+}
+
 function compose(c, tmp, bridge, verify) {
   assert(/^\d+\.\d+\.\d+$/.test(c.version) && Number.isSafeInteger(c.build) && /^[a-f0-9]{40}$/.test(c.sha),
     'Invalid release manifest');
@@ -96,12 +153,12 @@ function compose(c, tmp, bridge, verify) {
   const commits = git('rev-list', '--first-parent', '--reverse', base.sha + '..' + c.sha).split('\n');
   const paths = git('diff', '--name-only', '--no-renames', base.sha, c.sha).split('\n');
   const draftFile = join(root, 'changelog', c.version + '.json');
-  if (!existsSync(draftFile)) run('changelog', 'draft', '--version', c.version, '--sha', c.sha,
-    '--record', file, '--out', draftFile);
-  const draft = json(draftFile);
+  const draft = releaseDraft(c, root, tmp, draftFile);
   assert(draft.generated_from.sha === c.sha && draft.generated_from.previous_sha === base.sha,
     'The store text was prepared for another revision');
-  const notes = createHash('sha256').update(JSON.stringify(draft)).digest('hex');
+  const notes = draftDigest(draft);
+  if (c.identity) assert(c.from === base.sha && notes === c.notes && isDeepStrictEqual(draft.store, c.store),
+    'The qualified baseline, notes or store texts changed');
   // A protected retry after Berlin midnight must reproduce the bound ledger.
   record(c, c.recordDate ? ['--date', c.recordDate] : []);
   const changes = {};
