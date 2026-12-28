@@ -38,7 +38,8 @@ async function current(read, run) {
 
 function isolated(run, jobs) {
   if (!Array.isArray(jobs) || !jobs.length || new Set(jobs.map(j => j.name)).size !== jobs.length ||
-      !jobs.every(j => j.run_id === run.id && j.run_attempt === 1 && j.head_sha === run.head_sha &&
+      new Set(jobs.map(j => j.id)).size !== jobs.length ||
+      !jobs.every(j => j.run_id === run.id && j.run_attempt === run.run_attempt && j.head_sha === run.head_sha &&
         j.status === 'completed' && validId(j.id))) return [];
   const automatic = run.workflow_id === release;
   const passed = name => jobs.some(j => j.name === name && j.conclusion === 'success');
@@ -60,20 +61,27 @@ function isolated(run, jobs) {
   return missing;
 }
 
+// Both automatic recovery and the read-only queue check need GitHub's
+// own diagnosis. Only recovery() is allowed to request a retry.
+export async function confirmedMissingMacs(run, page, read) {
+  if (page.total_count !== page.jobs?.length) return [];
+  const missing = isolated(run, page.jobs);
+  for (const job of missing) {
+    const rows = await read('/check-runs/' + job + '/annotations?per_page=100');
+    if (!Array.isArray(rows) || rows.length !== 1 || rows[0].annotation_level !== 'failure' ||
+        rows[0].message !== shortage) return [];
+  }
+  return missing;
+}
+
 export async function recovery(id, read, now) {
   if (!validId(id)) return;
   const path = '/actions/runs/' + id;
   const run = await read(path);
   if (!eligible(run, id, now)) return;
   const page = await read(path + '/attempts/1/jobs?per_page=100');
-  if (page.total_count !== page.jobs?.length) return;
-  const missing = isolated(run, page.jobs);
+  const missing = await confirmedMissingMacs(run, page, read);
   if (!missing.length) return;
-  for (const job of missing) {
-    const rows = await read('/check-runs/' + job + '/annotations?per_page=100');
-    if (!Array.isArray(rows) || rows.length !== 1 || rows[0].annotation_level !== 'failure' ||
-        rows[0].message !== shortage) return;
-  }
   if (!await current(read, run)) return;
   const latest = await read('/actions/workflows/' + run.workflow_id + '/runs?head_sha=' + run.head_sha +
     '&event=' + run.event + '&per_page=1');

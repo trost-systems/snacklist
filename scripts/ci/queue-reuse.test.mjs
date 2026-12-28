@@ -28,8 +28,8 @@ function fixture() {
     'head_sha': head, 'head_branch': 'topic' };
   const group = { ...run, id: 101, event: 'merge_group', 'head_sha': tip, 'head_branch': branch,
     status: 'in_progress', conclusion: null };
-  const jobs = [...names, 'nightly-report'].map(name => ({
-    name, 'head_sha': head, 'run_attempt': 1, 'run_id': run.id, status: 'completed',
+  const jobs = [...names, 'nightly-report'].map((name, i) => ({
+    id: 1000 + i, name, 'head_sha': head, 'run_attempt': 1, 'run_id': run.id, status: 'completed',
     conclusion: name === 'nightly-report' ? 'skipped' : 'success',
   }));
   const marker = { name: ['PR range', 950, base, head, tree].join(' '), conclusion: 'success' };
@@ -48,13 +48,107 @@ function fixture() {
     assert(responses.has(path), path);
     return responses.get(path);
   };
-  const f = { env, pr, revision, run, marker, group, groups, runs, result,
+  const f = { env, pr, revision, run, marker, group, groups, runs, result, responses, read,
     checkout: [tip, base, tree].join(' '), selection: all };
-  return { ...f, async check() { return await queueReuse(env, this.checkout, this.selection, read, now); } };
+  return { ...f, async check() { return await queueReuse(env, this.checkout, this.selection, this.read, now); } };
 }
 
 test('one fresh identical range reuses a complete successful PR and ignores an older draft run', async () => {
   assert.equal(await fixture().check(), 100);
+});
+
+function recovered(attempt = 3, missing = ['ios-storekit']) {
+  const f = fixture();
+  const prior = [];
+  const root = '/actions/runs/100/attempts/';
+  for (const name of ['ios', 'ios-storekit']) {
+    const job = f.result.jobs.find(j => j.name === name);
+    job.runner_id = 72;
+    job.steps = [{ name: 'Run scripts/gates/' + name + '.sh', conclusion: 'success' }];
+  }
+  for (let i = 1; i < attempt; i++) {
+    const run = { ...f.run, 'run_attempt': i, conclusion: 'failure' };
+    const page = structuredClone(f.result);
+    const annotations = [];
+    for (const job of page.jobs) {
+      job.run_attempt = i;
+      job.id += i * 100;
+      if (job.name === 'ci-ok') job.conclusion = 'failure';
+      if (!missing.includes(job.name)) continue;
+      Object.assign(job, { 'runner_id': 0, steps: [], labels: ['xcode-27'], conclusion: 'cancelled' });
+      const rows = [{ 'annotation_level': 'failure',
+        message: 'The job was not acquired by Runner of type hosted even after multiple attempts' }];
+      annotations.push(rows);
+      f.responses.set('/check-runs/' + job.id + '/annotations?per_page=100', rows);
+    }
+    f.responses.set(root + i, run);
+    f.responses.set(root + i + '/jobs?per_page=100', page);
+    prior.push({ run, page, annotations, job: name => page.jobs.find(j => j.name === name) });
+  }
+  f.run.run_attempt = attempt;
+  for (const job of f.result.jobs) job.run_attempt = attempt;
+  f.responses.set(root + attempt + '/jobs?per_page=100', f.result);
+  return { ...f, prior };
+}
+
+test('only the first group can reuse a complete PR after one or two confirmed Mac shortages', async () => {
+  for (const attempt of [2, 3]) {
+    for (const missing of [['ios'], ['ios-storekit'], ['ios', 'ios-storekit']]) {
+      assert.equal(await recovered(attempt, missing).check(), 100);
+    }
+  }
+  assert.equal(await recovered(4).check(), undefined);
+  assert.equal(await recovered(2, []).check(), undefined);
+  const both = recovered(2, ['ios', 'ios-storekit']);
+  both.prior[0].annotations[1].pop();
+  assert.equal(await both.check(), undefined);
+});
+
+test('reject any earlier test failure, manual cancellation, missing gate or changed range', async () => {
+  for (const index of [0, 1]) {
+    for (const change of [
+      p => p.run.id++, p => p.run.run_number++, p => p.run.run_attempt++, p => p.run.head_sha = tree,
+      p => p.run.workflow_id++, p => p.run.head_repository = { id: 7 }, p => p.run.event = 'merge_group',
+      p => p.run.conclusion = 'cancelled', p => p.run.status = 'waiting', p => p.page.total_count++,
+      p => p.job('changes').steps[0].name += ' stale', p => p.job('ci-ok').conclusion = 'success',
+      p => p.job('e2e (1)').conclusion = 'failure', p => p.job('e2e (4)').conclusion = 'skipped',
+      p => p.job('ios').run_attempt++, p => p.job('ios').run_id++, p => p.job('ios').head_sha = tree,
+      p => p.job('ios').id = p.job('ios-storekit').id, p => p.job('ios-storekit').runner_id = 72,
+      p => p.job('ios-storekit').steps.push({}), p => p.job('ios-storekit').labels = ['self-hosted'],
+      p => p.annotations[0][0].message = 'Manually cancelled', p => p.annotations[0].push({}),
+    ]) {
+      const f = recovered();
+      change(f.prior[index]);
+      assert.equal(await f.check(), undefined, index + ': ' + change);
+    }
+  }
+});
+
+test('retry evidence never replaces missing final jobs or covers another queue or newer run', async () => {
+  for (const change of [
+    f => f.groups.total_count++, f => f.group.run_attempt++, f => f.env.GITHUB_RUN_ATTEMPT = '2',
+    f => f.result.jobs[1].run_attempt--, f => f.marker.name += ' stale',
+    f => f.result.jobs.find(j => j.name === 'ios-storekit').conclusion = 'skipped',
+    f => f.result.jobs.find(j => j.name === 'ios-storekit').runner_id = 0,
+    f => f.result.jobs.find(j => j.name === 'ios').steps[0].conclusion = 'skipped',
+    f => f.result.jobs.find(j => j.name === 'ios-storekit').steps[0].name = 'Setup',
+    f => f.selection = all.replace('native=true', 'native=false'),
+  ]) {
+    const f = recovered();
+    change(f);
+    assert.equal(await f.check(), undefined, String(change));
+  }
+  const f = recovered();
+  const original = f.read;
+  let seen = false;
+  f.read = path => {
+    if (path.includes('event=pull_request')) {
+      if (seen) return { 'total_count': 1, 'workflow_runs': [{ ...f.run, id: 200, 'run_number': 56 }] };
+      seen = true;
+    }
+    return original(path);
+  };
+  assert.equal(await f.check(), undefined);
 });
 
 test('changed ranges, forks, stack layers and holds require normal checks', async () => {
@@ -81,7 +175,7 @@ test('a later red, repeated, incomplete or stale run cannot be hidden behind gre
   for (const change of [
     f => f.groups.total_count++, f => f.group.id++, f => f.group.head_sha = head, f => f.group.run_attempt++,
     f => f.runs.total_count++, f => f.runs.workflow_runs[1].run_number = 56, f => f.run.run_number--,
-    f => f.run.run_attempt++, f => f.run.workflow_id++, f => f.run.head_repository = { id: 8 },
+    f => f.run.run_attempt = 0, f => f.run.workflow_id++, f => f.run.head_repository = { id: 8 },
     f => f.run.status = 'in_progress', f => f.run.conclusion = 'failure', f => f.run.head_sha = base,
     f => f.run.event = 'workflow_dispatch', f => f.run.head_branch = 'other',
     f => f.run.created_at = new Date(now - 86400000).toISOString(),

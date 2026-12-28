@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
+import { confirmedMissingMacs } from './retry-native.mjs';
 
 const repo = 'trost-systems/snacklist';
 const repositoryId = 1429864759;
@@ -14,8 +15,8 @@ const sha = value => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value);
 const id = value => Number.isSafeInteger(value) && value > 0;
 const complete = (page, rows) => Array.isArray(rows) && rows.length > 0 && rows.length === page.total_count;
 
-function source(run, event, head, branch) {
-  return id(run.id) && run.run_attempt === 1 && run.event === event && run.workflow_id === workflow &&
+function source(run, event, head, branch, attempt = 1) {
+  return id(run.id) && run.run_attempt === attempt && run.event === event && run.workflow_id === workflow &&
     run.repository?.id === repositoryId && run.head_repository?.id === repositoryId &&
     run.path === '.github/workflows/ci.yml' && run.head_sha === head && run.head_branch === branch;
 }
@@ -40,7 +41,7 @@ function required(selection) {
 
 function covered(page, run, expected) {
   const jobs = page.jobs;
-  return complete(page, jobs) && jobs.every(j => j.run_id === run.id && j.run_attempt === 1 &&
+  return complete(page, jobs) && jobs.every(j => j.run_id === run.id && j.run_attempt === run.run_attempt &&
     j.head_sha === run.head_sha && j.status === 'completed' && ['success', 'skipped'].includes(j.conclusion)) &&
     new Set(jobs.map(j => j.name)).size === jobs.length &&
     expected.every(name => jobs.some(j => j.name === name && j.conclusion === 'success'));
@@ -88,6 +89,33 @@ export async function batchReuse(env, history, selection, read, now = Date.now()
   return verified;
 }
 
+function hasRange(jobs, marker) {
+  return jobs.find(j => j.name === 'changes')?.steps?.some(s => s.name === marker && s.conclusion === 'success');
+}
+
+// Each previous attempt must independently account for the entire range.
+// A test failure followed by a green retry still needs full queue CI.
+async function onlyMissingMac(run, attempt, expected, marker, read) {
+  const path = '/actions/runs/' + run.id + '/attempts/' + attempt;
+  const [prior, page] = await Promise.all([read(path), read(path + '/jobs?per_page=100')]);
+  if (!source(prior, 'pull_request', run.head_sha, run.head_branch, attempt) ||
+      prior.id !== run.id || prior.run_number !== run.run_number ||
+      prior.status !== 'completed' || prior.conclusion !== 'failure') return false;
+  const missing = await confirmedMissingMacs(prior, page, read);
+  if (!missing.length || !hasRange(page.jobs, marker)) return false;
+  return expected.every(name => page.jobs.some(job => job.name === name &&
+    (name === 'ci-ok' ? job.conclusion === 'failure' :
+      job.conclusion === 'success' || missing.includes(job.id))));
+}
+
+async function newestPullRun(read, head) {
+  const page = await read(runs + 'pull_request&head_sha=' + head + '&per_page=100');
+  const list = page.workflow_runs;
+  if (!complete(page, list) || !list.every(r => id(r.run_number)) ||
+      new Set(list.map(r => r.run_number)).size !== list.length) return;
+  return list.reduce((a, b) => a.run_number > b.run_number ? a : b);
+}
+
 export async function queueReuse(env, checkout, selection, read, now = Date.now()) {
   const { GITHUB_SHA: tip, GROUP_BASE: base, GITHUB_REF: ref } = env;
   const match = /^refs\/heads\/(gh-readonly-queue\/main\/pr-([1-9]\d*)-([a-f0-9]{40}))$/.exec(ref);
@@ -115,18 +143,33 @@ export async function queueReuse(env, checkout, selection, read, now = Date.now(
   const group = groups.workflow_runs?.[0];
   if (groups.total_count !== 1 || groups.workflow_runs?.length !== 1 ||
       !source(group, 'merge_group', tip, branch) || String(group.id) !== env.GITHUB_RUN_ID) return;
-  const page = await read(runs + 'pull_request&head_sha=' + head + '&per_page=100');
-  const list = page.workflow_runs;
-  if (!complete(page, list) || !list.every(r => id(r.run_number)) ||
-      new Set(list.map(r => r.run_number)).size !== list.length) return;
-  const run = list.reduce((a, b) => a.run_number > b.run_number ? a : b);
+  const run = await newestPullRun(read, head);
+  if (!run) return;
+  const attempt = run.run_attempt;
   const age = now - Date.parse(run.created_at);
-  if (!source(run, 'pull_request', head, pr.head.ref) || run.status !== 'completed' ||
+  if (![1, 2, 3].includes(attempt) || (attempt > 1 && !expected.includes('ios')) ||
+      !source(run, 'pull_request', head, pr.head.ref, attempt) || run.status !== 'completed' ||
       run.conclusion !== 'success' || !(age >= 0 && age < 86400000)) return;
-  const result = await read('/actions/runs/' + run.id + '/attempts/1/jobs?per_page=100');
-  if (!covered(result, run, expected)) return;
+  const result = await read('/actions/runs/' + run.id + '/attempts/' + attempt + '/jobs?per_page=100');
   const marker = ['PR range', number, base, head, tree].join(' ');
-  if (!result.jobs.find(j => j.name === 'changes').steps?.some(s => s.name === marker && s.conclusion === 'success')) return;
+  if (!covered(result, run, expected) || !hasRange(result.jobs, marker)) return;
+  if (attempt > 1) {
+    // GitHub copies unaffected jobs into later attempts. Require the actual
+    // native test steps on assigned runners in the successful job list.
+    for (const name of ['ios', 'ios-storekit']) {
+      const job = result.jobs.find(j => j.name === name);
+      if (!id(job?.runner_id) || !job.steps?.some(step =>
+        step.name === 'Run scripts/gates/' + name + '.sh' && step.conclusion === 'success')) return;
+    }
+    for (let i = 1; i < attempt; i++) {
+      if (!await onlyMissingMac(run, i, expected, marker, read)) return;
+    }
+    // A rerun or a new workflow event may have superseded the evidence.
+    const latest = await newestPullRun(read, head);
+    if (latest?.id !== run.id || latest.run_number !== run.run_number ||
+        !source(latest, 'pull_request', head, pr.head.ref, attempt) ||
+        latest.status !== 'completed' || latest.conclusion !== 'success') return;
+  }
   return run.id;
 }
 
