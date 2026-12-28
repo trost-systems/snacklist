@@ -6,7 +6,8 @@ import { unzipSync } from 'fflate';
 import { github, change, repoId, owner, Refusal, readState } from './github.mjs';
 import { observeStores } from './progress.mjs';
 import { readTicket } from './review-watch.mjs';
-import { confirmPlay, heldByPlay, requestPlayCheck, requestRollout, confirmRollout, renewRollout, rolloutAllowed } from './rollout.mjs';
+import { confirmPlay, heldByPlay, requestPlayCheck, requestRollout, requestAfterPlay, publisherRun,
+  confirmRollout, renewRollout, rolloutAllowed } from './rollout.mjs';
 import { sha } from './policy.mjs';
 
 const insist = (ok, message) => { if (!ok) throw new Refusal(409, message); };
@@ -221,7 +222,7 @@ export function nextStep(apple, play, parallel = false) {
   return 'blocked';
 }
 
-export function advance(data, input, now, submitOnly = false) {
+export function advance(data, input, now, submitOnly = false, publisherJob = null) {
   const row = data.releases[data.active];
   insist(row && row.identity === input.identity && row.notes === input.notes &&
     ['approved', 'authorized'].includes(row.status), 'Approval required');
@@ -229,6 +230,33 @@ export function advance(data, input, now, submitOnly = false) {
   const overlap = submitOnly && row.phase === 'submit-apple' && input.apple === 'review' &&
     input.play === 'absent' && heldByPlay(row, now);
   const checkingPlay = row.phase === 'submit-play' && !row.rollout && !row.rolloutRequest;
+  // A console publication can precede the approval card. Only the protected
+  // publisher can ask the owner to continue, and a different job must check
+  // the complete track again after the decision. Never replay a Play write.
+  const livePlay = !submitOnly && input.action === 'advance' && liveMode() &&
+    !process.env.GITHUB_ROLLOUT_CONTROLLER && publisherRun(publisherJob) && publisherJob !== row.lastJob &&
+    input.apple === 'ready' && input.play === 'live' && input.snapshot?.apple?.state === 'ready' &&
+    input.snapshot?.play?.state === 'live' && input.snapshot.play.live_build === row.build;
+  if (checkingPlay && livePlay && row.status === 'approved' && row.approvedBy === owner &&
+      row.reviewOnly === true && !row.retryRequired && !row.retryAllowed && !row.pausedAt && !row.resume &&
+      row.observed?.play === 'managed' && ['review', 'ready'].includes(row.observed.apple) &&
+      row.observed.at >= row.attemptedAt && row.observed.at <= now) {
+    observeStores(row, input, now);
+    requestAfterPlay(row, publisherJob, now);
+    return { step: 'blocked', rollout: true };
+  }
+  if (row.phase === 'submit-play' && row.rollout?.afterPlay &&
+      (!livePlay || !publisherRun(row.rollout.afterPlay) || publisherRun(publisherJob) <= publisherRun(row.rollout.afterPlay) ||
+        !rolloutAllowed(row))) {
+    delete row.rollout;
+    delete row.playReportedAt;
+    renewRollout(row);
+    row.status = 'pending';
+    row.attention = ['The verified Play release or Apple hold changed. Check both stores before continuing.'];
+    row.firstSeen = now;
+    for (const key of ['pushed', 'seen', 'reminded', 'fallback', 'lease']) delete row[key];
+    return { step: 'blocked' };
+  }
   const heldPair = checkingPlay && ['review', 'ready'].includes(input.apple) &&
     ['review', 'managed'].includes(input.play);
   const timedOut = checkingPlay && row.observed?.play === 'absent' &&

@@ -71,6 +71,28 @@ export function requestPlayCheck(row, now) {
 
 const challenge = () => randomBytes(24).toString('base64url');
 
+// Only a new workflow run qualifies. Retrying an earlier run would
+// reuse a check that predates the owner's decision.
+export function publisherRun(job) {
+  return typeof job === 'string' && /^[1-9]\d{0,16}-1$/.test(job) ? BigInt(job.split('-')[0]) : 0n;
+}
+
+// This request is created only after the release job verified the exact
+// public Play track. It conveys no grant and cannot use a cached held card.
+export function requestAfterPlay(row, job, now) {
+  if (!publisherRun(job) || row.phase !== 'submit-play' || row.observed?.apple !== 'ready' ||
+      row.observed.play !== 'live' || row.observed.at !== now || row.rollout || row.rolloutRequest ||
+      row.pausedAt || process.env.GITHUB_ROLLOUT_CONTROLLER) {
+    throw new Refusal(409, 'Require a fresh protected check of both builds');
+  }
+  row.rolloutRequest = { scope: scope(row), challenge: challenge(), at: now, afterPlay: job };
+  row.status = 'pending';
+  row.firstSeen = now;
+  row.attention = ['Google Play is already live with build ' + row.build +
+    '. Apple is holding this build. Review the remaining App Store and web release.'];
+  for (const key of ['pushed', 'seen', 'reminded', 'fallback', 'lease']) delete row[key];
+}
+
 export function rolloutAllowed(row) {
   return row.rollout?.by === owner && Number.isSafeInteger(row.rollout.at) &&
     row.rollout.scope === scope(row) && !row.rolloutRequest && !row.pausedAt &&
@@ -103,6 +125,16 @@ export function requestRollout(row, now) {
 // report cannot substitute for this owner-only decision.
 export function confirmRollout(row, body, now) {
   const request = row.rolloutRequest;
+  const afterPlay = request?.afterPlay;
+  if (afterPlay !== undefined) {
+    if (body.afterPlay !== true || request.github || process.env.GITHUB_ROLLOUT_CONTROLLER ||
+        !publisherRun(afterPlay) || afterPlay !== row.lastJob || row.reviewOnly !== true || row.rollout ||
+        row.approvedBy !== owner || row.observed?.play !== 'live') {
+      throw new Refusal(409, 'Review the current Apple and web release');
+    }
+  } else if (body.afterPlay !== undefined) {
+    throw new Refusal(409, 'Review the current Apple and web release');
+  }
   if (request?.github) {
     // Resuming a refusal restarts read-only observation. Only a new
     // verified GitHub run can approve publication.
@@ -141,12 +173,15 @@ export function confirmRollout(row, body, now) {
   }
   if (!request || body.resume !== undefined || body.rollout !== request.challenge || !/^[\w-]{32}$/.test(request.challenge) ||
       row.phase !== 'submit-play' || row.observed?.at !== request.at ||
-      row.observed.apple !== 'ready' || row.observed.play !== 'managed' ||
+      row.observed.apple !== 'ready' || row.observed.play !== (afterPlay ? 'live' : 'managed') ||
       request.scope !== scope(row) || now < request.at || row.retryRequired || row.retryAllowed ||
       process.env.GUARD_MODE !== 'ship') {
     throw new Refusal(409, 'Review the current rollout request');
   }
-  row.rollout = { scope: request.scope, at: now, by: owner };
+  row.rollout = { scope: request.scope, at: now, by: owner, ...(afterPlay && { afterPlay }) };
+  // Skip the summary-only monitor. The next protected publisher has to
+  // recheck the complete release before it can request Apple distribution.
+  if (afterPlay) row.playReportedAt = request.at;
   delete row.rolloutRequest;
 }
 

@@ -76,7 +76,9 @@ export const POST = restrict(async request => {
             input.apple !== 'live' || input.play !== 'live') throw new Refusal(409, 'New public check required');
       } else if (item.lastJob === job) throw new Refusal(409, 'Run already used');
       verifyObservation(s, item, input, false);
-      const result = advance(s, input, now);
+      // Only this authenticated release job has checked the full production
+      // track and both localizations. A reader summary cannot establish that.
+      const result = advance(s, input, now, false, job);
       if (continuation && item.recoveryReview) item.recoveryReview.consumed = true;
       if (follow && result.step !== 'web') throw new Refusal(409, 'Public builds did not match');
       delete item.publicCheck;
