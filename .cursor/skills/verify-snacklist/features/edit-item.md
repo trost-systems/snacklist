@@ -2,7 +2,9 @@
 
 Every item on the list has a name („Bezeichnung“ / "Name"), an optional brand („Marke“ / "Brand"), details („Eigenschaften“ / "Details", like "Größe 3" or "1,5 %") and a quantity („Menge“ / "Quantity"). The row shows the quantity in bold in front of the name („6× Bananen“; a quantity of 1 is not shown), and under the name "Marke · Eigenschaften" when either is set. A tap on the name, quantity or details opens the edit sheet from the bottom. Only the leading checkbox ticks the item off. A swipe across the row does nothing. The sheet edits fields, moves the item to another store (not to another category: users have no category chip, `ed-hide-categories`) and, in a household with several lists, to another list (group „Liste“ / "List", one button per list). Below that every open item's sheet has the checkbox „Ich bringe das“ / "I'll bring it": ticked, a field „Wie viel?“ / "How much?" (hint „z. B. 2“) appears, and other members' claims are listed under it (lists-and-claims). It has no delete since job 149: ticking an item off removes it.
 
-## Market preview
+<a id="market-preview"></a>
+
+## Market
 
 **Product photo preview.** Run `test/list/product_photo_test.dart` or open **Studio → Market → Produktfoto** in Widgetbook. The sample photo, item name and checkbox have separate actions. Open the photo and zoom with two fingers. Pan onto “300 ml”. A downward pan while zoomed must leave the image open. Return to fit and swipe down. Check the same list and no item write. Repeat using X, Back, Escape, large text and a rotated window. The [study](../../../../design/studio/web/photo/README.md) supplies a local image only. On iPhone and Android the photo and its zoom limits start below the clock. Switch the device appearance while zoomed. The canvas follows the phone even when the app theme is fixed. Keep the same zoom and the same position in the list after closing. Verified on 27 December 2026 at local commit `976fcaa031e1` (app library tree `2b9f16dc65c3`).
 

@@ -54,9 +54,13 @@ let failed = null;
 try {
   await signIn(page, L, user);
   await context.setOffline(true);
-  await page.getByRole('button', { name: /^Offline:/ }).first().waitFor({ timeout: 15_000 }).catch(() => {});
+  const indicator = page.getByRole('button', { name: /^Offline[:.]/ });
+  await indicator.waitFor({ timeout: 15_000 });
+  await capture(page, dir, '00-offline');
   log(`offline as ${user.handle}; adding ${lines.length} lines`);
   await addAll({ online: false });
+  await indicator.waitFor({ timeout: 15_000 });
+  if ((await fresh()).length) throw new Error('Rows reached the server before reconnecting');
   await capture(page, dir, '01-added-offline');
   await context.setOffline(false);
   // Synced in the order they were added, so the rows pair with the lines by position.

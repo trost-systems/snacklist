@@ -22,7 +22,7 @@ Try 150% and 200% at 320 and 358 px. When the full question would shrink, the fi
 
 **New store in item details.** With `open-store-app`, create a store via the store chip. Back from the optional app step should preserve the typed name. Choose a shortcut or skip the app. A new store exists separately from the item's assignment. Cancelling an edit preserves the old assignment. Last verified with the [store app step](store-apps.md#market-store-details-preview) on 21 December 2026 at local commit `aff33fe8`.
 
-**Fresh list.** In the [Market preview](#market-preview), wait for initial sync on an empty list with no recently used items. Tap one of the four illustrated choices. Expect one unchecked item and compact details without a keyboard. Close details and check that First steps appears below the item. On a fresh [pre-sign-up draft](onboarding.md#market-first-list-preview), the four choices add local rows and the field uses bundled suggestions. No account data is fetched to offer these choices. Last verified on 20 December 2026 at local commit `3040b025` with Flutter tests and local phone browser emulation.
+**Fresh list.** Wait for initial sync on an empty list with no recently used items. Tap one of the four illustrated choices. Expect one unchecked item and compact details without a keyboard. Close details and check that First steps appears below the item. On a fresh [pre-sign-up draft](onboarding.md#market-first-list-preview), the four choices add local rows and the field uses bundled suggestions. No account data is fetched to offer these choices. Last verified on 20 December 2026 at local commit `3040b025` with Flutter tests and local phone browser emulation.
 
 **Market recovery.** Check off a matching item in Suggestions and start another query. Its Undo stays above the keyboard and leaves that new query intact. At 200% in German the action has room to wrap onto its own line. [Full recipe](tick-and-undo.md). Last verified for this interaction on 20 December 2026 at local commit `b0a1a1ce` with Flutter widget tests.
 
@@ -95,6 +95,8 @@ Preconditions:
 - **Stable rows** (`qa-stable-rows`). `node journeys/input-stable-rows.mjs <dir> --expect on` on a build with `VH_FLAGS_OFF=on-device-catalog`, `--expect off` on one with `VH_FLAGS_FULL=0` (SKILL.md's journey table); both passed on af0287cf, 2026-11-19. On the plain users' build `--expect on` FAILS by design: with `on-device-catalog` also on the server's answer changes no row, so the journey's control proves nothing (2026-11-19, af0287cf).
 
 ## Gotchas
+
+- On a fresh German seed, `helpers/drive.sh quick-add` types „Joghu“, selects the first catalogue suggestion and checks the active row and author. If the textbox value and painted field disagree, compare `01-empty-editor.png` with its ARIA snapshot. The journey refocuses once before adding. This recovery was exercised on two local seeds on 28 December 2026 at `6268578e`. It does not prove first-keystroke reliability.
 
 - `VH_FLAGS_FULL=0` builds the flag-off sheet (what the e2e specs see): there, while the server answers slowly, „Wie getippt“ can still show an older text („K“ while the field says „Kefir“), and a tap adds that text. `input-stable-rows.mjs --expect off` reproduces it on purpose (driven 2026-11-16 on c2183ca6).
 - The mouse wheel scrolls the list anywhere, the add band and the tab pill included (job 159: `ScrollThrough` hands their wheel events to the page under them). `reveal` still points above the band.

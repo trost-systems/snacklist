@@ -1,6 +1,6 @@
 # Getting started
 
-**Market pilot.** Turn on Reduce Motion during a guided step. The progress bar immediately shows the current step. Turn it off again and progress should animate normally. This applies to the existing start flow independently of the first-trip experiment. Last verified locally on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
+**Market.** Turn on Reduce Motion during a guided step. The progress bar immediately shows the current step. Turn it off again and progress should animate normally. This applies to the existing start flow independently of the first-trip experiment. Last verified locally on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`).
 
 Choose **Get started**, then **New list** or **Join with a code**. On a
 signed-in account without lists the welcome screen offers the same choices.
@@ -17,26 +17,26 @@ Last verified on 27 December 2026 in local Flutter tests based on `33d0999d` wit
 
 ## Market first list preview
 
-**Leave setup.** With the complete Market preview, the X „Einrichtung verlassen“ / "Leave setup" opens a Market decision: stay, sign in or sign out, and discard. Soft still uses the old dialog. Last verified in Flutter tests on 23 December 2026 with `market_entry_test.dart`.
+**Leave setup.** The X „Einrichtung verlassen“ / "Leave setup" opens a Market decision: stay, sign in or sign out, and discard. Soft still uses the old dialog. Last verified in Flutter tests on 23 December 2026 with `market_entry_test.dart`.
 
 
 
-**When adding several stores.** With `open-store-app` and the complete Market preview, pick Lidl and REWE on a phone set to Germany. Continue and choose only the first app. Both stores must remain, in order, and only Lidl should have a shortcut. Compare **Skip for now**, which keeps both stores without apps, and **Skip** at the store selection itself, which keeps none. Back should keep the draft. Reopen private list settings to rename the list and check that an unchanged set of stores does not prompt again. Last verified 21 December 2026 on local commit `aff33fe8` with `stores_linked_test.dart` and `market_first_test.dart`.
+**When adding several stores.** With `open-store-app`, pick Lidl and REWE on a phone set to Germany. Continue and choose only the first app. Both stores must remain, in order, and only Lidl should have a shortcut. Compare **Skip for now**, which keeps both stores without apps, and **Skip** at the store selection itself, which keeps none. Back should keep the draft. Reopen private list settings to rename the list and check that an unchanged set of stores does not prompt again. Last verified 21 December 2026 on local commit `aff33fe8` with `stores_linked_test.dart` and `market_first_test.dart`.
 
 **Setup recovery.** On a disposable test stack, delay the first two overlapping `my_shopping_lists` reads after `create_independent_list`. Return the first successful response while the second is still out. The first read is superseded. The app should recheck membership once, save the original item and open the list. Verify one creation, one item, then reload. If membership remains unresolved, expect a retry that keeps the original request and item IDs. Check with `market-first-trip` on and off. Last verified on 20 December 2026 at local commit `66799e09` with Flutter regression tests and delayed local responses on both emulated phones.
 
-Use the [Market preview flags](quick-add.md#market-preview) and the [independent list pilot](../../../../docs/INDEPENDENT_LISTS.md) with disposable local data. Start signed out with no draft. In this example the guided start and code-entry route are enabled. Keep the existing feature switches, consent gate and sign-in options intact.
+Use a normal release build with [independent lists](../../../../docs/INDEPENDENT_LISTS.md) and disposable local data. Start signed out with no draft. In this example the guided start and code-entry route are enabled. Keep the existing feature switches, consent gate and sign-in options intact.
 
 1. On a fresh device choose **Los geht's** / **Get started**. Check both choices on the usage question in separate runs. Each leads to **Deine erste Liste** / **Your first list**. **Ich habe schon ein Konto** / **I already have an account** takes the direct sign-in route.
 2. Tap **Olivenöl** / **Olive oil** once. Check its local-only label and the count. In the full-height suggestions enter “3 Äpfel” or “2 bananas” with `typeInto`, tap the first result and confirm a second row. Try an existing name with different case. No duplicate appears. Remove a draft choice with the cross beside it.
 3. Open **Name und Läden** / **Name and stores**. Compare Cancel with Done. A blank name stays in the form. Choose an available store or add a custom store. Reload before continuing. Verify the items, quantities, name and store. Sign up through the local service. On the server check one list, the saved store and the original items with the expected amounts. Check that a second setup attempt does not duplicate rows.
 4. Choose **Mit Code beitreten** / **Join with a code** while a private draft has changes. Use an eight-character code from a second test user. Confirm the sender, list and audience. Cancel the discard warning. Go back, reload and verify that the draft survived. Repeat and discard. Expect the account choice and unchanged items on the host’s list. A pristine draft needs no discard prompt. Never share real invite credentials in evidence.
 5. On a second device start empty. See [the fresh list](quick-add.md#market-preview) after sign-up. Confirm the new prompt differs from [the last tick](tick-and-undo.md). Also try losing connectivity at setup. If the private-list pilot becomes unavailable, the draft stays local for retry. Do not enable a shared or production switch for this test.
-6. Without independent lists, check the existing household kind, name, stores and first purchase sequence. With Market off, check both ordinary starts. Verify that late flags preserve the typed email, long translations remain readable, the legal links can be reached with large text and the short landscape layout shows Get started.
+6. Verify that late flags preserve the typed email, long translations remain readable, the legal links can be reached with large text and the short landscape layout shows Get started.
 
 [Study, captures and reproduction commands](../../../../design/studio/entry/FIRST.md). Last verified for the preview on 20 December 2026 at local commit `3040b025` with Flutter tests and local web builds in Chromium and WebKit phone emulation. Native provider sheets and physical assistive technologies still need device review.
 
-With the complete Market preview and `hide-categories`, an older or household setup that still offers **Skip** and the store hint directs the shopper to **Liste → Läden** / **List → Stores**. With category editing or the usual design, the hint keeps **Anpassen** / **Edit**. With `open-store-app` the hint is absent. Last verified on 21 December 2026 at 23d45e46 in `stores_linked_test.dart`.
+On older builds, a setup that still offers **Skip** and the store hint directs the shopper to **Liste → Läden** / **List → Stores**. With category editing or the usual design, the hint keeps **Anpassen** / **Edit**. With `open-store-app` the hint is absent. Last verified on 21 December 2026 at 23d45e46 in `stores_linked_test.dart`.
 
 ## Market first trip preview
 

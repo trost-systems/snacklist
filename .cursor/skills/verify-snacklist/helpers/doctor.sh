@@ -18,15 +18,13 @@ check "instance record $VH_INSTANCE" "run helpers/launch.sh" test -f "$VH_INSTAN
 [[ -f $VH_INSTANCE ]] || { echo "doctor: no instance; nothing else to check"; exit 1; }
 check "supabase stack $VH_PROJECT_ID up (API, Auth, Realtime)" "run helpers/launch.sh" stack_running
 migrations_match() {
-  local applied files
-  applied="$(docker exec "supabase_db_$VH_PROJECT_ID" psql -U postgres -tAc 'select count(*) from supabase_migrations.schema_migrations')"
-  files="$(find "$REPO_ROOT/supabase/migrations" -name '*.sql' | wc -l)"
-  [[ $applied == "$files" ]]
+  local difference
+  difference="$(stack_migrations_diff)" && [[ -z $difference ]]
 }
 check "migrations applied = files in supabase/migrations" "supabase db reset in the repo, then helpers/launch.sh --fresh" migrations_match
 user_switches_on() {
   [[ "$(docker exec "supabase_db_$VH_PROJECT_ID" psql -U postgres -tAc \
-    "select count(*) from public.app_switches where key in ($VH_USER_SWITCHES) and not enabled")" == 0 ]]
+    "select count(*) from unnest(array[$VH_USER_SWITCHES]) as required(key) where not exists (select 1 from public.app_switches s where s.key = required.key and s.enabled)")" == 0 ]]
 }
 check "server switches users have are on ($VH_USER_SWITCHES)" "helpers/launch.sh (turns them on), or restore what a journey left off" user_switches_on
 check "functions answer ($(vh_json apiUrl 2>/dev/null)/functions/v1/health)" "helpers/cleanup.sh, then helpers/launch.sh (restarts the stack)" \
@@ -34,7 +32,7 @@ check "functions answer ($(vh_json apiUrl 2>/dev/null)/functions/v1/health)" "he
 own_server() {
   local pid
   pid="$(vh_server_pid)"
-  [[ -n $pid && $pid == "$(vh_json serverPid)" ]] && tr '\0' ' ' <"/proc/$pid/cmdline" | grep -q "serve.mjs $VH_BUILD_DIR $VH_WEB_PORT"
+  [[ -n $pid && $pid == "$(vh_json serverPid)" ]] && vh_own_server "$pid"
 }
 check "web server on $VH_WEB_URL is ours" "helpers/launch.sh (starts it); if another process holds the port, set VH_WEB_PORT" own_server
 check "web build matches the source (app/ at HEAD + local edits)" "helpers/launch.sh (rebuilds)" \
@@ -47,7 +45,7 @@ signs_in() {
     import { apiAs, instance, member } from '$VH_HELPERS/lib.mjs';
     const inst = instance(); const user = member(inst);
     const api = await apiAs(inst, user);
-    const { data, error } = await api.from('household_members').select('household_id').eq('user_id', user.id);
+    const { data, error } = await api.from('household_members').select('household_id').eq('user_id', user.id).eq('household_id', user.householdId);
     if (error || data.length !== 1 || data[0].household_id !== user.householdId) process.exit(1);"
 }
 check "first member signs in and belongs to the seeded household" "helpers/launch.sh --fresh" signs_in

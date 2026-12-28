@@ -9,7 +9,7 @@ set -euo pipefail
 source "$(dirname "$0")/env.sh"
 
 feature="${1:-}"
-[[ -n $feature ]] || { echo "usage: drive.sh <feature-id> [args]; ids: $(find "$VH_SKILL/features" -name '[a-z]*.md' -printf '%f\n' | sed 's/\.md$//' | sort | tr '\n' ' ')" >&2; exit 64; }
+[[ -n $feature ]] || { echo "usage: drive.sh <feature-id> [args]; ids: $(printf '%s\n' "$VH_SKILL"/features/[a-z]*.md | sed 's#.*/##;s/\.md$//' | sort | tr '\n' ' ')" >&2; exit 64; }
 shift
 [[ -f $VH_SKILL/features/$feature.md ]] || { echo "no feature $feature in $VH_SKILL/features/" >&2; exit 64; }
 "$VH_HELPERS/doctor.sh" >/dev/null || { echo "doctor fails; run helpers/doctor.sh to see why" >&2; exit 1; }

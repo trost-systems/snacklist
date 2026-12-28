@@ -2,7 +2,7 @@
 
 Snacklist has a Home Screen widget on iPhone and Android. The public announcement covers the count, changes after using the app and tapping to open it. This does not require Premium. See the tested claims in the `home-widgets` release record.
 
-**Market pilot.** Change the personal colour without touching a grocery. The Home Screen widget should change too. Check both system appearances, small and medium sizes, large text, sign-out and a switch back out of the pilot. With little space the count and available actions come first. The list and Add links still open the app. No grocery can be checked off from the widget. Last verified locally on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`). Local proof covers both parsers, app updates and a separate iOS layout review. Verify both native launchers before promising placement details.
+**Market.** Change the personal colour without touching a grocery. The Home Screen widget should change too. Check both system appearances, small and medium sizes, large text, sign-out and switching lists. With little space the count and available actions come first. The list and Add links still open the app. No grocery can be checked off from the widget. Last verified locally on 26 December 2026 against `82fbe761` with the pilot changes (app tree `561694f23cda`). Local proof covers both parsers, app updates and a separate iOS layout review. Verify both native launchers before promising placement details.
 
 ## Sub-features
 
@@ -25,7 +25,7 @@ Preconditions:
 - Not on the web: the web build has no widgets and ignores the widget links. Nothing here is drivable with Playwright.
 
 - **App side.** `cd app && flutter test test/home_widget` (what the widget gets, when, and what a tap opens; 22 tests pass on 2026-11-09). **Android parser.** The CI job `android` (`scripts/gates/android.sh`) runs `WidgetPayloadTest` (6 JVM tests) and logs `android unit tests: name="com.snacklist.app.widget.WidgetPayloadTest" tests="6" …`. Details: `.cursor/skills/verify-family-groceries/features/home-widgets.md`.
-- **Guides.** Verify both localized widget guides are public. The pilot appearance remains a separate release decision.
+- **Guides.** Verify both localized widget guides are public.
 
 ## Gotchas
 

@@ -19,6 +19,7 @@ shellcheck "${shell_files[@]}"
 (cd tool/lint/ts && deno fmt --check && deno lint)
 deno run --allow-all tool/lint/ts/strict.ts
 scripts/check-gates.sh
+python3 -B .cursor/skills/verify-snacklist/helpers/test_verify_coverage.py
 scripts/ci-changes-test.sh
 scripts/ios/build-for-testing-test.sh
 node --test scripts/ci/impact.test.mjs scripts/ci/retry-native.test.mjs scripts/ci/queue-reuse.test.mjs
