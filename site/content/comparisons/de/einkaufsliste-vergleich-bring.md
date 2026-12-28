@@ -1,20 +1,18 @@
 ---
-title: "Snacklist im Vergleich zu Bring! (Stand: 22.11.2026)"
-description: "Snacklist und Bring! nebeneinander: Funktionen mit Quelle und Datum. Wo Bring! heute mehr bietet, steht auch da. Stand: 22.11.2026."
+title: "Snacklist im Vergleich zu Bring!"
+description: "So unterscheiden sich Snacklist und Bring! bei gemeinsamen Listen, Sortierung und weiteren Funktionen. Angaben zu Bring! vom 22.11.2026, zu Snacklist vom 28.12.2026."
 slug: einkaufsliste-vergleich-bring
 locale: de
-updated: 2026-11-22
+updated: 2026-12-28
 ---
 
-# Snacklist im Vergleich zu Bring! (Stand: 22.11.2026)
+# Snacklist im Vergleich zu Bring!
 
-**Stand: 22.11.2026.** Hier siehst du Snacklist und Bring! nebeneinander, mit Funktionen, die man nachlesen kann. Wir sagen auch klar, wo Bring! heute mehr bietet. Dann kannst du in Ruhe entscheiden, was zu dir passt.
-
-Die Angaben zu Bring! stammen aus einer datierten Quelle: dem Google-Play-Store-Eintrag von Bring! vom 22.11.2026. Die Angaben zu Snacklist sind unsere eigenen. Nächste Prüfung: spätestens 22.05.2027.
+Die Angaben zu **Bring!** stammen aus dem Google-Play-Store-Eintrag vom **22.11.2026**. Die Angaben zu **Snacklist** haben wir am **28.12.2026** aktualisiert. Wir prüfen den Vergleich spätestens am 22.05.2027 erneut.
 
 ## Kurz gesagt
 
-- Snacklist ist eine gemeinsame Einkaufsliste für den Haushalt, ohne Werbung. Deine Liste folgt dem Weg durch den Laden, und du bringst deine Läden in deine Reihenfolge.
+- Bei Snacklist entscheidest du für jede Liste, mit wem du sie teilst. Deine Liste folgt dem Weg durch den Laden, und du bringst deine Läden in deine Reihenfolge.
 - Bring! hat heute den größeren Funktionsumfang: Rezepte, Angebote und Prospekte, Kundenkarten und Fotos an Artikeln.
 
 ::: until launch-stage
@@ -29,13 +27,14 @@ Beide Apps sind öffentlich verfügbar. Snacklist gibt es im App Store, bei Goog
 
 | | Snacklist | Bring! |
 |---|---|---|
-| Gemeinsame Liste | Gemeinsame Listen für den Haushalt, live auf jedem Gerät | „Gemeinsame Einkaufsliste kostenlos“; „Einkaufsliste kostenlos in Echtzeit teilen“ mit Haushalt, WG, Büro |
+| Gemeinsame Liste | Jede Liste lässt sich einzeln teilen, Änderungen erscheinen live auf allen Geräten | „Gemeinsame Einkaufsliste kostenlos“; „Einkaufsliste kostenlos in Echtzeit teilen“ mit Haushalt, WG, Büro |
 | Werbung | Keine Werbung | Store-Label: „Enthält Werbung“ und „In-App-Käufe“ |
 | Dunkel- und Hellmodus | Ja (System, Hell oder Dunkel) | Dunkel- und Hellmodus |
 | Eintragen per Sprache | Mikrofon in der App, auf Deutsch oder Englisch | Per Sprachbefehl |
 | Eintragen per Suche | Vorschläge beim Eintragen | Intelligente Suche mit Vorschlägen |
 | Mengen | Ja | Details und Mengen |
-| Mehrere Listen | Mehrere Listen pro Haushalt, zum Beispiel Wocheneinkauf und Baumarkt | Mehrere Listen |
+| Mehrere Listen | Zum Beispiel eine geteilte Liste für den Wocheneinkauf und eine private für den Baumarkt | Mehrere Listen |
+| Benachrichtigungen bei Änderungen | Neue Einträge sind in der Liste markiert. Auf unterstützten Handys kannst du eine Mitteilung einschalten, wenn jemand etwas hinzufügt. | Automatische Benachrichtigungen über Änderungen |
 
 Quelle: Bring! Einkaufsliste & Rezepte, Google Play Store-Eintrag (de-DE), abgerufen am 22.11.2026, https://play.google.com/store/apps/details?id=ch.publisheria.bring&hl=de&gl=DE
 
@@ -44,7 +43,7 @@ Quelle: Bring! Einkaufsliste & Rezepte, Google Play Store-Eintrag (de-DE), abger
 
 | | Snacklist | Bring! |
 |---|---|---|
-| Sortierung | Snacklist sortiert deine Artikel automatisch nach Laden und in der Reihenfolge, in der du durch den Laden gehst, und merkt sich, in welchen Laden was gehört; die Läden ordnest du per Drag, für den ganzen Haushalt gemeinsam | Automatisches Gruppieren und Sortieren; Kategorien lassen sich an die Gänge im eigenen Supermarkt anpassen |
+| Sortierung | Snacklist merkt sich, in welchen Laden was gehört, und sortiert die Artikel nach deinem Weg durch den Laden. Die Reihenfolge der Läden gilt für alle auf der jeweiligen Liste. | Automatisches Gruppieren und Sortieren; Kategorien lassen sich an die Gänge im eigenen Supermarkt anpassen |
 | Läden | Optional deutsche Standard-Läden; eigene Läden legst du selbst an | Mehrere Listen, zum Beispiel für Geschäfte, Anlässe oder Personen |
 
 Quelle: Bring! Einkaufsliste & Rezepte, Google Play Store-Eintrag (de-DE), abgerufen am 22.11.2026, https://play.google.com/store/apps/details?id=ch.publisheria.bring&hl=de&gl=DE
@@ -60,7 +59,6 @@ Das gibt es bei Bring!, aber nicht in Snacklist (Stand: 22.11.2026):
 | Angebote und Prospekte | Nicht enthalten | Angebote und Prospekte von Händlern in der Nähe, Benachrichtigungen optional |
 | Kundenkarten | Nicht enthalten | Kundenkarten in „Bring! Wallet“ |
 | Fotos an Artikeln | Nicht enthalten | Eigene Fotos an Artikeln |
-| Benachrichtigungen bei Änderungen | Keine Push-Benachrichtigungen; neue Einträge werden in der Liste markiert | Automatische Benachrichtigungen über Änderungen |
 | Dringlichkeit markieren | Nicht enthalten | Dringlichkeit markieren |
 | Kachel- oder Listenansicht | Nur Listenansicht | Kachel- oder Listenansicht |
 
@@ -72,8 +70,8 @@ Wenn du Rezepte, Prospekte oder Kundenkarten in deiner Einkaufs-App haben willst
 
 ## Was Snacklist ausmacht
 
-- **Reihenfolge deines Ladens:** Snacklist sortiert deine Artikel automatisch nach Laden und in der Reihenfolge, in der du durch den Laden gehst, und merkt sich, in welchen Laden was gehört. Die Läden ziehst du in die Reihenfolge, in der du sie besuchst; die Reihenfolge gilt für den ganzen Haushalt. Optional gibt es deutsche Standard-Läden als Startpunkt, und eigene Läden legst du selbst an.
-- **Eine Liste für den Haushalt:** Alle sehen Änderungen live auf jedem Gerät. Jedes Haushaltsmitglied kann einladen: oben links in der Liste auf den Namen des Haushalts tippen, dann auf „Einladen“, mit einem 8-stelligen Code oder einem Link.
+- **Dein Weg durch die Läden.** Zieh die Läden in die Reihenfolge, in der du sie besuchst. Du kannst deutsche Standard-Läden als Startpunkt nutzen oder deine eigenen anlegen.
+- **Eine Liste teilen.** Tippe oben links auf den Listennamen. Öffne das Menü neben der gewünschten Liste und tippe auf **Einladen** und dann auf **Link und Code erstellen**. Teile den Link oder den Code. Die Einladung gilt nur für diese Liste.
 - **Schnell eintragen:** Mengen und Vorschläge, dazu Einsprechen mit dem Mikrofon in der App, auf Deutsch oder Englisch.
 - **Datenschutz:** Nutzungsdaten werden nur mit deiner Einwilligung erfasst.
 - **Sprachen:** Deutsch und Englisch.
@@ -81,11 +79,13 @@ Wenn du Rezepte, Prospekte oder Kundenkarten in deiner Einkaufs-App haben willst
 
 ## Mit KI-Assistenten verbinden (MCP)
 
-Du kannst Snacklist mit KI-Assistenten verbinden, die MCP unterstützen. Der Assistent kann Artikel lesen, hinzufügen (auch mehrere auf einmal, mit Mengen), ändern (Name, Menge, Marke, Eigenschaften), als gekauft abhaken, wieder auf die Liste setzen, mit einem ähnlichen Artikel zusammenführen, löschen und in einen anderen Laden oder eine andere Liste verschieben. Außerdem kann er Läden und Listen lesen. Personen einladen oder entfernen kann er nicht, und an Kontodaten kommt er nicht.
+Mit Snacklist Premium kannst du einen KI-Assistenten verbinden, der MCP unterstützt. Auf der freigegebenen Liste kann er zum Beispiel Zutaten für mehrere Gerichte mit Mengen eintragen, Artikel ändern, abhaken oder löschen. Er kann niemanden einladen oder entfernen.
 
-Die Schritt-für-Schritt-Anleitung findest du hier: [Anleitung: Snacklist mit Claude verbinden](https://snacklist.app/de/anleitungen/claude). Die Adresse zum Eintragen findest du in der App unter Mehr > Zugänge, unter „Zugriffsschlüssel“.
+Öffne **Mehr** → **Integrationen & Zugänge** und tippe auf **Anleitung kopieren**. Schick die Nachricht im Chat deiner KI-App ab. Prüfe vor dem Bestätigen, welche Liste du freigibst.
 
-Zugriff beenden: in der App unter Mehr > Zugänge > „Verbundene Apps“ das Trennen-Symbol antippen und „Trennen“ wählen. Der Zugriff endet sofort.
+Die Schritt-für-Schritt-Anleitung findest du hier: [Anleitung: Snacklist mit Claude verbinden](https://snacklist.app/de/anleitungen/claude).
+
+Unter **Mehr** → **Integrationen & Zugänge** → **Verbundene Apps** kannst du die Verbindung wieder trennen.
 
 ## Wann gibt es Snacklist?
 
@@ -135,10 +135,10 @@ Ja. Snacklist gibt es im App Store, bei Google Play und im Browser.
 Ja. Bei Snacklist sprichst du über das Mikrofon in der App, in der Sprache der App (Deutsch oder Englisch). Bring! nennt Eintragen per Sprachbefehl. (Quelle: Bring!-Store-Eintrag, Stand 22.11.2026)
 
 **Kann ich Snacklist mit einem KI-Assistenten nutzen?**
-Ja, mit KI-Assistenten, die MCP unterstützen. Sie können deine Artikel lesen, hinzufügen, ändern, abhaken, wieder auf die Liste setzen, zusammenführen und löschen.
+Ja, mit Snacklist Premium und einem KI-Assistenten, der MCP unterstützt. Du entscheidest, welche Liste du freigibst.
 
-**Gilt die Reihenfolge im Laden für den ganzen Haushalt?**
-Ja. Die Ladenreihenfolge gehört dem Haushalt und gilt für alle, die dazugehören.
+**Wer sieht die Reihenfolge der Läden?**
+Alle, die dieselbe Liste nutzen. Jede Liste hat ihre eigene Reihenfolge.
 
 **Wie aktuell ist dieser Vergleich?**
 Stand ist der 22.11.2026. Die nächste Prüfung ist spätestens am 22.05.2027. Etwas stimmt nicht mehr? Schreib uns an hello@snacklist.app – wir prüfen und korrigieren.

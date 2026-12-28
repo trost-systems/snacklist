@@ -9,7 +9,7 @@ import process from 'node:process';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { parseArgs, serve } from './lib.mjs';
+import { contrast, parseArgs, parseRgb, serve } from './lib.mjs';
 
 const args = process.argv.slice(2);
 const shotsAt = args.indexOf('--shots');
@@ -70,6 +70,18 @@ function state(card) {
   });
 }
 
+async function checkSelection(card, run) {
+  const [fill, line, edge, transitions] = await card.locator('[aria-pressed="true"]').evaluate((button) => {
+    const face = getComputedStyle(button.querySelector('.face'));
+    const wall = getComputedStyle(button, '::before');
+    const transitions = [getComputedStyle(button), face, wall].map((style) => style.transitionProperty);
+    return [face.backgroundColor, face.borderTopColor, wall.borderBottomColor, transitions];
+  });
+  expect(transitions.every((p) => p === 'none'), `${run}: reduced motion should release immediately, got ${transitions}`);
+  const ratio = Math.min(...[line, edge].map((colour) => contrast(parseRgb(fill), parseRgb(colour))));
+  expect(ratio >= 3, `${run}: selected face ${fill}, border ${line}, edge ${edge} (${ratio.toFixed(2)}:1)`);
+}
+
 for (const locale of ['de', 'en']) {
   const routes = ROUTES[locale];
   const stores = Object.keys(routes);
@@ -87,6 +99,7 @@ for (const locale of ['de', 'en']) {
     for (const scheme of ['light', 'dark']) {
       const run = `${locale} ${width} ${scheme}`;
       const { card, errors, close: done } = await open(locale, { width, scheme });
+      await checkSelection(card, run);
       for (const store of [stores[1], stores[3], stores[0], home]) {
         await card.getByRole('button', { name: store }).click();
         const now = await state(card);
@@ -95,6 +108,7 @@ for (const locale of ['de', 'en']) {
         expect(now.name === store, `${run} ${store}: list named ${now.name}`);
         const moved = await card.evaluate((el) => [...el.querySelectorAll('.store-route li')].flatMap((li) => li.getAnimations()).length);
         expect(moved === 0, `${run} ${store}: ${moved} row animations with reduced motion`);
+        await checkSelection(card, `${run} ${store}`);
         if (shots) await card.screenshot({ path: join(shots, `${locale}-${width}-${scheme}-${stores.indexOf(store)}.png`) });
       }
       expect(errors.length === 0, `${run}: console ${errors.join(' | ')}`);

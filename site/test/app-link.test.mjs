@@ -120,11 +120,15 @@ test('the download card groups the badges with a 33-module QR and the compact ap
     assert.equal(svg.getAttribute('viewBox'), '0 0 33 33', '25 modules plus a quiet zone of 4');
     const modules = [...svg.querySelector('path').getAttribute('d').matchAll(/M(\d+) (\d+)h1v1h-1z/g)];
     assert.ok(modules.every(([, x, y]) => Number(x) >= 4 && Number(y) >= 4), 'the quiet zone stays');
-    assert.equal(card.querySelector('.get-app-visual img').getAttribute('src'), `/media/hero-${locale}-compact.webp`);
-    assert.equal(doc.querySelector('.hero-visual img').getAttribute('src'), `/media/hero-${locale}-wide.webp`);
+    const currentApp = card.querySelector('details.get-app-visual');
+    assert.equal(currentApp.hasAttribute('open'), false, 'show the current app on request');
+    assert.ok(currentApp.querySelector('summary').text.trim());
+    assert.equal(currentApp.querySelector('img').getAttribute('src'), `/media/hero-${locale}-compact.webp`);
+    assert.equal(doc.querySelector('.hero-visual'), null);
+    assert.ok(doc.querySelector('.pitch .scene svg [data-part="drop"]'));
     assert.equal(doc.querySelector('.hero-actions .get-app-pair'), null);
     assert.equal(doc.querySelector('.hero-actions .store-qr'), null);
-    assert.equal(doc.querySelector('.hero .get-app-visual'), null);
+    assert.equal(doc.querySelector('.pitch .get-app-visual'), null);
   }
 });
 

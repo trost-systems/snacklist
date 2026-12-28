@@ -30,12 +30,30 @@ const SECTIONS = {
 
 const cell = (s) => s.replaceAll('|', '\\|').replaceAll('\n', ' ');
 
-/** The demo videos' on-screen words (job 54), kept with their sources in marketing/videos. */
-export const VIDEO_COPY = join(SITE_DIR, '../marketing/videos/copy.json');
+// Pair the actual caption tracks. The previous Linux recorder's copy.json
+// belongs to the old interface and can disagree with the delivered films.
+function captions(slot, locale) {
+  const name = `${slot}-${locale}.vtt`;
+  const text = readFileSync(join(SITE_DIR, 'public/media', name), 'utf8');
+  const [header, ...blocks] = text.trim().split(/\r?\n\r?\n/);
+  if (header !== 'WEBVTT' || !blocks.length) throw new Error(`Missing captions in ${name}`);
+  return blocks.map((block) => {
+    const [range, ...lines] = block.split(/\r?\n/);
+    const caption = lines.join(' ').trim();
+    if (!range.includes('-->') || !caption) throw new Error(`Empty cue in ${name}`);
+    return caption;
+  });
+}
 
 export function readVideoCopy() {
-  const raw = JSON.parse(readFileSync(VIDEO_COPY, 'utf8'));
-  return Object.entries(raw).filter(([id]) => id !== '_');
+  return ['add-tick', 'household-sync', 'voice-add', 'mcp-chat'].flatMap((slot) => {
+    const de = captions(slot, 'de');
+    const en = captions(slot, 'en');
+    if (de.length !== en.length) throw new Error(`Unmatched captions for ${slot}`);
+    return de.map((text, i) => [`${slot}.cue-${i + 1}`, {
+      de: text, en: en[i], status: 'draft', source: `Market captions, cue ${i + 1}.`,
+    }]);
+  });
 }
 
 /** Siri's and Alexa's new spoken sentences (job 112, Q79); the functions' tests check them. */
@@ -80,10 +98,10 @@ ${rows('draft').join('\n')}
 ${head}
 ${rows('reused').join('\n')}
 ${videoCopy.length ? `
-## Demo videos: words on screen
+## Demo video captions
 
-From \`marketing/videos/copy.json\` (job 54). They are burnt into the videos: after a change,
-re-render with \`node marketing/videos/build.mjs\` (marketing/videos/README.md).
+These are the paired German and English WebVTT tracks in \`site/public/media/\`.
+Review both layouts against the footage. Follow \`marketing/videos/MARKET.md\` when recutting.
 
 ${head}
 ${videoCopy.map(([id, e]) => `| \`${id}\` | Demo video ${id.split('.')[0]} | ${cell(e.de)} | ${cell(e.en)} | ${cell(e.source)} | ${e.status} |`).join('\n')}

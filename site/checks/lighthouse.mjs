@@ -1,12 +1,12 @@
 // Usage: node lighthouse.mjs [distDir] [--port 57622] [--out /tmp/s53/lighthouse] [--pages /de,/en]
 // Lighthouse (performance, accessibility, best practices, SEO) for the landing pages at mobile
 // (390 px) and desktop (1440 px), light and dark, against scripts/preview.mjs (vercel.json's
-// headers, so the intended X-Robots-Tag: noindex fails is-crawlable). Chrome runs with
+// headers, including the indexing rules for the current stage). Chrome runs with
 // --blink-settings=preferredColorScheme=<0 dark | 1 light> for the colour scheme; every run proves
 // it took effect by sampling the page background in Lighthouse's own final screenshot.
 import { Buffer } from 'node:buffer';
 import process from 'node:process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch } from 'chrome-launcher';
 import lighthouse from 'lighthouse';
@@ -17,10 +17,13 @@ import { contrast, parseArgs, serve, table } from './lib.mjs';
 const { dist, port, out, pages: only } = parseArgs({ port: 57622, out: '/tmp/s53/lighthouse' });
 const PAGES = only ?? ['/de', '/en'];
 const CATEGORIES = ['performance', 'accessibility', 'best-practices', 'seo'];
-// The site sends X-Robots-Tag: noindex until launch (vercel.json), so this audit fails on purpose.
-const EXPECTED_FAILS = new Set(['is-crawlable']);
-// tokens.css --hl-color-surface: the page ground in each scheme.
-const SURFACE = { light: [0xf7, 0xf7, 0xf2], dark: [0x0b, 0x10, 0x24] };
+// A launch build must be indexable. A prelaunch build intentionally remains hidden.
+const prelaunch = readFileSync(join(dist, 'en.html'), 'utf8').includes('href="/prelaunch.css"');
+const EXPECTED_FAILS = new Set(prelaunch ? ['is-crawlable'] : []);
+// Compare the screenshot with the launch page ground in the Market palette.
+const SURFACE = prelaunch
+  ? { light: [0xf8, 0xfb, 0xe9], dark: [0x11, 0x29, 0x22] } // Pickle
+  : { light: [0xff, 0xf4, 0xf5], dark: [0x32, 0x17, 0x29] }; // Berry
 const FORMS = {
   mobile: { width: 390, config: undefined, screenEmulation: { mobile: true, width: 390, height: 844, deviceScaleFactor: 3, disabled: false } },
   desktop: { width: 1440, config: desktopConfig, screenEmulation: { mobile: false, width: 1440, height: 900, deviceScaleFactor: 1, disabled: false } },
@@ -76,7 +79,7 @@ for (const path of PAGES) {
         .map((a) => a.id);
       const seoUnexpected = failing('seo').filter((id) => !EXPECTED_FAILS.has(id));
       if (score('accessibility') !== 100) problems.push(`${name}: accessibility ${score('accessibility')} (${failing('accessibility').join(', ')})`);
-      if (seoUnexpected.length) problems.push(`${name}: SEO audits fail beyond the expected noindex: ${seoUnexpected.join(', ')}`);
+      if (seoUnexpected.length) problems.push(`${name}: unexpected SEO audit failures: ${seoUnexpected.join(', ')}`);
       const bp = failing('best-practices');
       const metric = (id) => lhr.audits[id]?.displayValue ?? '-';
       rows.push({
@@ -118,10 +121,10 @@ Lighthouse ${version}, Chromium ${chromium.executablePath().match(/chromium-(\d+
 Colour scheme: Chrome flag \`--blink-settings=preferredColorScheme=0\` (dark) or \`=1\` (light). The
 "ground" column is the top-left pixel of Lighthouse's final screenshot (\`<name>.jpg\` beside this
 file), expected light rgb(${SURFACE.light}) and dark rgb(${SURFACE.dark}).
-SEO: \`is-crawlable\` fails on purpose (X-Robots-Tag: noindex until launch).
+${prelaunch ? 'Prelaunch pages may carry a noindex header.' : 'The public landing pages must allow indexing.'}
 
 ${table(header, body)}
-${problems.length ? `\n## Problems\n\n${problems.map((p) => `- ${p}`).join('\n')}\n` : '\nNo problems: accessibility 100 everywhere, SEO fails only the expected is-crawlable, every run in the intended scheme.\n'}`;
+${problems.length ? `\n## Problems\n\n${problems.map((p) => `- ${p}`).join('\n')}\n` : '\nAll accessibility checks passed. SEO and color schemes match the intended stage.\n'}`;
 writeFileSync(join(out, 'summary.md'), md);
 writeFileSync(join(out, 'summary.json'), JSON.stringify({ rows, problems }, null, 1));
 console.log(md);

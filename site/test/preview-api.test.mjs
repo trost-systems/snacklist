@@ -46,7 +46,7 @@ const send = (path, { method = 'POST', body, headers = {} } = {}) =>
 
 const signup = JSON.stringify({ email: 'test+preview@snacklist.app', platform: 'android', locale: 'en', launch_news: true, consent_version: 'waitlist-en-v1', website: '', elapsed_ms: 4000 });
 
-test('the preview closes a launch sign-up and still forwards confirm and unsubscribe', async () => {
+test('the launch preview closes registration and still forwards unsubscribe', async () => {
   process.env.WAITLIST_UPSTREAM_URL = `http://127.0.0.1:${upstream.address().port}/`;
   process.env.WAITLIST_PROXY_SECRET = 'preview-secret';
   delete process.env.SITE_STAGE;
@@ -60,15 +60,19 @@ test('the preview closes a launch sign-up and still forwards confirm and unsubsc
   assert.equal(seen.length, 0, 'a closed sign-up never reaches the upstream');
 
   const confirm = await send('/api/waitlist/confirm', { body: JSON.stringify({ token: 't' }), headers: { 'content-type': 'application/json', 'x-real-ip': '198.51.100.9' } });
-  assert.equal(confirm.status, 202);
-  assert.equal(seen.length, 1, 'confirm still reaches the upstream');
+  assert.equal(confirm.status, 410);
+  assert.equal(confirm.text, '{"error":"closed"}');
+  assert.equal(seen.length, 0, 'old confirmation tokens never reach the upstream');
+  const unsubscribe = await send('/api/waitlist/unsubscribe', { body: JSON.stringify({ id: 'row-1', sig: 'abc' }), headers: { 'content-type': 'application/json', 'x-real-ip': '198.51.100.9' } });
+  assert.equal(unsubscribe.status, 202);
+  assert.equal(seen.length, 1);
   const [hit] = seen;
-  assert.equal(hit.path, '/confirm');
+  assert.equal(hit.path, '/unsubscribe');
   assert.equal(hit.headers['x-waitlist-proxy-secret'], 'preview-secret');
   const socketKey = createHmac('sha256', 'preview-secret').update(`${new Date().toISOString().slice(0, 10)}|127.0.0.1`).digest('hex');
   assert.equal(hit.headers['x-waitlist-client'], socketKey, 'the client key hashes the socket address, not the client-sent x-real-ip');
   assert.equal(hit.headers['x-waitlist-origin'], base, 'a local preview origin is http://127.0.0.1:<port>');
-  assert.deepEqual(hit.body, { token: 't' });
+  assert.deepEqual(hit.body, { id: 'row-1', sig: 'abc' });
   assert.ok(!Object.values(hit.headers).some((v) => String(v).includes('198.51.100.9')), 'a client-sent x-real-ip is replaced and never forwarded');
 
   const page = await send('/api/waitlist/unsubscribe?id=row-1&s=abc&l=en', { method: 'GET' });
@@ -80,12 +84,12 @@ test('the preview closes a launch sign-up and still forwards confirm and unsubsc
   assert.equal((await send('/api/other', { method: 'GET' })).status, 404, 'other /api paths stay 404');
 });
 
-test('with the env unset the preview answers 404 on every waitlist path', async () => {
+test('without upstream configuration registration stays closed and unsubscribe returns 404', async () => {
   for (const key of KEYS) delete process.env[key];
   seen.length = 0;
   for (const [path, method] of [['/api/waitlist', 'POST'], ['/api/waitlist/confirm', 'POST'], ['/api/waitlist/unsubscribe', 'POST'], ['/api/waitlist/unsubscribe?id=a&s=b', 'GET']]) {
     const res = await send(path, { method, body: method === 'POST' ? signup : undefined, headers: { 'content-type': 'application/json' } });
-    const closed = path === '/api/waitlist';
+    const closed = path === '/api/waitlist' || path === '/api/waitlist/confirm';
     assert.equal(res.status, closed ? 410 : 404, `${method} ${path}`);
     assert.deepEqual(JSON.parse(res.text), { error: closed ? 'closed' : 'not_found' });
     assert.equal(res.headers['cache-control'], 'no-store');

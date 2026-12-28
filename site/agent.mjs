@@ -167,8 +167,8 @@ export function markdownTwin(route, html, siteUrl) {
   const title = h1.text.trim();
   h1.remove();
   // The report form (job 275) is controls and messages, the app hand-off (job 462) a control for
-  // phones; the page's text around them stays.
-  for (const el of main.querySelectorAll('svg, button, track, source, script, [aria-hidden="true"], [data-report], .open-in-app')) el.remove();
+  // phones. Keep the static shopping narrative and omit JS-only controls and the edit dialog.
+  for (const el of main.querySelectorAll('svg, button, track, source, script, [aria-hidden="true"], [data-report], .open-in-app, #example [hidden], #example dialog, #example .kitchen-result')) el.remove();
   for (const video of main.querySelectorAll('video')) {
     const label = video.getAttribute('aria-label');
     video.replaceWith(label ? `<p>${escapeHtml(label)}</p>` : '');

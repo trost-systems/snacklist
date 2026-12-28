@@ -9,39 +9,37 @@
 <title>Snacklist MCP-Server</title>
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="preload" href="/static/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/market.css">
 <link rel="stylesheet" href="/static/page.css">
 <script src="/static/page.js" defer></script>
 </head>
-<body>
+<body data-market="whole" data-theme="berry">
 <header class="top wrap">
-  <a class="brand" href="https://snacklist.app/de"><img src="/static/logo.svg" alt="" width="40" height="40">Snacklist</a>
+  <a class="brand" href="https://snacklist.app/de" aria-label="Snacklist"><picture><source media="(prefers-color-scheme: dark)" srcset="/static/market/sprig-small-reverse.svg"><img src="/static/market/sprig-small.svg" alt="" width="156" height="40"></picture></a>
   <a class="lang" href="/en" hreflang="en" lang="en">English</a>
 </header>
 <main class="wrap">
   <section class="block">
     <div class="copy">
       <p class="badge">MCP-Server</p>
-      <h1>Hier sprechen <span class="nowrap">KI-Assistenten</span> mit deiner Snacklist.</h1>
-      <p class="note">Diese Adresse ist für KI-Assistenten, die MCP unterstützen, nicht für den Browser. Trag sie in deinem Assistenten ein, dann kann er eure Einkaufsliste lesen, Sachen draufsetzen und abhaken.</p>
+      <h1>Verbinde deine KI</h1>
+      <p class="note">Trag diese Adresse bei einem KI-Assistenten ein, der MCP unterstützt. Melde dich bei Snacklist an und prüfe den Zugriff. Mit Snacklist Premium kann dein Assistent dann deine Liste lesen, Artikel hinzufügen und abhaken.</p>
       <div class="address">
-        <code class="field">https://mcp.snacklist.app</code>
-        <button class="hex hex--white copy-button" type="button" hidden><span class="face"><span class="label" data-copied="Kopiert">Adresse kopieren</span></span></button>
-        <span class="status" role="status"></span>
+        <code class="field">https://<wbr>mcp.<wbr>snacklist.app</code>
+        <button class="button button--primary copy-button" type="button" hidden><span class="face"><span class="label" data-copied="Kopiert">Adresse kopieren</span></span></button>
+        <span class="status" role="status" data-failed="Kopieren fehlgeschlagen. Markiere die Adresse und kopiere sie selbst."></span>
       </div>
       <p class="guides">Wie das geht, steht in den <a href="https://snacklist.app/de/anleitungen">Anleitungen</a>.</p>
-      <a class="hex" href="https://snacklist.app/de"><span class="face">Zu snacklist.app</span></a>
+      <a class="button button--secondary" href="https://snacklist.app/de"><span class="face">Zur Website</span></a>
     </div>
     <div class="scene" aria-hidden="true">
       <p class="bubble">Setz Hafermilch auf die Liste</p>
-      <div class="card">
-        <div class="card-head"><span class="household">Unser Haushalt</span><span class="avs"><span class="av av--p">P</span><span class="av av--l">L</span></span></div>
+      <div class="card" data-market="whole" data-theme="pickle">
+        <div class="card-head"><span>Einkauf</span></div>
         <ul>
-          <li class="row row--new"><span class="emo">🥛</span><span class="name">Hafermilch</span><span class="tick"><svg viewBox="0 0 24 24"><path d="M9.55 18 3.85 12.3l1.43-1.43 4.27 4.28 9.17-9.18 1.43 1.43Z"/></svg></span></li>
-          <li class="row"><span class="emo">🍌</span><span class="name">Bananen</span><span class="tick"><svg viewBox="0 0 24 24"><path d="M9.55 18 3.85 12.3l1.43-1.43 4.27 4.28 9.17-9.18 1.43 1.43Z"/></svg></span></li>
-          <li class="row"><span class="emo">🪥</span><span class="name">Zahnpasta</span><span class="tick"><svg viewBox="0 0 24 24"><path d="M9.55 18 3.85 12.3l1.43-1.43 4.27 4.28 9.17-9.18 1.43 1.43Z"/></svg></span></li>
-          <li class="row row--filler"><span class="dot"></span><span class="bar"></span><span class="tick"></span></li>
-          <li class="row row--filler"><span class="dot"></span><span class="bar bar--short"></span><span class="tick"></span></li>
-          <li class="row row--filler"><span class="dot"></span><span class="bar"></span><span class="tick"></span></li>
+          <li class="row row--new"><span class="check"></span><img src="/static/market/oat-milk.svg" alt="" width="36" height="36"><span class="name">Hafermilch</span><span class="new">Neu</span></li>
+          <li class="row"><span class="check"></span><img src="/static/market/banana.svg" alt="" width="36" height="36"><span class="name">Bananen</span></li>
+          <li class="row"><span class="check"></span><img src="/static/market/paste.svg" alt="" width="36" height="36"><span class="name">Zahnpasta</span></li>
         </ul>
       </div>
     </div>

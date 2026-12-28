@@ -1,10 +1,13 @@
 # The snacklist.app waitlist (job 82, Spec #10)
 
-snacklist.app (hummlist.com redirects there) keeps its landing page; only its calls to action
-change by stage, and none links the browser app. In the `waitlist` stage they lead to a sign-up form. A sign-up is double opt-in: the
-address counts only after its owner agrees on the confirmation page and presses the button there
-(Legal N-73: only the person's own click is consent, whoever filled in the form). Confirmed sign-ups collect into weekly batches, and Peter invites a batch by
-hand with `scripts/waitlist/invite.ts`. Nothing invites anyone automatically.
+**Closed at launch.** snacklist.app (hummlist.com redirects there) links to the stores and
+the browser app. The public website accepts no new registrations or confirmations. An old
+confirmation link leads to the app download section without sending the token. Unsubscribe
+links and one-click email removal still work. These links are separate from invitations to
+a shared shopping list.
+
+The prelaunch process below documents the earlier previews and email consent history.
+No beta invitation or new sign-up is needed to get Snacklist.
 
 Privacy rule: no bot or agent reads waitlist rows. Tests use only addresses of the form
 `hello+<anything>@hummlist.com`, `test@snacklist.app` or `test+<anything>@snacklist.app`. Nothing
@@ -12,15 +15,15 @@ logs an address, a token or a request body.
 
 ## Stages and switches
 
-`site/config/stage.ts` holds the stage in one line (`export const stage: Stage = 'waitlist';`).
+`site/config/stage.ts` holds the stage in one line (`export const stage: Stage = 'launch';`).
 Changing it is a one-line PR; it decides the calls to action (site/README.md, "Stages and the
 waitlist"):
 
 | Stage | Calls to action | Closing block |
 | --- | --- | --- |
-| `waitlist` (now) | „Auf die Warteliste“ / "Join the waitlist" | the sign-up form |
-| `beta` (built, off) | „Zur Beta anmelden“ / "Join the beta" | the sign-up form |
-| `launch` (built, off) | „App laden“ / "Get the app"; chip „Jetzt verfügbar“, store badges in the hero, „Web-App“ in the nav | both badges, and on a wide screen one QR code of snacklist.app/app beside them |
+| `waitlist` (preview) | „Auf die Warteliste“ / "Join the waitlist" | the sign-up form |
+| `beta` (preview) | „Zur Beta anmelden“ / "Join the beta" | the sign-up form |
+| `launch` (current) | „App laden“ / "Get the app" and „Web-App“ / "Web app" | Store badges, web app link and a QR code on wide screens |
 
 `/app` (three temporary redirects in `site/vercel.json`) sends an iPhone, iPad or iPod to the App Store,
 Android to Google Play, and every other browser to the web app. The download card's QR code is that URL.
@@ -41,9 +44,8 @@ No build may contain a `⟦…⟧` placeholder: every build fails on one (previe
 CI `site` gate catches it. The edge function still refuses to send a mail with a `⟦` unless
 `WAITLIST_ALLOW_PLACEHOLDERS=1`, which only works while just test addresses are mailed.
 
-Every response carries `X-Robots-Tag: noindex` until the launch PR removes the header (job 93's
-launch guard fails a `launch` build while it is there). The confirm and unsubscribe pages say
-noindex in the page and keep it.
+The launch guard rejects a site-wide `X-Robots-Tag: noindex` header. The old confirmation
+and unsubscribe pages individually keep `noindex`.
 
 ## Request path
 
@@ -60,6 +62,11 @@ The browser never calls `*.supabase.co`. The CSP's only change is `form-action '
 script it posts its body to `/api/waitlist` (`method="post"`), so an address never ends up in a URL.
 
 ### Browser to Vercel (`site/api/`)
+
+At launch the first two routes return `410 {"error":"closed"}` without calling the edge
+function. Their responses below describe earlier stages. The production build ignores
+`SITE_STAGE` overrides. Run `node site/checks/waitlist.mjs site/dist` against a launch build
+to try the email links with a local stand-in.
 
 | Request | Body | Answers |
 | --- | --- | --- |

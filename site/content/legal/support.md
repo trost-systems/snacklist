@@ -1,16 +1,16 @@
 ---
 title: Hilfe und Kontakt
-description: "Hilfe zu Snacklist: so erreichst du uns, und Antworten auf häufige Fragen zu Haushalt, Konto, Siri und KI-Assistenten."
+description: "Hilfe zu Snacklist: so erreichst du uns, und Antworten auf häufige Fragen zu Listen, Konto, Siri und KI-Assistenten."
 locale: de
 path: /support
 translation_key: support
-updated: 2026-12-17
+updated: 2026-12-28
 draft: false
 ---
 
 # Hilfe und Kontakt
 
-Snacklist ist eine gemeinsame Einkaufsliste für einen Haushalt. Was einer einträgt, sehen alle anderen im Haushalt sofort. Snacklist ordnet die Einträge nach deinen Läden, in der Reihenfolge deines Wegs durch den Laden. Es gibt Snacklist für iPhone, Android und im Browser.
+Mit Snacklist kannst du Einkaufslisten für dich anlegen oder mit anderen teilen. Was du einträgst, sehen alle, die diese Liste mit dir nutzen. Snacklist sortiert die Artikel nach Laden und Laufweg. Die App gibt es für iPhone, Android und im Browser.
 
 ## So bekommst du Hilfe
 
@@ -24,7 +24,7 @@ Wer für Snacklist verantwortlich ist, steht im [Impressum](/impressum). Wie Sna
 
 ### Was passiert mit meiner E-Mail-Adresse?
 
-Wenn du dich per E-Mail anmeldest, schicken wir dir einen Link an diese Adresse, und wenn du dich für eine E-Mail zum Start der App eingetragen und das angekreuzt hast, schicken wir dir diese eine Mail. Alles Weitere steht in der [Datenschutzerklärung](/datenschutz).
+Wenn du dich per E-Mail anmeldest, schicken wir dir einen Anmeldelink an diese Adresse. Mehr dazu steht in der [Datenschutzerklärung](/datenschutz).
 
 ### Wie installiere ich Snacklist?
 
@@ -32,11 +32,11 @@ Snacklist gibt es für das iPhone im App Store und für Android in Google Play. 
 
 ### Wie lade ich jemanden ein?
 
-Tippe oben links in der Liste auf den Namen deines Haushalts und dann auf **Einladen**. Teile den Link oder den Code. Eine Einladung gilt für eine Person. Offene Einladungen widerrufst du auf der Mitgliederseite unter **Offene Einladungen**.
+Tippe oben links auf den Listennamen. Öffne das Menü neben der Liste, die du teilen möchtest. Tippe auf **Einladen** und dann auf **Link und Code erstellen**. Teile den Link oder den Code. Die Einladung gilt nur für diese Liste.
 
-### Wie trete ich mit einem Code einem Haushalt bei?
+### Wie trete ich mit einem Code einer Liste bei?
 
-Öffne den Einladungslink, den du bekommen hast, oder tippe oben links in der Liste auf den Namen deines Haushalts, dann auf **Haushalte** und auf **Mit Code beitreten**, und gib den Code ein. Snacklist zeigt dir vorher, welchem Haushalt du beitrittst. Bist du noch ganz neu, tippst du beim Einrichten unter **Wie soll euer Haushalt heißen?** auf **Bestehendem Haushalt beitreten** und gibst den Code ein.
+Öffne den Einladungslink. Wenn du einen Code hast, tippe oben links auf den Listennamen und dann auf **Mit Code beitreten**. Gib den Code ein und prüfe den Listennamen, bevor du auf **Liste beitreten** tippst.
 
 ### Wie exportiere ich meine Daten?
 
@@ -44,7 +44,7 @@ Tippe auf **Mehr**, dann auf **Konto** und auf **Meine Daten exportieren**. Du b
 
 ### Wie lösche ich mein Konto?
 
-Tippe auf **Mehr**, dann auf **Konto** und auf **Konto löschen**, und bestätige mit dem Wort LÖSCHEN. Dein Konto, dein Profil, deine Zugriffsschlüssel und verbundenen Apps werden sofort gelöscht. Bleiben andere im Haushalt, behalten sie die Liste; deine Einträge stehen dort ohne deinen Namen. Bist du das letzte Mitglied, wird der ganze Haushalt gelöscht. Hast du Snacklist Premium, endet es mit deinem Konto.
+Tippe auf **Mehr**, dann auf **Konto** und auf **Konto löschen**, und bestätige mit dem Wort LÖSCHEN. Dein Konto, dein Profil, deine Zugriffsschlüssel und verbundenen Apps werden sofort gelöscht. Andere Mitglieder behalten die gemeinsame Liste. Deine Einträge stehen dort ohne deinen Namen. Listen, bei denen du das letzte Mitglied bist, werden gelöscht. Hast du Snacklist Premium, endet es mit deinem Konto.
 
 Ein Jahresabo rechnen Apple bzw. Google weiter ab: Kündige es vorher im App Store oder bei Google Play. Ob du dein Geld zurückbekommen kannst, steht unter „Kann ich Snacklist Premium zurückgeben?“.
 
@@ -52,9 +52,9 @@ In unseren verschlüsselten Sicherungen bleiben gelöschte Daten noch bis zu 90 
 
 Ohne App geht es auch: Schreib an [support@snacklist.app](mailto:support@snacklist.app).
 
-### Was passiert mit Snacklist Premium, wenn ich einen Haushalt verlasse?
+### Was passiert mit Snacklist Premium, wenn ich eine Liste verlasse?
 
-Snacklist Premium gehört zu deinem Konto und gilt in jedem Haushalt, in dem du Mitglied bist. Verlässt du einen Haushalt, behältst du Premium. Verlässt du ihn als letztes Mitglied, wird der Haushalt gelöscht, dein Premium bleibt.
+Snacklist Premium gehört zu deinem Konto und gilt für alle deine Listen. Verlässt du eine Liste, behältst du Premium. Verlässt du sie als letztes Mitglied, wird die Liste gelöscht, dein Premium bleibt.
 
 Zu Erstattungen siehe „Kann ich Snacklist Premium zurückgeben?“.
 
@@ -65,13 +65,13 @@ Das Jahresabo von Snacklist Premium schließt du bei Apple oder Google ab, und n
 - **iPhone:** [Abos in deinem Apple Account](https://apps.apple.com/account/subscriptions) öffnen, Snacklist wählen, „Abo kündigen“ ([Anleitung von Apple](https://support.apple.com/de-de/118428)).
 - **Android:** [Abos bei Google Play](https://play.google.com/store/account/subscriptions) öffnen, Snacklist wählen, „Abo kündigen“ ([Anleitung von Google](https://support.google.com/googleplay/answer/7018481?hl=de)).
 
-Kündigst du spätestens 24 Stunden vor Ende des bezahlten Jahres, wird nicht mehr verlängert, und Premium bleibt bis zum Ende dieses Jahres. Danach endet Premium; deine Liste und alles andere bleiben erhalten (siehe „Was passiert, wenn mein Premium endet?“). Wer in Deutschland wohnt, kann außerdem vorzeitig mit sofortiger Wirkung kündigen und bekommt den Rest anteilig erstattet: bei Apple jederzeit über den Apple Support, bei Google nach Ablauf des ersten Jahres über „Sofort kündigen“, sofern angeboten (Einzelheiten: [Apple](https://www.apple.com/legal/internet-services/itunes/de/terms.html), [Google](https://support.google.com/googleplay/answer/15576180?hl=de)). Die App zu löschen, einen Haushalt zu verlassen oder dein Snacklist-Konto zu löschen, kündigt das Abo nicht.
+Kündigst du spätestens 24 Stunden vor Ende des bezahlten Jahres, wird nicht mehr verlängert, und Premium bleibt bis zum Ende dieses Jahres. Danach endet Premium; deine Liste und alles andere bleiben erhalten (siehe „Was passiert, wenn mein Premium endet?“). Wer in Deutschland wohnt, kann außerdem vorzeitig mit sofortiger Wirkung kündigen und bekommt den Rest anteilig erstattet: bei Apple jederzeit über den Apple Support, bei Google nach Ablauf des ersten Jahres über „Sofort kündigen“, sofern angeboten (Einzelheiten: [Apple](https://www.apple.com/legal/internet-services/itunes/de/terms.html), [Google](https://support.google.com/googleplay/answer/15576180?hl=de)). Die App zu löschen, eine Liste zu verlassen oder dein Snacklist-Konto zu löschen, kündigt das Abo nicht.
 
 Kaufst du den Einmalkauf, während dein Jahresabo läuft, läuft das Abo weiter, bis du es kündigst; das restliche Abojahr wird nicht automatisch erstattet. Wie du dir dafür Geld zurückholen kannst, steht unter „Kann ich Snacklist Premium zurückgeben?“.
 
 ### Was passiert, wenn mein Premium endet? {#premium-endet}
 
-Endet dein Jahresabo oder wird dein Kauf erstattet, löschen wir nichts. Deine Haushalte, Listen, Preise, Einkäufe und der ganze Verlauf bleiben gespeichert. Die App zeigt im Verlauf wieder nur die Einkäufe der letzten 4 Wochen. Verbindungen mit KI-Assistenten und Zugriffsschlüssel bleiben gespeichert; KI-Assistenten und die Snacklist-API funktionieren damit wieder, sobald du Premium erneut hast. Siri und Alexa bleiben kostenlos. Alles, was kostenlos ist, nutzt du weiter wie bisher.
+Endet dein Jahresabo oder wird dein Kauf erstattet, löschen wir nichts. Du kannst deine Listen weiter nutzen und teilen. Siri, Alexa und alle anderen kostenlosen Funktionen bleiben verfügbar. Deine Verbindungen mit KI-Assistenten und deine Zugriffsschlüssel bleiben gespeichert. Sobald du wieder Premium hast, kannst du sie für deine KI-Assistenten und die Snacklist-API nutzen.
 
 ### Kann ich Snacklist Premium zurückgeben?
 
@@ -95,16 +95,22 @@ Ja, über einen Kurzbefehl, den du einmal selbst in der Kurzbefehle-App anlegst.
 :::
 
 ::: once native-siri
-Ja. Auf dem iPhone geht das ab iOS 17 direkt mit der Snacklist-App, ohne eigenen Kurzbefehl, sobald du angemeldet bist und zu einem Haushalt gehörst. Beim ersten Mal fragt iOS „Möchtest du „Snacklist“ mit Siri benutzen?“. Tippe auf Erlauben. Sag zum Beispiel „Snacklist, füge etwas hinzu“, oder lass dir die Liste mit „Snacklist, was steht drauf“ vorlesen. Das klappt auf Deutsch und Englisch. Apple wandelt deine Sprache in Text um; wir bekommen nur den Text, keine Aufnahme. Mehr dazu steht in der [Datenschutzerklärung, Abschnitt 7](/datenschutz). Den älteren Weg über einen eigenen Kurzbefehl kannst du weiter nutzen, du brauchst ihn aber nicht mehr.
+Ja. Auf dem iPhone geht das ab iOS 17 direkt mit der Snacklist-App, ohne eigenen Kurzbefehl, sobald du angemeldet bist und eine Liste hast. Beim ersten Mal fragt iOS „Möchtest du „Snacklist“ mit Siri benutzen?“. Tippe auf Erlauben. Sag zum Beispiel „Snacklist, füge etwas hinzu“, oder lass dir die Liste mit „Snacklist, was steht drauf“ vorlesen. Das klappt auf Deutsch und Englisch. Apple wandelt deine Sprache in Text um; wir bekommen nur den Text, keine Aufnahme. Mehr dazu steht in der [Datenschutzerklärung, Abschnitt 7](/datenschutz). Den älteren Weg über einen eigenen Kurzbefehl kannst du weiter nutzen, du brauchst ihn aber nicht mehr.
 :::
 
 ### Kann ich Sachen per Alexa auf die Liste setzen?
 
-Ja, mit dem Snacklist-Skill für Alexa. Aktiviere ihn in der Alexa-App und verknüpfe ihn mit deinem Snacklist-Konto. Dann geht zum Beispiel „Alexa, sag Snacklist, füg Milch und Eier hinzu“ oder „Alexa, frag Snacklist, was auf der Liste steht“. Der Skill versteht Deutsch und Englisch, je nachdem, auf welche Sprache dein Alexa-Gerät eingestellt ist. Die Verbindung beendest du, indem du den Skill in der Alexa-App deaktivierst oder in Snacklist unter **Mehr** → **Zugänge** „Amazon Alexa“ trennst. Den Skill findest du im [Alexa Skill Store](alexa-skill:de). Wie du ihn einrichtest, steht in der Anleitung [Snacklist per Alexa: Skill einrichten](/de/anleitungen/alexa).
+Ja, mit dem Snacklist-Skill für Alexa. Aktiviere ihn in der Alexa-App und verknüpfe ihn mit deinem Snacklist-Konto. Dann geht zum Beispiel „Alexa, sag Snacklist, füg Milch und Eier hinzu“ oder „Alexa, frag Snacklist, was auf der Liste steht“. Der Skill versteht Deutsch und Englisch, je nachdem, auf welche Sprache dein Alexa-Gerät eingestellt ist. Die Verbindung beendest du, indem du den Skill in der Alexa-App deaktivierst oder in Snacklist unter **Mehr** → **Integrationen & Zugänge** „Amazon Alexa“ trennst. Den Skill findest du im [Alexa Skill Store](alexa-skill:de). Wie du ihn einrichtest, steht in der Anleitung [Snacklist per Alexa: Skill einrichten](/de/anleitungen/alexa).
 
 ### Kann ich Snacklist mit einem KI-Assistenten nutzen?
 
-Ja, mit KI-Assistenten, die eigene MCP-Server einbinden können, über den MCP-Server von Snacklist. Ob dein Assistent das kann und in welchem Tarif, legt sein Anbieter fest. Eine Schritt-für-Schritt-Anleitung gibt es für [Claude](/de/anleitungen/claude). Tippe auf **Mehr** und dann auf **Zugänge**. Dort steht die Adresse des MCP-Servers. Du verbindest den Assistenten per Anmeldung oder mit einem Zugriffsschlüssel. Unter **Verbundene Apps** und **Zugriffsschlüssel** siehst du jeden Zugang und kannst ihn jederzeit widerrufen.
+Ja, mit Snacklist Premium auf deinem Konto und einem Assistenten, der MCP unterstützt. Welche Funktionen dein Tarif beim jeweiligen Anbieter enthält, erfährst du dort.
+
+Öffne in Snacklist **Mehr** → **Integrationen & Zugänge** und tippe auf **Anleitung kopieren**. Öffne deine KI-App und füge die Nachricht in den Chat ein. Falls die Verbindung nicht klappt, geh zurück zu Snacklist und tippe auf **Klappt nicht? Manuell einrichten**.
+
+Melde dich bei Snacklist an und prüfe vor dem Bestätigen, auf welche Listen der Assistent zugreifen darf und was er dort tun kann. Unter **Verbundene Apps** kannst du die Verbindung wieder trennen.
+
+Eine Schritt-für-Schritt-Anleitung gibt es für [Claude](/de/anleitungen/claude).
 
 ### Ich habe einen Fehler gefunden oder eine Idee. Was tun?
 

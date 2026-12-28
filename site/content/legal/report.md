@@ -4,7 +4,7 @@ description: "Report illegal content in Snacklist, no account needed, and our co
 locale: en
 path: /en/report
 translation_key: report
-updated: 2026-11-26
+updated: 2026-12-28
 form:
   required: required
   recommended: recommended
@@ -19,7 +19,7 @@ form:
       other: Other illegal content
   location:
     label: Where is the content?
-    help: "In the form: the household and list name, the exact text of the item and, if you have it, the invite code. The more exact, the faster we can find it."
+    help: "Give the list name, the exact text of the item and, if you have it, the invite code. The more precise you are, the faster we can find it."
   reason:
     label: Why is this content illegal?
     help: "Please explain as precisely as you can which right is violated and why. If it concerns your own rights, tell us how you are connected to the content."
@@ -46,11 +46,11 @@ form:
 
 # Report content
 
-Use this form to report content in Snacklist that you believe is illegal, for example an item, a list or a household name. For questions or bugs, please use feedback or support@snacklist.app. This form is not an emergency service: if someone is in immediate danger, call your local emergency number now (112 in the EU).
+Use this form to report content in Snacklist that you believe is illegal, for example an item, a list, a list name or a photo. For questions or bugs, please use feedback or support@snacklist.app. This form is not an emergency service: if someone is in immediate danger, call your local emergency number now (112 in the EU).
 
 ## Content rules and how we handle reports {#rules}
 
-What you put into Snacklist – items, lists, household names, feedback – is seen only by the members of your household (feedback only by us). Still: don't store illegal content, for example insults, threats or content others hold the rights to, and don't use Snacklist to harass anyone.
+Only members of a list can see the items on it. Only we see your feedback. Don't store illegal content, for example insults, threats or content others hold the rights to, and don't use Snacklist to harass anyone.
 
 **How we handle reports.** Peter Trost, who runs Snacklist, reads and decides every report himself; we use no automated tools or AI for this. We check carefully, objectively and without arbitrariness whether the content is illegal or breaks these rules. We review reports about a threat to life or safety and about child sexual abuse material the same day, all others usually within 7 days. If you give an e-mail address, you get a confirmation of receipt and our decision with reasons.
 

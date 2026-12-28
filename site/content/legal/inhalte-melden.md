@@ -4,7 +4,7 @@ description: "Rechtswidrige Inhalte in Snacklist melden, ohne Konto, und unsere 
 locale: de
 path: /inhalte-melden
 translation_key: report
-updated: 2026-11-26
+updated: 2026-12-28
 form:
   required: Pflicht
   recommended: empfohlen
@@ -19,7 +19,7 @@ form:
       other: Anderer Rechtsverstoß
   location:
     label: Wo ist der Inhalt?
-    help: "Im Formular: Name des Haushalts und der Liste, der genaue Text des Eintrags und, wenn du ihn hast, der Einladungscode. Je genauer, desto schneller finden wir ihn."
+    help: "Nenne den Namen der Liste, den genauen Text des Eintrags und, wenn du ihn hast, den Einladungscode. Je genauer, desto schneller finden wir ihn."
   reason:
     label: Warum ist der Inhalt rechtswidrig?
     help: "Erkläre bitte so genau wie möglich, welches Recht verletzt wird und warum. Wenn es um deine eigenen Rechte geht, sag uns, in welcher Beziehung du zum Inhalt stehst."
@@ -46,11 +46,11 @@ form:
 
 # Inhalte melden
 
-Hier meldest du Inhalte in Snacklist, die du für rechtswidrig hältst, zum Beispiel einen Eintrag, eine Liste oder einen Haushaltsnamen. Für Fragen oder Fehler nutze bitte Feedback oder support@snacklist.app. Dieses Formular ist kein Notruf: Ist jemand in akuter Gefahr, ruf sofort den örtlichen Notruf an, in der EU die 112.
+Hier meldest du Inhalte in Snacklist, die du für rechtswidrig hältst, zum Beispiel einen Eintrag, eine Liste, einen Listennamen oder ein Foto. Für Fragen oder Fehler nutze bitte Feedback oder support@snacklist.app. Dieses Formular ist kein Notruf: Ist jemand in akuter Gefahr, ruf sofort den örtlichen Notruf an, in der EU die 112.
 
 ## Regeln für Inhalte und wie wir Meldungen bearbeiten {#regeln}
 
-Was du in Snacklist einträgst – Einträge, Listen, Haushaltsnamen, Rückmeldungen –, sehen nur die Mitglieder deines Haushalts (Rückmeldungen nur wir). Trotzdem gilt: Speichere keine rechtswidrigen Inhalte, zum Beispiel Beleidigungen, Drohungen oder Inhalte, an denen andere die Rechte haben, und nutze Snacklist nicht, um andere zu belästigen.
+Die Einträge auf einer Liste sehen nur die Mitglieder dieser Liste. Deine Rückmeldungen sehen nur wir. Speichere keine rechtswidrigen Inhalte, zum Beispiel Beleidigungen, Drohungen oder Inhalte, an denen andere die Rechte haben, und nutze Snacklist nicht, um andere zu belästigen.
 
 **Wie wir Meldungen bearbeiten.** Jede Meldung liest und entscheidet Peter Trost, der Snacklist betreibt, selbst; wir setzen dafür keine automatischen Werkzeuge oder KI ein. Wir prüfen sorgfältig, unvoreingenommen und ohne Willkür, ob der Inhalt rechtswidrig ist oder gegen diese Regeln verstößt. Meldungen zu einer Gefahr für Leben oder Sicherheit und zu Darstellungen sexuellen Kindesmissbrauchs prüfen wir am selben Tag, alle anderen in der Regel innerhalb von 7 Tagen. Wer eine E-Mail-Adresse angibt, bekommt eine Eingangsbestätigung und unsere Entscheidung mit Begründung.
 

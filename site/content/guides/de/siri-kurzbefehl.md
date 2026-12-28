@@ -4,7 +4,7 @@ description: "Mit einem Kurzbefehl setzt du per Siri Sachen auf deine Snacklist:
 slug: siri-kurzbefehl
 locale: de
 translation_key: siri-shortcut
-updated: 2026-12-02
+updated: 2026-12-26
 ---
 
 # Snacklist per Siri: Kurzbefehl einrichten
@@ -16,11 +16,11 @@ Mit einem Kurzbefehl setzt du Sachen per Siri auf deine Snacklist, ohne die App 
 > **Du:** Milch, zwei Gurken und Klopapier.
 > **Siri:** Hinzugefügt: Milch, 2 Gurken, Klopapier.
 
-Siri schickt deinen Satz an Snacklist. Snacklist teilt ihn in einzelne Einträge auf, setzt jeden an die passende Stelle der Liste, und die Einträge erscheinen sofort auf allen Geräten in eurem Haushalt. Das Aufteilen funktioniert bisher nur auf Deutsch.
+Siri schickt deinen Satz an Snacklist. Snacklist teilt ihn in einzelne Einträge auf, setzt jeden an die passende Stelle der Liste, und die Einträge erscheinen sofort auf allen Geräten mit dieser Liste. Das Aufteilen funktioniert bisher nur auf Deutsch.
 
 ## Ohne Kurzbefehl: Siri kennt Snacklist {#ohne-einrichtung since=1.0.0 once=native-siri}
 
-Mit der aktuellen App brauchst du keinen Kurzbefehl mehr. Sobald du in Snacklist angemeldet bist und zu einem Haushalt gehörst, versteht Siri Snacklist, auf Deutsch und auf Englisch. Beim ersten Mal fragt iOS „Möchtest du „Snacklist“ mit Siri benutzen?“. Tippe auf **Erlauben**.
+Mit der aktuellen App brauchst du keinen Kurzbefehl mehr. Sobald du in Snacklist angemeldet bist und eine Liste hast, versteht Siri Snacklist, auf Deutsch und auf Englisch. Beim ersten Mal fragt iOS „Möchtest du „Snacklist“ mit Siri benutzen?“. Tippe auf **Erlauben**.
 
 > **Du:** Hey Siri, Snacklist, füge etwas hinzu.
 > **Siri:** Was soll auf die Liste?
@@ -39,7 +39,7 @@ Sag „Snacklist“ ruhig deutlich als „Snack-List“. Sätze mit „Einkaufsl
 
 Siri sagt erst „Hinzugefügt“, wenn Snacklist die Einträge gespeichert hat. Ohne Internet oder bei einem Fehler sagt Siri, dass nichts hinzugefügt wurde. Dann versuch es einfach noch einmal.
 
-Diese Sätze siehst du auch in der App unter **Mehr** → **Zugänge** → **Siri-Sätze anzeigen**. Dort steht auch „Siri (dieses iPhone)“: Das ist die Anmeldung, mit der Siri für dich spricht. Wenn du dich in Snacklist abmeldest, endet sie.
+Diese Sätze siehst du auch in der App unter **Mehr** → **Integrationen & Zugänge** → **Siri-Sätze anzeigen**. Dort steht auch „Siri (dieses iPhone)“: Das ist die Anmeldung, mit der Siri für dich spricht. Wenn du dich in Snacklist abmeldest, endet sie.
 
 Hast du dir früher den Kurzbefehl unten eingerichtet? Der funktioniert weiter. Du kannst ihn aber löschen und den alten Token widerrufen ([Siri wieder abschalten](#siri-wieder-abschalten)).
 
@@ -48,7 +48,7 @@ Den Kurzbefehl unten brauchst du nur noch, wenn du einen eigenen Satz wie „Ein
 ## Was du brauchst
 
 - ein iPhone mit der App **Kurzbefehle**
-- die Snacklist-App, in der du angemeldet bist und zu einem Haushalt gehörst
+- die Snacklist-App, in der du angemeldet bist und eine Liste hast
 - etwa fünf Minuten
 
 ## Schritt 1: Zugriffsschlüssel in Snacklist erstellen
@@ -57,7 +57,7 @@ Den Kurzbefehl unten brauchst du nur noch, wenn du einen eigenen Satz wie „Ein
 Der Kurzbefehl meldet sich mit einem persönlichen Zugriffstoken an, nicht mit deinem Passwort.
 
 1. Öffne die Snacklist-App.
-2. Tippe auf **Mehr** und dann auf **Zugänge**.
+2. Tippe auf **Mehr** und dann auf **Integrationen & Zugänge**.
 3. Tippe unter **Zugriffstoken** auf **Token erstellen**.
 4. Gib als Name `Siri` ein und tippe auf **Erstellen**.
 5. Kopiere den Token. Er beginnt mit `fgp_`.
@@ -67,7 +67,7 @@ Der Kurzbefehl meldet sich mit einem persönlichen Zugriffstoken an, nicht mit d
 Der Kurzbefehl meldet sich mit einem persönlichen Zugriffsschlüssel an, nicht mit deinem Passwort. In dieser Anleitung heißt er kurz Token.
 
 1. Öffne die Snacklist-App.
-2. Tippe auf **Mehr** und dann auf **Zugänge**.
+2. Tippe auf **Mehr** und dann auf **Integrationen & Zugänge**.
 3. Tippe unter **Zugriffsschlüssel** auf **Schlüssel erstellen**.
 4. Gib als Name `Siri` ein, wähle **Lesen und schreiben** und tippe auf **Erstellen**. Mit **Nur lesen** kann der Kurzbefehl nichts auf die Liste setzen.
 5. Kopiere den Schlüssel. Er beginnt mit `fgp_`.
@@ -140,7 +140,7 @@ Ab jetzt geht es ohne Hände: „Hey Siri, Einkaufsliste“ (oder „Siri, Einka
 >
 > - Teile den fertigen Kurzbefehl nicht mit anderen. Dein Token steckt darin, und wer ihn hat, kann Sachen auf deine Liste setzen.
 > - Zeig deinen Token niemandem und schick ihn nicht per Nachricht oder Mail.
-> - Wenn dein iPhone verloren geht oder du glaubst, jemand kennt deinen Token: Widerrufe ihn in der App: **Mehr** → **Zugänge**, tippe auf **Siri widerrufen** (oder „[Name] widerrufen“, wenn du den Token anders genannt hast). Die App fragt „Zugriffsschlüssel widerrufen?“. Bestätige mit **Widerrufen**. Danach hat der Kurzbefehl keinen Zugriff mehr.
+> - Wenn dein iPhone verloren geht oder du glaubst, jemand kennt deinen Token: Widerrufe ihn in der App: **Mehr** → **Integrationen & Zugänge**, tippe auf **Siri widerrufen** (oder „[Name] widerrufen“, wenn du den Token anders genannt hast). Die App fragt „Zugriffsschlüssel widerrufen?“. Bestätige mit **Widerrufen**. Danach hat der Kurzbefehl keinen Zugriff mehr.
 
 ## So kannst du sprechen
 
@@ -161,8 +161,8 @@ Füllwörter wie „bitte“, „wir brauchen“, „schreib auf“, „noch“,
 
 | Siri sagt | Woran es liegt | Was hilft |
 | --- | --- | --- |
-| „Der Zugriffstoken fehlt oder ist ungültig. Erstelle in der Snacklist-App unter Mehr, Zugänge einen neuen.“ | Der Token fehlt im Kurzbefehl, ist falsch kopiert oder wurde widerrufen. | Erstell in Snacklist unter **Mehr** → **Zugänge** einen neuen Token (Schritt 1). Öffne dann den Kurzbefehl, geh in Aktion 2 zum Header `Authorization` und ersetze den alten Token: `Bearer `, Leerzeichen, dann der ganze neue Token, also `Bearer fgp_…`. |
-| „Du bist noch in keinem Haushalt …“ | Das Konto, zu dem der Token gehört, ist in keinem Haushalt. | Leg in der App einen Haushalt an oder tritt einem bei. |
+| „Der Zugriffstoken fehlt oder ist ungültig. Erstelle in der Snacklist-App unter Mehr, Zugänge einen neuen.“ | Der Token fehlt im Kurzbefehl, ist falsch kopiert oder wurde widerrufen. | Erstell in Snacklist unter **Mehr** → **Integrationen & Zugänge** einen neuen Token (Schritt 1). Öffne dann den Kurzbefehl, geh in Aktion 2 zum Header `Authorization` und ersetze den alten Token: `Bearer `, Leerzeichen, dann der ganze neue Token, also `Bearer fgp_…`. |
+| „Du bist noch in keinem Haushalt …“ | Das mit dem Token verbundene Konto hat noch keine Liste. | Leg in der App eine Liste an oder tritt einer bei. |
 | „Ich habe nichts verstanden, was auf die Liste soll …“ | Das Diktat war leer oder bestand nur aus Füllwörtern. | Versuch es noch einmal, zum Beispiel mit „Milch und Brot“. |
 | „Das war zu lang …“ | Mehr als 1000 Zeichen. | Sag weniger auf einmal (höchstens 30 Dinge). |
 | „Das hat leider nicht geklappt …“ | Snacklist ist gerade nicht erreichbar. | Versuch es später noch einmal. |
@@ -172,7 +172,7 @@ Startet Siri bei „Einkaufsliste“ nicht deinen Kurzbefehl? Prüf, ob er genau
 ## Siri wieder abschalten {#siri-wieder-abschalten}
 
 1. Lösch den Kurzbefehl in der Kurzbefehle-App: Leg den Finger auf **Einkaufsliste**, tippe auf **Löschen** und bestätige.
-2. Widerrufe den Token in Snacklist: **Mehr** → **Zugänge**, tippe auf **Siri widerrufen** (oder „[Name] widerrufen“, wenn du den Token anders genannt hast). Die App fragt „Zugriffsschlüssel widerrufen?“. Bestätige mit **Widerrufen**.
+2. Widerrufe den Token in Snacklist: **Mehr** → **Integrationen & Zugänge**, tippe auf **Siri widerrufen** (oder „[Name] widerrufen“, wenn du den Token anders genannt hast). Die App fragt „Zugriffsschlüssel widerrufen?“. Bestätige mit **Widerrufen**.
 
 Damit ist die Verbindung getrennt.
 

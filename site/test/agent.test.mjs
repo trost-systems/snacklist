@@ -70,10 +70,11 @@ test('a twin is the page as Markdown: h1 first, links absolute, alt texts kept, 
   assert.match(twin, /\n---\n\nCanonical URL: https:\/\/snacklist\.app\/en\/guides\/claude\nMarkdown \(de\): https:\/\/snacklist\.app\/de\/anleitungen\/claude\.md\n$/);
   const landing = read(base.outDir, 'de.md');
   assert.doesNotMatch(landing, /<svg|<video|<button|\]\(\/(?!\/)/);
-  assert.match(landing, /!\[[^\]]+\]\(https:\/\/snacklist\.app\/media\/hero-de-wide\.webp\)/);
-  // Launch calls to action leave the page (store and web app), so the landing twin has no #anchor.
-  // A guide that links its own heading still proves same-page anchors are made absolute.
+  assert.match(landing, /!\[[^\]]+\]\(https:\/\/snacklist\.app\/media\/hero-de-compact\.webp\)/);
+  assert.match(landing, /Mia verbraucht/);
+  assert.doesNotMatch(landing, /Bezeichnung Menge|Sam im Laden|Beispiel neu starten/);
   assert.doesNotMatch(landing, /\]\(#[^)]*\)/);
+  assert.match(landing, /\]\(https:\/\/snacklist\.app\/de#example\)/);
   assert.match(read(base.outDir, 'de/anleitungen/siri-kurzbefehl.md'), /\]\(https:\/\/snacklist\.app\/de\/anleitungen\/siri-kurzbefehl#/, 'same-page anchors made absolute');
   assert.match(base.page('/de').querySelector('link[type="text/markdown"]').getAttribute('href'), /^\/de\.md$/);
 });
@@ -145,10 +146,10 @@ test('jsonld: support pages carry their FAQ, guides a TechArticle, landing pages
   assert.deepEqual(faq.mainEntity.find((q) => q.name === 'How do I invite someone?'), {
     '@type': 'Question',
     name: 'How do I invite someone?',
-    acceptedAnswer: { '@type': 'Answer', text: "Tap your household's name at the top left of the list, then Invite. Share the link or the code. An invite is valid for one person. Revoke open invites on the members page under Open invites." },
+    acceptedAnswer: { '@type': 'Answer', text: "Tap the list name at the top left. Open the menu beside the list you want to share. Tap Invite, then Create link and code. Share the link or the code. The invitation is for that list only." },
   });
   assert.deepEqual(faq.mainEntity.map((q) => q.name), base.page('/en/support').querySelectorAll('main h3').map((h) => h.text));
-  assert.deepEqual(ld('/de/anleitungen/alexa').map((d) => [d['@type'], d.dateModified, d.inLanguage]), [['TechArticle', '2026-11-22', 'de']]);
+  assert.deepEqual(ld('/de/anleitungen/alexa').map((d) => [d['@type'], d.dateModified, d.inLanguage]), [['TechArticle', '2026-12-26', 'de']]);
   assert.deepEqual(ld('/en'), [{ '@context': 'https://schema.org', '@type': 'WebSite', name: 'Snacklist', url: `${SITE}/en`, inLanguage: 'en' }]);
 });
 

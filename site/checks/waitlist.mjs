@@ -3,13 +3,14 @@
 // labelled errors, the client-side email check, sign-up, the honeypot, the server's answers, the
 // confirm page's consent and launch-news box and the unsubscribe page (nothing sent before the
 // button), the header button bringing the form into view, and on every page no cookie, no request
-// off this origin and no console error. The dist must be a build in the waitlist or beta stage. --shots writes
+// off this origin and no console error. At launch check the public download path and unsubscribe. --shots writes
 // the PR screenshots. README.md lists what each step proves.
 import process from 'node:process';
 import { createServer } from 'node:http';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
+import { readStage } from '../agent.mjs';
 import { parseArgs, serve } from './lib.mjs';
 
 const args = process.argv.slice(2);
@@ -17,6 +18,7 @@ const shotsAt = args.indexOf('--shots');
 const shots = shotsAt < 0 ? null : args.splice(shotsAt, 2)[1];
 process.argv = [process.argv[0], process.argv[1], ...args];
 const { dist, port } = parseArgs({ port: 57640 });
+const launch = readStage() === 'launch';
 if (shots) mkdirSync(shots, { recursive: true });
 
 // The edge function, by what the test sends: +down makes the upstream fail (the proxy answers
@@ -83,6 +85,13 @@ for (const [locale, anchor, email, platform, sent] of [
   ['en', 'waitlist', 'Email address', 'Android', 'Almost there'],
 ]) {
   const path = `/${locale}`;
+  if (launch) {
+    const { page, done } = await open(path);
+    expect(await page.locator('#app').count() === 1, `${path}: missing downloads`);
+    expect(await page.locator('[data-waitlist], script[src="/waitlist.js"]').count() === 0, `${path}: sign-up still offered`);
+    await done();
+    continue;
+  }
   for (const width of [390, 1440]) {
     const { page, done } = await open(path, { width });
     await shot(page, `landing-${locale}-${width}`);
@@ -151,6 +160,18 @@ for (const [path, kind, good, bad, done, name] of [
     const { page, done: close } = await open(path + fragment);
     await page.waitForTimeout(300);
     expect(calls.length === before, `${path}${fragment}: opening the page sent a request`);
+    if (launch && kind === 'confirm') {
+      expect(await page.locator('main :is(button,input,form,[data-waitlist])').count() === 0, `${path}: stale consent controls`);
+      const link = page.locator('main a.hex');
+      const target = `/${path.slice(1, 3)}#app`;
+      expect(await link.getAttribute('href') === target, `${path}: wrong download link`);
+      await link.click();
+      await page.waitForURL(origin + target);
+      expect(await visible(page, '#app'), `${path}: downloads missing`);
+      expect(calls.length === before, `${path}: download forwarded the old confirmation`);
+      await close();
+      continue;
+    }
     const state = await page.locator(`[data-waitlist="${kind}"]`).getAttribute('data-state');
     if (fragment === '') {
       expect(state === 'invalid', `${path} without values: state ${state}, expected the neutral page`);

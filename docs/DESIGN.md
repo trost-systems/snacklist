@@ -369,8 +369,13 @@ check). `design/app-icon/build.mjs` overlays the committed snapshot in
 slots. Light mode shows the full-colour apple; dark mode the cream silhouette.
 The mark is not behind a feature flag: it ships with every install.
 
-The **site, MCP, Alexa, store listing icons and in-app brand marks** still
-come from icon **AI1 Soft tile** (job 385): a honey ring tile on cobalt with
+The **site and MCP browser help** use Sprig assets from
+`site/scripts/market-assets.mjs`. Release these together after the public app
+rollout. Market is the app’s only design from #958. Follow the
+[website checklist](../design/studio/web/ROLLOUT.md) at cutover.
+
+The **Alexa and store listing icons** still use **AI1 Soft tile** (job 385),
+a honey ring tile on cobalt with
 a white inner tile and cobalt check, drawn from
 `design/app-icon/art/ai1.mjs` and the token file. Emails use the Market apple
 (`site/public/email/snacklist-apple-96.png`, docs/EMAIL.md). `--art <module>`
@@ -416,7 +421,7 @@ too (job 372's measurements). Small sizes side by side:
 | iOS | `Runner/AppIcon.icon` (Icon Composer bundle, the layered iOS 26 icon) and `Assets.xcassets/AppIcon.appiconset` (one 1024 icon, light, dark and tinted, for older iOS), both named `AppIcon`. The HomeWidget extension has no icon of its own |
 | Android | `mipmap-anydpi-v26/ic_launcher.xml` and `ic_launcher_round.xml` (background, foreground and monochrome vector drawables), legacy `mipmap-*/ic_launcher.png` and `ic_launcher_round.png` |
 | Web | `favicon.png`, `favicon.svg`, `icons/Icon-192.png`, `Icon-512.png`, the maskable pair, `icons/apple-touch-icon.png`; `manifest.json` colours |
-| Site and MCP page | `site/public/favicon.svg`, `favicon.png`, `apple-touch-icon.png`, `site/public/email/snacklist-icon-96.png` (header of older mails; new mails load the Market `snacklist-apple-96.png`, docs/EMAIL.md), `mcp-proxy/public/static/logo.svg` |
+| Site and MCP page | `site/scripts/market-assets.mjs` syncs the Sprig marks, apple icons, shared palette and MCP art. Older mail still uses `site/public/email/snacklist-icon-96.png`. New mail uses `snacklist-apple-96.png` (see `docs/EMAIL.md`). |
 | Alexa | `alexa/skill-package/assets/images/de-DE_smallIconUri.png` (108 px) and `de-DE_largeIconUri.png` (512 px): the light icon full bleed, like the App Store icon. Should Amazon crop it to a circle, the art stays inside |
 | Stores | `marketing/store-icons/app-store-1024.png` (no alpha, for App Store Connect) and `play-512.png` (full bleed, Play rounds it), uploaded by hand; the store screenshots' Play icon reads `play-512.png` |
 

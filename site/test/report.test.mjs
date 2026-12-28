@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import matter from 'gray-matter';
-import { buildSite, guide, htmlRoutes, CONTENT_DIR } from './helpers.mjs';
+import { buildSite, guide, htmlRoutes, CONTENT_DIR, REPO_DIR } from './helpers.mjs';
 import { REPORT_CATEGORIES } from '../report.mjs';
 
 const PAGES = {
@@ -23,6 +23,13 @@ const described = (doc, el) => el.getAttribute('aria-describedby').split(' ').ma
 
 for (const [locale, { route, rules, count, privacy }] of Object.entries(PAGES)) {
   const form = FORMS[locale];
+
+  test(`${route}: report the same list content as in the app without a household name`, () => {
+    const app = JSON.parse(readFileSync(join(REPO_DIR, 'app/l10n', `app_${locale}.arb`), 'utf8'));
+    const main = site.page(route).querySelector('main');
+    assert.equal(text(main.querySelector('p')), app.reportIntroList);
+    assert.doesNotMatch(text(main), /household|Haushalt/i);
+  });
 
   test(`${route}: the form sits between the intro and the rules, posts to /api/report and leaves checking to the browser`, () => {
     const main = site.page(route).querySelector('main');
