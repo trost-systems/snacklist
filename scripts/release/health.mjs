@@ -103,6 +103,12 @@ async function main() {
     return;
   }
   const rows = await healthRows(process.env);
+  if (process.argv[2] === 'refresh') {
+    const result = await guard({ action: 'refresh-health', rows }, 'health');
+    if (result.received !== true || Object.keys(result).length !== 1) throw new Error('Invalid health refresh response');
+    console.log('Release health refreshed.');
+    return;
+  }
   const result = await guard({ rows, protocol: 'watch-v1', run: process.env.RELEASE_RUN }, 'signals');
   watchPlan(result, process.env);
   console.log('Release health checked.');

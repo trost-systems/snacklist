@@ -1,7 +1,45 @@
-import { change, github, repoId } from './github.mjs';
-import { liveMode } from './publication.mjs';
+import { createHash } from 'node:crypto';
+import { change, github, Refusal, repoId } from './github.mjs';
+import { liveMode, planWork } from './publication.mjs';
+import { hasCrash, healthy } from './signals.mjs';
 import { deferred, dispatchTarget, nextDispatch, markDispatch } from './attention.mjs';
 import { waitingForHold } from './submission.mjs';
+
+// Environment approval can take longer than the 20-minute crash window.
+// Leave the full 18-minute publisher timeout available after planning.
+// A waiting job can resume only its own, still-current candidate.
+export async function planAfterReview(who, { run, waitForHealth: waiting }, client = github, update = change, clock = Date.now) {
+  if (!/^[1-9]\d{0,16}$/.test(who.run_id) || !/^[1-9]\d*$/.test(who.run_attempt)) {
+    throw new Refusal(403, 'Missing release job identity');
+  }
+  const result = await update('Check release health after environment review', s => {
+    const candidate = planWork(s, run);
+    const publication = liveMode();
+    const job = who.run_id + '-' + who.run_attempt;
+    const prior = s.healthRefresh;
+    // Queued builds don't have a qualified identity yet. Bind the entire
+    // plan, including artifact attempt, holds and any existing approval.
+    const scope = candidate && createHash('sha256').update(JSON.stringify(candidate)).digest('hex');
+    if ((waiting !== undefined || prior?.job === job) && (!publication || !candidate ||
+        (waiting !== undefined && waiting !== candidate.run) ||
+        prior?.job !== job || prior.run !== candidate.run || prior.scope !== scope)) {
+      throw new Refusal(409, 'Release changed during health check');
+    }
+    if (!candidate || !publication) return { candidate, publication };
+    if (hasCrash(s, candidate)) throw new Refusal(409, 'Resolve the open crash before publishing');
+    const now = clock();
+    if (healthy(s, candidate, now) && s.health.at > now - 2 * 60000) return { candidate, publication };
+    if (prior?.job === job) return { waitForHealth: candidate.run };
+    s.healthRefresh = { job, run: candidate.run, scope };
+    return { waitForHealth: candidate.run, dispatch: true };
+  });
+  if (result.dispatch) {
+    const send = await client('dispatch');
+    await send('/dispatches', 'POST', { 'event_type': 'snacklist-refresh-health' });
+    return { waitForHealth: result.waitForHealth };
+  }
+  return result;
+}
 
 // The owner action and the cron race for the same reservation. A dispatch
 // carries no approval, artifact, store operation, ref or user-provided data.

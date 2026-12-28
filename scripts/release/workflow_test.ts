@@ -47,6 +47,33 @@ Deno.test('release looks for exactly the backend pushes that can issue a verifie
   assertEquals(receipt.name, 'Verified functions ${{ needs.deploy.outputs.digest }}');
 });
 
+Deno.test('a delayed review refreshes only crash counts without starting a second publisher', () => {
+  const path = new URL('../../.github/workflows/release-health.yml', import.meta.url);
+  const doc = parse(Deno.readTextFileSync(path)) as { on: object; permissions: object };
+  assertEquals(doc.on, { repository_dispatch: { types: ['snacklist-refresh-health'] } });
+  assertEquals(doc.permissions, {});
+  const jobs = read('release-health');
+  assertEquals(Object.keys(jobs), ['refresh-health']);
+  const refresh = jobs['refresh-health'];
+  assert(refresh);
+  assertEquals(refresh.environment, { name: 'ops', deployment: false });
+  assertEquals(refresh.permissions, { contents: 'read', 'id-token': 'write' });
+  assertEquals(refresh.outputs, undefined);
+  for (const clause of ["github.repository_id == '1429864759'", "github.ref == 'refs/heads/main'",
+    "github.event_name == 'repository_dispatch'", "github.actor_id == '371076044'",
+    "github.run_attempt == '1'", "github.event.action == 'snacklist-refresh-health'"]) {
+    assert(refresh.if?.includes(clause));
+  }
+  assert(!refresh.if?.includes('||'));
+  assertEquals(refresh.steps.length, 2);
+  assertEquals(refresh.steps[0], read('production').health?.steps[0]);
+  assertEquals(refresh.steps[1]?.run, 'node scripts/release/health.mjs refresh');
+  assertEquals(refresh.steps[1]?.env, { POSTHOG_QUERY_API_KEY: '${{ secrets.POSTHOG_QUERY_API_KEY }}' });
+  const production = new URL('../../.github/workflows/production.yml', import.meta.url);
+  const main = parse(Deno.readTextFileSync(production)) as { on: { repository_dispatch: object } };
+  assertEquals(main.on.repository_dispatch, { types: ['snacklist-reconcile'] });
+});
+
 Deno.test('the manual reader rehearsal cannot request a publisher, sign a report or write to GitHub', () => {
   const path = new URL('../../.github/workflows/review-access.yml', import.meta.url);
   const doc = parse(Deno.readTextFileSync(path)) as { on: object; permissions: object };

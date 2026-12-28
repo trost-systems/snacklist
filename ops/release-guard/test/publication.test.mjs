@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import process from 'node:process';
 import { advance, gateFor, nextStep, offer, planWork, recoverRelease, releaseDecision, validateManifest } from '../lib/publication.mjs';
-import { blocked, clearBlocked, markDispatch, nextDispatch, reviewSignal } from '../lib/attention.mjs';
+import { blocked, clearBlocked, markDispatch, nextDispatch, retryCheckout, reviewSignal } from '../lib/attention.mjs';
 import { tickAuth } from '../api/tick.js';
 import { validateRecord } from '../lib/record.mjs';
 import { owner, repoId } from '../lib/github.mjs';
@@ -216,6 +216,36 @@ test('the public record may only append the exact tested version and retire its 
   assert.throws(() => validateRecord(row, base, { ...files, 'releases/changelog/2.0.0.json': null }));
   assert.throws(() => validateRecord(row, base, { ...files, '.github/workflows/release.yml': 'oops' }));
 });
+test('a checkout superseded during review gets one early fresh preflight and no new authority', () => {
+  const s = state();
+  s.queued = { ...build };
+  markDispatch(s, build.run, clock);
+  blocked(s, build.run, '50233', clock);
+  const who = { 'run_id': '50234', 'run_attempt': '1', 'event_name': 'repository_dispatch', 'actor_id': '371076044', sha: from };
+  for (const patch of [{ sha }, { 'run_attempt': '2' }, { 'actor_id': '1' }, { 'event_name': 'workflow_dispatch' }]) {
+    retryCheckout(s, build.run, { ...who, ...patch }, sha);
+  }
+  retryCheckout(s, build.run, who, 'unknown');
+  retryCheckout(s, build.run, who, '0'.repeat(40));
+  retryCheckout(s, '789', who, sha);
+  for (const patch of [{ pausedAt: clock }, { retryRequired: true }, { retryAllowed: 'submit-apple' },
+    { rollout: { github: true } }, { lastJob: '50234-1' }]) {
+    s.queued = { ...build, ...patch };
+    retryCheckout(s, build.run, who, sha);
+  }
+  s.queued = { ...build };
+  assert(!nextDispatch(s, clock + 600000));
+  retryCheckout(s, build.run, who, sha);
+  assert(!nextDispatch(s, clock + 99000));
+  assert(nextDispatch(s, clock + 100000));
+  markDispatch(s, build.run, clock + 100000);
+  retryCheckout(s, build.run, { ...who, 'run_id': '50235' }, sha);
+  assert(!nextDispatch(s, clock + 700000));
+  assert(nextDispatch(s, clock + 1000000));
+  assert.deepEqual(s.queued, build);
+  assert.equal(s.incidents['blocked-' + build.run].status, 'pending');
+});
+
 test('tick only starts real work, throttles retries and records failure without a new grant', () => {
   const secret = 'x'.repeat(40);
   assert(tickAuth('Bearer ' + secret, secret));

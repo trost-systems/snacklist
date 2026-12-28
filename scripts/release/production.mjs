@@ -24,16 +24,17 @@ const note = message => {
 };
 const output = (key, value) => appendFileSync(env.GITHUB_OUTPUT, key + '=' + value + '\n');
 
-export async function guard(body, target = 'publication') {
+export async function guard(body, target = 'publication', deadline = null) {
+  const timeout = ms => deadline ? AbortSignal.any([deadline, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms);
   const request = new URL(env.ACTIONS_ID_TOKEN_REQUEST_URL);
   request.searchParams.set('audience', origin);
   const auth = await fetch(request, { headers: { Authorization: 'Bearer ' + env.ACTIONS_ID_TOKEN_REQUEST_TOKEN },
-    signal: AbortSignal.timeout(12000), redirect: 'error' });
+    signal: timeout(12000), redirect: 'error' });
   assert(auth.ok, 'Cannot authenticate this job');
   const { value } = await auth.json();
-  assert(['signals', 'publication', 'submission'].includes(target), 'Unknown guard service');
+  assert(['signals', 'publication', 'submission', 'health'].includes(target), 'Unknown guard service');
   const response = await fetch(origin + '/api/' + target, {
-    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(55000),
+    method: 'POST', redirect: 'error', signal: timeout(55000),
     headers: { Authorization: 'Bearer ' + value, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
@@ -195,11 +196,34 @@ function checkCandidate(c, label) {
     'Rollout does not match the reviewed candidate');
 }
 
-export async function plan(request = guard) {
+export async function plan(request = guard, sleep = delay) {
   const input = { action: 'plan' };
   if (env.RELEASE_RUN) input.run = env.RELEASE_RUN;
   if (env.ROLLOUT_LABEL) input.rollout = checkedRolloutLabel(env.ROLLOUT_LABEL, env);
-  const { candidate: c, publication, rollout } = await request(input);
+  else input.refreshHealth = true;
+  let result = await request(input);
+  // The runner and standalone Guard deploy separately. An older Guard can
+  // return the in-flight build for a newer upload's completion event.
+  if (input.run && (result.candidate || result.waitForHealth) &&
+      (result.waitForHealth ?? result.candidate?.run) !== input.run) {
+    output('active', false);
+    return note('The completed internal build is no longer next in the release queue.');
+  }
+  if (Object.hasOwn(result, 'waitForHealth')) {
+    const run = result.waitForHealth;
+    assert(!input.rollout && typeof run === 'string' && /^[1-9]\d{0,16}$/.test(run), 'Invalid health check');
+    note('Refreshing crash counts after environment review. No store operation has started.');
+    const deadline = AbortSignal.timeout(120000);
+    for (let attempt = 0; attempt < 24; attempt++) {
+      await sleep(5000, undefined, { signal: deadline });
+      result = await request({ action: 'plan', waitForHealth: run }, 'publication', deadline);
+      if (!Object.hasOwn(result, 'waitForHealth')) break;
+      assert(result.waitForHealth === run, 'Health check changed');
+    }
+    assert(!Object.hasOwn(result, 'waitForHealth'), 'Timed out waiting for fresh crash counts');
+    assert(result.publication === true && result.candidate?.run === run, 'Release changed during health check');
+  }
+  const { candidate: c, publication, rollout } = result;
   assert(rollout === input.rollout, 'Rollout mode changed');
   if (rollout) {
     assert(publication === true, 'Rollout is disabled');
@@ -287,7 +311,7 @@ export async function qualify(request = guard) {
 
 async function blocked() {
   const c = json(dir('candidate.json'));
-  await guard({ action: 'blocked', run: c.run });
+  await guard({ action: 'blocked', run: c.run, superseded: env.SNACKLIST_SUPERSEDED_CHECKOUT === 'true' });
 }
 
 async function reviewPlan() {

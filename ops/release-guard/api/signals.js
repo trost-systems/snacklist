@@ -1,4 +1,4 @@
-import { liveMode, queue } from '../lib/publication.mjs';
+import { currentWork, liveMode, queue } from '../lib/publication.mjs';
 import { change, Refusal } from '../lib/github.mjs';
 import { restrict, requireWorkflow } from '../lib/http.mjs';
 import { receive } from '../lib/signals.mjs';
@@ -54,9 +54,11 @@ export function planSignals(s, who, input, now) {
     return { ...health, requestReview: reserveRecovery(s, who, input.protocol, now) };
   }
   const submission = reserveSubmission(s, who, now);
+  // A new internal build can refresh health and wait in the queue. It must
+  // never open a publisher review for a different build already in flight.
+  const next = who.event_name === 'workflow_run' && Boolean(run) && s.queued?.run === run && currentWork(s)?.run === run;
   // A monitor never asks GitHub to unlock the publisher, including on failure.
   return { ...health, watch, ...(submission && { submission: true }),
-    requestReview: !reviewLane(s) && !watching(s) && liveMode() && (who.event_name === 'repository_dispatch' ||
-      (who.event_name === 'workflow_run' && Boolean(run) && s.queued?.run === run)),
+    requestReview: !reviewLane(s) && !watching(s) && liveMode() && (who.event_name === 'repository_dispatch' || next),
   };
 }
