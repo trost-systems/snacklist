@@ -26,10 +26,19 @@ expensive jobs from a successful PR run less than 24 hours old. The
 and tree in a `PR range` step. `scripts/ci/queue-reuse.mjs` requires that
 range to match the queued tree, its sole parent and the current PR head.
 It checks the newest run and every selected job, including each shard.
-The queue still runs lint, site, `ci-ok` and Release Guard. A stack, a
-changed base, a retry, an incomplete result or an API error keeps the
-normal group checks. Look for `queue-reuse` in **Select CI gates** to see
-which PR run supplied the results.
+The queue still runs lint, site, `ci-ok` and Release Guard. Look for
+`queue-reuse` in **Select CI gates** to see which PR run supplied the results.
+
+A successful second or third PR attempt qualifies only when every earlier
+attempt recorded the same range and GitHub confirmed an unassigned hosted
+Mac. Each missing iOS or StoreKit job must have no runner, no steps and the
+exact runner shortage annotation. Only those jobs and the failed `ci-ok`
+may be missing a pass among the selected jobs. The final attempt must
+cover every selected job, including successful iOS and StoreKit test steps
+on assigned runners. CI checks again that no newer run replaced it.
+This adds no automatic retries. A test failure, manual cancellation,
+stack, changed base, repeated queue entry, incomplete result or API error
+keeps normal group checks.
 
 On changes that need Flutter but skip both browser and native jobs, the
 four free browser slots run `checks` (localizations, formatting, analysis
