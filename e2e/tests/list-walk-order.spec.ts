@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { expect, type Page, test } from './fixtures';
 import { outline, sectionHeadings, sectionItems, setStore, storeOf } from './catalog';
 import {
-  apiAs, boxOf, chainStores, createInviteCode, editSheet, firstOf, itemName, itemRow, joinWithCode, must, newEmail, reveal, screenshot, signUp,
+  apiAs, boxOf, chainStores, createInviteCode, editSheet, firstOf, itemName, itemRow, joinWithCode, must, newEmail, screenshot, signUp,
   signUpWithHousehold, storeDivider, putBack, tick, settledBox,
 } from './helpers';
 
@@ -189,13 +189,17 @@ test('the box ticks, Zuletzt verwendet restores, tapping or right-clicking the n
   await signUp(lea, leaEmail);
   await joinWithCode(lea, code);
   await expect(itemRow(lea, 'Gurke')).toBeVisible();
-  await (await apiAs(leaEmail)).from('items').insert({
-    household_id: await householdOf(await apiAs(leaEmail)), name: 'Hafer',
+  const leaApi = await apiAs(leaEmail);
+  const { error } = await leaApi.from('items').insert({
+    household_id: await householdOf(leaApi), name: 'Hafer',
   });
-  // The add bar at the bottom leaves the list less room: Hafer lands below the fold.
-  await reveal(peter, itemRow(peter, 'Hafer'));
-  await expect(itemRow(peter, 'Hafer'), 'the partner\'s add: no initial, but new').toHaveAccessibleName(/^Hafer\sNeu$/);
+  if (error) throw error;
+  // The first partner add also completes setup. Scrolling as the card
+  // disappears can outlast the brief "Neu" label on the visible row.
+  const hafer = itemRow(peter, 'Hafer');
+  await expect(hafer, 'the partner\'s add: no initial, but new').toHaveAccessibleName(/^Hafer\sNeu$/);
   await expect(peter.getByText(`1 neu von ${leaEmail.split('@')[0]}`)).toBeVisible();
+  await expect(hafer).toBeInViewport({ ratio: 0.99 });
   await peter.mouse.move(0, 899);
   await screenshot(peter, 'walk-04-rows');
 });

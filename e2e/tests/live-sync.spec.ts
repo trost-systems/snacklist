@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { expect, test, type Request } from './fixtures';
 import { addField, invitePath, openJoinLink, signUpHere, addItem, apiAs, confirmJoin, createShoppingList, createInviteCode, editField, householdChip, invitePreview, itemRow, joinWithCode, must, newEmail, offlineIndicator, openEdit, openHouseholds, saveEdit, screenshot, signUp, signUpWithHousehold, switchHousehold, tick, typeInto, within } from './helpers';
 
 test('two members of one household see each other\'s changes live', async ({ browser }) => {
@@ -135,6 +135,8 @@ test('a change made before the channel is live still shows up', async ({ page })
   // "Subscribed to PostgreSQL" when it does; a change in between is never
   // delivered. Simulate that window by holding the message back.
   let ready: string | undefined;
+  let joined = false;
+  let missed = false;
   let live = false;
   let release = () => {};
   await page.routeWebSocket(/\/realtime\/v1\/websocket/, (ws) => {
@@ -143,10 +145,13 @@ test('a change made before the channel is live still shows up', async ({ page })
     server.onMessage((message) => {
       const frame = String(message);
       // Only the list's channel: other channels (job 25's entitlements) pass through untouched.
-      const list = frame.includes('"realtime:household:');
+      const [, , topic, event] = JSON.parse(frame) as unknown[];
+      const list = String(topic).startsWith('realtime:household:');
+      if (list && event === 'phx_reply') joined = true;
       if (!live && list && frame.includes('Subscribed to PostgreSQL')) ready = frame;
-      else if (!live && list && frame.includes('"postgres_changes",{"data"')) return;
-      else ws.send(message);
+      else if (!live && list && event === 'postgres_changes') {
+        if (frame.includes('Zwischendurch')) missed = true;
+      } else ws.send(message);
     });
     release = () => {
       live = true;
@@ -155,16 +160,31 @@ test('a change made before the channel is live still shows up', async ({ page })
     };
   });
   const email = newEmail('gap');
-  await signUpWithHousehold(page, email);
+  // The join reply itself triggers a refresh. Its HTTP request can still
+  // be in flight when the held listener notification arrives.
+  const activeItems = (request: Request) => {
+    const url = new URL(request.url());
+    return request.method() === 'GET' && url.pathname === '/rest/v1/items' && url.searchParams.get('status') === 'eq.active';
+  };
+  const [initial] = await Promise.all([
+    page.waitForRequest(request => joined && activeItems(request)),
+    signUpWithHousehold(page, email),
+  ]);
+  const snapshot = must(await initial.response(), 'list read after joining');
+  expect(snapshot.ok()).toBe(true);
+  expect(await snapshot.json()).toEqual([]);
   await expect.poll(() => ready, { message: 'the server says it is live' }).toBeTruthy();
 
   const api = await apiAs(email);
   const { data } = await api.from('household_members').select('household_id').single();
-  await api.from('items').insert({ household_id: must(data, 'membership').household_id, name: 'Zwischendurch' });
-  await page.waitForTimeout(1_000);
+  const { error } = await api.from('items').insert({ household_id: must(data, 'membership').household_id, name: 'Zwischendurch' });
+  expect(error).toBeNull();
+  await expect.poll(() => missed, { message: 'the listener missed the insert' }).toBe(true);
   await expect(itemRow(page, 'Zwischendurch'), 'not delivered while the listener starts').toHaveCount(0);
 
+  const catchUp = page.waitForRequest(activeItems);
   release();
+  await catchUp;
   await expect(itemRow(page, 'Zwischendurch'), 'caught up once the channel is live').toBeVisible();
 });
 
