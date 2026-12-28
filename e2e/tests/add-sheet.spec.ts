@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './fixtures';
 import {
-  addedNote, addField, addSheet, adminClient, apiAs, boxOf, chainStores, holdFrames, itemRow, must, newEmail, nextFrames, screenshot, signUpWithHousehold, typeInto,
+  addedNote, addField, addSheet, adminClient, apiAs, boxOf, chainStores, holdFrames, itemRow, must, newEmail, nextFrames, screenshot, settledBox, signUpWithHousehold, typeInto,
 } from './helpers';
 import { watchBuild, withoutWasmGC } from './web-build';
 
@@ -257,7 +257,9 @@ for (const build of ['wasm', 'js'] as const) {
     await page.keyboard.press('Enter');
     await sheet(page).getByRole('button', { name: 'Schließen' }).click();
     await expect(sheet(page)).toHaveCount(0);
-    await nextFrames(page);
+    // The sheet can disappear before Flutter restores the unfocused textbox.
+    // Let it settle before freezing the frames needed to bring it back.
+    await settledBox(addField(page));
     const release = await holdFrames(page);
     await addField(page).click();
     await page.keyboard.type('B');
