@@ -206,7 +206,10 @@ async function preflight() {
   const since = new Map();
   const changed = sha => {
     if (!since.has(sha)) {
-      execFileSync('git', ['merge-base', '--is-ancestor', sha, 'HEAD']);
+      try { execFileSync('git', ['merge-base', '--is-ancestor', sha, 'HEAD']); }
+      catch {
+        throw new Error('Release evidence is outside this checkout. Start a fresh Production check on current main.');
+      }
       const paths = execFileSync('git', ['diff', '--name-only', '--no-renames', '-z', sha, 'HEAD'], { encoding: 'utf8' });
       since.set(sha, paths.split('\0').filter(Boolean));
     }
