@@ -83,9 +83,9 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // android.jar's org.json is a stub on the JVM; the payload parser's tests need the real one.
     testImplementation("org.json:json:20250517")
-    // posthog_flutter takes posthog-android [3.72.9, 4.0.0); a release build gets
-    // the version job 44 checked (docs/DECISIONS.md, Job 44).
+    // posthog_flutter 6.7.0 requires posthog-android [4.4.0, 5.0.0). Keep this pin
+    // in range: Gradle can package an older SDK than the plugin compiled against.
     constraints {
-        implementation("com.posthog:posthog-android") { version { strictly("3.75.0") } }
+        implementation("com.posthog:posthog-android") { version { strictly("4.7.0") } }
     }
 }

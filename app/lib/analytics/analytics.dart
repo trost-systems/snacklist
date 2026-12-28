@@ -1042,9 +1042,16 @@ class Analytics(
     if (event == r'$identify') {
       return _personSet(captured[r'$set']);
     }
-    // The SDK adds the last screen it was told of; a route can carry an
-    // invite code.
-    final properties = {...captured}..remove(r'$screen_name');
+    // Since SDK 6 the native event already includes device, session and
+    // screen properties. Drop SDK metadata before checking the app fields.
+    // A screen name can include an invite code.
+    final properties = {
+      for (final MapEntry(:key, :value) in captured.entries)
+        if (!key.startsWith(r'$') ||
+            contextKeys.contains(key) ||
+            (event == r'$exception' && exceptionKeys.contains(key)))
+          key: value,
+    };
     final context = {
       for (final MapEntry(:key, :value) in properties.entries)
         if (contextKeys.contains(key)) key: value,
@@ -1064,7 +1071,20 @@ class Analytics(
     }
     final report = properties[_reportKey];
     final list = properties[r'$exception_list'];
-    if (report is! Map<String, Object> || list is! List || list.isEmpty) {
+    if (report is! Map || list is! List || list.isEmpty) {
+      return null;
+    }
+    // The native channel round trip erases the report's generic types.
+    final clean = switch (report) {
+      {
+        'type': final String type,
+        'value': final String value,
+        'handled': final bool handled,
+      } =>
+        <String, Object>{'type': type, 'value': value, 'handled': handled},
+      _ => null,
+    };
+    if (clean == null) {
       return null;
     }
     return {
@@ -1072,7 +1092,7 @@ class Analytics(
       r'$exception_level': 'error',
       r'$exception_list': [
         for (final (index, item) in list.indexed)
-          if (item is Map) scrubException(item, index == 0 ? report : null),
+          if (item is Map) scrubException(item, index == 0 ? clean : null),
       ],
     };
   }
@@ -1131,6 +1151,7 @@ class Analytics(
 
   @override
   Future<void> close() async {
+    _posthog?.cancelFlagUpdates();
     await flags.close();
     await super.close();
   }

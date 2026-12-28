@@ -66,6 +66,21 @@ class NativePostHog() {
         storedId = const Uuid().v7();
       case 'distinctId':
         return storedId;
+      case 'buildEvent':
+        // The native SDK builds the event before Dart filters it. Only a
+        // subsequent sendBuiltEvent actually queues it.
+        final build = arguments as Map;
+        return {
+          'uuid': const Uuid().v7(),
+          'event': build['eventName'],
+          'properties': {
+            r'$device_type': 'Mobile',
+            r'$session_id': 'native-session',
+            r'$screen_name': '/join/private',
+            ...?build['properties'] as Map?,
+          },
+          'options': {'process_person_profile': false},
+        };
       case 'setPersonPropertiesForFlags':
         flagProperties.addAll(
           Map<String, Object?>.from(
@@ -91,11 +106,9 @@ class NativePostHog() {
   /// Every event handed to the native SDK: `event` and `properties`.
   List<Map<String, Object?>> get events => [
     for (final call in calls)
-      if (call.method == 'capture' || call.method == 'captureException')
+      if (call.method == 'sendBuiltEvent')
         {
-          'event': call.method == 'capture'
-              ? (call.arguments as Map)['eventName']
-              : r'$exception',
+          'event': (call.arguments as Map)['event'],
           'properties': Map<String, Object?>.from(
             (call.arguments as Map)['properties'] as Map? ?? const {},
           ),
@@ -108,6 +121,14 @@ class NativePostHog() {
   /// The setup arguments of the last setup.
   Map<Object?, Object?> get setup =>
       calls.lastWhere((c) => c.method == 'setup').arguments as Map;
+
+  /// A reset or close invalidates callbacks from the previous generation.
+  int get flagsGeneration {
+    final last = calls.lastWhere(
+      (c) => const {'setup', 'reset', 'close'}.contains(c.method),
+    );
+    return (last.arguments as Map)['flagsGeneration'] as int;
+  }
 }
 
 /// One request [FlagsServer] received.

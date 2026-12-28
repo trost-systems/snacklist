@@ -19,8 +19,8 @@ const sharedFlagsId = 'no-consent';
 const sharedFlagsCarryTesterGroups = false;
 
 /// What may go to PostHog for [event] with [properties], or null to drop
-/// it: `Analytics`' gate, run on every Dart-side event before the SDK adds
-/// its own properties.
+/// it. Native SDKs add their own properties before this gate runs.
+/// The web SDK adds them afterwards.
 typedef Admit = Map<String, Object>? Function(
   String event,
   Map<String, Object> properties,
@@ -39,6 +39,7 @@ class PostHogClient({
   Client? http,
 }) {
   final Client _http = http ?? Client();
+  PostHogFeatureFlagsSubscription? _flagSubscription;
 
   /// Sets the SDK up, seeding [installId] as its distinct id when it has
   /// none stored, and returns the distinct id it uses. Every Dart-side event
@@ -58,6 +59,7 @@ class PostHogClient({
       // A person exists only after identify, and only for the two yes/no
       // flags. Ordinary events still set $process_person_profile false.
       ..personProfiles = PostHogPersonProfiles.identifiedOnly
+      ..disableGeoIp = true
       ..captureApplicationLifecycleEvents = false
       ..sendFeatureFlagEvent = false
       ..sessionReplay = false
@@ -65,7 +67,6 @@ class PostHogClient({
       ..capturePushNotificationSubscriptions = false
       ..capturePushNotificationOpened = false
       ..beforeSend = [(event) => _admitted(event, admit)]
-      ..onFeatureFlags = onFlags
       ..bootstrap = installId == null
           ? null
           : PostHogBootstrapConfig(distinctId: installId);
@@ -74,10 +75,26 @@ class PostHogClient({
     // with the error at hand; the SDK's own Dart hooks would hand beforeSend
     // only strings. Native crashes never reach Dart (docs/ANALYTICS.md).
     config.errorTrackingConfig
+      ..exceptionSteps.enabled = false
       ..captureNativeExceptions = true
       ..captureNativeCrashes = true;
-    await Posthog().setup(config);
-    return await Posthog().getDistinctId();
+    // Subscribe before setup for the first load. The notification lists
+    // only enabled flags, so read the full snapshot as on later refreshes.
+    cancelFlagUpdates();
+    _flagSubscription = Posthog().onFeatureFlags((_) => onFlags());
+    try {
+      await Posthog().setup(config);
+      return await Posthog().getDistinctId();
+    } on Object {
+      cancelFlagUpdates();
+      rethrow;
+    }
+  }
+
+  /// The SDK keeps listeners across reset and close.
+  void cancelFlagUpdates() {
+    _flagSubscription?.unsubscribe();
+    _flagSubscription = null;
   }
 
   static PostHogEvent? _admitted(PostHogEvent event, Admit admit) {
@@ -153,10 +170,11 @@ class PostHogClient({
   /// Stops the SDK and deletes what it keeps on the device, ids and queued
   /// events included; [start] sets it up again.
   Future<void> stop() async {
+    cancelFlagUpdates();
     // posthog_flutter's web handler drops `reloadFeatureFlags: false`, and
     // posthog-js would ask for flags with the install id after the no; its
-    // `close` does nothing there. Memory only on the web, and the next start
-    // sends `is_internal` again.
+    // `close` leaves posthog-js running. It keeps state in memory only.
+    // The next start sends `is_internal` again.
     if (!kIsWeb) {
       await Posthog().resetPersonPropertiesForFlags(reloadFeatureFlags: false);
     }

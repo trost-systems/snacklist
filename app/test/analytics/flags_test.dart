@@ -54,7 +54,11 @@ void main() {
         .handlePlatformMessage(
           'posthog_flutter',
           const StandardMethodCodec().encodeMethodCall(
-            const MethodCall('onFeatureFlagsCallback'),
+            MethodCall('onFeatureFlagsCallback', {
+              'generation': native.flagsGeneration,
+              'variants': native.served,
+              'errorsLoading': false,
+            }),
           ),
           (_) {},
         );
@@ -284,7 +288,7 @@ void main() {
     analytics.track('first_open');
     await analytics.flush();
     await pumpEventQueue();
-    expect(native.methods.skip(sent), isNot(contains('capture')));
+    expect(native.methods.skip(sent), isNot(contains('sendBuiltEvent')));
     await flagsArrive(analytics);
     expect(analytics.flags.isOn('new-thing'), isFalse);
   });
@@ -314,6 +318,25 @@ void main() {
     expect(analytics.flags.isOn('late-thing'), isFalse);
     expect(analytics.flags.isOn('shared-thing'), isTrue);
   });
+
+  test(
+    'opting back in reads the full snapshot once per notification',
+    () async {
+      final analytics = await start();
+      await analytics.decide(granted: true);
+      await analytics.decide(granted: false);
+      await analytics.decide(granted: true);
+      await pumpEventQueue();
+      final before = native.calls.length;
+      native.served = {'new-thing': false};
+      await flagsArrive(analytics);
+      expect(
+        native.methods.skip(before).where((m) => m == 'getAllFeatureFlags'),
+        hasLength(1),
+      );
+      expect(analytics.flags.state, {'new-thing': false});
+    },
+  );
 
   test('a yes after a no: a new install id, first_open and the flags of '
       'the install', () async {
